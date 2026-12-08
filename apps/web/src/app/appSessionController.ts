@@ -6,7 +6,7 @@ import type {
 import type {
   AuthorizationRecoveryPort,
   AuthorizationRecoveryResult,
-} from "../shared/authorizationRecovery";
+} from "../shared/workbookShellContracts";
 import {
   isAccountPreferencesResource,
   loadAccountPreferences,

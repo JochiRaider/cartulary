@@ -12,6 +12,7 @@ import {
   errorResponse,
   jsonResponse,
 } from "../../testing/fetchMockTestSupport";
+import { ownerAuthorityPortFake } from "../../testing/workbookAuthorizationTestSupport";
 import {
   acceptedQueryMetadata,
   fullWorkbookViewRow,
@@ -28,6 +29,7 @@ import {
   type WorkbookQueryState,
 } from "../models/workbookQuery";
 import { assessmentsViewSchemaId } from "../models/workbookSurfaceRegistry";
+import type { WorkbookAuthorityReporter } from "../mutations/workbookMutationAuthority";
 import { useAssessmentSurfaceQuery } from "./useAssessmentSurfaceQuery";
 
 const assessmentsContract = requireViewContract(assessmentsViewSchemaId);
@@ -73,16 +75,16 @@ function queryResponse(rows: readonly unknown[]) {
 
 function AssessmentQueryHarness({
   active = true,
-  onAuthorityUncertain,
+  authority,
   queryState = emptyWorkbookQueryState(),
 }: {
   readonly active?: boolean;
-  readonly onAuthorityUncertain?: (() => void) | undefined;
+  readonly authority?: WorkbookAuthorityReporter | undefined;
   readonly queryState?: WorkbookQueryState;
 }) {
   const query = useAssessmentSurfaceQuery({
     active,
-    onAuthorityUncertain,
+    authority,
     queryState,
     viewQuery,
   });
@@ -136,7 +138,7 @@ function AssessmentQueryHarness({
 
 describe("useAssessmentSurfaceQuery", () => {
   it("requires an accepted current query before authorization recovery can resume", async () => {
-    const onAuthorityUncertain = vi.fn();
+    const authority = ownerAuthorityPortFake({ read: async () => null });
     const query = vi.fn().mockResolvedValue({
       kind: "rejected",
       failure: { kind: "invalid_contract", message: "Malformed query" },
@@ -145,7 +147,7 @@ describe("useAssessmentSurfaceQuery", () => {
       useAssessmentSurfaceQuery({
         active: true,
         queryState: emptyWorkbookQueryState(),
-        onAuthorityUncertain,
+        authority,
         viewQuery: { query },
       }),
     );
@@ -156,12 +158,49 @@ describe("useAssessmentSurfaceQuery", () => {
         recovery: { kind: "unavailable", failure: "contract" },
       });
     });
-    expect(onAuthorityUncertain).not.toHaveBeenCalled();
+    expect(authority.reports).toEqual([]);
     query.mockResolvedValue({ kind: "aborted" });
     await act(async () => {
       await expect(
         view.result.current.refresh({ requireAcceptance: true }),
       ).rejects.toMatchObject({ recovery: { kind: "cancelled" } });
+    });
+    // A recovery read replaced before it settles is accepted by the read that
+    // replaced it, and fails with that read's failure.
+    const replacedUntilAborted = ({ signal }: { signal: AbortSignal }) =>
+      new Promise((resolve) => {
+        signal.addEventListener("abort", () => resolve({ kind: "aborted" }), {
+          once: true,
+        });
+      });
+    const current = assessmentRow(assessmentCurrentId, 1, "Current rationale");
+    query.mockImplementationOnce(replacedUntilAborted).mockResolvedValueOnce({
+      kind: "accepted",
+      value: {
+        ...acceptedQueryMetadata(assessmentsViewSchemaId),
+        rows: [current],
+        incidentId,
+        viewSchemaId: assessmentsViewSchemaId,
+      },
+    });
+    await act(async () => {
+      const recovery = view.result.current.refresh({ requireAcceptance: true });
+      await view.result.current.refresh();
+      await expect(recovery).resolves.toBeUndefined();
+    });
+    expect(view.result.current.rows.map((row) => row.record_id)).toEqual([
+      current.record_id,
+    ]);
+    query.mockImplementationOnce(replacedUntilAborted).mockResolvedValueOnce({
+      kind: "rejected",
+      failure: { kind: "invalid_contract", message: "Malformed query" },
+    });
+    await act(async () => {
+      const recovery = view.result.current.refresh({ requireAcceptance: true });
+      await view.result.current.refresh();
+      await expect(recovery).rejects.toMatchObject({
+        recovery: { kind: "unavailable", failure: "contract" },
+      });
     });
     view.unmount();
   });
@@ -235,7 +274,7 @@ describe("useAssessmentSurfaceQuery", () => {
   });
 
   it("retains accepted rows on a stale error and clears them on access loss", async () => {
-    const onAuthorityUncertain = vi.fn();
+    const authority = ownerAuthorityPortFake({ read: async () => null });
     let responseKind: "ready" | "error" | "denied" = "ready";
     vi.stubGlobal(
       "fetch",
@@ -253,9 +292,7 @@ describe("useAssessmentSurfaceQuery", () => {
         );
       }),
     );
-    render(
-      <AssessmentQueryHarness onAuthorityUncertain={onAuthorityUncertain} />,
-    );
+    render(<AssessmentQueryHarness authority={authority} />);
 
     fireEvent.click(screen.getByRole("button", { name: "refresh" }));
     await waitFor(() =>
@@ -281,7 +318,7 @@ describe("useAssessmentSurfaceQuery", () => {
         "permission_denied",
       ),
     );
-    expect(onAuthorityUncertain).toHaveBeenCalledOnce();
+    expect(authority.reports).toEqual([0]);
     expect(screen.getByLabelText("assessment-rows").textContent).toBe("");
   });
 
@@ -310,6 +347,7 @@ describe("Assessment committed query reconciliation", () => {
     const owner = new WorkbookAssessmentAuthoringOwner(
       incidentId,
       { create: () => "unused" },
+      ownerAuthorityPortFake({ read: async () => null }),
       { accepted: () => {}, refresh: async () => {} },
     );
     owner.setAuthority({
@@ -333,7 +371,7 @@ describe("Assessment committed query reconciliation", () => {
     const hook = renderHook(() =>
       useAssessmentSurfaceQuery({
         active: true,
-        onAuthorityUncertain: undefined,
+        authority: undefined,
         queryState: emptyWorkbookQueryState(),
         viewQuery: { query },
         committedRecords: owner,
@@ -371,6 +409,7 @@ describe("Assessment committed query reconciliation", () => {
     const owner = new WorkbookAssessmentAuthoringOwner(
       incidentId,
       { create: () => "unused" },
+      ownerAuthorityPortFake({ read: async () => null }),
       { accepted: () => {}, refresh: async () => {} },
     );
     const row = assessmentRow(assessmentCurrentId, 1, "Readable startup row");
@@ -386,7 +425,7 @@ describe("Assessment committed query reconciliation", () => {
     const hook = renderHook(() =>
       useAssessmentSurfaceQuery({
         active: true,
-        onAuthorityUncertain: undefined,
+        authority: undefined,
         queryState: emptyWorkbookQueryState(),
         viewQuery: { query },
         committedRecords: owner,
@@ -401,6 +440,7 @@ describe("Assessment committed query reconciliation", () => {
     const owner = new WorkbookAssessmentAuthoringOwner(
       incidentId,
       { create: () => "unused" },
+      ownerAuthorityPortFake({ read: async () => null }),
       { accepted: () => {}, refresh: async () => {} },
     );
     const authority = {
@@ -424,7 +464,7 @@ describe("Assessment committed query reconciliation", () => {
     const hook = renderHook(() =>
       useAssessmentSurfaceQuery({
         active: true,
-        onAuthorityUncertain: undefined,
+        authority: undefined,
         queryState: emptyWorkbookQueryState(),
         viewQuery: { query },
         committedRecords: owner,

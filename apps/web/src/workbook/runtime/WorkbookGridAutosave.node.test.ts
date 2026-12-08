@@ -415,19 +415,32 @@ describe("Committed grid autosave", () => {
   });
 
   it("requests current authorization after denial without retiring readable raw work", async () => {
-    const f = fixture(),
-      recover = vi.fn();
-    const unbind = f.runtime.bindAuthorizationRecovery(recover);
+    const f = fixture();
+    const report = vi.spyOn(f.runtime.ownerAuthority, "reportUncertain");
+    const dispatched = f.runtime.ownerAuthority.revision();
     f.edit("Denied but retained");
     await vi.waitFor(() => expect(f.execute).toHaveBeenCalledTimes(1));
     f.reject(0, "authorization_lost");
-    await vi.waitFor(() => expect(recover).toHaveBeenCalledTimes(1));
+    // The denial reports under the revision its dispatch began in.
+    await vi.waitFor(() =>
+      expect(report).toHaveBeenCalledExactlyOnceWith(dispatched),
+    );
     expect(f.runtime.retired).toBe(false);
+    expect(f.runtime.getSnapshot().authPaused).toBe(true);
+    // Uncertain authorization conceals the raw draft and keeps it; restored
+    // authority exposes it again (REQ-03-100).
+    expect(f.runtime.isAuthoritySuspended()).toBe(true);
+    expect(f.runtime.gridDrafts.read(f.identity())).toBeNull();
+    f.runtime.setAuthority({
+      actorId: "actor",
+      sessionIdentity: "session",
+      incidentId: f.runtime.scope.incidentId,
+      role: "editor",
+      closed: false,
+    });
     expect(f.runtime.gridDrafts.read(f.identity())?.value).toBe(
       "Denied but retained",
     );
-    expect(f.runtime.getSnapshot().authPaused).toBe(true);
-    unbind();
     f.runtime.invalidate({ kind: "runtime_disposed" });
   });
 

@@ -68,9 +68,9 @@ export class AccountSettings {
     }
     if (dialogIsOpen) {
       const tab = this.page.getByRole("tab", { name: panelLabel });
-      if ((await tab.getAttribute("aria-selected")) !== "true") {
-        await tab.click();
-      }
+      // Selecting a selected tab keeps it selected.
+      await tab.click();
+      await expect(tab).toHaveAttribute("aria-selected", "true");
       await expect(expectedControlLocator).toBeVisible();
       return;
     }

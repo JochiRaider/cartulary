@@ -31,6 +31,7 @@ import type { WorkbookRecordSubject } from "../../ports/WorkbookRecordSubject";
 export function EntityWorkbookInspector({
   actionFeedback,
   assessment,
+  concealed,
   config,
   currentIncidentRole,
   detailsContent,
@@ -55,6 +56,8 @@ export function EntityWorkbookInspector({
     readonly begin: (featureGroup: InspectorFeatureGroup) => void;
     readonly content: ReactNode | null;
   };
+  /** The subject is held through an authority suspension. */
+  readonly concealed: boolean;
   readonly config: ViewContract["inspectorConfig"];
   readonly currentIncidentRole: WorkbookIncidentRole | null;
   readonly detailsContent: ReactNode;
@@ -231,7 +234,7 @@ export function EntityWorkbookInspector({
           accessibleLabel={`${surfaceTitle} inspector`}
           config={config}
           {...(subject
-            ? { mode: "saved", subject, sections }
+            ? { mode: "saved", subject, sections, concealed }
             : { mode: "empty", heading: `${surfaceTitle} inspector` })}
           testId={testId}
           onClose={onClose}

@@ -15,6 +15,7 @@ import {
   indicatorObservationTestId,
   relationshipItemsTestId,
   relationshipOverflowButtonTestId,
+  rowCellTestId,
   timelineCollectionInputTestId,
   timelineInspectorSectionTestId,
   workbookColumnsMenuTestId,
@@ -720,8 +721,13 @@ test("Timeline collection identical native replacement survives older settlement
   const borrowed = page
     .getByRole("group", { name: "Workbook browsing" })
     .getByRole("button", { name: "Refresh", exact: true });
-  for (const [field, label] of fields) {
-    if (await close.count()) await close.click();
+  for (const [index, [field, label]] of fields.entries()) {
+    // The previous field's overflow opened the Inspector, and Escape in the
+    // grid input leaves it open.
+    if (index > 0) {
+      await close.click();
+      await expect(close).toHaveCount(0);
+    }
     await scrollGridTargetIntoView({
       page,
       surface: timelineViewSchemaId,
@@ -1178,6 +1184,8 @@ test("Timeline collection input production characterization", async ({
       ...(window as unknown as { __tciWork: Record<string, number> }).__tciWork,
     }));
   try {
+    // Only a pass with the Inspector open leaves it open for the next pass.
+    let inspectorLeftOpen = false;
     for (const loaded of [1, 100, 200, 300]) {
       if (loaded === 100) {
         await createTimelineFillers(page, incidentId, "tci-window", 299, {
@@ -1193,7 +1201,11 @@ test("Timeline collection input production characterization", async ({
       }
       await expect(browsing).toContainText(`${loaded} records loaded`);
       for (const inspectorOpen of [false, true]) {
-        if (await close.count()) await close.click();
+        if (inspectorLeftOpen) {
+          await close.click();
+          await expect(close).toHaveCount(0);
+        }
+        inspectorLeftOpen = inspectorOpen;
         if (inspectorOpen) {
           await page
             .getByTestId(
@@ -1252,8 +1264,10 @@ test("Timeline collection input production characterization", async ({
             name: `Add ${label} token`,
             exact: true,
           });
-          const activationActions = (await add.count()) ? 1 : 0;
-          if (activationActions) await add.click();
+          // Selecting a collection cell does not open its input, and the last
+          // input opened belongs to another field, so Add is always offered.
+          const activationActions = 1;
+          await add.click();
           const activatedRenderWork = await renderWork();
           const input = page.getByTestId(
             timelineCollectionInputTestId(row.record_id, field, "grid"),
@@ -1428,8 +1442,13 @@ test("Timeline collection authoring isolates surfaces and settles native departu
   const borrowed = page
     .getByRole("group", { name: "Workbook browsing" })
     .getByRole("button", { name: "Refresh", exact: true });
-  for (const [field, label] of fields) {
-    if (await close.count()) await close.click();
+  for (const [index, [field, label]] of fields.entries()) {
+    // The previous field's overflow opened the Inspector, and it stays open
+    // through that field's Inspector acceptance.
+    if (index > 0) {
+      await close.click();
+      await expect(close).toHaveCount(0);
+    }
     await scrollGridTargetIntoView({
       page,
       surface: timelineViewSchemaId,
@@ -1564,13 +1583,23 @@ test("Timeline collection authoring isolates surfaces and settles native departu
       await inspector.press("Enter");
       await expect.poll(() => receipts).toBe(2);
       await expect(inspector).toHaveValue("");
+      // An accepted Inspector Enter returns focus to the row's Activity
+      // Synopsis cell. Revealing it scrolls the collection columns out of the
+      // virtualized grid, which releases the grid input and parks its draft.
+      await expect(
+        page
+          .getByTestId(
+            rowCellTestId(row.record_id, "timeline.activity_synopsis_text"),
+          )
+          .locator('xpath=ancestor::*[@role="gridcell"][1]'),
+      ).toBeFocused();
       await scrollGridTargetIntoView({
         page,
         surface: timelineViewSchemaId,
         targetTestId: relationshipItemsTestId(row.record_id, field, "grid"),
       });
-      if (!(await grid.count()))
-        await cell.getByRole("button", { name: `Add ${label} token` }).click();
+      await expect(grid).toHaveCount(0);
+      await cell.getByRole("button", { name: `Add ${label} token` }).click();
       await expect(grid).toHaveValue(
         "Independent grid draft during Inspector acceptance?",
       );
@@ -1868,6 +1897,8 @@ test("Timeline collection drafts survive detachment and retire with authority", 
     page.getByTestId(
       timelineCollectionInputTestId(row.record_id, field, "grid"),
     );
+  // Every caller reaches a field whose grid input is closed: another field's
+  // input was opened last, Escape closed it, or the row was detached.
   const activate = async (field: string, label: string) => {
     await scrollGridTargetIntoView({
       page,
@@ -1877,10 +1908,9 @@ test("Timeline collection drafts survive detachment and retire with authority", 
     const group = page
       .getByTestId(relationshipItemsTestId(row.record_id, field, "grid"))
       .locator("xpath=ancestor::fieldset[1]");
-    if (!(await input(field).count()))
-      await group
-        .getByRole("button", { name: "Add " + label + " token" })
-        .click();
+    await group
+      .getByRole("button", { name: "Add " + label + " token" })
+      .click();
     return input(field);
   };
   const text = (label: string) =>

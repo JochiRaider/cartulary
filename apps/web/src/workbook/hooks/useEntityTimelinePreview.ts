@@ -7,6 +7,10 @@ import {
 } from "../inspector/workbookInspectorErrorModel";
 import { emptyWorkbookQueryState } from "../models/workbookQuery";
 import { timelineViewSchemaId } from "../models/workbookSurfaceRegistry";
+import {
+  authorityDenialReport,
+  type WorkbookAuthorityReporter,
+} from "../mutations/workbookMutationAuthority";
 import { workbookFailureLifecycle } from "../ports/WorkbookPortResult";
 import type { WorkbookViewQueryPort } from "../query/WorkbookViewQueryPort";
 import {
@@ -25,12 +29,13 @@ const timelineContract = requireViewContract(timelineViewSchemaId);
 export function useEntityTimelinePreview({
   entityType,
   viewQuery,
-  onAuthorityUncertain,
+  authority,
   authorityIdentity,
 }: {
   readonly entityType: "host" | "identity";
   readonly authorityIdentity: string;
-  readonly onAuthorityUncertain?: (() => void) | undefined;
+  /** Reports a denied preview read under the revision the read began in. */
+  readonly authority?: WorkbookAuthorityReporter | undefined;
   readonly viewQuery: WorkbookViewQueryPort;
 }) {
   const [preview, setPreview] = useState<{
@@ -77,6 +82,7 @@ export function useEntityTimelinePreview({
       options?: { readonly requireAcceptance?: boolean },
     ) => {
       const request = beginLatestQuery(queryRuntimeRef);
+      const denied = authority ? authorityDenialReport(authority) : undefined;
       setPreview((current) =>
         current.recordId === recordId && current.hasData
           ? {
@@ -115,7 +121,7 @@ export function useEntityTimelinePreview({
           workbookFailureLifecycle(result.failure).kind ===
           "authority_unavailable"
         )
-          onAuthorityUncertain?.();
+          denied?.();
         if (options?.requireAcceptance)
           requireWorkbookSurfaceAcceptance(result);
         return;
@@ -158,7 +164,7 @@ export function useEntityTimelinePreview({
         });
       }
     },
-    [entityType, viewQuery, onAuthorityUncertain],
+    [entityType, viewQuery, authority],
   );
 
   useEffect(

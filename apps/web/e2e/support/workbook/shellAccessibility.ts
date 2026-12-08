@@ -2,6 +2,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "../../fixtures";
+import { settledAttribute } from "../runtime/settledRead";
 
 export async function expectIncidentHeadingAndHeaders(
   page: Page,
@@ -12,7 +13,7 @@ export async function expectIncidentHeadingAndHeaders(
   const identity = page.getByRole("button", { name: /^Incident details:/ });
   await expect(heading.getByRole("button")).toHaveCount(1);
   await expect(heading).toHaveAccessibleName(
-    (await identity.getAttribute("aria-label")) ?? "",
+    await settledAttribute(identity, "aria-label"),
   );
   if (gutterLabel !== undefined) {
     const header = page.getByRole("columnheader", {

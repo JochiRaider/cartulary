@@ -64,6 +64,83 @@ for (const [name, file, source, ruleID] of [
   });
 }
 
+for (const [name, source, line] of [
+  ["a presence branch", "if (await tab.isVisible()) await tab.click();", 1],
+  ["a negated presence branch", "if (!(await panel.isVisible())) await open.click();", 1],
+  ["a counted branch", "if ((await close.count()) > 0) await close.click();", 1],
+  ["a presence choice", "const target = (await choose.count()) ? choose : other;", 1],
+  ["a short-circuit action", "(await cancel.isEnabled()) && (await cancel.click());", 1],
+  ["a presence loop", 'while (await dialog.isVisible()) await page.keyboard.press("Escape");', 1],
+  ["a presence loop bound", "for (let moves = 0; moves < 40 && (await earlier.isEnabled()); moves++) await earlier.click();", 1],
+  ["a counted loop bound", "const rows = await grid.count();\nfor (let index = 0; index < rows; index++) await grid.nth(index).click();", 2],
+  ["a sampled presence", "const open = await options.isVisible();\nif (open) await options.click();", 2],
+  ["a retried presence action", "await expect(async () => {\n  if (await more.isHidden()) await toggle.click();\n}).toPass();", 2],
+]) {
+  test(`frontend support boundaries reject ${name}`, (t) => {
+    const fixture = frontendFixture(t);
+    fixture.write("apps/web/e2e/workbook.spec.ts", source);
+    const result = checkFrontendImportBoundaries({ root: fixture.root, config: { ...owner, scan_roots: ["apps/web", "packages"] } });
+    const matches = result.diagnostics.filter((entry) => entry.ruleID === "web-e2e-presence-conditional-boundary");
+    assert.equal(matches.length, 1, JSON.stringify(result.diagnostics));
+    assert.equal(matches[0].file, "apps/web/e2e/workbook.spec.ts");
+    assert.equal(matches[0].line, line);
+  });
+}
+
+test("frontend support boundaries allow settled reads of presence", (t) => {
+  const fixture = frontendFixture(t);
+  fixture.write("apps/web/e2e/workbook.spec.ts", [
+    "expect(await toast.isVisible()).toBe(false);",
+    "for (const row of await grid.all()) await row.click();",
+    'await expect.poll(async () => ((await main.isVisible()) ? "ready" : "loading")).toBe("ready");',
+  ].join("\n"));
+  fixture.write("apps/web/e2e/support/runtime/settledAlternative.ts", "if (await primary.isVisible()) chosen = primary;");
+  const result = checkFrontendImportBoundaries({ root: fixture.root, config: { ...owner, scan_roots: ["apps/web", "packages"] } });
+  assert.deepEqual(result.diagnostics.filter((entry) => entry.ruleID === "web-e2e-presence-conditional-boundary"), []);
+});
+
+for (const [name, source, line] of [
+  ["an attribute branch", 'if ((await menu.getAttribute("open")) === null) await summary.click();', 1],
+  ["a text choice", 'const next = (await status.textContent()) === "Saved" ? done : pending;', 1],
+  ["an attribute default", 'const id = (await tab.getAttribute("id")) ?? "";', 1],
+  ["a caught text default", 'const state = (await saveState.textContent().catch(() => null)) ?? "unavailable";', 1],
+  ["a field value branch", "if ((await filter.inputValue()) !== id) await filter.fill(id);", 1],
+  ["a sampled attribute", 'const expanded = await trigger.getAttribute("aria-expanded");\nif (expanded === "true") await trigger.click();', 2],
+  ["a focus loop exit", 'for (let step = 0; step < 9; step++) {\n  if (await button.evaluate((element) => element === document.activeElement)) break;\n  await page.keyboard.press("Tab");\n}', 2],
+  ["a retried text action", "await expect(async () => {\n  if ((await count.innerText()) === \"0\") await add.click();\n}).toPass();", 2],
+]) {
+  test(`frontend support boundaries reject ${name}`, (t) => {
+    const fixture = frontendFixture(t);
+    fixture.write("apps/web/e2e/workbook.spec.ts", source);
+    const result = checkFrontendImportBoundaries({ root: fixture.root, config: { ...owner, scan_roots: ["apps/web", "packages"] } });
+    const matches = result.diagnostics.filter((entry) => entry.ruleID === "web-e2e-snapshot-conditional-boundary");
+    assert.equal(matches.length, 1, JSON.stringify(result.diagnostics));
+    assert.equal(matches[0].file, "apps/web/e2e/workbook.spec.ts");
+    assert.equal(matches[0].line, line);
+  });
+}
+
+test("frontend support boundaries allow settled reads of attributes, text and focus", (t) => {
+  const fixture = frontendFixture(t);
+  fixture.write("apps/web/e2e/workbook.spec.ts", [
+    'await expect(trigger).toHaveAttribute("aria-expanded", "true");',
+    'expect(await field.inputValue()).toBe("value");',
+    'if ((await tab.getAttribute("id")) === null) throw new Error("the tab has no id");',
+    'throw new Error(`state ${(await status.textContent()) ?? "unavailable"}`);',
+    'await expect.poll(async () => (await status.textContent()) ?? "").toBe("Saved");',
+    'const kind = await page.evaluate(() => document.body.getAttribute("data-kind") ?? "none");',
+    'if ((await field.evaluate((element) => element.tagName)) === "SELECT") await field.selectOption("a");',
+    'const mode = await bar.getAttribute("data-mode");',
+    'expect(mode).toBe("base");',
+    "await page.evaluate(() => {",
+    "  const mode = document.body.dataset.mode;",
+    '  if (mode === "base") document.body.focus();',
+    "});",
+  ].join("\n"));
+  const result = checkFrontendImportBoundaries({ root: fixture.root, config: { ...owner, scan_roots: ["apps/web", "packages"] } });
+  assert.deepEqual(result.diagnostics.filter((entry) => entry.ruleID === "web-e2e-snapshot-conditional-boundary"), []);
+});
+
 for (const [name, source] of [
   ["named import", 'import { requestPublicJsonObserved as raw } from "./support/transport/rawPublicJson";'],
   ["namespace import", 'import * as raw from "./support/transport/rawPublicJson";'],

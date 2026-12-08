@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { AuthorizationRecoveryResult } from "../shared/authorizationRecovery";
+import type { AuthorizationRecoveryResult } from "../shared/workbookShellContracts";
 import {
   membershipAuthority as authority,
   membershipDeferred as deferred,

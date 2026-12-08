@@ -131,14 +131,11 @@ INSERT INTO restore_verification_runs (
     verification_basis_sha256,
     failure_reason,
     failure_message,
-    authoritative_rows_sha256,
     authoritative_row_count,
-    change_sets_sha256,
-    change_set_row_count,
     blob_hashes_sha256,
     blob_count
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 RETURNING
     restore_verification_run_id,
     backup_set_id,
@@ -148,10 +145,7 @@ RETURNING
     verification_basis_sha256,
     failure_reason,
     failure_message,
-    authoritative_rows_sha256,
     authoritative_row_count,
-    change_sets_sha256,
-    change_set_row_count,
     blob_hashes_sha256,
     blob_count
 `
@@ -165,10 +159,7 @@ type CreateRestoreVerificationRunParams struct {
 	VerificationBasisSha256  string             `json:"verification_basis_sha256"`
 	FailureReason            pgtype.Text        `json:"failure_reason"`
 	FailureMessage           pgtype.Text        `json:"failure_message"`
-	AuthoritativeRowsSha256  pgtype.Text        `json:"authoritative_rows_sha256"`
 	AuthoritativeRowCount    pgtype.Int4        `json:"authoritative_row_count"`
-	ChangeSetsSha256         pgtype.Text        `json:"change_sets_sha256"`
-	ChangeSetRowCount        pgtype.Int4        `json:"change_set_row_count"`
 	BlobHashesSha256         pgtype.Text        `json:"blob_hashes_sha256"`
 	BlobCount                pgtype.Int4        `json:"blob_count"`
 }
@@ -183,10 +174,7 @@ func (q *Queries) CreateRestoreVerificationRun(ctx context.Context, arg CreateRe
 		arg.VerificationBasisSha256,
 		arg.FailureReason,
 		arg.FailureMessage,
-		arg.AuthoritativeRowsSha256,
 		arg.AuthoritativeRowCount,
-		arg.ChangeSetsSha256,
-		arg.ChangeSetRowCount,
 		arg.BlobHashesSha256,
 		arg.BlobCount,
 	)
@@ -200,10 +188,7 @@ func (q *Queries) CreateRestoreVerificationRun(ctx context.Context, arg CreateRe
 		&i.VerificationBasisSha256,
 		&i.FailureReason,
 		&i.FailureMessage,
-		&i.AuthoritativeRowsSha256,
 		&i.AuthoritativeRowCount,
-		&i.ChangeSetsSha256,
-		&i.ChangeSetRowCount,
 		&i.BlobHashesSha256,
 		&i.BlobCount,
 	)

@@ -45,7 +45,13 @@ export type IncidentCollaborationEvent =
     }
   | { readonly kind: "authorization_lost" }
   | IncidentAuthorizationRevocation
-  | { readonly kind: "incident_closed" };
+  | { readonly kind: "incident_closed" }
+  /**
+   * A connection attempt closed before its socket opened. A browser reports
+   * an upgrade the server refused, as it refuses one without incident access
+   * (Core 01 REQ-01-708), like a network failure; reconnecting continues.
+   */
+  | { readonly kind: "closed_before_open" };
 
 export type IncidentCollaborationMessage = IncidentStreamMessage;
 
@@ -393,7 +399,9 @@ export function IncidentCollaborationSession({
       const socket = new WebSocket(url);
       socketRef.current = socket;
       updateStatus("connecting");
+      let opened = false;
       socket.onopen = () => {
+        opened = true;
         if (
           disposed ||
           socketRef.current !== socket ||
@@ -445,6 +453,7 @@ export function IncidentCollaborationSession({
         if (!reconnectSuppressedRef.current) {
           updateStatus("disconnected");
           scheduleReconnect();
+          if (!opened) emit({ kind: "closed_before_open" });
         }
       };
       socket.onerror = () => {

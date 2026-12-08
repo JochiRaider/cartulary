@@ -995,10 +995,10 @@ var incidentBundleExportAllowlist = map[string]struct{}{
 	"PreparedPortability.Abandon":                 {},
 	"PreparedPortability.Committed":               {},
 	"ProfileID":                                   {},
+	"RecoveryObjectInventory":                     {},
 	"RecoveryStateContribution":                   {},
 	"StatePresence":                               {},
 	"StatePresenceQuery":                          {},
-	"VNextRecoveryObjectInventory":                {},
 }
 
 func incidentBundleExportedDeclarations(t testing.TB) map[string]struct{} {

@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/JochiRaider/cartulary/internal/app/incidentportabilityassembly"
 	"github.com/JochiRaider/cartulary/internal/app/recoveryassembly"
 	"github.com/JochiRaider/cartulary/internal/app/referenceassembly"
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
@@ -22,7 +23,7 @@ import (
 // Capturing and selecting a backup does not require a restore destination.
 // Restore fixtures compose this source with their independently owned target.
 type capturedBackupContractFixture struct {
-	Capture       *recovery.VNextCaptureService
+	Capture       *recovery.CaptureService
 	Store         *recovery.Store
 	BackupStorage recovery.BackupStorage
 	BackupSet     recovery.BackupSet
@@ -72,16 +73,16 @@ func newCapturedBackupContractFixture(t *testing.T, ctx context.Context, postgre
 		t.Fatal(err)
 	}
 	state := currentStateCatalog(t)
-	inventory, err := recoveryassembly.CurrentVNextObjectInventoryCatalog(recoveryassembly.NewVNextObjectSource(sourceObjectStore), sourcePacks, nil)
+	inventory, err := recoveryassembly.CurrentObjectInventoryCatalog(recoveryassembly.NewObjectSource(sourceObjectStore), sourcePacks, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	capture, err := recovery.NewVNextCaptureService(recoveryassembly.NewVNextSnapshotRepository(sourcePool), streaming, state, inventory, testExtensionBackupCatalog(t), recoverytest.ProofScratch(t))
+	capture, err := recovery.NewCaptureService(recoveryassembly.NewSnapshotRepository(sourcePool), streaming, state, inventory, testExtensionBackupCatalog(t), recoverytest.ProofScratch(t))
 	if err != nil {
 		t.Fatal(err)
 	}
 	asOf := time.Date(2026, 7, 1, 14, 0, 0, 0, time.UTC)
-	captured, err := capture.Capture(ctx, recovery.VNextCaptureParams{
+	captured, err := capture.Capture(ctx, recovery.CaptureParams{
 		BackupSetID:        backupSetID,
 		ConsistencyPointAt: asOf.Add(-time.Hour),
 		CreatedAt:          asOf,
@@ -90,7 +91,7 @@ func newCapturedBackupContractFixture(t *testing.T, ctx context.Context, postgre
 	if err != nil {
 		t.Fatal(err)
 	}
-	backupSet, err := sourceStore.PublishVNextCapturedBackup(ctx, captured)
+	backupSet, err := sourceStore.PublishCapturedBackup(ctx, captured)
 	if err != nil {
 		t.Fatalf("capture backup set fixture: %v", err)
 	}
@@ -99,6 +100,18 @@ func newCapturedBackupContractFixture(t *testing.T, ctx context.Context, postgre
 		Capture: capture, Store: sourceStore, BackupStorage: backupStorage,
 		BackupSet: backupSet, AsOf: asOf, state: state, source: sourceDB, sourcePool: sourcePool, backupRoot: backupRoot,
 	}
+}
+
+// testExportOutputs opens an empty export-output root for a restore target, as
+// the deployment assembly does from its configured export root.
+func testExportOutputs(t testing.TB) *incidentportabilityassembly.RecoveryStorage {
+	t.Helper()
+	exports, err := incidentportabilityassembly.NewRecoveryStorage(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(exports.Close)
+	return exports
 }
 
 func currentStateCatalog(t testing.TB) *recoverystate.Catalog {

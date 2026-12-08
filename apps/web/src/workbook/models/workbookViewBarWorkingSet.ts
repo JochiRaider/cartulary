@@ -328,7 +328,7 @@ function describeRelatedRecordFilter(
 }
 
 /** The scope a related-record filter states beside its name. */
-export const relatedRecordScopeNote =
+const relatedRecordScopeNote =
   "Shows related records, not a complete inventory of one relationship.";
 
 /** Names where a pivot arrived and the filter it applied, for one announcement. */

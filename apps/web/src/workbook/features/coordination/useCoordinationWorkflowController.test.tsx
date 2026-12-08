@@ -70,7 +70,7 @@ it("counts Task admission once and settles save status before detached refresh r
     const send = vi.fn<RecordPatchTransport["send"]>(() => response.promise);
     const refresh = vi.fn(() => read.promise);
     const row = committedTaskRow();
-    runtime.explicitPatches.configure({ send }, undefined, async () => row);
+    runtime.explicitPatches.configure({ send }, async () => row);
     runtime.setAuthority(taskAuthority);
     runtime.registerSurface(taskViewId, refresh);
     const hook = renderHook(() => {

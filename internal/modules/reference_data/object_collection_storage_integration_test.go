@@ -85,7 +85,7 @@ func testPublicationCollectionAndBackupGuards(t *testing.T, db dbport.DB, storag
 	}
 	_ = reader.Close()
 	snapshotDB := &backupSnapshotOrder{DB: db}
-	if err := recoveryassembly.NewVNextSnapshotRepository(snapshotDB).WithinRepeatableReadReadOnly(ctx, func(snapshot recovery.VNextSnapshot, control recovery.TargetControl) error {
+	if err := recoveryassembly.NewSnapshotRepository(snapshotDB).WithinRepeatableReadReadOnly(ctx, func(snapshot recovery.Snapshot, control recovery.TargetControl) error {
 		if len(snapshotDB.levels) != 2 || snapshotDB.levels[0] != pgx.ReadCommitted || snapshotDB.levels[1] != pgx.RepeatableRead {
 			t.Fatal("backup snapshot preceded retention guard", snapshotDB.levels)
 		}

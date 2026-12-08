@@ -427,6 +427,50 @@ identifier or subsystem version changes. This paragraph supersedes the
 statements of the two paragraphs above that the companion is not adopted.
 Implementation is downstream work and separate from this adoption.
 
+The maintainer's 2026-12-07 answer "Adopt all three" adopts units IA-1, IA-2
+and IA-3 of the workbook authority uncertainty plan,
+`docs/handoffs/workbook-authority-uncertainty-remediation-plan.md`, as
+drafted. Unit IA-1 adds a paragraph to Core 03 REQ-03-100 that defines the
+incident-authority uncertainty lifecycle: what makes incident authorization
+uncertain, suspension of all the incident's protected work together, one
+authoritative observation and its outcomes, a bounded retry after a failed
+observation, obsolete observations, freshness checks, and independence from
+mounted presentation. Unit IA-2 adds Core 04 AC-662 with a Base claim and adds
+it to REQ-03-100's `Verified by` line; the Base manifest selects it through
+`claim:base`. Unit IA-3 adds the `incident_authorization_uncertain` family,
+its restatement and its restoration rule to Design §10.8 and two rows to
+§14.2, as Design version `0.7.5`. Appendix F navigation is regenerated from
+the trailers. No requirement identifier, other acceptance criterion or
+subsystem version changes. The typed error-presentation projection and the
+client behavior are downstream implementation, separate from this adoption.
+
+The maintainer's 2026-12-07 answer "Adopt IA-4" adopts unit IA-4 of the same
+plan, drafted in Design §16.7, as drafted. It adds an incident-access row first
+in the Design §10.1 secondary-message table, renumbers the other rows, and adds
+a contract paragraph after the table: the candidate is workbook-global and
+applies from the start of an uncertainty episode until an observation settles
+it, whether or not work is pending; the authentication row applies only while
+replay waits for account-session recovery; and the footer status stays silent,
+since §14.2 owns the announcements. Design §16.7 keeps a closing note. The
+result is Design version `0.7.6`. No requirement identifier, acceptance
+criterion or subsystem version changes. The typed status-secondary projection
+and the client behavior are downstream implementation, separate from this
+adoption.
+
+The maintainer's 2026-12-07 answer "Adopt IA-5" adopts unit IA-5 of the same
+plan as drafted. It adds Core 03 REQ-03-299b after REQ-03-299a: after a
+collaboration connection attempt that closes before its socket opens, which
+may be an upgrade refused under Core 01 REQ-01-708, the client observes
+incident authorization with a REQ-03-100 freshness check that suspends
+nothing and joins an observation in progress. Access loss follows REQ-03-299,
+session loss follows REQ-03-100's account-session recovery, and an authorized
+observation or a failed read changes neither presentation nor the REQ-03-299a
+backoff. It adds Core 04 AC-663 after AC-607 with a Base claim, cited in
+REQ-03-299b's `Verified by` line; the Base manifest selects it through
+`claim:base`. Appendix F navigation is regenerated from the trailers. No other
+requirement identifier, acceptance criterion or subsystem version changes.
+The client behavior is downstream implementation, separate from this adoption.
+
 ### Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -462,7 +506,7 @@ read, stat, hash, or otherwise consume this ledger or any other Markdown.
 | Entra reference pack v2 | 2026-11-07 | Entra content and profile v2 cutover | The Entra v2 content profile, and the clarification that offline source producers may parse pinned upstream Markdown datasets. | Generic reference packs and independence |
 | VERIS reference pack v2 | 2026-11-07 | Native VERIS amendment | RP-REQ-270 through RP-REQ-274. | Generic reference packs and independence |
 | Reference Pack temporary-resource completion | 2026-11-07 | Cleanup clarification | RP-REQ-094, RP-REQ-098, RP-REQ-238 and RP-REQ-239. | None |
-| Generic reference packs and independence | 2026-11-08 | Reference Pack 0.5.0 | Reference Pack 0.5.0 (major 4), pack contract v3 and generic dataset v1, with the coordinated Core, Extensions, Reporting, Composition, Recovery and Testing Harness amendments. | Reference Data amendment units |
+| Generic reference packs and independence | 2026-11-08 | Reference Pack 0.5.0 | Reference Pack 0.5.0 (major 4), pack contract v3 and generic dataset v1, with the coordinated Core, Extensions, Reporting, Composition, Recovery and Testing Harness amendments. | Reference Data amendment units; Editorial patch of 2026-12-07 (Recovery catalog identity), for REQ-01-647 |
 | Complete incident portability | 2026-11-05 | Network Flow major 10 and incident portability | The record is the final section of this document. | Inspector connection closure, Unit K, for the Network Flow document version within major 10; Closure follow-on Network Flow major 11, for the Network Flow major and document version |
 | Links remediation | 2026-11-09 | Core 02 REQ-02-066 clarification | The record is the last paragraph of §1 above this ledger. | None |
 | Linux reference profile | 2026-11-25 | Package qualification target | Core 04 §1.3 and Testing Harness §§13.7–14, as summarised in §1 above. | None |
@@ -496,6 +540,11 @@ read, stat, hash, or otherwise consume this ledger or any other Markdown.
 | Reference Data amendment units U-5 and U-6 | 2026-12-06 | Units U-5 and U-6 adopted as drafted; the optional companion O-2 not adopted | Reference Pack 0.7.0: RP-REQ-182, new RP-REQ-285, RP-AC-057 and RP-AC-058; the §4.2 profile table. Contract major 4 and pack contract v3 are unchanged, and so are Core 04 REQ-04-028 and AC-427. The record is the "Adopt U-5 and U-6" paragraph of §1 above this ledger. | Reference Data amendment companion O-2 |
 | Reference Data amendment unit U-7 | 2026-12-06 | Unit U-7 adopted as drafted; the optional companion O-2 still not adopted | Core 04 REQ-04-153: the runtime access class `table_read_insert_update`. No table is assigned to it, and no Recovery class, requirement identifier or acceptance criterion changes. The record is the "Adopt U-7" paragraph of §1 above this ledger. | None |
 | Reference Data amendment companion O-2 | 2026-12-06 | Companion O-2 of unit U-6 adopted as drafted | Core 04 REQ-04-028: the matrix row "Invoke `operator reference-pack import` when `reference_pack` is claimed". Core 04 AC-427: the audit clause names the Reference Pack operator import beside the recovery CLI. No authorization, requirement identifier, acceptance-criterion identifier or subsystem version changes. The record is the "I approve O-2" paragraph of §1 above this ledger. | None |
+| Editorial patch | 2026-12-07 | Recovery catalog identity restated | Core 01 REQ-01-647 names `cartulary.recovery_state_catalog.v3` in place of its retired v2 predecessor. The Recovery amendment adopted with "Generic reference packs and independence" had already made v3 the current catalog and retired v2, and Core 04 "Generic Reference Pack coordinated amendment — 2026-11-08" rejects a predecessor catalog digest during transfer preflight. No behavior, requirement identifier, acceptance criterion, trailer or document version changes. The maintainer approved the correction with "Yes, adopt SA-1", recorded as unit SA-1 of `docs/handoffs/recovery-module-refactor-tracker.md`. | None |
+| Editorial patch | 2026-12-07 | Restore format qualifier removed | The second paragraph of Core 01 REQ-01-575 begins "Recovery restores only `authoritative_required` units" in place of "For vNext backups, Recovery restores only `authoritative_required` units". "vNext" named the format that was next during the transition to frozen catalogs. The same paragraph allows one current format and forbids a legacy decoder, format converter or dual writer, so the qualifier restricted nothing. No behavior, requirement identifier, acceptance criterion, trailer or document version changes. The maintainer approved the correction with "Adopt SA-2", recorded as unit SA-2 of `docs/handoffs/recovery-module-refactor-tracker.md`. | None |
+| Workbook incident-authority uncertainty | 2026-12-07 | Units IA-1 to IA-3 adopted as drafted | Core 03 REQ-03-100: the incident-authority uncertainty paragraph and AC-662 in its trailer. Core 04 AC-662 with a Base claim. Design 0.7.5: the §10.8 `incident_authorization_uncertain` row, its restatement and restoration rule, and two §14.2 rows. Appendix F navigation. No requirement identifier, other acceptance criterion or subsystem version changes. The record is the "Adopt all three" paragraph of §1 above this ledger. | Workbook incident-authority footer status |
+| Workbook incident-authority footer status | 2026-12-07 | Unit IA-4 adopted as drafted | Design 0.7.6: the first §10.1 secondary-message row, the renumbered rows, the contract paragraph after the table and the §16.7 closing note. No requirement identifier, acceptance criterion or subsystem version changes. The record is the "Adopt IA-4" paragraph of §1 above this ledger. | None |
+| Workbook refused-connection observation | 2026-12-07 | Unit IA-5 adopted as drafted | Core 03 REQ-03-299b after REQ-03-299a, with AC-663 in its trailer. Core 04 AC-663 with a Base claim. Appendix F navigation. No other requirement identifier, acceptance criterion or subsystem version changes. The record is the "Adopt IA-5" paragraph of §1 above this ledger. | None |
 
 ## 2. Precedence
 

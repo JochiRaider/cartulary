@@ -1,5 +1,9 @@
 import { observeAsyncOperation } from "../../../services/asyncObservation";
 import type { SecureTransactionIdPort } from "../../mutations/secureTransactionId";
+import {
+  authorityDenialReport,
+  type WorkbookAuthorityReporter,
+} from "../../mutations/workbookMutationAuthority";
 import type { WorkbookOperationFailure } from "../../mutations/workbookOperationOutcome";
 import { workbookFailureLifecycle } from "../../ports/WorkbookPortResult";
 import type { WorkbookTimelineActionRuntimePort } from "../../ports/WorkbookTimelineActionRuntimePort";
@@ -51,7 +55,6 @@ export class WorkbookTimelineCaptureActionOwner
   private readonly transports = new Map<number, number>();
   private port: TimelineRecordActionPort | null = null;
   private candidates: TimelineCandidatePort | null = null;
-  private authorityUncertain: (() => void) | undefined;
   private reconcile:
     | ((
         receipt: TimelineCaptureReceipt,
@@ -67,6 +70,8 @@ export class WorkbookTimelineCaptureActionOwner
   constructor(
     readonly incidentId: string,
     private readonly ids: SecureTransactionIdPort,
+    /** Reports a denial under the revision its dispatch or read began in. */
+    private readonly authorityReporter: WorkbookAuthorityReporter,
     private readonly accounting: {
       remember: (id: string) => void;
       settle: (id: string) => void;
@@ -81,14 +86,9 @@ export class WorkbookTimelineCaptureActionOwner
       this.listeners.delete(listener);
     };
   };
-  configure(
-    port: TimelineRecordActionPort,
-    candidates: TimelineCandidatePort,
-    authorityUncertain?: () => void,
-  ) {
+  configure(port: TimelineRecordActionPort, candidates: TimelineCandidatePort) {
     this.port = port;
     this.candidates = candidates;
-    this.authorityUncertain = authorityUncertain;
   }
   registerReconciliation(reconcile: NonNullable<typeof this.reconcile>) {
     this.reconcile = reconcile;
@@ -118,10 +118,6 @@ export class WorkbookTimelineCaptureActionOwner
   }
   closeIncident() {
     if (this.authority) this.setAuthority({ ...this.authority, closed: true });
-  }
-  suspendForAuthorityRecovery() {
-    this.suspend();
-    this.authorityUncertain?.();
   }
   retire() {
     this.generation++;
@@ -200,6 +196,7 @@ export class WorkbookTimelineCaptureActionOwner
     const generation = this.generation;
     if (!this.authority || !this.candidates)
       return { kind: "aborted" as const };
+    const denied = authorityDenialReport(this.authorityReporter);
     const result = await this.candidates.page(cursor, signal);
     if (signal.aborted || generation !== this.generation)
       return { kind: "aborted" as const };
@@ -207,7 +204,7 @@ export class WorkbookTimelineCaptureActionOwner
       result.kind === "rejected" &&
       workbookFailureLifecycle(result.failure).kind === "authority_unavailable"
     )
-      this.suspendForAuthorityRecovery();
+      denied();
     if (result.kind === "accepted")
       for (const row of result.value.rows)
         this.acceptVersion(row.recordId, row.rowVersion);
@@ -416,6 +413,7 @@ export class WorkbookTimelineCaptureActionOwner
       failure: null,
     });
     let uncertain = replay;
+    const denied = authorityDenialReport(this.authorityReporter);
     const observation = this.observe(async (signal) => {
       const outcome = await port.send(attempt, signal);
       if (!owns() || this.entries.get(key)?.receipt) return;
@@ -439,15 +437,16 @@ export class WorkbookTimelineCaptureActionOwner
           phase: uncertain ? "uncertain" : "rejected",
           failure: outcome.failure,
         });
-        if (authorityGeneration === this.generation) {
-          if (outcome.failure.publicCode === "incident_closed")
-            this.closeIncident();
-          if (
-            workbookFailureLifecycle(outcome.failure).kind ===
-            "authority_unavailable"
-          )
-            this.suspendForAuthorityRecovery();
-        }
+        if (
+          authorityGeneration === this.generation &&
+          outcome.failure.publicCode === "incident_closed"
+        )
+          this.closeIncident();
+        if (
+          workbookFailureLifecycle(outcome.failure).kind ===
+          "authority_unavailable"
+        )
+          denied();
       } else this.update(key, { phase: "uncertain" });
     });
     const settlement = observation.settled.then(async () => {

@@ -8,6 +8,7 @@ import {
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { deferred } from "../../../testing/fetchMockTestSupport";
+import { ownerAuthorityPortFake } from "../../../testing/workbookAuthorizationTestSupport";
 import { fullWorkbookViewRow } from "../../../testing/workbookFixtureData";
 import { createAnchoredEvidenceTransport } from "../../adapters/createAnchoredEvidenceTransport";
 import type { RecordChangedMessage } from "../../collaboration/workbookCollaborationMessages";
@@ -52,9 +53,17 @@ function fixture(viewSchemaId: string = timelineViewSchemaId) {
     accepted: vi.fn(),
     refresh: vi.fn(async () => {}),
   };
+  const authorityRead = vi.fn(
+    async (): Promise<WorkbookMutationAuthority | null> => authority,
+  );
+  const authorityPort = ownerAuthorityPortFake({
+    read: authorityRead,
+    apply: (observed) => owner.setAuthority(observed),
+  });
   const owner = new WorkbookAnchoredEvidenceOwner(
     authority.incidentId,
     ids,
+    authorityPort,
     effects,
   );
   owner.setAuthority(authority);
@@ -136,10 +145,7 @@ function fixture(viewSchemaId: string = timelineViewSchemaId) {
       receipt,
     })),
   };
-  const authorityReader = vi.fn(
-    async (): Promise<WorkbookMutationAuthority> => authority,
-  );
-  owner.configure(reader, authorityReader, transport);
+  owner.configure(reader, transport);
   owner.begin(
     subject,
     feature,
@@ -159,7 +165,8 @@ function fixture(viewSchemaId: string = timelineViewSchemaId) {
     reader,
     current,
     transport,
-    authorityReader,
+    authorityRead,
+    authorityPort,
     receipt,
     subject,
     feature,
@@ -264,6 +271,8 @@ describe("Anchored Evidence recovery", () => {
       },
     });
     await f.owner.submit(attachment);
+    // Admission made exactly one freshness check before its dispatch.
+    expect(f.authorityRead).toHaveBeenCalledOnce();
     expect(f.entry().phase).toBe("uncertain");
     expect(f.owner.busy).toBe(true);
     expect(
@@ -289,9 +298,14 @@ describe("Anchored Evidence recovery", () => {
       return { kind: "accepted", receipt: f.receipt };
     });
     let settle: (() => void) | null = null;
+    const authorityPort = ownerAuthorityPortFake({
+      read: f.authorityRead,
+      apply: (observed) => owner.setAuthority(observed),
+    });
     const owner = new WorkbookAnchoredEvidenceOwner(
       authority.incidentId,
       f.ids,
+      authorityPort,
       f.effects,
       <T,>(operation: (signal: AbortSignal) => Promise<T>) => {
         const sent = operation(new AbortController().signal);
@@ -308,7 +322,7 @@ describe("Anchored Evidence recovery", () => {
       },
     );
     owner.setAuthority(authority);
-    owner.configure(f.reader, f.authorityReader, f.transport);
+    owner.configure(f.reader, f.transport);
     owner.begin(
       f.subject,
       f.feature,

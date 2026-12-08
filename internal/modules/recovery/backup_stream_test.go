@@ -31,11 +31,11 @@ func TestCurrentCaptureRestoreUsesExactCatalogAndCodecs_Unit(t *testing.T) {
 	}
 	body := bytes.Repeat([]byte("owner-object\n"), 1024)
 	digest := sha256.Sum256(body)
-	providers := make([]recovery.VNextObjectInventoryProvider, 0)
+	providers := make([]recovery.ObjectInventoryProvider, 0)
 	for _, family := range stateCatalog.Document().ObjectFamilies {
 		family := family
-		inventory := func(context.Context, recovery.VNextSnapshot) ([]recovery.VNextObjectMember, error) {
-			return []recovery.VNextObjectMember{{
+		inventory := func(context.Context, recovery.Snapshot) ([]recovery.ObjectMember, error) {
+			return []recovery.ObjectMember{{
 				LogicalObjectID: "fixture-object",
 				StorageKey:      "owners/" + family.ObjectFamilyID + "/fixture-object",
 				ContentType:     "application/octet-stream",
@@ -46,32 +46,32 @@ func TestCurrentCaptureRestoreUsesExactCatalogAndCodecs_Unit(t *testing.T) {
 				},
 			}}, nil
 		}
-		providers = append(providers, recovery.NewVNextObjectInventoryProvider(
+		providers = append(providers, recovery.NewObjectInventoryProvider(
 			family.OwnerID,
 			family.ObjectFamilyID,
 			*family.InventoryAlgorithmID,
 			inventory,
 		))
 	}
-	if _, err := recovery.NewVNextObjectInventoryCatalog(
+	if _, err := recovery.NewObjectInventoryCatalog(
 		stateCatalog,
 		providers[:len(providers)-1]...,
-	); !errors.Is(err, recovery.ErrVNextBackup) {
-		t.Fatalf("incomplete object inventory error = %v, want %v", err, recovery.ErrVNextBackup)
+	); !errors.Is(err, recovery.ErrInvalidBackup) {
+		t.Fatalf("incomplete object inventory error = %v, want %v", err, recovery.ErrInvalidBackup)
 	}
-	retired := append([]recovery.VNextObjectInventoryProvider(nil), providers...)
+	retired := append([]recovery.ObjectInventoryProvider(nil), providers...)
 	for index, provider := range retired {
 		if provider.ObjectFamilyID() == "evidence.blobs" {
-			retired[index] = recovery.NewVNextObjectInventoryProvider("module.evidence", "evidence.blobs", "evidence.snapshot_blob_inventory.v1", func(context.Context, recovery.VNextSnapshot) ([]recovery.VNextObjectMember, error) {
+			retired[index] = recovery.NewObjectInventoryProvider("module.evidence", "evidence.blobs", "evidence.snapshot_blob_inventory.v1", func(context.Context, recovery.Snapshot) ([]recovery.ObjectMember, error) {
 				t.Fatal("retired Evidence inventory executed before catalog rejection")
 				return nil, nil
 			})
 		}
 	}
-	if _, err := recovery.NewVNextObjectInventoryCatalog(stateCatalog, retired...); !errors.Is(err, recovery.ErrVNextBackup) {
+	if _, err := recovery.NewObjectInventoryCatalog(stateCatalog, retired...); !errors.Is(err, recovery.ErrInvalidBackup) {
 		t.Fatalf("retired Evidence inventory admitted: %v", err)
 	}
-	inventories, err := recovery.NewVNextObjectInventoryCatalog(stateCatalog, providers...)
+	inventories, err := recovery.NewObjectInventoryCatalog(stateCatalog, providers...)
 	if err != nil {
 		t.Fatalf("build object inventories: %v", err)
 	}
@@ -81,7 +81,7 @@ func TestCurrentCaptureRestoreUsesExactCatalogAndCodecs_Unit(t *testing.T) {
 		t.Fatalf("create storage: %v", err)
 	}
 	t.Cleanup(func() { _ = rawStorage.Close() })
-	key, err := recovery.ParseRecoveryEncryptionKey(vNextRecoveryMasterKey)
+	key, err := recovery.ParseRecoveryEncryptionKey(recoveryMasterKey)
 	if err != nil {
 		t.Fatalf("parse key: %v", err)
 	}
@@ -97,7 +97,7 @@ func TestCurrentCaptureRestoreUsesExactCatalogAndCodecs_Unit(t *testing.T) {
 	currentGraphRows := []json.RawMessage{
 		json.RawMessage(`{"graph_view_id":"nfgv_00000000000000000000000000000001","semantic_query_json":` + string(currentSemantic) + `}`),
 	}
-	snapshots := &vNextSnapshotRepositoryFake{
+	snapshots := &snapshotRepositoryFake{
 		rows: map[string][]json.RawMessage{
 			stateCatalog.RequiredTableNames()[0]: {
 				json.RawMessage(`{"z":"last","a":"first"}`),
@@ -105,22 +105,22 @@ func TestCurrentCaptureRestoreUsesExactCatalogAndCodecs_Unit(t *testing.T) {
 			"network_flow_graph_views": currentGraphRows,
 		},
 	}
-	capture, err := recovery.NewVNextCaptureService(
+	capture, err := recovery.NewCaptureService(
 		snapshots,
 		streamingStorage,
 		stateCatalog,
 		inventories, emptyExtensionBackupCatalog(t), recoverytest.ProofScratch(t))
 	if err != nil {
-		t.Fatalf("create vNext capture: %v", err)
+		t.Fatalf("create capture: %v", err)
 	}
 	at := time.Date(2026, 7, 29, 20, 0, 0, 0, time.UTC)
 	backupID := uuid.MustParse("10000000-0000-4000-8000-000000000008")
-	captured, err := capture.Capture(ctx, recovery.VNextCaptureParams{
+	captured, err := capture.Capture(ctx, recovery.CaptureParams{
 		BackupSetID: backupID, ConsistencyPointAt: at,
 		CreatedAt: at.Add(time.Second), RetainedUntil: at.Add(30 * 24 * time.Hour),
 	})
 	if err != nil {
-		t.Fatalf("capture vNext backup: %v", err)
+		t.Fatalf("capture backup: %v", err)
 	}
 	if snapshots.transactions != 1 {
 		t.Fatalf("snapshot transactions = %d, want 1", snapshots.transactions)
@@ -148,8 +148,8 @@ func TestCurrentCaptureRestoreUsesExactCatalogAndCodecs_Unit(t *testing.T) {
 		graphArtifactCounts["graph_projection_restore_source_registry"] != 1 {
 		t.Fatalf("Graph Projection restore artifacts must occur exactly once: %#v", graphArtifactCounts)
 	}
-	if captured.IntegrityManifest.CodecRegistrySHA256 != recovery.VNextCodecRegistrySHA256() {
-		t.Fatalf("fresh backup codec inventory = %q; want current-only %q", captured.IntegrityManifest.CodecRegistrySHA256, recovery.VNextCodecRegistrySHA256())
+	if captured.IntegrityManifest.CodecRegistrySHA256 != recovery.CodecRegistrySHA256() {
+		t.Fatalf("fresh backup codec inventory = %q; want current-only %q", captured.IntegrityManifest.CodecRegistrySHA256, recovery.CodecRegistrySHA256())
 	}
 	if captured.IntegrityManifest.RecoveryStateCatalogSHA256 != stateCatalog.DigestSHA256() {
 		t.Fatalf("fresh backup catalog = %q; want current catalog %q", captured.IntegrityManifest.RecoveryStateCatalogSHA256, stateCatalog.DigestSHA256())
@@ -157,18 +157,18 @@ func TestCurrentCaptureRestoreUsesExactCatalogAndCodecs_Unit(t *testing.T) {
 
 	exerciseTransferClosure(t, byteStorage, key, stateCatalog, captured)
 
-	algorithmIDs := recovery.RequiredVNextRestoreAlgorithmIDs(stateCatalog)
-	algorithms, err := recovery.NewVNextRestoreAlgorithmCatalog(stateCatalog, algorithmIDs...)
+	algorithmIDs := recovery.RequiredRestoreAlgorithmIDs(stateCatalog)
+	algorithms, err := recovery.NewRestoreAlgorithmCatalog(stateCatalog, algorithmIDs...)
 	if err != nil {
 		t.Fatalf("build restore algorithms: %v", err)
 	}
-	restore, err := recovery.NewVNextRestoreService(streamingStorage, stateCatalog, algorithms, emptyExtensionBackupCatalog(t))
+	restore, err := recovery.NewRestoreService(streamingStorage, stateCatalog, algorithms, emptyExtensionBackupCatalog(t))
 	if err != nil {
-		t.Fatalf("create vNext restore: %v", err)
+		t.Fatalf("create restore: %v", err)
 	}
-	target := &vNextRestoreTargetFake{}
+	target := &atomicRestoreTargetFake{}
 	if err := restore.Restore(ctx, target, captured.IntegrityProof); err != nil {
-		t.Fatalf("restore vNext backup: %v", err)
+		t.Fatalf("restore backup: %v", err)
 	}
 	if target.commits != 1 || target.rollbacks != 0 {
 		t.Fatalf("atomic restore commits/rollbacks = %d/%d, want 1/0", target.commits, target.rollbacks)
@@ -203,32 +203,32 @@ func TestCurrentCaptureRestoreUsesExactCatalogAndCodecs_Unit(t *testing.T) {
 		json.RawMessage(`{"a":null} {}`),
 	} {
 		snapshots.rows[firstTable] = []json.RawMessage{raw}
-		if _, err := capture.Capture(ctx, recovery.VNextCaptureParams{BackupSetID: uuid.New(), ConsistencyPointAt: at, CreatedAt: at, RetainedUntil: at.Add(31 * 24 * time.Hour)}); err == nil {
+		if _, err := capture.Capture(ctx, recovery.CaptureParams{BackupSetID: uuid.New(), ConsistencyPointAt: at, CreatedAt: at, RetainedUntil: at.Add(31 * 24 * time.Hour)}); err == nil {
 			t.Fatal("backup capture repaired lossy row JSON")
 		}
 	}
 }
 
-const vNextRecoveryMasterKey = "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
+const recoveryMasterKey = "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
 
-type vNextSnapshotRepositoryFake struct {
+type snapshotRepositoryFake struct {
 	rows         map[string][]json.RawMessage
 	transactions int
 }
 
-func (repository *vNextSnapshotRepositoryFake) WithinRepeatableReadReadOnly(
+func (repository *snapshotRepositoryFake) WithinRepeatableReadReadOnly(
 	_ context.Context,
-	run func(recovery.VNextSnapshot, recovery.TargetControl) error,
+	run func(recovery.Snapshot, recovery.TargetControl) error,
 ) error {
 	repository.transactions++
-	return run(vNextSnapshotFake{rows: repository.rows}, recovery.TargetControl{SchemaID: recovery.TargetStateSchemaID, State: recovery.TargetInitialized, Revision: 1})
+	return run(snapshotFake{rows: repository.rows}, recovery.TargetControl{SchemaID: recovery.TargetStateSchemaID, State: recovery.TargetInitialized, Revision: 1})
 }
 
-type vNextSnapshotFake struct {
+type snapshotFake struct {
 	rows map[string][]json.RawMessage
 }
 
-func (snapshot vNextSnapshotFake) StreamCanonicalTableRows(
+func (snapshot snapshotFake) StreamCanonicalTableRows(
 	_ context.Context,
 	tableName string,
 	visit func(json.RawMessage) error,
@@ -241,15 +241,15 @@ func (snapshot vNextSnapshotFake) StreamCanonicalTableRows(
 	return nil
 }
 
-func (vNextSnapshotFake) QueryRows(
+func (snapshotFake) QueryRows(
 	context.Context,
 	sqlshape.Fragment,
 	...any,
-) (recovery.VNextRows, error) {
+) (recovery.SnapshotRows, error) {
 	return nil, errors.New("unexpected owner query")
 }
 
-type vNextRestoreTargetFake struct {
+type atomicRestoreTargetFake struct {
 	tables             []string
 	rows               map[string][]json.RawMessage
 	objects            map[string][]byte
@@ -259,13 +259,13 @@ type vNextRestoreTargetFake struct {
 	stateCatalogSHA256 string
 }
 
-func (target *vNextRestoreTargetFake) WithAtomicRestore(
+func (target *atomicRestoreTargetFake) WithAtomicRestore(
 	ctx context.Context,
 	stateCatalog *recoverystate.Catalog,
-	run func(recovery.VNextRestoreMutation) error,
+	run func(recovery.RestoreMutation) error,
 ) error {
 	target.stateCatalogSHA256 = stateCatalog.DigestSHA256()
-	mutation := &vNextRestoreMutationFake{
+	mutation := &restoreMutationFake{
 		rows:    make(map[string][]json.RawMessage),
 		objects: make(map[string][]byte),
 	}
@@ -281,14 +281,14 @@ func (target *vNextRestoreTargetFake) WithAtomicRestore(
 	return ctx.Err()
 }
 
-type vNextRestoreMutationFake struct {
+type restoreMutationFake struct {
 	tables     []string
 	rows       map[string][]json.RawMessage
 	objects    map[string][]byte
 	algorithms []string
 }
 
-func (mutation *vNextRestoreMutationFake) PreparePostgresTables(
+func (mutation *restoreMutationFake) PreparePostgresTables(
 	_ context.Context,
 	tableNames []string,
 ) error {
@@ -296,7 +296,7 @@ func (mutation *vNextRestoreMutationFake) PreparePostgresTables(
 	return nil
 }
 
-func (mutation *vNextRestoreMutationFake) InsertPostgresRow(
+func (mutation *restoreMutationFake) InsertPostgresRow(
 	_ context.Context,
 	tableName string,
 	row json.RawMessage,
@@ -305,13 +305,13 @@ func (mutation *vNextRestoreMutationFake) InsertPostgresRow(
 	return nil
 }
 
-func (*vNextRestoreMutationFake) FinishPostgresTable(context.Context, string) error {
+func (*restoreMutationFake) FinishPostgresTable(context.Context, string) error {
 	return nil
 }
 
-func (mutation *vNextRestoreMutationFake) RestoreObject(
+func (mutation *restoreMutationFake) RestoreObject(
 	_ context.Context,
-	object recovery.VNextObjectManifestEntry,
+	object recovery.ObjectManifestEntry,
 	reader io.Reader,
 ) error {
 	body, err := io.ReadAll(reader)
@@ -322,7 +322,7 @@ func (mutation *vNextRestoreMutationFake) RestoreObject(
 	return nil
 }
 
-func (mutation *vNextRestoreMutationFake) RunCatalogAlgorithm(
+func (mutation *restoreMutationFake) RunCatalogAlgorithm(
 	_ context.Context,
 	algorithmID string,
 ) error {
@@ -350,6 +350,6 @@ func emptyExtensionBackupCatalog(t testing.TB) *recovery.ExtensionBackupCatalog 
 	}
 	return catalog
 }
-func (*vNextRestoreMutationFake) ValidatePostgresBinding(context.Context, recovery.ExtensionBackupBinding, recovery.PostgresBindingProof) error {
+func (*restoreMutationFake) ValidatePostgresBinding(context.Context, recovery.ExtensionBackupBinding, recovery.PostgresBindingProof) error {
 	return errors.New("unexpected binding validation in empty-catalog fixture")
 }

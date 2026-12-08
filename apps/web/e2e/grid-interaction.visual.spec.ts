@@ -35,6 +35,7 @@ import {
 } from "./support/visual/timelineVisualFixture";
 import { assertWorkbookGridVisualRegression } from "./support/visual/workbookCaptures";
 import { mountedGridCell } from "./support/workbook/keyboardGrid";
+import { revealViewBarControl } from "./support/workbook/responsiveControls";
 
 test("captures Timeline grouped rows and currently exposed grid chrome", async ({
   page,
@@ -145,16 +146,13 @@ test("Capture frozen column, resize handle, fill-down handle, edit cell, and gro
   await expect(page.getByTestId(workbookShellReadyTestId())).toBeVisible();
   const grid = page.getByTestId(gridShellTestId(view));
 
-  // Frozen data column through the real Columns control.
+  // Frozen data column through the real Columns control, closed after the
+  // navigation above.
   const columns = page.getByTestId(workbookColumnsMenuTestId(view));
-  if (!(await columns.isVisible())) {
-    const trigger = page.getByTestId(workbookColumnsMenuTriggerTestId(view));
-    if (!(await trigger.isVisible()))
-      await page
-        .getByRole("button", { name: "View options controls", exact: true })
-        .click();
-    await trigger.click();
-  }
+  await expect(columns).toBeHidden();
+  const trigger = page.getByTestId(workbookColumnsMenuTriggerTestId(view));
+  await revealViewBarControl(page, trigger, "View options");
+  await trigger.click();
   await columns
     .getByRole("button", {
       name: `Freeze through ${requireViewContract(view).fieldMap[frozenField]?.label}`,

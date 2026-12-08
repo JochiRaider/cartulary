@@ -16,6 +16,7 @@ const expectedFamilies = Object.freeze([
   "initial_load_failure",
   "authentication_required",
   "permission_or_incident_access_loss",
+  "incident_authorization_uncertain",
   "extension_unavailable",
   "evidence_preview_blocked",
   "unknown_future_error",

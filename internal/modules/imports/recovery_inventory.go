@@ -10,12 +10,12 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/sqlshape"
 )
 
-func VNextRecoveryObjectInventory() recovery.VNextObjectInventoryProvider {
-	return recovery.NewVNextObjectInventoryProvider(
+func RecoveryObjectInventory() recovery.ObjectInventoryProvider {
+	return recovery.NewObjectInventoryProvider(
 		"module.imports",
 		"imports.source_streams",
 		"imports.snapshot_source_stream_inventory.v1",
-		func(ctx context.Context, snapshot recovery.VNextSnapshot) ([]recovery.VNextObjectMember, error) {
+		func(ctx context.Context, snapshot recovery.Snapshot) ([]recovery.ObjectMember, error) {
 			rows, err := snapshot.QueryRows(ctx, sqlshape.Literal(`
 SELECT source_stream_ref, source_media_type, source_byte_size,
        source_content_sha256, source_bytes
@@ -26,7 +26,7 @@ SELECT source_stream_ref, source_media_type, source_byte_size,
 				return nil, fmt.Errorf("inventory Import source streams: %w", err)
 			}
 			defer rows.Close()
-			var members []recovery.VNextObjectMember
+			var members []recovery.ObjectMember
 			for rows.Next() {
 				var logicalID, contentType, digest string
 				var size int64
@@ -35,7 +35,7 @@ SELECT source_stream_ref, source_media_type, source_byte_size,
 					return nil, fmt.Errorf("scan Import source stream: %w", err)
 				}
 				immutable := append([]byte(nil), body...)
-				members = append(members, recovery.VNextObjectMember{
+				members = append(members, recovery.ObjectMember{
 					LogicalObjectID: logicalID,
 					StorageKey:      "database-inline/import_source_streams/" + logicalID,
 					ContentType:     contentType,
@@ -54,24 +54,24 @@ SELECT source_stream_ref, source_media_type, source_byte_size,
 	)
 }
 
-// VNextCommittedSourceInventory retains metadata only. Each object streams
+// CommittedSourceInventory retains metadata only. Each object streams
 // bounded chunks from the same caller-owned Recovery snapshot on demand.
-func VNextCommittedSourceInventory() recovery.VNextObjectInventoryProvider {
-	return recovery.NewVNextObjectInventoryProvider("module.imports", "imports.committed_sources", "imports.snapshot_committed_source_inventory.v1",
-		func(ctx context.Context, snapshot recovery.VNextSnapshot) ([]recovery.VNextObjectMember, error) {
+func CommittedSourceInventory() recovery.ObjectInventoryProvider {
+	return recovery.NewObjectInventoryProvider("module.imports", "imports.committed_sources", "imports.snapshot_committed_source_inventory.v1",
+		func(ctx context.Context, snapshot recovery.Snapshot) ([]recovery.ObjectMember, error) {
 			rows, err := snapshot.QueryRows(ctx, sqlshape.Literal(`SELECT content_sha256,byte_size FROM import_committed_source_blobs ORDER BY content_sha256`))
 			if err != nil {
 				return nil, fmt.Errorf("inventory committed source blobs: %w", err)
 			}
 			defer rows.Close()
-			members := []recovery.VNextObjectMember{}
+			members := []recovery.ObjectMember{}
 			for rows.Next() {
 				var digest string
 				var size int64
 				if err := rows.Scan(&digest, &size); err != nil {
 					return nil, err
 				}
-				members = append(members, recovery.VNextObjectMember{LogicalObjectID: digest, StorageKey: "database-inline/import_committed_source_blobs/" + digest,
+				members = append(members, recovery.ObjectMember{LogicalObjectID: digest, StorageKey: "database-inline/import_committed_source_blobs/" + digest,
 					ContentType: mediaTypeOctetStream, PlaintextBytes: size, PlaintextSHA256: digest,
 					Open: func(readCtx context.Context) (io.ReadCloser, error) {
 						reader := newSourceReader(readCtx, nil, ImportSourceCapability{SourceStreamRef: digest, SourceContentSHA256: digest, SourceByteSize: size}, false)

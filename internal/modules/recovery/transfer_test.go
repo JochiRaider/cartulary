@@ -14,15 +14,15 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/recoverystate"
 )
 
-func exerciseTransferClosure(t *testing.T, storage recovery.BackupStorage, key recovery.RecoveryEncryptionKey, state *recoverystate.Catalog, captured recovery.VNextCapturedBackup) {
+func exerciseTransferClosure(t *testing.T, storage recovery.BackupStorage, key recovery.RecoveryEncryptionKey, state *recoverystate.Catalog, captured recovery.CapturedBackup) {
 	t.Helper()
 	ctx := context.Background()
 	catalog := recovery.NewBackupCatalog(nil, storage, emptyExtensionBackupCatalog(t), state)
 	at := captured.IntegrityManifest.ConsistencyPointAt
 	backup := recovery.BackupSet{BackupSetID: captured.BackupSetID, ConsistencyPointAt: at, CreatedAt: captured.IntegrityManifest.CreatedAt, RetainedUntil: captured.IntegrityManifest.RetainedUntil,
-		PostgresArtifactKey: recovery.VNextMetadataArtifactKey(captured.PostgresProof.LogicalRef), PostgresArtifactSHA256: captured.PostgresProof.PlaintextSHA256, PostgresArtifactSizeBytes: captured.PostgresProof.PlaintextBytes,
-		ObjectStoreArtifactKey: recovery.VNextMetadataArtifactKey(captured.ObjectManifestProof.LogicalRef), ObjectStoreArtifactSHA256: captured.ObjectManifestProof.PlaintextSHA256, ObjectStoreArtifactSizeBytes: captured.ObjectManifestProof.PlaintextBytes,
-		IntegrityManifestKey: recovery.VNextMetadataArtifactKey(captured.IntegrityProof.LogicalRef), IntegrityManifestSHA256: captured.IntegrityProof.PlaintextSHA256, IntegrityManifestSizeBytes: captured.IntegrityProof.PlaintextBytes}
+		PostgresArtifactKey: recovery.MetadataArtifactKey(captured.PostgresProof.LogicalRef), PostgresArtifactSHA256: captured.PostgresProof.PlaintextSHA256, PostgresArtifactSizeBytes: captured.PostgresProof.PlaintextBytes,
+		ObjectStoreArtifactKey: recovery.MetadataArtifactKey(captured.ObjectManifestProof.LogicalRef), ObjectStoreArtifactSHA256: captured.ObjectManifestProof.PlaintextSHA256, ObjectStoreArtifactSizeBytes: captured.ObjectManifestProof.PlaintextBytes,
+		IntegrityManifestKey: recovery.MetadataArtifactKey(captured.IntegrityProof.LogicalRef), IntegrityManifestSHA256: captured.IntegrityProof.PlaintextSHA256, IntegrityManifestSizeBytes: captured.IntegrityProof.PlaintextBytes}
 	output := filepath.Join(t.TempDir(), "export")
 	destination, err := recoveryassembly.NewTransferDirectory(output)
 	if err != nil {
@@ -81,7 +81,7 @@ func exerciseTransferClosure(t *testing.T, storage recovery.BackupStorage, key r
 	}
 	var objectReference string
 	for _, artifact := range manifest.Artifacts {
-		if strings.Contains(artifact.Reference, "/vnext/objects/") {
+		if strings.Contains(artifact.Reference, "/objects/") {
 			objectReference = artifact.Reference
 			break
 		}
@@ -115,15 +115,15 @@ func exerciseTransferClosure(t *testing.T, storage recovery.BackupStorage, key r
 	if err != nil {
 		t.Fatal(err)
 	}
-	algorithms, err := recovery.NewVNextRestoreAlgorithmCatalog(state, recovery.RequiredVNextRestoreAlgorithmIDs(state)...)
+	algorithms, err := recovery.NewRestoreAlgorithmCatalog(state, recovery.RequiredRestoreAlgorithmIDs(state)...)
 	if err != nil {
 		t.Fatal(err)
 	}
-	restorer, err := recovery.NewVNextRestoreService(capturedStreaming, state, algorithms, emptyExtensionBackupCatalog(t))
+	restorer, err := recovery.NewRestoreService(capturedStreaming, state, algorithms, emptyExtensionBackupCatalog(t))
 	if err != nil {
 		t.Fatal(err)
 	}
-	target := &vNextRestoreTargetFake{}
+	target := &atomicRestoreTargetFake{}
 	if err := restorer.Restore(ctx, target, captured.IntegrityProof); err != nil {
 		t.Fatal("captured closure restore", err)
 	}

@@ -515,7 +515,7 @@
         "module.recovery.browser.ir_restored_investigation",
         "module.recovery.browser.ir_transferred_investigation",
         "module.recovery.process.real_operator_interruption_preserves_quarantine_ed07ead5c1",
-        "module.recovery.unit.streaming_authenticated_envelope_v2_75ff1a51f9"
+        "module.recovery.unit.streaming_authenticated_backup_envelope_fails_cl_c7e83d167b"
       ]
     },
     {

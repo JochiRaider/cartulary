@@ -50,6 +50,7 @@ import {
   installOwnedRoute,
   removeOwnedRoute,
 } from "./support/transport/requestInterception";
+import { moveColumnToEdge } from "./support/workbook/columnOrder";
 import { navigateFind } from "./support/workbook/find";
 import {
   commitOrdinary,
@@ -87,6 +88,8 @@ async function showField(page: Page, f: EntitySurface, label: string) {
     .getByRole("button", { name: "Close columns", exact: true })
     .click();
 }
+// Moves a column to one edge of an open Columns menu. The settled order fixes
+// how many single-step moves that takes.
 async function reveal(page: Page, f: EntitySurface, id: string, field: string) {
   await scrollGridCellIntoView({
     page,
@@ -379,13 +382,11 @@ test("Entity Find reveals offscreen rows and columns with semantic focus and bou
     );
     await page.getByTestId(workbookColumnsMenuTriggerTestId(f.view)).click();
     const columns = page.getByTestId(workbookColumnsMenuTestId(f.view));
-    const label = requireViewContract(f.view).fieldMap[far]?.label;
-    const later = columns.getByRole("button", {
-      name: `Move ${label} later`,
-      exact: true,
-    });
-    for (let i = 0; i < 40 && (await later.isEnabled()); i++)
-      await later.click();
+    await moveColumnToEdge(
+      columns,
+      requireViewContract(f.view).fieldMap[far]?.label ?? "missing",
+      "later",
+    );
     await columns
       .getByRole("button", {
         name: `Freeze through ${requireViewContract(f.view).fieldMap[field]?.label}`,

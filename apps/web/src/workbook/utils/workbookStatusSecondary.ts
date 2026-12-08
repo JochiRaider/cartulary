@@ -13,6 +13,7 @@ export type WorkbookStatusAction =
       readonly kind: "transaction_recovery" | "terminal_failure";
       readonly unitId: string;
     }
+  | { readonly kind: "incident_access" }
   | { readonly kind: "overflow" }
   | { readonly kind: "same_field_resolver"; readonly conflictKey: string }
   | { readonly kind: "session_recovery" }

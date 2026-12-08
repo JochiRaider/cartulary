@@ -29,7 +29,7 @@ func TestBackupMetadataShapeAndRetentionFloors_Unit(t *testing.T) {
 	backupSetID := uuid.MustParse("00000000-0000-0000-0000-000000100101")
 	retainedUntil := createdAt.Add(31 * 24 * time.Hour)
 
-	created, err := capture.CaptureAndPublish(ctx, recovery.VNextCaptureParams{
+	created, err := capture.CaptureAndPublish(ctx, recovery.CaptureParams{
 		BackupSetID:        backupSetID,
 		ConsistencyPointAt: consistencyPointAt,
 		CreatedAt:          createdAt,
@@ -179,7 +179,7 @@ func TestRestoreVerificationAtomicCompletion(t *testing.T) {
 	asOf := time.Date(2026, 5, 22, 12, 0, 0, 0, time.UTC)
 	createdAt := asOf.Add(-2 * time.Hour)
 	backupSetID := uuid.MustParse("00000000-0000-0000-0000-000000100401")
-	backupSet, err := capture.CaptureAndPublish(ctx, recovery.VNextCaptureParams{
+	backupSet, err := capture.CaptureAndPublish(ctx, recovery.CaptureParams{
 		BackupSetID:        backupSetID,
 		ConsistencyPointAt: asOf.Add(-time.Hour),
 		CreatedAt:          createdAt,
@@ -196,20 +196,18 @@ func TestRestoreVerificationAtomicCompletion(t *testing.T) {
 		t.Fatalf("basis A: %v", err)
 	}
 	completedAt := asOf.Add(-6 * 24 * time.Hour)
+	wantReport := recovery.RestoreConsistencyReport{
+		AuthoritativeRowCount: 5,
+		BlobHashesSHA256:      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+		BlobCount:             1,
+	}
 	completed, run, err := store.RecordRestoreVerificationCompletion(ctx, recovery.CreateRestoreVerificationRunParams{
 		BackupSetID:             backupSet.BackupSetID,
 		StartedAt:               completedAt.Add(-2 * time.Minute),
 		CompletedAt:             completedAt,
 		VerificationState:       recovery.VerificationVerified,
 		VerificationBasisSHA256: basisA,
-		ConsistencyReport: recovery.RestoreConsistencyReport{
-			AuthoritativeRowsSHA256: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-			AuthoritativeRowCount:   5,
-			ChangeSetsSHA256:        "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-			ChangeSetRowCount:       3,
-			BlobHashesSHA256:        "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-			BlobCount:               1,
-		},
+		ConsistencyReport:       wantReport,
 	})
 	if err != nil {
 		t.Fatalf("record restore verification completion: %v", err)
@@ -223,7 +221,7 @@ func TestRestoreVerificationAtomicCompletion(t *testing.T) {
 	if run.BackupSetID != backupSetID ||
 		run.VerificationState != recovery.VerificationVerified ||
 		run.VerificationBasisSHA256 != basisA ||
-		run.ConsistencyReport.BlobCount != 1 {
+		run.ConsistencyReport != wantReport {
 		t.Fatalf("restore verification run history not persisted: %#v", run)
 	}
 }
@@ -237,7 +235,7 @@ func TestLatestSuccessfulRetainedBackupRequiresTwentyFourHourFloor_Unit(t *testi
 	asOf := time.Date(2026, 5, 22, 12, 0, 0, 0, time.UTC)
 	staleCreatedAt := asOf.Add(-26 * time.Hour)
 	staleBackupSetID := uuid.MustParse("00000000-0000-0000-0000-000000100103")
-	if _, err := capture.CaptureAndPublish(ctx, recovery.VNextCaptureParams{
+	if _, err := capture.CaptureAndPublish(ctx, recovery.CaptureParams{
 		BackupSetID:        staleBackupSetID,
 		ConsistencyPointAt: asOf.Add(-25 * time.Hour),
 		CreatedAt:          staleCreatedAt,
@@ -256,7 +254,7 @@ func TestLatestSuccessfulRetainedBackupRequiresTwentyFourHourFloor_Unit(t *testi
 	}
 
 	expiredCreatedAt := asOf.Add(-40 * 24 * time.Hour)
-	if _, err := capture.CaptureAndPublish(ctx, recovery.VNextCaptureParams{
+	if _, err := capture.CaptureAndPublish(ctx, recovery.CaptureParams{
 		BackupSetID:        uuid.MustParse("00000000-0000-0000-0000-000000100104"),
 		ConsistencyPointAt: asOf.Add(-time.Hour),
 		CreatedAt:          expiredCreatedAt,
@@ -270,7 +268,7 @@ func TestLatestSuccessfulRetainedBackupRequiresTwentyFourHourFloor_Unit(t *testi
 
 	freshCreatedAt := asOf.Add(-3 * time.Hour)
 	freshBackupSetID := uuid.MustParse("00000000-0000-0000-0000-000000100105")
-	fresh, err := capture.CaptureAndPublish(ctx, recovery.VNextCaptureParams{
+	fresh, err := capture.CaptureAndPublish(ctx, recovery.CaptureParams{
 		BackupSetID:        freshBackupSetID,
 		ConsistencyPointAt: asOf.Add(-2 * time.Hour),
 		CreatedAt:          freshCreatedAt,
@@ -293,7 +291,7 @@ func TestDurableCatalogSkipsMetadataWithMissingArtifacts_Unit(t *testing.T) {
 	fixture := newCapturedBackupContractFixture(t, ctx, pgtest.Start(t), "backup_restore-u-10-01-durable-catalog", uuid.MustParse("00000000-0000-0000-0000-000000100111"))
 	asOf := fixture.AsOf.Add(time.Hour)
 	older := fixture.BackupSet
-	captured, err := fixture.Capture.Capture(ctx, recovery.VNextCaptureParams{
+	captured, err := fixture.Capture.Capture(ctx, recovery.CaptureParams{
 		BackupSetID:        uuid.MustParse("00000000-0000-0000-0000-000000100112"),
 		ConsistencyPointAt: asOf.Add(-30 * time.Minute),
 		CreatedAt:          asOf,
@@ -302,7 +300,7 @@ func TestDurableCatalogSkipsMetadataWithMissingArtifacts_Unit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("capture newer durable backup: %v", err)
 	}
-	newer, err := fixture.Store.PublishVNextCapturedBackup(ctx, captured)
+	newer, err := fixture.Store.PublishCapturedBackup(ctx, captured)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -346,7 +344,7 @@ func TestRetentionFloorRejectsShortMetadataAndArtifacts_Unit(t *testing.T) {
 	ctx := context.Background()
 
 	createdAt := time.Date(2026, 5, 22, 10, 0, 0, 0, time.UTC)
-	if _, err := capture.CaptureAndPublish(ctx, recovery.VNextCaptureParams{
+	if _, err := capture.CaptureAndPublish(ctx, recovery.CaptureParams{
 		BackupSetID:        uuid.MustParse("00000000-0000-0000-0000-000000100106"),
 		ConsistencyPointAt: createdAt.Add(-time.Hour),
 		CreatedAt:          createdAt,
@@ -431,7 +429,7 @@ func (storage tamperedBackupStorage) WriteArtifactStream(ctx context.Context, re
 }
 
 func (storage tamperedBackupStorage) ReadArtifactStream(ctx context.Context, proof recovery.BackupArtifactStreamProof, destination io.Writer) error {
-	key := recovery.VNextMetadataArtifactKey(proof.LogicalRef)
+	key := recovery.MetadataArtifactKey(proof.LogicalRef)
 	if storage.Missing[key] {
 		return os.ErrNotExist
 	}
@@ -451,14 +449,14 @@ func (storage tamperedBackupStorage) ReadArtifactStream(ctx context.Context, pro
 	return inner.ReadArtifactStream(ctx, proof, destination)
 }
 
-func (storage tamperedBackupStorage) ResolveObjectProof(ctx context.Context, entry recovery.VNextObjectManifestEntry) (recovery.BackupArtifactStreamProof, error) {
+func (storage tamperedBackupStorage) ResolveObjectProof(ctx context.Context, entry recovery.ObjectManifestEntry) (recovery.BackupArtifactStreamProof, error) {
 	if storage.Missing[entry.StorageKey] {
 		return recovery.BackupArtifactStreamProof{}, os.ErrNotExist
 	}
 	if body, ok := storage.Replacements[entry.StorageKey]; ok && recovery.SHA256String(string(body)) != entry.PlaintextSHA256 {
 		return recovery.BackupArtifactStreamProof{}, recovery.ErrInvalidBackupArtifact
 	}
-	resolver, ok := storage.Inner.(recovery.VNextObjectProofResolver)
+	resolver, ok := storage.Inner.(recovery.ObjectProofResolver)
 	if !ok {
 		return recovery.BackupArtifactStreamProof{}, recovery.ErrInvalidBackupArtifact
 	}
@@ -471,7 +469,7 @@ func TestCaptureRequiresArtifactProofs_Unit(t *testing.T) {
 	capture := newCurrentMetadataCapture(t, store)
 	ctx := context.Background()
 	createdAt := time.Date(2026, 5, 22, 10, 0, 0, 0, time.UTC)
-	captured, err := capture.Service.Capture(ctx, recovery.VNextCaptureParams{
+	captured, err := capture.Service.Capture(ctx, recovery.CaptureParams{
 		BackupSetID:        uuid.MustParse("00000000-0000-0000-0000-000000100109"),
 		ConsistencyPointAt: createdAt.Add(-time.Hour), CreatedAt: createdAt,
 		RetainedUntil: createdAt.Add(30 * 24 * time.Hour),
@@ -490,7 +488,7 @@ func TestCaptureRequiresArtifactProofs_Unit(t *testing.T) {
 			case "integrity":
 				invalid.IntegrityProof = recovery.BackupArtifactStreamProof{}
 			}
-			if _, err := store.PublishVNextCapturedBackup(ctx, invalid); !errors.Is(err, recovery.ErrInvalidBackupMetadata) {
+			if _, err := store.PublishCapturedBackup(ctx, invalid); !errors.Is(err, recovery.ErrInvalidBackupMetadata) {
 				t.Fatalf("missing %s proof: %v", kind, err)
 			}
 			if _, err := store.GetBackupSet(ctx, captured.BackupSetID); !errors.Is(err, recovery.ErrBackupSetNotFound) {

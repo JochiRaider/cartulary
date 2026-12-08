@@ -78,9 +78,9 @@ describe("Workbook preference owner", () => {
     expect(c.getSnapshot().home.operation.kind).toBe("confirmed");
   });
   it("captures the target before authorization and preserves it across a surface switch", async () => {
-    const { controller: c, port, recover } = setup();
-    const access = deferred<Awaited<ReturnType<typeof recover>>>();
-    recover.mockImplementation(() => access.promise);
+    const { controller: c, port, confirmAccess } = setup();
+    const access = deferred<Awaited<ReturnType<typeof confirmAccess>>>();
+    confirmAccess.mockImplementation(() => access.promise);
     c.setCurrent("home");
     c.setSurface({ sheetRef: hosts, label: "Hosts", available: true });
     access.resolve({
@@ -206,7 +206,7 @@ describe("Workbook preference owner", () => {
     });
   });
   it("admits personal viewer writes and denies default writes including preflight demotion", async () => {
-    const { controller: c, port, setAuthority, recover } = setup();
+    const { controller: c, port, setAuthority, confirmAccess } = setup();
     setAuthority({ ...authority, role: "viewer" });
     c.clear("home");
     c.clear("default");
@@ -214,7 +214,7 @@ describe("Workbook preference owner", () => {
     expect(port.setHomeSheet).toHaveBeenCalledTimes(1);
     expect(port.setDefaultSheet).not.toHaveBeenCalled();
     setAuthority(authority);
-    recover.mockResolvedValue({
+    confirmAccess.mockResolvedValue({
       kind: "authorized",
       userId: authority.actorId,
       role: "viewer",
@@ -265,7 +265,7 @@ describe("Workbook preference owner", () => {
       [403, "csrf_verification_failed", true],
       [400, "invalid_mutation_payload", false],
     ] as const) {
-      const { controller: c, port, recover } = setup();
+      const { controller: c, port, confirmAccess } = setup();
       port.setHomeSheet.mockResolvedValueOnce({
         kind: "rejected",
         status,
@@ -278,8 +278,8 @@ describe("Workbook preference owner", () => {
         problem: { code },
       });
       const order: string[] = [];
-      recover.mockImplementationOnce(async () => {
-        order.push("recover");
+      confirmAccess.mockImplementationOnce(async () => {
+        order.push("confirmAccess");
         return {
           kind: "authorized",
           userId: authority.actorId,
@@ -292,19 +292,24 @@ describe("Workbook preference owner", () => {
       });
       c.refresh("home");
       await flushPreferences();
-      expect(order, code).toEqual(recovers ? ["recover", "read"] : ["read"]);
+      expect(order, code).toEqual(
+        recovers ? ["confirmAccess", "read"] : ["read"],
+      );
     }
   });
   it("retains state during temporary access failure and retires only on confirmed loss", async () => {
-    const { controller: c, recover, lost } = setup();
+    const { controller: c, confirmAccess, lost } = setup();
     c.setCurrent("home");
     await flushPreferences();
-    recover.mockResolvedValue({ kind: "unavailable", failure: "transient" });
+    confirmAccess.mockResolvedValue({
+      kind: "unavailable",
+      failure: "transient",
+    });
     c.clear("home");
     await flushPreferences();
     expect(c.getSnapshot().home.resource?.home_sheet_ref).toEqual(timeline);
     expect(lost).not.toHaveBeenCalled();
-    recover.mockResolvedValue({ kind: "access_lost" });
+    confirmAccess.mockResolvedValue({ kind: "access_lost" });
     c.clear("home");
     await flushPreferences();
     expect(c.getSnapshot().home.resource).toBeNull();
@@ -347,13 +352,13 @@ describe("Workbook preference owner", () => {
     expect(port.setHomeSheet.mock.calls.at(-1)?.[0].sheetRef).toBeNull();
   });
   it("allows read recovery after preflight failure interrupted an initial observation", async () => {
-    const { controller: c, port, recover } = setup();
+    const { controller: c, port, confirmAccess } = setup();
     const delayed = deferred<ReturnType<typeof homePreference>>();
     port.readHome.mockImplementationOnce(async () =>
       accepted(await delayed.promise),
     );
     c.setInspectionActive(true);
-    recover.mockResolvedValueOnce({
+    confirmAccess.mockResolvedValueOnce({
       kind: "unavailable",
       failure: "transient",
     });

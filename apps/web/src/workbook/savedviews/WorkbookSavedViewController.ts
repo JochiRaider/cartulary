@@ -1,6 +1,6 @@
 import { requireViewContract } from "@cartulary/view-contracts";
-import type { AuthorizationRecoveryResult } from "../../shared/authorizationRecovery";
 import { validateDisplayName } from "../../shared/displayName";
+import type { AuthorizationRecoveryResult } from "../../shared/workbookShellContracts";
 import {
   buildSavedViewLayoutJson,
   buildSavedViewQueryJson,
@@ -455,7 +455,11 @@ export class WorkbookSavedViewController {
     const observation = this.ports.observe(async (signal) => {
       const admitted = () =>
         current() && this.write === admission && !signal.aborted;
-      const access = await this.ports.recover(authority, signal, admitted);
+      const access = await this.ports.confirmAccess(
+        authority,
+        signal,
+        admitted,
+      );
       if (!admitted() || !this.acceptAccess(access, authority) || !admitted())
         return;
       const now = this.state.authority;
@@ -780,7 +784,6 @@ export class WorkbookSavedViewController {
     if (result.kind === "authorized" && result.userId === authority.actorId) {
       this.setAuthority({ ...authority, role: result.role });
       this.publish({ access: "ready" });
-      this.binding?.authorizationRecovered(result);
       return true;
     }
     if (
@@ -807,7 +810,7 @@ export class WorkbookSavedViewController {
     this.accessRead = admission;
     this.publish({ access: "checking", observation: null });
     const observation = this.ports.observe((signal) =>
-      this.ports.recover(
+      this.ports.confirmAccess(
         authority,
         signal,
         () => this.current(authority, epoch) && !signal.aborted,

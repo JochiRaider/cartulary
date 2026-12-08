@@ -12,6 +12,7 @@ import {
   identitiesViewSchemaId,
   timelineViewSchemaId,
 } from "../models/workbookSurfaceRegistry";
+import type { WorkbookAuthorityReporter } from "../mutations/workbookMutationAuthority";
 import { useAssessmentSurfaceQuery } from "../query/useAssessmentSurfaceQuery";
 import { useEntitySurfaceQuery } from "../query/useEntitySurfaceQuery";
 import { useGenericSurfaceQuery } from "../query/useGenericSurfaceQuery";
@@ -33,7 +34,8 @@ type WorkbookSurfaceQueriesOptions = {
     viewSchemaId: string,
     action: SetStateAction<WorkbookQueryState>,
   ) => void;
-  readonly onAuthorityUncertain: (() => void) | undefined;
+  /** Reports denied surface reads under the revision each read began in. */
+  readonly authority: WorkbookAuthorityReporter | undefined;
   readonly sheetRef: SheetRef;
   readonly surface: string;
   readonly viewQuery: WorkbookViewQueryPort;
@@ -49,7 +51,7 @@ export function useWorkbookSurfaceQueries({
   activeContract,
   queryStateForSurface,
   setQueryStateForSurface,
-  onAuthorityUncertain,
+  authority,
   sheetRef,
   surface,
   viewQuery,
@@ -97,7 +99,7 @@ export function useWorkbookSurfaceQueries({
     indicatorOwner,
     active: genericSurfaceActive,
     contract: activeContract,
-    onAuthorityUncertain,
+    authority,
     queryState: queryStateForSurface(surface),
     viewQuery,
     viewSchemaId: surface,
@@ -105,7 +107,7 @@ export function useWorkbookSurfaceQueries({
   const assessmentQuery = useAssessmentSurfaceQuery({
     committedRecords: assessmentOwner,
     active: surface === assessmentsViewSchemaId,
-    onAuthorityUncertain,
+    authority,
     queryState: queryStateForSurface(assessmentsViewSchemaId),
     viewQuery,
   });
@@ -115,7 +117,7 @@ export function useWorkbookSurfaceQueries({
     editOwner: explicitPatchOwner,
     hostQueryState: queryStateForSurface(hostsViewSchemaId),
     identityQueryState: queryStateForSurface(identitiesViewSchemaId),
-    onAuthorityUncertain,
+    authority,
     viewQuery,
   });
   const {
@@ -153,10 +155,7 @@ export function useWorkbookSurfaceQueries({
   ];
   const invalidateAll = useCallback(
     (reason: WorkbookQueryInvalidationReason) => {
-      if (
-        reason.kind !== "incident_closed" &&
-        reason.kind !== "collaboration_reset_required"
-      )
+      if (reason.kind !== "collaboration_reset_required")
         browsingRegistry.invalidateAll();
       for (const invalidate of currentInvalidators.current) invalidate(reason);
     },

@@ -57,7 +57,7 @@ export function useNetworkFlowSeededRowsController({
   incidentId,
   isCurrentRead,
   onError,
-  onIncidentAccessLost,
+  onAuthorizationDenied,
   onProtectedStateLoss,
   readIdentity,
   seed,
@@ -69,7 +69,7 @@ export function useNetworkFlowSeededRowsController({
   readonly incidentId: string;
   readonly isCurrentRead: () => boolean;
   readonly onError: (error: NetworkFlowRequestError | null) => void;
-  readonly onIncidentAccessLost: (() => void) | undefined;
+  readonly onAuthorizationDenied: (() => void) | undefined;
   readonly onProtectedStateLoss: (error: NetworkFlowRequestError) => void;
   readonly readIdentity: string | null;
   readonly seed: NetworkAnalysisSeed | null;
@@ -170,7 +170,7 @@ export function useNetworkFlowSeededRowsController({
     isContinuation: (request) => "cursor_token" in request,
     makeContinuation: seededRowsContinuationRequest,
     onError,
-    onIncidentAccessLost,
+    onAuthorizationDenied,
     onProtectedStateLoss,
     readIdentity,
     isCurrent: isCurrentRead,

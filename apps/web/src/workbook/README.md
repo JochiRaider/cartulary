@@ -84,8 +84,8 @@ Table paste and Timeline bulk actions use [retained batch ownership](runtime/REA
 Controllers prepare source-specific intent; Workbook retains immutable requests,
 complete outcomes, conflicts and read obligations through presentation changes.
 
-`workbookRecoveryNavigation.test.tsx` covers coordinated authoring and authority
-withdrawal. `WorkbookShell.surfaces.test.tsx` also exercises simultaneous retained
+`workbookRecoveryNavigation.test.tsx` covers coordinated authoring, authority
+withdrawal, and a Recovery selection kept through an authority suspension. `WorkbookShell.surfaces.test.tsx` also exercises simultaneous retained
 Note authoring, acknowledged read recovery, uncertain batch work and Indicator
 review through production shell controls. Shared presentation is documented in
 [shared](../shared/README.md); the shell stores no feature execution payloads.

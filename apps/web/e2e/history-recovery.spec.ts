@@ -29,6 +29,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { settledAlternative } from "./support/runtime/settledAlternative";
 import { publicHttpOperation } from "./support/transport/publicHttpOperationClient";
 import { atJsonOrigin } from "./support/transport/publicJsonClient";
 import {
@@ -184,10 +185,11 @@ async function recoverDelete(
   await expect(page.getByTestId(saveStateTestId())).toHaveText("Syncing");
   await expect(recoveryEntry(page)).toBeVisible();
   await observed;
-  const close = page.getByTestId(
-    workbookInspectorCloseButtonTestId(viewSchemaId),
-  );
-  if (await close.isVisible()) await close.click();
+  // The inspector retains its subject through the uncertain delete; this
+  // scenario recovers only after closing it.
+  await page
+    .getByTestId(workbookInspectorCloseButtonTestId(viewSchemaId))
+    .click();
   const settledBeforeReplay = await fetchFullRecordHistory(page, row.record_id);
   expect(settledBeforeReplay.row_version).toBe(
     mode === "before_commit" ? before.row_version : before.row_version + 1,
@@ -248,17 +250,20 @@ async function recoverDelete(
   await expect(recovery).toContainText(/Action completed[.;]/);
   // A receipt survives an independently failing projection refresh. Retrying
   // that read must complete reconciliation without replaying the accepted write.
-  const refresh = recovery.getByRole("button", {
-    name: "Refresh completed action",
-    exact: true,
-  });
-  if (await refresh.isVisible()) {
-    // Background reconciliation may finish between observation and activation.
-    // Only an already completed receipt permits the control to disappear.
-    await refresh.click({ timeout: 1_000 }).catch(async () => {
-      await expect(recovery).toContainText("Action completed.");
-    });
-  }
+  // The automatic refresh after the receipt settles as either complete or
+  // required; only a required refresh offers a stable control to retry.
+  if (
+    (await settledAlternative(
+      recovery.getByText("Action completed; refresh required.", {
+        exact: true,
+      }),
+      recovery.getByText("Action completed.", { exact: true }),
+      "independent_settlement",
+    )) === "primary"
+  )
+    await recovery
+      .getByRole("button", { name: "Refresh completed action", exact: true })
+      .click();
   await expect(recovery).toContainText("Action completed.");
   await expect(page.getByTestId(saveStateTestId())).toHaveText("Saved");
   expect(bodies).toHaveLength(2);

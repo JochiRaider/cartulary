@@ -16,11 +16,11 @@ import type { RecordChangedMessage } from "../../collaboration/workbookCollabora
 import type { WorkbookInspectorLiveRowBinding } from "../../inspector/workbookInspectorSubject";
 import { emptyWorkbookQueryState } from "../../models/workbookQuery";
 import type { SecureTransactionIdPort } from "../../mutations/secureTransactionId";
-import type { WorkbookMutationAuthority } from "../../mutations/workbookMutationAuthority";
 import type {
-  WorkbookAuthoringAuthorityReader,
-  WorkbookAuthoringReadPort,
-} from "../../ports/WorkbookAuthoringReadPort";
+  WorkbookMutationAuthority,
+  WorkbookOwnerAuthorityPort,
+} from "../../mutations/workbookMutationAuthority";
+import type { WorkbookAuthoringReadPort } from "../../ports/WorkbookAuthoringReadPort";
 import { workbookFailureLifecycle } from "../../ports/WorkbookPortResult";
 import type { WorkbookSourceWriteSettlement } from "../../ports/WorkbookSourceWriteCoordination";
 import { freezeWorkbookValue } from "../../utils/freezeWorkbookValue";
@@ -73,14 +73,16 @@ export class WorkbookAnchoredEvidenceOwner {
   private lifetime = 0;
   private generation = 0;
   private reader: WorkbookAuthoringReadPort | null = null;
-  private authorityReader: WorkbookAuthoringAuthorityReader | null = null;
   private draft: AnchoredEvidenceDraft | null = null;
   private attachment: symbol | null = null;
+  private focusAttachment: symbol | null = null;
   private nextDraft = 0;
   private preparing = false;
   private candidateRevision = 0;
   private reviewRevision = 0;
   private reviewedRevision = 0;
+  /** The accepted authority the current review was made under. */
+  private reviewedAuthority: string | null = null;
   private errors: Readonly<Record<string, string>> = {};
   private message: string | null = null;
   private readonly versions = new Map<string, number>();
@@ -100,11 +102,8 @@ export class WorkbookAnchoredEvidenceOwner {
   };
   constructor(
     readonly incidentId: string,
-    private readonly ids: SecureTransactionIdPort = {
-      create: () => {
-        throw new Error("Transaction identity is unavailable.");
-      },
-    },
+    private readonly ids: SecureTransactionIdPort,
+    private readonly authorityPort: WorkbookOwnerAuthorityPort,
     private readonly effects?: {
       coordinate(
         anchor: AnchoredEvidenceAnchor,
@@ -128,12 +127,10 @@ export class WorkbookAnchoredEvidenceOwner {
   getAttentionSnapshot = () => this.snapshot.attention;
   configure(
     reader: WorkbookAuthoringReadPort,
-    authorityReader: WorkbookAuthoringAuthorityReader,
     transport?: AnchoredEvidenceTransport,
   ) {
     if (transport) this.transport = transport;
     this.reader = reader;
-    this.authorityReader = authorityReader;
   }
   getReader() {
     return this.reader;
@@ -209,9 +206,16 @@ export class WorkbookAnchoredEvidenceOwner {
         ? freezeWorkbookValue({ ...authority })
         : null;
     if (this.authority) this.actorId = this.authority.actorId;
-    else this.attachment = null;
+    else this.focusAttachment = null;
     this.generation++;
-    this.reviewRevision++;
+    // Suspension conceals without revising the review: only accepted
+    // authority other than the one the review was made under revises it, so a
+    // restored form returns in place (REQ-03-100).
+    const accepted = this.authority ? JSON.stringify(this.authority) : null;
+    if (accepted !== null && accepted !== this.reviewedAuthority) {
+      this.reviewedAuthority = accepted;
+      this.reviewRevision++;
+    }
     this.candidateRevision++;
     if (this.draft)
       this.draft = freezeWorkbookValue({ ...this.draft, labels: {} });
@@ -224,6 +228,7 @@ export class WorkbookAnchoredEvidenceOwner {
     if (this.authority) this.setAuthority({ ...this.authority, closed: true });
   }
   retire() {
+    this.focusAttachment = null;
     this.entries.clear();
     this.dispatches.clear();
     this.refreshes.clear();
@@ -240,6 +245,7 @@ export class WorkbookAnchoredEvidenceOwner {
     this.versions.clear();
     this.removed.clear();
     this.reviewRevision++;
+    this.reviewedAuthority = null;
     this.candidateRevision++;
     this.publish();
   }
@@ -306,6 +312,7 @@ export class WorkbookAnchoredEvidenceOwner {
     if (!draft) return false;
     this.draft = draft;
     this.attachment = attachment;
+    this.focusAttachment = attachment;
     this.errors = {};
     this.message = null;
     this.reviewedRevision = this.reviewRevision;
@@ -368,9 +375,22 @@ export class WorkbookAnchoredEvidenceOwner {
     this.message = null;
     this.publish();
   }
+  /**
+   * Whether `begin` or `resume` opened this attachment since the owner was
+   * last concealed. Forms move focus only then, so re-exposure after
+   * suspension restores the form in place without moving focus.
+   */
+  opensWithFocus(attachment: symbol) {
+    return (
+      !!this.authority &&
+      this.attachment === attachment &&
+      this.focusAttachment === attachment
+    );
+  }
   resume(attachment: symbol) {
     if (this.draft && this.authority && this.attachment !== attachment) {
       this.attachment = attachment;
+      this.focusAttachment = attachment;
       this.publish();
     }
   }
@@ -415,51 +435,32 @@ export class WorkbookAnchoredEvidenceOwner {
     this.publish();
     return !Object.keys(errors).length;
   }
+  /** Freshness before admission, replay and refresh is the incident's single observation. */
   private async currentAuthority(
     actorId: string,
     editing: boolean,
     signal: AbortSignal,
   ) {
-    const baseline = this.authority,
-      reader = this.authorityReader,
-      lifetime = this.lifetime,
-      generation = this.generation;
-    if (!baseline || !reader)
+    const lifetime = this.lifetime;
+    if (!this.authority)
       throw new Error(
         "Current authority is unavailable. Retry the authorization read.",
       );
     const current = await boundedRead(
-      (observed) => reader(baseline, observed),
+      (observed) => this.authorityPort.observeCurrent(observed),
       signal,
     );
-    if (
-      lifetime !== this.lifetime ||
-      generation !== this.generation ||
-      signal.aborted
-    )
+    if (lifetime !== this.lifetime || signal.aborted)
       throw new Error("Authority changed. Review again.");
-    this.setAuthority(current);
+    const authority = this.authority;
     if (
-      !this.authority ||
-      current.actorId !== actorId ||
-      current.incidentId !== this.incidentId ||
+      !current ||
+      !authority ||
+      authority.actorId !== actorId ||
       (editing && !this.canReplay())
     )
       throw new Error("Current edit access could not be verified.");
-    return current;
-  }
-  async recheckAuthority() {
-    const lifetime = this.lifetime;
-    if (!this.authority) return;
-    try {
-      await this.currentAuthority(
-        this.authority.actorId,
-        false,
-        new AbortController().signal,
-      );
-    } catch {
-      if (lifetime === this.lifetime) this.suspend();
-    }
+    return authority;
   }
   /**
    * Fresh authority, capability, anchor and Party references. With
@@ -698,6 +699,7 @@ export class WorkbookAnchoredEvidenceOwner {
     id: string,
     outcome: AnchoredEvidenceOutcome,
     dispatch: number,
+    origin: number,
   ) {
     const entry = this.entries.get(id);
     if (!entry || entry.receipt) return;
@@ -715,7 +717,7 @@ export class WorkbookAnchoredEvidenceOwner {
           receipt.data,
         )
       ) {
-        this.receive(id, { kind: "uncertain" }, dispatch);
+        this.receive(id, { kind: "uncertain" }, dispatch, origin);
         return;
       }
       // The complete receipt is monotonic and retained before any effects or clearing.
@@ -795,7 +797,7 @@ export class WorkbookAnchoredEvidenceOwner {
       outcome.kind === "rejected" &&
       workbookFailureLifecycle(outcome.failure).kind === "authority_unavailable"
     )
-      void this.recheckAuthority();
+      this.authorityPort.reportUncertain(origin);
     this.publish();
   }
   private async dispatch(id: string) {
@@ -805,6 +807,7 @@ export class WorkbookAnchoredEvidenceOwner {
     if (!entry || entry.receipt || !transport) return;
     const sequence = (this.dispatches.get(id) ?? 0) + 1;
     this.dispatches.set(id, sequence);
+    const origin = this.authorityPort.revision();
     const observed = this.observeTransport(async (signal) => {
       let outcome: AnchoredEvidenceOutcome;
       try {
@@ -812,7 +815,8 @@ export class WorkbookAnchoredEvidenceOwner {
       } catch {
         outcome = { kind: "uncertain" };
       }
-      if (lifetime === this.lifetime) this.receive(id, outcome, sequence);
+      if (lifetime === this.lifetime)
+        this.receive(id, outcome, sequence, origin);
       return outcome;
     });
     const result = await observed.result;
@@ -823,7 +827,7 @@ export class WorkbookAnchoredEvidenceOwner {
     )
       return;
     if (result.kind !== "completed")
-      this.receive(id, { kind: "uncertain" }, sequence);
+      this.receive(id, { kind: "uncertain" }, sequence, origin);
   }
   async replay(id: string) {
     const entry = this.entries.get(id),

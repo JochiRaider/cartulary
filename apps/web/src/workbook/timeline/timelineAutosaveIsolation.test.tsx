@@ -174,7 +174,6 @@ function configureNotes(runtime: WorkbookMutationRuntime) {
         },
       }),
     },
-    undefined,
     async (_view, id) => statusRow(id),
   );
 }

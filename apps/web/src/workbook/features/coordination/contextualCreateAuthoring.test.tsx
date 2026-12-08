@@ -12,10 +12,12 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { useSyncExternalStore } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WorkbookRecoveryBoundary } from "../../../shared/WorkbookRecoveryBoundary";
 import { WorkbookRecoveryNavigation } from "../../../shared/workbookRecoveryNavigation";
 import { deferred } from "../../../testing/fetchMockTestSupport";
+import { ownerAuthorityPortFake } from "../../../testing/workbookAuthorizationTestSupport";
 import { fullWorkbookViewRow } from "../../../testing/workbookFixtureData";
 import { createContextualCreateTransport } from "../../adapters/createContextualCreateTransport";
 import type { WorkbookMutationAuthority } from "../../mutations/workbookMutationAuthority";
@@ -47,6 +49,7 @@ function fixture(
   const owner = new WorkbookContextualTaskDecisionCreateOwner(
     authority.incidentId,
     { create: () => "txn" },
+    ownerAuthorityPortFake({ read: async () => authority }),
     {
       coordinate: async () => ({
         kind: "settled" as const,
@@ -96,7 +99,7 @@ function fixture(
       },
     })),
   };
-  owner.configure(reader, async () => authority);
+  owner.configure(reader);
   owner.begin(subject, feature, { kind: "view_schema", id: view }, attachment);
   return { owner, feature, subject, reader };
 }
@@ -110,7 +113,7 @@ describe("contextual Task and Decision authoring", () => {
       ...createContextualCreateTransport(undefined),
       send: vi.fn(),
     };
-    owner.configure(reader, async () => authority, transport);
+    owner.configure(reader, transport);
     const scalar = target === "decision" ? "decision.summary" : "task.title";
     const references =
       target === "decision"
@@ -346,6 +349,49 @@ describe("contextual Task and Decision authoring", () => {
       rendered.unmount();
       navigation.dispose();
     }
+  });
+  it("restores a suspended form in place without moving focus and focuses only an explicit open", () => {
+    const { owner } = fixture();
+    owner.update("task.title", "Retained");
+    function Host() {
+      const state = useSyncExternalStore(owner.subscribe, owner.getSnapshot);
+      return (
+        <>
+          <button type="button">Elsewhere</button>
+          {state.draft && state.attachment === attachment ? (
+            <ContextualCreateForm
+              owner={owner}
+              attachment={attachment}
+              onSubmit={vi.fn()}
+            />
+          ) : null}
+        </>
+      );
+    }
+    render(<Host />);
+    const form = () =>
+      required(
+        screen.getByDisplayValue("Retained").closest("section[aria-label]"),
+      );
+    expect(form().contains(document.activeElement)).toBe(true);
+    const elsewhere = screen.getByRole("button", { name: "Elsewhere" });
+    elsewhere.focus();
+    act(() => owner.suspend());
+    expect(screen.queryByDisplayValue("Retained")).toBeNull();
+    act(() => owner.setAuthority(authority));
+    expect(owner.getSnapshot().attachment).toBe(attachment);
+    expect(form().querySelector("fieldset")?.disabled).toBe(false);
+    expect(document.activeElement).toBe(elsewhere);
+    act(() => owner.suspend());
+    act(() => owner.setAuthority({ ...authority, role: "viewer" }));
+    expect(form().querySelector("fieldset")?.disabled).toBe(true);
+    expect(document.activeElement).toBe(elsewhere);
+    // Resuming a detached draft is an explicit open, so focus follows it.
+    act(() => owner.setAuthority(authority));
+    act(() => owner.detach(attachment));
+    expect(screen.queryByDisplayValue("Retained")).toBeNull();
+    act(() => owner.resume(attachment));
+    expect(form().contains(document.activeElement)).toBe(true);
   });
   it("ignores obsolete successful and failed source reviews after newer authoring or incident retirement", async () => {
     for (const result of ["accepted", "failed", "retired"] as const) {

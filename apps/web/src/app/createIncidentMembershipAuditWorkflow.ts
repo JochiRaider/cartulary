@@ -1,5 +1,7 @@
-import type { AuthorizationRecoveryPort } from "../shared/authorizationRecovery";
-import type { WorkbookIncidentControlsRendererProps } from "../shared/workbookShellContracts";
+import type {
+  AuthorizationRecoveryPort,
+  WorkbookIncidentControlsRendererProps,
+} from "../shared/workbookShellContracts";
 import { listIncidentMembershipAuditPage } from "./api/incidentMembershipAuditClient";
 import type { AppSessionController } from "./appSessionController";
 import { createWorkflowPresentation } from "./createWorkflowPresentation";
@@ -35,15 +37,18 @@ export function createIncidentMembershipAuditWorkflow(
         )
       );
     },
+    // A bound workbook answers from its own incident observation (D-6), so
+    // nothing writes authority back to it.
     recover: async (authority, signal, admitted) => {
-      const result = await options().recovery.recover({
+      const recovery =
+        (surface?.incidentId === authority.incidentId
+          ? surface.authorizationRecovery
+          : undefined) ?? options().recovery;
+      const result = await recovery.recover({
         incidentId: authority.incidentId,
         signal,
       });
-      if (!admitted()) return { kind: "cancelled" };
-      if (result.kind === "authorized")
-        surface?.onAuthorizationRecovered?.(result);
-      return result;
+      return admitted() ? result : { kind: "cancelled" };
     },
     lost: (reason, authority) => {
       const state = options().sessionController.getSnapshot();
@@ -65,17 +70,6 @@ export function createIncidentMembershipAuditWorkflow(
     const membership = state.session?.memberships.find(
       (member) => member.incident_id === incidentId,
     );
-    if (
-      surface?.incidentId === incidentId &&
-      state.session &&
-      membership &&
-      surface.currentIncidentRole !== membership.role
-    ) {
-      surface.onAuthorizationRecovered?.({
-        role: membership.role,
-        userId: state.session.user_id,
-      });
-    }
     const authority =
       state.lifetime &&
       state.session &&

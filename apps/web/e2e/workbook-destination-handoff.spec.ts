@@ -41,6 +41,7 @@ import {
   removeOwnedRoute,
 } from "./support/transport/requestInterception";
 import { createViewRow } from "./support/workbook/query";
+import { revealViewBarControl } from "./support/workbook/responsiveControls";
 import {
   activateCommittedGridCell,
   ensureTimelineGridTargetVisible,
@@ -118,23 +119,18 @@ async function openTaskRequestsFromWork(page: Page) {
     .toBe(true);
 }
 async function returnToOrigin(page: Page, inspect = false) {
-  if (
-    !(await page
-      .getByRole("button", { name: "Return", exact: true })
-      .isVisible())
-  )
-    await page
-      .getByRole("button", { name: "View options controls", exact: true })
-      .click();
+  // Compact bands fold Return into the View options group.
+  const { control: returnButton } = await revealViewBarControl(
+    page,
+    page.getByRole("button", { name: "Return", exact: true }),
+    "View options",
+  );
   if (inspect) {
     await page.getByLabel("Return options", { exact: true }).click();
     await page
       .getByRole("button", { name: "Return and inspect", exact: true })
       .press("Enter");
-  } else
-    await page
-      .getByRole("button", { name: "Return", exact: true })
-      .press("Enter");
+  } else await returnButton.press("Enter");
 }
 async function navigationCell(page: Page, recordId: string, field = dateField) {
   await expect(
@@ -535,11 +531,10 @@ test("Inspector connections keep their group order and reachable controls at 320
     "open_in",
   ];
   // Every control sits inside the viewport: nothing is clipped or pushed off.
+  // Callers pass controls whose groups have already rendered.
   const expectWithinViewport = async (controls: Locator) => {
-    const count = await controls.count();
-    expect(count).toBeGreaterThan(0);
-    for (let index = 0; index < count; index++) {
-      const control = controls.nth(index);
+    await expect(controls.first()).toBeVisible();
+    for (const control of await controls.all()) {
       await control.scrollIntoViewIfNeeded();
       await expect(control).toBeVisible();
       const box = await control.boundingBox();
@@ -630,8 +625,16 @@ test("Record handoff falls back through hidden fields to the root and retains un
     workbookColumnsMenuTestId(timelineViewSchemaId),
   );
   const checked = columns.getByRole("checkbox", { checked: true });
+  // The open panel renders every column's checkbox at once, and unchecking a
+  // hidden column does nothing.
+  const hideEveryColumn = async () => {
+    await expect(columns).toBeVisible();
+    for (const visibility of await columns.getByRole("checkbox").all())
+      await visibility.uncheck();
+    await expect(checked).toHaveCount(0);
+  };
   // Leave activity as the only eligible data column; a pin has no field hint.
-  while (await checked.count()) await checked.first().uncheck();
+  await hideEveryColumn();
   await columns
     .getByRole("checkbox", { name: "Activity Synopsis", exact: true })
     .check();
@@ -646,7 +649,7 @@ test("Record handoff falls back through hidden fields to the root and retains un
   await page
     .getByTestId(workbookColumnsMenuTriggerTestId(timelineViewSchemaId))
     .click();
-  while (await checked.count()) await checked.first().uncheck();
+  await hideEveryColumn();
   await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 1024, height: 768 });
   await surface(page, notesViewSchemaId);

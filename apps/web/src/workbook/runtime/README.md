@@ -75,16 +75,17 @@ queued microtasks and mounted surface registrations.
 | [workbookConflictModel.ts](workbookConflictModel.ts) | Same-field conflict parsing and common envelope types. |
 | [WorkbookConflictStore.ts](WorkbookConflictStore.ts) | Conflict registration, compatible draft preservation, refresh commands, and panel state. |
 | [WorkbookExplicitPatchOwner.ts](WorkbookExplicitPatchOwner.ts) | Neutral retained record PATCH admission, immutable capture, exact replay and read-only reconciliation; source owners contribute review and effects. |
+| [WorkbookIncidentAuthority.ts](WorkbookIncidentAuthority.ts) | The incident's authorization observation: one authoritative read in flight, incident-wide suspension while uncertain, bounded retry and spacing of successive uncertainty reads, the explicit `Retry` after a failed check, freshness checks (`observeCurrent`) that join the shared read without suspending, recovery answers (`recover`) for feature controllers, and loss events; it outlives presentation. Reports carry the revision their work was dispatched under, and a report from an older revision is obsolete. |
 | [workbookLifecycleModel.ts](workbookLifecycleModel.ts) | Shared load, refresh, save, conflict, and recovery lifecycle reducer. |
 | [WorkbookManagedPatchDriver.ts](WorkbookManagedPatchDriver.ts) | Managed-patch admission, transport dispatch, settlement, local projection, conflict registration, and refresh. |
 | [WorkbookMutationDriverRegistry.ts](WorkbookMutationDriverRegistry.ts) | Closed managed-patch/Timeline-row owner envelopes, exact driver registration, duplicate rejection, and absence-safe dispatch. |
 | [createWorkbookMutationRuntime.ts](createWorkbookMutationRuntime.ts) | Fixed construction entry with injectable clock, scheduler and transport. |
-| [WorkbookMutationFeatureAssembly.ts](WorkbookMutationFeatureAssembly.ts) | Concrete feature construction through bounded shared coordination capabilities. |
+| [WorkbookMutationFeatureAssembly.ts](WorkbookMutationFeatureAssembly.ts) | Concrete feature construction through bounded shared coordination capabilities, including the owner authority port the runtime builds over the incident observation. |
 | [WorkbookMutationVersionComposition.ts](WorkbookMutationVersionComposition.ts) | Fixed source-owner version recipient wiring for History, Timeline, Entity and accepted pending writes. |
 | [WorkbookFeatureLifecycle.ts](WorkbookFeatureLifecycle.ts) | Complete typed feature lifecycle and subscription membership. |
-| [WorkbookMutationRuntime.ts](WorkbookMutationRuntime.ts) | Shell-lifetime facade over queue coordination, conflicts, surface registration, managed patches, retry, transaction settlement, and status projection. |
+| [WorkbookMutationRuntime.ts](WorkbookMutationRuntime.ts) | Shell-lifetime facade over queue coordination, conflicts, surface registration, managed patches, retry, transaction settlement, and status projection; `isAuthoritySuspended()` tells presentation that concealed owners may return; `ownerAuthority` is the one uncertainty entry point for owners, readers, drivers and presentation reads, and `authorizationRecovery` answers the shell's feature controllers from the incident observation. |
 | [WorkbookMutationRuntimeRegistry.ts](WorkbookMutationRuntimeRegistry.ts) | App-owned registry retaining one incident-scoped mutation runtime across shell detachment and retiring it on scope replacement. |
-| [workbookMutationStatusProjector.ts](workbookMutationStatusProjector.ts) | Pure queue/conflict/explicit-operation status and save-state projection. |
+| [workbookMutationStatusProjector.ts](workbookMutationStatusProjector.ts) | Pure queue/conflict/explicit-operation status and save-state projection; the workbook-global incident-access candidate from the authority phase, and the authentication candidate unless the authority hold alone pauses replay. |
 | [workbookPendingMutationSettlement.ts](workbookPendingMutationSettlement.ts) | Maps semantic mutation failures to common queue settlement outcomes. |
 | [workbookPendingReplayRuntime.ts](workbookPendingReplayRuntime.ts) | Pending-replay runtime state, admission contracts, and refresh barriers. |
 | [WorkbookRecordReferenceChangeSignal.ts](WorkbookRecordReferenceChangeSignal.ts) | Stale marks for Referenced by from `record_changed` and accepted create receipts that name a source; it never reads. |
@@ -159,7 +160,10 @@ review of the predecessor's own echoed value.
 ## Save facts and recovery discovery
 
 `workbookMutationStatusProjector.ts` derives Saved/Syncing/Conflict independently
-of navigation attention. Owner `unsettledMutationCount` excludes retained unsent
+of navigation attention. While the incident authority checks or retries, it adds the
+workbook-global incident-access candidate first, whether or not work is pending;
+the authentication candidate is withheld while the authority hold alone pauses
+replay, and otherwise follows the queue's authentication pause. Owner `unsettledMutationCount` excludes retained unsent
 authoring and acknowledged refresh reads; existing admission counts retain their
 execution meaning. Only FIFO units enter replay counts. Feature review alone is
 not a same-field conflict. `workbookBatchRecoveryItems.ts` projects one batch item

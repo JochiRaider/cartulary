@@ -68,7 +68,7 @@ func (catalog *BackupCatalog) ExportTransfer(ctx context.Context, backup BackupS
 	if err := catalog.VerifyBackupSetDurability(ctx, backup); err != nil {
 		return TransferManifest{}, err
 	}
-	selection, err := readVNextBackupSetGeneration(ctx, catalog.storage, catalog.stateCatalog, catalog.extensionBackups, backup)
+	selection, err := readBackupSetGeneration(ctx, catalog.storage, catalog.stateCatalog, catalog.extensionBackups, backup)
 	if err != nil {
 		return TransferManifest{}, err
 	}
@@ -76,7 +76,7 @@ func (catalog *BackupCatalog) ExportTransfer(ctx context.Context, backup BackupS
 	if err != nil {
 		return TransferManifest{}, err
 	}
-	integrity, err := VNextProofFromMetadata(ctx, streaming, backup.IntegrityManifestKey, vNextJSONContentType, backup.IntegrityManifestSizeBytes, backup.IntegrityManifestSHA256)
+	integrity, err := ProofFromMetadata(ctx, streaming, backup.IntegrityManifestKey, jsonContentType, backup.IntegrityManifestSizeBytes, backup.IntegrityManifestSHA256)
 	if err != nil {
 		return TransferManifest{}, err
 	}
@@ -144,7 +144,7 @@ func (catalog *BackupCatalog) ValidateTransfer(ctx context.Context, storage Tran
 	if err := validator.VerifyBackupSetDurability(ctx, manifest.Selection.BackupSet()); err != nil {
 		return TransferManifest{}, err
 	}
-	selected, err := readVNextBackupSetGeneration(ctx, encrypted, catalog.stateCatalog, catalog.extensionBackups, manifest.Selection.BackupSet())
+	selected, err := readBackupSetGeneration(ctx, encrypted, catalog.stateCatalog, catalog.extensionBackups, manifest.Selection.BackupSet())
 	if err != nil {
 		return TransferManifest{}, err
 	}
@@ -155,7 +155,7 @@ func (catalog *BackupCatalog) ValidateTransfer(ctx context.Context, storage Tran
 	if err != nil {
 		return TransferManifest{}, err
 	}
-	integrity, err := VNextProofFromMetadata(ctx, streaming, manifest.Selection.Integrity.Reference, vNextJSONContentType, manifest.Selection.Integrity.SizeBytes, manifest.Selection.Integrity.SHA256)
+	integrity, err := ProofFromMetadata(ctx, streaming, manifest.Selection.Integrity.Reference, jsonContentType, manifest.Selection.Integrity.SizeBytes, manifest.Selection.Integrity.SHA256)
 	if err != nil {
 		return TransferManifest{}, ErrInvalidTransfer
 	}
@@ -346,7 +346,7 @@ func (catalog *BackupCatalog) CaptureTransfer(ctx context.Context, input Transfe
 	return verified, hex.EncodeToString(digest[:]), nil
 }
 
-func transferClosure(ctx context.Context, selection vNextBackupGenerationSelection, integrity BackupArtifactStreamProof) (map[string]string, error) {
+func transferClosure(ctx context.Context, selection backupGenerationSelection, integrity BackupArtifactStreamProof) (map[string]string, error) {
 	expected := map[string]string{integrity.EnvelopeRef: integrity.EnvelopeSHA256}
 	add := func(proof BackupArtifactStreamProof) error {
 		if _, duplicate := expected[proof.EnvelopeRef]; duplicate {

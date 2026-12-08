@@ -191,17 +191,6 @@ export function timelineRowsEnvelope(
   });
 }
 
-export function timelineMutationEnvelope(
-  row: ReturnType<typeof timelineRow>,
-  changeSetId: string,
-) {
-  return successEnvelope({
-    view_schema_id: timelineViewSchemaId,
-    change_set_id: changeSetId,
-    row,
-  });
-}
-
 export function errorEnvelope(
   code: string,
   status: number,

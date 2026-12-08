@@ -6,7 +6,7 @@ import (
 )
 
 func TestTargetControlServingAdmission(t *testing.T) {
-	registry, err := loadVNextRecoveryGenerationRegistry()
+	registry, err := loadRecoveryGenerationRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}

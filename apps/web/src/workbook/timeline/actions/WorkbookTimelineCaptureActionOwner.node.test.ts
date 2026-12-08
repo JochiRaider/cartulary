@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { timelineCaptureReview } from "../../../testing/timelineCaptureActionTestSupport";
+import { ownerAuthorityPortFake } from "../../../testing/workbookAuthorizationTestSupport";
 import { createTimelineRecordActionAdapter } from "../adapters/createTimelineRecordActionAdapter";
 import type {
   TimelineCaptureBinding,
@@ -40,9 +41,11 @@ function acknowledged(
 function fixture(review: TimelineCaptureReview = timelineCaptureReview()) {
   const ids = { create: vi.fn(() => "secure-timeline-id") };
   const accounting = { remember: vi.fn(), settle: vi.fn(), accepted: vi.fn() };
+  const authority = ownerAuthorityPortFake({ read: async () => null });
   const owner = new WorkbookTimelineCaptureActionOwner(
     review.authority.incidentId,
     ids,
+    authority,
     accounting,
   );
   const send = vi
@@ -74,7 +77,17 @@ function fixture(review: TimelineCaptureReview = timelineCaptureReview()) {
   };
   const reconcile = vi.fn(async () => {});
   owner.registerReconciliation(reconcile);
-  return { owner, ids, accounting, send, capture, binding, reconcile, review };
+  return {
+    owner,
+    ids,
+    authority,
+    accounting,
+    send,
+    capture,
+    binding,
+    reconcile,
+    review,
+  };
 }
 it("Timeline reserves before React updates and captures identity only after preparation", async () => {
   const f = fixture(),
@@ -357,6 +370,8 @@ it("Timeline conceals retained attempts during access loss and fences account re
   recovered.owner.submit(recovered.review, recovered.binding);
   await vi.waitFor(() => expect(recovered.send).toHaveBeenCalledTimes(1));
   recovered.owner.suspend();
+  // The restoring observation advances the revision past the dispatch.
+  recovered.authority.advance();
   recovered.owner.setAuthority({
     ...recovered.review.authority,
     sessionIdentity: "restored",
@@ -375,6 +390,8 @@ it("Timeline conceals retained attempts during access loss and fences account re
   expect(recovered.owner.getSnapshot().authority?.sessionIdentity).toBe(
     "restored",
   );
+  // The denial reports its dispatch revision, which the runtime drops.
+  expect(recovered.authority.reports).toEqual([0]);
 });
 it("Timeline exact recovery rejection leaves the original outcome uncertain", async () => {
   const f = fixture();

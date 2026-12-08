@@ -188,7 +188,7 @@ describe("useWorkbookQueryController", () => {
           activeContract: workbookContractForViewSchemaId(surface),
           queryStateForSurface: controller.snapshot.queryStateForSurface,
           setQueryStateForSurface: controller.commands.setQueryStateForSurface,
-          onAuthorityUncertain: undefined,
+          authority: undefined,
           sheetRef: { kind: "view_schema", id: surface },
           surface,
           viewQuery,

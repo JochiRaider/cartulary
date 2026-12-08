@@ -5145,12 +5145,12 @@
     },
     {
       "package": "internal/modules/recovery",
-      "declaration": "vNextRestoreTarget.WithAtomicRestore",
+      "declaration": "atomicRestoreTarget.WithAtomicRestore",
       "sql": "SET LOCAL session_replication_role = replica"
     },
     {
       "package": "internal/modules/recovery",
-      "declaration": "vNextRestoreTarget.WithAtomicRestore",
+      "declaration": "atomicRestoreTarget.WithAtomicRestore",
       "sql": "SET LOCAL session_replication_role = origin"
     },
     {

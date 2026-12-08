@@ -3,7 +3,6 @@ import type {
   ReferencePickerSource,
   ViewContract,
 } from "@cartulary/view-contracts";
-import type { WorkbookMutationAuthority } from "../mutations/workbookMutationAuthority";
 import type { WorkbookQueryRow } from "../query/WorkbookQueryRow";
 import type {
   WorkbookCandidatePage,
@@ -43,7 +42,3 @@ export interface WorkbookAuthoringReadPort {
   ): Promise<WorkbookPortResult<readonly string[]>>;
   verify(context: WorkbookAuthoringContext, signal: AbortSignal): Promise<void>;
 }
-export type WorkbookAuthoringAuthorityReader = (
-  baseline: WorkbookMutationAuthority,
-  signal: AbortSignal,
-) => Promise<WorkbookMutationAuthority>;

@@ -13,8 +13,11 @@ export function useWorkbookRecoveryFocus({
   onSessionRecovery,
   navigation,
   invokerRef,
+  incidentAccessNoticeRef,
 }: {
   readonly activeSurfaceRef: RefObject<HTMLElement | null>;
+  /** The incident access notice, the target after a failed access check. */
+  readonly incidentAccessNoticeRef: RefObject<HTMLElement | null>;
   readonly runtime: WorkbookMutationRuntime;
   readonly onSessionRecovery: () => Promise<void>;
   readonly navigation: WorkbookRecoveryNavigation;
@@ -28,6 +31,10 @@ export function useWorkbookRecoveryFocus({
   const activate = useCallback(
     (invoker: HTMLButtonElement, action: WorkbookStatusAction) => {
       invokerRef.current = invoker;
+      if (action.kind === "incident_access") {
+        incidentAccessNoticeRef.current?.focus();
+        return;
+      }
       if (
         action.kind === "session_recovery" ||
         runtime.getSnapshot().authPaused
@@ -79,7 +86,13 @@ export function useWorkbookRecoveryFocus({
         ),
       );
     },
-    [invokerRef, navigation, onSessionRecovery, runtime],
+    [
+      incidentAccessNoticeRef,
+      invokerRef,
+      navigation,
+      onSessionRecovery,
+      runtime,
+    ],
   );
   return {
     activate,

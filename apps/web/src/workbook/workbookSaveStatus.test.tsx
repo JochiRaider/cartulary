@@ -66,7 +66,6 @@ function runtimeFixture() {
         },
       }),
     },
-    undefined,
     async (_view, id) => statusRow(id),
   );
   runtime.registerSurface(statusView, async () => {});

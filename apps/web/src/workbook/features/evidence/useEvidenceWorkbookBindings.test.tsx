@@ -15,6 +15,7 @@ import {
 } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ownerAuthorityPortFake } from "../../../testing/workbookAuthorizationTestSupport";
 import { classifyWorkbookOperationFailure } from "../../adapters/workbookOperationErrorPolicy";
 import {
   inspectorPanel,
@@ -483,6 +484,7 @@ describe("Evidence workbook bindings", () => {
     const owner = new WorkbookEvidenceAttachmentOwner(
       "incident",
       { create: () => "txn" },
+      ownerAuthorityPortFake({ read: async () => null }),
       {
         coordinate: async () => ({ kind: "settled", minimumRowVersion: 0 }),
         accepted: () => {},

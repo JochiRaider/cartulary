@@ -1,5 +1,4 @@
 import {
-  useCallback,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -52,10 +51,6 @@ export function useTimelineCaptureActions(options: {
     [options.runtime],
   );
   const snapshot = useSyncExternalStore(owner.subscribe, owner.getSnapshot);
-  const onAccessLost = useCallback(
-    () => owner.suspendForAuthorityRecovery(),
-    [owner],
-  );
   const applied = useRef(new Set<number>());
   useLayoutEffect(() => {
     if (options.concealed || !snapshot.authority) return;
@@ -315,7 +310,6 @@ export function useTimelineCaptureActions(options: {
               matches: () => boolean,
             ) => owner.submit(review, binding(review, matches)),
             onCancel: () => setEditing(null),
-            onAccessLost,
           }
         : null,
   };

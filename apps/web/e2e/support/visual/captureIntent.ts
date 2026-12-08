@@ -3,16 +3,20 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import {
+  authTestId,
   cartularyDefaultThemeId,
+  landingAdminShellTestId,
   workbookShellReadyTestId,
 } from "@cartulary/ui-contracts";
 import { timelineViewSchemaId } from "@cartulary/view-contracts";
 import type { Page } from "@playwright/test";
 import { test } from "@playwright/test";
 import { visualPreferences } from "../auth/visualPreferences";
+import { settledAlternative } from "../runtime/settledAlternative";
+import { settledAttribute } from "../runtime/settledRead";
 import { attestedVisualRendererProfile } from "../runtime/visualRenderer";
 import { assertMetadataCaptureIdentity } from "./metadataNormalization";
-import { assertVisualPresentation } from "./profile";
+import { assertVisualPresentation, type VisualPresentation } from "./profile";
 
 type FrontendVisualFixture = {
   capture_profiles: Record<
@@ -86,6 +90,29 @@ function loadFrontendVisualFixtureRegistry(): FrontendVisualFixtureRegistry {
   ) as FrontendVisualFixtureRegistry;
 }
 
+export type VisualCaptureSurface = "workbook_shell" | "application_shell";
+
+/**
+ * The application surface a capture shows. Capture support serves workbook
+ * captures and application-shell captures (sign-in, the incident directory,
+ * deployment administration); the page settles on exactly one of them.
+ */
+export async function visualCaptureSurface(
+  page: Page,
+): Promise<VisualCaptureSurface> {
+  const workbook = page.getByTestId(workbookShellReadyTestId());
+  const applicationShell = page
+    .getByTestId(authTestId("shell"))
+    .or(page.getByTestId(landingAdminShellTestId("shell")));
+  return (await settledAlternative(
+    workbook,
+    applicationShell,
+    "shared_step_entry",
+  )) === "primary"
+    ? "workbook_shell"
+    : "application_shell";
+}
+
 export async function emitVisualCaptureIntent(
   page: Page,
   captureIntent: string,
@@ -96,18 +123,19 @@ export async function emitVisualCaptureIntent(
   if (viewport === null) {
     throw new Error(`visual capture ${captureIntent} requires a viewport`);
   }
-  const densityApplies =
-    (await page.getByTestId(workbookShellReadyTestId()).count()) > 0;
-  const surfaceDefault =
-    densityApplies &&
-    (await page
-      .getByTestId(workbookShellReadyTestId())
-      .getAttribute("data-active-view-schema-id")) === timelineViewSchemaId
-      ? "compact"
-      : "default";
-  const expectedDensity = densityApplies
-    ? (visualPreferences(page).read().density_mode ?? surfaceDefault)
-    : null;
+  const surfaceKind = await visualCaptureSurface(page);
+  let expectedDensity: VisualPresentation["density_id"] = null;
+  if (surfaceKind === "workbook_shell") {
+    const surfaceDefault =
+      (await settledAttribute(
+        page.getByTestId(workbookShellReadyTestId()),
+        "data-active-view-schema-id",
+      )) === timelineViewSchemaId
+        ? "compact"
+        : "default";
+    expectedDensity =
+      visualPreferences(page).read().density_mode ?? surfaceDefault;
+  }
   const expectedTheme = cartularyDefaultThemeId;
   const browserProfile = await page.evaluate(() => {
     const zoom = Number.parseFloat(document.documentElement.style.zoom);
@@ -130,9 +158,7 @@ export async function emitVisualCaptureIntent(
     };
   });
   const presentation = {
-    surface_kind: densityApplies
-      ? ("workbook_shell" as const)
-      : ("application_shell" as const),
+    surface_kind: surfaceKind,
     density_id: expectedDensity,
     theme_id: expectedTheme,
   };

@@ -47,17 +47,30 @@ export async function captureWorkbookLayoutStudies(
     await panel
       .getByRole("button", { name: "Reset columns", exact: true })
       .click();
+    // The panel lists columns in layout order, one "Move … earlier" button each.
+    const earlierButtons = panel.getByRole("button", {
+      name: /^Move .+ earlier$/u,
+    });
     for (const label of [...arrangement.leading].reverse()) {
       await panel.getByRole("checkbox", { name: label, exact: true }).check();
-      const move = panel.getByRole("button", {
-        name: `Move ${label} earlier`,
-        exact: true,
-      });
-      // Move each leading field to the front, retaining the rest of the registry.
-      for (let remaining = 100; await move.isEnabled(); remaining--) {
-        if (remaining === 0) throw new Error(`Column failed to move: ${label}`);
+      const moveName = `Move ${label} earlier`;
+      const move = panel.getByRole("button", { name: moveName, exact: true });
+      // Move each leading field to the front, retaining the rest of the
+      // registry: one step per column ahead of it, each confirmed in the list.
+      const position = (
+        await earlierButtons.evaluateAll((buttons) =>
+          buttons.map((button) => button.getAttribute("aria-label")),
+        )
+      ).indexOf(moveName);
+      expect(position, `Column listed: ${label}`).toBeGreaterThanOrEqual(0);
+      for (let step = position; step > 0; step--) {
         await move.click();
+        await expect(earlierButtons.nth(step - 1)).toHaveAttribute(
+          "aria-label",
+          moveName,
+        );
       }
+      await expect(move).toBeDisabled();
     }
     await panel.press("Escape");
     for (const viewport of [

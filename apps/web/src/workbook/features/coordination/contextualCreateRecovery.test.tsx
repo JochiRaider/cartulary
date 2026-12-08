@@ -17,6 +17,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { deferred } from "../../../testing/fetchMockTestSupport";
+import { ownerAuthorityPortFake } from "../../../testing/workbookAuthorizationTestSupport";
 import { fullWorkbookViewRow } from "../../../testing/workbookFixtureData";
 import { createContextualCreateTransport } from "../../adapters/createContextualCreateTransport";
 import type { RecordChangedMessage } from "../../collaboration/workbookCollaborationMessages";
@@ -25,6 +26,7 @@ import type { WorkbookMutationAuthority } from "../../mutations/workbookMutation
 import type { WorkbookSourceWriteSettlement } from "../../ports/WorkbookSourceWriteCoordination";
 import { createWorkbookMutationRuntime } from "../../runtime/createWorkbookMutationRuntime";
 import type { WorkbookMutationRuntime } from "../../runtime/WorkbookMutationRuntime";
+import { browserWorkbookRuntimeDependencies } from "../../runtime/workbookRuntimePorts";
 import { ContextualCreateContext } from "./ContextualCreateContext";
 import { ContextualCreateForm } from "./ContextualCreateForm";
 import type {
@@ -66,11 +68,19 @@ function fixture(
     refresh: vi.fn(async () => {}),
     observed: vi.fn(),
   };
+  const authorityRead = vi.fn(
+    async (): Promise<WorkbookMutationAuthority | null> => authority,
+  );
+  const authorityPort = ownerAuthorityPortFake({
+    read: authorityRead,
+    apply: (observed) => owner.setAuthority(observed),
+  });
   const owner =
     runtime?.contextualCreate ??
     new WorkbookContextualTaskDecisionCreateOwner(
       authority.incidentId,
       ids,
+      authorityPort,
       effects,
     );
   owner.setAuthority(authority);
@@ -117,10 +127,7 @@ function fixture(
       async (): Promise<ContextualCreateOutcome> => ({ kind: "uncertain" }),
     ),
   };
-  const authorityReader = vi.fn(
-    async (): Promise<WorkbookMutationAuthority> => authority,
-  );
-  owner.configure(reader, authorityReader, transport);
+  owner.configure(reader, transport);
   owner.begin(subject, feature, { kind: "view_schema", id: view }, attachment);
   if (decision) {
     owner.update("decision.summary", "Reviewed summary");
@@ -153,7 +160,8 @@ function fixture(
     effects,
     reader,
     transport,
-    authorityReader,
+    authorityRead,
+    authorityPort,
     receipt,
     feature,
     subject,
@@ -172,7 +180,21 @@ describe("contextual create recovery", () => {
         },
         { create: () => "retained-decision" },
         { execute: writes },
+        {
+          ...browserWorkbookRuntimeDependencies,
+          authorization: {
+            recover: async () => ({
+              kind: "authorized",
+              userId: actor,
+              role: authority.role,
+            }),
+          },
+        },
       );
+      // The runtime's incident observation checks freshness for its owners.
+      runtime.setSessionIdentity(authority.sessionIdentity);
+      runtime.setIncidentClosed(false);
+      await runtime.incidentAuthority.refresh();
       const { owner, reader, transport, receipt } = fixture(
         true,
         runtime,
@@ -406,7 +428,7 @@ describe("contextual create recovery", () => {
   });
   it("recovers a timed-out observation with the same attempt and accepts a late original receipt monotonically", async () => {
     vi.useFakeTimers();
-    const { owner, transport, receipt, ids } = fixture();
+    const { owner, transport, receipt, ids, authorityPort } = fixture();
     const original = deferred<ContextualCreateOutcome>(),
       replay = deferred<ContextualCreateOutcome>();
     transport.send
@@ -435,10 +457,13 @@ describe("contextual create recovery", () => {
     await recovering;
     expect(owner.getSnapshot().entries[0]?.receipt).toEqual(receipt);
     expect(owner.getSnapshot().entries[0]?.phase).toBe("accepted");
+    // A rejection of settled work is obsolete and reports no uncertainty.
+    expect(authorityPort.reports).toEqual([]);
   });
   it("reserves activation synchronously, waits for prior saves, and captures immutable reviewed requests for both targets", async () => {
     for (const decision of [false, true]) {
-      const { owner, effects, ids, transport } = fixture(decision);
+      const { owner, effects, ids, transport, authorityRead } =
+        fixture(decision);
       const save = deferred<WorkbookSourceWriteSettlement>();
       effects.coordinate.mockReturnValue(save.promise);
       const first = owner.submit(attachment),
@@ -451,6 +476,8 @@ describe("contextual create recovery", () => {
       );
       save.resolve({ kind: "settled", minimumRowVersion: 0 });
       await Promise.all([first, second]);
+      // Admission made exactly one freshness check before its one dispatch.
+      expect(authorityRead).toHaveBeenCalledOnce();
       expect(ids.create).toHaveBeenCalledTimes(1);
       expect(transport.send).toHaveBeenCalledTimes(1);
       const attempt = required(owner.getSnapshot().entries[0]).attempt;
@@ -569,14 +596,15 @@ describe("contextual create recovery", () => {
     );
   });
   it("checks current authority on recovery and never treats a replay rejection as proof of no commit", async () => {
-    const { owner, transport, authorityReader, reader } = fixture();
+    const { owner, transport, authorityRead, authorityPort, reader } =
+      fixture();
     await owner.submit(attachment);
     const id = required(owner.getSnapshot().entries[0]).attempt.clientTxnId;
-    authorityReader.mockResolvedValue({ ...authority, role: "viewer" });
+    authorityRead.mockResolvedValue({ ...authority, role: "viewer" });
     await owner.replay(id);
     expect(transport.send).toHaveBeenCalledTimes(1);
     owner.setAuthority(authority);
-    authorityReader.mockResolvedValue(authority);
+    authorityRead.mockResolvedValue(authority);
     vi.mocked(reader.verify).mockRejectedValueOnce(
       new Error("Capability removed"),
     );
@@ -587,8 +615,12 @@ describe("contextual create recovery", () => {
       kind: "rejected",
       failure: { kind: "authorization_lost", message: "Unavailable" },
     });
+    authorityPort.advance();
     await owner.replay(id);
     expect(owner.getSnapshot().entries[0]?.phase).toBe("uncertain");
+    // The denial reports uncertainty with its dispatch revision; the runtime,
+    // not this owner, suspends and reads once.
+    expect(authorityPort.reports).toEqual([1]);
   });
   it("retains late receipt during suspension and ignores completion after incident retirement", async () => {
     for (const retire of [false, true]) {

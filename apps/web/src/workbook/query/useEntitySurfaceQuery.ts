@@ -16,6 +16,7 @@ import {
   identitiesViewSchemaId,
   timelineViewSchemaId,
 } from "../models/workbookSurfaceRegistry";
+import type { WorkbookAuthorityReporter } from "../mutations/workbookMutationAuthority";
 import { useGenericSurfaceQuery } from "./useGenericSurfaceQuery";
 import type { WorkbookCommittedRecordPort } from "./WorkbookCommittedRecordPort";
 import type { WorkbookViewQueryPort } from "./WorkbookViewQueryPort";
@@ -29,7 +30,8 @@ export type EntitySurfaceQueryInput = {
   readonly activeViewSchemaId: string;
   readonly hostQueryState: WorkbookQueryState;
   readonly identityQueryState: WorkbookQueryState;
-  readonly onAuthorityUncertain: (() => void) | undefined;
+  /** Reports a denied sheet read under the revision the read began in. */
+  readonly authority: WorkbookAuthorityReporter | undefined;
   readonly viewQuery: WorkbookViewQueryPort;
 };
 
@@ -42,7 +44,7 @@ export function useEntitySurfaceQuery(input: EntitySurfaceQueryInput) {
   const shared = {
     ordinaryCreateOwner: input.ordinaryCreateOwner,
     committedRecordOwner: input.editOwner,
-    onAuthorityUncertain: input.onAuthorityUncertain,
+    authority: input.authority,
     viewQuery: input.viewQuery,
   };
   const hosts = useGenericSurfaceQuery({
@@ -91,11 +93,7 @@ export function useEntitySurfaceQuery(input: EntitySurfaceQueryInput) {
     (reason: WorkbookQueryInvalidationReason) => {
       invalidateHosts(reason);
       invalidateIdentities(reason);
-      if (
-        reason.kind !== "incident_closed" &&
-        reason.kind !== "collaboration_reset_required"
-      )
-        references.clear();
+      if (reason.kind !== "collaboration_reset_required") references.clear();
     },
     [invalidateHosts, invalidateIdentities, references.clear],
   );

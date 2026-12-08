@@ -11,6 +11,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/app/configassembly"
 	"github.com/JochiRaider/cartulary/internal/app/extensionassembly"
+	"github.com/JochiRaider/cartulary/internal/app/incidentportabilityassembly"
 	"github.com/JochiRaider/cartulary/internal/app/projectionassembly"
 	"github.com/JochiRaider/cartulary/internal/app/recoveryassembly"
 	"github.com/JochiRaider/cartulary/internal/app/referenceassembly"
@@ -85,7 +86,7 @@ func (runtime *Runtime) CaptureCurrent(t testing.TB, source *ServerHarness) *Cur
 		t.Fatal(err)
 	}
 	t.Cleanup(sourcePacks.Close)
-	inventory, err := recoveryassembly.CurrentVNextObjectInventoryCatalog(recoveryassembly.NewVNextObjectSource(source.ObjectStore), sourcePacks, nil)
+	inventory, err := recoveryassembly.CurrentObjectInventoryCatalog(recoveryassembly.NewObjectSource(source.ObjectStore), sourcePacks, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +111,7 @@ func (runtime *Runtime) CaptureCurrent(t testing.TB, source *ServerHarness) *Cur
 	if err != nil {
 		t.Fatal(err)
 	}
-	capture, err := recovery.NewVNextCaptureService(recoveryassembly.NewVNextSnapshotRepository(sourcePool), streaming, state, inventory, extensions, recoverytest.ProofScratch(t))
+	capture, err := recovery.NewCaptureService(recoveryassembly.NewSnapshotRepository(sourcePool), streaming, state, inventory, extensions, recoverytest.ProofScratch(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,12 +120,12 @@ func (runtime *Runtime) CaptureCurrent(t testing.TB, source *ServerHarness) *Cur
 		t.Fatalf("bind current capture source: %v", err)
 	}
 	now := time.Now().UTC().Truncate(time.Second)
-	captured, err := capture.Capture(ctx, recovery.VNextCaptureParams{SourceBindings: sourceBindings, BackupSetID: uuid.New(), ConsistencyPointAt: now, CreatedAt: now, RetainedUntil: now.Add(31 * 24 * time.Hour)})
+	captured, err := capture.Capture(ctx, recovery.CaptureParams{SourceBindings: sourceBindings, BackupSetID: uuid.New(), ConsistencyPointAt: now, CreatedAt: now, RetainedUntil: now.Add(31 * 24 * time.Hour)})
 	if err != nil {
 		t.Fatalf("capture current backup: %v", err)
 	}
 	store := recovery.NewStore(sourcePool)
-	backup, err := store.PublishVNextCapturedBackup(ctx, captured)
+	backup, err := store.PublishCapturedBackup(ctx, captured)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,7 +176,12 @@ func (capture *CurrentCapture) RestoreServer(t testing.TB, options ServerOptions
 		if err != nil {
 			t.Fatal(err)
 		}
-		target := recovery.RestoreTarget{Postgres: targetPool, ObjectStore: targetObjects, ReferencePacks: targetPacks, ProofScratch: recoverytest.ProofScratch(t), EvidenceObjects: evidence.NewRecoveryProvider(targetPool), Projections: core.RecoveryPorts().Rebuilder}
+		targetExports, err := incidentportabilityassembly.NewRecoveryStorage(roots.ExportOutputs.Path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(targetExports.Close)
+		target := recovery.RestoreTarget{Postgres: targetPool, ObjectStore: targetObjects, ReferencePacks: targetPacks, ExportOutputs: targetExports, ProofScratch: recoverytest.ProofScratch(t), EvidenceObjects: evidence.NewRecoveryProvider(targetPool), Projections: core.RecoveryPorts().Rebuilder}
 		params := CurrentRestoreParams{
 			Source: capture.sourcePool, Target: target,
 			Runner:  recovery.NewVersionedRestoreRunner(capture.store, capture.storage, capture.extensions, capture.state),

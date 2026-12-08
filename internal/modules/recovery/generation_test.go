@@ -14,7 +14,7 @@ import (
 )
 
 func TestRecoveryGenerationRegistryOwnsOneExactCurrentGeneration_Unit(t *testing.T) {
-	registry, err := loadVNextRecoveryGenerationRegistry()
+	registry, err := loadRecoveryGenerationRegistry()
 	if err != nil {
 		t.Fatalf("load Recovery generation registry: %v", err)
 	}
@@ -44,18 +44,18 @@ func TestRecoveryGenerationRegistryOwnsOneExactCurrentGeneration_Unit(t *testing
 }
 
 func TestRecoveryGenerationSelectionDrivesCatalogCodecAndGraphValidation_Unit(t *testing.T) {
-	registry, err := loadVNextRecoveryGenerationRegistry()
+	registry, err := loadRecoveryGenerationRegistry()
 	if err != nil {
 		t.Fatalf("load Recovery generation registry: %v", err)
 	}
-	service := &VNextRestoreService{generations: registry, extensions: &ExtensionBackupCatalog{}}
+	service := &RestoreService{generations: registry, extensions: &ExtensionBackupCatalog{}}
 	for _, projected := range contractrecovery.RecoveryGenerations {
 		t.Run(projected.GenerationID, func(t *testing.T) {
 			generation, admitted := registry.lookup(projected.CatalogDigestSHA256, projected.CodecRegistrySHA256)
 			if !admitted {
 				t.Fatal("exact generated pair was not admitted")
 			}
-			integrity := VNextBackupIntegrityManifest{
+			integrity := BackupIntegrityManifest{
 				ApplicationCryptoFormat: ApplicationCryptoFormatID,
 				SchemaID:                BackupIntegrityManifestV4SchemaID, BackupSetID: "00000000-0000-0000-0000-000000000901",
 				ConsistencyPointAt:         time.Date(2026, 8, 19, 6, 0, 0, 0, time.UTC),
@@ -64,9 +64,9 @@ func TestRecoveryGenerationSelectionDrivesCatalogCodecAndGraphValidation_Unit(t 
 				RecoveryStateCatalogSHA256: projected.CatalogDigestSHA256,
 				CodecRegistrySHA256:        projected.CodecRegistrySHA256,
 				PostgresSnapshotRef:        "postgres", ObjectStoreManifestRef: "objects",
-				Artifacts: []VNextArtifactProof{{LogicalRef: "postgres"}, {LogicalRef: "objects"}, {LogicalRef: "graph"}},
+				Artifacts: []ArtifactProof{{LogicalRef: "postgres"}, {LogicalRef: "objects"}, {LogicalRef: "graph"}},
 			}
-			if err := assignSelfDigest(vNextIntegrityManifestDigestDomain, &integrity.ManifestSHA256, integrity); err != nil {
+			if err := assignSelfDigest(integrityManifestDigestDomain, &integrity.ManifestSHA256, integrity); err != nil {
 				t.Fatalf("digest integrity manifest: %v", err)
 			}
 			selected, err := service.validateIntegrityManifest(integrity)
@@ -75,24 +75,24 @@ func TestRecoveryGenerationSelectionDrivesCatalogCodecAndGraphValidation_Unit(t 
 			}
 
 			tables := generation.stateCatalog.RequiredTableNames()
-			proofs := make(map[string]VNextArtifactProof, len(tables))
-			units := make([]VNextPostgresUnitDescriptor, 0, len(tables))
+			proofs := make(map[string]ArtifactProof, len(tables))
+			units := make([]PostgresUnitDescriptor, 0, len(tables))
 			for index, tableName := range tables {
 				logicalRef := "table-" + tableName
-				units = append(units, VNextPostgresUnitDescriptor{
+				units = append(units, PostgresUnitDescriptor{
 					TableName: tableName, CodecID: PostgresSnapshotUnitV1SchemaID,
 					LogicalRef: logicalRef, RowCount: int64(index), PlaintextSHA256: strings.Repeat("a", 64),
 				})
-				proofs[logicalRef] = VNextArtifactProof{
+				proofs[logicalRef] = ArtifactProof{
 					SchemaID: PostgresSnapshotUnitV1SchemaID, LogicalRef: logicalRef,
 					PlaintextSHA256: strings.Repeat("a", 64),
 				}
 			}
-			postgres := VNextPostgresSnapshotArtifact{
+			postgres := PostgresSnapshotArtifact{
 				SchemaID: PostgresSnapshotArtifactV3SchemaID, BackupSetID: integrity.BackupSetID,
 				ConsistencyPointAt:         integrity.ConsistencyPointAt,
 				RecoveryStateCatalogSHA256: generation.stateCatalog.DigestSHA256(),
-				TransactionIsolation:       VNextTransactionIsolation, Units: units, ExtensionBindingProofs: []PostgresBindingProof{},
+				TransactionIsolation:       SnapshotTransactionIsolation, Units: units, ExtensionBindingProofs: []PostgresBindingProof{},
 			}
 			if postgres.SnapshotSHA256, err = postgresSnapshotDigest(postgres); err != nil {
 				t.Fatalf("digest Postgres artifact: %v", err)
@@ -117,24 +117,24 @@ func TestRecoveryGenerationSelectionDrivesCatalogCodecAndGraphValidation_Unit(t 
 				if invalid.SnapshotSHA256, err = postgresSnapshotDigest(invalid); err != nil {
 					t.Fatal(err)
 				}
-				if err := service.validatePostgresArtifact(integrity, generation, invalid, proofs); !errors.Is(err, ErrVNextBackup) {
+				if err := service.validatePostgresArtifact(integrity, generation, invalid, proofs); !errors.Is(err, ErrInvalidBackup) {
 					t.Fatalf("%s table membership admitted: %v", name, err)
 				}
 			}
 
-			objects := VNextObjectStoreBackupManifest{
+			objects := ObjectStoreBackupManifest{
 				SchemaID: ObjectStoreBackupManifestV2SchemaID, BackupSetID: integrity.BackupSetID,
 				ConsistencyPointAt:         integrity.ConsistencyPointAt,
 				RecoveryStateCatalogSHA256: generation.stateCatalog.DigestSHA256(),
-				Objects:                    []VNextObjectManifestEntry{},
+				Objects:                    []ObjectManifestEntry{},
 			}
-			if err := assignSelfDigest(vNextObjectManifestDigestDomain, &objects.ManifestSHA256, objects); err != nil {
+			if err := assignSelfDigest(objectManifestDigestDomain, &objects.ManifestSHA256, objects); err != nil {
 				t.Fatalf("digest object manifest: %v", err)
 			}
 			if err := service.validateObjectManifest(integrity, generation, objects); err != nil {
 				t.Fatalf("validate generation object families: %v", err)
 			}
-			if !slices.Contains(RequiredVNextRestoreAlgorithmIDs(generation.stateCatalog), generation.graph.AlgorithmID) {
+			if !slices.Contains(RequiredRestoreAlgorithmIDs(generation.stateCatalog), generation.graph.AlgorithmID) {
 				t.Fatalf("selected generation catalog omits Graph algorithm %s", generation.graph.AlgorithmID)
 			}
 			if !generation.identity().AdmitsRestoreGeneration(RestoreGenerationEvidence{TargetGenerationID: uuid.New(), RecoveryStateCatalogSHA256: projected.CatalogDigestSHA256, CodecRegistrySHA256: projected.CodecRegistrySHA256}) {
@@ -148,13 +148,13 @@ func TestRecoveryGenerationSelectionDrivesCatalogCodecAndGraphValidation_Unit(t 
 }
 
 func TestRecoveryGenerationSelectionDrivesVerificationBasisAndCadence_Unit(t *testing.T) {
-	registry, err := loadVNextRecoveryGenerationRegistry()
+	registry, err := loadRecoveryGenerationRegistry()
 	if err != nil {
 		t.Fatalf("load Recovery generation registry: %v", err)
 	}
 	base := RestoreVerificationBasis{
 		ApplicationCryptoFormat:           ApplicationCryptoFormatID,
-		MechanismID:                       VNextBackupMechanismID,
+		MechanismID:                       BackupMechanismID,
 		DatabaseBindingSHA256:             strings.Repeat("a", 64),
 		ObjectStoreBindingSHA256:          strings.Repeat("b", 64),
 		ReferencePackStorageBindingSHA256: strings.Repeat("d", 64),
@@ -252,8 +252,8 @@ func TestRecoveryGenerationRegistryRejectsMalformedAndNonCurrentEntries_Unit(t *
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			values := test.build()
-			if _, err := loadVNextRecoveryGenerationRegistryFrom(values); !errors.Is(err, ErrVNextBackup) {
-				t.Fatalf("load malformed Recovery generation registry error = %v, want ErrVNextBackup", err)
+			if _, err := loadRecoveryGenerationRegistryFrom(values); !errors.Is(err, ErrInvalidBackup) {
+				t.Fatalf("load malformed Recovery generation registry error = %v, want ErrInvalidBackup", err)
 			}
 		})
 	}
@@ -273,8 +273,8 @@ func TestRecoveryGenerationRegistryRejectsMalformedAndNonCurrentEntries_Unit(t *
 			}
 			slices.Sort(ids)
 			values[0].CodecSchemaIDs = ids
-			values[0].CodecRegistrySHA256 = vNextCodecRegistrySHA256(ids)
-			if _, err := loadVNextRecoveryGenerationRegistryFrom(values); !errors.Is(err, ErrVNextBackup) {
+			values[0].CodecRegistrySHA256 = codecRegistrySHA256(ids)
+			if _, err := loadRecoveryGenerationRegistryFrom(values); !errors.Is(err, ErrInvalidBackup) {
 				t.Fatalf("self-consistent incompatible registry admitted: %v", err)
 			}
 		})
@@ -296,7 +296,7 @@ func TestRecoveryGenerationRegistryRejectsMalformedAndNonCurrentEntries_Unit(t *
 				}
 				break
 			}
-			if err := validatePackagedRecoveryCodecs(contractrecovery.RequiredCodecSchemaIDs(), artifacts); !errors.Is(err, ErrVNextBackup) {
+			if err := validatePackagedRecoveryCodecs(contractrecovery.RequiredCodecSchemaIDs(), artifacts); !errors.Is(err, ErrInvalidBackup) {
 				t.Fatalf("invalid packaged codec admitted: %v", err)
 			}
 		})

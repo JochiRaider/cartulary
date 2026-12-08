@@ -87,6 +87,7 @@ import {
   genericCollectionItems,
 } from "../../models/genericWorkbookModel";
 import { workbookInspectorStateIsOpen } from "../../models/workbookInspectorModel";
+import type { WorkbookAuthorityReporter } from "../../mutations/workbookMutationAuthority";
 import type { WorkbookEntityCandidatePort } from "../../ports/WorkbookEntityCandidatePort";
 import type { WorkbookRecordSubject } from "../../ports/WorkbookRecordSubject";
 import type { WorkbookRecordLocatorPort } from "../../query/WorkbookRecordLocatorPort";
@@ -105,6 +106,7 @@ export function useEntityWorkbookInspectorComposition({
   sheetRef,
   assessmentCandidateReader,
   canMerge,
+  concealed,
   contract,
   currentIncidentRole,
   entityActionFeedback,
@@ -118,7 +120,7 @@ export function useEntityWorkbookInspectorComposition({
   mutationError,
   mutationRuntime,
   onClearSurfaceSelection,
-  onAuthorityUncertain,
+  authority,
   onRefreshEntities,
   onRestoreFocus,
   rows,
@@ -131,6 +133,8 @@ export function useEntityWorkbookInspectorComposition({
   /** Candidate reads for an assessment authored from the selected record. */
   readonly assessmentCandidateReader: AssessmentCandidateReadPort;
   readonly canMerge: boolean;
+  /** The selected record is held through an authority suspension. */
+  readonly concealed: boolean;
   readonly contract: ViewContract;
   readonly currentIncidentRole: WorkbookIncidentRole | null;
   readonly entityActionFeedback: WorkbookInspectorFeedback | null;
@@ -147,7 +151,8 @@ export function useEntityWorkbookInspectorComposition({
   readonly mutationRuntime: WorkbookMutationRuntime;
   readonly sheetRef: SheetRef;
   readonly onClearSurfaceSelection: () => void;
-  readonly onAuthorityUncertain?: (() => void) | undefined;
+  /** Receives a denied Timeline preview read under the revision it began in. */
+  readonly authority?: WorkbookAuthorityReporter | undefined;
   readonly onRefreshEntities: (options?: {
     readonly requireAcceptance?: boolean;
   }) => Promise<void>;
@@ -194,7 +199,7 @@ export function useEntityWorkbookInspectorComposition({
   } = useEntityTimelinePreview({
     entityType,
     viewQuery,
-    onAuthorityUncertain,
+    authority,
     authorityIdentity: inspectorResetKey,
   });
   const merge = useEntityMergeController({
@@ -559,6 +564,7 @@ export function useEntityWorkbookInspectorComposition({
       }}
       inspector={{
         actionFeedback: entityActionFeedback,
+        concealed,
         assessment: {
           begin: (featureGroup) => {
             if (

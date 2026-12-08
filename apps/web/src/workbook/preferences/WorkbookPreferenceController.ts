@@ -1,6 +1,6 @@
-import type { AuthorizationRecoveryResult } from "../../shared/authorizationRecovery";
 import { isFailureCode } from "../../shared/publicError";
 import type { SheetRef } from "../../shared/sheetRef";
+import type { AuthorizationRecoveryResult } from "../../shared/workbookShellContracts";
 import type { WorkbookPreferencePort } from "../ports/WorkbookPreferencePort";
 import {
   emptyPreferenceSlot,
@@ -70,7 +70,8 @@ export class WorkbookPreferenceController {
     private readonly ports: {
       port: (authority: PreferenceAuthority) => WorkbookPreferencePort;
       isCurrent: (authority: PreferenceAuthority) => boolean;
-      recover: (
+      /** Confirms current incident authorization after a denial (REQ-03-100). */
+      confirmAccess: (
         authority: PreferenceAuthority,
         signal: AbortSignal,
         current: () => boolean,
@@ -270,7 +271,11 @@ export class WorkbookPreferenceController {
             "csrf_verification_failed",
           ]))
       ) {
-        const access = await this.ports.recover(authority, signal, current);
+        const access = await this.ports.confirmAccess(
+          authority,
+          signal,
+          current,
+        );
         if (!current() || !this.acceptAccess(access, authority) || !current()) {
           if (current())
             this.slot(kind, {
@@ -306,7 +311,11 @@ export class WorkbookPreferenceController {
           result.kind !== "accepted" &&
           [401, 403, 404].includes(result.status)
         ) {
-          const access = await this.ports.recover(authority, signal, current);
+          const access = await this.ports.confirmAccess(
+            authority,
+            signal,
+            current,
+          );
           if (current()) this.acceptAccess(access, authority);
         }
       }
@@ -429,7 +438,11 @@ export class WorkbookPreferenceController {
     const observation = this.ports.observe(async (signal) => {
       const admitted = () =>
         current() && work.write === admission && !signal.aborted;
-      const access = await this.ports.recover(authority, signal, admitted);
+      const access = await this.ports.confirmAccess(
+        authority,
+        signal,
+        admitted,
+      );
       if (!admitted() || !this.acceptAccess(access, authority) || !admitted())
         return;
       if (kind === "default" && this.state.authority?.role !== "admin") {

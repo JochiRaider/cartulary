@@ -731,6 +731,204 @@ function sourceRecord(file) {
   return { file, content, sourceFile, imports: collectImports(sourceFile) };
 }
 
+// Locator state reads that answer for one instant. Branching on one races the
+// rendering it samples, so browser code waits for a settled state instead.
+const presenceQueries = new Set([
+  "count", "isChecked", "isDisabled", "isEditable", "isEnabled", "isHidden", "isVisible",
+]);
+// The one module that may branch on presence: it waits until the product has
+// settled on one of two presentations and names the rule that chooses it.
+const presenceAlternativeModule = "apps/web/e2e/support/runtime/settledAlternative.ts";
+
+function presenceQueryCalls(expression) {
+  const calls = [];
+  const visit = (node) => {
+    if (ts.isFunctionLike(node)) return;
+    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) &&
+      presenceQueries.has(node.expression.name.text)) calls.push(node);
+    ts.forEachChild(node, visit);
+  };
+  visit(expression);
+  return calls;
+}
+
+function branchCondition(node) {
+  if (ts.isIfStatement(node) || ts.isWhileStatement(node) || ts.isDoStatement(node)) return node.expression;
+  if (ts.isForStatement(node)) return node.condition;
+  if (ts.isConditionalExpression(node)) return node.condition;
+  if (ts.isBinaryExpression(node) && [
+    ts.SyntaxKind.AmpersandAmpersandToken, ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionToken,
+  ].includes(node.operatorToken.kind)) return node.left;
+  return undefined;
+}
+
+function isPolledObservation(node) {
+  const call = node.parent;
+  return ts.isFunctionLike(node) && call !== undefined && ts.isCallExpression(call) &&
+    call.arguments[0] === node && ts.isPropertyAccessExpression(call.expression) &&
+    call.expression.name.text === "poll" && ts.isIdentifier(call.expression.expression) &&
+    call.expression.expression.text === "expect";
+}
+
+/**
+ * A branch whose condition reads a presence query, directly or through a
+ * variable it initialized, acts on a snapshot of a transition (G-6). A loop
+ * condition decides on every pass, so it is a branch too; iterating the
+ * elements a locator resolves is not.
+ */
+function presenceConditionalNodes(sourceFile) {
+  const sampled = new Set();
+  const collect = (node) => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer &&
+      presenceQueryCalls(node.initializer).length > 0) sampled.add(node.name.text);
+    ts.forEachChild(node, collect);
+  };
+  collect(sourceFile);
+  const found = new Map();
+  const visit = (node) => {
+    // A polled observation may branch: expect.poll retries it until it holds.
+    if (isPolledObservation(node)) return;
+    const condition = branchCondition(node);
+    if (condition) {
+      for (const call of presenceQueryCalls(condition)) found.set(call.getStart(sourceFile), call);
+      const reads = (candidate) => {
+        if (ts.isFunctionLike(candidate)) return;
+        if (ts.isIdentifier(candidate) && sampled.has(candidate.text) &&
+          !(ts.isPropertyAccessExpression(candidate.parent) && candidate.parent.name === candidate))
+          found.set(candidate.getStart(sourceFile), candidate);
+        ts.forEachChild(candidate, reads);
+      };
+      reads(condition);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+  return [...found.values()];
+}
+
+// Locator reads of what an element says: an attribute, its text, a field's
+// value. Like a presence query, each answers for one instant (H-13).
+const snapshotReads = new Set([
+  "allInnerTexts", "allTextContents", "getAttribute", "innerHTML", "innerText", "inputValue", "textContent",
+]);
+
+// A read the test awaits crosses to the browser and samples the page at one
+// instant. A DOM read inside an evaluated function runs synchronously in the
+// page, so it answers for one consistent state.
+function isAwaitedCall(call) {
+  let node = call;
+  while (node.parent && (
+    (ts.isPropertyAccessExpression(node.parent) && node.parent.expression === node) ||
+    (ts.isCallExpression(node.parent) && node.parent.expression === node) ||
+    ts.isParenthesizedExpression(node.parent) || ts.isNonNullExpression(node.parent) || ts.isAsExpression(node.parent)
+  )) node = node.parent;
+  return node.parent !== undefined && ts.isAwaitExpression(node.parent);
+}
+
+// An evaluation that compares with the document's active element reads focus.
+function isFocusEvaluation(call) {
+  const [evaluated] = call.arguments;
+  if (call.expression.name.text !== "evaluate" || evaluated === undefined || !ts.isFunctionLike(evaluated)) return false;
+  let reads = false;
+  const visit = (node) => {
+    if (ts.isPropertyAccessExpression(node) && node.name.text === "activeElement") reads = true;
+    else ts.forEachChild(node, visit);
+  };
+  visit(evaluated);
+  return reads;
+}
+
+function snapshotReadCalls(expression) {
+  const calls = [];
+  const visit = (node) => {
+    if (ts.isFunctionLike(node)) return;
+    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && isAwaitedCall(node) &&
+      (snapshotReads.has(node.expression.name.text) || isFocusEvaluation(node))) calls.push(node);
+    ts.forEachChild(node, visit);
+  };
+  visit(expression);
+  return calls;
+}
+
+function bindsName(binding, name) {
+  if (ts.isIdentifier(binding)) return binding.text === name;
+  return binding.elements.some((element) => !ts.isOmittedExpression(element) && bindsName(element.name, name));
+}
+
+// The declaration a scope makes of a name: a parameter, a catch or loop
+// variable, or a declaration among the scope's own statements.
+function scopeDeclaration(scope, name) {
+  if (ts.isFunctionLike(scope)) return scope.parameters.find((parameter) => bindsName(parameter.name, name));
+  if (ts.isCatchClause(scope)) return scope.variableDeclaration && bindsName(scope.variableDeclaration.name, name) ? scope.variableDeclaration : undefined;
+  if ((ts.isForStatement(scope) || ts.isForOfStatement(scope) || ts.isForInStatement(scope)) &&
+    scope.initializer && ts.isVariableDeclarationList(scope.initializer))
+    return scope.initializer.declarations.find((declaration) => bindsName(declaration.name, name));
+  if (!(ts.isSourceFile(scope) || ts.isBlock(scope) || ts.isModuleBlock(scope) || ts.isCaseClause(scope) || ts.isDefaultClause(scope))) return undefined;
+  for (const statement of scope.statements) {
+    if (ts.isVariableStatement(statement)) {
+      const declaration = statement.declarationList.declarations.find((candidate) => bindsName(candidate.name, name));
+      if (declaration) return declaration;
+    } else if ((ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) && statement.name?.text === name) return statement;
+  }
+  return undefined;
+}
+
+// The declaration an identifier refers to: the nearest enclosing scope's.
+function declarationOf(identifier) {
+  for (let scope = identifier.parent; scope; scope = scope.parent) {
+    const declaration = scopeDeclaration(scope, identifier.text);
+    if (declaration) return declaration;
+  }
+  return undefined;
+}
+
+// A guard that only throws asserts a read instead of choosing a path, and a
+// value that only shapes a thrown error decides nothing.
+function decidesNothing(node) {
+  if (ts.isThrowStatement(node)) return true;
+  if (!ts.isIfStatement(node) || node.elseStatement) return false;
+  const branch = node.thenStatement;
+  return ts.isThrowStatement(branch) || (ts.isBlock(branch) && branch.statements.length === 1 && ts.isThrowStatement(branch.statements[0]));
+}
+
+/**
+ * A branch whose condition reads an attribute, text, value or focus snapshot,
+ * directly or through the variable it initialized, acts on one instant of a
+ * transition, as a presence branch does (G-6). A variable is the one its name
+ * resolves to in scope. Guards that only throw, and polled observations, are
+ * settled; geometry and element-kind reads are outside the rule.
+ */
+function snapshotConditionalNodes(sourceFile) {
+  const sampled = new Set();
+  const collect = (node) => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer &&
+      snapshotReadCalls(node.initializer).length > 0) sampled.add(node);
+    ts.forEachChild(node, collect);
+  };
+  collect(sourceFile);
+  const found = new Map();
+  const visit = (node) => {
+    if (isPolledObservation(node) || decidesNothing(node)) return;
+    const condition = branchCondition(node);
+    if (condition) {
+      for (const call of snapshotReadCalls(condition)) found.set(call.getStart(sourceFile), call);
+      const reads = (candidate) => {
+        if (ts.isFunctionLike(candidate)) return;
+        if (ts.isIdentifier(candidate) && sampled.size > 0 &&
+          !(ts.isPropertyAccessExpression(candidate.parent) && candidate.parent.name === candidate) &&
+          !(ts.isPropertyAssignment(candidate.parent) && candidate.parent.name === candidate) &&
+          sampled.has(declarationOf(candidate)))
+          found.set(candidate.getStart(sourceFile), candidate);
+        ts.forEachChild(candidate, reads);
+      };
+      reads(condition);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+  return [...found.values()];
+}
+
 function evaluateSupportBoundaries(root, records) {
   const diagnostics = [];
   for (const { file, sourceFile } of records) {
@@ -738,6 +936,28 @@ function evaluateSupportBoundaries(root, records) {
     const e2e = relativeFile.startsWith("apps/web/e2e/");
     const testUtils = relativeFile.startsWith("packages/test-utils/src/");
     if (!e2e && !testUtils) continue;
+    if (e2e && relativeFile !== presenceAlternativeModule)
+      for (const node of presenceConditionalNodes(sourceFile)) {
+        const { line, character } = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile));
+        diagnostics.push({
+          column: character + 1, file: relativeFile, importKind: "support dependency",
+          level: "error", line: line + 1,
+          message: "E2E code must not branch on a presence snapshot. Wait for the settled state, or choose between two presentations with settledAlternative() and its reason.",
+          ruleID: "web-e2e-presence-conditional-boundary",
+          specifier: "web-e2e-presence-conditional-boundary",
+        });
+      }
+    if (e2e)
+      for (const node of snapshotConditionalNodes(sourceFile)) {
+        const { line, character } = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile));
+        diagnostics.push({
+          column: character + 1, file: relativeFile, importKind: "support dependency",
+          level: "error", line: line + 1,
+          message: "E2E code must not branch on an attribute, text, value or focus snapshot. Wait for the settled state with a web-first assertion, read a value once it has settled, or check it with a guard that only throws.",
+          ruleID: "web-e2e-snapshot-conditional-boundary",
+          specifier: "web-e2e-snapshot-conditional-boundary",
+        });
+      }
     const visit = (node) => {
       const literal = ts.isStringLiteralLike(node) ||
         ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node);

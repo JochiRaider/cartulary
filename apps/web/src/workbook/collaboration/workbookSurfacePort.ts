@@ -1,5 +1,5 @@
-import type { AuthorizationRecoveryResult } from "../../shared/authorizationRecovery";
 import type { SheetRef } from "../../shared/sheetRef";
+import type { AuthorizationRecoveryResult } from "../../shared/workbookShellContracts";
 import type { WorkbookQueryInvalidationReason } from "../lifecycle/workbookInvalidation";
 import type { WorkbookPortResult } from "../ports/WorkbookPortResult";
 import type { RecordChangedPayload } from "./workbookCollaborationMessages";

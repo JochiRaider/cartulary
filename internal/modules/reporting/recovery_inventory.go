@@ -8,14 +8,14 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/sqlshape"
 )
 
-func VNextRecoveryObjectInventory(
-	source recovery.VNextObjectSource,
-) recovery.VNextObjectInventoryProvider {
-	return recovery.NewVNextObjectInventoryProvider(
+func RecoveryObjectInventory(
+	source recovery.ObjectSource,
+) recovery.ObjectInventoryProvider {
+	return recovery.NewObjectInventoryProvider(
 		"module.reporting",
 		"reporting.render_preview_members",
 		"reporting.snapshot_output_inventory.v1",
-		func(ctx context.Context, snapshot recovery.VNextSnapshot) ([]recovery.VNextObjectMember, error) {
+		func(ctx context.Context, snapshot recovery.Snapshot) ([]recovery.ObjectMember, error) {
 			rows, err := snapshot.QueryRows(ctx, sqlshape.Literal(`
 SELECT logical_id, object_ref, media_type, size_bytes, file_sha256
   FROM (
@@ -35,15 +35,15 @@ SELECT logical_id, object_ref, media_type, size_bytes, file_sha256
 				return nil, fmt.Errorf("inventory Reporting output members: %w", err)
 			}
 			defer rows.Close()
-			var members []recovery.VNextObjectMember
+			var members []recovery.ObjectMember
 			for rows.Next() {
 				var rawLogicalID, storageKey, contentType, digest string
 				var size int64
 				if err := rows.Scan(&rawLogicalID, &storageKey, &contentType, &size, &digest); err != nil {
 					return nil, fmt.Errorf("scan Reporting output member: %w", err)
 				}
-				logicalID := recovery.VNextLogicalObjectID("reporting", rawLogicalID)
-				members = append(members, recovery.VNextStoredObjectMember(
+				logicalID := recovery.LogicalObjectID("reporting", rawLogicalID)
+				members = append(members, recovery.StoredObjectMember(
 					source, logicalID, storageKey, contentType, size, digest,
 				))
 			}

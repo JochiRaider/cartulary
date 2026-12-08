@@ -6,14 +6,14 @@ function ProjectionRefreshHarness({
   loadAssessmentSurface,
   loadEntities,
   loadGenericSurface,
-  loadSessionRole,
+  refreshAuthorization,
   sheetReloadToken,
 }: Parameters<typeof useWorkbookProjectionRefreshController>[0]) {
   useWorkbookProjectionRefreshController({
     loadAssessmentSurface,
     loadEntities,
     loadGenericSurface,
-    loadSessionRole,
+    refreshAuthorization,
     sheetReloadToken,
   });
   return null;
@@ -24,19 +24,19 @@ describe("useWorkbookProjectionRefreshController", () => {
     const loadAssessmentSurface = vi.fn(async () => undefined);
     const loadEntities = vi.fn(async () => undefined);
     const loadGenericSurface = vi.fn(async () => undefined);
-    const loadSessionRole = vi.fn(async () => undefined);
+    const refreshAuthorization = vi.fn(async () => undefined);
     const view = render(
       <ProjectionRefreshHarness
         loadAssessmentSurface={loadAssessmentSurface}
         loadEntities={loadEntities}
         loadGenericSurface={loadGenericSurface}
-        loadSessionRole={loadSessionRole}
+        refreshAuthorization={refreshAuthorization}
         sheetReloadToken={0}
       />,
     );
     await waitFor(() => {
       expect(loadEntities).toHaveBeenCalledTimes(1);
-      expect(loadSessionRole).toHaveBeenCalledTimes(1);
+      expect(refreshAuthorization).toHaveBeenCalledTimes(1);
       expect(loadGenericSurface).toHaveBeenCalledTimes(1);
       expect(loadAssessmentSurface).toHaveBeenCalledTimes(1);
     });
@@ -46,13 +46,13 @@ describe("useWorkbookProjectionRefreshController", () => {
         loadAssessmentSurface={loadAssessmentSurface}
         loadEntities={loadEntities}
         loadGenericSurface={loadGenericSurface}
-        loadSessionRole={loadSessionRole}
+        refreshAuthorization={refreshAuthorization}
         sheetReloadToken={1}
       />,
     );
     await waitFor(() => {
       expect(loadEntities).toHaveBeenCalledTimes(2);
-      expect(loadSessionRole).toHaveBeenCalledTimes(1);
+      expect(refreshAuthorization).toHaveBeenCalledTimes(1);
       expect(loadGenericSurface).toHaveBeenCalledTimes(2);
       expect(loadAssessmentSurface).toHaveBeenCalledTimes(2);
     });
@@ -64,12 +64,12 @@ describe("useWorkbookProjectionRefreshController", () => {
         loadAssessmentSurface={loadAssessmentSurface}
         loadEntities={changedEntityReader}
         loadGenericSurface={loadGenericSurface}
-        loadSessionRole={loadSessionRole}
+        refreshAuthorization={refreshAuthorization}
         sheetReloadToken={1}
       />,
     );
     await waitFor(() => expect(changedEntityReader).toHaveBeenCalledTimes(1));
-    expect(loadSessionRole).toHaveBeenCalledTimes(1);
+    expect(refreshAuthorization).toHaveBeenCalledTimes(1);
     expect(loadGenericSurface).toHaveBeenCalledTimes(2);
     expect(loadAssessmentSurface).toHaveBeenCalledTimes(2);
   });

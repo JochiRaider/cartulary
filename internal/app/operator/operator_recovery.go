@@ -99,29 +99,29 @@ func (executor recoveryExecutor) runCLI(ctx context.Context, args []string) (boo
 			ExtensionBackups:       extensionBackups,
 			RecoveryStateCatalog:   recoveryStateCatalog,
 			ValidateStateCoverage:  recoveryassembly.ValidateRecoveryStateDatabaseCoverage,
-			NewVNextCapture: func(
+			NewCapture: func(
 				pool application.PostgresPool,
 				objects objectstore.Store,
-				referencePacks recovery.VNextObjectSource,
-				exportOutputs recovery.VNextObjectSource,
+				referencePacks recovery.ObjectSource,
+				exportOutputs recovery.ObjectSource,
 				storage recovery.BackupStorage,
 				state *recoverystate.Catalog,
 				proofScratch *os.Root,
-			) (*recovery.VNextCaptureService, error) {
+			) (*recovery.CaptureService, error) {
 				streaming, err := recovery.RequireStreamingBackupStorage(storage)
 				if err != nil {
 					return nil, err
 				}
-				inventories, err := recoveryassembly.CurrentVNextObjectInventoryCatalog(
-					recoveryassembly.NewVNextObjectSource(objects),
+				inventories, err := recoveryassembly.CurrentObjectInventoryCatalog(
+					recoveryassembly.NewObjectSource(objects),
 					referencePacks,
 					exportOutputs,
 				)
 				if err != nil {
 					return nil, err
 				}
-				return recovery.NewVNextCaptureService(
-					recoveryassembly.NewVNextSnapshotRepository(pool),
+				return recovery.NewCaptureService(
+					recoveryassembly.NewSnapshotRepository(pool),
 					streaming,
 					state,
 					inventories,

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/app/extensionassembly"
+	"github.com/JochiRaider/cartulary/internal/app/incidentportabilityassembly"
 	"github.com/JochiRaider/cartulary/internal/app/projectionassembly"
 	"github.com/JochiRaider/cartulary/internal/app/recoveryassembly"
 	"github.com/JochiRaider/cartulary/internal/app/referenceassembly"
@@ -301,7 +302,7 @@ func TestCanonicalBasePersistencePinsAndImmutableProvenance_Integration(t *testi
 		if err != nil {
 			t.Fatal(err)
 		}
-		inventories, err := recoveryassembly.CurrentVNextObjectInventoryCatalog(recoveryassembly.NewVNextObjectSource(sourceObjects), sourcePacks, nil)
+		inventories, err := recoveryassembly.CurrentObjectInventoryCatalog(recoveryassembly.NewObjectSource(sourceObjects), sourcePacks, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -309,16 +310,16 @@ func TestCanonicalBasePersistencePinsAndImmutableProvenance_Integration(t *testi
 		if err != nil {
 			t.Fatal(err)
 		}
-		capture, err := recovery.NewVNextCaptureService(recoveryassembly.NewVNextSnapshotRepository(pool), streaming, catalog, inventories, extensionCatalog, recoverytest.ProofScratch(t))
+		capture, err := recovery.NewCaptureService(recoveryassembly.NewSnapshotRepository(pool), streaming, catalog, inventories, extensionCatalog, recoverytest.ProofScratch(t))
 		if err != nil {
 			t.Fatal(err)
 		}
-		captured, err := capture.Capture(ctx, recovery.VNextCaptureParams{BackupSetID: uuid.New(), ConsistencyPointAt: at, CreatedAt: at, RetainedUntil: at.Add(31 * 24 * time.Hour)})
+		captured, err := capture.Capture(ctx, recovery.CaptureParams{BackupSetID: uuid.New(), ConsistencyPointAt: at, CreatedAt: at, RetainedUntil: at.Add(31 * 24 * time.Hour)})
 		if err != nil {
 			t.Fatal(err)
 		}
 		backupStore := recovery.NewStore(pool)
-		saved, err := backupStore.PublishVNextCapturedBackup(ctx, captured)
+		saved, err := backupStore.PublishCapturedBackup(ctx, captured)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -343,6 +344,11 @@ func TestCanonicalBasePersistencePinsAndImmutableProvenance_Integration(t *testi
 			t.Fatal(err)
 		}
 		defer targetObjects.Close()
+		targetExports, err := incidentportabilityassembly.NewRecoveryStorage(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer targetExports.Close()
 		projections, _, err := projectionassembly.NewRecoveryServices(targetPool)
 		if err != nil {
 			t.Fatal(err)
@@ -351,7 +357,7 @@ func TestCanonicalBasePersistencePinsAndImmutableProvenance_Integration(t *testi
 			Source: pool, Backup: saved, Key: key,
 			Runner:   recovery.NewVersionedRestoreRunner(backupStore, backup, extensionCatalog, catalog),
 			Catalog:  recovery.NewBackupCatalog(backupStore, backup, extensionCatalog, catalog),
-			Target:   recovery.RestoreTarget{ProofScratch: recoverytest.ProofScratch(t), Postgres: targetPool, ObjectStore: targetObjects, ReferencePacks: targetPacks, EvidenceObjects: evidence.NewRecoveryProvider(targetPool), Projections: projections},
+			Target:   recovery.RestoreTarget{ProofScratch: recoverytest.ProofScratch(t), Postgres: targetPool, ObjectStore: targetObjects, ReferencePacks: targetPacks, ExportOutputs: targetExports, EvidenceObjects: evidence.NewRecoveryProvider(targetPool), Projections: projections},
 			Bindings: recovery.TargetBindingDigests{DatabaseSHA256: strings.Repeat("1", 64), ObjectStoreSHA256: strings.Repeat("2", 64), ReferencePackStorageSHA256: strings.Repeat("3", 64), ExportOutputsSHA256: strings.Repeat("4", 64)},
 		})
 		if err != nil {

@@ -63,6 +63,8 @@ export type TimelineWorkbookPresentationRuntime = {
     TimelineWorkbookSurfaceRuntime["query"],
     "viewBarWorkingSet"
   >;
+  /** An authority suspension conceals the rows; they return in place. */
+  readonly rowsConcealed: boolean;
 };
 
 export function useTimelineWorkbookPresentation({
@@ -81,6 +83,7 @@ export function useTimelineWorkbookPresentation({
     layout,
     onActivateConflict,
     queryControls,
+    rowsConcealed,
   } = runtime;
   const { viewBarWorkingSet } = queryControls;
   const { index: entityIndex } = entities;
@@ -159,6 +162,7 @@ export function useTimelineWorkbookPresentation({
     inspectorMentions,
     selectedMention,
     selectedRow,
+    selectedRowConcealed,
     selectedRowId,
   } = inspector.snapshot.selection;
   const setInspectorMessage = inspector.commands.publishFeedback;
@@ -319,6 +323,7 @@ export function useTimelineWorkbookPresentation({
     isOpen: isInspectorOpen,
     model: {
       canManageMentions,
+      concealed: selectedRowConcealed,
       currentHistoryDeleted,
       currentIncidentRole,
       elementRegistry: inspector.ports.elements,
@@ -510,6 +515,7 @@ export function useTimelineWorkbookPresentation({
       ref: registerFindGrid,
       rowGutter: timelineRowGutter,
       rows,
+      rowsConcealed,
       shellRef: gridShellRef,
       sort: queryState.sort,
       style: timelineGridShellStyle,

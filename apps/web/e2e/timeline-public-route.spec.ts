@@ -135,19 +135,21 @@ async function patchTimelinePublic(
   });
 }
 
+/** Pastes into the cell's open grid editor, or into the committed cell when
+ * the caller left it in navigation mode. */
 async function dispatchClipboardText(
   page: Page,
   recordId: string,
   fieldKey: string,
   clipboardText: string,
+  into: "editor" | "cell",
 ) {
   const editor = page.getByTestId(
     timelineScalarEditorTestId({ fieldKey, recordId, surface: "grid" }),
   );
-  const cell = (await editor.count())
-    ? editor
-    : page.getByTestId(rowCellTestId(recordId, fieldKey));
-  if (!(await editor.count())) {
+  if (into === "editor") await expect(editor).toBeVisible();
+  else {
+    await expect(editor).toHaveCount(0);
     await scrollGridCellIntoView({
       cellKey: fieldKey,
       page,
@@ -155,8 +157,12 @@ async function dispatchClipboardText(
       surface: timelineViewSchemaId,
     });
   }
-  await cell.scrollIntoViewIfNeeded();
-  await cell.evaluate((element, text) => {
+  const target =
+    into === "editor"
+      ? editor
+      : page.getByTestId(rowCellTestId(recordId, fieldKey));
+  await target.scrollIntoViewIfNeeded();
+  await target.evaluate((element, text) => {
     if (element instanceof HTMLElement) {
       element.focus({ preventScroll: true });
     }
@@ -632,6 +638,7 @@ test(exactScenarioTitle, async ({ browserScope, page }) => {
         pasteSeed.record_id,
         "timeline.activity_synopsis_text",
         "end-to-end.mutation-lifecycle.row-01 scalar, comma only",
+        "editor",
       );
       // Pasting into an active text editor remains local authoring until the
       // user commits; a synthetic paste event has no browser default action.
@@ -843,6 +850,7 @@ test(exactScenarioTitle, async ({ browserScope, page }) => {
           staleNextText,
           "end-to-end.mutation-lifecycle.row-01 stale created",
         ].join("\n"),
+        "cell",
       );
       const groupedEnvelope = await readHttpOperationResponse(
         await groupedPasteResponse,

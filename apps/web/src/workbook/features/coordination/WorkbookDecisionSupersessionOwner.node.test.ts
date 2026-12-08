@@ -8,6 +8,7 @@ import {
   decisionRow,
   decisionTargetId,
 } from "../../../testing/decisionSupersessionTestSupport";
+import { ownerAuthorityPortFake } from "../../../testing/workbookAuthorizationTestSupport";
 import { createWorkbookDecisionSupersessionAdapter } from "../../adapters/createWorkbookDecisionSupersessionAdapter";
 import type {
   DecisionSupersessionOutcome,
@@ -29,6 +30,7 @@ function setup() {
   const owner = new WorkbookDecisionSupersessionOwner(
     decisionAuthority.incidentId,
     ids,
+    ownerAuthorityPortFake({ read: async () => null }),
     { canReserve: () => true, coordinate },
   );
   const send = vi.fn<DecisionSupersessionTransportPort["send"]>(async () => ({

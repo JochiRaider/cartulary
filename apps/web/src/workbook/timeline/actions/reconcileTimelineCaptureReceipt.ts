@@ -1,4 +1,8 @@
 import type { WorkbookRecordHistoryOwner } from "../../history/WorkbookRecordHistoryOwner";
+import {
+  authorityDenialReport,
+  type WorkbookAuthorityReporter,
+} from "../../mutations/workbookMutationAuthority";
 import { workbookFailureLifecycle } from "../../ports/WorkbookPortResult";
 import type { TimelineCaptureReceipt } from "../adapters/timelineCaptureProtocol";
 import type {
@@ -11,6 +15,7 @@ export async function reconcileTimelineCaptureReceipt(
   history: WorkbookRecordHistoryOwner,
   receipt: TimelineCaptureReceipt,
   scope: TimelineReconciliationScope,
+  authority: WorkbookAuthorityReporter,
 ) {
   const target = receipt.data.record_id;
   const remaining = new Set([
@@ -52,13 +57,14 @@ export async function reconcileTimelineCaptureReceipt(
   } while (scope.isCurrent());
   if (remaining.size || !scope.isCurrent())
     throw new Error("Timeline reconciliation incomplete");
+  const denied = authorityDenialReport(authority);
   const result = await history.load(target, scope.signal);
   if (
     scope.isCurrent() &&
     result.kind === "rejected" &&
     workbookFailureLifecycle(result.failure).kind === "authority_unavailable"
   )
-    owner.suspendForAuthorityRecovery();
+    denied();
   if (
     !scope.isCurrent() ||
     result.kind !== "accepted" ||

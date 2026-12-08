@@ -4,18 +4,19 @@ export function useWorkbookProjectionRefreshController({
   loadAssessmentSurface,
   loadEntities,
   loadGenericSurface,
-  loadSessionRole,
+  refreshAuthorization,
   sheetReloadToken,
 }: {
   readonly loadAssessmentSurface: () => Promise<void>;
   readonly loadEntities: () => Promise<void>;
   readonly loadGenericSurface: () => Promise<void>;
-  readonly loadSessionRole: () => Promise<void>;
+  /** Reads incident authorization once at startup without suspending work. */
+  readonly refreshAuthorization: () => Promise<void>;
   readonly sheetReloadToken: number;
 }) {
   useEffect(() => {
-    void loadSessionRole();
-  }, [loadSessionRole]);
+    void refreshAuthorization();
+  }, [refreshAuthorization]);
 
   useEffect(() => {
     void sheetReloadToken;

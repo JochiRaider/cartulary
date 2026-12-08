@@ -90,7 +90,7 @@ describe("useNetworkFlowPagedQuery", () => {
       const fetchPage = vi.fn(async () => page(["one"], "two"));
       const onQueryResult = vi.fn(),
         onError = vi.fn(),
-        onIncidentAccessLost = vi.fn();
+        onAuthorizationDenied = vi.fn();
       let authority = "session-a";
       const hook = renderHook(
         ({ query }) => {
@@ -109,7 +109,7 @@ describe("useNetworkFlowPagedQuery", () => {
             }),
             onQueryResult,
             onError,
-            onIncidentAccessLost,
+            onAuthorizationDenied,
             reconcile: (_p, next) => [...next],
           });
         },
@@ -134,7 +134,7 @@ describe("useNetworkFlowPagedQuery", () => {
       });
       expect(onError).toHaveBeenCalledTimes(count);
       expect(onQueryResult).toHaveBeenCalledTimes(2);
-      expect(onIncidentAccessLost).not.toHaveBeenCalled();
+      expect(onAuthorizationDenied).not.toHaveBeenCalled();
       expect(fetchPage).toHaveBeenCalledTimes(3);
       expect(hook.result.current.pending).toBeNull();
       hook.unmount();
@@ -157,7 +157,7 @@ describe("useNetworkFlowPagedQuery", () => {
             cursor_token,
           }),
           onError: () => {},
-          onIncidentAccessLost: undefined,
+          onAuthorizationDenied: undefined,
           reconcile: (_p, next) => [...next],
         }),
       { initialProps: { query: "alpha" } },
@@ -350,7 +350,7 @@ describe("useNetworkFlowPagedQuery", () => {
       const bravo = deferred<ReturnType<typeof page>>();
       const signals: AbortSignal[] = [];
       const onError = vi.fn();
-      const onIncidentAccessLost = vi.fn();
+      const onAuthorizationDenied = vi.fn();
       const fetchPage = vi.fn((request: Request, signal: AbortSignal) => {
         signals.push(signal);
         return request.schema_id === "initial" && request.query === "alpha"
@@ -369,7 +369,7 @@ describe("useNetworkFlowPagedQuery", () => {
               cursor_token: cursorToken,
             }),
             onError,
-            onIncidentAccessLost,
+            onAuthorizationDenied,
             queryKey: query,
             reconcile: (_previous, incoming) => [...incoming],
           }),
@@ -395,7 +395,7 @@ describe("useNetworkFlowPagedQuery", () => {
         else alpha.resolve(page(["late-alpha"], null));
       });
       expect(onError).toHaveBeenCalledTimes(errorCount);
-      expect(onIncidentAccessLost).not.toHaveBeenCalled();
+      expect(onAuthorizationDenied).not.toHaveBeenCalled();
       expect(result.current.loadState).toBe("ready");
       expect(result.current.items).toEqual(["bravo"]);
       unmount();
@@ -420,7 +420,7 @@ function renderQueryHook(
         cursor_token: cursorToken,
       }),
       onError: vi.fn(),
-      onIncidentAccessLost: undefined,
+      onAuthorizationDenied: undefined,
       queryKey: "alpha",
       reconcile: (_previous, incoming) => [...incoming],
     }),

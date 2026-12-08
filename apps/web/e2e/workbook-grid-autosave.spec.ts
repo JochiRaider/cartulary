@@ -16,6 +16,7 @@ import {
   workbookColumnsMenuTestId,
   workbookColumnsMenuTriggerTestId,
   workbookInspectorToggleTestId,
+  workbookLayoutMetrics,
 } from "@cartulary/ui-contracts";
 import {
   commLogViewSchemaId,
@@ -63,6 +64,7 @@ import {
   installOwnedRoute,
   removeOwnedRoute,
 } from "./support/transport/requestInterception";
+import { moveColumnToEdge } from "./support/workbook/columnOrder";
 import { fetchRecordHistoryCount } from "./support/workbook/history";
 import { switchOrdinarySheet } from "./support/workbook/ordinaryCreate";
 import {
@@ -70,6 +72,10 @@ import {
   patchRecord,
   queryViewRows,
 } from "./support/workbook/query";
+import {
+  revealViewBarControl,
+  viewBarDisclosure,
+} from "./support/workbook/responsiveControls";
 import {
   createSavedView,
   selectSavedView,
@@ -102,10 +108,11 @@ async function fixture(page: Page, view: string) {
   const columnsTrigger = page.getByTestId(
     workbookColumnsMenuTriggerTestId(view),
   );
-  if (!(await columnsTrigger.isVisible()))
-    await page
-      .getByRole("button", { name: "View options controls", exact: true })
-      .click();
+  const viewOptions = await revealViewBarControl(
+    page,
+    columnsTrigger,
+    "View options",
+  );
   await columnsTrigger.click();
   const columns = page.getByTestId(workbookColumnsMenuTestId(view));
   const fields = requireViewContract(view).fields;
@@ -137,7 +144,7 @@ async function fixture(page: Page, view: string) {
   await columns
     .getByRole("button", { name: "Close columns", exact: true })
     .click();
-  await closeViewOptions(page);
+  await viewOptions.conceal();
   await expect(page.locator(gridScrollportSelector())).toHaveAttribute(
     "data-grid-freeze-state",
     "active",
@@ -156,16 +163,19 @@ const editor = (page: Page, view: string, record: string, field: string) =>
       : `grid-editor-${record}-${field}`,
   );
 
-async function closeViewOptions(page: Page) {
-  const viewOptions = page.getByRole("button", {
-    name: "View options controls",
-    exact: true,
-  });
-  if (
-    (await viewOptions.isVisible()) &&
-    (await viewOptions.getAttribute("aria-expanded")) === "true"
-  )
-    await page.keyboard.press("Escape");
+/**
+ * View options stays inline in the base band and folds behind its disclosure
+ * in the narrow and compact bands. Below the supported minimum the view bar
+ * carries no query or view controls at all.
+ */
+function viewOptionsPlacement(
+  width: number,
+  zoom: number,
+): "inline" | "folded" | "absent" {
+  const effectiveWidth = width / zoom;
+  const metrics = workbookLayoutMetrics(effectiveWidth);
+  if (effectiveWidth >= metrics.baseMinWidthCssPx) return "inline";
+  return effectiveWidth >= metrics.compactMinWidthCssPx ? "folded" : "absent";
 }
 
 async function activate(
@@ -178,17 +188,18 @@ async function activate(
   const contract = requireViewContract(view).fieldMap[field];
   if (contract?.defaultHidden) {
     const trigger = page.getByTestId(workbookColumnsMenuTriggerTestId(view));
-    if (!(await trigger.isVisible()))
-      await page
-        .getByRole("button", { name: "View options controls", exact: true })
-        .click();
+    const viewOptions = await revealViewBarControl(
+      page,
+      trigger,
+      "View options",
+    );
     await trigger.click();
-    const option = page
+    await page
       .getByTestId(workbookColumnsMenuTestId(view))
-      .getByRole("checkbox", { name: contract.label, exact: true });
-    if (!(await option.isChecked())) await option.click();
+      .getByRole("checkbox", { name: contract.label, exact: true })
+      .check();
     await trigger.click();
-    await closeViewOptions(page);
+    await viewOptions.conceal();
   }
   await scrollGridCellIntoView({
     page,
@@ -1064,6 +1075,9 @@ test("Committed grid dependent inspector writes wait for the accepted row versio
   }
 });
 
+// Moves a column to one edge of an open Columns menu. The settled order fixes
+// how many single-step moves that takes.
+
 function correctionAccess({
   width,
   height,
@@ -1089,12 +1103,7 @@ function correctionAccess({
         if (!entry) throw new Error(`Missing correction field ${key}`);
         const label = entry.label;
         await menu.getByRole("checkbox", { name: label, exact: true }).check();
-        const earlier = menu.getByRole("button", {
-          name: `Move ${label} earlier`,
-          exact: true,
-        });
-        for (let i = 0; i < 40 && (await earlier.isEnabled()); i++)
-          await earlier.click();
+        await moveColumnToEdge(menu, label, "earlier");
         await menu
           .getByRole("button", { name: `Width for ${label}`, exact: true })
           .click();
@@ -1106,11 +1115,13 @@ function correctionAccess({
           .click();
         await menu.getByRole("button", { name: "Cancel", exact: true }).click();
       }
-      const freeze = menu.getByRole("button", {
-        name: "Freeze through Title",
-        exact: true,
-      });
-      if (await freeze.isEnabled()) await freeze.click();
+      // fixture() froze through Title, and moves keep that semantic boundary.
+      await expect(
+        menu.getByRole("button", {
+          name: "Freeze through Title",
+          exact: true,
+        }),
+      ).toBeDisabled();
       await menu
         .getByRole("button", { name: "Close columns", exact: true })
         .click();
@@ -1141,8 +1152,18 @@ function correctionAccess({
       document.documentElement.style.zoom = String(zoom);
     }, zoom);
     // Responsive placement preserves the focused Columns control by revealing
-    // View options. Dismiss that setup menu before authoring in the grid.
-    await closeViewOptions(page);
+    // View options wherever it folds. Dismiss that setup menu before
+    // authoring in the grid.
+    const viewOptions = viewOptionsPlacement(width, zoom);
+    if (viewOptions === "folded") {
+      await expect(viewBarDisclosure(page, "View options", true)).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(
+        viewBarDisclosure(page, "View options", false),
+      ).toBeVisible();
+    } else if (viewOptions === "absent") {
+      await expect(viewBarDisclosure(page, "View options")).toHaveCount(0);
+    }
     try {
       const input = await activate(page, f.view, f.row.record_id, field, () =>
         sample("before-activation", rowCellTestId(f.row.record_id, field)),
@@ -1264,18 +1285,37 @@ test(
   correctionAccess({ width: 1280, height: 720, zoom: 2 }),
 );
 
-async function correctionActions(page: Page, input: Locator, info?: TestInfo) {
+async function correctionActions(
+  page: Page,
+  input: Locator,
+  view: string,
+  fieldKey: string,
+  info?: TestInfo,
+) {
+  const field = requireViewContract(view).fieldMap[fieldKey];
+  if (!field) throw new Error(`Missing correction field ${fieldKey}`);
+  // A fresh draft's toolbar: Clear for a clearable field, then Commit and
+  // Cancel.
+  const names = [
+    ...(field.clearable ? [`Clear ${field.label}`] : []),
+    "Commit",
+    "Cancel",
+  ];
   await input.press("Alt+ArrowDown");
   const toolbar = page.getByRole("group", {
     name: "Cell actions",
     exact: true,
   });
-  const actions = toolbar.getByRole("button");
-  for (let index = 0; index < (await actions.count()); index++) {
-    const action = actions.nth(index);
+  await expect(toolbar.getByRole("button")).toHaveCount(names.length);
+  for (const [index, name] of names.entries()) {
+    const action = toolbar.getByRole("button", { name, exact: true });
+    const previous = names[index - 1];
+    if (previous !== undefined)
+      await toolbar
+        .getByRole("button", { name: previous, exact: true })
+        .press("Tab");
     await expect(action).toBeFocused();
     await expect(action).toBeInViewport({ ratio: 1 });
-    if (index + 1 < (await actions.count())) await action.press("Tab");
   }
   if (info)
     await info.attach("grid-correction-actions", {
@@ -1349,7 +1389,7 @@ test("a11y.grid-autosave correction access survives viewport column and oversize
     ),
     contentType: "application/json",
   });
-  await correctionActions(page, input, info);
+  await correctionActions(page, input, f.view, field, info);
   expect(writes).toBe(0);
   expect(
     await header.evaluate((element) =>
@@ -1403,7 +1443,7 @@ test("a11y.grid-autosave correction actions remain visible at a virtualized bott
       body: JSON.stringify(await readGridTargetGeometry(page, targetId)),
       contentType: "application/json",
     });
-    await correctionActions(page, input, info);
+    await correctionActions(page, input, f.view, field, info);
     expect(writes).toBe(0);
   } finally {
     await info.attach("bottom-edge-viewport", {
@@ -1450,7 +1490,7 @@ function correctionFamily(
     await expect(input).toBeInViewport({ ratio: 1 });
     if ((await input.evaluate((element) => element.tagName)) === "TEXTAREA")
       await input.fill("  Line one\nLine two  ");
-    await correctionActions(page, input);
+    await correctionActions(page, input, view, field);
     expect(writes).toBe(0);
   };
 }
@@ -1660,7 +1700,8 @@ test("Committed grid drafts stay on their original target through saved views hi
       name: "Requested",
       exact: true,
     });
-    if (!(await requested.isChecked())) await requested.click();
+    // The original view's layout hides no fields.
+    await expect(requested).toBeChecked();
     await page.getByTestId(workbookColumnsMenuTriggerTestId(f.view)).click();
     const restored = await activate(page, f.view, f.row.record_id, field);
     await expect(restored).toHaveValue("  unfinished original timestamp  ");
@@ -2221,12 +2262,22 @@ test("Existing reference closure role changes and access loss separate readable 
   await popup
     .getByRole("button", { name: "Cancel references", exact: true })
     .click();
+  const recoveryStart = sockets.messageCount();
   await draft.press("Enter");
   await expect(draft).toHaveCount(0);
   await page.getByText("Unsaved cells (1)", { exact: true }).click();
   await expect(retained).toHaveValue(party.record_id);
   await expect(retained).toHaveAttribute("readonly", "");
   expect(writes).toBe(1);
+  // Confirming the viewer role reconnects the session. Removing the
+  // membership after that reaches a connected socket as a revocation; before
+  // it, a session read after the refused handshake would find the loss
+  // instead. Waiting keeps this test on the revocation path.
+  await sockets.waitForMessageWhere("session re-established after recovery", {
+    matches: (message) =>
+      message.type === "hello_ack" || message.type === "resume_ack",
+    startAt: recoveryStart,
+  });
   expect(
     (
       await testActorRequest.delete(membership, {

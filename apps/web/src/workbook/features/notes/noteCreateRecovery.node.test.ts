@@ -1,6 +1,7 @@
 import { requireViewContract } from "@cartulary/view-contracts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { deferred } from "../../../testing/fetchMockTestSupport";
+import { ownerAuthorityPortFake } from "../../../testing/workbookAuthorizationTestSupport";
 import { fullWorkbookViewRow } from "../../../testing/workbookFixtureData";
 import { createNoteCreateTransport } from "../../adapters/createNoteCreateTransport";
 import type { RecordChangedMessage } from "../../collaboration/workbookCollaborationMessages";
@@ -47,7 +48,19 @@ function fixture(view = firstNoteSource) {
     accepted: vi.fn(),
     refresh: vi.fn(async () => {}),
   };
-  const owner = new WorkbookNoteCreateOwner(authority.incidentId, ids, effects);
+  const authorityRead = vi.fn(
+    async (): Promise<WorkbookMutationAuthority | null> => authority,
+  );
+  const authorityPort = ownerAuthorityPortFake({
+    read: authorityRead,
+    apply: (observed) => owner.setAuthority(observed),
+  });
+  const owner = new WorkbookNoteCreateOwner(
+    authority.incidentId,
+    ids,
+    authorityPort,
+    effects,
+  );
   owner.setAuthority(authority);
   const reader: NoteCreateReader = {
     availableViews: vi.fn(async () => ({
@@ -74,14 +87,11 @@ function fixture(view = firstNoteSource) {
       },
     })),
   };
-  const authorityReader = vi.fn(
-    async (): Promise<WorkbookMutationAuthority> => authority,
-  );
   const transport = {
     ...createNoteCreateTransport("/original-api"),
     send: vi.fn<NoteTransport["send"]>(async () => ({ kind: "uncertain" })),
   };
-  owner.configure(reader, authorityReader, transport);
+  owner.configure(reader, transport);
   owner.begin(
     {
       subject: {
@@ -111,7 +121,16 @@ function fixture(view = firstNoteSource) {
     },
     meta: { request_id: "request-1" },
   };
-  return { owner, reader, authorityReader, transport, ids, effects, receipt };
+  return {
+    owner,
+    reader,
+    authorityRead,
+    authorityPort,
+    transport,
+    ids,
+    effects,
+    receipt,
+  };
 }
 describe("Note atomic recovery", () => {
   it("separates retained authoring and acknowledged refresh from unsettled save work", async () => {
@@ -231,17 +250,17 @@ describe("Note atomic recovery", () => {
     expect(owner.getSnapshot().entries[0]?.receipt).toEqual(receipt);
   });
   it("requires deliberate renewed review after closure reopening and role restoration", async () => {
-    const { owner, authorityReader, transport } = fixture();
+    const { owner, authorityRead, transport } = fixture();
     for (const changed of [
       { ...authority, closed: true },
       { ...authority, role: "viewer" as const },
     ]) {
       owner.setAuthority(changed);
-      authorityReader.mockResolvedValue(changed);
+      authorityRead.mockResolvedValue(changed);
       await owner.submit(token);
       expect(transport.send).not.toHaveBeenCalled();
       owner.setAuthority(authority);
-      authorityReader.mockResolvedValue(authority);
+      authorityRead.mockResolvedValue(authority);
       await owner.submit(token);
       expect(transport.send).not.toHaveBeenCalled();
       expect(owner.getSnapshot().draft?.values["note.title"]).toBe(
@@ -301,8 +320,7 @@ describe("Note atomic recovery", () => {
     });
   });
   it("replays exact bytes after response loss without fresh source checks and blocks draft mutation", async () => {
-    const { owner, transport, reader, authorityReader, receipt, ids } =
-      fixture();
+    const { owner, transport, reader, authorityRead, receipt, ids } = fixture();
     await owner.submit(token);
     const attempt = required(owner.getSnapshot().entries[0]).attempt;
     owner.update("note.title", "Changed");
@@ -314,7 +332,7 @@ describe("Note atomic recovery", () => {
     expect(owner.getSnapshot().draft?.source?.recordId).toBe(sourceId);
     const readCalls = vi.mocked(reader.verifyNote).mock.calls.length;
     owner.closeIncident();
-    authorityReader.mockResolvedValue({ ...authority, closed: true });
+    authorityRead.mockResolvedValue({ ...authority, closed: true });
     vi.mocked(reader.page).mockResolvedValue({
       kind: "accepted",
       value: { candidates: [], hasMore: false, nextCursor: null },
@@ -431,11 +449,13 @@ describe("Note atomic recovery", () => {
     expect(transport.send).toHaveBeenCalledTimes(1);
   });
   it("prevents stale authority callbacks from dispatching after account replacement", async () => {
-    const { owner, transport, authorityReader } = fixture();
+    const { owner, transport, authorityRead, authorityPort } = fixture();
     const pending = deferred<WorkbookMutationAuthority>();
-    authorityReader.mockReturnValue(pending.promise);
+    authorityRead.mockReturnValue(pending.promise);
+    // The coordinator drops an observation begun under the replaced account.
+    authorityPort.apply = () => {};
     const submitting = owner.submit(token);
-    await vi.waitFor(() => expect(authorityReader).toHaveBeenCalled());
+    await vi.waitFor(() => expect(authorityRead).toHaveBeenCalled());
     owner.setAuthority({ ...authority, actorId: "replacement" });
     pending.resolve(authority);
     await submitting;
@@ -466,7 +486,7 @@ describe("Note atomic recovery", () => {
     }
   });
   it("keeps malformed success receipts uncertain and refuses replay without verified edit authority", async () => {
-    const { owner, transport, receipt, authorityReader } = fixture();
+    const { owner, transport, receipt, authorityRead } = fixture();
     transport.send.mockResolvedValue({
       kind: "accepted",
       receipt: {
@@ -476,10 +496,10 @@ describe("Note atomic recovery", () => {
     });
     await owner.submit(token);
     expect(owner.getSnapshot().entries[0]?.phase).toBe("uncertain");
-    authorityReader.mockRejectedValueOnce(new Error("unknown"));
+    authorityRead.mockRejectedValueOnce(new Error("unknown"));
     await owner.replay("note-create-1");
     expect(transport.send).toHaveBeenCalledTimes(1);
-    authorityReader.mockResolvedValue({ ...authority, role: "viewer" });
+    authorityRead.mockResolvedValue({ ...authority, role: "viewer" });
     await owner.replay("note-create-1");
     expect(transport.send).toHaveBeenCalledTimes(1);
     expect(owner.getSnapshot().draft?.values["note.title"]).toBe(

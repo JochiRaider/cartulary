@@ -29,6 +29,7 @@ import { apiBase } from "./support/runtime/configuration";
 import { uniqueTxn } from "./support/runtime/fixtureIdentity";
 import { installOwnedRoute } from "./support/transport/requestInterception";
 import { createViewRow } from "./support/workbook/query";
+import { revealViewBarControl } from "./support/workbook/responsiveControls";
 import {
   openGenericInspectorForRecord,
   openTimelineInspector,
@@ -616,9 +617,10 @@ test("Return from Network Analysis restores the Indicators surface, the selected
     await value.selectOption("ipv4_addr");
   else await value.fill("ipv4_addr");
   await page.getByTestId(gridFilterApplyTestId(view)).click();
-  const trigger = page.getByTestId(workbookFilterPopoverTriggerTestId(view));
-  if ((await trigger.getAttribute("aria-expanded")) === "true")
-    await trigger.click();
+  // A valid filter closes its popover when applied.
+  await expect(
+    page.getByTestId(workbookFilterPopoverTriggerTestId(view)),
+  ).toHaveAttribute("aria-expanded", "false");
   const frame = page.locator(`[data-workbook-view-schema-id="${view}"]`);
   await expect(frame).toHaveAttribute("data-workbook-query-pending", "false");
   await expect(
@@ -663,13 +665,10 @@ test("Return from Network Analysis restores the Indicators surface, the selected
     page.getByTestId(rowCellTestId(domain.record_id, indicatorField)),
   ).toHaveCount(0);
   // The one origin the entry recorded was consumed.
-  const returnControl = page.getByRole("button", {
-    name: "Return",
-    exact: true,
-  });
-  if (!(await returnControl.isVisible()))
-    await page
-      .getByRole("button", { name: "View options controls", exact: true })
-      .click();
+  const { control: returnControl } = await revealViewBarControl(
+    page,
+    page.getByRole("button", { name: "Return", exact: true }),
+    "View options",
+  );
   await expect(returnControl).toBeDisabled();
 });

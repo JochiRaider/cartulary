@@ -50,6 +50,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { settledAttribute } from "./support/runtime/settledRead";
 import {
   awaitResponseBarrier,
   holdBrowserRequest,
@@ -1425,7 +1426,7 @@ test("Timeline capture acknowledgement while detached retains authoring on the o
     targetTestId: draftCellTestId(synopsis),
   });
   const draft = page.getByTestId(draftCellTestId(synopsis));
-  const originalId = await draft.getAttribute("id");
+  const originalId = await settledAttribute(draft, "id");
   const held = await holdBrowserRequest(page, {
     method: "POST",
     path: f.createPath,
@@ -1466,7 +1467,7 @@ test("Timeline capture acknowledgement while detached retains authoring on the o
         }),
       ),
     ).toHaveValue("B after admission Ω");
-    await expect(draft).not.toHaveAttribute("id", originalId ?? "");
+    await expect(draft).not.toHaveAttribute("id", originalId);
     expect(f.creates).toHaveLength(1);
 
     await held.dispose();

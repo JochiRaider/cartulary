@@ -100,13 +100,13 @@ test("a11y.grid editing and grouped navigation preserve keyboard semantics", asy
       state,
       accessibilitySnapshot: await grid.ariaSnapshot(),
       accessibleCells,
-      handle:
-        (await handle.count()) === 0
-          ? null
-          : await handle.first().evaluate((element) => ({
-              html: element.outerHTML,
-              ownerRole: element.parentElement?.getAttribute("role"),
-            })),
+      // Diagnostic data only: an absent handle records as an empty list.
+      handles: await handle.evaluateAll((elements) =>
+        elements.map((element) => ({
+          html: element.outerHTML,
+          ownerRole: element.parentElement?.getAttribute("role"),
+        })),
+      ),
       violations: result.violations.filter(
         (violation) => violation.id === "aria-required-children",
       ),

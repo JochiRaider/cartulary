@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { ownerAuthorityPortFake } from "../../../testing/workbookAuthorizationTestSupport";
 import { createAssessmentAppendTransport } from "../../adapters/createAssessmentAppendTransport";
 import type { WorkbookMutationAuthority } from "../../mutations/workbookMutationAuthority";
 import type {
@@ -43,14 +44,19 @@ function setup(
     create: vi.fn(() => `assessment-${ids.create.mock.calls.length}`),
   };
   const effect = vi.fn();
+  const readAuthority = vi.fn(async () => authority);
+  const authorityPort = ownerAuthorityPortFake({
+    read: readAuthority,
+    apply: (observed) => owner.setAuthority(observed),
+  });
   const owner = new WorkbookAssessmentAuthoringOwner(
     authority.incidentId,
     ids,
+    authorityPort,
     { accepted: effect, refresh },
   );
   const transport = { ...createAssessmentAppendTransport(undefined), send };
-  const readAuthority = vi.fn(async () => authority);
-  owner.configure(transport, readAuthority);
+  owner.configure(transport);
   owner.setAuthority(authority);
   const prepare = () => {
     owner.openStandalone();
@@ -69,6 +75,7 @@ function setup(
     effect,
     refresh,
     readAuthority,
+    authorityPort,
     prepare,
   };
 }
@@ -194,9 +201,15 @@ describe("useAssessmentCreationController", () => {
 
 describe("Assessment retained append owner", () => {
   it("reserves same-frame activation before authority reads and sends once", async () => {
-    const { owner, prepare, send, ids } = setup();
+    const { owner, prepare, send, ids, readAuthority } = setup();
+    const checksAtSend: number[] = [];
+    send.mockImplementation(async () => {
+      checksAtSend.push(readAuthority.mock.calls.length);
+      return accepted;
+    });
     prepare();
     await Promise.all([owner.submit(binding), owner.submit(binding)]);
+    expect(checksAtSend).toEqual([1]);
     expect(send).toHaveBeenCalledTimes(1);
     expect(ids.create).toHaveBeenCalledTimes(1);
     expect(owner.getSnapshot().entries[0]?.receipt).toEqual(receipt);
@@ -291,7 +304,7 @@ describe("Assessment retained append owner", () => {
     expect(owner.getSnapshot().entries).toEqual([]);
   });
   it("preserves an uncertain result after replay rejection and prevents fresh writes after role or closure changes", async () => {
-    const { owner, prepare, send, readAuthority } = setup(
+    const { owner, prepare, send, readAuthority, authorityPort } = setup(
       vi.fn(async () => ({ kind: "uncertain" })),
     );
     prepare();
@@ -301,8 +314,10 @@ describe("Assessment retained append owner", () => {
       kind: "rejected",
       failure: { kind: "authorization_lost", message: "Subject unavailable" },
     });
+    authorityPort.advance();
     await owner.replay(id);
     expect(owner.getSnapshot().entries[0]?.phase).toBe("uncertain");
+    expect(authorityPort.reports).toEqual([1]);
     readAuthority.mockResolvedValue({ ...authority, role: "viewer" });
     await owner.replay(id);
     expect(send).toHaveBeenCalledTimes(2);
@@ -403,7 +418,7 @@ describe("Assessment retained append owner", () => {
     expect(owner.openFollowOn(original)).toBe(false);
   });
   it("distinguishes a local forbidden support from confirmed incident access loss", async () => {
-    const { owner, prepare, readAuthority } = setup(
+    const { owner, prepare, readAuthority, authorityPort, send } = setup(
       vi.fn(async () => ({
         kind: "rejected",
         failure: { kind: "authorization_lost", message: "Support unavailable" },
@@ -411,17 +426,22 @@ describe("Assessment retained append owner", () => {
     );
     prepare();
     const original = owner.getSnapshot().draft;
+    authorityPort.advance();
     await owner.submit(binding);
-    await waitFor(() =>
-      expect(readAuthority.mock.calls.length).toBeGreaterThan(1),
-    );
+    // The denial reports uncertainty with its dispatch revision; the runtime,
+    // not this owner, suspends and reads once.
+    expect(authorityPort.reports).toEqual([1]);
+    expect(readAuthority).toHaveBeenCalledOnce();
     expect(owner.getSnapshot().draft).toBe(original);
     expect(owner.canSubmit()).toBe(true);
-    readAuthority.mockImplementation(async () => {
-      owner.suspend();
-      throw new Error("Confirmed incident access loss");
-    });
-    await owner.recheckAuthority();
+    await waitFor(() => expect(owner.busy).toBe(false));
+    readAuthority.mockRejectedValue(new Error("Authority read failed"));
+    await owner.submit(binding);
+    expect(send).toHaveBeenCalledOnce();
+    expect(owner.getSnapshot().draft).toBe(original);
+    expect(owner.getSnapshot().entries).toHaveLength(1);
+    expect(owner.canSubmit()).toBe(true);
+    owner.suspend();
     expect(owner.getSnapshot().draft).toBeNull();
     expect(owner.getSnapshot().entries).toEqual([]);
     owner.setAuthority(authority);

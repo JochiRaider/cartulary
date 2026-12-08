@@ -27,14 +27,27 @@ import {
 } from "@cartulary/view-contracts";
 import type { Locator, Page, Response } from "@playwright/test";
 import { expect } from "@playwright/test";
+import { settledAlternative } from "../runtime/settledAlternative";
 import { readWorkbookMutation } from "./query";
 
 /** Select committed content through a complete pointer gesture, then cancel only
  * the newly opened editor. Use from navigation mode, before authoring a draft. */
 export async function activateCommittedGridCell(cell: Locator): Promise<void> {
+  const page = cell.page();
   await cell.click({ position: { x: 3, y: 3 } });
-  if (await cell.page().locator('[data-grid-editing="true"]').count())
-    await cell.page().keyboard.press("Escape");
+  // Callers pass editable and read-only cells: the click opens an editor in an
+  // editable one and focuses a read-only one.
+  const editor = page.locator('[data-grid-editing="true"]');
+  if (
+    (await settledAlternative(
+      editor.first(),
+      cell.and(page.locator(":focus")),
+      "shared_step_entry",
+    )) === "primary"
+  ) {
+    await page.keyboard.press("Escape");
+    await expect(editor).toHaveCount(0);
+  }
   await expect(cell).toBeFocused();
 }
 
@@ -94,27 +107,35 @@ export async function commitInspectorScalarEdit(
   return envelope;
 }
 
-export async function openTimelineInspector(page: Page, recordId: string) {
+/** Callers arrive with the Timeline inspector open or closed; leave it closed. */
+async function closeTimelineInspector(page: Page) {
   const closeInspector = page.getByTestId(
     workbookInspectorCloseButtonTestId(timelineViewSchemaId),
   );
-  if ((await closeInspector.count()) > 0) {
+  const closedFrame = page.locator(
+    `[data-workbook-view-schema-id="${timelineViewSchemaId}"][data-inspector-layout="closed"]`,
+  );
+  if (
+    (await settledAlternative(
+      closeInspector,
+      closedFrame,
+      "shared_step_entry",
+    )) === "primary"
+  ) {
     await closeInspector.click();
     await expect(page.getByTestId(timelineInspectorTestId())).toHaveCount(0);
   }
+}
+
+export async function openTimelineInspector(page: Page, recordId: string) {
+  await closeTimelineInspector(page);
   const inspectButtonTestId = rowInspectButtonTestId(recordId);
   await clickTimelineRowAction(page, recordId, inspectButtonTestId);
   await expect(page.getByTestId(timelineInspectorTestId())).toBeVisible();
 }
 
 export async function openTimelineRowActions(page: Page, recordId: string) {
-  const closeInspector = page.getByTestId(
-    workbookInspectorCloseButtonTestId(timelineViewSchemaId),
-  );
-  if ((await closeInspector.count()) > 0) {
-    await closeInspector.click();
-    await expect(page.getByTestId(timelineInspectorTestId())).toHaveCount(0);
-  }
+  await closeTimelineInspector(page);
   const anchorTestId = rowCellTestId(
     recordId,
     "timeline.activity_synopsis_text",
@@ -148,28 +169,23 @@ export function waitForTimelinePatch(page: Page, recordId: string) {
 }
 
 async function pendingQueueDiagnosticSnapshot(page: Page) {
+  // Diagnostics read what is mounted now, absent as empty, and wait for none.
   const notice = page.getByTestId(workbookShellSlotTestId("status-strip"));
   const noticeCount = await notice.count().catch(() => -1);
-  const noticeText =
-    noticeCount > 0
-      ? await notice
-          .first()
-          .textContent()
-          .then((value) => value ?? "")
-          .catch((error: unknown) => {
-            return `<<failed to read pending queue notice: ${String(error)}>>`;
-          })
-      : "";
-  const pendingUnits =
-    noticeCount > 0
-      ? await page
-          .getByTestId(saveStateTestId())
-          .getAttribute(pendingReplayCountAttribute)
-          .then((value) => value ?? "")
-          .catch((error: unknown) => {
-            return `<<failed to read pending queue count: ${String(error)}>>`;
-          })
-      : "";
+  const noticeText = await notice.allTextContents().then(
+    (values) => values[0] ?? "",
+    (error: unknown) =>
+      `<<failed to read pending queue notice: ${String(error)}>>`,
+  );
+  const pendingUnits = await page
+    .getByTestId(saveStateTestId())
+    .evaluateAll(
+      (elements, attribute) => elements[0]?.getAttribute(attribute) ?? "",
+      pendingReplayCountAttribute,
+    )
+    .catch((error: unknown) => {
+      return `<<failed to read pending queue count: ${String(error)}>>`;
+    });
   const saveState = await page
     .getByTestId(saveStateTestId())
     .textContent()
@@ -178,9 +194,11 @@ async function pendingQueueDiagnosticSnapshot(page: Page) {
       return `<<failed to read save state: ${String(error)}>>`;
     });
   return {
-    authPaused: noticeText.includes(
-      "Authentication is required before queued edits",
-    ),
+    // Replay pauses for account-session recovery or an incident access check.
+    authPaused:
+      /Authentication is required before queued edits|incident access/iu.test(
+        noticeText,
+      ),
     noticeCount,
     noticeText,
     pendingUnits,
@@ -368,12 +386,8 @@ export async function openGenericInspectorForRecord(
   await expect(page.getByTestId(workbookFocusAnchorTestId())).toHaveText(
     `${viewSchemaId}:${recordId}:${selectionFieldKey}`,
   );
-  if (
-    !(await page
-      .getByTestId(workbookInspectorCloseButtonTestId(viewSchemaId))
-      .count())
-  )
-    await page.getByTestId(workbookInspectorToggleTestId(viewSchemaId)).click();
+  // The toggle only opens: clicking it with the inspector open changes nothing.
+  await page.getByTestId(workbookInspectorToggleTestId(viewSchemaId)).click();
 }
 
 function waitForRecordPatch(page: Page, recordId: string): Promise<Response> {

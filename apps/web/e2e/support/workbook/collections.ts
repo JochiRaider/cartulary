@@ -4,55 +4,45 @@ import {
 } from "@cartulary/ui-contracts";
 import { timelineViewSchemaId } from "@cartulary/view-contracts";
 import { expect, type Locator, type Page } from "@playwright/test";
+import { revealViewBarControl } from "./responsiveControls";
 
 export async function showTimelineCollectionColumns(
   page: Page,
   labels: readonly string[] = ["Hosts", "Identities", "Tags"],
 ) {
-  const controls = page.getByRole("region", {
-    name: "Workbook query and action controls",
-    exact: true,
-  });
-  const viewOptions = controls.getByRole("button", {
-    name: "View options controls",
-    exact: true,
-  });
-  const openedViewOptions = await viewOptions.isVisible();
-  if (openedViewOptions) await viewOptions.click();
-  await page
-    .getByTestId(workbookColumnsMenuTriggerTestId(timelineViewSchemaId))
-    .click();
+  const { control: columns, conceal } = await revealViewBarControl(
+    page,
+    page.getByTestId(workbookColumnsMenuTriggerTestId(timelineViewSchemaId)),
+    "View options",
+  );
+  await columns.click();
   const menu = page.getByTestId(
     workbookColumnsMenuTestId(timelineViewSchemaId),
   );
+  const boxes = menu.getByRole("checkbox");
   for (const label of [...labels].reverse()) {
-    const visibility = menu.getByRole("checkbox", {
-      name: label,
-      exact: true,
-    });
-    if (!(await visibility.isChecked())) await visibility.click();
+    await menu.getByRole("checkbox", { name: label, exact: true }).check();
     const earlier = menu.getByRole("button", {
       name: `Move ${label} earlier`,
       exact: true,
     });
-    for (
-      let remaining = 40;
-      remaining > 0 && (await earlier.isEnabled());
-      remaining -= 1
-    )
+    // The menu lists columns in position order, and only the first one cannot
+    // move earlier. Each move settles before the next.
+    const start = (
+      await boxes.evaluateAll((inputs) =>
+        inputs.map((input) => input.closest("label")?.textContent?.trim()),
+      )
+    ).indexOf(label);
+    for (let position = start; position > 0; position -= 1) {
       await earlier.click();
+      await expect(boxes.nth(position - 1)).toHaveAccessibleName(label);
+    }
     await expect(earlier).toBeDisabled();
   }
-  await menu.getByRole("checkbox").first().focus();
+  await boxes.first().focus();
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
-  if (
-    openedViewOptions &&
-    (await viewOptions.getAttribute("aria-expanded")) === "true"
-  ) {
-    await page.keyboard.press("Escape");
-    await expect(viewOptions).toHaveAttribute("aria-expanded", "false");
-  }
+  await conceal();
 }
 
 export async function expectCollectionControlPainted(control: Locator) {

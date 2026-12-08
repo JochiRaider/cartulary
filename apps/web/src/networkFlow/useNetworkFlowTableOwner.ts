@@ -28,6 +28,12 @@ export function useNetworkFlowTableOwner(options: {
   readonly sessionIdentity: string | null;
   readonly role: string | null;
   readonly open: boolean;
+  /**
+   * The incident's authorization is uncertain (Core 03 REQ-03-100): protected
+   * presentation is concealed and nothing dispatches until an observation
+   * settles, as while the workspace is unavailable, and retained work stays.
+   */
+  readonly suspended: boolean;
   readonly onMutationAdmitted: () => void;
   readonly onLocalChange: (change: NetworkFlowExtensionResourceChange) => void;
 }): NetworkFlowTableController {
@@ -69,6 +75,7 @@ export function useNetworkFlowTableOwner(options: {
         role: value.role,
         open: value.open,
         available:
+          !value.suspended &&
           value.sessionIdentity !== null &&
           value.availability.isRenderable({
             extensionProfileId: networkFlowActivityProfileId,

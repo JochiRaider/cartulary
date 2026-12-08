@@ -1,4 +1,4 @@
-import type { AuthorizationRecoveryPort } from "../shared/authorizationRecovery";
+import type { AuthorizationRecoveryPort } from "../shared/workbookShellContracts";
 import { createWorkbookPreferenceAdapter } from "../workbook/adapters/createWorkbookPreferenceAdapter";
 import { WorkbookPreferenceController } from "../workbook/preferences/WorkbookPreferenceController";
 import type { PreferenceWorkbookBinding } from "../workbook/preferences/workbookPreferenceModel";
@@ -36,15 +36,18 @@ export function createWorkbookPreferencesWorkflow(
         session.session.memberships.some((m) => m.incident_id === a.incidentId)
       );
     },
-    recover: async (a, signal, admitted) => {
-      const result = await options().recovery.recover({
+    // A bound workbook answers from its own incident observation (D-6), so
+    // nothing writes authority back to it.
+    confirmAccess: async (a, signal, admitted) => {
+      const recovery =
+        workbook?.incidentId === a.incidentId
+          ? workbook.authorizationRecovery
+          : options().recovery;
+      const result = await recovery.recover({
         incidentId: a.incidentId,
         signal,
       });
-      if (!admitted()) return { kind: "cancelled" };
-      if (result.kind === "authorized" && workbook?.incidentId === a.incidentId)
-        workbook.onAuthorizationRecovered(result);
-      return result;
+      return admitted() ? result : { kind: "cancelled" };
     },
     lost: (reason, a) => {
       const session = options().sessionController.getSnapshot();
@@ -77,16 +80,6 @@ export function createWorkbookPreferencesWorkflow(
           }
         : null,
     );
-    if (
-      workbook &&
-      session.session &&
-      membership &&
-      previous?.role !== membership.role
-    )
-      workbook.onAuthorizationRecovered({
-        role: membership.role,
-        userId: session.session.user_id,
-      });
   };
   const presentation = createWorkflowPresentation(
     () => ({

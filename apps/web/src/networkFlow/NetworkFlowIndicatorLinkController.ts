@@ -230,6 +230,13 @@ export class NetworkFlowIndicatorLinkController {
       this.purge();
       return;
     }
+    // Linking belongs to the workspace: while it cannot expose protected
+    // presentation, such as during an access check, the draft stays concealed
+    // and asks for review once the workspace returns.
+    if (!next.available) {
+      this.update({ hidden: true, writable: false });
+      return;
+    }
     this.update({
       hidden: false,
       writable: canLinkIndicator(next),

@@ -11,6 +11,10 @@ import type {
 } from "../features/assessments/assessmentCandidatePort";
 import { assessmentSupportCandidate } from "../models/assessmentWorkbookModel";
 import { buildQueryRequest } from "../models/workbookQuery";
+import {
+  authorityDenialReport,
+  type WorkbookAuthorityReporter,
+} from "../mutations/workbookMutationAuthority";
 import type { WorkbookPortResult } from "../ports/WorkbookPortResult";
 import { workbookFailureLifecycle } from "../ports/WorkbookPortResult";
 import { readWorkbookQueryMetadata } from "../query/workbookQueryMetadata";
@@ -20,7 +24,8 @@ import { createWorkbookOperationExecutor } from "./workbookOperationExecutor";
 export function createAssessmentCandidateReader(options: {
   readonly apiBase: string | undefined;
   readonly incidentId: string;
-  readonly recheckAuthority?: () => void;
+  /** Reports a denial of a read under the revision the read began in. */
+  readonly authority?: WorkbookAuthorityReporter;
 }): AssessmentCandidateReadPort {
   const operations = createWorkbookOperationExecutor(options);
   async function page(
@@ -29,6 +34,9 @@ export function createAssessmentCandidateReader(options: {
     input: AssessmentCandidateQuery,
   ): Promise<WorkbookPortResult<AssessmentCandidatePage>> {
     let responseAccepted = false;
+    const denied = options.authority
+      ? authorityDenialReport(options.authority)
+      : undefined;
     try {
       const result = await operations.execute({
         operationID: "queryWorkbookView",
@@ -50,9 +58,9 @@ export function createAssessmentCandidateReader(options: {
           workbookFailureLifecycle(result.failure).kind ===
           "authority_unavailable"
         )
-          (input.onAuthorityFailure ?? options.recheckAuthority)?.(
-            result.failure,
-          );
+          if (input.onAuthorityFailure)
+            input.onAuthorityFailure(result.failure);
+          else denied?.();
         return result;
       }
       responseAccepted = true;

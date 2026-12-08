@@ -70,6 +70,54 @@ describe("Recovery navigation", () => {
       "This recovery item is no longer available.",
     );
   });
+  it("holds a selection its source conceals while suspended until that source settles it", () => {
+    let suspended = false;
+    const navigation = new WorkbookRecoveryNavigation({
+      suspended: () => suspended,
+    });
+    const detachA = vi.fn(),
+      detachB = vi.fn();
+    const a = navigation.register("a", { detach: detachA });
+    const b = navigation.register("b", { detach: detachB });
+    const one = workbookRecoveryKey("a", "one");
+    a.update([item("one")]);
+    b.update([item("two")]);
+    navigation.activate(one);
+    // Suspension conceals the item; the selection and attachment remain.
+    suspended = true;
+    a.update([]);
+    b.update([item("two"), item("three")]);
+    expect(navigation.getSnapshot()).toMatchObject({
+      selected: one,
+      message: null,
+    });
+    // After restoration another source's update cannot settle it.
+    suspended = false;
+    b.update([item("three")]);
+    expect(navigation.getSnapshot().selected).toBe(one);
+    a.update([item("one")]);
+    expect(navigation.getSnapshot().selected).toBe(one);
+    expect(detachA).not.toHaveBeenCalled();
+    // An item that does not return settles on its source's next update, even
+    // an unchanged one.
+    suspended = true;
+    a.update([]);
+    suspended = false;
+    a.update([]);
+    expect(navigation.getSnapshot()).toMatchObject({
+      selected: null,
+      message: "This recovery item is no longer available.",
+    });
+    expect(detachA).toHaveBeenCalledOnce();
+    // Leaving a held selection detaches its source.
+    a.update([item("one")]);
+    navigation.activate(one);
+    suspended = true;
+    a.update([]);
+    navigation.activate(workbookRecoveryKey("b", "three"));
+    expect(detachA).toHaveBeenCalledTimes(2);
+    expect(detachB).not.toHaveBeenCalled();
+  });
   it("ignores replaced registrations and permanently retires every presentation reference", () => {
     const navigation = new WorkbookRecoveryNavigation();
     const old = navigation.register("source", {});

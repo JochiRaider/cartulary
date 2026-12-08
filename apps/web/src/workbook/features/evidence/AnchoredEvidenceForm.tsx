@@ -41,9 +41,10 @@ export function AnchoredEvidenceForm({
     if (visible === undefined) return;
     const element = form.current,
       origin = document.activeElement;
-    element
-      ?.querySelector<HTMLElement>("input, select, textarea")
-      ?.focus({ preventScroll: true });
+    if (owner.opensWithFocus(attachment))
+      element
+        ?.querySelector<HTMLElement>("input, select, textarea")
+        ?.focus({ preventScroll: true });
     return () => {
       if (
         element?.contains(document.activeElement) &&
@@ -54,7 +55,7 @@ export function AnchoredEvidenceForm({
       )
         origin.focus({ preventScroll: true });
     };
-  }, [visible]);
+  }, [visible, owner, attachment]);
   const draft = state.draft,
     reader = owner.getReader();
   if (!draft || state.attachment !== attachment || !reader) return null;

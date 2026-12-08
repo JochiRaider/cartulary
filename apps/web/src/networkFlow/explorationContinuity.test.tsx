@@ -53,7 +53,7 @@ function options(graph: client.NetworkFlowGraphResult) {
     enabled: true,
     incidentId: tableIncidentId,
     onError: vi.fn(),
-    onIncidentAccessLost: vi.fn(),
+    onAuthorizationDenied: vi.fn(),
     query: {
       filters: [],
       sort: [],
@@ -135,7 +135,7 @@ describe("Exploration continuity", () => {
         selector: first.selector,
       });
       expect(fixed.onError).toHaveBeenCalledTimes(errors);
-      expect(fixed.onIncidentAccessLost).not.toHaveBeenCalled();
+      expect(fixed.onAuthorizationDenied).not.toHaveBeenCalled();
       hook.unmount();
       vi.restoreAllMocks();
     }

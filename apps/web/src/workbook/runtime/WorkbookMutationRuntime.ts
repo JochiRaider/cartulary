@@ -1,5 +1,5 @@
-import type { AuthorizationRecoveryResult } from "../../shared/authorizationRecovery";
 import { type SheetRef, sheetRefKey } from "../../shared/sheetRef";
+import type { AuthorizationRecoveryPort } from "../../shared/workbookShellContracts";
 import { normalizeRecordMutationRow } from "../adapters/workbookRecordPatchTransport";
 import type { WorkbookAssessmentAuthoringOwner } from "../features/assessments/WorkbookAssessmentAuthoringOwner";
 import {
@@ -39,7 +39,11 @@ import {
 import type { EntityRecordWriteTarget } from "../mutations/entityRecordWriteBoundary";
 import type { SecureTransactionIdPort } from "../mutations/secureTransactionId";
 import { executeWorkbookConflictResolution } from "../mutations/workbookConflictResolutionAdapter";
-import type { WorkbookMutationAuthority } from "../mutations/workbookMutationAuthority";
+import {
+  authorityPermitsWrites,
+  type WorkbookMutationAuthority,
+  type WorkbookOwnerAuthorityPort,
+} from "../mutations/workbookMutationAuthority";
 import type { WorkbookOperationOutcome } from "../mutations/workbookOperationOutcome";
 import { WorkbookSessionNavigation } from "../navigation/WorkbookSessionNavigation";
 import type { WorkbookPendingMutationPort } from "../ports/WorkbookPendingMutationPort";
@@ -66,6 +70,7 @@ import {
   WorkbookFeatureLifecycle,
   type WorkbookLifecycleContribution,
 } from "./WorkbookFeatureLifecycle";
+import { WorkbookIncidentAuthority } from "./WorkbookIncidentAuthority";
 import {
   createWorkbookManagedPatchDriver,
   type WorkbookManagedPatchDriver,
@@ -109,6 +114,7 @@ import {
   createWorkbookMutationStatusObservation,
   type WorkbookMutationSnapshot,
   type WorkbookRefreshStatusFact,
+  workbookIncidentAccessStatus,
 } from "./workbookMutationStatusProjector";
 import {
   createWorkbookPendingQueueRuntime,
@@ -178,11 +184,20 @@ export class WorkbookMutationRuntime {
     "setAuthority" | "suspend" | "closeIncident" | "retire"
   > | null = null;
   private currentAuthorizationEpoch = 0;
-  // The accepted authority under which the current epoch began, and whether an
-  // authorization-recovery pause is still open. Re-establishing the stream
-  // without either change keeps the same authority lifetime.
+  // The accepted authority under which the current epoch began. Re-establishing
+  // the stream without a change of authority or an open replay hold keeps the
+  // same authority lifetime.
   private epochAuthorityKey = "null";
-  private authorizationRecoveryPaused = false;
+  // Why queued replay is held (REQ-03-100). A session hold covers session or
+  // incident access loss; only the collaboration owner's resume ends it, after
+  // the stream and authority are re-established. An authority hold covers
+  // uncertain incident authorization; accepting authority that admits writes
+  // ends it.
+  private readonly replayHolds = new Set<"session" | "authority">();
+  /** The incident's authorization observation and its single authoritative read. */
+  readonly incidentAuthority: WorkbookIncidentAuthority;
+  private sessionIdentity: string | null = null;
+  private incidentClosed = true;
   private acceptedAuthority: WorkbookMutationAuthority | null = null;
   private accountActor: string | null = null;
   private transitioningAuthority = false;
@@ -228,48 +243,85 @@ export class WorkbookMutationRuntime {
     return this.timelineMutationOwner as T;
   }
 
-  private presentationCallbacks: {
-    readonly authorityUncertain: () => void;
-    readonly authorizationRecovered: (
-      result: Extract<AuthorizationRecoveryResult, { kind: "authorized" }>,
-    ) => void;
-  } | null = null;
+  private presentation: object | null = null;
 
-  attachPresentationCallbacks(
-    callbacks: NonNullable<WorkbookMutationRuntime["presentationCallbacks"]>,
-  ): { readonly release: () => void; readonly isCurrent: () => boolean } {
+  /** One committed presentation lease; it supplies effects, not authority. */
+  attachPresentation(): {
+    readonly release: () => void;
+    readonly isCurrent: () => boolean;
+  } {
     if (this.retired) return { release: () => {}, isCurrent: () => false };
-    this.presentationCallbacks = callbacks;
+    const lease = {};
+    this.presentation = lease;
     return {
-      isCurrent: () =>
-        !this.retired && this.presentationCallbacks === callbacks,
+      isCurrent: () => !this.retired && this.presentation === lease,
       release: () => {
-        if (this.presentationCallbacks === callbacks)
-          this.presentationCallbacks = null;
+        if (this.presentation === lease) this.presentation = null;
       },
     };
   }
 
-  notifyPresentationAuthorityUncertain(): void {
-    if (this.retired) return;
-    this.applyAuthorizationRecoveryState("paused");
-    this.presentationCallbacks?.authorityUncertain();
+  /**
+   * The incident observation as feature owners use it: freshness checks join
+   * the single authoritative read, and denials report uncertainty under the
+   * revision their work was dispatched in.
+   */
+  readonly ownerAuthority: WorkbookOwnerAuthorityPort = {
+    observeCurrent: async (signal) => {
+      if (this.retired) return null;
+      const observed = await this.incidentAuthority.observeCurrent(signal);
+      return observed && !this.retired ? this.acceptedAuthority : null;
+    },
+    revision: () => this.incidentAuthority.getSnapshot().revision,
+    reportUncertain: (origin) => {
+      if (!this.retired) void this.incidentAuthority.reportUncertain(origin);
+    },
+  };
+
+  /**
+   * Answers authorization recovery for the workbook's feature controllers from
+   * the incident observation, so none of them writes authority back (D-6).
+   */
+  readonly authorizationRecovery: AuthorizationRecoveryPort = {
+    recover: async (input) =>
+      this.retired
+        ? { kind: "cancelled" }
+        : this.incidentAuthority.recover(input),
+  };
+
+  /** The application session's identity, one of the facts accepted authority composes. */
+  setSessionIdentity(sessionIdentity: string | null): void {
+    if (this.retired || this.sessionIdentity === sessionIdentity) return;
+    const replaced = this.sessionIdentity !== null;
+    this.sessionIdentity = sessionIdentity;
+    // The observation belonged to the previous session.
+    if (replaced) this.incidentAuthority.forget();
+    this.composeAuthority();
   }
 
-  notifyPresentationAuthorizationRecovered(
-    result: Extract<AuthorizationRecoveryResult, { kind: "authorized" }>,
-  ): void {
-    if (!this.retired)
-      this.presentationCallbacks?.authorizationRecovered(result);
+  /** Whether the incident is closed, from its version-fenced identity. */
+  setIncidentClosed(closed: boolean): void {
+    if (this.retired || this.incidentClosed === closed) return;
+    this.incidentClosed = closed;
+    this.composeAuthority();
   }
 
-  private authorizationRecovery: (() => void) | null = null;
-  bindAuthorizationRecovery(recover: () => void) {
-    this.authorizationRecovery = recover;
-    return () => {
-      if (this.authorizationRecovery === recover)
-        this.authorizationRecovery = null;
-    };
+  // Uncertain authorization stays suspended until an observation settles it,
+  // whatever other fact changes meanwhile (REQ-03-100).
+  private composeAuthority(): void {
+    const { phase, observation } = this.incidentAuthority.getSnapshot();
+    if (phase === "checking" || phase === "retrying") return;
+    this.setAuthority(
+      observation?.userId && this.sessionIdentity !== null
+        ? {
+            actorId: observation.userId,
+            sessionIdentity: this.sessionIdentity,
+            incidentId: this.scope.incidentId,
+            role: observation.role,
+            closed: this.incidentClosed,
+          }
+        : null,
+    );
   }
 
   retainSurfaceRefreshDebt(viewSchemaId: string): void {
@@ -303,6 +355,15 @@ export class WorkbookMutationRuntime {
 
   get retired(): boolean {
     return this.lifecycle.disposed || this.entityLifetimeRetired;
+  }
+
+  /**
+   * Whether an authority suspension conceals the incident's owners until an
+   * accepted observation restores them. Presentation that would treat a
+   * concealed item as removed reads this instead (REQ-03-100).
+   */
+  isAuthoritySuspended(): boolean {
+    return this.authoritySuspended && !this.retired;
   }
 
   private timelineActions: WorkbookTimelineActionRuntimePort | null = null;
@@ -391,6 +452,19 @@ export class WorkbookMutationRuntime {
       dependencies.scheduler,
     );
     this.retryScheduler = new WorkbookRetryScheduler(dependencies.scheduler);
+    this.incidentAuthority = new WorkbookIncidentAuthority(
+      scope.incidentId,
+      dependencies.authorization ?? null,
+      dependencies,
+      {
+        uncertain: () => this.holdReplay(["authority"], true),
+        observed: () => this.composeAuthority(),
+      },
+    );
+    // The footer status follows the observation's phase (Design §10.1).
+    this.lifecycle.retainCleanup(
+      this.incidentAuthority.subscribe(() => this.emit()),
+    );
     this.lifecycle.retainCleanup(
       this.pendingRuntime.model.subscribe(() =>
         this.writeCoordinator.notifyChanged(),
@@ -408,6 +482,7 @@ export class WorkbookMutationRuntime {
     const features = assemble({
       scope: this.scope,
       transactionIds,
+      authority: this.ownerAuthority,
       get retired() {
         return runtime.retired;
       },
@@ -513,7 +588,7 @@ export class WorkbookMutationRuntime {
       drivers: this.drivers,
       drafts: this.gridDrafts,
       records: this.explicitPatches,
-      recoverAuthorization: () => this.authorizationRecovery?.(),
+      authority: this.ownerAuthority,
       emit: () => this.emit(),
       executeMutation: (input) => this.dispatchPendingMutation(input),
       ledger: this.ledger,
@@ -550,7 +625,10 @@ export class WorkbookMutationRuntime {
   }
 
   retainTimelineActions<T extends WorkbookTimelineActionRuntimePort>(
-    create: (ids: SecureTransactionIdPort) => T,
+    create: (
+      ids: SecureTransactionIdPort,
+      authority: WorkbookOwnerAuthorityPort,
+    ) => T,
     applyAuthority: (
       owner: T,
       authority: WorkbookMutationAuthority | null,
@@ -558,7 +636,7 @@ export class WorkbookMutationRuntime {
   ): T {
     if (!this.timelineActions) {
       if (this.retired) throw new Error("Workbook runtime is retired");
-      const owner = create(this.transactionIds);
+      const owner = create(this.transactionIds, this.ownerAuthority);
       this.timelineActions = owner;
       this.timelineActionAuthority = (authority) =>
         applyAuthority(owner, authority);
@@ -570,7 +648,10 @@ export class WorkbookMutationRuntime {
   }
 
   retainTimelineMentionOperations<T extends WorkbookTimelineActionRuntimePort>(
-    create: (ids: SecureTransactionIdPort) => T,
+    create: (
+      ids: SecureTransactionIdPort,
+      authority: WorkbookOwnerAuthorityPort,
+    ) => T,
     applyAuthority: (
       owner: T,
       authority: WorkbookMutationAuthority | null,
@@ -578,7 +659,7 @@ export class WorkbookMutationRuntime {
   ): T {
     if (!this.timelineMentionOperations) {
       if (this.retired) throw new Error("Workbook runtime is retired");
-      const owner = create(this.transactionIds);
+      const owner = create(this.transactionIds, this.ownerAuthority);
       this.timelineMentionOperations = owner;
       this.timelineMentionAuthority = (authority) =>
         applyAuthority(owner, authority);
@@ -960,6 +1041,11 @@ export class WorkbookMutationRuntime {
       refreshes: this.refreshStatusFacts,
       refreshDebts: this.surfaceRefreshDebts(),
       authorityEpoch: this.authorizationEpoch,
+      incidentAccess: workbookIncidentAccessStatus(
+        this.incidentAuthority.getSnapshot().phase,
+      ),
+      authorityHeldOnly:
+        this.replayHolds.has("authority") && !this.replayHolds.has("session"),
     });
   }
 
@@ -1501,7 +1587,13 @@ export class WorkbookMutationRuntime {
     } finally {
       this.transitioningAuthority = false;
     }
+    const resumeReplay =
+      authorityPermitsWrites(this.acceptedAuthority) &&
+      this.replayHolds.delete("authority") &&
+      this.replayHolds.size === 0;
+    if (resumeReplay) this.pendingRuntime.model.resumeAfterAuthRecovery();
     this.emit();
+    if (resumeReplay) this.requestDrain();
   }
 
   applyAuthorizationRecoveryState(
@@ -1510,23 +1602,7 @@ export class WorkbookMutationRuntime {
   ): void {
     if (this.retired) return;
     if (state === "paused") {
-      this.currentAuthorizationEpoch++;
-      this.authorizationRecoveryPaused = true;
-      this.authoritySuspended = true;
-      if (readAuthorityRevoked) {
-        this.readAuthorityEpoch++;
-        this.surfaces.invalidateAuthority();
-        this.acceptedAuthority = null;
-      }
-      this.epochAuthorityKey = JSON.stringify(this.acceptedAuthority);
-      this.transitioningAuthority = true;
-      try {
-        this.featureLifecycle.suspend();
-        this.pendingRuntime.model.pauseForAuthRecovery();
-      } finally {
-        this.transitioningAuthority = false;
-      }
-      this.emit();
+      this.holdReplay(["session", "authority"], readAuthorityRevoked);
       return;
     }
     // REQ-03-299a: a transient reconnect keeps the incident's presentation, so
@@ -1535,18 +1611,50 @@ export class WorkbookMutationRuntime {
     // authoritative read (REQ-03-100), which calls setAuthority. A resume
     // advances the epoch only when it ends a recovery pause or finds accepted
     // authority different from the authority the current epoch began under.
+    // While incident authorization is uncertain, a resume ends only the session
+    // hold: the stream does not vouch for authority, and the settled
+    // observation releases the authority hold through setAuthority.
+    const paused = this.replayHolds.size > 0;
+    const { phase } = this.incidentAuthority.getSnapshot();
+    this.replayHolds.delete("session");
+    if (phase !== "checking" && phase !== "retrying")
+      this.replayHolds.delete("authority");
+    if (this.replayHolds.size > 0) {
+      this.emit();
+      return;
+    }
     const authorityKey = JSON.stringify(this.acceptedAuthority);
-    if (
-      this.authorizationRecoveryPaused ||
-      authorityKey !== this.epochAuthorityKey
-    ) {
+    if (paused || authorityKey !== this.epochAuthorityKey) {
       this.currentAuthorizationEpoch++;
       this.epochAuthorityKey = authorityKey;
     }
-    this.authorizationRecoveryPaused = false;
     this.pendingRuntime.model.resumeAfterAuthRecovery();
     this.emit();
     this.requestDrain();
+  }
+
+  private holdReplay(
+    holds: readonly ("session" | "authority")[],
+    readAuthorityRevoked: boolean,
+  ): void {
+    if (this.retired) return;
+    this.currentAuthorizationEpoch++;
+    for (const hold of holds) this.replayHolds.add(hold);
+    this.authoritySuspended = true;
+    if (readAuthorityRevoked) {
+      this.readAuthorityEpoch++;
+      this.surfaces.invalidateAuthority();
+      this.acceptedAuthority = null;
+    }
+    this.epochAuthorityKey = JSON.stringify(this.acceptedAuthority);
+    this.transitioningAuthority = true;
+    try {
+      this.featureLifecycle.suspend();
+      this.pendingRuntime.model.pauseForAuthRecovery();
+    } finally {
+      this.transitioningAuthority = false;
+    }
+    this.emit();
   }
 
   /** Called only after version-fenced current incident observation. No automatic replay. */
@@ -1574,8 +1682,8 @@ export class WorkbookMutationRuntime {
       this.readAuthorityEpoch++;
       this.entityLifetimeRetired = true;
       this.acceptedAuthority = null;
-      this.authorizationRecovery = null;
-      this.presentationCallbacks = null;
+      this.presentation = null;
+      this.incidentAuthority.dispose();
       this.pendingMutationPort.retire?.();
       this.retryScheduler.cancel();
       this.featureLifecycle.retire();
@@ -1615,10 +1723,11 @@ export class WorkbookMutationRuntime {
       this.emit();
       return;
     }
-    this.applyAuthorizationRecoveryState(
-      "paused",
-      reason.kind !== "incident_role_changed" || !reason.role,
-    );
+    if (reason.kind === "incident_role_changed") {
+      this.holdReplay(["authority"], !reason.role);
+      return;
+    }
+    this.applyAuthorizationRecoveryState("paused");
   }
 
   resolveSocketClientTxn(clientTxnId: string | null | undefined): boolean {

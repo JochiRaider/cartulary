@@ -15,7 +15,9 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import { useSyncExternalStore } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ownerAuthorityPortFake } from "../../../testing/workbookAuthorizationTestSupport";
 import { isAnchoredEvidenceCreateFeature } from "../../inspector/inspectorCapabilityResolver";
 import type { WorkbookMutationAuthority } from "../../mutations/workbookMutationAuthority";
 import type { WorkbookAuthoringReadPort } from "../../ports/WorkbookAuthoringReadPort";
@@ -41,7 +43,11 @@ const sourceId = "20000000-0000-4000-8000-000000000002",
   partyId = "30000000-0000-4000-8000-000000000003",
   token = Symbol("inspector");
 function fixture(viewSchemaId: string = timelineViewSchemaId) {
-  const owner = new WorkbookAnchoredEvidenceOwner(authority.incidentId);
+  const owner = new WorkbookAnchoredEvidenceOwner(
+    authority.incidentId,
+    { create: () => "txn" },
+    ownerAuthorityPortFake({ read: async () => authority }),
+  );
   owner.setAuthority(authority);
   const feature = anchoredEvidenceFeature(viewSchemaId);
   if (!feature) throw new Error("Missing feature");
@@ -78,7 +84,7 @@ function fixture(viewSchemaId: string = timelineViewSchemaId) {
       },
     })),
   };
-  owner.configure(reader, async () => authority);
+  owner.configure(reader);
   owner.begin(
     subject,
     feature,
@@ -256,6 +262,57 @@ describe("Anchored Evidence authoring", () => {
     ).toBe(true);
     owner.setAuthority({ ...authority, actorId: partyId });
     expect(owner.getSnapshot().draft).toBeNull();
+  });
+  it("restores a suspended form in place without moving focus and focuses only an explicit open", () => {
+    const { owner } = fixture();
+    owner.update("evidence.title", "Retained");
+    function Host() {
+      const state = useSyncExternalStore(owner.subscribe, owner.getSnapshot);
+      return (
+        <>
+          <button type="button">Elsewhere</button>
+          {state.draft && state.attachment === token ? (
+            <AnchoredEvidenceForm
+              owner={owner}
+              attachment={token}
+              onSubmit={() => {}}
+              onReview={() => {}}
+            />
+          ) : null}
+        </>
+      );
+    }
+    render(<Host />);
+    const form = () => {
+      const section = screen
+        .getByDisplayValue("Retained")
+        .closest("section[aria-label]");
+      if (!section) throw new Error("Missing form");
+      return section;
+    };
+    const metadata = () =>
+      screen.getByRole("group", {
+        name: "Evidence metadata",
+      }) as HTMLFieldSetElement;
+    expect(form().contains(document.activeElement)).toBe(true);
+    const elsewhere = screen.getByRole("button", { name: "Elsewhere" });
+    elsewhere.focus();
+    act(() => owner.suspend());
+    expect(screen.queryByDisplayValue("Retained")).toBeNull();
+    act(() => owner.setAuthority(authority));
+    expect(owner.getSnapshot().attachment).toBe(token);
+    expect(metadata().disabled).toBe(false);
+    expect(document.activeElement).toBe(elsewhere);
+    act(() => owner.suspend());
+    act(() => owner.setAuthority({ ...authority, role: "viewer" }));
+    expect(metadata().disabled).toBe(true);
+    expect(document.activeElement).toBe(elsewhere);
+    // Resuming a detached draft is an explicit open, so focus follows it.
+    act(() => owner.setAuthority(authority));
+    act(() => owner.detach(token));
+    expect(screen.queryByDisplayValue("Retained")).toBeNull();
+    act(() => owner.resume(token));
+    expect(form().contains(document.activeElement)).toBe(true);
   });
   it("rejects blank default-only and Party-only input while accepting every non-title minimum with exact omission", () => {
     const { owner, draft } = fixture();

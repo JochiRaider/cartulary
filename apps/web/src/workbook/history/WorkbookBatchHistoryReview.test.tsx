@@ -387,6 +387,10 @@ describe("Batch History review", () => {
       expect(screen.queryByText("Requested change")).toBeNull(),
     );
     expect(t.runtime.history.readable).toBe(false);
+    // The denial suspends every owner through the runtime; the batch receipt
+    // stays retained and returns with authority.
+    expect(t.runtime.isAuthoritySuspended()).toBe(true);
+    t.runtime.batches.setAuthority({ ...authority, role: "reviewer" });
     expect(
       t.runtime.batches.getSnapshot().entries[0]?.receipt?.changeSetId,
     ).toBe("batch-change");

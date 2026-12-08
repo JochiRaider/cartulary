@@ -256,7 +256,6 @@ type SemanticDataGridBaseProps<Row> = {
   readonly dataState?: GridDataState | undefined;
   readonly density?: GridDensity | undefined;
   readonly draftRow?: GridDraftRow<Row> | undefined;
-  readonly fillViewportInline?: boolean | undefined;
   readonly grouping?: GridGroupingDescriptor<Row> | null | undefined;
   readonly getCellState?:
     | ((context: GridCellStateContext<Row>) => GridCellStateInput)
@@ -286,6 +285,12 @@ type SemanticDataGridBaseProps<Row> = {
     | undefined;
   readonly onSelectRow?: ((rowIdentity: GridRowIdentity) => void) | undefined;
   readonly dataRows: readonly GridDataRow<Row>[];
+  /**
+   * The owner conceals its rows while their authority is being confirmed. Rows
+   * withdrawn during concealment return at the grid's former place, without
+   * moving focus; other withdrawals start over at the top.
+   */
+  readonly rowsConcealed?: boolean | undefined;
   readonly rowGutter?: GridRowGutter | undefined;
   readonly sort?: readonly GridSortEntry[] | undefined;
   readonly surface: GridSurfaceIdentity;

@@ -20,7 +20,10 @@ import {
   initialAssessmentDraft,
 } from "../../models/assessmentWorkbookModel";
 import type { SecureTransactionIdPort } from "../../mutations/secureTransactionId";
-import type { WorkbookMutationAuthority } from "../../mutations/workbookMutationAuthority";
+import type {
+  WorkbookMutationAuthority,
+  WorkbookOwnerAuthorityPort,
+} from "../../mutations/workbookMutationAuthority";
 import { workbookFailureLifecycle } from "../../ports/WorkbookPortResult";
 import type { WorkbookQueryRow } from "../../query/WorkbookQueryRow";
 import {
@@ -28,7 +31,6 @@ import {
   type AssessmentAppendOutcome,
   type AssessmentAppendReceipt,
   type AssessmentAppendTransport,
-  type AssessmentAuthorityReader,
   type AssessmentDraft,
   type AssessmentPresentationBinding,
   freezeAssessment,
@@ -58,6 +60,8 @@ export class WorkbookAssessmentAuthoringOwner {
   private errors: Readonly<Record<string, string>> = {};
   private candidateRevision = 0;
   private reviewRevision = 0;
+  /** The accepted authority the current review was made under. */
+  private reviewedAuthority: string | null = null;
   private entries = new Map<string, AssessmentAppendEntry>();
   private readonly versions = new Map<string, number>();
   private readonly rows = new Map<string, WorkbookQueryRow>();
@@ -65,7 +69,6 @@ export class WorkbookAssessmentAuthoringOwner {
   private readonly listeners = new Set<() => void>();
   private readonly refreshes = new Set<string>();
   private transport: AssessmentAppendTransport | null = null;
-  private authorityReader: AssessmentAuthorityReader | null = null;
   private snapshot: Snapshot = {
     authority: null,
     draft: null,
@@ -79,6 +82,7 @@ export class WorkbookAssessmentAuthoringOwner {
   constructor(
     readonly incidentId: string,
     private readonly ids: SecureTransactionIdPort,
+    private readonly authorityPort: WorkbookOwnerAuthorityPort,
     private readonly effects: {
       readonly accepted: (
         receipt: AssessmentAppendReceipt,
@@ -95,12 +99,8 @@ export class WorkbookAssessmentAuthoringOwner {
     };
   };
   getSnapshot = () => this.snapshot;
-  configure(
-    transport: AssessmentAppendTransport,
-    authorityReader: AssessmentAuthorityReader,
-  ) {
+  configure(transport: AssessmentAppendTransport) {
     this.transport = transport;
-    this.authorityReader = authorityReader;
   }
   private publish() {
     this.snapshot = {
@@ -129,7 +129,14 @@ export class WorkbookAssessmentAuthoringOwner {
         : null;
     if (this.authority) this.actorId = this.authority.actorId;
     this.generation++;
-    this.reviewRevision++;
+    // Suspension conceals without revising the review: only accepted
+    // authority other than the one the review was made under revises it, so a
+    // restored form stays attached in place (REQ-03-100).
+    const accepted = this.authority ? JSON.stringify(this.authority) : null;
+    if (accepted !== null && accepted !== this.reviewedAuthority) {
+      this.reviewedAuthority = accepted;
+      this.reviewRevision++;
+    }
     this.candidateRevision++;
     this.publish();
   }
@@ -143,6 +150,7 @@ export class WorkbookAssessmentAuthoringOwner {
     this.lifetime++;
     this.generation++;
     this.reviewRevision++;
+    this.reviewedAuthority = null;
     this.candidateRevision++;
     this.authority = null;
     this.actorId = null;
@@ -301,23 +309,6 @@ export class WorkbookAssessmentAuthoringOwner {
       this.reviewRevision++;
     this.publish();
   }
-  async recheckAuthority() {
-    const baseline = this.authority,
-      lifetime = this.lifetime,
-      generation = this.generation;
-    const reader = this.authorityReader;
-    if (!baseline || !reader) return;
-    try {
-      const current = await boundedRead(
-        (signal) => reader(baseline, signal),
-        new AbortController().signal,
-      );
-      if (lifetime === this.lifetime && generation === this.generation)
-        this.setAuthority(current);
-    } catch {
-      /* Local failures do not prove incident access loss. The authority reader applies confirmed loss. */
-    }
-  }
   surfaceAttached() {
     for (const entry of this.entries.values())
       if (entry.receipt && entry.refresh === "required")
@@ -369,32 +360,30 @@ export class WorkbookAssessmentAuthoringOwner {
     this.publish();
     return accepted;
   }
+  /** Freshness before admission, replay and refresh is the incident's single observation. */
   private async recheck(
     signal: AbortSignal,
     mode: "create" | "replay" | "read" = "create",
   ) {
-    const reader = this.authorityReader;
-    if (!this.authority || !reader)
+    if (!this.authority)
       throw new Error(
         "Current authority is unavailable. Retry after recovery.",
       );
     const before = this.authority;
-    const generation = this.generation;
+    const lifetime = this.lifetime;
     const current = await boundedRead(
-      (currentSignal) => reader(before, currentSignal),
+      (observed) => this.authorityPort.observeCurrent(observed),
       signal,
     );
-    if (signal.aborted || generation !== this.generation)
+    if (lifetime !== this.lifetime || signal.aborted)
       throw new Error("Access changed. Review the retained assessment.");
-    this.setAuthority(current);
+    const authority = this.authority;
     if (
-      current.actorId !== before.actorId ||
-      current.incidentId !== this.incidentId ||
-      !(mode === "read"
-        ? !!this.authority
-        : mode === "replay"
-          ? this.canReplay()
-          : this.canSubmit())
+      !current ||
+      !authority ||
+      authority.actorId !== before.actorId ||
+      (mode === "replay" && !this.canReplay()) ||
+      (mode === "create" && !this.canSubmit())
     )
       throw new Error("Assessment creation requires current editor authority.");
   }
@@ -470,6 +459,7 @@ export class WorkbookAssessmentAuthoringOwner {
     id: string,
     outcome: AssessmentAppendOutcome,
     replay: boolean,
+    origin: number,
   ) {
     const entry = this.entries.get(id);
     if (!entry || entry.receipt) return;
@@ -504,11 +494,6 @@ export class WorkbookAssessmentAuthoringOwner {
         outcome.failure,
       );
       this.publish();
-      if (
-        workbookFailureLifecycle(outcome.failure).kind ===
-        "authority_unavailable"
-      )
-        void this.recheckAuthority();
     } else {
       this.replace(id, {
         phase: "uncertain",
@@ -518,15 +503,21 @@ export class WorkbookAssessmentAuthoringOwner {
             : "Recover this append before starting another judgment.",
       });
     }
+    if (
+      outcome.kind === "rejected" &&
+      workbookFailureLifecycle(outcome.failure).kind === "authority_unavailable"
+    )
+      this.authorityPort.reportUncertain(origin);
   }
   private async dispatch(id: string, replay: boolean) {
     const entry = this.entries.get(id);
     const transport = this.transport;
     if (!entry || !transport) return;
     const lifetime = this.lifetime;
+    const origin = this.authorityPort.revision();
     const observation = this.observe(async (signal) => {
       const outcome = await transport.send(entry.attempt, signal);
-      if (lifetime === this.lifetime) this.receive(id, outcome, replay);
+      if (lifetime === this.lifetime) this.receive(id, outcome, replay, origin);
       return outcome;
     });
     void observation.settled.then(() => {

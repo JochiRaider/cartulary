@@ -9,6 +9,7 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { validatedPublicErrorReason } from "../../../services/publicErrorIdentity";
 import { deferred } from "../../../testing/fetchMockTestSupport";
+import { ownerAuthorityPortFake } from "../../../testing/workbookAuthorizationTestSupport";
 import { fullWorkbookViewRow } from "../../../testing/workbookFixtureData";
 import { createNoteAssociationTransport } from "../../adapters/createNoteAssociationTransport";
 import {
@@ -65,10 +66,18 @@ function fixture() {
     refresh: vi.fn(async () => {}),
   };
   let sequence = 0;
+  const authorityRead = vi.fn(
+    async (): Promise<WorkbookMutationAuthority | null> => authority,
+  );
+  const authorityPort = ownerAuthorityPortFake({
+    read: authorityRead,
+    apply: (observed) => owner.setAuthority(observed),
+  });
   const ids = { create: vi.fn(() => `association-${++sequence}`) },
     owner = new WorkbookNoteAssociationOwner(
       authority.incidentId,
       ids,
+      authorityPort,
       effects,
     );
   const reader: NoteAssociationReader = {
@@ -109,10 +118,7 @@ function fixture() {
       },
     })),
   };
-  const authorityReader = vi.fn(
-    async (): Promise<WorkbookMutationAuthority> => authority,
-  );
-  owner.configure(reader, authorityReader, transport);
+  owner.configure(reader, transport);
   owner.setAuthority(authority);
   const input = {
     row,
@@ -127,7 +133,8 @@ function fixture() {
     effects,
     reader,
     transport,
-    authorityReader,
+    authorityRead,
+    authorityPort,
     row,
     receipt,
     input,
@@ -192,6 +199,9 @@ describe("Note association lifetime", () => {
   it("replays captured bytes and retains accepted receipts through read-only refresh recovery", async () => {
     const f = fixture();
     await f.owner.submit(f.input);
+    // Admission made exactly one freshness check before dispatch.
+    expect(f.authorityRead).toHaveBeenCalledOnce();
+    expect(f.transport.send).toHaveBeenCalledOnce();
     const first = f.owner.getSnapshot().entries[0];
     if (!first) throw new Error("Missing attempt");
     expect(first.phase).toBe("uncertain");
@@ -357,7 +367,12 @@ describe("Note association lifetime", () => {
       state: "stale_failure",
       page: { row_version: 2 },
     });
-    f.transport.list.mockResolvedValueOnce({
+    const revoked =
+      deferred<Awaited<ReturnType<NoteAssociationTransport["list"]>>>();
+    f.transport.list.mockReturnValueOnce(revoked.promise);
+    const reading = f.owner.read(noteId, "source");
+    f.authorityPort.advance();
+    revoked.resolve({
       kind: "rejected",
       failure: {
         kind: "stale_target",
@@ -365,7 +380,12 @@ describe("Note association lifetime", () => {
         message: "Unavailable",
       },
     });
-    await f.owner.read(noteId, "source");
+    await reading;
+    // The denial reports uncertainty under the revision its read began in;
+    // the incident observation, not the owner, suspends every owner.
+    expect(f.authorityPort.reports).toEqual([0]);
+    expect(f.owner.getSnapshot().authority).toEqual(authority);
+    f.owner.suspend();
     expect(f.owner.getSnapshot().authority).toBeNull();
     expect(f.owner.getSnapshot().lists).toEqual({});
   });

@@ -1,5 +1,6 @@
 import type { GridEditCommitOutcome } from "@cartulary/grid-adapter";
 import type { SheetRef } from "../../../shared/sheetRef";
+import { authorityDenialReport } from "../../mutations/workbookMutationAuthority";
 import type { TimelineMutationIdentityPort } from "../../mutations/workbookMutationCommandPorts";
 import type {
   WorkbookOperationFailure,
@@ -152,7 +153,6 @@ export type TimelineMutationDriverPorts = {
     details?: Record<string, unknown>,
   ) => void;
   readonly rowsRef: TimelineMutableRef<WorkbookRow[]>;
-  readonly requestAuthorizationRecovery: () => void;
   readonly setRefreshError: (message: string | null) => void;
   readonly setMutationError: (message: string | null) => void;
   readonly rowStoreCommands: TimelineRowStoreCommands;
@@ -179,7 +179,6 @@ export function createTimelineMutationDriver(
     publishPendingQueueState,
     recordWorkbookTiming,
     rowsRef,
-    requestAuthorizationRecovery,
     setRefreshError,
     setMutationError,
     rowStoreCommands,
@@ -621,6 +620,7 @@ export function createTimelineMutationDriver(
     unit: PendingReplayUnitState,
     meta: TimelineReplayContext,
     failure: WorkbookOperationFailure,
+    denied: () => void,
   ) => {
     mutationRuntime.resolveSocketClientTxn(unit.clientTxnId);
     const publicFailure = workbookPendingMutationFailureResult(failure);
@@ -633,7 +633,7 @@ export function createTimelineMutationDriver(
     if (plan.kind === "request_authorization") {
       publishPendingQueueState();
       settleCompletionCallbacks(unit.id, { kind: "accepted" });
-      requestAuthorizationRecovery();
+      denied();
       return;
     }
     if (
@@ -900,6 +900,7 @@ export function createTimelineMutationDriver(
     }
     publishPendingQueueState();
     const epoch = mutationRuntime.authorizationEpoch;
+    const denied = authorityDenialReport(mutationRuntime.ownerAuthority);
     const finishPresentation = ports.beginDispatch?.();
     try {
       let result: WorkbookOperationOutcome<WorkbookPendingMutationAccepted>;
@@ -951,7 +952,13 @@ export function createTimelineMutationDriver(
         return;
       }
       if (result.kind === "rejected") {
-        handleRejectedMutation(pending, dispatch.unit, meta, result.failure);
+        handleRejectedMutation(
+          pending,
+          dispatch.unit,
+          meta,
+          result.failure,
+          denied,
+        );
         return;
       }
       await handleAcceptedMutation(
@@ -1001,7 +1008,9 @@ export function createTimelineMutationDriver(
       setRefreshError(
         "Current Timeline records could not be verified. Queued edits are retained.",
       );
-      requestAuthorizationRecovery();
+      // A failed read is not an authorization denial; the reader reports
+      // denials itself (REQ-03-100). Replay checks again on its schedule.
+      schedulePendingReplayRetry();
       return;
     }
     if (epoch !== mutationRuntime.authorizationEpoch || mutationRuntime.retired)

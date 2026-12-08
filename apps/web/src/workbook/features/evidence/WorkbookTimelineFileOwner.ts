@@ -9,13 +9,14 @@ import {
 import { readWorkbookAuthoringRecord } from "../../adapters/readWorkbookAuthoringRecord";
 import type { WorkbookProtocolCreateViewRowReceipt } from "../../adapters/workbookProtocolTypes";
 import type { SecureTransactionIdPort } from "../../mutations/secureTransactionId";
-import type { WorkbookMutationAuthority } from "../../mutations/workbookMutationAuthority";
-import type { WorkbookOperationFailure } from "../../mutations/workbookOperationOutcome";
 import type {
-  WorkbookAuthoringAuthorityReader,
-  WorkbookAuthoringReadPort,
-} from "../../ports/WorkbookAuthoringReadPort";
+  WorkbookMutationAuthority,
+  WorkbookOwnerAuthorityPort,
+} from "../../mutations/workbookMutationAuthority";
+import type { WorkbookOperationFailure } from "../../mutations/workbookOperationOutcome";
+import type { WorkbookAuthoringReadPort } from "../../ports/WorkbookAuthoringReadPort";
 import type { WorkbookPendingMutationAccepted } from "../../ports/WorkbookPendingMutationPort";
+import { workbookFailureLifecycle } from "../../ports/WorkbookPortResult";
 import type { WorkbookSourceWriteSettlement } from "../../ports/WorkbookSourceWriteCoordination";
 import type { WorkbookQueryRow } from "../../query/WorkbookQueryRow";
 import { EvidenceFileFinalization } from "./EvidenceFileFinalization";
@@ -61,6 +62,8 @@ type Entry = {
   stopped: boolean;
   refresh: "none" | "required" | "refreshing" | "complete";
   message: string;
+  /** The observation revision its latest dispatched work began under. */
+  origin: number;
 };
 export type TimelineFileSnapshot = Readonly<{
   workId: string;
@@ -95,12 +98,13 @@ export class WorkbookTimelineFileOwner {
   private authority: WorkbookMutationAuthority | null = null;
   private actorId: string | null = null;
   private generation = 0;
+  /** The accepted authority the retained files' reviews were made under. */
+  private reviewedAuthority: string | null = null;
   private workSequence = 0;
   private readonly entries = new Map<string, Entry>();
   private readonly versions = new Map<string, number>();
   private readonly listeners = new Set<() => void>();
   private reader: WorkbookAuthoringReadPort | null = null;
-  private authorityReader: WorkbookAuthoringAuthorityReader | null = null;
   private transport: EvidenceFileTransport | null = null;
   private links: TimelineFileLinkTransport | null = null;
   private drafts: TimelineFileDraftPort | null = null;
@@ -127,6 +131,7 @@ export class WorkbookTimelineFileOwner {
   constructor(
     readonly incidentId: string,
     private readonly ids: SecureTransactionIdPort,
+    private readonly authorityPort: WorkbookOwnerAuthorityPort,
     private readonly effects: {
       coordinate(
         id: string,
@@ -141,12 +146,10 @@ export class WorkbookTimelineFileOwner {
   ) {}
   configure(
     reader: WorkbookAuthoringReadPort,
-    authorityReader: WorkbookAuthoringAuthorityReader,
     transport: EvidenceFileTransport,
     links: TimelineFileLinkTransport,
   ) {
     this.reader = reader;
-    this.authorityReader = authorityReader;
     this.transport = transport;
     this.links = links;
   }
@@ -386,7 +389,9 @@ export class WorkbookTimelineFileOwner {
     }
   }
   cancelVerification(key: string) {
-    return this.entries.get(key)?.upload.cancelVerification();
+    const entry = this.entries.get(key);
+    if (entry) entry.origin = this.authorityPort.revision();
+    return entry?.upload.cancelVerification();
   }
   setAuthority(authority: WorkbookMutationAuthority | null) {
     if (
@@ -400,9 +405,17 @@ export class WorkbookTimelineFileOwner {
     this.authority =
       authority?.incidentId === this.incidentId ? authority : null;
     if (this.authority) this.actorId = this.authority.actorId;
+    // Suspension conceals without revising reviews: only accepted authority
+    // other than the one the reviews were made under revises them, so retained
+    // files return in place (REQ-03-100).
+    const accepted = this.authority ? JSON.stringify(this.authority) : null;
+    const revised = accepted !== null && accepted !== this.reviewedAuthority;
+    if (revised) this.reviewedAuthority = accepted;
     for (const entry of this.entries.values()) {
-      entry.needsReview = true;
-      entry.reviewCandidate = null;
+      if (revised) {
+        entry.needsReview = true;
+        entry.reviewCandidate = null;
+      }
       entry.upload.setAuthority(this.authority);
     }
     this.publish();
@@ -427,6 +440,7 @@ export class WorkbookTimelineFileOwner {
       entry.evidence.retire();
     }
     this.publish();
+    this.reviewedAuthority = null;
   }
   setPresentation(identity: string | null) {
     if (this.presentation === identity) return;
@@ -495,9 +509,8 @@ export class WorkbookTimelineFileOwner {
       transport,
       this.ids,
       this.publish,
-      () => {
-        void this.recheckAuthority();
-      },
+      // A denial reports uncertainty under the revision its work began under.
+      () => this.authorityPort.reportUncertain(entry.origin),
     );
     const entry: Entry = {
       workId: `timeline-file:${this.incidentId}:${++this.workSequence}`,
@@ -532,29 +545,28 @@ export class WorkbookTimelineFileOwner {
       stopped: false,
       refresh: "none",
       message: "",
+      origin: this.authorityPort.revision(),
     };
     this.entries.set(source.key, entry);
     this.publish();
     void this.resume(source.key, false);
     return null;
   }
-  async recheckAuthority() {
-    const baseline = this.authority,
-      reader = this.authorityReader,
-      generation = this.generation;
-    if (!baseline || !reader) return false;
+  /** Freshness before admission, replay and review is the incident's single observation. */
+  private async currentAuthority(e: Entry) {
+    if (!this.authority) return null;
+    let current: WorkbookMutationAuthority | null;
     try {
-      const current = await boundedRead(
-        (signal) => reader(baseline, signal),
+      current = await boundedRead(
+        (observed) => this.authorityPort.observeCurrent(observed),
         new AbortController().signal,
       );
-      if (generation !== this.generation) return false;
-      this.setAuthority(current);
-      return this.canWrite();
     } catch {
-      if (generation === this.generation) this.suspend();
-      return false;
+      return null;
     }
+    if (!current || this.entries.get(e.source.key) !== e || !this.canWrite())
+      return null;
+    return this.authority;
   }
   async resume(key: string, explicit = true) {
     const e = this.entries.get(key);
@@ -568,12 +580,15 @@ export class WorkbookTimelineFileOwner {
     this.publish();
     try {
       if (
-        !(await this.recheckAuthority()) ||
+        !(await this.currentAuthority(e)) ||
         !this.authority ||
         this.entries.get(key) !== e ||
         !this.transport
       )
         return;
+      // Work dispatched from here begins under the current revision.
+      let origin = this.authorityPort.revision();
+      e.origin = origin;
       const prior = e.evidence.state;
       if (!prior.receipt) {
         if (prior.phase === "uncertain" && prior.attempt)
@@ -597,6 +612,7 @@ export class WorkbookTimelineFileOwner {
             e.message = "The pending upload expired. Start a fresh upload.";
             return;
           }
+          origin = this.authorityPort.revision();
           await e.evidence.send(
             this.transport.capture({
               stage: "create",
@@ -617,7 +633,7 @@ export class WorkbookTimelineFileOwner {
           failure?.kind === "authentication_required" ||
           failure?.kind === "authorization_lost"
         )
-          await this.recheckAuthority();
+          this.authorityPort.reportUncertain(origin);
         return;
       }
       if (e.linkUncertain && e.link) {
@@ -847,7 +863,8 @@ export class WorkbookTimelineFileOwner {
     e.linkUncertain = false;
     this.publish();
     const links = this.links,
-      dispatch = ++e.linkDispatch;
+      dispatch = ++e.linkDispatch,
+      origin = this.authorityPort.revision();
     const observation = observeAsyncOperation(async (signal) => {
       try {
         const outcome = await links.send(attempt, signal);
@@ -863,6 +880,11 @@ export class WorkbookTimelineFileOwner {
           e.linkFailure = outcome.failure;
           e.linkUncertain = recovering;
           e.needsReview = true;
+          if (
+            workbookFailureLifecycle(outcome.failure).kind ===
+            "authority_unavailable"
+          )
+            this.authorityPort.reportUncertain(origin);
         } else e.linkUncertain = true;
       } catch {
         if (dispatch === e.linkDispatch && !e.receipt) e.linkUncertain = true;
@@ -896,7 +918,7 @@ export class WorkbookTimelineFileOwner {
     e.message = "";
     this.publish();
     try {
-      if (!(await this.recheckAuthority())) return;
+      if (!(await this.currentAuthority(e))) return;
       if (
         e.linkFailure &&
         ![

@@ -18,6 +18,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ownerAuthorityPortFake } from "../../../testing/workbookAuthorizationTestSupport";
 import { WorkbookReferenceContext } from "../../components/WorkbookReferenceControl";
 import type { WorkbookAuthoringReadPort } from "../../ports/WorkbookAuthoringReadPort";
 import { OrdinaryCreateControl } from "./OrdinaryCreateControl";
@@ -34,6 +35,7 @@ function setup() {
   const owner = new WorkbookOrdinaryCreateOwner(
     id,
     ordinaryCreateContributions,
+    { authority: ownerAuthorityPortFake({ read: async () => null }) },
   );
   owner.setAuthority({
     actorId: id,
@@ -301,6 +303,7 @@ describe("ordinary workbook reference controls", () => {
     const owner = new WorkbookOrdinaryCreateOwner(
       id,
       ordinaryCreateContributions,
+      { authority: ownerAuthorityPortFake({ read: async () => null }) },
     );
     owner.setAuthority({
       actorId: id,

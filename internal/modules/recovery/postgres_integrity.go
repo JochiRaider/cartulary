@@ -75,7 +75,7 @@ func validateRestoredPostgresRows(ctx context.Context, tx pgx.Tx) error {
 			return fmt.Errorf("scan restored foreign key %s: %w", c.name, err)
 		}
 		if invalid {
-			return fmt.Errorf("%w: restored foreign key %s", ErrVNextBackup, c.name)
+			return fmt.Errorf("%w: restored foreign key %s", ErrInvalidBackup, c.name)
 		}
 	}
 
@@ -90,7 +90,7 @@ func validateRestoredPostgresRows(ctx context.Context, tx pgx.Tx) error {
 		return fmt.Errorf("validate restored owner invariants: %w", err)
 	}
 	if !valid {
-		return fmt.Errorf("%w: restored owner invariants", ErrVNextBackup)
+		return fmt.Errorf("%w: restored owner invariants", ErrInvalidBackup)
 	}
 	// Revisions allocates history order when a writing transaction commits, so
 	// change sets loaded with triggers disabled were never allocated. The owner
@@ -99,7 +99,7 @@ func validateRestoredPostgresRows(ctx context.Context, tx pgx.Tx) error {
 		return fmt.Errorf("validate restored revision history order: %w", err)
 	}
 	if !valid {
-		return fmt.Errorf("%w: restored revision history order", ErrVNextBackup)
+		return fmt.Errorf("%w: restored revision history order", ErrInvalidBackup)
 	}
 	// Network Flow ties rows to their table with statement triggers, which a
 	// restore with triggers disabled never fires; its owner predicate proves
@@ -108,14 +108,14 @@ func validateRestoredPostgresRows(ctx context.Context, tx pgx.Tx) error {
 		return fmt.Errorf("validate restored Network Flow rows: %w", err)
 	}
 	if !valid {
-		return fmt.Errorf("%w: restored Network Flow row without its table", ErrVNextBackup)
+		return fmt.Errorf("%w: restored Network Flow row without its table", ErrInvalidBackup)
 	}
 	valid, err = linkfacts.TimelineTagLabelsAreCanonicalTx(ctx, tx)
 	if err != nil {
 		return fmt.Errorf("validate restored Timeline tag labels: %w", err)
 	}
 	if !valid {
-		return fmt.Errorf("%w: noncanonical restored Timeline tag", ErrVNextBackup)
+		return fmt.Errorf("%w: noncanonical restored Timeline tag", ErrInvalidBackup)
 	}
 	return nil
 }

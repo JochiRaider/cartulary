@@ -13,6 +13,7 @@ it("Canonical refresh reads unfiltered pages and fences historical receipts agai
     history = new WorkbookRecordHistoryOwner(
       observationAuthority.incidentId,
       t.ids,
+      t.authority,
     );
   history.setAuthority(observationAuthority);
   const load = vi.spyOn(history, "load").mockResolvedValue({
@@ -48,7 +49,7 @@ it("Canonical refresh reads unfiltered pages and fences historical receipts agai
     observationAuthority.incidentId,
     t.receipt,
     scope,
-    vi.fn(),
+    t.authority,
   );
   expect(load).toHaveBeenCalledWith(observationTargetId, scope.signal);
   expect(
@@ -70,7 +71,7 @@ it("Canonical refresh reads unfiltered pages and fences historical receipts agai
       observationAuthority.incidentId,
       t.receipt,
       scope,
-      vi.fn(),
+      t.authority,
     ),
   ).rejects.toThrow("Canonical record is unavailable or needs refresh");
   expect(t.owner.latestRow(observationTargetId)?.row_version).toBe(9);
@@ -81,8 +82,8 @@ it("Canonical refresh retains receipt on unavailable target access loss and deta
     history = new WorkbookRecordHistoryOwner(
       observationAuthority.incidentId,
       t.ids,
-    ),
-    suspendForAuthorityRecovery = vi.fn();
+      t.authority,
+    );
   history.setAuthority(observationAuthority);
   const load = vi.spyOn(history, "load").mockResolvedValue({
       kind: "rejected",
@@ -97,11 +98,11 @@ it("Canonical refresh retains receipt on unavailable target access loss and deta
       observationAuthority.incidentId,
       receipt,
       scope,
-      suspendForAuthorityRecovery,
+      t.authority,
     ),
   );
   await t.owner.execute(t.admit());
-  expect(suspendForAuthorityRecovery).toHaveBeenCalledOnce();
+  expect(t.authority.reports).toEqual([0]);
   expect(t.entry()?.receipt).toEqual(t.receipt);
   expect(t.entry()?.refresh).toBe("required");
   load.mockImplementationOnce(async () => {
@@ -119,9 +120,9 @@ it("Canonical refresh retains receipt on unavailable target access loss and deta
       observationAuthority.incidentId,
       t.receipt,
       scope,
-      suspendForAuthorityRecovery,
+      t.authority,
     ),
   ).rejects.toThrow("Canonical history needs refresh");
-  expect(suspendForAuthorityRecovery).toHaveBeenCalledOnce();
+  expect(t.authority.reports).toEqual([0]);
   expect(t.transport.send).toHaveBeenCalledOnce();
 });

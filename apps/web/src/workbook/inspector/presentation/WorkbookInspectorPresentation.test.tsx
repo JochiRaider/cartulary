@@ -744,6 +744,88 @@ describe("Workbook Inspector presentation", () => {
     expect(screen.queryByRole("button", { name: "History" })).toBeNull();
     expect(screen.getByText("Sections: Details")).not.toBeNull();
   });
+  it("conceals a held subject and restores it in place without moving focus", () => {
+    const close = vi.fn();
+    const details = hosts.inspectorConfig.panels.find(
+      (panel) => panel.panelId === "details",
+    );
+    if (!details) throw new Error("Missing declared sections");
+    const subject = required(
+      buildWorkbookInspectorSubject({
+        config: hosts.inspectorConfig,
+        kind: "live",
+        label: "Protected host label",
+        recordId: "host-a",
+        rowVersion: 3,
+        surfaceLabel: "Hosts",
+      }),
+    );
+    const view = (concealed: boolean) => (
+      <>
+        <button type="button">Outside</button>
+        <WorkbookInspectorShell
+          accessibleLabel="Hosts inspector"
+          config={hosts.inspectorConfig}
+          mode="saved"
+          subject={subject}
+          concealed={concealed}
+          onClose={close}
+          sections={[
+            {
+              panel: details,
+              focusDestination: workbookInspectorSectionFocusDestination,
+              content: (
+                <input
+                  aria-label="Unfinished field"
+                  defaultValue="Retained value"
+                />
+              ),
+            },
+          ]}
+          feedback={<p>Protected feedback</p>}
+        />
+      </>
+    );
+    const { rerender } = render(view(false));
+    const shell = screen.getByRole("complementary");
+    screen.getByRole("textbox", { name: "Unfinished field" }).focus();
+    // Concealment removes contents, labels, feedback and focus destinations
+    // together; focus removed with them goes to Close (Design §12.7).
+    rerender(view(true));
+    expect(shell.getAttribute("data-inspector-state")).toBe("concealed");
+    expect(shell.querySelector("header h2")?.textContent).toBe(
+      "Hosts inspector",
+    );
+    expect(shell.textContent).not.toContain("Protected host label");
+    expect(shell.textContent).not.toContain("Protected feedback");
+    expect(shell.textContent).not.toContain("host-a");
+    expect(
+      screen.queryByRole("textbox", { name: "Unfinished field" }),
+    ).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Sections:/ })).toBeNull();
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Close inspector" }),
+    );
+    // Restoration exposes the same subject in place and moves no focus.
+    const outside = screen.getByRole("button", { name: "Outside" });
+    outside.focus();
+    rerender(view(false));
+    expect(screen.getByRole("complementary")).toBe(shell);
+    expect(shell.getAttribute("data-inspector-state")).toBe("ready");
+    expect(shell.querySelector("header h2")?.textContent).toBe(
+      "Protected host label",
+    );
+    expect(
+      (
+        screen.getByRole("textbox", {
+          name: "Unfinished field",
+        }) as HTMLInputElement
+      ).value,
+    ).toBe("Retained value");
+    expect(document.activeElement).toBe(outside);
+    expect(close).not.toHaveBeenCalled();
+  });
+
   it("admits nearest focus only for available current section targets without opening disclosures", () => {
     const navigation = {
       current: null as WorkbookInspectorExplicitNavigation | null,

@@ -114,10 +114,10 @@ func (catalog *BackupCatalog) VerifyBackupSetDurability(ctx context.Context, bac
 	if catalog == nil || catalog.storage == nil || catalog.extensionBackups == nil {
 		return fmt.Errorf("%w: backup catalog requires backup storage", ErrInvalidBackupMetadata)
 	}
-	if _, current := VNextLogicalRefFromMetadataKey(backupSet.IntegrityManifestKey); !current {
+	if _, current := LogicalRefFromMetadataKey(backupSet.IntegrityManifestKey); !current {
 		return fmt.Errorf("%w: retired backup representation", ErrInvalidBackupArtifact)
 	}
-	return verifyVNextBackupSetDurability(ctx, catalog.storage, catalog.stateCatalog, catalog.extensionBackups, backupSet)
+	return verifyBackupSetDurability(ctx, catalog.storage, catalog.stateCatalog, catalog.extensionBackups, backupSet)
 }
 
 func (catalog *BackupCatalog) RecoveryGenerationIdentity(
@@ -127,10 +127,10 @@ func (catalog *BackupCatalog) RecoveryGenerationIdentity(
 	if catalog == nil || catalog.storage == nil || catalog.stateCatalog == nil {
 		return RecoveryGenerationIdentity{}, fmt.Errorf("%w: backup catalog requires backup storage and current recovery-state catalog", ErrInvalidBackupMetadata)
 	}
-	if _, vNext := VNextLogicalRefFromMetadataKey(backupSet.IntegrityManifestKey); !vNext {
-		return RecoveryGenerationIdentity{}, fmt.Errorf("%w: registered Recovery generation requires a vNext backup", ErrVNextBackup)
+	if _, streamed := LogicalRefFromMetadataKey(backupSet.IntegrityManifestKey); !streamed {
+		return RecoveryGenerationIdentity{}, fmt.Errorf("%w: registered Recovery generation requires a stream metadata key", ErrInvalidBackup)
 	}
-	selection, err := readVNextBackupSetGeneration(ctx, catalog.storage, catalog.stateCatalog, catalog.extensionBackups, backupSet)
+	selection, err := readBackupSetGeneration(ctx, catalog.storage, catalog.stateCatalog, catalog.extensionBackups, backupSet)
 	if err != nil {
 		return RecoveryGenerationIdentity{}, err
 	}

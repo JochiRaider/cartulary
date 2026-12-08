@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { settledAlternative } from "../runtime/settledAlternative";
 
 export function recoveryEntry(page: Page) {
   return page.getByRole("button", { name: /^Recovery \(\d+\)$/ });
@@ -9,18 +10,40 @@ export async function openRecoveryItem(page: Page, name: RegExp) {
     name: "Recovery navigation",
     exact: true,
   });
-  if (!(await panel.isVisible())) await recoveryEntry(page).click();
+  // Callers may arrive with the panel open, on its list or on one item.
+  const closedEntry = page.getByRole("button", {
+    name: /^Recovery \(\d+\)$/,
+    expanded: false,
+  });
+  if (
+    (await settledAlternative(panel, closedEntry, "shared_step_entry")) ===
+    "alternative"
+  )
+    await closedEntry.click();
   const all = panel.getByRole("button", { name: "All recovery", exact: true });
-  if (await all.isVisible()) await all.click();
+  if (
+    (await settledAlternative(
+      all,
+      panel.getByRole("heading", { name: "Recovery", exact: true }),
+      "shared_step_entry",
+    )) === "primary"
+  )
+    await all.click();
   const item = panel.getByRole("button", { name, includeHidden: true });
   await expect(item).toHaveCount(1);
   // Settlement can move the same identity into the collapsed Completed group
   // between observation and click. Retry through the real disclosure control.
+  const completed = panel
+    .locator("details:not([open])")
+    .filter({ has: page.getByRole("button", { name, includeHidden: true }) })
+    .locator(":scope > summary");
   await expect(async () => {
-    if (!(await item.isVisible())) {
-      const completed = panel.locator("details:not([open]) > summary");
-      if (await completed.isVisible()) await completed.click();
-    }
+    if (
+      (await settledAlternative(item, completed, "independent_settlement", {
+        timeout: 1_000,
+      })) === "alternative"
+    )
+      await completed.click({ timeout: 1_000 });
     await item.click({ timeout: 1_000 });
   }).toPass({ timeout: 10_000 });
   return panel;

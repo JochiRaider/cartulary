@@ -13,6 +13,10 @@ import { savedViewQueryStateForRuntime } from "../models/workbookSavedViewRuntim
 import type { SavedViewResource } from "../models/workbookSavedViews";
 import { workbookStartupQueryFromURLParams } from "../models/workbookStartup";
 import { workbookContractForViewSchemaId } from "../models/workbookSurfaceQueryRuntime";
+import {
+  authorityDenialReport,
+  type WorkbookAuthorityReporter,
+} from "../mutations/workbookMutationAuthority";
 import { workbookFailureLifecycle } from "../ports/WorkbookPortResult";
 import type {
   WorkbookStartupAvailability,
@@ -98,7 +102,7 @@ export function useWorkbookStartupAdmission({
   selectionPort,
   savedViewStatePort,
   startupPort,
-  onAuthorityUncertain,
+  authority,
   onAvailabilityChange,
 }: {
   readonly incidentId: string;
@@ -107,7 +111,8 @@ export function useWorkbookStartupAdmission({
   readonly selectionPort: WorkbookStartupSelectionPort;
   readonly savedViewStatePort: WorkbookStartupSavedViewStatePort;
   readonly startupPort: WorkbookStartupPort;
-  readonly onAuthorityUncertain?: (() => void) | undefined;
+  /** Reports a denied startup read under the revision the read began in. */
+  readonly authority?: WorkbookAuthorityReporter | undefined;
   readonly onAvailabilityChange: () => void;
 }): { readonly pending: boolean } {
   const [pending, setPending] = useState(true);
@@ -132,6 +137,7 @@ export function useWorkbookStartupAdmission({
         },
       );
       admissionMachineRef.current = started.machine;
+      const denied = authority ? authorityDenialReport(authority) : undefined;
       const result = await startupPort.load({
         query: startupQuery,
         signal: controller.signal,
@@ -162,7 +168,7 @@ export function useWorkbookStartupAdmission({
           workbookFailureLifecycle(result.failure).kind ===
           "authority_unavailable"
         ) {
-          onAuthorityUncertain?.();
+          denied?.();
         }
         return;
       }
@@ -219,7 +225,7 @@ export function useWorkbookStartupAdmission({
     availabilityPort,
     incidentId,
     onAvailabilityChange,
-    onAuthorityUncertain,
+    authority,
     savedViewStatePort,
     selectionPort,
     startupPort,

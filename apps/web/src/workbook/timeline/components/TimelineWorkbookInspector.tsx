@@ -46,6 +46,7 @@ import { bodyStyle } from "./TimelineWorkbookStyles";
 
 export function TimelineWorkbookInspector({
   additionalDisabledReasons,
+  concealed,
   currentHistoryDeleted,
   currentIncidentRole,
   incidentClosed,
@@ -74,6 +75,8 @@ export function TimelineWorkbookInspector({
   readonly additionalDisabledReasons?:
     | ReadonlyMap<string, WorkbookInspectorDisabledReason>
     | undefined;
+  /** The selected row is held through an authority suspension. */
+  readonly concealed: boolean;
   readonly currentHistoryDeleted: boolean;
   readonly currentIncidentRole: WorkbookIncidentRole | null;
   readonly incidentClosed: boolean;
@@ -408,6 +411,7 @@ export function TimelineWorkbookInspector({
                 mode: "saved",
                 subject,
                 sections,
+                concealed,
                 feedback: (
                   <WorkbookInspectorFeedbackView
                     feedback={

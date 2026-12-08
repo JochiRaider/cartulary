@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 import { type Dispatch, useReducer } from "react";
 import { expect, it, vi } from "vitest";
+import { ownerAuthorityPortFake } from "../../testing/workbookAuthorizationTestSupport";
 import { historyPresentationFixture } from "../../testing/workbookHistoryTestSupport";
 import type { RecordHistoryData } from "../adapters/workbookHistoryResponse";
 import type {
@@ -139,6 +140,7 @@ it("useTimelineInspectorStateComposition preserves continuity and resets selecti
           incidentId: "incident",
           epoch: 0,
         },
+        suspended: false,
         rows: [committedRow],
         selectedMentionRef: null,
         workbookFocusAnchorRef,
@@ -222,12 +224,16 @@ it("useTimelineHistoryActions preserves the committed delete ordering trace", as
     return historyState;
   };
   let queuedWork: (() => Promise<void>) | null = null;
-  const owner = new WorkbookRecordHistoryOwner("incident-1", {
-    create: () => {
-      trace.push("txn:next");
-      return "txn-1";
+  const owner = new WorkbookRecordHistoryOwner(
+    "incident-1",
+    {
+      create: () => {
+        trace.push("txn:next");
+        return "txn-1";
+      },
     },
-  });
+    ownerAuthorityPortFake({ read: async () => null }),
+  );
   owner.setAuthority({
     actorId: "reviewer",
     incidentId: "incident-1",
@@ -363,9 +369,11 @@ it("Timeline history rejects queued version changes without replacing the confir
     },
   };
   let queuedWork: (() => Promise<void>) | undefined;
-  const owner = new WorkbookRecordHistoryOwner("incident-queued", {
-    create: () => "queued-action",
-  });
+  const owner = new WorkbookRecordHistoryOwner(
+    "incident-queued",
+    { create: () => "queued-action" },
+    ownerAuthorityPortFake({ read: async () => null }),
+  );
   owner.setAuthority({
     actorId: "reviewer",
     incidentId: "incident-queued",

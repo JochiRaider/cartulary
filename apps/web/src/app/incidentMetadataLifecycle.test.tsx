@@ -8,7 +8,10 @@ import {
 } from "@testing-library/react";
 import { StrictMode, useState, useSyncExternalStore } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { WorkbookIncidentRole } from "../shared/workbookShellContracts";
+import type {
+  AuthorizationRecoveryPort,
+  WorkbookIncidentRole,
+} from "../shared/workbookShellContracts";
 import { sessionResource } from "../testing/appShellTestSupport";
 import { useAppWorkflowsForTest } from "../testing/appWorkflowsTestSupport";
 import { operationRejection } from "../testing/fetchMockTestSupport";
@@ -100,6 +103,15 @@ async function setup() {
   vi.stubGlobal("fetch", fetch);
   function Harness() {
     const [role, setRole] = useState<WorkbookIncidentRole>("admin");
+    // The workbook answers recovery from its own observation, which sets
+    // the role it presents.
+    const [workbookRecovery] = useState<AuthorizationRecoveryPort>(() => ({
+      recover: async (input) => {
+        const result = await recovery.recover(input);
+        if (result.kind === "authorized") setRole(result.role);
+        return result;
+      },
+    }));
     const editor = useIncidentMetadata({
       onResourceAccepted: resources.accept,
       sessionController: session,
@@ -148,7 +160,7 @@ async function setup() {
             incidentId={incidentId}
             currentIncidentRole={role}
             activeSection="incident-fields"
-            onAuthorizationRecovered={(r) => setRole(r.role)}
+            authorizationRecovery={workbookRecovery}
             onIncidentResourceAccepted={publish}
           />
         ) : null}

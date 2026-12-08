@@ -8,6 +8,7 @@ import { sheetRefKey } from "../../shared/sheetRef";
 import type { AttachWorkflow } from "../../shared/workflowAttachment";
 import { useWorkbookColumnLayoutController } from "../layout/useWorkbookColumnLayoutController";
 import { timelineViewSchemaId } from "../models/workbookSurfaceRegistry";
+import type { WorkbookAuthorityReporter } from "../mutations/workbookMutationAuthority";
 import type { SavedViewBinding } from "../savedviews/savedViewOperationModel";
 import type { WorkbookSavedViewController } from "../savedviews/WorkbookSavedViewController";
 import { useWorkbookStartupAdmission } from "../startup/useWorkbookStartupAdmission";
@@ -25,24 +26,25 @@ type WorkbookShellMutableRef<T> = {
 
 export function useWorkbookShellRuntime({
   incidentId,
-  onAuthorityUncertain,
+  authority,
   surfaceSelectionVersionRef,
   extensionAvailability,
   onExtensionAvailabilityChange,
   savedViewOwner,
   attachWorkbookSavedViews,
-  authorizationRecovered,
+  authorizationRecovery,
   apiBase,
   startupPort,
 }: {
   readonly incidentId: string;
-  readonly onAuthorityUncertain?: (() => void) | undefined;
+  /** Reports a denied startup read under the revision the read began in. */
+  readonly authority?: WorkbookAuthorityReporter | undefined;
   readonly surfaceSelectionVersionRef: WorkbookShellMutableRef<number>;
   readonly extensionAvailability: ExtensionAvailabilityController;
   readonly onExtensionAvailabilityChange: () => void;
   readonly savedViewOwner: WorkbookSavedViewController;
   readonly attachWorkbookSavedViews: AttachWorkflow<SavedViewBinding>;
-  readonly authorizationRecovered: SavedViewBinding["authorizationRecovered"];
+  readonly authorizationRecovery: SavedViewBinding["authorizationRecovery"];
   readonly apiBase?: string | undefined;
   readonly startupPort: WorkbookStartupPort;
 }) {
@@ -90,7 +92,7 @@ export function useWorkbookShellRuntime({
     attachWorkbook: attachWorkbookSavedViews,
     incidentId,
     selectionGeneration: surfaceSelectionVersionRef.current,
-    authorizationRecovered,
+    authorizationRecovery,
     apiBase,
     startupSheetRef,
   });
@@ -139,7 +141,7 @@ export function useWorkbookShellRuntime({
     selectionPort: startupSelectionPort,
     savedViewStatePort: startupSavedViewStatePort,
     startupPort,
-    onAuthorityUncertain,
+    authority,
     onAvailabilityChange: onExtensionAvailabilityChange,
   });
 

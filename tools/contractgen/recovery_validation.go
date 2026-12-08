@@ -385,7 +385,7 @@ func validateRecoveryGenerationCodecBinding(binding map[string]any, requiredCode
 	if err != nil {
 		return "", err
 	}
-	sum := sha256.Sum256([]byte("CARTULARY-RECOVERY-CODEC-REGISTRY-VNEXT\n" + strings.Join(schemaIDs, "\n") + "\n"))
+	sum := sha256.Sum256([]byte("CARTULARY-RECOVERY-CODEC-REGISTRY-V1\n" + strings.Join(schemaIDs, "\n") + "\n"))
 	if digest != hex.EncodeToString(sum[:]) {
 		return "", fmt.Errorf("%s digest does not match its sorted schema IDs", label)
 	}

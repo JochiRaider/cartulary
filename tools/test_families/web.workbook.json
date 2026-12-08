@@ -252,6 +252,7 @@
           "Anchored Evidence authoring offers each registered Evidence field its registry picker, the Owner from incident members",
           "Anchored Evidence authoring offers one anchored command on exactly the anchor surfaces the registry binds",
           "Anchored Evidence authoring rejects blank default-only and Party-only input while accepting every non-title minimum with exact omission",
+          "Anchored Evidence authoring restores a suspended form in place without moving focus and focuses only an explicit open",
           "Anchored Evidence authoring retains original identity and exact input until explicit discard across presentation and authority changes",
           "Anchored Evidence authoring shows the anchor by label and surface, clears it on request and labels the commit by its presence",
           "Anchored Evidence authoring validates initial lifecycle timestamps strings and exact Party IDs without erasing invalid input"
@@ -627,7 +628,8 @@
       "selector": {
         "file": "apps/web/src/workbook/runtime/WorkbookMutationRuntime.node.test.ts",
         "titles": [
-          "WorkbookMutationRuntime advances the authorization epoch on resume only after a recovery pause or changed authority"
+          "WorkbookMutationRuntime advances the authorization epoch on resume only after a recovery pause or changed authority",
+          "WorkbookMutationRuntime resumes queued replay when an authoritative read restores writable authority after an uncertainty pause"
         ],
         "project_id": "node-unit"
       },
@@ -1032,7 +1034,7 @@
         "titles": [
           "Workbook committed presentation constructs once through repeated committed mounts and retires only on replacement",
           "Workbook committed presentation does not acquire or replace the active lifetime in an abandoned render",
-          "Workbook committed presentation keeps replacement callbacks when obsolete attachment cleanup runs",
+          "Workbook committed presentation keeps the replacement lease when obsolete attachment cleanup runs",
           "Workbook committed presentation rejects a mounted reconciliation result after its attachment is replaced",
           "Workbook committed presentation retains an admitted dispatch and its acknowledgement after presentation detaches"
         ],
@@ -1132,6 +1134,7 @@
           "contextual Task and Decision authoring recovers original source presentation only through current source review independently of target labels and minima",
           "contextual Task and Decision authoring recovers refreshed reference labels without restoring source readiness or replacing authored values",
           "contextual Task and Decision authoring requires target minima, omits unset optional fields, and guards initial lifecycle and exact references",
+          "contextual Task and Decision authoring restores a suspended form in place without moving focus and focuses only an explicit open",
           "contextual Task and Decision authoring retains both targets through stale failed reference pages and role changes without exposing old labels",
           "contextual Task and Decision authoring retains identity and edits across detachment, source versions and explicit replacement",
           "contextual Task and Decision authoring retains readable original source after removing every decision target link and resuming through Recovery",
@@ -1244,6 +1247,7 @@
           "Coordination authoring fences obsolete presentation callbacks through attachment replacement and authority recovery",
           "Coordination authoring normalizes only prepared values and rejects controls overflow invalid references and timestamps",
           "Coordination authoring prepares every optional field and keeps defaults nulls risks and record references distinct",
+          "Coordination authoring restores a suspended form in place without moving focus and focuses only an explicit open",
           "Coordination authoring retains raw authoring through versions navigation detach replacement and clearing",
           "Coordination authoring reviews source changes and off-page references without treating page absence as deletion",
           "Coordination authoring shows field-local errors and restores focus while retaining a closed draft",
@@ -3075,6 +3079,69 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "web.workbook.regression.incident_access_notice",
+      "owner_id": "web.workbook",
+      "family_id": "web.workbook.regression",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "web.workbook.verification.frontend_regression"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/workbook/components/WorkbookIncidentAccessNotice.test.tsx",
+        "titles": [
+          "WorkbookIncidentAccessNotice announces a check once per episode and each failed check, and offers Retry only after a failure",
+          "WorkbookIncidentAccessNotice receives focus from the footer status after a failed check without starting session recovery",
+          "WorkbookIncidentAccessNotice shows an episode already in progress at mount without announcing its earlier failure"
+        ],
+        "project_id": "browser-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "web.workbook.regression.incident_authority_coordinator",
+      "owner_id": "web.workbook",
+      "family_id": "web.workbook.regression",
+      "collaborator_ids": [
+        "web.collaboration"
+      ],
+      "verification_ids": [
+        "web.workbook.verification.frontend_regression"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/workbook/runtime/WorkbookIncidentAuthority.node.test.ts",
+        "titles": [
+          "WorkbookIncidentAuthority answers recovery requests from the shared read so callers never write authority back",
+          "WorkbookIncidentAuthority backs off checks that work repeats after each unchanged confirmation until access or the view changes",
+          "WorkbookIncidentAuthority checks freshness through the shared read without suspending and waits for the bounded schedule while uncertain",
+          "WorkbookIncidentAuthority drops an obsolete read when a terminal envelope observes loss",
+          "WorkbookIncidentAuthority forgets the observation when the session is replaced and stops after disposal",
+          "WorkbookIncidentAuthority publishes incident access and session loss to loss listeners",
+          "WorkbookIncidentAuthority retries failed reads only while authorization is uncertain and spaces uncertainty reads on the same schedule",
+          "WorkbookIncidentAuthority shares one authoritative read among concurrent uncertainty reports and settles the whole incident"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "web.workbook.regression.incident_heading_retains_full_identity_and_discl_7c5cefeb7e",
       "owner_id": "web.workbook",
       "family_id": "web.workbook.regression",
@@ -4231,6 +4298,7 @@
         "file": "apps/web/src/workbook/inspector/presentation/WorkbookInspectorPresentation.test.tsx",
         "titles": [
           "Workbook Inspector presentation admits nearest focus only for available current section targets without opening disclosures",
+          "Workbook Inspector presentation conceals a held subject and restores it in place without moving focus",
           "Workbook Inspector presentation keeps an explicit destination current through its body scroll, then resumes passive selection",
           "Workbook Inspector presentation keeps record context and Close outside the scrolling section body",
           "Workbook Inspector presentation measures navigation and fences owner attention without invoking commands"
@@ -4382,6 +4450,7 @@
       "selector": {
         "file": "apps/web/src/workbook/inspector/useRetainedInspectorRow.test.ts",
         "titles": [
+          "conceals a held observation through suspension until its source accepts the record under the restored lifetime",
           "preserves accepted provenance through cloning and source conversions without relabeling authority",
           "retains one inspector source across window eviction without treating absence as deletion"
         ],
@@ -4596,6 +4665,7 @@
           "Note authoring exposes invalid input accessibly in the shared Note form",
           "Note authoring normalizes title body and tags while preserving omission and explicit clearing",
           "Note authoring rejects source-only tags-only whitespace controls and scalar overflow without destroying raw input",
+          "Note authoring restores a suspended form in place without moving focus and focuses only an explicit open",
           "Note authoring retains raw fields and source across versions, detach, source replacement, and explicit clearing",
           "Note authoring stages paged source selection, retains off-page identity, and restores focus on cancel"
         ],
@@ -4844,11 +4914,11 @@
           "ordinary creation submission holds Entity admission through uncertainty and releases only on terminal settlement",
           "ordinary creation submission makes incident-closed rejection terminal and reopening explicit",
           "ordinary creation submission replays uncertainty unchanged while newer text and another schema remain independent",
+          "ordinary creation submission reports denial uncertainty under its dispatch revision and requires revalidation before explicit recovery",
           "ordinary creation submission requires explicit fresh-request recovery for transaction conflicts",
           "ordinary creation submission reserves before authority reads and captures immutable bytes shared by presentations",
           "ordinary creation submission retains detached receipts and makes failed-refresh recovery read-only",
-          "ordinary creation submission retains exact rejected text and uses fresh identities only after explicit correction",
-          "ordinary creation submission suspends uncertain authority and requires revalidation before explicit recovery"
+          "ordinary creation submission retains exact rejected text and uses fresh identities only after explicit correction"
         ],
         "project_id": "node-unit"
       },
@@ -4982,10 +5052,10 @@
         "file": "apps/web/src/workbook/features/parties/WorkbookPartyLinkOperationOwner.test.ts",
         "titles": [
           "keeps a selected pair review actionable and detaches callbacks when another pair is selected",
-          "rechecks Party authority without reporting target rejection as incident access loss",
           "recovers accepted refresh failures through reads and preserves newer remote source versions",
           "rejects current viewer and closed incident authority before fresh Party dispatch or replay",
           "replays uncertain creation and linking with their captured identities after selection changes",
+          "reports Party denials as incident authority uncertainty without reading authority locally",
           "reserves Party creation and source patch before coordination and fences stale reviews",
           "retains accepted Party creation after navigation and rejected linking without repeating creation",
           "retains both Party receipts and exact independent source changes for all three pairs",
@@ -5346,6 +5416,7 @@
         "titles": [
           "conceals revoked owner summaries and keeps focus in the recovery list",
           "coordinates independent recovery owners without losing retained authoring",
+          "keeps a Recovery selection through an authority suspension and restores its draft in place without moving focus",
           "restores the resolved cell only for the current recovery activation"
         ],
         "project_id": "browser-unit"
@@ -5375,6 +5446,7 @@
           "Recovery navigation coordinates secondary panels without reopening them after recovery closes",
           "Recovery navigation counts compound conflicts and acknowledged refresh once while preserving independent debt",
           "Recovery navigation detaches exactly the previous owner when switching closing or withdrawing a selection",
+          "Recovery navigation holds a selection its source conceals while suspended until that source settles it",
           "Recovery navigation ignores replaced registrations and permanently retires every presentation reference",
           "Recovery navigation keeps completed notice dismissal separate from work and rejects stale activation",
           "Recovery navigation orders safe contributions and keeps selection by identity when other work changes",
@@ -7547,7 +7619,6 @@
         "titles": [
           "fences Task committed rows across receipts queries and filtered departures",
           "retains an accepted empty generic result and its query after a failed replacement",
-          "useGenericSurfaceQuery allows a current Evidence read to finish when incident closure arrives during startup",
           "useGenericSurfaceQuery clears access-protected rows, stays idle while inactive, and aborts on teardown",
           "useGenericSurfaceQuery normalizes Notes rows and applies a newer sparse live patch",
           "useGenericSurfaceQuery rejects obsolete schema work and retains current rows after a mismatched envelope",
@@ -8115,7 +8186,35 @@
       "selector": {
         "file": "apps/web/src/workbook/query/workbookLatestRequest.node.test.ts",
         "titles": [
+          "workbookLatestRequest follows a read replaced before it settled to the outcome of its successors",
           "workbookLatestRequest keeps requests exclusive and aborts superseded controllers"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "web.workbook.regression.workbook_lifecycle_conformance_ac_662_8ed45f5ee7",
+      "owner_id": "web.workbook",
+      "family_id": "web.workbook.regression",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "web.workbook.verification.frontend_regression"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/workbook/runtime/WorkbookFeatureLifecycle.conformance.node.test.ts",
+        "titles": [
+          "Workbook lifecycle conformance AC-662 coverage reports a composed lifecycle member that has no probe",
+          "Workbook lifecycle conformance AC-662 every lifecycle member conceals on a denial, stays suspended through a failed read, returns in place under each observed role and ignores an obsolete report"
         ],
         "project_id": "node-unit"
       },
@@ -9869,10 +9968,13 @@
           "WorkbookShell surface selection Verify saved-view create/update/select/default UI uses active surface scope and public saved-view/workbook-preference contracts.",
           "WorkbookShell surface selection admits related Note navigation through the shell locator before selection and inspection",
           "WorkbookShell surface selection conceals session navigation during uncertainty and retires it on account replacement or incident departure",
+          "WorkbookShell surface selection confirms recovery from a denied Timeline action under a changed role without a retried read",
           "WorkbookShell surface selection dispatches entity-origin paste through create targets while preserving exact-match reuse results",
+          "WorkbookShell surface selection exits an incident whose membership was removed while its collaboration socket could not open",
           "WorkbookShell surface selection ignores superseded generic surface query responses after rapid filters",
           "WorkbookShell surface selection keeps a selected saved-view sheet ref distinct from its base view_schema",
           "WorkbookShell surface selection keeps a user-selected system view when a delayed startup response resolves",
+          "WorkbookShell surface selection keeps an open Timeline inspector in place when the incident closes on the collaboration stream",
           "WorkbookShell surface selection keeps closed incidents readable while disabling grid mutation entry points",
           "WorkbookShell surface selection keeps entity merge review, confirmation, and dependent Timeline preview bound to stable record ids",
           "WorkbookShell surface selection keeps late surface fixture requests bound to the originating test scenario",

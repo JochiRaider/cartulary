@@ -29,6 +29,12 @@ export function useNetworkFlowIndicatorLinkOwner(options: {
   readonly sessionIdentity: string | null;
   readonly role: string | null;
   readonly open: boolean;
+  /**
+   * The incident's authorization is uncertain (Core 03 REQ-03-100): protected
+   * presentation is concealed and nothing dispatches until an observation
+   * settles, as while the workspace is unavailable, and retained work stays.
+   */
+  readonly suspended: boolean;
 }): NetworkFlowIndicatorLinkController {
   const collaboration = useIncidentCollaborationSession();
   const [controller] = useState(() => new NetworkFlowIndicatorLinkController());
@@ -71,6 +77,7 @@ export function useNetworkFlowIndicatorLinkOwner(options: {
           networkFlowRouteFamily,
         ),
         available:
+          !value.suspended &&
           value.availability.isRenderable({
             extensionProfileId: networkFlowActivityProfileId,
             workspaceKey: "network_analysis",

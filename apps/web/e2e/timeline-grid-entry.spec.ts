@@ -46,6 +46,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { settledAttribute } from "./support/runtime/settledRead";
 import { createTimelineFillers } from "./support/timeline/fixtures";
 import { installIncidentSocketMonitor } from "./support/transport/incidentSocket";
 import {
@@ -293,8 +294,8 @@ test("Timeline row actions preserve native authoring and dismiss to the semantic
   expect(writes).toEqual([]);
   await expect(otherMenu).toBeVisible();
   await page.keyboard.press("Escape");
-  if (!(await token.count()))
-    await tags.getByRole("button", { name: "Add tags token" }).click();
+  // The row menu is an external editor action: the token input stays open
+  // with its draft while another row's menu comes and goes.
   await expect(token).toHaveValue("unsubmitted native token");
   expect(writes).toEqual([]);
   await token.press("Escape");
@@ -306,7 +307,8 @@ test("Timeline row actions preserve native authoring and dismiss to the semantic
   const displayedRow = page.getByTestId(
     gridRowTestId(timelineViewSchemaId, id),
   );
-  const versionBefore = await displayedRow.getAttribute(
+  const versionBefore = await settledAttribute(
+    displayedRow,
     gridRowVersionAttribute,
   );
   await externalPatch(
@@ -318,7 +320,7 @@ test("Timeline row actions preserve native authoring and dismiss to the semantic
   );
   await expect(displayedRow).not.toHaveAttribute(
     gridRowVersionAttribute,
-    versionBefore ?? "",
+    versionBefore,
   );
   await expect(menu).toBeVisible();
   await page.getByTestId(timelineRowMarkReviewedButtonTestId(id)).focus();
@@ -432,35 +434,49 @@ test("Timeline row actions preserve native authoring and dismiss to the semantic
       })
     ).ok(),
   ).toBe(true);
-  // Role downgrades are observed through the existing action authorization
-  // revalidation; no menu-specific polling or authority source is introduced.
-  const authorityRefresh = await holdBrowserRequest(page, {
-    method: "POST",
-    path: `/api/v1/incidents/${incidentId}/views/${timelineViewSchemaId}/query`,
-    once: true,
-  });
-  const denied = page.waitForResponse(
+  // The denied action conceals the rows while exactly one authority read
+  // observes the role; no menu-specific polling or authority source is
+  // introduced. The viewer observation exposes the rows again in place,
+  // read-only, without a scroll back to the row (REQ-03-100).
+  let denied = false;
+  const authorityReads: string[] = [];
+  const authorityRead = responseBarrier(page);
+  await installOwnedRoute(
+    page,
+    "**/api/v1/auth/session",
+    async (route, request) => {
+      if (!denied || request.method() !== "GET") return route.continue();
+      authorityReads.push(request.url());
+      if (!(await awaitResponseBarrier(route, authorityRead.promise))) return;
+      await route.continue();
+    },
+  );
+  const deniedResponse = page.waitForResponse(
     (response) =>
       response.request().method() === "POST" &&
       response.url().includes(`/records/${otherId}/`),
   );
-  await page.getByTestId(timelineRowMarkReviewedButtonTestId(otherId)).click();
-  expect((await denied).status()).toBe(403);
-  await expect(otherMenu).toHaveCount(0);
-  await expect(page.getByTestId(timelineInspectorTestId())).toBeVisible();
-  // Read-only presentation precedes acceptance of the replacement query.
-  // Its canonical scope retires an older menu, so settle both before reopening.
-  expect(await authorityRefresh.waitForHit).toBe("released");
-  await expect(cell(page, otherId)).toHaveAttribute("aria-readonly", "true");
-  const browsingStatus = page
-    .getByRole("group", { name: "Workbook browsing", exact: true })
-    .getByRole("status");
-  await expect(browsingStatus).toHaveText("Loading records…");
-  authorityRefresh.release();
-  await expect(browsingStatus).toHaveText(
-    /^\d+ records loaded; end of current results\.$/,
-  );
-  await authorityRefresh.dispose();
+  denied = true;
+  try {
+    await page
+      .getByTestId(timelineRowMarkReviewedButtonTestId(otherId))
+      .click();
+    expect((await deniedResponse).status()).toBe(403);
+    await expect(otherMenu).toHaveCount(0);
+    await expect(page.getByTestId(timelineInspectorTestId())).toBeVisible();
+    await expect.poll(() => authorityReads.length).toBe(1);
+    await expect(cell(page, otherId)).toHaveCount(0);
+    authorityRead.release();
+    await expect(cell(page, otherId)).toHaveAttribute("aria-readonly", "true");
+  } finally {
+    authorityRead.cancel();
+  }
+  expect(authorityReads).toHaveLength(1);
+  await expect(
+    page
+      .getByRole("group", { name: "Workbook browsing", exact: true })
+      .getByRole("status"),
+  ).toHaveText(/^\d+ records loaded; end of current results\.$/);
   await cell(page, otherId).focus();
   await expect(cell(page, otherId)).toBeFocused();
   await page.keyboard.press("Shift+F10");

@@ -6,6 +6,7 @@ import {
   taskRecordId,
   taskRow,
 } from "../../testing/taskWorkbookTestSupport";
+import { ownerAuthorityPortFake } from "../../testing/workbookAuthorizationTestSupport";
 import { createWorkbookOperationExecutor } from "../adapters/workbookOperationExecutor";
 import {
   captureRecordPatch,
@@ -44,6 +45,7 @@ function fixture() {
   const owner = new WorkbookExplicitPatchOwner(
     taskAuthority.incidentId,
     { create },
+    ownerAuthorityPortFake({ read: async () => null }),
     {
       coordinate,
       registerConflict,
@@ -61,7 +63,6 @@ function fixture() {
   );
   owner.configure(
     { send },
-    undefined,
     async (_view, id) => owner.latestRow(id) ?? taskRow(),
   );
   owner.setAuthority(taskAuthority);
@@ -323,7 +324,7 @@ it("waits for Task autosave receipt and source verification without waiting for 
   }));
   const verified = deferred<ReturnType<typeof taskRow>>();
   const readSource = vi.fn(async () => verified.promise);
-  runtime.explicitPatches.configure({ send }, undefined, readSource);
+  runtime.explicitPatches.configure({ send }, readSource);
   const refreshing = deferred<void>();
   let refreshStarted = false;
   runtime.registerSurface(taskViewId, async () => {

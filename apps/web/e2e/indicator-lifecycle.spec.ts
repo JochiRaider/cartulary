@@ -401,7 +401,17 @@ test("Indicator recovery fences late malformed receipts and replays the original
       })
     ).ok,
   ).toBe(true);
-  await expect(editor).toHaveCount(0);
+  // Closure withdraws write admission only: the open editor stays readable
+  // with its commands unavailable (Core 03 REQ-03-287).
+  await expect(
+    page.getByRole("status", { name: "Incident lifecycle", exact: true }),
+  ).toHaveText("Closed, read-only");
+  await expect(
+    editor.getByRole("button", {
+      name: "Append lifecycle interval",
+      exact: true,
+    }),
+  ).toBeDisabled();
   await openRecoveryItem(page, /^Indicator interval ·/);
   await recovery
     .getByRole("button", { name: "Replay original interval request" })

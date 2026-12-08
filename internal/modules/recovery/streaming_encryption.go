@@ -188,7 +188,7 @@ func (writer contextStreamWriter) Write(body []byte) (int, error) {
 
 func (storage encryptedBackupStorage) ResolveObjectProof(
 	ctx context.Context,
-	object VNextObjectManifestEntry,
+	object ObjectManifestEntry,
 ) (result BackupArtifactStreamProof, resultErr error) {
 	envelopeRef := object.ArtifactRef + ".envelope.json"
 	reader, storedBytes, err := storage.backend.OpenStoredArtifact(ctx, envelopeRef)

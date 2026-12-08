@@ -6,7 +6,7 @@ import type {
   SafeUserResource,
   SessionResource,
 } from "@cartulary/protocol-ts/http";
-import { authTestId } from "@cartulary/ui-contracts";
+import { appRouteTestId, authTestId } from "@cartulary/ui-contracts";
 import {
   type APIRequestContext,
   expect,
@@ -17,6 +17,7 @@ import type { OwnedBrowserScope } from "../runtime/cleanup";
 import { apiBase } from "../runtime/configuration";
 import { uniqueTxn } from "../runtime/fixtureIdentity";
 import { waitForAPIReady } from "../runtime/readiness";
+import { settledAlternative } from "../runtime/settledAlternative";
 import { publicHttpOperation } from "../transport/publicHttpOperationClient";
 import {
   atJsonOrigin,
@@ -229,7 +230,7 @@ export async function loginTrackedUserViaPage(
 ) {
   const authShell = page.getByTestId(authTestId("shell"));
   if (options.recovery) await expect(authShell).toBeVisible();
-  if (options.recovery || (await authShell.isVisible())) {
+  if (options.recovery || (await presentsSignIn(page))) {
     const previousSessionCookie = (await page.context().cookies()).find(
       (cookie) => cookie.name === sessionCookieName,
     )?.value;
@@ -240,11 +241,11 @@ export async function loginTrackedUserViaPage(
     await password.fill(options.password);
     const secondFactorCode = options.secondFactorCode?.trim() ?? "";
     if (secondFactorCode !== "") {
+      // In-page sign-in starts at the credentials step; the sign-in surface
+      // asks for the authenticator code once it accepts them.
       const totpCode = page.getByTestId(authTestId("login-totp-code"));
-      if (!(await totpCode.isVisible())) {
-        await submit.click();
-        await totpCode.waitFor({ state: "visible" });
-      }
+      await submit.click();
+      await expect(totpCode).toBeVisible();
       await totpCode.fill(secondFactorCode);
     }
     const successfulLoginResponse = page.waitForResponse((response) => {
@@ -301,6 +302,25 @@ export async function loginTrackedUserViaPage(
     page,
     requireCookie(loginResponse.response, sessionCookieName),
     requireCookie(loginResponse.response, csrfCookieName),
+  );
+}
+
+/**
+ * Whether a tracked login continues through the page's own sign-in surface.
+ * A page that has not loaded the application has none, so the session is
+ * applied as cookies. A loaded application finishes its session check and
+ * settles on the sign-in surface or on the authenticated shell: callers reach
+ * this step from both.
+ */
+async function presentsSignIn(page: Page) {
+  if (page.url() === "about:blank") return false;
+  const signIn = page
+    .getByTestId(authTestId("shell"))
+    .and(page.locator(':not([data-bootstrap-state="loading"])'));
+  const authenticated = page.getByTestId(appRouteTestId("app-shell"));
+  return (
+    (await settledAlternative(signIn, authenticated, "shared_step_entry")) ===
+    "primary"
   );
 }
 

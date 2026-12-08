@@ -41,6 +41,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { settledFocus } from "./support/runtime/settledRead";
 import { installIncidentSocketMonitor } from "./support/transport/incidentSocket";
 import { publicHttpOperation } from "./support/transport/publicHttpOperationClient";
 import { atJsonOrigin } from "./support/transport/publicJsonClient";
@@ -50,6 +51,7 @@ import {
   holdBrowserRequest,
   installOwnedRoute,
 } from "./support/transport/requestInterception";
+import { moveColumnToEdge } from "./support/workbook/columnOrder";
 import { navigateFind } from "./support/workbook/find";
 import { switchOrdinarySheet } from "./support/workbook/ordinaryCreate";
 import {
@@ -109,6 +111,8 @@ async function showField(page: Page, label: string) {
     .getByTestId(workbookColumnsMenuTriggerTestId(timelineViewSchemaId))
     .click();
 }
+// Moves a column to one edge of an open Columns menu. The settled order fixes
+// how many single-step moves that takes.
 async function seed(page: Page, count = 3) {
   const incident = await createIncident(
     page,
@@ -231,11 +235,7 @@ async function leaveFindWithKeyboard(page: Page, key: "Tab" | "Shift+Tab") {
   const host = entry(page).locator("..");
   for (let step = 0; step < 8; step += 1) {
     await page.keyboard.press(key);
-    if (
-      !(await host.evaluate((element) =>
-        element.contains(document.activeElement),
-      ))
-    ) {
+    if (!(await settledFocus(host, "within"))) {
       const focused = await page.locator(":focus").elementHandle();
       if (!focused) throw new Error("Keyboard departure lost focus");
       return focused;
@@ -312,11 +312,7 @@ test("Timeline Find searches committed loaded cells and reveals both virtualized
   const columns = page.getByTestId(
     workbookColumnsMenuTestId(timelineViewSchemaId),
   );
-  const later = columns.getByRole("button", {
-    name: "Move Date Entered later",
-    exact: true,
-  });
-  for (let i = 0; i < 40 && (await later.isEnabled()); i++) await later.click();
+  await moveColumnToEdge(columns, "Date Entered", "later");
   await columns
     .getByRole("button", {
       name: "Width for Data Source",

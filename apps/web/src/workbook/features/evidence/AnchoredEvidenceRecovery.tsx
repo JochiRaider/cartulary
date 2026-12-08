@@ -9,7 +9,7 @@ import { AnchoredEvidenceForm } from "./AnchoredEvidenceForm";
 import { AnchoredEvidenceOutcome } from "./AnchoredEvidenceOutcome";
 import type { WorkbookAnchoredEvidenceOwner } from "./WorkbookAnchoredEvidenceOwner";
 
-export function anchoredEvidenceRecoveryItems(
+function anchoredEvidenceRecoveryItems(
   state: ReturnType<WorkbookAnchoredEvidenceOwner["getSnapshot"]>,
 ): readonly WorkbookRecoveryItem[] {
   if (!state.authority) return [];

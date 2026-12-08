@@ -7,6 +7,7 @@ import {
   mergeReview,
   mergeSurvivorId,
 } from "../../../testing/entityMergeTestSupport";
+import { ownerAuthorityPortFake } from "../../../testing/workbookAuthorizationTestSupport";
 import { createWorkbookEntityMergeAdapter } from "../../adapters/createWorkbookEntityMergeAdapter";
 import type {
   EntityMergeBinding,
@@ -19,10 +20,12 @@ function setup(type: "host" | "identity" = "host") {
   let sequence = 0;
   const ids = { create: vi.fn(() => `merge-${++sequence}`) };
   const coordinate = vi.fn(async () => true);
-  const owner = new WorkbookEntityMergeOwner(mergeIncidentId, ids, {
-    canReserve: () => true,
-    coordinate,
-  });
+  const owner = new WorkbookEntityMergeOwner(
+    mergeIncidentId,
+    ids,
+    ownerAuthorityPortFake({ read: async () => null }),
+    { canReserve: () => true, coordinate },
+  );
   const send = vi.fn<WorkbookEntityMergePort["send"]>(async () => ({
     kind: "acknowledged",
     receipt: mergeReceipt(type),
@@ -250,7 +253,10 @@ describe("Workbook entity merge ownership", () => {
       late.resolve({ kind: "acknowledged", receipt: mergeReceipt() });
       await run;
       expect(t.acknowledged).not.toHaveBeenCalled();
-      expect(t.reconcile).not.toHaveBeenCalled();
+      // Write-role loss keeps the presentation attachment, so the late
+      // acceptance reconciles the presentation that still holds it.
+      if (change === "role") expect(t.reconcile).toHaveBeenCalledOnce();
+      else expect(t.reconcile).not.toHaveBeenCalled();
       if (change === "suspend") {
         expect(t.owner.getSnapshot().entries).toEqual([]);
         t.owner.setAuthority(mergeAuthority);

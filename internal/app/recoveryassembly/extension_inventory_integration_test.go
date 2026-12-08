@@ -51,9 +51,9 @@ func TestExtensionRecoveryInventorySnapshot_Integration(t *testing.T) {
 		"staged/z_published": extensionInventoryBody("z_published"),
 		"staged/m_new":       extensionInventoryBody("m_new"),
 	}}
-	provider := extensionsrecovery.VNextRecoveryObjectInventory(source)
-	repository := NewVNextSnapshotRepository(recoveryDB)
-	err := repository.WithinRepeatableReadReadOnly(ctx, func(snapshot recovery.VNextSnapshot, control recovery.TargetControl) error {
+	provider := extensionsrecovery.RecoveryObjectInventory(source)
+	repository := NewSnapshotRepository(recoveryDB)
+	err := repository.WithinRepeatableReadReadOnly(ctx, func(snapshot recovery.Snapshot, control recovery.TargetControl) error {
 		for _, setting := range []struct {
 			query sqlshape.Fragment
 			want  string
@@ -115,7 +115,7 @@ WHERE staging_id='a_ready'`); err != nil {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := repository.WithinRepeatableReadReadOnly(ctx, func(snapshot recovery.VNextSnapshot, control recovery.TargetControl) error {
+	if err := repository.WithinRepeatableReadReadOnly(ctx, func(snapshot recovery.Snapshot, control recovery.TargetControl) error {
 		members, err := provider.Inventory(ctx, snapshot)
 		if err != nil {
 			return err
@@ -149,7 +149,7 @@ func TestExtensionRecoveryCaptureRejectsInvalidBytes_Integration(t *testing.T) {
 				body[0] ^= 1
 			}
 			source.bodies["staged/capture"] = body
-			inventories, err := CurrentVNextObjectInventoryCatalog(source, source, source)
+			inventories, err := CurrentObjectInventoryCatalog(source, source, source)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -175,23 +175,23 @@ func TestExtensionRecoveryCaptureRejectsInvalidBytes_Integration(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			capture, err := recovery.NewVNextCaptureService(NewVNextSnapshotRepository(recoveryDB), observedStorage, state, inventories, extensionCatalog, recoverytest.ProofScratch(t))
+			capture, err := recovery.NewCaptureService(NewSnapshotRepository(recoveryDB), observedStorage, state, inventories, extensionCatalog, recoverytest.ProofScratch(t))
 			if err != nil {
 				t.Fatal(err)
 			}
 			at := time.Date(2026, 10, 31, 12, 0, 0, 0, time.UTC)
-			captured, err := capture.Capture(t.Context(), recovery.VNextCaptureParams{
+			captured, err := capture.Capture(t.Context(), recovery.CaptureParams{
 				BackupSetID: uuid.New(), ConsistencyPointAt: at, CreatedAt: at, RetainedUntil: at.Add(24 * time.Hour),
 			})
 			if source.opens != 1 {
 				t.Fatalf("capture did not reach the real staged inventory: opens=%d, error=%v", source.opens, err)
 			}
 			if name != "valid" {
-				wantErr := recovery.ErrVNextBackup
+				wantErr := recovery.ErrInvalidBackup
 				if name == "unavailable" {
 					wantErr = unavailable
 				}
-				if !errors.Is(err, wantErr) || !reflect.DeepEqual(captured, recovery.VNextCapturedBackup{}) {
+				if !errors.Is(err, wantErr) || !reflect.DeepEqual(captured, recovery.CapturedBackup{}) {
 					t.Fatalf("invalid bytes yielded backup evidence or wrong failure: %v / %#v", err, captured)
 				}
 				for _, ref := range observedStorage.written {
@@ -211,7 +211,7 @@ func TestExtensionRecoveryCaptureRejectsInvalidBytes_Integration(t *testing.T) {
 			if err := storage.ReadArtifactStream(t.Context(), captured.ObjectManifestProof, &output); err != nil {
 				t.Fatal(err)
 			}
-			var manifest recovery.VNextObjectStoreBackupManifest
+			var manifest recovery.ObjectStoreBackupManifest
 			if err := json.Unmarshal(output.Bytes(), &manifest); err != nil {
 				t.Fatal(err)
 			}
@@ -280,7 +280,7 @@ VALUES ($1,'import','inventory-'||$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,0,$12,NULL)
 	}
 }
 
-func assertExtensionInventoryMembers(t *testing.T, members []recovery.VNextObjectMember, ids []string) {
+func assertExtensionInventoryMembers(t *testing.T, members []recovery.ObjectMember, ids []string) {
 	t.Helper()
 	if len(members) != len(ids) {
 		t.Fatalf("inventory count = %d, want %d", len(members), len(ids))
@@ -325,12 +325,12 @@ func (s *extensionInventoryBytes) OpenRecoveryObject(_ context.Context, key stri
 	}
 	return io.NopCloser(bytes.NewReader(body)), nil
 }
-func (s *extensionInventoryBytes) StatRecoveryObject(_ context.Context, key string) (recovery.VNextObjectSourceInfo, error) {
+func (s *extensionInventoryBytes) StatRecoveryObject(_ context.Context, key string) (recovery.ObjectSourceInfo, error) {
 	body, ok := s.bodies[key]
 	if !ok {
-		return recovery.VNextObjectSourceInfo{}, errors.New("unexpected inventory object")
+		return recovery.ObjectSourceInfo{}, errors.New("unexpected inventory object")
 	}
-	return recovery.VNextObjectSourceInfo{PlaintextBytes: int64(len(body)), ContentType: "application/octet-stream"}, nil
+	return recovery.ObjectSourceInfo{PlaintextBytes: int64(len(body)), ContentType: "application/octet-stream"}, nil
 }
 
 type extensionCaptureStorage struct {

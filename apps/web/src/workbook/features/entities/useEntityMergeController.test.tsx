@@ -13,6 +13,7 @@ import {
   mergeReceipt,
   mergeSurvivorId as survivorId,
 } from "../../../testing/entityMergeTestSupport";
+import { ownerAuthorityPortFake } from "../../../testing/workbookAuthorizationTestSupport";
 import { acceptedQueryMetadata } from "../../../testing/workbookFixtureData";
 import { workbookEntityCandidatePolicy } from "../../adapters/createWorkbookEntityCandidateReader";
 import { createWorkbookEntityMergeAdapter } from "../../adapters/createWorkbookEntityMergeAdapter";
@@ -34,6 +35,7 @@ function setup(type: "host" | "identity" = "host") {
   const owner = new WorkbookEntityMergeOwner(
     incidentId,
     { create: () => "merge-id" },
+    ownerAuthorityPortFake({ read: async () => null }),
     { canReserve: () => true, coordinate: async () => true },
   );
   owner.setAuthority(authority);

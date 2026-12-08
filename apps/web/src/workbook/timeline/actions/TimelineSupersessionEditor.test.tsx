@@ -61,7 +61,6 @@ function props() {
     ),
     onConfirm: vi.fn(() => true),
     onCancel: vi.fn(),
-    onAccessLost: vi.fn(),
   };
 }
 

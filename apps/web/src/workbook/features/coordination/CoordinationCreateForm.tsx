@@ -36,11 +36,12 @@ export function CoordinationCreateForm({
   const root = useRef<HTMLElement>(null);
   const trigger = useRef(document.activeElement);
   useLayoutEffect(() => {
-    (
-      root.current?.querySelector<HTMLElement>(
-        '[data-create-required="true"]',
-      ) ?? root.current?.querySelector<HTMLElement>("input,textarea,select")
-    )?.focus({ preventScroll: true });
+    if (owner.opensWithFocus(attachment))
+      (
+        root.current?.querySelector<HTMLElement>(
+          '[data-create-required="true"]',
+        ) ?? root.current?.querySelector<HTMLElement>("input,textarea,select")
+      )?.focus({ preventScroll: true });
     const container = root.current;
     return () => {
       if (
@@ -52,7 +53,7 @@ export function CoordinationCreateForm({
       )
         trigger.current.focus({ preventScroll: true });
     };
-  }, [owner]);
+  }, [owner, attachment]);
   useLayoutEffect(() => {
     if (Object.keys(state.errors).length)
       root.current

@@ -5,6 +5,10 @@ import {
   WorkbookInspectorNoticeLedger,
 } from "../inspector/workbookInspectorErrorModel";
 import type { SecureTransactionIdPort } from "../mutations/secureTransactionId";
+import {
+  authorityDenialReport,
+  type WorkbookAuthorityReporter,
+} from "../mutations/workbookMutationAuthority";
 import type {
   WorkbookClientFailure,
   WorkbookOperationOutcome,
@@ -79,12 +83,13 @@ export class WorkbookRecordHistoryOwner {
   private actorId: string | null = null;
   private entries = new Map<string, HistoryOperation>();
   private bindings = new Map<string, HistoryBinding>();
+  /** The session the presentation bindings were made under. */
+  private bindingSession: string | null = null;
   private observations = new Map<string, { cancel: () => void }>();
   private versions = new Map<string, number>();
   private listeners = new Set<() => void>();
   private snapshot: readonly HistoryOperation[] = empty;
   private epoch = 0;
-  private authorityUncertain: (() => void) | undefined;
   private preparations = new Map<string, HistoryActionLookup>();
   private reviews = new Map<string, HistoryActionLookup>();
   private reads = new Set<{ cancel: () => void }>();
@@ -98,19 +103,24 @@ export class WorkbookRecordHistoryOwner {
         }
       : null;
   }
+  /**
+   * Stops the reads in flight. A finished comparison is retained work: it stays
+   * with its entry, concealed while authority is suspended, and returns in
+   * place (REQ-03-100). A comparison still reading ends cancelled.
+   */
   private cancelReads() {
     for (const read of this.reads) read.cancel();
     this.reads.clear();
     for (const lookup of this.preparations.values()) lookup.cancel();
     this.preparations.clear();
+    for (const [recordId, entry] of this.entries) {
+      const review = this.reviews.get(entry.attempt.id);
+      if (review?.snapshot.phase !== "checking") continue;
+      review.cancel();
+      this.entries.set(recordId, { ...entry, reviewState: review.snapshot });
+    }
     for (const lookup of this.reviews.values()) lookup.cancel();
     this.reviews.clear();
-    for (const [recordId, entry] of this.entries)
-      this.entries.set(recordId, {
-        ...entry,
-        currentHistory: null,
-        reviewState: undefined,
-      });
   }
   private executing = new Set<string>();
   private surfaceRefreshes = new Map<string, () => Promise<void> | void>();
@@ -158,6 +168,8 @@ export class WorkbookRecordHistoryOwner {
   constructor(
     readonly incidentId: string,
     private readonly ids: SecureTransactionIdPort,
+    /** Reports a denial under the revision its dispatch or read began in. */
+    private readonly authorityReporter: WorkbookAuthorityReporter,
     private readonly observe: typeof observeAsyncOperation = observeAsyncOperation,
     private readonly canAdmitRecord: (recordId: string) => boolean = () => true,
   ) {}
@@ -200,9 +212,8 @@ export class WorkbookRecordHistoryOwner {
       this.authorized(entry.attempt)
     );
   }
-  configure(port: WorkbookRecordHistoryPort, authorityUncertain?: () => void) {
+  configure(port: WorkbookRecordHistoryPort) {
     this.port = port;
-    this.authorityUncertain = authorityUncertain;
   }
   setAuthority(authority: HistoryAuthority | null) {
     if (
@@ -222,9 +233,19 @@ export class WorkbookRecordHistoryOwner {
         (this.actorId !== null && this.actorId !== authority.actorId))
     )
       this.retire();
+    // Bindings stay through suspension, closure and a changed role, which
+    // keep the presentation attachment (REQ-03-100); a replaced session
+    // detaches them until Recovery binds again. The epoch fences effects begun
+    // before.
     this.epoch += 1;
     this.cancelReads();
-    this.detachBindings();
+    if (authority) {
+      const session = authority.sessionIdentity ?? null;
+      if (this.bindingSession !== null && session !== this.bindingSession)
+        for (const [id, binding] of this.bindings)
+          this.bindings.set(id, { ...binding, isCurrent: () => false });
+      this.bindingSession = session;
+    }
     this.authority =
       authority?.incidentId === this.incidentId ? authority : null;
     if (this.authority !== null) this.actorId = this.authority.actorId;
@@ -234,21 +255,15 @@ export class WorkbookRecordHistoryOwner {
     }
     this.publish();
   }
-  private detachBindings() {
-    for (const [id, binding] of this.bindings)
-      this.bindings.set(id, { ...binding, isCurrent: () => false });
-  }
   suspend() {
     this.epoch += 1;
     this.cancelReads();
-    this.detachBindings();
     this.authority = null;
     this.publish();
   }
   closeIncident() {
     this.epoch += 1;
     this.cancelReads();
-    this.detachBindings();
     if (this.authority !== null)
       this.authority = { ...this.authority, closed: true };
     for (const entry of this.entries.values()) {
@@ -282,6 +297,7 @@ export class WorkbookRecordHistoryOwner {
     this.reviews.clear();
     this.entries.clear();
     this.bindings.clear();
+    this.bindingSession = null;
     this.versions.clear();
     this.authority = null;
     this.actorId = null;
@@ -367,6 +383,7 @@ export class WorkbookRecordHistoryOwner {
     const port = this.port;
     if (authority === null || !authority.role || port === null)
       return { kind: "rejected", failure: accessRequired };
+    const denied = authorityDenialReport(this.authorityReporter);
     const observation = this.observe((requestSignal) =>
       port.load(recordId, requestSignal, request),
     );
@@ -397,10 +414,8 @@ export class WorkbookRecordHistoryOwner {
       result.value.kind === "rejected" &&
       workbookFailureLifecycle(result.value.failure).kind ===
         "authority_unavailable"
-    ) {
-      this.suspend();
-      this.authorityUncertain?.();
-    }
+    )
+      denied();
     return result.value;
   }
 
@@ -591,6 +606,7 @@ export class WorkbookRecordHistoryOwner {
       dispatched: true,
       transportPending: true,
     });
+    const denied = authorityDenialReport(this.authorityReporter);
     const observation = this.observe(async (signal) => {
       const outcome = await port.send(attempt, signal);
       if (!this.owns(attempt)) return;
@@ -636,13 +652,10 @@ export class WorkbookRecordHistoryOwner {
         if (outcome.failure.publicCode === "incident_closed")
           this.closeIncident();
         if (
-          dispatchEpoch === this.epoch &&
           workbookFailureLifecycle(outcome.failure).kind ===
-            "authority_unavailable"
-        ) {
-          this.suspend();
-          this.authorityUncertain?.();
-        }
+          "authority_unavailable"
+        )
+          denied();
       } else this.update(attempt.id, { phase: "uncertain" });
     });
     this.observations.set(attempt.id, observation);

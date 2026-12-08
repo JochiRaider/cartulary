@@ -84,6 +84,41 @@ type RestoreTarget struct {
 	Observer           RestoreStepObserver
 }
 
+// requireStorageParticipants rejects a target that omits a storage root the
+// frozen catalog can populate: the object store, Reference Pack storage or
+// export-output storage. Pristine inspection, verification-target admission,
+// reset and restore all require the complete set before they read or change
+// the target, so no root is skipped and no other owner's table is consulted
+// in place of its participant.
+func (target RestoreTarget) requireStorageParticipants() error {
+	switch {
+	case target.ObjectStore == nil:
+		return fmt.Errorf("%w: restore target object store is required", ErrTargetIncomplete)
+	case target.ReferencePacks == nil:
+		return fmt.Errorf("%w: restore target Reference Pack storage is required", ErrTargetIncomplete)
+	case target.ExportOutputs == nil:
+		return fmt.Errorf("%w: restore target export-output storage is required", ErrTargetIncomplete)
+	}
+	return nil
+}
+
+// requireRestoreParticipants adds the participants a payload restore uses:
+// the Evidence recovery provider, the projection rebuilder and proof scratch.
+func (target RestoreTarget) requireRestoreParticipants() error {
+	if err := target.requireStorageParticipants(); err != nil {
+		return err
+	}
+	switch {
+	case target.EvidenceObjects == nil:
+		return fmt.Errorf("%w: Evidence recovery provider is required", ErrTargetIncomplete)
+	case target.Projections == nil:
+		return fmt.Errorf("%w: restore projection rebuilder is required", ErrTargetIncomplete)
+	case target.ProofScratch == nil:
+		return fmt.Errorf("%w: restore proof scratch is required", ErrTargetIncomplete)
+	}
+	return nil
+}
+
 type RestoreStepObserver interface {
 	RecordRestoreStep(step RestoreStep)
 }
@@ -101,13 +136,13 @@ type RestoreResult struct {
 	CodecRegistrySHA256        string
 }
 
+// RestoreConsistencyReport counts what a restore left in the target: the rows
+// of every table that the frozen catalog requires, and the restored Evidence
+// blobs with a digest over their hashes.
 type RestoreConsistencyReport struct {
-	AuthoritativeRowsSHA256 string
-	AuthoritativeRowCount   int
-	ChangeSetsSHA256        string
-	ChangeSetRowCount       int
-	BlobHashesSHA256        string
-	BlobCount               int
+	AuthoritativeRowCount int
+	BlobHashesSHA256      string
+	BlobCount             int
 }
 
 func NewVersionedRestoreRunner(store backupRepository, storage BackupStorage, extensionBackups *ExtensionBackupCatalog, stateCatalog *recoverystate.Catalog) *RestoreRunner {
@@ -133,16 +168,10 @@ func (runner *RestoreRunner) RestoreLatestSuccessfulRetained(ctx context.Context
 		return RestoreResult{}, fmt.Errorf("%w: restore runner requires store and backup storage", ErrInvalidBackupMetadata)
 	}
 	if target.Postgres == nil {
-		return RestoreResult{}, fmt.Errorf("%w: restore target postgres is required", ErrInvalidBackupArtifact)
+		return RestoreResult{}, fmt.Errorf("%w: restore target postgres is required", ErrTargetIncomplete)
 	}
-	if target.ObjectStore == nil {
-		return RestoreResult{}, fmt.Errorf("%w: restore target object store is required", ErrInvalidBackupArtifact)
-	}
-	if target.Projections == nil {
-		return RestoreResult{}, fmt.Errorf("%w: restore projection rebuilder is required", ErrInvalidBackupArtifact)
-	}
-	if target.EvidenceObjects == nil {
-		return RestoreResult{}, fmt.Errorf("%w: Evidence recovery provider is required", ErrInvalidBackupArtifact)
+	if err := target.requireRestoreParticipants(); err != nil {
+		return RestoreResult{}, err
 	}
 	if asOf.IsZero() {
 		asOf = runner.now()
@@ -186,10 +215,10 @@ func (runner *RestoreRunner) RestoreBackupSet(ctx context.Context, target Restor
 	defer cancel()
 	defer stop()
 	ctx = work
-	return runner.restoreVNextBackupSet(ctx, target, backupSet)
+	return runner.restoreBackupSet(ctx, target, backupSet)
 }
 
-func (runner *RestoreRunner) restoreVNextBackupSet(
+func (runner *RestoreRunner) restoreBackupSet(
 	ctx context.Context,
 	target RestoreTarget,
 	backupSet BackupSet,
@@ -198,30 +227,23 @@ func (runner *RestoreRunner) restoreVNextBackupSet(
 
 	recordStep(target.Observer, RestoreStepPostgresRestore)
 	recordStep(target.Observer, RestoreStepObjectStoreRestore)
-	if err := restore.Restore(ctx, &vNextRestoreTarget{
+	if err := restore.Restore(ctx, &atomicRestoreTarget{
 		target:           target,
 		extensionBackups: runner.extensionBackups,
 	}, integrityProof); err != nil {
 		return RestoreResult{BackupSet: backupSet}, restoreStageFailure(RestoreStepPostgresRestore, err)
 	}
 	recordStep(target.Observer, RestoreStepProjectionRebuild)
-	if target.ReferencePacks != nil {
-		if err := target.ReferencePacks.ValidateHistoricalState(ctx, target.Postgres); err != nil {
-			return RestoreResult{BackupSet: backupSet}, restoreStageFailure(RestoreStepProjectionRebuild, err)
-		}
-	} else {
-		var present bool
-		if err := target.Postgres.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM reference_pack_candidates)`).Scan(&present); err != nil || present {
-			return RestoreResult{BackupSet: backupSet}, restoreStageFailure(RestoreStepProjectionRebuild, errors.New("reference pack restore participant is required"))
-		}
+	if err := target.ReferencePacks.ValidateHistoricalState(ctx, target.Postgres); err != nil {
+		return RestoreResult{BackupSet: backupSet}, restoreStageFailure(RestoreStepProjectionRebuild, err)
 	}
-	projectionResult, err := runner.runVNextProjectionRebuilds(ctx, target, backupSet, verificationEvidence)
+	projectionResult, err := runner.runProjectionRebuilds(ctx, target, backupSet, verificationEvidence)
 	if err != nil {
 		return RestoreResult{BackupSet: backupSet, ProjectionRebuildResult: projectionResult}, restoreStageFailure(RestoreStepProjectionRebuild, err)
 	}
 
 	recordStep(target.Observer, RestoreStepConsistencyCheck)
-	report, err := vNextConsistencyReport(ctx, target, verificationEvidence.stateCatalog, backupSet)
+	report, err := restoredConsistencyReport(ctx, target, verificationEvidence.stateCatalog)
 	if err != nil {
 		return RestoreResult{BackupSet: backupSet}, restoreStageFailure(RestoreStepConsistencyCheck, err)
 	}
@@ -243,7 +265,7 @@ func (runner *RestoreRunner) restoreVNextBackupSet(
 
 // Frozen Graph identities are admitted as metadata. Extension-derived tables
 // remain absent; only independent Core providers execute during structural restore.
-func (runner *RestoreRunner) runVNextProjectionRebuilds(ctx context.Context, target RestoreTarget, backupSet BackupSet, verification VNextRestoreVerificationEvidence) (restorecontract.ProjectionRebuildResult, error) {
+func (runner *RestoreRunner) runProjectionRebuilds(ctx context.Context, target RestoreTarget, backupSet BackupSet, verification RestoreVerificationEvidence) (restorecontract.ProjectionRebuildResult, error) {
 	graphTables := make([]string, 0, len(graphrestore.RestoreGraphTableIDs()))
 	for _, table := range verification.stateCatalog.Document().Tables {
 		if table.OwnerID == "module.graphprojection" && table.RestoreAction == recoverystate.RebuildState {
@@ -254,7 +276,7 @@ func (runner *RestoreRunner) runVNextProjectionRebuilds(ctx context.Context, tar
 	if !equalStringSlices(graphTables, graphrestore.RestoreGraphTableIDs()) || verification.GraphRestoreArtifacts.AlgorithmID != graphrestore.RestoreAlgorithmID {
 		return restorecontract.ProjectionRebuildResult{}, fmt.Errorf("%w: Graph Projection frozen catalog mismatch", ErrInvalidBackupArtifact)
 	}
-	required := RequiredVNextRestoreAlgorithmIDs(verification.stateCatalog)
+	required := RequiredRestoreAlgorithmIDs(verification.stateCatalog)
 	for _, id := range []string{graphrestore.RestoreAlgorithmID, "workbook.restore_projections.v1"} {
 		index := sort.SearchStrings(required, id)
 		if index == len(required) || required[index] != id {
@@ -296,15 +318,15 @@ func equalStringSlices(left, right []string) bool {
 	return true
 }
 
-type vNextRestoreTarget struct {
+type atomicRestoreTarget struct {
 	extensionBackups *ExtensionBackupCatalog
 	target           RestoreTarget
 }
 
-func (target *vNextRestoreTarget) WithAtomicRestore(
+func (target *atomicRestoreTarget) WithAtomicRestore(
 	ctx context.Context,
 	stateCatalog *recoverystate.Catalog,
-	run func(VNextRestoreMutation) error,
+	run func(RestoreMutation) error,
 ) error {
 	fence := target.target.fence
 	if fence == nil || fence.tx == nil || fence.closed || fence.committed || !fence.used {
@@ -312,18 +334,16 @@ func (target *vNextRestoreTarget) WithAtomicRestore(
 	}
 	tx := fence.tx
 	if _, err := tx.Exec(ctx, `SET LOCAL session_replication_role = replica`); err != nil {
-		return fmt.Errorf("disable vNext restore referential triggers: %w", err)
+		return fmt.Errorf("disable restore referential triggers: %w", err)
 	}
-	mutation := &vNextRestoreMutation{
+	mutation := &restoreMutation{
 		tx: tx, proofScratch: target.target.ProofScratch, objects: target.target.ObjectStore, referencePacks: target.target.ReferencePacks, exportOutputs: target.target.ExportOutputs, stateCatalog: stateCatalog,
 	}
 	if err := run(mutation); err != nil {
 		return err
 	}
-	if target.target.ReferencePacks != nil {
-		if err := target.target.ReferencePacks.AdmitRestoredState(ctx, tx); err != nil {
-			return err
-		}
+	if err := target.target.ReferencePacks.AdmitRestoredState(ctx, tx); err != nil {
+		return err
 	}
 	if err := validateRestoredPostgresRows(ctx, tx); err != nil {
 		return err
@@ -338,13 +358,13 @@ func (target *vNextRestoreTarget) WithAtomicRestore(
 		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("commit vNext restore: %w", err)
+		return fmt.Errorf("commit restore: %w", err)
 	}
 	fence.committed = true
 	return nil
 }
 
-type vNextRestoreMutation struct {
+type restoreMutation struct {
 	tx             pgx.Tx
 	proofScratch   *os.Root
 	objects        objectstore.Store
@@ -364,7 +384,7 @@ type restoreInsertPlan struct {
 // Snapshot rows include stored generated values as integrity evidence. Restore
 // supplies only writable columns and verifies PostgreSQL's recomputation of
 // generated columns against that evidence. The plan is resolved once per table.
-func (mutation *vNextRestoreMutation) insertPlan(ctx context.Context, tableName string) (restoreInsertPlan, error) {
+func (mutation *restoreMutation) insertPlan(ctx context.Context, tableName string) (restoreInsertPlan, error) {
 	if plan, ok := mutation.insertPlans[tableName]; ok {
 		return plan, nil
 	}
@@ -409,7 +429,7 @@ func (mutation *vNextRestoreMutation) insertPlan(ctx context.Context, tableName 
 	return plan, nil
 }
 
-func (mutation *vNextRestoreMutation) PreparePostgresTables(
+func (mutation *restoreMutation) PreparePostgresTables(
 	ctx context.Context,
 	_ []string,
 ) error {
@@ -421,19 +441,19 @@ func (mutation *vNextRestoreMutation) PreparePostgresTables(
 		}
 	}
 	if len(tableNames) == 0 {
-		return fmt.Errorf("%w: restore catalog has no tables", ErrVNextBackup)
+		return fmt.Errorf("%w: restore catalog has no tables", ErrInvalidBackup)
 	}
 	command, err := maintenancequery.TruncateRestore(tableNames)
 	if err != nil {
 		return err
 	}
 	if _, err = mutation.tx.Exec(ctx, sqlshape.CommandText(command)); err != nil {
-		return fmt.Errorf("truncate vNext restore target: %w", err)
+		return fmt.Errorf("truncate restore target: %w", err)
 	}
 	return nil
 }
 
-func (mutation *vNextRestoreMutation) InsertPostgresRow(
+func (mutation *restoreMutation) InsertPostgresRow(
 	ctx context.Context,
 	tableName string,
 	row json.RawMessage,
@@ -454,7 +474,7 @@ func (mutation *vNextRestoreMutation) InsertPostgresRow(
 	if plan.generated {
 		var valid bool
 		if err := mutation.tx.QueryRow(ctx, sqlshape.CommandText(plan.query), string(row), plan.writable).Scan(&valid); err != nil {
-			return fmt.Errorf("restore vNext table %s: %w", tableName, err)
+			return fmt.Errorf("restore table %s: %w", tableName, err)
 		}
 		if !valid {
 			return fmt.Errorf("%w: restored generated column mismatch", ErrInvalidBackupArtifact)
@@ -462,33 +482,33 @@ func (mutation *vNextRestoreMutation) InsertPostgresRow(
 		return nil
 	}
 	if _, err := mutation.tx.Exec(ctx, sqlshape.CommandText(plan.query), string(row)); err != nil {
-		return fmt.Errorf("restore vNext table %s: %w", tableName, err)
+		return fmt.Errorf("restore table %s: %w", tableName, err)
 	}
 	return nil
 }
 
-func (mutation *vNextRestoreMutation) FinishPostgresTable(
+func (mutation *restoreMutation) FinishPostgresTable(
 	ctx context.Context,
 	tableName string,
 ) error {
 	return resetOwnedSequences(ctx, mutation.tx, tableName)
 }
 
-func (mutation *vNextRestoreMutation) RestoreObject(
+func (mutation *restoreMutation) RestoreObject(
 	ctx context.Context,
-	object VNextObjectManifestEntry,
+	object ObjectManifestEntry,
 	reader io.Reader,
 ) error {
 	hasher := sha256.New()
 	counted := &countedReader{reader: io.TeeReader(reader, hasher)}
 	if object.OwnerID == "module.reference_data" || object.ObjectFamilyID == "reference_packs.members" {
-		if object.OwnerID != "module.reference_data" || object.ObjectFamilyID != "reference_packs.members" || mutation.referencePacks == nil {
+		if object.OwnerID != "module.reference_data" || object.ObjectFamilyID != "reference_packs.members" {
 			return errors.New("reference pack restore dispatch is unavailable")
 		}
 		return mutation.referencePacks.RestoreMember(ctx, object.StorageKey, object.PlaintextSHA256, object.PlaintextBytes, reader)
 	}
 	if object.OwnerID == "module.incidentbundles" || object.ObjectFamilyID == "incident_bundles.files" {
-		if object.OwnerID != "module.incidentbundles" || object.ObjectFamilyID != "incident_bundles.files" || mutation.exportOutputs == nil {
+		if object.OwnerID != "module.incidentbundles" || object.ObjectFamilyID != "incident_bundles.files" {
 			return errors.New("incident bundle restore dispatch is unavailable")
 		}
 		return mutation.exportOutputs.RestoreMember(ctx, object.StorageKey, object.PlaintextSHA256, object.PlaintextBytes, reader)
@@ -500,16 +520,16 @@ func (mutation *vNextRestoreMutation) RestoreObject(
 		object.PlaintextBytes,
 		object.ContentType,
 	); err != nil {
-		return fmt.Errorf("restore vNext object %s: %w", object.StorageKey, err)
+		return fmt.Errorf("restore object %s: %w", object.StorageKey, err)
 	}
 	if counted.count != object.PlaintextBytes ||
 		hex.EncodeToString(hasher.Sum(nil)) != object.PlaintextSHA256 {
-		return fmt.Errorf("%w: restored object stream proof mismatch", ErrVNextBackup)
+		return fmt.Errorf("%w: restored object stream proof mismatch", ErrInvalidBackup)
 	}
 	return nil
 }
 
-func (mutation *vNextRestoreMutation) RunCatalogAlgorithm(ctx context.Context, algorithmID string) error {
+func (mutation *restoreMutation) RunCatalogAlgorithm(ctx context.Context, algorithmID string) error {
 	err := RebuildPostgresDerivedState(ctx, mutation.tx, algorithmID)
 	if errors.Is(err, ErrUnsupportedPostgresRebuild) {
 		// Other excluded projections were invalidated by PreparePostgresTables;
@@ -519,11 +539,10 @@ func (mutation *vNextRestoreMutation) RunCatalogAlgorithm(ctx context.Context, a
 	return err
 }
 
-func vNextConsistencyReport(
+func restoredConsistencyReport(
 	ctx context.Context,
 	target RestoreTarget,
 	stateCatalog *recoverystate.Catalog,
-	backupSet BackupSet,
 ) (RestoreConsistencyReport, error) {
 	var authoritativeCount int
 	for _, tableName := range stateCatalog.RequiredTableNames() {
@@ -534,19 +553,9 @@ func vNextConsistencyReport(
 		}
 		query := sqlshape.Format("SELECT COUNT(*) %s", from)
 		if err := target.Postgres.QueryRow(ctx, sqlshape.Text(query)).Scan(&count); err != nil {
-			return RestoreConsistencyReport{}, fmt.Errorf("count restored vNext table %s: %w", tableName, err)
+			return RestoreConsistencyReport{}, fmt.Errorf("count restored table %s: %w", tableName, err)
 		}
 		authoritativeCount += count
-	}
-	var changeSetCount int
-	if err := target.Postgres.QueryRow(ctx, `
-SELECT (SELECT COUNT(*) FROM change_sets)
-     + (SELECT COUNT(*) FROM change_set_mutations)
-     + (SELECT COUNT(*) FROM record_history_entry_refs)
-     + (SELECT COUNT(*) FROM record_revision_conflict_facts)
-     + (SELECT COUNT(*) FROM record_revisions)
-`).Scan(&changeSetCount); err != nil {
-		return RestoreConsistencyReport{}, fmt.Errorf("count restored vNext change sets: %w", err)
 	}
 	blobDigest, blobCount, err := verifyRestoredBlobRowsDetailed(
 		ctx,
@@ -557,12 +566,9 @@ SELECT (SELECT COUNT(*) FROM change_sets)
 		return RestoreConsistencyReport{}, err
 	}
 	return RestoreConsistencyReport{
-		AuthoritativeRowsSHA256: backupSet.PostgresArtifactSHA256,
-		AuthoritativeRowCount:   authoritativeCount,
-		ChangeSetsSHA256:        backupSet.PostgresArtifactSHA256,
-		ChangeSetRowCount:       changeSetCount,
-		BlobHashesSHA256:        blobDigest,
-		BlobCount:               blobCount,
+		AuthoritativeRowCount: authoritativeCount,
+		BlobHashesSHA256:      blobDigest,
+		BlobCount:             blobCount,
 	}, nil
 }
 
@@ -624,15 +630,11 @@ func requireEmptyRestoreTargetWithReader(ctx context.Context, target RestoreTarg
 	if len(objects) != 0 {
 		return fmt.Errorf("%w: %w", ErrRestoreObjectNamespaceNotFresh, ErrRestoreTargetNotEmpty)
 	}
-	if target.ExportOutputs != nil {
-		if err := target.ExportOutputs.RequireEmpty(ctx); err != nil {
-			return fmt.Errorf("%w: export output storage is not empty", ErrRestoreTargetNotEmpty)
-		}
+	if err := target.ExportOutputs.RequireEmpty(ctx); err != nil {
+		return fmt.Errorf("%w: export output storage is not empty", ErrRestoreTargetNotEmpty)
 	}
-	if target.ReferencePacks != nil {
-		if err := target.ReferencePacks.RequireEmpty(ctx); err != nil {
-			return fmt.Errorf("%w: Reference Pack storage is not empty", ErrRestoreTargetNotEmpty)
-		}
+	if err := target.ReferencePacks.RequireEmpty(ctx); err != nil {
+		return fmt.Errorf("%w: Reference Pack storage is not empty", ErrRestoreTargetNotEmpty)
 	}
 	return nil
 }
@@ -714,8 +716,11 @@ func mutableRestoreTargetTables(ctx context.Context, db restoreTargetReader, cat
 // restore proofs. It is not part of ordinary restore and must never be used to
 // make a nonempty production target admissible.
 func ResetRestoreVerificationTarget(ctx context.Context, capability TargetControlCapability, target RestoreTarget, generationID uuid.UUID, bindings TargetBindingDigests, catalog *ExtensionBackupCatalog, stateCatalog *recoverystate.Catalog) error {
-	if capability == nil || capability.TargetDatabase() == nil || generationID == uuid.Nil || !bindings.valid() || target.ObjectStore == nil || catalog == nil {
+	if capability == nil || capability.TargetDatabase() == nil || generationID == uuid.Nil || !bindings.valid() || catalog == nil {
 		return ErrTargetIncomplete
+	}
+	if err := target.requireStorageParticipants(); err != nil {
+		return err
 	}
 	if err := capability.AssertHeld(); err != nil {
 		return err
@@ -799,15 +804,11 @@ INSERT INTO extension_state_metadata (
 			return fmt.Errorf("delete restore verification target object %s: %w", object.Key, err)
 		}
 	}
-	if target.ReferencePacks != nil {
-		if err := target.ReferencePacks.ResetVerificationTarget(ctx); err != nil {
-			return err
-		}
+	if err := target.ReferencePacks.ResetVerificationTarget(ctx); err != nil {
+		return err
 	}
-	if target.ExportOutputs != nil {
-		if err := target.ExportOutputs.ResetVerificationTarget(ctx); err != nil {
-			return err
-		}
+	if err := target.ExportOutputs.ResetVerificationTarget(ctx); err != nil {
+		return err
 	}
 	if err := requireEmptyRestoreTarget(ctx, target, catalog, stateCatalog); err != nil {
 		return err
@@ -936,6 +937,9 @@ func recordStep(observer RestoreStepObserver, step RestoreStep) {
 func InspectPristineRestoreTarget(ctx context.Context, target RestoreTarget, extensions *ExtensionBackupCatalog, catalog *recoverystate.Catalog) error {
 	if target.Postgres == nil {
 		return ErrTargetIncomplete
+	}
+	if err := target.requireStorageParticipants(); err != nil {
+		return err
 	}
 	control, err := ReadTargetControl(ctx, target.Postgres)
 	if err != nil {

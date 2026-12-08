@@ -92,6 +92,40 @@ describe("Workbook runtime responsibilities", () => {
     expect(
       projectWorkbookStatusForSurface(session, sheetRef).secondary?.message,
     ).toBe("Authentication is required before pending work can continue.");
+    // An incident access check outranks every other row, and the authority
+    // hold alone is not an authentication pause; only a failed check offers
+    // the notice.
+    const checking = projectWorkbookMutationStatus({
+      conflicts: [conflict],
+      explicitInFlightCount: 1,
+      queue: { ...queue, authPaused: true },
+      incidentAccess: "checking",
+      authorityHeldOnly: true,
+    });
+    expect(
+      projectWorkbookStatusForSurface(checking, sheetRef).secondary,
+    ).toMatchObject({
+      kind: "incident_authorization_uncertain",
+      message: "Confirming incident access. Unsaved work is kept.",
+      action: null,
+    });
+    expect(
+      checking.secondaryCandidates.map((candidate) => candidate.kind),
+    ).not.toContain("authentication_required");
+    const failed = projectWorkbookMutationStatus({
+      conflicts: [],
+      explicitInFlightCount: 0,
+      queue: pending.model.snapshot(),
+      incidentAccess: "failed",
+    });
+    expect(
+      projectWorkbookStatusForSurface(failed, sheetRef).secondary,
+    ).toMatchObject({
+      kind: "incident_authorization_uncertain",
+      message:
+        "Incident access could not be confirmed. Checking continues; unsaved work is kept.",
+      action: { kind: "incident_access" },
+    });
 
     expect(
       projectWorkbookStatusForSurface(syncing, sheetRef).secondary?.kind,

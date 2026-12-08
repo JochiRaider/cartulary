@@ -1,4 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type {
+  AuthorizationRecoveryPort,
+  AuthorizationRecoveryResult,
+} from "../../shared/workbookShellContracts";
+import { deferred } from "../../testing/fetchMockTestSupport";
 import {
   errorEnvelope,
   successEnvelope,
@@ -9,6 +14,7 @@ import { timelineViewSchemaId } from "../models/workbookSurfaceRegistry";
 import { createWorkbookMutationRuntime } from "./createWorkbookMutationRuntime";
 import type { WorkbookMutationRuntime } from "./WorkbookMutationRuntime";
 import { WorkbookMutationRuntimeRegistry } from "./WorkbookMutationRuntimeRegistry";
+import { browserWorkbookRuntimeDependencies } from "./workbookRuntimePorts";
 
 const incidentId = "10000000-0000-4000-8000-000000000001";
 const recordId = "20000000-0000-4000-8000-000000000001";
@@ -541,6 +547,64 @@ describe("WorkbookMutationRuntime", () => {
     expect(runtime.authorizationEpoch).toBe(downgraded + 1);
     runtime.applyAuthorizationRecoveryState("resumed");
     expect(runtime.authorizationEpoch).toBe(downgraded + 1);
+  });
+  it("resumes queued replay when an authoritative read restores writable authority after an uncertainty pause", async () => {
+    const fetchMock = vi.fn(async () => successResponse(2));
+    vi.stubGlobal("fetch", fetchMock);
+    // The authoritative read that an uncertainty report starts confirms the
+    // same writable role. No presentation is attached.
+    const confirmed = deferred<AuthorizationRecoveryResult>();
+    const recover = vi
+      .fn<AuthorizationRecoveryPort["recover"]>()
+      .mockResolvedValueOnce({
+        kind: "authorized",
+        userId: "user-1",
+        role: "editor",
+      })
+      .mockReturnValueOnce(confirmed.promise);
+    const runtime = createWorkbookMutationRuntime(
+      { clientInstanceId: "client-1", incidentId },
+      transactionIds,
+      createWorkbookPendingMutationAdapter({ apiBase: undefined, incidentId }),
+      { ...browserWorkbookRuntimeDependencies, authorization: { recover } },
+    );
+    runtime.setSessionIdentity("session-1");
+    runtime.setIncidentClosed(false);
+    await runtime.incidentAuthority.refresh();
+    expect(runtime.recordReadScope?.actorId).toBe("user-1");
+    runtime.ownerAuthority.reportUncertain(runtime.ownerAuthority.revision());
+    runtime.ownerAuthority.reportUncertain(runtime.ownerAuthority.revision());
+    expect(runtime.getSnapshot().authPaused).toBe(true);
+    expect(
+      runtime.enqueuePatch({
+        baseRowVersion: 1,
+        changes: [
+          {
+            field_key: "timeline.activity_synopsis_text",
+            value: "Queued while uncertain",
+          },
+        ],
+        fieldKey: "timeline.activity_synopsis_text",
+        localValue: "Queued while uncertain",
+        recordId,
+        rowLabel: "Task",
+        surfaceLabel: "Timeline",
+        viewSchemaId: timelineViewSchemaId,
+      }).kind,
+    ).toBe("admitted");
+    expect(fetchMock).not.toHaveBeenCalled();
+    // The footer reports the access check, not an authentication pause.
+    const footer = () =>
+      runtime.getSnapshot().secondaryCandidates.map((entry) => entry.kind);
+    expect(footer()).toContain("incident_authorization_uncertain");
+    expect(footer()).not.toContain("authentication_required");
+    confirmed.resolve({ kind: "authorized", userId: "user-1", role: "editor" });
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(runtime.getSnapshot().authPaused).toBe(false);
+    expect(footer()).not.toContain("incident_authorization_uncertain");
+    // Concurrent reports share one authoritative read.
+    expect(recover).toHaveBeenCalledTimes(2);
+    runtime.invalidate({ kind: "runtime_disposed" });
   });
 });
 

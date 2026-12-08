@@ -20,6 +20,7 @@ import {
   type WorkbookQueryState,
 } from "../models/workbookQuery";
 import { requireWorkbookSurfaceRegistration } from "../models/workbookSurfaceRegistration";
+import type { WorkbookAuthorityReporter } from "../mutations/workbookMutationAuthority";
 import type { WorkbookMutationCommandPorts } from "../mutations/workbookMutationCommandPorts";
 import type { WorkbookNavigationActions } from "../navigation/WorkbookWorkbenchContext";
 import type { WorkbookIncidentPort } from "../ports/WorkbookIncidentPort";
@@ -44,7 +45,8 @@ export type WorkbookSurfacesFacadeProps = {
     readonly currentUserId: string | null;
     readonly incidentPort: WorkbookIncidentPort;
     readonly incidentId: string;
-    readonly onAuthorityUncertain: (() => void) | undefined;
+    /** Receives denied surface reads under the revision each read began in. */
+    readonly authority: WorkbookAuthorityReporter;
   };
   readonly inspector: {
     readonly resetKey: string;
@@ -122,7 +124,7 @@ export function WorkbookSurfacesFacade({
     currentUserId,
     incidentPort,
     incidentId,
-    onAuthorityUncertain,
+    authority,
   } = incident;
   const {
     activeContract,
@@ -199,7 +201,7 @@ export function WorkbookSurfacesFacade({
           layout,
           gridEntryFocus,
           onActivateConflict,
-          onAuthorityUncertain,
+          authority,
         }}
       />
     );
@@ -230,7 +232,7 @@ export function WorkbookSurfacesFacade({
         collaborationProjection={collaborationProjection}
         loadState={entityLoadState}
         onRefreshEntities={loadEntities}
-        onAuthorityUncertain={onAuthorityUncertain}
+        authority={authority}
         onClearFilters={() => {
           if (isHosts) setHostQueryState(emptyWorkbookQueryState());
           else setIdentityQueryState(emptyWorkbookQueryState());
@@ -304,7 +306,6 @@ export function WorkbookSurfacesFacade({
       onActivateConflict={onActivateConflict}
       collaborationProjection={collaborationProjection}
       sheetRef={sheetRef}
-      onAuthorityUncertain={onAuthorityUncertain}
       onClearFilters={() => {
         setGenericQueryState(emptyWorkbookQueryState());
       }}

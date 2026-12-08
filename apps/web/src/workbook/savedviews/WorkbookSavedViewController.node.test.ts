@@ -95,16 +95,18 @@ async function setup(
     ...overrides,
   };
   const lost = vi.fn();
-  const recover = vi.fn<SavedViewControllerPorts["recover"]>(async (a) => ({
-    kind: "authorized",
-    userId: a.actorId,
-    role: a.role,
-  }));
+  const confirmAccess = vi.fn<SavedViewControllerPorts["confirmAccess"]>(
+    async (a) => ({
+      kind: "authorized",
+      userId: a.actorId,
+      role: a.role,
+    }),
+  );
   let active = authority;
   const controller = new WorkbookSavedViewController({
     observe: observeAccountOperation,
     port: () => ports,
-    recover,
+    confirmAccess,
     lost,
     isCurrent: (a) =>
       a.incidentId === active.incidentId &&
@@ -130,14 +132,14 @@ async function setup(
     select: vi.fn(),
     deleted: vi.fn(),
     unavailable: vi.fn(),
-    authorizationRecovered: vi.fn(),
+    authorizationRecovery: { recover: vi.fn() },
   };
   controller.setBinding(binding);
   return {
     controller,
     ports,
     binding,
-    recover,
+    confirmAccess,
     lost,
     resources: (next: SavedViewResource[]) => {
       resources = next;
@@ -512,7 +514,7 @@ describe("Saved-view operation owner", () => {
       h.resources([foreign]);
       await h.controller.refresh();
       const binding = selectSaved(h, foreign);
-      h.recover.mockResolvedValue({
+      h.confirmAccess.mockResolvedValue({
         kind: "authorized",
         userId: authority.actorId,
         role: "viewer",
@@ -585,14 +587,14 @@ describe("Saved-view operation owner", () => {
       h.controller.run({ kind: "update" }, binding.subject);
       await settle();
       expect(h.lost).not.toHaveBeenCalled();
-      expect(h.recover).toHaveBeenCalledTimes(2);
+      expect(h.confirmAccess).toHaveBeenCalledTimes(2);
       expect(h.controller.getSnapshot().authority).not.toBeNull();
       h.controller.dispose();
     }
   });
   it("uses authoritative access loss and never publishes a stale access recovery", async () => {
     const h = await setup();
-    h.recover.mockResolvedValue({ kind: "access_lost" });
+    h.confirmAccess.mockResolvedValue({ kind: "access_lost" });
     h.controller.run({ kind: "create" }, h.binding.subject);
     await settle();
     expect(h.lost).toHaveBeenCalledWith("incident", authority);
@@ -743,7 +745,7 @@ describe("Saved-view operation owner", () => {
     });
     h.controller.openDiscovery();
     await settle();
-    expect(h.recover).toHaveBeenCalledTimes(1);
+    expect(h.confirmAccess).toHaveBeenCalledTimes(1);
     expect(h.lost).not.toHaveBeenCalled();
     expect(h.controller.getSnapshot().access).toBe("ready");
     expect(h.ports.listPage).toHaveBeenCalledTimes(1);

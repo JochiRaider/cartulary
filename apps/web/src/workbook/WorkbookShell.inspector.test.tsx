@@ -49,6 +49,7 @@ import {
   timelineRecordActionCalls,
   waitForVisibleGridRowRecordIds,
 } from "../testing/timelineWorkbookTestSupport";
+import { ownerAuthorityPortFake } from "../testing/workbookAuthorizationTestSupport";
 import {
   errorEnvelope,
   fullWorkbookViewRow,
@@ -847,6 +848,7 @@ describe("browser.inspector-history inspector and row-local action coverage", ()
     const contextualCreate = new WorkbookContextualTaskDecisionCreateOwner(
       authority.incidentId,
       createBrowserSecureTransactionIdPort(),
+      ownerAuthorityPortFake({ read: async () => authority }),
       {
         coordinate: async () => ({
           kind: "settled" as const,
@@ -886,7 +888,6 @@ describe("browser.inspector-history inspector and row-local action coverage", ()
           },
         }),
       },
-      async () => authority,
       createContextualCreateTransport(undefined),
     );
     fetchMock
@@ -1037,6 +1038,7 @@ describe("browser.inspector-history inspector and row-local action coverage", ()
     const owner = new WorkbookAnchoredEvidenceOwner(
       authority.incidentId,
       createBrowserSecureTransactionIdPort(),
+      ownerAuthorityPortFake({ read: async () => authority }),
       {
         coordinate: async () => ({
           kind: "settled" as const,
@@ -1074,7 +1076,6 @@ describe("browser.inspector-history inspector and row-local action coverage", ()
           };
         },
       },
-      async () => authority,
       createAnchoredEvidenceTransport(undefined),
     );
     fetchMock

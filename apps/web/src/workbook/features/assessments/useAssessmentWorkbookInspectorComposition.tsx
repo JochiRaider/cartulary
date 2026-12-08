@@ -34,6 +34,7 @@ export function useAssessmentWorkbookInspectorComposition({
   contract,
   currentIncidentRole,
   candidateReader,
+  concealed,
   incidentClosed,
   inspectorResetKey,
   interactionMode,
@@ -53,6 +54,8 @@ export function useAssessmentWorkbookInspectorComposition({
   readonly contract: ViewContract;
   readonly currentIncidentRole: WorkbookIncidentRole | null;
   readonly candidateReader: AssessmentCandidateReadPort;
+  /** The selected Assessment is held through an authority suspension. */
+  readonly concealed: boolean;
   readonly incidentClosed: boolean;
   readonly inspectorResetKey: string;
   readonly interactionMode: GridInteractionMode;
@@ -138,6 +141,7 @@ export function useAssessmentWorkbookInspectorComposition({
   };
   const node = isOpen ? (
     <AssessmentWorkbookInspector
+      concealed={concealed}
       config={inspectorConfig}
       currentIncidentRole={currentIncidentRole}
       disabledTokens={disabledTokens}

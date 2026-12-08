@@ -54,6 +54,7 @@ import {
   timelineEvidenceFileInputTestId,
   timelineInspectorTestId,
   timelinePreviewRowTestId,
+  timelineRowMarkReviewedButtonTestId,
   workbookActiveSurfaceFocusTargetTestId,
   workbookAddRowButtonTestId,
   workbookFilterPopoverTriggerTestId,
@@ -90,6 +91,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WorkbookImportController } from "../imports/WorkbookImportController";
 import type { WorkbookImportSurfaceBinding } from "../imports/workbookImportBinding";
 import type { CommonJobResource } from "../services/commonJobContract";
+import type { WorkbookIncidentRole } from "../shared/workbookShellContracts";
 import { createWorkflowAttachment } from "../shared/workflowAttachment";
 import { sessionResource } from "../testing/appShellTestSupport";
 import { deferred } from "../testing/fetchMockTestSupport";
@@ -201,7 +203,7 @@ function WorkbookShell(
         isCurrent: () => true,
         lost: () => {},
         observe: observeAccountOperation,
-        recover: (a, signal) =>
+        confirmAccess: (a, signal) =>
           authorizationRecovery.recover({ incidentId: a.incidentId, signal }),
       }),
   );
@@ -265,6 +267,9 @@ const savedViewCopyId = "33333333-3333-4333-8333-333333333333";
 const testUserId = "99999999-9999-4999-8999-999999999999";
 const testTimestamp = "2026-07-31T20:00:00Z";
 const testAccountMenuTriggerTestId = "test-account-menu-trigger";
+// The incident access notice's polite status during an uncertainty episode.
+const incidentAccessConfirming =
+  "Confirming access. Protected content is hidden and unsaved work is kept.";
 
 function TestAccountApplicationMenu({
   currentIncidentRole,
@@ -475,6 +480,10 @@ type SurfaceTestScenario = {
   handleErrorByRecordID: Record<string, Response>;
   handleHrefByRecordID: Record<string, { download?: string; preview?: string }>;
   incidentStatus: "active" | "closed";
+  /** The incident resource version; a lifecycle change raises it. */
+  incidentVersion: number;
+  /** The incident role the session read returns. */
+  sessionRole: WorkbookIncidentRole;
   mergeResponseOverride:
     | ((
         survivorRecordId: string,
@@ -530,6 +539,8 @@ function createSurfaceTestScenario(): SurfaceTestScenario {
     handleErrorByRecordID: {},
     handleHrefByRecordID: {},
     incidentStatus: "active",
+    incidentVersion: 1,
+    sessionRole: "admin",
     mergeResponseOverride: null,
     pendingQueryCount: 0,
     pendingDeferredQueryIds: new Set(),
@@ -658,7 +669,7 @@ describe("WorkbookShell surface selection", () => {
           memberships: [
             {
               incident_id: "10000000-0000-4000-8000-000000000001",
-              role: "admin",
+              role: currentScenario.sessionRole,
             },
           ],
         });
@@ -679,7 +690,7 @@ describe("WorkbookShell surface selection", () => {
           tlp: null,
           current_phase: null,
           primary_external_case_ref: null,
-          incident_version: 1,
+          incident_version: currentScenario.incidentVersion,
           status: currentScenario.incidentStatus,
           updated_at: testTimestamp,
           updated_by_user_id: testUserId,
@@ -1802,7 +1813,6 @@ describe("WorkbookShell surface selection", () => {
           value: { candidates: [], hasMore: false, nextCursor: null },
         }),
       },
-      async () => authority,
       { ...createNoteCreateTransport(undefined), send: noteSend },
     );
     act(() => {
@@ -1968,6 +1978,13 @@ describe("WorkbookShell surface selection", () => {
       runtime.batches.setAuthority(authority);
     });
     expect(screen.getByRole("button", { name: "Recovery (3)" })).toBeTruthy();
+    // Suspension conceals rather than withdraws, so the selected Note draft
+    // returns in place.
+    expect(screen.getByRole("textbox", { name: "Title" })).toHaveProperty(
+      "value",
+      "  Retained second Note  ",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "All recovery" }));
     fireEvent.click(screen.getByRole("button", { name: /^Fill ·/ }));
     const retryBatch = screen.getByRole("button", { name: "Retry fill" });
     retryBatch.focus();
@@ -2209,10 +2226,19 @@ describe("WorkbookShell surface selection", () => {
     patchButton.focus();
     // Admission and role refresh must update the attached presentation without
     // detaching it and restarting the feature's own authority/read lifecycle.
+    // Controls recover through the workbook's own observation (D-6).
     for (const role of ["viewer", "editor"] as const) {
-      const recover = controls.current?.onAuthorizationRecovered;
-      if (!recover) throw new Error("Missing controls authorization callback");
-      act(() => recover({ userId: testUserId, role }));
+      const recovery = controls.current?.authorizationRecovery;
+      if (!recovery) throw new Error("Missing controls authorization recovery");
+      scenario.sessionRole = role;
+      await act(async () => {
+        await expect(
+          recovery.recover({
+            incidentId: "10000000-0000-4000-8000-000000000001",
+            signal: new AbortController().signal,
+          }),
+        ).resolves.toMatchObject({ kind: "authorized", role });
+      });
       expect(controls.current?.currentIncidentRole).toBe(role);
       expect(
         screen.getByTestId(incidentAdministrationTestId("patch-button")),
@@ -3959,7 +3985,9 @@ describe("WorkbookShell surface selection", () => {
         ).length,
       ).toBeGreaterThan(1);
     });
-    expect(await screen.findByText("incident_not_found")).toBeTruthy();
+    // A denied read makes incident authorization uncertain (REQ-03-100): the
+    // workbook conceals protected content while the observation is read again.
+    expect(await screen.findByText(incidentAccessConfirming)).toBeTruthy();
     expect(onIncidentAccessLost).not.toHaveBeenCalled();
     expect(currentRecordIds(evidenceViewSchemaId)).toEqual([]);
   });
@@ -3991,7 +4019,7 @@ describe("WorkbookShell surface selection", () => {
         ).length,
       ).toBeGreaterThan(1);
     });
-    expect(await screen.findByText("incident_not_found")).toBeTruthy();
+    expect(await screen.findByText(incidentAccessConfirming)).toBeTruthy();
     expect(onIncidentAccessLost).not.toHaveBeenCalled();
   });
 
@@ -4022,8 +4050,188 @@ describe("WorkbookShell surface selection", () => {
         ).length,
       ).toBeGreaterThan(1);
     });
-    expect(await screen.findByText("incident_not_found")).toBeTruthy();
+    expect(await screen.findByText(incidentAccessConfirming)).toBeTruthy();
     expect(onIncidentAccessLost).not.toHaveBeenCalled();
+  });
+
+  it("confirms recovery from a denied Timeline action under a changed role without a retried read", async () => {
+    const recordId = "21000000-0000-4000-8000-000000000001";
+    scenario.timelineRows = [timelineRow(recordId, 1, "Retained", 0)];
+    let timelineReads = 0;
+    // Confirmation reconnects the collaboration session; record how many
+    // Timeline reads preceded each connection.
+    const readsAtConnection: number[] = [];
+    vi.stubGlobal(
+      "WebSocket",
+      class {
+        onmessage: ((event: MessageEvent) => void) | null = null;
+
+        constructor() {
+          readsAtConnection.push(timelineReads);
+        }
+
+        close() {}
+      } as unknown as typeof WebSocket,
+    );
+    scenario.queryResponseOverride = (viewSchemaId) => {
+      if (viewSchemaId === timelineViewSchemaId) timelineReads += 1;
+      return null;
+    };
+    const serve = fetchMock.getMockImplementation();
+    if (serve === undefined) throw new Error("The fetch mock has no service.");
+    fetchMock.mockImplementation(async (input, init) => {
+      if (!String(input).endsWith("/mark-reviewed")) return serve(input, init);
+      scenario.sessionRole = "viewer";
+      return errorEnvelope("authorization_denied", 403);
+    });
+    render(<WorkbookShell incidentId="10000000-0000-4000-8000-000000000001" />);
+    await expectRecordIds(timelineViewSchemaId, [recordId]);
+    const readsBeforeDenial = timelineReads;
+    const connectionsBeforeDenial = readsAtConnection.length;
+
+    fireEvent.contextMenu(
+      await screen.findByTestId(
+        rowCellTestId(recordId, "timeline.activity_synopsis_text"),
+      ),
+      { clientX: 32, clientY: 48 },
+    );
+    fireEvent.click(
+      await screen.findByTestId(timelineRowMarkReviewedButtonTestId(recordId)),
+    );
+
+    // The viewer role rebinds Timeline reads, so the surface's own reload
+    // replaces the coordinator's recovery read. That reload confirms the
+    // recovery; a retry would read a third time (REQ-03-100).
+    await waitFor(
+      () =>
+        expect(readsAtConnection.length).toBeGreaterThan(
+          connectionsBeforeDenial,
+        ),
+      { timeout: 3_000 },
+    );
+    expect(
+      (readsAtConnection.at(-1) ?? Number.POSITIVE_INFINITY) -
+        readsBeforeDenial,
+    ).toBeLessThanOrEqual(2);
+    await expectRecordIds(timelineViewSchemaId, [recordId]);
+  });
+
+  it("keeps an open Timeline inspector in place when the incident closes on the collaboration stream", async () => {
+    const recordId = "21000000-0000-4000-8000-000000000003";
+    scenario.timelineRows = [timelineRow(recordId, 1, "Readable", 0)];
+    const sockets: {
+      onmessage: ((event: { data: string }) => void) | null;
+    }[] = [];
+    vi.stubGlobal(
+      "WebSocket",
+      class {
+        onclose: ((event: { code: number; reason: string }) => void) | null =
+          null;
+        onmessage: ((event: { data: string }) => void) | null = null;
+
+        constructor() {
+          sockets.push(this);
+        }
+
+        close() {}
+
+        send() {}
+      } as unknown as typeof WebSocket,
+    );
+    render(<WorkbookShell incidentId="10000000-0000-4000-8000-000000000001" />);
+    await expectRecordIds(timelineViewSchemaId, [recordId]);
+    await openTimelineInspectorFromContext(recordId);
+    const inspector = screen.getByTestId(timelineInspectorTestId());
+
+    scenario.incidentStatus = "closed";
+    scenario.incidentVersion = 2;
+    act(() =>
+      sockets.at(-1)?.onmessage?.({
+        data: JSON.stringify({
+          type: "error",
+          incident_id: "10000000-0000-4000-8000-000000000001",
+          emitted_at: testTimestamp,
+          event_id: "event-incident-closed",
+          payload: {
+            code: "incident_closed",
+            message: "closed",
+            retryable: false,
+          },
+        }),
+      }),
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole("status", { name: "Incident lifecycle" }).textContent,
+      ).toBe("Closed, read-only"),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("grid").getAttribute("aria-readonly")).toBe(
+        "true",
+      ),
+    );
+    // Closure withdraws write admission only (REQ-03-100): the inspector the
+    // analyst opened stays mounted with its record, and the rows stay.
+    expect(screen.getByTestId(timelineInspectorTestId())).toBe(inspector);
+    await expectRecordIds(timelineViewSchemaId, [recordId]);
+  });
+
+  it("exits an incident whose membership was removed while its collaboration socket could not open", async () => {
+    const onIncidentAccessLost = vi.fn();
+    const onSessionLost = vi.fn();
+    const recordId = "21000000-0000-4000-8000-000000000002";
+    scenario.timelineRows = [timelineRow(recordId, 1, "Protected", 0)];
+    const sockets: {
+      onclose: ((event: { code: number; reason: string }) => void) | null;
+    }[] = [];
+    vi.stubGlobal(
+      "WebSocket",
+      class {
+        onclose: ((event: { code: number; reason: string }) => void) | null =
+          null;
+        onmessage: ((event: MessageEvent) => void) | null = null;
+
+        constructor() {
+          sockets.push(this);
+        }
+
+        close() {}
+      } as unknown as typeof WebSocket,
+    );
+    let membershipRemoved = false;
+    let sessionReadsAfterRemoval = 0;
+    const serve = fetchMock.getMockImplementation();
+    if (serve === undefined) throw new Error("The fetch mock has no service.");
+    fetchMock.mockImplementation(async (input, init) => {
+      if (!membershipRemoved || !String(input).endsWith("/api/v1/auth/session"))
+        return serve(input, init);
+      sessionReadsAfterRemoval += 1;
+      return successEnvelope({
+        ...sessionResource(),
+        user_id: testUserId,
+        memberships: [],
+      });
+    });
+    render(
+      <WorkbookShell
+        incidentId="10000000-0000-4000-8000-000000000001"
+        onIncidentAccessLost={onIncidentAccessLost}
+        onSessionLost={onSessionLost}
+      />,
+    );
+    await expectRecordIds(timelineViewSchemaId, [recordId]);
+    const attempt = sockets.at(-1);
+    if (attempt === undefined) throw new Error("No connection was attempted.");
+
+    // The server refuses the upgrade (Core 01 REQ-01-708); the browser sees
+    // only an abnormal close before the socket opens.
+    membershipRemoved = true;
+    act(() => attempt.onclose?.({ code: 1006, reason: "" }));
+
+    await waitFor(() => expect(onIncidentAccessLost).toHaveBeenCalledOnce());
+    expect(sessionReadsAfterRemoval).toBe(1);
+    expect(onSessionLost).not.toHaveBeenCalled();
   });
 
   it("dispatches entity-origin paste through create targets while preserving exact-match reuse results", async () => {

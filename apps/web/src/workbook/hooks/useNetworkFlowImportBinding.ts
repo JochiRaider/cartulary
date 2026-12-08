@@ -21,6 +21,10 @@ import type {
   NetworkFlowImportController,
   NetworkFlowImportSurfaceBinding,
 } from "../features/NetworkFlowOperations";
+import {
+  authorityDenialReport,
+  type WorkbookAuthorityReporter,
+} from "../mutations/workbookMutationAuthority";
 
 export function useNetworkFlowImportBinding(options: {
   readonly controller: NetworkFlowImportController;
@@ -30,9 +34,17 @@ export function useNetworkFlowImportBinding(options: {
   readonly availability: ExtensionAvailabilityController;
   readonly role: WorkbookIncidentRole | null;
   readonly closed: boolean;
+  /**
+   * The incident's authorization is uncertain (Core 03 REQ-03-100): the
+   * workflow pauses dispatch and observation and conceals its presentation, as
+   * for unresolved readiness, and returning authority restores review only
+   * (REQ-03-309).
+   */
+  readonly suspended: boolean;
   readonly lifecycleVersion: number | undefined;
   readonly recoverIncident: () => Promise<void>;
-  readonly recoverAccess: () => Promise<void>;
+  /** Receives denials and lost access of the workflow's work (REQ-03-100). */
+  readonly authority: WorkbookAuthorityReporter;
 }) {
   const session = useIncidentCollaborationSession();
   const [closureNotice, setClosureNotice] = useState<{
@@ -61,9 +73,12 @@ export function useNetworkFlowImportBinding(options: {
         return "available";
       })(),
   );
-  const callbacks = useRef(options);
+  // The workflow's dispatch is not visible here, so its denials report under
+  // the revision of the authority attached with its role in this render.
+  const reportDenial = authorityDenialReport(options.authority);
+  const callbacks = useRef({ ...options, reportDenial });
   useLayoutEffect(() => {
-    callbacks.current = options;
+    callbacks.current = { ...options, reportDenial };
   });
   const client = useMemo(
     () =>
@@ -108,14 +123,14 @@ export function useNetworkFlowImportBinding(options: {
         }
         if (event.kind === "authorization_lost") {
           controller.pause();
-          void callbacks.current.recoverAccess();
+          callbacks.current.reportDenial();
         }
       }),
     [controller, session],
   );
   useWorkflowAttachment(options.attach, {
     incidentId,
-    readiness,
+    readiness: options.suspended ? "pending" : readiness,
     role,
     closed:
       closed ||
@@ -130,7 +145,7 @@ export function useNetworkFlowImportBinding(options: {
         });
         void callbacks.current.recoverIncident();
       } else {
-        void callbacks.current.recoverAccess();
+        callbacks.current.reportDenial();
       }
     },
   });

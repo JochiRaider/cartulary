@@ -10,10 +10,10 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
 )
 
-func TestRestoreVerificationArtifactV2BindsWorkbookExecutionAndBasis_Unit(t *testing.T) {
+func TestRestoreVerificationArtifactBindsWorkbookExecutionAndBasis_Unit(t *testing.T) {
 	basis := recovery.RestoreVerificationBasis{
 		ApplicationCryptoFormat:           recovery.ApplicationCryptoFormatID,
-		MechanismID:                       recovery.VNextBackupMechanismID,
+		MechanismID:                       recovery.BackupMechanismID,
 		DatabaseBindingSHA256:             strings.Repeat("1", 64),
 		ObjectStoreBindingSHA256:          strings.Repeat("2", 64),
 		ReferencePackStorageBindingSHA256: strings.Repeat("6", 64),
@@ -106,18 +106,18 @@ func TestRestoreVerificationArtifactV2BindsWorkbookExecutionAndBasis_Unit(t *tes
 	}
 }
 
-func TestRestoreVerificationArtifactV1HistoricalDecoderRemainsStrict_Unit(t *testing.T) {
+func TestRestoreVerificationArtifactRejectsRetiredSchema_Unit(t *testing.T) {
 	const canonical = `{"artifact_sha256":"920cfbff5f18e2d871683b46309835159742e233dfd718bd18d91cddc6fbdfc3","backup_set_id":"00000000-0000-0000-0000-000000000201","blob_check_counts":{"failed":0,"passed":0,"total":0},"failure_reasons":[],"incident_open_check":{"status":"skipped_no_incidents"},"manifest_check_result":"pass","projection_rebuild_result":"pass","query_view_schema_id":"","result":"pass","schema_id":"cartulary.restore_verification.v1","selected_incident_id":null}
 `
-	// Preserve this historical validation identity as a rejection check. There
-	// is no historical decoder in the shipped package.
+	// A retired proof schema is rejected. The shipped package has no decoder
+	// for earlier verification proofs.
 	if _, err := recovery.DecodeRestoreVerificationArtifact([]byte(canonical)); err == nil {
 		t.Fatal("current decoder accepted a historical v1 proof")
 	}
 
 }
 
-func TestRestoreVerificationArtifactV2CanonicalFixture_Unit(t *testing.T) {
+func TestRestoreVerificationArtifactCanonicalFixture_Unit(t *testing.T) {
 	for _, artifact := range contractrecovery.Artifacts {
 		if artifact.Path != "contracts/recovery/fixtures/restore-verification.v5.json" {
 			continue

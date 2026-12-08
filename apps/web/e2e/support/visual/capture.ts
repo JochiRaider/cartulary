@@ -248,7 +248,7 @@ export async function verifyVisualGeometry(page: Page, anchor?: VisualAnchor) {
 }
 
 import { workbookResponsiveBandTestId } from "@cartulary/ui-contracts";
-import { emitVisualCaptureIntent } from "./captureIntent";
+import { emitVisualCaptureIntent, visualCaptureSurface } from "./captureIntent";
 import { attachFontManifestDigest, waitForVendoredFonts } from "./fonts";
 import {
   applyVisualMetadata,
@@ -484,8 +484,10 @@ async function captureVisual(
 }
 
 export async function prepareVisualPresentation(page: Page) {
-  const responsiveBand = page.getByTestId(workbookResponsiveBandTestId());
-  if ((await responsiveBand.count()) > 0) {
+  // The workbook shell always renders its responsive band; application-shell
+  // surfaces have none.
+  if ((await visualCaptureSurface(page)) === "workbook_shell") {
+    const responsiveBand = page.getByTestId(workbookResponsiveBandTestId());
     const viewportWidth = await page.evaluate(() => {
       const viewportWidth = window.visualViewport?.width ?? window.innerWidth;
       const rootWidth = document.documentElement.clientWidth;

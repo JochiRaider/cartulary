@@ -9,14 +9,14 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/sqlshape"
 )
 
-func VNextRecoveryObjectInventory(
-	source recovery.VNextObjectSource,
-) recovery.VNextObjectInventoryProvider {
-	return recovery.NewVNextObjectInventoryProvider(
+func RecoveryObjectInventory(
+	source recovery.ObjectSource,
+) recovery.ObjectInventoryProvider {
+	return recovery.NewObjectInventoryProvider(
 		"module.evidence",
 		"evidence.blobs",
 		"evidence.snapshot_blob_inventory.v2",
-		func(ctx context.Context, snapshot recovery.VNextSnapshot) ([]recovery.VNextObjectMember, error) {
+		func(ctx context.Context, snapshot recovery.Snapshot) ([]recovery.ObjectMember, error) {
 			rows, err := snapshot.QueryRows(ctx, sqlshape.Literal(`
 SELECT object_blob_id::text, storage_key,
        COALESCE(observed_content_type, content_type_hint, 'application/octet-stream'),
@@ -29,7 +29,7 @@ SELECT object_blob_id::text, storage_key,
 				return nil, fmt.Errorf("inventory Evidence recovery objects: %w", err)
 			}
 			defer rows.Close()
-			var members []recovery.VNextObjectMember
+			var members []recovery.ObjectMember
 			for rows.Next() {
 				var logicalID, storageKey, contentType string
 				var digest, expected *string
@@ -41,7 +41,7 @@ SELECT object_blob_id::text, storage_key,
 				if !policy.ValidRecoveryBlobMetadata(size, observed, digest, expected) {
 					return nil, fmt.Errorf("%w: invalid finalized Evidence object metadata", recovery.ErrInvalidBackupArtifact)
 				}
-				members = append(members, recovery.VNextStoredObjectMember(
+				members = append(members, recovery.StoredObjectMember(
 					source, logicalID, storageKey, contentType, size, *digest,
 				))
 			}

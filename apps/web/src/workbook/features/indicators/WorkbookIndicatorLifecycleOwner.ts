@@ -8,6 +8,10 @@ import {
   type WorkbookQueryState,
 } from "../../models/workbookQuery";
 import type { SecureTransactionIdPort } from "../../mutations/secureTransactionId";
+import {
+  authorityDenialReport,
+  type WorkbookAuthorityReporter,
+} from "../../mutations/workbookMutationAuthority";
 import { workbookFailureLifecycle } from "../../ports/WorkbookPortResult";
 import type { WorkbookQueryRow } from "../../query/WorkbookQueryRow";
 import { IndicatorLifecycleDraftStore } from "./IndicatorLifecycleDraftStore";
@@ -56,11 +60,12 @@ export class WorkbookIndicatorLifecycleOwner
   private readonly reviews = new Set<string>();
   private port: IndicatorLifecycleTransportPort | null = null;
   private reconcile: Reconcile | null = null;
-  private authorityUncertain: (() => void) | undefined;
   readonly drafts = new IndicatorLifecycleDraftStore(() => this.publish());
   constructor(
     readonly incidentId: string,
     private readonly ids: SecureTransactionIdPort,
+    /** Reports a denial under the revision its dispatch or read began in. */
+    private readonly authorityReporter: WorkbookAuthorityReporter,
     private readonly coordination: {
       canReserve: (draft: LifecycleDraft) => boolean;
       coordinate: (
@@ -81,12 +86,8 @@ export class WorkbookIndicatorLifecycleOwner
     };
   };
   getSnapshot = () => this.snapshot;
-  configure(
-    port: IndicatorLifecycleTransportPort,
-    authorityUncertain?: () => void,
-  ) {
+  configure(port: IndicatorLifecycleTransportPort) {
     this.port = port;
-    this.authorityUncertain = authorityUncertain;
   }
   registerReconciliation(reconcile: Reconcile) {
     this.reconcile = reconcile;
@@ -128,10 +129,6 @@ export class WorkbookIndicatorLifecycleOwner
   }
   closeIncident() {
     if (this.authority) this.setAuthority({ ...this.authority, closed: true });
-  }
-  suspendForAuthorityRecovery() {
-    this.suspend();
-    this.authorityUncertain?.();
   }
   retire() {
     this.generation++;
@@ -191,6 +188,7 @@ export class WorkbookIndicatorLifecycleOwner
   ) {
     const generation = this.generation;
     if (!this.authority || !this.port) return { kind: "aborted" as const };
+    const denied = authorityDenialReport(this.authorityReporter);
     const result = await this.port.intervals(recordId, cursor, signal);
     if (signal.aborted || generation !== this.generation)
       return { kind: "aborted" as const };
@@ -198,7 +196,7 @@ export class WorkbookIndicatorLifecycleOwner
       result.kind === "rejected" &&
       workbookFailureLifecycle(result.failure).kind === "authority_unavailable"
     )
-      this.suspendForAuthorityRecovery();
+      denied();
     return result;
   }
   async records(
@@ -209,6 +207,7 @@ export class WorkbookIndicatorLifecycleOwner
   ) {
     const generation = this.generation;
     if (!this.authority || !this.port) return { kind: "aborted" as const };
+    const denied = authorityDenialReport(this.authorityReporter);
     const result = await this.port.records(viewId, query, cursor, signal);
     if (signal.aborted || generation !== this.generation)
       return { kind: "aborted" as const };
@@ -216,7 +215,7 @@ export class WorkbookIndicatorLifecycleOwner
       result.kind === "rejected" &&
       workbookFailureLifecycle(result.failure).kind === "authority_unavailable"
     )
-      this.suspendForAuthorityRecovery();
+      denied();
     return result;
   }
   private blocks(entry: LifecycleOperation) {
@@ -350,6 +349,7 @@ export class WorkbookIndicatorLifecycleOwner
       transportPending: true,
       failure: null,
     });
+    const denied = authorityDenialReport(this.authorityReporter);
     const observation = this.observe(async (signal) => {
       const outcome = await port.send(attempt, signal);
       if (!this.owns(attempt)) return;
@@ -381,7 +381,7 @@ export class WorkbookIndicatorLifecycleOwner
           workbookFailureLifecycle(outcome.failure).kind ===
           "authority_unavailable"
         )
-          this.suspendForAuthorityRecovery();
+          denied();
       } else this.update(attempt.id, { phase: "uncertain" });
     });
     this.observations.set(attempt.id, observation);

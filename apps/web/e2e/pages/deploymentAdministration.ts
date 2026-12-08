@@ -1,4 +1,5 @@
 import {
+  appRouteTestId,
   deploymentAdminTestId,
   deploymentUserRowTestId,
   incidentControlsMenuItemTestId,
@@ -12,6 +13,7 @@ import {
 import type { Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { expectApplicationReady } from "../support/runtime/applicationReadiness";
+import { settledAlternative } from "../support/runtime/settledAlternative";
 
 type DeploymentAdministrationPanelSelectorId =
   | "administrative-audit"
@@ -123,22 +125,21 @@ export class DeploymentAdministration {
     const userFilter = this.page.getByTestId(
       deploymentAdminTestId("user-filter"),
     );
-    const previousFilter = await userFilter.inputValue();
-    const listResponsePromise =
-      previousFilter === userId
-        ? null
-        : this.page.waitForResponse((candidate) => {
-            const url = new URL(candidate.url());
-            return (
-              candidate.request().method().toUpperCase() === "GET" &&
-              url.pathname === "/api/v1/users" &&
-              url.searchParams.get("search") === userId
-            );
-          });
+    // A changed filter refreshes the list after a debounce, and the refresh
+    // clears the panel's error, so the step waits for that refresh. Clearing
+    // the filter first makes the search change whatever it held before; the
+    // debounce then sends one search for the user.
+    const listed = this.page.waitForResponse((candidate) => {
+      const url = new URL(candidate.url());
+      return (
+        candidate.request().method().toUpperCase() === "GET" &&
+        url.pathname === "/api/v1/users" &&
+        url.searchParams.get("search") === userId
+      );
+    });
+    await userFilter.fill("");
     await userFilter.fill(userId);
-    if (listResponsePromise !== null) {
-      expect((await listResponsePromise).ok()).toBeTruthy();
-    }
+    expect((await listed).ok()).toBeTruthy();
     const targetRow = this.page.getByTestId(deploymentUserRowTestId(userId));
     await expect(targetRow).toBeVisible();
     const [response] = await Promise.all([
@@ -179,13 +180,31 @@ export class DeploymentAdministration {
     await expect(checkbox).not.toBeChecked();
   }
 
+  /**
+   * Callers reach administration with the Account settings dialog open or
+   * closed; the application shell settles on exactly one of the two.
+   */
   private async closeAccountSettingsIfOpen() {
-    const closeButton = this.page.getByRole("button", {
+    const settings = this.page.getByRole("dialog", {
+      exact: true,
+      name: "Account settings",
+    });
+    const closeButton = settings.getByRole("button", {
       exact: true,
       name: "Close",
     });
-    if ((await closeButton.count()) > 0 && (await closeButton.isVisible())) {
+    const shellWithoutSettings = this.page
+      .getByTestId(appRouteTestId("app-shell"))
+      .filter({ hasNot: settings });
+    if (
+      (await settledAlternative(
+        closeButton,
+        shellWithoutSettings,
+        "shared_step_entry",
+      )) === "primary"
+    ) {
       await closeButton.click();
+      await expect(settings).toHaveCount(0);
     }
   }
 }

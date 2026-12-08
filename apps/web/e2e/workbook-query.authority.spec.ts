@@ -195,10 +195,8 @@ test("Workbook expiry clears continuation and account replacement starts a reada
     status: 401,
   });
   // The local response exercises retirement; actual expiry has its own HTTP case.
-  if (await controls.isVisible())
-    await controls
-      .getByRole("button", { name: "Refresh", exact: true })
-      .click();
+  // Refresh issues the one expired query read counted below.
+  await controls.getByRole("button", { name: "Refresh", exact: true }).click();
   await expect(page.getByTestId(authTestId("shell"))).toBeVisible({
     timeout: 30_000,
   });

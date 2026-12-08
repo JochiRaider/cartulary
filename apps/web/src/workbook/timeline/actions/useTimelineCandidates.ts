@@ -19,10 +19,10 @@ const empty: Page = {
   error: null,
 };
 
+/** The port reports a denial of its read as authorization uncertainty. */
 export function useTimelineCandidates(
   port: TimelineCandidatePort,
   scopeKey: string,
-  onAccessLost: () => void,
 ) {
   const [page, setPage] = useState<Page>(empty);
   const request = useRef<AbortController | null>(null);
@@ -51,7 +51,6 @@ export function useTimelineCandidates(
             "authority_unavailable"
           ) {
             setPage({ ...empty, state: "failed" });
-            onAccessLost();
             return;
           }
           throw new Error("Candidate read failed");
@@ -80,7 +79,7 @@ export function useTimelineCandidates(
         if (request.current === controller) request.current = null;
       }
     },
-    [port, scopeKey, onAccessLost],
+    [port, scopeKey],
   );
   useEffect(() => {
     previous.current = [];

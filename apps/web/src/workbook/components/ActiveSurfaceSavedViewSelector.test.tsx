@@ -76,7 +76,7 @@ function Harness({
       select: onSelect,
       deleted: () => onBase(schema),
       unavailable: () => onBase(schema),
-      authorizationRecovered: vi.fn(),
+      authorizationRecovery: { recover: vi.fn() },
     });
   });
   useLayoutEffect(() => () => controller.setBinding(null), [controller]);

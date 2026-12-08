@@ -34,6 +34,7 @@ import {
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
 import { observePageRequests } from "./support/runtime/observations";
+import { elementText, settledAttribute } from "./support/runtime/settledRead";
 import {
   holdBrowserRequest,
   installOwnedRoute,
@@ -50,6 +51,7 @@ import {
   observeQuery,
   timestampTaskFixture,
 } from "./support/workbook/queryBrowsing";
+import { revealViewBarControl } from "./support/workbook/responsiveControls";
 import {
   openGenericInspectorForRecord,
   openTimelineInspector,
@@ -140,10 +142,9 @@ async function dateFilterCorrection(page: Page, view: string) {
         .check();
     } else await openGenericInspectorForRecord(page, view, first.record_id);
     const anchor = page.getByTestId(workbookFocusAnchorTestId());
-    const previousAnchor = await anchor.textContent();
+    const previousAnchor = await elementText(anchor);
     const trigger = page.getByTestId(workbookFilterPopoverTriggerTestId(view));
-    if (!(await trigger.isVisible()))
-      await page.getByText("Query ▾", { exact: true }).click();
+    await revealViewBarControl(page, trigger, "Query");
     await trigger.click();
     await page.getByTestId(gridFilterFieldTestId(view)).selectOption(dateField);
     const value = page.getByRole("textbox", {
@@ -177,7 +178,7 @@ async function dateFilterCorrection(page: Page, view: string) {
       page.getByRole("dialog", { name: "Add filter" }),
     ).toBeVisible();
     await expect(value).toHaveValue(" 2026-04-31 ");
-    await expect(anchor).toHaveText(previousAnchor ?? "");
+    await expect(anchor).toHaveText(previousAnchor);
     await expect(firstRow).toBeVisible();
     await expect(secondRow).toBeVisible();
     await expect(
@@ -234,7 +235,7 @@ async function dateFilterCorrection(page: Page, view: string) {
     await expect(lower).toHaveAttribute("aria-invalid", "true");
     await expect(upper).toHaveAttribute(
       "aria-describedby",
-      (await lower.getAttribute("aria-describedby")) ?? "",
+      await settledAttribute(lower, "aria-describedby"),
     );
     await lower.press("Enter");
     await expect(chip).toContainText("2026-04-18");
@@ -261,8 +262,7 @@ async function dateFilterCorrection(page: Page, view: string) {
       browsing.getByRole("button", { name: "Retry", exact: true }),
     ).toBeVisible();
     await expect(chip).toContainText("equals 2026-04-18");
-    if (!(await trigger.isVisible()))
-      await page.getByText("Query ▾", { exact: true }).click();
+    await revealViewBarControl(page, trigger, "Query");
     await trigger.click();
     await page
       .getByRole("button", { name: /Edit unapplied.*2026-04-18/ })
@@ -306,16 +306,19 @@ test("Literal set tag filters select distinct exact Timeline and Notes membershi
     const ids = f.rows.map((row) => row.record_id);
     const [a, , c] = ids;
     if (!a || !c) throw new Error("Missing literal fixture identities");
+    const chip = page.getByTestId(
+      workbookQueryEntryTestId(view, "filter", f.tags),
+    );
+    // The fixture opens an unfiltered surface; every later case replaces the
+    // chip the previous case applied.
+    let applied = false;
     for (const op of ["contains_any", "contains_all"] as const) {
       for (const values of [["review,priority"], ["review", "priority"]]) {
-        const chip = page.getByTestId(
-          workbookQueryEntryTestId(view, "filter", f.tags),
-        );
-        if (await chip.count()) {
+        if (applied) {
           await chip.focus();
           await page.keyboard.press("Delete");
-          await expect(chip).toHaveCount(0);
         }
+        await expect(chip).toHaveCount(0);
         await page
           .getByTestId(workbookFilterPopoverTriggerTestId(view))
           .click();
@@ -349,6 +352,7 @@ test("Literal set tag filters select distinct exact Timeline and Notes membershi
               : '\\["priority", "review"\\]',
           ),
         );
+        applied = true;
       }
     }
   }
@@ -501,8 +505,7 @@ test("Timestamp drafts correct locally and fractional ranges select exact popula
   const trigger = page.getByTestId(
     workbookFilterPopoverTriggerTestId(taskRequestsViewSchemaId),
   );
-  if (!(await trigger.isVisible()))
-    await page.getByText("Query ▾", { exact: true }).click();
+  await revealViewBarControl(page, trigger, "Query");
   await trigger.click();
   await page
     .getByTestId(gridFilterFieldTestId(taskRequestsViewSchemaId))
@@ -583,8 +586,7 @@ test("Timestamp drafts correct locally and fractional ranges select exact popula
   await expect(
     page.getByRole("button", { name: "Query controls", exact: true }),
   ).toBeVisible();
-  if (!(await trigger.isVisible()))
-    await page.getByText("Query ▾", { exact: true }).click();
+  await revealViewBarControl(page, trigger, "Query");
   await trigger.click();
   await page.getByRole("button", { name: /^Edit Filter 1, Due/ }).click();
   await lower.fill("tomorrow");
@@ -677,8 +679,7 @@ test("Boolean filters preserve typed saved and accepted operands across matching
       `${count} records loaded; end of current results.`,
     );
   };
-  if (!(await trigger.isVisible()))
-    await page.getByText("Query ▾", { exact: true }).click();
+  await revealViewBarControl(page, trigger, "Query");
   await trigger.click();
   await page
     .getByTestId(gridFilterFieldTestId(timelineViewSchemaId))
@@ -732,8 +733,7 @@ test("Boolean filters preserve typed saved and accepted operands across matching
   await expect(
     page.getByTestId(gridRowTestId(timelineViewSchemaId, row.record_id)),
   ).toBeVisible();
-  if (!(await trigger.isVisible()))
-    await page.getByText("Query ▾", { exact: true }).click();
+  await revealViewBarControl(page, trigger, "Query");
   await trigger.click();
   await page
     .getByRole("button", { name: /Edit unapplied.*Has Evidence/i })
@@ -767,8 +767,7 @@ test("Boolean filters preserve typed saved and accepted operands across matching
   await expect(
     page.getByRole("button", { name: "Query controls", exact: true }),
   ).toBeVisible();
-  if (!(await trigger.isVisible()))
-    await page.getByText("Query ▾", { exact: true }).click();
+  await revealViewBarControl(page, trigger, "Query");
   await trigger.click();
   await page
     .getByRole("button", { name: /^Edit Filter 1, Has Evidence/ })
@@ -874,8 +873,7 @@ test("Enum equality choices remain explicit and preserve custom queries", async 
   const value = page.getByTestId(gridFilterValueTestId(timelineViewSchemaId));
   const field = "timeline.activity_time_pair_state";
   const start = requests.length;
-  if (!(await trigger.isVisible()))
-    await page.getByText("Query ▾", { exact: true }).click();
+  await revealViewBarControl(page, trigger, "Query");
   await trigger.click();
   await page
     .getByTestId(gridFilterFieldTestId(timelineViewSchemaId))
@@ -1009,8 +1007,7 @@ test("Enum equality choices remain explicit and preserve custom queries", async 
   await expect(
     page.getByRole("button", { name: "Query controls", exact: true }),
   ).toBeVisible();
-  if (!(await trigger.isVisible()))
-    await page.getByText("Query ▾", { exact: true }).click();
+  await revealViewBarControl(page, trigger, "Query");
   await trigger.click();
   await page
     .getByRole("button", { name: /^Edit Filter 1, Activity Time Pair State/ })

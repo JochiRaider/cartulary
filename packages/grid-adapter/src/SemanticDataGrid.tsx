@@ -148,6 +148,10 @@ import { useFrozenDataColumns } from "./useFrozenDataColumns";
 import { useGridColumnSizing } from "./useGridColumnSizing";
 import { useGridInteraction } from "./useGridInteraction";
 import { elementCssScale, revealGridCell } from "./viewportGeometry";
+import {
+  captureGridViewportPlace,
+  useConcealedViewportPlace,
+} from "./viewportRetention";
 
 const emptySelectedRecordIds: ReadonlySet<string> = new Set();
 
@@ -921,7 +925,6 @@ function useSemanticDataGrid<Row>(
     dataState = { kind: "ready" },
     density = "default",
     draftRow: ownerDraftRow,
-    fillViewportInline = false,
     getCellState,
     getRowState,
     grouping = null,
@@ -936,6 +939,7 @@ function useSemanticDataGrid<Row>(
     onSortChange,
     dataRows: ownerDataRows,
     rowGutter,
+    rowsConcealed = false,
     sort = [],
     surface,
   } = props;
@@ -1464,9 +1468,33 @@ function useSemanticDataGrid<Row>(
       surface,
     ],
   );
+  // Rows leaving shrink the scrollport and reset its position, so read the
+  // place they leave before this render commits.
+  const scrollElement = vendorHandle.current?.element ?? null;
+  const withdrawnPlace =
+    dataRows.length === 0 &&
+    semanticPresentationRef.current.rowIdentities.length > 0 &&
+    scrollElement !== null
+      ? captureGridViewportPlace(
+          semanticPresentationRef.current,
+          {
+            scrollLeft: scrollElement.scrollLeft,
+            scrollTop: scrollElement.scrollTop,
+          },
+          workbookGridRowHeightPx(density),
+        )
+      : null;
   if (ungroupedPresentation !== null) {
     semanticPresentationRef.current = ungroupedPresentation;
   }
+  useConcealedViewportPlace({
+    concealed: rowsConcealed,
+    getScrollElement: () => vendorHandle.current?.element ?? null,
+    presentationRef: semanticPresentationRef,
+    presentsRows: dataRows.length > 0,
+    rowHeightPx: workbookGridRowHeightPx(density),
+    withdrawnPlace,
+  });
   useLayoutEffect(() => {
     publishPresentation(semanticPresentationRef.current);
   });
@@ -2087,9 +2115,12 @@ function useSemanticDataGrid<Row>(
       "--cartulary-grid-line-height": `var(--ct-density-${density}-lineHeight)`,
       "--cartulary-grid-row-height": `var(--ct-density-${density}-rowHeight)`,
       blockSize: "100%",
-      minWidth: fillViewportInline ? 0 : 1248,
+      // The scrollport fills its viewport and scrolls inside it. A wider
+      // scrollport would be clipped by the viewport, leaving columns that no
+      // scroll reaches.
+      minWidth: 0,
       overflow: "auto",
-      width: fillViewportInline ? "100%" : undefined,
+      width: "100%",
     } as CSSProperties,
     summaryRowHeight: workbookGridRowHeightPx(density),
   };

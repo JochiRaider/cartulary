@@ -29,9 +29,8 @@ import { createViewRow } from "./support/workbook/query";
 
 async function openWorkbookInspectorSlot(page: Page, viewSchemaId: string) {
   const inspectorSlot = activeWorkbookSlot(page, "inspector", viewSchemaId);
-  if ((await inspectorSlot.count()) === 0) {
-    await page.getByTestId(workbookInspectorToggleTestId(viewSchemaId)).click();
-  }
+  // Open inspector only opens, so an already open Inspector stays as it is.
+  await page.getByTestId(workbookInspectorToggleTestId(viewSchemaId)).click();
   await expect(inspectorSlot).toBeVisible();
 }
 

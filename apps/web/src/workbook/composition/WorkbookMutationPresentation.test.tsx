@@ -39,8 +39,6 @@ function presentation(
       assessment: vi.fn(async () => {}),
       generic: vi.fn(async () => {}),
     },
-    authorityUncertain: vi.fn(),
-    authorizationRecovered: vi.fn(),
   };
 }
 afterEach(cleanup);
@@ -112,30 +110,31 @@ describe("Workbook committed presentation", () => {
     second.unmount();
     registry.dispose();
   });
-  it("keeps replacement callbacks when obsolete attachment cleanup runs", () => {
+  it("keeps the replacement lease when obsolete attachment cleanup runs", async () => {
     const runtime = runtimeFor();
     runtime.setAuthority(authority);
+    const registration = vi.spyOn(
+      runtime.history,
+      "registerRelatedProjectionRefresh",
+    );
     const first = presentation(runtime),
       next = presentation(runtime);
     const releaseFirst = attachWorkbookMutationPresentation(first);
     const releaseNext = attachWorkbookMutationPresentation(next);
     releaseFirst();
     releaseFirst();
-    runtime.notifyPresentationAuthorizationRecovered({
-      kind: "authorized",
-      userId: "actor",
-      role: "editor" as const,
-    });
-    expect(first.authorizationRecovered).not.toHaveBeenCalled();
-    expect(next.authorizationRecovered).toHaveBeenCalledOnce();
+    const refreshNext = registration.mock.calls[1]?.[0];
+    if (!refreshNext) throw new Error("Missing refresh registration");
+    const receipt = {} as Parameters<typeof refreshNext>[0];
+    await refreshNext(receipt);
+    expect(first.refresh.entities).not.toHaveBeenCalled();
+    expect(next.refresh.entities).toHaveBeenCalledOnce();
     releaseNext();
+    await expect(refreshNext(receipt)).rejects.toThrow(
+      "Workbook presentation detached",
+    );
+    // Accepted authority is retained without a presentation.
     expect(runtime.recordReadScope?.actorId).toBe("actor");
-    runtime.notifyPresentationAuthorizationRecovered({
-      kind: "authorized",
-      userId: "actor",
-      role: "editor" as const,
-    });
-    expect(next.authorizationRecovered).toHaveBeenCalledOnce();
     runtime.invalidate({ kind: "runtime_disposed" });
   });
   it("rejects a mounted reconciliation result after its attachment is replaced", async () => {

@@ -515,8 +515,15 @@ test("Capture Lifecycle review pending exact recovery confirmation responsive an
   const panel = await openLifecycle(page);
   await inspectionReady();
   await page.setViewportSize({ width: 1280, height: 720 });
-  const capture = async (name: string, anchor = panel) => {
-    const focus = anchor !== panel && (await anchor.isEnabled());
+  // A control anchor is focused for capture unless the step holds it
+  // disabled; the expected state is asserted rather than sampled.
+  const capture = async (
+    name: string,
+    anchor = panel,
+    focus = anchor !== panel,
+  ) => {
+    if (focus) await expect(anchor).toBeEnabled();
+    else if (anchor !== panel) await expect(anchor).toBeDisabled();
     await assertViewportVisualRegression(page, name, {
       anchor: {
         locator: anchor,
@@ -605,7 +612,8 @@ test("Capture Lifecycle review pending exact recovery confirmation responsive an
   await confirm.click();
   await expect.poll(() => writes).toBe(1);
   await expect(panel.getByText(/Close request sent/u)).toBeVisible();
-  await capture("lifecycle-pending", confirm);
+  // The confirmation stays disabled while the close request is in flight.
+  await capture("lifecycle-pending", confirm, false);
   pending.release();
   await expect(panel.getByText(/Close result is uncertain/u)).toBeVisible();
   const replay = panel.getByRole("button", {

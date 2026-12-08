@@ -45,6 +45,9 @@ func (service Service) RestoreBundle(ctx context.Context, request RestoreBundleR
 	if err != nil {
 		return Result{}, NewFailure(FailureLocalConfigInvalid, err)
 	}
+	if err := deployment.requireRestoreTargetOpeners(); err != nil {
+		return Result{}, NewFailure(FailureLocalConfigInvalid, err)
+	}
 	if deployment.BackupStorage.BindingKind != "filesystem_root" {
 		return Result{}, NewFailure(FailureLocalConfigInvalid, ErrTargetMarkerRequiresFilesystemStorage)
 	}
@@ -107,7 +110,7 @@ func (service Service) RestoreBundle(ctx context.Context, request RestoreBundleR
 	// Only target services are opened, after the immutable encrypted input passes.
 	pool, err := service.setupPostgres(ctx, deployment)
 	if err != nil {
-		return outcome, NewFailure(FailureLocalConfigInvalid, err)
+		return outcome, acquisitionFailure("target postgres", err)
 	}
 	defer pool.Close()
 	if err := service.requireStoppedTarget(ctx, pool); err != nil {
@@ -125,7 +128,7 @@ func (service Service) RestoreBundle(ctx context.Context, request RestoreBundleR
 	}
 	objects, err := service.setupObjectStore(ctx, deployment)
 	if err != nil {
-		return outcome, NewFailure(FailureLocalConfigInvalid, err)
+		return outcome, acquisitionFailure("target object store", err)
 	}
 	defer objects.Close()
 	// A completed exact retry has its own authenticated completion proof. A

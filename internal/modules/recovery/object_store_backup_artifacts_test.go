@@ -18,7 +18,7 @@ import (
 )
 
 func TestSupportObjectStoreBackup_ObjectStoreBackupManifestCanonicalAndSummaryRedacted(t *testing.T) {
-	members := []recovery.VNextObjectMember{
+	members := []recovery.ObjectMember{
 		currentObjectMember("b", "private/objects/b.txt", []byte("second")),
 		currentObjectMember("a", "private/objects/a.txt", []byte("first")),
 	}
@@ -28,7 +28,7 @@ func TestSupportObjectStoreBackup_ObjectStoreBackupManifestCanonicalAndSummaryRe
 	if err := json.Compact(&compact, body); err != nil || !bytes.Equal(body, compact.Bytes()) {
 		t.Fatal("current object manifest is not compact JSON")
 	}
-	var manifest recovery.VNextObjectStoreBackupManifest
+	var manifest recovery.ObjectStoreBackupManifest
 	if err := json.Unmarshal(body, &manifest); err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +49,7 @@ func TestSupportObjectStoreBackup_ObjectStoreBackupManifestCanonicalAndSummaryRe
 		}
 		found = true
 		summaryBody := readCurrentArtifact(t, fixture.storage, currentStreamProof(proof))
-		var summary recovery.VNextObjectStoreBackupSummary
+		var summary recovery.ObjectStoreBackupSummary
 		if err := json.Unmarshal(summaryBody, &summary); err != nil {
 			t.Fatal(err)
 		}
@@ -78,8 +78,8 @@ func TestSupportObjectStoreBackup_DuplicateArtifactKeysRejected(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	target := &vNextRestoreTargetFake{}
-	if err := fixture.restore.Restore(t.Context(), target, proof); !errors.Is(err, recovery.ErrVNextBackup) || !strings.Contains(err.Error(), "duplicate object member") {
+	target := &atomicRestoreTargetFake{}
+	if err := fixture.restore.Restore(t.Context(), target, proof); !errors.Is(err, recovery.ErrInvalidBackup) || !strings.Contains(err.Error(), "duplicate object member") {
 		t.Fatalf("duplicate current artifact key error = %v", err)
 	}
 	if target.commits != 0 || target.rollbacks != 0 {
@@ -103,10 +103,10 @@ func assertCurrentObjectRoundTrip(t *testing.T, payload []byte) {
 		t.Fatal(err)
 	}
 	member.Open = func(ctx context.Context) (io.ReadCloser, error) {
-		return recoveryassembly.NewVNextObjectSource(source).OpenRecoveryObject(ctx, member.StorageKey)
+		return recoveryassembly.NewObjectSource(source).OpenRecoveryObject(ctx, member.StorageKey)
 	}
-	fixture, captured := captureCurrentObjects(t, []recovery.VNextObjectMember{member})
-	target := &vNextRestoreTargetFake{}
+	fixture, captured := captureCurrentObjects(t, []recovery.ObjectMember{member})
+	target := &atomicRestoreTargetFake{}
 	if err := fixture.restore.Restore(t.Context(), target, captured.IntegrityProof); err != nil {
 		t.Fatal(err)
 	}
@@ -115,8 +115,8 @@ func assertCurrentObjectRoundTrip(t *testing.T, payload []byte) {
 	}
 }
 
-func currentObjectMember(id, key string, body []byte) recovery.VNextObjectMember {
-	return recovery.VNextObjectMember{LogicalObjectID: id, StorageKey: key, ContentType: "text/plain",
+func currentObjectMember(id, key string, body []byte) recovery.ObjectMember {
+	return recovery.ObjectMember{LogicalObjectID: id, StorageKey: key, ContentType: "text/plain",
 		PlaintextBytes: int64(len(body)), PlaintextSHA256: recovery.SHA256String(string(body)),
 		Open: func(context.Context) (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(body)), nil },
 	}
@@ -124,46 +124,46 @@ func currentObjectMember(id, key string, body []byte) recovery.VNextObjectMember
 
 type currentObjectCodecFixture struct {
 	storage recovery.StreamingBackupStorage
-	restore *recovery.VNextRestoreService
+	restore *recovery.RestoreService
 }
 
-func captureCurrentObjects(t *testing.T, members []recovery.VNextObjectMember) (currentObjectCodecFixture, recovery.VNextCapturedBackup) {
+func captureCurrentObjects(t *testing.T, members []recovery.ObjectMember) (currentObjectCodecFixture, recovery.CapturedBackup) {
 	t.Helper()
 	state := currentStateCatalog(t)
 	storage, err := recovery.RequireStreamingBackupStorage(newEncryptedBackupStorage(t, t.TempDir()))
 	if err != nil {
 		t.Fatal(err)
 	}
-	var providers []recovery.VNextObjectInventoryProvider
+	var providers []recovery.ObjectInventoryProvider
 	for i, family := range state.Document().ObjectFamilies {
-		var selected []recovery.VNextObjectMember
+		var selected []recovery.ObjectMember
 		if i == 0 {
 			selected = members
 		}
-		providers = append(providers, recovery.NewVNextObjectInventoryProvider(family.OwnerID, family.ObjectFamilyID, *family.InventoryAlgorithmID,
-			func(context.Context, recovery.VNextSnapshot) ([]recovery.VNextObjectMember, error) {
-				return append([]recovery.VNextObjectMember(nil), selected...), nil
+		providers = append(providers, recovery.NewObjectInventoryProvider(family.OwnerID, family.ObjectFamilyID, *family.InventoryAlgorithmID,
+			func(context.Context, recovery.Snapshot) ([]recovery.ObjectMember, error) {
+				return append([]recovery.ObjectMember(nil), selected...), nil
 			}))
 	}
-	inventories, err := recovery.NewVNextObjectInventoryCatalog(state, providers...)
+	inventories, err := recovery.NewObjectInventoryCatalog(state, providers...)
 	if err != nil {
 		t.Fatal(err)
 	}
 	extensions := emptyExtensionBackupCatalog(t)
-	capture, err := recovery.NewVNextCaptureService(&vNextSnapshotRepositoryFake{}, storage, state, inventories, extensions, recoverytest.ProofScratch(t))
+	capture, err := recovery.NewCaptureService(&snapshotRepositoryFake{}, storage, state, inventories, extensions, recoverytest.ProofScratch(t))
 	if err != nil {
 		t.Fatal(err)
 	}
 	at := time.Date(2026, 7, 24, 15, 0, 0, 0, time.UTC)
-	captured, err := capture.Capture(t.Context(), recovery.VNextCaptureParams{BackupSetID: uuid.New(), ConsistencyPointAt: at, CreatedAt: at, RetainedUntil: at.Add(31 * 24 * time.Hour)})
+	captured, err := capture.Capture(t.Context(), recovery.CaptureParams{BackupSetID: uuid.New(), ConsistencyPointAt: at, CreatedAt: at, RetainedUntil: at.Add(31 * 24 * time.Hour)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	algorithms, err := recovery.NewVNextRestoreAlgorithmCatalog(state, recovery.RequiredVNextRestoreAlgorithmIDs(state)...)
+	algorithms, err := recovery.NewRestoreAlgorithmCatalog(state, recovery.RequiredRestoreAlgorithmIDs(state)...)
 	if err != nil {
 		t.Fatal(err)
 	}
-	restore, err := recovery.NewVNextRestoreService(storage, state, algorithms, extensions)
+	restore, err := recovery.NewRestoreService(storage, state, algorithms, extensions)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,7 +179,7 @@ func readCurrentArtifact(t testing.TB, storage recovery.StreamingBackupStorage, 
 	return body.Bytes()
 }
 
-func currentStreamProof(proof recovery.VNextArtifactProof) recovery.BackupArtifactStreamProof {
+func currentStreamProof(proof recovery.ArtifactProof) recovery.BackupArtifactStreamProof {
 	return recovery.BackupArtifactStreamProof{LogicalRef: proof.LogicalRef, EnvelopeRef: proof.EnvelopeRef, ContentType: proof.ContentType,
 		PlaintextSHA256: proof.PlaintextSHA256, PlaintextBytes: proof.PlaintextBytes,
 		EnvelopeSHA256: proof.EnvelopeSHA256}

@@ -105,7 +105,6 @@ function fixture() {
     postMutationQueryRefreshRequired: false,
     publishPendingQueueState: vi.fn(),
     recordWorkbookTiming: vi.fn(),
-    requestAuthorizationRecovery: vi.fn(),
     setRefreshError: vi.fn(),
     setMutationError: vi.fn(),
     rowStoreCommands: {

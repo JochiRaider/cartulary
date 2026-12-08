@@ -40,6 +40,7 @@ import {
 } from "./support/runtime/observations";
 import { readHttpOperationResponse } from "./support/transport/publicHttpOperationClient";
 import { createViewRow } from "./support/workbook/query";
+import { showInspectorSection } from "./support/workbook/responsiveControls";
 import { openTimelineInspector } from "./support/workbook/rowMutations";
 
 test.beforeEach(({ page }) => {
@@ -257,9 +258,10 @@ test("reopens fresh bounded metadata for a filtered Timeline row with 100 availa
       .selectOption("eq");
     await page.getByTestId(gridFilterValueTestId(view)).selectOption("true");
     await page.getByTestId(gridFilterApplyTestId(view)).click();
-    const filter = page.getByTestId(workbookFilterPopoverTriggerTestId(view));
-    if ((await filter.getAttribute("aria-expanded")) === "true")
-      await filter.click();
+    // A valid Apply closes the filter popover.
+    await expect(
+      page.getByTestId(workbookFilterPopoverTriggerTestId(view)),
+    ).toHaveAttribute("aria-expanded", "false");
     const frame = page.locator(`[data-workbook-view-schema-id="${view}"]`);
     await expect(frame).toHaveAttribute("data-workbook-query-pending", "false");
     await expect(
@@ -294,17 +296,7 @@ test("reopens fresh bounded metadata for a filtered Timeline row with 100 availa
       await expect(
         panel.getByText("Attached evidence count: 100", { exact: true }),
       ).toBeVisible();
-      const evidenceSection = page.locator(
-        '[data-inspector-navigation-panel="evidence"]',
-      );
-      if (await evidenceSection.isVisible()) await evidenceSection.click();
-      else {
-        await page.getByRole("button", { name: /^Sections:/u }).click();
-        await page
-          .getByRole("navigation", { name: "Inspector sections", exact: true })
-          .getByRole("button", { name: "Evidence", exact: true })
-          .click();
-      }
+      await showInspectorSection(page, "Evidence");
       const selectedEvidence = page
         .getByRole("button", { name: "Sections: Evidence", exact: true })
         .or(

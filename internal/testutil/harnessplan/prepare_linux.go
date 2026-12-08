@@ -169,6 +169,9 @@ func Prepare(root string, request Request, now time.Time, pid int) (*Plan, error
 	if err != nil {
 		return nil, err
 	}
+	if err := waitForGenerated(in, graph, cache, found); err != nil {
+		return nil, err
+	}
 	roots, err := outputRoots(root)
 	if err != nil {
 		return nil, err

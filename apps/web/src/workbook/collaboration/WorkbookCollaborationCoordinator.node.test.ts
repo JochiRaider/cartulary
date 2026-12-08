@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { IncidentCollaborationEvent } from "../../collaboration/IncidentCollaborationSession";
-import type { AuthorizationRecoveryPort } from "../../shared/authorizationRecovery";
+import type { AuthorizationRecoveryPort } from "../../shared/workbookShellContracts";
 import { deferred } from "../../testing/fetchMockTestSupport";
 import {
   successEnvelope,
@@ -8,6 +8,7 @@ import {
 } from "../../testing/workbookFixtureData";
 import { createWorkbookPendingMutationAdapter } from "../adapters/createWorkbookPendingMutationAdapter";
 import { createWorkbookMutationRuntime } from "../runtime/createWorkbookMutationRuntime";
+import { browserWorkbookRuntimeDependencies } from "../runtime/workbookRuntimePorts";
 import {
   normalizeTimelineFullRow,
   rowFromApi,
@@ -92,6 +93,13 @@ function projectionFixture(
   let listener: ((event: IncidentCollaborationEvent) => void) | null = null;
   const cleanupOrder: string[] = [];
   const published: unknown[] = [];
+  const recover =
+    options.recover ??
+    vi.fn<AuthorizationRecoveryPort["recover"]>(async () => ({
+      kind: "authorized",
+      role: "admin",
+      userId: "user-1",
+    }));
   const mutationRuntime = createWorkbookMutationRuntime(
     {
       clientInstanceId: "client-1",
@@ -102,6 +110,20 @@ function projectionFixture(
       apiBase: undefined,
       incidentId: "incident-1",
     }),
+    {
+      ...browserWorkbookRuntimeDependencies,
+      authorization: { recover },
+      clock: { now: timing.clock.nowMs },
+      scheduler: {
+        enqueueMicrotask: (task) => queueMicrotask(task),
+        scheduleDelay: (delayMs, task) => {
+          const scheduled = timing.scheduler.schedule(delayMs, task);
+          return () => {
+            scheduled.cancel();
+          };
+        },
+      },
+    },
   );
   const invalidateMutation = mutationRuntime.invalidate.bind(mutationRuntime);
   const mutationInvalidation = vi.spyOn(mutationRuntime, "invalidate");
@@ -121,22 +143,17 @@ function projectionFixture(
   const inspectorInvalidation = vi.fn(() => {
     cleanupOrder.push("inspector");
   });
-  const onAuthorizationRecovered = vi.fn();
+  // The shell forwards the incident authority's loss events to the application.
   const onIncidentAccessLost = vi.fn();
   const onSessionLost = vi.fn();
+  mutationRuntime.incidentAuthority.subscribeLoss((loss) => {
+    if (loss === "incident_access") onIncidentAccessLost();
+    else onSessionLost();
+  });
   const queryInvalidation = vi.fn(() => {
     cleanupOrder.push("query");
   });
   const projection = createWorkbookCollaborationCoordinator({
-    authorizationRecovery: {
-      recover:
-        options.recover ??
-        (async () => ({
-          kind: "authorized",
-          role: "admin",
-          userId: "user-1",
-        })),
-    },
     clock: timing.clock,
     continuityInvalidation,
     evidenceInvalidation,
@@ -145,9 +162,6 @@ function projectionFixture(
     initialSheetRef,
     inspectorInvalidation,
     mutationRuntime,
-    onAuthorizationRecovered,
-    onIncidentAccessLost,
-    onSessionLost,
     queryInvalidation,
     scheduler: timing.scheduler,
   });
@@ -176,12 +190,12 @@ function projectionFixture(
     inspectorInvalidation,
     mutationRuntime,
     mutationInvalidation,
-    onAuthorizationRecovered,
     onIncidentAccessLost,
     onSessionLost,
     projection,
     published,
     queryInvalidation,
+    recover,
     session,
     timing,
   };
@@ -218,9 +232,6 @@ describe("WorkbookCollaborationCoordinator", () => {
       id: "cartulary.view.hosts.v1",
     });
     const owner = timelineMutationOwnerFor(fixture.mutationRuntime);
-    owner.bindAuthorizationRecovery(() =>
-      fixture.projection.requestAuthorizationRecovery(),
-    );
     const versions = new Map<string, number>();
     const source = (id: string) =>
       timelineRow({
@@ -293,7 +304,6 @@ describe("WorkbookCollaborationCoordinator", () => {
       invalidate: () => {},
       refresh,
     });
-    await fixture.timing.advanceBy(1000);
     await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce());
     expect(fetch).not.toHaveBeenCalled();
     expect(
@@ -301,6 +311,11 @@ describe("WorkbookCollaborationCoordinator", () => {
     ).toHaveLength(2);
     query.resolve();
     await vi.waitFor(() => expect(reader).toHaveBeenCalledOnce());
+    // A failed source read is not an authorization denial: replay retries it on
+    // its own schedule and observes nothing.
+    await settle();
+    expect(fixture.recover).toHaveBeenCalledOnce();
+    expect(reader).toHaveBeenCalledOnce();
     expect(fetch).not.toHaveBeenCalled();
     expect(
       fixture.mutationRuntime.pendingQueue().model.snapshot().halted,
@@ -330,6 +345,7 @@ describe("WorkbookCollaborationCoordinator", () => {
       { base_row_version: 4, client_txn_id: "stable-txn-1" },
     ]);
     expect(reader).toHaveBeenCalledTimes(3);
+    expect(fixture.recover).toHaveBeenCalledOnce();
     expect(fixture.onIncidentAccessLost).not.toHaveBeenCalled();
     fixture.projection.dispose();
     fixture.mutationRuntime.invalidate({ kind: "runtime_disposed" });
@@ -549,8 +565,7 @@ describe("WorkbookCollaborationCoordinator", () => {
   it("waits for an active accepted surface before resuming retained edits", async () => {
     const fixture = projectionFixture();
     fixture.emit({ kind: "authorization_lost" });
-    await fixture.timing.advanceBy(1000);
-    await Promise.resolve();
+    await settle();
     expect(fixture.mutationRuntime.getSnapshot().authPaused).toBe(true);
     expect(fixture.session.reconnect).not.toHaveBeenCalled();
     let accept: (() => void) | undefined;
@@ -576,6 +591,32 @@ describe("WorkbookCollaborationCoordinator", () => {
     expect(fixture.mutationRuntime.getSnapshot().authPaused).toBe(false);
     expect(fixture.session.reconnect).toHaveBeenCalledOnce();
     fixture.projection.dispose();
+
+    // An extension workspace mounts no workbook surface. Moving there while
+    // recovery waits for a Base read lets the authorized observation settle
+    // it, and recovery found on that sheet settles at once.
+    const extensionSheet = {
+      kind: "extension_workspace",
+      extension_profile_id: "network-flow",
+      workspace_key: "network_analysis",
+    } as const;
+    const moved = projectionFixture();
+    moved.emit({ kind: "authorization_lost" });
+    await settle();
+    expect(moved.mutationRuntime.getSnapshot().authPaused).toBe(true);
+    moved.projection.setActiveSheet(extensionSheet);
+    await settle();
+    expect(moved.mutationRuntime.getSnapshot().authPaused).toBe(false);
+    expect(moved.session.reconnect).toHaveBeenCalledOnce();
+    expect(moved.projection.getReadAuthorization()).toBe(true);
+    moved.projection.dispose();
+    const extension = projectionFixture();
+    extension.projection.setActiveSheet(extensionSheet);
+    extension.emit({ kind: "authorization_lost" });
+    await settle();
+    expect(extension.mutationRuntime.getSnapshot().authPaused).toBe(false);
+    expect(extension.session.reconnect).toHaveBeenCalledOnce();
+    extension.projection.dispose();
   });
   it("classifies failed surface confirmation without replaying or retrying contract defects", async () => {
     for (const recovery of [
@@ -599,12 +640,21 @@ describe("WorkbookCollaborationCoordinator", () => {
         refresh,
       });
       fixture.emit({ kind: "authorization_lost" });
+      await settle();
+      expect(refresh).toHaveBeenCalledOnce();
       await fixture.timing.advanceBy(1000);
       await settle();
-      await fixture.timing.advanceBy(1000);
-      await settle();
+      // A refusal or transient failure observes authorization again after the
+      // bounded delay; only an authoritative observation establishes loss.
       expect(refresh).toHaveBeenCalledTimes(
         recovery.kind === "cancelled" ||
+          recovery.kind === "access_lost" ||
+          (recovery.kind === "unavailable" && recovery.failure === "transient")
+          ? 2
+          : 1,
+      );
+      expect(fixture.recover).toHaveBeenCalledTimes(
+        recovery.kind === "access_lost" ||
           (recovery.kind === "unavailable" && recovery.failure === "transient")
           ? 2
           : 1,
@@ -614,9 +664,7 @@ describe("WorkbookCollaborationCoordinator", () => {
       expect(fixture.onSessionLost).toHaveBeenCalledTimes(
         recovery.kind === "session_lost" ? 1 : 0,
       );
-      expect(fixture.onIncidentAccessLost).toHaveBeenCalledTimes(
-        recovery.kind === "access_lost" ? 1 : 0,
-      );
+      expect(fixture.onIncidentAccessLost).not.toHaveBeenCalled();
       fixture.projection.dispose();
     }
   });
@@ -742,7 +790,10 @@ describe("WorkbookCollaborationCoordinator", () => {
     await fixture.timing.advanceBy(30000);
     expect(fixture.onIncidentAccessLost).toHaveBeenCalledOnce();
     expect(fixture.onSessionLost).not.toHaveBeenCalled();
-    expect(fixture.onAuthorizationRecovered).not.toHaveBeenCalled();
+    // The revocation made the read in flight obsolete.
+    expect(
+      fixture.mutationRuntime.incidentAuthority.getSnapshot(),
+    ).toMatchObject({ phase: "lost", loss: "incident_access" });
     expect(fixture.mutationInvalidation).toHaveBeenCalledTimes(invalidations);
     expect(fixture.mutationRuntime.getSnapshot().authPaused).toBe(true);
     expect(
@@ -756,7 +807,7 @@ describe("WorkbookCollaborationCoordinator", () => {
     });
   });
 
-  it("retries transient recovery but pauses cancellation and contract defects without access-loss navigation", async () => {
+  it("retries every failed authorization observation on a bounded schedule without assuming loss", async () => {
     for (const outcome of [
       { kind: "cancelled" },
       { kind: "unavailable", failure: "contract" },
@@ -772,17 +823,109 @@ describe("WorkbookCollaborationCoordinator", () => {
       await settle();
       await fixture.timing.advanceBy(1_000);
       await settle();
-      expect(recover).toHaveBeenCalledTimes(
-        outcome.kind === "unavailable" && outcome.failure === "transient"
-          ? 2
-          : 1,
-      );
+      expect(recover).toHaveBeenCalledTimes(2);
+      expect(
+        fixture.mutationRuntime.incidentAuthority.getSnapshot().phase,
+      ).toBe("retrying");
       expect(fixture.mutationRuntime.getSnapshot().authPaused).toBe(true);
       expect(fixture.session.reconnect).not.toHaveBeenCalled();
       expect(fixture.onIncidentAccessLost).not.toHaveBeenCalled();
       expect(fixture.onSessionLost).not.toHaveBeenCalled();
       fixture.projection.dispose();
     }
+  });
+
+  it("observes authorization after a connection attempt that never opened without suspending work", async () => {
+    type Recovered = Awaited<ReturnType<AuthorizationRecoveryPort["recover"]>>;
+    const unopened = { kind: "closed_before_open" } as const;
+
+    // One read per attempt, joined by attempts while it is in flight; nothing
+    // is suspended while it runs, and an authorized result changes nothing.
+    const read = deferred<Recovered>();
+    const authorizedRecover = vi.fn(() => read.promise);
+    const authorized = projectionFixture(undefined, {
+      recover: authorizedRecover,
+    });
+    authorized.emit(unopened);
+    authorized.emit(unopened);
+    expect(authorizedRecover).toHaveBeenCalledOnce();
+    expect(
+      authorized.mutationRuntime.incidentAuthority.getSnapshot().phase,
+    ).not.toBe("checking");
+    expect(authorized.mutationRuntime.getSnapshot().authPaused).toBe(false);
+    expect(authorized.projection.getReadAuthorization()).toBe(true);
+    read.resolve({ kind: "authorized", role: "admin", userId: "user-1" });
+    await settle();
+    expect(authorized.queryInvalidation).not.toHaveBeenCalled();
+    expect(authorized.mutationRuntime.getSnapshot().authPaused).toBe(false);
+    authorized.emit(unopened);
+    await settle();
+    expect(authorizedRecover).toHaveBeenCalledTimes(2);
+    authorized.projection.dispose();
+
+    // A failed read keeps the observation and schedules no retry of its own.
+    const failedRecover = vi.fn(
+      async (): Promise<Recovered> => ({
+        kind: "unavailable",
+        failure: "transient",
+      }),
+    );
+    const failed = projectionFixture(undefined, { recover: failedRecover });
+    failed.emit(unopened);
+    await settle();
+    expect(failedRecover).toHaveBeenCalledOnce();
+    expect(failed.timing.pendingTaskCount()).toBe(0);
+    expect(failed.mutationRuntime.getSnapshot().authPaused).toBe(false);
+    expect(failed.queryInvalidation).not.toHaveBeenCalled();
+    expect(failed.onIncidentAccessLost).not.toHaveBeenCalled();
+    expect(failed.onSessionLost).not.toHaveBeenCalled();
+    failed.projection.dispose();
+
+    // Lost access exits the incident, and a lost session recovers the account
+    // session, each once.
+    for (const [loss, expected] of [
+      ["access_lost", "incident_access_lost"],
+      ["session_lost", "session_unavailable"],
+    ] as const) {
+      const fixture = projectionFixture(undefined, {
+        recover: async () => ({ kind: loss }),
+      });
+      fixture.emit(unopened);
+      await settle();
+      expect(fixture.queryInvalidation).toHaveBeenLastCalledWith({
+        kind: expected,
+      });
+      expect(fixture.onIncidentAccessLost).toHaveBeenCalledTimes(
+        loss === "access_lost" ? 1 : 0,
+      );
+      expect(fixture.onSessionLost).toHaveBeenCalledTimes(
+        loss === "session_lost" ? 1 : 0,
+      );
+      fixture.emit(unopened);
+      await settle();
+      expect(fixture.onIncidentAccessLost).toHaveBeenCalledTimes(
+        loss === "access_lost" ? 1 : 0,
+      );
+      expect(fixture.onSessionLost).toHaveBeenCalledTimes(
+        loss === "session_lost" ? 1 : 0,
+      );
+      fixture.projection.dispose();
+    }
+
+    // While authorization is uncertain the bounded schedule's read serves.
+    const uncertainRecover = vi.fn(
+      async (): Promise<Recovered> => ({ kind: "cancelled" }),
+    );
+    const uncertain = projectionFixture(undefined, {
+      recover: uncertainRecover,
+    });
+    uncertain.emit({ kind: "authorization_lost" });
+    await settle();
+    const reads = uncertainRecover.mock.calls.length;
+    uncertain.emit(unopened);
+    await settle();
+    expect(uncertainRecover).toHaveBeenCalledTimes(reads);
+    uncertain.projection.dispose();
   });
 
   it("replaces removes and invalidates presence without stale callbacks restoring it", () => {
@@ -821,7 +964,10 @@ describe("WorkbookCollaborationCoordinator", () => {
     send("presence_snapshot", {
       presences: [{ ...p, sheet_ref: { kind: "saved_view", id: "saved" } }],
     });
-    fixture.projection.requestAuthorizationRecovery();
+    // Any owner's report conceals collaboration state.
+    fixture.mutationRuntime.ownerAuthority.reportUncertain(
+      fixture.mutationRuntime.ownerAuthority.revision(),
+    );
     send("presence_snapshot", { presences: [p] });
     oldExpiry?.();
     expect(fixture.projection.getSnapshot().presence.header.users).toEqual([]);
@@ -940,6 +1086,22 @@ describe("WorkbookCollaborationCoordinator", () => {
     oldListener?.(event);
     expect(fixture.projection.getSnapshot().presence.header.users).toEqual([]);
     expect(fixture.timing.pendingTaskCount()).toBe(0);
+  });
+
+  it("ends repeated access checks when the analyst moves to another view", () => {
+    const fixture = projectionFixture();
+    const viewChanged = vi.spyOn(
+      fixture.mutationRuntime.incidentAuthority,
+      "activeViewChanged",
+    );
+    fixture.projection.setActiveSheet({
+      kind: "view_schema",
+      id: "cartulary.view.timeline.v2",
+    });
+    expect(viewChanged).not.toHaveBeenCalled();
+    fixture.projection.setActiveSheet({ kind: "saved_view", id: "saved" });
+    expect(viewChanged).toHaveBeenCalledOnce();
+    fixture.projection.dispose();
   });
 
   it("invalidates editing cleanup across cell and sheet changes", async () => {
@@ -1165,15 +1327,10 @@ describe("WorkbookCollaborationCoordinator", () => {
     expect(invalidate).toHaveBeenNthCalledWith(1, {
       kind: "session_unavailable",
     });
-    expect(fixture.cleanupOrder).toEqual([
-      "mutation",
-      "query",
-      "active-query",
-      "extension",
-      "inspector",
-      "continuity",
-      "evidence",
-    ]);
+    // Suspension resets nothing that holds attachment (D-2); the runtime's
+    // suspension conceals the inspector, continuity, Evidence and extension
+    // workspaces, whose availability stays (D-12).
+    expect(fixture.cleanupOrder).toEqual(["mutation", "query", "active-query"]);
     expect(fixture.mutationRuntime.getSnapshot().authPaused).toBe(true);
     fixture.emit({
       kind: "message",
@@ -1200,30 +1357,51 @@ describe("WorkbookCollaborationCoordinator", () => {
     expect(applyRecordChanged).not.toHaveBeenCalled();
     fixture.cleanupOrder.length = 0;
     fixture.emit({ kind: "incident_closed" });
-    expect(invalidate).toHaveBeenNthCalledWith(2, {
+    // Closure withdraws write admission only (REQ-03-100): reads stay
+    // authorized and readable authoring stays in place.
+    expect(invalidate).toHaveBeenCalledOnce();
+    expect(fixture.cleanupOrder).toEqual(["mutation"]);
+    fixture.projection.dispose();
+    fixture.projection.dispose();
+
+    const confirmed = projectionFixture();
+    const surfaceInvalidation = vi.fn();
+    confirmed.projection.registerActiveSurface({
+      identity: {
+        sheetRef: { kind: "view_schema", id: "cartulary.view.timeline.v2" },
+        viewSchemaId: "cartulary.view.timeline.v2",
+      },
+      applyRecordChanged: vi.fn(() => ({ kind: "applied" as const })),
+      invalidate: surfaceInvalidation,
+      refresh: vi.fn(async () => undefined),
+    });
+    confirmed.emit({ kind: "incident_closed" });
+    expect(confirmed.mutationInvalidation).toHaveBeenCalledExactlyOnceWith({
       kind: "incident_closed",
     });
-    expect(fixture.cleanupOrder).toEqual([
-      "mutation",
-      "query",
-      "active-query",
-      "inspector",
-      "continuity",
-      "evidence",
-    ]);
-    fixture.projection.dispose();
-    fixture.projection.dispose();
+    for (const owner of [
+      surfaceInvalidation,
+      confirmed.queryInvalidation,
+      confirmed.extensionInvalidation,
+      confirmed.inspectorInvalidation,
+      confirmed.continuityInvalidation,
+      confirmed.evidenceInvalidation,
+    ])
+      expect(owner).not.toHaveBeenCalled();
+    expect(confirmed.projection.getReadAuthorization()).toBe(true);
+    expect(confirmed.mutationRuntime.getSnapshot().authPaused).toBe(false);
+    confirmed.projection.dispose();
   });
 
   it("recovers authorization through the injected port and keeps role downgrades read-only", async () => {
     const fixture = projectionFixture(
       { kind: "view_schema", id: "cartulary.view.timeline.v2" },
       {
-        recover: async () => ({
+        recover: vi.fn<AuthorizationRecoveryPort["recover"]>(async () => ({
           kind: "authorized",
           role: "viewer",
           userId: "user-viewer",
-        }),
+        })),
       },
     );
     const refresh = vi
@@ -1251,26 +1429,25 @@ describe("WorkbookCollaborationCoordinator", () => {
     expect(fixture.projection.getReadAuthorization()).toBe(true);
     fixture.emit({ kind: "authorization_lost" });
     expect(fixture.projection.getReadAuthorization()).toBe(false);
-    await fixture.timing.advanceBy(1_000);
-    await Promise.resolve();
+    await settle();
 
     // A confirmed viewer role can precede attachment of the read owner.
     // Retry the read without invalidating that newly attached role again.
     expect(fixture.projection.getReadAuthorization()).toBe(false);
     expect(fixture.session.reconnect).not.toHaveBeenCalled();
     await fixture.timing.advanceBy(1_000);
-    await Promise.resolve();
-    expect(fixture.onAuthorizationRecovered).toHaveBeenCalledOnce();
+    await settle();
+    expect(fixture.recover).toHaveBeenCalledOnce();
     expect(refresh).toHaveBeenCalledTimes(2);
-    expect(fixture.onAuthorizationRecovered).toHaveBeenCalledWith({
-      kind: "authorized",
-      role: "viewer",
-      userId: "user-viewer",
+    expect(
+      fixture.mutationRuntime.incidentAuthority.getSnapshot(),
+    ).toMatchObject({
+      phase: "accepted",
+      observation: { role: "viewer", userId: "user-viewer" },
     });
-    expect(fixture.inspectorInvalidation).toHaveBeenCalledWith({
-      kind: "incident_role_changed",
-      role: "viewer",
-    });
+    // Neither suspension (D-2) nor write-role loss resets the inspector:
+    // readable authoring stays in place with its commands unavailable.
+    expect(fixture.inspectorInvalidation).not.toHaveBeenCalled();
     expect(refresh).toHaveBeenCalledWith({
       reason: "authorization_recovered",
     });
@@ -1287,11 +1464,18 @@ describe("WorkbookCollaborationCoordinator", () => {
     const fixture = projectionFixture(
       { kind: "view_schema", id: "cartulary.view.timeline.v2" },
       {
-        recover: async () => ({
-          kind: "authorized",
-          role: "viewer",
-          userId: "user-1",
-        }),
+        recover: vi
+          .fn<AuthorizationRecoveryPort["recover"]>()
+          .mockResolvedValueOnce({
+            kind: "authorized",
+            role: "editor",
+            userId: "user-1",
+          })
+          .mockResolvedValue({
+            kind: "authorized",
+            role: "viewer",
+            userId: "user-1",
+          }),
       },
     );
     const refresh = vi.fn(async () => undefined);
@@ -1307,14 +1491,9 @@ describe("WorkbookCollaborationCoordinator", () => {
       invalidate: vi.fn(),
       refresh,
     });
-    const editor = {
-      actorId: "user-1",
-      sessionIdentity: "session-1",
-      incidentId: "incident-1",
-      role: "editor" as const,
-      closed: false,
-    };
-    fixture.mutationRuntime.setAuthority(editor);
+    fixture.mutationRuntime.setSessionIdentity("session-1");
+    fixture.mutationRuntime.setIncidentClosed(false);
+    await fixture.mutationRuntime.incidentAuthority.refresh();
     const established = fixture.mutationRuntime.authorizationEpoch;
 
     // hello_ack and resume_ack carry no authority; re-establishing the stream
@@ -1335,28 +1514,24 @@ describe("WorkbookCollaborationCoordinator", () => {
     // The role was reduced while the socket was away. The server admits the
     // reconnect, so the change surfaces when an operation denial requests an
     // authoritative read.
-    fixture.projection.requestAuthorizationRecovery();
-    expect(fixture.mutationRuntime.authorizationEpoch).toBeGreaterThan(
-      established,
+    fixture.mutationRuntime.ownerAuthority.reportUncertain(
+      fixture.mutationRuntime.ownerAuthority.revision(),
     );
+    const requested = fixture.mutationRuntime.authorizationEpoch;
+    expect(requested).toBeGreaterThan(established);
     expect(fixture.mutationRuntime.getSnapshot().authPaused).toBe(true);
-    await fixture.timing.advanceBy(1_000);
     await vi.waitFor(() =>
       expect(fixture.session.reconnect).toHaveBeenCalledOnce(),
     );
-    expect(fixture.onAuthorizationRecovered).toHaveBeenCalledWith({
-      kind: "authorized",
-      role: "viewer",
-      userId: "user-1",
-    });
-    expect(fixture.inspectorInvalidation).toHaveBeenCalledWith({
+    expect(fixture.mutationInvalidation).toHaveBeenCalledWith({
       kind: "incident_role_changed",
       role: "viewer",
     });
-    const recovered = fixture.mutationRuntime.authorizationEpoch;
-    fixture.mutationRuntime.setAuthority({ ...editor, role: "viewer" });
+    expect(fixture.inspectorInvalidation).not.toHaveBeenCalled();
+    // The runtime composes the observed role itself.
+    expect(fixture.mutationRuntime.recordReadScope?.actorId).toBe("user-1");
     const downgraded = fixture.mutationRuntime.authorizationEpoch;
-    expect(downgraded).toBeGreaterThan(recovered);
+    expect(downgraded).toBeGreaterThan(requested);
 
     // The read-only role keeps writes paused; its own reconnect adds nothing.
     fixture.emit({
@@ -1378,7 +1553,7 @@ describe("WorkbookCollaborationCoordinator", () => {
     });
   });
 
-  it("confirms access loss without replay and rejects late recovery after disposal", async () => {
+  it("confirms access loss without replay and applies no late observation after disposal", async () => {
     let resolveRecovery:
       | ((result: { readonly kind: "access_lost" }) => void)
       | undefined;
@@ -1397,16 +1572,20 @@ describe("WorkbookCollaborationCoordinator", () => {
 
     fixture.emit({ kind: "authorization_lost" });
     await fixture.timing.advanceBy(1_000);
-    // The recovery must be in flight, so its late result reaches a disposed owner.
+    // The observation must be in flight, so its late result follows disposal.
     expect(recover).toHaveBeenCalledTimes(1);
     fixture.projection.dispose();
     fixture.projection.dispose();
+    const invalidations = fixture.queryInvalidation.mock.calls.length;
     resolveRecovery?.({ kind: "access_lost" });
-    await Promise.resolve();
-    await Promise.resolve();
+    await settle();
 
-    expect(fixture.onIncidentAccessLost).not.toHaveBeenCalled();
-    expect(fixture.onAuthorizationRecovered).not.toHaveBeenCalled();
+    // The retained runtime records the loss; the disposed coordinator applies
+    // nothing for it.
+    expect(fixture.mutationRuntime.incidentAuthority.getSnapshot().loss).toBe(
+      "incident_access",
+    );
+    expect(fixture.queryInvalidation).toHaveBeenCalledTimes(invalidations);
     expect(fixture.session.reconnect).not.toHaveBeenCalled();
   });
 
@@ -1419,8 +1598,7 @@ describe("WorkbookCollaborationCoordinator", () => {
     );
 
     fixture.emit({ kind: "authorization_lost" });
-    await fixture.timing.advanceBy(1_000);
-    await Promise.resolve();
+    await settle();
 
     expect(fixture.queryInvalidation).toHaveBeenLastCalledWith({
       kind: "incident_access_lost",
@@ -1723,9 +1901,8 @@ describe("WorkbookCollaborationCoordinator", () => {
     await fixture.timing.advanceBy(1_000);
     fixture.emit({ kind: "incident_closed" });
     resolveRecovery?.({ kind: "authorized", role: "admin", userId: "user-1" });
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(fixture.onAuthorizationRecovered).not.toHaveBeenCalled();
+    await settle();
+    expect(fixture.mutationRuntime.getSnapshot().authPaused).toBe(true);
     expect(fixture.session.reconnect).not.toHaveBeenCalled();
     expect(fixture.timing.pendingTaskCount()).toBe(0);
     fixture.projection.dispose();

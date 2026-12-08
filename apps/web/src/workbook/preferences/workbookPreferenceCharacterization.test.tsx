@@ -63,7 +63,7 @@ function Surface({ refresh = 0 }: { refresh?: number }) {
         isCurrent: () => true,
         lost: () => {},
         observe: observeAccountOperation,
-        recover: async () => ({
+        confirmAccess: async () => ({
           kind: "authorized",
           userId: actorId,
           role: "admin",

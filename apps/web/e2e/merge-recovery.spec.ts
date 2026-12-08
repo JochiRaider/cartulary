@@ -8,14 +8,11 @@ import {
   entityInspectButtonTestId,
   entityMergeControlTestId,
   gridRowTestId,
-  gridShellTestId,
   rowHistoryActionTestId,
   rowHistoryRollbackConfirmButtonTestId,
   saveStateTestId,
   workbookInspectorCloseButtonTestId,
   workbookShellReadyTestId,
-  workbookSurfacesMenuOptionTestId,
-  workbookSurfacesMenuTriggerTestId,
 } from "@cartulary/ui-contracts";
 import {
   hostsViewSchemaId,
@@ -48,6 +45,7 @@ import {
   queryViewRows,
 } from "./support/workbook/query";
 import { openRecoveryItem, recoveryEntry } from "./support/workbook/recovery";
+import { showWorkbookSurface } from "./support/workbook/responsiveControls";
 
 test("recovers host merge loss before dispatch with exact replay and existing history rollback", async ({
   page,
@@ -190,27 +188,8 @@ async function exerciseRecovery(
   await page
     .getByTestId(workbookInspectorCloseButtonTestId(viewSchemaId))
     .click();
-  const navigate = async (view: string) => {
-    const menu = page.getByTestId(workbookSurfacesMenuTriggerTestId());
-    if (await menu.isVisible()) {
-      await menu.click();
-      await page.getByTestId(workbookSurfacesMenuOptionTestId(view)).click();
-    } else {
-      const name =
-        view === timelineViewSchemaId
-          ? "Timeline"
-          : entityType === "host"
-            ? "Hosts"
-            : "Identities";
-      await page
-        .getByRole("tablist", { name: "Built-in workbook surfaces" })
-        .getByRole("tab", { name, exact: true })
-        .click();
-    }
-    await expect(page.getByTestId(gridShellTestId(view))).toBeVisible();
-  };
-  await navigate(timelineViewSchemaId);
-  await navigate(viewSchemaId);
+  await showWorkbookSurface(page, timelineViewSchemaId);
+  await showWorkbookSurface(page, viewSchemaId);
   await expect(
     page.getByTestId(gridRowTestId(viewSchemaId, survivor.record_id)),
   ).toBeVisible();

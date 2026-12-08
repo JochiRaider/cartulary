@@ -936,9 +936,10 @@ test("a11y.coordination all target fields source review and uncertain recovery s
             ),
         );
         for (const role of ["textbox", "combobox", "button"] as const) {
-          for (const control of await retained.getByRole(role).all()) {
-            if (!(await control.isVisible()) || !(await control.isEnabled()))
-              continue;
+          const controls = retained
+            .getByRole(role, { disabled: false })
+            .filter({ visible: true });
+          for (const control of await controls.all()) {
             await expectDecisionControlReachable(page, control);
             await expectVisibleFocus(control);
             await expect(control).toBeInViewport();

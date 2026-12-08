@@ -66,6 +66,7 @@ import {
   installOwnedRoute,
 } from "./support/transport/requestInterception";
 import { createViewRow, queryViewRows } from "./support/workbook/query";
+import { revealViewBarControl } from "./support/workbook/responsiveControls";
 import { clickTimelineRowAction } from "./support/workbook/rowMutations";
 import {
   createSavedView,
@@ -1284,8 +1285,7 @@ test("Timeline Sort editor keeps focus through a continuous keyboard session", a
   const trigger = page.getByTestId(
     workbookSortMenuTriggerTestId(timelineViewSchemaId),
   );
-  if (!(await trigger.isVisible()))
-    await page.getByText("Query ▾", { exact: true }).click();
+  await revealViewBarControl(page, trigger, "Query");
   await trigger.click();
   const menu = page.getByTestId(workbookSortMenuTestId(timelineViewSchemaId));
   await expect(menu).toBeVisible();
@@ -1362,14 +1362,17 @@ test("Timeline Sort editor keeps focus through a continuous keyboard session", a
   const chip = page.getByTestId(
     workbookQueryEntryTestId(timelineViewSchemaId, "sort", first),
   );
-  for (
-    let step = 0;
-    step < 12 &&
-    !(await chip.evaluate((node) => document.activeElement === node));
-    step += 1
-  ) {
-    await page.keyboard.press("Tab");
-  }
+  // Tab forward from the Sort trigger to the chip; the assertion timeout
+  // bounds the walk.
+  await expect
+    .poll(
+      async () => {
+        await page.keyboard.press("Tab");
+        return chip.evaluate((node) => document.activeElement === node);
+      },
+      { intervals: [0] },
+    )
+    .toBe(true);
   await expect(chip).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(direction(first)).toBeFocused();
@@ -1383,17 +1386,20 @@ test("Timeline Sort editor keeps focus through a continuous keyboard session", a
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
   const grid = page.getByTestId(gridShellTestId(timelineViewSchemaId));
-  for (
-    let step = 0;
-    step < 24 && (await grid.locator(":focus").count()) === 0;
-    step += 1
-  ) {
-    await page.keyboard.press("Tab");
-  }
+  // Tab forward from the Sort trigger into the grid; the assertion timeout
+  // bounds the walk.
+  await expect
+    .poll(
+      async () => {
+        await page.keyboard.press("Tab");
+        return grid.locator(":focus").count();
+      },
+      { intervals: [0] },
+    )
+    .toBe(1);
   await expect(grid.locator(":focus")).toHaveCount(1);
 
-  if (!(await trigger.isVisible()))
-    await page.getByText("Query ▾", { exact: true }).click();
+  await revealViewBarControl(page, trigger, "Query");
   await trigger.click();
   const surviving = added[1];
   if (surviving === undefined) throw new Error("Expected a surviving sort");
@@ -1438,8 +1444,7 @@ test("Timeline Filters editor preserves native keys, range traversal, and focus 
   const trigger = page.getByTestId(
     workbookFilterPopoverTriggerTestId(timelineViewSchemaId),
   );
-  if (!(await trigger.isVisible()))
-    await page.getByText("Query ▾", { exact: true }).click();
+  await revealViewBarControl(page, trigger, "Query");
   await trigger.click();
   const dialog = page.getByTestId(
     workbookFilterPopoverTestId(timelineViewSchemaId),
@@ -1563,18 +1568,15 @@ test("Timeline Filters editor preserves native keys, range traversal, and focus 
     ),
   ).toBe(true);
 
-  if (!(await trigger.isVisible()))
-    await page.getByText("Query ▾", { exact: true }).click();
+  await revealViewBarControl(page, trigger, "Query");
   await trigger.click();
   await field.press("Escape");
   await expect(trigger).toBeFocused();
-  if (!(await trigger.isVisible()))
-    await page.getByText("Query ▾", { exact: true }).click();
+  await revealViewBarControl(page, trigger, "Query");
   await trigger.click();
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(trigger).toBeFocused();
-  if (!(await trigger.isVisible()))
-    await page.getByText("Query ▾", { exact: true }).click();
+  await revealViewBarControl(page, trigger, "Query");
   await trigger.click();
   const notesTab = page.getByTestId(surfaceTabTestId(notesViewSchemaId));
   await notesTab.focus();
@@ -1693,8 +1695,7 @@ test("Timeline requested Filters remain editable during held and failed replacem
     ),
   );
   try {
-    if (!(await trigger.isVisible()))
-      await page.getByText("Query ▾", { exact: true }).click();
+    await revealViewBarControl(page, trigger, "Query");
     await trigger.click();
     await field.selectOption("timeline.date_entered_sort_day");
     await page
@@ -1714,8 +1715,7 @@ test("Timeline requested Filters remain editable during held and failed replacem
     await expect.poll(() => visibleRecordIds(page)).toEqual(acceptedIds);
     await expect(chip).toHaveCount(0);
     await expect(trigger).toContainText("Unapplied");
-    if (!(await trigger.isVisible()))
-      await page.getByText("Query ▾", { exact: true }).click();
+    await revealViewBarControl(page, trigger, "Query");
     await trigger.click();
     await page
       .getByRole("button", { name: /Edit unapplied.*Date entered/i })
@@ -1756,8 +1756,7 @@ test("Timeline requested Filters remain editable during held and failed replacem
     await expect(
       page.getByRole("button", { name: "Query controls", exact: true }),
     ).toBeVisible();
-    if (!(await trigger.isVisible()))
-      await page.getByText("Query ▾", { exact: true }).click();
+    await revealViewBarControl(page, trigger, "Query");
     await trigger.click();
     await page
       .getByRole("button", { name: /Edit Filter 1, Date Entered/i })
@@ -1765,8 +1764,7 @@ test("Timeline requested Filters remain editable during held and failed replacem
     await expect(lower).toHaveValue("2026-04-01");
     await lower.press("Escape");
     await expect(trigger).toBeFocused();
-    if (!(await trigger.isVisible()))
-      await page.getByText("Query ▾", { exact: true }).click();
+    await revealViewBarControl(page, trigger, "Query");
     await trigger.click();
     await page
       .getByRole("button", { name: /Edit unapplied.*Date entered/i })
@@ -1787,8 +1785,7 @@ test("Timeline requested Filters remain editable during held and failed replacem
     await expect
       .poll(() => visibleRecordIds(page))
       .toEqual([String(beta.record_id)]);
-    if (!(await trigger.isVisible()))
-      await page.getByText("Query ▾", { exact: true }).click();
+    await revealViewBarControl(page, trigger, "Query");
     await trigger.click();
     await page
       .getByRole("button", { name: /Edit unapplied.*Date entered/i })
@@ -1805,8 +1802,7 @@ test("Timeline requested Filters remain editable during held and failed replacem
       },
     ]);
     await expect.poll(() => visibleRecordIds(page)).toEqual([]);
-    if (!(await trigger.isVisible()))
-      await page.getByText("Query ▾", { exact: true }).click();
+    await revealViewBarControl(page, trigger, "Query");
     await trigger.click();
     const acceptedOverflow = page.getByRole("button", {
       name: /Edit Filter 1, Date Entered.*2026-09-01/i,
@@ -1909,8 +1905,7 @@ test("Notes canonical Filters reconcile pending clear, Revert and Retry", async 
     await expect(trigger).not.toContainText("Unapplied");
 
     outcome = "fail";
-    if (!(await trigger.isVisible()))
-      await page.getByText("Query ▾", { exact: true }).click();
+    await revealViewBarControl(page, trigger, "Query");
     await trigger.click();
     await page.getByRole("button", { name: "Clear filters" }).click();
     await expect.poll(() => reads.length).toBe(2);

@@ -154,7 +154,7 @@ func newRestoreTargetContractFixture(t *testing.T, ctx context.Context, postgres
 		Runner:                        recovery.NewVersionedRestoreRunner(captured.Store, captured.BackupStorage, testExtensionBackupCatalog(t), captured.state),
 		Target: recovery.RestoreTarget{ProofScratch: recoverytest.ProofScratch(t),
 			RestoreOperationID: uuid.New(), TargetGenerationID: uuid.New(),
-			ReferencePacks: targetPacks, Postgres: targetPool,
+			ReferencePacks: targetPacks, ExportOutputs: testExportOutputs(t), Postgres: targetPool,
 			ObjectStore:     targetObjectStore,
 			EvidenceObjects: evidence.NewRecoveryProvider(targetPool),
 			Projections:     core.RecoveryPorts().Rebuilder,

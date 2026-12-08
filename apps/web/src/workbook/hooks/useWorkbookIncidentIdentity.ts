@@ -5,6 +5,10 @@ import {
   validIncidentResource,
 } from "../../shared/incidentResource";
 import type { WorkbookIncidentIdentity } from "../models/workbookIncidentIdentity";
+import {
+  authorityDenialReport,
+  type WorkbookAuthorityReporter,
+} from "../mutations/workbookMutationAuthority";
 import type { WorkbookIncidentPort } from "../ports/WorkbookIncidentPort";
 import { workbookFailureLifecycle } from "../ports/WorkbookPortResult";
 
@@ -15,7 +19,7 @@ export function useWorkbookIncidentIdentity({
   initialIncidentIdentity,
   acceptedIncidentResource,
   onIncidentResourceObserved,
-  onAuthorityUncertain,
+  authority,
 }: {
   readonly incidentPort: WorkbookIncidentPort;
   readonly collaborationSession?: Pick<
@@ -28,7 +32,8 @@ export function useWorkbookIncidentIdentity({
     | undefined;
   readonly incidentId: string;
   readonly initialIncidentIdentity?: WorkbookIncidentIdentity | undefined;
-  readonly onAuthorityUncertain?: (() => void) | undefined;
+  /** Reports a denied identity read under the revision the read began in. */
+  readonly authority?: WorkbookAuthorityReporter | undefined;
 }) {
   const [incidentIdentity, setIncidentIdentity] =
     useState<WorkbookIncidentIdentity | null>(
@@ -84,6 +89,7 @@ export function useWorkbookIncidentIdentity({
     const controller = new AbortController();
     const loadIncidentIdentity = async () => {
       setIncidentIdentityError(null);
+      const denied = authority ? authorityDenialReport(authority) : undefined;
       const result = await incidentPort.getIdentity({
         signal: controller.signal,
       });
@@ -99,7 +105,7 @@ export function useWorkbookIncidentIdentity({
           workbookFailureLifecycle(result.failure).kind ===
           "authority_unavailable"
         ) {
-          onAuthorityUncertain?.();
+          denied?.();
         }
         setIncidentIdentityError(result.failure.message);
         return;
@@ -116,7 +122,7 @@ export function useWorkbookIncidentIdentity({
     incidentId,
     lifecycleGeneration,
     initialIncidentIdentity,
-    onAuthorityUncertain,
+    authority,
     acceptIncidentResource,
   ]);
 

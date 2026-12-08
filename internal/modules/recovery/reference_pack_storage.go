@@ -12,7 +12,7 @@ import (
 // RootObjectStorage confines recovery to an explicitly admitted filesystem root.
 // Dispatch is selected by the admitted owner family, never by an object key.
 type RootObjectStorage interface {
-	VNextObjectSource
+	ObjectSource
 	RestoreMember(context.Context, string, string, int64, io.Reader) error
 	RequireEmpty(context.Context) error
 	ResetVerificationTarget(context.Context) error

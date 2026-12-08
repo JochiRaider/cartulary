@@ -61,6 +61,7 @@ import {
   patchRecord,
   queryViewRows,
 } from "./support/workbook/query";
+import { showInspectorSection } from "./support/workbook/responsiveControls";
 import { openTimelineInspector } from "./support/workbook/rowMutations";
 
 function visualHistoryActionTestId(
@@ -158,12 +159,7 @@ test("Capture inspector Details, Relationships, Evidence, History, rollback prev
     scroll: { top: 0, left: "left" },
   });
   const inspector = page.getByTestId(timelineInspectorTestId());
-  const sectionsChooser = inspector.getByRole("button", {
-    name: /^Sections:/,
-    exact: true,
-  });
-  if (await sectionsChooser.isVisible()) await sectionsChooser.click();
-  await inspector.getByRole("button", { name: "Details", exact: true }).click();
+  await showInspectorSection(inspector, "Details");
   await blurActiveElement(page);
   await assertViewportVisualRegression(page, "workbook-inspector-details");
 

@@ -17,7 +17,7 @@ import (
 )
 
 func TestRestoreRejectsBypassedReferentialIntegrity_Integration(t *testing.T) {
-	newTarget := func(t *testing.T, name string) (recovery.VNextRestoreTarget, dbport.DB) {
+	newTarget := func(t *testing.T, name string) (recovery.AtomicRestoreTarget, dbport.DB) {
 		t.Helper()
 		fixture := newRestoreProjectionContractFixture(t, t.Context(), "restore-integrity-"+name, uuid.New())
 		projection, err := projectionassembly.Build(fixture.Target.Postgres)
@@ -29,7 +29,7 @@ func TestRestoreRejectsBypassedReferentialIntegrity_Integration(t *testing.T) {
 		return recovery.AtomicRestoreTargetForTest(admitted.Fence), fixture.Target.Postgres
 	}
 	target, _ := newTarget(t, "empty")
-	if err := target.WithAtomicRestore(t.Context(), nil, func(recovery.VNextRestoreMutation) error { return nil }); err != nil {
+	if err := target.WithAtomicRestore(t.Context(), nil, func(recovery.RestoreMutation) error { return nil }); err != nil {
 		t.Fatal("empty restore", err)
 	}
 	t.Run("Timeline tag labels on a migrated target", func(t *testing.T) {
@@ -45,7 +45,7 @@ func TestRestoreRejectsBypassedReferentialIntegrity_Integration(t *testing.T) {
 			t.Run(tc.name, func(t *testing.T) {
 				target, pool := newTarget(t, "tag")
 				incident, record, actor := uuid.New(), uuid.New(), uuid.New()
-				err := target.WithAtomicRestore(t.Context(), nil, func(m recovery.VNextRestoreMutation) error {
+				err := target.WithAtomicRestore(t.Context(), nil, func(m recovery.RestoreMutation) error {
 					tx := recovery.RestoreMutationTransactionForTest(m)
 					if _, err := tx.Exec(t.Context(), `INSERT INTO users(id,email,display_name,password_hash)
 VALUES ($1,'tag@example.test','Tag','unused')`, actor); err != nil {
@@ -66,7 +66,7 @@ VALUES ($1,$2,$3,$4,'café',CASE WHEN $5 THEN now() END,CASE WHEN $5 THEN $3::uu
 				if tc.valid && err != nil {
 					t.Fatal(err)
 				}
-				if !tc.valid && (!errors.Is(err, recovery.ErrVNextBackup) || !strings.Contains(err.Error(), "noncanonical restored Timeline tag")) {
+				if !tc.valid && (!errors.Is(err, recovery.ErrInvalidBackup) || !strings.Contains(err.Error(), "noncanonical restored Timeline tag")) {
 					t.Fatalf("restore admitted a noncanonical binding or returned an unexpected error: %v", err)
 				}
 				var committed bool
@@ -79,7 +79,7 @@ VALUES ($1,$2,$3,$4,'café',CASE WHEN $5 THEN now() END,CASE WHEN $5 THEN $3::uu
 	t.Run("inactive state metadata is preserved without profile admission", func(t *testing.T) {
 		for _, version := range []int{4, 5} {
 			target, pool := newTarget(t, "inactive")
-			err := target.WithAtomicRestore(t.Context(), nil, func(m recovery.VNextRestoreMutation) error {
+			err := target.WithAtomicRestore(t.Context(), nil, func(m recovery.RestoreMutation) error {
 				_, err := recovery.RestoreMutationTransactionForTest(m).Exec(t.Context(), `INSERT INTO extension_state_metadata(profile_id,migration_lineage_id,state_version,metadata_version,created_at,updated_at) VALUES ('network_flow_activity','network_flow_activity.state_v1',$1,1,now(),now())`, version)
 				return err
 			})
@@ -104,7 +104,7 @@ VALUES ($1,$2,$3,$4,'café',CASE WHEN $5 THEN now() END,CASE WHEN $5 THEN $3::uu
 		for _, mode := range []string{"valid", "insert", "update"} {
 			t.Run(mode, func(t *testing.T) {
 				target, pool := newTarget(t, "endpoint-"+mode)
-				err := target.WithAtomicRestore(t.Context(), nil, func(m recovery.VNextRestoreMutation) error {
+				err := target.WithAtomicRestore(t.Context(), nil, func(m recovery.RestoreMutation) error {
 					tx := recovery.RestoreMutationTransactionForTest(m)
 					source := string(seed)
 					if mode == "insert" {
@@ -157,7 +157,7 @@ VALUES ($1,$2,$3,$4,'café',CASE WHEN $5 THEN now() END,CASE WHEN $5 THEN $3::uu
 			t.Fatal(err)
 		}
 		target, pool := newTarget(t, "row-table-key")
-		err = target.WithAtomicRestore(t.Context(), nil, func(m recovery.VNextRestoreMutation) error {
+		err = target.WithAtomicRestore(t.Context(), nil, func(m recovery.RestoreMutation) error {
 			tx := recovery.RestoreMutationTransactionForTest(m)
 			if _, err := tx.Exec(t.Context(), string(seed)); err != nil {
 				return err
@@ -167,7 +167,7 @@ VALUES ($1,$2,$3,$4,'café',CASE WHEN $5 THEN now() END,CASE WHEN $5 THEN $3::uu
 			_, err := tx.Exec(t.Context(), `UPDATE network_flow_rows SET created_by_user_id='18600000-0000-4000-8000-000000000099'`)
 			return err
 		})
-		if !errors.Is(err, recovery.ErrVNextBackup) || !strings.Contains(err.Error(), "restored Network Flow row without its table") {
+		if !errors.Is(err, recovery.ErrInvalidBackup) || !strings.Contains(err.Error(), "restored Network Flow row without its table") {
 			t.Fatalf("restore admitted a row without its table or returned an unexpected error: %v", err)
 		}
 		var rows int
@@ -177,7 +177,7 @@ VALUES ($1,$2,$3,$4,'café',CASE WHEN $5 THEN now() END,CASE WHEN $5 THEN $3::uu
 	})
 
 	target, pool := newTarget(t, "foreign-key")
-	err := target.WithAtomicRestore(t.Context(), nil, func(m recovery.VNextRestoreMutation) error {
+	err := target.WithAtomicRestore(t.Context(), nil, func(m recovery.RestoreMutation) error {
 		tx := recovery.RestoreMutationTransactionForTest(m)
 		// CHECKs remain enforced, but this actor FK is bypassed despite convalidated.
 		_, err := tx.Exec(t.Context(), `INSERT INTO public.incidents
@@ -196,7 +196,7 @@ VALUES ($1,$2,$3,$4,'café',CASE WHEN $5 THEN now() END,CASE WHEN $5 THEN $3::uu
 		}
 		return nil
 	})
-	if !errors.Is(err, recovery.ErrVNextBackup) || !strings.Contains(err.Error(), "restored foreign key") {
+	if !errors.Is(err, recovery.ErrInvalidBackup) || !strings.Contains(err.Error(), "restored foreign key") {
 		t.Fatalf("orphan restore error = %v; want the restored foreign key rejection", err)
 	}
 	var count int
@@ -206,7 +206,7 @@ VALUES ($1,$2,$3,$4,'café',CASE WHEN $5 THEN now() END,CASE WHEN $5 THEN $3::uu
 	// All relational FKs and rebuilt claims are valid; the bypassed JSON support
 	// reference must still fail the Indicator owner's restored-source validator.
 	target, pool = newTarget(t, "support-reference")
-	err = target.WithAtomicRestore(t.Context(), nil, func(m recovery.VNextRestoreMutation) error {
+	err = target.WithAtomicRestore(t.Context(), nil, func(m recovery.RestoreMutation) error {
 		tx := recovery.RestoreMutationTransactionForTest(m)
 		_, err := tx.Exec(t.Context(), `
 INSERT INTO public.users(id,email,display_name,password_hash) VALUES('18600000-0000-4000-8000-000000000002','restore@example.test','Restore','unused');
@@ -221,7 +221,7 @@ INSERT INTO public.indicator_state_intervals(incident_id,indicator_record_id,lif
 VALUES('18600000-0000-4000-8000-000000000001','18600000-0000-4000-8000-000000000003','active',now(),'["18600000-0000-4000-8000-000000000004"]','18600000-0000-4000-8000-000000000002');`)
 		return err
 	})
-	if !errors.Is(err, recovery.ErrVNextBackup) || !strings.Contains(err.Error(), "restored owner invariants") {
+	if !errors.Is(err, recovery.ErrInvalidBackup) || !strings.Contains(err.Error(), "restored owner invariants") {
 		t.Fatalf("orphan support restore error = %v; want the restored owner invariant rejection", err)
 	}
 	if err := pool.QueryRow(t.Context(), `SELECT count(*) FROM public.records`).Scan(&count); err != nil || count != 0 {
@@ -254,7 +254,7 @@ INSERT INTO public.change_sets(change_set_id,incident_id,actor_user_id,source,hi
 	} {
 		t.Run("history order "+tc.name, func(t *testing.T) {
 			target, pool := newTarget(t, "history-order-"+strings.ReplaceAll(tc.name, " ", "-"))
-			err := target.WithAtomicRestore(t.Context(), nil, func(m recovery.VNextRestoreMutation) error {
+			err := target.WithAtomicRestore(t.Context(), nil, func(m recovery.RestoreMutation) error {
 				_, err := recovery.RestoreMutationTransactionForTest(m).Exec(t.Context(), `
 INSERT INTO public.users(id,email,display_name,password_hash) VALUES('18600000-0000-4000-8000-000000000002','restore@example.test','Restore','unused');
 INSERT INTO public.incidents(id,incident_key,incident_key_canonical,title,status,created_by_user_id,updated_by_user_id)
@@ -271,7 +271,7 @@ VALUES('18600000-0000-4000-8000-000000000001','RESTORE','restore','Restore','act
 				}
 				return
 			}
-			if !errors.Is(err, recovery.ErrVNextBackup) || !strings.Contains(err.Error(), "restored revision history order") {
+			if !errors.Is(err, recovery.ErrInvalidBackup) || !strings.Contains(err.Error(), "restored revision history order") {
 				t.Fatalf("restore admitted an incoherent chronology: %v; want the restored revision history order rejection", err)
 			}
 			var changeSets, incidents int

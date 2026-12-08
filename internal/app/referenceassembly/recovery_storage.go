@@ -21,7 +21,7 @@ import (
 // that changes it.
 type RecoverySource struct{ published *rootedfs.Root }
 
-var _ recovery.VNextObjectSource = (*RecoverySource)(nil)
+var _ recovery.ObjectSource = (*RecoverySource)(nil)
 
 // NewRecoverySource opens the published-pack root. The caller owns the
 // returned source and must close it.
@@ -80,19 +80,19 @@ func (s *RecoverySource) OpenRecoveryObject(ctx context.Context, key string) (io
 	return &recoveryMemberReader{io.NewSectionReader(r, 0, size), r}, nil
 }
 
-func (s *RecoverySource) StatRecoveryObject(ctx context.Context, key string) (recovery.VNextObjectSourceInfo, error) {
+func (s *RecoverySource) StatRecoveryObject(ctx context.Context, key string) (recovery.ObjectSourceInfo, error) {
 	ref, err := reference_data.ParseStorageRef(key)
 	if err != nil {
-		return recovery.VNextObjectSourceInfo{}, err
+		return recovery.ObjectSourceInfo{}, err
 	}
 	r, size, err := openContainer(ctx, s.published, ref.String())
 	if err != nil {
-		return recovery.VNextObjectSourceInfo{}, err
+		return recovery.ObjectSourceInfo{}, err
 	}
 	if err := r.Close(); err != nil {
-		return recovery.VNextObjectSourceInfo{}, err
+		return recovery.ObjectSourceInfo{}, err
 	}
-	return recovery.VNextObjectSourceInfo{PlaintextBytes: size, ContentType: "application/octet-stream"}, nil
+	return recovery.ObjectSourceInfo{PlaintextBytes: size, ContentType: "application/octet-stream"}, nil
 }
 
 func (s *RecoveryStorage) RestoreMember(ctx context.Context, key, digest string, size int64, source io.Reader) error {

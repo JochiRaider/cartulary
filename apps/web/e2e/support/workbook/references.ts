@@ -1,6 +1,7 @@
 import { genericCreateFieldTestId } from "@cartulary/ui-contracts";
 import { listViewContracts } from "@cartulary/view-contracts";
 import { expect, type Locator, type Page } from "@playwright/test";
+import { settledAlternative } from "../runtime/settledAlternative";
 
 function createFieldLabel(testId: string) {
   return listViewContracts()
@@ -25,26 +26,39 @@ export async function openReferenceCandidates(
   const picker = page
     .getByRole("region", { name, exact: true })
     .or(page.getByRole("dialog", { name, exact: true }));
-  if (!(await picker.isVisible())) {
-    // Details and create-related workflows can expose the same field label.
-    // Find the named discovery action belonging to this exact raw control.
-    let owner = page.getByTestId(testId).locator("..");
-    for (
-      let depth = 0;
-      depth < 5 &&
-      !(await owner.getByRole("button", { name, exact: true }).count());
-      depth++
-    )
-      owner = owner.locator("..");
-    await owner.getByRole("button", { name, exact: true }).click();
-  }
+  // Details and create-related workflows can expose the same field label.
+  // The discovery action belonging to this exact raw control is the named
+  // button in its nearest ancestor that has one; it reports whether its
+  // picker is open. Callers may arrive with that picker already open.
+  const trigger = page
+    .getByTestId(testId)
+    .locator("xpath=ancestor::*")
+    .filter({ has: page.getByRole("button", { name, exact: true }) })
+    .last()
+    .getByRole("button", { name, exact: true, expanded: false });
+  if (
+    (await settledAlternative(picker, trigger, "shared_step_entry")) ===
+    "alternative"
+  )
+    await trigger.click();
   await expect(picker).toBeVisible();
-  const surface = picker.getByRole("combobox", {
-    name: "Reference surface",
-    exact: true,
-  });
-  if (referenceView && (await surface.count()))
-    await surface.selectOption(referenceView);
+  if (referenceView) {
+    // A field whose references span several surfaces offers a surface
+    // chooser; a single-surface picker already reads that surface.
+    const chooser = page.getByRole("combobox", {
+      name: "Reference surface",
+      exact: true,
+    });
+    const surface = picker.locator(chooser);
+    if (
+      (await settledAlternative(
+        surface,
+        picker.filter({ hasNot: chooser }),
+        "shared_step_entry",
+      )) === "primary"
+    )
+      await surface.selectOption(referenceView);
+  }
   const names = [label, `${label} candidates`];
   const candidates = names
     .map((name) =>
@@ -103,10 +117,10 @@ export async function activateCandidateIdentities(
   // snapshot looks like "nothing to clear".
   await expect(candidates).not.toHaveAttribute("aria-busy", "true");
   if (!ids.length) {
-    if (await candidates.getByRole("radio").count())
-      throw new Error(
-        "Clear single-target candidates through the owning selected summary.",
-      );
+    await expect(
+      candidates.getByRole("radio"),
+      "Clear single-target candidates through the owning selected summary.",
+    ).toHaveCount(0);
     const checked = await candidates
       .getByRole("checkbox", { checked: true })
       .evaluateAll((inputs) =>

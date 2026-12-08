@@ -155,25 +155,27 @@ export function AssessmentWorkbookSurface({
     roleCanCreate &&
     mutationRuntime.assessmentAuthoring.canSubmit() &&
     workbookCreationAvailable(assessmentsContract);
-  const observedSelection = useRetainedInspectorRow({
-    recordId: selectedAssessmentRecordId,
-    rows: [
-      assessmentRows.find(
-        (row) => row.record_id === selectedAssessmentRecordId,
-      ),
-      selectedAssessmentRecordId
-        ? mutationRuntime.assessmentAuthoring.latestRow(
-            selectedAssessmentRecordId,
-          )
-        : null,
-    ],
-    sourceRow: (row) => row,
-    scope:
-      mutationRuntime.recordReadScope?.actorId === currentUserId
-        ? mutationRuntime.recordReadScope
-        : null,
-    readable: !!currentIncidentRole && loadState.kind !== "permission_denied",
-  });
+  const { row: observedSelection, concealed: selectionConcealed } =
+    useRetainedInspectorRow({
+      recordId: selectedAssessmentRecordId,
+      rows: [
+        assessmentRows.find(
+          (row) => row.record_id === selectedAssessmentRecordId,
+        ),
+        selectedAssessmentRecordId
+          ? mutationRuntime.assessmentAuthoring.latestRow(
+              selectedAssessmentRecordId,
+            )
+          : null,
+      ],
+      sourceRow: (row) => row,
+      scope:
+        mutationRuntime.recordReadScope?.actorId === currentUserId
+          ? mutationRuntime.recordReadScope
+          : null,
+      readable: !!currentIncidentRole && loadState.kind !== "permission_denied",
+      suspended: mutationRuntime.isAuthoritySuspended(),
+    });
   const selectedAssessment =
     observedSelection &&
     !mutationRuntime.assessmentAuthoring.wasRemoved(
@@ -266,9 +268,7 @@ export function AssessmentWorkbookSurface({
       createAssessmentCandidateReader({
         apiBase,
         incidentId,
-        recheckAuthority: () => {
-          void mutationRuntime.assessmentAuthoring.recheckAuthority();
-        },
+        authority: mutationRuntime.ownerAuthority,
       }),
     [apiBase, incidentId, mutationRuntime],
   );
@@ -285,6 +285,7 @@ export function AssessmentWorkbookSurface({
     contract: assessmentsContract,
     currentIncidentRole,
     candidateReader,
+    concealed: selectionConcealed,
     incidentClosed,
     inspectorResetKey,
     interactionMode,
@@ -403,6 +404,7 @@ export function AssessmentWorkbookSurface({
           <SemanticDataGrid
             frozenDataColumnPrefix={workbookFrozenDataColumnPrefix(layoutState)}
             rowGutter={workbookPresenceRowGutter}
+            rowsConcealed={mutationRuntime.isAuthoritySuspended()}
             ref={registerGridHandle}
             activeRowIdentity={
               selectedAssessmentRecordId === null

@@ -38,6 +38,8 @@ import {
   observePageRequests,
   rejectUnexpectedPageErrors,
 } from "./support/runtime/observations";
+import { settledAlternative } from "./support/runtime/settledAlternative";
+import { settledAttribute } from "./support/runtime/settledRead";
 import { publicHttpOperation } from "./support/transport/publicHttpOperationClient";
 import { atJsonOrigin } from "./support/transport/publicJsonClient";
 import {
@@ -593,11 +595,22 @@ async function exerciseNativePaste(
       /Evidence attached\.|Review the original Timeline row/,
     );
     // Existing source-edit/presentation review can win the native editing race.
+    // A completed attachment folds into the collapsed completed group, so
+    // the attachments summary is what shows that outcome.
     const review = recovery.getByRole("button", {
       name: "Review original source",
       exact: true,
     });
-    if (await review.isVisible()) {
+    if (
+      (await settledAlternative(
+        review,
+        page.getByRole("button", {
+          name: "Attachments: 0 need attention, 0 in progress, 1 completed",
+          exact: true,
+        }),
+        "independent_settlement",
+      )) === "primary"
+    ) {
       await review.click();
       await recovery
         .getByRole("button", { name: "Use reviewed source", exact: true })
@@ -777,7 +790,7 @@ test("Timeline keyboard picker cancellation and removed originals start no uploa
     timelineEvidenceFileInputTestId(f.c.record_id),
   );
   const button = page.getByRole("button", {
-    name: (await input.getAttribute("aria-label")) ?? "",
+    name: await settledAttribute(input, "aria-label"),
     exact: true,
   });
   await button.focus();

@@ -166,20 +166,20 @@ func TestRecoveryEvidenceInventoryClosure_Integration(t *testing.T) {
 
 	tx, err := harness.Pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if err != nil {
-		t.Fatalf("begin Evidence vNext inventory snapshot: %v", err)
+		t.Fatalf("begin Evidence inventory snapshot: %v", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	objectSource := &evidenceInventoryObjectSource{}
-	vNext := evidence.VNextRecoveryObjectInventory(objectSource)
-	if vNext.OwnerID() != "module.evidence" || vNext.ObjectFamilyID() != "evidence.blobs" ||
-		vNext.InventoryAlgorithmID() != "evidence.snapshot_blob_inventory.v2" {
-		t.Fatalf("unexpected Evidence vNext inventory identity: owner=%q family=%q algorithm=%q", vNext.OwnerID(), vNext.ObjectFamilyID(), vNext.InventoryAlgorithmID())
+	objectInventory := evidence.RecoveryObjectInventory(objectSource)
+	if objectInventory.OwnerID() != "module.evidence" || objectInventory.ObjectFamilyID() != "evidence.blobs" ||
+		objectInventory.InventoryAlgorithmID() != "evidence.snapshot_blob_inventory.v2" {
+		t.Fatalf("unexpected Evidence inventory identity: owner=%q family=%q algorithm=%q", objectInventory.OwnerID(), objectInventory.ObjectFamilyID(), objectInventory.InventoryAlgorithmID())
 	}
-	members, err := vNext.Inventory(ctx, evidenceInventorySnapshot{tx: tx})
+	members, err := objectInventory.Inventory(ctx, evidenceInventorySnapshot{tx: tx})
 	if err != nil {
-		t.Fatalf("inventory Evidence vNext objects: %v", err)
+		t.Fatalf("inventory Evidence objects: %v", err)
 	}
-	assertMembers := func(t testing.TB, members []recovery.VNextObjectMember) {
+	assertMembers := func(t testing.TB, members []recovery.ObjectMember) {
 		t.Helper()
 		if len(members) != 4 {
 			t.Fatalf("required inventory count=%d want4", len(members))
@@ -221,11 +221,11 @@ func TestRecoveryEvidenceInventoryClosure_Integration(t *testing.T) {
 					t.Fatal(err)
 				}
 				defer fresh.Rollback(ctx)
-				actualMembers, err := vNext.Inventory(ctx, evidenceInventorySnapshot{tx: fresh})
+				actualMembers, err := objectInventory.Inventory(ctx, evidenceInventorySnapshot{tx: fresh})
 				if !errors.Is(err, recovery.ErrInvalidBackupArtifact) || actualMembers != nil {
 					t.Fatalf("invalid required row produced snapshot members=%#v err=%v", actualMembers, err)
 				}
-				original, err := vNext.Inventory(ctx, evidenceInventorySnapshot{tx: tx})
+				original, err := objectInventory.Inventory(ctx, evidenceInventorySnapshot{tx: tx})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -256,7 +256,7 @@ func (snapshot evidenceInventorySnapshot) StreamCanonicalTableRows(
 	return fmt.Errorf("table streaming is outside the Evidence inventory fixture")
 }
 
-func (snapshot evidenceInventorySnapshot) QueryRows(ctx context.Context, query sqlshape.Fragment, args ...any) (recovery.VNextRows, error) {
+func (snapshot evidenceInventorySnapshot) QueryRows(ctx context.Context, query sqlshape.Fragment, args ...any) (recovery.SnapshotRows, error) {
 	return snapshot.tx.Query(ctx, sqlshape.Text(query), args...)
 }
 
@@ -267,7 +267,7 @@ func (source *evidenceInventoryObjectSource) OpenRecoveryObject(context.Context,
 	return nil, fmt.Errorf("object reads are outside the Evidence inventory fixture")
 }
 
-func (source *evidenceInventoryObjectSource) StatRecoveryObject(context.Context, string) (recovery.VNextObjectSourceInfo, error) {
+func (source *evidenceInventoryObjectSource) StatRecoveryObject(context.Context, string) (recovery.ObjectSourceInfo, error) {
 	source.stats++
-	return recovery.VNextObjectSourceInfo{}, fmt.Errorf("object stats are outside the Evidence inventory fixture")
+	return recovery.ObjectSourceInfo{}, fmt.Errorf("object stats are outside the Evidence inventory fixture")
 }

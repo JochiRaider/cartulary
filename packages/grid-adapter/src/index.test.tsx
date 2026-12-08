@@ -3713,7 +3713,7 @@ describe("grid-adapter", () => {
     external.remove();
   });
 
-  it("can fill available inline space on demand", async () => {
+  it("fills available inline space", async () => {
     const rows: readonly GridDataRow<HarnessRow>[] = [
       {
         kind: "data",
@@ -3726,7 +3726,7 @@ describe("grid-adapter", () => {
       },
     ];
 
-    const { rerender } = render(
+    render(
       <GridViewport testId="fill-grid-shell">
         <SemanticDataGrid
           surface={{ kind: "view_schema", viewSchemaId: "test.view" }}
@@ -3746,31 +3746,91 @@ describe("grid-adapter", () => {
       </GridViewport>,
     );
 
+    // Every grid fills its viewport and scrolls inside it, so no column
+    // lies beyond the viewport's clip.
     const gridShell = await screen.findByTestId("fill-grid-shell");
     const grid = gridShell.querySelector('[role="grid"]') as HTMLElement;
-    rerender(
-      <GridViewport testId="fill-grid-shell">
-        <SemanticDataGrid
-          surface={{ kind: "view_schema", viewSchemaId: "test.view" }}
-          actionsColumn={{
-            label: "Actions",
-            renderCell: ({ rowIdentity }) => (
-              <span>
-                {rowIdentity.kind === "core_record"
-                  ? rowIdentity.recordId
-                  : "extension"}
-              </span>
-            ),
-          }}
-          columns={columns}
-          fillViewportInline
-          dataRows={rows}
-        />
-      </GridViewport>,
-    );
-
     expect(["0", "0px"]).toContain(grid.style.minWidth);
     expect(grid.style.width).toBe("100%");
+  });
+
+  it("returns concealed rows to their former place without moving focus", async () => {
+    const rowHeight = workbookGridRowHeightPx("default");
+    const rowFor = (recordId: string): GridDataRow<HarnessRow> => ({
+      kind: "data",
+      mutationIdentity: { kind: "core_row_version", baseRowVersion: 1 },
+      rowIdentity: { kind: "core_record", recordId },
+      data: { label: recordId, state: "open" },
+    });
+    const rows = Array.from({ length: 80 }, (_, index) =>
+      rowFor(`record-${index}`),
+    );
+    // A grouped grid places one group header above its records.
+    for (const grouping of [
+      null,
+      {
+        fieldKey: "state",
+        getValue: (row: HarnessRow) => row.state,
+        formatLabel: (value: unknown) => String(value),
+      },
+    ]) {
+      function Concealment({
+        dataRows,
+        rowsConcealed,
+      }: {
+        readonly dataRows: readonly GridDataRow<HarnessRow>[];
+        readonly rowsConcealed: boolean;
+      }) {
+        return (
+          <>
+            <button type="button">Outside</button>
+            <GridViewport testId="concealed-grid-shell">
+              <SemanticDataGrid
+                surface={{ kind: "view_schema", viewSchemaId: "test.view" }}
+                columns={columns}
+                dataRows={dataRows}
+                grouping={grouping}
+                rowsConcealed={rowsConcealed}
+              />
+            </GridViewport>
+          </>
+        );
+      }
+
+      const view = render(
+        <Concealment dataRows={rows} rowsConcealed={false} />,
+      );
+      const gridShell = await screen.findByTestId("concealed-grid-shell");
+      const scrollport = gridShell.querySelector(
+        '[role="grid"], [role="treegrid"]',
+      ) as HTMLElement;
+      const outside = screen.getByRole("button", { name: "Outside" });
+      outside.focus();
+      const place = 30 * rowHeight + 7;
+      scrollport.scrollTop = place;
+
+      // Concealment withdraws the rows. A browser then clamps the emptied
+      // scrollport to the top; jsdom has no layout, so the test resets it.
+      view.rerender(<Concealment dataRows={[]} rowsConcealed />);
+      scrollport.scrollTop = 0;
+      // The rows return with two records added above the place. The record
+      // that sat at the top returns there, and focus stays outside.
+      view.rerender(
+        <Concealment
+          dataRows={[rowFor("added-1"), rowFor("added-2"), ...rows]}
+          rowsConcealed
+        />,
+      );
+      expect(scrollport.scrollTop).toBe(place + 2 * rowHeight);
+      expect(document.activeElement).toBe(outside);
+
+      // Rows withdrawn without concealment return at the top.
+      view.rerender(<Concealment dataRows={[]} rowsConcealed={false} />);
+      scrollport.scrollTop = 0;
+      view.rerender(<Concealment dataRows={rows} rowsConcealed={false} />);
+      expect(scrollport.scrollTop).toBe(0);
+      view.unmount();
+    }
   });
 
   it("renders the production DataGrid with bounded fixed-height row output", async () => {

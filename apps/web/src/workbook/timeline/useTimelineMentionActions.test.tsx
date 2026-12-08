@@ -34,6 +34,7 @@ function setup(review: MentionReview = mentionReview()) {
   const owner = new WorkbookTimelineMentionOperationOwner(
     review.subject.incidentId,
     { create: () => (++sequence === 1 ? "hook-key" : `hook-key-${sequence}`) },
+    { revision: () => 0, reportUncertain: vi.fn() },
     { remember: vi.fn(), settle: vi.fn(), accepted: vi.fn() },
   );
   const send = vi
@@ -671,6 +672,7 @@ function completionFixture(
   const owner = new WorkbookTimelineMentionOperationOwner(
     review.subject.incidentId,
     { create: () => "completion-attempt" },
+    { revision: () => 0, reportUncertain: vi.fn() },
     { remember: vi.fn(), settle: vi.fn(), accepted: vi.fn() },
   );
   const receipt = mentionReceipt(review);

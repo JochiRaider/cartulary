@@ -20,7 +20,11 @@ import {
 } from "../inspector/workbookInspectorErrorModel";
 import { workbookSavedFieldEqual } from "../models/workbookSavedValues";
 import type { SecureTransactionIdPort } from "../mutations/secureTransactionId";
-import type { WorkbookMutationAuthority } from "../mutations/workbookMutationAuthority";
+import {
+  authorityDenialReport,
+  type WorkbookAuthorityReporter,
+  type WorkbookMutationAuthority,
+} from "../mutations/workbookMutationAuthority";
 import type { WorkbookOperationFailure } from "../mutations/workbookOperationOutcome";
 import type { WorkbookPendingMutationAccepted } from "../ports/WorkbookPendingMutationPort";
 import { workbookFailureLifecycle } from "../ports/WorkbookPortResult";
@@ -76,7 +80,6 @@ export type ExplicitPatchContribution = Readonly<{
     intent: ExplicitPatchIntent,
   ): WorkbookOperationFailure | null;
   recheck?(): Promise<void>;
-  accessRejected?(): Promise<void>;
   acknowledged?(entry: ExplicitPatchOperation): void;
   /** Complete source reconciliation, including surface refresh/debt; replaces the default refresh. */
   reconcile?(entry: ExplicitPatchOperation): Promise<void>;
@@ -175,7 +178,6 @@ export class WorkbookExplicitPatchOwner {
         signal: AbortSignal,
       ) => Promise<WorkbookQueryRow | null>)
     | undefined;
-  private authorityUncertain: (() => void) | undefined;
   private readonly entries = new Map<string, ExplicitPatchOperation>();
   private readonly attempts = new Map<string, RecordPatchTransport>();
   private readonly contributions = new Map<
@@ -190,6 +192,8 @@ export class WorkbookExplicitPatchOwner {
   constructor(
     private readonly incidentId: string,
     private readonly transactionIds: SecureTransactionIdPort,
+    /** Reports a denial under the revision its dispatch began in. */
+    private readonly authorityReporter: WorkbookAuthorityReporter,
     private readonly boundaries: {
       coordinate(
         recordId: string,
@@ -211,7 +215,6 @@ export class WorkbookExplicitPatchOwner {
   ) {}
   configure(
     transport: RecordPatchTransport,
-    authorityUncertain: (() => void) | undefined,
     readSource: (
       viewSchemaId: string,
       recordId: string,
@@ -220,7 +223,6 @@ export class WorkbookExplicitPatchOwner {
   ) {
     const wasAvailable = this.canSubmit();
     this.transport = transport;
-    this.authorityUncertain = authorityUncertain;
     this.readSource = readSource;
     if (this.canSubmit() !== wasAvailable) this.emit();
   }
@@ -565,6 +567,7 @@ export class WorkbookExplicitPatchOwner {
     this.running.add(id);
     this.boundaries.remember?.(id);
     this.update(id, { phase: "submitting", failure: null });
+    const denied = authorityDenialReport(this.authorityReporter);
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     let outcome: RecordPatchOutcome;
@@ -603,14 +606,7 @@ export class WorkbookExplicitPatchOwner {
           phase: entry.phase === "uncertain" ? "uncertain" : "rejected",
           failure,
         });
-        this.suspend();
-        const handlers = (this.contributions.get(id) ?? []).filter(
-          (item) => item.accessRejected,
-        );
-        if (handlers.length)
-          for (const handler of handlers)
-            void handler.accessRejected?.().catch(() => {});
-        else this.authorityUncertain?.();
+        denied();
         return;
       }
       if (entry.phase === "uncertain") {

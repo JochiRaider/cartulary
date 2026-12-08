@@ -470,7 +470,8 @@
       "selector": {
         "file": "apps/web/src/networkFlow/NetworkAnalysisWorkspace.test.tsx",
         "titles": [
-          "NetworkAnalysisWorkspace clears protected data immediately when authorization is lost"
+          "NetworkAnalysisWorkspace clears protected data immediately when authorization is lost",
+          "NetworkAnalysisWorkspace keeps an open link draft current when the workbook passes a new denial callback"
         ],
         "project_id": "browser-unit"
       },
@@ -626,6 +627,7 @@
       "selector": {
         "file": "apps/web/src/networkFlow/NetworkAnalysisWorkspace.test.tsx",
         "titles": [
+          "NetworkAnalysisWorkspace conceals table commands during an access check and returns the draft for review when access is confirmed",
           "NetworkAnalysisWorkspace withdraws mutation dispatch and retains a copyable draft when the role is downgraded"
         ],
         "project_id": "browser-unit"

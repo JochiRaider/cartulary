@@ -34,6 +34,7 @@ import type { WorkbookRecordHistoryOwnerEffects } from "../../inspector/workbook
 import type { WorkbookRecordSubject } from "../../ports/WorkbookRecordSubject";
 
 export function AssessmentWorkbookInspector({
+  concealed,
   config,
   currentIncidentRole,
   detailsContent,
@@ -51,6 +52,8 @@ export function AssessmentWorkbookInspector({
   subject,
   workflowContent,
 }: {
+  /** The subject is held through an authority suspension. */
+  readonly concealed: boolean;
   readonly config: ViewContract["inspectorConfig"];
   readonly currentIncidentRole: WorkbookIncidentRole | null;
   readonly detailsContent: ReactNode;
@@ -240,7 +243,7 @@ export function AssessmentWorkbookInspector({
           accessibleLabel="Compromise Assessments inspector"
           config={config}
           {...(subject
-            ? { mode: "saved", subject, sections }
+            ? { mode: "saved", subject, sections, concealed }
             : {
                 mode: "creation",
                 sections,

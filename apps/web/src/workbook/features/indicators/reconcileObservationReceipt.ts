@@ -1,6 +1,10 @@
 import { listWorkbookSurfaceContracts } from "@cartulary/view-contracts";
 import type { WorkbookRecordHistoryOwner } from "../../history/WorkbookRecordHistoryOwner";
 import { emptyWorkbookQueryState } from "../../models/workbookQuery";
+import {
+  authorityDenialReport,
+  type WorkbookAuthorityReporter,
+} from "../../mutations/workbookMutationAuthority";
 import { workbookFailureLifecycle } from "../../ports/WorkbookPortResult";
 import { observationIndicatorView } from "./observationModel";
 import {
@@ -18,6 +22,7 @@ export async function reconcileObservationReceipt(
   attempt: ObservationAttempt,
   receipt: ObservationReceipt,
   scope: ObservationScope,
+  authority: WorkbookAuthorityReporter,
 ) {
   const sourceId = observationIntentSource(attempt.intent);
   const sourceViews = listWorkbookSurfaceContracts().filter((surface) =>
@@ -43,13 +48,14 @@ export async function reconcileObservationReceipt(
   for (const record of receipt.affected_records) {
     if (!scope.isCurrent())
       throw new Error("Observation reconciliation detached");
+    const denied = authorityDenialReport(authority);
     const result = await history.load(record.record_id, scope.signal);
     if (
       scope.isCurrent() &&
       result.kind === "rejected" &&
       workbookFailureLifecycle(result.failure).kind === "authority_unavailable"
     )
-      owner.suspendForAuthorityRecovery();
+      denied();
     if (
       !scope.isCurrent() ||
       result.kind !== "accepted" ||

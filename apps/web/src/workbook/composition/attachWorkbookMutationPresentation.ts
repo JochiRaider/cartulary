@@ -1,4 +1,3 @@
-import type { AuthorizationRecoveryResult } from "../../shared/authorizationRecovery";
 import { decisionViewId } from "../features/coordination/decisionSupersessionModel";
 import { reconcileDecisionReceipt } from "../features/coordination/reconcileDecisionReceipt";
 import { indicatorLifecycleViewId } from "../features/indicators/indicatorLifecycleModel";
@@ -18,10 +17,6 @@ import { timelineCaptureOwnerFor } from "../timeline/actions/timelineCaptureOwne
 import { timelineMentionOwnerFor } from "../timeline/actions/timelineMentionOwnerFor";
 import { createTimelineMentionSourceReader } from "../timeline/adapters/createTimelineMentionSourceReader";
 
-type AcceptedAuthorization = Extract<
-  AuthorizationRecoveryResult,
-  { kind: "authorized" }
->;
 type Refresh = (options: { readonly requireAcceptance: true }) => Promise<void>;
 
 export type WorkbookMutationPresentation = {
@@ -36,8 +31,6 @@ export type WorkbookMutationPresentation = {
     readonly assessment: Refresh;
     readonly generic: Refresh;
   };
-  readonly authorityUncertain: () => void;
-  readonly authorizationRecovered: (result: AcceptedAuthorization) => void;
 };
 
 /** One committed presentation lease; retained attempts and dispatch never depend on it. */
@@ -45,7 +38,7 @@ export function attachWorkbookMutationPresentation(
   input: WorkbookMutationPresentation,
 ): () => void {
   const { runtime, surface, refresh } = input;
-  const lease = runtime.attachPresentationCallbacks(input);
+  const lease = runtime.attachPresentation();
   const assertCurrent = () => {
     if (!lease.isCurrent()) throw new Error("Workbook presentation detached");
   };
@@ -99,6 +92,7 @@ export function attachWorkbookMutationPresentation(
           runtime.history,
           receipt,
           scope,
+          runtime.ownerAuthority,
         );
         if (!scope.isCurrent())
           throw new Error("Decision reconciliation detached");
@@ -116,6 +110,7 @@ export function attachWorkbookMutationPresentation(
           runtime.history,
           receipt,
           scope,
+          runtime.ownerAuthority,
         );
         if (!scope.isCurrent())
           throw new Error("Indicator reconciliation detached");
@@ -135,7 +130,7 @@ export function attachWorkbookMutationPresentation(
           runtime.scope.incidentId,
           receipt,
           scope,
-          () => runtime.indicatorCreate.suspendForAuthorityRecovery(),
+          runtime.ownerAuthority,
         );
         if (!scope.isCurrent())
           throw new Error("Canonical reconciliation detached");
@@ -154,6 +149,7 @@ export function attachWorkbookMutationPresentation(
           attempt,
           receipt,
           scope,
+          runtime.ownerAuthority,
         );
         if (!scope.isCurrent())
           throw new Error("Observation reconciliation detached");
@@ -173,6 +169,7 @@ export function attachWorkbookMutationPresentation(
         runtime.history,
         receipt,
         scope,
+        runtime.ownerAuthority,
       );
       if (!scope.isCurrent())
         throw new Error("Timeline reconciliation detached");

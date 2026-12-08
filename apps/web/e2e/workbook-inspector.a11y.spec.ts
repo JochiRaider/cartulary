@@ -643,10 +643,10 @@ test("a11y.inspector Timeline names its coordination run as one nested group in 
       ).toHaveAccessibleName(/.+/);
   };
   const expectReachable = async (width: number) => {
+    // One create button per declared create feature.
     const buttons = group.getByRole("button");
-    const count = await buttons.count();
-    expect(count).toBe(createKeys.length);
-    for (let index = 0; index < count; index++) {
+    await expect(buttons).toHaveCount(createKeys.length);
+    for (let index = 0; index < createKeys.length; index++) {
       const button = buttons.nth(index);
       await button.scrollIntoViewIfNeeded();
       await expect(button).toBeVisible();

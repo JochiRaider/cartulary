@@ -9,6 +9,10 @@ import type {
   WorkbookIncidentControlsRendererProps,
   WorkbookIncidentRole,
 } from "../../shared/workbookShellContracts";
+import {
+  authorityDenialReport,
+  type WorkbookAuthorityReporter,
+} from "../mutations/workbookMutationAuthority";
 import { IncidentControlsDrawer } from "./IncidentControlsDrawer";
 
 const LazyImportAssistantFeature = lazy(async () => {
@@ -19,7 +23,7 @@ const LazyImportAssistantFeature = lazy(async () => {
 type WorkbookIncidentControlsPresentationProps = {
   readonly onIncidentResourceAccepted?: WorkbookIncidentControlsRendererProps["onIncidentResourceAccepted"];
   readonly density?: WorkbookIncidentControlsRendererProps["density"];
-  readonly onAuthorizationRecovered?: WorkbookIncidentControlsRendererProps["onAuthorizationRecovered"];
+  readonly authorizationRecovery?: WorkbookIncidentControlsRendererProps["authorizationRecovery"];
   readonly activeMenuItem: WorkbookIncidentControlsMenuItem;
   readonly apiBase: string | undefined;
   readonly sourceClient: ImportClient | null;
@@ -33,9 +37,9 @@ type WorkbookIncidentControlsPresentationProps = {
   readonly onClose: (options: {
     readonly restoreTriggerFocus: boolean;
   }) => void;
-  readonly onAuthorityUncertain: (() => void) | undefined;
+  /** Receives the controls' denials and lost access as uncertain authorization. */
+  readonly authority: WorkbookAuthorityReporter;
   readonly onNavigateToView: (viewSchemaId: string) => void;
-  readonly onSessionRoleChange: () => Promise<void>;
   readonly renderIncidentControls:
     | ((props: WorkbookIncidentControlsRendererProps) => ReactNode)
     | undefined;
@@ -46,7 +50,7 @@ type WorkbookIncidentControlsPresentationProps = {
 export function WorkbookIncidentControlsPresentation({
   density,
   onIncidentResourceAccepted,
-  onAuthorizationRecovered,
+  authorizationRecovery,
   activeMenuItem,
   apiBase,
   importController,
@@ -58,9 +62,8 @@ export function WorkbookIncidentControlsPresentation({
   importAssistantAvailable,
   incidentId,
   onClose,
-  onAuthorityUncertain,
+  authority,
   onNavigateToView,
-  onSessionRoleChange,
   renderIncidentControls,
   section,
 }: WorkbookIncidentControlsPresentationProps) {
@@ -68,6 +71,9 @@ export function WorkbookIncidentControlsPresentation({
     onClose({ restoreTriggerFocus: false }),
   );
   if (section === null) return null;
+  // The controls' requests are not visible here, so their denials and lost
+  // access report under the revision of the role handed to them now.
+  const reportDenial = authorityDenialReport(authority);
   const content =
     section === "committed-sources" ? (
       sourceClient ? (
@@ -94,13 +100,13 @@ export function WorkbookIncidentControlsPresentation({
       (renderIncidentControls?.({
         density,
         onIncidentResourceAccepted,
-        onAuthorizationRecovered,
+        authorizationRecovery,
         activeSection: section,
         apiBase,
         currentIncidentRole,
         incidentId,
-        onIncidentAccessLost: onAuthorityUncertain,
-        onSessionRoleChange,
+        onIncidentAccessLost: reportDenial,
+        onSessionRoleChange: reportDenial,
       }) ?? null)
     );
   return (

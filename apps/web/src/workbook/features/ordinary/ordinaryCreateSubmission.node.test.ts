@@ -2,6 +2,7 @@ import { requireViewContract } from "@cartulary/view-contracts";
 import { describe, expect, it, vi } from "vitest";
 import { observeAsyncOperation } from "../../../services/asyncObservation";
 import { deferred } from "../../../testing/fetchMockTestSupport";
+import { ownerAuthorityPortFake } from "../../../testing/workbookAuthorizationTestSupport";
 import { fullWorkbookViewRow } from "../../../testing/workbookFixtureData";
 import { createOrdinaryCreateTransport } from "../../adapters/createOrdinaryCreateTransport";
 import type { WorkbookMutationAuthority } from "../../mutations/workbookMutationAuthority";
@@ -55,8 +56,12 @@ function setup(options: { observe?: typeof observeAsyncOperation } = {}) {
   );
   const verify = vi.fn(async () => {});
   const readAuthority = vi.fn(
-    async (): Promise<WorkbookMutationAuthority> => authority,
+    async (): Promise<WorkbookMutationAuthority | null> => authority,
   );
+  const authorityPort = ownerAuthorityPortFake({
+    read: readAuthority,
+    apply: (observed) => owner.setAuthority(observed),
+  });
   const owner = new WorkbookOrdinaryCreateOwner(
     incident,
     ordinaryCreateContributions,
@@ -65,11 +70,12 @@ function setup(options: { observe?: typeof observeAsyncOperation } = {}) {
         create: () =>
           `00000000-0000-4000-8000-${String(++id).padStart(12, "0")}`,
       },
+      authority: authorityPort,
       effects,
       ...options,
     },
   );
-  owner.configure(readAuthority, {
+  owner.configure({
     ...createOrdinaryCreateTransport(undefined),
     send,
     verify,
@@ -81,6 +87,7 @@ function setup(options: { observe?: typeof observeAsyncOperation } = {}) {
     send,
     verify,
     readAuthority,
+    authorityPort,
     effects,
     schema: () => {
       const schema = owner.getSnapshot().schemas[view];
@@ -113,6 +120,8 @@ describe("ordinary creation submission", () => {
     s.owner.update(view, "evidence.title", "  Next draft  ");
     admission.resolve(authority);
     await Promise.all([first, second]);
+    // Admission made exactly one freshness check before its single dispatch.
+    expect(s.readAuthority).toHaveBeenCalledTimes(1);
     expect(s.send).toHaveBeenCalledTimes(1);
     expect(s.schema().draft.values["evidence.title"]).toBe("  Next draft  ");
     expect(s.schema().draft.id).not.toBe(s.entry().attempt.draft.id);
@@ -271,36 +280,40 @@ describe("ordinary creation submission", () => {
       expect(s.send).toHaveBeenCalledTimes(1);
     }
   });
-  it("suspends uncertain authority and requires revalidation before explicit recovery", async () => {
+  it("reports denial uncertainty under its dispatch revision and requires revalidation before explicit recovery", async () => {
     const s = setup();
-    const recheck = vi.fn();
-    s.owner.configure(
-      s.readAuthority,
-      {
-        ...createOrdinaryCreateTransport(undefined),
-        send: s.send,
-        verify: s.verify,
-      },
-      recheck,
-    );
     s.readAuthority.mockRejectedValueOnce(new Error("unavailable authority"));
     await s.owner.submit(view);
-    expect(s.owner.getSnapshot()).toEqual({ authority: null, schemas: {} });
-    expect(s.send).not.toHaveBeenCalled();
-    expect(recheck).toHaveBeenCalledTimes(1);
-    s.owner.setAuthority(authority);
+    // A failed freshness check refuses admission and changes nothing; the
+    // incident observation owns suspension and its retry.
+    expect(s.owner.getSnapshot().authority).toEqual(authority);
     expect(s.schema().draft.values["evidence.title"]).toBe("  Original  ");
     expect(s.send).not.toHaveBeenCalled();
+    expect(s.authorityPort.reports).toEqual([]);
+    const denial = deferred<OrdinaryCreateOutcome>();
+    s.send.mockReturnValueOnce(denial.promise);
+    const denied = s.owner.submit(view);
+    await vi.waitFor(() => expect(s.send).toHaveBeenCalledTimes(1));
+    s.authorityPort.advance();
+    denial.resolve({
+      kind: "rejected",
+      failure: { kind: "authorization_lost", message: "denied" },
+    });
+    await denied;
+    // The owner neither suspends nor reads; it reports the dispatch revision.
+    expect(s.authorityPort.reports).toEqual([0]);
+    expect(s.owner.getSnapshot().authority).toEqual(authority);
+    expect(s.readAuthority).toHaveBeenCalledTimes(2);
     s.send.mockResolvedValueOnce({ kind: "uncertain" });
     await s.owner.submit(view);
     const id = s.entry().attempt.clientTxnId;
     s.owner.setAuthority({ ...authority, role: "viewer" });
     await s.owner.replay(id);
-    expect(s.send).toHaveBeenCalledTimes(1);
-    s.owner.setAuthority(authority);
-    expect(s.send).toHaveBeenCalledTimes(1);
-    await s.owner.replay(id);
     expect(s.send).toHaveBeenCalledTimes(2);
+    s.owner.setAuthority(authority);
+    expect(s.send).toHaveBeenCalledTimes(2);
+    await s.owner.replay(id);
+    expect(s.send).toHaveBeenCalledTimes(3);
   });
   it("holds Entity admission through uncertainty and releases only on terminal settlement", async () => {
     const release = vi.fn(),
@@ -309,12 +322,15 @@ describe("ordinary creation submission", () => {
     const owner = new WorkbookOrdinaryCreateOwner(
       incident,
       [createEntityOrdinaryCreate({ begin, acceptVersion: versions })],
-      { ids: { create: () => "entity-create-id" } },
+      {
+        ids: { create: () => "entity-create-id" },
+        authority: ownerAuthorityPortFake({ read: async () => authority }),
+      },
     );
     const send = vi.fn(
       async (): Promise<OrdinaryCreateOutcome> => ({ kind: "uncertain" }),
     );
-    owner.configure(async () => authority, {
+    owner.configure({
       ...createOrdinaryCreateTransport(undefined),
       verify: async () => {},
       send,

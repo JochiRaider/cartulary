@@ -18,6 +18,7 @@ function fixture(
 ) {
   return (
     <GenericWorkbookInspector
+      concealed={false}
       config={config}
       currentIncidentRole="editor"
       disabledTokens={new Set()}

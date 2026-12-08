@@ -7,6 +7,7 @@ import {
   lifecycleReceipt,
   lifecycleRow,
 } from "../../../testing/indicatorLifecycleTestSupport";
+import { ownerAuthorityPortFake } from "../../../testing/workbookAuthorizationTestSupport";
 import { acceptedQueryMetadata } from "../../../testing/workbookFixtureData";
 import { renderHookWithWorkbookQueryBrowsing as renderHook } from "../../../testing/workbookQueryTestSupport";
 import { createIndicatorLifecycleAdapter } from "../../adapters/createIndicatorLifecycleAdapter";
@@ -24,6 +25,7 @@ function owner() {
   const o = new WorkbookIndicatorLifecycleOwner(
     lifecycleAuthority.incidentId,
     { create: () => "original" },
+    ownerAuthorityPortFake({ read: async () => null }),
     {
       canReserve: () => true,
       coordinate: async () => true,
@@ -44,9 +46,11 @@ it("Lifecycle reconciliation refreshes every affected identity beyond the first 
     }),
     records,
   });
+  const authority = ownerAuthorityPortFake({ read: async () => null });
   const history = new WorkbookRecordHistoryOwner(
     lifecycleAuthority.incidentId,
     { create: () => "history" },
+    authority,
   );
   history.setAuthority(lifecycleAuthority);
   const receipt = lifecycleReceipt(),
@@ -85,7 +89,13 @@ it("Lifecycle reconciliation refreshes every affected identity beyond the first 
     signal: new AbortController().signal,
     isCurrent: () => current,
   };
-  await reconcileIndicatorLifecycleReceipt(o, history, receipt, scope);
+  await reconcileIndicatorLifecycleReceipt(
+    o,
+    history,
+    receipt,
+    scope,
+    authority,
+  );
   expect(load.mock.calls.map(([id]) => id)).toEqual([
     lifecycleIndicator,
     second,
@@ -113,7 +123,7 @@ it("Lifecycle reconciliation refreshes every affected identity beyond the first 
     };
   });
   await expect(
-    reconcileIndicatorLifecycleReceipt(o, history, receipt, scope),
+    reconcileIndicatorLifecycleReceipt(o, history, receipt, scope, authority),
   ).rejects.toThrow("Affected record history needs refresh");
   expect(o.latestVersion(lifecycleIndicator)).toBe(2);
   expect(refresh).toHaveBeenCalledTimes(2);
@@ -133,7 +143,7 @@ it("Lifecycle query materialization never regresses HTTP or socket version evide
     useGenericSurfaceQuery({
       active: true,
       contract: requireViewContract(indicatorLifecycleViewId),
-      onAuthorityUncertain: undefined,
+      authority: undefined,
       queryState: emptyWorkbookQueryState(),
       viewQuery: { query },
       viewSchemaId: indicatorLifecycleViewId,

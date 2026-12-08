@@ -6,9 +6,11 @@ import {
 import { acceptedRecordMutation } from "../../adapters/workbookRecordPatchTransport";
 import { initialGenericCreateDraft } from "../../models/genericWorkbookModel";
 import type { SecureTransactionIdPort } from "../../mutations/secureTransactionId";
-import type { WorkbookMutationAuthority } from "../../mutations/workbookMutationAuthority";
 import type {
-  WorkbookAuthoringAuthorityReader,
+  WorkbookMutationAuthority,
+  WorkbookOwnerAuthorityPort,
+} from "../../mutations/workbookMutationAuthority";
+import type {
   WorkbookAuthoringReadPort,
   WorkbookAuthoringSelection,
 } from "../../ports/WorkbookAuthoringReadPort";
@@ -47,9 +49,8 @@ export class WorkbookOrdinaryCreateOwner {
   private generation = 0;
   private retired = false;
   private referenceRevision = 0;
-  private authorityReader: WorkbookAuthoringAuthorityReader | null = null;
   private transport: OrdinaryCreateTransport | null = null;
-  private recheckAuthority: () => void = () => {};
+  private readonly authorityPort: WorkbookOwnerAuthorityPort;
   private readonly entries = new Map<string, OrdinaryCreateEntry>();
   private readonly activeAttempt = new Map<string, string>();
   private readonly admission = new Set<string>();
@@ -62,14 +63,8 @@ export class WorkbookOrdinaryCreateOwner {
   private readonly shownErrors = new Set<string>();
   private readonly versions = new Map<string, number>();
   private readonly rows = new Map<string, WorkbookQueryRow>();
-  configure(
-    authorityReader: WorkbookAuthoringAuthorityReader,
-    transport: OrdinaryCreateTransport,
-    recheckAuthority: () => void = () => {},
-  ) {
-    this.authorityReader = authorityReader;
+  configure(transport: OrdinaryCreateTransport) {
     this.transport = transport;
-    this.recheckAuthority = recheckAuthority;
   }
   private reader: WorkbookAuthoringReadPort | null = null;
   configureReader(reader: WorkbookAuthoringReadPort) {
@@ -94,13 +89,16 @@ export class WorkbookOrdinaryCreateOwner {
     contributions: readonly OrdinaryCreateContribution[],
     private readonly options: {
       ids?: SecureTransactionIdPort;
+      /** The incident's authorization observation. */
+      authority: WorkbookOwnerAuthorityPort;
       effects?: {
         accepted(receipt: OrdinaryCreateReceipt, clientTxnId: string): void;
         refresh(receipt: OrdinaryCreateReceipt): Promise<void>;
       };
       observe?: typeof observeAsyncOperation;
-    } = {},
+    },
   ) {
+    this.authorityPort = options.authority;
     for (const contribution of contributions)
       for (const view of contribution.views) {
         if (this.contributions.has(view))
@@ -368,43 +366,33 @@ export class WorkbookOrdinaryCreateOwner {
     this.releases.get(id)?.();
     this.releases.delete(id);
   }
-  private async readAuthority(
-    baseline: WorkbookMutationAuthority,
-    signal: AbortSignal,
-  ) {
-    const generation = this.generation;
-    try {
-      return await boundedRead(
-        (child) => this.authorityReader?.(baseline, child) ?? Promise.reject(),
-        signal,
-      );
-    } catch (error) {
-      if (!signal.aborted && !this.retired && generation === this.generation) {
-        this.suspend();
-        this.recheckAuthority();
-      }
-      throw error;
-    }
+  /**
+   * Freshness before admission, replay and refresh is the incident's single
+   * observation; accepted authority arrives through the runtime's fan-out.
+   */
+  private async observeAuthority(signal: AbortSignal) {
+    const lifetime = this.lifetime;
+    const current = await boundedRead(
+      (observed) => this.authorityPort.observeCurrent(observed),
+      signal,
+    );
+    if (lifetime !== this.lifetime || this.retired || signal.aborted)
+      throw new Error("Authorization changed.");
+    if (!current || !this.authority)
+      throw new Error("Current authority is unavailable.");
+    return this.authority;
   }
   private async currentAuthority(
     replay: boolean,
     baseline: WorkbookMutationAuthority,
     signal: AbortSignal,
   ) {
-    const generation = this.generation;
-    if (!this.authorityReader)
-      throw new Error("Current authority is unavailable.");
-    const current = await this.readAuthority(baseline, signal);
-    if (generation !== this.generation || this.retired || signal.aborted)
-      throw new Error("Authorization changed.");
+    const current = await this.observeAuthority(signal);
     if (
       current.incidentId !== this.incidentId ||
       current.actorId !== baseline.actorId
-    ) {
-      this.retire();
+    )
       throw new Error("Account or incident changed.");
-    }
-    this.setAuthority(current);
     if (!(replay ? this.canReplay() : this.canAuthor()))
       throw new Error("Creating rows is not currently permitted.");
     return current;
@@ -537,6 +525,7 @@ export class WorkbookOrdinaryCreateOwner {
     id: string,
     outcome: OrdinaryCreateOutcome,
     sequence: number,
+    origin: number,
   ) {
     const entry = this.entries.get(id);
     if (!entry || entry.receipt || this.retired) return;
@@ -556,7 +545,7 @@ export class WorkbookOrdinaryCreateOwner {
         !receipt.meta.request_id.trim() ||
         !acceptedRecordMutation(receipt.data, entry.attempt.target.viewSchemaId)
       ) {
-        this.receive(id, { kind: "uncertain" }, sequence);
+        this.receive(id, { kind: "uncertain" }, sequence, origin);
         return;
       }
       // The receipt is the monotonic write checkpoint, before resets, projections or reads.
@@ -625,10 +614,8 @@ export class WorkbookOrdinaryCreateOwner {
     if (
       outcome.kind === "rejected" &&
       workbookFailureLifecycle(outcome.failure).kind === "authority_unavailable"
-    ) {
-      this.suspend();
-      this.recheckAuthority();
-    }
+    )
+      this.authorityPort.reportUncertain(origin);
     this.publish();
   }
   private async dispatch(id: string) {
@@ -645,6 +632,7 @@ export class WorkbookOrdinaryCreateOwner {
       message: "Creating row…",
     });
     this.publish();
+    const origin = this.authorityPort.revision();
     const observed = (this.options.observe ?? observeAsyncOperation)(
       async (signal) => {
         let outcome: OrdinaryCreateOutcome;
@@ -653,7 +641,8 @@ export class WorkbookOrdinaryCreateOwner {
         } catch {
           outcome = { kind: "uncertain" };
         }
-        if (lifetime === this.lifetime) this.receive(id, outcome, sequence);
+        if (lifetime === this.lifetime)
+          this.receive(id, outcome, sequence, origin);
         return outcome;
       },
     );
@@ -664,7 +653,7 @@ export class WorkbookOrdinaryCreateOwner {
       this.dispatches.get(id) === sequence &&
       result.kind !== "completed"
     )
-      this.receive(id, { kind: "uncertain" }, sequence);
+      this.receive(id, { kind: "uncertain" }, sequence, origin);
   }
   async replay(id: string) {
     const entry = this.entries.get(id),
@@ -742,16 +731,12 @@ export class WorkbookOrdinaryCreateOwner {
     try {
       if (explicit) {
         // Read recovery admits viewers and closed incidents; it never needs write authority.
-        const current = await this.readAuthority(authority, controller.signal);
-        if (controller.signal.aborted || lifetime !== this.lifetime) return;
+        const current = await this.observeAuthority(controller.signal);
         if (
           current.actorId !== authority.actorId ||
           current.incidentId !== this.incidentId
-        ) {
-          this.retire();
+        )
           return;
-        }
-        this.setAuthority(current);
       }
       if (lifetime !== this.lifetime || !this.authority) return;
       this.applyAcceptance(id);

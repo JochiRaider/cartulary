@@ -48,7 +48,7 @@ function fixture() {
     receipt,
   }));
   const readSource = vi.fn(async () => baseline);
-  runtime.explicitPatches.configure({ send }, undefined, readSource);
+  runtime.explicitPatches.configure({ send }, readSource);
   runtime.setAuthority(taskAuthority);
   const refresh = vi.fn(async () => {});
   runtime.registerSurface(viewSchemaId, refresh);

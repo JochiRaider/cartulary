@@ -11,8 +11,6 @@ import {
   workbookInspectorPanelTestId,
   workbookInspectorToggleTestId,
   workbookShellReadyTestId,
-  workbookSurfacesMenuOptionTestId,
-  workbookSurfacesMenuTriggerTestId,
 } from "@cartulary/ui-contracts";
 import {
   assessmentsViewSchemaId,
@@ -38,6 +36,7 @@ import {
 import { fetchFullRecordHistory } from "./support/workbook/history";
 import { createViewRow, queryViewRows } from "./support/workbook/query";
 import { openRecoveryItem, recoveryEntry } from "./support/workbook/recovery";
+import { showWorkbookSurface } from "./support/workbook/responsiveControls";
 import { openGenericInspectorForRecord } from "./support/workbook/rowMutations";
 
 test("Entity contextual Task creation retains editable references and replays a lost response exactly after navigation", async ({
@@ -150,7 +149,7 @@ test("Entity contextual Task creation retains editable references and replays a 
     page,
     committed.data.row.record_id,
   );
-  await switchSurface(page, evidenceViewSchemaId);
+  await showWorkbookSurface(page, evidenceViewSchemaId);
   const selectedSurface = page.getByTestId(
     surfaceTabTestId(evidenceViewSchemaId),
   );
@@ -267,7 +266,7 @@ test("Assessment contextual Decision draft survives inspector closure and accept
   await page
     .getByTestId(workbookInspectorCloseButtonTestId(assessmentsViewSchemaId))
     .click();
-  await switchSurface(page, hostsViewSchemaId);
+  await showWorkbookSurface(page, hostsViewSchemaId);
   await recovery(page);
   const retained = page.getByRole("region", {
     name: "Retained contextual creation",
@@ -507,13 +506,4 @@ async function choose(
 }
 async function recovery(page: Page) {
   await openRecoveryItem(page, /^(Task Requests|Decisions) (draft|creation) ·/);
-}
-async function switchSurface(page: Page, view: string) {
-  const tab = page.getByTestId(surfaceTabTestId(view));
-  if (await tab.isVisible()) await tab.click();
-  else {
-    await page.getByTestId(workbookSurfacesMenuTriggerTestId()).click();
-    await page.getByTestId(workbookSurfacesMenuOptionTestId(view)).click();
-  }
-  await expect(page.getByTestId(gridShellTestId(view))).toBeVisible();
 }

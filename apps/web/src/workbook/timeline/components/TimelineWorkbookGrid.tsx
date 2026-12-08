@@ -103,6 +103,7 @@ export const TimelineWorkbookGrid = forwardRef<
     readonly onSelectRecord: (recordId: string) => void;
     readonly rowGutter: GridRowGutter;
     readonly rows: readonly WorkbookRow[];
+    readonly rowsConcealed: boolean;
     readonly shellRef?: Ref<HTMLDivElement> | undefined;
     readonly sort: WorkbookQueryState["sort"];
     readonly style: CSSProperties;
@@ -139,6 +140,7 @@ export const TimelineWorkbookGrid = forwardRef<
     onSelectRecord,
     rowGutter,
     rows,
+    rowsConcealed,
     shellRef,
     sort,
     style,
@@ -308,9 +310,9 @@ export const TimelineWorkbookGrid = forwardRef<
           coreRecordBulkSelection={bulkSelection}
           columns={columns}
           dataState={dataState}
+          rowsConcealed={rowsConcealed}
           density={density}
           draftRow={timelineDraftRow}
-          fillViewportInline
           getCellState={semanticCellState}
           getRowState={getRowState}
           grouping={grouping}

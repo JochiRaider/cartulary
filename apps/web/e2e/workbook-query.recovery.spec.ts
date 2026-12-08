@@ -28,6 +28,7 @@ import {
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
 import { observePageRequests } from "./support/runtime/observations";
+import { settledFocus, settledFocusIn } from "./support/runtime/settledRead";
 import { installIncidentSocketMonitor } from "./support/transport/incidentSocket";
 import { publicHttpOperation } from "./support/transport/publicHttpOperationClient";
 import { atJsonOrigin } from "./support/transport/publicJsonClient";
@@ -40,15 +41,10 @@ import { createViewRow, patchRecord } from "./support/workbook/query";
 import { seed } from "./support/workbook/queryBrowsing";
 
 async function reachButtonByTab(page: Page, button: Locator) {
-  if (
-    await page.evaluate(() =>
-      Boolean(document.activeElement?.closest('[role="grid"]')),
-    )
-  )
+  if (await settledFocusIn(page, '[role="grid"]'))
     await page.keyboard.press("Control+End");
   for (let step = 0; step < 160; step++) {
-    if (await button.evaluate((element) => document.activeElement === element))
-      return;
+    if (await settledFocus(button, "on")) return;
     await page.keyboard.press("Tab");
   }
   throw new Error("Keyboard Tab did not reach the workbook browsing action");

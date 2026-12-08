@@ -1,5 +1,7 @@
-import type { AuthorizationRecoveryPort } from "../shared/authorizationRecovery";
-import type { WorkbookIncidentControlsRendererProps } from "../shared/workbookShellContracts";
+import type {
+  AuthorizationRecoveryPort,
+  WorkbookIncidentControlsRendererProps,
+} from "../shared/workbookShellContracts";
 import {
   listIncidentMembershipPage,
   mutateIncidentMembership,
@@ -23,7 +25,7 @@ export function createIncidentMembershipManagementWorkflow(
   let surface: WorkbookIncidentControlsRendererProps | null = null;
   let workbook: Pick<
     WorkbookIncidentControlsRendererProps,
-    "incidentId" | "onAuthorizationRecovered"
+    "incidentId" | "authorizationRecovery"
   > | null = null;
   const controller = new IncidentMembershipManagementController({
     list: listIncidentMembershipPage,
@@ -41,18 +43,18 @@ export function createIncidentMembershipManagementWorkflow(
         )
       );
     },
+    // A bound workbook answers from its own incident observation (D-6), so
+    // nothing writes authority back to it.
     recover: async (authority, signal, admitted) => {
-      const result = await options().recovery.recover({
+      const recovery =
+        (workbook?.incidentId === authority.incidentId
+          ? workbook.authorizationRecovery
+          : undefined) ?? options().recovery;
+      const result = await recovery.recover({
         incidentId: authority.incidentId,
         signal,
       });
-      if (!admitted()) return { kind: "cancelled" };
-      if (
-        result.kind === "authorized" &&
-        workbook?.incidentId === authority.incidentId
-      )
-        workbook.onAuthorizationRecovered?.(result);
-      return result;
+      return admitted() ? result : { kind: "cancelled" };
     },
     lost: (reason, authority) => {
       const state = options().sessionController.getSnapshot();
@@ -74,16 +76,6 @@ export function createIncidentMembershipManagementWorkflow(
       (member) => member.incident_id === incidentId,
     );
     if (workbook && workbook.incidentId !== incidentId) workbook = null;
-    if (
-      workbook &&
-      state.session &&
-      membership &&
-      previous?.role !== membership.role
-    )
-      workbook.onAuthorizationRecovered?.({
-        role: membership.role,
-        userId: state.session.user_id,
-      });
     controller.setAuthority(
       state.lifetime && state.session && membership
         ? {
@@ -121,7 +113,7 @@ export function createIncidentMembershipManagementWorkflow(
       }
       workbook = {
         incidentId: props.incidentId,
-        onAuthorizationRecovered: props.onAuthorizationRecovered,
+        authorizationRecovery: props.authorizationRecovery,
       };
       synchronize();
       const authority = controller.getSnapshot().authority;

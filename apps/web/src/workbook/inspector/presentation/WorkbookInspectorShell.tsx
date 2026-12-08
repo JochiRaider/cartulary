@@ -66,6 +66,12 @@ type WorkbookInspectorShellProps = ShellCommon &
         readonly subject: WorkbookRecordSubject;
         readonly sections: readonly WorkbookInspectorSection[];
         readonly feedback?: ReactNode;
+        /**
+         * The subject is held through an authority suspension: its contents,
+         * labels, feedback and focus destinations are removed while the
+         * subject, and with it focus recovery, stays (Design §12.7).
+         */
+        readonly concealed?: boolean | undefined;
         readonly heading?: never;
         readonly context?: never;
       }
@@ -95,10 +101,15 @@ export function WorkbookInspectorShell(props: WorkbookInspectorShellProps) {
   const workbench = useWorkbookWorkbench();
   const { accessibleLabel, config, elementRef, onClose, testId, mode } = props;
   const subject = mode === "saved" ? props.subject : null;
-  const sections = mode === "empty" ? noSections : props.sections;
+  const concealed = mode === "saved" && props.concealed === true;
+  // Only an exposed subject presents record content.
+  const presented = concealed ? null : subject;
+  const sections = mode === "empty" || concealed ? noSections : props.sections;
   const heading =
     mode === "saved"
-      ? props.subject.label
+      ? concealed
+        ? accessibleLabel
+        : props.subject.label
       : mode === "creation"
         ? props.context.heading
         : props.heading;
@@ -190,19 +201,21 @@ export function WorkbookInspectorShell(props: WorkbookInspectorShellProps) {
     return true;
   };
   return (
-    <WorkbookInspectorCommandSubject value={subject}>
+    <WorkbookInspectorCommandSubject value={presented}>
       <aside
         aria-label={accessibleLabel}
         aria-labelledby={headingId}
         data-inspector-state={
-          subject === null
-            ? mode === "creation"
-              ? "creation"
-              : "no_row_selected"
-            : "ready"
+          concealed
+            ? "concealed"
+            : subject === null
+              ? mode === "creation"
+                ? "creation"
+                : "no_row_selected"
+              : "ready"
         }
-        data-record-id={subject?.recordId}
-        data-row-version={subject?.rowVersion}
+        data-record-id={presented?.recordId}
+        data-row-version={presented?.rowVersion}
         data-testid={testId}
         data-view-schema-id={config.viewSchemaId}
         ref={elementRef}
@@ -244,16 +257,16 @@ export function WorkbookInspectorShell(props: WorkbookInspectorShellProps) {
                 {heading}
               </h2>
             </div>
-            {subject && workbench ? (
+            {presented && workbench ? (
               <button
                 type="button"
                 aria-label="Pin record to Work"
                 style={closeButtonStyle}
                 onClick={() =>
                   workbench.pinRecord(
-                    subject.viewSchemaId,
-                    subject.recordId,
-                    subject.label,
+                    presented.viewSchemaId,
+                    presented.recordId,
+                    presented.label,
                   )
                 }
               >
@@ -424,11 +437,11 @@ export function WorkbookInspectorShell(props: WorkbookInspectorShellProps) {
             if (observeScroll()) props.onDeliberateNavigation?.();
           }}
         >
-          {subject ? (
+          {presented ? (
             <details>
               <summary>Record context</summary>
-              <RecordContext subject={subject} />
-              <p style={fullLabelStyle}>{subject.label}</p>
+              <RecordContext subject={presented} />
+              <p style={fullLabelStyle}>{presented.label}</p>
             </details>
           ) : null}
           {attention.length ? (
@@ -484,14 +497,14 @@ export function WorkbookInspectorShell(props: WorkbookInspectorShellProps) {
               </WorkbookInspectorPanelSection>
             ))}
           </WorkbookInspectorSectionReveal>
-          {mode === "saved" ? props.feedback : null}
-          {subject === null ? null : (
+          {mode === "saved" && !concealed ? props.feedback : null}
+          {presented === null ? null : (
             <section
               aria-label="Record technical metadata"
               style={metadataStyle}
             >
               <WorkbookInspectorTechnicalDetails
-                fields={subjectTechnicalFields(subject)}
+                fields={subjectTechnicalFields(presented)}
               />
             </section>
           )}

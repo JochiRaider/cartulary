@@ -11,6 +11,7 @@ import {
 import { timelineViewSchemaId } from "@cartulary/view-contracts";
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "../../fixtures";
+import { settledFocusIn } from "../runtime/settledRead";
 import { assertVisualRegression } from "./capture";
 import {
   attachWorkbookGridVisualDiagnostics,
@@ -220,14 +221,12 @@ async function parkVisualPointer(page: Page) {
 }
 
 export async function stabilizeConflictResolverVisual(page: Page) {
-  if (!(await page.getByTestId(workbookConflictResolverTestId()).isVisible()))
-    await page
-      .getByRole("button", { name: "Open conflict recovery", exact: true })
-      .click();
-  const gridEditorIsActive = await page.evaluate(
-    () => document.activeElement?.closest('[role="gridcell"]') !== null,
-  );
-  if (gridEditorIsActive) {
+  // Driving the conflict opens its resolver, and the resolver stays open
+  // through scrolling, captures and viewport changes until a caller closes it.
+  await expect(
+    page.getByTestId(workbookConflictResolverTestId()),
+  ).toBeVisible();
+  if (await settledFocusIn(page, '[role="gridcell"]')) {
     await page.keyboard.press("Escape");
   }
   await expect(

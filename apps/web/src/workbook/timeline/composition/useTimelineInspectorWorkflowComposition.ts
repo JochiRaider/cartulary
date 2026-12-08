@@ -101,7 +101,6 @@ type TimelineInspectorWorkflowCompositionInput = {
     readonly loadRows: ReturnType<typeof useTimelineRowsLoader>["loadRows"];
     readonly publishViewingPresence: InspectorRowInteractionsInput["publishViewingPresence"];
   };
-  readonly onAuthorityUncertain: TimelineWorkbookSurfaceRuntime["onAuthorityUncertain"];
   readonly activeSheetRef: TimelineWorkbookSurfaceRuntime["incident"]["sheetRef"];
 };
 

@@ -4,6 +4,7 @@ import {
 } from "@cartulary/ui-contracts";
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "../../fixtures";
+import { elementText } from "../runtime/settledRead";
 
 const privateDiagnosticPatterns = [
   /bootstrap[_ -]?token/i,
@@ -65,7 +66,7 @@ export async function expectAlertRole(locator: Locator) {
 }
 
 export async function expectNoPrivateDiagnostics(locator: Locator) {
-  const text = (await locator.textContent()) ?? "";
+  const text = await elementText(locator);
   for (const pattern of privateDiagnosticPatterns) {
     expect(text).not.toMatch(pattern);
   }

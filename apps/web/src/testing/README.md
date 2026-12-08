@@ -46,7 +46,7 @@ Source accounting and policy checks consume machine-readable inputs, not READMEs
 | [TimelineWorkbookRuntimeFixture.tsx](TimelineWorkbookRuntimeFixture.tsx) | Timeline runtime fixture using the production query controller and shared view-bar binding, with configurable shell, layout, entity and interaction inputs and the production recovery-focus owner. |
 | [timelineWorkbookTestSupport.test.tsx](timelineWorkbookTestSupport.test.tsx) | Tests for Timeline workbook test-support helpers. |
 | [timelineWorkbookTestSupport.ts](timelineWorkbookTestSupport.ts) | Timeline DOM interaction, socket and route-mock helpers; pure rows and envelopes live in workbookFixtureData. |
-| [workbookAuthorizationTestSupport.ts](workbookAuthorizationTestSupport.ts) | Deterministic workbook authorization-recovery port fixture. |
+| [workbookAuthorizationTestSupport.ts](workbookAuthorizationTestSupport.ts) | Deterministic workbook authorization-recovery port fixture, and the owner authority port fake for owner tests. |
 | [workbookFixtureData.ts](workbookFixtureData.ts) | Pure workbook/query/Timeline rows, metadata and response envelopes shared by Node and DOM tests. |
 | [workbookHistoryTestSupport.ts](workbookHistoryTestSupport.ts) | Complete semantic History events and explicitly accepted presentation pages shared by tests; never a production fallback. |
 | [workbookImportTestSupport.ts](workbookImportTestSupport.ts) | Workbook import scopes, mappings, units, approvals, previews, and session fixtures. |
@@ -55,6 +55,22 @@ Source accounting and policy checks consume machine-readable inputs, not READMEs
 | [workbookPreferenceTestSupport.ts](workbookPreferenceTestSupport.ts) | Workbook preference authorities, sheet targets, and home/default resource fixtures. |
 | [workbookSchemaTestSupport.ts](workbookSchemaTestSupport.ts) | Public discovery fixtures projected from typed contracts. |
 | [workbookSavedViewTestSupport.ts](workbookSavedViewTestSupport.ts) | Saved-view authorities, resources, controllers, and React application bindings for tests. |
+
+## Workbook lifecycle conformance probes
+
+The lifecycle conformance test runs every `WorkbookFeatureLifecycle` member of
+the composed runtime through one incident-authority scenario. Each member's
+probe seeds retained work through the owner's public API and reads what the
+owner exposes of it; a composed member without a probe fails the test.
+
+| File | Responsibility |
+| --- | --- |
+| [lifecycleConformanceTestSupport.ts](lifecycleConformanceTestSupport.ts) | Probe, view and context types, and the coverage check that names composed members without a probe. |
+| [lifecycleAuthoringProbeTestSupport.ts](lifecycleAuthoringProbeTestSupport.ts) | Probes for ordinary, Note, coordination, contextual and Assessment authoring and Note association attempts. |
+| [lifecycleEvidenceProbeTestSupport.ts](lifecycleEvidenceProbeTestSupport.ts) | Probes for Evidence attachments, Timeline files, anchored Evidence and Party link creation. |
+| [lifecycleIndicatorProbeTestSupport.ts](lifecycleIndicatorProbeTestSupport.ts) | Probes for Indicator creation, observation and lifecycle drafts. |
+| [lifecycleRecordProbeTestSupport.ts](lifecycleRecordProbeTestSupport.ts) | Probes for explicit patches, entity merge, Decision supersession, record History and batches. |
+| [lifecycleTimelineProbeTestSupport.ts](lifecycleTimelineProbeTestSupport.ts) | Probes for Timeline capture review, mention operations and bulk-tag authoring. |
 
 Isolated query consumers use the required browsing provider through
 `workbookQueryTestSupport` render helpers. `TimelineWorkbookRuntimeFixture`

@@ -85,6 +85,7 @@ import {
 } from "./support/workbook/query";
 import { expectQuerySummaryGeometry } from "./support/workbook/querySummary";
 import { openRecoveryItem } from "./support/workbook/recovery";
+import { openViewBarGroup } from "./support/workbook/responsiveControls";
 import {
   activateCommittedGridCell,
   openTimelineInspector,
@@ -543,37 +544,24 @@ async function expectWorkbookViewBarGeometry(
   const viewBar = page.getByRole("region", {
     name: "Workbook query and action controls",
   });
-  const mode = await viewBar.getAttribute("data-chrome-mode");
-  if (mode === "compact_desktop") {
-    const query = viewBar.getByRole("button", {
-      name: "Query controls",
-      exact: true,
-    });
-    await query.press("Enter");
-    await expect(
-      page.getByTestId(workbookSortMenuTriggerTestId(timelineViewSchemaId)),
-    ).toBeInViewport();
-    await expect(
-      page.getByTestId(
-        workbookFilterPopoverTriggerTestId(timelineViewSchemaId),
-      ),
-    ).toBeInViewport();
-    await expect(
-      page.getByTestId(gridGroupingSelectTestId(timelineViewSchemaId)),
-    ).toBeInViewport();
-    await query.press("Escape");
-  }
-  if (mode !== "base") {
-    const view = viewBar.getByRole("button", {
-      name: "View options controls",
-      exact: true,
-    });
-    await view.press("Enter");
-    await expect(
-      viewBar.getByRole("button", { name: "Columns", exact: true }),
-    ).toBeInViewport();
-    await view.press("Escape");
-  }
+  // A compact band folds each group behind its disclosure; the keyboard
+  // opens a folded group, and its controls then fit the viewport.
+  const sort = page.getByTestId(
+    workbookSortMenuTriggerTestId(timelineViewSchemaId),
+  );
+  const query = await openViewBarGroup(page, sort, "Query");
+  await expect(sort).toBeInViewport();
+  await expect(
+    page.getByTestId(workbookFilterPopoverTriggerTestId(timelineViewSchemaId)),
+  ).toBeInViewport();
+  await expect(
+    page.getByTestId(gridGroupingSelectTestId(timelineViewSchemaId)),
+  ).toBeInViewport();
+  await query.close();
+  const columns = viewBar.getByRole("button", { name: "Columns", exact: true });
+  const viewOptions = await openViewBarGroup(page, columns, "View options");
+  await expect(columns).toBeInViewport();
+  await viewOptions.close();
   return geometry;
 }
 
@@ -875,10 +863,9 @@ test("keyboard shortcuts keep workbook grid anchors without module switching", a
   await expect(page.getByTestId(workbookFocusAnchorTestId())).toHaveText(
     `${timelineViewSchemaId}:${alpha.record_id}:timeline.analyst_text`,
   );
+  // Alt+H inside the editor was not consumed, so no history panel opened;
+  // Escape leaves the editor without opening one either.
   await page.keyboard.press("Escape");
-  if (await page.getByTestId(rowHistoryPanelTestId()).isVisible()) {
-    await page.keyboard.press("Escape");
-  }
   await expect(page.getByTestId(rowHistoryPanelTestId())).toHaveCount(0);
   await expect(page.getByTestId(workbookFocusAnchorTestId())).toHaveText(
     `${timelineViewSchemaId}:${alpha.record_id}:timeline.analyst_text`,

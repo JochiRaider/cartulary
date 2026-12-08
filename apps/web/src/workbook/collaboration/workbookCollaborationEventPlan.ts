@@ -9,6 +9,7 @@ export type WorkbookCollaborationEventPlan =
       readonly reason: "resume_reset" | "sequence_gap";
     }
   | { readonly kind: "recover_authorization" }
+  | { readonly kind: "observe_authorization" }
   | { readonly kind: "session_lost" }
   | { readonly kind: "incident_access_lost" }
   | { readonly kind: "incident_closed" }
@@ -41,6 +42,8 @@ export function planWorkbookCollaborationEvent(
       };
     case "incident_closed":
       return { kind: "incident_closed" };
+    case "closed_before_open":
+      return { kind: "observe_authorization" };
     case "message":
       switch (event.message.type) {
         case "presence_snapshot":

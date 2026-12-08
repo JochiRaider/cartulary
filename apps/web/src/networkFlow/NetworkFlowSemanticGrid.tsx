@@ -141,7 +141,6 @@ export function NetworkFlowAcceptedGrid({
           dataRows={dataRows}
           dataState={dataState}
           density="default"
-          fillViewportInline
           interactionMode={{
             kind: "read_only",
             label:
@@ -254,7 +253,6 @@ export function NetworkFlowRejectedGrid({
           dataRows={dataRows}
           dataState={dataState}
           density="default"
-          fillViewportInline
           interactionMode={{
             kind: "read_only",
             label:
@@ -401,7 +399,6 @@ export function NetworkFlowContributorGrid({
           dataRows={dataRows}
           dataState={dataState}
           density="default"
-          fillViewportInline
           grouping={grouping}
           interactionMode={{
             kind: "read_only",
@@ -511,7 +508,6 @@ export function NetworkFlowSeededGrid({
           dataRows={dataRows}
           dataState={dataState}
           density="default"
-          fillViewportInline
           grouping={grouping}
           interactionMode={{
             kind: "read_only",

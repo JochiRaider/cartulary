@@ -113,7 +113,7 @@ func (control TargetControl) RequireServing(bindings TargetBindingDigests) error
 	if control.State != TargetComplete || *control.Purpose != "restore_target" || !bindings.valid() || *control.BindingDigests != bindings {
 		return ErrTargetIncomplete
 	}
-	registry, err := loadVNextRecoveryGenerationRegistry()
+	registry, err := loadRecoveryGenerationRegistry()
 	if err != nil {
 		return errors.Join(ErrTargetIncomplete, err)
 	}

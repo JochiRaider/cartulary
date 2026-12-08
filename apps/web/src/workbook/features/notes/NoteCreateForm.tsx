@@ -34,7 +34,8 @@ export function NoteCreateForm({
   const focused = useRef(false);
   const trigger = useRef(document.activeElement);
   useLayoutEffect(() => {
-    title.current?.focus({ preventScroll: true });
+    if (owner.opensWithFocus(attachment))
+      title.current?.focus({ preventScroll: true });
     const container = root.current;
     return () => {
       const element = trigger.current;
@@ -47,7 +48,7 @@ export function NoteCreateForm({
       )
         element.focus({ preventScroll: true });
     };
-  }, [owner]);
+  }, [owner, attachment]);
   const returnFocus = () => {
     const element = trigger.current;
     if (

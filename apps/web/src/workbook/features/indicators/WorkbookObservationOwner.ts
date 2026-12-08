@@ -7,6 +7,10 @@ import {
   type WorkbookQueryState,
 } from "../../models/workbookQuery";
 import type { SecureTransactionIdPort } from "../../mutations/secureTransactionId";
+import {
+  authorityDenialReport,
+  type WorkbookAuthorityReporter,
+} from "../../mutations/workbookMutationAuthority";
 import { workbookFailureLifecycle } from "../../ports/WorkbookPortResult";
 import type { WorkbookQueryRow } from "../../query/WorkbookQueryRow";
 import { ObservationDraftStore } from "./ObservationDraftStore";
@@ -61,11 +65,12 @@ export class WorkbookObservationOwner implements ObservationOwnerPort {
   private reader: ObservationReadPort | null = null;
   private transport: ObservationTransportPort | null = null;
   private reconcile: Reconcile | null = null;
-  private authorityUncertain: (() => void) | undefined;
   readonly drafts = new ObservationDraftStore(() => this.publish());
   constructor(
     readonly incidentId: string,
     private readonly ids: SecureTransactionIdPort,
+    /** Reports a denial under the revision its dispatch or read began in. */
+    private readonly authorityReporter: WorkbookAuthorityReporter,
     private readonly accepted: (
       receipt: ObservationReceipt,
       id: string,
@@ -79,14 +84,9 @@ export class WorkbookObservationOwner implements ObservationOwnerPort {
     };
   };
   getSnapshot = () => this.snapshot;
-  configure(
-    reader: ObservationReadPort,
-    transport: ObservationTransportPort,
-    authorityUncertain?: () => void,
-  ) {
+  configure(reader: ObservationReadPort, transport: ObservationTransportPort) {
     this.reader = reader;
     this.transport = transport;
-    this.authorityUncertain = authorityUncertain;
   }
   registerReconciliation(reconcile: Reconcile) {
     this.reconcile = reconcile;
@@ -128,10 +128,6 @@ export class WorkbookObservationOwner implements ObservationOwnerPort {
   }
   closeIncident() {
     if (this.authority) this.setAuthority({ ...this.authority, closed: true });
-  }
-  suspendForAuthorityRecovery() {
-    this.suspend();
-    this.authorityUncertain?.();
   }
   retire() {
     this.generation++;
@@ -182,6 +178,7 @@ export class WorkbookObservationOwner implements ObservationOwnerPort {
   ) {
     const generation = this.generation;
     if (!this.authority || !this.reader) return { kind: "aborted" as const };
+    const denied = authorityDenialReport(this.authorityReporter);
     const result = await this.reader.observations(subject, cursor, signal);
     if (signal.aborted || generation !== this.generation)
       return { kind: "aborted" as const };
@@ -189,7 +186,7 @@ export class WorkbookObservationOwner implements ObservationOwnerPort {
       result.kind === "rejected" &&
       workbookFailureLifecycle(result.failure).kind === "authority_unavailable"
     )
-      this.suspendForAuthorityRecovery();
+      denied();
     return result;
   }
   async records(
@@ -200,6 +197,7 @@ export class WorkbookObservationOwner implements ObservationOwnerPort {
   ) {
     const generation = this.generation;
     if (!this.authority || !this.reader) return { kind: "aborted" as const };
+    const denied = authorityDenialReport(this.authorityReporter);
     const result = await this.reader.records(view, query, cursor, signal);
     if (signal.aborted || generation !== this.generation)
       return { kind: "aborted" as const };
@@ -207,7 +205,7 @@ export class WorkbookObservationOwner implements ObservationOwnerPort {
       result.kind === "rejected" &&
       workbookFailureLifecycle(result.failure).kind === "authority_unavailable"
     )
-      this.suspendForAuthorityRecovery();
+      denied();
     return result;
   }
   private blocks(entry: ObservationOperation) {
@@ -429,6 +427,7 @@ export class WorkbookObservationOwner implements ObservationOwnerPort {
       transportPending: true,
       failure: null,
     });
+    const denied = authorityDenialReport(this.authorityReporter);
     const observation = this.observe(async (signal) => {
       const outcome = await transport.send(attempt, signal);
       if (!this.owns(attempt)) return;
@@ -460,7 +459,7 @@ export class WorkbookObservationOwner implements ObservationOwnerPort {
           workbookFailureLifecycle(outcome.failure).kind ===
           "authority_unavailable"
         )
-          this.suspendForAuthorityRecovery();
+          denied();
       } else this.update(attempt.id, { phase: "uncertain" });
     });
     this.pending.set(attempt.id, observation);

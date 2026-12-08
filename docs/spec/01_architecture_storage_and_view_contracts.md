@@ -8820,7 +8820,7 @@ Every authored public base table and every durable object family MUST be
 classified by exactly one source-owner
 `cartulary.recovery_state_contribution.v1`. Recovery MUST aggregate the
 complete contribution set into one immutable
-`cartulary.recovery_state_catalog.v2` before backup or restore admission.
+`cartulary.recovery_state_catalog.v3` before backup or restore admission.
 Unknown, missing, duplicate, conflicting, or cyclic contribution facts MUST
 fail before backup publication or restore mutation.
 
@@ -9203,8 +9203,8 @@ Verified by: AC-398, AC-399, AC-401
 A restore operation MUST select exactly one retained `backup_set` and MUST restore Postgres and object-store contents from that same `backup_set` and its declared `consistency_point_at`.
 
 Restore MUST select the exact recovery-state catalog and codec set named by the
-backup manifest before target mutation. For vNext backups, Recovery restores
-only `authoritative_required` units, then invokes each owner-declared rebuild
+backup manifest before target mutation. Recovery restores only
+`authoritative_required` units, then invokes each owner-declared rebuild
 or invalidation action in the frozen catalog. Catalog, codec, unit, object, or
 algorithm identity mismatch MUST fail closed. Historical backups require their
 matching historical release and its exact catalog interpretation; they MUST NOT

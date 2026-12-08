@@ -61,7 +61,7 @@ function Harness({
     queryState: intent.snapshot.queryStateForSurface(notesViewSchemaId),
     viewQuery: port,
     viewSchemaId: notesViewSchemaId,
-    onAuthorityUncertain: undefined,
+    authority: undefined,
   });
   useEffect(() => {
     void query.refresh();
@@ -160,7 +160,7 @@ it("requires the browsing provider and refuses inactive or uncommitted reads", a
     queryState: state,
     viewQuery: { query },
     viewSchemaId: notesViewSchemaId,
-    onAuthorityUncertain: undefined,
+    authority: undefined,
   };
   const hook = renderHook(() => useGenericSurfaceQuery(input), {
     wrapper: WorkbookQueryBrowsingProvider,
@@ -234,7 +234,7 @@ it("retires a replaced query port before reading its successor and refuses its l
         queryState: state,
         viewQuery: { query },
         viewSchemaId: notesViewSchemaId,
-        onAuthorityUncertain: undefined,
+        authority: undefined,
       }),
     {
       initialProps: { query: oldQuery },
@@ -245,14 +245,16 @@ it("retires a replaced query port before reading its successor and refuses its l
   act(() => {
     read = hook.result.current.refresh({ requireAcceptance: true });
   });
-  const rejected = expectCancelledRefresh(read);
+  // The successor's accepted read on the new port settles the replaced
+  // read's acceptance; its own late result is still refused.
+  const accepted = expect(read).resolves.toBeUndefined();
   const previous = requireObserved(hook.result.current.browser);
   hook.rerender({ query: source });
   expect(oldQuery.mock.calls[0]?.[0].signal?.aborted).toBe(true);
   await act(() => hook.result.current.refresh());
   await act(async () => {
     pending.resolve(await source(requireObserved(oldQuery.mock.calls[0])[0]));
-    await rejected;
+    await accepted;
   });
   expect(previous.getSnapshot()).toMatchObject({
     accepted: null,
@@ -277,7 +279,7 @@ it("fences predecessor cleanup and readers after a successor commits", async () 
         queryState: state,
         viewQuery: { query },
         viewSchemaId: notesViewSchemaId,
-        onAuthorityUncertain: undefined,
+        authority: undefined,
       }),
     );
     return null;

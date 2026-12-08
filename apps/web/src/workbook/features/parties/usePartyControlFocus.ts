@@ -16,7 +16,7 @@ import { type PartyMode, partyModes } from "./partyLinkModel";
  * answers for the mode that opened it. `selection` is the staged target, which
  * the remount resets.
  */
-export type PartyControl =
+type PartyControl =
   | PartyMode
   | "review"
   | "confirmation"

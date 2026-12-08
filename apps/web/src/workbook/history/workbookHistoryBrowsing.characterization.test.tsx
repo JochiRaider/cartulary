@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ownerAuthorityPortFake } from "../../testing/workbookAuthorizationTestSupport";
 import {
   historyDiffFixture,
   historyPresentationFixture,
@@ -47,9 +48,11 @@ const terminal = { limit: 100, has_more: false, next_cursor: null } as const;
 afterEach(() => vi.unstubAllGlobals());
 
 function setup() {
-  const owner = new WorkbookRecordHistoryOwner(incidentId, {
-    create: () => crypto.randomUUID(),
-  });
+  const owner = new WorkbookRecordHistoryOwner(
+    incidentId,
+    { create: () => crypto.randomUUID() },
+    ownerAuthorityPortFake({ read: async () => null }),
+  );
   owner.setAuthority({
     actorId: item.actor_user_id,
     sessionIdentity: "session",

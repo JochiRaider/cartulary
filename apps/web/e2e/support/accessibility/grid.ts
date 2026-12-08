@@ -2,6 +2,7 @@ import { timelineScalarEditorTestId } from "@cartulary/ui-contracts";
 import { timelineViewSchemaId } from "@cartulary/view-contracts";
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "../../fixtures";
+import { settledAlternative } from "../runtime/settledAlternative";
 import { mountedGridCell } from "../workbook/keyboardGrid";
 import { expectVisibleFocus } from "./keyboard";
 
@@ -35,15 +36,15 @@ export async function expectVisibleSemanticGridCellFocus(
   const editor = cell.locator(
     "input:not([type='checkbox']), textarea, select, [contenteditable='true']",
   );
-  await expect
-    .poll(async () => {
-      if ((await editor.count()) > 0) return "editor";
-      return cell.evaluate((element) =>
-        element === document.activeElement ? "cell" : "pending",
-      );
-    })
-    .not.toBe("pending");
-  if ((await editor.count()) > 0) {
+  // Callers pass editable and read-only cells: a click opens an editor in the
+  // first and focuses the cell itself in the second.
+  if (
+    (await settledAlternative(
+      editor.first(),
+      cell.and(content.page().locator(":focus")),
+      "shared_step_entry",
+    )) === "primary"
+  ) {
     await editor.first().press("Escape");
     await expect(editor).toHaveCount(0);
   }

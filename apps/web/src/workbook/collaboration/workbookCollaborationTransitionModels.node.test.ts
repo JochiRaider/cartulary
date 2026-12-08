@@ -1,15 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { IncidentCollaborationEvent } from "../../collaboration/IncidentCollaborationSession";
-import {
-  beginWorkbookAuthorizationRecovery,
-  completeWorkbookAuthorizationRecovery,
-  initialWorkbookAuthorizationRecoveryMachine,
-  planWorkbookAuthorizationRecoveryResult,
-  scheduleWorkbookAuthorizationRecovery,
-  terminateWorkbookAuthorizationRecovery,
-} from "./workbookAuthorizationRecoveryMachine";
 import { planWorkbookCollaborationEvent } from "./workbookCollaborationEventPlan";
-import { planWorkbookCollaborationInvalidation } from "./workbookCollaborationInvalidationPlan";
+import {
+  planWorkbookAuthoritySuspension,
+  planWorkbookCollaborationInvalidation,
+} from "./workbookCollaborationInvalidationPlan";
 import {
   beginWorkbookCollaborationReset,
   cancelWorkbookCollaborationReset,
@@ -106,6 +101,15 @@ describe("Workbook collaboration transition models", () => {
       "continuity",
       "evidence",
     ]);
+    // Suspension withdraws exposed state but resets nothing that holds
+    // attachment, so restoration re-exposes it in place. Extension
+    // availability stays: its workspaces conceal through the suspension.
+    expect(planWorkbookAuthoritySuspension()).toEqual([
+      { kind: "mutation", reason: { kind: "session_unavailable" } },
+      { kind: "query", reason: { kind: "session_unavailable" } },
+      { kind: "active_surface", reason: { kind: "session_unavailable" } },
+      { kind: "presence" },
+    ]);
     expect(
       planWorkbookCollaborationInvalidation({
         kind: "collaboration_reset_required",
@@ -116,20 +120,12 @@ describe("Workbook collaboration transition models", () => {
         kind: "incident_role_changed",
         role: "viewer",
       }).map((effect) => effect.kind),
-    ).toEqual(["mutation", "inspector"]);
+    ).toEqual(["mutation"]);
     expect(
       planWorkbookCollaborationInvalidation({ kind: "incident_closed" }).map(
         (effect) => effect.kind,
       ),
-    ).toEqual([
-      "mutation",
-      "query",
-      "active_surface",
-      "presence",
-      "inspector",
-      "continuity",
-      "evidence",
-    ]);
+    ).toEqual(["mutation", "presence"]);
     expect(
       planWorkbookCollaborationInvalidation({ kind: "runtime_disposed" }).map(
         (effect) => effect.kind,
@@ -211,41 +207,7 @@ describe("Workbook collaboration transition models", () => {
     ).toBe(false);
   });
 
-  it("rejects stale recovery settlement and caps coalesced presence publication", () => {
-    const scheduled = scheduleWorkbookAuthorizationRecovery(
-      initialWorkbookAuthorizationRecoveryMachine(),
-      100,
-    );
-    expect(scheduled.scheduledForMs).toBe(1_100);
-    const begun = beginWorkbookAuthorizationRecovery(
-      scheduled,
-      scheduled.generation,
-    );
-    if (begun.kind !== "recover") throw new Error("expected recovery");
-    const authorized = planWorkbookAuthorizationRecoveryResult(
-      begun.machine,
-      begun.admission,
-      { kind: "authorized", role: "editor", userId: "user-1" },
-      1_100,
-    );
-    if (authorized.kind !== "authorized") {
-      throw new Error("expected authorized plan");
-    }
-    expect(
-      completeWorkbookAuthorizationRecovery(
-        authorized.machine,
-        authorized.admission,
-      ),
-    ).toMatchObject({ canResumeMutations: true, kind: "complete" });
-    expect(
-      planWorkbookAuthorizationRecoveryResult(
-        terminateWorkbookAuthorizationRecovery(authorized.machine),
-        begun.admission,
-        { kind: "authorized", role: "admin", userId: "user-1" },
-        1_200,
-      ).kind,
-    ).toBe("stale");
-
+  it("caps coalesced presence publication and rejects stale settlement", () => {
     const first = scheduleWorkbookPresencePublication(
       initialWorkbookPresencePublicationMachine(),
       0,

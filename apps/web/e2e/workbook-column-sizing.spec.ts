@@ -40,11 +40,16 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { settledFocus } from "./support/runtime/settledRead";
 import {
   createViewRow,
   patchRecord,
   queryViewRows,
 } from "./support/workbook/query";
+import {
+  revealViewBarControl,
+  viewBarDisclosure,
+} from "./support/workbook/responsiveControls";
 import { openTimelineInspector } from "./support/workbook/rowMutations";
 import {
   createSavedViewFromCurrentSurface,
@@ -68,31 +73,25 @@ const width = (node: Locator) =>
   node.evaluate((element) =>
     Number.parseFloat(getComputedStyle(element).width),
   );
+// Opens Columns from closed; its trigger toggles, so callers never reopen it.
 async function showColumns(page: Page, view: string = surface) {
-  if (!(await columns(page, view).isVisible())) {
-    if (!(await trigger(page, view).isVisible()))
-      await page
-        .getByRole("button", { name: "View options controls", exact: true })
-        .click();
-    await trigger(page, view).click();
-  }
+  await expect(columns(page, view)).toBeHidden();
+  await revealViewBarControl(page, trigger(page, view), "View options");
+  await trigger(page, view).click();
+  await expect(columns(page, view)).toBeVisible();
 }
 async function closeColumns(page: Page, view: string = surface) {
   await columns(page, view)
     .getByRole("button", { name: "Close columns", exact: true })
     .click();
-  const query = page.getByRole("button", {
-    name: "Query controls",
-    exact: true,
-  });
-  if (
-    (await query.isVisible()) &&
-    (await query.getAttribute("aria-expanded")) === "true"
-  )
-    await query.click();
+  await expect(columns(page, view)).toBeHidden();
 }
 async function widthPanel(page: Page, field = summary, view: string = surface) {
   await showColumns(page, view);
+  return openWidth(page, field, view);
+}
+// The Width panel of a field in an open Columns menu.
+async function openWidth(page: Page, field = summary, view: string = surface) {
   await columns(page, view)
     .getByRole("button", {
       name: `Width for ${requireViewContract(view).fieldMap[field]?.label}`,
@@ -139,6 +138,28 @@ async function fitVisible(page: Page, field = summary, view: string = surface) {
   await closeColumns(page, view);
   return width(header(page, field, view));
 }
+// A column's index in the settled order of an open Columns menu, and the
+// order's length. Single-step moves to an edge take exactly that many steps.
+async function columnOrderPosition(
+  page: Page,
+  label: string,
+  view: string = surface,
+) {
+  await expect(
+    columns(page, view).getByRole("button", {
+      name: `Move ${label} earlier`,
+      exact: true,
+    }),
+  ).toBeVisible();
+  const order = await columns(page, view)
+    .getByRole("button", { name: /^Move .+ earlier$/u })
+    .evaluateAll((buttons) =>
+      buttons.map((button) => button.getAttribute("aria-label")),
+    );
+  const position = order.indexOf(`Move ${label} earlier`);
+  expect(position).toBeGreaterThanOrEqual(0);
+  return { position, length: order.length };
+}
 async function firstColumn(
   page: Page,
   field = summary,
@@ -155,8 +176,8 @@ async function firstColumn(
     name: `Move ${label} earlier`,
     exact: true,
   });
-  for (let left = 40; left > 0 && (await earlier.isEnabled()); left -= 1)
-    await earlier.click();
+  const { position } = await columnOrderPosition(page, label, view);
+  for (let move = 0; move < position; move += 1) await earlier.click();
   await expect(earlier).toBeDisabled();
   await closeColumns(page, view);
   await scrollGridTargetIntoView({
@@ -186,8 +207,7 @@ async function seed(page: Page, count = 2) {
 }
 async function tabTo(page: Page, control: Locator, limit = 500) {
   for (let step = 0; step < limit; step += 1) {
-    if (await control.evaluate((node) => document.activeElement === node))
-      return;
+    if (await settledFocus(control, "on")) return;
     await page.keyboard.press("Tab");
   }
   await expect(control).toBeFocused();
@@ -380,17 +400,25 @@ test("Columns reveals semantic Width returns and relocated actions inside its cl
       name: `Move ${label(late)} later`,
       exact: true,
     });
+    // The settled Columns order bounds each walk: earlier until the column is
+    // first, then later until it is last.
+    const { position, length } = await columnOrderPosition(
+      page,
+      label(late) ?? late,
+    );
+    expect(position).toBeGreaterThan(0);
     await earlier.focus();
-    for (const [invoker, fallback] of [
-      [earlier, later],
-      [later, earlier],
+    for (const [invoker, fallback, moves] of [
+      [earlier, later, position],
+      [later, earlier, length - 1],
     ] as const) {
-      while (await invoker.isEnabled()) {
+      for (let move = 1; move <= moves; move += 1) {
         await page.keyboard.press("Enter");
-        await expectColumnsFocus(
-          (await invoker.isEnabled()) ? invoker : fallback,
-        );
+        // A move that reaches the edge disables its invoker and hands focus
+        // to the opposite move.
+        await expectColumnsFocus(move < moves ? invoker : fallback);
       }
+      await expect(invoker).toBeDisabled();
     }
     await info.attach(`columns-move-${viewport.width}`, {
       body: await page.screenshot(),
@@ -918,7 +946,7 @@ test("Workbook sizing binds empty and hidden columns across all surface families
       await expect(columns(page, view)).toContainText(
         `${field.label} (hidden)`,
       );
-      const input = await widthPanel(page, field.fieldKey, view);
+      const input = await openWidth(page, field.fieldKey, view);
       await expect(
         columns(page, view).getByRole("button", {
           name: "Fit visible content",
@@ -1185,16 +1213,10 @@ test("a11y.column-sizing native controls retain keyboard focus at narrow width z
       content:
         "* { letter-spacing: 0.12em !important; word-spacing: 0.16em !important; line-height: 1.5 !important; }",
     });
-    if (!(await trigger(page).isVisible())) {
-      await tabTo(
-        page,
-        page.getByRole("button", {
-          name: "View options controls",
-          exact: true,
-        }),
-      );
-      await page.keyboard.press("Enter");
-    }
+    // seed() and every pass end on the Columns trigger. Both widths fold
+    // View options, and the band change keeps that focused control by
+    // opening the group.
+    await expect(viewBarDisclosure(page, "View options", true)).toBeVisible();
     await tabTo(page, trigger(page));
     await page.keyboard.press("Enter");
     const checkbox = columns(page).getByRole("checkbox").first();

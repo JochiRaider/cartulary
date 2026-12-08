@@ -2,6 +2,7 @@ import { incidentLandingTestId } from "@cartulary/ui-contracts";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { IncidentDirectory } from "../../pages/incidentDirectory";
 import { responseBarrier } from "../runtime/cleanup";
+import { settledFocus } from "../runtime/settledRead";
 import {
   awaitResponseBarrier,
   installOwnedRoute,
@@ -33,7 +34,7 @@ export async function expectCreationControlReachable(
   page: Page,
   control: Locator,
 ) {
-  if (await control.evaluate((element) => element === document.activeElement)) {
+  if (await settledFocus(control, "on")) {
     // Re-enter using native keyboard navigation after viewport/zoom changes.
     // Calling focus() on an already-focused element does not scroll it again.
     await page.keyboard.press("Shift+Tab");

@@ -9,23 +9,23 @@ import (
 
 func (service Service) BackupExportLatest(ctx context.Context, request BackupExportLatestRequest, progress ProgressSink) (outcome Result, operationErr error) {
 	ReportProgress(progress, "preflight", 0, nil)
-	_, pool, storage, closeSource, err := service.openSourceRuntime(ctx, request.SourceConfigPath)
+	source, err := service.openSourceRuntime(ctx, request.SourceConfigPath)
 	if err != nil {
 		return Result{}, err
 	}
-	defer closeSource()
-	unlock, err := service.acquireOperationLock(ctx, pool)
+	defer source.Close()
+	unlock, err := service.acquireOperationLock(ctx, source.pool)
 	if err != nil {
 		return Result{}, err
 	}
 	defer unlock()
 	parsed := operationRequest{OperationID: request.OperationID, Operation: OperationBackupExportLatest, StartedAt: service.now(), SourceConfigPath: request.SourceConfigPath, ArtifactKinds: []string{"recovery_transfer"}}
-	if err := service.recordRecoveryStart(ctx, pool, parsed); err != nil {
+	if err := service.recordRecoveryStart(ctx, source.pool, parsed); err != nil {
 		return Result{}, err
 	}
 	defer func() {
 		ReportProgress(progress, "journal_write", 0, nil)
-		service.finishJournalAndAudit(ctx, pool, parsed, outcome, &operationErr)
+		service.finishJournalAndAudit(ctx, source.pool, parsed, outcome, &operationErr)
 		if operationErr == nil {
 			ReportProgress(progress, "finalize", 1, IntPtr(1))
 		}
@@ -38,7 +38,7 @@ func (service Service) BackupExportLatest(ctx context.Context, request BackupExp
 		return Result{}, NewFailure(FailureTransferReleaseMismatch, err)
 	}
 	ReportProgress(progress, "catalog_select", 0, nil)
-	catalog := recovery.NewBackupCatalog(recovery.NewStore(pool), storage, service.ExtensionBackups, service.RecoveryStateCatalog)
+	catalog := recovery.NewBackupCatalog(recovery.NewStore(source.pool), source.backups, service.ExtensionBackups, service.RecoveryStateCatalog)
 	selection, err := catalog.IntactRetainedBackupSelection(ctx, service.now())
 	if err != nil {
 		return Result{}, classifyAdmissionFailure(err)

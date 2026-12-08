@@ -10,6 +10,7 @@ import { createWorkbookStartupAdapter } from "../adapters/createWorkbookStartupA
 import { createWorkbookViewQueryAdapter } from "../adapters/createWorkbookViewQueryAdapter";
 import { createWorkbookMutationCommandPorts } from "../mutations/createWorkbookMutationCommandPorts";
 import { createBrowserSecureTransactionIdPort } from "../mutations/secureTransactionId";
+import type { WorkbookAuthorityReporter } from "../mutations/workbookMutationAuthority";
 import type { WorkbookMutationRuntime } from "../runtime/WorkbookMutationRuntime";
 import type { SavedViewBinding } from "../savedviews/savedViewOperationModel";
 import type { WorkbookSavedViewController } from "../savedviews/WorkbookSavedViewController";
@@ -27,13 +28,14 @@ type WorkbookShellInfrastructureOptions = {
   readonly sessionIdentity: string | null;
   readonly savedViewOwner: WorkbookSavedViewController;
   readonly attachWorkbookSavedViews: AttachWorkflow<SavedViewBinding>;
-  readonly authorizationRecovered: SavedViewBinding["authorizationRecovered"];
+  readonly authorizationRecovery: SavedViewBinding["authorizationRecovery"];
   readonly apiBase: string | undefined;
   readonly extensionAvailability: ExtensionAvailabilityController;
   readonly incidentId: string;
   readonly mutationRuntime: WorkbookMutationRuntime;
   readonly onExtensionAvailabilityChange: () => void;
-  readonly onAuthorityUncertain: (() => void) | undefined;
+  /** Reports denied startup reads under the revision each read began in. */
+  readonly authority: WorkbookAuthorityReporter;
 };
 
 /** Pure adapters and presentation state over the already committed retained runtime. */
@@ -42,13 +44,13 @@ export function useWorkbookShellInfrastructure({
   sessionIdentity,
   savedViewOwner,
   attachWorkbookSavedViews,
-  authorizationRecovered,
+  authorizationRecovery,
   apiBase,
   extensionAvailability,
   incidentId,
   mutationRuntime,
   onExtensionAvailabilityChange,
-  onAuthorityUncertain,
+  authority,
 }: WorkbookShellInfrastructureOptions) {
   const surfaceSelectionVersionRef = useRef(0);
   const timelineCapture = timelineCaptureOwnerFor(mutationRuntime);
@@ -127,13 +129,13 @@ export function useWorkbookShellInfrastructure({
   );
   const workbookRuntime = useWorkbookShellRuntime({
     incidentId,
-    onAuthorityUncertain,
+    authority,
     surfaceSelectionVersionRef,
     extensionAvailability,
     onExtensionAvailabilityChange,
     savedViewOwner,
     attachWorkbookSavedViews,
-    authorizationRecovered,
+    authorizationRecovery,
     apiBase,
     startupPort,
   });

@@ -12,6 +12,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { taskAuthority } from "../../../testing/taskWorkbookTestSupport";
+import { ownerAuthorityPortFake } from "../../../testing/workbookAuthorizationTestSupport";
 import { TimelineFileContext } from "../../features/evidence/EvidenceAttachmentContext";
 import { WorkbookTimelineFileOwner } from "../../features/evidence/WorkbookTimelineFileOwner";
 import { readTimelineEvidenceLinks } from "../models/timelineEvidenceLinks";
@@ -81,6 +82,7 @@ describe("TimelineEvidencePanel", () => {
     const owner = new WorkbookTimelineFileOwner(
       taskAuthority.incidentId,
       { create: () => "unused" },
+      ownerAuthorityPortFake({ read: async () => taskAuthority }),
       {
         coordinate: async () => ({ kind: "settled", minimumRowVersion: 0 }),
         accepted: vi.fn(),

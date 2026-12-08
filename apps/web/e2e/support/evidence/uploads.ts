@@ -4,12 +4,13 @@ import type {
   CreateObjectBlobSlotRequest,
   CreateObjectBlobSlotResponse,
 } from "@cartulary/protocol-ts/http";
-import type { Locator, Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 import { csrfHeaders } from "../auth/browserSession";
 import { authHeadersForStorageState } from "../auth/storageState";
 import { ownedJobsFor } from "../jobs/ownership";
 import { apiBase } from "../runtime/configuration";
+import { settledExpansion } from "../runtime/settledAlternative";
 import { publicHttpOperation } from "../transport/publicHttpOperationClient";
 import { atJsonOrigin } from "../transport/publicJsonClient";
 
@@ -118,8 +119,9 @@ export async function chooseEvidenceFile(
 export async function openTimelineAttachmentFeedback(page: Page) {
   const trigger = page.getByRole("button", { name: /^Attachments:/ });
   await trigger.waitFor({ state: "visible" });
-  if ((await trigger.getAttribute("aria-expanded")) === "false")
+  if ((await settledExpansion(trigger, "shared_step_entry")) === "collapsed")
     await trigger.click();
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
 }
 
 /** Verify through the real Job owner before a fixture finalizes stored bytes. */

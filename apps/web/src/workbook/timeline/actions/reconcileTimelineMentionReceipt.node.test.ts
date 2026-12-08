@@ -13,6 +13,7 @@ function fixture() {
   const owner = new WorkbookTimelineMentionOperationOwner(
     review.subject.incidentId,
     { create: () => "unused" },
+    { revision: () => 0, reportUncertain: vi.fn() },
     { remember: vi.fn(), settle: vi.fn(), accepted: vi.fn() },
   );
   owner.setAuthority(review.authority);

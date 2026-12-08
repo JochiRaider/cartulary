@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { ownerAuthorityPortFake } from "../../testing/workbookAuthorizationTestSupport";
 import { historyDiffFixture } from "../../testing/workbookHistoryTestSupport";
 import { HistoryActionLookup } from "./HistoryActionLookup";
 import { HistoryPageLookup } from "./HistoryPageLookup";
@@ -298,9 +299,11 @@ describe("History action lookup", () => {
   });
 
   it("retains one exact admission across batches and cancels before dispatch", async () => {
-    const owner = new WorkbookRecordHistoryOwner("incident", {
-      create: () => "transaction",
-    });
+    const owner = new WorkbookRecordHistoryOwner(
+      "incident",
+      { create: () => "transaction" },
+      ownerAuthorityPortFake({ read: async () => null }),
+    );
     owner.setAuthority({ ...scope, role: "reviewer", closed: false });
     const pages = [page("a"), page("b"), page("c"), page(null, true)];
     const send = vi.fn(async (_attempt: HistoryAttempt) => ({

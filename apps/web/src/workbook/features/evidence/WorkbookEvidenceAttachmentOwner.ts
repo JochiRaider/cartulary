@@ -2,11 +2,11 @@ import { evidenceViewSchemaId } from "@cartulary/view-contracts";
 import { boundedRead } from "../../../services/asyncObservation";
 import { readWorkbookAuthoringRecord } from "../../adapters/readWorkbookAuthoringRecord";
 import type { SecureTransactionIdPort } from "../../mutations/secureTransactionId";
-import type { WorkbookMutationAuthority } from "../../mutations/workbookMutationAuthority";
 import type {
-  WorkbookAuthoringAuthorityReader,
-  WorkbookAuthoringReadPort,
-} from "../../ports/WorkbookAuthoringReadPort";
+  WorkbookMutationAuthority,
+  WorkbookOwnerAuthorityPort,
+} from "../../mutations/workbookMutationAuthority";
+import type { WorkbookAuthoringReadPort } from "../../ports/WorkbookAuthoringReadPort";
 import type { WorkbookSourceWriteSettlement } from "../../ports/WorkbookSourceWriteCoordination";
 import type { WorkbookQueryRow } from "../../query/WorkbookQueryRow";
 import { EvidenceFileFinalization } from "./EvidenceFileFinalization";
@@ -32,6 +32,8 @@ type Entry = {
   discarded: boolean;
   refresh: "none" | "required" | "refreshing" | "complete";
   message: string;
+  /** The observation revision its latest dispatched work began under. */
+  origin: number;
 };
 export type EvidenceAttachmentSnapshot = Readonly<{
   attention: EvidenceWorkAttention | null;
@@ -55,18 +57,20 @@ export class WorkbookEvidenceAttachmentOwner {
   private authority: WorkbookMutationAuthority | null = null;
   private actorId: string | null = null;
   private generation = 0;
+  /** The accepted authority the retained files' reviews were made under. */
+  private reviewedAuthority: string | null = null;
   private workSequence = 0;
   private readonly entries = new Map<string, Entry>();
   private readonly versions = new Map<string, number>();
   private readonly listeners = new Set<() => void>();
   private readonly attachments = new Map<symbol, string>();
   private reader: WorkbookAuthoringReadPort | null = null;
-  private authorityReader: WorkbookAuthoringAuthorityReader | null = null;
   private transport: EvidenceFileTransport | null = null;
   private snapshot: readonly EvidenceAttachmentSnapshot[] = [];
   constructor(
     readonly incidentId: string,
     private readonly ids: SecureTransactionIdPort,
+    private readonly authorityPort: WorkbookOwnerAuthorityPort,
     private readonly effects: {
       coordinate(
         recordId: string,
@@ -78,11 +82,9 @@ export class WorkbookEvidenceAttachmentOwner {
   ) {}
   configure(
     reader: WorkbookAuthoringReadPort,
-    authorityReader: WorkbookAuthoringAuthorityReader,
     transport: EvidenceFileTransport,
   ) {
     this.reader = reader;
-    this.authorityReader = authorityReader;
     this.transport = transport;
   }
   subscribe = (listener: () => void) => {
@@ -208,7 +210,9 @@ export class WorkbookEvidenceAttachmentOwner {
     }
   }
   cancelVerification(recordId: string) {
-    return this.entries.get(recordId)?.upload.cancelVerification();
+    const entry = this.entries.get(recordId);
+    if (entry) entry.origin = this.authorityPort.revision();
+    return entry?.upload.cancelVerification();
   }
   setAuthority(authority: WorkbookMutationAuthority | null) {
     if (
@@ -222,9 +226,17 @@ export class WorkbookEvidenceAttachmentOwner {
     this.authority =
       authority?.incidentId === this.incidentId ? authority : null;
     if (this.authority) this.actorId = this.authority.actorId;
+    // Suspension conceals without revising reviews: only accepted authority
+    // other than the one the reviews were made under revises them, so retained
+    // files return in place (REQ-03-100).
+    const accepted = this.authority ? JSON.stringify(this.authority) : null;
+    const revised = accepted !== null && accepted !== this.reviewedAuthority;
+    if (revised) this.reviewedAuthority = accepted;
     for (const entry of this.entries.values()) {
-      entry.needsReview = true;
-      entry.reviewCandidate = null;
+      if (revised) {
+        entry.needsReview = true;
+        entry.reviewCandidate = null;
+      }
       entry.upload.setAuthority(this.authority);
     }
     this.publish();
@@ -248,6 +260,7 @@ export class WorkbookEvidenceAttachmentOwner {
       entry.finalization.retire();
     }
     this.publish();
+    this.reviewedAuthority = null;
   }
   attach(token: symbol, recordId: string) {
     if (this.attachments.get(token) !== recordId) this.detach(token);
@@ -322,9 +335,8 @@ export class WorkbookEvidenceAttachmentOwner {
       transport,
       this.ids,
       this.publish,
-      () => {
-        void this.recheckAuthority();
-      },
+      // A denial reports uncertainty under the revision its work began under.
+      () => this.authorityPort.reportUncertain(entry.origin),
     );
     const entry: Entry = {
       workId: `evidence-file:${this.incidentId}:${row.record_id}:${++this.workSequence}`,
@@ -350,29 +362,32 @@ export class WorkbookEvidenceAttachmentOwner {
       discarded: false,
       refresh: "none",
       message: "",
+      origin: this.authorityPort.revision(),
     };
     this.entries.set(row.record_id, entry);
     this.publish();
     void this.resume(row.record_id, false);
     return null;
   }
-  async recheckAuthority() {
-    const baseline = this.authority,
-      reader = this.authorityReader,
-      generation = this.generation;
-    if (!baseline || !reader) return false;
+  /** Freshness before admission, replay and review is the incident's single observation. */
+  private async currentAuthority(entry: Entry) {
+    if (!this.authority) return null;
+    let current: WorkbookMutationAuthority | null;
     try {
-      const current = await boundedRead(
-        (signal) => reader(baseline, signal),
+      current = await boundedRead(
+        (observed) => this.authorityPort.observeCurrent(observed),
         new AbortController().signal,
       );
-      if (generation !== this.generation) return false;
-      this.setAuthority(current);
-      return this.canWrite();
     } catch {
-      if (generation === this.generation) this.suspend();
-      return false;
+      return null;
     }
+    if (
+      !current ||
+      this.entries.get(entry.recordId) !== entry ||
+      !this.canWrite()
+    )
+      return null;
+    return this.authority;
   }
   async resume(recordId: string, explicit = true) {
     const entry = this.entries.get(recordId);
@@ -393,11 +408,14 @@ export class WorkbookEvidenceAttachmentOwner {
     this.publish();
     try {
       if (
-        !(await this.recheckAuthority()) ||
+        !(await this.currentAuthority(entry)) ||
         !this.authority ||
         this.entries.get(recordId) !== entry
       )
         return;
+      // Work dispatched from here begins under the current revision.
+      let origin = this.authorityPort.revision();
+      entry.origin = origin;
       const prior = entry.finalization.state;
       if (prior.phase === "uncertain" && prior.attempt) {
         await entry.finalization.send(prior.attempt);
@@ -426,6 +444,7 @@ export class WorkbookEvidenceAttachmentOwner {
           baseRowVersion: row.row_version,
           objectBlobId: entry.upload.blob.object_blob_id,
         });
+        origin = this.authorityPort.revision();
         await entry.finalization.send(attempt);
       }
       const failure = entry.finalization.state.failure;
@@ -433,7 +452,7 @@ export class WorkbookEvidenceAttachmentOwner {
         failure?.kind === "authentication_required" ||
         failure?.kind === "authorization_lost"
       )
-        await this.recheckAuthority();
+        this.authorityPort.reportUncertain(origin);
     } catch {
       entry.message =
         "Attachment is retained. Verify the original record before continuing.";
@@ -509,7 +528,7 @@ export class WorkbookEvidenceAttachmentOwner {
     entry.message = "";
     this.publish();
     try {
-      if (!(await this.recheckAuthority())) return;
+      if (!(await this.currentAuthority(entry))) return;
       const row = await this.verify(entry, true);
       if (!row) return;
       const failure = entry.finalization.state.failure;

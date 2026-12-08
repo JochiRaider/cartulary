@@ -581,6 +581,7 @@
     },
     "status_secondary_priority": {
       "const": [
+        "incident_authorization_uncertain",
         "client_txn_conflict",
         "queue_overflow",
         "same_field_conflict",
@@ -592,8 +593,8 @@
     },
     "error_presentations": {
       "type": "array",
-      "minItems": 11,
-      "maxItems": 11,
+      "minItems": 12,
+      "maxItems": 12,
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -616,6 +617,7 @@
               "initial_load_failure",
               "authentication_required",
               "permission_or_incident_access_loss",
+              "incident_authorization_uncertain",
               "extension_unavailable",
               "evidence_preview_blocked",
               "unknown_future_error"
@@ -645,7 +647,8 @@
             "enum": [
               "assertive",
               "assertive_once",
-              "polite"
+              "polite",
+              "polite_then_assertive_once"
             ]
           }
         }

@@ -13,7 +13,10 @@ import type { WorkbookInspectorLiveRowBinding } from "../../inspector/workbookIn
 import { genericInspectorRowLabel } from "../../models/genericWorkbookModel";
 import { emptyWorkbookQueryState } from "../../models/workbookQuery";
 import type { SecureTransactionIdPort } from "../../mutations/secureTransactionId";
-import type { WorkbookMutationAuthority } from "../../mutations/workbookMutationAuthority";
+import type {
+  WorkbookMutationAuthority,
+  WorkbookOwnerAuthorityPort,
+} from "../../mutations/workbookMutationAuthority";
 import { workbookFailureLifecycle } from "../../ports/WorkbookPortResult";
 import type { WorkbookSourceWriteSettlement } from "../../ports/WorkbookSourceWriteCoordination";
 import type { WorkbookQueryRow } from "../../query/WorkbookQueryRow";
@@ -28,7 +31,6 @@ import {
   freezeContextualCreate,
 } from "./contextualCreateModel";
 import type {
-  ContextualAuthorityReader,
   ContextualCreateEntry,
   ContextualCreateOutcome,
   ContextualCreateReader,
@@ -68,15 +70,17 @@ export class WorkbookContextualTaskDecisionCreateOwner {
   private draft: ContextualCreateDraft | null = null;
   private sourceLabel: string | null = null;
   private attachment: symbol | null = null;
+  private focusAttachment: symbol | null = null;
   private errors: Readonly<Record<string, string>> = {};
   private message: string | null = null;
   private candidateRevision = 0;
   private reviewRevision = 0;
   private reviewedRevision = 0;
+  /** The accepted authority the current review was made under. */
+  private reviewedAuthority: string | null = null;
   private readonly listeners = new Set<() => void>();
   private readonly versions = new Map<string, number>();
   private reader: ContextualCreateReader | null = null;
-  private authorityReader: ContextualAuthorityReader | null = null;
   private snapshot: Snapshot = {
     authority: null,
     draft: null,
@@ -93,6 +97,7 @@ export class WorkbookContextualTaskDecisionCreateOwner {
   constructor(
     readonly incidentId: string,
     private readonly ids: SecureTransactionIdPort,
+    private readonly authorityPort: WorkbookOwnerAuthorityPort,
     private readonly effects: {
       readonly coordinate: (
         draft: ContextualCreateDraft,
@@ -119,11 +124,9 @@ export class WorkbookContextualTaskDecisionCreateOwner {
   getSnapshot = () => this.snapshot;
   configure(
     reader: ContextualCreateReader,
-    authorityReader: ContextualAuthorityReader,
     transport?: ContextualCreateTransport,
   ) {
     this.reader = reader;
-    this.authorityReader = authorityReader;
     if (transport) this.transport = transport;
   }
   getReader() {
@@ -158,8 +161,16 @@ export class WorkbookContextualTaskDecisionCreateOwner {
         ? freezeContextualCreate({ ...authority })
         : null;
     if (this.authority) this.actorId = this.authority.actorId;
+    else this.focusAttachment = null;
     this.generation++;
-    this.reviewRevision++;
+    // Suspension conceals without revising the review: only accepted
+    // authority other than the one the review was made under revises it, so a
+    // restored form returns in place (REQ-03-100).
+    const accepted = this.authority ? JSON.stringify(this.authority) : null;
+    if (accepted !== null && accepted !== this.reviewedAuthority) {
+      this.reviewedAuthority = accepted;
+      this.reviewRevision++;
+    }
     this.candidateRevision++;
     this.invalidateSourceLabels();
     // Display labels are authorization observations, not durable reference identity.
@@ -174,6 +185,7 @@ export class WorkbookContextualTaskDecisionCreateOwner {
     if (this.authority) this.setAuthority({ ...this.authority, closed: true });
   }
   retire() {
+    this.focusAttachment = null;
     this.lifetime++;
     this.generation++;
     this.authority = null;
@@ -192,6 +204,7 @@ export class WorkbookContextualTaskDecisionCreateOwner {
     this.refreshes.clear();
     this.preparing = false;
     this.reviewRevision++;
+    this.reviewedAuthority = null;
     this.candidateRevision++;
     this.publish();
   }
@@ -255,6 +268,7 @@ export class WorkbookContextualTaskDecisionCreateOwner {
         ? subject.subject.label
         : null;
     this.attachment = attachment;
+    this.focusAttachment = attachment;
     this.errors = {};
     this.message = null;
     this.reviewedRevision = this.reviewRevision;
@@ -300,9 +314,22 @@ export class WorkbookContextualTaskDecisionCreateOwner {
     this.message = null;
     this.publish();
   }
+  /**
+   * Whether `begin` or `resume` opened this attachment since the owner was
+   * last concealed. Forms move focus only then, so re-exposure after
+   * suspension restores the form in place without moving focus.
+   */
+  opensWithFocus(attachment: symbol) {
+    return (
+      !!this.authority &&
+      this.attachment === attachment &&
+      this.focusAttachment === attachment
+    );
+  }
   resume(attachment: symbol) {
     if (this.draft && this.authority) {
       this.attachment = attachment;
+      this.focusAttachment = attachment;
       this.publish();
     }
   }
@@ -420,40 +447,25 @@ export class WorkbookContextualTaskDecisionCreateOwner {
     // An in-flight refresh incorporates additional views before it completes.
     if (extendCompletedRefresh) void this.retryRefresh(payload.client_txn_id);
   }
-  async recheckAuthority() {
-    const baseline = this.authority,
-      generation = this.generation,
-      reader = this.authorityReader;
-    if (!baseline || !reader) return;
-    try {
-      const current = await boundedRead(
-        (signal) => reader(baseline, signal),
-        new AbortController().signal,
-      );
-      if (generation === this.generation) this.setAuthority(current);
-    } catch {
-      /* Only the authority reader can establish incident/session access loss. */
-    }
-  }
   async review(acceptSourceVersion = true) {
-    const reader = this.reader,
-      authorityReader = this.authorityReader;
+    const reader = this.reader;
     const draft = this.draft,
+      lifetime = this.lifetime,
       generation = this.generation,
       revision = this.reviewRevision;
-    if (!draft || !this.authority || !reader || !authorityReader) return false;
+    if (!draft || !this.authority || !reader) return false;
     let sourceReadStarted = false;
     try {
-      const baseline = this.authority;
+      // Freshness is the incident's single observation; accepted authority arrives by fan-out.
       const current = await boundedRead(
-        (signal) => authorityReader(baseline, signal),
+        (signal) => this.authorityPort.observeCurrent(signal),
         new AbortController().signal,
       );
-      if (generation !== this.generation) return false;
-      this.setAuthority(current);
+      if (lifetime !== this.lifetime) return false;
+      if (!current) throw new Error("Current authority could not be verified.");
       if (
         !this.canSubmit() ||
-        current.actorId !== draft.actorId ||
+        this.authority?.actorId !== draft.actorId ||
         revision !== this.reviewRevision
       )
         return false;
@@ -673,6 +685,7 @@ export class WorkbookContextualTaskDecisionCreateOwner {
     id: string,
     outcome: ContextualCreateOutcome,
     replay: boolean,
+    origin: number,
   ) {
     const entry = this.entries.get(id);
     if (!entry || entry.receipt) return;
@@ -736,11 +749,6 @@ export class WorkbookContextualTaskDecisionCreateOwner {
           : {};
       this.reviewRevision++;
       this.publish();
-      if (
-        workbookFailureLifecycle(outcome.failure).kind ===
-        "authority_unavailable"
-      )
-        void this.recheckAuthority();
     } else {
       this.uncertainAttempts.add(id);
       this.replace(id, {
@@ -751,6 +759,11 @@ export class WorkbookContextualTaskDecisionCreateOwner {
             : "Creation outcome is unconfirmed. Recover this operation before starting another.",
       });
     }
+    if (
+      outcome.kind === "rejected" &&
+      workbookFailureLifecycle(outcome.failure).kind === "authority_unavailable"
+    )
+      this.authorityPort.reportUncertain(origin);
   }
   private async dispatch(id: string, replay: boolean) {
     const entry = this.entries.get(id),
@@ -759,13 +772,14 @@ export class WorkbookContextualTaskDecisionCreateOwner {
     if (!entry || !transport) return;
     const dispatch = (this.dispatches.get(id) ?? 0) + 1;
     this.dispatches.set(id, dispatch);
+    const origin = this.authorityPort.revision();
     const observation = this.observeTransport(async (signal) => {
       const outcome = await transport.send(entry.attempt, signal);
       if (
         lifetime === this.lifetime &&
         (outcome.kind === "accepted" || this.dispatches.get(id) === dispatch)
       )
-        this.receive(id, outcome, replay);
+        this.receive(id, outcome, replay, origin);
       return outcome;
     });
     void observation.settled.then(() => {
@@ -790,32 +804,29 @@ export class WorkbookContextualTaskDecisionCreateOwner {
   }
   async replay(id: string) {
     const entry = this.entries.get(id),
-      baseline = this.authority,
-      reader = this.authorityReader,
-      lifetime = this.lifetime,
-      generation = this.generation;
+      lifetime = this.lifetime;
     if (
       entry?.phase !== "uncertain" ||
       entry.transportPending ||
       this.preparing ||
-      !this.canReplay() ||
-      !baseline ||
-      !reader
+      !this.canReplay()
     )
       return;
     this.preparing = true;
     this.publish();
     try {
       const current = await boundedRead(
-        (signal) => reader(baseline, signal),
+        (signal) => this.authorityPort.observeCurrent(signal),
         new AbortController().signal,
       );
-      if (lifetime !== this.lifetime || generation !== this.generation) return;
-      this.setAuthority(current);
+      if (lifetime !== this.lifetime) return;
+      if (!current) throw new Error("Current authority could not be verified.");
+      const authority = this.authority;
       if (
+        !authority ||
         !this.canReplay() ||
-        current.actorId !== entry.attempt.review.authority.actorId ||
-        current.incidentId !== entry.attempt.review.authority.incidentId ||
+        authority.actorId !== entry.attempt.review.authority.actorId ||
+        authority.incidentId !== entry.attempt.review.authority.incidentId ||
         this.entries.get(id)?.receipt
       )
         return;
@@ -855,36 +866,31 @@ export class WorkbookContextualTaskDecisionCreateOwner {
   async retryRefresh(id: string) {
     const entry = this.entries.get(id),
       reader = this.reader,
-      authorityReader = this.authorityReader,
-      baseline = this.authority,
       lifetime = this.lifetime;
-    let generation = this.generation;
     let additionalViews = false;
     if (
       !entry?.receipt ||
       entry.refresh === "complete" ||
       this.refreshes.has(id) ||
-      !baseline ||
-      !reader ||
-      !authorityReader
+      !this.authority ||
+      !reader
     )
       return;
     this.refreshes.add(id);
     this.replace(id, { refresh: "refreshing" });
     try {
       const current = await boundedRead(
-        (signal) => authorityReader(baseline, signal),
+        (signal) => this.authorityPort.observeCurrent(signal),
         new AbortController().signal,
       );
-      if (generation !== this.generation || lifetime !== this.lifetime)
-        throw new Error("Authority changed");
-      this.setAuthority(current);
+      if (lifetime !== this.lifetime) throw new Error("Authority changed");
       if (
+        !current ||
         !this.authority ||
-        current.actorId !== entry.attempt.review.authority.actorId
+        this.authority.actorId !== entry.attempt.review.authority.actorId
       )
         throw new Error("Authority changed");
-      generation = this.generation;
+      const generation = this.generation;
       const draft = entry.attempt.review.draft;
       const views = [
         ...new Set([

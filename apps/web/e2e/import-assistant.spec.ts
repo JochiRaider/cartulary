@@ -44,6 +44,7 @@ import {
   installOwnedRoute,
 } from "./support/transport/requestInterception";
 import { createViewRow, queryViewRows } from "./support/workbook/query";
+import { revealViewBarControl } from "./support/workbook/responsiveControls";
 import {
   activateCommittedGridCell,
   ensureTimelineGridTargetVisible,
@@ -394,14 +395,11 @@ test("IR corpus source history reopens the exact committed Timeline source for a
   ).toBeFocused();
   // The hand-off pushed one Return origin: Return and inspect restores the
   // Record destination on the same record, with the grid left where it was.
-  if (
-    !(await page
-      .getByRole("button", { name: "Return", exact: true })
-      .isVisible())
-  )
-    await page
-      .getByRole("button", { name: "View options controls", exact: true })
-      .click();
+  await revealViewBarControl(
+    page,
+    page.getByRole("button", { name: "Return", exact: true }),
+    "View options",
+  );
   await page.getByLabel("Return options", { exact: true }).click();
   await page
     .getByRole("button", { name: "Return and inspect", exact: true })
@@ -444,14 +442,11 @@ test("The import source of a record that was never imported shows the owner's em
 
   // Dismissal leaves the surface as it was, and Return restores the record.
   await page.getByRole("button", { name: "Close incident controls" }).click();
-  if (
-    !(await page
-      .getByRole("button", { name: "Return", exact: true })
-      .isVisible())
-  )
-    await page
-      .getByRole("button", { name: "View options controls", exact: true })
-      .click();
+  await revealViewBarControl(
+    page,
+    page.getByRole("button", { name: "Return", exact: true }),
+    "View options",
+  );
   await page.getByLabel("Return options", { exact: true }).click();
   await page
     .getByRole("button", { name: "Return and inspect", exact: true })

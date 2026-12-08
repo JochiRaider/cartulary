@@ -20,6 +20,7 @@ import {
   startAc043SnapshotTraffic,
 } from "../support/performance/ac043Snapshot";
 import type { OwnedBrowserScope } from "../support/runtime/cleanup";
+import { settledAlternative } from "../support/runtime/settledAlternative";
 import { expect } from "./fixtures";
 import { importDiscoveryWorkbook } from "./importDiscoveryWorkbook";
 import {
@@ -44,7 +45,12 @@ export async function runImportProgress(
   let traffic: Ac043TrafficDriver | null = null;
   let completion: ImportProgressCompletion | undefined;
   let target: Parameters<typeof attachImportProgressObservation>[3];
-  let attached = false;
+  let attached = false,
+    primary: unknown;
+  const cleanupErrors: unknown[] = [];
+  // Set once a step dispatches an import job; cleanup owns the assistant's
+  // current job only after that point.
+  let jobDispatched = false;
   const assistant = page.getByTestId(workbookImportAssistantTestId());
   try {
     expect(info.retry).toBe(0);
@@ -95,6 +101,7 @@ export async function runImportProgress(
       await assistant
         .getByRole("button", { name: "Upload and discover" })
         .click();
+      jobDispatched = true;
       await expect(assistant.getByRole("status")).toContainText(
         "Discovered 1 import unit",
         { timeout: 120_000 },
@@ -225,6 +232,7 @@ export async function runImportProgress(
       },
       async () => {
         await page.keyboard.press("Enter");
+        jobDispatched = true;
         // A single pointer click selects and opens the scalar editor.
         await page.mouse.click(clickPoint.x, clickPoint.y);
         const editor = page.getByTestId(editorId);
@@ -251,6 +259,7 @@ export async function runImportProgress(
       `${format} ${purpose} progress or success and grid editing`,
     ).toBeLessThanOrEqual(contract.threshold_ms);
   } catch (error) {
+    primary = error;
     if (!attached)
       await attachImportProgressObservation(
         purpose,
@@ -260,60 +269,86 @@ export async function runImportProgress(
         completion,
         "Import progress measurement did not complete",
       );
-    throw error;
   } finally {
-    await traffic?.stop();
-    // Draft discard and ordinary cancellation are outside the timed interval.
-    await page.keyboard.press("Escape");
-    const cancel = assistant.getByRole("button", {
-      name: "Cancel import",
-      exact: true,
-    });
-    let cancellationRequested = false;
-    if ((await cancel.isVisible()) && (await cancel.isEnabled())) {
-      await cancel.click();
-      cancellationRequested = true;
+    try {
+      await traffic?.stop();
+    } catch (error) {
+      cleanupErrors.push(error);
     }
-    const job = assistant.getByRole("region", {
-      name: "Import job",
-      exact: true,
-    });
-    if (await job.count()) {
-      await expect(job).toHaveAttribute(
-        "data-job-status",
-        /^(succeeded|failed|canceled)$/,
-        { timeout: purpose === "apply" ? 120_000 : 30_000 },
-      );
-      const refresh = assistant.getByRole("button", {
-        name: "Refresh session and outcomes",
-        exact: true,
-      });
-      await expect(refresh).toBeEnabled();
-      await refresh.click();
-      await expect(refresh).toBeEnabled();
-      const unitOutcomes = await assistant
-        .locator("[data-import-unit-status]")
-        .evaluateAll((nodes) =>
-          nodes.map((node) => node.getAttribute("data-import-unit-status")),
+    try {
+      // Draft discard and ordinary cancellation are outside the timed interval.
+      await page.keyboard.press("Escape");
+      if (jobDispatched) {
+        const timeout = purpose === "apply" ? 120_000 : 30_000;
+        const job = assistant.getByRole("region", {
+          name: "Import job",
+          exact: true,
+        });
+        // The measured job may finish before cleanup can cancel it. A running
+        // job offers cancellation once the owner admits it; a terminal job
+        // offers none.
+        const cancel = job.getByRole("button", {
+          name: "Cancel import",
+          exact: true,
+          disabled: false,
+        });
+        const terminal = assistant.locator(
+          '[aria-label="Import job"]:is([data-job-status="succeeded"], [data-job-status="failed"], [data-job-status="canceled"])',
         );
-      for (const outcome of unitOutcomes)
-        expect([
-          "discovered",
-          "mapped",
-          "ready",
-          "skipped",
-          "applied",
-          "failed",
-          "rejected",
-        ]).toContain(outcome);
-      await info.attach(`Import ${purpose} terminal cleanup`, {
-        body: JSON.stringify({
-          cancellation_requested: cancellationRequested,
-          unit_outcomes: unitOutcomes,
-          terminal_status: await job.getAttribute("data-job-status"),
-        }),
-        contentType: "application/json",
-      });
+        const cancellationRequested =
+          (await settledAlternative(
+            cancel,
+            terminal,
+            "independent_settlement",
+            {
+              timeout,
+            },
+          )) === "primary";
+        if (cancellationRequested) await cancel.click();
+        await expect(job).toHaveAttribute(
+          "data-job-status",
+          /^(succeeded|failed|canceled)$/,
+          { timeout },
+        );
+        const refresh = assistant.getByRole("button", {
+          name: "Refresh session and outcomes",
+          exact: true,
+        });
+        await expect(refresh).toBeEnabled();
+        await refresh.click();
+        await expect(refresh).toBeEnabled();
+        const unitOutcomes = await assistant
+          .locator("[data-import-unit-status]")
+          .evaluateAll((nodes) =>
+            nodes.map((node) => node.getAttribute("data-import-unit-status")),
+          );
+        for (const outcome of unitOutcomes)
+          expect([
+            "discovered",
+            "mapped",
+            "ready",
+            "skipped",
+            "applied",
+            "failed",
+            "rejected",
+          ]).toContain(outcome);
+        await info.attach(`Import ${purpose} terminal cleanup`, {
+          body: JSON.stringify({
+            cancellation_requested: cancellationRequested,
+            unit_outcomes: unitOutcomes,
+            terminal_status: await job.getAttribute("data-job-status"),
+          }),
+          contentType: "application/json",
+        });
+      }
+    } catch (error) {
+      cleanupErrors.push(error);
     }
   }
+  if (cleanupErrors.length)
+    throw new AggregateError(
+      [...(primary ? [primary] : []), ...cleanupErrors],
+      "Import measurement or cleanup failed",
+    );
+  if (primary) throw primary;
 }

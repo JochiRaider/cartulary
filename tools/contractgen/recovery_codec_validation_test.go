@@ -151,7 +151,7 @@ func TestRecoveryProjectionClosure(t *testing.T) {
 			for i, id := range ids {
 				values[i] = id
 			}
-			sum := sha256.Sum256([]byte("CARTULARY-RECOVERY-CODEC-REGISTRY-VNEXT\n" + strings.Join(ids, "\n") + "\n"))
+			sum := sha256.Sum256([]byte("CARTULARY-RECOVERY-CODEC-REGISTRY-V1\n" + strings.Join(ids, "\n") + "\n"))
 			binding := map[string]any{"schema_ids": values, "digest_sha256": hex.EncodeToString(sum[:])}
 			if _, err := validateRecoveryGenerationCodecBinding(binding, required, "test binding"); err == nil {
 				t.Fatal("self-consistent incompatible codec set admitted")

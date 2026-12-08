@@ -24,6 +24,7 @@ import {
   startAc043SnapshotTraffic,
 } from "../support/performance/ac043Snapshot";
 import type { OwnedBrowserScope } from "../support/runtime/cleanup";
+import { settledExpansion } from "../support/runtime/settledAlternative";
 import { activateCommittedGridCell } from "../support/workbook/rowMutations";
 import { expect, test } from "./fixtures";
 import {
@@ -122,14 +123,28 @@ async function restoreDefaultQuery(
         exact: true,
       })
       .click();
-    if ((await trigger.getAttribute("aria-expanded")) === "true")
+    // The menu reconciles focus once the removed sort's item retires; it
+    // stays open while another item remains.
+    await expect(
+      page.getByRole("menuitem", {
+        name: "Remove Activity Synopsis sort",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    if ((await settledExpansion(trigger, "shared_step_entry")) === "expanded")
       await trigger.click();
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
   } else if (operation === "filter") {
     const trigger = page.getByTestId(workbookFilterPopoverTriggerTestId(view));
     await trigger.click();
     await page.getByTestId(workbookFilterClearButtonTestId(view)).click();
-    if ((await trigger.getAttribute("aria-expanded")) === "true")
+    // Clearing retires the clear control, and the popover reconciles focus.
+    await expect(
+      page.getByTestId(workbookFilterClearButtonTestId(view)),
+    ).toHaveCount(0);
+    if ((await settledExpansion(trigger, "shared_step_entry")) === "expanded")
       await trigger.click();
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
   } else {
     await page.getByTestId(gridGroupingSelectTestId(view)).selectOption("");
   }

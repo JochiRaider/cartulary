@@ -5,6 +5,7 @@ import {
 import { timelineViewSchemaId } from "@cartulary/view-contracts";
 import { expect, type Page, type TestInfo } from "@playwright/test";
 import { waitForLoadedVendoredFonts } from "../runtime/visualRenderer";
+import { showInspectorSection } from "../workbook/responsiveControls";
 import { openTimelineInspector } from "../workbook/rowMutations";
 import { settleVisualGeometry } from "./capture";
 
@@ -22,11 +23,7 @@ export async function captureRichTimelineInspector(
     await openTimelineInspector(page, recordId);
     const inspector = page.getByTestId(timelineInspectorTestId());
     for (const section of ["Details", "Relationships", "Evidence"] as const) {
-      const chooser = inspector.getByRole("button", { name: /^Sections:/ });
-      if (await chooser.isVisible()) await chooser.click();
-      await inspector
-        .getByRole("button", { name: section, exact: true })
-        .click();
+      await showInspectorSection(inspector, section);
       if (section === "Details") {
         await expect(
           inspector.locator(
@@ -39,14 +36,15 @@ export async function captureRichTimelineInspector(
           ),
         ).toContainText("Jordan Ellis");
       } else if (section === "Relationships") {
+        // The record's first mention is selected by default, and its
+        // correction disclosure opens whenever the section mounts it.
         const correction = inspector.getByText("Correction and resolution", {
           exact: true,
         });
-        if (
-          (await correction.count()) &&
-          (await correction.locator("..").getAttribute("open")) !== null
-        )
-          await correction.click();
+        const disclosure = correction.locator("..");
+        await expect(disclosure).toHaveAttribute("open");
+        await correction.click();
+        await expect(disclosure).not.toHaveAttribute("open");
         await expect(inspector).toContainText("Archive node");
         await expect(inspector).toContainText(
           "unidentified collection workstation",

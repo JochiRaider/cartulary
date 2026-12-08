@@ -10,6 +10,7 @@ import type {
 } from "../workbook/features/indicators/observationOperation";
 import { WorkbookObservationOwner } from "../workbook/features/indicators/WorkbookObservationOwner";
 import type { IndicatorObservation } from "../workbook/mutations/workbookMutationCommandPorts";
+import { ownerAuthorityPortFake } from "./workbookAuthorizationTestSupport";
 
 export const observationAuthority: ObservationAuthority = {
   actorId: "40000000-0000-4000-8000-000000000001",
@@ -89,9 +90,18 @@ export function observationOwnerFixture() {
   let sequence = 0;
   const ids = { create: vi.fn(() => `secure-observation-${++sequence}`) },
     accepted = vi.fn();
-  const owner = new WorkbookObservationOwner(
+  const authority = ownerAuthorityPortFake({ read: async () => null });
+  const owner: WorkbookObservationOwner = new WorkbookObservationOwner(
     observationAuthority.incidentId,
     ids,
+    {
+      revision: authority.revision,
+      // As the runtime does, an accepted report suspends every owner.
+      reportUncertain: (origin) => {
+        authority.reportUncertain(origin);
+        owner.suspend();
+      },
+    },
     accepted,
   );
   const reader = observationReaderFixture();
@@ -136,6 +146,7 @@ export function observationOwnerFixture() {
   return {
     owner,
     ids,
+    authority,
     accepted,
     reader,
     transport,

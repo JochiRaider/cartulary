@@ -55,10 +55,6 @@ export type AssessmentPresentationBinding = Readonly<{
   sheetRef: SheetRef;
   isCurrent: () => boolean;
 }>;
-export type AssessmentAuthorityReader = (
-  baseline: WorkbookMutationAuthority,
-  signal: AbortSignal,
-) => Promise<WorkbookMutationAuthority>;
 
 /** Request and receipt trees must not be editable through presentation aliases. */
 export function freezeAssessment<T>(value: T): T {

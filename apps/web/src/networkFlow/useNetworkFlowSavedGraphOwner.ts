@@ -28,6 +28,12 @@ export function useNetworkFlowSavedGraphOwner(options: {
   readonly sessionIdentity: string | null;
   readonly role: string | null;
   readonly open: boolean;
+  /**
+   * The incident's authorization is uncertain (Core 03 REQ-03-100): protected
+   * presentation is concealed and nothing dispatches until an observation
+   * settles, as while the workspace is unavailable, and retained work stays.
+   */
+  readonly suspended: boolean;
 }): SavedGraphController {
   const collaboration = useIncidentCollaborationSession();
   const [controller] = useState(() => new SavedGraphController());
@@ -113,6 +119,7 @@ export function useNetworkFlowSavedGraphOwner(options: {
         role: value.role,
         open: value.open,
         available:
+          !value.suspended &&
           value.sessionIdentity !== null &&
           value.availability.isRenderable({
             extensionProfileId: networkFlowActivityProfileId,

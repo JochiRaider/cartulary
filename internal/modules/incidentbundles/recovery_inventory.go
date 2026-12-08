@@ -8,14 +8,14 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/sqlshape"
 )
 
-func VNextRecoveryObjectInventory(
-	source recovery.VNextObjectSource,
-) recovery.VNextObjectInventoryProvider {
-	return recovery.NewVNextObjectInventoryProvider(
+func RecoveryObjectInventory(
+	source recovery.ObjectSource,
+) recovery.ObjectInventoryProvider {
+	return recovery.NewObjectInventoryProvider(
 		"module.incidentbundles",
 		"incident_bundles.files",
 		"incidentbundles.snapshot_file_inventory.v1",
-		func(ctx context.Context, snapshot recovery.VNextSnapshot) ([]recovery.VNextObjectMember, error) {
+		func(ctx context.Context, snapshot recovery.Snapshot) ([]recovery.ObjectMember, error) {
 			rows, err := snapshot.QueryRows(ctx, sqlshape.Literal(`
 SELECT bundle_id::text, bundle_storage_ref, bundle_byte_size, bundle_sha256
   FROM incident_bundle_exports
@@ -25,14 +25,14 @@ SELECT bundle_id::text, bundle_storage_ref, bundle_byte_size, bundle_sha256
 				return nil, fmt.Errorf("inventory Incident Bundle files: %w", err)
 			}
 			defer rows.Close()
-			var members []recovery.VNextObjectMember
+			var members []recovery.ObjectMember
 			for rows.Next() {
 				var logicalID, storageKey, digest string
 				var size int64
 				if err := rows.Scan(&logicalID, &storageKey, &size, &digest); err != nil {
 					return nil, fmt.Errorf("scan Incident Bundle file: %w", err)
 				}
-				members = append(members, recovery.VNextStoredObjectMember(
+				members = append(members, recovery.StoredObjectMember(
 					source, logicalID, storageKey, "application/zip", size, digest,
 				))
 			}

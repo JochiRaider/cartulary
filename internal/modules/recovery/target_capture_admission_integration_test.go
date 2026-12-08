@@ -25,8 +25,8 @@ func TestCaptureTargetAdmissionUsesSnapshotAndRejectsBeforeArtifacts_Integration
 		t.Fatal(err)
 	}
 	defer controlDB.Close()
-	repository := recoveryassembly.NewVNextSnapshotRepository(fixture.sourcePool)
-	err = repository.WithinRepeatableReadReadOnly(ctx, func(snapshot recovery.VNextSnapshot, control recovery.TargetControl) error {
+	repository := recoveryassembly.NewSnapshotRepository(fixture.sourcePool)
+	err = repository.WithinRepeatableReadReadOnly(ctx, func(snapshot recovery.Snapshot, control recovery.TargetControl) error {
 		if control.State != recovery.TargetInitialized {
 			return errors.New("unexpected initial control state")
 		}
@@ -72,7 +72,7 @@ func TestCaptureTargetAdmissionUsesSnapshotAndRejectsBeforeArtifacts_Integration
 		return entries
 	}
 	before := paths()
-	_, err = fixture.Capture.Capture(ctx, recovery.VNextCaptureParams{
+	_, err = fixture.Capture.Capture(ctx, recovery.CaptureParams{
 		BackupSetID: uuid.New(), ConsistencyPointAt: fixture.AsOf, CreatedAt: fixture.AsOf,
 		RetainedUntil: fixture.AsOf.Add(31 * 24 * time.Hour),
 	})

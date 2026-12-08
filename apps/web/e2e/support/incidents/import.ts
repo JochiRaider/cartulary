@@ -4,6 +4,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { DeploymentAdministration } from "../../pages/deploymentAdministration";
 import { rewriteSessionPresentation } from "../auth/sessionPresentation";
 import type { BarrierOutcome } from "../runtime/cleanup";
+import { settledFocus } from "../runtime/settledRead";
 import {
   awaitResponseBarrier,
   checkedOperationErrorEnvelope,
@@ -31,7 +32,7 @@ export async function expectImportControlReachable(
       }),
     )
     .toBe(true);
-  if (await control.evaluate((element) => element === document.activeElement)) {
+  if (await settledFocus(control, "on")) {
     await page.keyboard.press("Shift+Tab");
     await page.keyboard.press("Tab");
   } else await control.focus();

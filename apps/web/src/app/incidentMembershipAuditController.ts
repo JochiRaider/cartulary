@@ -1,5 +1,5 @@
 import { validatedPublicErrorReason } from "../services/publicErrorIdentity";
-import type { AuthorizationRecoveryResult } from "../shared/authorizationRecovery";
+import type { AuthorizationRecoveryResult } from "../shared/workbookShellContracts";
 import type {
   listIncidentMembershipAuditPage,
   MembershipAuditResult,

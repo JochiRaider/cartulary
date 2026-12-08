@@ -27,7 +27,7 @@
           "cartulary.postgres_snapshot_artifact.v3",
           "cartulary.postgres_snapshot_unit.v1"
         ],
-        "digest_sha256": "18f7bcd2642ac2be3ef1f1729a190e55a94e7d7d7e1a6ae877dfc28413afbd93"
+        "digest_sha256": "83ceb6d3a7011f4fda0562d503f78305fa432834a70b425098217c17a518dbbd"
       },
       "graph": {
         "algorithm_id": "graphprojection.restore_rebuild.v5",

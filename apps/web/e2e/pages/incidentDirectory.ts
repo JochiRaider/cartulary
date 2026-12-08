@@ -1,4 +1,5 @@
 import {
+  appRouteTestId,
   incidentAdministrationTestId,
   incidentLandingTestId,
   landingIncidentOpenButtonTestId,
@@ -7,6 +8,7 @@ import {
 import type { Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import type { OwnedBrowserScope } from "../support/runtime/cleanup";
+import { settledAlternative } from "../support/runtime/settledAlternative";
 
 export async function openIncidentFromLanding(page: Page, incidentId: string) {
   await new IncidentDirectory(page).goto();
@@ -62,16 +64,18 @@ export class IncidentDirectory {
   async open() {
     await this.closeAccountSettingsIfOpen();
     const landingShell = this.page.getByTestId(incidentLandingTestId("shell"));
-    if (await this.isOpen()) {
-      return;
+    // The authenticated shell has settled, so its route decides the surface:
+    // the directory is the root route without a selected incident.
+    if (!isIncidentDirectoryRoute(this.page.url())) {
+      const trigger = this.page.getByLabel(
+        "Account and application navigation",
+      );
+      await expect(trigger).toBeVisible();
+      await trigger.click();
+      await this.page
+        .getByRole("menuitem", { exact: true, name: "Incidents" })
+        .click();
     }
-    const trigger = this.page.getByLabel("Account and application navigation");
-    await expect(trigger).toBeVisible();
-    if (await this.isOpen()) return;
-    await trigger.click();
-    await this.page
-      .getByRole("menuitem", { exact: true, name: "Incidents" })
-      .click();
     await expect(landingShell).toBeVisible();
   }
 
@@ -83,17 +87,31 @@ export class IncidentDirectory {
   async openCreation() {
     await this.open();
     const form = this.page.getByRole("form", { name: "New incident" });
-    if (!(await form.isVisible())) {
-      await this.page
-        .getByTestId(incidentLandingTestId("create-open-button"))
-        .click();
-    }
+    // Creation state outlives the directory: a caller returning from an
+    // incident it created finds the form still open on that result, while a
+    // fresh directory offers the opener in place of the form.
+    const opener = this.page.getByTestId(
+      incidentLandingTestId("create-open-button"),
+    );
+    if (
+      (await settledAlternative(form, opener, "shared_step_entry")) ===
+      "alternative"
+    )
+      await opener.click();
+    await expect(form).toBeVisible();
     const newIncident = form.getByRole("button", {
       name: "New incident",
       exact: true,
     });
-    if (await newIncident.isVisible()) await newIncident.click();
-    await expect(form).toBeVisible();
+    const submit = form.getByTestId(
+      incidentLandingTestId("create-submit-button"),
+    );
+    if (
+      (await settledAlternative(newIncident, submit, "shared_step_entry")) ===
+      "primary"
+    )
+      await newIncident.click();
+    await expect(submit).toBeVisible();
     return form;
   }
 
@@ -164,24 +182,36 @@ export class IncidentDirectory {
       .click();
   }
 
-  private async isOpen() {
-    const landingShell = this.page.getByTestId(incidentLandingTestId("shell"));
-    if (!(await landingShell.isVisible().catch(() => false))) {
-      return false;
-    }
-    return this.page.evaluate(() => {
-      const search = new URLSearchParams(window.location.search);
-      return window.location.pathname === "/" && !search.has("incident_id");
-    });
-  }
-
+  /**
+   * Callers reach the directory with the Account settings dialog open or
+   * closed; the application shell settles on exactly one of the two.
+   */
   private async closeAccountSettingsIfOpen() {
-    const closeButton = this.page.getByRole("button", {
+    const settings = this.page.getByRole("dialog", {
+      exact: true,
+      name: "Account settings",
+    });
+    const closeButton = settings.getByRole("button", {
       exact: true,
       name: "Close",
     });
-    if ((await closeButton.count()) > 0 && (await closeButton.isVisible())) {
+    const shellWithoutSettings = this.page
+      .getByTestId(appRouteTestId("app-shell"))
+      .filter({ hasNot: settings });
+    if (
+      (await settledAlternative(
+        closeButton,
+        shellWithoutSettings,
+        "shared_step_entry",
+      )) === "primary"
+    ) {
       await closeButton.click();
+      await expect(settings).toHaveCount(0);
     }
   }
+}
+
+function isIncidentDirectoryRoute(url: string) {
+  const route = new URL(url);
+  return route.pathname === "/" && !route.searchParams.has("incident_id");
 }

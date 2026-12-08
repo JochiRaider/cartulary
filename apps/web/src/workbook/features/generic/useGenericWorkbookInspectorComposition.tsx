@@ -100,6 +100,7 @@ export function useGenericWorkbookInspectorComposition({
   incidentClosed,
   inspectorResetKey,
   readScope,
+  suspended,
   interactionMode,
   mutation,
   mutationCommands,
@@ -127,6 +128,8 @@ export function useGenericWorkbookInspectorComposition({
   readonly incidentClosed: boolean;
   readonly inspectorResetKey: string;
   readonly readScope: WorkbookReadScope | null;
+  /** The runtime's authority suspension (REQ-03-100). */
+  readonly suspended: boolean;
   readonly interactionMode: GridInteractionMode;
   readonly mutation: GenericSurfaceMutationController;
   readonly mutationCommands: WorkbookMutationCommandPorts;
@@ -195,26 +198,29 @@ export function useGenericWorkbookInspectorComposition({
     useState<IndicatorInspectorHandler | null>(null);
   const [editCollectionMode, setEditCollectionMode] =
     useState<GenericCollectionMode>("add");
-  const subjectRow = useRetainedInspectorRow({
-    recordId: selectedRecordId,
-    rows: [
-      rows.find((row) => row.record_id === selectedRecordId),
-      mutation.explicitPatches.latestRow(selectedRecordId),
-      mutation.noteAssociations.latestRow(selectedRecordId),
-      mutation.ordinaryCreate.latestRow(selectedRecordId),
-      lifecycleOwner?.latestRow(selectedRecordId),
-      decisionOwner?.latestRow(selectedRecordId),
-    ],
-    sourceRow: (row) => row,
-    scope: readScope,
-    readable: !!currentIncidentRole,
-  });
+  const { row: subjectRow, concealed: subjectConcealed } =
+    useRetainedInspectorRow({
+      recordId: selectedRecordId,
+      rows: [
+        rows.find((row) => row.record_id === selectedRecordId),
+        mutation.explicitPatches.latestRow(selectedRecordId),
+        mutation.noteAssociations.latestRow(selectedRecordId),
+        mutation.ordinaryCreate.latestRow(selectedRecordId),
+        lifecycleOwner?.latestRow(selectedRecordId),
+        decisionOwner?.latestRow(selectedRecordId),
+      ],
+      sourceRow: (row) => row,
+      scope: readScope,
+      readable: !!currentIncidentRole,
+      suspended,
+    });
   useLayoutEffect(() => {
     // Query rows can arrive before the shell's authority effect. Admit their
     // Records version only once this same-account presentation is authorized.
     if (
       contract.viewSchemaId === indicatorLifecycleViewId &&
       subjectRow &&
+      !subjectConcealed &&
       lifecycleSnapshot?.authority?.actorId === currentUserId &&
       lifecycleSnapshot.authority.role === currentIncidentRole
     )
@@ -222,6 +228,7 @@ export function useGenericWorkbookInspectorComposition({
   }, [
     contract.viewSchemaId,
     subjectRow,
+    subjectConcealed,
     lifecycleOwner,
     lifecycleSnapshot?.authority,
     currentUserId,
@@ -525,6 +532,7 @@ export function useGenericWorkbookInspectorComposition({
     <GenericWorkbookInspectorPresentation
       isOpen={isOpen}
       inspector={{
+        concealed: subjectConcealed,
         creationAttachment: canCreateRows
           ? `${inspectorResetKey}:create`
           : undefined,

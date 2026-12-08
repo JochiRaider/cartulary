@@ -67,6 +67,8 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { settledAlternative } from "./support/runtime/settledAlternative";
+import { elementText } from "./support/runtime/settledRead";
 import { installIncidentSocketMonitor } from "./support/transport/incidentSocket";
 import { assertRecordFieldMutationAnchor } from "./support/workbook/mutationAnchors";
 import { createViewRow } from "./support/workbook/query";
@@ -1519,7 +1521,13 @@ test("keeps live updates conflict markers and presence markers anchored to recor
         "timeline.activity_synopsis_text",
       ),
     });
-    if ((await page.getByTestId(retainedEditorId).count()) === 0)
+    if (
+      (await settledAlternative(
+        page.getByTestId(retainedEditorId),
+        alphaInput,
+        "independent_settlement",
+      )) === "alternative"
+    )
       await alphaInput.click();
     await assertMarkerAnchoredToGridTarget({
       anchorKind: "cell",
@@ -2016,5 +2024,5 @@ async function waitForPresenceMarkerTiming(
 }
 
 async function locatorText(locator: Locator) {
-  return (await locator.textContent({ timeout: 100 }).catch(() => "")) ?? "";
+  return elementText(locator, { timeout: 100 }).catch(() => "");
 }

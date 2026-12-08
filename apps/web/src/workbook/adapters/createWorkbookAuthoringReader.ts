@@ -6,6 +6,10 @@ import {
 import { genericInspectorRowLabel } from "../models/genericWorkbookModel";
 import { normalizeWorkbookViewRows } from "../models/workbookContractRows";
 import { buildQueryRequest } from "../models/workbookQuery";
+import {
+  authorityDenialReport,
+  type WorkbookAuthorityReporter,
+} from "../mutations/workbookMutationAuthority";
 import type {
   WorkbookAuthoringCandidate,
   WorkbookAuthoringReadPort,
@@ -23,7 +27,8 @@ import { createWorkbookOperationExecutor } from "./workbookOperationExecutor";
 export function createWorkbookAuthoringReader(options: {
   readonly apiBase: string | undefined;
   readonly incidentId: string;
-  readonly recheckAuthority: () => void;
+  /** Reports a denial of a read under the revision the read began in. */
+  readonly authority: WorkbookAuthorityReporter;
   readonly readScope?: WorkbookReadScopeSource;
 }): WorkbookAuthoringReadPort {
   const operations = createWorkbookOperationExecutor(options);
@@ -105,6 +110,7 @@ export function createWorkbookAuthoringReader(options: {
     },
     async page(input) {
       const scope = options.readScope?.() ?? null;
+      const denied = authorityDenialReport(options.authority);
       let responseAccepted = false;
       try {
         let candidates: WorkbookAuthoringCandidate[];
@@ -129,9 +135,9 @@ export function createWorkbookAuthoringReader(options: {
               workbookFailureLifecycle(result.failure).kind ===
                 "authority_unavailable"
             )
-              (input.onAuthorityFailure ?? options.recheckAuthority)(
-                result.failure,
-              );
+              if (input.onAuthorityFailure)
+                input.onAuthorityFailure(result.failure);
+              else denied();
             return result;
           }
           responseAccepted = true;
@@ -168,9 +174,9 @@ export function createWorkbookAuthoringReader(options: {
               workbookFailureLifecycle(result.failure).kind ===
                 "authority_unavailable"
             )
-              (input.onAuthorityFailure ?? options.recheckAuthority)(
-                result.failure,
-              );
+              if (input.onAuthorityFailure)
+                input.onAuthorityFailure(result.failure);
+              else denied();
             return result;
           }
           responseAccepted = true;

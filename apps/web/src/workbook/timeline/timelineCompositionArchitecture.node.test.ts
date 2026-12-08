@@ -201,7 +201,7 @@ describe("Timeline workbook composition architecture", () => {
       | "mutationRuntime"
       | "pendingMutationPort"
       | "collaborationProjection"
-      | "onAuthorityUncertain";
+      | "authority";
     expectTypeOf<
       Extract<keyof TimelineWorkbookPresentationRuntime, Privileged>
     >().toEqualTypeOf<never>();

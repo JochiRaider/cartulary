@@ -52,20 +52,20 @@ func (s *RecoveryStorage) OpenRecoveryObject(ctx context.Context, key string) (i
 	file, _, err := s.root.OpenRegular(ref)
 	return file, err
 }
-func (s *RecoveryStorage) StatRecoveryObject(ctx context.Context, key string) (recovery.VNextObjectSourceInfo, error) {
+func (s *RecoveryStorage) StatRecoveryObject(ctx context.Context, key string) (recovery.ObjectSourceInfo, error) {
 	if err := ctx.Err(); err != nil {
-		return recovery.VNextObjectSourceInfo{}, err
+		return recovery.ObjectSourceInfo{}, err
 	}
 	ref, err := recoveryBundleReference(key)
 	if err != nil {
-		return recovery.VNextObjectSourceInfo{}, err
+		return recovery.ObjectSourceInfo{}, err
 	}
 	file, metadata, err := s.root.OpenRegular(ref)
 	if err != nil {
-		return recovery.VNextObjectSourceInfo{}, err
+		return recovery.ObjectSourceInfo{}, err
 	}
 	defer file.Close()
-	return recovery.VNextObjectSourceInfo{PlaintextBytes: metadata.Size, ContentType: "application/zip"}, nil
+	return recovery.ObjectSourceInfo{PlaintextBytes: metadata.Size, ContentType: "application/zip"}, nil
 }
 func (s *RecoveryStorage) RestoreMember(ctx context.Context, key, digest string, size int64, source io.Reader) error {
 	if size < 0 || size == math.MaxInt64 || !incidentBundleSHA256Pattern.MatchString(digest) || source == nil {

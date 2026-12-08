@@ -1,6 +1,6 @@
 import { clientTxnID } from "../services/browserApi";
-import type { AuthorizationRecoveryResult } from "../shared/authorizationRecovery";
 import { isUnappliedRefusal } from "../shared/publicError";
+import type { AuthorizationRecoveryResult } from "../shared/workbookShellContracts";
 import { validateAccountEmail } from "./accountInputValidation";
 import { observeAccountOperation } from "./accountOperation";
 import type {

@@ -10,13 +10,13 @@ import (
 
 // AtomicRestoreTargetForTest exposes the shipped PostgreSQL mutation adapter to
 // external-package integration tests after real current input/target admission.
-func AtomicRestoreTargetForTest(fence *FencedRestore) VNextRestoreTarget {
+func AtomicRestoreTargetForTest(fence *FencedRestore) AtomicRestoreTarget {
 	return admittedAtomicRestoreTestTarget{fence}
 }
 
 type admittedAtomicRestoreTestTarget struct{ fence *FencedRestore }
 
-func (target admittedAtomicRestoreTestTarget) WithAtomicRestore(ctx context.Context, catalog *recoverystate.Catalog, run func(VNextRestoreMutation) error) (err error) {
+func (target admittedAtomicRestoreTestTarget) WithAtomicRestore(ctx context.Context, catalog *recoverystate.Catalog, run func(RestoreMutation) error) (err error) {
 	fence := target.fence
 	fence.operation.Lock()
 	defer fence.operation.Unlock()
@@ -29,9 +29,9 @@ func (target admittedAtomicRestoreTestTarget) WithAtomicRestore(ctx context.Cont
 			err = errors.Join(err, rollbackRestoreTransaction(fence.tx))
 		}
 	}()
-	return (&vNextRestoreTarget{target: fence.target, extensionBackups: fence.runner.extensionBackups}).WithAtomicRestore(ctx, catalog, run)
+	return (&atomicRestoreTarget{target: fence.target, extensionBackups: fence.runner.extensionBackups}).WithAtomicRestore(ctx, catalog, run)
 }
 
-func RestoreMutationTransactionForTest(mutation VNextRestoreMutation) pgx.Tx {
-	return mutation.(*vNextRestoreMutation).tx
+func RestoreMutationTransactionForTest(mutation RestoreMutation) pgx.Tx {
+	return mutation.(*restoreMutation).tx
 }

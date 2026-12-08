@@ -1600,7 +1600,6 @@ function useSemanticDataGridTestSupport<Row>(
     dataState = { kind: "ready" },
     density = "default",
     draftRow: ownerDraftRow,
-    fillViewportInline = false,
     getCellState,
     getRowState,
     grouping = null,
@@ -1788,9 +1787,7 @@ function useSemanticDataGridTestSupport<Row>(
           <div
             className={gridScrollportClassName()}
             ref={scrollElement}
-            style={
-              fillViewportInline ? { minWidth: 0, width: "100%" } : undefined
-            }
+            style={{ minWidth: 0, width: "100%" }}
             tabIndex={-1}
           >
             <table
@@ -1801,9 +1798,7 @@ function useSemanticDataGridTestSupport<Row>(
               }
               aria-readonly={!editable}
               role="grid"
-              style={
-                fillViewportInline ? { minWidth: 0, width: "100%" } : undefined
-              }
+              style={{ minWidth: 0, width: "100%" }}
             >
               <TestGridHeader
                 actionsColumn={actionsColumn}

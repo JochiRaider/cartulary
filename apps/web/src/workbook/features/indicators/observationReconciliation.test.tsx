@@ -29,6 +29,7 @@ it("Observation reconciliation reads source previous and new Indicator identitie
     history = new WorkbookRecordHistoryOwner(
       observationAuthority.incidentId,
       t.ids,
+      t.authority,
     ),
     a = t.admit();
   history.setAuthority(observationAuthority);
@@ -86,7 +87,14 @@ it("Observation reconciliation reads source previous and new Indicator identitie
     signal: new AbortController().signal,
     isCurrent: () => current,
   };
-  await reconcileObservationReceipt(t.owner, history, a, receipt, scope);
+  await reconcileObservationReceipt(
+    t.owner,
+    history,
+    a,
+    receipt,
+    scope,
+    t.authority,
+  );
   expect(load.mock.calls.map(([id]) => id)).toEqual(
     receipt.affected_records.map((row) => row.record_id),
   );
@@ -123,7 +131,14 @@ it("Observation reconciliation reads source previous and new Indicator identitie
     };
   });
   await expect(
-    reconcileObservationReceipt(t.owner, history, a, receipt, scope),
+    reconcileObservationReceipt(
+      t.owner,
+      history,
+      a,
+      receipt,
+      scope,
+      t.authority,
+    ),
   ).rejects.toThrow("Affected record history needs refresh");
   expect(t.owner.latestVersion(observationSource.recordId)).toBe(5);
 });
@@ -149,7 +164,7 @@ it("Observation query materialization fences older HTTP projections against acce
       active: true,
       contract,
       indicatorOwner: t.owner,
-      onAuthorityUncertain: undefined,
+      authority: undefined,
       queryState: emptyWorkbookQueryState(),
       viewQuery: { query },
       viewSchemaId: observationIndicatorView,
@@ -190,7 +205,7 @@ it("Observation query materialization fences older HTTP projections against acce
       active: true,
       contract,
       indicatorOwner: runtime.indicatorRecords,
-      onAuthorityUncertain: undefined,
+      authority: undefined,
       queryState: emptyWorkbookQueryState(),
       viewQuery: { query },
       viewSchemaId: observationIndicatorView,

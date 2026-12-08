@@ -14,7 +14,9 @@ import {
   renderHook,
   screen,
 } from "@testing-library/react";
+import { useSyncExternalStore } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ownerAuthorityPortFake } from "../../../testing/workbookAuthorizationTestSupport";
 import { WorkbookAuthoringReferenceControl } from "../../components/WorkbookAuthoringReferenceControl";
 import type { WorkbookAuthoringReadPort } from "../../ports/WorkbookAuthoringReadPort";
 import { CoordinationCreateContext } from "./CoordinationCreateContext";
@@ -52,7 +54,11 @@ function fixture(
   variant: string = commLogViewSchemaId,
   view = coordinationSourceViews(variant)[0] as string,
 ) {
-  const owner = new WorkbookCoordinationCreateOwner("incident");
+  const owner = new WorkbookCoordinationCreateOwner(
+    "incident",
+    { create: () => "txn" },
+    ownerAuthorityPortFake({ read: async () => authority }),
+  );
   owner.setAuthority(authority);
   const reader: WorkbookAuthoringReadPort = {
     verify: vi.fn(async () => {}),
@@ -79,7 +85,7 @@ function fixture(
       },
     })),
   };
-  owner.configure(reader, async () => authority);
+  owner.configure(reader);
   const subject = {
     subject: {
       kind: "live" as const,
@@ -359,6 +365,12 @@ describe("Coordination authoring", () => {
     expect(owner.canSubmit()).toBe(false);
     owner.setAuthority(authority);
     expect(owner.getSnapshot().needsReview).toBe(true);
+    // Accepted read-only authority restricts writes without concealing.
+    owner.setAuthority({ ...authority, role: "viewer" });
+    expect(owner.getSnapshot().authority?.role).toBe("viewer");
+    expect(owner.getSnapshot().draft?.values["comm_log.summary"]).toBe(
+      "Private",
+    );
     owner.setAuthority({ ...authority, actorId: "replacement" });
     expect(owner.getSnapshot().draft).toBeNull();
   });
@@ -378,8 +390,8 @@ describe("Coordination authoring", () => {
     const suspended = owner.captureDraftActions(recovery);
     owner.suspend();
     owner.setAuthority({ ...authority, sessionIdentity: "renewed" });
-    expect(owner.getSnapshot().attachment).toBeNull();
-    owner.resume(recovery);
+    // Suspension keeps the attachment; only the generation fences callbacks.
+    expect(owner.getSnapshot().attachment).toBe(recovery);
     suspended.discard();
     suspended.update("lesson.summary", "Old session");
     expect(owner.getSnapshot().draft?.values["lesson.summary"]).toBe(
@@ -399,6 +411,49 @@ describe("Coordination authoring", () => {
     expect(owner.getSnapshot().draft).not.toBeNull();
     owner.setAuthority(authority);
     expect(owner.getSnapshot().needsReview).toBe(true);
+  });
+  it("restores a suspended form in place without moving focus and focuses only an explicit open", () => {
+    const { owner } = fixture(lessonViewSchemaId);
+    owner.update("lesson.summary", "Retained");
+    function Host() {
+      const state = useSyncExternalStore(owner.subscribe, owner.getSnapshot);
+      return (
+        <>
+          <button type="button">Elsewhere</button>
+          {state.draft && state.attachment === token ? (
+            <CoordinationCreateForm
+              owner={owner}
+              attachment={token}
+              onSubmit={vi.fn()}
+            />
+          ) : null}
+        </>
+      );
+    }
+    render(<Host />);
+    const form = () =>
+      required(
+        screen.getByDisplayValue("Retained").closest("section[aria-label]"),
+      );
+    expect(form().contains(document.activeElement)).toBe(true);
+    const elsewhere = screen.getByRole("button", { name: "Elsewhere" });
+    elsewhere.focus();
+    act(() => owner.suspend());
+    expect(screen.queryByDisplayValue("Retained")).toBeNull();
+    act(() => owner.setAuthority(authority));
+    expect(owner.getSnapshot().attachment).toBe(token);
+    expect(form().querySelector("fieldset")?.disabled).toBe(false);
+    expect(document.activeElement).toBe(elsewhere);
+    act(() => owner.suspend());
+    act(() => owner.setAuthority({ ...authority, role: "viewer" }));
+    expect(form().querySelector("fieldset")?.disabled).toBe(true);
+    expect(document.activeElement).toBe(elsewhere);
+    // Resuming a detached draft is an explicit open, so focus follows it.
+    act(() => owner.setAuthority(authority));
+    act(() => owner.detach(token));
+    expect(screen.queryByDisplayValue("Retained")).toBeNull();
+    act(() => owner.resume(token));
+    expect(form().contains(document.activeElement)).toBe(true);
   });
   it("shows field-local errors and restores focus while retaining a closed draft", () => {
     const { owner } = fixture(lessonViewSchemaId);

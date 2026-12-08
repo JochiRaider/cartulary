@@ -22,7 +22,7 @@ export function useNetworkFlowRejectedRowsController({
   enabled,
   incidentId,
   onError,
-  onIncidentAccessLost,
+  onAuthorizationDenied,
   query,
   revision,
   onQueryResult,
@@ -42,7 +42,7 @@ export function useNetworkFlowRejectedRowsController({
   readonly enabled: boolean;
   readonly incidentId: string;
   readonly onError: (error: NetworkFlowRequestError | null) => void;
-  readonly onIncidentAccessLost: (() => void) | undefined;
+  readonly onAuthorizationDenied: (() => void) | undefined;
   readonly readIdentity: string | null;
   readonly isCurrentRead: () => boolean;
   readonly onProtectedStateLoss: (error: NetworkFlowRequestError) => void;
@@ -79,7 +79,7 @@ export function useNetworkFlowRejectedRowsController({
     isContinuation: (request) => "cursor_token" in request,
     makeContinuation: rejectedContinuationRequest,
     onError,
-    onIncidentAccessLost,
+    onAuthorizationDenied,
     onProtectedStateLoss,
     onQueryResult: (error) => onQueryResult(revision, error),
     readIdentity,

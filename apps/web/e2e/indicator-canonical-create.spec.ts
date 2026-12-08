@@ -367,7 +367,17 @@ test("Canonical late response preserves retargeted drafts and exact recovery aft
       })
     ).ok,
   ).toBe(true);
-  await expect(editor).toHaveCount(0);
+  // Closure withdraws write admission only: the open editor stays readable
+  // with its commands unavailable (Core 03 REQ-03-287).
+  await expect(
+    page.getByRole("status", { name: "Incident lifecycle", exact: true }),
+  ).toHaveText("Closed, read-only");
+  await expect(
+    editor.getByRole("button", {
+      name: "Create canonical Indicator…",
+      exact: true,
+    }),
+  ).toBeDisabled();
   await openRecoveryItem(page, /^Canonical Indicator creation ·/);
   const recovery = page.getByTestId(indicatorCreateTestId("recovery"));
   await recovery

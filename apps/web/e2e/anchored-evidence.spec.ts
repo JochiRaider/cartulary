@@ -77,6 +77,40 @@ function observeWrites(page: Page) {
   });
   return writes;
 }
+const sessionPath = "**/api/v1/auth/session";
+const accessCheckAnnouncement =
+  "Confirming access. Protected content is hidden and unsaved work is kept.";
+const accessFailureAnnouncement =
+  "Access could not be confirmed. Checking continues automatically, and Retry is available.";
+function accessUpdates(page: Page) {
+  return page.getByRole("status", {
+    name: "Incident access updates",
+    exact: true,
+  });
+}
+function accessAlerts(page: Page) {
+  return page.getByRole("alert", {
+    name: "Incident access alerts",
+    exact: true,
+  });
+}
+/** Changes the member's incident role through the administrator's session. */
+async function setIncidentRole(
+  admin: Page,
+  incident: string,
+  userId: string,
+  baseVersion: number,
+  role: "editor" | "viewer",
+) {
+  const change = await publicHttpOperation({
+    operationID: "patchIncidentMembership",
+    request: atJsonOrigin(admin.request, apiBase),
+    headers: await csrfHeaders(admin),
+    pathParameters: { incident_id: incident, user_id: userId },
+    body: { base_membership_version: baseVersion, role },
+  });
+  expect(change.ok).toBe(true);
+}
 function evidenceCreated(page: Page) {
   return page.waitForResponse(
     (response) =>
@@ -558,33 +592,57 @@ test("Anchored Evidence role loss at the write leaves no Evidence or link and ke
   const f = await openAnchoredEvidenceFixture(editor, {
     supplied: { incidentId: incident, source: anchor },
   });
-  let attempts = 0;
+  const metadata = f.form.getByTestId(
+    genericCreateFieldTestId("evidence.collector_party_text"),
+  );
+  let attempts = 0,
+    denied = false;
+  const authorityReads: string[] = [];
+  const authorityRead = responseBarrier(editor);
+  await installOwnedRoute(editor, sessionPath, async (route, request) => {
+    if (!denied || request.method() !== "GET") return route.continue();
+    authorityReads.push(request.url());
+    if (!(await awaitResponseBarrier(route, authorityRead.promise))) return;
+    await route.continue();
+  });
   await installOwnedRoute(
     editor,
     `**/views/${evidenceViewSchemaId}/rows`,
     async (route) => {
       attempts++;
-      const loss = await publicHttpOperation({
-        operationID: "patchIncidentMembership",
-        request: atJsonOrigin(page.request, apiBase),
-        headers: await csrfHeaders(page),
-        pathParameters: { incident_id: incident, user_id: user.user_id },
-        body: { base_membership_version: 1, role: "viewer" },
-      });
-      expect(loss.ok).toBe(true);
+      await setIncidentRole(page, incident, user.user_id, 1, "viewer");
+      denied = true;
       await route.continue();
     },
   );
   const writes = observeWrites(editor);
   const rejected = evidenceCreated(editor);
-  await commit(editor).click();
-  expect((await rejected).ok()).toBe(false);
-  await expect
-    .poll(async () => {
-      const control = commit(editor);
-      return (await control.count()) === 0 || (await control.isDisabled());
-    })
-    .toBe(true);
+  try {
+    await commit(editor).click();
+    expect((await rejected).ok()).toBe(false);
+    // The denial conceals the draft and starts exactly one authority read.
+    await expect(accessUpdates(editor)).toHaveText(accessCheckAnnouncement);
+    await expect(f.form).toBeHidden();
+    await expect.poll(() => authorityReads.length).toBe(1);
+    const focused = await editor.evaluateHandle(() => document.activeElement);
+    authorityRead.release();
+    // The viewer observation restores the draft in place, read-only, with its
+    // metadata, and moves no focus.
+    await expect(accessUpdates(editor)).toHaveText("");
+    await expect(f.form).toBeVisible();
+    await expect(metadata).toHaveValue(collector);
+    await expect(metadata).toBeDisabled();
+    await expect(commit(editor)).toBeDisabled();
+    expect(
+      await editor.evaluate(
+        (element) => document.activeElement === element,
+        focused,
+      ),
+    ).toBe(true);
+  } finally {
+    authorityRead.cancel();
+  }
+  expect(authorityReads).toHaveLength(1);
   await expect(
     editor.getByText(/^Evidence created/, { exact: false }),
   ).toHaveCount(0);
@@ -596,8 +654,114 @@ test("Anchored Evidence role loss at the write leaves no Evidence or link and ke
   expect((await fetchFullRecordHistory(page, anchor.record_id)).items).toEqual(
     anchorBefore.items,
   );
-  const draft = f.form.getByTestId(
+});
+
+test("Anchored Evidence failed authority read keeps the draft concealed until Retry restores it in place", async ({
+  page,
+  browserScope,
+  sessionTracker,
+}) => {
+  const incident = await createIncident(
+      page,
+      uniqueIncidentKey("AEV-RETRY"),
+      "Anchored Evidence authority retry",
+    ),
+    email = uniqueEmail("aev-retry"),
+    password = "AnchoredEvidenceFixture!234";
+  const anchor = await createViewRow(page, incident, timelineViewSchemaId, {
+    client_txn_id: uniqueTxn("anchor"),
+    ...anchorSurfaces[timelineViewSchemaId],
+  });
+  const user = await createIncidentMemberUser(page, incident, {
+    email,
+    display_name: "Evidence author",
+    initial_password: password,
+    role: "editor",
+    is_deployment_admin: false,
+    mfa_required: false,
+  });
+  const editor = await openIncidentAsTrackedUser(browserScope, sessionTracker, {
+    createdBy: "Anchored Evidence authority retry",
+    email,
+    password,
+    incidentId: incident,
+    userId: user.user_id,
+    purpose: "Verify a failed authority read and its explicit Retry",
+  });
+  // Virtual time holds the bounded retry schedule so each read is one the
+  // scenario started: the denial, an advance of the schedule, or Retry.
+  await editor.clock.install();
+  const f = await openAnchoredEvidenceFixture(editor, {
+    supplied: { incidentId: incident, source: anchor },
+  });
+  const metadata = f.form.getByTestId(
     genericCreateFieldTestId("evidence.collector_party_text"),
   );
-  if (await draft.count()) await expect(draft).toHaveValue(collector);
+  let denied = false,
+    failing = true,
+    answered = 0;
+  const authorityReads: string[] = [];
+  await installOwnedRoute(editor, sessionPath, async (route, request) => {
+    if (!denied || request.method() !== "GET") return route.continue();
+    authorityReads.push(request.url());
+    if (failing) await route.abort("failed");
+    else await route.continue();
+    answered++;
+  });
+  await installOwnedRoute(
+    editor,
+    `**/views/${evidenceViewSchemaId}/rows`,
+    async (route) => {
+      await setIncidentRole(page, incident, user.user_id, 1, "viewer");
+      denied = true;
+      await route.continue();
+    },
+  );
+  const writes = observeWrites(editor);
+  const notice = editor.getByRole("region", {
+    name: "Incident access check",
+    exact: true,
+  });
+  const retry = notice.getByRole("button", { name: "Retry", exact: true });
+  const rejected = evidenceCreated(editor);
+  await editor.clock.pauseAt(await editor.evaluate(() => Date.now() + 1_000));
+  try {
+    await commit(editor).click();
+    expect((await rejected).ok()).toBe(false);
+    // The failed read keeps the draft concealed and offers Retry.
+    await expect(notice).toBeVisible();
+    await expect(retry).toBeEnabled();
+    await expect(f.form).toBeHidden();
+    await expect(accessAlerts(editor)).toHaveText(accessFailureAnnouncement);
+    await expect.poll(() => answered).toBe(1);
+    // The bounded schedule reads again; it fails too and changes nothing.
+    await editor.clock.runFor(1_000);
+    await expect.poll(() => answered).toBe(2);
+    await expect(retry).toBeEnabled();
+    await expect(f.form).toBeHidden();
+    // Authority returns; only the explicit Retry reads it.
+    await setIncidentRole(page, incident, user.user_id, 2, "editor");
+    failing = false;
+    await retry.click();
+    await expect(notice).toBeHidden();
+    await expect(f.form).toBeVisible();
+    await expect(metadata).toHaveValue(collector);
+    await expect(metadata).toBeEnabled();
+    await expect.poll(() => answered).toBe(3);
+    // The rejected create asks for a new review; under the restored write
+    // role that review reads authority once more and admits the commit.
+    await expect(commit(editor)).toBeDisabled();
+    await f.form
+      .getByRole("button", { name: "Review Evidence draft", exact: true })
+      .click();
+    await expect(commit(editor)).toBeEnabled();
+    await expect.poll(() => answered).toBe(4);
+  } finally {
+    await editor.clock.resume();
+  }
+  expect(authorityReads).toHaveLength(4);
+  expect(writes).toHaveLength(1);
+  expect(
+    await queryViewRows(page, incident, evidenceViewSchemaId),
+  ).toHaveLength(0);
 });

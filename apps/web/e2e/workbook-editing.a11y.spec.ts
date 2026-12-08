@@ -279,13 +279,14 @@ test("a11y.mutation-lifecycle.row-01 Verify grid navigation, edit entry/exit, pa
 
   const recoveryController = await installPatchController(page);
   {
-    const closeInspector = page.getByTestId(
-      workbookInspectorCloseButtonTestId(timelineViewSchemaId),
-    );
-    if (await closeInspector.isVisible()) {
-      await closeInspector.click();
-      await expect(page.getByTestId(timelineInspectorTestId())).toHaveCount(0);
-    }
+    // Escape from the Inspector's field button closed the Inspector and
+    // returned focus to the origin cell; grid editing never reopens it.
+    await expect(
+      page.getByTestId(
+        workbookInspectorCloseButtonTestId(timelineViewSchemaId),
+      ),
+    ).toHaveCount(0);
+    await expect(page.getByTestId(timelineInspectorTestId())).toHaveCount(0);
     recoveryController.failNextPatch(409, "client_txn_conflict", {
       recordId: pendingRow.record_id,
     });

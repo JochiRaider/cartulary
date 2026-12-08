@@ -252,7 +252,37 @@ async function alignVisibleGridTarget(options: {
     const mountedTarget =
       element.ownerDocument.querySelector<HTMLElement>(targetSelector);
     if (mountedTarget === null || !mountedTarget.isConnected) return false;
+    // scrollIntoView also scrolls clipping ancestors, such as a grid shell
+    // with hidden overflow, which no user gesture can scroll. Keep those
+    // where they were so that alignment moves real scroll containers only.
+    const view = element.ownerDocument.defaultView;
+    const clipping = (value: string | undefined) =>
+      value === "hidden" || value === "clip";
+    const clipped: {
+      readonly node: HTMLElement;
+      readonly left: number | null;
+      readonly top: number | null;
+    }[] = [];
+    for (
+      let node = mountedTarget.parentElement;
+      node !== null;
+      node = node.parentElement
+    ) {
+      const style = view?.getComputedStyle(node);
+      const clipsInline = clipping(style?.overflowX);
+      const clipsBlock = clipping(style?.overflowY);
+      if (clipsInline || clipsBlock)
+        clipped.push({
+          node,
+          left: clipsInline ? node.scrollLeft : null,
+          top: clipsBlock ? node.scrollTop : null,
+        });
+    }
     mountedTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
+    for (const { node, left, top } of clipped) {
+      if (left !== null) node.scrollLeft = left;
+      if (top !== null) node.scrollTop = top;
+    }
     return true;
   }, dataTestIdSelector(targetTestId))) as boolean;
   if (!aligned) return false;

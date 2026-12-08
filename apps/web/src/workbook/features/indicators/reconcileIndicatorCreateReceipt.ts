@@ -1,5 +1,9 @@
 import type { WorkbookRecordHistoryOwner } from "../../history/WorkbookRecordHistoryOwner";
 import { emptyWorkbookQueryState } from "../../models/workbookQuery";
+import {
+  authorityDenialReport,
+  type WorkbookAuthorityReporter,
+} from "../../mutations/workbookMutationAuthority";
 import { workbookFailureLifecycle } from "../../ports/WorkbookPortResult";
 import type { WorkbookCommittedRecordPort } from "../../query/WorkbookCommittedRecordPort";
 import type { IndicatorCreateReceipt } from "./indicatorCreateOperation";
@@ -17,7 +21,7 @@ export async function reconcileIndicatorCreateReceipt(
   incidentId: string,
   receipt: IndicatorCreateReceipt,
   scope: ObservationScope,
-  suspendForAuthorityRecovery: () => void,
+  authority: WorkbookAuthorityReporter,
 ) {
   const id = receipt.row.record_id;
   const current = () => scope.isCurrent() && !!records.getSnapshot().authority;
@@ -28,13 +32,14 @@ export async function reconcileIndicatorCreateReceipt(
       history.latestVersion(id) ?? 0,
     );
   if (!current()) throw new Error("Canonical refresh detached");
+  const denied = authorityDenialReport(authority);
   const result = await history.load(id, scope.signal);
   if (
     current() &&
     result.kind === "rejected" &&
     workbookFailureLifecycle(result.failure).kind === "authority_unavailable"
   )
-    suspendForAuthorityRecovery();
+    denied();
   if (
     !current() ||
     result.kind !== "accepted" ||

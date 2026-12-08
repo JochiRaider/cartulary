@@ -131,7 +131,6 @@ export type ContractWorkbookSurfaceProps = {
   readonly collaborationProjection: WorkbookCollaborationCoordinator;
   readonly sheetRef: SheetRef;
   readonly onClearFilters: () => void;
-  readonly onAuthorityUncertain?: (() => void) | undefined;
   readonly onRefresh: (options?: {
     readonly requireAcceptance?: boolean;
   }) => Promise<void> | void;
@@ -361,6 +360,7 @@ export function ContractWorkbookSurface({
       mutationRuntime.recordReadScope?.actorId === currentUserId
         ? mutationRuntime.recordReadScope
         : null,
+    suspended: mutationRuntime.isAuthoritySuspended(),
     sheetRef,
     canCreateRows,
     contract,
@@ -771,14 +771,12 @@ export function ContractWorkbookSurface({
                 layoutState,
               )}
               rowGutter={workbookPresenceRowGutter}
+              rowsConcealed={mutationRuntime.isAuthoritySuspended()}
               ref={registerGridHandle}
               actionsColumn={rowActionsColumn}
               columns={columns}
               dataState={dataState}
               density={density}
-              fillViewportInline={
-                genericInspector.ownerRecordActions.hasRecordActions
-              }
               draftRow={gridDraftRow}
               grouping={grouping}
               interactionMode={interactionMode}

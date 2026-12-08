@@ -95,7 +95,6 @@ export type NetworkFlowRejectedRowsQueryRequest = RejectedRowsQueryRequest;
 export type NetworkFlowRowsQueryContinuation = RowsQueryContinuation;
 export type NetworkFlowRowsQueryRequest = RowsQueryRequest;
 export type NetworkFlowRowsPageMetadata = RowsQueryResult["meta"];
-export type NetworkFlowNormalizedTableScope = RowsQueryResult["table_scope"];
 export type NetworkFlowSort = Sort;
 export type NetworkFlowTableScope = TableScope;
 export type NetworkFlowTableQueryContinuation = TableQueryContinuation;

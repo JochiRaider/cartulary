@@ -29,6 +29,7 @@ function TimelineWorkbookContent({
       queryControls: {
         viewBarWorkingSet: runtime.query.viewBarWorkingSet,
       },
+      rowsConcealed: runtime.mutationRuntime.isAuthoritySuspended(),
     },
   });
 

@@ -1,5 +1,6 @@
 import { requireViewContract } from "@cartulary/view-contracts";
 import { describe, expect, it } from "vitest";
+import { ownerAuthorityPortFake } from "../../../testing/workbookAuthorizationTestSupport";
 import { ordinaryCreateContributions } from "./ordinaryCreateContributions";
 import { WorkbookOrdinaryCreateOwner } from "./WorkbookOrdinaryCreateOwner";
 
@@ -17,6 +18,7 @@ const owner = () => {
   const result = new WorkbookOrdinaryCreateOwner(
     incident,
     ordinaryCreateContributions,
+    { authority: ownerAuthorityPortFake({ read: async () => authority }) },
   );
   result.setAuthority(authority);
   return result;

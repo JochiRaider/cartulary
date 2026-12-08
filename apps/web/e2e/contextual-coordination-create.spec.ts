@@ -10,7 +10,6 @@ import {
   gridRowVersionAttribute,
   gridShellTestId,
   incidentLandingTestId,
-  surfaceTabTestId,
   timelineInspectorTestId,
   workbookInspectorCloseButtonTestId,
   workbookInspectorFeatureActionTestId,
@@ -60,6 +59,7 @@ import {
 } from "./support/workbook/query";
 import { openRecoveryItem } from "./support/workbook/recovery";
 import { activateCandidateIdentities } from "./support/workbook/references";
+import { showWorkbookSurface } from "./support/workbook/responsiveControls";
 import { openTimelineInspector } from "./support/workbook/rowMutations";
 
 test("All fifteen contextual coordination actions create one owner-defined source link without semantic seeds", async ({
@@ -189,7 +189,7 @@ test("Coordination drafts survive navigation and source replacement or clear pre
     .click();
   await expect(f.form).toContainText("Chosen coordination source");
   await page.getByTestId(workbookInspectorCloseButtonTestId(f.view)).click();
-  await switchSheet(page, statusReviewViewSchemaId);
+  await showWorkbookSurface(page, statusReviewViewSchemaId);
   await openRecoveryItem(page, /^Coordination draft ·/);
   const recovery = page.getByRole("region", {
     name: "Retained Coordination authoring",
@@ -402,18 +402,6 @@ test("Incident revocation conceals coordination drafts and late acceptance while
   ).toHaveCount(0);
   await expect(page).not.toHaveURL(/incident_id=/u);
 });
-
-async function switchSheet(page: Page, view: string) {
-  const tab = page.getByTestId(surfaceTabTestId(view));
-  if (await tab.count()) await tab.click();
-  else {
-    await page.getByRole("button", { name: "More views", exact: true }).click();
-    await page
-      .locator(`[role="menuitemradio"][data-view-schema-id="${view}"]`)
-      .click();
-  }
-  await expect(page.getByTestId(gridShellTestId(view))).toBeVisible();
-}
 
 async function expectTimelineWorkflowShell(page: Page) {
   await expect(page).toHaveURL(

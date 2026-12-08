@@ -191,7 +191,7 @@ VALUES ('network_flow_activity','network_flow_activity.state_v1',7,1,now(),now()
 		t.Fatal(err)
 	}
 	t.Cleanup(sourcePacks.Close)
-	inventories, err := recoveryassembly.CurrentVNextObjectInventoryCatalog(recoveryassembly.NewVNextObjectSource(sourceObjectStore), sourcePacks, nil)
+	inventories, err := recoveryassembly.CurrentObjectInventoryCatalog(recoveryassembly.NewObjectSource(sourceObjectStore), sourcePacks, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -199,22 +199,22 @@ VALUES ('network_flow_activity','network_flow_activity.state_v1',7,1,now(),now()
 	if err != nil {
 		t.Fatal(err)
 	}
-	snapshotCuts := &bindingSnapshotCut{VNextSnapshotRepository: recoveryassembly.NewVNextSnapshotRepository(recoveryPool), mutate: func(ctx context.Context) error {
+	snapshotCuts := &bindingSnapshotCut{SnapshotRepository: recoveryassembly.NewSnapshotRepository(recoveryPool), mutate: func(ctx context.Context) error {
 		_, err := recoveryPool.Exec(ctx, `UPDATE network_flow_graph_views SET display_name='Later source Ω' WHERE graph_view_id='nfgv_00000000000000000000000000000001'`)
 		return err
 	}}
-	capture, err := recovery.NewVNextCaptureService(snapshotCuts, streaming, stateCatalog, inventories, testExtensionBackupCatalog(t), recoverytest.ProofScratch(t))
+	capture, err := recovery.NewCaptureService(snapshotCuts, streaming, stateCatalog, inventories, testExtensionBackupCatalog(t), recoverytest.ProofScratch(t))
 	if err != nil {
 		t.Fatal(err)
 	}
 	asOf := time.Now().UTC()
-	captureAt := func(id uuid.UUID, created, point time.Time) (recovery.VNextCapturedBackup, recovery.BackupSet) {
+	captureAt := func(id uuid.UUID, created, point time.Time) (recovery.CapturedBackup, recovery.BackupSet) {
 		t.Helper()
-		captured, err := capture.Capture(ctx, recovery.VNextCaptureParams{BackupSetID: id, ConsistencyPointAt: point, CreatedAt: created, RetainedUntil: created.Add(31 * 24 * time.Hour)})
+		captured, err := capture.Capture(ctx, recovery.CaptureParams{BackupSetID: id, ConsistencyPointAt: point, CreatedAt: created, RetainedUntil: created.Add(31 * 24 * time.Hour)})
 		if err != nil {
 			t.Fatal(err)
 		}
-		published, err := store.PublishVNextCapturedBackup(ctx, captured)
+		published, err := store.PublishCapturedBackup(ctx, captured)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -274,7 +274,7 @@ VALUES ('network_flow_activity','network_flow_activity.state_v1',7,1,now(),now()
 	if err := streaming.ReadArtifactStream(ctx, latestCaptured.ObjectManifestProof, &objectManifestBody); err != nil {
 		t.Fatal(err)
 	}
-	var objectManifest recovery.VNextObjectStoreBackupManifest
+	var objectManifest recovery.ObjectStoreBackupManifest
 	if err := json.Unmarshal(objectManifestBody.Bytes(), &objectManifest); err != nil {
 		t.Fatal(err)
 	}
@@ -313,11 +313,11 @@ VALUES ('network_flow_activity','network_flow_activity.state_v1',7,1,now(),now()
 	}
 	t.Cleanup(targetPacks.Close)
 
-	algorithms, err := recovery.NewVNextRestoreAlgorithmCatalog(stateCatalog, recovery.RequiredVNextRestoreAlgorithmIDs(stateCatalog)...)
+	algorithms, err := recovery.NewRestoreAlgorithmCatalog(stateCatalog, recovery.RequiredRestoreAlgorithmIDs(stateCatalog)...)
 	if err != nil {
 		t.Fatal(err)
 	}
-	structural, err := recovery.NewVNextRestoreService(streaming, stateCatalog, algorithms, testExtensionBackupCatalog(t))
+	structural, err := recovery.NewRestoreService(streaming, stateCatalog, algorithms, testExtensionBackupCatalog(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -328,7 +328,7 @@ VALUES ('network_flow_activity','network_flow_activity.state_v1',7,1,now(),now()
 		if err != nil {
 			t.Fatal(err)
 		}
-		return recovery.RestoreTarget{Postgres: pool, ObjectStore: targetObjectStore, ReferencePacks: targetPacks, ProofScratch: recoverytest.ProofScratch(t), Projections: projection.RecoveryPorts().Rebuilder, EvidenceObjects: evidence.NewRecoveryProvider(pool)}
+		return recovery.RestoreTarget{Postgres: pool, ObjectStore: targetObjectStore, ReferencePacks: targetPacks, ExportOutputs: testExportOutputs(t), ProofScratch: recoverytest.ProofScratch(t), Projections: projection.RecoveryPorts().Rebuilder, EvidenceObjects: evidence.NewRecoveryProvider(pool)}
 	}
 	for _, defect := range []string{"missing", "extra", "identity", "content"} {
 		t.Run("binding readback rejects "+defect, func(t *testing.T) {
@@ -336,7 +336,7 @@ VALUES ('network_flow_activity','network_flow_activity.state_v1',7,1,now(),now()
 			failedPool := openCurrentRestorePool(t, failedDB)
 			runner := recovery.NewVersionedRestoreRunner(reopenedStore, backupStorage, testExtensionBackupCatalog(t), stateCatalog)
 			admitted := admitCurrentRestore(t, restoreSource, runner, composeTarget(t, failedPool))
-			trace := &observedBindingRestore{VNextRestoreTarget: recovery.AtomicRestoreTargetForTest(admitted.Fence), defect: defect}
+			trace := &observedBindingRestore{AtomicRestoreTarget: recovery.AtomicRestoreTargetForTest(admitted.Fence), defect: defect}
 			if err := structural.Restore(ctx, trace, latestCaptured.IntegrityProof); !errors.Is(err, recovery.ErrExtensionBindingInvalid) {
 				t.Fatalf("corrupt logical binding admitted: %v", err)
 			}
@@ -530,7 +530,7 @@ SELECT count(*)
 	if err := streaming.ReadArtifactStream(ctx, latestCaptured.IntegrityProof, &manifestBody); err != nil {
 		t.Fatal(err)
 	}
-	var manifest recovery.VNextBackupIntegrityManifest
+	var manifest recovery.BackupIntegrityManifest
 	if err := json.Unmarshal(manifestBody.Bytes(), &manifest); err != nil {
 		t.Fatal(err)
 	}
@@ -608,27 +608,27 @@ func assertRestoredInactiveStateRejectedOnlyByClaim(t testing.TB, pool *pgxpool.
 // Faults are introduced at the target storage boundary. Capture, authenticated
 // input admission, transaction handling and logical readback are production code.
 type observedBindingRestore struct {
-	recovery.VNextRestoreTarget
+	recovery.AtomicRestoreTarget
 	defect  string
 	steps   []string
 	objects int
 }
 
-func (target *observedBindingRestore) WithAtomicRestore(ctx context.Context, catalog *recoverystate.Catalog, run func(recovery.VNextRestoreMutation) error) error {
-	return target.VNextRestoreTarget.WithAtomicRestore(ctx, catalog, func(mutation recovery.VNextRestoreMutation) error {
-		return run(&observedBindingMutation{VNextRestoreMutation: mutation, target: target})
+func (target *observedBindingRestore) WithAtomicRestore(ctx context.Context, catalog *recoverystate.Catalog, run func(recovery.RestoreMutation) error) error {
+	return target.AtomicRestoreTarget.WithAtomicRestore(ctx, catalog, func(mutation recovery.RestoreMutation) error {
+		return run(&observedBindingMutation{RestoreMutation: mutation, target: target})
 	})
 }
 
 type observedBindingMutation struct {
-	recovery.VNextRestoreMutation
+	recovery.RestoreMutation
 	target  *observedBindingRestore
 	changed bool
 }
 
 func (m *observedBindingMutation) InsertPostgresRow(ctx context.Context, table string, row json.RawMessage) error {
 	if table != "network_flow_graph_views" || m.changed {
-		return m.VNextRestoreMutation.InsertPostgresRow(ctx, table, row)
+		return m.RestoreMutation.InsertPostgresRow(ctx, table, row)
 	}
 	m.changed = true
 	if m.target.defect == "missing" {
@@ -639,7 +639,7 @@ func (m *observedBindingMutation) InsertPostgresRow(ctx context.Context, table s
 		return err
 	}
 	if m.target.defect == "extra" {
-		if err := m.VNextRestoreMutation.InsertPostgresRow(ctx, table, row); err != nil {
+		if err := m.RestoreMutation.InsertPostgresRow(ctx, table, row); err != nil {
 			return err
 		}
 	}
@@ -655,43 +655,43 @@ func (m *observedBindingMutation) InsertPostgresRow(ctx context.Context, table s
 	if err != nil {
 		return err
 	}
-	return m.VNextRestoreMutation.InsertPostgresRow(ctx, table, changed)
+	return m.RestoreMutation.InsertPostgresRow(ctx, table, changed)
 }
 func (m *observedBindingMutation) FinishPostgresTable(ctx context.Context, table string) error {
 	m.target.steps = append(m.target.steps, "table:"+table)
-	return m.VNextRestoreMutation.FinishPostgresTable(ctx, table)
+	return m.RestoreMutation.FinishPostgresTable(ctx, table)
 }
 func (m *observedBindingMutation) ValidatePostgresBinding(ctx context.Context, binding recovery.ExtensionBackupBinding, proof recovery.PostgresBindingProof) error {
 	m.target.steps = append(m.target.steps, "validate:"+binding.BindingID)
-	return m.VNextRestoreMutation.ValidatePostgresBinding(ctx, binding, proof)
+	return m.RestoreMutation.ValidatePostgresBinding(ctx, binding, proof)
 }
-func (m *observedBindingMutation) RestoreObject(ctx context.Context, object recovery.VNextObjectManifestEntry, reader io.Reader) error {
+func (m *observedBindingMutation) RestoreObject(ctx context.Context, object recovery.ObjectManifestEntry, reader io.Reader) error {
 	m.target.objects++
-	return m.VNextRestoreMutation.RestoreObject(ctx, object, reader)
+	return m.RestoreMutation.RestoreObject(ctx, object, reader)
 }
 
 // The writer commits after the table unit is streamed but before binding-proof
 // queries. Proofs and table bytes must continue to observe the same real snapshot.
 type bindingSnapshotCut struct {
-	recovery.VNextSnapshotRepository
+	recovery.SnapshotRepository
 	snapshots, mutations int
 	mutate               func(context.Context) error
 }
 
-func (r *bindingSnapshotCut) WithinRepeatableReadReadOnly(ctx context.Context, run func(recovery.VNextSnapshot, recovery.TargetControl) error) error {
+func (r *bindingSnapshotCut) WithinRepeatableReadReadOnly(ctx context.Context, run func(recovery.Snapshot, recovery.TargetControl) error) error {
 	r.snapshots++
-	return r.VNextSnapshotRepository.WithinRepeatableReadReadOnly(ctx, func(snapshot recovery.VNextSnapshot, control recovery.TargetControl) error {
-		return run(bindingSnapshotView{VNextSnapshot: snapshot, repository: r}, control)
+	return r.SnapshotRepository.WithinRepeatableReadReadOnly(ctx, func(snapshot recovery.Snapshot, control recovery.TargetControl) error {
+		return run(bindingSnapshotView{Snapshot: snapshot, repository: r}, control)
 	})
 }
 
 type bindingSnapshotView struct {
-	recovery.VNextSnapshot
+	recovery.Snapshot
 	repository *bindingSnapshotCut
 }
 
 func (s bindingSnapshotView) StreamCanonicalTableRows(ctx context.Context, table string, visit func(json.RawMessage) error) error {
-	if err := s.VNextSnapshot.StreamCanonicalTableRows(ctx, table, visit); err != nil {
+	if err := s.Snapshot.StreamCanonicalTableRows(ctx, table, visit); err != nil {
 		return err
 	}
 	if table == "network_flow_graph_views" && s.repository.snapshots == 2 {

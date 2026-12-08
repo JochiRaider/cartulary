@@ -14,6 +14,9 @@ func AdmitVerificationTargetGeneration(ctx context.Context, capability TargetCon
 	if capability == nil || capability.TargetDatabase() == nil || generationID == uuid.Nil || !bindings.valid() {
 		return ErrTargetIncomplete
 	}
+	if err := target.requireStorageParticipants(); err != nil {
+		return err
+	}
 	if err := capability.AssertHeld(); err != nil {
 		return err
 	}

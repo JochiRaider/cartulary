@@ -383,6 +383,44 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.evidence.browser.anchored_evidence_failed_authority_read_keeps_th_1d85767f8c",
+      "owner_id": "module.evidence",
+      "family_id": "module.evidence.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "module.timeline",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.evidence.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/anchored-evidence.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_anchored_evidence_authority_retry"
+        ],
+        "titles": [
+          "Anchored Evidence failed authority read keeps the draft concealed until Retry restores it in place"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.evidence.browser.anchored_evidence_from_hosts_creates_and_links_i_f82f027289",
       "owner_id": "module.evidence",
       "family_id": "module.evidence.browser",

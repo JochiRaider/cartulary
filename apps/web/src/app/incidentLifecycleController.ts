@@ -1,10 +1,10 @@
 import { clientTxnID } from "../services/browserApi";
-import type { AuthorizationRecoveryResult } from "../shared/authorizationRecovery";
 import {
   type IncidentResource,
   incidentResourceOrder,
 } from "../shared/incidentResource";
 import { isFailureCode, isUnappliedRefusal } from "../shared/publicError";
+import type { AuthorizationRecoveryResult } from "../shared/workbookShellContracts";
 import { observeAccountOperation } from "./accountOperation";
 import type {
   LifecycleResult,

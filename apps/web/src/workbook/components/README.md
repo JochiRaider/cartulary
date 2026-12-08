@@ -85,6 +85,8 @@ confirmation remain in their existing controllers.
 | [WorkbookRecoveryPanel.tsx](WorkbookRecoveryPanel.tsx) | Compact Recovery entry, grouped discovery, one attached detail, focus transitions and accessible return to the grid. |
 | [SavedViewRecovery.tsx](SavedViewRecovery.tsx) | Saved-view operation recovery presentation with stable recovery identities. |
 | [WorkbookEditRecoveryPanel.tsx](WorkbookEditRecoveryPanel.tsx) | Workbook edit recovery panel for retained pending work and explicit recovery actions. |
+| [WorkbookIncidentAccessNotice.tsx](WorkbookIncidentAccessNotice.tsx) | Incident authorization uncertainty: one polite announcement per episode, one assertive announcement per failed check, and the same-surface notice with `Retry` after a failure, focused by the footer's `incident_access` action; restoration is silent. |
+| [WorkbookIncidentAccessNotice.test.tsx](WorkbookIncidentAccessNotice.test.tsx) | Episode and failed-check announcements, automatic versus explicit retries, silent restoration, and a quiet mount during an episode. |
 | [WorkbookQueueOverflowNotice.tsx](WorkbookQueueOverflowNotice.tsx) | Pending mutation queue overflow feedback and recovery affordances. |
 | [WorkbookSameFieldConflictResolver.tsx](WorkbookSameFieldConflictResolver.tsx) | Same-field comparison, grouped navigation and explicit resolution controls with conflict-specific pending/feedback and revocable focus intent. |
 | [WorkbookSaveAnnouncements.tsx](WorkbookSaveAnnouncements.tsx) | Accessible announcements derived from workbook save and recovery state. |

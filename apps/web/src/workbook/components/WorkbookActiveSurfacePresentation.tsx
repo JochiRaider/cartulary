@@ -32,8 +32,9 @@ type ExtensionWorkspaceRendererProps = {
   readonly currentUserId: string | null;
   readonly currentIncidentRole: WorkbookIncidentRole | null;
   readonly incidentId: string;
-  readonly onAuthorityUncertain: (() => void) | undefined;
   readonly entrySeed: NetworkAnalysisSeedOfferPort;
+  /** Reports a denied workspace read to the incident's authority. */
+  readonly onAuthorizationDenied: () => void;
 };
 
 function extensionWorkspaceRegistryKey(
@@ -65,6 +66,12 @@ type WorkbookActiveSurfacePresentationProps = {
   readonly extension: {
     readonly availability: ExtensionAvailabilityController;
     readonly revision: number;
+    /**
+     * The incident's authorization is uncertain: the workspace stays mounted
+     * but concealed, so an authorized observation exposes it in place (Core 03
+     * REQ-03-100).
+     */
+    readonly suspended: boolean;
   };
   readonly extensionRenderer: ExtensionWorkspaceRendererProps;
   readonly sheetRef: SheetRef;
@@ -113,7 +120,12 @@ export function WorkbookActiveSurfacePresentation({
       controller={extension.availability}
       key={lifecycleKey}
     >
-      {renderer(extensionRenderer)}
+      <div
+        hidden={extension.suspended}
+        style={extension.suspended ? undefined : { display: "contents" }}
+      >
+        {renderer(extensionRenderer)}
+      </div>
     </ExtensionAvailabilityProvider>
   );
 }

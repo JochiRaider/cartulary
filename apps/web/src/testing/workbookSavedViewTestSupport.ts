@@ -1,7 +1,7 @@
 import { requireViewContract } from "@cartulary/view-contracts";
 import { useLayoutEffect, useMemo, useState } from "react";
 import { observeAccountOperation } from "../app/accountOperation";
-import type { AuthorizationRecoveryPort } from "../shared/authorizationRecovery";
+import type { AuthorizationRecoveryPort } from "../shared/workbookShellContracts";
 import { createWorkflowAttachment } from "../shared/workflowAttachment";
 import { createWorkbookSavedViewAdapter } from "../workbook/adapters/createWorkbookSavedViewAdapter";
 import { buildSavedViewLayoutJson } from "../workbook/models/workbookQuery";
@@ -43,7 +43,7 @@ export function createSavedViewTestController(port: WorkbookSavedViewPort) {
     port: () => port,
     observe: observeAccountOperation,
     isCurrent: () => true,
-    recover: async (authority) => ({
+    confirmAccess: async (authority) => ({
       kind: "authorized",
       role: authority.role,
       userId: authority.actorId,
@@ -70,7 +70,7 @@ export function useSavedViewTestApplication(
           }),
         observe: observeAccountOperation,
         isCurrent: () => true,
-        recover: (a, signal) =>
+        confirmAccess: (a, signal) =>
           recovery.recover({ incidentId: a.incidentId, signal }),
         lost: () => {},
       }),

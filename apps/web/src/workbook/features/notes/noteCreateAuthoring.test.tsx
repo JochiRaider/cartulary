@@ -7,7 +7,9 @@ import {
   renderHook,
   screen,
 } from "@testing-library/react";
+import { useSyncExternalStore } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ownerAuthorityPortFake } from "../../../testing/workbookAuthorizationTestSupport";
 import type { WorkbookMutationAuthority } from "../../mutations/workbookMutationAuthority";
 import { useGenericCreateDraft } from "../generic/useGenericCreateDraft";
 import { NoteCreateContext } from "./NoteCreateContext";
@@ -36,10 +38,14 @@ const authority: WorkbookMutationAuthority = {
   closed: false,
 };
 const token = Symbol("test");
+const confirmedAuthority = () =>
+  ownerAuthorityPortFake({ read: async () => authority });
 function fixture(view = firstNoteSource) {
-  const owner = new WorkbookNoteCreateOwner("incident", {
-    create: () => "txn",
-  });
+  const owner = new WorkbookNoteCreateOwner(
+    "incident",
+    { create: () => "txn" },
+    confirmedAuthority(),
+  );
   owner.setAuthority(authority);
   const reader: NoteCreateReader = {
     verifyNote: vi.fn(async () => {}),
@@ -52,7 +58,7 @@ function fixture(view = firstNoteSource) {
       value: { candidates: [], hasMore: false, nextCursor: null },
     })),
   };
-  owner.configure(reader, async () => authority);
+  owner.configure(reader);
   const subject = {
     subject: {
       kind: "live" as const,
@@ -138,9 +144,11 @@ describe("Note authoring", () => {
       });
       expect(owner.getSnapshot().draft?.values).toEqual({});
     }
-    const owner = new WorkbookNoteCreateOwner("incident", {
-      create: () => "txn",
-    });
+    const owner = new WorkbookNoteCreateOwner(
+      "incident",
+      { create: () => "txn" },
+      confirmedAuthority(),
+    );
     owner.setAuthority(authority);
     expect(
       owner.beginSheet({ kind: "view_schema", id: noteCreateView }, token),
@@ -247,9 +255,53 @@ describe("Note authoring", () => {
     expect(owner.getSnapshot().draft?.values["note.title"]).toBe("private");
     owner.closeIncident();
     expect(owner.canSubmit()).toBe(false);
-    owner.setAuthority(authority);
+    owner.setAuthority({ ...authority, role: "viewer" });
+    expect(owner.getSnapshot().draft?.values["note.title"]).toBe("private");
     owner.setAuthority({ ...authority, actorId: "replacement" });
     expect(owner.getSnapshot().draft).toBeNull();
+  });
+  it("restores a suspended form in place without moving focus and focuses only an explicit open", () => {
+    const { owner } = fixture();
+    owner.update("note.title", "Retained");
+    function Host() {
+      const state = useSyncExternalStore(owner.subscribe, owner.getSnapshot);
+      return (
+        <>
+          <button type="button">Elsewhere</button>
+          {state.draft && state.attachment === token ? (
+            <NoteCreateForm
+              owner={owner}
+              attachment={token}
+              onSubmit={vi.fn()}
+            />
+          ) : null}
+        </>
+      );
+    }
+    render(<Host />);
+    const form = () =>
+      required(
+        screen.getByDisplayValue("Retained").closest("section[aria-label]"),
+      );
+    expect(form().contains(document.activeElement)).toBe(true);
+    const elsewhere = screen.getByRole("button", { name: "Elsewhere" });
+    elsewhere.focus();
+    act(() => owner.suspend());
+    expect(screen.queryByDisplayValue("Retained")).toBeNull();
+    act(() => owner.setAuthority(authority));
+    expect(owner.getSnapshot().attachment).toBe(token);
+    expect(form().querySelector("fieldset")?.disabled).toBe(false);
+    expect(document.activeElement).toBe(elsewhere);
+    act(() => owner.suspend());
+    act(() => owner.setAuthority({ ...authority, role: "viewer" }));
+    expect(form().querySelector("fieldset")?.disabled).toBe(true);
+    expect(document.activeElement).toBe(elsewhere);
+    // Resuming a detached draft is an explicit open, so focus follows it.
+    act(() => owner.setAuthority(authority));
+    act(() => owner.detach(token));
+    expect(screen.queryByDisplayValue("Retained")).toBeNull();
+    act(() => owner.resume(token));
+    expect(form().contains(document.activeElement)).toBe(true);
   });
   it("exposes invalid input accessibly in the shared Note form", () => {
     const { owner } = fixture();

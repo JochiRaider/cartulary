@@ -142,9 +142,9 @@ func NewStore(pool dbport.DB) *Store {
 	return &Store{pool: pool}
 }
 
-func (s *Store) PublishVNextCapturedBackup(
+func (s *Store) PublishCapturedBackup(
 	ctx context.Context,
-	captured VNextCapturedBackup,
+	captured CapturedBackup,
 ) (BackupSet, error) {
 	manifest := captured.IntegrityManifest
 	if captured.BackupSetID == uuid.Nil ||
@@ -153,13 +153,13 @@ func (s *Store) PublishVNextCapturedBackup(
 		captured.ObjectManifestProof.LogicalRef != manifest.ObjectStoreManifestRef ||
 		captured.IntegrityProof.LogicalRef == "" {
 		return BackupSet{}, fmt.Errorf(
-			"%w: vNext captured backup publication facts mismatch",
+			"%w: captured backup publication facts mismatch",
 			ErrInvalidBackupMetadata,
 		)
 	}
-	postgresKey := VNextMetadataArtifactKey(captured.PostgresProof.LogicalRef)
-	objectKey := VNextMetadataArtifactKey(captured.ObjectManifestProof.LogicalRef)
-	integrityKey := VNextMetadataArtifactKey(captured.IntegrityProof.LogicalRef)
+	postgresKey := MetadataArtifactKey(captured.PostgresProof.LogicalRef)
+	objectKey := MetadataArtifactKey(captured.ObjectManifestProof.LogicalRef)
+	integrityKey := MetadataArtifactKey(captured.IntegrityProof.LogicalRef)
 	return s.createCapturedBackupSet(ctx, createBackupSetParams{
 		BackupSetID:                           captured.BackupSetID,
 		ConsistencyPointAt:                    manifest.ConsistencyPointAt,
@@ -330,10 +330,7 @@ func (s *Store) CreateRestoreVerificationRun(ctx context.Context, params CreateR
 		VerificationBasisSha256:  normalized.VerificationBasisSHA256,
 		FailureReason:            pgOptionalText(normalized.FailureReason),
 		FailureMessage:           pgOptionalText(normalized.FailureMessage),
-		AuthoritativeRowsSha256:  pgOptionalText(normalized.ConsistencyReport.AuthoritativeRowsSHA256),
 		AuthoritativeRowCount:    pgOptionalInt4(normalized.ConsistencyReport.AuthoritativeRowCount),
-		ChangeSetsSha256:         pgOptionalText(normalized.ConsistencyReport.ChangeSetsSHA256),
-		ChangeSetRowCount:        pgOptionalInt4(normalized.ConsistencyReport.ChangeSetRowCount),
 		BlobHashesSha256:         pgOptionalText(normalized.ConsistencyReport.BlobHashesSHA256),
 		BlobCount:                pgOptionalInt4(normalized.ConsistencyReport.BlobCount),
 	})
@@ -383,10 +380,7 @@ func (s *Store) RecordRestoreVerificationCompletion(ctx context.Context, params 
 		VerificationBasisSha256:  normalized.VerificationBasisSHA256,
 		FailureReason:            pgOptionalText(normalized.FailureReason),
 		FailureMessage:           pgOptionalText(normalized.FailureMessage),
-		AuthoritativeRowsSha256:  pgOptionalText(normalized.ConsistencyReport.AuthoritativeRowsSHA256),
 		AuthoritativeRowCount:    pgOptionalInt4(normalized.ConsistencyReport.AuthoritativeRowCount),
-		ChangeSetsSha256:         pgOptionalText(normalized.ConsistencyReport.ChangeSetsSHA256),
-		ChangeSetRowCount:        pgOptionalInt4(normalized.ConsistencyReport.ChangeSetRowCount),
 		BlobHashesSha256:         pgOptionalText(normalized.ConsistencyReport.BlobHashesSHA256),
 		BlobCount:                pgOptionalInt4(normalized.ConsistencyReport.BlobCount),
 	})
@@ -516,10 +510,8 @@ func normalizeRestoreVerificationRunParams(params CreateRestoreVerificationRunPa
 	if strings.TrimSpace(params.FailureReason) != "" || strings.TrimSpace(params.FailureMessage) != "" {
 		return CreateRestoreVerificationRunParams{}, fmt.Errorf("%w: successful restore verification cannot include failure details", ErrInvalidBackupMetadata)
 	}
-	if params.ConsistencyReport.AuthoritativeRowsSHA256 == "" ||
-		params.ConsistencyReport.ChangeSetsSHA256 == "" ||
-		params.ConsistencyReport.BlobHashesSHA256 == "" {
-		return CreateRestoreVerificationRunParams{}, fmt.Errorf("%w: successful restore verification requires consistency hashes", ErrInvalidBackupMetadata)
+	if params.ConsistencyReport.BlobHashesSHA256 == "" {
+		return CreateRestoreVerificationRunParams{}, fmt.Errorf("%w: successful restore verification requires the restored blob digest", ErrInvalidBackupMetadata)
 	}
 	return params, nil
 }
@@ -661,12 +653,9 @@ func restoreVerificationRunFromSQL(row sqlc.RestoreVerificationRun) (RestoreVeri
 		FailureReason:            optionalTextFromPG(row.FailureReason),
 		FailureMessage:           optionalTextFromPG(row.FailureMessage),
 		ConsistencyReport: RestoreConsistencyReport{
-			AuthoritativeRowsSHA256: optionalTextFromPG(row.AuthoritativeRowsSha256),
-			AuthoritativeRowCount:   optionalInt4FromPG(row.AuthoritativeRowCount),
-			ChangeSetsSHA256:        optionalTextFromPG(row.ChangeSetsSha256),
-			ChangeSetRowCount:       optionalInt4FromPG(row.ChangeSetRowCount),
-			BlobHashesSHA256:        optionalTextFromPG(row.BlobHashesSha256),
-			BlobCount:               optionalInt4FromPG(row.BlobCount),
+			AuthoritativeRowCount: optionalInt4FromPG(row.AuthoritativeRowCount),
+			BlobHashesSHA256:      optionalTextFromPG(row.BlobHashesSha256),
+			BlobCount:             optionalInt4FromPG(row.BlobCount),
 		},
 	}, nil
 }

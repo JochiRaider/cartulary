@@ -29,6 +29,7 @@ import {
 } from "../support/performance/ac043Snapshot";
 import { responseBarrier } from "../support/runtime/cleanup";
 import { uniqueTxn } from "../support/runtime/fixtureIdentity";
+import { settledAlternative } from "../support/runtime/settledAlternative";
 import {
   awaitResponseBarrier,
   holdBrowserRequest,
@@ -278,12 +279,24 @@ test("traces anchored Timeline edits through large-grid refresh and live updates
         contract.group_field_key,
       );
       // Query controls reveal their own columns. Return to the edited field
-      // through ordinary scrolling before asserting the visible commit.
+      // through ordinary scrolling before asserting the visible commit. The
+      // pending commit may retain the editor in the edited row or present the
+      // display cell, whose column may be scrolled out of view; reveal the row
+      // first so that one of the two settles.
+      await scrollGridTargetIntoView({
+        page,
+        surface: view,
+        targetTestId: gridRowTestId(view, id),
+      });
       await scrollGridTargetIntoView({
         page,
         surface: view,
         targetTestId:
-          (await editor.count()) > 0
+          (await settledAlternative(
+            editor,
+            row.filter({ hasNot: editor }),
+            "independent_settlement",
+          )) === "primary"
             ? editorId
             : rowCellTestId(id, contract.field_key),
       });

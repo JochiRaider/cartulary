@@ -25,69 +25,66 @@ const accepted = (recordId: string, version: number, scope = originalScope) =>
     scope,
   );
 
+type RetentionProps = {
+  rows: readonly WorkbookQueryRow[];
+  recordId: string | null;
+  scope: WorkbookReadScope | null;
+  readable: boolean;
+  suspended: boolean;
+};
+
+function renderRetention(initial: Partial<RetentionProps>) {
+  const base: RetentionProps = {
+    rows: [],
+    recordId: "original",
+    scope: originalScope,
+    readable: true,
+    suspended: false,
+  };
+  const hook = renderHook(
+    (props: RetentionProps) =>
+      useRetainedInspectorRow({ ...props, sourceRow: (row) => row }),
+    { initialProps: { ...base, ...initial } },
+  );
+  return {
+    hook,
+    update: (values: Partial<RetentionProps>) =>
+      hook.rerender({ ...base, ...values }),
+  };
+}
+
 it("retains one inspector source across window eviction without treating absence as deletion", () => {
   const row = accepted("original", 4);
-  const hook = renderHook(
-    (props: {
-      rows: readonly WorkbookQueryRow[];
-      recordId: string | null;
-      scope: WorkbookReadScope | null;
-      readable: boolean;
-    }) => useRetainedInspectorRow({ ...props, sourceRow: (row) => row }),
-    {
-      initialProps: {
-        rows: [row],
-        recordId: "original",
-        scope: originalScope,
-        readable: true,
-      } as {
-        rows: readonly WorkbookQueryRow[];
-        recordId: string | null;
-        scope: WorkbookReadScope | null;
-        readable: boolean;
-      },
-    },
-  );
-  const update = (
-    values: Partial<{
-      rows: readonly WorkbookQueryRow[];
-      recordId: string | null;
-      scope: WorkbookReadScope | null;
-      readable: boolean;
-    }>,
-  ) =>
-    hook.rerender({
-      rows: [],
-      recordId: "original",
-      scope: originalScope,
-      readable: true,
-      ...values,
-    });
+  const { hook, update } = renderRetention({ rows: [row] });
+  const exposed = (expected: WorkbookQueryRow) =>
+    expect(hook.result.current).toEqual({ row: expected, concealed: false });
+  const none = () =>
+    expect(hook.result.current).toEqual({ row: null, concealed: false });
   update({});
-  expect(hook.result.current).toBe(row);
+  exposed(row);
   update({ rows: [accepted("original", 2), accepted("wrong-record", 999)] });
-  expect(hook.result.current).toBe(row);
+  exposed(row);
   update({ recordId: "different", rows: [row] });
-  expect(hook.result.current).toBeNull();
+  none();
   update({ rows: [row] });
   // Interaction permissions and presentation resets do not change source authority.
   update({ scope: { ...originalScope } });
-  expect(hook.result.current).toBe(row);
+  exposed(row);
   const replacement = {
     ...originalScope,
     actorId: "account-two",
     sessionIdentity: "session-two",
   };
   update({ scope: replacement, rows: [{ ...row }, structuredClone(row)] });
-  expect(hook.result.current).toBeNull();
+  none();
   const fresh = accepted("original", 5, replacement);
   update({ scope: replacement, rows: [accepted("original", 99), fresh] });
-  expect(hook.result.current).toBe(fresh);
+  exposed(fresh);
   const revoked = { ...replacement, epoch: replacement.epoch + 1 };
   update({ scope: revoked, readable: false, rows: [fresh] });
-  expect(hook.result.current).toBeNull();
+  none();
   update({ scope: revoked, rows: [structuredClone(fresh)] });
-  expect(hook.result.current).toBeNull();
+  none();
   // Same-account reauthentication keeps independent drafts/receipts, but requires new read evidence.
   const resumed = {
     ...replacement,
@@ -95,17 +92,63 @@ it("retains one inspector source across window eviction without treating absence
     epoch: 2,
   };
   update({ scope: resumed, rows: [fresh] });
-  expect(hook.result.current).toBeNull();
+  none();
   const resumedRow = accepted("original", 6, resumed);
   update({ scope: resumed, rows: [resumedRow, { ...row, row_version: 999 }] });
-  expect(hook.result.current).toBe(resumedRow);
+  exposed(resumedRow);
   update({
     scope: { ...resumed, incidentId: "other-incident" },
     rows: [resumedRow],
   });
-  expect(hook.result.current).toBeNull();
+  none();
   update({ scope: null, readable: false });
-  expect(hook.result.current).toBeNull();
+  none();
+  hook.unmount();
+});
+
+it("conceals a held observation through suspension until its source accepts the record under the restored lifetime", () => {
+  const row = accepted("original", 4);
+  const { hook, update } = renderRetention({ rows: [row] });
+  const held = (expected: WorkbookQueryRow) =>
+    expect(hook.result.current).toEqual({ row: expected, concealed: true });
+  expect(hook.result.current).toEqual({ row, concealed: false });
+  // Suspension revokes the read scope; the subject stays, concealed.
+  update({ scope: null, suspended: true });
+  held(row);
+  update({ scope: null, suspended: true, rows: [structuredClone(row)] });
+  held(row);
+  // Restoration opens a new lifetime of the same account and incident. The
+  // older observation is not admitted under it, whatever the window holds.
+  const restored = { ...originalScope, epoch: 1 };
+  update({ scope: restored, rows: [row, accepted("original", 9)] });
+  held(row);
+  const reauthenticated = {
+    ...originalScope,
+    sessionIdentity: "session-two",
+    epoch: 2,
+  };
+  update({ scope: reauthenticated });
+  held(row);
+  // The source's acceptance under the new lifetime exposes the record.
+  const fresh = accepted("original", 4, reauthenticated);
+  update({ scope: reauthenticated, rows: [fresh] });
+  expect(hook.result.current).toEqual({ row: fresh, concealed: false });
+  // A selection change settles a held subject.
+  update({ scope: null, suspended: true });
+  held(fresh);
+  update({ scope: null, suspended: true, recordId: "different" });
+  expect(hook.result.current).toEqual({ row: null, concealed: false });
+  update({ scope: reauthenticated, rows: [fresh] });
+  expect(hook.result.current).toEqual({ row: fresh, concealed: false });
+  // Withdrawal without suspension, access loss and another account do not hold.
+  update({ scope: null });
+  expect(hook.result.current).toEqual({ row: null, concealed: false });
+  update({ scope: reauthenticated, rows: [fresh] });
+  update({ scope: null, suspended: true, readable: false });
+  expect(hook.result.current).toEqual({ row: null, concealed: false });
+  update({ scope: reauthenticated, rows: [fresh] });
+  update({ scope: { ...reauthenticated, actorId: "account-two", epoch: 3 } });
+  expect(hook.result.current).toEqual({ row: null, concealed: false });
   hook.unmount();
 });
 

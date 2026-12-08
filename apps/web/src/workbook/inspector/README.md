@@ -101,6 +101,14 @@ require fresh evidence, while interaction permissions and window eviction do not
 revoke readable observations. Late write receipts retain their dispatch scope and
 independent recovery lifetime; they cannot grant current read authority.
 
+An authority suspension holds the observation instead of withdrawing it
+(REQ-03-100). The hook returns it as `concealed` while the runtime is suspended,
+and after restoration until its source accepts the record under the new lifetime
+of the same account and incident. The held row keeps the inspector subject, so
+the coordinator does not reset owner state; surfaces pass `concealed` to the
+shell. A selection change, access loss, withdrawal without suspension or another
+account settles the hold as before.
+
 ## Explicit presentation and feedback
 
 Every live declared panel requires a feature-owned presentation model. Data state
@@ -139,7 +147,9 @@ variants contain no renderable payload. Unrequested History remains neutral.
 
 `WorkbookInspectorShell` accepts exactly one saved, empty or creation variant.
 Saved subjects require the admitted section sequence; empty selection has no
-sections; creation requires its source context and local admitted sections.
+sections; creation requires its source context and local admitted sections. A
+concealed saved subject keeps its identity, and with it focus recovery, but
+renders no sections, labels, feedback or record metadata (Design §12.7).
 The same sequence drives navigation and mounted content. Source compositions
 resolve the variant before rendering, and creation context must match the schema.
 

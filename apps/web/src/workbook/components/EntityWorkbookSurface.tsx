@@ -108,6 +108,7 @@ import {
   hostsViewSchemaId,
   identitiesViewSchemaId,
 } from "../models/workbookSurfaceRegistry";
+import type { WorkbookAuthorityReporter } from "../mutations/workbookMutationAuthority";
 import {
   useWorkbookQueryPresentation,
   useWorkbookQueryRestart,
@@ -157,7 +158,8 @@ export type EntityWorkbookSurfaceProps = {
   onRefreshEntities: (options?: {
     readonly requireAcceptance?: boolean;
   }) => Promise<void>;
-  onAuthorityUncertain?: (() => void) | undefined;
+  /** Receives denied inspector reads under the revision each read began in. */
+  authority?: WorkbookAuthorityReporter | undefined;
   loadState: WorkbookQueryLoadState;
   mutationRuntime: WorkbookMutationRuntime;
   onActivateConflict?: WorkbookConflictActivation | undefined;
@@ -207,7 +209,7 @@ export function EntityWorkbookSurface({
   currentUserId,
   entityIndex,
   onRefreshEntities,
-  onAuthorityUncertain,
+  authority,
   loadState,
   mutationRuntime,
   onActivateConflict,
@@ -258,16 +260,18 @@ export function EntityWorkbookSurface({
     ],
     [selectedVisible, selectedPatch, selectedCreate, entityType],
   );
-  const selectedEntity = useRetainedInspectorRow({
-    recordId: selectedRecordId,
-    rows: selectedObservations,
-    sourceRow: (row) => row.rawRow,
-    scope:
-      mutationRuntime.recordReadScope?.actorId === currentUserId
-        ? mutationRuntime.recordReadScope
-        : null,
-    readable: !!currentIncidentRole && loadState.kind !== "permission_denied",
-  });
+  const { row: selectedEntity, concealed: selectionConcealed } =
+    useRetainedInspectorRow({
+      recordId: selectedRecordId,
+      rows: selectedObservations,
+      sourceRow: (row) => row.rawRow,
+      scope:
+        mutationRuntime.recordReadScope?.actorId === currentUserId
+          ? mutationRuntime.recordReadScope
+          : null,
+      readable: !!currentIncidentRole && loadState.kind !== "permission_denied",
+      suspended: mutationRuntime.isAuthoritySuspended(),
+    });
   const canMerge =
     currentIncidentRole === "reviewer" || currentIncidentRole === "admin";
   const contract = entityType === "host" ? hostsContract : identitiesContract;
@@ -390,9 +394,7 @@ export function EntityWorkbookSurface({
       createAssessmentCandidateReader({
         apiBase,
         incidentId,
-        recheckAuthority: () => {
-          void mutationRuntime.assessmentAuthoring.recheckAuthority();
-        },
+        authority: mutationRuntime.ownerAuthority,
       }),
     [apiBase, incidentId, mutationRuntime],
   );
@@ -413,6 +415,7 @@ export function EntityWorkbookSurface({
     sheetRef,
     assessmentCandidateReader,
     canMerge,
+    concealed: selectionConcealed,
     contract,
     currentIncidentRole,
     entityActionFeedback,
@@ -430,7 +433,7 @@ export function EntityWorkbookSurface({
       setSelectedRecordId(null);
     },
     onRefreshEntities,
-    onAuthorityUncertain,
+    authority,
     onRestoreFocus: restoreInspectorFocus,
 
     rows,
@@ -869,6 +872,7 @@ export function EntityWorkbookSurface({
                 layoutState,
               )}
               rowGutter={workbookPresenceRowGutter}
+              rowsConcealed={mutationRuntime.isAuthoritySuspended()}
               ref={registerFindGrid}
               activeRowIdentity={
                 selectedRecordId === null

@@ -114,7 +114,7 @@ func TestFailClosedRestoreVerificationBlocked_Unit(t *testing.T) {
 		ApplicationCryptoFormat: recovery.ApplicationCryptoFormatID, MechanismID: "backup_restore.recovery.restore.v1",
 		DatabaseBindingSHA256: recovery.SHA256String("database"), ObjectStoreBindingSHA256: recovery.SHA256String("objects"),
 		ReferencePackStorageBindingSHA256: recovery.SHA256String("reference-packs"), ExportOutputsBindingSHA256: recovery.SHA256String("exports"),
-		BackupStorageBindingSHA256: recovery.SHA256String("backups"), RecoveryStateCatalogSHA256: source.state.DigestSHA256(), CodecRegistrySHA256: recovery.VNextCodecRegistrySHA256(),
+		BackupStorageBindingSHA256: recovery.SHA256String("backups"), RecoveryStateCatalogSHA256: source.state.DigestSHA256(), CodecRegistrySHA256: recovery.CodecRegistrySHA256(),
 	}
 	basisSHA256, err := basis.SHA256()
 	if err != nil {

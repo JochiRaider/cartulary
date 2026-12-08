@@ -6,6 +6,7 @@ import type { WorkbookCollaborationCoordinator } from "../../collaboration/Workb
 import type { WorkbookQueryState } from "../../models/workbookQuery";
 import { buildQueryRequest } from "../../models/workbookQuery";
 import { timelineViewSchemaId } from "../../models/workbookSurfaceRegistry";
+import type { WorkbookAuthorityReporter } from "../../mutations/workbookMutationAuthority";
 import type { TimelineMutationCommandPorts } from "../../mutations/workbookMutationCommandPorts";
 import type { WorkbookViewQueryPort } from "../../query/WorkbookViewQueryPort";
 import type { WorkbookMutationRuntime } from "../../runtime/WorkbookMutationRuntime";
@@ -95,7 +96,8 @@ type TimelineMutationCompositionInput = {
   };
   readonly mutationCommands: TimelineMutationCommandPorts;
   readonly mutationRuntime: WorkbookMutationRuntime;
-  readonly onAuthorityUncertain: (() => void) | undefined;
+  /** Receives denied row reads under the revision each read began in. */
+  readonly authority: WorkbookAuthorityReporter;
   readonly query: {
     readonly queryState: WorkbookQueryState;
     readonly viewQuery: WorkbookViewQueryPort;
@@ -110,7 +112,7 @@ export function useTimelineMutationComposition({
   inspector,
   mutationCommands,
   mutationRuntime,
-  onAuthorityUncertain,
+  authority,
   query,
 }: TimelineMutationCompositionInput) {
   const timelineQueryIdentity = useMemo(
@@ -218,7 +220,7 @@ export function useTimelineMutationComposition({
     markRowsLoaded: queryAdmission.markRowsLoaded,
     loadIdentity: timelineLoadIdentity,
     nextDraftIndex: foundation.nextDraftIndex,
-    onAuthorityUncertain,
+    authority,
     publishSaveStatePresentation:
       rowMutations.commands.publishSaveStatePresentation,
     queryState: query.queryState,
@@ -325,8 +327,6 @@ export function useTimelineMutationComposition({
       query.queryState.groupBy !== null,
     recordWorkbookTiming: foundation.recordWorkbookTiming,
     rowsRef: foundation.rowsRef,
-    requestAuthorizationRecovery:
-      collaboration.commands.requestAuthorizationRecovery,
     setRefreshError: foundation.setRefreshError,
     setMutationError: foundation.setMutationError,
     rowStoreCommands: foundation.rowStoreCommands,

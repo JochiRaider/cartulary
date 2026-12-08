@@ -62,11 +62,12 @@ describe("design presentation projection", () => {
       "initial_load_failure",
       "authentication_required",
       "permission_or_incident_access_loss",
+      "incident_authorization_uncertain",
       "extension_unavailable",
       "evidence_preview_blocked",
       "unknown_future_error",
     ]);
-    expect(new Set(families).size).toBe(11);
+    expect(new Set(families).size).toBe(12);
     expect(cartularyErrorPresentation("unknown_future_error")).toMatchObject({
       actions: [],
       live: "assertive",

@@ -104,23 +104,23 @@ func CurrentRecoveryStateCatalog() (*recoverystate.Catalog, error) {
 	return recoverystate.Build(contributions...)
 }
 
-func CurrentVNextObjectInventoryCatalog(
-	source recovery.VNextObjectSource,
-	referencePacks recovery.VNextObjectSource,
-	exportOutputs recovery.VNextObjectSource,
-) (*recovery.VNextObjectInventoryCatalog, error) {
+func CurrentObjectInventoryCatalog(
+	source recovery.ObjectSource,
+	referencePacks recovery.ObjectSource,
+	exportOutputs recovery.ObjectSource,
+) (*recovery.ObjectInventoryCatalog, error) {
 	stateCatalog, err := CurrentRecoveryStateCatalog()
 	if err != nil {
 		return nil, err
 	}
-	return recovery.NewVNextObjectInventoryCatalog(
+	return recovery.NewObjectInventoryCatalog(
 		stateCatalog,
-		evidence.VNextRecoveryObjectInventory(source),
-		imports.VNextRecoveryObjectInventory(),
-		imports.VNextCommittedSourceInventory(),
-		extensionsrecovery.VNextRecoveryObjectInventory(source),
-		incidentbundles.VNextRecoveryObjectInventory(exportOutputs),
-		referencedatarecovery.VNextRecoveryObjectInventory(referencePacks),
-		reporting.VNextRecoveryObjectInventory(source),
+		evidence.RecoveryObjectInventory(source),
+		imports.RecoveryObjectInventory(),
+		imports.CommittedSourceInventory(),
+		extensionsrecovery.RecoveryObjectInventory(source),
+		incidentbundles.RecoveryObjectInventory(exportOutputs),
+		referencedatarecovery.RecoveryObjectInventory(referencePacks),
+		reporting.RecoveryObjectInventory(source),
 	)
 }

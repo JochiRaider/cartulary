@@ -28,34 +28,34 @@ type FencedRestore struct {
 	backupSet                          BackupSet
 	tx                                 pgx.Tx
 	admitted                           TargetControl
-	service                            *VNextRestoreService
+	service                            *RestoreService
 	proof                              BackupArtifactStreamProof
-	evidence                           VNextRestoreVerificationEvidence
+	evidence                           RestoreVerificationEvidence
 	used, committed, validated, closed bool
 }
 
-func (runner *RestoreRunner) prepareRestore(ctx context.Context, backupSet BackupSet) (*VNextRestoreService, BackupArtifactStreamProof, VNextRestoreVerificationEvidence, error) {
+func (runner *RestoreRunner) prepareRestore(ctx context.Context, backupSet BackupSet) (*RestoreService, BackupArtifactStreamProof, RestoreVerificationEvidence, error) {
 	if runner == nil || runner.storage == nil || runner.extensionBackups == nil || runner.stateCatalog == nil {
-		return nil, BackupArtifactStreamProof{}, VNextRestoreVerificationEvidence{}, ErrInvalidBackupMetadata
+		return nil, BackupArtifactStreamProof{}, RestoreVerificationEvidence{}, ErrInvalidBackupMetadata
 	}
-	if _, current := VNextLogicalRefFromMetadataKey(backupSet.IntegrityManifestKey); !current {
-		return nil, BackupArtifactStreamProof{}, VNextRestoreVerificationEvidence{}, fmt.Errorf("%w: retired backup representation", ErrInvalidBackupArtifact)
+	if _, current := LogicalRefFromMetadataKey(backupSet.IntegrityManifestKey); !current {
+		return nil, BackupArtifactStreamProof{}, RestoreVerificationEvidence{}, fmt.Errorf("%w: retired backup representation", ErrInvalidBackupArtifact)
 	}
 	streaming, err := RequireStreamingBackupStorage(runner.storage)
 	if err != nil {
-		return nil, BackupArtifactStreamProof{}, VNextRestoreVerificationEvidence{}, err
+		return nil, BackupArtifactStreamProof{}, RestoreVerificationEvidence{}, err
 	}
-	algorithms, err := NewVNextRestoreAlgorithmCatalog(runner.stateCatalog, RequiredVNextRestoreAlgorithmIDs(runner.stateCatalog)...)
+	algorithms, err := NewRestoreAlgorithmCatalog(runner.stateCatalog, RequiredRestoreAlgorithmIDs(runner.stateCatalog)...)
 	if err != nil {
-		return nil, BackupArtifactStreamProof{}, VNextRestoreVerificationEvidence{}, err
+		return nil, BackupArtifactStreamProof{}, RestoreVerificationEvidence{}, err
 	}
-	service, err := NewVNextRestoreService(streaming, runner.stateCatalog, algorithms, runner.extensionBackups)
+	service, err := NewRestoreService(streaming, runner.stateCatalog, algorithms, runner.extensionBackups)
 	if err != nil {
-		return nil, BackupArtifactStreamProof{}, VNextRestoreVerificationEvidence{}, err
+		return nil, BackupArtifactStreamProof{}, RestoreVerificationEvidence{}, err
 	}
-	proof, err := VNextProofFromMetadata(ctx, streaming, backupSet.IntegrityManifestKey, vNextJSONContentType, backupSet.IntegrityManifestSizeBytes, backupSet.IntegrityManifestSHA256)
+	proof, err := ProofFromMetadata(ctx, streaming, backupSet.IntegrityManifestKey, jsonContentType, backupSet.IntegrityManifestSizeBytes, backupSet.IntegrityManifestSHA256)
 	if err != nil {
-		return nil, BackupArtifactStreamProof{}, VNextRestoreVerificationEvidence{}, err
+		return nil, BackupArtifactStreamProof{}, RestoreVerificationEvidence{}, err
 	}
 	evidence, err := service.ReadVerificationEvidence(ctx, proof)
 	return service, proof, evidence, err
@@ -69,13 +69,16 @@ func (runner *RestoreRunner) AdmitRestore(ctx context.Context, capability Target
 	if capability == nil || capability.TargetDatabase() == nil || writeAdmission == nil || target.fence != nil {
 		return nil, ErrTargetIncomplete
 	}
+	if err := target.requireRestoreParticipants(); err != nil {
+		return nil, err
+	}
 	if err := capability.AssertHeld(); err != nil {
 		return nil, err
 	}
 	if err := identity.validate(); err != nil {
 		return nil, err
 	}
-	if identity.BackupSetID != backupSet.BackupSetID || target.ObjectStore == nil || target.Projections == nil || target.EvidenceObjects == nil {
+	if identity.BackupSetID != backupSet.BackupSetID {
 		return nil, ErrInvalidBackupArtifact
 	}
 	work, cancel := context.WithCancel(ctx)

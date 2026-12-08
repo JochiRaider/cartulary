@@ -8,7 +8,10 @@ import {
 } from "@testing-library/react";
 import { StrictMode, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { WorkbookIncidentRole } from "../shared/workbookShellContracts";
+import type {
+  AuthorizationRecoveryPort,
+  WorkbookIncidentRole,
+} from "../shared/workbookShellContracts";
 import { sessionResource } from "../testing/appShellTestSupport";
 import { useAppWorkflowsForTest } from "../testing/appWorkflowsTestSupport";
 import { operationRejection } from "../testing/fetchMockTestSupport";
@@ -71,6 +74,15 @@ async function setup() {
   );
   function Harness() {
     const [role, setRole] = useState<WorkbookIncidentRole>("admin");
+    // The workbook answers recovery from its own observation, which sets
+    // the role it presents.
+    const [workbookRecovery] = useState<AuthorizationRecoveryPort>(() => ({
+      recover: async (input) => {
+        const result = await recovery.recover(input);
+        if (result.kind === "authorized") setRole(result.role);
+        return result;
+      },
+    }));
     const management = useIncidentMembershipManagement({
       sessionController: session,
       recovery,
@@ -114,7 +126,7 @@ async function setup() {
             incidentId={incidentId}
             currentIncidentRole={role}
             activeSection="memberships"
-            onAuthorizationRecovered={(result) => setRole(result.role)}
+            authorizationRecovery={workbookRecovery}
             onSessionRoleChange={() => session.refreshSession().then(() => {})}
           />
         ) : null}
@@ -201,7 +213,9 @@ describe("Incident membership management lifetime integration", () => {
       authority: { role: "viewer" },
       editor: null,
     });
-    expect(screen.getByText("Current role: viewer")).toBeTruthy();
+    // The application's session observation never writes the workbook's
+    // authority (D-6); the workbook learns a role from its own observation.
+    expect(screen.getByText("Current role: admin")).toBeTruthy();
     expect(screen.getByText("Analyst")).toBeTruthy();
     expect(s.lost).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Refresh" }));

@@ -3,7 +3,6 @@ import {
   genericCreateFieldTestId,
   genericCreateSubmitTestId,
   gridShellTestId,
-  surfaceTabTestId,
   workbookColumnsMenuTestId,
   workbookColumnsMenuTriggerTestId,
   workbookInspectorToggleTestId,
@@ -19,6 +18,10 @@ import { createIncident } from "../incidents/fixtures";
 import { uniqueIncidentKey } from "../runtime/fixtureIdentity";
 import { installOwnedRoute } from "../transport/requestInterception";
 import { activateCandidateIdentities } from "./references";
+import {
+  revealViewBarControl,
+  showWorkbookSurface,
+} from "./responsiveControls";
 
 export async function openOrdinaryFixture(
   page: Page,
@@ -37,38 +40,38 @@ export async function openOrdinaryFixture(
   return { incident, view };
 }
 export async function switchOrdinarySheet(page: Page, view: string) {
-  const tab = page.getByTestId(surfaceTabTestId(view));
-  if (await tab.count()) await tab.click();
-  else {
-    await page.getByRole("button", { name: "More views", exact: true }).click();
-    await page
-      .locator(`[role="menuitemradio"][data-view-schema-id="${view}"]`)
-      .click();
-  }
-  await expect(page.getByTestId(gridShellTestId(view))).toBeVisible();
+  await showWorkbookSurface(page, view);
 }
 export async function ordinaryField(page: Page, view: string, key: string) {
   const field = requireViewContract(view).fieldMap[key];
   if (!field?.createWritable) throw new Error(`Missing ordinary field ${key}`);
   const testId = genericCreateFieldTestId(key);
-  if (!(await page.getByTestId(testId).count()) && field.defaultHidden) {
+  // A hidden-by-default field is authored in its grid column on the entity
+  // sheets and in the inspector elsewhere. Showing the column (check) and
+  // opening the inspector are both idempotent.
+  if (field.defaultHidden) {
     if (view === hostsViewSchemaId || view === identitiesViewSchemaId) {
-      await page.getByTestId(workbookColumnsMenuTriggerTestId(view)).click();
+      const { control: columns, conceal } = await revealViewBarControl(
+        page,
+        page.getByTestId(workbookColumnsMenuTriggerTestId(view)),
+        "View options",
+      );
+      await columns.click();
       const menu = page.getByTestId(workbookColumnsMenuTestId(view));
-      const column = menu.getByRole("checkbox", {
-        name: field.label,
-        exact: true,
-      });
-      if (!(await column.isChecked())) await column.click();
-      await page.getByTestId(workbookColumnsMenuTriggerTestId(view)).click();
+      await menu
+        .getByRole("checkbox", { name: field.label, exact: true })
+        .check();
+      await columns.click();
+      await expect(menu).toHaveCount(0);
+      await conceal();
     } else await page.getByTestId(workbookInspectorToggleTestId(view)).click();
   }
-  if (!(await page.getByTestId(testId).count()))
-    await scrollGridTargetIntoView({
-      page,
-      surface: view,
-      targetTestId: testId,
-    });
+  // Returns at once when the field is already visible.
+  await scrollGridTargetIntoView({
+    page,
+    surface: view,
+    targetTestId: testId,
+  });
   return page.getByTestId(testId);
 }
 export async function fillOrdinaryField(
@@ -101,8 +104,8 @@ export async function fillOrdinaryField(
 }
 export async function commitOrdinary(page: Page, view: string) {
   const id = genericCreateSubmitTestId(view);
-  if (!(await page.getByTestId(id).count()))
-    await scrollGridTargetIntoView({ page, surface: view, targetTestId: id });
+  // Returns at once when the submit control is already visible.
+  await scrollGridTargetIntoView({ page, surface: view, targetTestId: id });
   const button = page.getByTestId(id);
   await button.click();
 }

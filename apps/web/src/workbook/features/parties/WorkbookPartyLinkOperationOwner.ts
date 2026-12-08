@@ -9,6 +9,7 @@ import type {
   PartyCreationTransport,
 } from "../../adapters/createPartyCreationTransport";
 import type { SecureTransactionIdPort } from "../../mutations/secureTransactionId";
+import type { WorkbookOwnerAuthorityPort } from "../../mutations/workbookMutationAuthority";
 import type { WorkbookOperationFailure } from "../../mutations/workbookOperationOutcome";
 import { workbookFailureLifecycle } from "../../ports/WorkbookPortResult";
 import type { WorkbookSourceWriteSettlement } from "../../ports/WorkbookSourceWriteCoordination";
@@ -41,10 +42,6 @@ type PartyCreationOperation = Readonly<{
   linkId: string | null;
   refresh: "pending" | "refreshing" | "required" | "complete";
 }>;
-export type PartyAuthorityReader = (
-  baseline: ExplicitPatchAuthority,
-  signal: AbortSignal,
-) => Promise<ExplicitPatchAuthority>;
 type PartyPatchOperation = ExplicitPatchOperation & {
   intent: ExplicitPatchOperation["intent"] & {
     owner: "party_link";
@@ -78,7 +75,6 @@ export class WorkbookPartyLinkOperationOwner {
   private readonly listeners = new Set<() => void>();
   private transport: PartyCreationTransport | null = null;
   private reader: PartyLinkReadPort | null = null;
-  private recheck: PartyAuthorityReader | null = null;
   private preparationFailure: Snapshot["preparationFailure"] = null;
   private candidateRevision = 0;
   private readonly partyVersions = new Map<string, number>();
@@ -93,6 +89,7 @@ export class WorkbookPartyLinkOperationOwner {
   constructor(
     readonly incidentId: string,
     private readonly ids: SecureTransactionIdPort,
+    private readonly authorityPort: WorkbookOwnerAuthorityPort,
     readonly patches: WorkbookExplicitPatchOwner,
     private readonly effects: {
       coordinate(
@@ -108,44 +105,24 @@ export class WorkbookPartyLinkOperationOwner {
   ) {
     patches.subscribe(() => this.publish());
   }
-  configure(
-    transport: PartyCreationTransport,
-    reader: PartyLinkReadPort,
-    recheck: PartyAuthorityReader,
-  ) {
+  configure(transport: PartyCreationTransport, reader: PartyLinkReadPort) {
     this.transport = transport;
     this.reader = reader;
-    this.recheck = recheck;
   }
-  private async refreshAuthority(
-    baseline: ExplicitPatchAuthority,
-    signal: AbortSignal,
-  ) {
-    const read = this.recheck;
-    if (!read || this.retired)
-      throw new Error("Current authority is unavailable.");
-    const generation = this.generation;
-    const authority = await boundedRead(
-      (currentSignal) => read(baseline, currentSignal),
+  /**
+   * Freshness before admission, replay and refresh is the incident's single
+   * observation; accepted authority reaches this owner and explicitPatches
+   * through the runtime's fan-out.
+   */
+  private async observeAuthority(signal: AbortSignal) {
+    if (this.retired) throw new Error("Current authority is unavailable.");
+    const current = await boundedRead(
+      (observed) => this.authorityPort.observeCurrent(observed),
       signal,
     );
-    if (generation !== this.generation || signal.aborted)
+    if (this.retired || signal.aborted)
       throw new Error("Access changed during review.");
-    this.patches.setAuthority(authority);
-    this.setAuthority(authority);
-  }
-  async recheckAuthority() {
-    const baseline =
-      this.authority ??
-      [...this.creations.values()][0]?.attempt.review.authority ??
-      this.patches.getSnapshot().entries.find(isPartyPatch)?.intent.review
-        .authority;
-    if (!baseline) return;
-    try {
-      await this.refreshAuthority(baseline, new AbortController().signal);
-    } catch {
-      /* Recovery remains retained. */
-    }
+    if (!current) throw new Error("Current authority is unavailable.");
   }
   getReader() {
     return this.reader;
@@ -328,7 +305,7 @@ export class WorkbookPartyLinkOperationOwner {
     });
     this.publish();
     const preparation = this.observe(async (signal) => {
-      await this.refreshAuthority(review.authority, signal);
+      await this.observeAuthority(signal);
       const settlement = await this.effects.coordinate(review, signal, id);
       if (settlement.kind !== "settled") return false;
       this.patches.acceptVersion(
@@ -371,6 +348,7 @@ export class WorkbookPartyLinkOperationOwner {
     this.effects.remember(id);
     this.update(id, { phase: "submitting", failure: null });
     let observed = false;
+    const origin = this.authorityPort.revision();
     const observation = this.observe(async (signal) => {
       const outcome = await port.send(entry.attempt, signal);
       if (observed && outcome.kind === "accepted")
@@ -407,13 +385,8 @@ export class WorkbookPartyLinkOperationOwner {
     if (!wasUncertain) this.effects.settle(id);
     if (
       workbookFailureLifecycle(outcome.failure).kind === "authority_unavailable"
-    ) {
-      this.suspend();
-      void this.refreshAuthority(
-        entry.attempt.review.authority,
-        new AbortController().signal,
-      ).catch(() => {});
-    }
+    )
+      this.authorityPort.reportUncertain(origin);
   }
   private async acceptCreation(
     id: string,
@@ -442,18 +415,14 @@ export class WorkbookPartyLinkOperationOwner {
     )
       return;
     this.running.add(id);
-    const generation = this.generation;
     try {
-      await this.refreshAuthority(
-        entry.attempt.review.authority,
-        new AbortController().signal,
-      );
+      await this.observeAuthority(new AbortController().signal);
     } catch {
       return;
     } finally {
       this.running.delete(id);
     }
-    if (generation !== this.generation || !this.canSubmit()) return;
+    if (!this.canSubmit()) return;
     await this.executeCreation(id, false);
   }
   async patch(review: PartyReview, action: PartyAction, target = "") {
@@ -479,7 +448,7 @@ export class WorkbookPartyLinkOperationOwner {
         {
           dependencies: [review.pair.textFieldKey, review.pair.refFieldKey],
           prepare: async (signal) => {
-            await this.refreshAuthority(review.authority, signal);
+            await this.observeAuthority(signal);
             await this.readSource(review, signal);
             if (target) {
               if (!this.reader) throw new Error("Party lookup is unavailable.");
@@ -490,16 +459,7 @@ export class WorkbookPartyLinkOperationOwner {
                 "The source or access changed. Review this Party action again.",
               );
           },
-          accessRejected: () =>
-            this.refreshAuthority(
-              review.authority,
-              new AbortController().signal,
-            ),
-          recheck: () =>
-            this.refreshAuthority(
-              review.authority,
-              new AbortController().signal,
-            ),
+          recheck: () => this.observeAuthority(new AbortController().signal),
           reconcile: async (entry) => {
             if (!entry.receipt) throw new Error("Missing Party receipt");
             await this.readSource(

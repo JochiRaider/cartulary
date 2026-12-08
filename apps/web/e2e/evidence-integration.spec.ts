@@ -44,6 +44,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { settledAttribute } from "./support/runtime/settledRead";
 import { installIncidentSocketMonitor } from "./support/transport/incidentSocket";
 import {
   createViewRow,
@@ -185,8 +186,8 @@ test("Verify evidence attach, preview, download, and blocked preview through sam
       )
       .locator("body"),
   ).toContainText(safeBody);
-  const safePreviewSrc = await safePreviewFrame.getAttribute("src");
-  expectSameOriginEvidenceHandle(safePreviewSrc ?? "");
+  const safePreviewSrc = await settledAttribute(safePreviewFrame, "src");
+  expectSameOriginEvidenceHandle(safePreviewSrc);
   const safePreviewHandleRequest = await observed.requirePost(
     (request) =>
       new URL(request.url()).pathname ===
@@ -266,9 +267,7 @@ test("Verify evidence attach, preview, download, and blocked preview through sam
   const handlePaths = observed
     .evidenceHandleRequests()
     .map((request) => new URL(request.url()).pathname);
-  expect(handlePaths).toContain(
-    new URL(safePreviewSrc ?? "", webBase).pathname,
-  );
+  expect(handlePaths).toContain(new URL(safePreviewSrc, webBase).pathname);
   for (const path of handlePaths) {
     expectSameOriginEvidenceHandle(path);
   }
@@ -281,7 +280,7 @@ test("Verify evidence attach, preview, download, and blocked preview through sam
       .getByTestId(evidenceAccessMessageTestId(blockedRow.record_id))
       .innerText(),
     createBlobEnvelope.data.upload_target.href,
-    safePreviewSrc ?? "",
+    safePreviewSrc,
     download.url(),
     safePreviewHandleEnvelope.data.href,
     safeDownloadHandleEnvelope.data.href,

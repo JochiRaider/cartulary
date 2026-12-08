@@ -206,6 +206,12 @@
       "filename": "00034_reference_pack_runtime_delete_grants.sql",
       "sha256": "6244516d68897e311bc4fc5431457848501945f3c13fb60e561b0f006128e04e",
       "historical_phase_shaped": false
+    },
+    {
+      "version": 35,
+      "filename": "00035_restore_verification_run_residue.sql",
+      "sha256": "79491058b5aa0bd99d68d7e49f7371dadd5026071bde0b0e61e7725052357b47",
+      "historical_phase_shaped": false
     }
   ]
 }

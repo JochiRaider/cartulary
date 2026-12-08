@@ -9,6 +9,7 @@ import {
   decisionRow,
   decisionTargetId,
 } from "../../../testing/decisionSupersessionTestSupport";
+import { ownerAuthorityPortFake } from "../../../testing/workbookAuthorizationTestSupport";
 import { acceptedQueryMetadata } from "../../../testing/workbookFixtureData";
 import { renderHookWithWorkbookQueryBrowsing as renderHook } from "../../../testing/workbookQueryTestSupport";
 import { createWorkbookDecisionSupersessionAdapter } from "../../adapters/createWorkbookDecisionSupersessionAdapter";
@@ -26,6 +27,7 @@ function owner() {
   const value = new WorkbookDecisionSupersessionOwner(
     decisionAuthority.incidentId,
     { create: () => "txn" },
+    ownerAuthorityPortFake({ read: async () => null }),
     { canReserve: () => true, coordinate: async () => true },
   );
   value.setAuthority(decisionAuthority);
@@ -42,9 +44,12 @@ it("Decision reconciliation reads both pages and histories while missing or stal
     }),
     page,
   });
-  const history = new WorkbookRecordHistoryOwner(decisionAuthority.incidentId, {
-    create: () => "txn",
-  });
+  const authority = ownerAuthorityPortFake({ read: async () => null });
+  const history = new WorkbookRecordHistoryOwner(
+    decisionAuthority.incidentId,
+    { create: () => "txn" },
+    authority,
+  );
   history.setAuthority(decisionAuthority);
   const load = vi.spyOn(history, "load").mockImplementation(async (id) => ({
     kind: "accepted",
@@ -78,7 +83,13 @@ it("Decision reconciliation reads both pages and histories while missing or stal
         nextCursor: null,
       },
     });
-  await reconcileDecisionReceipt(value, history, decisionReceipt(), scope);
+  await reconcileDecisionReceipt(
+    value,
+    history,
+    decisionReceipt(),
+    scope,
+    authority,
+  );
   expect(page.mock.calls.map(([cursor]) => cursor)).toEqual([null, "second"]);
   expect(load.mock.calls.map(([id]) => id)).toEqual([
     decisionTargetId,
@@ -98,14 +109,26 @@ it("Decision reconciliation reads both pages and histories while missing or stal
     },
   });
   await expect(
-    reconcileDecisionReceipt(value, history, decisionReceipt(), scope),
+    reconcileDecisionReceipt(
+      value,
+      history,
+      decisionReceipt(),
+      scope,
+      authority,
+    ),
   ).rejects.toThrow("Both affected Decisions");
   page.mockResolvedValue({
     kind: "accepted",
     value: { rows: [], hasMore: true, nextCursor: "loop" },
   });
   await expect(
-    reconcileDecisionReceipt(value, history, decisionReceipt(), scope),
+    reconcileDecisionReceipt(
+      value,
+      history,
+      decisionReceipt(),
+      scope,
+      authority,
+    ),
   ).rejects.toThrow("Both affected Decisions");
 });
 it("Decision query and live patches cannot regress accepted high-water versions", async () => {
@@ -124,7 +147,7 @@ it("Decision query and live patches cannot regress accepted high-water versions"
     useGenericSurfaceQuery({
       active: true,
       contract: requireViewContract(decisionViewId),
-      onAuthorityUncertain: undefined,
+      authority: undefined,
       queryState: emptyWorkbookQueryState(),
       viewQuery: { query },
       viewSchemaId: decisionViewId,

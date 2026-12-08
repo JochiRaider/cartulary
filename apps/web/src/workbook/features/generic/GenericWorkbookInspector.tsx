@@ -43,6 +43,7 @@ import {
 import type { ObservationSourcePort } from "../indicators/observationOperation";
 
 export function GenericWorkbookInspector({
+  concealed,
   config,
   currentIncidentRole,
   detailsContent,
@@ -64,6 +65,8 @@ export function GenericWorkbookInspector({
   decisionSupersession,
   creationAttachment,
 }: {
+  /** The subject is held through an authority suspension. */
+  readonly concealed: boolean;
   readonly config: ViewContract["inspectorConfig"];
   readonly currentIncidentRole: WorkbookIncidentRole | null;
   readonly detailsContent: ReactNode;
@@ -320,7 +323,7 @@ export function GenericWorkbookInspector({
           accessibleLabel={`${surfaceTitle} inspector`}
           config={config}
           {...(subject
-            ? { mode: "saved", subject, sections }
+            ? { mode: "saved", subject, sections, concealed }
             : creationAttachment
               ? {
                   mode: "creation",

@@ -46,12 +46,12 @@ resource acceptance remain live. Deliberate browser selection uses the required
 | File | Responsibility |
 | --- | --- |
 | [useIncidentControlsDrawer.ts](useIncidentControlsDrawer.ts) | Incident controls drawer state, selection, and focus restoration. |
-| [useWorkbookAuthorizationState.ts](useWorkbookAuthorizationState.ts) | Incident authorization subject and explicit session-role recovery lifecycle. |
+| [useWorkbookAuthorizationState.ts](useWorkbookAuthorizationState.ts) | Presents the retained runtime's incident authorization observation and forwards its loss events to the application. |
 | [useWorkbookCollaborationLifecycle.ts](useWorkbookCollaborationLifecycle.ts) | Collaboration invalidation, session projection, and exact active-surface registration. |
 | [useWorkbookExtensionAvailability.test.tsx](useWorkbookExtensionAvailability.test.tsx) | Effect-owned discovery and controller subject-lifetime tests. |
 | [useWorkbookExtensionAvailability.ts](useWorkbookExtensionAvailability.ts) | Shell-lifetime extension controller, effect-owned discovery, invalidation, and render revision. |
 | [useWorkbookIncidentIdentity.ts](useWorkbookIncidentIdentity.ts) | Resolves incident identity/loading state for the workbook shell. |
-| [useWorkbookRecoveryFocus.ts](useWorkbookRecoveryFocus.ts) | Deterministic focus transfer across blocked-edit, overflow, and same-field conflict recovery. |
+| [useWorkbookRecoveryFocus.ts](useWorkbookRecoveryFocus.ts) | Deterministic focus transfer across blocked-edit, overflow, and same-field conflict recovery; the `incident_access` status action focuses the incident access notice without starting session recovery. |
 | [useWorkbookSemanticGridFocus.test.tsx](useWorkbookSemanticGridFocus.test.tsx) | Direct tests for semantic grid-entry focus order, lifecycle readiness, and stale-request handling. |
 | [useWorkbookSemanticGridFocus.ts](useWorkbookSemanticGridFocus.ts) | Resolves generation-keyed grid-entry requests through the mounted semantic grid handle. |
 | [useWorkbookShellInfrastructure.ts](useWorkbookShellInfrastructure.ts) | Pure mounted adapters, command ports and reference broker over the committed application-owned mutation runtime. |

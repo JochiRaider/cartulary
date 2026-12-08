@@ -95,7 +95,6 @@ function fixture() {
   }));
   runtime.explicitPatches.configure(
     { send: patch },
-    undefined,
     async (_view, id) =>
       runtime.explicitPatches.latestRow(id) ?? row(id, 1).rawRow,
   );
@@ -143,6 +142,7 @@ function fixture() {
         support: async () => ({ kind: "aborted" }),
       },
       canMerge: false,
+      concealed: false,
       contract,
       currentIncidentRole: "editor",
       entityActionFeedback: feedback,

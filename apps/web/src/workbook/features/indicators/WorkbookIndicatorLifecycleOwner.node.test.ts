@@ -7,6 +7,7 @@ import {
   lifecycleReceipt,
   lifecycleRow,
 } from "../../../testing/indicatorLifecycleTestSupport";
+import { ownerAuthorityPortFake } from "../../../testing/workbookAuthorizationTestSupport";
 import { createIndicatorLifecycleAdapter } from "../../adapters/createIndicatorLifecycleAdapter";
 import type {
   IndicatorLifecycleTransportPort,
@@ -18,10 +19,12 @@ function setup() {
   let n = 0;
   const ids = { create: vi.fn(() => `interval-${++n}`) },
     coordinate = vi.fn(async () => true),
-    accepted = vi.fn();
+    accepted = vi.fn(),
+    authority = ownerAuthorityPortFake({ read: async () => null });
   const owner = new WorkbookIndicatorLifecycleOwner(
     lifecycleAuthority.incidentId,
     ids,
+    authority,
     { canReserve: () => true, coordinate, accepted },
   );
   const send = vi.fn<IndicatorLifecycleTransportPort["send"]>(async () => ({
@@ -64,6 +67,7 @@ function setup() {
   return {
     owner,
     ids,
+    authority,
     coordinate,
     accepted,
     send,
@@ -147,7 +151,14 @@ it("Lifecycle replay uses current authority and access rejection cannot erase un
   await t.owner.replay(a.id);
   expect(t.send).toHaveBeenCalledTimes(1);
   t.owner.setAuthority(lifecycleAuthority);
-  t.send.mockResolvedValueOnce({
+  const denial = deferred<LifecycleOutcome>();
+  t.send.mockReturnValueOnce(denial.promise);
+  const replay = t.owner.replay(a.id);
+  await vi.waitFor(() => expect(t.send).toHaveBeenCalledTimes(2));
+  // A superseding role observation settles while the replay is in flight; the
+  // denial still reports the revision its dispatch began in.
+  t.authority.advance();
+  denial.resolve({
     kind: "rejected",
     failure: {
       kind: "authorization_lost",
@@ -155,7 +166,11 @@ it("Lifecycle replay uses current authority and access rejection cannot erase un
       publicCode: "authorization_denied",
     },
   });
-  await t.owner.replay(a.id);
+  await replay;
+  expect(t.authority.reports).toEqual([0]);
+  // Suspension belongs to the runtime, which drops an obsolete report.
+  expect(t.entry()?.phase).toBe("uncertain");
+  t.owner.suspend();
   expect(t.owner.getSnapshot().entries).toEqual([]);
   t.owner.setAuthority(lifecycleAuthority);
   expect(t.entry()?.phase).toBe("uncertain");

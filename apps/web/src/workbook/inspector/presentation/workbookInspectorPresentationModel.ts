@@ -179,7 +179,7 @@ export function workbookInspectorWorkflowGroup(
  * The create related group puts its coordination rows in one named sub-group
  * once it holds more than this many rows (Design §12.7A).
  */
-export const workbookInspectorCoordinationSubGroupThreshold = 6;
+const workbookInspectorCoordinationSubGroupThreshold = 6;
 export const workbookInspectorCoordinationSubGroupLabel = "Coordination";
 
 /** Create related rows split around their one contiguous coordination run. */

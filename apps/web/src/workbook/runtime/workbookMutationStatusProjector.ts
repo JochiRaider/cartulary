@@ -13,6 +13,7 @@ import {
   deriveWorkbookSaveState,
   type PendingQueueStatusFacts,
 } from "./pending/workbookPendingQueue";
+import type { WorkbookIncidentAuthorityPhase } from "./WorkbookIncidentAuthority";
 import {
   type WorkbookConflictEntry,
   workbookConflictQueueKey,
@@ -48,6 +49,22 @@ export type WorkbookRefreshStatusFact = {
   readonly count: number;
 };
 
+/**
+ * Incident authorization as the footer presents it (Design §10.1): an access
+ * check in progress, or one that failed and keeps retrying.
+ */
+export type WorkbookIncidentAccessStatus = "settled" | "checking" | "failed";
+
+export function workbookIncidentAccessStatus(
+  phase: WorkbookIncidentAuthorityPhase,
+): WorkbookIncidentAccessStatus {
+  return phase === "checking"
+    ? "checking"
+    : phase === "retrying"
+      ? "failed"
+      : "settled";
+}
+
 type WorkbookMutationStatusInput = {
   readonly conflicts: readonly WorkbookConflictEntry[];
   readonly explicitInFlightCount: number;
@@ -55,6 +72,12 @@ type WorkbookMutationStatusInput = {
   readonly refreshes?: readonly WorkbookRefreshStatusFact[];
   readonly refreshDebts?: readonly string[];
   readonly authorityEpoch?: number;
+  readonly incidentAccess?: WorkbookIncidentAccessStatus;
+  /**
+   * Only the incident-authority hold pauses replay, so it waits for an
+   * observation rather than for account-session recovery.
+   */
+  readonly authorityHeldOnly?: boolean;
 };
 
 /** Memoizes only the owner's explicit status inputs, never execution events. */
@@ -69,7 +92,9 @@ export function createWorkbookMutationStatusObservation() {
       previous.queue === input.queue &&
       previous.refreshes === input.refreshes &&
       previous.refreshDebts === input.refreshDebts &&
-      previous.authorityEpoch === input.authorityEpoch
+      previous.authorityEpoch === input.authorityEpoch &&
+      previous.incidentAccess === input.incidentAccess &&
+      previous.authorityHeldOnly === input.authorityHeldOnly
     )
       return snapshot;
     previous = input;
@@ -84,6 +109,8 @@ export function projectWorkbookMutationStatus({
   queue,
   refreshes = [],
   refreshDebts = [],
+  incidentAccess = "settled",
+  authorityHeldOnly = false,
 }: WorkbookMutationStatusInput): WorkbookMutationSnapshot {
   // The conflict store replaces an entry by its existing record/field key.
   // Prefer that current entry over a queue report of an older token/version.
@@ -174,7 +201,20 @@ export function projectWorkbookMutationStatus({
       action: { kind: "same_field_resolver", conflictKey: group.firstKey },
     });
   }
-  if (queue.authPaused && pendingCount > 0)
+  // The access check applies to the whole incident, with or without pending
+  // work; it is the reason the other rows' actions are unavailable.
+  if (incidentAccess !== "settled")
+    candidates.push({
+      kind: "incident_authorization_uncertain",
+      scope: { kind: "workbook" },
+      count: pendingCount,
+      message:
+        incidentAccess === "checking"
+          ? "Confirming incident access. Unsaved work is kept."
+          : "Incident access could not be confirmed. Checking continues; unsaved work is kept.",
+      action: incidentAccess === "failed" ? { kind: "incident_access" } : null,
+    });
+  if (queue.authPaused && !authorityHeldOnly && pendingCount > 0)
     candidates.push({
       kind: "authentication_required",
       scope: { kind: "workbook" },

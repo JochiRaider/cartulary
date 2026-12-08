@@ -1,4 +1,4 @@
-import type { AuthorizationRecoveryPort } from "../shared/authorizationRecovery";
+import type { AuthorizationRecoveryPort } from "../shared/workbookShellContracts";
 import { createWorkbookSavedViewAdapter } from "../workbook/adapters/createWorkbookSavedViewAdapter";
 import type { SavedViewBinding } from "../workbook/savedviews/savedViewOperationModel";
 import { WorkbookSavedViewController } from "../workbook/savedviews/WorkbookSavedViewController";
@@ -38,8 +38,14 @@ export function createWorkbookSavedViewsWorkflow(
         )
       );
     },
-    recover: async (authority, signal, admitted) => {
-      const result = await options().recovery.recover({
+    // A bound workbook answers from its own incident observation (D-6), so
+    // nothing writes authority back to it.
+    confirmAccess: async (authority, signal, admitted) => {
+      const recovery =
+        binding?.incidentId === authority.incidentId
+          ? binding.authorizationRecovery
+          : options().recovery;
+      const result = await recovery.recover({
         incidentId: authority.incidentId,
         signal,
       });

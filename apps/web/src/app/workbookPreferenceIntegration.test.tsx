@@ -9,6 +9,7 @@ import {
 import { StrictMode, useLayoutEffect, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useWorkflowAttachment } from "../shared/useWorkflowAttachment";
+import type { AuthorizationRecoveryPort } from "../shared/workbookShellContracts";
 import { sessionResource } from "../testing/appShellTestSupport";
 import { useAppWorkflowsForTest } from "../testing/appWorkflowsTestSupport";
 import { operationRejection } from "../testing/fetchMockTestSupport";
@@ -80,7 +81,12 @@ async function setup() {
   );
   vi.stubGlobal("fetch", fetch);
   const lost = vi.fn();
-  const recovered = vi.fn();
+  // The bound workbook answers recovery from its own observation.
+  const workbookRecovery = {
+    recover: vi.fn<AuthorizationRecoveryPort["recover"]>((input) =>
+      recovery.recover(input),
+    ),
+  };
   function Harness() {
     const [open, setOpen] = useState(true);
     const workflow = useWorkbookPreferences({
@@ -101,7 +107,7 @@ async function setup() {
         label: "Timeline",
         available: true,
       },
-      onAuthorizationRecovered: recovered,
+      authorizationRecovery: workbookRecovery,
     });
     useLayoutEffect(() => {
       // The workbook binds before the independently mounted drawer opens.
@@ -139,7 +145,7 @@ async function setup() {
     session,
     write,
     fetch,
-    recovered,
+    workbookRecovery,
     lost,
     identity: () => identity,
     changeSession: async (next: typeof identity) => {
@@ -171,8 +177,9 @@ describe("Preference App integration", () => {
     expect(f.controller.getSnapshot().surface?.sheetRef).toEqual(
       preferenceTimeline,
     );
-    expect(f.recovered).toHaveBeenCalledWith(
-      expect.objectContaining({ role: "admin", userId: actorId }),
+    // Admission recovered through the workbook's port, not the App's.
+    expect(f.workbookRecovery.recover).toHaveBeenCalledWith(
+      expect.objectContaining({ incidentId }),
     );
   });
   it("retains authorized observations on demotion and clears protected state on membership loss", async () => {
@@ -218,7 +225,7 @@ describe("Preference App integration", () => {
             label: "Wrong lifetime",
             available: true,
           },
-          onAuthorizationRecovered: () => {},
+          authorizationRecovery: { recover: vi.fn() },
         }),
       );
       expect(f.controller.getSnapshot().surface).toBe(original);

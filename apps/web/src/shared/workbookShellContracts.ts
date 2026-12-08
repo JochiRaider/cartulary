@@ -8,6 +8,28 @@ export type WorkbookIncidentRole =
   | "admin"
   | "";
 
+/** Semantic authorization-recovery capability and outcomes shared by app and workbook owners. */
+export type AuthorizationRecoveryResult =
+  | {
+      readonly kind: "authorized";
+      readonly role: WorkbookIncidentRole;
+      readonly userId: string;
+    }
+  | { readonly kind: "access_lost" }
+  | { readonly kind: "cancelled" }
+  | { readonly kind: "session_lost" }
+  | {
+      readonly kind: "unavailable";
+      readonly failure: "transient" | "contract";
+    };
+
+export interface AuthorizationRecoveryPort {
+  recover(input: {
+    readonly incidentId: string;
+    readonly signal: AbortSignal;
+  }): Promise<AuthorizationRecoveryResult>;
+}
+
 export type WorkbookDensityMode = "compact" | "default" | "comfortable";
 
 export type WorkbookIncidentControlsMenuItem = {
@@ -39,12 +61,11 @@ export type WorkbookIncidentControlsRendererProps = {
     | ((resource: IncidentResource) => void)
     | undefined;
   readonly density?: WorkbookDensityMode | undefined;
-  readonly onAuthorizationRecovered?:
-    | ((result: {
-        readonly role: WorkbookIncidentRole;
-        readonly userId: string;
-      }) => void)
-    | undefined;
+  /**
+   * The workbook's incident authorization recovery (D-6): controls recover
+   * through the workbook's observation and never write authority back.
+   */
+  readonly authorizationRecovery?: AuthorizationRecoveryPort | undefined;
   readonly activeSection: IncidentControlsSection;
   readonly apiBase?: string | undefined;
   readonly currentIncidentRole: WorkbookIncidentRole | null;

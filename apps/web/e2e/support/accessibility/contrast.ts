@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { dataTestIdSelector } from "@cartulary/ui-contracts";
-import type { Locator, Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 export type ContrastTarget =
   | string
@@ -325,9 +325,7 @@ export async function withContrastTarget<T>(
   locator: Locator,
   observe: (selector: string) => Promise<T>,
 ): Promise<T> {
-  const count = await locator.count();
-  if (count !== 1)
-    throw new Error(`Expected exactly one contrast target; found ${count}`);
+  await expect(locator, "Expected exactly one contrast target").toHaveCount(1);
   const element = await locator.elementHandle();
   if (!element)
     throw new Error("Contrast target disappeared before observation");

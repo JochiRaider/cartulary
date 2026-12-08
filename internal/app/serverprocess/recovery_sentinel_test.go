@@ -55,7 +55,7 @@ func TestFreshEnvironmentRestoreWorkbookConsistency_Integration(t *testing.T) {
 	}
 	packs := openRecoveryPackStorage(t, target.Env)
 	runner := recovery.NewVersionedRestoreRunner(fixture.SourceStore, fixture.BackupStorage, recoveryExtensionCatalog(t), stateCatalog)
-	admitted := admitProcessRestore(t, fixture, target, runner, recovery.RestoreTarget{ProofScratch: recoverytest.ProofScratch(t), Postgres: target.RecoveryPool, ObjectStore: target.ObjectStore, ReferencePacks: packs, EvidenceObjects: evidencemodule.NewRecoveryProvider(target.Postgres), Projections: projectionRuntime.RecoveryPorts().Rebuilder}, application.OperationRestoreLatest)
+	admitted := admitProcessRestore(t, fixture, target, runner, recovery.RestoreTarget{ProofScratch: recoverytest.ProofScratch(t), Postgres: target.RecoveryPool, ObjectStore: target.ObjectStore, ReferencePacks: packs, ExportOutputs: openRecoveryExportStorage(t, target.Env), EvidenceObjects: evidencemodule.NewRecoveryProvider(target.Postgres), Projections: projectionRuntime.RecoveryPorts().Rebuilder}, application.OperationRestoreLatest)
 	restored, err := runner.RestoreLatestSuccessfulRetained(ctx, admitted.Fence.Target(), fixture.AsOf)
 	if err != nil {
 		t.Fatalf("restore current process fixture: %v", err)
@@ -89,7 +89,7 @@ func TestFreshEnvironmentRestoreWorkbookConsistency_Integration(t *testing.T) {
 		t.Fatalf("compose restore projection services: %v", err)
 	}
 	verificationPacks := openRecoveryPackStorage(t, verificationTarget.Env)
-	verificationAdmission := admitProcessRestore(t, fixture, verificationTarget, runner, recovery.RestoreTarget{ProofScratch: recoverytest.ProofScratch(t), Postgres: verificationTarget.RecoveryPool, ObjectStore: verificationTarget.ObjectStore, ReferencePacks: verificationPacks, EvidenceObjects: evidencemodule.NewRecoveryProvider(verificationTarget.Postgres), Projections: verificationRebuilder}, application.OperationRestoreVerifyLatest)
+	verificationAdmission := admitProcessRestore(t, fixture, verificationTarget, runner, recovery.RestoreTarget{ProofScratch: recoverytest.ProofScratch(t), Postgres: verificationTarget.RecoveryPool, ObjectStore: verificationTarget.ObjectStore, ReferencePacks: verificationPacks, ExportOutputs: openRecoveryExportStorage(t, verificationTarget.Env), EvidenceObjects: evidencemodule.NewRecoveryProvider(verificationTarget.Postgres), Projections: verificationRebuilder}, application.OperationRestoreVerifyLatest)
 	verification, err := recovery.NewRestoreVerificationService(fixture.SourceStore, runner).VerifyLatestSuccessfulRetained(ctx, recovery.RestoreVerificationTarget{RestoreTarget: verificationAdmission.Fence.Target(), Probe: recovery.RestoreVerificationWorkbookProbe{Executor: verificationQuery}}, fixture.AsOf, basis)
 	if err != nil {
 		t.Fatalf("verify restored process fixture: %v", err)
@@ -264,7 +264,7 @@ func captureRestoreSourceWithNetworkFlow(t testing.TB, prefix string, prepare fu
 		t.Fatal(err)
 	}
 	packs := openRecoveryPackStorage(t, sourceEnv)
-	inventories, err := recoveryassembly.CurrentVNextObjectInventoryCatalog(recoveryassembly.NewVNextObjectSource(sourceObjectStore), packs, nil)
+	inventories, err := recoveryassembly.CurrentObjectInventoryCatalog(recoveryassembly.NewObjectSource(sourceObjectStore), packs, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -272,7 +272,7 @@ func captureRestoreSourceWithNetworkFlow(t testing.TB, prefix string, prepare fu
 	if err != nil {
 		t.Fatal(err)
 	}
-	capture, err := recovery.NewVNextCaptureService(recoveryassembly.NewVNextSnapshotRepository(sourcePool), streaming, catalog, inventories, recoveryExtensionCatalog(t), recoverytest.ProofScratch(t))
+	capture, err := recovery.NewCaptureService(recoveryassembly.NewSnapshotRepository(sourcePool), streaming, catalog, inventories, recoveryExtensionCatalog(t), recoverytest.ProofScratch(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -283,14 +283,14 @@ func captureRestoreSourceWithNetworkFlow(t testing.TB, prefix string, prepare fu
 	if sourceProofs != 1 {
 		t.Fatalf("source fixture requires one real verification proof, got %d", sourceProofs)
 	}
-	captured, err := capture.Capture(ctx, recovery.VNextCaptureParams{
+	captured, err := capture.Capture(ctx, recovery.CaptureParams{
 		BackupSetID: latestBackupSetID, ConsistencyPointAt: consistencyPointAt,
 		CreatedAt: consistencyPointAt.Add(-time.Minute), RetainedUntil: asOf.Add(31 * 24 * time.Hour),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := sourceRecoveryStore.PublishVNextCapturedBackup(ctx, captured); err != nil {
+	if _, err := sourceRecoveryStore.PublishCapturedBackup(ctx, captured); err != nil {
 		t.Fatal(err)
 	}
 	var packCount int64
@@ -397,6 +397,17 @@ func openRecoveryPackStorage(t testing.TB, env map[string]string) *referenceasse
 	}
 	t.Cleanup(packs.Close)
 	return packs
+}
+
+func openRecoveryExportStorage(t testing.TB, env map[string]string) *incidentportabilityassembly.RecoveryStorage {
+	t.Helper()
+	cfg := configtest.LoadFixture(t, []string{"config", "valid.toml"}, env).Deployment()
+	exports, err := incidentportabilityassembly.NewRecoveryStorage(cfg.Roots.ExportOutputs.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(exports.Close)
+	return exports
 }
 
 func openObjectStore(t testing.TB, env map[string]string) objectstore.Store {

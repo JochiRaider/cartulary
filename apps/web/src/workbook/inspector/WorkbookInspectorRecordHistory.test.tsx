@@ -22,6 +22,7 @@ import {
 } from "@testing-library/react";
 import { type ComponentProps, useMemo } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ownerAuthorityPortFake } from "../../testing/workbookAuthorizationTestSupport";
 import { historyDiffFixture } from "../../testing/workbookHistoryTestSupport";
 import type { RecordHistoryData } from "../adapters/workbookHistoryResponse";
 import { WorkbookHistoryContext } from "../history/WorkbookHistoryContext";
@@ -1001,6 +1002,7 @@ function HistoryTestSubject(
     const history = new WorkbookRecordHistoryOwner(
       "10000000-0000-4000-8000-000000000001",
       { create: () => crypto.randomUUID() },
+      ownerAuthorityPortFake({ read: async () => null }),
     );
     history.setAuthority({
       actorId: "reviewer",

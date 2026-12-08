@@ -109,7 +109,7 @@ describe("contextual target reference discovery", () => {
     const reader = createWorkbookAuthoringReader({
       apiBase: undefined,
       incidentId: incident,
-      recheckAuthority: () => {},
+      authority: { revision: () => 0, reportUncertain: () => {} },
     });
     let checked = 0;
     for (const source of listViewContracts()) {
@@ -188,11 +188,11 @@ describe("contextual target reference discovery", () => {
       });
     });
     vi.stubGlobal("fetch", fetch);
-    const recheckAuthority = vi.fn(),
+    const reportUncertain = vi.fn(),
       reader = createWorkbookAuthoringReader({
         apiBase: undefined,
         incidentId: incident,
-        recheckAuthority,
+        authority: { revision: () => 0, reportUncertain },
       });
     for (const contract of listViewContracts()) {
       const result = await reader.page({
@@ -248,7 +248,7 @@ describe("contextual target reference discovery", () => {
     expect(fetch.mock.calls.at(-1)?.[1].body).toEqual(
       fetch.mock.calls.at(-2)?.[1].body,
     );
-    expect(recheckAuthority).not.toHaveBeenCalled();
+    expect(reportUncertain).not.toHaveBeenCalled();
   });
   it("paginates membership inventory and rejects mismatched incident and cursor responses", async () => {
     const membership = {
@@ -295,7 +295,7 @@ describe("contextual target reference discovery", () => {
     const reader = createWorkbookAuthoringReader({
       apiBase: undefined,
       incidentId: incident,
-      recheckAuthority: () => {},
+      authority: { revision: () => 0, reportUncertain: () => {} },
     });
     const input = {
       source: { identityKind: "incident_member" } as const,

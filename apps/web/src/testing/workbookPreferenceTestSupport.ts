@@ -1,8 +1,8 @@
 import { useLayoutEffect, useState } from "react";
 import { vi } from "vitest";
 import { observeAccountOperation } from "../app/accountOperation";
-import type { AuthorizationRecoveryResult } from "../shared/authorizationRecovery";
 import type { SheetRef } from "../shared/sheetRef";
+import type { AuthorizationRecoveryResult } from "../shared/workbookShellContracts";
 import { createWorkbookPreferenceAdapter } from "../workbook/adapters/createWorkbookPreferenceAdapter";
 import type { WorkbookPreferencePort } from "../workbook/ports/WorkbookPreferencePort";
 import { WorkbookPreferenceController } from "../workbook/preferences/WorkbookPreferenceController";
@@ -91,7 +91,7 @@ export function preferenceFixture() {
     ),
   };
   const lost = vi.fn();
-  const recover = vi.fn(
+  const confirmAccess = vi.fn(
     async (): Promise<AuthorizationRecoveryResult> =>
       authority
         ? {
@@ -104,7 +104,7 @@ export function preferenceFixture() {
   const controller = new WorkbookPreferenceController({
     port: () => port,
     observe: observeAccountOperation,
-    recover,
+    confirmAccess,
     lost,
     isCurrent: (a) =>
       a.actorId === authority?.actorId &&
@@ -121,7 +121,7 @@ export function preferenceFixture() {
     available: true,
     label: "Timeline",
   });
-  return { controller, port, recover, lost, setAuthority };
+  return { controller, port, confirmAccess, lost, setAuthority };
 }
 
 export function usePreferenceTestController(
@@ -140,7 +140,7 @@ export function usePreferenceTestController(
         isCurrent: () => true,
         lost: () => {},
         observe: observeAccountOperation,
-        recover: async () => ({
+        confirmAccess: async () => ({
           kind: "authorized",
           userId: actorId,
           role: "admin",

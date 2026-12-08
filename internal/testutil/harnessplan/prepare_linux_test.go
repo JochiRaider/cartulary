@@ -1148,6 +1148,11 @@ func TestPlanPreparation(t *testing.T) {
 		if !slices.ContainsFunc(reads.Generated, func(directory string) bool { return strings.Contains(directory, "webassets") }) {
 			t.Fatalf("generated directories %v", reads.Generated)
 		}
+		// It reads that directory, so it waits for the directory's publisher
+		// (REQ-362); planning refuses it otherwise.
+		if needs := plan.Graph.Units[check].Needs; !slices.Contains(needs, "operation:harness.embedded_web_assets") {
+			t.Fatalf("the check does not wait for the embedded web assets: needs %v", needs)
+		}
 		// Off, the plan keeps no key, and still holds the operation to its list.
 		off, err := Prepare(root, command(map[string]string{"OPERATION": "harness.reference_pack_runtime_boundary"}), now, 42)
 		if err != nil {

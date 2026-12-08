@@ -30,6 +30,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { elementText, settledAttribute } from "./support/runtime/settledRead";
 import { holdBrowserRequest as holdBrowserApiRequest } from "./support/transport/requestInterception";
 import {
   assertRecordFieldMutationAnchor,
@@ -589,9 +590,12 @@ test("support keeps a pending edit anchored to its record under sort, filter, gr
     await expect(page.getByTestId(saveStateTestId())).toHaveText("Syncing");
 
     const betaVersion = Number.parseInt(
-      (await page
-        .getByTestId(gridRowTestId(timelineViewSchemaId, betaRow.record_id))
-        .getAttribute(gridRowVersionAttribute)) ?? "0",
+      await settledAttribute(
+        page.getByTestId(
+          gridRowTestId(timelineViewSchemaId, betaRow.record_id),
+        ),
+        gridRowVersionAttribute,
+      ),
       10,
     );
     const invalidationResponse = await page.request.patch(
@@ -628,9 +632,11 @@ test("support keeps a pending edit anchored to its record under sort, filter, gr
     ),
   ).toHaveText("Zulu anchored");
   const alphaCaptureState = (
-    (await page
-      .getByTestId(rowCellTestId(alphaRow.record_id, "timeline.capture_state"))
-      .textContent()) ?? ""
+    await elementText(
+      page.getByTestId(
+        rowCellTestId(alphaRow.record_id, "timeline.capture_state"),
+      ),
+    )
   ).trim();
   expect(alphaCaptureState).not.toBe("");
   await expect(

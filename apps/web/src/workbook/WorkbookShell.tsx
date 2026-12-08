@@ -28,12 +28,12 @@ import { CommittedSourceContext } from "../imports/CommittedSourceContext";
 import type { WorkbookImportController } from "../imports/WorkbookImportController";
 import type { WorkbookImportSurfaceBinding } from "../imports/workbookImportBinding";
 import { ImportClient } from "../services/importClient";
-import type { AuthorizationRecoveryPort } from "../shared/authorizationRecovery";
 import type { IncidentResource } from "../shared/incidentResource";
 import { useWorkflowAttachment } from "../shared/useWorkflowAttachment";
 import { WorkbookRecoveryBoundary } from "../shared/WorkbookRecoveryBoundary";
 import { WorkbookRecoveryNavigation } from "../shared/workbookRecoveryNavigation";
 import type {
+  AuthorizationRecoveryPort,
   WorkbookAccountApplicationMenuProps,
   WorkbookAccountModel,
   WorkbookIncidentControlsRendererProps,
@@ -47,6 +47,7 @@ import {
 import { WorkbookActiveSurfaceFrame } from "./components/WorkbookActiveSurfaceFrame";
 import { WorkbookActiveSurfacePresentation } from "./components/WorkbookActiveSurfacePresentation";
 import { WorkbookBatchRecovery } from "./components/WorkbookBatchRecovery";
+import { WorkbookIncidentAccessNotice } from "./components/WorkbookIncidentAccessNotice";
 import { WorkbookIncidentControlsPresentation } from "./components/WorkbookIncidentControlsPresentation";
 import {
   WorkbookRecoveryEntry,
@@ -141,6 +142,7 @@ import {
   workbookActiveSystemSurfaceTitle,
 } from "./models/workbookShellPresentation";
 import { timelineViewSchemaId } from "./models/workbookSurfaceRegistry";
+import { authorityDenialReport } from "./mutations/workbookMutationAuthority";
 import { useWorkbookWorkbench } from "./navigation/useWorkbookWorkbench";
 import { WorkbookWorkbenchContext } from "./navigation/WorkbookWorkbenchContext";
 import {
@@ -227,7 +229,6 @@ function WorkbookShellContent({
   preferenceController,
   attachWorkbookPreferences,
   onIncidentControlsSectionChange,
-  authorizationRecovery,
   incidentId,
   apiBase,
   account,
@@ -252,8 +253,7 @@ function WorkbookShellContent({
   const authorization = useWorkbookAuthorizationState({
     onSessionLost,
     accountUserId: account?.user_id,
-    authorizationRecovery,
-    incidentId,
+    authority: mutationRuntime.incidentAuthority,
     onIncidentAccessLost,
   });
   const infrastructure = useWorkbookShellInfrastructure({
@@ -261,13 +261,13 @@ function WorkbookShellContent({
     sessionIdentity,
     savedViewOwner: savedViewController,
     attachWorkbookSavedViews,
-    authorizationRecovered: authorization.acceptRecoveredAuthorization,
+    authorizationRecovery: mutationRuntime.authorizationRecovery,
     apiBase,
     extensionAvailability: extensionLifecycle.controller,
     incidentId,
     mutationRuntime,
     onExtensionAvailabilityChange: extensionLifecycle.publishChange,
-    onAuthorityUncertain: authorization.loadSessionRole,
+    authority: mutationRuntime.ownerAuthority,
   });
   const { commands, snapshot } = infrastructure.workbookRuntime;
   const [recordReferenceExpansion] = useState(
@@ -295,29 +295,30 @@ function WorkbookShellContent({
       initialIncidentIdentity,
       acceptedIncidentResource,
       onIncidentResourceObserved,
-      onAuthorityUncertain: authorization.loadSessionRole,
+      authority: mutationRuntime.ownerAuthority,
     });
+  // The runtime composes accepted authority from its incident observation and
+  // these application facts.
   useLayoutEffect(() => {
-    const mergeAuthority =
-      authorization.acceptedAuthority.userId &&
-      authorization.acceptedAuthority.role !== null &&
-      sessionIdentity !== null
-        ? {
-            actorId: authorization.acceptedAuthority.userId,
-            sessionIdentity,
-            incidentId,
-            role: authorization.acceptedAuthority.role,
-            closed: incidentIdentity?.status !== "active",
-          }
-        : null;
-    infrastructure.mutationRuntime.setAuthority(mergeAuthority);
-  }, [
-    infrastructure.mutationRuntime,
-    authorization.acceptedAuthority,
-    incidentId,
-    incidentIdentity?.status,
-    sessionIdentity,
-  ]);
+    infrastructure.mutationRuntime.setSessionIdentity(sessionIdentity);
+  }, [infrastructure.mutationRuntime, sessionIdentity]);
+  useLayoutEffect(() => {
+    infrastructure.mutationRuntime.setIncidentClosed(
+      incidentIdentity?.status !== "active",
+    );
+  }, [infrastructure.mutationRuntime, incidentIdentity?.status]);
+  // Workflows handed this render's role dispatch where the shell cannot see,
+  // so their denials report under the revision that role was attached in
+  // (REQ-03-100).
+  const reportAttachedDenial = authorityDenialReport(
+    mutationRuntime.ownerAuthority,
+  );
+  // Extension workspaces and workflows conceal through the incident's
+  // suspension; their availability is the deployment's and stays (D-12).
+  const authoritySuspended = useSyncExternalStore(
+    mutationRuntime.subscribe,
+    () => mutationRuntime.isAuthoritySuspended(),
+  );
   const networkFlowSavedGraphController = useNetworkFlowSavedGraphOwner({
     availability: extensionLifecycle.controller,
     apiBase,
@@ -326,6 +327,7 @@ function WorkbookShellContent({
     sessionIdentity,
     role: authorization.currentIncidentRole,
     open: incidentIdentity?.status === "active",
+    suspended: authoritySuspended,
   });
   const networkFlowIndicatorLinkController = useNetworkFlowIndicatorLinkOwner({
     availability: extensionLifecycle.controller,
@@ -335,6 +337,7 @@ function WorkbookShellContent({
     sessionIdentity,
     role: authorization.currentIncidentRole,
     open: incidentIdentity?.status === "active",
+    suspended: authoritySuspended,
   });
   const networkFlowTableController = useNetworkFlowTableOwner({
     availability: extensionLifecycle.controller,
@@ -344,13 +347,14 @@ function WorkbookShellContent({
     sessionIdentity,
     role: authorization.currentIncidentRole,
     open: incidentIdentity?.status === "active",
+    suspended: authoritySuspended,
     onMutationAdmitted: networkFlowIndicatorLinkController.onMutationAdmitted,
     onLocalChange: (change) => {
       if (
         change.resourceKind === "*" &&
         change.reasonCode === "authorization_lost"
       )
-        void authorization.loadSessionRole();
+        reportAttachedDenial();
       void networkFlowSavedGraphController.onResourceChange(change);
       networkFlowIndicatorLinkController.onResourceChange(change);
     },
@@ -384,7 +388,7 @@ function WorkbookShellContent({
     activeContract: snapshot.activeContract,
     queryStateForSurface: snapshot.queryStateForSurface,
     setQueryStateForSurface: commands.setQueryStateForSurface,
-    onAuthorityUncertain: authorization.loadSessionRole,
+    authority: mutationRuntime.ownerAuthority,
     sheetRef: snapshot.startupSheetRef,
     surface: snapshot.surface,
     viewQuery: infrastructure.viewQuery,
@@ -421,8 +425,6 @@ function WorkbookShellContent({
           assessment: queries.refreshProjection.assessment,
           generic: queries.refreshProjection.generic,
         },
-        authorityUncertain: authorization.loadSessionRole,
-        authorizationRecovered: authorization.acceptRecoveredAuthorization,
       }),
     [
       infrastructure.mutationRuntime,
@@ -434,21 +436,15 @@ function WorkbookShellContent({
       queries.refreshProjection.entities,
       queries.refreshProjection.assessment,
       queries.refreshProjection.generic,
-      authorization.loadSessionRole,
-      authorization.acceptRecoveredAuthorization,
     ],
   );
   const collaboration = useWorkbookCollaborationLifecycle({
-    onSessionLost,
     activeSurfacePort: queries.activeSurfacePort,
-    authorizationRecovery,
     cancelGridEntryFocus: commands.cancelGridEntryFocus,
     collaborationSession,
     extensionInvalidation: extensionLifecycle.invalidate,
     incidentId,
     mutationRuntime: infrastructure.mutationRuntime,
-    onAuthorizationRecovered: authorization.acceptRecoveredAuthorization,
-    onIncidentAccessLost,
     queryInvalidation: queries.invalidateAll,
     sheetRef: snapshot.startupSheetRef,
     sheetReloadToken: snapshot.sheetReloadToken,
@@ -486,7 +482,7 @@ function WorkbookShellContent({
     loadAssessmentSurface: queries.refreshProjection.assessment,
     loadEntities: queries.refreshProjection.entities,
     loadGenericSurface: queries.refreshProjection.generic,
-    loadSessionRole: authorization.loadSessionRole,
+    refreshAuthorization: authorization.refreshAuthorization,
     sheetReloadToken: snapshot.sheetReloadToken,
   });
 
@@ -524,7 +520,7 @@ function WorkbookShellContent({
     incidentId,
     actorId: authorization.currentUserId,
     apiBase,
-    onAuthorizationRecovered: authorization.acceptRecoveredAuthorization,
+    authorizationRecovery: mutationRuntime.authorizationRecovery,
     surface: {
       savedViewLabels: [
         ...savedViewController.getSnapshot().observations.values(),
@@ -623,18 +619,19 @@ function WorkbookShellContent({
         extensionProfileId: ref.extension_profile_id,
         workspaceKey: ref.workspace_key,
       }),
-    authorityFailure: () => {
-      void authorization.loadSessionRole();
-    },
+    authorityFailure: reportAttachedDenial,
   });
   const selectBaseWorkbookSurface = (viewSchemaId: string) =>
     workbench.open({ sheetRef: { kind: "view_schema", id: viewSchemaId } });
   const activeSurfaceFocusRef = useRef<HTMLElement | null>(null);
   const recoveryNavigation = useMemo(() => {
-    void infrastructure.mutationRuntime;
-    return new WorkbookRecoveryNavigation();
+    const runtime = infrastructure.mutationRuntime;
+    return new WorkbookRecoveryNavigation({
+      suspended: () => runtime.isAuthoritySuspended(),
+    });
   }, [infrastructure.mutationRuntime]);
   const recoveryInvokerRef = useRef<HTMLElement | null>(null);
+  const incidentAccessNoticeRef = useRef<HTMLElement | null>(null);
   const [recoveryDetailHost, setRecoveryDetailHost] =
     useState<HTMLDivElement | null>(null);
   useEffect(() => () => recoveryNavigation.dispose(), [recoveryNavigation]);
@@ -646,9 +643,10 @@ function WorkbookShellContent({
   const recoveryFocus = useWorkbookRecoveryFocus({
     activeSurfaceRef: activeSurfaceFocusRef,
     runtime: infrastructure.mutationRuntime,
-    onSessionRecovery: authorization.loadSessionRole,
+    onSessionRecovery: authorization.refreshAuthorization,
     navigation: recoveryNavigation,
     invokerRef: recoveryInvokerRef,
+    incidentAccessNoticeRef,
   });
   const importAssistantAvailable =
     extensionLifecycle.controller.isRouteAvailable(
@@ -663,7 +661,8 @@ function WorkbookShellContent({
     availability: extensionLifecycle.controller,
     role: authorization.currentIncidentRole,
     closed: incidentIdentity?.status !== "active",
-    recoverAccess: authorization.loadSessionRole,
+    suspended: authoritySuspended,
+    authority: mutationRuntime.ownerAuthority,
   });
   const sourcesAvailable =
     importAssistantAvailable &&
@@ -711,9 +710,10 @@ function WorkbookShellContent({
     availability: extensionLifecycle.controller,
     role: authorization.currentIncidentRole,
     closed: incidentIdentity?.status !== "active",
+    suspended: authoritySuspended,
     lifecycleVersion: incidentIdentity?.incident_version,
     recoverIncident: recoverImportIncident,
-    recoverAccess: authorization.loadSessionRole,
+    authority: mutationRuntime.ownerAuthority,
   });
   const accountApplication = accountApplicationMenu?.({
     currentIncidentRole: authorization.currentIncidentRole,
@@ -759,7 +759,7 @@ function WorkbookShellContent({
       currentUserId: authorization.currentUserId,
       incidentPort: infrastructure.incidentPort,
       incidentId,
-      onAuthorityUncertain: authorization.loadSessionRole,
+      authority: mutationRuntime.ownerAuthority,
     },
     inspector: { resetKey: collaboration.inspectorResetKey },
     layout: workbookLayout.surface,
@@ -783,6 +783,7 @@ function WorkbookShellContent({
       extension={{
         availability: extensionLifecycle.controller,
         revision: extensionLifecycle.revision,
+        suspended: authoritySuspended,
       }}
       extensionRenderer={{
         workAreaFrame: WorkbookExtensionWorkArea,
@@ -805,8 +806,8 @@ function WorkbookShellContent({
         apiBase,
         currentIncidentRole: authorization.currentIncidentRole,
         incidentId,
-        onAuthorityUncertain: authorization.loadSessionRole,
         entrySeed: workbench.workspaceSeeds(networkAnalysisRef),
+        onAuthorizationDenied: reportAttachedDenial,
       }}
       sheetRef={snapshot.startupSheetRef}
       surface={facadeProps}
@@ -901,9 +902,7 @@ function WorkbookShellContent({
                 !!authorization.currentUserId &&
                 !!authorization.currentIncidentRole &&
                 sessionIdentity !== null,
-              onAuthorityFailure: () => {
-                void authorization.loadSessionRole();
-              },
+              onAuthorityFailure: reportAttachedDenial,
             }}
           >
             <TimelineFileContext.Provider
@@ -1055,6 +1054,15 @@ function WorkbookShellContent({
                                             <WorkbookSaveAnnouncements
                                               runtime={
                                                 infrastructure.mutationRuntime
+                                              }
+                                            />
+                                            <WorkbookIncidentAccessNotice
+                                              authority={
+                                                infrastructure.mutationRuntime
+                                                  .incidentAuthority
+                                              }
+                                              noticeRef={
+                                                incidentAccessNoticeRef
                                               }
                                             />
                                             <NetworkFlowImportSurface
@@ -1275,10 +1283,7 @@ function WorkbookShellContent({
                                                           .mutationRuntime
                                                           .explicitPatches,
                                                       onAuthorityFailure:
-                                                        () => {
-                                                          infrastructure.mutationRuntime.explicitPatches.suspend();
-                                                          void authorization.loadSessionRole();
-                                                        },
+                                                        reportAttachedDenial,
                                                     }}
                                                   >
                                                     {activeContent}
@@ -1313,8 +1318,8 @@ function WorkbookShellContent({
                                                 density={
                                                   workbookLayout.shell.density
                                                 }
-                                                onAuthorizationRecovered={
-                                                  authorization.acceptRecoveredAuthorization
+                                                authorizationRecovery={
+                                                  mutationRuntime.authorizationRecovery
                                                 }
                                                 activeMenuItem={
                                                   incidentControls.activeMenuItem
@@ -1341,8 +1346,8 @@ function WorkbookShellContent({
                                                 onClose={
                                                   incidentControls.closeDrawer
                                                 }
-                                                onAuthorityUncertain={
-                                                  authorization.loadSessionRole
+                                                authority={
+                                                  mutationRuntime.ownerAuthority
                                                 }
                                                 onNavigateToView={(
                                                   viewSchemaId,
@@ -1357,9 +1362,6 @@ function WorkbookShellContent({
                                                     restoreTriggerFocus: false,
                                                   });
                                                 }}
-                                                onSessionRoleChange={
-                                                  authorization.loadSessionRole
-                                                }
                                                 renderIncidentControls={
                                                   renderIncidentControls
                                                 }

@@ -16,7 +16,7 @@ owning source mutations or request lifetimes.
 | [WorkbookInspectorActions.tsx](WorkbookInspectorActions.tsx) | Inspector action groups, contextual actions, and accessible action buttons. |
 | [WorkbookInspectorFeedback.tsx](WorkbookInspectorFeedback.tsx) | Inspector metadata, technical details, safe errors, feedback, and confirmation presentation. |
 | [workbookInspectorPresentationModel.ts](workbookInspectorPresentationModel.ts) | Inspector action bindings, disabled reasons, technical fields, and History event presentation types. |
-| [WorkbookInspectorShell.tsx](WorkbookInspectorShell.tsx) | Shared inspector shell and declared panel-section layout. |
+| [WorkbookInspectorShell.tsx](WorkbookInspectorShell.tsx) | Shared inspector shell and declared panel-section layout; conceals a held saved subject. |
 | [workbookInspectorFieldReveal.ts](workbookInspectorFieldReveal.ts) | Bounded body scrolling for ordinary field context or a focused control and its ring. |
 
 ## Tests

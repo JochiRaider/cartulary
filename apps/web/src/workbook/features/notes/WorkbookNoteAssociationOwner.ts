@@ -11,8 +11,10 @@ import {
   WorkbookInspectorNoticeLedger,
 } from "../../inspector/workbookInspectorErrorModel";
 import type { SecureTransactionIdPort } from "../../mutations/secureTransactionId";
-import type { WorkbookMutationAuthority } from "../../mutations/workbookMutationAuthority";
-import type { WorkbookAuthoringAuthorityReader } from "../../ports/WorkbookAuthoringReadPort";
+import type {
+  WorkbookMutationAuthority,
+  WorkbookOwnerAuthorityPort,
+} from "../../mutations/workbookMutationAuthority";
 import { workbookFailureLifecycle } from "../../ports/WorkbookPortResult";
 import type { WorkbookSourceWriteSettlement } from "../../ports/WorkbookSourceWriteCoordination";
 import type { WorkbookQueryRow } from "../../query/WorkbookQueryRow";
@@ -50,7 +52,6 @@ export class WorkbookNoteAssociationOwner {
   private generation = 0;
   private candidateRevision = 0;
   private nextOrder = 0;
-  private authorityReader: WorkbookAuthoringAuthorityReader | null = null;
   private reader: NoteAssociationReader | null = null;
   private transport: NoteAssociationTransport | null = null;
   private readonly entries = new Map<string, NoteAssociationEntry>();
@@ -76,6 +77,7 @@ export class WorkbookNoteAssociationOwner {
   constructor(
     readonly incidentId: string,
     private readonly ids: SecureTransactionIdPort,
+    private readonly authorityPort: WorkbookOwnerAuthorityPort,
     private readonly effects: {
       coordinate(
         recordId: string,
@@ -150,11 +152,9 @@ export class WorkbookNoteAssociationOwner {
   }
   configure(
     reader: NoteAssociationReader,
-    authorityReader: WorkbookAuthoringAuthorityReader,
     transport: NoteAssociationTransport,
   ) {
     this.reader = reader;
-    this.authorityReader = authorityReader;
     this.transport = transport;
   }
   private publish() {
@@ -268,37 +268,32 @@ export class WorkbookNoteAssociationOwner {
     this.candidateRevision++;
     this.publish();
   }
+  /** Freshness before admission, replay and refresh is the incident's single observation. */
   private async currentAuthority(
     actorId: string,
     editing: boolean,
     signal: AbortSignal,
   ) {
-    const baseline = this.authority,
-      reader = this.authorityReader,
-      lifetime = this.lifetime,
-      generation = this.generation;
-    if (!baseline || !reader)
+    const lifetime = this.lifetime;
+    if (!this.authority)
       throw new Error(
         "Current authorization is unavailable. Retry after access is restored.",
       );
     const current = await boundedRead(
-      (observed) => reader(baseline, observed),
+      (observed) => this.authorityPort.observeCurrent(observed),
       signal,
     );
-    if (
-      lifetime !== this.lifetime ||
-      generation !== this.generation ||
-      signal.aborted
-    )
+    if (lifetime !== this.lifetime || signal.aborted)
       throw new Error("Authorization changed. Review this Note again.");
-    this.setAuthority(current);
+    const authority = this.authority;
     if (
-      !this.authority ||
-      current.actorId !== actorId ||
+      !current ||
+      !authority ||
+      authority.actorId !== actorId ||
       (editing && !this.canReplay())
     )
       throw new Error("Current edit access could not be verified.");
-    return current;
+    return authority;
   }
   async read(
     noteId: string,
@@ -328,6 +323,7 @@ export class WorkbookNoteAssociationOwner {
       generation === this.generation &&
       this.reads.get(key) === sequence &&
       !!this.authority;
+    const origin = this.authorityPort.revision();
     try {
       const result = await boundedRead(
         (signal) =>
@@ -345,7 +341,7 @@ export class WorkbookNoteAssociationOwner {
           workbookFailureLifecycle(result.failure).kind ===
           "authority_unavailable"
         )
-          this.suspend();
+          this.authorityPort.reportUncertain(origin);
         throw new Error(result.failure.message);
       }
       if (
@@ -507,6 +503,7 @@ export class WorkbookNoteAssociationOwner {
     id: string,
     outcome: NoteAssociationOutcome,
     dispatch: number,
+    origin: number,
   ) {
     const entry = this.entries.get(id);
     if (!entry || entry.receipt) return;
@@ -525,7 +522,7 @@ export class WorkbookNoteAssociationOwner {
           ? row.row_version <= entry.attempt.request.base_row_version
           : row.row_version !== entry.attempt.request.base_row_version)
       ) {
-        this.receive(id, { kind: "uncertain" }, dispatch);
+        this.receive(id, { kind: "uncertain" }, dispatch, origin);
         return;
       }
       this.replace(id, {
@@ -564,7 +561,7 @@ export class WorkbookNoteAssociationOwner {
       outcome.kind === "rejected" &&
       workbookFailureLifecycle(outcome.failure).kind === "authority_unavailable"
     )
-      this.suspend();
+      this.authorityPort.reportUncertain(origin);
   }
   private async dispatch(id: string) {
     const entry = this.entries.get(id),
@@ -573,6 +570,7 @@ export class WorkbookNoteAssociationOwner {
     if (!entry || entry.receipt || !transport) return;
     const sequence = (this.dispatches.get(id) ?? 0) + 1;
     this.dispatches.set(id, sequence);
+    const origin = this.authorityPort.revision();
     const observed = this.observeTransport(async (signal) => {
       let outcome: NoteAssociationOutcome;
       try {
@@ -580,7 +578,8 @@ export class WorkbookNoteAssociationOwner {
       } catch {
         outcome = { kind: "uncertain" };
       }
-      if (lifetime === this.lifetime) this.receive(id, outcome, sequence);
+      if (lifetime === this.lifetime)
+        this.receive(id, outcome, sequence, origin);
       return outcome;
     });
     const result = await observed.result;
@@ -590,7 +589,7 @@ export class WorkbookNoteAssociationOwner {
       this.dispatches.get(id) === sequence &&
       result.kind !== "completed"
     )
-      this.receive(id, { kind: "uncertain" }, sequence);
+      this.receive(id, { kind: "uncertain" }, sequence, origin);
   }
   async replay(id: string) {
     const entry = this.entries.get(id),

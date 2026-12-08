@@ -4,14 +4,8 @@ import type {
 } from "@cartulary/protocol-ts/http";
 import {
   coordinationWorkflowTestId,
-  gridShellTestId,
-  surfaceTabTestId,
-  systemViewSwitcherOptionTestId,
-  systemViewSwitcherTriggerTestId,
   workbookConflictResolverTestId,
   workbookShellReadyTestId,
-  workbookSurfacesMenuOptionTestId,
-  workbookSurfacesMenuTriggerTestId,
 } from "@cartulary/ui-contracts";
 import {
   evidenceViewSchemaId,
@@ -37,6 +31,7 @@ import {
   queryViewRows,
 } from "./support/workbook/query";
 import { openRecoveryItem, recoveryEntry } from "./support/workbook/recovery";
+import { showWorkbookSurface } from "./support/workbook/responsiveControls";
 import { openGenericInspectorForRecord } from "./support/workbook/rowMutations";
 
 test("Party creation remains saved after a real source conflict and renewed link review", async ({
@@ -64,23 +59,6 @@ test("Party creation returned after row pair and sheet changes requires original
 }, info) => {
   await recovery("navigation", page, info);
 });
-
-async function sheet(page: Page, view: string) {
-  const tab = page.getByTestId(surfaceTabTestId(view));
-  if (await tab.isVisible()) await tab.click();
-  else if (
-    await page.getByTestId(systemViewSwitcherTriggerTestId()).isVisible()
-  ) {
-    await page.getByTestId(systemViewSwitcherTriggerTestId()).click();
-    await page
-      .getByTestId(systemViewSwitcherOptionTestId("coordination", view))
-      .click();
-  } else {
-    await page.getByTestId(workbookSurfacesMenuTriggerTestId()).click();
-    await page.getByTestId(workbookSurfacesMenuOptionTestId(view)).click();
-  }
-  await expect(page.getByTestId(gridShellTestId(view))).toBeVisible();
-}
 
 test("Reviewed contextual Party creation reuses unchanged exact matches and reports safe cross-key conflicts", async ({
   page,
@@ -476,7 +454,7 @@ async function recovery(
     await expect.poll(() => linkReceipts.length).toBe(1);
   const createdHistory = await fetchFullRecordHistory(page, createdId);
   const sourceHistory = await fetchFullRecordHistory(page, source.record_id);
-  await sheet(page, partiesViewSchemaId);
+  await showWorkbookSurface(page, partiesViewSchemaId);
   if (mode === "navigation") {
     const release = releaseCreation as (() => void) | null;
     release?.();
@@ -539,7 +517,7 @@ async function recovery(
   await expect(trigger).toBeFocused();
   if (["create_lost", "navigation", "rejected"].includes(mode)) {
     if (mode !== "rejected") expect(links).toHaveLength(0);
-    await sheet(page, view);
+    await showWorkbookSurface(page, view);
     await openGenericInspectorForRecord(page, view, source.record_id);
     await page
       .getByTestId(coordinationWorkflowTestId("party-pair"))

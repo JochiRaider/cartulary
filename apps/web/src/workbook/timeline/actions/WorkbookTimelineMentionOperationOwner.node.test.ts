@@ -152,9 +152,11 @@ function fixture(review: MentionReview = mentionReview()) {
   let sequence = 0;
   const ids = { create: vi.fn(() => `secure-mention-${++sequence}`) };
   const accounting = { remember: vi.fn(), settle: vi.fn(), accepted: vi.fn() };
+  const recheck = vi.fn();
   const owner = new WorkbookTimelineMentionOperationOwner(
     review.subject.incidentId,
     ids,
+    { revision: () => 0, reportUncertain: recheck },
     accounting,
   );
   const send = vi
@@ -163,8 +165,7 @@ function fixture(review: MentionReview = mentionReview()) {
   const capture = vi.fn(
     createTimelineMentionResolutionAdapter({ apiBase: "/service" }).capture,
   );
-  const recheck = vi.fn();
-  owner.configure({ capture, send }, recheck);
+  owner.configure({ capture, send });
   owner.setAuthority(review.authority);
   const binding: MentionBinding = {
     isCurrent: vi.fn(() => true),

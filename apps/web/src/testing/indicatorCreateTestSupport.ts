@@ -11,6 +11,7 @@ import {
   observationTargetId,
   testObservation,
 } from "./observationTestSupport";
+import { ownerAuthorityPortFake } from "./workbookAuthorizationTestSupport";
 
 export const canonicalCreateContract = requireViewContract(
   "cartulary.view.indicators.v1",
@@ -76,9 +77,11 @@ export function canonicalCreateFixture() {
       receipt,
     })),
   };
+  const authority = ownerAuthorityPortFake({ read: async () => null });
   const owner = new WorkbookIndicatorCreateOwner(
       observationAuthority.incidentId,
       ids,
+      authority,
       accepted,
     ),
     reconcile = vi.fn(async () => {});
@@ -105,6 +108,7 @@ export function canonicalCreateFixture() {
     reader,
     transport,
     ids,
+    authority,
     accepted,
     reconcile,
     binding,

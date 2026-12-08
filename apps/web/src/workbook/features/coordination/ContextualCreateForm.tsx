@@ -2,12 +2,7 @@ import {
   genericCreateFieldTestId,
   genericCreateSubmitTestId,
 } from "@cartulary/ui-contracts";
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useSyncExternalStore,
-} from "react";
+import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { GenericMutationControl } from "../../components/GenericMutationControl";
 import {
   workbookFormActionsStyle,
@@ -45,7 +40,8 @@ export function ContextualCreateForm({
     if (visibleDraftId === undefined) return;
     const element = form.current;
     const origin = document.activeElement;
-    element?.querySelector<HTMLElement>("input, select, textarea")?.focus();
+    if (owner.opensWithFocus(attachment))
+      element?.querySelector<HTMLElement>("input, select, textarea")?.focus();
     return () => {
       // Restore only while this presentation still owns focus. Detached or late
       // completion cannot pull focus out of the analyst's new context.
@@ -58,8 +54,7 @@ export function ContextualCreateForm({
       )
         origin.focus({ preventScroll: true });
     };
-  }, [visibleDraftId]);
-  useEffect(() => () => owner.detach(attachment), [owner, attachment]);
+  }, [visibleDraftId, owner, attachment]);
   const draft = snapshot.draft,
     reader = owner.getReader();
   if (!draft || snapshot.attachment !== attachment || !reader) return null;

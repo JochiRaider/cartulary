@@ -259,9 +259,7 @@ it("Observation stale child and unavailable targets stay local while incident ac
       true,
     ],
   ] as const) {
-    const t = observationOwnerFixture(),
-      lost = vi.fn();
-    t.owner.configure(t.reader, t.transport, lost);
+    const t = observationOwnerFixture();
     t.transport.send.mockResolvedValueOnce({
       kind: "rejected",
       failure,
@@ -272,7 +270,7 @@ it("Observation stale child and unavailable targets stay local while incident ac
       targetId: observationTargetId,
     });
     await t.owner.execute(attempt);
-    expect(lost).toHaveBeenCalledTimes(accessLost ? 1 : 0);
+    expect(t.authority.reports).toEqual(accessLost ? [0] : []);
     expect(t.owner.getSnapshot().authority !== null).toBe(!accessLost);
     if (!accessLost) expect(t.entry()?.phase).toBe("rejected");
   }

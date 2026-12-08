@@ -6,6 +6,10 @@ import {
 } from "../../collaboration/workbookSurfacePort";
 import type { WorkbookQueryState } from "../../models/workbookQuery";
 import { timelineViewSchemaId } from "../../models/workbookSurfaceRegistry";
+import {
+  authorityDenialReport,
+  type WorkbookAuthorityReporter,
+} from "../../mutations/workbookMutationAuthority";
 import { workbookFailureLifecycle } from "../../ports/WorkbookPortResult";
 import {
   useWorkbookBrowsingRead,
@@ -15,6 +19,7 @@ import type { WorkbookViewQueryPort } from "../../query/WorkbookViewQueryPort";
 import {
   abortLatestQuery,
   beginLatestQuery,
+  type LatestQueryOutcome,
   type LatestQueryRuntime,
 } from "../../query/workbookLatestRequest";
 import type { WorkbookPendingRefreshBlockScope } from "../../runtime/workbookPendingReplayRuntime";
@@ -86,7 +91,8 @@ type TimelineRowsLoaderInput = {
   readonly loadIdentity: TimelineLoadIdentity;
   readonly markRowsLoaded: () => void;
   readonly nextDraftIndex: () => number;
-  readonly onAuthorityUncertain?: (() => void) | undefined;
+  /** Receives a denied rows read under the revision the read began in. */
+  readonly authority?: WorkbookAuthorityReporter | undefined;
   readonly publishSaveStatePresentation: () => void;
   readonly queryState: WorkbookQueryState;
   readonly rowStoreCommands: TimelineRowStoreCommands;
@@ -179,7 +185,7 @@ export function useTimelineRowsLoader(input: TimelineRowsLoaderInput) {
     loadIdentity,
     markRowsLoaded,
     nextDraftIndex,
-    onAuthorityUncertain,
+    authority,
     publishSaveStatePresentation,
     queryState,
     rowStoreCommands: { replaceRows },
@@ -279,7 +285,6 @@ export function useTimelineRowsLoader(input: TimelineRowsLoaderInput) {
             binding.currentBrowser()?.invalidate();
             rowsRef.current = [];
             replaceRows([]);
-            onAuthorityUncertain?.();
             break;
           case "fail_continuity":
             if (options?.viewportContinuityToken !== undefined) {
@@ -294,14 +299,7 @@ export function useTimelineRowsLoader(input: TimelineRowsLoaderInput) {
         }
       }
     },
-    [
-      failViewportContinuity,
-      onAuthorityUncertain,
-      publishLoadStatus,
-      replaceRows,
-      rowsRef,
-      binding,
-    ],
+    [failViewportContinuity, publishLoadStatus, replaceRows, rowsRef, binding],
   );
 
   useEffect(() => {
@@ -464,174 +462,218 @@ export function useTimelineRowsLoader(input: TimelineRowsLoaderInput) {
         options,
       );
       const request = beginLatestQuery(queryRuntimeRef);
-      browser.observeRows(
-        rowsRef.current.flatMap((row) =>
-          row.rawRow === null ? [] : [row.rawRow],
-        ),
-      );
-      const result = await browser.query(
-        {
-          contract: timelineContract,
-          queryState,
-          signal: request.signal,
-        },
-        { recoveryDepth: retryDepth },
-      );
+      // A read replaced before it settled is accepted by its successors,
+      // unless it carries a source or viewport obligation of its own.
+      const supersededOutcome = (): Promise<LatestQueryOutcome> =>
+        options.sourceRecordRequirement === undefined &&
+        options.viewportContinuityToken === undefined &&
+        options.afterProjectionCommit === undefined
+          ? request.successorOutcome()
+          : Promise.resolve({ kind: "aborted" });
+      try {
+        const denied = authority ? authorityDenialReport(authority) : undefined;
+        browser.observeRows(
+          rowsRef.current.flatMap((row) =>
+            row.rawRow === null ? [] : [row.rawRow],
+          ),
+        );
+        const result = await browser.query(
+          {
+            contract: timelineContract,
+            queryState,
+            signal: request.signal,
+          },
+          { recoveryDepth: retryDepth },
+        );
 
-      if (binding.currentBrowser() !== browser) {
-        if (options.requireAcceptance)
-          requireWorkbookSurfaceAcceptance({ kind: "aborted" });
-        return;
-      }
-      const retryStaleResult = async (
-        retryable: boolean,
-        evidence: TimelineSourceRecordEvidence | null,
-      ) => {
-        if (result.kind === "accepted")
+        if (binding.currentBrowser() !== browser) {
+          if (options.requireAcceptance)
+            requireWorkbookSurfaceAcceptance(await supersededOutcome());
+          return;
+        }
+        const retryStaleResult = async (
+          retryable: boolean,
+          evidence: TimelineSourceRecordEvidence | null,
+        ) => {
+          if (result.kind === "accepted")
+            browser.reject(result.value, {
+              kind: "stale_target",
+              message:
+                "The query is older than an accepted change. Refresh current rows.",
+            });
+          const sharedRetryDepth = Math.max(
+            retryDepth,
+            browser.recoveryAttemptsUsed(),
+          );
+          const effects = dispatchLoadEvent({
+            kind: "stale_result",
+            obligationSatisfied: evidence !== null,
+            retryDepth: sharedRetryDepth,
+            retryable,
+            subject,
+          });
+          applyLifecycleEffects(effects, options);
+          if (effects.some((effect) => effect.kind === "settle_obligation")) {
+            if (evidence !== null)
+              settleProjectionObligation(options, evidence);
+            return;
+          }
+          const retry = effects.find((effect) => effect.kind === "retry");
+          if (retry !== undefined) {
+            const finishRefresh = beginRefreshInFlight(allRefreshScope);
+            try {
+              await loadTimelineRows(retryOptions(options, retry.retryDepth));
+            } finally {
+              finishRefresh();
+            }
+            return;
+          }
+          if (retryable)
+            request.settle({
+              kind: "rejected",
+              failure: {
+                kind: "stale_target",
+                message: convergenceFailureMessage(options),
+              },
+            });
+          if (options.requireAcceptance)
+            throw new WorkbookSurfaceRefreshError({
+              kind: "unavailable",
+              failure: "transient",
+            });
+          if (retryable && sharedRetryDepth >= timelineFreshnessRetryLimit) {
+            applyLifecycleEffects(
+              dispatchLoadEvent({
+                hasLoadedRows: hasLoadedRows(),
+                kind: "retry_exhaustion",
+                message: convergenceFailureMessage(options),
+                subject,
+              }),
+              options,
+            );
+          }
+        };
+
+        const obligationEvidence = currentSourceRecordEvidence(
+          rowsRef.current,
+          options.sourceRecordRequirement,
+        );
+        if (!request.isCurrent() || !isCurrentLoadSequence(requestSequence)) {
+          if (options.requireAcceptance) {
+            requireWorkbookSurfaceAcceptance(await supersededOutcome());
+            return;
+          }
+          await retryStaleResult(
+            options.sourceRecordRequirement !== undefined,
+            obligationEvidence,
+          );
+          return;
+        }
+        const mutationEpoch = currentMutationEpoch();
+        if (mutationEpoch !== subject.mutationEpoch) {
+          dispatchLoadEvent({ kind: "accepted_mutation", mutationEpoch });
+          await retryStaleResult(true, obligationEvidence);
+          return;
+        }
+        if (result.kind === "aborted") {
+          if (options.requireAcceptance)
+            requireWorkbookSurfaceAcceptance(await supersededOutcome());
+          return;
+        }
+        if (result.kind === "rejected") {
+          const event: TimelineLoadEvent =
+            workbookFailureLifecycle(result.failure).kind ===
+            "authority_unavailable"
+              ? {
+                  kind: "access_loss",
+                  message: result.failure.message,
+                  subject,
+                }
+              : {
+                  hasLoadedRows: hasLoadedRows(),
+                  kind: "failure",
+                  message: result.failure.message,
+                  subject,
+                };
+          const effects = dispatchLoadEvent(event);
+          applyLifecycleEffects(effects, options);
+          // Clearing protected rows marks a denial of this read.
+          if (effects.some((effect) => effect.kind === "clear_protected_rows"))
+            denied?.();
+          request.settle(result);
+          if (options.requireAcceptance)
+            requireWorkbookSurfaceAcceptance(result);
+          return;
+        }
+        let incomingRows: WorkbookRow[];
+        try {
+          incomingRows = result.value.rows.map((row, index) =>
+            rowFromApi(
+              normalizeTimelineFullRow(row, `query response rows[${index}]`),
+            ),
+          );
+        } catch {
+          browser.reject(result.value, {
+            kind: "invalid_contract",
+            message: "Timeline projection load failed.",
+          });
+          request.settle({
+            kind: "rejected",
+            failure: {
+              kind: "invalid_contract",
+              message: "Timeline projection load failed.",
+            },
+          });
+          if (options.requireAcceptance)
+            throw new WorkbookSurfaceRefreshError({
+              kind: "unavailable",
+              failure: "contract",
+            });
+          applyLifecycleEffects(
+            dispatchLoadEvent({
+              hasLoadedRows: hasLoadedRows(),
+              kind: "failure",
+              message: "Timeline projection load failed.",
+              subject,
+            }),
+            options,
+          );
+          return;
+        }
+        const freshness = freshTimelineRowsForQueryResult(
+          incomingRows,
+          options.sourceRecordRequirement,
+        );
+        if (freshness.hasStaleRows) {
           browser.reject(result.value, {
             kind: "stale_target",
             message:
               "The query is older than an accepted change. Refresh current rows.",
           });
-        const sharedRetryDepth = Math.max(
-          retryDepth,
-          browser.recoveryAttemptsUsed(),
-        );
-        const effects = dispatchLoadEvent({
-          kind: "stale_result",
-          obligationSatisfied: evidence !== null,
-          retryDepth: sharedRetryDepth,
-          retryable,
-          subject,
-        });
+          await retryStaleResult(true, obligationEvidence);
+          return;
+        }
+        const effects = dispatchLoadEvent({ kind: "success", subject });
+        const accepted =
+          binding.currentBrowser() === browser &&
+          effects.some((effect) => effect.kind === "commit") &&
+          browser.accept(result.value);
+        if (accepted) {
+          commitAcceptedRows(freshness.rows, options);
+          request.settle({ kind: "accepted", value: undefined });
+        } else if (options.requireAcceptance) {
+          requireWorkbookSurfaceAcceptance(await supersededOutcome());
+          return;
+        }
         applyLifecycleEffects(effects, options);
-        if (effects.some((effect) => effect.kind === "settle_obligation")) {
-          if (evidence !== null) settleProjectionObligation(options, evidence);
-          return;
-        }
-        const retry = effects.find((effect) => effect.kind === "retry");
-        if (retry !== undefined) {
-          const finishRefresh = beginRefreshInFlight(allRefreshScope);
-          try {
-            await loadTimelineRows(retryOptions(options, retry.retryDepth));
-          } finally {
-            finishRefresh();
-          }
-          return;
-        }
-        if (options.requireAcceptance)
-          throw new WorkbookSurfaceRefreshError({
-            kind: "unavailable",
-            failure: "transient",
-          });
-        if (retryable && sharedRetryDepth >= timelineFreshnessRetryLimit) {
-          applyLifecycleEffects(
-            dispatchLoadEvent({
-              hasLoadedRows: hasLoadedRows(),
-              kind: "retry_exhaustion",
-              message: convergenceFailureMessage(options),
-              subject,
-            }),
-            options,
-          );
-        }
-      };
-
-      const obligationEvidence = currentSourceRecordEvidence(
-        rowsRef.current,
-        options.sourceRecordRequirement,
-      );
-      if (!request.isCurrent() || !isCurrentLoadSequence(requestSequence)) {
-        if (options.requireAcceptance)
-          requireWorkbookSurfaceAcceptance({ kind: "aborted" });
-        await retryStaleResult(
-          options.sourceRecordRequirement !== undefined,
-          obligationEvidence,
-        );
-        return;
+      } finally {
+        // A read that ended without a result leaves its followers cancelled.
+        request.settle({ kind: "aborted" });
       }
-      const mutationEpoch = currentMutationEpoch();
-      if (mutationEpoch !== subject.mutationEpoch) {
-        dispatchLoadEvent({ kind: "accepted_mutation", mutationEpoch });
-        await retryStaleResult(true, obligationEvidence);
-        return;
-      }
-      if (result.kind === "aborted") {
-        if (options.requireAcceptance) requireWorkbookSurfaceAcceptance(result);
-        return;
-      }
-      if (result.kind === "rejected") {
-        const event: TimelineLoadEvent =
-          workbookFailureLifecycle(result.failure).kind ===
-          "authority_unavailable"
-            ? {
-                kind: "access_loss",
-                message: result.failure.message,
-                subject,
-              }
-            : {
-                hasLoadedRows: hasLoadedRows(),
-                kind: "failure",
-                message: result.failure.message,
-                subject,
-              };
-        applyLifecycleEffects(dispatchLoadEvent(event), options);
-        if (options.requireAcceptance) requireWorkbookSurfaceAcceptance(result);
-        return;
-      }
-      let incomingRows: WorkbookRow[];
-      try {
-        incomingRows = result.value.rows.map((row, index) =>
-          rowFromApi(
-            normalizeTimelineFullRow(row, `query response rows[${index}]`),
-          ),
-        );
-      } catch {
-        browser.reject(result.value, {
-          kind: "invalid_contract",
-          message: "Timeline projection load failed.",
-        });
-        if (options.requireAcceptance)
-          throw new WorkbookSurfaceRefreshError({
-            kind: "unavailable",
-            failure: "contract",
-          });
-        applyLifecycleEffects(
-          dispatchLoadEvent({
-            hasLoadedRows: hasLoadedRows(),
-            kind: "failure",
-            message: "Timeline projection load failed.",
-            subject,
-          }),
-          options,
-        );
-        return;
-      }
-      const freshness = freshTimelineRowsForQueryResult(
-        incomingRows,
-        options.sourceRecordRequirement,
-      );
-      if (freshness.hasStaleRows) {
-        browser.reject(result.value, {
-          kind: "stale_target",
-          message:
-            "The query is older than an accepted change. Refresh current rows.",
-        });
-        await retryStaleResult(true, obligationEvidence);
-        return;
-      }
-      const effects = dispatchLoadEvent({ kind: "success", subject });
-      const accepted =
-        binding.currentBrowser() === browser &&
-        effects.some((effect) => effect.kind === "commit") &&
-        browser.accept(result.value);
-      if (accepted) commitAcceptedRows(freshness.rows, options);
-      if (options.requireAcceptance && !accepted)
-        requireWorkbookSurfaceAcceptance({ kind: "aborted" });
-      applyLifecycleEffects(effects, options);
     },
     [
       applyLifecycleEffects,
+      authority,
       beginRefreshInFlight,
       beginTimelineRowsLoad,
       commitAcceptedRows,

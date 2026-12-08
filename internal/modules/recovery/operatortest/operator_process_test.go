@@ -373,7 +373,6 @@ func TestCanonicalOperatorBackupCreate_Process(t *testing.T) {
 		sourceConfig.backupRoot,
 		"backup_sets",
 		*payload.BackupSetID,
-		"vnext",
 		"objects",
 		"evidence.blobs",
 		blob.objectBlobID.String()+".envelope.json",
@@ -423,8 +422,8 @@ func TestCanonicalOperatorBackupCreate_Process(t *testing.T) {
 	if reloaded.BackupSetID.String() != *payload.BackupSetID || reloaded.VerificationState != recovery.VerificationUnverified {
 		t.Fatalf("reloaded backup changed identity or verification state: %#v payload=%#v", reloaded, payload)
 	}
-	if _, ok := recovery.VNextLogicalRefFromMetadataKey(reloaded.IntegrityManifestKey); !ok {
-		t.Fatalf("new backup did not publish the vNext metadata selector: %#v", reloaded)
+	if _, ok := recovery.LogicalRefFromMetadataKey(reloaded.IntegrityManifestKey); !ok {
+		t.Fatalf("new backup did not publish the stream metadata selector: %#v", reloaded)
 	}
 
 	missingKeyEnv := mergeOperatorEnv(env)
@@ -467,7 +466,7 @@ func TestCanonicalOperatorRestoreLatest_Process(t *testing.T) {
 	)
 	if createExit != 0 {
 		t.Fatalf(
-			"create vNext restore fixture: exit=%d stdout=%s stderr=%s",
+			"create restore fixture: exit=%d stdout=%s stderr=%s",
 			createExit,
 			createStdout,
 			createStderr,
@@ -475,7 +474,7 @@ func TestCanonicalOperatorRestoreLatest_Process(t *testing.T) {
 	}
 	createPayload := decodeOperatorRecoveryResult(t, createStdout)
 	if createPayload.BackupSetID == nil {
-		t.Fatalf("vNext restore fixture has no backup_set_id: %#v", createPayload)
+		t.Fatalf("restore fixture has no backup_set_id: %#v", createPayload)
 	}
 	backupSetID := uuid.MustParse(*createPayload.BackupSetID)
 	sameStdout, sameStderr, sameExit := runOperatorBinary(t, operatorBin, operatorRecoveryEnv(),
@@ -885,8 +884,8 @@ func seedOperatorRecoveryBackupSet(t testing.TB, ctx context.Context, pool *pgxp
 		t.Fatal(err)
 	}
 	defer packs.Close()
-	inventories, err := recoveryassembly.CurrentVNextObjectInventoryCatalog(
-		recoveryassembly.NewVNextObjectSource(sourceObjectStore),
+	inventories, err := recoveryassembly.CurrentObjectInventoryCatalog(
+		recoveryassembly.NewObjectSource(sourceObjectStore),
 		packs, nil,
 	)
 	if err != nil {
@@ -896,8 +895,8 @@ func seedOperatorRecoveryBackupSet(t testing.TB, ctx context.Context, pool *pgxp
 	if err != nil {
 		t.Fatalf("construct streaming Recovery backup storage: %v", err)
 	}
-	capture, err := recovery.NewVNextCaptureService(
-		recoveryassembly.NewVNextSnapshotRepository(pool),
+	capture, err := recovery.NewCaptureService(
+		recoveryassembly.NewSnapshotRepository(pool),
 		streaming,
 		stateCatalog,
 		inventories, operatorExtensionBackupCatalog(t), recoverytest.ProofScratch(t))
@@ -905,7 +904,7 @@ func seedOperatorRecoveryBackupSet(t testing.TB, ctx context.Context, pool *pgxp
 		t.Fatalf("construct current Recovery capture service: %v", err)
 	}
 	createdAt := consistencyPointAt.Add(-time.Minute)
-	captured, err := capture.Capture(ctx, recovery.VNextCaptureParams{
+	captured, err := capture.Capture(ctx, recovery.CaptureParams{
 		BackupSetID:        backupSetID,
 		ConsistencyPointAt: consistencyPointAt,
 		CreatedAt:          createdAt,
@@ -914,7 +913,7 @@ func seedOperatorRecoveryBackupSet(t testing.TB, ctx context.Context, pool *pgxp
 	if err != nil {
 		t.Fatalf("capture recovery backup set %s: %v", backupSetID, err)
 	}
-	backupSet, err := recovery.NewStore(pool).PublishVNextCapturedBackup(ctx, captured)
+	backupSet, err := recovery.NewStore(pool).PublishCapturedBackup(ctx, captured)
 	if err != nil {
 		t.Fatalf("publish recovery backup set %s: %v", backupSetID, err)
 	}

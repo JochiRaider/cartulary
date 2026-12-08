@@ -10,6 +10,7 @@ import {
 } from "react";
 import { type SheetRef, sheetRefKey } from "../shared/sheetRef";
 import { WorkbookRecoveryNavigation } from "../shared/workbookRecoveryNavigation";
+import type { AuthorizationRecoveryPort } from "../shared/workbookShellContracts";
 import { createWorkbookBatchTransport } from "../workbook/adapters/createWorkbookBatchTransport";
 import { createWorkbookClipboardPasteAdapter } from "../workbook/adapters/createWorkbookClipboardPasteAdapter";
 import { createWorkbookEvidenceMetadataAdapter } from "../workbook/adapters/createWorkbookEvidenceMetadataAdapter";
@@ -39,6 +40,8 @@ import { createBrowserSecureTransactionIdPort } from "../workbook/mutations/secu
 import { WorkbookQueryBrowsingProvider } from "../workbook/query/WorkbookQueryBrowsingContext";
 import type { WorkbookReadScope } from "../workbook/query/WorkbookQueryRow";
 import { createWorkbookMutationRuntime } from "../workbook/runtime/createWorkbookMutationRuntime";
+import type { WorkbookIncidentObservation } from "../workbook/runtime/WorkbookIncidentAuthority";
+import { browserWorkbookRuntimeDependencies } from "../workbook/runtime/workbookRuntimePorts";
 import { reconcileTimelineCaptureReceipt } from "../workbook/timeline/actions/reconcileTimelineCaptureReceipt";
 import { reconcileTimelineMentionReceipt } from "../workbook/timeline/actions/reconcileTimelineMentionReceipt";
 import { TimelineCaptureRecovery } from "../workbook/timeline/actions/TimelineCaptureRecovery";
@@ -159,7 +162,28 @@ function TimelineWorkbookRuntimeFixtureContent({
         providedLayoutState,
       );
   }, [providedLayoutState, layoutOwner.commands.applyLayoutStateForSurface]);
+  // The fixture's authority props stand in for the startup session read: the
+  // next authoritative read answers them, and later reads use the session.
+  const seededAuthority = useRef<WorkbookIncidentObservation | null>(null);
+  const seededKey = useRef("");
   const [runtimeAssembly] = useState(() => {
+    // Seeded before construction, so the first read answers it whichever
+    // owner starts it; child layout effects run before the fixture's own.
+    seededAuthority.current = {
+      userId: currentUserId ?? "fixture-actor",
+      role: currentIncidentRole ?? "",
+    };
+    seededKey.current = observationKey(seededAuthority.current);
+    const sessionRecovery = workbookAuthorizationRecovery();
+    const authorization: AuthorizationRecoveryPort = {
+      recover: async (input) => {
+        const seeded = seededAuthority.current;
+        seededAuthority.current = null;
+        return seeded
+          ? { kind: "authorized", userId: seeded.userId, role: seeded.role }
+          : sessionRecovery.recover(input);
+      },
+    };
     const transactionIds = createBrowserSecureTransactionIdPort();
     const pendingMutationPort = createWorkbookPendingMutationAdapter({
       apiBase,
@@ -171,6 +195,10 @@ function TimelineWorkbookRuntimeFixtureContent({
       { clientInstanceId: "timeline-runtime-fixture", incidentId },
       transactionIds,
       pendingMutationPort,
+      {
+        ...browserWorkbookRuntimeDependencies,
+        authorization,
+      },
     );
     mutationRuntime.batches.configure(
       createWorkbookBatchTransport({
@@ -194,21 +222,50 @@ function TimelineWorkbookRuntimeFixtureContent({
     };
   });
   const { clipboardPaste, mutationCommands, mutationRuntime } = runtimeAssembly;
+  // As in the shell, the runtime composes accepted authority from the session
+  // identity, closure and its incident observation.
   useLayoutEffect(() => {
-    mutationRuntime.setAuthority({
-      actorId: currentUserId ?? "fixture-actor",
-      sessionIdentity: "fixture-session",
-      incidentId,
+    mutationRuntime.setSessionIdentity("fixture-session");
+    mutationRuntime.setIncidentClosed(incidentClosed);
+  }, [mutationRuntime, incidentClosed]);
+  useLayoutEffect(() => {
+    const observation = {
+      userId: currentUserId ?? "fixture-actor",
       role: currentIncidentRole ?? "",
-      closed: incidentClosed,
+    };
+    if (observationKey(observation) !== seededKey.current) {
+      seededKey.current = observationKey(observation);
+      seededAuthority.current = observation;
+    }
+    const seed = seededAuthority.current;
+    const authority = mutationRuntime.incidentAuthority;
+    // A read already in flight may predate the seed; the next read answers it.
+    void authority.refresh().then(() => {
+      if (seed !== null && seededAuthority.current === seed)
+        void authority.refresh();
     });
-  }, [
-    mutationRuntime,
-    currentUserId,
-    incidentId,
-    currentIncidentRole,
-    incidentClosed,
-  ]);
+  }, [mutationRuntime, currentUserId, currentIncidentRole]);
+  // As the shell's startup admission does, the surface mounts once the first
+  // observation settles, so its first read carries the accepted authority.
+  const [admitted, setAdmitted] = useState(false);
+  useLayoutEffect(() => {
+    if (admitted) return;
+    const admit = () => {
+      if (
+        mutationRuntime.incidentAuthority.getSnapshot().phase !== "unobserved"
+      )
+        setAdmitted(true);
+    };
+    admit();
+    return mutationRuntime.subscribe(admit);
+  }, [mutationRuntime, admitted]);
+  useLayoutEffect(
+    () =>
+      mutationRuntime.incidentAuthority.subscribeLoss((loss) => {
+        if (loss === "incident_access") onIncidentAccessLost?.();
+      }),
+    [mutationRuntime, onIncidentAccessLost],
+  );
   const timelineMentions = useMemo(
     () => timelineMentionOwnerFor(mutationRuntime),
     [mutationRuntime],
@@ -251,7 +308,6 @@ function TimelineWorkbookRuntimeFixtureContent({
         readScope: () => mutationRuntime.recordReadScope,
       }),
       createTimelineCandidateReader({ apiBase, incidentId }),
-      onIncidentAccessLost,
     );
     return timelineCapture.registerReconciliation(async (receipt, scope) => {
       await reconcileTimelineCaptureReceipt(
@@ -259,17 +315,12 @@ function TimelineWorkbookRuntimeFixtureContent({
         mutationRuntime.history,
         receipt,
         scope,
+        mutationRuntime.ownerAuthority,
       );
       if (!scope.isCurrent()) throw new Error("Timeline fixture detached");
       await mutationRuntime.history.refreshSurface(timelineViewSchemaId);
     });
-  }, [
-    timelineCapture,
-    apiBase,
-    incidentId,
-    onIncidentAccessLost,
-    mutationRuntime,
-  ]);
+  }, [timelineCapture, apiBase, incidentId, mutationRuntime]);
   useLayoutEffect(() => {
     mutationRuntime.history.configure(
       createWorkbookRecordHistoryAdapter({ apiBase, incidentId }),
@@ -280,11 +331,16 @@ function TimelineWorkbookRuntimeFixtureContent({
     [mutationRuntime],
   );
   const activeSurfaceRef = useRef<HTMLElement | null>(null);
-  const navigation = useMemo(() => {
-    void mutationRuntime;
-    return new WorkbookRecoveryNavigation();
-  }, [mutationRuntime]);
+  const navigation = useMemo(
+    () =>
+      new WorkbookRecoveryNavigation({
+        suspended: () => mutationRuntime.isAuthoritySuspended(),
+      }),
+    [mutationRuntime],
+  );
   const invokerRef = useRef<HTMLElement | null>(null);
+  // The fixture renders no incident access notice.
+  const incidentAccessNoticeRef = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => () => navigation.dispose(), [navigation]);
   const recoveryFocus = useWorkbookRecoveryFocus({
     activeSurfaceRef,
@@ -292,6 +348,7 @@ function TimelineWorkbookRuntimeFixtureContent({
     onSessionRecovery: async () => undefined,
     navigation,
     invokerRef,
+    incidentAccessNoticeRef,
   });
   const viewQuery = useMemo(
     () =>
@@ -317,7 +374,6 @@ function TimelineWorkbookRuntimeFixtureContent({
   );
   const [collaborationProjection] = useState(() =>
     createWorkbookCollaborationCoordinator({
-      authorizationRecovery: workbookAuthorizationRecovery(),
       clock: systemWorkbookCollaborationClock,
       continuityInvalidation: () => undefined,
       evidenceInvalidation: () => undefined,
@@ -326,8 +382,6 @@ function TimelineWorkbookRuntimeFixtureContent({
       initialSheetRef: sheetRef,
       inspectorInvalidation: () => undefined,
       mutationRuntime,
-      onAuthorizationRecovered: () => undefined,
-      onIncidentAccessLost,
       queryInvalidation: () => undefined,
       scheduler: systemWorkbookCollaborationScheduler,
     }),
@@ -354,95 +408,104 @@ function TimelineWorkbookRuntimeFixtureContent({
           sheetRef={sheetRef}
           onActivateOrigin={() => undefined}
           activeContent={
-            <TimelineWorkbook
-              runtime={{
-                attachCollaborationSession: true,
-                clipboardPaste,
-                collaborationProjection,
-                mutationRuntime,
-                mutationCommands: mutationCommands.timeline,
-                evidenceAccess: mutationCommands.evidence,
-                evidenceMetadata,
-                gridEntryFocus: idleGridEntryFocus,
-                incident: {
-                  id: incidentId,
-                  apiBase,
-                  continuityResetKey: inspectorResetKey,
-                  currentUserId,
-                  currentRole: currentIncidentRole,
-                  incidentPort,
-                  sheetRef,
-                  inspectorResetKey,
-                  reloadToken,
-                },
-                query: {
-                  viewQuery,
-                  state:
-                    queryController.snapshot.queryStateForSurface(
-                      timelineViewSchemaId,
-                    ),
-                  setState: setTimelineQueryState,
-                  viewBarWorkingSet: {
-                    savedView: null,
-                    query:
-                      chromeMode === "below_supported_minimum"
-                        ? null
-                        : workbookQueryViewBarBinding({
-                            queryControls:
-                              queryController.snapshot.activeQueryControls,
-                            layoutState: providedLayoutState ?? layoutState,
-                            layoutControls: {
-                              sizing: columnControls.sizing,
-                              freezing: columnControls.freezing,
-                              onColumnHiddenChange:
-                                onColumnHiddenChange ??
-                                columnControls.onColumnHiddenChange,
-                              onColumnMove:
-                                onColumnMove ?? columnControls.onColumnMove,
-                              onResetColumns:
-                                onResetColumns ?? columnControls.onResetColumns,
-                            },
-                            subjectKey: `${incidentId}:${timelineViewSchemaId}:${sheetRefKey(sheetRef)}:0`,
-                          }),
+            admitted && (
+              <TimelineWorkbook
+                runtime={{
+                  attachCollaborationSession: true,
+                  clipboardPaste,
+                  collaborationProjection,
+                  mutationRuntime,
+                  mutationCommands: mutationCommands.timeline,
+                  evidenceAccess: mutationCommands.evidence,
+                  evidenceMetadata,
+                  gridEntryFocus: idleGridEntryFocus,
+                  incident: {
+                    id: incidentId,
+                    apiBase,
+                    continuityResetKey: inspectorResetKey,
+                    currentUserId,
+                    currentRole: currentIncidentRole,
+                    incidentPort,
+                    sheetRef,
+                    inspectorResetKey,
+                    reloadToken,
                   },
-                },
-                entities: {
-                  hosts: hostEntities,
-                  identities: identityEntities,
-                  index: entityIndex,
-                  refresh: onRefreshEntities,
-                },
-                layout: {
-                  commands: {
-                    onColumnHiddenChange:
-                      onColumnHiddenChange ??
-                      columnControls.onColumnHiddenChange,
-                    onColumnMove: onColumnMove ?? columnControls.onColumnMove,
-                    onColumnReorder:
-                      onColumnReorder ?? columnControls.onColumnReorder,
-                    onColumnSizingIntent: columnControls.onColumnSizingIntent,
-                    bindColumnSizing: columnControls.bindColumnSizing,
-                    sizing: columnControls.sizing,
-                    freezing: columnControls.freezing,
-                    onResetColumns:
-                      onResetColumns ?? columnControls.onResetColumns,
+                  query: {
+                    viewQuery,
+                    state:
+                      queryController.snapshot.queryStateForSurface(
+                        timelineViewSchemaId,
+                      ),
+                    setState: setTimelineQueryState,
+                    viewBarWorkingSet: {
+                      savedView: null,
+                      query:
+                        chromeMode === "below_supported_minimum"
+                          ? null
+                          : workbookQueryViewBarBinding({
+                              queryControls:
+                                queryController.snapshot.activeQueryControls,
+                              layoutState: providedLayoutState ?? layoutState,
+                              layoutControls: {
+                                sizing: columnControls.sizing,
+                                freezing: columnControls.freezing,
+                                onColumnHiddenChange:
+                                  onColumnHiddenChange ??
+                                  columnControls.onColumnHiddenChange,
+                                onColumnMove:
+                                  onColumnMove ?? columnControls.onColumnMove,
+                                onResetColumns:
+                                  onResetColumns ??
+                                  columnControls.onResetColumns,
+                              },
+                              subjectKey: `${incidentId}:${timelineViewSchemaId}:${sheetRefKey(sheetRef)}:0`,
+                            }),
+                    },
                   },
-                  snapshot: {
-                    chromeMode,
-                    density,
-                    incidentClosed,
-                    interactionMode,
-                    showStatusPresence,
-                    state: providedLayoutState ?? layoutState,
+                  entities: {
+                    hosts: hostEntities,
+                    identities: identityEntities,
+                    index: entityIndex,
+                    refresh: onRefreshEntities,
                   },
-                },
-                onActivateConflict: recoveryFocus.activate,
-                onAuthorityUncertain: onIncidentAccessLost,
-              }}
-            />
+                  layout: {
+                    commands: {
+                      onColumnHiddenChange:
+                        onColumnHiddenChange ??
+                        columnControls.onColumnHiddenChange,
+                      onColumnMove: onColumnMove ?? columnControls.onColumnMove,
+                      onColumnReorder:
+                        onColumnReorder ?? columnControls.onColumnReorder,
+                      onColumnSizingIntent: columnControls.onColumnSizingIntent,
+                      bindColumnSizing: columnControls.bindColumnSizing,
+                      sizing: columnControls.sizing,
+                      freezing: columnControls.freezing,
+                      onResetColumns:
+                        onResetColumns ?? columnControls.onResetColumns,
+                    },
+                    snapshot: {
+                      chromeMode,
+                      density,
+                      incidentClosed,
+                      interactionMode,
+                      showStatusPresence,
+                      state: providedLayoutState ?? layoutState,
+                    },
+                  },
+                  onActivateConflict: recoveryFocus.activate,
+                  // As in the shell, denials reach the runtime's observation;
+                  // `onIncidentAccessLost` follows a read that finds loss.
+                  authority: mutationRuntime.ownerAuthority,
+                }}
+              />
+            )
           }
         />
       </WorkbookHistoryContext.Provider>
     </WorkbookRecoveryProvidersFixture>
   );
+}
+
+function observationKey(observation: WorkbookIncidentObservation): string {
+  return `${observation.userId}\u0000${observation.role}`;
 }

@@ -1,6 +1,9 @@
-import type { AuthorizationRecoveryResult } from "../../shared/authorizationRecovery";
 import { type SheetRef, sheetRefKey } from "../../shared/sheetRef";
-import type { WorkbookIncidentRole } from "../../shared/workbookShellContracts";
+import type {
+  AuthorizationRecoveryPort,
+  AuthorizationRecoveryResult,
+  WorkbookIncidentRole,
+} from "../../shared/workbookShellContracts";
 import type {
   WorkbookSavedViewLayoutJson,
   WorkbookSavedViewQueryJson,
@@ -99,15 +102,15 @@ export type SavedViewBinding = {
   readonly select: (resource: SavedViewResource) => void;
   readonly deleted: (resource: SavedViewResource) => void;
   readonly unavailable: () => void;
-  readonly authorizationRecovered: (
-    access: Extract<AuthorizationRecoveryResult, { kind: "authorized" }>,
-  ) => void;
+  /** The workbook's incident authorization recovery (D-6). */
+  readonly authorizationRecovery: AuthorizationRecoveryPort;
 };
 export type SavedViewControllerPorts = {
   readonly port: (authority: SavedViewAuthority) => WorkbookSavedViewPort;
   readonly isCurrent: (authority: SavedViewAuthority) => boolean;
   readonly observe: SavedViewObserver;
-  readonly recover: (
+  /** Confirms current incident authorization after a denial (REQ-03-100). */
+  readonly confirmAccess: (
     authority: SavedViewAuthority,
     signal: AbortSignal,
     current: () => boolean,

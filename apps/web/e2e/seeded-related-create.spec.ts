@@ -40,6 +40,7 @@ import {
 import { publicHttpOperation } from "./support/transport/publicHttpOperationClient";
 import { atJsonOrigin } from "./support/transport/publicJsonClient";
 import { createViewRow, queryViewRows } from "./support/workbook/query";
+import { revealViewBarControl } from "./support/workbook/responsiveControls";
 import {
   editGenericCell,
   openGenericInspectorForRecord,
@@ -375,12 +376,12 @@ async function createFromInspector(
 }
 
 async function returnToOrigin(page: Page) {
-  const ret = page.getByRole("button", { name: "Return", exact: true });
-  if (!(await ret.isVisible()))
-    await page
-      .getByRole("button", { name: "View options controls", exact: true })
-      .click();
-  await ret.press("Enter");
+  const { control } = await revealViewBarControl(
+    page,
+    page.getByRole("button", { name: "Return", exact: true }),
+    "View options",
+  );
+  await control.press("Enter");
 }
 
 async function openInspector(

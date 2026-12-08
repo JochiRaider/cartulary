@@ -1,3 +1,5 @@
+import type { AuthorizationRecoveryPort } from "../../shared/workbookShellContracts";
+
 export type WorkbookClockPort = {
   readonly now: () => number;
 };
@@ -15,6 +17,8 @@ export type WorkbookSchedulerPort = {
 export type WorkbookRuntimeDependencies = {
   readonly clock: WorkbookClockPort;
   readonly scheduler: WorkbookSchedulerPort;
+  /** The incident's authoritative authorization read; absent in isolated tests. */
+  readonly authorization?: AuthorizationRecoveryPort;
 };
 
 export const browserWorkbookRuntimeDependencies: WorkbookRuntimeDependencies = {

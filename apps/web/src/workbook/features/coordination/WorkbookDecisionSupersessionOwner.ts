@@ -1,5 +1,9 @@
 import { observeAsyncOperation } from "../../../services/asyncObservation";
 import type { SecureTransactionIdPort } from "../../mutations/secureTransactionId";
+import {
+  authorityDenialReport,
+  type WorkbookAuthorityReporter,
+} from "../../mutations/workbookMutationAuthority";
 import type { WorkbookOperationFailure } from "../../mutations/workbookOperationOutcome";
 import { workbookFailureLifecycle } from "../../ports/WorkbookPortResult";
 import type { WorkbookQueryRow } from "../../query/WorkbookQueryRow";
@@ -44,13 +48,14 @@ export class WorkbookDecisionSupersessionOwner
   private readonly versions = new Map<string, number>();
   private readonly rows = new Map<string, WorkbookQueryRow>();
   private readonly bindings = new Map<string, DecisionSupersessionBinding>();
+  /** The session the presentation bindings were made under. */
+  private bindingSession: string | null = null;
   private readonly observations = new Map<string, { cancel: () => void }>();
   private readonly executing = new Set<string>();
   private readonly refreshes = new Map<string, number>();
   private readonly listeners = new Set<() => void>();
   private port: DecisionSupersessionTransportPort | null = null;
   private reconcile: Reconcile | null = null;
-  private authorityUncertain: (() => void) | undefined;
   private snapshot: DecisionSupersessionSnapshot = {
     authority: null,
     generation: 0,
@@ -60,6 +65,8 @@ export class WorkbookDecisionSupersessionOwner
   constructor(
     readonly incidentId: string,
     private readonly ids: SecureTransactionIdPort,
+    /** Reports a denial under the revision its dispatch or read began in. */
+    private readonly authorityReporter: WorkbookAuthorityReporter,
     private readonly coordination: {
       canReserve: (review: DecisionSupersessionReview) => boolean;
       coordinate: (
@@ -76,12 +83,8 @@ export class WorkbookDecisionSupersessionOwner
       this.listeners.delete(listener);
     };
   };
-  configure(
-    port: DecisionSupersessionTransportPort,
-    authorityUncertain?: () => void,
-  ) {
+  configure(port: DecisionSupersessionTransportPort) {
     this.port = port;
-    this.authorityUncertain = authorityUncertain;
   }
   registerReconciliation(reconcile: Reconcile) {
     this.reconcile = reconcile;
@@ -97,8 +100,18 @@ export class WorkbookDecisionSupersessionOwner
         (this.actorId !== null && authority.actorId !== this.actorId))
     )
       this.retire();
+    // Bindings stay through suspension and a changed role, which keep the
+    // presentation attachment (REQ-03-100); a replaced session ends them. The
+    // generation fences effects begun before.
     this.generation++;
-    this.bindings.clear();
+    if (authority) {
+      if (
+        this.bindingSession !== null &&
+        authority.sessionIdentity !== this.bindingSession
+      )
+        this.bindings.clear();
+      this.bindingSession = authority.sessionIdentity;
+    }
     for (const [id, observation] of this.observations)
       if (this.entries.get(id)?.phase === "preparing") observation.cancel();
     this.authority =
@@ -116,10 +129,6 @@ export class WorkbookDecisionSupersessionOwner
       (this.authority.role === "reviewer" || this.authority.role === "admin")
     );
   }
-  suspendForAuthorityRecovery() {
-    this.suspend();
-    this.authorityUncertain?.();
-  }
   suspend() {
     this.setAuthority(null);
   }
@@ -133,6 +142,7 @@ export class WorkbookDecisionSupersessionOwner
     this.executing.clear();
     this.entries.clear();
     this.bindings.clear();
+    this.bindingSession = null;
     this.versions.clear();
     this.rows.clear();
     this.refreshes.clear();
@@ -176,15 +186,15 @@ export class WorkbookDecisionSupersessionOwner
   async page(cursor: string | null, signal: AbortSignal) {
     const generation = this.generation;
     if (!this.authority || !this.port) return { kind: "aborted" as const };
+    const denied = authorityDenialReport(this.authorityReporter);
     const result = await this.port.page(cursor, signal);
     if (signal.aborted || generation !== this.generation)
       return { kind: "aborted" as const };
     if (
       result.kind === "rejected" &&
       workbookFailureLifecycle(result.failure).kind === "authority_unavailable"
-    ) {
-      this.suspendForAuthorityRecovery();
-    }
+    )
+      denied();
     return result;
   }
   blocksRecord(id: string) {
@@ -321,6 +331,7 @@ export class WorkbookDecisionSupersessionOwner
       return;
     }
     this.update(attempt.id, { phase: "submitting", transportPending: true });
+    const denied = authorityDenialReport(this.authorityReporter);
     const observation = this.observe(async (signal) => {
       const outcome = await port.send(attempt, signal);
       if (!this.owns(attempt)) return;
@@ -357,9 +368,8 @@ export class WorkbookDecisionSupersessionOwner
         if (
           workbookFailureLifecycle(outcome.failure).kind ===
           "authority_unavailable"
-        ) {
-          this.suspendForAuthorityRecovery();
-        }
+        )
+          denied();
       } else this.update(attempt.id, { phase: "uncertain" });
     });
     this.observations.set(attempt.id, observation);

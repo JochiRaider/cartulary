@@ -344,6 +344,50 @@ it("coordinates independent recovery owners without losing retained authoring", 
   act(() => runtime.invalidate({ kind: "runtime_disposed" }));
 });
 
+it("keeps a Recovery selection through an authority suspension and restores its draft in place without moving focus", () => {
+  const { runtime, authority } = fixture();
+  runtime.setAuthority(authority);
+  const navigation = new WorkbookRecoveryNavigation({
+    suspended: () => runtime.isAuthoritySuspended(),
+  });
+  render(
+    <WorkbookRecoveryFixture navigation={navigation}>
+      <CoordinationCreateRecovery owner={runtime.coordinationCreate} />
+    </WorkbookRecoveryFixture>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Recovery (1)" }));
+  fireEvent.click(screen.getByRole("button", { name: /Coordination draft ·/ }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Resume Coordination draft" }),
+  );
+  const form = () => {
+    const section = screen
+      .getByDisplayValue("Retained lesson text")
+      .closest("section[aria-label]");
+    if (!section) throw new Error("Missing Coordination form");
+    return section;
+  };
+  // Resuming is an explicit open, so focus enters the form.
+  expect(form().contains(document.activeElement)).toBe(true);
+  const heading = within(
+    screen.getByRole("region", { name: "Recovery navigation" }),
+  )
+    .getAllByRole("heading", { level: 2 })
+    .find((candidate) => candidate.tabIndex === -1);
+  if (!heading) throw new Error("Missing Recovery heading");
+  heading.focus();
+  const selected = navigation.getSnapshot().selected;
+  act(() => runtime.applyAuthorizationRecoveryState("paused"));
+  expect(screen.queryByDisplayValue("Retained lesson text")).toBeNull();
+  expect(navigation.getSnapshot()).toMatchObject({ selected, message: null });
+  act(() => runtime.setAuthority(authority));
+  expect(form()).toBeTruthy();
+  expect(navigation.getSnapshot().selected).toBe(selected);
+  expect(document.activeElement).toBe(heading);
+  act(() => runtime.invalidate({ kind: "runtime_disposed" }));
+  navigation.dispose();
+});
+
 it("conceals revoked owner summaries and keeps focus in the recovery list", () => {
   const { runtime, authority } = fixture();
   render(

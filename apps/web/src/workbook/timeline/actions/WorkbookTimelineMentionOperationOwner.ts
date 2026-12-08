@@ -1,5 +1,9 @@
 import { observeAsyncOperation } from "../../../services/asyncObservation";
 import type { SecureTransactionIdPort } from "../../mutations/secureTransactionId";
+import {
+  authorityDenialReport,
+  type WorkbookAuthorityReporter,
+} from "../../mutations/workbookMutationAuthority";
 import { workbookFailureLifecycle } from "../../ports/WorkbookPortResult";
 import type { WorkbookTimelineActionRuntimePort } from "../../ports/WorkbookTimelineActionRuntimePort";
 import type { WorkbookRow } from "../models/timelineRowModel";
@@ -94,7 +98,6 @@ export class WorkbookTimelineMentionOperationOwner
   private creationReconcile:
     | ((scope: MentionReconciliationScope) => Promise<void>)
     | null = null;
-  private recheckAuthority: (() => void) | undefined;
   private presentationRefresh:
     | ((receipt: MentionReceipt, version: number) => Promise<void>)
     | null = null;
@@ -114,6 +117,8 @@ export class WorkbookTimelineMentionOperationOwner
   constructor(
     readonly incidentId: string,
     private readonly ids: SecureTransactionIdPort,
+    /** Reports a denial under the revision its dispatch began in. */
+    private readonly reporter: WorkbookAuthorityReporter,
     private readonly accounting: {
       remember: (id: string) => void;
       settle: (id: string) => void;
@@ -338,12 +343,8 @@ export class WorkbookTimelineMentionOperationOwner
       this.listeners.delete(listener);
     };
   };
-  configure(
-    port: TimelineMentionResolutionPort,
-    recheckAuthority?: () => void,
-  ) {
+  configure(port: TimelineMentionResolutionPort) {
     this.port = port;
-    this.recheckAuthority = recheckAuthority;
   }
   configureSourceReader(reader: NonNullable<typeof this.sourceReader>) {
     this.sourceReader = reader;
@@ -665,6 +666,7 @@ export class WorkbookTimelineMentionOperationOwner
       failure: null,
     });
     let uncertain = replay;
+    const denied = authorityDenialReport(this.reporter);
     const observation = this.observe(async (signal) => {
       const outcome = await port.send(attempt, signal);
       if (!owns() || this.entries.get(key)?.receipt) return;
@@ -704,7 +706,7 @@ export class WorkbookTimelineMentionOperationOwner
             workbookFailureLifecycle(outcome.failure).kind ===
             "authority_unavailable"
           )
-            this.recheckAuthority?.();
+            denied();
         }
       } else this.update(key, { phase: "uncertain" });
     });
@@ -915,6 +917,7 @@ export class WorkbookTimelineMentionOperationOwner
       transportPending: true,
     });
     let uncertain = replay;
+    const denied = authorityDenialReport(this.reporter);
     const observation = this.observe(async (signal) => {
       const outcome = await port.send(attempt, signal);
       if (!owns() || this.creations.get(key)?.receipt) return;
@@ -942,7 +945,7 @@ export class WorkbookTimelineMentionOperationOwner
             workbookFailureLifecycle(outcome.failure).kind ===
             "authority_unavailable"
           )
-            this.recheckAuthority?.();
+            denied();
         }
       } else this.updateCreation(key, { phase: "uncertain" });
     });

@@ -79,8 +79,8 @@ func TestRecoveryStateCatalogClassifiesEveryAuthoredUnitAndRejectsDrift_Unit(t *
 			t.Fatalf("session or handshake Recovery classification for %s = %#v", name, state)
 		}
 	}
-	if _, err := CurrentVNextObjectInventoryCatalog(nil, nil, nil); err != nil {
-		t.Fatalf("exact six-family vNext inventory registration: %v", err)
+	if _, err := CurrentObjectInventoryCatalog(nil, nil, nil); err != nil {
+		t.Fatalf("exact six-family inventory registration: %v", err)
 	}
 	if catalog.DigestSHA256() == "" {
 		t.Fatal("catalog digest is empty")

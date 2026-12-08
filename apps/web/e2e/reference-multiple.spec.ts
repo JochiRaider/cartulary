@@ -15,6 +15,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { settledFocus } from "./support/runtime/settledRead";
 import { openContextualCreationFixture } from "./support/workbook/contextualCreate";
 import { createViewRow, queryViewRows } from "./support/workbook/query";
 import { openGenericInspectorForRecord } from "./support/workbook/rowMutations";
@@ -177,10 +178,7 @@ test("Existing Task plain candidate clicks stage additive references until expli
       for (let steps = 0; steps < 30; steps++) {
         await page.keyboard.press("Tab");
         await expect(picker).toContainText("Selected for this edit: 1.");
-        if (
-          await second.evaluate((element) => element === document.activeElement)
-        )
-          break;
+        if (await settledFocus(second, "on")) break;
       }
       await expect(second).toBeFocused();
       await page.keyboard.press("Space");
@@ -192,10 +190,7 @@ test("Existing Task plain candidate clicks stage additive references until expli
       for (let steps = 0; steps < 30; steps++) {
         await page.keyboard.press("Tab");
         await expect(picker).toContainText("Selected for this edit: 2.");
-        if (
-          await accept.evaluate((element) => element === document.activeElement)
-        )
-          break;
+        if (await settledFocus(accept, "on")) break;
       }
       await expect(accept).toBeFocused();
       await page.keyboard.press("Enter");

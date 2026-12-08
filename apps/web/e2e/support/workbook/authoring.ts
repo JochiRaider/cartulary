@@ -8,6 +8,7 @@ import {
 } from "@cartulary/ui-contracts";
 import { timelineViewSchemaId } from "@cartulary/view-contracts";
 import { expect, type Locator, type Page } from "@playwright/test";
+import { settledAlternative } from "../runtime/settledAlternative";
 
 import {
   activateCandidateIdentities,
@@ -56,17 +57,25 @@ export async function setGenericCreateField(
     targetTestId: fieldTestId,
   });
   const input = page.getByTestId(fieldTestId);
+  // Callers that waited for a reference candidate arrive with its picker
+  // open; every other caller arrives with the field's control and no picker.
+  const picker = page
+    .getByRole("region", { name: /^Choose /u })
+    .or(page.getByRole("dialog", { name: /^Choose /u }));
   if (
-    await page
-      .getByRole("region", { name: /^Choose /u })
-      .or(page.getByRole("dialog", { name: /^Choose /u }))
-      .isVisible()
+    (await settledAlternative(
+      picker,
+      page.locator("body").filter({ hasNot: picker }).getByTestId(fieldTestId),
+      "shared_step_entry",
+    )) === "primary"
   ) {
     await selectReferenceCandidates(page, fieldTestId, value);
     return;
   }
-  const tagName = await input.evaluate((element) => element.tagName);
-  const inputType = await input.getAttribute("type");
+  const { tagName, inputType } = await input.evaluate((element) => ({
+    tagName: element.tagName,
+    inputType: element.getAttribute("type"),
+  }));
   if (inputType === "checkbox") {
     if (value === "true") {
       await input.check();
@@ -76,15 +85,18 @@ export async function setGenericCreateField(
     return;
   }
   if (tagName === "DIV") {
+    // The inline chooser may already be open inside the control.
+    const choose = input
+      .getByRole("button", { name: /^Choose /u, expanded: false })
+      .first();
     if (
-      !(await input
-        .getByRole("button", { name: "Apply references", exact: true })
-        .count())
+      (await settledAlternative(
+        input.getByRole("button", { name: "Apply references", exact: true }),
+        choose,
+        "shared_step_entry",
+      )) === "alternative"
     )
-      await input
-        .getByRole("button", { name: /^Choose /u })
-        .first()
-        .click();
+      await choose.click();
     const choices = input.locator(
       "[data-workbook-single-candidates], [data-workbook-multi-candidates]",
     );
@@ -132,8 +144,10 @@ export async function editExtendedSurfaceCell(
   await openGenericInspectorForRecord(page, viewSchemaId, recordId);
   await page.locator(`[data-inspector-edit-field="${fieldKey}"]`).click();
   const input = page.getByTestId(genericEditValueTestId(viewSchemaId));
-  const tagName = await input.evaluate((element) => element.tagName);
-  const inputType = await input.getAttribute("type");
+  const { tagName, inputType } = await input.evaluate((element) => ({
+    tagName: element.tagName,
+    inputType: element.getAttribute("type"),
+  }));
   if (inputType === "checkbox") {
     if (value === "true") {
       await input.check();

@@ -322,14 +322,14 @@ async function mountedTimelineRecordIDs(page: Page) {
     );
 }
 
+/**
+ * One sample of the requested row's summary for expect.poll: the value of its
+ * open editor, otherwise its display text. The sample decides no step; a row
+ * that shows neither (unmounted, or between presentations) throws so the poll
+ * samples again.
+ */
 export async function currentTimelineSummary(page: Page, recordId: string) {
   const row = page.getByTestId(gridRowTestId(timelineViewSchemaId, recordId));
-  if ((await row.count()) !== 1 || !(await row.isVisible())) {
-    const mountedRecordIDs = await mountedTimelineRecordIDs(page);
-    throw new Error(
-      `timeline row ${recordId} is not uniquely visible; mounted record IDs: ${mountedRecordIDs.join(",")}`,
-    );
-  }
   const editor = row.getByTestId(
     timelineScalarEditorTestId({
       fieldKey: "timeline.activity_synopsis_text",
@@ -337,24 +337,29 @@ export async function currentTimelineSummary(page: Page, recordId: string) {
       surface: "grid",
     }),
   );
-  if ((await editor.count()) === 1 && (await editor.isVisible())) {
-    return editor.evaluate((element) =>
-      element instanceof HTMLInputElement ||
-      element instanceof HTMLTextAreaElement
-        ? element.value
-        : element.textContent?.trim(),
-    );
-  }
   const display = row.getByTestId(
     rowCellTestId(recordId, "timeline.activity_synopsis_text"),
   );
-  if ((await display.count()) !== 1 || !(await display.isVisible())) {
+  const [summary] = [
+    ...(await editor.evaluateAll((elements) =>
+      elements.map((element) =>
+        element instanceof HTMLInputElement ||
+        element instanceof HTMLTextAreaElement
+          ? element.value
+          : (element.textContent?.trim() ?? ""),
+      ),
+    )),
+    ...(await display.evaluateAll((elements) =>
+      elements.map((element) => element.textContent?.trim() ?? ""),
+    )),
+  ];
+  if (summary === undefined) {
     const mountedRecordIDs = await mountedTimelineRecordIDs(page);
     throw new Error(
-      `timeline row ${recordId} has no visible summary editor or display; mounted record IDs: ${mountedRecordIDs.join(",")}`,
+      `timeline row ${recordId} shows no summary editor or display; mounted record IDs: ${mountedRecordIDs.join(",")}`,
     );
   }
-  return display.evaluate((element) => element.textContent?.trim());
+  return summary;
 }
 
 export async function patchTimelineField(

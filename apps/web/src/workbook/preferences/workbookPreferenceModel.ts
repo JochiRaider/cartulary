@@ -4,7 +4,10 @@ import {
   temporaryUnavailabilityText,
 } from "../../shared/publicError";
 import { isSheetRef, type SheetRef } from "../../shared/sheetRef";
-import type { WorkbookIncidentRole } from "../../shared/workbookShellContracts";
+import type {
+  AuthorizationRecoveryPort,
+  WorkbookIncidentRole,
+} from "../../shared/workbookShellContracts";
 
 export type PreferenceKind = "home" | "default";
 export type PreferenceAuthority = Readonly<{
@@ -180,8 +183,6 @@ export type PreferenceWorkbookBinding = Readonly<{
   actorId: string | null;
   apiBase: string | undefined;
   surface: PreferenceSurface | null;
-  onAuthorizationRecovered: (result: {
-    role: WorkbookIncidentRole;
-    userId: string;
-  }) => void;
+  /** The workbook's incident authorization recovery (D-6). */
+  authorizationRecovery: AuthorizationRecoveryPort;
 }>;

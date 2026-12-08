@@ -205,6 +205,52 @@ describe("IncidentCollaborationSession", () => {
     expect(FakeWebSocket.instances).toHaveLength(4);
   });
 
+  it("reports an attempt that closes before its socket opens and keeps reconnecting", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-07-13T12:00:00Z"));
+    vi.stubGlobal("WebSocket", FakeWebSocket);
+    vi.spyOn(Math, "random").mockReturnValue(0.999);
+    const onEvent = vi.fn<(event: IncidentCollaborationEvent) => void>();
+    render(
+      <IncidentCollaborationSession
+        incidentId="incident-1"
+        initialPresence={{
+          sheet_ref: { kind: "view_schema", id: "timeline" },
+          mode: "viewing",
+        }}
+      >
+        <Consumer onEvent={onEvent} sheetId="timeline" />
+      </IncidentCollaborationSession>,
+    );
+    const unopenedCloses = () =>
+      onEvent.mock.calls.filter(
+        ([event]) => event.kind === "closed_before_open",
+      ).length;
+
+    // A refused upgrade reaches the browser as an abnormal close before open.
+    act(() => {
+      FakeWebSocket.instances[0]?.onerror?.();
+      FakeWebSocket.instances[0]?.onclose?.({ code: 1006, reason: "" });
+    });
+    expect(unopenedCloses()).toBe(1);
+    // The backoff is unchanged: the next attempt waits below the 1 s bound.
+    act(() => vi.advanceTimersByTime(998));
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    act(() => vi.advanceTimersByTime(1));
+    expect(FakeWebSocket.instances).toHaveLength(2);
+
+    // A socket that opened and then closed reports nothing of the kind.
+    const second = FakeWebSocket.instances[1];
+    act(() => {
+      if (second) second.readyState = FakeWebSocket.OPEN;
+      second?.onopen?.();
+    });
+    act(() => second?.onclose?.({ code: 1006, reason: "" }));
+    expect(unopenedCloses()).toBe(1);
+    act(() => vi.advanceTimersByTime(1_999));
+    expect(FakeWebSocket.instances).toHaveLength(3);
+  });
+
   it("ignores duplicate stream sequences and refreshes on sequence gaps", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-07-13T12:00:00Z"));

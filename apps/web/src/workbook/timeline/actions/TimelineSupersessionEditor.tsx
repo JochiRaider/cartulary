@@ -32,7 +32,6 @@ export function TimelineSupersessionEditor({
   onPrepare,
   onConfirm,
   onCancel,
-  onAccessLost,
 }: {
   readonly target: TimelineCaptureSubject;
   readonly authority: TimelineCaptureAuthority;
@@ -50,13 +49,8 @@ export function TimelineSupersessionEditor({
     isCurrent: () => boolean,
   ) => boolean;
   readonly onCancel: () => void;
-  readonly onAccessLost: () => void;
 }) {
-  const candidates = useTimelineCandidates(
-    port,
-    `${originKey}:${generation}`,
-    onAccessLost,
-  );
+  const candidates = useTimelineCandidates(port, `${originKey}:${generation}`);
   const [reason, setReason] = useState("");
   const [replacement, setReplacement] = useState<TimelineCaptureSubject | null>(
     null,

@@ -29,7 +29,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AuthorizationRecoveryPort } from "../shared/authorizationRecovery";
+import type { AuthorizationRecoveryPort } from "../shared/workbookShellContracts";
 import {
   importActorID,
   importedIncidentID,

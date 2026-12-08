@@ -3725,6 +3725,12 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
   - an accepted `hello` resets the delay to the 1 s bound;
   - a terminal outcome, or a REQ-03-299 authorization suspension, still suppresses reconnect.
   - Claim: `base`
+- **AC-663**: With its collaboration socket disconnected and its account session valid, a workbook client whose incident membership is removed returns to the incident directory after one connection attempt the server refuses and one authorization observation, without ending the account session:
+  - an attempt that closes before its socket opens starts at most one authorization read, and joins a read already in progress;
+  - an expired account session found by that observation leads to account-session recovery instead;
+  - an authorized observation or a failed read leaves the presentation and the reconnect backoff unchanged;
+  - an attempt that closes after its socket opened starts no read.
+  - Claim: `base`
 - **AC-608**: The public OpenAPI document declares error codes completely and truthfully:
   - every operation response with status `400` or higher, directly or through a component, declares a sorted, duplicate-free `x-cartulary-error-codes` list of codes registered with that status;
   - assembly rejects an absent, empty, unsorted, duplicated, unregistered or status-mismatched declaration;
@@ -3934,6 +3940,8 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
 - **AC-381**: Replay halts at the first blocking non-retryable failure; if that failure is a same-field conflict, the blocked replay unit leaves the local pending queue and enters the client-local same-field conflict queue keyed by `record_id:field_key`, and later queued units remain queued and unapplied behind it rather than being applied out of order.
   - Claim: `base`
 - **AC-382**: A full reload or recreated page instance does not restore or silently replay the base-profile local pending queue. Any later durable local persistence would require a separate explicitly configured feature or profile.
+  - Claim: `base`
+- **AC-662**: In one incident with two authoring owners holding retained drafts and one queued write, an authorization denial on one owner's write conceals both drafts and the incident's protected rows, holds the queued write, and starts exactly one authoritative authorization read. With a viewer result, both drafts reappear in place, read-only, with their commands unavailable, and restoration does not move focus; with an editor result instead, the queued write dispatches. A role accepted while that read is in flight is not overridden by the read's result. A failed read keeps the incident suspended until a bounded or explicit retry succeeds. With no mounted workbook presentation, the same recovery completes.
   - Claim: `base`
 
 - **AC-170**: An authenticated session whose internal user account is active and not disabled can `POST /api/v1/incidents` with required `client_txn_id`, `incident_key`, and `title`, plus optional nullable `description`, `severity`, `tlp`, `current_phase`, and `primary_external_case_ref`; omitted optional fields and explicit `null` serialize as `null`; non-null `tlp` accepts and emits only the exact Core 02 `incident.tlp` tokens; on first success the caller receives `201 Created` plus `Location: /api/v1/incidents/{incident_id}`, and the response `data` includes the incident resource fields defined by Core 01 §3.3.5.3 with `status='active'`, `incident_version=1`, `closed_at=null`, `created_by_user_id` equal to the actor, `updated_by_user_id` equal to the actor, and `created_at == updated_at`.

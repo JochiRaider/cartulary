@@ -7,6 +7,10 @@ import type {
 } from "../models/WorkbookGridDraftStore";
 import { workbookSavedFieldEqual } from "../models/workbookSavedValues";
 import type { SecureTransactionIdPort } from "../mutations/secureTransactionId";
+import {
+  authorityDenialReport,
+  type WorkbookAuthorityReporter,
+} from "../mutations/workbookMutationAuthority";
 import type { WorkbookPendingMutationPort } from "../ports/WorkbookPendingMutationPort";
 import type { WorkbookCommittedRecordPort } from "../query/WorkbookCommittedRecordPort";
 import type { WorkbookQueryRow } from "../query/WorkbookQueryRow";
@@ -89,7 +93,8 @@ type WorkbookManagedPatchDriverOptions = {
   readonly ledger: WorkbookClientTransactionLedger;
   readonly pendingRuntime: WorkbookPendingQueueRuntime;
   readonly requestDrain: () => void;
-  readonly recoverAuthorization: () => void;
+  /** Reports a replay denial under the revision its dispatch began in. */
+  readonly authority: WorkbookAuthorityReporter;
   readonly retryScheduler: WorkbookRetryScheduler;
   readonly scope: PendingReplayScope;
   readonly surfaces: WorkbookSurfaceRegistry;
@@ -295,10 +300,11 @@ class WorkbookManagedPatchDriverState
     );
     if (dispatch === null) return;
     this.#options.emit();
+    const denied = authorityDenialReport(this.#options.authority);
     const result = await this.#execute(dispatch.unit, dispatch.identity);
     if (this.#disposed || result === null) return;
     if (result.kind === "rejected") {
-      this.#settleRejected(result, meta);
+      this.#settleRejected(result, meta, denied);
       return;
     }
     const settlement = this.#options.pendingRuntime.model.settleDispatched({
@@ -469,6 +475,7 @@ class WorkbookManagedPatchDriverState
       { readonly kind: "rejected" }
     >,
     meta: WorkbookManagedPatchRequestContext,
+    denied: () => void,
   ): void {
     const publicFailure = workbookPendingMutationFailureResult(result.failure);
     const settlement = this.#options.pendingRuntime.model.settleDispatched({
@@ -503,8 +510,7 @@ class WorkbookManagedPatchDriverState
       });
     }
     this.#options.emit();
-    if (settlement.outcome === "auth_paused")
-      this.#options.recoverAuthorization();
+    if (settlement.outcome === "auth_paused") denied();
     if (
       settlement.outcome !== "auth_paused" &&
       settlement.outcome !== "halted" &&

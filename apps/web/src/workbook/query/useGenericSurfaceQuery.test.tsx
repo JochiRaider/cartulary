@@ -13,6 +13,7 @@ import {
   jsonResponse,
 } from "../../testing/fetchMockTestSupport";
 import { taskAuthority, taskRow } from "../../testing/taskWorkbookTestSupport";
+import { ownerAuthorityPortFake } from "../../testing/workbookAuthorizationTestSupport";
 import {
   acceptedQueryMetadata,
   fullWorkbookViewRow,
@@ -27,10 +28,10 @@ import { WorkbookSurfaceRefreshError } from "../collaboration/workbookSurfacePor
 import { taskViewId } from "../features/coordination/taskLifecycleModel";
 import { emptyWorkbookQueryState } from "../models/workbookQuery";
 import {
-  evidenceViewSchemaId,
   findingsViewSchemaId,
   notesViewSchemaId,
 } from "../models/workbookSurfaceRegistry";
+import type { WorkbookAuthorityReporter } from "../mutations/workbookMutationAuthority";
 import { WorkbookExplicitPatchOwner } from "../runtime/WorkbookExplicitPatchOwner";
 import { useGenericSurfaceQuery } from "./useGenericSurfaceQuery";
 import type { WorkbookQueryRow } from "./WorkbookQueryRow";
@@ -49,7 +50,7 @@ it("retains an accepted empty generic result and its query after a failed replac
       useGenericSurfaceQuery({
         active: true,
         contract: notesContract,
-        onAuthorityUncertain: undefined,
+        authority: undefined,
         queryState,
         viewQuery,
         viewSchemaId: notesViewSchemaId,
@@ -122,17 +123,17 @@ function queryResponse(viewSchemaId: string, rows: readonly unknown[]) {
 
 function GenericQueryHarness({
   active = true,
-  onAuthorityUncertain,
+  authority,
   viewSchemaId = notesViewSchemaId,
 }: {
   readonly active?: boolean;
-  readonly onAuthorityUncertain?: (() => void) | undefined;
+  readonly authority?: WorkbookAuthorityReporter | undefined;
   readonly viewSchemaId?: string;
 }) {
   const query = useGenericSurfaceQuery({
     active,
     contract: requireViewContract(viewSchemaId),
-    onAuthorityUncertain,
+    authority,
     queryState: emptyWorkbookQueryState(),
     viewQuery,
     viewSchemaId,
@@ -170,12 +171,6 @@ function GenericQueryHarness({
       >
         patch
       </button>
-      <button
-        type="button"
-        onClick={() => query.invalidate({ kind: "incident_closed" })}
-      >
-        incident closed
-      </button>
       <output aria-label="generic-load-state">{query.loadState.kind}</output>
       <output aria-label="generic-rows">
         {query.rows
@@ -203,7 +198,7 @@ function GenericQueryHarness({
 
 describe("useGenericSurfaceQuery", () => {
   it("requires an accepted current query before authorization recovery can resume", async () => {
-    const onAuthorityUncertain = vi.fn();
+    const authority = ownerAuthorityPortFake({ read: async () => null });
     const query = vi.fn().mockResolvedValue({
       kind: "rejected",
       failure: { kind: "invalid_contract", message: "Malformed query" },
@@ -214,7 +209,7 @@ describe("useGenericSurfaceQuery", () => {
         contract: notesContract,
         viewSchemaId: notesViewSchemaId,
         queryState: emptyWorkbookQueryState(),
-        onAuthorityUncertain,
+        authority,
         viewQuery: { query },
       }),
     );
@@ -225,12 +220,49 @@ describe("useGenericSurfaceQuery", () => {
         recovery: { kind: "unavailable", failure: "contract" },
       });
     });
-    expect(onAuthorityUncertain).not.toHaveBeenCalled();
+    expect(authority.reports).toEqual([]);
     query.mockResolvedValue({ kind: "aborted" });
     await act(async () => {
       await expect(
         view.result.current.refresh({ requireAcceptance: true }),
       ).rejects.toMatchObject({ recovery: { kind: "cancelled" } });
+    });
+    // A recovery read replaced before it settles is accepted by the read that
+    // replaced it, and fails with that read's failure.
+    const replacedUntilAborted = ({ signal }: { signal: AbortSignal }) =>
+      new Promise((resolve) => {
+        signal.addEventListener("abort", () => resolve({ kind: "aborted" }), {
+          once: true,
+        });
+      });
+    const current = noteRow(noteCurrentId, 1, "Current note");
+    query.mockImplementationOnce(replacedUntilAborted).mockResolvedValueOnce({
+      kind: "accepted",
+      value: {
+        ...acceptedQueryMetadata(notesViewSchemaId),
+        rows: [current],
+        incidentId,
+        viewSchemaId: notesViewSchemaId,
+      },
+    });
+    await act(async () => {
+      const recovery = view.result.current.refresh({ requireAcceptance: true });
+      await view.result.current.refresh();
+      await expect(recovery).resolves.toBeUndefined();
+    });
+    expect(view.result.current.rows.map((row) => row.record_id)).toEqual([
+      current.record_id,
+    ]);
+    query.mockImplementationOnce(replacedUntilAborted).mockResolvedValueOnce({
+      kind: "rejected",
+      failure: { kind: "invalid_contract", message: "Malformed query" },
+    });
+    await act(async () => {
+      const recovery = view.result.current.refresh({ requireAcceptance: true });
+      await view.result.current.refresh();
+      await expect(recovery).rejects.toMatchObject({
+        recovery: { kind: "unavailable", failure: "contract" },
+      });
     });
     view.unmount();
   });
@@ -329,50 +361,17 @@ describe("useGenericSurfaceQuery", () => {
     );
   });
 
-  it("allows a current Evidence read to finish when incident closure arrives during startup", async () => {
-    const pending = deferred<Response>();
-    let signal: AbortSignal | null | undefined;
-    vi.stubGlobal(
-      "fetch",
-      vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
-        signal = init?.signal;
-        return pending.promise;
-      }),
-    );
-    render(<GenericQueryHarness viewSchemaId={evidenceViewSchemaId} />);
-    fireEvent.click(screen.getByRole("button", { name: "refresh" }));
-    await waitFor(() => expect(signal).toBeDefined());
-    fireEvent.click(screen.getByRole("button", { name: "incident closed" }));
-    expect.soft(signal?.aborted).toBe(false);
-    pending.resolve(
-      queryResponse(evidenceViewSchemaId, [
-        fullWorkbookViewRow(
-          requireViewContract(evidenceViewSchemaId),
-          noteCurrentId,
-          1,
-          {
-            "evidence.title": "Closed incident evidence",
-            "evidence.lifecycle_state": "requested",
-            "evidence.upload_state": "pending",
-          },
-        ),
-      ]),
-    );
-    await waitFor(() =>
-      expect(screen.getByLabelText("generic-rows").textContent).toContain(
-        noteCurrentId,
-      ),
-    );
-  });
-
   it("clears access-protected rows, stays idle while inactive, and aborts on teardown", async () => {
-    const onAuthorityUncertain = vi.fn();
+    const authority = ownerAuthorityPortFake({ read: async () => null });
     const pending = deferred<Response>();
+    const denial = deferred<void>();
     let responseKind: "ready" | "denied" | "pending" = "ready";
     let pendingSignal: AbortSignal | null | undefined;
     const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
       if (responseKind === "denied") {
-        return Promise.resolve(errorResponse("incident_not_found", 404));
+        return denial.promise.then(() =>
+          errorResponse("incident_not_found", 404),
+        );
       }
       if (responseKind === "pending") {
         pendingSignal = init?.signal;
@@ -385,9 +384,7 @@ describe("useGenericSurfaceQuery", () => {
       );
     });
     vi.stubGlobal("fetch", fetchMock);
-    const rendered = render(
-      <GenericQueryHarness onAuthorityUncertain={onAuthorityUncertain} />,
-    );
+    const rendered = render(<GenericQueryHarness authority={authority} />);
 
     fireEvent.click(screen.getByRole("button", { name: "refresh" }));
     await waitFor(() =>
@@ -396,29 +393,32 @@ describe("useGenericSurfaceQuery", () => {
       ),
     );
     responseKind = "denied";
+    const readyCalls = fetchMock.mock.calls.length;
     fireEvent.click(screen.getByRole("button", { name: "refresh" }));
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledTimes(readyCalls + 1),
+    );
+    // An observation that settles while the read is in flight does not move
+    // the denial's origin: it reports under the revision the read began in.
+    authority.advance();
+    denial.resolve();
     await waitFor(() =>
       expect(screen.getByLabelText("generic-load-state").textContent).toBe(
         "permission_denied",
       ),
     );
-    expect(onAuthorityUncertain).toHaveBeenCalledOnce();
+    expect(authority.reports).toEqual([0]);
     expect(screen.getByLabelText("generic-rows").textContent).toBe("");
     const settledCalls = fetchMock.mock.calls.length;
 
     rendered.rerender(
-      <GenericQueryHarness
-        active={false}
-        onAuthorityUncertain={onAuthorityUncertain}
-      />,
+      <GenericQueryHarness active={false} authority={authority} />,
     );
     fireEvent.click(screen.getByRole("button", { name: "refresh" }));
     expect(fetchMock).toHaveBeenCalledTimes(settledCalls);
 
     responseKind = "pending";
-    rendered.rerender(
-      <GenericQueryHarness onAuthorityUncertain={onAuthorityUncertain} />,
-    );
+    rendered.rerender(<GenericQueryHarness authority={authority} />);
     fireEvent.click(screen.getByRole("button", { name: "refresh" }));
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledTimes(settledCalls + 1),
@@ -432,6 +432,7 @@ it("fences Task committed rows across receipts queries and filtered departures",
   const owner = new WorkbookExplicitPatchOwner(
     taskAuthority.incidentId,
     { create: () => "query-test-id" },
+    ownerAuthorityPortFake({ read: async () => null }),
     {
       coordinate: async () => ({
         kind: "settled" as const,
@@ -462,7 +463,7 @@ it("fences Task committed rows across receipts queries and filtered departures",
       explicitPatchOwner: owner,
       active: true,
       contract: requireViewContract(taskViewId),
-      onAuthorityUncertain: undefined,
+      authority: undefined,
       queryState: emptyWorkbookQueryState(),
       viewQuery: { query },
       viewSchemaId: taskViewId,

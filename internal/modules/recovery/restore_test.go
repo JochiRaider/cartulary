@@ -24,7 +24,7 @@ func TestRestoreCandidateUsesObjectStoreBackupLatestTieBreakers(t *testing.T) {
 		uuid.MustParse("00000000-0000-0000-0000-000000100203"),
 		uuid.MustParse("00000000-0000-0000-0000-000000100204"),
 	} {
-		if _, err := capture.CaptureAndPublish(ctx, recovery.VNextCaptureParams{
+		if _, err := capture.CaptureAndPublish(ctx, recovery.CaptureParams{
 			BackupSetID:        backupSetID,
 			ConsistencyPointAt: consistencyPointAt,
 			CreatedAt:          createdAt,
@@ -54,7 +54,7 @@ func TestRestoreCandidateUsesObjectStoreBackupLatestTieBreakers(t *testing.T) {
 		{uuid.MustParse("00000000-0000-0000-0000-000000100201"), consistencyPointAt, createdAt.Add(time.Minute), "later created_at"},
 		{uuid.MustParse("00000000-0000-0000-0000-000000100200"), consistencyPointAt.Add(time.Minute), createdAt.Add(-time.Minute), "later consistency point"},
 	} {
-		if _, err := capture.CaptureAndPublish(ctx, recovery.VNextCaptureParams{
+		if _, err := capture.CaptureAndPublish(ctx, recovery.CaptureParams{
 			BackupSetID:        step.id,
 			ConsistencyPointAt: step.consistencyPointAt,
 			CreatedAt:          step.createdAt,

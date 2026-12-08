@@ -52,7 +52,7 @@ export function useWorkbookSavedViewController({
   incidentId,
   apiBase,
   selectionGeneration,
-  authorizationRecovered,
+  authorizationRecovery,
   startupSheetRef,
 }: {
   readonly activeContract: ViewContract;
@@ -75,7 +75,7 @@ export function useWorkbookSavedViewController({
   readonly incidentId: string;
   readonly apiBase?: string | undefined;
   readonly selectionGeneration: number;
-  readonly authorizationRecovered: SavedViewBinding["authorizationRecovered"];
+  readonly authorizationRecovery: SavedViewBinding["authorizationRecovery"];
   readonly startupSheetRef: SheetRef;
 }) {
   const state = useSyncExternalStore(
@@ -190,7 +190,7 @@ export function useWorkbookSavedViewController({
         sheetRef: { kind: "view_schema", id: activeContract.viewSchemaId },
         viewSchemaId: activeContract.viewSchemaId,
       }),
-    authorizationRecovered,
+    authorizationRecovery,
   });
   const savedViewsResource = useMemo<WorkbookSavedViewsResource>(
     () => workbookSavedViewsResource(selectedObservation, startupSheetRef),

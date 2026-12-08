@@ -185,7 +185,11 @@ test("creates and edits required workbook mutation surfaces through typed generi
     genericCreateFieldTestId("decision.support_refs"),
     support.record_id,
   );
-  await setGenericCreateField(page, "decision.support_refs", support.record_id);
+  await selectReferenceCandidates(
+    page,
+    genericCreateFieldTestId("decision.support_refs"),
+    support.record_id,
+  );
   await page
     .getByTestId(genericCreateSubmitTestId(decisionsViewSchemaId))
     .click();
@@ -196,6 +200,14 @@ test("creates and edits required workbook mutation surfaces through typed generi
     "decision.summary",
     "Browser decision",
   );
+  // Selecting a reference scrolled the grid to its far-right column, so the
+  // new row's leading cells lie outside the rendered window.
+  await scrollGridCellIntoView({
+    cellKey: "decision.status",
+    page,
+    recordId: decision.record_id,
+    surface: decisionsViewSchemaId,
+  });
   await expect(
     page.getByTestId(rowCellTestId(decision.record_id, "decision.status")),
   ).toHaveText("proposed");
@@ -227,9 +239,9 @@ test("creates and edits required workbook mutation surfaces through typed generi
     genericCreateFieldTestId("task.decision_record_id"),
     decision.record_id,
   );
-  await setGenericCreateField(
+  await selectReferenceCandidates(
     page,
-    "task.decision_record_id",
+    genericCreateFieldTestId("task.decision_record_id"),
     decision.record_id,
   );
   await waitForReferenceCandidate(
@@ -237,9 +249,9 @@ test("creates and edits required workbook mutation surfaces through typed generi
     genericCreateFieldTestId("task.linked_record_ids"),
     support.record_id,
   );
-  await setGenericCreateField(
+  await selectReferenceCandidates(
     page,
-    "task.linked_record_ids",
+    genericCreateFieldTestId("task.linked_record_ids"),
     support.record_id,
   );
   await page
@@ -252,12 +264,20 @@ test("creates and edits required workbook mutation surfaces through typed generi
     "task.title",
     "Browser task",
   );
-  await expect(
-    page.getByTestId(rowCellTestId(task.record_id, "task.status")),
-  ).toHaveText("open");
-  await expect(
-    page.getByTestId(rowCellTestId(task.record_id, "task.priority")),
-  ).toHaveText("normal");
+  for (const [cellKey, text] of [
+    ["task.status", "open"],
+    ["task.priority", "normal"],
+  ] as const) {
+    await scrollGridCellIntoView({
+      cellKey,
+      page,
+      recordId: task.record_id,
+      surface: taskRequestsViewSchemaId,
+    });
+    await expect(
+      page.getByTestId(rowCellTestId(task.record_id, cellKey)),
+    ).toHaveText(text);
+  }
   await scrollGridCellIntoView({
     cellKey: "task.linked_record_count",
     page,
@@ -297,9 +317,9 @@ test("creates and edits required workbook mutation surfaces through typed generi
     genericCreateFieldTestId("evidence.collector_party_id"),
     party.record_id,
   );
-  await setGenericCreateField(
+  await selectReferenceCandidates(
     page,
-    "evidence.collector_party_id",
+    genericCreateFieldTestId("evidence.collector_party_id"),
     party.record_id,
   );
   await page
@@ -332,9 +352,9 @@ test("creates and edits required workbook mutation surfaces through typed generi
     genericCreateFieldTestId("comm_log.audience_party_ids"),
     party.record_id,
   );
-  await setGenericCreateField(
+  await selectReferenceCandidates(
     page,
-    "comm_log.audience_party_ids",
+    genericCreateFieldTestId("comm_log.audience_party_ids"),
     party.record_id,
   );
   await page
@@ -375,15 +395,19 @@ test("creates and edits required workbook mutation surfaces through typed generi
     genericCreateFieldTestId("handoff.open_task_ids"),
     task.record_id,
   );
-  await setGenericCreateField(page, "handoff.open_task_ids", task.record_id);
+  await selectReferenceCandidates(
+    page,
+    genericCreateFieldTestId("handoff.open_task_ids"),
+    task.record_id,
+  );
   await waitForReferenceCandidate(
     page,
     genericCreateFieldTestId("handoff.open_decision_ids"),
     decision.record_id,
   );
-  await setGenericCreateField(
+  await selectReferenceCandidates(
     page,
-    "handoff.open_decision_ids",
+    genericCreateFieldTestId("handoff.open_decision_ids"),
     decision.record_id,
   );
   await setGenericCreateField(page, "handoff.open_risk_refs", "Browser risk");
@@ -424,9 +448,9 @@ test("creates and edits required workbook mutation surfaces through typed generi
     genericCreateFieldTestId("status_review.pending_evidence_ids"),
     evidence.record_id,
   );
-  await setGenericCreateField(
+  await selectReferenceCandidates(
     page,
-    "status_review.pending_evidence_ids",
+    genericCreateFieldTestId("status_review.pending_evidence_ids"),
     evidence.record_id,
   );
   await setGenericCreateField(
@@ -461,7 +485,11 @@ test("creates and edits required workbook mutation surfaces through typed generi
     genericCreateFieldTestId("lesson.evidence_refs"),
     evidence.record_id,
   );
-  await setGenericCreateField(page, "lesson.evidence_refs", evidence.record_id);
+  await selectReferenceCandidates(
+    page,
+    genericCreateFieldTestId("lesson.evidence_refs"),
+    evidence.record_id,
+  );
   await setGenericCreateField(
     page,
     "lesson.follow_up_task_ids",
@@ -524,27 +552,20 @@ async function setGenericCreateField(
   );
   if (!contract) throw new Error(`Missing create field ${fieldKey}`);
   const testId = genericCreateFieldTestId(fieldKey);
-  if (!(await page.getByTestId(testId).count()))
-    await scrollGridTargetIntoView({
-      page,
-      surface: contract.viewSchemaId,
-      targetTestId: testId,
-    });
+  // Returns at once when the field is already shown.
+  await scrollGridTargetIntoView({
+    page,
+    surface: contract.viewSchemaId,
+    targetTestId: testId,
+  });
   const input = page.getByTestId(testId);
-  if (
-    await page
-      .getByRole("region", { name: /^Choose /u })
-      .or(page.getByRole("dialog", { name: /^Choose /u }))
-      .isVisible()
-  ) {
-    await selectReferenceCandidates(page, testId, value);
-    return;
-  }
   const tagName = await input.evaluate((element) => element.tagName);
   if (tagName === "DIV") {
-    const trigger = input.getByRole("button", { name: /^Choose /u }).first();
-    if ((await trigger.getAttribute("aria-expanded")) !== "true")
-      await trigger.click();
+    // The chooser trigger only opens its picker.
+    await input
+      .getByRole("button", { name: /^Choose /u })
+      .first()
+      .click();
     const field = contract.fieldMap[fieldKey];
     const reference = input.getByRole("group", {
       name: field?.label ?? "",
@@ -568,6 +589,19 @@ async function waitForReferenceCandidate(
   testId: string,
   value: string,
 ) {
+  const contract = listViewContracts().find((contract) =>
+    contract.fields.some(
+      (field) => genericCreateFieldTestId(field.fieldKey) === testId,
+    ),
+  );
+  if (!contract) throw new Error(`Missing create field ${testId}`);
+  // A reference field can lie outside the rendered columns. Returns at once
+  // when the field is already shown.
+  await scrollGridTargetIntoView({
+    page,
+    surface: contract.viewSchemaId,
+    targetTestId: testId,
+  });
   const { candidates } = await openReferenceCandidates(page, testId, undefined);
   await expect(
     candidates.locator(`[value="${value}"], [value$=":${value}"]`),

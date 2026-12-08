@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ownerAuthorityPortFake } from "../../testing/workbookAuthorizationTestSupport";
 import { historyDiffFixture } from "../../testing/workbookHistoryTestSupport";
 import type { RecordHistoryData } from "../adapters/workbookHistoryResponse";
 import { WorkbookRecordHistoryOwner } from "./WorkbookRecordHistoryOwner";
@@ -63,7 +64,19 @@ function setup(
     items: [item],
   };
   const ids = { create: vi.fn(() => `txn-${ids.create.mock.calls.length}`) };
-  const owner = new WorkbookRecordHistoryOwner("incident", ids);
+  const authorityPort = ownerAuthorityPortFake({ read: async () => null });
+  const owner: WorkbookRecordHistoryOwner = new WorkbookRecordHistoryOwner(
+    "incident",
+    ids,
+    {
+      revision: authorityPort.revision,
+      // As the runtime does, an accepted report suspends every owner.
+      reportUncertain: (origin) => {
+        authorityPort.reportUncertain(origin);
+        owner.suspend();
+      },
+    },
+  );
   owner.setAuthority(authority);
   const receipt: HistoryReceipt =
     pending.kind === "rollback"
@@ -119,6 +132,7 @@ function setup(
   return {
     owner,
     ids,
+    authorityPort,
     send,
     load,
     binding,
@@ -137,7 +151,6 @@ afterEach(() => {
 describe("Workbook history operation owner", () => {
   it("keeps history authority for an unavailable related projection and still suspends genuine session loss", async () => {
     const t = setup();
-    const recover = vi.fn();
     const load = vi
       .fn<WorkbookRecordHistoryPort["load"]>()
       .mockResolvedValueOnce({
@@ -162,15 +175,15 @@ describe("Workbook history operation owner", () => {
           message: "Session expired",
         },
       });
-    t.owner.configure({ load, send: t.send }, recover);
+    t.owner.configure({ load, send: t.send });
     expect((await t.owner.loadProjection("related")).kind).toBe("rejected");
     expect(t.owner.readable).toBe(true);
     expect((await t.owner.load("record")).kind).toBe("rejected");
     expect(t.owner.readable).toBe(true);
-    expect(recover).not.toHaveBeenCalled();
+    expect(t.authorityPort.reports).toEqual([]);
     expect((await t.owner.loadProjection("related")).kind).toBe("rejected");
     expect(t.owner.readable).toBe(false);
-    expect(recover).toHaveBeenCalledOnce();
+    expect(t.authorityPort.reports).toEqual([0]);
     expect(t.send).not.toHaveBeenCalled();
   });
   it("retains admitted work after presentation closes without detached effects", async () => {
@@ -581,11 +594,15 @@ describe("Workbook history operation owner", () => {
         t.binding,
       ),
     ).not.toBeNull();
-    const insecure = new WorkbookRecordHistoryOwner("incident", {
-      create: () => {
-        throw new Error("unavailable");
+    const insecure = new WorkbookRecordHistoryOwner(
+      "incident",
+      {
+        create: () => {
+          throw new Error("unavailable");
+        },
       },
-    });
+      ownerAuthorityPortFake({ read: async () => null }),
+    );
     insecure.setAuthority(authority);
     expect(insecure.admit(t.intent, t.binding)).toBeNull();
     expect(insecure.getSnapshot()).toEqual([]);
@@ -630,6 +647,7 @@ describe("Workbook history operation owner", () => {
       }),
     });
     await t.owner.load("record");
+    expect(t.authorityPort.reports).toEqual([0]);
     expect(t.owner.readable).toBe(false);
     expect(t.owner.getSnapshot()).toEqual([]);
   });

@@ -573,15 +573,14 @@ test("Capture Default Timeline workbook shell with view-bar query controls, comp
       scroll: { top: 0, left: "left" },
     }),
   );
-  if (
-    !(await page
-      .getByTestId(savedViewSelectorTestId(timelineViewSchemaId))
-      .isVisible())
-  ) {
-    await page
-      .getByRole("button", { name: "View options controls", exact: true })
-      .click();
-  }
+  // The layout studies end at 768 px, where the compact band keeps the
+  // saved-view selector in the view bar.
+  await expect(
+    page.getByTestId(workbookResponsiveBandTestId()),
+  ).toHaveAttribute("data-workbook-responsive-band", "compact_desktop");
+  await expect(
+    page.getByTestId(savedViewSelectorTestId(timelineViewSchemaId)),
+  ).toBeVisible();
   await selectSavedView(page, timelineViewSchemaId, "");
   await captureRichTimelineInspector(
     page,

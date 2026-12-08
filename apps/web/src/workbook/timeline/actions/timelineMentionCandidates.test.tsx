@@ -40,6 +40,7 @@ it("Mention server search invalidates selection and exposes keyboard reachable u
   const owner = new WorkbookTimelineMentionOperationOwner(
     review.subject.incidentId,
     { create: () => "unused" },
+    { revision: () => 0, reportUncertain: vi.fn() },
     { remember: vi.fn(), settle: vi.fn(), accepted: vi.fn() },
   );
   owner.setAuthority(review.authority);
@@ -283,6 +284,7 @@ it("Mention retry remains connected and focused while its response is held", asy
   const owner = new WorkbookTimelineMentionOperationOwner(
     review.subject.incidentId,
     { create: () => "unused" },
+    { revision: () => 0, reportUncertain: vi.fn() },
     { remember: vi.fn(), settle: vi.fn(), accepted: vi.fn() },
   );
   owner.setAuthority(review.authority);
@@ -366,6 +368,7 @@ it("Mention scope replacement retires pending read focus intent", async () => {
   const owner = new WorkbookTimelineMentionOperationOwner(
     review.subject.incidentId,
     { create: () => "unused" },
+    { revision: () => 0, reportUncertain: vi.fn() },
     { remember: vi.fn(), settle: vi.fn(), accepted: vi.fn() },
   );
   owner.setAuthority(review.authority);
@@ -705,6 +708,7 @@ it("Mention restart retains selected observation and search without admitting an
   const owner = new WorkbookTimelineMentionOperationOwner(
     review.subject.incidentId,
     { create },
+    { revision: () => 0, reportUncertain: vi.fn() },
     { remember: vi.fn(), settle: vi.fn(), accepted: vi.fn() },
   );
   owner.setAuthority(review.authority);

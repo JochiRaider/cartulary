@@ -15,7 +15,7 @@ import (
 // This empty snapshot port does not establish database snapshot isolation; the
 // service-backed capture tests exercise that separate boundary.
 type currentMetadataCaptureFixture struct {
-	Service *recovery.VNextCaptureService
+	Service *recovery.CaptureService
 	Store   *recovery.Store
 	Storage recovery.StreamingBackupStorage
 }
@@ -27,35 +27,35 @@ func newCurrentMetadataCapture(t *testing.T, store *recovery.Store) currentMetad
 		t.Fatal(err)
 	}
 	state := currentStateCatalog(t)
-	var providers []recovery.VNextObjectInventoryProvider
+	var providers []recovery.ObjectInventoryProvider
 	for _, family := range state.Document().ObjectFamilies {
-		providers = append(providers, recovery.NewVNextObjectInventoryProvider(
+		providers = append(providers, recovery.NewObjectInventoryProvider(
 			family.OwnerID, family.ObjectFamilyID, *family.InventoryAlgorithmID,
-			func(context.Context, recovery.VNextSnapshot) ([]recovery.VNextObjectMember, error) { return nil, nil },
+			func(context.Context, recovery.Snapshot) ([]recovery.ObjectMember, error) { return nil, nil },
 		))
 	}
-	inventories, err := recovery.NewVNextObjectInventoryCatalog(state, providers...)
+	inventories, err := recovery.NewObjectInventoryCatalog(state, providers...)
 	if err != nil {
 		t.Fatal(err)
 	}
-	service, err := recovery.NewVNextCaptureService(emptyMetadataSnapshotRepository{}, storage, state, inventories, testExtensionBackupCatalog(t), recoverytest.ProofScratch(t))
+	service, err := recovery.NewCaptureService(emptyMetadataSnapshotRepository{}, storage, state, inventories, testExtensionBackupCatalog(t), recoverytest.ProofScratch(t))
 	if err != nil {
 		t.Fatal(err)
 	}
 	return currentMetadataCaptureFixture{Service: service, Store: store, Storage: storage}
 }
 
-func (fixture currentMetadataCaptureFixture) CaptureAndPublish(ctx context.Context, params recovery.VNextCaptureParams) (recovery.BackupSet, error) {
+func (fixture currentMetadataCaptureFixture) CaptureAndPublish(ctx context.Context, params recovery.CaptureParams) (recovery.BackupSet, error) {
 	captured, err := fixture.Service.Capture(ctx, params)
 	if err != nil {
 		return recovery.BackupSet{}, err
 	}
-	return fixture.Store.PublishVNextCapturedBackup(ctx, captured)
+	return fixture.Store.PublishCapturedBackup(ctx, captured)
 }
 
 type emptyMetadataSnapshotRepository struct{}
 
-func (emptyMetadataSnapshotRepository) WithinRepeatableReadReadOnly(ctx context.Context, run func(recovery.VNextSnapshot, recovery.TargetControl) error) error {
+func (emptyMetadataSnapshotRepository) WithinRepeatableReadReadOnly(ctx context.Context, run func(recovery.Snapshot, recovery.TargetControl) error) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -68,7 +68,7 @@ func (emptyMetadataSnapshot) StreamCanonicalTableRows(ctx context.Context, _ str
 	return ctx.Err()
 }
 
-func (emptyMetadataSnapshot) QueryRows(ctx context.Context, _ sqlshape.Fragment, _ ...any) (recovery.VNextRows, error) {
+func (emptyMetadataSnapshot) QueryRows(ctx context.Context, _ sqlshape.Fragment, _ ...any) (recovery.SnapshotRows, error) {
 	return emptyMetadataRows{}, ctx.Err()
 }
 

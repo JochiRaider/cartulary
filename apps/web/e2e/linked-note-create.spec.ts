@@ -3,21 +3,15 @@ import {
   authTestId,
   genericCreateFieldTestId,
   genericCreateSubmitTestId,
-  gridShellTestId,
   incidentLandingTestId,
-  surfaceTabTestId,
   workbookInspectorCloseButtonTestId,
   workbookInspectorToggleTestId,
-  workbookSurfacesMenuOptionTestId,
-  workbookSurfacesMenuTriggerTestId,
 } from "@cartulary/ui-contracts";
 import {
   evidenceViewSchemaId,
   hostsViewSchemaId,
   notesViewSchemaId,
-  requireViewContract,
 } from "@cartulary/view-contracts";
-import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { createIncidentMemberUser } from "./support/incidents/memberships";
 import { responseBarrier } from "./support/runtime/cleanup";
@@ -38,6 +32,7 @@ import {
   openRecoveryItem,
   recoveryEntry,
 } from "./support/workbook/recovery";
+import { showWorkbookSurface } from "./support/workbook/responsiveControls";
 
 test("Incident revocation conceals retained Note authoring and late atomic acceptance without ending the account session", async ({
   page,
@@ -238,7 +233,7 @@ test("Note source replacement and clearing preserve authoring across sheet navig
   await page
     .getByTestId(workbookInspectorCloseButtonTestId(evidenceViewSchemaId))
     .click();
-  await switchSheet(page, notesViewSchemaId);
+  await showWorkbookSurface(page, notesViewSchemaId);
   await expect(
     page.getByTestId(genericCreateFieldTestId("note.title")),
   ).toHaveValue("Retained source edit");
@@ -253,14 +248,10 @@ test("Note source replacement and clearing preserve authoring across sheet navig
     page.getByTestId(genericCreateFieldTestId("note.title")),
   ).toHaveValue("");
   // Explicit clearing chooses ordinary creation while preserving the authored body.
-  if (
-    !(await page
-      .getByRole("button", { name: "Choose source", exact: true })
-      .count())
-  )
-    await page
-      .getByTestId(workbookInspectorToggleTestId(notesViewSchemaId))
-      .click();
+  // The view bar's inspector control only opens, so it is safe when open.
+  await page
+    .getByTestId(workbookInspectorToggleTestId(notesViewSchemaId))
+    .click();
   await page
     .getByRole("button", { name: "Choose source", exact: true })
     .click();
@@ -349,7 +340,7 @@ test("Note response loss after commit replays exact bytes after navigation and a
   await page
     .getByTestId(workbookInspectorCloseButtonTestId(hostsViewSchemaId))
     .click();
-  await switchSheet(page, evidenceViewSchemaId);
+  await showWorkbookSurface(page, evidenceViewSchemaId);
   await openRecoveryItem(page, /^Note creation ·/);
   const recovery = page.getByRole("region", {
     name: "Retained Note authoring",
@@ -375,19 +366,3 @@ test("Note response loss after commit replays exact bytes after navigation and a
   expect(notes).toHaveLength(1);
   expect(notes[0]?.cells["note.linked_record_count"]?.value).toBe(1);
 });
-
-async function switchSheet(page: Page, view: string) {
-  const tab = page.getByTestId(surfaceTabTestId(view));
-  if (await tab.count()) await tab.click();
-  else {
-    await page.getByTestId(workbookSurfacesMenuTriggerTestId()).click();
-    await page
-      .getByTestId(
-        workbookSurfacesMenuOptionTestId(
-          requireViewContract(view).viewSchemaId,
-        ),
-      )
-      .click();
-  }
-  await expect(page.getByTestId(gridShellTestId(view))).toBeVisible();
-}

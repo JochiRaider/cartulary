@@ -2,6 +2,7 @@ import { requireViewContract } from "@cartulary/view-contracts";
 import { act, cleanup } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { deferred } from "../../testing/fetchMockTestSupport";
+import { ownerAuthorityPortFake } from "../../testing/workbookAuthorizationTestSupport";
 import {
   acceptedQueryMetadata,
   fullWorkbookViewRow,
@@ -32,6 +33,7 @@ function fixture() {
   const owner = new WorkbookOrdinaryCreateOwner(
     incident,
     ordinaryCreateContributions,
+    { authority: ownerAuthorityPortFake({ read: async () => authority }) },
   );
   owner.setAuthority(authority);
   const queryState = emptyWorkbookQueryState();
@@ -67,7 +69,7 @@ describe("ordinary creation query reconciliation", () => {
           queryState,
           viewSchemaId: view,
           viewQuery: { query },
-          onAuthorityUncertain: undefined,
+          authority: undefined,
         }),
       );
       await act(() => hook.result.current.refresh());
@@ -115,7 +117,7 @@ describe("ordinary creation query reconciliation", () => {
         queryState,
         viewSchemaId: contract.viewSchemaId,
         viewQuery: { query },
-        onAuthorityUncertain: undefined,
+        authority: undefined,
       }),
     );
     let loading: Promise<void> | undefined;
@@ -173,7 +175,7 @@ describe("ordinary creation query reconciliation", () => {
           hostQueryState: queryState,
           identityQueryState: queryState,
           viewQuery: { query },
-          onAuthorityUncertain: undefined,
+          authority: undefined,
         }),
       );
       await act(() => hook.result.current.refresh());

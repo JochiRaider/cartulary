@@ -16,20 +16,20 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/sqlshape"
 )
 
-type VNextSnapshotRepository struct {
+type SnapshotRepository struct {
 	db dbport.DB
 }
 
-func NewVNextSnapshotRepository(db dbport.DB) *VNextSnapshotRepository {
-	return &VNextSnapshotRepository{db: db}
+func NewSnapshotRepository(db dbport.DB) *SnapshotRepository {
+	return &SnapshotRepository{db: db}
 }
 
-func (repository *VNextSnapshotRepository) WithinRepeatableReadReadOnly(
+func (repository *SnapshotRepository) WithinRepeatableReadReadOnly(
 	ctx context.Context,
-	run func(recovery.VNextSnapshot, recovery.TargetControl) error,
+	run func(recovery.Snapshot, recovery.TargetControl) error,
 ) error {
 	if repository == nil || repository.db == nil || run == nil {
-		return fmt.Errorf("%w: snapshot repository dependencies are required", recovery.ErrVNextBackup)
+		return fmt.Errorf("%w: snapshot repository dependencies are required", recovery.ErrInvalidBackup)
 	}
 	lease, err := reference_data.AcquireBackupRetention(ctx, repository.db)
 	if err != nil {
@@ -41,33 +41,33 @@ func (repository *VNextSnapshotRepository) WithinRepeatableReadReadOnly(
 		AccessMode: pgx.ReadOnly,
 	})
 	if err != nil {
-		return fmt.Errorf("begin vNext repeatable-read snapshot: %w", err)
+		return fmt.Errorf("begin repeatable-read snapshot: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	control, err := recovery.ReadTargetControl(ctx, tx)
 	if err != nil {
 		return err
 	}
-	if err := run(vNextSnapshot{tx: tx}, control); err != nil {
+	if err := run(snapshot{tx: tx}, control); err != nil {
 		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("commit vNext repeatable-read snapshot: %w", err)
+		return fmt.Errorf("commit repeatable-read snapshot: %w", err)
 	}
 	return nil
 }
 
-type vNextSnapshot struct {
+type snapshot struct {
 	tx pgx.Tx
 }
 
-func (snapshot vNextSnapshot) StreamCanonicalTableRows(
+func (snapshot snapshot) StreamCanonicalTableRows(
 	ctx context.Context,
 	tableName string,
 	visit func(json.RawMessage) error,
 ) error {
 	if visit == nil {
-		return fmt.Errorf("%w: row visitor is required", recovery.ErrVNextBackup)
+		return fmt.Errorf("%w: row visitor is required", recovery.ErrInvalidBackup)
 	}
 	from, err := maintenancequery.From(tableName)
 	if err != nil {
@@ -76,46 +76,46 @@ func (snapshot vNextSnapshot) StreamCanonicalTableRows(
 	query := sqlshape.Format("SELECT to_jsonb(snapshot_row) %s snapshot_row ORDER BY to_jsonb(snapshot_row)::text ASC", from)
 	rows, err := snapshot.tx.Query(ctx, sqlshape.Text(query))
 	if err != nil {
-		return fmt.Errorf("query vNext snapshot table %s: %w", tableName, err)
+		return fmt.Errorf("query snapshot table %s: %w", tableName, err)
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var row json.RawMessage
 		if err := rows.Scan(&row); err != nil {
-			return fmt.Errorf("scan vNext snapshot table %s: %w", tableName, err)
+			return fmt.Errorf("scan snapshot table %s: %w", tableName, err)
 		}
 		if err := visit(row); err != nil {
 			return err
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return fmt.Errorf("iterate vNext snapshot table %s: %w", tableName, err)
+		return fmt.Errorf("iterate snapshot table %s: %w", tableName, err)
 	}
 	return nil
 }
 
-func (snapshot vNextSnapshot) QueryRows(
+func (snapshot snapshot) QueryRows(
 	ctx context.Context,
 	query sqlshape.Fragment,
 	args ...any,
-) (recovery.VNextRows, error) {
+) (recovery.SnapshotRows, error) {
 	return snapshot.tx.Query(ctx, sqlshape.Text(query), args...)
 }
 
-type VNextObjectSource struct {
+type ObjectSource struct {
 	store objectstore.Store
 }
 
-func NewVNextObjectSource(store objectstore.Store) *VNextObjectSource {
-	return &VNextObjectSource{store: store}
+func NewObjectSource(store objectstore.Store) *ObjectSource {
+	return &ObjectSource{store: store}
 }
 
-func (source *VNextObjectSource) OpenRecoveryObject(
+func (source *ObjectSource) OpenRecoveryObject(
 	ctx context.Context,
 	storageKey string,
 ) (io.ReadCloser, error) {
 	if source == nil || source.store == nil {
-		return nil, fmt.Errorf("%w: recovery object source is unavailable", recovery.ErrVNextBackup)
+		return nil, fmt.Errorf("%w: recovery object source is unavailable", recovery.ErrInvalidBackup)
 	}
 	reader, _, err := source.store.ReadObject(ctx, storageKey, objectstore.ReadOptions{})
 	if err != nil {
@@ -124,21 +124,21 @@ func (source *VNextObjectSource) OpenRecoveryObject(
 	return reader, nil
 }
 
-func (source *VNextObjectSource) StatRecoveryObject(
+func (source *ObjectSource) StatRecoveryObject(
 	ctx context.Context,
 	storageKey string,
-) (recovery.VNextObjectSourceInfo, error) {
+) (recovery.ObjectSourceInfo, error) {
 	if source == nil || source.store == nil {
-		return recovery.VNextObjectSourceInfo{}, fmt.Errorf(
+		return recovery.ObjectSourceInfo{}, fmt.Errorf(
 			"%w: recovery object source is unavailable",
-			recovery.ErrVNextBackup,
+			recovery.ErrInvalidBackup,
 		)
 	}
 	info, err := source.store.StatObject(ctx, storageKey)
 	if err != nil {
-		return recovery.VNextObjectSourceInfo{}, err
+		return recovery.ObjectSourceInfo{}, err
 	}
-	return recovery.VNextObjectSourceInfo{
+	return recovery.ObjectSourceInfo{
 		PlaintextBytes: info.Size,
 		ContentType:    info.ContentType,
 	}, nil

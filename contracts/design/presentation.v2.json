@@ -311,6 +311,7 @@
     "still_valid_action_prevents_dismissal": true
   },
   "status_secondary_priority": [
+    "incident_authorization_uncertain",
     "client_txn_conflict",
     "queue_overflow",
     "same_field_conflict",
@@ -401,6 +402,16 @@
       ],
       "focus_effect": "focus_authenticated_root_heading",
       "live": "assertive"
+    },
+    {
+      "family": "incident_authorization_uncertain",
+      "locus": "workbook_status_area_then_same_surface_notice_after_failed_check",
+      "retention": "conceal_protected_work_retain_authorized_materialization_unsent_work_drafts_and_attachment",
+      "actions": [
+        "retry_after_failure"
+      ],
+      "focus_effect": "concealment_rule_then_no_move_on_restoration",
+      "live": "polite_then_assertive_once"
     },
     {
       "family": "extension_unavailable",

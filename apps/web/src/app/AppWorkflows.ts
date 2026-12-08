@@ -1,5 +1,5 @@
-import type { AuthorizationRecoveryPort } from "../shared/authorizationRecovery";
 import type { IncidentResource } from "../shared/incidentResource";
+import type { AuthorizationRecoveryPort } from "../shared/workbookShellContracts";
 import type { AppSessionController } from "./appSessionController";
 import { createIncidentLifecycleWorkflow } from "./createIncidentLifecycleWorkflow";
 import { createIncidentMembershipAuditWorkflow } from "./createIncidentMembershipAuditWorkflow";

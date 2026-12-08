@@ -79,6 +79,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { settledAttribute } from "./support/runtime/settledRead";
 import {
   awaitResponseBarrier,
   holdBrowserRequest,
@@ -407,16 +408,10 @@ async function readWorkbookLayoutRects(page: Page) {
   );
 }
 
-async function closeIncidentControlsIfOpen(page: Page) {
-  const closeButton = page.getByRole("button", {
-    name: "Close incident controls",
-  });
-  if ((await closeButton.count()) > 0 && (await closeButton.isVisible())) {
-    await closeButton.click();
-    await expect(page.getByTestId(incidentControlsPanelTestId())).toHaveCount(
-      0,
-    );
-  }
+/** Closes the incident controls panel that the caller's step opened. */
+async function closeIncidentControls(page: Page) {
+  await page.getByRole("button", { name: "Close incident controls" }).click();
+  await expect(page.getByTestId(incidentControlsPanelTestId())).toHaveCount(0);
 }
 
 async function expectWorkbookShellComposition(
@@ -509,7 +504,7 @@ async function expectWorkbookShellComposition(
       page.getByTestId(incidentAdministrationTestId("pref-home-sheet-ref")),
     ).toHaveText("View schema: Timeline (cartulary.view.timeline.v2)");
   }
-  await closeIncidentControlsIfOpen(page);
+  await closeIncidentControls(page);
 }
 
 async function readAccountPreferences(
@@ -943,15 +938,17 @@ test("Verify desktop built-in selector manual keyboard navigation, retained auth
   const panel = page.getByRole("tabpanel", { name: "Evidence", exact: true });
   await expect(panel).toHaveAttribute(
     "id",
-    (await page
-      .getByTestId(surfaceTabTestId(evidenceViewSchemaId))
-      .getAttribute("aria-controls")) ?? "",
+    await settledAttribute(
+      page.getByTestId(surfaceTabTestId(evidenceViewSchemaId)),
+      "aria-controls",
+    ),
   );
   await expect(panel).toHaveAttribute(
     "aria-labelledby",
-    (await page
-      .getByTestId(surfaceTabTestId(evidenceViewSchemaId))
-      .getAttribute("id")) ?? "",
+    await settledAttribute(
+      page.getByTestId(surfaceTabTestId(evidenceViewSchemaId)),
+      "id",
+    ),
   );
   await enterDesktopSurfaceSelector(page);
   await page.keyboard.press("Home");
@@ -997,13 +994,14 @@ test("Verify desktop built-in selector manual keyboard navigation, retained auth
     page.getByTestId(draftCellTestId("timeline.date_entered_text")),
   ).toBeFocused();
   await openTimelineInspector(page, row.record_id);
-  if (!(await rawEditor.count()))
-    await page
-      .getByRole("button", {
-        name: "Resume draft for Activity Synopsis",
-        exact: true,
-      })
-      .click();
+  // A reopened inspector starts with no active field, so the retained draft
+  // is offered for resumption rather than reattached.
+  await page
+    .getByRole("button", {
+      name: "Resume draft for Activity Synopsis",
+      exact: true,
+    })
+    .click();
   await expect(rawEditor).toHaveValue("  Retained selector authoring Ω  ");
 
   await enterDesktopSurfaceSelector(page);
@@ -1393,7 +1391,7 @@ test("Verify saved views appear only under the active surface's view selector an
     "data-active-view-schema-id",
     hostsViewSchemaId,
   );
-  const shellId = await shell.getAttribute("data-workbook-shell-id");
+  const shellId = await settledAttribute(shell, "data-workbook-shell-id");
   expect(shellId).toBe(workbookShellReadyTestId());
 
   await expect(
@@ -1448,7 +1446,7 @@ test("Verify saved views appear only under the active surface's view selector an
   await indicatorSystemViewOption.click();
   await indicatorsQuery;
 
-  await expect(shell).toHaveAttribute("data-workbook-shell-id", shellId ?? "");
+  await expect(shell).toHaveAttribute("data-workbook-shell-id", shellId);
   await expect(shell).toHaveAttribute(
     "data-active-view-schema-id",
     indicatorsViewSchemaId,
@@ -1693,7 +1691,7 @@ test("lets incident admins manage memberships and hides those controls from non-
     page.getByTestId(incidentMembershipVersionTestId(memberUser.user_id)),
   ).toHaveText("Version 2");
 
-  await closeIncidentControlsIfOpen(page);
+  await closeIncidentControls(page);
   await openIncidentControls(page, "membership-audit");
   await expect(
     page.getByTestId(incidentAdministrationTestId("membership-audit-list")),
@@ -1705,7 +1703,7 @@ test("lets incident admins manage memberships and hides those controls from non-
       .getByText(memberUser.user_id)
       .first(),
   ).toBeVisible();
-  await closeIncidentControlsIfOpen(page);
+  await closeIncidentControls(page);
 
   const memberPage = await openIncidentAsTrackedUser(
     browserScope,
@@ -1745,7 +1743,7 @@ test("lets incident admins manage memberships and hides those controls from non-
       incidentMembershipDeleteButtonTestId(memberUser.user_id),
     ),
   ).toHaveCount(0);
-  await closeIncidentControlsIfOpen(memberPage);
+  await closeIncidentControls(memberPage);
   await openIncidentControls(memberPage, "membership-audit");
   await expect(
     memberPage.getByTestId(
@@ -1775,7 +1773,7 @@ test("lets incident admins manage memberships and hides those controls from non-
   await expect(
     page.getByTestId(incidentAdministrationTestId("summary-status")),
   ).toHaveText("active");
-  await closeIncidentControlsIfOpen(page);
+  await closeIncidentControls(page);
 
   await openIncidentControls(page, "memberships");
   await page

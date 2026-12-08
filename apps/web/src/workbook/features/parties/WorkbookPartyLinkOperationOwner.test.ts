@@ -2,6 +2,7 @@ import { requireViewContract } from "@cartulary/view-contracts";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { taskAuthority } from "../../../testing/taskWorkbookTestSupport";
+import { ownerAuthorityPortFake } from "../../../testing/workbookAuthorizationTestSupport";
 import { fullWorkbookViewRow } from "../../../testing/workbookFixtureData";
 import {
   createPartyCreationTransport,
@@ -70,11 +71,20 @@ function fixture(pair: PartyPair = partyPairs[0]) {
     refresh = vi.fn(async () => {}),
     remember = vi.fn(),
     settle = vi.fn(),
-    registerConflict = vi.fn(),
-    authorityUncertain = vi.fn();
+    registerConflict = vi.fn();
+  const authorityRead = vi.fn(async () => taskAuthority);
+  // The runtime's fan-out reaches both the Party owner and explicitPatches.
+  const authorityPort = ownerAuthorityPortFake({
+    read: authorityRead,
+    apply: (observed) => {
+      patches.setAuthority(observed);
+      owner.setAuthority(observed);
+    },
+  });
   const patches = new WorkbookExplicitPatchOwner(
     taskAuthority.incidentId,
     { create },
+    authorityPort,
     {
       coordinate,
       remember,
@@ -109,16 +119,13 @@ function fixture(pair: PartyPair = partyPairs[0]) {
       },
     };
   });
-  patches.configure(
-    { send: patchSend },
-    authorityUncertain,
-    async () => source,
-  );
+  patches.configure({ send: patchSend }, async () => source);
   patches.setAuthority(taskAuthority);
   patches.observeQuery(source);
   const owner = new WorkbookPartyLinkOperationOwner(
     taskAuthority.incidentId,
     { create },
+    authorityPort,
     patches,
     { coordinate, refresh, remember, settle },
   );
@@ -129,14 +136,12 @@ function fixture(pair: PartyPair = partyPairs[0]) {
   const read = vi.fn(async (view: string) =>
     view === partyViewId ? receipt.data.row : source,
   );
-  const recheck = vi.fn(async () => taskAuthority);
   owner.configure(
     { ...createPartyCreationTransport(undefined), send },
     {
       source: read,
       page: async () => ({ rows: [], hasMore: false, nextCursor: null }),
     },
-    recheck,
   );
   owner.setAuthority(taskAuthority);
   owner.setPresentation(review.presentation);
@@ -157,9 +162,9 @@ function fixture(pair: PartyPair = partyPairs[0]) {
     coordinate,
     refresh,
     read,
-    recheck,
+    authorityRead,
+    authorityPort,
     settle,
-    authorityUncertain,
     source: () => source,
     setSource: (row: WorkbookQueryRow) => {
       source = row;
@@ -210,6 +215,7 @@ it("retains both Party receipts and exact independent source changes for all thr
     ] as const) {
       const cleared = fixture(pair);
       await cleared.owner.patch(cleared.review, action);
+      expect(cleared.authorityRead).toHaveBeenCalledOnce();
       expect(
         JSON.parse(cleared.patchSend.mock.calls[0]?.[0].body ?? "{}").changes,
       ).toEqual(changes);
@@ -228,6 +234,7 @@ it("reserves Party creation and source patch before coordination and fences stal
   f.owner.setPresentation("new-row-field-sheet");
   gate.resolve({ kind: "settled", minimumRowVersion: 0 });
   await first;
+  expect(f.authorityRead).toHaveBeenCalledOnce();
   expect(f.send).not.toHaveBeenCalled();
   expect(f.owner.getSnapshot().creations[0]?.phase).toBe("preparation_failed");
   const patch = fixture(),
@@ -361,19 +368,42 @@ it("retains late accepted source receipts while hiding suspended and retired Par
   expect(f.owner.getSnapshot().patches[0]?.receipt).toEqual(expect.anything());
   f.patches.setAuthority({ ...taskAuthority, actorId: "another-account" });
   f.owner.setAuthority({ ...taskAuthority, actorId: "another-account" });
-  expect(f.authorityUncertain).not.toHaveBeenCalled();
+  expect(f.authorityPort.reports).toEqual([]);
 });
 
-it("rechecks Party authority without reporting target rejection as incident access loss", async () => {
+it("reports Party denials as incident authority uncertainty without reading authority locally", async () => {
   const f = fixture();
-  f.patchSend.mockResolvedValueOnce({
+  f.send.mockResolvedValueOnce({ kind: "uncertain" });
+  await f.owner.create(f.review, f.draft);
+  const id = f.owner.getSnapshot().creations[0]?.id ?? "";
+  f.authorityPort.advance();
+  f.send.mockResolvedValueOnce({
     kind: "rejected",
     failure: { kind: "authorization_lost", message: "Recheck permission" },
   });
-  await f.owner.patch(f.review, "clear_link");
-  expect(f.recheck).toHaveBeenCalledTimes(2);
-  expect(f.authorityUncertain).not.toHaveBeenCalled();
-  expect(f.authorityUncertain).not.toHaveBeenCalled();
+  await f.owner.replayCreation(id);
+  // Admission and replay each check freshness once; the denial reports its
+  // dispatch revision and leaves suspension and the read to the runtime.
+  expect(f.authorityRead).toHaveBeenCalledTimes(2);
+  expect(f.authorityPort.reports).toEqual([1]);
+  expect(f.owner.getSnapshot().creations[0]?.phase).toBe("uncertain");
+  f.patches.suspend();
+  f.owner.suspend();
+  expect(f.owner.getSnapshot().creations).toEqual([]);
+  f.patches.setAuthority(taskAuthority);
+  f.owner.setAuthority(taskAuthority);
+  expect(f.owner.getSnapshot().creations[0]).toMatchObject({
+    id,
+    phase: "uncertain",
+  });
+  const patch = fixture();
+  patch.patchSend.mockResolvedValueOnce({
+    kind: "rejected",
+    failure: { kind: "authorization_lost", message: "Recheck permission" },
+  });
+  await patch.owner.patch(patch.review, "clear_link");
+  expect(patch.authorityRead).toHaveBeenCalledOnce();
+  expect(patch.authorityPort.reports).toEqual([0]);
 });
 
 it("keeps a selected pair review actionable and detaches callbacks when another pair is selected", async () => {
@@ -433,14 +463,14 @@ it("rejects current viewer and closed incident authority before fresh Party disp
     { ...taskAuthority, closed: true },
   ]) {
     const fresh = fixture();
-    fresh.recheck.mockResolvedValue(authority);
+    fresh.authorityRead.mockResolvedValue(authority);
     await fresh.owner.create(fresh.review, fresh.draft);
     expect(fresh.send).not.toHaveBeenCalled();
     expect(fresh.patchSend).not.toHaveBeenCalled();
     const replay = fixture();
     replay.send.mockResolvedValueOnce({ kind: "uncertain" });
     await replay.owner.create(replay.review, replay.draft);
-    replay.recheck.mockResolvedValue(authority);
+    replay.authorityRead.mockResolvedValue(authority);
     await replay.owner.replayCreation(
       replay.owner.getSnapshot().creations[0]?.id ?? "",
     );
@@ -457,7 +487,7 @@ it("unavailable Party targets fail preparation without source writes or incident
   });
   await f.owner.patch(f.review, "link", "unavailable-party");
   expect(f.patchSend).not.toHaveBeenCalled();
-  expect(f.authorityUncertain).not.toHaveBeenCalled();
+  expect(f.authorityPort.reports).toEqual([]);
   expect(f.owner.getSnapshot().patches[0]?.phase).toBe("preparation_failed");
   expect(f.owner.canSubmit()).toBe(true);
 });

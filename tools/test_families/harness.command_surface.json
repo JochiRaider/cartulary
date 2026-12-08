@@ -1331,7 +1331,8 @@
           "TestRowCachePolicy",
           "TestRuntimeBinaryInputs",
           "TestRuntimeBinaryInputsMatchTheBuildKey",
-          "TestSourceSnapshot"
+          "TestSourceSnapshot",
+          "TestUnitsWaitForTheGeneratedDirectoriesTheyRead"
         ]
       },
       "evidence_class": "unit",

@@ -8,14 +8,14 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/sqlshape"
 )
 
-func VNextRecoveryObjectInventory(
-	source recovery.VNextObjectSource,
-) recovery.VNextObjectInventoryProvider {
-	return recovery.NewVNextObjectInventoryProvider(
+func RecoveryObjectInventory(
+	source recovery.ObjectSource,
+) recovery.ObjectInventoryProvider {
+	return recovery.NewObjectInventoryProvider(
 		"module.reference_data",
 		"reference_packs.members",
 		"reference_data.snapshot_member_inventory.v4",
-		func(ctx context.Context, snapshot recovery.VNextSnapshot) ([]recovery.VNextObjectMember, error) {
+		func(ctx context.Context, snapshot recovery.Snapshot) ([]recovery.ObjectMember, error) {
 			rows, err := snapshot.QueryRows(ctx, sqlshape.Literal(`
 SELECT o.object_id::text, o.storage_ref, o.sha256, o.size_bytes
   FROM reference_pack_objects o
@@ -27,7 +27,7 @@ SELECT o.object_id::text, o.storage_ref, o.sha256, o.size_bytes
 				return nil, fmt.Errorf("inventory Reference Pack members: %w", err)
 			}
 			defer rows.Close()
-			var members []recovery.VNextObjectMember
+			var members []recovery.ObjectMember
 			for rows.Next() {
 				var objectID, storageKey, digest string
 				var size int64
@@ -41,8 +41,8 @@ SELECT o.object_id::text, o.storage_ref, o.sha256, o.size_bytes
 				if info.PlaintextBytes != size {
 					return nil, fmt.Errorf("retained Reference Pack object size mismatch")
 				}
-				logicalID := recovery.VNextLogicalObjectID("reference-pack", objectID)
-				members = append(members, recovery.VNextStoredObjectMember(
+				logicalID := recovery.LogicalObjectID("reference-pack", objectID)
+				members = append(members, recovery.StoredObjectMember(
 					source, logicalID, storageKey, "application/octet-stream", size, digest,
 				))
 			}

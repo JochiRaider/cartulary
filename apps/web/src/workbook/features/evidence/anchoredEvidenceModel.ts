@@ -53,7 +53,7 @@ export type AnchoredEvidenceDraft = Readonly<{
 }>;
 
 /** The Evidence target an anchored command creates, or null for another command. */
-export function anchoredEvidenceTarget(
+function anchoredEvidenceTarget(
   feature: InspectorFeatureGroup,
 ): ViewContract | null {
   return isAnchoredEvidenceCreateFeature(feature)

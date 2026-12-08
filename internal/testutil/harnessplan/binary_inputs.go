@@ -103,7 +103,8 @@ type layoutDirectory struct {
 // embeddedInputs adds, for each generated directory of embedded assets that
 // lies in one of directories, the declared inputs it is generated from: the
 // web bundle's inputs and the client support source. It returns those
-// generated directories, whose files no source snapshot holds.
+// generated directories, whose files no source snapshot holds, and records
+// which artifact publishes each.
 func (p *cachePlanner) embeddedInputs(producers []binaryProducer, layout []layoutDirectory, directories []string, set members) ([]string, error) {
 	var generatedDirectories []string
 	layoutPaths := map[string]string{}
@@ -126,6 +127,10 @@ func (p *cachePlanner) embeddedInputs(producers []binaryProducer, layout []layou
 			}
 		}
 		generatedDirectories = append(generatedDirectories, generated)
+		if p.publishers == nil {
+			p.publishers = map[string]string{}
+		}
+		p.publishers[generated] = embedded.Binding
 	}
 	return dedupe(generatedDirectories), nil
 }

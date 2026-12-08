@@ -1,6 +1,8 @@
-import type { AuthorizationRecoveryPort } from "../shared/authorizationRecovery";
 import type { IncidentResource } from "../shared/incidentResource";
-import type { WorkbookIncidentControlsRendererProps } from "../shared/workbookShellContracts";
+import type {
+  AuthorizationRecoveryPort,
+  WorkbookIncidentControlsRendererProps,
+} from "../shared/workbookShellContracts";
 import {
   mutateIncidentLifecycle,
   readLifecycleIncident,
@@ -44,18 +46,18 @@ export function createIncidentLifecycleWorkflow(
         )
       );
     },
+    // A bound workbook answers from its own incident observation (D-6), so
+    // nothing writes authority back to it.
     recover: async (authority, signal, admitted) => {
-      const result = await options().recovery.recover({
+      const recovery =
+        (workbook?.incidentId === authority.incidentId
+          ? workbook.authorizationRecovery
+          : undefined) ?? options().recovery;
+      const result = await recovery.recover({
         incidentId: authority.incidentId,
         signal,
       });
-      if (!admitted()) return { kind: "cancelled" };
-      if (
-        result.kind === "authorized" &&
-        workbook?.incidentId === authority.incidentId
-      )
-        workbook.onAuthorizationRecovered?.(result);
-      return result;
+      return admitted() ? result : { kind: "cancelled" };
     },
     lost: (reason, authority) => {
       const state = options().sessionController.getSnapshot();
@@ -79,11 +81,6 @@ export function createIncidentLifecycleWorkflow(
       (m) => m.incident_id === incidentId,
     );
     if (workbook?.incidentId !== incidentId) workbook = null;
-    if (workbook && state.session && member && previous?.role !== member.role)
-      workbook.onAuthorizationRecovered?.({
-        role: member.role,
-        userId: state.session.user_id,
-      });
     controller.setAuthority(
       state.lifetime && state.session && member
         ? {

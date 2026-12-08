@@ -27,6 +27,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { settledAttribute } from "./support/runtime/settledRead";
 import {
   awaitResponseBarrier,
   installOwnedRoute,
@@ -189,13 +190,17 @@ test("Literal Assessment support filters stage exact members and retain selected
   await support
     .getByLabel("Timeline support candidates filter field", { exact: true })
     .selectOption("timeline.tags");
+  const remove = support.getByRole("button", {
+    name: "Remove filter Tags",
+    exact: true,
+  });
+  // The first pass starts without a Tags filter; every later pass starts with
+  // the one the previous pass applied.
+  let tagsFilterApplied = false;
   for (const op of ["contains_any", "contains_all"] as const) {
     for (const values of [["review,priority"], ["review", "priority"]]) {
-      const remove = support.getByRole("button", {
-        name: "Remove filter Tags",
-        exact: true,
-      });
-      if (await remove.count()) await remove.click();
+      if (tagsFilterApplied) await remove.click();
+      else await expect(remove).toHaveCount(0);
       // Start a fresh draft so member removal remains deliberate.
       await support
         .getByLabel("Timeline support candidates filter field", { exact: true })
@@ -217,6 +222,7 @@ test("Literal Assessment support filters stage exact members and retain selected
       await button(support, "Add filter").click();
       expect(requests).toHaveLength(count);
       await button(support, "Apply candidate query").click();
+      tagsFilterApplied = true;
       const expected =
         values.length === 1
           ? [first.record_id]
@@ -918,10 +924,9 @@ test("Timeline retained Requester Party updates accepted presentation through re
   });
   await expect(select.getByRole("radio")).toHaveCount(100);
   const id = await chooseFirst(select);
-  const original =
-    (
-      await select.locator(`input[value="${id}"]`).getAttribute("aria-label")
-    )?.replace(` (${id})`, "") ?? "";
+  const original = (
+    await settledAttribute(select.locator(`input[value="${id}"]`), "aria-label")
+  ).replace(` (${id})`, "");
   await button(picker, "Apply references").click();
   const retained = task.getByRole("group", {
     name: "Requester Party selected references",
@@ -1098,15 +1103,14 @@ test("Authoring Party pages retain ordinary contextual and related Evidence sele
     "evidence.collector_party_id",
   );
   await raw.fill(selected);
-  const cell = page.getByRole("gridcell").filter({ has: raw });
-  const choose = cell.getByRole("button", {
+  // Collector Party is hidden by default, so it is authored in the
+  // supplementary inspector form, with the same semantic trigger, rather than
+  // in a grid cell.
+  await expect(page.getByRole("gridcell").filter({ has: raw })).toHaveCount(0);
+  const trigger = page.getByRole("button", {
     name: "Choose collector party",
     exact: true,
   });
-  // Hidden fields may be authored in the supplementary form, with the same semantic trigger.
-  const trigger = (await choose.count())
-    ? choose
-    : page.getByRole("button", { name: "Choose collector party", exact: true });
   await trigger.click();
   const ordinary = page.getByRole("region", {
     name: "Choose collector party",

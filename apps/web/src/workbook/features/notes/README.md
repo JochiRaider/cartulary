@@ -13,20 +13,20 @@ source discovery use [workbook adapters](../../adapters/README.md).
 | File | Responsibility |
 | --- | --- |
 | [NoteCreateContext.ts](NoteCreateContext.ts) | React context and sheet attachment for retained Note creation ownership. |
-| [NoteCreateForm.tsx](NoteCreateForm.tsx) | Note authoring form with source context and reviewed submission. |
+| [NoteCreateForm.tsx](NoteCreateForm.tsx) | Note authoring form with source context and reviewed submission; moves focus only on an explicit open. |
 | [noteCreateModel.ts](noteCreateModel.ts) | Note source identities, drafts, read capabilities, validation, and request preparation. |
 | [noteCreateOperation.ts](noteCreateOperation.ts) | Note creation reviews, immutable attempts, receipts, outcomes, and owner entries. |
 | [NoteCreateRecovery.tsx](NoteCreateRecovery.tsx) | Retained Note creation replay and reconciliation recovery controls. |
 | [NoteSheetAuthoring.tsx](NoteSheetAuthoring.tsx) | Notes sheet authoring bound to the Note creation owner. |
 | [NoteSourceControl.tsx](NoteSourceControl.tsx) | Note source selection and source-context presentation. |
 | [useNoteCreateAttachment.ts](useNoteCreateAttachment.ts) | Attaches Note presentation to retained source-bound creation state. |
-| [WorkbookNoteCreateOwner.ts](WorkbookNoteCreateOwner.ts) | Source-bound Note drafts, atomic creation attempts, replay, and reconciliation ownership. |
+| [WorkbookNoteCreateOwner.ts](WorkbookNoteCreateOwner.ts) | Source-bound Note drafts, atomic creation attempts, replay, and reconciliation ownership; keeps presentation attachment through suspension and records which attachment `begin` or `resume` opened. |
 
 ## Tests
 
 | File | Responsibility |
 | --- | --- |
-| [noteCreateAuthoring.test.tsx](noteCreateAuthoring.test.tsx) | Tests contextual Note sources, retained inspector drafts, and independent sheet authoring. |
+| [noteCreateAuthoring.test.tsx](noteCreateAuthoring.test.tsx) | Tests contextual Note sources, retained inspector drafts, independent sheet authoring, and in-place restoration after suspension without moving focus. |
 | [noteCreateRecovery.node.test.ts](noteCreateRecovery.node.test.ts) | Tests Note receipt integrity, newer source evidence, and renewed review after authority restoration. |
 
 `noteRecoveryItems.ts` projects one logical creation across its draft, captured attempt

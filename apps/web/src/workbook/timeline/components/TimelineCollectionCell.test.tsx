@@ -18,6 +18,7 @@ import {
   mentionReview,
   mentionWorkbookRow,
 } from "../../../testing/timelineMentionTestSupport";
+import { ownerAuthorityPortFake } from "../../../testing/workbookAuthorizationTestSupport";
 import { fullWorkbookViewRow } from "../../../testing/workbookFixtureData";
 import { workbookEntityCandidatePolicy } from "../../adapters/createWorkbookEntityCandidateReader";
 import type {
@@ -140,6 +141,7 @@ function tagRemovalFixture(
   const patches = new WorkbookExplicitPatchOwner(
     taskAuthority.incidentId,
     { create: () => "timeline-remove-1" },
+    ownerAuthorityPortFake({ read: async () => null }),
     {
       coordinate,
       registerConflict,
@@ -162,7 +164,6 @@ function tagRemovalFixture(
   );
   patches.configure(
     { send },
-    undefined,
     async (_view, id) => patches.latestRow(id) ?? initial,
   );
   patches.setAuthority(taskAuthority);
@@ -990,6 +991,7 @@ describe("Timeline collection inspection", () => {
     const owner = new WorkbookTimelineMentionOperationOwner(
       review.subject.incidentId,
       { create: () => "test-key" },
+      { revision: () => 0, reportUncertain: vi.fn() },
       { remember: vi.fn(), settle: vi.fn(), accepted: vi.fn() },
     );
     const send = vi.fn();

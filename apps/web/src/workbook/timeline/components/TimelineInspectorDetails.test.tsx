@@ -14,6 +14,7 @@ import {
 import { afterEach, expect, it, vi } from "vitest";
 import { deferred } from "../../../testing/fetchMockTestSupport";
 import { taskAuthority } from "../../../testing/taskWorkbookTestSupport";
+import { ownerAuthorityPortFake } from "../../../testing/workbookAuthorizationTestSupport";
 import { fullWorkbookViewRow } from "../../../testing/workbookFixtureData";
 import type {
   RecordPatchOutcome,
@@ -44,6 +45,7 @@ function fixture() {
   const patches = new WorkbookExplicitPatchOwner(
     taskAuthority.incidentId,
     { create: () => `inspector-${++sequence}` },
+    ownerAuthorityPortFake({ read: async () => null }),
     {
       coordinate: async () => ({ kind: "settled", minimumRowVersion: 0 }),
       registerConflict: vi.fn(),
@@ -61,7 +63,6 @@ function fixture() {
   }));
   patches.configure(
     { send },
-    undefined,
     async (_view, id) => patches.latestRow(id) ?? raw(),
   );
   patches.setAuthority(taskAuthority);

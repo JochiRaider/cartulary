@@ -1,5 +1,5 @@
-import type { AuthorizationRecoveryResult } from "../shared/authorizationRecovery";
 import { isUnappliedRefusal } from "../shared/publicError";
+import type { AuthorizationRecoveryResult } from "../shared/workbookShellContracts";
 import { observeAccountOperation } from "./accountOperation";
 import type {
   MetadataResult,

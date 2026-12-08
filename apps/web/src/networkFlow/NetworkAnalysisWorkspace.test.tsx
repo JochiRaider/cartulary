@@ -33,16 +33,19 @@ import { useNetworkFlowIndicatorLinkOwner } from "./useNetworkFlowIndicatorLinkO
 import { useNetworkFlowSavedGraphOwner } from "./useNetworkFlowSavedGraphOwner";
 import { useNetworkFlowTableOwner } from "./useNetworkFlowTableOwner";
 
-function NetworkAnalysisWorkspace(
-  props: Omit<
-    ComponentProps<typeof ProductionNetworkAnalysisWorkspace>,
-    | "importController"
-    | "savedGraphController"
-    | "indicatorLinkController"
-    | "tableController"
-    | "workAreaFrame"
-  >,
-) {
+type WorkspaceHarnessProps = Omit<
+  ComponentProps<typeof ProductionNetworkAnalysisWorkspace>,
+  | "importController"
+  | "savedGraphController"
+  | "indicatorLinkController"
+  | "tableController"
+  | "workAreaFrame"
+> & {
+  /** Stands in for the shell's access check (Core 03 REQ-03-100). */
+  readonly suspended?: boolean;
+};
+
+function NetworkAnalysisWorkspace(props: WorkspaceHarnessProps) {
   return (
     <IncidentCollaborationBoundary
       apiBase={props.apiBase}
@@ -57,16 +60,10 @@ function NetworkAnalysisWorkspace(
   );
 }
 
-function NetworkAnalysisWorkspaceOwner(
-  props: Omit<
-    ComponentProps<typeof ProductionNetworkAnalysisWorkspace>,
-    | "importController"
-    | "savedGraphController"
-    | "indicatorLinkController"
-    | "tableController"
-    | "workAreaFrame"
-  >,
-) {
+function NetworkAnalysisWorkspaceOwner({
+  suspended = false,
+  ...props
+}: WorkspaceHarnessProps) {
   const [controller] = useState(() => new NetworkFlowImportController());
   const availability = useMemo(
     () => readyExtensionAvailability(props.incidentId),
@@ -80,6 +77,7 @@ function NetworkAnalysisWorkspaceOwner(
     sessionIdentity: "workspace-test",
     role: props.currentIncidentRole,
     open: true,
+    suspended,
   });
   const indicatorLinkController = useNetworkFlowIndicatorLinkOwner({
     availability,
@@ -89,6 +87,7 @@ function NetworkAnalysisWorkspaceOwner(
     sessionIdentity: "workspace-test",
     role: props.currentIncidentRole,
     open: true,
+    suspended,
   });
   const tableController = useNetworkFlowTableOwner({
     availability,
@@ -98,13 +97,14 @@ function NetworkAnalysisWorkspaceOwner(
     sessionIdentity: "workspace-test",
     role: props.currentIncidentRole,
     open: true,
+    suspended,
     onMutationAdmitted: indicatorLinkController.onMutationAdmitted,
     onLocalChange: (change) => {
       if (
         change.resourceKind === "*" &&
         change.reasonCode === "authorization_lost"
       )
-        props.onIncidentAccessLost?.();
+        props.onAuthorizationDenied?.();
       void savedGraphController.onResourceChange(change);
       indicatorLinkController.onResourceChange(change);
     },
@@ -727,6 +727,99 @@ describe("NetworkAnalysisWorkspace", () => {
     ).toBeTruthy();
   });
 
+  it("keeps an open link draft current when the workbook passes a new denial callback", async () => {
+    installNetworkFlowFetchMock();
+    const props = {
+      currentIncidentRole: "editor",
+      incidentId: "11111111-1111-4111-8111-111111111111",
+    } as const;
+    // The shell binds each render's denial report to that render's revision,
+    // so every render passes a new callback.
+    const rendered = render(
+      <NetworkAnalysisWorkspace {...props} onAuthorizationDenied={() => {}} />,
+    );
+    await screen.findByText("192.0.2.10");
+    fireEvent.click(
+      screen.getByRole("gridcell", { name: /Endpoint A IP: 192\.0\.2\.10/u }),
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Link 1 selected row" }),
+    );
+    const confirmation = screen.getByTestId(
+      networkAnalysisTestId("indicator-link-confirmation"),
+    );
+    expect(confirmation).toHaveProperty("readOnly", false);
+
+    rendered.rerender(
+      <NetworkAnalysisWorkspace {...props} onAuthorizationDenied={() => {}} />,
+    );
+    await act(async () => {});
+
+    expect(confirmation).toHaveProperty("readOnly", false);
+    expect(screen.queryByText(/source selection or query changed/u)).toBeNull();
+  });
+
+  it("conceals table commands during an access check and returns the draft for review when access is confirmed", async () => {
+    const fetchSpy = installNetworkFlowFetchMock();
+    const props = {
+      currentIncidentRole: "editor",
+      incidentId: "11111111-1111-4111-8111-111111111111",
+    } as const;
+    const rendered = render(<NetworkAnalysisWorkspace {...props} />);
+    await screen.findByTestId(networkAnalysisTestId("accepted-grid"));
+    fireEvent.click(
+      screen.getByTestId(networkAnalysisTestId("rename-trigger")),
+    );
+    fireEvent.change(
+      screen.getByTestId(networkAnalysisTestId("rename-input")),
+      { target: { value: "Checked flows" } },
+    );
+
+    rendered.rerender(<NetworkAnalysisWorkspace {...props} suspended />);
+
+    await waitFor(() => {
+      expect(
+        screen.queryByTestId(networkAnalysisTestId("rename-dialog")),
+      ).toBeNull();
+    });
+    expect(
+      screen.queryByTestId(networkAnalysisTestId("rename-trigger")),
+    ).toBeNull();
+    expect(
+      screen.queryByTestId(networkAnalysisTestId("delete-trigger")),
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: /^Recovery \(/u }).textContent,
+    ).toBe("Recovery (0)");
+
+    rendered.rerender(<NetworkAnalysisWorkspace {...props} />);
+    await screen.findByTestId(networkAnalysisTestId("rename-trigger"));
+    fireEvent.click(screen.getByRole("button", { name: "Recovery (1)" }));
+    const recovery = screen.getByRole("region", {
+      name: "Recovery navigation",
+    });
+    expect(recovery.textContent).toContain("Review retained table change");
+    fireEvent.click(
+      within(recovery).getByRole("button", { name: /^Rename table · / }),
+    );
+
+    const input = await screen.findByTestId(
+      networkAnalysisTestId("rename-input"),
+    );
+    expect(input).toHaveProperty("value", "Checked flows");
+    expect(
+      screen.getByTestId(networkAnalysisTestId("rename-submit")),
+    ).toHaveProperty("disabled", true);
+    screen.getByText(/Access changed\. Review the current table/);
+    expect(
+      fetchSpy.mock.calls.some(
+        ([input, init]) =>
+          requestURL(input).endsWith(`/network-flow/tables/${tableId}`) &&
+          init?.method === "PATCH",
+      ),
+    ).toBe(false);
+  });
+
   it("renames by stable table identity and soft-deletes only after exact confirmation", async () => {
     const fetchSpy = installNetworkFlowFetchMock();
     render(
@@ -835,13 +928,13 @@ describe("NetworkAnalysisWorkspace", () => {
   });
 
   it("clears protected data immediately when authorization is lost", async () => {
-    const onIncidentAccessLost = vi.fn();
+    const onAuthorizationDenied = vi.fn();
     installNetworkFlowFetchMock({ rowFailureAfter: 1 });
     render(
       <NetworkAnalysisWorkspace
         currentIncidentRole="viewer"
         incidentId="11111111-1111-4111-8111-111111111111"
-        onIncidentAccessLost={onIncidentAccessLost}
+        onAuthorizationDenied={onAuthorizationDenied}
       />,
     );
     await screen.findByText("192.0.2.10");
@@ -857,7 +950,7 @@ describe("NetworkAnalysisWorkspace", () => {
     expect(
       screen.queryByTestId(networkAnalysisTestId("accepted-grid")),
     ).toBeNull();
-    expect(onIncidentAccessLost).toHaveBeenCalledTimes(1);
+    expect(onAuthorizationDenied).toHaveBeenCalledTimes(1);
   });
 
   it("clears table-scoped state when the active table becomes inactive", async () => {

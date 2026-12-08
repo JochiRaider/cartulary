@@ -4,6 +4,7 @@ import {
 } from "@cartulary/view-contracts";
 import { expect, it } from "vitest";
 import { taskAuthority, taskRow } from "../../testing/taskWorkbookTestSupport";
+import { ownerAuthorityPortFake } from "../../testing/workbookAuthorizationTestSupport";
 import { WorkbookExplicitPatchOwner } from "../runtime/WorkbookExplicitPatchOwner";
 import { prepareWorkbookInspectorChange } from "./prepareWorkbookInspectorChange";
 import { WorkbookInspectorDraftStore } from "./WorkbookInspectorDraftStore";
@@ -31,6 +32,7 @@ it("retains original raw intent and review dependencies independently from saved
         throw new Error("Attention must not create an attempt");
       },
     },
+    ownerAuthorityPortFake({ read: async () => null }),
     {
       coordinate: async () => ({ kind: "settled", minimumRowVersion: 0 }),
       registerConflict: () => {},

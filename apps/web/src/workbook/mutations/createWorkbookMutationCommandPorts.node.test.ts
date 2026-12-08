@@ -7,6 +7,7 @@ import {
   taskIntent,
   taskRow,
 } from "../../testing/taskWorkbookTestSupport";
+import { ownerAuthorityPortFake } from "../../testing/workbookAuthorizationTestSupport";
 import { fullWorkbookViewRow } from "../../testing/workbookFixtureData";
 import { createWorkbookDecisionSupersessionAdapter } from "../adapters/createWorkbookDecisionSupersessionAdapter";
 import { createWorkbookEntityMergeAdapter } from "../adapters/createWorkbookEntityMergeAdapter";
@@ -459,6 +460,7 @@ describe("semantic mutation command ports", () => {
           throw new Error("randomness unavailable");
         },
       },
+      ownerAuthorityPortFake({ read: async () => null }),
       {
         coordinate: async () => ({
           kind: "settled" as const,
@@ -468,7 +470,7 @@ describe("semantic mutation command ports", () => {
         registerConflict: () => {},
       },
     );
-    owner.configure({ send }, undefined, async () => taskIntent().baseline);
+    owner.configure({ send }, async () => taskIntent().baseline);
     owner.setAuthority(taskAuthority);
     expect(await owner.submit(taskIntent())).toBeNull();
     expect(send).not.toHaveBeenCalled();

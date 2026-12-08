@@ -22,6 +22,8 @@ import { fetchOwnedJobResponse } from "./support/jobs/ownership";
 import { responseBarrier } from "./support/runtime/cleanup";
 import { apiBase } from "./support/runtime/configuration";
 import { uniqueTxn } from "./support/runtime/fixtureIdentity";
+import { settledExpansion } from "./support/runtime/settledAlternative";
+import { settledAttribute } from "./support/runtime/settledRead";
 import { installIncidentSocketMonitor } from "./support/transport/incidentSocket";
 import {
   awaitResponseBarrier,
@@ -107,12 +109,14 @@ test("Network Analysis authors lossless typed queries and applies exact row and 
       requests.push(request.postData() ?? "");
   });
   const closeAdvanced = async () => {
-    if ((await advanced.getAttribute("open")) !== null)
+    if ((await settledExpansion(advanced, "shared_step_entry")) === "expanded")
       await advanced.locator("summary").click();
+    await expect(advanced).not.toHaveAttribute("open");
   };
   const add = async (field: string, op: string) => {
-    if ((await advanced.getAttribute("open")) === null)
+    if ((await settledExpansion(advanced, "shared_step_entry")) === "collapsed")
       await advanced.locator("summary").click();
+    await expect(advanced).toHaveAttribute("open");
     await advanced
       .getByRole("button", { name: "Add filter", exact: true })
       .click();
@@ -856,7 +860,7 @@ test("Network Analysis vertex selection uses stable graph identity", async ({
 
   const vertex = page.getByTestId(/^network-flow-vertex-/).first();
   await expect(vertex).toBeVisible();
-  const semanticTestId = await vertex.getAttribute("data-testid");
+  const semanticTestId = await settledAttribute(vertex, "data-testid");
   expect(semanticTestId).toMatch(/^network-flow-vertex-/);
   await vertex.getByRole("button", { name: /^Select vertex/u }).click();
   await expect(
@@ -865,9 +869,7 @@ test("Network Analysis vertex selection uses stable graph identity", async ({
   await page.getByTestId(networkAnalysisTestId("contributor-close")).click();
   await page.getByTestId(networkAnalysisTestId("mode-rows")).click();
   await page.getByTestId(networkAnalysisTestId("mode-graph")).click();
-  await expect(
-    page.getByTestId(semanticTestId ?? "missing-semantic-id"),
-  ).toBeVisible();
+  await expect(page.getByTestId(semanticTestId)).toBeVisible();
 });
 
 test("Network Analysis edge selection opens ordered contributor drawer", async ({

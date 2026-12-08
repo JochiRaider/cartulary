@@ -6,12 +6,9 @@ import {
   evidenceAttachFileInputTestId,
   evidencePreviewButtonTestId,
   gridShellTestId,
-  surfaceTabTestId,
   timelineDraftEvidenceFileInputTestId,
   timelineEvidenceFileInputTestId,
   workbookInspectorToggleTestId,
-  workbookSurfacesMenuOptionTestId,
-  workbookSurfacesMenuTriggerTestId,
 } from "@cartulary/ui-contracts";
 import {
   evidenceViewSchemaId,
@@ -41,6 +38,7 @@ import {
   observePageRequests,
   rejectUnexpectedPageErrors,
 } from "./support/runtime/observations";
+import { settledAlternative } from "./support/runtime/settledAlternative";
 import {
   awaitResponseBarrier,
   installOwnedRoute,
@@ -51,17 +49,8 @@ import {
   patchRecord,
   queryViewRows,
 } from "./support/workbook/query";
+import { showWorkbookSurface } from "./support/workbook/responsiveControls";
 import { openTimelineInspector } from "./support/workbook/rowMutations";
-
-async function switchFileSurface(page: Page, view: string) {
-  const tab = page.getByTestId(surfaceTabTestId(view));
-  if (await tab.isVisible()) await tab.click();
-  else {
-    await page.getByTestId(workbookSurfacesMenuTriggerTestId()).click();
-    await page.getByTestId(workbookSurfacesMenuOptionTestId(view)).click();
-  }
-  await expect(page.getByTestId(gridShellTestId(view))).toBeVisible();
-}
 
 async function reviewFileSource(page: Page, filename: string) {
   await openTimelineAttachmentFeedback(page);
@@ -196,8 +185,8 @@ test("recovers each uncertain file stage with exact requests after remount and r
     body: await page.screenshot(),
     contentType: "image/png",
   });
-  await switchFileSurface(page, evidenceViewSchemaId);
-  await switchFileSurface(page, timelineViewSchemaId);
+  await showWorkbookSurface(page, evidenceViewSchemaId);
+  await showWorkbookSurface(page, timelineViewSchemaId);
   await openTimelineAttachmentFeedback(page);
   await recovery.getByRole("button", { name: "Resume", exact: true }).click();
   await expect(recovery).toContainText("Review the original Timeline row");
@@ -302,8 +291,8 @@ test("retains an existing Evidence attachment receipt after lost acknowledgement
   await expect(recovery).toContainText(
     "Attachment acknowledgement is uncertain",
   );
-  await switchFileSurface(page, timelineViewSchemaId);
-  await switchFileSurface(page, evidenceViewSchemaId);
+  await showWorkbookSurface(page, timelineViewSchemaId);
+  await showWorkbookSurface(page, evidenceViewSchemaId);
   await recovery.getByRole("button", { name: "Resume", exact: true }).click();
   await expect(recovery).toContainText("File attached. Custody unchanged.");
   expect(bodies).toHaveLength(2);
@@ -434,19 +423,26 @@ async function exerciseDraftCreationOrder(
     )
     .toBe(1);
   if (ordinaryFirst) {
-    await expect(
-      recovery.getByRole("button", { name: "Resume", exact: true }),
-    ).toBeVisible();
+    const resume = recovery.getByRole("button", {
+      name: "Resume",
+      exact: true,
+    });
+    await expect(resume).toBeVisible();
+    // Source review is offered only when the promoted draft settles
+    // differently from the source the file was planned against; otherwise
+    // Resume alone continues the attachment.
+    const reviewName = { name: "Review original source", exact: true };
     if (
-      await recovery
-        .getByRole("button", { name: "Review original source", exact: true })
-        .isVisible()
+      (await settledAlternative(
+        recovery.getByRole("button", reviewName),
+        recovery
+          .filter({ hasNot: page.getByRole("button", reviewName) })
+          .getByRole("button", { name: "Resume", exact: true }),
+        "independent_settlement",
+      )) === "primary"
     )
       await reviewFileSource(page, filename);
-    else
-      await recovery
-        .getByRole("button", { name: "Resume", exact: true })
-        .click();
+    else await resume.click();
   }
   await expect
     .poll(async () => {

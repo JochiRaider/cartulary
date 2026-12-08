@@ -16,6 +16,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { settledFocus } from "./support/runtime/settledRead";
 import { expectDecisionControlReachable } from "./support/workbook/decisionSupersession";
 import { mountedGridCell } from "./support/workbook/keyboardGrid";
 import { createViewRow } from "./support/workbook/query";
@@ -168,8 +169,7 @@ test("a11y.timeline-clear selected-cell action retains keyboard access across su
       .focus();
     for (let index = 0; index < 4; index++) {
       await page.keyboard.press("Shift+Tab");
-      if (await clear.evaluate((element) => element === document.activeElement))
-        break;
+      if (await settledFocus(clear, "on")) break;
     }
     await expect(clear).toBeFocused();
     await expectDecisionControlReachable(page, clear);

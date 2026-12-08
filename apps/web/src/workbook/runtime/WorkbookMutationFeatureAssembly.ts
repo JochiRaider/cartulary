@@ -26,6 +26,7 @@ import { WorkbookPartyLinkOperationOwner } from "../features/parties/WorkbookPar
 import { WorkbookRecordHistoryOwner } from "../history/WorkbookRecordHistoryOwner";
 import type { EntityRecordWriteTarget } from "../mutations/entityRecordWriteBoundary";
 import type { SecureTransactionIdPort } from "../mutations/secureTransactionId";
+import type { WorkbookOwnerAuthorityPort } from "../mutations/workbookMutationAuthority";
 import type {
   WorkbookSourceWriteReservation,
   WorkbookSourceWriteSettlement,
@@ -69,6 +70,8 @@ export type WorkbookMutationFeatures = {
 export type WorkbookMutationFeatureHost = {
   readonly scope: PendingReplayScope;
   readonly transactionIds: SecureTransactionIdPort;
+  /** The incident's authorization observation, shared by every owner. */
+  readonly authority: WorkbookOwnerAuthorityPort;
   readonly retired: boolean;
   readonly recordReadScope: WorkbookReadScope | null;
   readonly pending: WorkbookPendingQueueRuntime;
@@ -115,6 +118,7 @@ export function assembleWorkbookMutationFeatures(
     new WorkbookEvidenceAttachmentOwner(
       host.scope.incidentId,
       host.transactionIds,
+      host.authority,
       {
         coordinate: (recordId, signal) =>
           host.coordinateSourceWrites(
@@ -136,32 +140,38 @@ export function assembleWorkbookMutationFeatures(
       },
     );
   const timelineFiles: WorkbookTimelineFileOwner =
-    new WorkbookTimelineFileOwner(host.scope.incidentId, host.transactionIds, {
-      coordinate: (recordId, signal) =>
-        host.coordinateSourceWrites(
-          recordId,
-          signal,
-          "cartulary.view.timeline.v2",
-          { fileOwner: "timeline" },
-        ),
-      accepted: (receipt, id) => {
-        host.rememberClientTransaction(id);
-        history.acceptVersion(
-          receipt.data.row.record_id,
-          receipt.data.row.row_version,
-        );
-        host.surfaces.invalidate(receipt.data.view_schema_id);
+    new WorkbookTimelineFileOwner(
+      host.scope.incidentId,
+      host.transactionIds,
+      host.authority,
+      {
+        coordinate: (recordId, signal) =>
+          host.coordinateSourceWrites(
+            recordId,
+            signal,
+            "cartulary.view.timeline.v2",
+            { fileOwner: "timeline" },
+          ),
+        accepted: (receipt, id) => {
+          host.rememberClientTransaction(id);
+          history.acceptVersion(
+            receipt.data.row.record_id,
+            receipt.data.row.row_version,
+          );
+          host.surfaces.invalidate(receipt.data.view_schema_id);
+        },
+        refresh: async (views) => {
+          await Promise.all(
+            views.map((view) => host.surfaces.refreshIfMounted(view)),
+          );
+        },
       },
-      refresh: async (views) => {
-        await Promise.all(
-          views.map((view) => host.surfaces.refreshIfMounted(view)),
-        );
-      },
-    });
+    );
   const anchoredEvidence: WorkbookAnchoredEvidenceOwner =
     new WorkbookAnchoredEvidenceOwner(
       host.scope.incidentId,
       host.transactionIds,
+      host.authority,
       {
         coordinate: (anchor, signal) =>
           host.coordinateSourceWrites(
@@ -200,6 +210,7 @@ export function assembleWorkbookMutationFeatures(
       }),
       {
         ids: host.transactionIds,
+        authority: host.authority,
         effects: {
           accepted: (receipt, id) => {
             host.rememberClientTransaction(id);
@@ -221,6 +232,7 @@ export function assembleWorkbookMutationFeatures(
     new WorkbookNoteAssociationOwner(
       host.scope.incidentId,
       host.transactionIds,
+      host.authority,
       {
         coordinate: (recordId, signal) =>
           host.coordinateSourceWrites(
@@ -248,6 +260,7 @@ export function assembleWorkbookMutationFeatures(
   const noteCreate: WorkbookNoteCreateOwner = new WorkbookNoteCreateOwner(
     host.scope.incidentId,
     host.transactionIds,
+    host.authority,
     {
       coordinate: (source, signal) =>
         host.coordinateSourceWrites(
@@ -282,6 +295,7 @@ export function assembleWorkbookMutationFeatures(
     new WorkbookCoordinationCreateOwner(
       host.scope.incidentId,
       host.transactionIds,
+      host.authority,
       {
         coordinate: (source, signal) =>
           host.coordinateSourceWrites(
@@ -315,6 +329,7 @@ export function assembleWorkbookMutationFeatures(
     new WorkbookContextualTaskDecisionCreateOwner(
       host.scope.incidentId,
       host.transactionIds,
+      host.authority,
       {
         coordinate: (draft, signal) =>
           host.coordinateSourceWrites(
@@ -348,6 +363,7 @@ export function assembleWorkbookMutationFeatures(
     new WorkbookAssessmentAuthoringOwner(
       host.scope.incidentId,
       host.transactionIds,
+      host.authority,
       {
         accepted: (receipt, id) => {
           host.rememberClientTransaction(id);
@@ -360,28 +376,35 @@ export function assembleWorkbookMutationFeatures(
       },
     );
   const explicitPatches: WorkbookExplicitPatchOwner =
-    new WorkbookExplicitPatchOwner(host.scope.incidentId, host.transactionIds, {
-      readScope: () => host.recordReadScope,
-      coordinate: (recordId, signal, viewSchemaId, reservationId) =>
-        host.coordinateSourceWrites(recordId, signal, viewSchemaId, {
-          explicitPatchId: reservationId,
-        }),
-      contribute: (intent) =>
-        taskExplicitPatchContribution(intent, host.taskDrafts),
-      refresh: (view) => host.surfaces.refreshRequired(view),
-      remember: (id) => host.rememberClientTransaction(id),
-      settle: (id) => {
-        host.resolveSocketClientTxn(id);
+    new WorkbookExplicitPatchOwner(
+      host.scope.incidentId,
+      host.transactionIds,
+      host.authority,
+      {
+        readScope: () => host.recordReadScope,
+        coordinate: (recordId, signal, viewSchemaId, reservationId) =>
+          host.coordinateSourceWrites(recordId, signal, viewSchemaId, {
+            explicitPatchId: reservationId,
+          }),
+        contribute: (intent) =>
+          taskExplicitPatchContribution(intent, host.taskDrafts),
+        refresh: (view) => host.surfaces.refreshRequired(view),
+        remember: (id) => host.rememberClientTransaction(id),
+        settle: (id) => {
+          host.resolveSocketClientTxn(id);
+        },
+        registerConflict: (input) => {
+          host.registerConflict(input);
+        },
+        accepted: (row) =>
+          history.acceptVersion(row.record_id, row.row_version),
       },
-      registerConflict: (input) => {
-        host.registerConflict(input);
-      },
-      accepted: (row) => history.acceptVersion(row.record_id, row.row_version),
-    });
+    );
   const partyLinks: WorkbookPartyLinkOperationOwner =
     new WorkbookPartyLinkOperationOwner(
       host.scope.incidentId,
       host.transactionIds,
+      host.authority,
       explicitPatches,
       {
         coordinate: (review, signal, reservationId) =>
@@ -401,6 +424,7 @@ export function assembleWorkbookMutationFeatures(
   const entityMerge: WorkbookEntityMergeOwner = new WorkbookEntityMergeOwner(
     host.scope.incidentId,
     host.transactionIds,
+    host.authority,
     {
       canReserve: (review) =>
         !host.retired &&
@@ -416,6 +440,7 @@ export function assembleWorkbookMutationFeatures(
     new WorkbookDecisionSupersessionOwner(
       host.scope.incidentId,
       host.transactionIds,
+      host.authority,
       {
         canReserve: (review) =>
           !host.retired &&
@@ -433,6 +458,7 @@ export function assembleWorkbookMutationFeatures(
     new WorkbookIndicatorCreateOwner(
       host.scope.incidentId,
       host.transactionIds,
+      host.authority,
       (receipt, id) => {
         host.rememberClientTransaction(id);
         history.acceptVersion(receipt.row.record_id, receipt.row.row_version);
@@ -442,6 +468,7 @@ export function assembleWorkbookMutationFeatures(
     new WorkbookObservationOwner(
       host.scope.incidentId,
       host.transactionIds,
+      host.authority,
       (receipt, id) => {
         host.rememberClientTransaction(id);
         for (const record of receipt.affected_records)
@@ -452,6 +479,7 @@ export function assembleWorkbookMutationFeatures(
     new WorkbookIndicatorLifecycleOwner(
       host.scope.incidentId,
       host.transactionIds,
+      host.authority,
       {
         canReserve: (draft) =>
           !host.retired &&
@@ -476,6 +504,7 @@ export function assembleWorkbookMutationFeatures(
   const history: WorkbookRecordHistoryOwner = new WorkbookRecordHistoryOwner(
     host.scope.incidentId,
     host.transactionIds,
+    host.authority,
     undefined,
     (recordId) =>
       !entityMerge.blocksRecord(recordId) &&

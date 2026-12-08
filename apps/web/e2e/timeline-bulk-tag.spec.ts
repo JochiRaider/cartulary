@@ -52,6 +52,7 @@ import {
   queryViewRows,
 } from "./support/workbook/query";
 import { openRecoveryItem } from "./support/workbook/recovery";
+import { openViewBarGroup } from "./support/workbook/responsiveControls";
 import { openTimelineInspector } from "./support/workbook/rowMutations";
 
 const summary = "timeline.activity_synopsis_text";
@@ -512,14 +513,23 @@ test("Timeline bulk tag production characterization", async ({
   const observations: unknown[] = [];
   const snapshot = async (phase: string) => {
     const selected = [];
-    for (const row of [first, second])
+    for (const row of [first, second]) {
+      // Diagnostic data only: a row outside the mounted window reads as no
+      // checkbox and not selected.
+      const checkedStates = await checkbox(page, row.record_id).evaluateAll(
+        (boxes) =>
+          boxes.map((box) =>
+            box instanceof HTMLInputElement
+              ? box.checked
+              : box.getAttribute("aria-checked") === "true",
+          ),
+      );
       selected.push({
         recordId: row.record_id,
-        checkbox: await checkbox(page, row.record_id).count(),
-        selected:
-          (await checkbox(page, row.record_id).count()) > 0 &&
-          (await checkbox(page, row.record_id).isChecked()),
+        checkbox: checkedStates.length,
+        selected: checkedStates.includes(true),
       });
+    }
     observations.push({
       phase,
       selected,
@@ -1217,6 +1227,9 @@ test("Timeline bulk tag controls fit density Inspector zoom and text spacing wit
   for (const density of ["compact", "default", "comfortable"] as const) {
     preferences.select(density);
     const { first, second } = await seed(page);
+    const close = page.getByTestId(
+      workbookInspectorCloseButtonTestId(timelineViewSchemaId),
+    );
     await checkbox(page, first.record_id).check();
     await checkbox(page, second.record_id).check();
     await tagInput(page).fill(raw);
@@ -1256,10 +1269,6 @@ test("Timeline bulk tag controls fit density Inspector zoom and text spacing wit
       },
       { name: "zoom", width: 1440, height: 900, inspector: false, zoom: 2 },
     ]) {
-      const close = page.getByTestId(
-        workbookInspectorCloseButtonTestId(timelineViewSchemaId),
-      );
-      if (await close.count()) await close.click();
       await page.setViewportSize({
         width: profile.width,
         height: profile.height,
@@ -1299,28 +1308,22 @@ test("Timeline bulk tag controls fit density Inspector zoom and text spacing wit
         await expect(
           query.getByRole("button", { name: "Saved view", exact: true }),
         ).toBeInViewport();
-        const chromeMode = await query.getAttribute("data-chrome-mode");
-        const queryMenu = query.getByRole("button", {
-          name: "Query controls",
+        // A compact band folds each group behind its disclosure; the keyboard
+        // opens a folded group, and its controls then fit the viewport.
+        const filters = query.getByRole("button", {
+          name: "Filters, 0 active filters",
           exact: true,
         });
-        if (chromeMode === "compact_desktop") await queryMenu.press("Enter");
-        await expect(
-          query.getByRole("button", {
-            name: "Filters, 0 active filters",
-            exact: true,
-          }),
-        ).toBeInViewport();
-        if (chromeMode === "compact_desktop") await queryMenu.press("Escape");
-        const viewMenu = query.getByRole("button", {
-          name: "View options controls",
+        const queryGroup = await openViewBarGroup(page, filters, "Query");
+        await expect(filters).toBeInViewport();
+        await queryGroup.close();
+        const columns = query.getByRole("button", {
+          name: "Columns",
           exact: true,
         });
-        if (chromeMode !== "base") await viewMenu.press("Enter");
-        await expect(
-          query.getByRole("button", { name: "Columns", exact: true }),
-        ).toBeInViewport();
-        if (chromeMode !== "base") await viewMenu.press("Escape");
+        const viewGroup = await openViewBarGroup(page, columns, "View options");
+        await expect(columns).toBeInViewport();
+        await viewGroup.close();
       }
       for (const name of ["Find in loaded rows", "Clear contents", "Add row"])
         await expect(
@@ -1339,6 +1342,12 @@ test("Timeline bulk tag controls fit density Inspector zoom and text spacing wit
         body: await page.screenshot(),
         contentType: "image/png",
       });
+      // Only the close control dismisses the Inspector a profile opened; the
+      // view-bar disclosures consume their own Escape.
+      if (profile.inspector) {
+        await close.click();
+        await expect(close).toHaveCount(0);
+      }
     }
     await page.evaluate(() => {
       document.documentElement.style.zoom = "1";

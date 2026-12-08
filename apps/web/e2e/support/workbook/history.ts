@@ -3,9 +3,10 @@ import type {
   RecordHistoryData,
 } from "@cartulary/protocol-ts/http";
 import { rowHistoryItemTestId } from "@cartulary/ui-contracts";
-import type { Locator, Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 import { apiBase } from "../runtime/configuration";
+import { settledExpansion } from "../runtime/settledAlternative";
 import {
   publicHttpOperation,
   publicHttpOperationFailure,
@@ -92,6 +93,7 @@ export async function openHistoryEventDetails(
   const disclosure = root
     .getByTestId(rowHistoryItemTestId({ historyItemRef }))
     .locator(":scope > details");
-  if ((await disclosure.getAttribute("open")) === null)
+  if ((await settledExpansion(disclosure, "shared_step_entry")) === "collapsed")
     await disclosure.locator(":scope > summary").click();
+  await expect(disclosure).toHaveAttribute("open");
 }

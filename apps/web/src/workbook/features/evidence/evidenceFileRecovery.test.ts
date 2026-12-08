@@ -8,6 +8,7 @@ import { waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CommonJobResource } from "../../../services/commonJobContract";
 import { deferred } from "../../../testing/fetchMockTestSupport";
+import { ownerAuthorityPortFake } from "../../../testing/workbookAuthorizationTestSupport";
 import { fullWorkbookViewRow } from "../../../testing/workbookFixtureData";
 import { createEvidenceFileTransport } from "../../adapters/createEvidenceFileTransport";
 import { createTimelineFileLinkTransport } from "../../adapters/createTimelineFileLinkTransport";
@@ -202,6 +203,12 @@ function fixture(associated = false) {
     accepted: vi.fn(),
     refresh: vi.fn(async () => {}),
   };
+  // Freshness checks confirm the authority the owner under test already holds;
+  // a test that changes authority hands each observation to its owner.
+  const authorityRead = vi.fn(
+    async (): Promise<WorkbookMutationAuthority | null> => authority,
+  );
+  const authorityPort = ownerAuthorityPortFake({ read: authorityRead });
   return {
     ids,
     file,
@@ -212,6 +219,8 @@ function fixture(associated = false) {
     transport,
     reader,
     effects,
+    authorityRead,
+    authorityPort,
   };
 }
 
@@ -357,14 +366,21 @@ describe("retained Evidence file recovery", () => {
       send: vi.fn(async () => ({ kind: "accepted" as const, receipt: linked })),
     };
     f.effects.refresh.mockRejectedValueOnce(new Error("refresh failed"));
-    const owner = new WorkbookTimelineFileOwner(incidentId, f.ids, f.effects);
-    owner.configure(f.reader, async () => authority, f.transport, links);
+    const owner = new WorkbookTimelineFileOwner(
+      incidentId,
+      f.ids,
+      f.authorityPort,
+      f.effects,
+    );
+    owner.configure(f.reader, f.transport, links);
     owner.setAuthority(authority);
     const source = { key: sourceId, recordId: sourceId, rowVersion: 1 };
     owner.begin(source, [f.file]);
     await waitFor(() =>
       expect(owner.getSnapshot()[0]?.refreshRequired).toBe(true),
     );
+    // Admission made exactly one freshness check before its writes.
+    expect(f.authorityRead).toHaveBeenCalledTimes(1);
     const debt = owner.getSnapshot()[0];
     expect(debt).toMatchObject({
       feedbackKind: "needs_attention",
@@ -398,18 +414,14 @@ describe("retained Evidence file recovery", () => {
     const verified = new WorkbookTimelineFileOwner(
       incidentId,
       present.ids,
+      present.authorityPort,
       present.effects,
     );
     const verifiedLinks = {
       ...createTimelineFileLinkTransport(undefined),
       send: vi.fn(),
     };
-    verified.configure(
-      present.reader,
-      async () => authority,
-      present.transport,
-      verifiedLinks,
-    );
+    verified.configure(present.reader, present.transport, verifiedLinks);
     verified.setAuthority(authority);
     verified.begin(source, [present.file]);
     await waitFor(() =>
@@ -436,10 +448,14 @@ describe("retained Evidence file recovery", () => {
     const pending =
       deferred<Awaited<ReturnType<EvidenceFileTransport["finalize"]>>>();
     f.transport.finalize.mockReturnValueOnce(pending.promise);
-    const owner = new WorkbookTimelineFileOwner(incidentId, f.ids, f.effects);
+    const owner = new WorkbookTimelineFileOwner(
+      incidentId,
+      f.ids,
+      f.authorityPort,
+      f.effects,
+    );
     owner.configure(
       f.reader,
-      async () => authority,
       f.transport,
       createTimelineFileLinkTransport(undefined),
     );
@@ -506,10 +522,14 @@ describe("retained Evidence file recovery", () => {
           },
         };
       });
-      const owner = new WorkbookTimelineFileOwner(incidentId, f.ids, f.effects);
+      const owner = new WorkbookTimelineFileOwner(
+        incidentId,
+        f.ids,
+        f.authorityPort,
+        f.effects,
+      );
       owner.configure(
         { ...f.reader, page },
-        async () => authority,
         f.transport,
         createTimelineFileLinkTransport(undefined),
       );
@@ -597,9 +617,10 @@ describe("retained Evidence file recovery", () => {
     const owner = new WorkbookEvidenceAttachmentOwner(
       incidentId,
       f.ids,
+      f.authorityPort,
       f.effects,
     );
-    owner.configure(f.reader, async () => authority, f.transport);
+    owner.configure(f.reader, f.transport);
     owner.setAuthority(authority);
     const token = Symbol();
     owner.attach(token, evidenceId);
@@ -635,9 +656,10 @@ describe("retained Evidence file recovery", () => {
     const owner = new WorkbookEvidenceAttachmentOwner(
       incidentId,
       f.ids,
+      f.authorityPort,
       f.effects,
     );
-    owner.configure(f.reader, async () => authority, f.transport);
+    owner.configure(f.reader, f.transport);
     owner.setAuthority(authority);
     owner.begin({ ...f.evidence, row_version: 1 }, [f.file]);
     await waitFor(() => expect(owner.getSnapshot()[0]?.busy).toBe(false));
@@ -668,8 +690,13 @@ describe("retained Evidence file recovery", () => {
       ...createTimelineFileLinkTransport(undefined),
       send: vi.fn(async () => ({ kind: "accepted" as const, receipt: linked })),
     };
-    const owner = new WorkbookTimelineFileOwner(incidentId, f.ids, f.effects);
-    owner.configure(f.reader, async () => authority, f.transport, links);
+    const owner = new WorkbookTimelineFileOwner(
+      incidentId,
+      f.ids,
+      f.authorityPort,
+      f.effects,
+    );
+    owner.configure(f.reader, f.transport, links);
     owner.setAuthority(authority);
     owner.setPresentation("original");
     owner.begin({ key: sourceId, recordId: sourceId, rowVersion: 1 }, [f.file]);
@@ -801,10 +828,14 @@ describe("retained Evidence file recovery", () => {
       pending =
         deferred<Awaited<ReturnType<EvidenceFileTransport["transfer"]>>>();
     f.transport.transfer.mockReturnValueOnce(pending.promise);
-    const owner = new WorkbookTimelineFileOwner(incidentId, f.ids, f.effects);
+    const owner = new WorkbookTimelineFileOwner(
+      incidentId,
+      f.ids,
+      f.authorityPort,
+      f.effects,
+    );
     owner.configure(
       f.reader,
-      async () => authority,
       f.transport,
       createTimelineFileLinkTransport(undefined),
     );
@@ -827,11 +858,11 @@ describe("retained Evidence file recovery", () => {
     const controlOwner = new WorkbookTimelineFileOwner(
       incidentId,
       control.ids,
+      control.authorityPort,
       control.effects,
     );
     controlOwner.configure(
       control.reader,
-      async () => authority,
       control.transport,
       createTimelineFileLinkTransport(undefined),
     );
@@ -856,8 +887,13 @@ describe("retained Evidence file recovery", () => {
       ...createTimelineFileLinkTransport(undefined),
       send: vi.fn(),
     };
-    const owner = new WorkbookTimelineFileOwner(incidentId, f.ids, f.effects);
-    owner.configure(f.reader, async () => authority, f.transport, links);
+    const owner = new WorkbookTimelineFileOwner(
+      incidentId,
+      f.ids,
+      f.authorityPort,
+      f.effects,
+    );
+    owner.configure(f.reader, f.transport, links);
     owner.setAuthority(authority);
     owner.begin({ key: sourceId, recordId: sourceId, rowVersion: 1 }, [f.file]);
     await waitFor(() => expect(f.transport.finalize).toHaveBeenCalledTimes(1));
@@ -886,29 +922,39 @@ describe("retained Evidence file recovery", () => {
         failure: { kind: "authorization_lost", message: "denied" },
       });
       let current: WorkbookMutationAuthority | null = authority;
-      const authorityReader = vi.fn(async () => {
+      f.authorityRead.mockImplementation(async () => {
         if (!current) throw new Error("uncertain session");
         return current;
       });
       const owner = new WorkbookEvidenceAttachmentOwner(
         incidentId,
         f.ids,
+        f.authorityPort,
         f.effects,
       );
-      owner.configure(f.reader, authorityReader, f.transport);
+      f.authorityPort.apply = (observed) => owner.setAuthority(observed);
+      owner.configure(f.reader, f.transport);
       owner.setAuthority(authority);
       owner.begin({ ...f.evidence, row_version: 1 }, [f.file]);
       await waitFor(() => expect(owner.getSnapshot()[0]?.busy).toBe(false));
+      // Admission made one freshness check before dispatch. The denial reports
+      // uncertainty under its dispatch revision; incident-wide suspension and
+      // the authoritative read belong to the observation.
+      expect(f.authorityRead).toHaveBeenCalledTimes(1);
+      expect(f.authorityPort.reports).toEqual([0]);
       expect(owner.getSnapshot()).toHaveLength(1); // An operation denial does not revoke the incident.
       expect(owner.getSnapshot()[0]?.accepted).toBe(false);
       current = null;
+      // A failed freshness check refuses review and recovery and changes nothing.
       await owner.review(evidenceId);
-      expect(owner.getSnapshot()).toEqual([]);
+      expect(owner.getSnapshot()).toHaveLength(1);
+      expect(owner.getSnapshot()[0]?.reviewText).toBeNull();
       const attempts = f.transport[stage].mock.calls.length;
       await owner.resume(evidenceId);
       expect(f.transport[stage]).toHaveBeenCalledTimes(attempts);
+      expect(f.authorityPort.reports).toEqual([0]);
+      // The recovered authority reaches the owner through the observation.
       current = { ...authority, sessionIdentity: "recovered-session" };
-      owner.setAuthority(current);
       await owner.review(evidenceId);
       expect(owner.getSnapshot()[0]?.reviewText).toContain("capture.txt");
       owner.confirmReview(evidenceId);
@@ -943,8 +989,13 @@ describe("retained Evidence file recovery", () => {
         ...createTimelineFileLinkTransport(undefined),
         send: vi.fn(),
       };
-      const owner = new WorkbookTimelineFileOwner(incidentId, f.ids, f.effects);
-      owner.configure(f.reader, async () => authority, f.transport, links);
+      const owner = new WorkbookTimelineFileOwner(
+        incidentId,
+        f.ids,
+        f.authorityPort,
+        f.effects,
+      );
+      owner.configure(f.reader, f.transport, links);
       owner.setAuthority(authority);
       owner.begin({ key: sourceId, recordId: sourceId, rowVersion: 1 }, [
         f.file,
@@ -1002,8 +1053,13 @@ describe("retained Evidence file recovery", () => {
           }
         : page(input),
     );
-    const owner = new WorkbookTimelineFileOwner(incidentId, f.ids, f.effects);
-    owner.configure(f.reader, async () => authority, f.transport, links);
+    const owner = new WorkbookTimelineFileOwner(
+      incidentId,
+      f.ids,
+      f.authorityPort,
+      f.effects,
+    );
+    owner.configure(f.reader, f.transport, links);
     owner.setAuthority(authority);
     const source = { key: sourceId, recordId: sourceId, rowVersion: 1 };
     owner.begin(source, [f.file]);

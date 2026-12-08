@@ -951,10 +951,11 @@ test("Timeline scalar paste retains multiline scrolling composition and readable
     const saved = page
       .locator(`[data-inspector-saved-field="${raw}"] dd > div[id]`)
       .first();
-    if (!(await saved.count()))
-      await page
-        .getByTestId(workbookInspectorToggleTestId(timelineViewSchemaId))
-        .click();
+    // Closing the incident may have closed the Inspector; Open inspector only
+    // opens, so it shows the selected row's saved fields either way.
+    await page
+      .getByTestId(workbookInspectorToggleTestId(timelineViewSchemaId))
+      .click();
     // RAW source text is already rendered in full; it has no preview expander.
     await expect(saved).toHaveCSS("-webkit-line-clamp", "none");
     await expect(saved).toHaveText(completed.value);

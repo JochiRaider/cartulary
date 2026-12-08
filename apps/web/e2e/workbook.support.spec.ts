@@ -375,10 +375,12 @@ test("Pending saved-view navigation preserves a Columns click and rejects late a
     scope: "private",
     view_schema_id: timelineViewSchemaId,
   });
-  for (const viewport of [
-    { width: 1440, height: 900 },
-    { width: 1024, height: 720 },
-    { width: 768, height: 640 },
+  // The base band shows Columns in the view bar; narrower bands fold it into
+  // View options.
+  for (const { directColumns, ...viewport } of [
+    { width: 1440, height: 900, directColumns: true },
+    { width: 1024, height: 720, directColumns: false },
+    { width: 768, height: 640, directColumns: false },
   ]) {
     await page.setViewportSize(viewport);
     await page.goto(`/?incident_id=${incidentId}`);
@@ -386,7 +388,6 @@ test("Pending saved-view navigation preserves a Columns click and rejects late a
     const columnsTrigger = page.getByTestId(
       workbookColumnsMenuTriggerTestId(timelineViewSchemaId),
     );
-    const directColumns = await columnsTrigger.isVisible();
     const trigger = directColumns
       ? columnsTrigger
       : page.getByRole("button", { name: "View options controls" });

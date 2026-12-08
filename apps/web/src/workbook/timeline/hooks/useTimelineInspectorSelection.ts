@@ -45,6 +45,7 @@ type TimelineRowsRef = {
 export function useTimelineInspectorSelection({
   committedRecords,
   readScope,
+  suspended,
   currentIncidentRole,
   dismissedMentionsByRow,
   observedMentions,
@@ -53,6 +54,8 @@ export function useTimelineInspectorSelection({
 }: {
   readonly committedRecords?: TimelineCommittedInspectorRecords;
   readonly readScope: WorkbookReadScope | null;
+  /** The runtime's authority suspension (REQ-03-100). */
+  readonly suspended: boolean;
   readonly currentIncidentRole: string | null | undefined;
   readonly dismissedMentionsByRow: Record<string, DismissedMention[]>;
   readonly observedMentions: readonly MentionSubject[];
@@ -66,22 +69,24 @@ export function useTimelineInspectorSelection({
     committedRecords?.retainInspectorRecord(selectedRowId);
     return () => committedRecords?.retainInspectorRecord(null);
   }, [committedRecords, selectedRowId]);
-  const selectedRow = useRetainedInspectorRow({
-    recordId: selectedRowId,
-    rows: [
-      selectedRowId
-        ? committedRecords?.currentCommittedTimelineRow(selectedRowId)
-        : null,
-      rows.find(
-        (row) => row.recordId === selectedRowId && row.recordId !== null,
-      ),
-    ],
-    sourceRow: (row) => row.rawRow,
-    // Role changes invalidate action authority independently. An accepted
-    // incident reader still owns the same source projection.
-    scope: readScope,
-    readable: !!currentIncidentRole,
-  });
+  const { row: selectedRow, concealed: selectedRowConcealed } =
+    useRetainedInspectorRow({
+      recordId: selectedRowId,
+      rows: [
+        selectedRowId
+          ? committedRecords?.currentCommittedTimelineRow(selectedRowId)
+          : null,
+        rows.find(
+          (row) => row.recordId === selectedRowId && row.recordId !== null,
+        ),
+      ],
+      sourceRow: (row) => row.rawRow,
+      // Role changes invalidate action authority independently. An accepted
+      // incident reader still owns the same source projection.
+      scope: readScope,
+      readable: !!currentIncidentRole,
+      suspended,
+    });
   const draftRow = useMemo(
     () => rows.find((row) => row.recordId === null) ?? null,
     [rows],
@@ -121,6 +126,7 @@ export function useTimelineInspectorSelection({
       inspectorMessage,
       selectedMention,
       selectedRow,
+      selectedRowConcealed,
       selectedRowId,
     },
   };

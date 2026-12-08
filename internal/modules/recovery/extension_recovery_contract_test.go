@@ -24,7 +24,7 @@ func TestExtensionBackupManifestRecordsCanonicalBindingProofs_Integration(t *tes
 	capture := newCurrentMetadataCapture(t, store)
 	catalog := testExtensionBackupCatalog(t)
 	now := time.Date(2026, 7, 24, 15, 0, 0, 0, time.UTC)
-	backupSet, err := capture.CaptureAndPublish(context.Background(), recovery.VNextCaptureParams{
+	backupSet, err := capture.CaptureAndPublish(context.Background(), recovery.CaptureParams{
 		BackupSetID:        uuid.MustParse("00000000-0000-0000-0000-000000104001"),
 		ConsistencyPointAt: now.Add(-time.Minute), CreatedAt: now,
 		RetainedUntil: now.Add(31 * 24 * time.Hour),
@@ -32,7 +32,7 @@ func TestExtensionBackupManifestRecordsCanonicalBindingProofs_Integration(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	proof, err := recovery.VNextProofFromMetadata(context.Background(), capture.Storage, backupSet.PostgresArtifactKey, "application/json", backupSet.PostgresArtifactSizeBytes, backupSet.PostgresArtifactSHA256)
+	proof, err := recovery.ProofFromMetadata(context.Background(), capture.Storage, backupSet.PostgresArtifactKey, "application/json", backupSet.PostgresArtifactSizeBytes, backupSet.PostgresArtifactSHA256)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func TestExtensionBackupManifestRecordsCanonicalBindingProofs_Integration(t *tes
 	if err := capture.Storage.ReadArtifactStream(context.Background(), proof, &body); err != nil {
 		t.Fatal(err)
 	}
-	var snapshot recovery.VNextPostgresSnapshotArtifact
+	var snapshot recovery.PostgresSnapshotArtifact
 	if err := json.Unmarshal(body.Bytes(), &snapshot); err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +176,7 @@ func TestRestoreRejectsLegacyOrInvalidExtensionBindingEvidenceBeforeMutation_Int
 	if err != nil {
 		t.Fatal(err)
 	}
-	proof, err := recovery.VNextProofFromMetadata(ctx, streaming, fixture.BackupSet.IntegrityManifestKey, "application/json", fixture.BackupSet.IntegrityManifestSizeBytes, fixture.BackupSet.IntegrityManifestSHA256)
+	proof, err := recovery.ProofFromMetadata(ctx, streaming, fixture.BackupSet.IntegrityManifestKey, "application/json", fixture.BackupSet.IntegrityManifestSizeBytes, fixture.BackupSet.IntegrityManifestSHA256)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,13 +184,13 @@ func TestRestoreRejectsLegacyOrInvalidExtensionBindingEvidenceBeforeMutation_Int
 	if err := streaming.ReadArtifactStream(ctx, proof, &original); err != nil {
 		t.Fatal(err)
 	}
-	var base recovery.VNextBackupIntegrityManifest
+	var base recovery.BackupIntegrityManifest
 	if err := json.Unmarshal(original.Bytes(), &base); err != nil {
 		t.Fatal(err)
 	}
 	tests := []struct {
 		name   string
-		mutate func(*recovery.VNextBackupIntegrityManifest)
+		mutate func(*recovery.BackupIntegrityManifest)
 		// admit marks the control: the same rewrite without a mutation must be
 		// admitted, so each rejection is caused by its mutation.
 		admit bool
@@ -198,28 +198,28 @@ func TestRestoreRejectsLegacyOrInvalidExtensionBindingEvidenceBeforeMutation_Int
 	}{
 		{
 			name: "legacy v1 manifest",
-			mutate: func(manifest *recovery.VNextBackupIntegrityManifest) {
+			mutate: func(manifest *recovery.BackupIntegrityManifest) {
 				manifest.SchemaID = "cartulary.backup_integrity_manifest.v1"
 			},
 			want: "integrity manifest facts mismatch",
 		},
 		{
 			name: "missing owner catalog binding",
-			mutate: func(manifest *recovery.VNextBackupIntegrityManifest) {
+			mutate: func(manifest *recovery.BackupIntegrityManifest) {
 				manifest.RecoveryStateCatalogSHA256 = ""
 			},
 			want: "integrity manifest facts mismatch",
 		},
 		{
 			name: "unpackaged codec digest",
-			mutate: func(manifest *recovery.VNextBackupIntegrityManifest) {
+			mutate: func(manifest *recovery.BackupIntegrityManifest) {
 				manifest.CodecRegistrySHA256 = strings.Repeat("f", 64)
 			},
 			want: "integrity manifest facts mismatch",
 		},
 		{
 			name: "implementation binding mismatch",
-			mutate: func(manifest *recovery.VNextBackupIntegrityManifest) {
+			mutate: func(manifest *recovery.BackupIntegrityManifest) {
 				for index := range manifest.Artifacts {
 					if manifest.Artifacts[index].Kind == "graph_projection_restore_implementation_binding" {
 						manifest.Artifacts[index].PlaintextSHA256 = strings.Repeat("e", 64)
@@ -234,14 +234,14 @@ func TestRestoreRejectsLegacyOrInvalidExtensionBindingEvidenceBeforeMutation_Int
 			// Runs last: admission advances target control, which the rejection
 			// cases require to stay initialized.
 			name:   "unmodified re-signed manifest",
-			mutate: func(*recovery.VNextBackupIntegrityManifest) {},
+			mutate: func(*recovery.BackupIntegrityManifest) {},
 			admit:  true,
 		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			manifest := base
-			manifest.Artifacts = append([]recovery.VNextArtifactProof(nil), base.Artifacts...)
+			manifest.Artifacts = append([]recovery.ArtifactProof(nil), base.Artifacts...)
 			tc.mutate(&manifest)
 			manifest.ManifestSHA256 = ""
 			preimage, err := json.Marshal(manifest)
@@ -261,7 +261,7 @@ func TestRestoreRejectsLegacyOrInvalidExtensionBindingEvidenceBeforeMutation_Int
 			if err != nil {
 				t.Fatal(err)
 			}
-			backupSet.IntegrityManifestKey = recovery.VNextMetadataArtifactKey(logical)
+			backupSet.IntegrityManifestKey = recovery.MetadataArtifactKey(logical)
 			backupSet.IntegrityManifestSHA256 = changed.PlaintextSHA256
 			backupSet.IntegrityManifestSizeBytes = changed.PlaintextBytes
 			observer := &restoreStepRecorder{}
@@ -275,7 +275,7 @@ func TestRestoreRejectsLegacyOrInvalidExtensionBindingEvidenceBeforeMutation_Int
 				}
 				return
 			}
-			if !errors.Is(err, recovery.ErrVNextBackup) || !strings.Contains(err.Error(), tc.want) {
+			if !errors.Is(err, recovery.ErrInvalidBackup) || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("restore error got %v want invalid catalog-driven backup containing %q", err, tc.want)
 			}
 			if len(observer.Steps) != 0 || admitted.Fence != nil {
@@ -326,9 +326,9 @@ func (storage *countingBackupStorage) ReadArtifactStream(ctx context.Context, pr
 	return inner.ReadArtifactStream(ctx, proof, destination)
 }
 
-func (storage *countingBackupStorage) ResolveObjectProof(ctx context.Context, entry recovery.VNextObjectManifestEntry) (recovery.BackupArtifactStreamProof, error) {
+func (storage *countingBackupStorage) ResolveObjectProof(ctx context.Context, entry recovery.ObjectManifestEntry) (recovery.BackupArtifactStreamProof, error) {
 	storage.Reads++
-	resolver, ok := storage.Inner.(recovery.VNextObjectProofResolver)
+	resolver, ok := storage.Inner.(recovery.ObjectProofResolver)
 	if !ok {
 		return recovery.BackupArtifactStreamProof{}, recovery.ErrInvalidBackupArtifact
 	}

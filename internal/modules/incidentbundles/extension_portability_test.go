@@ -442,7 +442,7 @@ func TestIncidentBundleImportDescriptorIsClosed_Unit(t *testing.T) {
 		family.RestoreAlgorithmID == nil || *family.RestoreAlgorithmID != "incidentbundles.restore_file_inventory.v1" {
 		t.Fatalf("root Recovery object family changed: %#v", family)
 	}
-	inventory := VNextRecoveryObjectInventory(nil)
+	inventory := RecoveryObjectInventory(nil)
 	if inventory.OwnerID() != "module.incidentbundles" || inventory.ObjectFamilyID() != "incident_bundles.files" || inventory.InventoryAlgorithmID() != "incidentbundles.snapshot_file_inventory.v1" {
 		t.Fatalf("root Recovery inventory identity changed: owner=%q family=%q algorithm=%q", inventory.OwnerID(), inventory.ObjectFamilyID(), inventory.InventoryAlgorithmID())
 	}

@@ -36,13 +36,13 @@ accepted writes and their receipts are never recreated.
 | [EvidenceAttachmentEntry.tsx](EvidenceAttachmentEntry.tsx) | Shared chooser captures its invoking callback until completion/cancellation, including presentation detachment. Named drop/paste regions delegate once to their source owner; external actions borrow editor focus. |
 | [RelatedEvidenceReferenceControl.tsx](RelatedEvidenceReferenceControl.tsx) | Reference selection controls for anchored Evidence authoring, one per registered reference field. |
 | [AnchoredEvidenceContext.ts](AnchoredEvidenceContext.ts) | React context exposing the anchored Evidence owner. |
-| [AnchoredEvidenceForm.tsx](AnchoredEvidenceForm.tsx) | Anchor row with `Clear`, Evidence metadata authoring, review and the commit labelled by anchor presence. |
+| [AnchoredEvidenceForm.tsx](AnchoredEvidenceForm.tsx) | Anchor row with `Clear`, Evidence metadata authoring, review and the commit labelled by anchor presence; moves focus only on an explicit open. |
 | [anchoredEvidenceModel.ts](anchoredEvidenceModel.ts) | Anchored draft, lifecycle-state choices, validation, the one create request and receipt anchor matching. |
 | [anchoredEvidenceOperation.ts](anchoredEvidenceOperation.ts) | Reviews, immutable attempts, receipts, transport outcomes and retained entries. |
 | [AnchoredEvidenceRecovery.tsx](AnchoredEvidenceRecovery.tsx) | Recovery items, retained draft and submission recovery for anchored Evidence work. |
 | [useEvidenceWorkbookBindings.tsx](useEvidenceWorkbookBindings.tsx) | Evidence-owned access, preview, download, and semantic attachment binding for the contract surface. |
 | [useAnchoredEvidenceAttachment.ts](useAnchoredEvidenceAttachment.ts) | Attaches inspector presentation to the retained anchored Evidence draft. |
-| [WorkbookAnchoredEvidenceOwner.ts](WorkbookAnchoredEvidenceOwner.ts) | Owns the retained anchored Evidence draft, its one write, exact replay and read-only refresh. |
+| [WorkbookAnchoredEvidenceOwner.ts](WorkbookAnchoredEvidenceOwner.ts) | Owns the retained anchored Evidence draft, its one write, exact replay and read-only refresh; keeps presentation attachment through suspension and records which attachment `begin` or `resume` opened. |
 
 | [evidenceWorkAttention.ts](evidenceWorkAttention.ts) | Narrow source-owned work/category/outcome attention contract. |
 | [useEvidenceInspectorAttention.ts](useEvidenceInspectorAttention.ts) | Subscribes existing owners and admits current-record navigation without requests. |
@@ -55,7 +55,7 @@ accepted writes and their receipts are never recreated.
 | --- | --- |
 | [EvidenceAttachmentEntry.test.tsx](EvidenceAttachmentEntry.test.tsx) | Chooser invocation lifetime, draft replacement, cancellation, native text paste, and external-action focus borrowing. |
 | [evidenceFileRecovery.test.ts](evidenceFileRecovery.test.ts) | Stage uncertainty, complete receipts, source identity, retirement and current-authority recovery. |
-| [anchoredEvidenceAuthoring.test.tsx](anchoredEvidenceAuthoring.test.tsx) | Tests anchor surfaces, the anchor row and `Clear`, commit labels, authoring minima and exact omission. |
+| [anchoredEvidenceAuthoring.test.tsx](anchoredEvidenceAuthoring.test.tsx) | Tests anchor surfaces, the anchor row and `Clear`, commit labels, authoring minima, exact omission, and in-place restoration after suspension without moving focus. |
 | [anchoredEvidenceRecovery.test.tsx](anchoredEvidenceRecovery.test.tsx) | Tests duplicate reservation, the one write, receipt anchor matching, exact replay and read-only refresh. |
 | [resolveSolePreviewableEvidence.test.ts](resolveSolePreviewableEvidence.test.ts) | Tests exact Space discovery, deadline indeterminacy, fresh display issuance, and stale-result fences. |
 | [useEvidenceWorkbookBindings.test.tsx](useEvidenceWorkbookBindings.test.tsx) | Tests bounded Preview/Download, explicit transient recovery, current identity, and stale-result fences. |

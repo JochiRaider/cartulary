@@ -15,7 +15,7 @@ import (
 
 const (
 	RestoreVerificationArtifactSchemaID = "cartulary.restore_verification.v5"
-	VNextBackupMechanismID              = "logical_streaming_backup.v2"
+	BackupMechanismID                   = "logical_streaming_backup.v2"
 )
 
 var recoveryIdentifierPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$`)

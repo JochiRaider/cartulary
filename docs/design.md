@@ -1,5 +1,5 @@
 ---
-version: 0.7.4
+version: 0.7.6
 name: Cartulary
 document_class: design-direction-contract
 status: adopted/closed-design-contract
@@ -284,6 +284,16 @@ machine projection.
 Version 0.7.4 adds the create related sub-group to §12.7A, adopted on
 2026-12-03 under the same ledger; it changes no token, fixture, or machine
 projection.
+Version 0.7.5 adds the `incident_authorization_uncertain` family to §10.8
+and two incident access rows to §14.2, adopted on 2026-12-07 under the same
+ledger. It changes no token or fixture. The typed error-presentation projection,
+`contracts/design/presentation.v2.json`, gains the family in downstream
+implementation.
+Version 0.7.6 adds the incident-access row first in the §10.1 secondary-message
+table, renumbers the other rows and limits the authentication row to the
+account-session pause, adopted on 2026-12-07 under the same ledger. It changes
+no token or fixture. The typed projection's `status_secondary_priority` gains
+`incident_authorization_uncertain` first in downstream implementation.
 Typed design projections and rendered/behavioral/accessibility evidence
 were pending downstream implementation at adoption; document adoption establishes
 no pass. Subsequent engineering implementation and routed evidence are recorded in
@@ -1777,14 +1787,22 @@ Design contract. Secondary-message selection MUST use the first applicable row i
 
 | Priority | Candidate | Required message target | Status activation target |
 | ---: | --- | --- | --- |
-| `1` | FIFO blocker has `client_txn_conflict`. | Exact same-surface recovery summary. | Transaction-recovery panel. |
-| `2` | Pending queue refused its 65th unit. | Overflow summary; existing 64 units remain retained. | Overflow notice. |
-| `3` | One or more same-field conflicts exist on the active surface. | User-facing affected-count summary. | First resolver by stable conflict-queue order. |
-| `4` | Another terminal replay failure blocks FIFO progress. | Safe terminal-failure summary. | Blocking-failure notice. |
-| `5` | Replay is paused for authentication. | Reauthentication-required summary. | Session recovery entry. |
-| `6` | Active-surface refresh blocks replay. | Refresh-wait summary. | Active-surface refresh status. |
-| `7` | Active-surface or workbook mutation is queued or in flight. | Sync progress summary. | No activation target. |
+| `1` | Incident authorization is uncertain. | Access-check summary: access is being confirmed and unsaved work is kept; after a failed check, checking continues. | Incident access notice after a failed check; none while checking. |
+| `2` | FIFO blocker has `client_txn_conflict`. | Exact same-surface recovery summary. | Transaction-recovery panel. |
+| `3` | Pending queue refused its 65th unit. | Overflow summary; existing 64 units remain retained. | Overflow notice. |
+| `4` | One or more same-field conflicts exist on the active surface. | User-facing affected-count summary. | First resolver by stable conflict-queue order. |
+| `5` | Another terminal replay failure blocks FIFO progress. | Safe terminal-failure summary. | Blocking-failure notice. |
+| `6` | Replay is paused for authentication. | Reauthentication-required summary. | Session recovery entry. |
+| `7` | Active-surface refresh blocks replay. | Refresh-wait summary. | Active-surface refresh status. |
+| `8` | Active-surface or workbook mutation is queued or in flight. | Sync progress summary. | No activation target. |
 | none | No candidate applies. | No secondary message. | No activation target. |
+
+Design contract. The incident-access candidate is workbook-global. It applies
+from the start of an uncertainty episode until an observation settles it,
+whether or not work is pending. The authentication row applies only while
+replay waits for account-session recovery; uncertain incident authorization
+alone does not select it. The footer status stays silent; §14.2 owns the
+announcements.
 
 Design contract. Base and narrow modes expose primary and secondary footer
 status and incident-bar presence. Compact mode preserves primary status and an
@@ -1911,9 +1929,14 @@ Design contract. Error presentation MUST be selected from a typed error code or 
 | `initial_load_failure` | Blocking grid state. | Retain no fabricated rows. | `Retry` after failure. | Do not focus the action automatically. | Assertive. |
 | `authentication_required` | Same-surface session recovery notice. | Retain local unsent work and previously authorized materialization. | Reauthenticate. | No automatic move. | Assertive. |
 | `permission_or_incident_access_loss` | Authenticated root. | Clear protected materialization before navigation. | Return to authenticated root. | Focus `Incidents` heading. | Assertive. |
+| `incident_authorization_uncertain` | Workbook status area while the incident's access is checked; same-surface notice after a failed check. | Conceal protected rows, previews, inspectors and authoring; retain previously authorized materialization, local unsent work, retained drafts and their presentation attachment for restoration. | None while checking; `Retry` after a failed check. | Concealment follows §12.7; restoration moves no focus. | Polite when checking begins; assertive once when a check fails. |
 | `extension_unavailable` | Ordinary Base startup fallback. | Clear extension state; preserve Base state. | Run Base fallback. | Focus selected Base surface heading. | Assertive. |
 | `evidence_preview_blocked` | Inspector-local state. | Retain authorized metadata without preview bytes. | Download only when separately authorized. | Preserve focus. | Polite. |
 | `unknown_future_error` | Blocking, stale, or operation-local locus selected from typed operation family and authorized-materialization state. | Retain only data still verified as authorized; clear protected data when authorization is unknown. | No destructive action. | No automatic move. | Assertive. |
+
+Core restatement. Uncertain incident authorization suspends the incident's protected work until one authoritative observation settles it, and restoration exposes retained work in place without moving focus. Owner: `03_workbook_interaction_collaboration_and_workflows.md` §4.4, REQ-03-100.
+
+Design contract. Restoration from `incident_authorization_uncertain` under the same role MUST announce nothing beyond the existing save-state presentation. A changed role uses the existing read-only presentation.
 
 Design contract. Unknown errors MUST NOT expose stack traces, SQL, routes, storage identifiers, raw transaction identifiers, tokens, or payloads. They MUST NOT invent retry, discard, reset, or delete actions.
 
@@ -2665,6 +2688,8 @@ Design contract. Live-region behavior MUST use this matrix.
 | Save state changes to `Conflict` | Assertive. | `Conflict. <count> unresolved` when count is present. |
 | Same-field conflict opens | Assertive. | Field label and conflict state. |
 | Client transaction recovery opens | Polite. | Queued edit blocked and recovery actions available; no raw identifier or server detail. |
+| Incident access check begins | Polite, once per uncertainty episode. | Access is being confirmed; protected content is hidden and unsaved work is kept. |
+| Incident access check fails | Assertive, once per failed check. | Access could not be confirmed; checking continues automatically and `Retry` is available. |
 | Evidence preview blocked | Polite. | Evidence title or row context plus blocker. |
 | Evidence upload failed | Assertive. | Evidence or upload context plus failure state. |
 | Inspector initial load or refresh starts | Polite, once per admitted read transition. | Region and progress; intentionally unrequested resources do not announce loading. |
@@ -3104,6 +3129,15 @@ sub-group in version 0.7.4, after it was redrawn to keep declared order.
 Units G, H, J and M needed no presentation text. The tracker,
 `inspector-workflow-connections-refactor-tracker.md`, is archived in
 `docs/archive/archive-3.tar`.
+
+### 16.7 Incident-authority suspension companion
+
+Rationale. This section holds no candidate. Units IA-3 and IA-4, the
+presentation companions of Core 03 REQ-03-100's incident-authority uncertainty
+paragraph, were adopted on 2026-12-07: IA-3 into §10.8 and §14.2 in version
+0.7.5, and IA-4 into the §10.1 secondary-message table in version 0.7.6. The
+plan, `docs/handoffs/workbook-authority-uncertainty-remediation-plan.md`,
+records the downstream implementation.
 
 ### Orientation-aware Network Analysis
 

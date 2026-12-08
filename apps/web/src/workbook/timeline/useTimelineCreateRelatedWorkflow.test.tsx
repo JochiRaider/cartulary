@@ -2,6 +2,7 @@ import { requireViewContract } from "@cartulary/view-contracts";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { deferred } from "../../testing/fetchMockTestSupport";
+import { ownerAuthorityPortFake } from "../../testing/workbookAuthorizationTestSupport";
 import { fullWorkbookViewRow } from "../../testing/workbookFixtureData";
 import { createAnchoredEvidenceTransport } from "../adapters/createAnchoredEvidenceTransport";
 import { AnchoredEvidenceContext } from "../features/evidence/AnchoredEvidenceContext";
@@ -39,6 +40,7 @@ describe("useTimelineCreateRelatedWorkflow", () => {
     const owner = new WorkbookAnchoredEvidenceOwner(
       "incident",
       { create: () => "create-key" },
+      ownerAuthorityPortFake({ read: async () => authority }),
       {
         coordinate: async () => ({
           kind: "settled" as const,
@@ -76,7 +78,6 @@ describe("useTimelineCreateRelatedWorkflow", () => {
           },
         }),
       },
-      async () => authority,
       transport,
     );
     const setInspectorMessage = vi.fn();

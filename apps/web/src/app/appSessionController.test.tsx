@@ -3,9 +3,11 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { StrictMode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { HTTPOperationResult } from "../services/browserApi";
+import type { AuthorizationRecoveryPort } from "../shared/workbookShellContracts";
 import { sessionResource } from "../testing/appShellTestSupport";
 import { deferred, operationRejection } from "../testing/fetchMockTestSupport";
 import { useWorkbookAuthorizationState } from "../workbook/hooks/useWorkbookAuthorizationState";
+import { WorkbookIncidentAuthority } from "../workbook/runtime/WorkbookIncidentAuthority";
 import { AppSessionController } from "./appSessionController";
 import { useAppSession } from "./useAppSession";
 
@@ -464,46 +466,68 @@ describe("application session lifecycle", () => {
     const lost = vi.fn();
     const sessionLost = vi.fn();
     const late = deferred<{ kind: "access_lost" }>();
-    const recover = vi
-      .fn()
-      .mockResolvedValueOnce({ kind: "unavailable", failure: "transient" })
-      .mockReturnValueOnce(late.promise);
+    const scheduleDelay = vi.fn(() => () => {});
+    const incidentAuthority = (recover: AuthorizationRecoveryPort["recover"]) =>
+      new WorkbookIncidentAuthority(
+        incident,
+        { recover },
+        { clock: { now: () => 0 }, scheduler: { scheduleDelay } },
+        { uncertain: () => {}, observed: () => {} },
+      );
+    const authority = incidentAuthority(
+      vi
+        .fn()
+        .mockResolvedValueOnce({
+          kind: "authorized",
+          userId: accountA,
+          role: "editor",
+        })
+        .mockResolvedValueOnce({ kind: "unavailable", failure: "transient" })
+        .mockReturnValueOnce(late.promise),
+    );
     const rendered = renderHook(() =>
       useWorkbookAuthorizationState({
         accountUserId: accountA,
-        authorizationRecovery: { recover },
-        incidentId: incident,
+        authority,
         onIncidentAccessLost: lost,
         onSessionLost: sessionLost,
       }),
     );
-    await act(() => rendered.result.current.loadSessionRole());
+    await act(() => rendered.result.current.refreshAuthorization());
+    expect(rendered.result.current.currentIncidentRole).toBe("editor");
+    // A failed refresh keeps the observation and does not retry.
+    await act(() => rendered.result.current.refreshAuthorization());
     expect(lost).not.toHaveBeenCalled();
     expect(rendered.result.current.currentUserId).toBe(accountA);
-    const pending = rendered.result.current.loadSessionRole();
+    expect(rendered.result.current.currentIncidentRole).toBe("editor");
+    expect(scheduleDelay).not.toHaveBeenCalled();
+    const pending = rendered.result.current.refreshAuthorization();
     rendered.unmount();
     late.resolve({ kind: "access_lost" });
     await pending;
     expect(lost).not.toHaveBeenCalled();
     expect(sessionLost).not.toHaveBeenCalled();
+    // The retained runtime still records the loss for the next presentation.
+    expect(authority.getSnapshot().loss).toBe("incident_access");
 
     // Control: the same access-loss result reaches a mounted owner.
     const mountedLost = vi.fn();
     const mountedSessionLost = vi.fn();
+    const mountedAuthority = incidentAuthority(
+      vi.fn().mockResolvedValue({ kind: "access_lost" }),
+    );
     const mounted = renderHook(() =>
       useWorkbookAuthorizationState({
         accountUserId: accountA,
-        authorizationRecovery: {
-          recover: vi.fn().mockResolvedValue({ kind: "access_lost" }),
-        },
-        incidentId: incident,
+        authority: mountedAuthority,
         onIncidentAccessLost: mountedLost,
         onSessionLost: mountedSessionLost,
       }),
     );
-    await act(() => mounted.result.current.loadSessionRole());
+    await act(() => mounted.result.current.refreshAuthorization());
     expect(mountedLost).toHaveBeenCalledOnce();
     expect(mountedSessionLost).not.toHaveBeenCalled();
+    expect(mounted.result.current.currentUserId).toBeNull();
     mounted.unmount();
   });
 });

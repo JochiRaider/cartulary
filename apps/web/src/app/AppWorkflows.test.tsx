@@ -289,7 +289,7 @@ describe("Application workflow composition", () => {
         actorId: "foreign",
         apiBase: undefined,
         surface: null,
-        onAuthorizationRecovered: vi.fn(),
+        authorizationRecovery: { recover: vi.fn() },
       }),
     ).toBeNull();
     expect(preferences).not.toHaveBeenCalled();

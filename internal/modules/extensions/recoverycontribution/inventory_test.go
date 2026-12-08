@@ -26,7 +26,7 @@ func TestStagedObjectRecoveryInventory_Unit(t *testing.T) {
 	}}
 	snapshot := &inventorySnapshot{rows: rows}
 	source := &inventoryBytes{bodies: map[string][]byte{"storage/first": body, "storage/second": {}}}
-	provider := VNextRecoveryObjectInventory(source)
+	provider := RecoveryObjectInventory(source)
 	if provider.OwnerID() != "module.extensions" || provider.ObjectFamilyID() != "extensions.staged_objects" || provider.InventoryAlgorithmID() != "extensions.snapshot_staged_object_inventory.v2" {
 		t.Fatal("source-owner inventory identity changed")
 	}
@@ -61,7 +61,7 @@ func TestStagedObjectRecoveryInventory_Unit(t *testing.T) {
 
 	t.Run("empty", func(t *testing.T) {
 		rows := &inventoryRows{}
-		members, err := VNextRecoveryObjectInventory(nil).Inventory(ctx, &inventorySnapshot{rows: rows})
+		members, err := RecoveryObjectInventory(nil).Inventory(ctx, &inventorySnapshot{rows: rows})
 		if err != nil || len(members) != 0 || rows.closes != 1 {
 			t.Fatalf("empty inventory: %v, closes=%d", err, rows.closes)
 		}
@@ -69,7 +69,7 @@ func TestStagedObjectRecoveryInventory_Unit(t *testing.T) {
 	t.Run("deferred_open_failure", func(t *testing.T) {
 		failure := errors.New("object unavailable")
 		source := &inventoryBytes{failure: failure}
-		members, err := VNextRecoveryObjectInventory(source).Inventory(ctx, &inventorySnapshot{rows: &inventoryRows{values: rows.values[:1]}})
+		members, err := RecoveryObjectInventory(source).Inventory(ctx, &inventorySnapshot{rows: &inventoryRows{values: rows.values[:1]}})
 		if err != nil || len(source.opened) != 0 {
 			t.Fatalf("enumeration opened bytes: %v", err)
 		}
@@ -96,7 +96,7 @@ func TestStagedObjectRecoveryInventoryFailures_Unit(t *testing.T) {
 			case "cancellation":
 				snapshot.queryErr, wantErr, wantCloses = context.Canceled, context.Canceled, 0
 			}
-			members, err := VNextRecoveryObjectInventory(nil).Inventory(t.Context(), snapshot)
+			members, err := RecoveryObjectInventory(nil).Inventory(t.Context(), snapshot)
 			if !errors.Is(err, wantErr) || members != nil || rows.closes != wantCloses {
 				t.Fatalf("error=%v, partial inventory=%v, closes=%d; want wrapped error, nil inventory, %d closes", err, members, rows.closes, wantCloses)
 			}
@@ -139,7 +139,7 @@ type inventorySnapshot struct {
 	queries  int
 }
 
-func (s *inventorySnapshot) QueryRows(context.Context, sqlshape.Fragment, ...any) (recovery.VNextRows, error) {
+func (s *inventorySnapshot) QueryRows(context.Context, sqlshape.Fragment, ...any) (recovery.SnapshotRows, error) {
 	s.queries++
 	return s.rows, s.queryErr
 }
@@ -165,7 +165,7 @@ func (s *inventoryBytes) OpenRecoveryObject(_ context.Context, key string) (io.R
 	}
 	return io.NopCloser(bytes.NewReader(body)), nil
 }
-func (s *inventoryBytes) StatRecoveryObject(context.Context, string) (recovery.VNextObjectSourceInfo, error) {
+func (s *inventoryBytes) StatRecoveryObject(context.Context, string) (recovery.ObjectSourceInfo, error) {
 	s.stats++
-	return recovery.VNextObjectSourceInfo{}, errors.New("unexpected object stat")
+	return recovery.ObjectSourceInfo{}, errors.New("unexpected object stat")
 }

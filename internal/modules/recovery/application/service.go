@@ -63,20 +63,40 @@ func (deployment Deployment) TargetBindings() recovery.TargetBindingDigests {
 	})
 }
 
+// requireRestoreTargetOpeners rejects a target deployment that cannot supply
+// every restore participant. Each restore entry point checks it once, after
+// loading the target configuration and before opening any resource, so no
+// later stage tests an opener or skips a participant it lacks.
+func (deployment Deployment) requireRestoreTargetOpeners() error {
+	switch {
+	case deployment.OpenPostgres == nil:
+		return errors.New("restore target postgres opener is required")
+	case deployment.OpenObjectStore == nil:
+		return errors.New("restore target object-store opener is required")
+	case deployment.OpenReferencePacks == nil:
+		return errors.New("restore target Reference Pack storage opener is required")
+	case deployment.OpenExportOutputs == nil:
+		return errors.New("restore target export-output storage opener is required")
+	case deployment.OpenProofScratch == nil:
+		return errors.New("restore target proof scratch opener is required")
+	}
+	return nil
+}
+
 type DeploymentLoader func(string) (Deployment, error)
 type ProjectionServicesFactory func(dbport.DB) (restorecontract.ProjectionRebuilder, workbookprobe.Executor, error)
 type EvidenceRecoveryProviderFactory func(dbport.DB) recovery.EvidenceRecoveryProvider
 type FailureEvidenceProjector func(FailureKind) (code string, reasonCode string)
 type RecoveryStateCoverageValidator func(context.Context, dbport.DB, *recoverystate.Catalog) error
-type VNextCaptureFactory func(
+type CaptureFactory func(
 	PostgresPool,
 	objectstore.Store,
-	recovery.VNextObjectSource,
-	recovery.VNextObjectSource,
+	recovery.ObjectSource,
+	recovery.ObjectSource,
 	recovery.BackupStorage,
 	*recoverystate.Catalog,
 	*os.Root,
-) (*recovery.VNextCaptureService, error)
+) (*recovery.CaptureService, error)
 
 type Service struct {
 	OpenTransferDirectory  func(string) (recovery.TransferDirectory, error)
@@ -96,7 +116,7 @@ type Service struct {
 	ExtensionBackups       *recovery.ExtensionBackupCatalog
 	RecoveryStateCatalog   *recoverystate.Catalog
 	ValidateStateCoverage  RecoveryStateCoverageValidator
-	NewVNextCapture        VNextCaptureFactory
+	NewCapture             CaptureFactory
 	Now                    func() time.Time
 }
 
@@ -173,15 +193,15 @@ func (service Service) RestoreVerifyDue(ctx context.Context, request RestoreVeri
 
 func (service Service) backupInspectLatest(ctx context.Context, parsed operationRequest, progress ProgressSink) (Result, error) {
 	ReportProgress(progress, "preflight", 0, nil)
-	_, pool, backupStorage, closeFn, err := service.openSourceRuntime(ctx, parsed.SourceConfigPath)
+	source, err := service.openSourceRuntime(ctx, parsed.SourceConfigPath)
 	if err != nil {
 		return Result{}, err
 	}
-	defer closeFn()
+	defer source.Close()
 	ReportProgress(progress, "catalog_select", 0, nil)
 	selection, err := recovery.NewBackupCatalog(
-		recovery.NewStore(pool),
-		backupStorage,
+		recovery.NewStore(source.pool),
+		source.backups,
 		service.ExtensionBackups,
 		service.RecoveryStateCatalog,
 	).RestoreCandidateBackupSelection(ctx, service.now())
@@ -195,83 +215,83 @@ func (service Service) backupInspectLatest(ctx context.Context, parsed operation
 
 func (service Service) backupCreate(ctx context.Context, parsed operationRequest, progress ProgressSink) (outcome Result, err error) {
 	ReportProgress(progress, "preflight", 0, nil)
-	cfg, pool, backupStorage, closeFn, err := service.openSourceRuntime(ctx, parsed.SourceConfigPath)
+	source, err := service.openSourceRuntime(ctx, parsed.SourceConfigPath)
 	if err != nil {
 		return Result{}, err
 	}
-	defer closeFn()
-	unlock, err := service.acquireOperationLock(ctx, pool)
+	defer source.Close()
+	unlock, err := service.acquireOperationLock(ctx, source.pool)
 	if err != nil {
 		return Result{}, err
 	}
 	defer unlock()
-	if err := service.recordRecoveryStart(ctx, pool, parsed); err != nil {
+	if err := service.recordRecoveryStart(ctx, source.pool, parsed); err != nil {
 		return Result{}, err
 	}
-	defer func() { service.finishJournalAndAudit(ctx, pool, parsed, outcome, &err) }()
-	if err := service.validateRecoveryStateCatalog(ctx, pool); err != nil {
+	defer func() { service.finishJournalAndAudit(ctx, source.pool, parsed, outcome, &err) }()
+	if err := service.validateRecoveryStateCatalog(ctx, source.pool); err != nil {
 		return Result{}, NewFailure(FailureBackupPublication, err)
 	}
 
 	consistencyPointAt := service.now()
 	backupSetID := uuid.New()
-	objectStore, err := service.setupObjectStore(ctx, cfg)
+	objectStore, err := service.setupObjectStore(ctx, source.deployment)
 	if err != nil {
 		return ResultForCandidate(backupSetID, consistencyPointAt), NewFailure(FailureBackupObject, fmt.Errorf("open object store: %w", err))
 	}
 	defer func() { _ = objectStore.Close() }()
-	if service.NewVNextCapture == nil {
+	if service.NewCapture == nil {
 		return ResultForCandidate(backupSetID, consistencyPointAt), NewFailure(
 			FailureBackupPublication,
-			errors.New("vNext capture assembly is unavailable"),
+			errors.New("backup capture assembly is unavailable"),
 		)
 	}
-	if cfg.OpenReferencePacks == nil {
+	if source.deployment.OpenReferencePacks == nil {
 		return ResultForCandidate(backupSetID, consistencyPointAt), NewFailure(FailureBackupPublication, errors.New("reference pack recovery storage is required"))
 	}
-	referencePacks, err := cfg.OpenReferencePacks()
+	referencePacks, err := source.deployment.OpenReferencePacks()
 	if err != nil {
 		return ResultForCandidate(backupSetID, consistencyPointAt), NewFailure(FailureBackupObject, err)
 	}
 	defer referencePacks.Close()
-	if cfg.OpenExportOutputs == nil {
+	if source.deployment.OpenExportOutputs == nil {
 		return ResultForCandidate(backupSetID, consistencyPointAt), NewFailure(FailureBackupPublication, errors.New("export recovery storage is required"))
 	}
-	exports, err := cfg.OpenExportOutputs()
+	exports, err := source.deployment.OpenExportOutputs()
 	if err != nil {
 		return ResultForCandidate(backupSetID, consistencyPointAt), NewFailure(FailureBackupObject, err)
 	}
 	defer exports.Close()
-	if cfg.OpenProofScratch == nil {
+	if source.deployment.OpenProofScratch == nil {
 		return ResultForCandidate(backupSetID, consistencyPointAt), NewFailure(FailureBackupPublication, errors.New("proof scratch capability is required"))
 	}
-	proofScratch, err := cfg.OpenProofScratch()
+	proofScratch, err := source.deployment.OpenProofScratch()
 	if err != nil {
 		return ResultForCandidate(backupSetID, consistencyPointAt), NewFailure(FailureBackupPublication, err)
 	}
 	defer proofScratch.Close()
-	capture, err := service.NewVNextCapture(pool, objectStore, referencePacks, exports, backupStorage, service.RecoveryStateCatalog, proofScratch)
+	capture, err := service.NewCapture(source.pool, objectStore, referencePacks, exports, source.backups, service.RecoveryStateCatalog, proofScratch)
 	if err != nil {
 		return ResultForCandidate(backupSetID, consistencyPointAt), NewFailure(FailureBackupPublication, err)
 	}
 	ReportProgress(progress, "postgres_backup", 0, nil)
 	ReportProgress(progress, "object_backup", 0, nil)
-	captured, err := capture.Capture(ctx, recovery.VNextCaptureParams{
-		SourceBindings:     cfg.TargetBindings(),
+	captured, err := capture.Capture(ctx, recovery.CaptureParams{
+		SourceBindings:     source.deployment.TargetBindings(),
 		BackupSetID:        backupSetID,
 		ConsistencyPointAt: consistencyPointAt,
 		CreatedAt:          consistencyPointAt,
 		RetainedUntil:      consistencyPointAt.Add(recovery.MinimumRetentionDuration),
 	})
 	if err != nil {
-		return ResultForCandidate(backupSetID, consistencyPointAt), NewFailure(FailureBackupPublication, fmt.Errorf("capture vNext backup: %w", err))
+		return ResultForCandidate(backupSetID, consistencyPointAt), NewFailure(FailureBackupPublication, fmt.Errorf("capture backup: %w", err))
 	}
 	ReportProgress(progress, "attestation_write", 0, nil)
-	backupSet, err := recovery.NewStore(pool).PublishVNextCapturedBackup(ctx, captured)
+	backupSet, err := recovery.NewStore(source.pool).PublishCapturedBackup(ctx, captured)
 	if err != nil {
 		return ResultForCandidate(backupSetID, consistencyPointAt), NewFailure(FailureBackupPublication, fmt.Errorf("capture backup set: %w", err))
 	}
-	if err := recovery.NewBackupCatalog(recovery.NewStore(pool), backupStorage, service.ExtensionBackups, service.RecoveryStateCatalog).VerifyBackupSetDurability(ctx, backupSet); err != nil {
+	if err := recovery.NewBackupCatalog(recovery.NewStore(source.pool), source.backups, service.ExtensionBackups, service.RecoveryStateCatalog).VerifyBackupSetDurability(ctx, backupSet); err != nil {
 		return ResultForBackupSet(backupSet, "backup_attestation", "cartulary.backup_attestation.v1"), NewFailure(FailureBackupArtifactReadback, fmt.Errorf("verify captured backup durability: %w", err))
 	}
 	ReportProgress(progress, "journal_write", 0, nil)
@@ -281,24 +301,20 @@ func (service Service) backupCreate(ctx context.Context, parsed operationRequest
 
 func (service Service) runRestoreLatest(ctx context.Context, parsed operationRequest, progress ProgressSink) (outcome Result, err error) {
 	ReportProgress(progress, "preflight", 0, nil)
-	sourceCfg, targetCfg, sourcePool, targetPool, sourceObjectStore, targetObjectStore, backupStorage, err := service.openRestoreRuntime(ctx, parsed)
+	live, err := service.openRestoreRuntime(ctx, parsed)
 	if err != nil {
 		return Result{}, err
 	}
-	defer sourcePool.Close()
-	defer targetPool.Close()
-	defer func() { _ = sourceObjectStore.Close() }()
-	defer func() { _ = targetObjectStore.Close() }()
-	defer func() { _ = recovery.CloseBackupStorage(backupStorage) }()
+	defer live.Close()
 	var admission TargetServingAdmission
-	defer func() { releaseTargetAdmission(admission, targetCfg.ServingLeaseLossDetection) }()
-	if err := service.validateRecoveryStateCatalog(ctx, sourcePool); err != nil {
+	defer func() { releaseTargetAdmission(admission, live.target.ServingLeaseLossDetection) }()
+	if err := service.validateRecoveryStateCatalog(ctx, live.sourcePool); err != nil {
 		return Result{}, NewFailure(FailureRestoreInvariantCheck, err)
 	}
-	sourceStore := recovery.NewStore(sourcePool)
+	sourceStore := recovery.NewStore(live.sourcePool)
 	backupSet, err := recovery.NewBackupCatalog(
 		sourceStore,
-		backupStorage,
+		live.backups,
 		service.ExtensionBackups,
 		service.RecoveryStateCatalog,
 	).RestoreCandidateBackup(ctx, service.now())
@@ -313,38 +329,38 @@ func (service Service) runRestoreLatest(ctx context.Context, parsed operationReq
 	}
 	generationIdentity, err := recovery.NewBackupCatalog(
 		sourceStore,
-		backupStorage,
+		live.backups,
 		service.ExtensionBackups,
 		service.RecoveryStateCatalog,
 	).RecoveryGenerationIdentity(ctx, backupSet)
 	if err != nil {
 		return ResultForStoredBackupSet(backupSet), classifyAdmissionFailure(err)
 	}
-	if err := requireDistinctRestoreTarget(parsed.SourceConfigPath, parsed.TargetConfigPath, sourceCfg, targetCfg); err != nil {
+	if err := requireDistinctRestoreTarget(parsed.SourceConfigPath, parsed.TargetConfigPath, live.source, live.target); err != nil {
 		return ResultForStoredBackupSet(backupSet), err
 	}
-	if err := service.requireStoppedTarget(ctx, targetPool); err != nil {
+	if err := service.requireStoppedTarget(ctx, live.targetPool); err != nil {
 		return ResultForStoredBackupSet(backupSet), err
 	}
-	if replay, found, replayErr := service.replaySuccessfulRestore(ctx, sourcePool, parsed, backupSet, generationIdentity, targetCfg, targetPool); replayErr != nil {
+	if replay, found, replayErr := service.replaySuccessfulRestore(ctx, live.sourcePool, parsed, backupSet, generationIdentity, live.target, live.targetPool); replayErr != nil {
 		return ResultForStoredBackupSet(backupSet), NewFailure(FailureRestoreJournalWrite, replayErr)
 	} else if found {
 		ReportProgress(progress, "journal_write", 0, nil)
 		ReportProgress(progress, "finalize", 1, IntPtr(1))
 		return replay, nil
 	}
-	if err := service.preflightRestoreTarget(ctx, parsed.SourceConfigPath, parsed.TargetConfigPath, sourceCfg, targetCfg, targetPool, targetObjectStore); err != nil {
+	if err := service.preflightRestoreTarget(ctx, parsed.SourceConfigPath, parsed.TargetConfigPath, live.source, live.target, live.targetPool, live.targetObjects); err != nil {
 		return ResultForStoredBackupSet(backupSet), err
 	}
-	unlock, err := service.acquireOperationLock(ctx, sourcePool)
+	unlock, err := service.acquireOperationLock(ctx, live.sourcePool)
 	if err != nil {
 		return Result{}, err
 	}
 	defer unlock()
-	if err := service.requireUnusedRestoreOperation(ctx, sourcePool, parsed); err != nil {
+	if err := service.requireUnusedRestoreOperation(ctx, live.sourcePool, parsed); err != nil {
 		return ResultForStoredBackupSet(backupSet), NewFailure(FailureRestoreJournalWrite, err)
 	}
-	admission, err = service.acquireTargetAdmission(ctx, targetCfg, targetPool, RestoreTargetPurpose, targetObjectStore)
+	admission, err = service.acquireTargetAdmission(ctx, live.target, live.targetPool, RestoreTargetPurpose, live.targetObjects)
 	if err != nil {
 		return ResultForStoredBackupSet(backupSet), err
 	}
@@ -352,18 +368,18 @@ func (service Service) runRestoreLatest(ctx context.Context, parsed operationReq
 	if !ok {
 		return ResultForStoredBackupSet(backupSet), NewFailure(FailureTargetMarkerInvalid, errors.New("restore target generation was not retained after admission"))
 	}
-	if err := service.preflightRestoreTarget(admission.Context(), parsed.SourceConfigPath, parsed.TargetConfigPath, sourceCfg, targetCfg, targetPool, targetObjectStore); err != nil {
+	if err := service.preflightRestoreTarget(admission.Context(), parsed.SourceConfigPath, parsed.TargetConfigPath, live.source, live.target, live.targetPool, live.targetObjects); err != nil {
 		return ResultForStoredBackupSet(backupSet), err
 	}
-	target, err := service.restoreTarget(targetCfg, admission.TargetDatabase(), targetObjectStore, parsed.OperationID, targetGenerationID)
+	target, err := service.restoreTarget(live.target, admission.TargetDatabase(), live.targetObjects, parsed.OperationID, targetGenerationID)
 	if err != nil {
 		return ResultForStoredBackupSet(backupSet), NewFailure(FailureRestoreProjectionRebuild, err)
 	}
 	defer target.ReferencePacks.Close()
 	defer target.ExportOutputs.Close()
 	defer target.ProofScratch.Close()
-	runner := recovery.NewVersionedRestoreRunner(sourceStore, backupStorage, service.ExtensionBackups, service.RecoveryStateCatalog)
-	identity := restoreControlIdentity(parsed, backupSet, generationIdentity, targetCfg, targetGenerationID, RestoreTargetPurpose)
+	runner := recovery.NewVersionedRestoreRunner(sourceStore, live.backups, service.ExtensionBackups, service.RecoveryStateCatalog)
+	identity := restoreControlIdentity(parsed, backupSet, generationIdentity, live.target, targetGenerationID, RestoreTargetPurpose)
 	var fence *recovery.FencedRestore
 	started := false
 	defer func() {
@@ -374,11 +390,11 @@ func (service Service) runRestoreLatest(ctx context.Context, parsed operationReq
 	defer func() {
 		if started {
 			outcome = resultForAdmittedRestore(outcome, identity, backupSet)
-			service.finishAdmittedRestore(admission.Context(), sourcePool, parsed, outcome, &err, fence, identity, generationIdentity)
+			service.finishAdmittedRestore(admission.Context(), live.sourcePool, parsed, outcome, &err, fence, identity, generationIdentity)
 		}
 	}()
 	fence, err = runner.AdmitRestore(admission.Context(), admission, target, backupSet, identity, func(work context.Context) error {
-		err := service.recordRecoveryStart(work, sourcePool, parsed)
+		err := service.recordRecoveryStart(work, live.sourcePool, parsed)
 		started = err == nil
 		return err
 	})
@@ -400,66 +416,62 @@ func (service Service) runRestoreLatest(ctx context.Context, parsed operationReq
 	ReportProgress(progress, "journal_write", 0, nil)
 	ReportProgress(progress, "finalize", 1, IntPtr(1))
 	outcome = ResultForBackupSet(result.BackupSet, "restore_operation", "cartulary.restore_operation.v1")
-	bindings := targetCfg.TargetBindings()
+	bindings := live.target.TargetBindings()
 	outcome.targetBindings = &bindings
 	return outcome, nil
 }
 
 func (service Service) runRestoreVerifyLatest(ctx context.Context, parsed operationRequest, progress ProgressSink) (outcome Result, err error) {
 	ReportProgress(progress, "preflight", 0, nil)
-	sourceCfg, targetCfg, sourcePool, targetPool, sourceObjectStore, targetObjectStore, backupStorage, err := service.openRestoreRuntime(ctx, parsed)
+	live, err := service.openRestoreRuntime(ctx, parsed)
 	if err != nil {
 		return Result{}, err
 	}
-	defer sourcePool.Close()
-	defer targetPool.Close()
-	defer func() { _ = sourceObjectStore.Close() }()
-	defer func() { _ = targetObjectStore.Close() }()
-	defer func() { _ = recovery.CloseBackupStorage(backupStorage) }()
+	defer live.Close()
 	var admission TargetServingAdmission
-	defer func() { releaseTargetAdmission(admission, targetCfg.ServingLeaseLossDetection) }()
-	if err := service.validateRecoveryStateCatalog(ctx, sourcePool); err != nil {
+	defer func() { releaseTargetAdmission(admission, live.target.ServingLeaseLossDetection) }()
+	if err := service.validateRecoveryStateCatalog(ctx, live.sourcePool); err != nil {
 		return Result{}, NewFailure(FailureVerificationInvariantCheck, err)
 	}
-	if err := requireDistinctRestoreTarget(parsed.SourceConfigPath, parsed.TargetConfigPath, sourceCfg, targetCfg); err != nil {
+	if err := requireDistinctRestoreTarget(parsed.SourceConfigPath, parsed.TargetConfigPath, live.source, live.target); err != nil {
 		return Result{}, err
 	}
-	sourceStore := recovery.NewStore(sourcePool)
-	backupSet, err := recovery.NewBackupCatalog(sourceStore, backupStorage, service.ExtensionBackups, service.RecoveryStateCatalog).RestoreCandidateBackup(ctx, service.now())
+	sourceStore := recovery.NewStore(live.sourcePool)
+	backupSet, err := recovery.NewBackupCatalog(sourceStore, live.backups, service.ExtensionBackups, service.RecoveryStateCatalog).RestoreCandidateBackup(ctx, service.now())
 	if err != nil {
 		return Result{}, classifyAdmissionFailure(err)
 	}
-	generationIdentity, err := recovery.NewBackupCatalog(sourceStore, backupStorage, service.ExtensionBackups, service.RecoveryStateCatalog).RecoveryGenerationIdentity(ctx, backupSet)
+	generationIdentity, err := recovery.NewBackupCatalog(sourceStore, live.backups, service.ExtensionBackups, service.RecoveryStateCatalog).RecoveryGenerationIdentity(ctx, backupSet)
 	if err != nil {
 		return ResultForStoredBackupSet(backupSet), classifyAdmissionFailure(err)
 	}
-	if err := service.requireStoppedTarget(ctx, targetPool); err != nil {
+	if err := service.requireStoppedTarget(ctx, live.targetPool); err != nil {
 		return ResultForStoredBackupSet(backupSet), err
 	}
-	if replay, found, replayErr := service.replaySuccessfulRestore(ctx, sourcePool, parsed, backupSet, generationIdentity, targetCfg, targetPool); replayErr != nil {
+	if replay, found, replayErr := service.replaySuccessfulRestore(ctx, live.sourcePool, parsed, backupSet, generationIdentity, live.target, live.targetPool); replayErr != nil {
 		return ResultForStoredBackupSet(backupSet), NewFailure(FailureVerificationJournalWrite, replayErr)
 	} else if found {
 		return replay, nil
 	}
-	if err := service.preflightRestoreTarget(ctx, parsed.SourceConfigPath, parsed.TargetConfigPath, sourceCfg, targetCfg, targetPool, targetObjectStore); err != nil {
+	if err := service.preflightRestoreTarget(ctx, parsed.SourceConfigPath, parsed.TargetConfigPath, live.source, live.target, live.targetPool, live.targetObjects); err != nil {
 		return ResultForStoredBackupSet(backupSet), err
 	}
-	unlock, err := service.acquireOperationLock(ctx, sourcePool)
+	unlock, err := service.acquireOperationLock(ctx, live.sourcePool)
 	if err != nil {
 		return Result{}, err
 	}
 	defer unlock()
-	if err := service.requireUnusedRestoreOperation(ctx, sourcePool, parsed); err != nil {
+	if err := service.requireUnusedRestoreOperation(ctx, live.sourcePool, parsed); err != nil {
 		return ResultForStoredBackupSet(backupSet), NewFailure(FailureVerificationJournalWrite, err)
 	}
-	admission, err = service.acquireTargetAdmission(ctx, targetCfg, targetPool, RestoreVerificationTargetPurpose, targetObjectStore)
+	admission, err = service.acquireTargetAdmission(ctx, live.target, live.targetPool, RestoreVerificationTargetPurpose, live.targetObjects)
 	if err != nil {
 		return Result{}, err
 	}
-	if err := service.preflightRestoreTarget(admission.Context(), parsed.SourceConfigPath, parsed.TargetConfigPath, sourceCfg, targetCfg, targetPool, targetObjectStore); err != nil {
+	if err := service.preflightRestoreTarget(admission.Context(), parsed.SourceConfigPath, parsed.TargetConfigPath, live.source, live.target, live.targetPool, live.targetObjects); err != nil {
 		return Result{}, err
 	}
-	basis, err := service.restoreVerificationBasisForConfigs(sourceCfg, targetCfg)
+	basis, err := service.restoreVerificationBasisForConfigs(live.source, live.target)
 	if err != nil {
 		return Result{}, NewFailure(FailureVerificationInvariantCheck, err)
 	}
@@ -467,7 +479,7 @@ func (service Service) runRestoreVerifyLatest(ctx context.Context, parsed operat
 	if !ok {
 		return Result{}, NewFailure(FailureTargetMarkerInvalid, errors.New("restore target generation was not retained after admission"))
 	}
-	target, err := service.restoreVerificationTarget(targetCfg, admission.TargetDatabase(), targetObjectStore, parsed.OperationID, targetGenerationID)
+	target, err := service.restoreVerificationTarget(live.target, admission.TargetDatabase(), live.targetObjects, parsed.OperationID, targetGenerationID)
 	if err != nil {
 		return Result{}, NewFailure(FailureVerificationProjectionRebuild, err)
 	}
@@ -479,9 +491,9 @@ func (service Service) runRestoreVerifyLatest(ctx context.Context, parsed operat
 	ReportProgress(progress, "projection_rebuild", 0, nil)
 	ReportProgress(progress, "invariant_check", 0, nil)
 	ReportProgress(progress, "workbook_probe", 0, nil)
-	runner := recovery.NewVersionedRestoreRunner(sourceStore, backupStorage, service.ExtensionBackups, service.RecoveryStateCatalog)
+	runner := recovery.NewVersionedRestoreRunner(sourceStore, live.backups, service.ExtensionBackups, service.RecoveryStateCatalog)
 	verify := recovery.NewRestoreVerificationService(sourceStore, runner)
-	identity := restoreControlIdentity(parsed, backupSet, generationIdentity, targetCfg, targetGenerationID, RestoreVerificationTargetPurpose)
+	identity := restoreControlIdentity(parsed, backupSet, generationIdentity, live.target, targetGenerationID, RestoreVerificationTargetPurpose)
 	var fence *recovery.FencedRestore
 	started := false
 	defer func() {
@@ -492,11 +504,11 @@ func (service Service) runRestoreVerifyLatest(ctx context.Context, parsed operat
 	defer func() {
 		if started {
 			outcome = resultForAdmittedRestore(outcome, identity, backupSet)
-			service.finishAdmittedRestore(admission.Context(), sourcePool, parsed, outcome, &err, fence, identity, generationIdentity)
+			service.finishAdmittedRestore(admission.Context(), live.sourcePool, parsed, outcome, &err, fence, identity, generationIdentity)
 		}
 	}()
 	fence, err = runner.AdmitRestore(admission.Context(), admission, target.RestoreTarget, backupSet, identity, func(work context.Context) error {
-		err := service.recordRecoveryStart(work, sourcePool, parsed)
+		err := service.recordRecoveryStart(work, live.sourcePool, parsed)
 		started = err == nil
 		return err
 	})
@@ -506,7 +518,7 @@ func (service Service) runRestoreVerifyLatest(ctx context.Context, parsed operat
 	target.RestoreTarget = fence.Target()
 	result, err := verify.VerifyBackupSetAttempt(admission.Context(), target, backupSet, basis, parsed.OperationID)
 	outcome = ResultForStoredBackupSet(result.BackupSet)
-	bindings := targetCfg.TargetBindings()
+	bindings := live.target.TargetBindings()
 	outcome.targetBindings = &bindings
 	if result.Run.RestoreVerificationRunID != uuid.Nil {
 		outcome.ArtifactRefs = append(outcome.ArtifactRefs, ArtifactRefFor("restore_verification", recovery.RestoreVerificationArtifactSchemaID, "restore_verification:"+result.Run.RestoreVerificationRunID.String(), outcome.BackupSetID))
@@ -528,29 +540,25 @@ func (service Service) runRestoreVerifyDue(ctx context.Context, parsed operation
 	if parsed.AttemptTimeout <= 0 {
 		return Result{}, NewFailure(FailureLocalConfigInvalid, errors.New("restore verification attempt timeout must be positive"))
 	}
-	sourceCfg, targetCfg, sourcePool, targetPool, sourceObjectStore, targetObjectStore, backupStorage, err := service.openRestoreRuntime(ctx, parsed)
+	live, err := service.openRestoreRuntime(ctx, parsed)
 	if err != nil {
 		return Result{}, err
 	}
-	defer sourcePool.Close()
-	defer targetPool.Close()
-	defer func() { _ = sourceObjectStore.Close() }()
-	defer func() { _ = targetObjectStore.Close() }()
-	defer func() { _ = recovery.CloseBackupStorage(backupStorage) }()
-	if err := service.validateRecoveryStateCatalog(ctx, sourcePool); err != nil {
+	defer live.Close()
+	if err := service.validateRecoveryStateCatalog(ctx, live.sourcePool); err != nil {
 		return Result{}, NewFailure(FailureVerificationInvariantCheck, err)
 	}
-	if err := requireDistinctRestoreTarget(parsed.SourceConfigPath, parsed.TargetConfigPath, sourceCfg, targetCfg); err != nil {
+	if err := requireDistinctRestoreTarget(parsed.SourceConfigPath, parsed.TargetConfigPath, live.source, live.target); err != nil {
 		return Result{}, err
 	}
-	basis, err := service.restoreVerificationBasisForConfigs(sourceCfg, targetCfg)
+	basis, err := service.restoreVerificationBasisForConfigs(live.source, live.target)
 	if err != nil {
 		return Result{}, NewFailure(FailureVerificationInvariantCheck, err)
 	}
-	sourceStore := recovery.NewStore(sourcePool)
+	sourceStore := recovery.NewStore(live.sourcePool)
 	due, err := recovery.NewBackupCatalog(
 		sourceStore,
-		backupStorage,
+		live.backups,
 		service.ExtensionBackups,
 		service.RecoveryStateCatalog,
 	).ListBackupsDueForRestoreVerification(ctx, service.now(), basis)
@@ -559,10 +567,10 @@ func (service Service) runRestoreVerifyDue(ctx context.Context, parsed operation
 	}
 	if len(due) == 0 {
 		outcome = Result{ArtifactRefs: []ArtifactRef{}, Status: ResultNoOp}
-		if err := service.recordRecoveryStart(ctx, sourcePool, parsed); err != nil {
+		if err := service.recordRecoveryStart(ctx, live.sourcePool, parsed); err != nil {
 			return Result{}, err
 		}
-		defer func() { service.finishJournalAndAudit(ctx, sourcePool, parsed, outcome, &err) }()
+		defer func() { service.finishJournalAndAudit(ctx, live.sourcePool, parsed, outcome, &err) }()
 		ReportProgress(progress, "journal_write", 0, nil)
 		ReportProgress(progress, "finalize", 0, IntPtr(0))
 		return outcome, nil
@@ -571,7 +579,7 @@ func (service Service) runRestoreVerifyDue(ctx context.Context, parsed operation
 		sourceStore,
 		recovery.NewVersionedRestoreRunner(
 			sourceStore,
-			backupStorage,
+			live.backups,
 			service.ExtensionBackups,
 			service.RecoveryStateCatalog,
 		),
@@ -582,10 +590,10 @@ func (service Service) runRestoreVerifyDue(ctx context.Context, parsed operation
 		parsed.AttemptTimeout,
 		func() uuid.UUID { return uuid.New() },
 		func(attemptCtx context.Context, backupSet recovery.BackupSet, attemptID uuid.UUID) (Result, error, bool) {
-			if err := recovery.NewBackupCatalog(sourceStore, backupStorage, service.ExtensionBackups, service.RecoveryStateCatalog).VerifyBackupSetDurability(attemptCtx, backupSet); err != nil {
+			if err := recovery.NewBackupCatalog(sourceStore, live.backups, service.ExtensionBackups, service.RecoveryStateCatalog).VerifyBackupSetDurability(attemptCtx, backupSet); err != nil {
 				return ResultForStoredBackupSet(backupSet), classifyAdmissionFailure(err), true
 			}
-			generationIdentity, err := recovery.NewBackupCatalog(sourceStore, backupStorage, service.ExtensionBackups, service.RecoveryStateCatalog).RecoveryGenerationIdentity(attemptCtx, backupSet)
+			generationIdentity, err := recovery.NewBackupCatalog(sourceStore, live.backups, service.ExtensionBackups, service.RecoveryStateCatalog).RecoveryGenerationIdentity(attemptCtx, backupSet)
 			if err != nil {
 				return ResultForStoredBackupSet(backupSet), classifyAdmissionFailure(err), true
 			}
@@ -593,11 +601,7 @@ func (service Service) runRestoreVerifyDue(ctx context.Context, parsed operation
 				attemptCtx,
 				parsed,
 				progress,
-				sourceCfg,
-				targetCfg,
-				sourcePool,
-				targetPool,
-				targetObjectStore,
+				live,
 				verify,
 				backupSet,
 				generationIdentity,
@@ -616,11 +620,7 @@ func (service Service) runRestoreVerifyDueAttempt(
 	ctx context.Context,
 	parsed operationRequest,
 	progress ProgressSink,
-	sourceCfg Deployment,
-	targetCfg Deployment,
-	sourcePool PostgresPool,
-	targetPool PostgresPool,
-	targetObjectStore objectstore.Store,
+	live *restoreRuntime,
 	verify *recovery.RestoreVerificationService,
 	backupSet recovery.BackupSet,
 	generationIdentity recovery.RecoveryGenerationIdentity,
@@ -638,25 +638,25 @@ func (service Service) runRestoreVerifyDueAttempt(
 	attemptRequest.ConsistencyPointAt = &consistencyPointAt
 	attemptRequest.ArtifactKinds = []string{"restore_verification"}
 
-	if err := service.requireStoppedTarget(ctx, targetPool); err != nil {
+	if err := service.requireStoppedTarget(ctx, live.targetPool); err != nil {
 		return outcome, dueAttemptContextFailure(ctx, err), true
 	}
-	if err := service.preflightRestoreTarget(ctx, parsed.SourceConfigPath, parsed.TargetConfigPath, sourceCfg, targetCfg, targetPool, targetObjectStore); err != nil {
+	if err := service.preflightRestoreTarget(ctx, parsed.SourceConfigPath, parsed.TargetConfigPath, live.source, live.target, live.targetPool, live.targetObjects); err != nil {
 		return outcome, dueAttemptContextFailure(ctx, err), true
 	}
-	unlock, err := service.acquireOperationLock(ctx, sourcePool)
+	unlock, err := service.acquireOperationLock(ctx, live.sourcePool)
 	if err != nil {
 		return outcome, dueAttemptContextFailure(ctx, err), true
 	}
 	defer unlock()
-	if err := service.requireUnusedRestoreOperation(ctx, sourcePool, attemptRequest); err != nil {
+	if err := service.requireUnusedRestoreOperation(ctx, live.sourcePool, attemptRequest); err != nil {
 		return outcome, NewFailure(FailureVerificationJournalWrite, err), true
 	}
 
 	var admission TargetServingAdmission
-	defer func() { releaseTargetAdmission(admission, targetCfg.ServingLeaseLossDetection) }()
+	defer func() { releaseTargetAdmission(admission, live.target.ServingLeaseLossDetection) }()
 
-	admission, attemptErr = service.acquireTargetAdmission(ctx, targetCfg, targetPool, RestoreVerificationTargetPurpose, targetObjectStore)
+	admission, attemptErr = service.acquireTargetAdmission(ctx, live.target, live.targetPool, RestoreVerificationTargetPurpose, live.targetObjects)
 	if attemptErr != nil {
 		return outcome, dueAttemptContextFailure(ctx, attemptErr), true
 	}
@@ -664,10 +664,10 @@ func (service Service) runRestoreVerifyDueAttempt(
 		admission.Context(),
 		parsed.SourceConfigPath,
 		parsed.TargetConfigPath,
-		sourceCfg,
-		targetCfg,
-		targetPool,
-		targetObjectStore,
+		live.source,
+		live.target,
+		live.targetPool,
+		live.targetObjects,
 	); attemptErr != nil {
 		return outcome, dueAttemptContextFailure(admission.Context(), attemptErr), true
 	}
@@ -676,7 +676,7 @@ func (service Service) runRestoreVerifyDueAttempt(
 		return outcome, NewFailure(FailureTargetMarkerInvalid, errors.New("restore target generation was not retained after admission")), true
 	}
 
-	target, attemptErr := service.restoreVerificationTarget(targetCfg, admission.TargetDatabase(), targetObjectStore, parsed.OperationID, targetGenerationID)
+	target, attemptErr := service.restoreVerificationTarget(live.target, admission.TargetDatabase(), live.targetObjects, parsed.OperationID, targetGenerationID)
 	if attemptErr != nil {
 		attemptErr = NewFailure(FailureVerificationProjectionRebuild, attemptErr)
 		return outcome, attemptErr, true
@@ -684,7 +684,7 @@ func (service Service) runRestoreVerifyDueAttempt(
 	defer target.ReferencePacks.Close()
 	defer target.ExportOutputs.Close()
 	defer target.ProofScratch.Close()
-	identity := restoreControlIdentity(attemptRequest, backupSet, generationIdentity, targetCfg, targetGenerationID, RestoreVerificationTargetPurpose)
+	identity := restoreControlIdentity(attemptRequest, backupSet, generationIdentity, live.target, targetGenerationID, RestoreVerificationTargetPurpose)
 	var fence *recovery.FencedRestore
 	started := false
 	defer func() {
@@ -698,13 +698,13 @@ func (service Service) runRestoreVerifyDueAttempt(
 		}
 		outcome = resultForAdmittedRestore(outcome, identity, backupSet)
 		ReportProgress(progress, "journal_write", 0, nil)
-		service.finishJournalAndAudit(ctx, sourcePool, attemptRequest, outcome, &attemptErr)
+		service.finishJournalAndAudit(ctx, live.sourcePool, attemptRequest, outcome, &attemptErr)
 		if kind, ok := FailureKindOf(attemptErr); ok && kind == FailureVerificationJournalWrite {
 			stop = true
 		}
 	}()
 	fence, attemptErr = verify.AdmitRestore(admission.Context(), admission, target, backupSet, identity, func(work context.Context) error {
-		err := service.recordRecoveryStart(work, sourcePool, attemptRequest)
+		err := service.recordRecoveryStart(work, live.sourcePool, attemptRequest)
 		started = err == nil
 		return err
 	})
@@ -719,7 +719,7 @@ func (service Service) runRestoreVerifyDueAttempt(
 	ReportProgress(progress, "invariant_check", 0, nil)
 	ReportProgress(progress, "workbook_probe", 0, nil)
 	result, verifyErr := verify.VerifyBackupSetAttempt(admission.Context(), target, backupSet, basis, attemptID)
-	bindings := targetCfg.TargetBindings()
+	bindings := live.target.TargetBindings()
 	outcome.targetBindings = &bindings
 	if result.ArtifactProof.Key != "" && result.Run.RestoreVerificationRunID == attemptID {
 		outcome.ArtifactRefs = append(outcome.ArtifactRefs, ArtifactRefFor(
@@ -742,7 +742,7 @@ func (service Service) runRestoreVerifyDueAttempt(
 	if closeErr := fence.Close(); closeErr != nil {
 		return outcome, NewFailure(FailureVerificationInvariantCheck, closeErr), true
 	}
-	if resetErr := recovery.ResetRestoreVerificationTarget(admission.Context(), admission, target.RestoreTarget, targetGenerationID, targetCfg.TargetBindings(), service.ExtensionBackups, service.RecoveryStateCatalog); resetErr != nil {
+	if resetErr := recovery.ResetRestoreVerificationTarget(admission.Context(), admission, target.RestoreTarget, targetGenerationID, live.target.TargetBindings(), service.ExtensionBackups, service.RecoveryStateCatalog); resetErr != nil {
 		attemptErr = dueAttemptContextFailure(
 			admission.Context(),
 			NewFailure(FailureVerificationInvariantCheck, fmt.Errorf("reset disposable restore verification target: %w", resetErr)),
@@ -758,66 +758,127 @@ func (service Service) runRestoreVerifyDueAttempt(
 	return outcome, attemptErr, false
 }
 
-func (service Service) openSourceRuntime(ctx context.Context, sourceConfigPath string) (Deployment, PostgresPool, recovery.BackupStorage, func(), error) {
-	deployment, err := service.loadDeployment(sourceConfigPath)
-	if err != nil {
-		return Deployment{}, nil, nil, nil, NewFailure(FailureLocalConfigInvalid, fmt.Errorf("load source deployment configuration: %w", err))
-	}
-	pool, err := service.setupPostgres(ctx, deployment)
-	if err != nil {
-		return Deployment{}, nil, nil, nil, NewFailure(FailureLocalConfigInvalid, fmt.Errorf("open source postgres: %w", err))
-	}
-	backupStorage, err := service.newBackupStorage(deployment)
-	if err != nil {
-		pool.Close()
-		return Deployment{}, nil, nil, nil, classifyConfigOrSecretFailure(fmt.Errorf("open source backup storage: %w", err))
-	}
-	return deployment, pool, backupStorage, func() {
-		_ = recovery.CloseBackupStorage(backupStorage)
-		pool.Close()
-	}, nil
+// releaseStack releases acquired resources once, in reverse acquisition order.
+// An opener releases it when a later acquisition fails; on success the stack
+// passes to the runtime value the opener returns.
+type releaseStack struct {
+	releases []func()
 }
 
-func (service Service) openRestoreRuntime(ctx context.Context, parsed operationRequest) (Deployment, Deployment, PostgresPool, PostgresPool, objectstore.Store, objectstore.Store, recovery.BackupStorage, error) {
-	sourceDeployment, err := service.loadDeployment(parsed.SourceConfigPath)
-	if err != nil {
-		return Deployment{}, Deployment{}, nil, nil, nil, nil, nil, NewFailure(FailureLocalConfigInvalid, fmt.Errorf("load source deployment configuration: %w", err))
+func (stack *releaseStack) push(release func()) {
+	stack.releases = append(stack.releases, release)
+}
+
+func (stack *releaseStack) release() {
+	for index := len(stack.releases) - 1; index >= 0; index-- {
+		stack.releases[index]()
 	}
-	targetDeployment, err := service.loadDeployment(parsed.TargetConfigPath)
+	stack.releases = nil
+}
+
+// sourceRuntime owns the source handles of capture, inspection and export.
+type sourceRuntime struct {
+	deployment Deployment
+	pool       PostgresPool
+	backups    recovery.BackupStorage
+	resources  releaseStack
+}
+
+// Close releases the backup storage and then the pool. It is idempotent.
+func (runtime *sourceRuntime) Close() {
+	runtime.resources.release()
+}
+
+func (service Service) openSourceRuntime(ctx context.Context, sourceConfigPath string) (_ *sourceRuntime, err error) {
+	deployment, err := service.loadDeployment(sourceConfigPath)
 	if err != nil {
-		return Deployment{}, Deployment{}, nil, nil, nil, nil, nil, NewFailure(FailureLocalConfigInvalid, fmt.Errorf("load target deployment configuration: %w", err))
+		return nil, NewFailure(FailureLocalConfigInvalid, fmt.Errorf("load source deployment configuration: %w", err))
 	}
-	sourcePool, err := service.setupPostgres(ctx, sourceDeployment)
+	runtime := &sourceRuntime{deployment: deployment}
+	defer func() {
+		if err != nil {
+			runtime.Close()
+		}
+	}()
+	if runtime.pool, err = service.setupPostgres(ctx, deployment); err != nil {
+		return nil, acquisitionFailure("source postgres", err)
+	}
+	runtime.resources.push(runtime.pool.Close)
+	if runtime.backups, err = service.newBackupStorage(deployment); err != nil {
+		return nil, acquisitionFailure("source backup storage", err)
+	}
+	backups := runtime.backups
+	runtime.resources.push(func() { _ = recovery.CloseBackupStorage(backups) })
+	return runtime, nil
+}
+
+// restoreRuntime owns the live handles of restore latest and restore
+// verification: the source pool holding backup metadata and the journal, the
+// target pool and object store, and the source backup storage. Restore reads
+// no source object bytes, so the source object store is not opened. Callers
+// register Close before any other finalizer, so terminal evidence, the fence,
+// operation lock and serving lease all settle while these handles are open.
+type restoreRuntime struct {
+	source        Deployment
+	target        Deployment
+	sourcePool    PostgresPool
+	targetPool    PostgresPool
+	targetObjects objectstore.Store
+	backups       recovery.BackupStorage
+	resources     releaseStack
+}
+
+// Close releases the backup storage, target object store, target pool and
+// source pool, in that order. It is idempotent. Release errors cannot change
+// an outcome whose evidence is already recorded, so they are not reported.
+func (runtime *restoreRuntime) Close() {
+	runtime.resources.release()
+}
+
+func (service Service) openRestoreRuntime(ctx context.Context, parsed operationRequest) (_ *restoreRuntime, err error) {
+	source, err := service.loadDeployment(parsed.SourceConfigPath)
 	if err != nil {
-		return Deployment{}, Deployment{}, nil, nil, nil, nil, nil, NewFailure(FailureLocalConfigInvalid, fmt.Errorf("open source postgres: %w", err))
+		return nil, NewFailure(FailureLocalConfigInvalid, fmt.Errorf("load source deployment configuration: %w", err))
 	}
-	targetPool, err := service.setupPostgres(ctx, targetDeployment)
+	target, err := service.loadDeployment(parsed.TargetConfigPath)
 	if err != nil {
-		sourcePool.Close()
-		return Deployment{}, Deployment{}, nil, nil, nil, nil, nil, NewFailure(FailureLocalConfigInvalid, fmt.Errorf("open target postgres: %w", err))
+		return nil, NewFailure(FailureLocalConfigInvalid, fmt.Errorf("load target deployment configuration: %w", err))
 	}
-	sourceObjectStore, err := service.setupObjectStore(ctx, sourceDeployment)
-	if err != nil {
-		targetPool.Close()
-		sourcePool.Close()
-		return Deployment{}, Deployment{}, nil, nil, nil, nil, nil, NewFailure(FailureLocalConfigInvalid, fmt.Errorf("open source object store: %w", err))
+	if err := target.requireRestoreTargetOpeners(); err != nil {
+		return nil, NewFailure(FailureLocalConfigInvalid, err)
 	}
-	targetObjectStore, err := service.setupObjectStore(ctx, targetDeployment)
-	if err != nil {
-		_ = sourceObjectStore.Close()
-		targetPool.Close()
-		sourcePool.Close()
-		return Deployment{}, Deployment{}, nil, nil, nil, nil, nil, NewFailure(FailureLocalConfigInvalid, fmt.Errorf("open target object store: %w", err))
+	runtime := &restoreRuntime{source: source, target: target}
+	defer func() {
+		if err != nil {
+			runtime.Close()
+		}
+	}()
+	if runtime.sourcePool, err = service.setupPostgres(ctx, source); err != nil {
+		return nil, acquisitionFailure("source postgres", err)
 	}
-	backupStorage, err := service.newBackupStorage(sourceDeployment)
-	if err != nil {
-		_ = targetObjectStore.Close()
-		_ = sourceObjectStore.Close()
-		targetPool.Close()
-		sourcePool.Close()
-		return Deployment{}, Deployment{}, nil, nil, nil, nil, nil, classifyConfigOrSecretFailure(fmt.Errorf("open source backup storage: %w", err))
+	runtime.resources.push(runtime.sourcePool.Close)
+	if runtime.targetPool, err = service.setupPostgres(ctx, target); err != nil {
+		return nil, acquisitionFailure("target postgres", err)
 	}
-	return sourceDeployment, targetDeployment, sourcePool, targetPool, sourceObjectStore, targetObjectStore, backupStorage, nil
+	runtime.resources.push(runtime.targetPool.Close)
+	if runtime.targetObjects, err = service.setupObjectStore(ctx, target); err != nil {
+		return nil, acquisitionFailure("target object store", err)
+	}
+	targetObjects := runtime.targetObjects
+	runtime.resources.push(func() { _ = targetObjects.Close() })
+	if runtime.backups, err = service.newBackupStorage(source); err != nil {
+		return nil, acquisitionFailure("source backup storage", err)
+	}
+	backups := runtime.backups
+	runtime.resources.push(func() { _ = recovery.CloseBackupStorage(backups) })
+	return runtime, nil
+}
+
+// acquisitionFailure classifies a failed resource open the same way for every
+// handle: deadline expiry is a timeout, a missing or invalid recovery key keeps
+// its secret kind, and anything else is invalid local configuration.
+func acquisitionFailure(resource string, err error) error {
+	return classifyConfigOrSecretFailure(fmt.Errorf("open %s: %w", resource, err))
 }
 
 func (service Service) restoreTarget(targetCfg Deployment, targetPool dbport.DB, targetObjectStore objectstore.Store, restoreOperationID, targetGenerationID uuid.UUID) (recovery.RestoreTarget, error) {
@@ -840,26 +901,14 @@ func (service Service) restoreVerificationTarget(
 	if err != nil {
 		return recovery.RestoreVerificationTarget{}, err
 	}
-	if targetCfg.OpenReferencePacks == nil {
-		return recovery.RestoreVerificationTarget{}, errors.New("reference pack restore storage is required")
-	}
 	packs, err := targetCfg.OpenReferencePacks()
 	if err != nil {
 		return recovery.RestoreVerificationTarget{}, err
-	}
-	if targetCfg.OpenExportOutputs == nil {
-		packs.Close()
-		return recovery.RestoreVerificationTarget{}, errors.New("export restore storage is required")
 	}
 	exports, err := targetCfg.OpenExportOutputs()
 	if err != nil {
 		packs.Close()
 		return recovery.RestoreVerificationTarget{}, err
-	}
-	if targetCfg.OpenProofScratch == nil {
-		packs.Close()
-		exports.Close()
-		return recovery.RestoreVerificationTarget{}, errors.New("proof scratch capability is required")
 	}
 	proofScratch, err := targetCfg.OpenProofScratch()
 	if err != nil {
@@ -898,9 +947,6 @@ func (service Service) requireStoppedTarget(ctx context.Context, target Postgres
 }
 
 func (service Service) inspectPristineTarget(ctx context.Context, deployment Deployment, pool dbport.DB, objects objectstore.Store) error {
-	if deployment.OpenReferencePacks == nil || deployment.OpenExportOutputs == nil {
-		return NewFailure(FailureTargetDatabaseNotFresh, errors.New("complete restore target roots are required"))
-	}
 	packs, err := deployment.OpenReferencePacks()
 	if err != nil {
 		return NewFailure(FailureTargetDatabaseNotFresh, err)
@@ -937,36 +983,32 @@ func requireDistinctRestoreTarget(sourceConfigPath string, targetConfigPath stri
 	if objectStoreBindingID(sourceObject) == objectStoreBindingID(targetObject) {
 		return NewFailure(FailureSameObjectStoreBinding, errors.New("restore target source and target object-store bindings must differ"))
 	}
-	if sourceDeployment.OpenReferencePacks != nil || targetDeployment.OpenReferencePacks != nil || sourceDeployment.OpenExportOutputs != nil || targetDeployment.OpenExportOutputs != nil {
-		sourceRoot, targetRoot := sourceDeployment.ReferencePackStorage, targetDeployment.ReferencePackStorage
-		if sourceRoot.BindingKind != "filesystem_root" || targetRoot.BindingKind != "filesystem_root" || !filepath.IsAbs(sourceRoot.Path) || !filepath.IsAbs(targetRoot.Path) {
-			return NewFailure(FailureSameObjectStoreBinding, errors.New("restore source and target Reference Pack roots must be distinct admitted filesystem roots"))
+	sourceRoot, targetRoot := sourceDeployment.ReferencePackStorage, targetDeployment.ReferencePackStorage
+	if sourceRoot.BindingKind != "filesystem_root" || targetRoot.BindingKind != "filesystem_root" || !filepath.IsAbs(sourceRoot.Path) || !filepath.IsAbs(targetRoot.Path) {
+		return NewFailure(FailureSameObjectStoreBinding, errors.New("restore source and target Reference Pack roots must be distinct admitted filesystem roots"))
+	}
+	for _, root := range []recovery.RootBinding{sourceDeployment.ExportOutputs, targetDeployment.ExportOutputs} {
+		if root.BindingKind != "filesystem_root" || !filepath.IsAbs(root.Path) {
+			return NewFailure(FailureSameObjectStoreBinding, errors.New("export restore roots must be admitted filesystem roots"))
 		}
-		if sourceDeployment.OpenExportOutputs != nil || targetDeployment.OpenExportOutputs != nil {
-			for _, root := range []recovery.RootBinding{sourceDeployment.ExportOutputs, targetDeployment.ExportOutputs} {
-				if root.BindingKind != "filesystem_root" || !filepath.IsAbs(root.Path) {
-					return NewFailure(FailureSameObjectStoreBinding, errors.New("export restore roots must be admitted filesystem roots"))
-				}
+	}
+	// Both restore and disposable-target reset mutate these roots. Compare
+	// across storage kinds as well, so target packs cannot alias source
+	// objects or backups (nor target objects alias retained source packs).
+	for _, destination := range []recovery.RootBinding{targetDeployment.ObjectStorage, targetRoot, targetDeployment.ExportOutputs} {
+		for _, source := range []recovery.RootBinding{sourceDeployment.DatabaseStorage, sourceDeployment.ObjectStorage, sourceDeployment.BackupStorage, sourceRoot, sourceDeployment.ExportOutputs} {
+			if restoreRootsOverlap(source, destination) {
+				return NewFailure(FailureSameObjectStoreBinding, errors.New("restore destination overlaps retained source storage"))
 			}
 		}
-		// Both restore and disposable-target reset mutate these roots. Compare
-		// across storage kinds as well, so target packs cannot alias source
-		// objects or backups (nor target objects alias retained source packs).
-		for _, destination := range []recovery.RootBinding{targetDeployment.ObjectStorage, targetRoot, targetDeployment.ExportOutputs} {
-			for _, source := range []recovery.RootBinding{sourceDeployment.DatabaseStorage, sourceDeployment.ObjectStorage, sourceDeployment.BackupStorage, sourceRoot, sourceDeployment.ExportOutputs} {
-				if restoreRootsOverlap(source, destination) {
-					return NewFailure(FailureSameObjectStoreBinding, errors.New("restore destination overlaps retained source storage"))
-				}
-			}
+	}
+	for _, other := range []recovery.RootBinding{targetDeployment.DatabaseStorage, targetDeployment.ObjectStorage, targetDeployment.BackupStorage, targetRoot} {
+		if restoreRootsOverlap(other, targetDeployment.ExportOutputs) {
+			return NewFailure(FailureSameObjectStoreBinding, errors.New("export restore root overlaps another target storage binding"))
 		}
-		for _, other := range []recovery.RootBinding{targetDeployment.DatabaseStorage, targetDeployment.ObjectStorage, targetDeployment.BackupStorage, targetRoot} {
-			if restoreRootsOverlap(other, targetDeployment.ExportOutputs) {
-				return NewFailure(FailureSameObjectStoreBinding, errors.New("export restore root overlaps another target storage binding"))
-			}
-		}
-		if restoreRootsOverlap(targetDeployment.ObjectStorage, targetRoot) || restoreRootsOverlap(targetDeployment.BackupStorage, targetRoot) {
-			return NewFailure(FailureSameObjectStoreBinding, errors.New("reference pack restore root overlaps another target storage binding"))
-		}
+	}
+	if restoreRootsOverlap(targetDeployment.ObjectStorage, targetRoot) || restoreRootsOverlap(targetDeployment.BackupStorage, targetRoot) {
+		return NewFailure(FailureSameObjectStoreBinding, errors.New("reference pack restore root overlaps another target storage binding"))
 	}
 	return nil
 }
@@ -1024,7 +1066,7 @@ func (service Service) prepareAdmittedTarget(targetDeployment Deployment, purpos
 	)
 
 	targetGenerationID, err := prepareTargetMarker(material, err, purpose, targetDeployment.TargetBindings(), service.now(), func() error {
-		if service.WriteTargetMarker == nil || objects == nil || targetDeployment.OpenReferencePacks == nil || targetDeployment.OpenExportOutputs == nil {
+		if service.WriteTargetMarker == nil || objects == nil {
 			return errors.New("target proof preparation unavailable")
 		}
 		if err := admission.AssertHeld(); err != nil {
@@ -1047,10 +1089,6 @@ func (service Service) prepareAdmittedTarget(targetDeployment Deployment, purpos
 		return nil, NewFailure(FailureTargetServingTraffic, err)
 	}
 	if control.State == recovery.TargetVerificationReady && *control.TargetGenerationID != targetGenerationID.String() {
-		if targetDeployment.OpenReferencePacks == nil || targetDeployment.OpenExportOutputs == nil {
-			releaseOnError()
-			return nil, NewFailure(FailureTargetMarkerInvalid, recovery.ErrTargetIncomplete)
-		}
 		packs, err := targetDeployment.OpenReferencePacks()
 		if err != nil {
 			releaseOnError()
@@ -1321,8 +1359,8 @@ func (service Service) restoreVerificationBasisForConfigs(
 	}
 	basis := recovery.RestoreVerificationBasis{
 		ApplicationCryptoFormat:           recovery.ApplicationCryptoFormatID,
-		MechanismID:                       recovery.VNextBackupMechanismID,
-		CodecRegistrySHA256:               recovery.VNextCodecRegistrySHA256(),
+		MechanismID:                       recovery.BackupMechanismID,
+		CodecRegistrySHA256:               recovery.CodecRegistrySHA256(),
 		RecoveryStateCatalogSHA256:        service.RecoveryStateCatalog.DigestSHA256(),
 		DatabaseBindingSHA256:             recovery.SHA256String(target.DatabaseStorage.Identity()),
 		ObjectStoreBindingSHA256:          recovery.SHA256String(target.ObjectStorage.Identity()),

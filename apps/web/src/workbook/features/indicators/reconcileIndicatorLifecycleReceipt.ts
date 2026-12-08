@@ -1,6 +1,10 @@
 import type { IndicatorLifecycleReceipt } from "../../adapters/indicatorLifecycleProtocol";
 import type { WorkbookRecordHistoryOwner } from "../../history/WorkbookRecordHistoryOwner";
 import { emptyWorkbookQueryState } from "../../models/workbookQuery";
+import {
+  authorityDenialReport,
+  type WorkbookAuthorityReporter,
+} from "../../mutations/workbookMutationAuthority";
 import { workbookFailureLifecycle } from "../../ports/WorkbookPortResult";
 import { indicatorLifecycleViewId } from "./indicatorLifecycleModel";
 import type { LifecycleScope } from "./indicatorLifecycleOperation";
@@ -12,16 +16,18 @@ export async function reconcileIndicatorLifecycleReceipt(
   history: WorkbookRecordHistoryOwner,
   receipt: IndicatorLifecycleReceipt,
   scope: LifecycleScope,
+  authority: WorkbookAuthorityReporter,
 ) {
   for (const record of receipt.affected_records) {
     if (!scope.isCurrent()) throw new Error("Interval reconciliation detached");
+    const denied = authorityDenialReport(authority);
     const result = await history.load(record.record_id, scope.signal);
     if (
       scope.isCurrent() &&
       result.kind === "rejected" &&
       workbookFailureLifecycle(result.failure).kind === "authority_unavailable"
     )
-      owner.suspendForAuthorityRecovery();
+      denied();
     if (
       !scope.isCurrent() ||
       result.kind !== "accepted" ||

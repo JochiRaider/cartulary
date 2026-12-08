@@ -118,6 +118,9 @@ type cachePlanner struct {
 	// graph could not be followed.
 	track   bool
 	unknown string
+	// publishers name, for each generated directory a closure reached, the
+	// binding of the artifact whose producer publishes it.
+	publishers map[string]string
 }
 
 // CacheFacts decides each unit's cache eligibility and, for an eligible unit,
@@ -138,6 +141,9 @@ type closures struct {
 	origins map[string]ClosureOrigins
 	// generated are the generated directories a closure reaches, by digest.
 	generated map[string][]string
+	// publishers name, for each generated directory, the binding of the
+	// artifact whose producer publishes it.
+	publishers map[string]string
 }
 
 // cacheFacts is CacheFacts with everything planning knows about each
@@ -176,6 +182,7 @@ func (p *cachePlanner) facts(graph *Graph) ([]CacheFact, closures, error) {
 		}
 		facts = append(facts, fact)
 	}
+	found.publishers = p.publishers
 	return facts, found, nil
 }
 

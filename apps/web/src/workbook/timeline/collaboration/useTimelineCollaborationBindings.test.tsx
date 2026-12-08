@@ -63,7 +63,6 @@ function projectionFixture() {
   const activeSurfaceReleases = vi.fn();
   const resolverReleases = vi.fn();
   const publishPresence = vi.fn();
-  const requestAuthorizationRecovery = vi.fn();
   const snapshot = {
     presence: emptyWorkbookPresence,
     connectionId: "connection-1",
@@ -86,7 +85,6 @@ function projectionFixture() {
         resolverReleases();
       };
     },
-    requestAuthorizationRecovery,
     subscribe: () => () => undefined,
   };
   return {
@@ -95,7 +93,6 @@ function projectionFixture() {
     clientTxnResolver: () => clientTxnResolver,
     projection,
     publishPresence,
-    requestAuthorizationRecovery,
     resolverReleases,
   };
 }
@@ -390,10 +387,8 @@ describe("useTimelineCollaborationBindings", () => {
         mode: "viewing",
         recordId: "record-1",
       });
-      result.current.commands.requestAuthorizationRecovery();
     });
     expect(fixture.publishPresence).toHaveBeenCalledOnce();
-    expect(fixture.requestAuthorizationRecovery).toHaveBeenCalledOnce();
 
     rerender({ sheetId: "saved-view-2" });
     expect(fixture.activeSurface()?.identity.sheetRef).toEqual({

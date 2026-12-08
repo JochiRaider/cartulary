@@ -13,25 +13,25 @@ participants; Task lifecycle uses explicit record-patch ownership in the
 
 | File | Responsibility |
 | --- | --- |
-| [contextualCreateAuthoring.test.tsx](contextualCreateAuthoring.test.tsx) | Tests declared contextual entry points and draft identity across detachment and source changes. |
+| [contextualCreateAuthoring.test.tsx](contextualCreateAuthoring.test.tsx) | Tests declared contextual entry points, draft identity across detachment and source changes, and in-place restoration after suspension without moving focus. |
 | [ContextualCreateContext.ts](ContextualCreateContext.ts) | React context exposing contextual Task/Decision creation ownership. |
 | [contextualCreateDiscovery.node.test.ts](contextualCreateDiscovery.node.test.ts) | Tests contextual route/capability validation and paged target-reference discovery. |
-| [ContextualCreateForm.tsx](ContextualCreateForm.tsx) | Contextual Task/Decision authoring form with source context and reviewed submission. |
+| [ContextualCreateForm.tsx](ContextualCreateForm.tsx) | Contextual Task/Decision authoring form with source context and reviewed submission; moves focus only on an explicit open, and leaves detachment to its hosts. |
 | [contextualCreateModel.ts](contextualCreateModel.ts) | Contextual Task/Decision feature identities, source-bound drafts, and reference requirements. |
 | [contextualCreateOperation.ts](contextualCreateOperation.ts) | Contextual creation reviews, immutable attempts, receipts, outcomes, and owner entries. |
 | [contextualCreateRecovery.test.tsx](contextualCreateRecovery.test.tsx) | Tests synchronous reservation, prior-save coordination, timeout recovery, and late receipt acceptance. |
 | [ContextualCreateRecovery.tsx](ContextualCreateRecovery.tsx) | Recovery presentation for retained contextual Task/Decision creation attempts. |
 | [ContextualReferenceControl.tsx](ContextualReferenceControl.tsx) | Paged reference selection for contextual Task/Decision creation. |
 | [useContextualCreateAttachment.ts](useContextualCreateAttachment.ts) | Attaches contextual Task/Decision presentation to retained source-bound creation state. |
-| [WorkbookContextualTaskDecisionCreateOwner.ts](WorkbookContextualTaskDecisionCreateOwner.ts) | Contextual Task/Decision draft, reviewed request, replay, and reconciliation ownership. |
+| [WorkbookContextualTaskDecisionCreateOwner.ts](WorkbookContextualTaskDecisionCreateOwner.ts) | Contextual Task/Decision draft, reviewed request, replay, and reconciliation ownership; keeps presentation attachment through suspension and records which attachment `begin` or `resume` opened. |
 
 ## Coordination creation and bindings
 
 | File | Responsibility |
 | --- | --- |
-| [coordinationCreateAuthoring.test.tsx](coordinationCreateAuthoring.test.tsx) | Tests coordination action variants, target minima, and retained authoring across navigation. |
+| [coordinationCreateAuthoring.test.tsx](coordinationCreateAuthoring.test.tsx) | Tests coordination action variants, target minima, retained authoring across navigation, and in-place restoration after suspension without moving focus. |
 | [CoordinationCreateContext.ts](CoordinationCreateContext.ts) | React context exposing coordination creation ownership. |
-| [CoordinationCreateForm.tsx](CoordinationCreateForm.tsx) | Coordination creation form for source-specific action variants. |
+| [CoordinationCreateForm.tsx](CoordinationCreateForm.tsx) | Coordination creation form for source-specific action variants; moves focus only on an explicit open. |
 | [coordinationCreateModel.ts](coordinationCreateModel.ts) | Coordination source/action variants, draft fields, validation, and request preparation. |
 | [coordinationCreateOperation.ts](coordinationCreateOperation.ts) | Coordination creation reviews, captured attempts, receipts, and semantic outcomes. |
 | [coordinationCreateRecovery.test.tsx](coordinationCreateRecovery.test.tsx) | Tests exact coordination request capture, same-frame admission, and replay after response loss. |
@@ -40,7 +40,7 @@ participants; Task lifecycle uses explicit record-patch ownership in the
 | [useCoordinationCreateAttachment.ts](useCoordinationCreateAttachment.ts) | Attaches coordination creation presentation to its source-bound owner state. |
 | [useCoordinationWorkflowController.test.tsx](useCoordinationWorkflowController.test.tsx) | Tests saved Task initialization, independent Decision state, and late-outcome invalidation. |
 | [useCoordinationWorkflowController.ts](useCoordinationWorkflowController.ts) | React coordination of Task lifecycle actions and Decision supersession capabilities. |
-| [WorkbookCoordinationCreateOwner.ts](WorkbookCoordinationCreateOwner.ts) | Coordination creation draft, atomic request, replay, and reconciliation ownership. |
+| [WorkbookCoordinationCreateOwner.ts](WorkbookCoordinationCreateOwner.ts) | Coordination creation draft, atomic request, replay, and reconciliation ownership; keeps presentation attachment through suspension and records which attachment `begin` or `resume` opened. |
 
 ## Decision supersession
 

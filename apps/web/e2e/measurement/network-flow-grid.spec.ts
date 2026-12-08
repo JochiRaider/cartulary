@@ -8,6 +8,8 @@ import {
 } from "@cartulary/ui-contracts";
 import type { Locator, Page } from "@playwright/test";
 
+import { settledExpansion } from "../support/runtime/settledAlternative";
+import { elementText } from "../support/runtime/settledRead";
 import { expect, test } from "./fixtures";
 
 type FixtureSurface = {
@@ -206,17 +208,14 @@ async function measureFixtureChrome(
 
 async function showEveryDeclaredColumn(page: Page, expectedColumns: number) {
   const menu = page.getByTestId(networkAnalysisTestId("column-menu"));
-  if ((await menu.getAttribute("open")) === null) {
+  if ((await settledExpansion(menu, "shared_step_entry")) === "collapsed")
     await menu.locator("summary").click();
-  }
+  await expect(menu).toHaveAttribute("open");
   const toggles = menu.locator('input[type="checkbox"]');
   await expect(toggles).toHaveCount(expectedColumns);
-  for (let index = 0; index < expectedColumns; index += 1) {
-    const toggle = toggles.nth(index);
-    if (!(await toggle.isChecked())) {
-      await toggle.check();
-    }
-  }
+  // check() leaves an already shown column unchanged.
+  for (let index = 0; index < expectedColumns; index += 1)
+    await toggles.nth(index).check();
   for (let index = 0; index < expectedColumns; index += 1) {
     await expect(toggles.nth(index)).toBeChecked();
   }
@@ -291,7 +290,7 @@ async function proveSupportedEnvelopeReachabilityAndContinuity(page: Page) {
     page.getByTestId(networkAnalysisTestId("inspector")),
   ).toBeVisible();
   const selection = page.getByLabel("Fixture semantic selection");
-  const selectionBeforeRefresh = await selection.textContent();
+  const selectionBeforeRefresh = await elementText(selection);
   expect(selectionBeforeRefresh).toContain("nfr_load_0001");
   expect(selectionBeforeRefresh).toContain("nfr_load_0002");
 
@@ -302,7 +301,7 @@ async function proveSupportedEnvelopeReachabilityAndContinuity(page: Page) {
     .evaluate((button: HTMLButtonElement) => button.click());
   await expect(loadFixture).toContainText("refresh generation 1");
   await expect(secondCell).toBeFocused();
-  await expect(selection).toHaveText(selectionBeforeRefresh ?? "");
+  await expect(selection).toHaveText(selectionBeforeRefresh);
   await expect(
     page.getByTestId(networkAnalysisTestId("inspector")),
   ).toBeVisible();

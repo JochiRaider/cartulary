@@ -1,4 +1,8 @@
 import type { WorkbookRecordHistoryOwner } from "../../history/WorkbookRecordHistoryOwner";
+import {
+  authorityDenialReport,
+  type WorkbookAuthorityReporter,
+} from "../../mutations/workbookMutationAuthority";
 import { workbookFailureLifecycle } from "../../ports/WorkbookPortResult";
 import type { DecisionSupersessionReceipt } from "./decisionSupersessionOperation";
 import type {
@@ -11,6 +15,7 @@ export async function reconcileDecisionReceipt(
   history: WorkbookRecordHistoryOwner,
   receipt: DecisionSupersessionReceipt,
   scope: DecisionReconciliationScope,
+  authority: WorkbookAuthorityReporter,
 ): Promise<void> {
   const remaining = new Map([
     [receipt.target_record_id, receipt.target_row_version],
@@ -41,13 +46,14 @@ export async function reconcileDecisionReceipt(
     [receipt.target_record_id, receipt.target_row_version],
     [receipt.superseding_record_id, receipt.superseding_row_version],
   ] as const) {
+    const denied = authorityDenialReport(authority);
     const result = await history.load(id, scope.signal);
     if (
       scope.isCurrent() &&
       result.kind === "rejected" &&
       workbookFailureLifecycle(result.failure).kind === "authority_unavailable"
     )
-      owner.suspendForAuthorityRecovery();
+      denied();
     if (
       !scope.isCurrent() ||
       result.kind !== "accepted" ||

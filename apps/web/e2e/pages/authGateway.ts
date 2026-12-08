@@ -2,6 +2,8 @@ import { authTestId, type StableTestId } from "@cartulary/ui-contracts";
 import type { Locator, Page } from "@playwright/test";
 
 import { expect } from "@playwright/test";
+import { settledAlternative } from "../support/runtime/settledAlternative";
+import { elementText } from "../support/runtime/settledRead";
 
 export class AuthGateway {
   constructor(private readonly page: Page) {}
@@ -25,14 +27,25 @@ export class AuthGateway {
   async login(email: string, password: string, totpCode = "") {
     await this.loginUsername.fill(email);
     await this.loginPassword.fill(password);
+    const submit = this.page.getByTestId(authTestId("login-submit"));
     if (totpCode !== "") {
-      if (!(await this.loginTotpCode.isVisible())) {
-        await this.page.getByTestId(authTestId("login-submit")).click();
+      // Callers arrive at the credentials step or at the authenticator-code
+      // step a previous submission opened. The credentials step labels its
+      // submit "Sign in"; the code step shows the code field instead.
+      const credentialsSubmit = submit.filter({ hasText: /^Sign in$/u });
+      if (
+        (await settledAlternative(
+          this.loginTotpCode,
+          credentialsSubmit,
+          "shared_step_entry",
+        )) === "alternative"
+      ) {
+        await credentialsSubmit.click();
         await expect(this.loginTotpCode).toBeVisible();
       }
       await this.loginTotpCode.fill(totpCode);
     }
-    await this.page.getByTestId(authTestId("login-submit")).click();
+    await submit.click();
   }
 
   async requireText(testId: StableTestId) {
@@ -40,7 +53,7 @@ export class AuthGateway {
     await expect
       .poll(async () => (await locator.textContent())?.trim() ?? "")
       .not.toBe("");
-    const value = (await locator.textContent())?.trim() ?? "";
+    const value = (await elementText(locator)).trim();
     if (value === "") {
       throw new Error(`missing text for ${testId}`);
     }

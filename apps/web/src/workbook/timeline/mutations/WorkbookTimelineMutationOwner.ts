@@ -45,7 +45,6 @@ export class WorkbookTimelineMutationOwner {
   } | null = null;
   private dispatchAttachment: object | null | undefined;
   private readSource: ReadSource | null = null;
-  private recovery: (() => void) | null = null;
   private readonly reads = new Set<AbortController>();
   private readonly rows = { current: [] as WorkbookRow[] };
   private readonly batchSources = new Map<string, readonly WorkbookRow[]>();
@@ -290,10 +289,6 @@ export class WorkbookTimelineMutationOwner {
         if (typeof performance !== "undefined")
           performance.mark(`cartulary.workbook.${name}`, { detail: details });
       },
-      requestAuthorizationRecovery: () => {
-        if (this.recovery) this.recovery();
-        else presentation()?.requestAuthorizationRecovery();
-      },
       setRefreshError: (message) => presentation()?.setRefreshError(message),
       setMutationError: (message) => presentation()?.setMutationError(message),
       rowStoreCommands: {
@@ -468,12 +463,6 @@ export class WorkbookTimelineMutationOwner {
   configureReader(read: ReadSource) {
     this.readSource = read;
   }
-  bindAuthorizationRecovery(recover: () => void) {
-    this.recovery = recover;
-    return () => {
-      if (this.recovery === recover) this.recovery = null;
-    };
-  }
   attach(read: () => TimelinePresentationPorts) {
     if (this.retired) throw new Error("Timeline mutation owner is retired.");
     if (this.attachment)
@@ -519,7 +508,6 @@ export class WorkbookTimelineMutationOwner {
     this.retired = true;
     this.bulkTagAuthoring.retire();
     this.attachment = null;
-    this.recovery = null;
     this.readSource = null;
     for (const read of this.reads) read.abort();
     this.reads.clear();

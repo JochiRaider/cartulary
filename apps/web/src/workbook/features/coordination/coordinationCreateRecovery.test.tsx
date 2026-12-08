@@ -14,6 +14,7 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { deferred } from "../../../testing/fetchMockTestSupport";
 import { WorkbookRecoveryFixture } from "../../../testing/WorkbookRecoveryFixture";
+import { ownerAuthorityPortFake } from "../../../testing/workbookAuthorizationTestSupport";
 import { fullWorkbookViewRow } from "../../../testing/workbookFixtureData";
 import { createCoordinationCreateTransport } from "../../adapters/createCoordinationCreateTransport";
 import type { RecordChangedMessage } from "../../collaboration/workbookCollaborationMessages";
@@ -61,9 +62,17 @@ function fixture(
     accepted: vi.fn(),
     refresh: vi.fn(async () => {}),
   };
+  const authorityRead = vi.fn(
+    async (): Promise<WorkbookMutationAuthority | null> => authority,
+  );
+  const authorityPort = ownerAuthorityPortFake({
+    read: authorityRead,
+    apply: (observed) => owner.setAuthority(observed),
+  });
   const owner = new WorkbookCoordinationCreateOwner(
     authority.incidentId,
     ids,
+    authorityPort,
     effects,
   );
   owner.setAuthority(authority);
@@ -100,16 +109,13 @@ function fixture(
       },
     })),
   };
-  const authorityReader = vi.fn(
-    async (): Promise<WorkbookMutationAuthority> => authority,
-  );
   const transport = {
     ...createCoordinationCreateTransport("/original-api"),
     send: vi.fn<CoordinationTransport["send"]>(async () => ({
       kind: "uncertain",
     })),
   };
-  owner.configure(reader, authorityReader, transport);
+  owner.configure(reader, transport);
   const subject = {
     subject: {
       kind: "live" as const,
@@ -146,7 +152,8 @@ function fixture(
   return {
     owner,
     reader,
-    authorityReader,
+    authorityRead,
+    authorityPort,
     transport,
     ids,
     effects,
@@ -170,7 +177,10 @@ describe("Coordination atomic recovery", () => {
     for (const variant of coordinationTargetViews)
       for (const view of coordinationSourceViews(variant)) {
         count++;
-        const { owner, effects, transport, ids } = fixture(variant, view);
+        const { owner, effects, transport, ids, authorityRead } = fixture(
+          variant,
+          view,
+        );
         const gate = deferred<WorkbookSourceWriteSettlement>();
         effects.coordinate.mockReturnValue(gate.promise);
         const first = owner.submit(token),
@@ -179,6 +189,8 @@ describe("Coordination atomic recovery", () => {
         expect(effects.coordinate).toHaveBeenCalledOnce();
         gate.resolve({ kind: "settled", minimumRowVersion: 0 });
         await Promise.all([first, second]);
+        // Admission made exactly one freshness check before its one dispatch.
+        expect(authorityRead).toHaveBeenCalledOnce();
         expect(transport.send).toHaveBeenCalledOnce();
         expect(ids.create).toHaveBeenCalledOnce();
         const attempt = required(transport.send.mock.calls[0]?.[0]);
@@ -198,8 +210,7 @@ describe("Coordination atomic recovery", () => {
     expect(count).toBeGreaterThan(0);
   });
   it("replays the unchanged attempt after response loss despite closure deletion and transport reconfiguration", async () => {
-    const { owner, transport, receipt, reader, authorityReader, ids } =
-      fixture();
+    const { owner, transport, receipt, reader, authorityRead, ids } = fixture();
     await owner.submit(token);
     const attempt = required(owner.getSnapshot().entries[0]).attempt;
     owner.detach(token);
@@ -210,7 +221,7 @@ describe("Coordination atomic recovery", () => {
       "Authored text",
     );
     owner.closeIncident();
-    authorityReader.mockResolvedValue({ ...authority, closed: true });
+    authorityRead.mockResolvedValue({ ...authority, closed: true });
     vi.mocked(reader.page).mockResolvedValue({
       kind: "accepted",
       value: { candidates: [], hasMore: false, nextCursor: null },
@@ -222,7 +233,7 @@ describe("Coordination atomic recovery", () => {
         receipt,
       })),
     };
-    owner.configure(reader, authorityReader, replacement);
+    owner.configure(reader, replacement);
     const reads = vi.mocked(reader.verify).mock.calls.length;
     await owner.replay(attempt.clientTxnId);
     expect(replacement.send.mock.calls[0]?.[0]).toBe(attempt);
@@ -233,7 +244,7 @@ describe("Coordination atomic recovery", () => {
   });
   it("retains late acceptance after detachment and ignores an obsolete replay rejection", async () => {
     vi.useFakeTimers();
-    const { owner, transport, receipt, effects } = fixture();
+    const { owner, transport, receipt, effects, authorityPort } = fixture();
     const first = deferred<CoordinationOutcome>(),
       replay = deferred<CoordinationOutcome>();
     transport.send
@@ -258,6 +269,8 @@ describe("Coordination atomic recovery", () => {
     expect(owner.getSnapshot().entries[0]?.receipt).toEqual(receipt);
     expect(owner.getSnapshot().entries[0]?.phase).toBe("accepted");
     expect(effects.accepted).toHaveBeenCalledOnce();
+    // A rejection of settled work is obsolete and reports no uncertainty.
+    expect(authorityPort.reports).toEqual([]);
   });
   it("keeps malformed or mismatched association receipts uncertain and replay rejection cannot disprove commit", async () => {
     for (const change of [
@@ -607,12 +620,15 @@ describe("Coordination atomic recovery", () => {
     );
   });
   it("blocks uncertain authority and late preparation across closure reopen and role loss", async () => {
-    const { owner, authorityReader, transport, reader } = fixture();
-    authorityReader.mockRejectedValueOnce(
-      new Error("Authorization read failed"),
-    );
+    const { owner, authorityRead, transport, reader } = fixture();
+    authorityRead.mockRejectedValueOnce(new Error("Authorization read failed"));
     await owner.submit(token);
+    // A failed freshness check refuses admission and changes nothing.
     expect(transport.send).not.toHaveBeenCalled();
+    expect(owner.getSnapshot().message).toBe(
+      "Current edit access could not be verified.",
+    );
+    expect(owner.getSnapshot().authority).toEqual(authority);
     owner.closeIncident();
     expect(owner.canSubmit()).toBe(false);
     owner.setAuthority(authority);
@@ -635,7 +651,9 @@ describe("Coordination atomic recovery", () => {
   it("fences account replacement and conceals late acceptance through incident-scoped suspension", async () => {
     const first = fixture();
     const access = deferred<WorkbookMutationAuthority>();
-    first.authorityReader.mockReturnValue(access.promise);
+    first.authorityRead.mockReturnValue(access.promise);
+    // The coordinator drops an observation of the replaced account.
+    first.authorityPort.apply = () => {};
     const preparing = first.owner.submit(token);
     first.owner.setAuthority({ ...authority, actorId: artifactId });
     access.resolve(authority);

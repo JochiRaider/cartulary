@@ -63,7 +63,7 @@ export function useNetworkFlowGraphController({
   onNavigationContextChange,
   incidentId,
   onError,
-  onIncidentAccessLost,
+  onAuthorizationDenied,
   query,
   tables,
   settings,
@@ -93,7 +93,7 @@ export function useNetworkFlowGraphController({
   readonly enabled: boolean;
   readonly incidentId: string;
   readonly onError: (error: NetworkFlowRequestError | null) => void;
-  readonly onIncidentAccessLost: (() => void) | undefined;
+  readonly onAuthorizationDenied: (() => void) | undefined;
   readonly query: NetworkFlowAcceptedQuery;
   readonly tables: readonly NetworkFlowTable[];
 }) {
@@ -267,6 +267,11 @@ export function useNetworkFlowGraphController({
   const presentation = explorationPresentation(navigation);
   const activeRef = useRef(active);
   activeRef.current = active;
+  // A read reports its denial through the callback current when it was
+  // dispatched, so the report carries the revision the read began under and a
+  // new callback does not restart the read (REQ-03-100).
+  const authorizationDenied = useRef(onAuthorizationDenied);
+  authorizationDenied.current = onAuthorizationDenied;
   const graphContext = useRef(graphContextKey);
   graphContext.current = graphContextKey;
   useLayoutEffect(() => {
@@ -302,6 +307,7 @@ export function useNetworkFlowGraphController({
       isCurrentRead?.() !== false;
     const controller = new AbortController();
     graphControllerRef.current = controller;
+    const reportDenied = authorizationDenied.current;
     const settleStoppedRead = () => {
       if (
         !controller.signal.aborted &&
@@ -378,7 +384,7 @@ export function useNetworkFlowGraphController({
         }
         if (isNetworkFlowAuthorizationLoss(requestError)) {
           onProtectedStateLoss?.(requestError);
-          if (accepts()) onIncidentAccessLost?.();
+          if (accepts()) reportDenied?.();
         }
         if (!accepts()) return;
         setGraph(null);
@@ -404,7 +410,6 @@ export function useNetworkFlowGraphController({
     graphStale,
     incidentId,
     onError,
-    onIncidentAccessLost,
     query,
     bucketWidthSeconds,
     tableScope,
@@ -489,7 +494,7 @@ export function useNetworkFlowGraphController({
     }),
     reconcile: reconcileNetworkFlowContributors,
     onError,
-    onIncidentAccessLost,
+    onAuthorizationDenied,
     onProtectedStateLoss: (error) => {
       if (isGraphSourceLoss(error)) {
         markGraphStale();

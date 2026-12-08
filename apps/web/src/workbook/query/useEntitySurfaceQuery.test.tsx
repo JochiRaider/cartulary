@@ -12,6 +12,7 @@ import {
   errorResponse,
   jsonResponse,
 } from "../../testing/fetchMockTestSupport";
+import { ownerAuthorityPortFake } from "../../testing/workbookAuthorizationTestSupport";
 import {
   fullWorkbookViewRow,
   workbookQueryMeta,
@@ -29,6 +30,7 @@ import {
   notesViewSchemaId,
   timelineViewSchemaId,
 } from "../models/workbookSurfaceRegistry";
+import type { WorkbookAuthorityReporter } from "../mutations/workbookMutationAuthority";
 import { useEntitySurfaceQuery } from "./useEntitySurfaceQuery";
 import type {
   WorkbookViewQueryPort,
@@ -62,7 +64,7 @@ it("browses only the active Entity sheet and releases its rows independently on 
         hostQueryState: emptyWorkbookQueryState(),
         identityQueryState: emptyWorkbookQueryState(),
         viewQuery,
-        onAuthorityUncertain: undefined,
+        authority: undefined,
       }),
     { initialProps: { activeViewSchemaId: hostsViewSchemaId as string } },
   );
@@ -110,7 +112,7 @@ it("browses only the active Entity sheet and releases its rows independently on 
         hostQueryState: emptyWorkbookQueryState(),
         identityQueryState: emptyWorkbookQueryState(),
         viewQuery: reader,
-        onAuthorityUncertain: undefined,
+        authority: undefined,
       }),
     { initialProps: { reader } },
   );
@@ -154,7 +156,7 @@ it("browses only the active Entity sheet and releases its rows independently on 
         hostQueryState: emptyWorkbookQueryState(),
         identityQueryState: emptyWorkbookQueryState(),
         viewQuery: reader,
-        onAuthorityUncertain: undefined,
+        authority: undefined,
       }),
     { initialProps: { reader: pendingReader } },
   );
@@ -218,16 +220,16 @@ function queryResponse(viewSchemaId: string, rows: readonly unknown[]) {
 
 function EntityQueryHarness({
   activeViewSchemaId,
-  onAuthorityUncertain,
+  authority,
 }: {
   readonly activeViewSchemaId: string;
-  readonly onAuthorityUncertain?: (() => void) | undefined;
+  readonly authority?: WorkbookAuthorityReporter | undefined;
 }) {
   const query = useEntitySurfaceQuery({
     activeViewSchemaId,
     hostQueryState: emptyWorkbookQueryState(),
     identityQueryState: emptyWorkbookQueryState(),
-    onAuthorityUncertain,
+    authority,
     viewQuery,
   });
   const isHost = activeViewSchemaId === hostsViewSchemaId;
@@ -300,7 +302,7 @@ describe("useEntitySurfaceQuery", () => {
       hostsViewSchemaId,
       identitiesViewSchemaId,
     ]) {
-      const onAuthorityUncertain = vi.fn();
+      const authority = ownerAuthorityPortFake({ read: async () => null });
       const query = vi.fn().mockResolvedValue({
         kind: "rejected",
         failure: { kind: "invalid_contract", message: "Malformed query" },
@@ -310,7 +312,7 @@ describe("useEntitySurfaceQuery", () => {
           activeViewSchemaId,
           hostQueryState: emptyWorkbookQueryState(),
           identityQueryState: emptyWorkbookQueryState(),
-          onAuthorityUncertain,
+          authority,
           viewQuery: { query },
         }),
       );
@@ -322,7 +324,7 @@ describe("useEntitySurfaceQuery", () => {
         });
       });
       expect(query).toHaveBeenCalledTimes(1);
-      expect(onAuthorityUncertain).not.toHaveBeenCalled();
+      expect(authority.reports).toEqual([]);
       query.mockResolvedValue({ kind: "aborted" });
       await act(async () => {
         await expect(
@@ -464,7 +466,7 @@ describe("useEntitySurfaceQuery", () => {
       hostsViewSchemaId,
       identitiesViewSchemaId,
     ]) {
-      const onAuthorityUncertain = vi.fn();
+      const authority = ownerAuthorityPortFake({ read: async () => null });
       const pending = deferred<Response>();
       const signals: AbortSignal[] = [];
       let denied = false,
@@ -488,7 +490,7 @@ describe("useEntitySurfaceQuery", () => {
       const view = render(
         <EntityQueryHarness
           activeViewSchemaId={activeViewSchemaId}
-          onAuthorityUncertain={onAuthorityUncertain}
+          authority={authority}
         />,
       );
       fireEvent.click(screen.getByRole("button", { name: "refresh" }));
@@ -504,7 +506,7 @@ describe("useEntitySurfaceQuery", () => {
           "permission_denied",
         ),
       );
-      expect(onAuthorityUncertain).toHaveBeenCalledTimes(1);
+      expect(authority.reports).toEqual([0]);
       expect(screen.getByLabelText("entity-index").textContent).toBe("");
       denied = false;
       held = true;
@@ -523,7 +525,7 @@ describe("useEntitySurfaceQuery", () => {
       hostsViewSchemaId,
       identitiesViewSchemaId,
     ]) {
-      const onAuthorityUncertain = vi.fn();
+      const authority = ownerAuthorityPortFake({ read: async () => null });
       const fetch = vi.fn(() =>
         Promise.resolve(
           queryResponse(activeViewSchemaId, [
@@ -539,7 +541,7 @@ describe("useEntitySurfaceQuery", () => {
           activeViewSchemaId,
           hostQueryState: emptyWorkbookQueryState(),
           identityQueryState: emptyWorkbookQueryState(),
-          onAuthorityUncertain,
+          authority,
           viewQuery,
         }),
       );
@@ -569,7 +571,7 @@ describe("useEntitySurfaceQuery", () => {
       expect(query.result.current.hostRows).toEqual([]);
       expect(query.result.current.identityRows).toEqual([]);
       expect(query.result.current.loadState.kind).toBe("permission_denied");
-      expect(onAuthorityUncertain).toHaveBeenCalledTimes(1);
+      expect(authority.reports).toEqual([0]);
       query.unmount();
     }
   });

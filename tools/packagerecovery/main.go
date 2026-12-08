@@ -73,7 +73,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	inventories, err := recoveryassembly.CurrentVNextObjectInventoryCatalog(recoveryassembly.NewVNextObjectSource(objects), packs, exports)
+	inventories, err := recoveryassembly.CurrentObjectInventoryCatalog(recoveryassembly.NewObjectSource(objects), packs, exports)
 	if err != nil {
 		return err
 	}
@@ -90,16 +90,16 @@ func run() error {
 		return err
 	}
 	defer proofScratch.Close()
-	capture, err := recovery.NewVNextCaptureService(recoveryassembly.NewVNextSnapshotRepository(pool), streaming, state, inventories, extension, proofScratch)
+	capture, err := recovery.NewCaptureService(recoveryassembly.NewSnapshotRepository(pool), streaming, state, inventories, extension, proofScratch)
 	if err != nil {
 		return err
 	}
 	point := time.Now().UTC().Add(-40 * 24 * time.Hour)
-	captured, err := capture.Capture(ctx, recovery.VNextCaptureParams{BackupSetID: uuid.New(), ConsistencyPointAt: point, CreatedAt: point.Add(-time.Minute), RetainedUntil: point.Add(31 * 24 * time.Hour)})
+	captured, err := capture.Capture(ctx, recovery.CaptureParams{BackupSetID: uuid.New(), ConsistencyPointAt: point, CreatedAt: point.Add(-time.Minute), RetainedUntil: point.Add(31 * 24 * time.Hour)})
 	if err != nil {
 		return err
 	}
-	backup, err := recovery.NewStore(pool).PublishVNextCapturedBackup(ctx, captured)
+	backup, err := recovery.NewStore(pool).PublishCapturedBackup(ctx, captured)
 	if err != nil {
 		return err
 	}

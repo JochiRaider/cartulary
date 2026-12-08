@@ -1,4 +1,4 @@
-import type { AuthorizationRecoveryPort } from "../../shared/authorizationRecovery";
+import type { AuthorizationRecoveryPort } from "../../shared/workbookShellContracts";
 import { createAnchoredEvidenceTransport } from "../adapters/createAnchoredEvidenceTransport";
 import { createContextualCreateTransport } from "../adapters/createContextualCreateTransport";
 import { createCoordinationCreateTransport } from "../adapters/createCoordinationCreateTransport";
@@ -19,16 +19,15 @@ import { createWorkbookAuthoringReader } from "../adapters/createWorkbookAuthori
 import { createWorkbookBatchTransport } from "../adapters/createWorkbookBatchTransport";
 import { createWorkbookDecisionSupersessionAdapter } from "../adapters/createWorkbookDecisionSupersessionAdapter";
 import { createWorkbookEntityMergeAdapter } from "../adapters/createWorkbookEntityMergeAdapter";
-import { createWorkbookIncidentAdapter } from "../adapters/createWorkbookIncidentAdapter";
 import { createWorkbookPendingMutationAdapter } from "../adapters/createWorkbookPendingMutationAdapter";
 import { readWorkbookAuthoringRecord } from "../adapters/readWorkbookAuthoringRecord";
 import { createWorkbookOperationExecutor } from "../adapters/workbookOperationExecutor";
 import { createRecordPatchTransport } from "../adapters/workbookRecordPatchTransport";
 import { createWorkbookMutationCommandPorts } from "../mutations/createWorkbookMutationCommandPorts";
 import { createBrowserSecureTransactionIdPort } from "../mutations/secureTransactionId";
-import type { WorkbookMutationAuthority } from "../mutations/workbookMutationAuthority";
 import { createWorkbookMutationRuntime } from "../runtime/createWorkbookMutationRuntime";
 import type { WorkbookMutationRuntime } from "../runtime/WorkbookMutationRuntime";
+import { browserWorkbookRuntimeDependencies } from "../runtime/workbookRuntimePorts";
 import { timelineCaptureOwnerFor } from "../timeline/actions/timelineCaptureOwnerFor";
 import { timelineMentionOwnerFor } from "../timeline/actions/timelineMentionOwnerFor";
 import { createTimelineCandidateReader } from "../timeline/adapters/createTimelineCandidateReader";
@@ -68,22 +67,19 @@ export function createWorkbookMutationInfrastructure({
     { clientInstanceId, incidentId },
     transactionIds,
     pendingMutationPort,
+    {
+      ...browserWorkbookRuntimeDependencies,
+      authorization: partyAuthorization,
+    },
   );
-  const onAuthorityUncertain = () =>
-    mutationRuntime.notifyPresentationAuthorityUncertain();
-  const recheckMentionAuthority = async () => onAuthorityUncertain();
-  const authorizationRecovered = (
-    result: Parameters<
-      WorkbookMutationRuntime["notifyPresentationAuthorizationRecovered"]
-    >[0],
-  ) => mutationRuntime.notifyPresentationAuthorizationRecovered(result);
+  // Readers report a denial under the revision their read began in.
+  const authority = mutationRuntime.ownerAuthority;
   mutationRuntime.indicatorLifecycle.configure(
     createIndicatorLifecycleAdapter({
       apiBase,
       incidentId,
       readScope: () => mutationRuntime.recordReadScope,
     }),
-    onAuthorityUncertain,
   );
   mutationRuntime.indicatorObservations.configure(
     createObservationReader({
@@ -92,7 +88,6 @@ export function createWorkbookMutationInfrastructure({
       readScope: () => mutationRuntime.recordReadScope,
     }),
     createObservationTransport({ apiBase, incidentId }),
-    onAuthorityUncertain,
   );
   mutationRuntime.indicatorCreate.configure(
     createObservationReader({
@@ -105,15 +100,11 @@ export function createWorkbookMutationInfrastructure({
       incidentId,
       readScope: () => mutationRuntime.recordReadScope,
     }),
-    onAuthorityUncertain,
   );
   const timelineMentions = timelineMentionOwnerFor(mutationRuntime);
   {
     timelineMentions.configure(
       createTimelineMentionResolutionAdapter({ apiBase }),
-      () => {
-        void recheckMentionAuthority();
-      },
     );
     const readMentionSource = createTimelineMentionSourceReader({
       readScope: () => mutationRuntime.recordReadScope,
@@ -142,7 +133,6 @@ export function createWorkbookMutationInfrastructure({
       readScope: () => mutationRuntime.recordReadScope,
     }),
     createTimelineCandidateReader({ apiBase, incidentId }),
-    onAuthorityUncertain,
   );
   mutationRuntime.decisionSupersession.configure(
     createWorkbookDecisionSupersessionAdapter({
@@ -150,23 +140,19 @@ export function createWorkbookMutationInfrastructure({
       incidentId,
       readScope: () => mutationRuntime.recordReadScope,
     }),
-    onAuthorityUncertain,
   );
   mutationRuntime.explicitPatches.configure(
     createRecordPatchTransport(
       createWorkbookOperationExecutor({ apiBase }),
       () => mutationRuntime.recordReadScope,
     ),
-    onAuthorityUncertain,
     (view, recordId, signal) =>
       readWorkbookAuthoringRecord(
         createWorkbookAuthoringReader({
           readScope: () => mutationRuntime.recordReadScope,
           apiBase,
           incidentId,
-          recheckAuthority: () => {
-            void recheckMentionAuthority();
-          },
+          authority,
         }),
         view,
         recordId,
@@ -187,22 +173,16 @@ export function createWorkbookMutationInfrastructure({
     incidentId,
     transactionIds,
   });
-  mutationRuntime.history.configure(
-    mutationCommands.records,
-    onAuthorityUncertain,
-  );
+  mutationRuntime.history.configure(mutationCommands.records);
   mutationRuntime.entityMerge.configure(
     createWorkbookEntityMergeAdapter({ apiBase, incidentId }),
-    onAuthorityUncertain,
   );
   {
     const reader = createWorkbookAuthoringReader({
       readScope: () => mutationRuntime.recordReadScope,
       apiBase,
       incidentId,
-      recheckAuthority: () => {
-        void recheckMentionAuthority();
-      },
+      authority,
     });
     timelineMutationOwnerFor(mutationRuntime).configureReader(
       (recordId, signal) =>
@@ -214,62 +194,26 @@ export function createWorkbookMutationInfrastructure({
         ),
     );
   }
-  const incidentPort = createWorkbookIncidentAdapter({ apiBase, incidentId });
-  const currentAuthorityReader = (
-    () => async (baseline: WorkbookMutationAuthority, signal: AbortSignal) => {
-      const result = await partyAuthorization.recover({
-        incidentId,
-        signal,
-      });
-      if (signal.aborted) throw new Error("Authority read interrupted.");
-      if (result.kind !== "authorized") {
-        if (result.kind === "access_lost" || result.kind === "session_lost") {
-          mutationRuntime.applyAuthorizationRecoveryState("paused");
-          void recheckMentionAuthority();
-        }
-        throw new Error("Current authority is unavailable. Retry the read.");
-      }
-      const incident = await incidentPort.getIdentity({ signal });
-      if (incident.kind !== "accepted")
-        throw new Error("Current incident state is unavailable.");
-      authorizationRecovered(result);
-      return {
-        ...baseline,
-        actorId: result.userId,
-        role: result.role,
-        closed: incident.value.status !== "active",
-      };
-    }
-  )();
   mutationRuntime.ordinaryCreate.configure(
-    currentAuthorityReader,
     createOrdinaryCreateTransport(
       apiBase,
       () => mutationRuntime.recordReadScope,
     ),
-    () => {
-      void recheckMentionAuthority();
-    },
   );
   mutationRuntime.ordinaryCreate.configureReader(
     createWorkbookAuthoringReader({
       readScope: () => mutationRuntime.recordReadScope,
       apiBase,
       incidentId,
-      recheckAuthority: () => {
-        void recheckMentionAuthority();
-      },
+      authority,
     }),
   );
   mutationRuntime.noteAssociations.configure(
     createNoteAssociationReader({
       apiBase,
       incidentId,
-      recheckAuthority: () => {
-        void recheckMentionAuthority();
-      },
+      authority,
     }),
-    currentAuthorityReader,
     createNoteAssociationTransport(
       apiBase,
       () => mutationRuntime.recordReadScope,
@@ -279,11 +223,8 @@ export function createWorkbookMutationInfrastructure({
     createNoteCreateReader({
       apiBase,
       incidentId,
-      recheckAuthority: () => {
-        void recheckMentionAuthority();
-      },
+      authority,
     }),
-    currentAuthorityReader,
     createNoteCreateTransport(apiBase, () => mutationRuntime.recordReadScope),
   );
   mutationRuntime.coordinationCreate.configure(
@@ -291,11 +232,8 @@ export function createWorkbookMutationInfrastructure({
       readScope: () => mutationRuntime.recordReadScope,
       apiBase,
       incidentId,
-      recheckAuthority: () => {
-        void recheckMentionAuthority();
-      },
+      authority,
     }),
-    currentAuthorityReader,
     createCoordinationCreateTransport(
       apiBase,
       () => mutationRuntime.recordReadScope,
@@ -306,11 +244,8 @@ export function createWorkbookMutationInfrastructure({
       readScope: () => mutationRuntime.recordReadScope,
       apiBase,
       incidentId,
-      recheckAuthority: () => {
-        void mutationRuntime.contextualCreate.recheckAuthority();
-      },
+      authority,
     }),
-    currentAuthorityReader,
     createContextualCreateTransport(
       apiBase,
       () => mutationRuntime.recordReadScope,
@@ -321,23 +256,15 @@ export function createWorkbookMutationInfrastructure({
       readScope: () => mutationRuntime.recordReadScope,
       apiBase,
       incidentId,
-      recheckAuthority: () => {
-        void mutationRuntime.evidenceAttachments.recheckAuthority();
-        void mutationRuntime.timelineFiles.recheckAuthority();
-      },
+      authority,
     });
     const transport = createEvidenceFileTransport(
       apiBase,
       () => mutationRuntime.recordReadScope,
     );
-    mutationRuntime.evidenceAttachments.configure(
-      reader,
-      currentAuthorityReader,
-      transport,
-    );
+    mutationRuntime.evidenceAttachments.configure(reader, transport);
     mutationRuntime.timelineFiles.configure(
       reader,
-      currentAuthorityReader,
       transport,
       createTimelineFileLinkTransport(
         apiBase,
@@ -350,20 +277,14 @@ export function createWorkbookMutationInfrastructure({
       readScope: () => mutationRuntime.recordReadScope,
       apiBase,
       incidentId,
-      recheckAuthority: () => {
-        void mutationRuntime.anchoredEvidence.recheckAuthority();
-      },
+      authority,
     }),
-    currentAuthorityReader,
     createAnchoredEvidenceTransport(
       apiBase,
       () => mutationRuntime.recordReadScope,
     ),
   );
-  mutationRuntime.assessmentAuthoring.configure(
-    mutationCommands.assessment,
-    currentAuthorityReader,
-  );
+  mutationRuntime.assessmentAuthoring.configure(mutationCommands.assessment);
   mutationRuntime.partyLinks.configure(
     createPartyCreationTransport(
       apiBase,
@@ -373,11 +294,8 @@ export function createWorkbookMutationInfrastructure({
       readScope: () => mutationRuntime.recordReadScope,
       apiBase,
       incidentId,
-      recheckAuthority: () => {
-        void mutationRuntime.partyLinks.recheckAuthority();
-      },
+      authority,
     }),
-    currentAuthorityReader,
   );
   return mutationRuntime;
 }

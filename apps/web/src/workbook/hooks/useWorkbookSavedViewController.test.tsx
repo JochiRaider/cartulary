@@ -51,7 +51,7 @@ function setup(overrides: Partial<WorkbookSavedViewPort> = {}) {
     activeContract: contract,
     startupSheetRef: { kind: "saved_view", id: saved.saved_view_id },
     selectionGeneration: 0,
-    authorizationRecovered: vi.fn(),
+    authorizationRecovery: { recover: vi.fn() },
     applyWorkbookIdentity: vi.fn(),
     applyLayoutStateForSurface: vi.fn(),
     applyQueryStateForSurface: vi.fn(),

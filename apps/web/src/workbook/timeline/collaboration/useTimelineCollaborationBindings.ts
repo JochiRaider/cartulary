@@ -31,7 +31,6 @@ export type TimelineCollaborationProjection = Pick<
   | "publishPresence"
   | "registerActiveSurface"
   | "registerClientTxnResolver"
-  | "requestAuthorizationRecovery"
   | "subscribe"
 >;
 
@@ -81,7 +80,6 @@ function livePatchCanMovePlacement(
 type TimelineCollaborationBinding = {
   readonly commands: {
     readonly publishPresence: (presence: WorkbookPresenceDraft) => void;
-    readonly requestAuthorizationRecovery: () => void;
   };
   readonly snapshot: WorkbookCollaborationSnapshot;
 };
@@ -241,12 +239,7 @@ export function useTimelineCollaborationBindings({
       applyRecordChanged,
       invalidate: (reason: WorkbookQueryInvalidationReason) => {
         beginRowsLoad();
-        if (
-          reason.kind === "collaboration_reset_required" ||
-          reason.kind === "incident_closed"
-        ) {
-          return;
-        }
+        if (reason.kind === "collaboration_reset_required") return;
         clearCommittedRows();
         browsing.find(timelineViewSchemaId)?.invalidate();
         const localDrafts = rowsRef.current.filter(
@@ -289,14 +282,10 @@ export function useTimelineCollaborationBindings({
     },
     [collaborationProjection],
   );
-  const requestAuthorizationRecovery = useCallback(() => {
-    collaborationProjection.requestAuthorizationRecovery();
-  }, [collaborationProjection]);
 
   return {
     commands: {
       publishPresence,
-      requestAuthorizationRecovery,
     },
     snapshot,
   };

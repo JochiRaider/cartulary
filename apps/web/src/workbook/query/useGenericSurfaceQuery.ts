@@ -17,6 +17,10 @@ import {
   type WorkbookQueryLoadState,
 } from "../models/workbookGridState";
 import type { WorkbookQueryState } from "../models/workbookQuery";
+import {
+  authorityDenialReport,
+  type WorkbookAuthorityReporter,
+} from "../mutations/workbookMutationAuthority";
 import { workbookFailureLifecycle } from "../ports/WorkbookPortResult";
 import type { WorkbookCommittedRecordPort } from "../query/WorkbookCommittedRecordPort";
 import type { WorkbookExplicitPatchOwner } from "../runtime/WorkbookExplicitPatchOwner";
@@ -42,7 +46,8 @@ export type GenericSurfaceQueryInput = {
   readonly decisionOwner?: DecisionSupersessionOwnerPort | undefined;
   readonly active: boolean;
   readonly contract: ViewContract;
-  readonly onAuthorityUncertain: (() => void) | undefined;
+  /** Reports a denied read under the revision the read began in. */
+  readonly authority: WorkbookAuthorityReporter | undefined;
   readonly queryState: WorkbookQueryState;
   readonly viewQuery: WorkbookViewQueryPort;
   readonly viewSchemaId: string;
@@ -56,7 +61,7 @@ export function useGenericSurfaceQuery({
   explicitPatchOwner,
   active,
   contract,
-  onAuthorityUncertain,
+  authority,
   queryState,
   viewQuery,
   viewSchemaId,
@@ -110,112 +115,128 @@ export function useGenericSurfaceQuery({
         clearRows();
       }
       const request = beginLatestQuery(queryRuntimeRef);
-      setLoadState(
-        hasAcceptedResultRef.current
-          ? { kind: "refreshing" }
-          : { generationKey: request.generationKey, kind: "initial_loading" },
-      );
-      const result = await browser.query(
-        {
-          contract,
-          queryState,
-          signal: request.signal,
-        },
-        { recoveryDepth: options?.recoveryDepth ?? 0 },
-      );
-      if (
-        binding.currentBrowser() !== browser ||
-        !request.isCurrent() ||
-        result.kind === "aborted"
-      ) {
-        if (options?.requireAcceptance)
-          requireWorkbookSurfaceAcceptance({ kind: "aborted" });
-        return;
-      }
-      if (result.kind === "rejected") {
-        const message = result.failure.message;
-        if (
-          workbookFailureLifecycle(result.failure).kind ===
-          "authority_unavailable"
-        ) {
-          onAuthorityUncertain?.();
-          binding.currentBrowser()?.invalidate();
-          clearRows();
-          setLoadState({ kind: "permission_denied", message });
-        } else if (hasAcceptedResultRef.current) {
-          setLoadState({ kind: "stale_error", message });
-        } else {
-          setLoadState({ kind: "unavailable", message });
-        }
-        if (options?.requireAcceptance)
-          requireWorkbookSurfaceAcceptance(result);
-        return;
-      }
-      const decision =
-        viewSchemaId === decisionViewId
-          ? decisionOwner
-          : viewSchemaId === indicatorsViewSchemaId
-            ? indicatorOwner
-            : undefined;
-      if (
-        result.value.rows.some(
-          (row) =>
-            row.row_version <
-            Math.max(
-              decision?.latestVersion(row.record_id) ?? 0,
-              ordinaryCreateOwner?.latestVersion(row.record_id) ?? 0,
-              explicitPatchOwner?.latestVersion(row.record_id) ?? 0,
-              committedRecordOwner?.latestVersion(row.record_id) ?? 0,
-            ),
-        )
-      ) {
-        const failure = {
-          kind: "rejected" as const,
-          failure: {
-            kind: "stale_target" as const,
-            message:
-              "The query is older than an accepted change. Refresh current rows.",
+      try {
+        const denied = authority ? authorityDenialReport(authority) : undefined;
+        setLoadState(
+          hasAcceptedResultRef.current
+            ? { kind: "refreshing" }
+            : { generationKey: request.generationKey, kind: "initial_loading" },
+        );
+        const result = await browser.query(
+          {
+            contract,
+            queryState,
+            signal: request.signal,
           },
-        };
-        browser.reject(result.value, failure.failure);
-        const recoveryDepth = browser.recoveryAttemptsUsed();
-        if (recoveryDepth < workbookBrowsingBounds.recoveryAttempts)
-          return refreshQuery({ ...options, recoveryDepth: recoveryDepth + 1 });
-        setLoadState({ kind: "stale_error", message: failure.failure.message });
-        if (options?.requireAcceptance)
-          requireWorkbookSurfaceAcceptance(failure);
-        return;
-      }
-      const nextRows = [...result.value.rows].map((row) => {
-        // Reading a page does not make every row retained mutation work.
-        for (const owner of [
-          decision,
-          ordinaryCreateOwner,
-          explicitPatchOwner,
-          committedRecordOwner,
-        ]) {
-          if (owner?.latestRow(row.record_id)) owner.acceptRow(row);
+          { recoveryDepth: options?.recoveryDepth ?? 0 },
+        );
+        if (
+          binding.currentBrowser() !== browser ||
+          !request.isCurrent() ||
+          result.kind === "aborted"
+        ) {
+          // A read replaced before it settled is accepted by its successors.
+          if (options?.requireAcceptance)
+            requireWorkbookSurfaceAcceptance(await request.successorOutcome());
+          return;
         }
-        return row;
-      });
-      if (
-        binding.currentBrowser() !== browser ||
-        !browser.accept(result.value)
-      ) {
-        if (options?.requireAcceptance)
-          requireWorkbookSurfaceAcceptance({ kind: "aborted" });
-        return;
+        if (result.kind === "rejected") {
+          const message = result.failure.message;
+          if (
+            workbookFailureLifecycle(result.failure).kind ===
+            "authority_unavailable"
+          ) {
+            denied?.();
+            binding.currentBrowser()?.invalidate();
+            clearRows();
+            setLoadState({ kind: "permission_denied", message });
+          } else if (hasAcceptedResultRef.current) {
+            setLoadState({ kind: "stale_error", message });
+          } else {
+            setLoadState({ kind: "unavailable", message });
+          }
+          request.settle(result);
+          if (options?.requireAcceptance)
+            requireWorkbookSurfaceAcceptance(result);
+          return;
+        }
+        const decision =
+          viewSchemaId === decisionViewId
+            ? decisionOwner
+            : viewSchemaId === indicatorsViewSchemaId
+              ? indicatorOwner
+              : undefined;
+        if (
+          result.value.rows.some(
+            (row) =>
+              row.row_version <
+              Math.max(
+                decision?.latestVersion(row.record_id) ?? 0,
+                ordinaryCreateOwner?.latestVersion(row.record_id) ?? 0,
+                explicitPatchOwner?.latestVersion(row.record_id) ?? 0,
+                committedRecordOwner?.latestVersion(row.record_id) ?? 0,
+              ),
+          )
+        ) {
+          const failure = {
+            kind: "rejected" as const,
+            failure: {
+              kind: "stale_target" as const,
+              message:
+                "The query is older than an accepted change. Refresh current rows.",
+            },
+          };
+          browser.reject(result.value, failure.failure);
+          const recoveryDepth = browser.recoveryAttemptsUsed();
+          if (recoveryDepth < workbookBrowsingBounds.recoveryAttempts)
+            return refreshQuery({
+              ...options,
+              recoveryDepth: recoveryDepth + 1,
+            });
+          setLoadState({
+            kind: "stale_error",
+            message: failure.failure.message,
+          });
+          request.settle(failure);
+          if (options?.requireAcceptance)
+            requireWorkbookSurfaceAcceptance(failure);
+          return;
+        }
+        const nextRows = [...result.value.rows].map((row) => {
+          // Reading a page does not make every row retained mutation work.
+          for (const owner of [
+            decision,
+            ordinaryCreateOwner,
+            explicitPatchOwner,
+            committedRecordOwner,
+          ]) {
+            if (owner?.latestRow(row.record_id)) owner.acceptRow(row);
+          }
+          return row;
+        });
+        if (
+          binding.currentBrowser() !== browser ||
+          !browser.accept(result.value)
+        ) {
+          if (options?.requireAcceptance)
+            requireWorkbookSurfaceAcceptance(await request.successorOutcome());
+          return;
+        }
+        rowsRef.current = nextRows;
+        setRows(nextRows);
+        hasAcceptedResultRef.current = true;
+        setLoadState({ kind: "ready" });
+        request.settle({ kind: "accepted", value: undefined });
+      } finally {
+        // A read that ended without a result leaves its followers cancelled.
+        request.settle({ kind: "aborted" });
       }
-      rowsRef.current = nextRows;
-      setRows(nextRows);
-      hasAcceptedResultRef.current = true;
-      setLoadState({ kind: "ready" });
     },
     [
       active,
       clearRows,
       contract,
-      onAuthorityUncertain,
+      authority,
       queryState,
       viewSchemaId,
       decisionOwner,
@@ -436,8 +457,6 @@ export function useGenericSurfaceQuery({
 
   const invalidate = useCallback(
     (reason: WorkbookQueryInvalidationReason) => {
-      // Closure disables source writes; it does not revoke an authorized read.
-      if (reason.kind === "incident_closed") return;
       abortLatestQuery(queryRuntimeRef);
       if (reason.kind === "collaboration_reset_required") return;
       binding.currentBrowser()?.invalidate();

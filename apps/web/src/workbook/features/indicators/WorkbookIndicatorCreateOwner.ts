@@ -4,6 +4,10 @@ import {
   observeAsyncOperation,
 } from "../../../services/asyncObservation";
 import type { SecureTransactionIdPort } from "../../mutations/secureTransactionId";
+import {
+  authorityDenialReport,
+  type WorkbookAuthorityReporter,
+} from "../../mutations/workbookMutationAuthority";
 import type { IndicatorObservation } from "../../mutations/workbookMutationCommandPorts";
 import { workbookFailureLifecycle } from "../../ports/WorkbookPortResult";
 import type { WorkbookQueryRow } from "../../query/WorkbookQueryRow";
@@ -57,11 +61,12 @@ export class WorkbookIndicatorCreateOwner implements IndicatorCreateOwnerPort {
   private reader: ObservationReadPort | null = null;
   private transport: IndicatorCreateTransport | null = null;
   private reconcile: IndicatorCreateReconcile | null = null;
-  private authorityUncertain: (() => void) | undefined;
   readonly drafts = new IndicatorCreateDraftStore(() => this.publish());
   constructor(
     readonly incidentId: string,
     private readonly ids: SecureTransactionIdPort,
+    /** Reports a denial under the revision its dispatch or read began in. */
+    private readonly authorityReporter: WorkbookAuthorityReporter,
     private readonly accepted: (
       receipt: IndicatorCreateReceipt,
       id: string,
@@ -75,14 +80,9 @@ export class WorkbookIndicatorCreateOwner implements IndicatorCreateOwnerPort {
     };
   };
   getSnapshot = () => this.snapshot;
-  configure(
-    reader: ObservationReadPort,
-    transport: IndicatorCreateTransport,
-    authorityUncertain?: () => void,
-  ) {
+  configure(reader: ObservationReadPort, transport: IndicatorCreateTransport) {
     this.reader = reader;
     this.transport = transport;
-    this.authorityUncertain = authorityUncertain;
   }
   registerReconciliation(reconcile: IndicatorCreateReconcile) {
     this.reconcile = reconcile;
@@ -124,10 +124,6 @@ export class WorkbookIndicatorCreateOwner implements IndicatorCreateOwnerPort {
   }
   closeIncident() {
     if (this.authority) this.setAuthority({ ...this.authority, closed: true });
-  }
-  suspendForAuthorityRecovery() {
-    this.suspend();
-    this.authorityUncertain?.();
   }
   retire() {
     this.generation++;
@@ -270,6 +266,7 @@ export class WorkbookIndicatorCreateOwner implements IndicatorCreateOwnerPort {
     let cursor: string | null = null;
     const seen = new Set<string>();
     for (;;) {
+      const denied = authorityDenialReport(this.authorityReporter);
       const result = await boundedRead(
         (signal) =>
           reader.observations(
@@ -291,7 +288,7 @@ export class WorkbookIndicatorCreateOwner implements IndicatorCreateOwnerPort {
           workbookFailureLifecycle(result.failure).kind ===
             "authority_unavailable"
         )
-          this.suspendForAuthorityRecovery();
+          denied();
         return false;
       }
       const item = result.value.items.find(
@@ -361,6 +358,7 @@ export class WorkbookIndicatorCreateOwner implements IndicatorCreateOwnerPort {
       transportPending: true,
       failure: null,
     });
+    const denied = authorityDenialReport(this.authorityReporter);
     const operation = this.observe(async (signal) => {
       const outcome = await transport.send(attempt, signal);
       if (!this.owns(attempt)) return;
@@ -391,7 +389,7 @@ export class WorkbookIndicatorCreateOwner implements IndicatorCreateOwnerPort {
           workbookFailureLifecycle(outcome.failure).kind ===
           "authority_unavailable"
         )
-          this.suspendForAuthorityRecovery();
+          denied();
       } else this.update(attempt.id, { phase: "uncertain" });
     });
     this.pending.set(attempt.id, operation);

@@ -256,10 +256,11 @@ test("reviews linked text Evidence from Timeline with Space and fresh explicit a
     .getByTestId(workbookInspectorCloseButtonTestId(timelineViewSchemaId))
     .click();
   await openTimelineInspector(page, source.record_id);
-  if (!(await rawEditor.count()))
-    await page
-      .getByRole("button", { name: "Resume draft for Activity Synopsis" })
-      .click();
+  // A reopened inspector starts with no active field, so the retained draft
+  // is offered for resumption rather than reattached.
+  await page
+    .getByRole("button", { name: "Resume draft for Activity Synopsis" })
+    .click();
   await expect(rawEditor).toHaveValue("  unfinished review note Ω  ");
   const downloadButton = page.getByTestId(
     evidenceDownloadButtonTestId(evidence.record_id, "inspector"),

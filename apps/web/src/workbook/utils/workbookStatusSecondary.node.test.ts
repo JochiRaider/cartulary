@@ -32,6 +32,7 @@ describe("workbook status secondary selection", () => {
       candidate("same_field_conflict"),
       candidate("queue_overflow"),
       candidate("client_txn_conflict"),
+      candidate("incident_authorization_uncertain"),
     ];
     for (let index = 0; index < candidates.length; index += 1) {
       expect(

@@ -85,7 +85,7 @@ func (writer *observedStreamWriter) Write(body []byte) (int, error) {
 	return len(body), nil
 }
 
-func TestStreamingBackupArtifactEnvelopeV2FailsClosedAndBoundsMemory_Unit(t *testing.T) {
+func TestStreamingBackupArtifactEnvelopeFailsClosedAndBoundsMemory_Unit(t *testing.T) {
 	ctx := context.Background()
 	t.Run("storage exhaustion and short writes abandon private output", func(t *testing.T) {
 		for _, failure := range []error{syscall.ENOSPC, io.ErrShortWrite, context.Canceled} {

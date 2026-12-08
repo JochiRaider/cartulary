@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/app/extensionassembly"
+	"github.com/JochiRaider/cartulary/internal/app/incidentportabilityassembly"
 	"github.com/JochiRaider/cartulary/internal/app/projectionassembly"
 	"github.com/JochiRaider/cartulary/internal/app/recoveryassembly"
 	"github.com/JochiRaider/cartulary/internal/app/referenceassembly"
@@ -63,7 +64,7 @@ func assertReportingPrivateBackupRestore(t *testing.T, runtime *appsupport.Runti
 	if err != nil {
 		t.Fatal(err)
 	}
-	inventories, err := recoveryassembly.CurrentVNextObjectInventoryCatalog(recoveryassembly.NewVNextObjectSource(source.ObjectStore), sourcePacks, nil)
+	inventories, err := recoveryassembly.CurrentObjectInventoryCatalog(recoveryassembly.NewObjectSource(source.ObjectStore), sourcePacks, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,17 +72,17 @@ func assertReportingPrivateBackupRestore(t *testing.T, runtime *appsupport.Runti
 	if err != nil {
 		t.Fatal(err)
 	}
-	capture, err := recovery.NewVNextCaptureService(recoveryassembly.NewVNextSnapshotRepository(sourcePool), streaming, catalog, inventories, extensions, recoverytest.ProofScratch(t))
+	capture, err := recovery.NewCaptureService(recoveryassembly.NewSnapshotRepository(sourcePool), streaming, catalog, inventories, extensions, recoverytest.ProofScratch(t))
 	if err != nil {
 		t.Fatal(err)
 	}
 	at := time.Now().UTC()
-	captured, err := capture.Capture(ctx, recovery.VNextCaptureParams{BackupSetID: uuid.New(), ConsistencyPointAt: at, CreatedAt: at, RetainedUntil: at.Add(31 * 24 * time.Hour)})
+	captured, err := capture.Capture(ctx, recovery.CaptureParams{BackupSetID: uuid.New(), ConsistencyPointAt: at, CreatedAt: at, RetainedUntil: at.Add(31 * 24 * time.Hour)})
 	if err != nil {
 		t.Fatal("capture Reporting history", err)
 	}
 	store := recovery.NewStore(sourcePool)
-	saved, err := store.PublishVNextCapturedBackup(ctx, captured)
+	saved, err := store.PublishCapturedBackup(ctx, captured)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,6 +108,11 @@ func assertReportingPrivateBackupRestore(t *testing.T, runtime *appsupport.Runti
 		t.Fatal(err)
 	}
 	defer targetObjects.Close()
+	targetExports, err := incidentportabilityassembly.NewRecoveryStorage(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer targetExports.Close()
 	projections, _, err := projectionassembly.NewRecoveryServices(targetPool)
 	if err != nil {
 		t.Fatal(err)
@@ -115,7 +121,7 @@ func assertReportingPrivateBackupRestore(t *testing.T, runtime *appsupport.Runti
 		Source: sourceConnection, Backup: saved, Key: key,
 		Runner:   recovery.NewVersionedRestoreRunner(store, backup, extensions, catalog),
 		Catalog:  recovery.NewBackupCatalog(store, backup, extensions, catalog),
-		Target:   recovery.RestoreTarget{ProofScratch: recoverytest.ProofScratch(t), Postgres: targetConnection, ObjectStore: targetObjects, ReferencePacks: targetPacks, EvidenceObjects: evidence.NewRecoveryProvider(targetPool), Projections: projections},
+		Target:   recovery.RestoreTarget{ProofScratch: recoverytest.ProofScratch(t), Postgres: targetConnection, ObjectStore: targetObjects, ReferencePacks: targetPacks, ExportOutputs: targetExports, EvidenceObjects: evidence.NewRecoveryProvider(targetPool), Projections: projections},
 		Bindings: recovery.TargetBindingDigests{DatabaseSHA256: strings.Repeat("1", 64), ObjectStoreSHA256: strings.Repeat("2", 64), ReferencePackStorageSHA256: strings.Repeat("3", 64), ExportOutputsSHA256: strings.Repeat("4", 64)},
 	})
 	if err != nil {

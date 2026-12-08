@@ -42,6 +42,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { settledAttribute } from "./support/runtime/settledRead";
 import {
   createTimelineFillers,
   timelineFixtureOccurredAt,
@@ -967,6 +968,9 @@ async function verifyDisclosurePresentation(
     name: "Tag for selected Timeline records",
   });
   await bulkTag.fill("Retained tag beside auto-resolution " + longAlias);
+  // Adding the tokens left the source row's inspector open.
+  await close.click();
+  await expect(close).toHaveCount(0);
   for (const profile of [
     {
       name: "base-closed",
@@ -1028,7 +1032,6 @@ async function verifyDisclosurePresentation(
       zoom: "2",
     },
   ]) {
-    if (await close.count()) await close.click();
     await page.setViewportSize({
       width: profile.width,
       height: profile.height,
@@ -1077,6 +1080,10 @@ async function verifyDisclosurePresentation(
     await disclosureRegion.evaluate((element) => {
       element.scrollTop = 0;
     });
+    if (profile.inspector) {
+      await close.click();
+      await expect(close).toHaveCount(0);
+    }
   }
   expect(writes).toHaveLength(4);
 }
@@ -1412,7 +1419,7 @@ test("Timeline disclosures follow read-only session recovery account replacement
     await expect(notices.first()).toContainText("Authority canonical host");
   };
   await add();
-  const noticeIdentity = await notices.first().getAttribute("data-testid");
+  const noticeIdentity = await settledAttribute(notices.first(), "data-testid");
   await revokeAllSessions(
     testActorRequest,
     original.user_id,
@@ -1423,10 +1430,7 @@ test("Timeline disclosures follow read-only session recovery account replacement
   await login(original, true);
   await expect(page.getByTestId(workbookShellReadyTestId())).toBeVisible();
   await expect(notices).toHaveCount(1);
-  await expect(notices.first()).toHaveAttribute(
-    "data-testid",
-    noticeIdentity ?? "",
-  );
+  await expect(notices.first()).toHaveAttribute("data-testid", noticeIdentity);
   await revokeAllSessions(
     testActorRequest,
     original.user_id,

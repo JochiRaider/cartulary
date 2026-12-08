@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
+import { ownerAuthorityPortFake } from "../../testing/workbookAuthorizationTestSupport";
 import { WorkbookRecordHistoryOwner } from "../history/WorkbookRecordHistoryOwner";
 import { useWorkbookRecordHistoryController } from "./useWorkbookRecordHistoryController";
 import { useWorkbookRecordHistoryState } from "./useWorkbookRecordHistoryState";
@@ -17,9 +18,11 @@ it("acknowledges a history mutation before its projection refresh settles", asyn
     surfaceLabel: "Timeline",
     viewSchemaId: "cartulary.view.timeline.v2",
   };
-  const owner = new WorkbookRecordHistoryOwner("incident-1", {
-    create: () => crypto.randomUUID(),
-  });
+  const owner = new WorkbookRecordHistoryOwner(
+    "incident-1",
+    { create: () => crypto.randomUUID() },
+    ownerAuthorityPortFake({ read: async () => null }),
+  );
   owner.setAuthority({
     actorId: "reviewer",
     incidentId: "incident-1",
@@ -107,9 +110,11 @@ it("fences admitted effects when selection leaves and returns to the same record
     surfaceLabel: "Timeline",
     viewSchemaId: "cartulary.view.timeline.v2",
   };
-  const owner = new WorkbookRecordHistoryOwner("incident-1", {
-    create: () => crypto.randomUUID(),
-  });
+  const owner = new WorkbookRecordHistoryOwner(
+    "incident-1",
+    { create: () => crypto.randomUUID() },
+    ownerAuthorityPortFake({ read: async () => null }),
+  );
   owner.setAuthority({
     actorId: "reviewer",
     incidentId: "incident-1",

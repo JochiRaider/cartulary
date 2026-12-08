@@ -6,8 +6,6 @@ import {
   surfaceTabTestId,
   workbookAddRowButtonTestId,
   workbookShellReadyTestId,
-  workbookSurfacesMenuOptionTestId,
-  workbookSurfacesMenuTriggerTestId,
 } from "@cartulary/ui-contracts";
 import {
   assessmentsViewSchemaId,
@@ -29,6 +27,7 @@ import {
 import { fetchFullRecordHistory } from "./support/workbook/history";
 import { createViewRow, queryViewRows } from "./support/workbook/query";
 import { openRecoveryItem, recoveryEntry } from "./support/workbook/recovery";
+import { showWorkbookSurface } from "./support/workbook/responsiveControls";
 
 test("Lost Assessment response replays exactly one append and support set after navigation", async ({
   page,
@@ -159,17 +158,7 @@ async function recovery(
   expect(newSupportItems).toHaveLength(1);
   expect(newSupportItems[0]?.change_set_id).toBe(committed.data.change_set_id);
   if (mode !== "refresh") {
-    const tab = page.getByTestId(surfaceTabTestId(hostsViewSchemaId));
-    if (await tab.isVisible()) await tab.click();
-    else {
-      await page.getByTestId(workbookSurfacesMenuTriggerTestId()).click();
-      await page
-        .getByTestId(workbookSurfacesMenuOptionTestId(hostsViewSchemaId))
-        .click();
-    }
-    await expect(
-      page.getByTestId(gridShellTestId(hostsViewSchemaId)),
-    ).toBeVisible();
+    await showWorkbookSurface(page, hostsViewSchemaId);
     if (mode === "late") {
       // Surface selection first owns entry focus. Establish the later deliberate
       // tab focus only after that transition has completed, before acceptance.
@@ -179,6 +168,7 @@ async function recovery(
         "false",
       );
       await expect(hosts.locator(":focus")).toHaveCount(1);
+      const tab = page.getByTestId(surfaceTabTestId(hostsViewSchemaId));
       await tab.focus();
       await expect(tab).toBeFocused();
       const complete = release as (() => void) | null;

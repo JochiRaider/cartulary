@@ -1,5 +1,9 @@
 import { observeAsyncOperation } from "../../../services/asyncObservation";
 import type { SecureTransactionIdPort } from "../../mutations/secureTransactionId";
+import {
+  authorityDenialReport,
+  type WorkbookAuthorityReporter,
+} from "../../mutations/workbookMutationAuthority";
 import type { WorkbookOperationFailure } from "../../mutations/workbookOperationOutcome";
 import { workbookFailureLifecycle } from "../../ports/WorkbookPortResult";
 import type {
@@ -34,10 +38,11 @@ export class WorkbookEntityMergeOwner {
   private entries = new Map<string, EntityMergeOperation>();
   private versions = new Map<string, number>();
   private bindings = new Map<string, EntityMergeBinding>();
+  /** The session the presentation bindings were made under. */
+  private bindingSession: string | null = null;
   private observations = new Map<string, { cancel: () => void }>();
   private executing = new Set<string>();
   private port: WorkbookEntityMergePort | null = null;
-  private authorityUncertain: (() => void) | undefined;
   private timelineRefresh: (() => Promise<void>) | null = null;
   private projectionRefresh:
     | ((receipt: EntityMergeReceipt) => Promise<void>)
@@ -52,6 +57,8 @@ export class WorkbookEntityMergeOwner {
   constructor(
     readonly incidentId: string,
     private readonly ids: SecureTransactionIdPort,
+    /** Reports a denial under the revision its dispatch began in. */
+    private readonly authorityReporter: WorkbookAuthorityReporter,
     private readonly coordination: EntityMergeCoordination,
     private readonly observe: typeof observeAsyncOperation = observeAsyncOperation,
   ) {}
@@ -61,12 +68,8 @@ export class WorkbookEntityMergeOwner {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   };
-  configure(
-    port: WorkbookEntityMergePort,
-    authorityUncertain?: () => void,
-  ): void {
+  configure(port: WorkbookEntityMergePort): void {
     this.port = port;
-    this.authorityUncertain = authorityUncertain;
   }
   registerTimelineRefresh(refresh: () => Promise<void>) {
     this.timelineRefresh = refresh;
@@ -96,8 +99,18 @@ export class WorkbookEntityMergeOwner {
         !authority.role)
     )
       this.retire();
+    // Bindings stay through suspension and a changed role, which keep the
+    // presentation attachment (REQ-03-100); a replaced session ends them. The
+    // generation fences effects begun before.
     this.generation++;
-    this.bindings.clear();
+    if (authority) {
+      if (
+        this.bindingSession !== null &&
+        authority.sessionIdentity !== this.bindingSession
+      )
+        this.bindings.clear();
+      this.bindingSession = authority.sessionIdentity;
+    }
     for (const [id, observation] of this.observations)
       if (this.entries.get(id)?.phase === "preparing") observation.cancel();
     this.authority =
@@ -127,6 +140,7 @@ export class WorkbookEntityMergeOwner {
     this.executing.clear();
     this.entries.clear();
     this.bindings.clear();
+    this.bindingSession = null;
     this.versions.clear();
     this.projectionRefresh = null;
     this.timelineRefresh = null;
@@ -290,7 +304,7 @@ export class WorkbookEntityMergeOwner {
       return;
     }
     this.update(attempt.id, { phase: "submitting", transportPending: true });
-    const dispatchGeneration = this.generation;
+    const denied = authorityDenialReport(this.authorityReporter);
     const observation = this.observe(async (signal) => {
       const outcome = await port.send(attempt, signal);
       if (!this.owns(attempt)) return;
@@ -334,13 +348,10 @@ export class WorkbookEntityMergeOwner {
         if (outcome.failure.publicCode === "incident_closed")
           this.closeIncident();
         if (
-          dispatchGeneration === this.generation &&
           workbookFailureLifecycle(outcome.failure).kind ===
-            "authority_unavailable"
-        ) {
-          this.suspend();
-          this.authorityUncertain?.();
-        }
+          "authority_unavailable"
+        )
+          denied();
       } else this.update(attempt.id, { phase: "uncertain" });
     });
     this.observations.set(attempt.id, observation);

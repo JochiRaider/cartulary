@@ -51,7 +51,7 @@ func (identity RestoreTargetIdentity) validate() error {
 	if err := identity.control().Validate(); err != nil {
 		return err
 	}
-	registry, err := loadVNextRecoveryGenerationRegistry()
+	registry, err := loadRecoveryGenerationRegistry()
 	if err != nil {
 		return err
 	}

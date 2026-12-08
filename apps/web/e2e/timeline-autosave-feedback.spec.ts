@@ -28,6 +28,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { elementText } from "./support/runtime/settledRead";
 import { createTimelineFillers } from "./support/timeline/fixtures";
 import {
   holdBrowserRequest,
@@ -198,13 +199,12 @@ test("Timeline autosave feedback production characterization", async ({
           disposers.push(note.dispose);
           await phase("hold-notes-operation", async () => {
             await page.getByTestId(surfaceTabTestId(notesViewSchemaId)).click();
+            // Notes mounts with its inspector closed; the grid's draft row
+            // carries the create fields and the Commit control.
             const title = page.getByTestId(
               genericCreateFieldTestId("note.title"),
             );
-            if (!(await title.isVisible()))
-              await page
-                .getByTestId(workbookInspectorToggleTestId(notesViewSchemaId))
-                .click();
+            await expect(title).toBeVisible();
             await title.fill(`Status ${loaded} ${inspectorOpen}`);
             await page
               .getByTestId(genericCreateSubmitTestId(notesViewSchemaId))
@@ -241,10 +241,11 @@ test("Timeline autosave feedback production characterization", async ({
                 `${count + 100} records loaded`,
               );
             }
+            // Switching surfaces closed the Inspector a previous pass opened.
             const close = page.getByTestId(
               workbookInspectorCloseButtonTestId(timelineViewSchemaId),
             );
-            if (await close.isVisible()) await close.click();
+            await expect(close).toHaveCount(0);
             await scrollGridTargetIntoView({
               page,
               surface: timelineViewSchemaId,
@@ -430,11 +431,10 @@ test("Timeline autosave feedback production characterization", async ({
           refreshRequestEvidence();
           // The case exists before assertions. Attach before releasing gates and
           // omit payloads, credentials and authored text from retained metadata.
-          active.status =
-            (await page
-              .getByTestId(saveStateTestId())
-              .textContent({ timeout: 1_000 })
-              .catch(() => null)) ?? "unavailable";
+          active.status = await elementText(
+            page.getByTestId(saveStateTestId()),
+            { timeout: 1_000 },
+          ).catch(() => "unavailable");
           active.events = (await saveEvents(page).catch(() => [])).slice(-16);
           await testInfo.attach(
             `autosave-feedback-${loaded}-${inspectorOpen}-${active.phase}`,

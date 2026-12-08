@@ -56,6 +56,16 @@ const attentionOrder: Record<RecoveryAttention, number> = {
 export function workbookRecoveryKey(source: string, id: string): string {
   return JSON.stringify([source, id]);
 }
+function recoveryIdentity(key: string): readonly [string, string] {
+  return JSON.parse(key) as [string, string];
+}
+export type WorkbookRecoveryNavigationOptions = {
+  /**
+   * Whether an authority suspension conceals owners' work, so a vanished item
+   * may return; otherwise a vanished item has been withdrawn.
+   */
+  readonly suspended?: () => boolean;
+};
 
 /** Resolve the parent obligation without importing feature execution owners. */
 export function workbookConflictRecoveryKey(
@@ -94,6 +104,9 @@ export class WorkbookRecoveryNavigation {
     message: null,
     activation: 0,
   };
+  constructor(
+    private readonly options: WorkbookRecoveryNavigationOptions = {},
+  ) {}
   getSnapshot = () => this.snapshot;
   subscribe = (listener: () => void) => {
     if (this.disposed) return () => {};
@@ -114,10 +127,15 @@ export class WorkbookRecoveryNavigation {
         if (this.disposed || registration?.token !== token) return;
         if (new Set(items.map((item) => item.id)).size !== items.length)
           throw new Error("Duplicate recovery work identity");
-        if (JSON.stringify(registration.items) === JSON.stringify(items))
+        // A selection held through suspension settles on its source's first
+        // update after restoration, whether or not its items changed.
+        if (
+          JSON.stringify(registration.items) === JSON.stringify(items) &&
+          !(this.held(source) && !this.suspended())
+        )
           return;
         registration.items = items;
-        this.reconcile();
+        this.reconcile(source);
       },
       unregister: () => this.remove(source, token),
     };
@@ -125,9 +143,9 @@ export class WorkbookRecoveryNavigation {
   private remove(source: string, token: symbol) {
     const registration = this.sources.get(source);
     if (!registration || registration.token !== token) return;
-    const selected = this.selectedEntry();
+    const held = this.snapshot.selected;
     this.sources.delete(source);
-    if (selected?.source === source) {
+    if (held !== null && recoveryIdentity(held)[0] === source) {
       this.snapshot = {
         ...this.snapshot,
         selected: null,
@@ -137,15 +155,33 @@ export class WorkbookRecoveryNavigation {
     }
     this.reconcile();
   }
-  private selectedEntry() {
-    return this.snapshot.entries.find(
-      (entry) => entry.key === this.snapshot.selected,
+  private suspended() {
+    return this.options.suspended?.() === true;
+  }
+  /** The selection's own source has stopped publishing its item. */
+  private held(source: string) {
+    const selected = this.snapshot.selected;
+    if (selected === null) return false;
+    const [owner, id] = recoveryIdentity(selected);
+    return (
+      owner === source &&
+      !this.sources.get(owner)?.items.some((item) => item.id === id)
     );
   }
+  /**
+   * Suspension conceals rather than withdraws. A selection whose source stopped
+   * publishing it stays selected while suspended, and afterwards until that
+   * source's next update settles it; another source's update cannot.
+   */
+  private awaits(selected: string, trigger: string | null) {
+    const [owner] = recoveryIdentity(selected);
+    return this.held(owner) && (this.suspended() || trigger !== owner);
+  }
   private detach() {
-    const entry = this.selectedEntry();
+    const held = this.snapshot.selected;
     this.snapshot = { ...this.snapshot, selected: null };
-    if (entry) this.sources.get(entry.source)?.callbacks.detach?.();
+    if (held !== null)
+      this.sources.get(recoveryIdentity(held)[0])?.callbacks.detach?.();
   }
   private leaveExternal() {
     const previous = this.external;
@@ -214,8 +250,8 @@ export class WorkbookRecoveryNavigation {
     this.dismissed.add(key);
     this.reconcile();
   }
-  private reconcile() {
-    const previous = this.selectedEntry();
+  private reconcile(trigger: string | null = null) {
+    const held = this.snapshot.selected;
     const all = [...this.sources].flatMap(([source, registration]) =>
       registration.items.map((item) => ({
         ...item,
@@ -261,23 +297,25 @@ export class WorkbookRecoveryNavigation {
           a.order - b.order ||
           (a.key < b.key ? -1 : a.key > b.key ? 1 : 0),
       );
-    const selected = entries.some(
-      (entry) => entry.key === this.snapshot.selected,
-    )
-      ? this.snapshot.selected
-      : null;
+    const selected =
+      held !== null &&
+      (entries.some((entry) => entry.key === held) ||
+        this.awaits(held, trigger))
+        ? held
+        : null;
+    const lost = selected === null ? held : null;
     this.snapshot = {
       ...this.snapshot,
       entries,
       count: entries.filter((entry) => entry.attention !== "completed").length,
       selected,
       message:
-        previous && !selected
+        lost !== null
           ? "This recovery item is no longer available."
           : this.snapshot.message,
     };
-    if (previous && !selected)
-      this.sources.get(previous.source)?.callbacks.detach?.();
+    if (lost !== null)
+      this.sources.get(recoveryIdentity(lost)[0])?.callbacks.detach?.();
     this.emit();
   }
   private emit() {

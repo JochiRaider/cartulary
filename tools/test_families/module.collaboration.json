@@ -681,6 +681,7 @@
           "IncidentCollaborationSession builds hello and resume session messages from socket resume state",
           "IncidentCollaborationSession ignores duplicate stream sequences and refreshes on sequence gaps",
           "IncidentCollaborationSession keeps replayable events unsynchronized until the owner completes reset",
+          "IncidentCollaborationSession reports an attempt that closes before its socket opens and keeps reconnecting",
           "IncidentCollaborationSession suppresses reconnect and clears connection state after revocation"
         ],
         "project_id": "browser-unit"

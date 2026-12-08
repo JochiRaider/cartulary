@@ -16,7 +16,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
 )
 
-func TestRestoreTargetMarkerV2Admission_Unit(t *testing.T) {
+func TestRestoreTargetMarkerIssuanceAndAdmission_Unit(t *testing.T) {
 	t.Run("owner issuance renewal and interrupted identity", func(t *testing.T) {
 		now := time.Date(2026, 10, 6, 0, 0, 0, 0, time.UTC)
 		bindings := (Deployment{}).TargetBindings()
@@ -155,7 +155,7 @@ func TestRestoreTargetMarkerAdmissionReturnsValidatedGeneration_Unit(t *testing.
 
 }
 
-func TestRecoveryJournalV7RequiresCurrentStructuralGeneration_Unit(t *testing.T) {
+func TestRecoveryJournalRequiresCurrentStructuralGeneration_Unit(t *testing.T) {
 	t.Run("portable age is independent of source retention", func(t *testing.T) {
 		now := time.Now().UTC()
 		id := uuid.New()
@@ -215,8 +215,8 @@ func TestRecoveryJournalV7RequiresCurrentStructuralGeneration_Unit(t *testing.T)
 			t.Fatalf("failed terminal admission=%v decoded=%#v err=%v", admitted, decoded, decodeErr)
 		}
 	}
-	// The historical test identity now records deliberate rejection; current
-	// releases do not carry journal readers for historical deployments.
+	// Earlier journal payload schemas are rejected. Current releases carry no
+	// journal readers for them.
 	for _, version := range []string{"v2", "v3", "v4", "v5", "v6"} {
 		historical := bytes.Replace(encoded, []byte(RecoveryJournalPayloadSchemaID), []byte("cartulary.operator_recovery_journal_payload."+version), 1)
 		if _, err := DecodeRecoveryJournalPayload(historical); err == nil {
@@ -313,10 +313,9 @@ func TestRestoreTargetBindingDigestsExcludeCredentials_Unit(t *testing.T) {
 	if base.TargetBindings() == differentTarget.TargetBindings() {
 		t.Fatal("export root absent from target identity")
 	}
-	factory := func() (recovery.ReferencePackStorage, error) { return nil, nil }
-	source := Deployment{PostgresSettings: postgres.Settings{DSN: "source"}, ObjectSettings: objectstore.Settings{BindingKind: "filesystem_root", RootPath: "/source/objects"}, OpenReferencePacks: factory, OpenExportOutputs: func() (recovery.RootObjectStorage, error) { return nil, nil },
+	source := Deployment{PostgresSettings: postgres.Settings{DSN: "source"}, ObjectSettings: objectstore.Settings{BindingKind: "filesystem_root", RootPath: "/source/objects"},
 		ReferencePackStorage: recovery.RootBinding{BindingKind: "filesystem_root", Path: "/source/packs"}, ExportOutputs: recovery.RootBinding{BindingKind: "filesystem_root", Path: "/source/exports"}, ObjectStorage: recovery.RootBinding{BindingKind: "filesystem_root", Path: "/source/objects"}, BackupStorage: recovery.RootBinding{BindingKind: "filesystem_root", Path: "/source/backups"}}
-	target := Deployment{PostgresSettings: postgres.Settings{DSN: "target"}, ObjectSettings: objectstore.Settings{BindingKind: "filesystem_root", RootPath: "/target/objects"}, OpenReferencePacks: factory, OpenExportOutputs: func() (recovery.RootObjectStorage, error) { return nil, nil },
+	target := Deployment{PostgresSettings: postgres.Settings{DSN: "target"}, ObjectSettings: objectstore.Settings{BindingKind: "filesystem_root", RootPath: "/target/objects"},
 		ReferencePackStorage: recovery.RootBinding{BindingKind: "filesystem_root", Path: "/target/packs"}, ExportOutputs: recovery.RootBinding{BindingKind: "filesystem_root", Path: "/target/exports"}, ObjectStorage: recovery.RootBinding{BindingKind: "filesystem_root", Path: "/target/objects"}, BackupStorage: recovery.RootBinding{BindingKind: "filesystem_root", Path: "/target/backups"}}
 	if err := requireDistinctRestoreTarget("/source.toml", "/target.toml", source, target); err != nil {
 		t.Fatal(err)
@@ -344,6 +343,18 @@ func TestRestoreTargetBindingDigestsExcludeCredentials_Unit(t *testing.T) {
 	changed.ReferencePackStorage.Path = "/source/packs-other"
 	if err := requireDistinctRestoreTarget("/source.toml", "/target.toml", source, changed); err != nil {
 		t.Fatal("non-overlapping sibling rejected", err)
+	}
+	// The root checks do not depend on which openers a deployment carries: a
+	// target without admitted filesystem Reference Pack or export roots fails.
+	for name, change := range map[string]func(*Deployment){
+		"Reference Pack": func(deployment *Deployment) { deployment.ReferencePackStorage = recovery.RootBinding{} },
+		"export":         func(deployment *Deployment) { deployment.ExportOutputs = recovery.RootBinding{} },
+	} {
+		changed = target
+		change(&changed)
+		if requireDistinctRestoreTarget("/source.toml", "/target.toml", source, changed) == nil {
+			t.Fatalf("target without an admitted %s root admitted", name)
+		}
 	}
 
 }

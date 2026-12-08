@@ -51,7 +51,7 @@ func PostgresDerivedRebuild(algorithmID string) (func(context.Context, pgx.Tx) e
 			return fmt.Errorf("validate PostgreSQL derived state: %w", err)
 		}
 		if !valid {
-			return fmt.Errorf("%w: rebuilt PostgreSQL derived state is invalid", ErrVNextBackup)
+			return fmt.Errorf("%w: rebuilt PostgreSQL derived state is invalid", ErrInvalidBackup)
 		}
 		return nil
 	}, nil

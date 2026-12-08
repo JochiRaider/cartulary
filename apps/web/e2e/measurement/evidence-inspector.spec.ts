@@ -18,6 +18,7 @@ import {
   prepareEvidenceInspectorSnapshot,
 } from "../support/performance/evidenceInspectorSnapshot";
 import { webBase } from "../support/runtime/configuration";
+import { showInspectorSection } from "../support/workbook/responsiveControls";
 import { openTimelineInspector } from "../support/workbook/rowMutations";
 import {
   attachEvidenceInspectorObservation,
@@ -70,9 +71,10 @@ test("measures the fresh Evidence inspector metadata shell within AC-045", async
       .selectOption(contract.workload.filter_operator);
     await page.getByTestId(gridFilterValueTestId(view)).selectOption("true");
     await page.getByTestId(gridFilterApplyTestId(view)).click();
-    const filter = page.getByTestId(workbookFilterPopoverTriggerTestId(view));
-    if ((await filter.getAttribute("aria-expanded")) === "true")
-      await filter.click();
+    // A valid filter closes its popover when applied.
+    await expect(
+      page.getByTestId(workbookFilterPopoverTriggerTestId(view)),
+    ).toHaveAttribute("aria-expanded", "false");
     const frame = page.locator(`[data-workbook-view-schema-id="${view}"]`);
     await expect(frame).toHaveAttribute("data-workbook-query-pending", "false");
     await expect(frame).toHaveAttribute(
@@ -94,17 +96,7 @@ test("measures the fresh Evidence inspector metadata shell within AC-045", async
     );
     await openTimelineInspector(page, target.record_id);
     await (await preparationRead).finished();
-    const section = page.locator(
-      '[data-inspector-navigation-panel="evidence"]',
-    );
-    if (await section.isVisible()) await section.click();
-    else {
-      await page.getByRole("button", { name: /^Sections:/u }).click();
-      await page
-        .getByRole("navigation", { name: "Inspector sections", exact: true })
-        .getByRole("button", { name: "Evidence", exact: true })
-        .click();
-    }
+    await showInspectorSection(page, "Evidence");
     const inspector = page.getByTestId(timelineInspectorTestId());
     await expect(
       page

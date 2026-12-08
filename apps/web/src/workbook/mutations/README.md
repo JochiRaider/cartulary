@@ -17,7 +17,7 @@ provider or generic mutation transport. Ordinary creates use the retained
 | [entityRecordWriteBoundary.ts](entityRecordWriteBoundary.ts) | Semantic coordination boundary for writes targeting Entity records. |
 | [secureTransactionId.ts](secureTransactionId.ts) | Private browser assembly adapter for secure transaction-ID creation. |
 | [workbookConflictResolutionAdapter.ts](workbookConflictResolutionAdapter.ts) | Executes reviewed workbook conflict resolutions through semantic mutation commands. |
-| [workbookMutationAuthority.ts](workbookMutationAuthority.ts) | Actor, incident, and session authority contract for workbook mutations. |
+| [workbookMutationAuthority.ts](workbookMutationAuthority.ts) | Actor, incident, and session authority contract for workbook mutations, and the owner authority port: freshness checks through the incident's single observation and denial reports with their dispatch revision; `authorityDenialReport` captures that revision when work starts. |
 | [workbookMutationCommandPorts.ts](workbookMutationCommandPorts.ts) | Named Timeline, generic, entity, assessment, Evidence, and coordination command-port contracts. |
 | [workbookOperationOutcome.ts](workbookOperationOutcome.ts) | Shared semantic workbook operation outcomes and field-level failures. |
 

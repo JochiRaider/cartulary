@@ -8,6 +8,7 @@ import type { WorkbookEvidenceMetadataPort } from "../../evidence/WorkbookEviden
 import type { WorkbookSurfaceLayoutOwner } from "../../layout/useWorkbookLayoutFacade";
 import type { WorkbookGridEntryFocusOwner } from "../../models/workbookGridEntryFocus";
 import type { WorkbookQueryState } from "../../models/workbookQuery";
+import type { WorkbookAuthorityReporter } from "../../mutations/workbookMutationAuthority";
 import type {
   EvidenceCapabilityPort,
   TimelineMutationCommandPorts,
@@ -75,5 +76,6 @@ export type TimelineWorkbookSurfaceRuntime = {
   };
   readonly layout: WorkbookSurfaceLayoutOwner;
   readonly onActivateConflict: WorkbookConflictActivation | undefined;
-  readonly onAuthorityUncertain: (() => void) | undefined;
+  /** Receives denied Timeline reads under the revision each read began in. */
+  readonly authority: WorkbookAuthorityReporter;
 };

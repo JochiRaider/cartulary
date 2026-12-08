@@ -125,7 +125,7 @@ func TestPostgresBindingProofEnforcement_Unit(t *testing.T) {
 		}
 	})
 	t.Run("strict snapshot byte boundary", func(t *testing.T) {
-		snapshot := VNextPostgresSnapshotArtifact{SchemaID: PostgresSnapshotArtifactV3SchemaID, BackupSetID: "00000000-0000-0000-0000-000000000001", ConsistencyPointAt: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), RecoveryStateCatalogSHA256: strings.Repeat("1", 64), TransactionIsolation: VNextTransactionIsolation, Units: []VNextPostgresUnitDescriptor{}, ExtensionBindingProofs: []PostgresBindingProof{expected}}
+		snapshot := PostgresSnapshotArtifact{SchemaID: PostgresSnapshotArtifactV3SchemaID, BackupSetID: "00000000-0000-0000-0000-000000000001", ConsistencyPointAt: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), RecoveryStateCatalogSHA256: strings.Repeat("1", 64), TransactionIsolation: SnapshotTransactionIsolation, Units: []PostgresUnitDescriptor{}, ExtensionBindingProofs: []PostgresBindingProof{expected}}
 		snapshot.SnapshotSHA256, err = postgresSnapshotDigest(snapshot)
 		if err != nil {
 			t.Fatal(err)
@@ -134,7 +134,7 @@ func TestPostgresBindingProofEnforcement_Unit(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		var decoded VNextPostgresSnapshotArtifact
+		var decoded PostgresSnapshotArtifact
 		if err := decodePostgresSnapshot(body, &decoded); err != nil {
 			t.Fatal(err)
 		}

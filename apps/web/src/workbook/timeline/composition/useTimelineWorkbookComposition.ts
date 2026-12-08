@@ -1,5 +1,6 @@
 import { useMemo, useRef } from "react";
 import { workbookInspectorStateIsOpen } from "../../models/workbookInspectorModel";
+import { authorityDenialReport } from "../../mutations/workbookMutationAuthority";
 import { workbookRowIsAdmissible } from "../../query/workbookRowObservation";
 import { useTimelineCaptureActions } from "../actions/useTimelineCaptureActions";
 import { useTimelineEvidenceMetadata } from "../hooks/useTimelineEvidenceMetadata";
@@ -64,6 +65,7 @@ export function useTimelineWorkbookComposition({
       runtime.incident.currentUserId
         ? runtime.mutationRuntime.recordReadScope
         : null,
+    suspended: runtime.mutationRuntime.isAuthoritySuspended(),
     rows: foundation.snapshot.rows,
     selectedMentionRef: foundation.snapshot.mentions.selectedMentionRef,
     workbookFocusAnchorRef: grid.refs.workbookFocusAnchor,
@@ -114,7 +116,7 @@ export function useTimelineWorkbookComposition({
     },
     mutationCommands: runtime.mutationCommands,
     mutationRuntime: runtime.mutationRuntime,
-    onAuthorityUncertain: runtime.onAuthorityUncertain,
+    authority: runtime.authority,
     query: {
       queryState: foundation.snapshot.query.queryState,
       viewQuery: runtime.query.viewQuery,
@@ -199,7 +201,6 @@ export function useTimelineWorkbookComposition({
       publishViewingPresence: mutation.commands.presence.publishViewingPresence,
       waitForCommittedRecordIdle: mutation.ports.waitForCommittedRecordIdle,
     },
-    onAuthorityUncertain: runtime.onAuthorityUncertain,
   });
   const evidenceContext = {
     rowsRef: foundation.refs.rows,
@@ -222,7 +223,9 @@ export function useTimelineWorkbookComposition({
       runtime.incident.currentRole,
     ]),
     elementRegistry: inspector.ports.elements,
-    onAccessFailure: () => runtime.onAuthorityUncertain?.(),
+    // Evidence reads dispatch inside their hooks, which keep the latest
+    // callback; a denial reports under the revision of this render's scope.
+    onAccessFailure: authorityDenialReport(runtime.authority),
     onRestoreGridFocus: (recordId: string) => {
       const anchor = grid.refs.workbookFocusAnchor.current;
       if (anchor?.recordId === recordId)

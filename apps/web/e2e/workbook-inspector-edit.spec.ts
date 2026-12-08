@@ -42,6 +42,7 @@ import {
   uniqueIncidentKey,
   uniqueTxn,
 } from "./support/runtime/fixtureIdentity";
+import { settledAlternative } from "./support/runtime/settledAlternative";
 import { createInspectorReadingFixture } from "./support/timeline/inspectorReadingFixture";
 import { publicHttpOperation } from "./support/transport/publicHttpOperationClient";
 import { atJsonOrigin } from "./support/transport/publicJsonClient";
@@ -57,11 +58,23 @@ import {
   queryViewRows,
 } from "./support/workbook/query";
 import { activateCandidateIdentities } from "./support/workbook/references";
+import { showInspectorSection } from "./support/workbook/responsiveControls";
 import {
   activateCommittedGridCell,
   openGenericInspectorForRecord,
   openTimelineInspector,
 } from "./support/workbook/rowMutations";
+
+/** Lets the frame after a viewport change run its resize observers and the
+ * render they schedule, so the Inspector shows its measured presentation. */
+async function settleResizedLayout(page: Page) {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+}
 
 async function fixture(page: Page, view: string = hostsViewSchemaId) {
   const incident = await createIncident(
@@ -495,9 +508,7 @@ test("a11y.inspector Entity edit keeps focus and context visible across field ch
   await page.setViewportSize({ width: 1440, height: 900 });
   await resume.click();
   await expect(input).toBeFocused();
-  const sections = inspector.getByRole("button", { name: /^Sections:/ });
-  if (await sections.isVisible()) await sections.click();
-  await inspector.getByRole("button", { name: "History", exact: true }).click();
+  await showInspectorSection(inspector, "History");
   const historyAction = inspector.getByRole("button", {
     name: "Open history",
     exact: true,
@@ -510,8 +521,7 @@ test("a11y.inspector Entity edit keeps focus and context visible across field ch
   await expect(input).toHaveCount(0);
   expect(writes).toBe(0);
   await openGenericInspectorForRecord(page, f.view, f.first.record_id);
-  if (await sections.isVisible()) await sections.click();
-  await inspector.getByRole("button", { name: "Details", exact: true }).click();
+  await showInspectorSection(inspector, "Details");
   await patchRecord(page, f.first.record_id, {
     view_schema_id: f.view,
     base_row_version: 1,
@@ -823,35 +833,34 @@ test("Inspector edits bind the selected record and retain dirty fields through s
   });
   for (const width of [1440, 760, 320]) {
     await page.setViewportSize({ width, height: 900 });
+    await settleResizedLayout(page);
     const chooser = inspector.getByRole("button", {
       name: /^Sections:/,
       exact: true,
     });
-    await expect(async () => {
-      if (
-        (await chooser.isVisible()) &&
-        (await chooser.getAttribute("aria-expanded")) === "false"
-      )
-        await chooser.click();
-      await inspector
-        .getByRole("button", { name: "History", exact: true })
-        .click({ timeout: 1000 });
-    }).toPass({ timeout: 5000 });
+    await showInspectorSection(inspector, "History");
     await expect(
       inspector.getByRole("button", { name: "Open history", exact: true }),
     ).toBeFocused();
-    if (await chooser.isVisible()) {
-      await expect(chooser).toContainText("History");
-    } else {
-      await expect(
-        inspector.locator('[data-inspector-navigation-panel="history"]'),
-      ).toHaveAttribute("aria-current", "location");
-    }
+    const historyInList = inspector.locator(
+      '[data-inspector-navigation-panel="history"]',
+    );
+    // The measured Inspector width lists its sections or folds them behind
+    // the Sections chooser.
+    const chooserShown =
+      (await settledAlternative(
+        chooser,
+        historyInList,
+        "responsive_presentation",
+      )) === "primary";
+    if (chooserShown) await expect(chooser).toContainText("History");
+    else
+      await expect(historyInList).toHaveAttribute("aria-current", "location");
     await expect(
       inspector.getByRole("button", { name: "Close inspector" }),
     ).toBeInViewport();
     await expect(input).toHaveValue("  unfinished location  ");
-    if (await chooser.isVisible()) {
+    if (chooserShown) {
       await chooser.click();
       await expect(
         inspector.getByRole("button", { name: "History", exact: true }),
@@ -927,9 +936,7 @@ test("Inspector edits bind the selected record and retain dirty fields through s
   expect(
     rows.find((row) => row.record_id === f.second.record_id)?.row_version,
   ).toBe(1);
-  const historySections = inspector.getByRole("button", { name: /^Sections:/ });
-  if (await historySections.isVisible()) await historySections.click();
-  await inspector.getByRole("button", { name: "History", exact: true }).click();
+  await showInspectorSection(inspector, "History");
   await inspector
     .getByRole("button", { name: "Open history", exact: true })
     .click();

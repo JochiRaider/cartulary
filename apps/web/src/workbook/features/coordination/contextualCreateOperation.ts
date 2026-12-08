@@ -6,10 +6,7 @@ import type { RecordChangedMessage } from "../../collaboration/workbookCollabora
 import type { WorkbookMutationAuthority } from "../../mutations/workbookMutationAuthority";
 import type { WorkbookOperationFailure } from "../../mutations/workbookOperationOutcome";
 
-export type {
-  WorkbookAuthoringAuthorityReader as ContextualAuthorityReader,
-  WorkbookAuthoringReadPort as ContextualCreateReader,
-} from "../../ports/WorkbookAuthoringReadPort";
+export type { WorkbookAuthoringReadPort as ContextualCreateReader } from "../../ports/WorkbookAuthoringReadPort";
 
 import type { ContextualCreateDraft } from "./contextualCreateModel";
 

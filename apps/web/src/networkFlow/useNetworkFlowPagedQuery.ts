@@ -60,7 +60,7 @@ type Options<Item, Request, Metadata> = {
   readonly isContinuation: (request: Request) => boolean;
   readonly makeContinuation: (cursorToken: string) => Request;
   readonly onError: (error: NetworkFlowRequestError | null) => void;
-  readonly onIncidentAccessLost: (() => void) | undefined;
+  readonly onAuthorizationDenied: (() => void) | undefined;
   readonly onQueryResult?: (error: NetworkFlowRequestError | null) => void;
   readonly onProtectedStateLoss?: (error: NetworkFlowRequestError) => void;
   readonly onGraphStale?: () => void;
@@ -260,7 +260,7 @@ export function useNetworkFlowPagedQuery<Item, Request, Metadata = unknown>(
             if (graphStale) captured.options.onGraphStale?.();
             else captured.options.onProtectedStateLoss?.(error);
             if (isNetworkFlowAuthorizationLoss(error) && accepts())
-              captured.options.onIncidentAccessLost?.();
+              captured.options.onAuthorizationDenied?.();
             // The owner may synchronously invalidate this attempt while clearing exposure.
             if (accepts()) captured.options.onError(error);
             return;

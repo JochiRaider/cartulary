@@ -14,6 +14,7 @@ import { expectAndRecordContrast } from "./support/accessibility/records";
 import { installAccountEditingFixture } from "./support/auth/accountEditingFixture";
 import { createIncident } from "./support/incidents/fixtures";
 import { uniqueIncidentKey } from "./support/runtime/fixtureIdentity";
+import { settledAttribute } from "./support/runtime/settledRead";
 
 test("a11y.account-menu keyboard focus names current state and nested navigation", async ({
   testActorPage: page,
@@ -37,7 +38,7 @@ test("a11y.account-menu keyboard focus names current state and nested navigation
   });
   await expect(trigger).toHaveAttribute(
     "aria-controls",
-    (await root.getAttribute("id")) ?? "",
+    await settledAttribute(root, "id"),
   );
   const incidents = page.getByRole("menuitem", {
     name: "Incidents",
@@ -60,7 +61,7 @@ test("a11y.account-menu keyboard focus names current state and nested navigation
   const nested = page.getByTestId(incidentControlsMenuTestId());
   await expect(controls).toHaveAttribute(
     "aria-controls",
-    (await nested.getAttribute("id")) ?? "",
+    await settledAttribute(nested, "id"),
   );
   await expect(
     page

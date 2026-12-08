@@ -126,7 +126,6 @@ describe("Entity merge record admission", () => {
       t.runtime.setAuthority(t.review.authority);
       t.runtime.explicitPatches.configure(
         { send: vi.fn() },
-        undefined,
         async (_view, id) => t.runtime.explicitPatches.latestRow(id),
       );
       const release = t.runtime.beginEntityWrite({

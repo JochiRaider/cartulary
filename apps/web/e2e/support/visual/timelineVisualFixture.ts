@@ -155,19 +155,19 @@ export async function verifyTimelineCaptureData(
   scope?: Locator,
 ) {
   const grid = page.getByTestId(gridShellTestId(timelineViewSchemaId));
-  const declared = timelineDataProfiles.captures[name];
-  const gridPresent = (await grid.count()) > 0;
-  let capturesGrid = gridPresent;
-  if (scope && gridPresent) {
-    const handle = await grid.elementHandle();
-    capturesGrid =
-      handle !== null &&
-      (await scope.evaluate(
-        (element, target) => element === target || element.contains(target),
-        handle,
-      ));
+  if (!timelineDataProfiles.captures[name]) {
+    // A capture that shows the Timeline grid declares its data profile.
+    const capturedGrid = scope
+      ? scope
+          .and(grid)
+          .or(scope.getByTestId(gridShellTestId(timelineViewSchemaId)))
+      : grid;
+    await expect(
+      capturedGrid,
+      `Undeclared Timeline capture data profile: ${name}`,
+    ).toHaveCount(0);
+    return null;
   }
-  if (!declared && !capturesGrid) return null;
   const profile = requireTimelineDataProfile(name);
   const saved = grid.locator(gridSavedRowsSelector());
   if (profile.kind === "empty") {
@@ -183,13 +183,27 @@ export async function verifyTimelineCaptureData(
   const state = incidentId ? investigations().get(incidentId) : undefined;
   if (!state)
     throw new Error(`Capture ${name} has no verified rich Timeline fixture`);
-  for (const row of state.fixture.rows) {
-    for (const field of timelineExpectations.fields.source) {
-      const cell = page.getByTestId(rowCellTestId(row.record_id, field));
-      if (await cell.count())
-        await expect(cell).toHaveText(String(row.cells[field]?.value));
-    }
-  }
+  // The capture's geometry decides which rows the grid renders; every
+  // rendered source cell shows its seeded value.
+  const sourceCells = state.fixture.rows.flatMap((row) =>
+    timelineExpectations.fields.source.map((field) => ({
+      cell: page.getByTestId(rowCellTestId(row.record_id, field)),
+      expected: normalizeCellText(String(row.cells[field]?.value)),
+      label: `${row.record_id}/${field}`,
+    })),
+  );
+  await expect
+    .poll(
+      async () => {
+        const mismatched: string[] = [];
+        for (const { cell, expected, label } of sourceCells)
+          for (const text of await cell.allTextContents())
+            if (normalizeCellText(text) !== expected) mismatched.push(label);
+        return mismatched;
+      },
+      { message: `Capture ${name} renders its seeded Timeline cells` },
+    )
+    .toEqual([]);
   return {
     ...profile,
     dataset_id: state.fixture.outcomes.dataset_id,
@@ -197,4 +211,12 @@ export async function verifyTimelineCaptureData(
     core_rows: 12,
     seeded_rows: state.fixture.outcomes.total_rows + state.scenarioRows.size,
   };
+}
+
+/** The whitespace normalization toHaveText applies to a string expectation. */
+function normalizeCellText(text: string) {
+  return text
+    .replace(/\u200b/gu, "")
+    .trim()
+    .replace(/\s+/gu, " ");
 }

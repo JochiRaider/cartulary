@@ -6,6 +6,7 @@ import {
 } from "@cartulary/ui-contracts";
 import { assessmentsViewSchemaId } from "@cartulary/view-contracts";
 import { expect, type Page } from "@playwright/test";
+import { settledAlternative } from "../runtime/settledAlternative";
 import { readWorkbookMutation } from "../workbook/query";
 
 export async function createAssessmentViaUI(
@@ -19,14 +20,20 @@ export async function createAssessmentViaUI(
     supportRecordIds: string[];
   },
 ) {
+  // The first call arrives with the create form attached; later calls arrive
+  // after an accepted append cleared the draft and offer a fresh one.
+  const startAnother = page.getByRole("button", {
+    name: "Start another assessment",
+    exact: true,
+  });
   if (
-    await page
-      .getByRole("button", { name: "Start another assessment", exact: true })
-      .isVisible()
+    (await settledAlternative(
+      startAnother,
+      page.getByTestId(assessmentCreateControlTestId("subject")),
+      "shared_step_entry",
+    )) === "primary"
   )
-    await page
-      .getByRole("button", { name: "Start another assessment", exact: true })
-      .click();
+    await startAnother.click();
   await page
     .getByTestId(assessmentCreateControlTestId("subject"))
     .locator(`input[type="radio"][value="${options.subjectRecordId}"]`)

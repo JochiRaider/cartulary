@@ -1,94 +1,64 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { AuthorizationRecoveryPort } from "../../shared/authorizationRecovery";
-import type { WorkbookIncidentRole } from "../../shared/workbookShellContracts";
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
+import type { WorkbookIncidentAuthority } from "../runtime/WorkbookIncidentAuthority";
 
 type WorkbookAuthorizationStateOptions = {
   readonly accountUserId: string | undefined;
-  readonly authorizationRecovery: AuthorizationRecoveryPort;
-  readonly incidentId: string;
+  readonly authority: WorkbookIncidentAuthority;
   readonly onIncidentAccessLost: (() => void) | undefined;
   readonly onSessionLost?: (() => void) | undefined;
 };
 
-/** Owns incident authorization presentation; the application owns session acceptance. */
+/**
+ * Presents the retained runtime's incident authorization. The runtime owns the
+ * observation and its read; the application owns session acceptance.
+ */
 export function useWorkbookAuthorizationState({
   accountUserId,
-  authorizationRecovery,
-  incidentId,
+  authority,
   onIncidentAccessLost,
   onSessionLost,
 }: WorkbookAuthorizationStateOptions) {
-  const subject = useMemo(
-    () => ({ accountUserId, authorizationRecovery, incidentId }),
-    [accountUserId, authorizationRecovery, incidentId],
+  const snapshot = useSyncExternalStore(
+    authority.subscribe,
+    authority.getSnapshot,
+    authority.getSnapshot,
   );
-  const [currentUserId, setCurrentUserId] = useState<string | null>(
-    () => accountUserId ?? null,
+  useEffect(
+    () =>
+      authority.subscribeLoss((loss) => {
+        if (loss === "incident_access") onIncidentAccessLost?.();
+        else onSessionLost?.();
+      }),
+    [authority, onIncidentAccessLost, onSessionLost],
   );
-  const [currentIncidentRole, setCurrentIncidentRole] =
-    useState<WorkbookIncidentRole | null>(null);
-  const request = useRef<AbortController | null>(null);
-  const [revision, setRevision] = useState(0);
-  useLayoutEffect(() => {
-    setCurrentUserId(subject.accountUserId ?? null);
-    setCurrentIncidentRole(null);
-    return () => {
-      request.current?.abort();
-      request.current = null;
-    };
-  }, [subject]);
-  const acceptRecoveredAuthorization = useCallback(
-    (result: {
-      readonly role: WorkbookIncidentRole;
-      readonly userId: string;
-    }) => {
-      setCurrentUserId(result.userId || null);
-      setCurrentIncidentRole(result.role);
-      setRevision((value) => value + 1);
-    },
-    [],
+  const accessLost = snapshot.loss === "incident_access";
+  const currentUserId = accessLost
+    ? null
+    : snapshot.observation
+      ? snapshot.observation.userId || null
+      : (accountUserId ?? null);
+  const currentIncidentRole = accessLost
+    ? ""
+    : (snapshot.observation?.role ?? null);
+  // A startup or session-recovery read; it suspends nothing. A denial is
+  // reported to the runtime's observation instead.
+  const refreshAuthorization = useCallback(
+    () => authority.refresh(),
+    [authority],
   );
-  const loadSessionRole = useCallback(async () => {
-    request.current?.abort();
-    const controller = new AbortController();
-    request.current = controller;
-    try {
-      const result = await subject.authorizationRecovery.recover({
-        incidentId: subject.incidentId,
-        signal: controller.signal,
-      });
-      if (controller.signal.aborted || request.current !== controller) return;
-      if (result.kind === "authorized") {
-        acceptRecoveredAuthorization(result);
-        return;
-      }
-      if (result.kind === "session_lost") {
-        onSessionLost?.();
-        return;
-      }
-      if (result.kind !== "access_lost") return;
-      setCurrentUserId(null);
-      setCurrentIncidentRole("");
-      onIncidentAccessLost?.();
-    } finally {
-      if (request.current === controller) request.current = null;
-    }
-  }, [
-    acceptRecoveredAuthorization,
-    subject,
-    onIncidentAccessLost,
-    onSessionLost,
-  ]);
   const acceptedAuthority = useMemo(
-    () => ({ userId: currentUserId, role: currentIncidentRole, revision }),
-    [currentUserId, currentIncidentRole, revision],
+    () => ({
+      userId: currentUserId,
+      role: currentIncidentRole,
+      revision: snapshot.revision,
+    }),
+    [currentUserId, currentIncidentRole, snapshot.revision],
   );
   return {
     acceptedAuthority,
-    acceptRecoveredAuthorization,
-    authorizationGeneration: `${currentUserId ?? "anonymous"}:${currentIncidentRole ?? "none"}:${revision}`,
+    authorizationGeneration: `${currentUserId ?? "anonymous"}:${currentIncidentRole ?? "none"}:${snapshot.revision}`,
     currentIncidentRole,
     currentUserId,
-    loadSessionRole,
+    refreshAuthorization,
   };
 }

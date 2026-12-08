@@ -43,7 +43,7 @@ describe("Table consumer continuity", () => {
       enabled: true,
       incidentId: tableIncidentId,
       onError: vi.fn(),
-      onIncidentAccessLost: undefined,
+      onAuthorizationDenied: undefined,
       query: { filters: [], sort: [], timeWindow: null },
     };
     const hook = renderHook(
@@ -110,7 +110,7 @@ describe("Table consumer continuity", () => {
       enabled: true,
       incidentId: tableIncidentId,
       onError: vi.fn(),
-      onIncidentAccessLost: undefined,
+      onAuthorizationDenied: undefined,
       query: { filters: [], sort: [], timeWindow: null },
     };
     const hook = renderHook(

@@ -77,7 +77,7 @@ describe("Network Flow page recovery boundaries", () => {
         .mockImplementationOnce(() => pending.promise)
         .mockResolvedValue(basePage);
       const onError = vi.fn(),
-        onIncidentAccessLost = vi.fn();
+        onAuthorizationDenied = vi.fn();
       const options = {
         settings: defaultGraphQuerySettings,
         applicationRevision: 0,
@@ -90,7 +90,7 @@ describe("Network Flow page recovery boundaries", () => {
         enabled: true,
         incidentId: tableIncidentId,
         onError,
-        onIncidentAccessLost,
+        onAuthorizationDenied,
         query: emptyNetworkFlowAcceptedQuery,
         tables: [tableFixture()],
       };
@@ -119,7 +119,7 @@ describe("Network Flow page recovery boundaries", () => {
         else pending.resolve(basePage);
       });
       expect(onError).toHaveBeenCalledTimes(count);
-      expect(onIncidentAccessLost).not.toHaveBeenCalled();
+      expect(onAuthorizationDenied).not.toHaveBeenCalled();
       expect(hook.result.current.selection).toEqual(next);
       expect(hook.result.current.graph).toBe(graph);
       hook.unmount();
@@ -148,7 +148,7 @@ describe("Network Flow page recovery boundaries", () => {
         enabled: true,
         incidentId: tableIncidentId,
         onError: vi.fn(),
-        onIncidentAccessLost: vi.fn(),
+        onAuthorizationDenied: vi.fn(),
         revision: 1,
         onQueryResult,
         readIdentity: "scope",
@@ -228,7 +228,7 @@ describe("Network Flow page recovery boundaries", () => {
       enabled: true,
       incidentId: tableIncidentId,
       onError: vi.fn(),
-      onIncidentAccessLost: vi.fn(),
+      onAuthorizationDenied: vi.fn(),
       query: emptyNetworkFlowAcceptedQuery,
       tables: [tableFixture()],
     };
@@ -283,7 +283,7 @@ describe("Network Flow page recovery boundaries", () => {
     act(() => hook.result.current.nextContributorPage());
     await waitFor(() => expect(hook.result.current.graphStale).toBe(true));
     expect(resourceRefresh).toHaveBeenCalledOnce();
-    expect(options.onIncidentAccessLost).not.toHaveBeenCalled();
+    expect(options.onAuthorizationDenied).not.toHaveBeenCalled();
   });
 
   it("blocks queued page dispatch after current authority changes", async () => {
@@ -332,7 +332,7 @@ describe("Network Flow page recovery boundaries", () => {
       enabled: true,
       incidentId: tableIncidentId,
       onError: vi.fn(),
-      onIncidentAccessLost: vi.fn(),
+      onAuthorizationDenied: vi.fn(),
       query: emptyNetworkFlowAcceptedQuery,
       tables: [tableFixture()],
       readIdentity: "captured-authority",
@@ -350,7 +350,7 @@ describe("Network Flow page recovery boundaries", () => {
       expect(graph.result.current.graphLoadState).toBe("idle"),
     );
     expect(options.onQueryResult).not.toHaveBeenCalled();
-    expect(options.onIncidentAccessLost).not.toHaveBeenCalled();
+    expect(options.onAuthorizationDenied).not.toHaveBeenCalled();
   });
 
   it("keeps draft context stable while fencing replaced role session and availability read identities", async () => {
@@ -431,7 +431,7 @@ describe("Network Flow page recovery boundaries", () => {
             apiBase: undefined,
             enabled: true,
             onError: vi.fn(),
-            onIncidentAccessLost: vi.fn(),
+            onAuthorizationDenied: vi.fn(),
             onProtectedStateLoss: vi.fn(),
             onQueryResult: vi.fn(),
             revision: 1,
@@ -511,7 +511,7 @@ describe("Network Flow page recovery boundaries", () => {
           expect(options.onError).toHaveBeenCalledTimes(callbacks);
           expect(options.onQueryResult).toHaveBeenCalledTimes(2);
           expect(options.onProtectedStateLoss).not.toHaveBeenCalled();
-          expect(options.onIncidentAccessLost).not.toHaveBeenCalled();
+          expect(options.onAuthorizationDenied).not.toHaveBeenCalled();
           expect(hook.result.current.pageNumber).toBe(1);
           expect(hook.result.current.error).toBeNull();
           expect(rejected ? diagnostics : rows).toHaveBeenCalledTimes(3);

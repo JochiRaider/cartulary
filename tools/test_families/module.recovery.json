@@ -1138,6 +1138,40 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "module.recovery.unit.current_capture_and_restore_use_the_exact_genera_c1e3f0dafe",
+      "owner_id": "module.recovery",
+      "family_id": "module.recovery.unit",
+      "collaborator_ids": [
+        "platform.rootedfs"
+      ],
+      "verification_ids": [
+        "module.recovery.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/recovery",
+        "tests": [
+          "TestCurrentCaptureRestoreUsesExactCatalogAndCodecs_Unit",
+          "TestGraphRestoreArtifactsFailClosedWhenMissingOrUnselected_Unit",
+          "TestGraphRestoreArtifactsRejectRetiredBeforeArtifactRead_Unit",
+          "TestGraphRestoreArtifactsResolveOnlyCurrent_Unit",
+          "TestRecoveryGenerationRegistryOwnsOneExactCurrentGeneration_Unit",
+          "TestRecoveryGenerationRegistryRejectsMalformedAndNonCurrentEntries_Unit",
+          "TestRecoveryGenerationSelectionDrivesCatalogCodecAndGraphValidation_Unit",
+          "TestRestoreRejectsRetiredGraphBindingsBeforeTargetMutation_Unit"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "module.recovery.unit.current_snapshot_binding_proofs_enforce_exact_id_ba27261b42",
       "owner_id": "module.recovery",
       "family_id": "module.recovery.unit",
@@ -1274,7 +1308,7 @@
       "postgres_isolation": "none"
     },
     {
-      "row_id": "module.recovery.unit.graph_restore_v4_contract_projection",
+      "row_id": "module.recovery.unit.graph_restore_projection_matches_the_current_con_4e95fae42a",
       "owner_id": "module.recovery",
       "family_id": "module.recovery.unit",
       "collaborator_ids": [
@@ -1288,7 +1322,7 @@
       "selector": {
         "package": "./internal/modules/recovery",
         "tests": [
-          "TestVNextGraphRestoreCurrentProjectionContract_Unit"
+          "TestGraphRestoreCurrentProjectionContract_Unit"
         ]
       },
       "evidence_class": "unit",
@@ -1327,7 +1361,7 @@
       "postgres_isolation": "none"
     },
     {
-      "row_id": "module.recovery.unit.owner_registered_workbook_probe_and_v2_artifact_a881cb6053",
+      "row_id": "module.recovery.unit.owner_registered_workbook_probe_binds_the_curren_6ebf97ee4c",
       "owner_id": "module.recovery",
       "family_id": "module.recovery.unit",
       "collaborator_ids": [
@@ -1340,9 +1374,9 @@
       "selector": {
         "package": "./internal/modules/recovery",
         "tests": [
-          "TestRestoreVerificationArtifactV1HistoricalDecoderRemainsStrict_Unit",
-          "TestRestoreVerificationArtifactV2BindsWorkbookExecutionAndBasis_Unit",
-          "TestRestoreVerificationArtifactV2CanonicalFixture_Unit",
+          "TestRestoreVerificationArtifactBindsWorkbookExecutionAndBasis_Unit",
+          "TestRestoreVerificationArtifactCanonicalFixture_Unit",
+          "TestRestoreVerificationArtifactRejectsRetiredSchema_Unit",
           "TestRestoreVerificationIncidentSelectionIsLexicographicAndSingleShot",
           "TestRestoreVerificationWorkbookProbe"
         ]
@@ -1408,7 +1442,32 @@
       "postgres_isolation": "none"
     },
     {
-      "row_id": "module.recovery.unit.restore_target_marker_v2_validates_purpose_gener_492d40e257",
+      "row_id": "module.recovery.unit.restore_target_entry_points_require_every_partic_f07a085750",
+      "owner_id": "module.recovery",
+      "family_id": "module.recovery.unit",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.recovery.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/recovery",
+        "tests": [
+          "TestRestoreTargetEntryPointsRequireEveryParticipant_Unit"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.recovery.unit.restore_target_marker_validates_purpose_generati_2461176b58",
       "owner_id": "module.recovery",
       "family_id": "module.recovery.unit",
       "collaborator_ids": [
@@ -1421,10 +1480,10 @@
       "selector": {
         "package": "./internal/modules/recovery/application",
         "tests": [
-          "TestRecoveryJournalV7RequiresCurrentStructuralGeneration_Unit",
+          "TestRecoveryJournalRequiresCurrentStructuralGeneration_Unit",
           "TestRestoreTargetBindingDigestsExcludeCredentials_Unit",
           "TestRestoreTargetMarkerAdmissionReturnsValidatedGeneration_Unit",
-          "TestRestoreTargetMarkerV2Admission_Unit"
+          "TestRestoreTargetMarkerIssuanceAndAdmission_Unit"
         ]
       },
       "evidence_class": "unit",
@@ -1453,6 +1512,8 @@
       "selector": {
         "package": "./internal/modules/recovery/application",
         "tests": [
+          "TestLiveRestoreOperationsReleaseRuntimeOnceAfterUse_Unit",
+          "TestRestoreEntryPointsRequireEveryTargetOpener_Unit",
           "TestRestoreRuntimeFailureClosesCreatedResourcesInReverseOrder_Unit",
           "TestSourceRuntimeFailureClosesCreatedPostgres_Unit"
         ]
@@ -1468,7 +1529,7 @@
       "postgres_isolation": "none"
     },
     {
-      "row_id": "module.recovery.unit.streaming_authenticated_envelope_v2_75ff1a51f9",
+      "row_id": "module.recovery.unit.streaming_authenticated_backup_envelope_fails_cl_c7e83d167b",
       "owner_id": "module.recovery",
       "family_id": "module.recovery.unit",
       "collaborator_ids": [
@@ -1482,7 +1543,7 @@
         "package": "./internal/modules/recovery",
         "tests": [
           "TestRecoveryCurrentEncryptionPolicy_Unit",
-          "TestStreamingBackupArtifactEnvelopeV2FailsClosedAndBoundsMemory_Unit"
+          "TestStreamingBackupArtifactEnvelopeFailsClosedAndBoundsMemory_Unit"
         ]
       },
       "evidence_class": "unit",
@@ -1510,40 +1571,6 @@
           "TestSupportObjectStoreBackup_CaptureCurrentArtifactsFromObjectStore",
           "TestSupportObjectStoreBackup_DuplicateArtifactKeysRejected",
           "TestSupportObjectStoreBackup_ObjectStoreBackupManifestCanonicalAndSummaryRedacted"
-        ]
-      },
-      "evidence_class": "unit",
-      "runtime_profile_id": "none",
-      "resource_profile_id": "standard",
-      "claim_posture": "implementation",
-      "status": "active",
-      "fixture_capability": "none",
-      "aggregate_placement": "fast",
-      "service_dependencies": [],
-      "postgres_isolation": "none"
-    },
-    {
-      "row_id": "module.recovery.unit.vnext_parallel_capture_restore_codecs_8d6a20d34c",
-      "owner_id": "module.recovery",
-      "family_id": "module.recovery.unit",
-      "collaborator_ids": [
-        "platform.rootedfs"
-      ],
-      "verification_ids": [
-        "module.recovery.verification.behavior_contract"
-      ],
-      "runner": "go",
-      "selector": {
-        "package": "./internal/modules/recovery",
-        "tests": [
-          "TestCurrentCaptureRestoreUsesExactCatalogAndCodecs_Unit",
-          "TestRecoveryGenerationRegistryOwnsOneExactCurrentGeneration_Unit",
-          "TestRecoveryGenerationRegistryRejectsMalformedAndNonCurrentEntries_Unit",
-          "TestRecoveryGenerationSelectionDrivesCatalogCodecAndGraphValidation_Unit",
-          "TestVNextGraphRestoreArtifactsFailClosedWhenMissingOrUnselected_Unit",
-          "TestVNextGraphRestoreArtifactsRejectRetiredBeforeArtifactRead_Unit",
-          "TestVNextGraphRestoreArtifactsResolveOnlyCurrent_Unit",
-          "TestVNextRestoreRejectsRetiredGraphBindingsBeforeTargetMutation_Unit"
         ]
       },
       "evidence_class": "unit",

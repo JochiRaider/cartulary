@@ -2,34 +2,22 @@ import type {
   IncidentCollaborationEvent,
   IncidentCollaborationStatus,
 } from "../../collaboration/IncidentCollaborationSession";
-import type {
-  AuthorizationRecoveryPort,
-  AuthorizationRecoveryResult,
-} from "../../shared/authorizationRecovery";
 import type { SheetRef } from "../../shared/sheetRef";
 import { sheetRefKey } from "../../shared/sheetRef";
+import type { AuthorizationRecoveryResult } from "../../shared/workbookShellContracts";
 import type {
   WorkbookDependentPresentationInvalidationReason,
   WorkbookInvalidationReason,
   WorkbookQueryInvalidationReason,
 } from "../lifecycle/workbookInvalidation";
+import { rolePermitsWrites } from "../mutations/workbookMutationAuthority";
 import type { WorkbookMutationRuntime } from "../runtime/WorkbookMutationRuntime";
-import {
-  authorizationRecoveryDelayMs,
-  beginWorkbookAuthorizationRecovery,
-  completeWorkbookAuthorizationRecovery,
-  initialWorkbookAuthorizationRecoveryMachine,
-  planWorkbookAuthorizationRecoveryResult,
-  scheduleWorkbookAuthorizationRecovery,
-  terminateWorkbookAuthorizationRecovery,
-  type WorkbookAuthorizationRecoveryAdmission,
-  type WorkbookAuthorizationRecoveryResultPlan,
-} from "./workbookAuthorizationRecoveryMachine";
 import {
   planWorkbookCollaborationEvent,
   type WorkbookCollaborationEventPlan,
 } from "./workbookCollaborationEventPlan";
 import {
+  planWorkbookAuthoritySuspension,
   planWorkbookCollaborationInvalidation,
   type WorkbookCollaborationInvalidationEffect,
 } from "./workbookCollaborationInvalidationPlan";
@@ -75,10 +63,24 @@ import type { WorkbookActiveSurfacePort } from "./workbookSurfacePort";
 import { WorkbookSurfaceRefreshError } from "./workbookSurfacePort";
 
 type CollaborationProjectionListener = () => void;
-type AuthorizedRecoveryPlan = Extract<
-  WorkbookAuthorizationRecoveryResultPlan,
-  { readonly kind: "authorized" }
->;
+
+/** Retry delay for a failed or cancelled post-recovery surface refresh. */
+const surfaceRefreshRetryMs = 1_000;
+
+/**
+ * Collaboration's view of incident authorization. The incident authority owns
+ * the observation; this client owns what collaboration does around it.
+ * `confirmed`: stream effects apply. `suspended`: concealed with no recovery
+ * requested. `awaiting`: concealed until an observation newer than `revision`
+ * settles. `refreshing`: observed, refreshing the active surface before stream
+ * effects, replay and reconnect resume. `terminal`: the stream ended for good.
+ */
+type CollaborationAuthorization =
+  | { readonly phase: "confirmed"; readonly writable: boolean }
+  | { readonly phase: "suspended" }
+  | { readonly phase: "awaiting"; readonly revision: number }
+  | { readonly phase: "refreshing"; readonly writable: boolean }
+  | { readonly phase: "terminal" };
 type LifecycleEventPlan = Extract<
   WorkbookCollaborationEventPlan,
   {
@@ -86,6 +88,7 @@ type LifecycleEventPlan = Extract<
       | "established"
       | "reset"
       | "recover_authorization"
+      | "observe_authorization"
       | "session_lost"
       | "incident_access_lost"
       | "incident_closed";
@@ -116,7 +119,6 @@ export type WorkbookCollaborationSnapshot = {
 };
 
 type WorkbookCollaborationCoordinatorOptions = {
-  readonly authorizationRecovery: AuthorizationRecoveryPort;
   readonly clock: WorkbookCollaborationClock;
   readonly continuityInvalidation: (
     reason: WorkbookDependentPresentationInvalidationReason,
@@ -141,14 +143,6 @@ type WorkbookCollaborationCoordinatorOptions = {
     reason: WorkbookDependentPresentationInvalidationReason,
   ) => void;
   readonly mutationRuntime: WorkbookMutationRuntime;
-  readonly onAuthorizationRecovered: (
-    result: Extract<
-      AuthorizationRecoveryResult,
-      { readonly kind: "authorized" }
-    >,
-  ) => void;
-  readonly onIncidentAccessLost: (() => void) | undefined;
-  readonly onSessionLost?: (() => void) | undefined;
   readonly queryInvalidation: (reason: WorkbookQueryInvalidationReason) => void;
   readonly scheduler: WorkbookCollaborationScheduler;
 };
@@ -160,12 +154,16 @@ type WorkbookCollaborationCoordinatorOptions = {
 class WorkbookCollaborationCoordinatorRuntime {
   private activePort: WorkbookActiveSurfacePort | null = null;
   private activeSheetRef: SheetRef;
-  private authorizationRecoveryController: AbortController | null = null;
-  private authorizationRecoveryMachine =
-    initialWorkbookAuthorizationRecoveryMachine();
-  private authorizationRecoveryTask: WorkbookCollaborationScheduledTask | null =
+  private authorization: CollaborationAuthorization = {
+    phase: "confirmed",
+    writable: true,
+  };
+  private readonly authorityUnsubscribe: () => void;
+  private surfaceRefreshRetryTask: WorkbookCollaborationScheduledTask | null =
     null;
   private disposed = false;
+  /** Ends waits this runtime began; the incident authority's reads continue. */
+  private readonly lifetime = new AbortController();
   private readonly dirtySurfaceKeys = new Set<string>();
   private readonly listeners = new Set<CollaborationProjectionListener>();
   private readonly clientTxnResolvers = new Set<
@@ -198,7 +196,6 @@ class WorkbookCollaborationCoordinatorRuntime {
   private snapshot: WorkbookCollaborationSnapshot;
   private readAuthorized = true;
   private publishedReadAuthorization = true;
-  private pendingAuthorizationRefresh: AuthorizedRecoveryPlan | null = null;
   private authorizationRefreshAttempt = 0;
 
   constructor(
@@ -208,12 +205,12 @@ class WorkbookCollaborationCoordinatorRuntime {
     if (options.mutationRuntime.getSnapshot().authPaused) {
       this.readAuthorized = false;
       this.publishedReadAuthorization = false;
-      this.authorizationRecoveryMachine = {
-        ...this.authorizationRecoveryMachine,
-        authorizationConfirmed: false,
-        canResumeMutations: false,
-      };
+      this.authorization = { phase: "suspended" };
     }
+    this.authorityUnsubscribe =
+      options.mutationRuntime.incidentAuthority.subscribe(() =>
+        this.observeIncidentAuthority(),
+      );
     this.snapshot = {
       presence: emptyWorkbookPresence,
       connectionId: null,
@@ -272,7 +269,7 @@ class WorkbookCollaborationCoordinatorRuntime {
       if (
         this.session !== session ||
         this.disposed ||
-        this.authorizationRecoveryMachine.phase === "terminal" ||
+        this.authorization.phase === "terminal" ||
         (event.kind === "authorization_revoked" &&
           event.incidentId !== this.options.incidentId)
       )
@@ -289,7 +286,7 @@ class WorkbookCollaborationCoordinatorRuntime {
       if (
         event.kind === "message" &&
         event.message.type === "record_changed" &&
-        this.authorizationRecoveryMachine.authorizationConfirmed
+        this.authorizationConfirmed()
       ) {
         this.options.mutationRuntime.noteCreate.observeSocket(event.message);
         this.options.mutationRuntime.noteAssociations.observe(
@@ -310,10 +307,7 @@ class WorkbookCollaborationCoordinatorRuntime {
     });
     this.emit();
     this.publishPresenceNow();
-    if (
-      !this.authorizationRecoveryMachine.authorizationConfirmed &&
-      this.authorizationRecoveryMachine.phase === "idle"
-    )
+    if (this.authorization.phase === "suspended")
       this.requestAuthorizationRecovery();
     return () => {
       if (this.session !== session) return;
@@ -327,6 +321,7 @@ class WorkbookCollaborationCoordinatorRuntime {
   setActiveSheet(sheetRef: SheetRef): void {
     if (sheetRefKey(this.activeSheetRef) === sheetRefKey(sheetRef)) return;
     this.activeSheetRef = { ...sheetRef };
+    this.options.mutationRuntime.incidentAuthority.activeViewChanged();
     this.editorPresenceGeneration += 1;
     this.presenceDraft = {
       fieldKey: null,
@@ -338,21 +333,24 @@ class WorkbookCollaborationCoordinatorRuntime {
     if (reset !== null) {
       this.beginReset(reset.eventGeneration, reset.reason);
     }
-    if (this.authorizationRecoveryMachine.authorizationConfirmed)
-      this.markPresenceAcceptance();
+    if (this.authorizationConfirmed()) this.markPresenceAcceptance();
     this.publishPresenceNow();
     this.emit();
+    // Moving to a sheet without a workbook surface settles a recovery that
+    // was waiting for the previous surface's read.
+    if (this.authorization.phase === "refreshing")
+      void this.settleAuthorizedRecovery();
   }
 
   registerActiveSurface(port: WorkbookActiveSurfacePort): () => void {
     this.activePort = port;
-    if (this.pendingAuthorizationRefresh !== null)
-      void this.settleAuthorizedRecovery(this.pendingAuthorizationRefresh);
+    const refreshing = this.authorization.phase === "refreshing";
+    if (refreshing) void this.settleAuthorizedRecovery();
     if (this.resetMachine.active !== null)
       void this.runResetRefresh(this.resetMachine.active);
     const key = sheetRefKey(port.identity.sheetRef);
     if (
-      this.pendingAuthorizationRefresh === null &&
+      !refreshing &&
       this.resetMachine.active === null &&
       this.dirtySurfaceKeys.delete(key)
     ) {
@@ -379,18 +377,35 @@ class WorkbookCollaborationCoordinatorRuntime {
     };
   }
 
-  requestAuthorizationRecovery(): void {
-    if (this.disposed || this.authorizationRecoveryMachine.phase !== "idle") {
+  /**
+   * The stream found incident authorization uncertain. The report reaches the
+   * incident authority like any owner's, and this client follows it through
+   * its subscription.
+   */
+  private requestAuthorizationRecovery(): void {
+    const phase = this.authorization.phase;
+    if (this.disposed || (phase !== "confirmed" && phase !== "suspended"))
       return;
-    }
-    this.cancelReset();
-    this.cancelAuthorizationWork();
-    this.applyInvalidationPlan({ kind: "session_unavailable" });
-    this.authorizationRecoveryMachine = scheduleWorkbookAuthorizationRecovery(
-      this.authorizationRecoveryMachine,
-      this.options.clock.nowMs(),
+    this.reportUncertainAuthorization();
+  }
+
+  /**
+   * A connection attempt closed before its socket opened, which may be an
+   * upgrade refused for lost access (REQ-03-299b). While authorization is
+   * accepted, a freshness check that suspends nothing observes it, joining a
+   * read in progress; loss follows the observation's own path. Otherwise a
+   * read is already scheduled or the session is in recovery.
+   */
+  private observeAfterUnopenedConnection(): void {
+    if (this.authorization.phase !== "confirmed") return;
+    void this.options.mutationRuntime.incidentAuthority.observeCurrent(
+      this.lifetime.signal,
     );
-    this.scheduleCurrentAuthorizationRecovery();
+  }
+
+  private reportUncertainAuthorization(): void {
+    const authority = this.options.mutationRuntime.ownerAuthority;
+    authority.reportUncertain(authority.revision());
   }
 
   publishPresence(presence: WorkbookPresenceDraft): void {
@@ -401,7 +416,7 @@ class WorkbookCollaborationCoordinatorRuntime {
       this.presenceDraft.fieldKey !== presence.fieldKey;
     this.editorPresenceGeneration += 1;
     this.presenceDraft = { ...presence };
-    if (!this.authorizationRecoveryMachine.authorizationConfirmed) return;
+    if (!this.authorizationConfirmed()) return;
     if (changed) this.markPresenceAcceptance();
     const scheduled = scheduleWorkbookPresencePublication(
       this.presencePublicationMachine,
@@ -456,7 +471,7 @@ class WorkbookCollaborationCoordinatorRuntime {
     return () => {
       if (
         this.disposed ||
-        !this.authorizationRecoveryMachine.authorizationConfirmed ||
+        !this.authorizationConfirmed() ||
         generation !== this.editorPresenceGeneration ||
         sheet !== sheetRefKey(this.activeSheetRef)
       )
@@ -483,6 +498,7 @@ class WorkbookCollaborationCoordinatorRuntime {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.lifetime.abort();
     this.sessionUnsubscribe?.();
     this.sessionUnsubscribe = null;
     this.session = null;
@@ -491,9 +507,8 @@ class WorkbookCollaborationCoordinatorRuntime {
     this.cancelPresenceExpiry();
     this.cancelReset();
     this.cancelAuthorizationWork();
-    this.authorizationRecoveryMachine = terminateWorkbookAuthorizationRecovery(
-      this.authorizationRecoveryMachine,
-    );
+    this.authorityUnsubscribe();
+    this.authorization = { phase: "terminal" };
     this.presenceProjection = clearWorkbookPresenceProjection(
       this.presenceProjection,
     );
@@ -558,11 +573,7 @@ class WorkbookCollaborationCoordinatorRuntime {
   }
 
   private publishPresenceNow(): void {
-    if (
-      this.disposed ||
-      !this.authorizationRecoveryMachine.authorizationConfirmed
-    )
-      return;
+    if (this.disposed || !this.authorizationConfirmed()) return;
     this.session?.publishPresence(
       buildWorkbookPresenceInput(this.presenceDraft, this.activeSheetRef),
     );
@@ -603,13 +614,23 @@ class WorkbookCollaborationCoordinatorRuntime {
       reason.kind === "session_unavailable" ||
       reason.kind === "incident_access_lost" ||
       reason.kind === "runtime_disposed"
-    ) {
-      this.readAuthorized = false;
-      this.emit();
-    }
+    )
+      this.withdrawReadAuthorization();
     for (const effect of planWorkbookCollaborationInvalidation(reason)) {
       this.applyInvalidationEffect(effect);
     }
+  }
+
+  private applyAuthoritySuspension(): void {
+    this.withdrawReadAuthorization();
+    for (const effect of planWorkbookAuthoritySuspension()) {
+      this.applyInvalidationEffect(effect);
+    }
+  }
+
+  private withdrawReadAuthorization(): void {
+    this.readAuthorized = false;
+    this.emit();
   }
 
   private applyInvalidationEffect(
@@ -648,172 +669,178 @@ class WorkbookCollaborationCoordinatorRuntime {
     }
   }
 
+  private authorizationConfirmed(): boolean {
+    return this.authorization.phase === "confirmed";
+  }
+
+  private mayResumeMutations(): boolean {
+    return (
+      this.authorization.phase === "confirmed" && this.authorization.writable
+    );
+  }
+
   private cancelAuthorizationWork(): void {
-    this.pendingAuthorizationRefresh = null;
     ++this.authorizationRefreshAttempt;
-    this.authorizationRecoveryTask?.cancel();
-    this.authorizationRecoveryTask = null;
-    this.authorizationRecoveryController?.abort();
-    this.authorizationRecoveryController = null;
+    this.surfaceRefreshRetryTask?.cancel();
+    this.surfaceRefreshRetryTask = null;
   }
 
-  private scheduleCurrentAuthorizationRecovery(): void {
-    const machine = this.authorizationRecoveryMachine;
-    if (machine.phase !== "scheduled" || machine.scheduledForMs === null)
-      return;
-    const generation = machine.generation;
-    this.authorizationRecoveryTask = this.options.scheduler.schedule(
-      machine.scheduledForMs - this.options.clock.nowMs(),
-      () => {
-        this.authorizationRecoveryTask = null;
-        const begun = beginWorkbookAuthorizationRecovery(
-          this.authorizationRecoveryMachine,
-          generation,
-        );
-        this.authorizationRecoveryMachine = begun.machine;
-        if (begun.kind === "recover") {
-          void this.runAuthorizationRecovery(begun.admission);
-        }
-      },
-    );
-  }
-
-  private async runAuthorizationRecovery(
-    admission: WorkbookAuthorizationRecoveryAdmission,
-  ): Promise<void> {
-    const result = await this.loadAuthorizationRecovery();
-    if (result === null) return;
-    this.handleAuthorizationRecoveryResult(admission, result);
-  }
-
-  private async loadAuthorizationRecovery(): Promise<AuthorizationRecoveryResult | null> {
-    const controller = new AbortController();
-    this.authorizationRecoveryController = controller;
-    let result: AuthorizationRecoveryResult = {
-      kind: "unavailable",
-      failure: "transient",
+  private awaitObservation(): void {
+    this.authorization = {
+      phase: "awaiting",
+      revision:
+        this.options.mutationRuntime.incidentAuthority.getSnapshot().revision,
     };
-    try {
-      result = await this.options.authorizationRecovery.recover({
-        incidentId: this.options.incidentId,
-        signal: controller.signal,
-      });
-    } catch {
-      if (controller.signal.aborted) return null;
-    }
-    if (this.authorizationRecoveryController === controller) {
-      this.authorizationRecoveryController = null;
-    }
-    return this.disposed || controller.signal.aborted ? null : result;
   }
 
-  private handleAuthorizationRecoveryResult(
-    admission: WorkbookAuthorizationRecoveryAdmission,
-    result: AuthorizationRecoveryResult,
-  ): void {
-    const plan = planWorkbookAuthorizationRecoveryResult(
-      this.authorizationRecoveryMachine,
-      admission,
-      result,
-      this.options.clock.nowMs(),
-    );
-    this.authorizationRecoveryMachine = plan.machine;
-    if (plan.kind === "stale" || plan.kind === "paused") return;
-    if (plan.kind === "session_lost") {
+  /**
+   * Follows the incident observation (REQ-03-100). Any owner's report makes
+   * authorization uncertain: the client conceals collaboration state once per
+   * episode and completes on the first authorized observation that settles
+   * after it. Loss applies whoever observed it; the shell forwards loss to the
+   * application.
+   */
+  private observeIncidentAuthority(): void {
+    if (this.disposed || this.authorization.phase === "terminal") return;
+    const observed =
+      this.options.mutationRuntime.incidentAuthority.getSnapshot();
+    if (observed.phase === "checking") {
+      const { phase } = this.authorization;
+      if (phase === "awaiting") return;
+      this.cancelAuthorizationWork();
+      if (phase !== "refreshing") {
+        // A refresh already concealed this state for an earlier episode.
+        this.cancelReset();
+        this.applyAuthoritySuspension();
+      }
+      this.awaitObservation();
+      return;
+    }
+    if (observed.phase === "lost") {
       this.cancelReset();
-      this.applyInvalidationPlan({ kind: "session_unavailable" });
-      this.options.onSessionLost?.();
+      this.cancelAuthorizationWork();
+      if (observed.loss === "incident_access") {
+        this.applyInvalidationPlan({ kind: "incident_access_lost" });
+        this.authorization = { phase: "terminal" };
+      } else if (this.authorization.phase !== "suspended") {
+        this.applyInvalidationPlan({ kind: "session_unavailable" });
+        this.authorization = { phase: "suspended" };
+      }
       return;
     }
-    if (plan.kind === "retry") {
-      this.scheduleCurrentAuthorizationRecovery();
+    const awaiting = this.authorization;
+    if (
+      awaiting.phase !== "awaiting" ||
+      observed.phase !== "accepted" ||
+      observed.revision <= awaiting.revision ||
+      observed.observation === null
+    )
       return;
-    }
-    if (plan.kind === "access_lost") {
-      this.cancelReset();
-      this.applyInvalidationPlan({ kind: "incident_access_lost" });
-      this.options.onIncidentAccessLost?.();
-      return;
-    }
-    if (plan.kind !== "authorized") return;
-    if (!plan.canResumeMutations) {
-      this.applyInvalidationPlan({
-        kind: "incident_role_changed",
-        role: plan.result.role,
-      });
-    }
-    // Retire old write admission before publishing the newly confirmed read role.
-    this.options.onAuthorizationRecovered(plan.result);
-    this.pendingAuthorizationRefresh = plan;
-    void this.settleAuthorizedRecovery(plan);
+    this.cancelAuthorizationWork();
+    const { role } = observed.observation;
+    // The runtime composes the observed role after this notification, so old
+    // write admission retires before the confirmed read role is published.
+    const writable = rolePermitsWrites(role);
+    if (!writable)
+      this.applyInvalidationPlan({ kind: "incident_role_changed", role });
+    this.authorization = { phase: "refreshing", writable };
+    void this.settleAuthorizedRecovery();
   }
 
-  private async settleAuthorizedRecovery(
-    plan: AuthorizedRecoveryPlan,
-  ): Promise<void> {
+  private async settleAuthorizedRecovery(): Promise<void> {
+    const state = this.authorization;
+    if (state.phase !== "refreshing") return;
+    // An extension workspace mounts no workbook surface to read again; its
+    // own reads follow the extension invalidation. There the authorized
+    // observation is the current accepted read, so retained work does not
+    // wait for a presentation the sheet never mounts (REQ-03-100).
+    if (this.activeSheetRef.kind === "extension_workspace") {
+      this.cancelAuthorizationWork();
+      this.confirmAuthorizedRecovery(state.writable);
+      return;
+    }
     const port = this.activePort;
     if (
       port === null ||
       sheetRefKey(port.identity.sheetRef) !== sheetRefKey(this.activeSheetRef)
     )
       return;
-    this.authorizationRecoveryTask?.cancel();
-    this.authorizationRecoveryTask = null;
+    this.surfaceRefreshRetryTask?.cancel();
+    this.surfaceRefreshRetryTask = null;
     const attempt = ++this.authorizationRefreshAttempt;
     const current = () =>
       !this.disposed &&
       attempt === this.authorizationRefreshAttempt &&
       this.activePort === port &&
-      this.pendingAuthorizationRefresh === plan;
+      this.authorization === state;
     try {
       await port.refresh({ reason: "authorization_recovered" });
     } catch (error) {
-      if (!current()) return;
-      if (
-        error instanceof WorkbookSurfaceRefreshError &&
-        error.recovery.kind === "cancelled"
-      ) {
+      if (current())
+        this.handleRefreshFailure(
+          error instanceof WorkbookSurfaceRefreshError
+            ? error.recovery
+            : { kind: "unavailable", failure: "transient" },
+        );
+      return;
+    }
+    if (!current()) return;
+    this.confirmAuthorizedRecovery(state.writable);
+  }
+
+  private confirmAuthorizedRecovery(writable: boolean): void {
+    this.authorization = { phase: "confirmed", writable };
+    this.readAuthorized = true;
+    this.emit();
+    if (writable)
+      this.options.mutationRuntime.applyAuthorizationRecoveryState("resumed");
+    this.session?.reconnect();
+  }
+
+  /**
+   * A refresh after an authorized observation did not establish current
+   * state. Cancellation keeps the observation and retries the refresh; a
+   * transient failure or a refusal observes authorization again after the same
+   * delay; a contract failure stays suspended until recovery is requested.
+   */
+  private handleRefreshFailure(
+    recovery: Exclude<AuthorizationRecoveryResult, { kind: "authorized" }>,
+  ): void {
+    switch (recovery.kind) {
+      case "cancelled":
         // Authority may be confirmed before its source owners reattach. Keep
         // that confirmation pending: repeating role invalidation would suspend
         // the freshly attached read owner on every retry. A new active port
         // retries immediately; an unchanged port still owes an accepted read.
-        this.authorizationRecoveryTask = this.options.scheduler.schedule(
-          authorizationRecoveryDelayMs,
+        this.surfaceRefreshRetryTask = this.options.scheduler.schedule(
+          surfaceRefreshRetryMs,
           () => {
-            this.authorizationRecoveryTask = null;
-            if (this.pendingAuthorizationRefresh === plan)
-              void this.settleAuthorizedRecovery(plan);
+            this.surfaceRefreshRetryTask = null;
+            void this.settleAuthorizedRecovery();
           },
         );
         return;
-      }
-      this.pendingAuthorizationRefresh = null;
-      this.authorizationRecoveryMachine = {
-        ...this.authorizationRecoveryMachine,
-        phase: "recovering",
-      };
-      this.handleAuthorizationRecoveryResult(
-        plan.admission,
-        error instanceof WorkbookSurfaceRefreshError
-          ? error.recovery
-          : { kind: "unavailable", failure: "transient" },
-      );
-      return;
+      case "unavailable":
+      case "access_lost":
+        // An operation-level refusal does not establish access loss; only an
+        // authoritative observation does (REQ-03-100).
+        if (
+          recovery.kind === "unavailable" &&
+          recovery.failure === "contract"
+        ) {
+          this.authorization = { phase: "suspended" };
+          return;
+        }
+        // The incident authority spaces this observation on its bounded
+        // schedule.
+        this.reportUncertainAuthorization();
+        return;
+      case "session_lost":
+        // Authentication refusal ends the session; observing it conceals
+        // collaboration state through observeIncidentAuthority.
+        this.options.mutationRuntime.incidentAuthority.observeLoss("session");
+        return;
     }
-    if (!current()) return;
-    this.pendingAuthorizationRefresh = null;
-    const completed = completeWorkbookAuthorizationRecovery(
-      this.authorizationRecoveryMachine,
-      plan.admission,
-    );
-    this.authorizationRecoveryMachine = completed.machine;
-    if (completed.kind === "stale" || this.disposed) return;
-    this.readAuthorized = true;
-    this.emit();
-    if (completed.canResumeMutations) {
-      this.options.mutationRuntime.applyAuthorizationRecoveryState("resumed");
-    }
-    this.session?.reconnect();
   }
 
   private cancelResetRefresh(): void {
@@ -831,12 +858,7 @@ class WorkbookCollaborationCoordinatorRuntime {
     eventGeneration: number,
     reason: "resume_reset" | "sequence_gap",
   ): void {
-    if (
-      this.disposed ||
-      !this.authorizationRecoveryMachine.authorizationConfirmed
-    ) {
-      return;
-    }
+    if (this.disposed || !this.authorizationConfirmed()) return;
     this.cancelReset();
     this.applyInvalidationPlan({ kind: "collaboration_reset_required" });
     const started = beginWorkbookCollaborationReset(this.resetMachine, {
@@ -894,9 +916,8 @@ class WorkbookCollaborationCoordinatorRuntime {
     const completed = this.session?.completeReset(admission.eventGeneration);
     this.cancelReset();
     if (completed !== true) return;
-    if (this.authorizationRecoveryMachine.canResumeMutations) {
+    if (this.mayResumeMutations())
       this.options.mutationRuntime.applyAuthorizationRecoveryState("resumed");
-    }
     this.publishPresenceNow();
   }
 
@@ -1024,15 +1045,11 @@ class WorkbookCollaborationCoordinatorRuntime {
   private handleEventPlan(plan: WorkbookCollaborationEventPlan): void {
     if (this.disposed) return;
     if (plan.kind === "record_changed") {
-      if (this.authorizationRecoveryMachine.authorizationConfirmed) {
-        this.handleRecordChanged(plan.payload);
-      }
+      if (this.authorizationConfirmed()) this.handleRecordChanged(plan.payload);
       return;
     }
     if (plan.kind === "presence_snapshot" || plan.kind === "presence_delta") {
-      if (this.authorizationRecoveryMachine.authorizationConfirmed) {
-        this.handlePresenceEventPlan(plan);
-      }
+      if (this.authorizationConfirmed()) this.handlePresenceEventPlan(plan);
       return;
     }
     if (plan.kind === "ignore") return;
@@ -1053,15 +1070,11 @@ class WorkbookCollaborationCoordinatorRuntime {
     switch (plan.kind) {
       case "established":
         this.emit();
-        if (
-          plan.mayResume &&
-          this.authorizationRecoveryMachine.authorizationConfirmed
-        ) {
-          if (this.authorizationRecoveryMachine.canResumeMutations) {
+        if (plan.mayResume && this.authorizationConfirmed()) {
+          if (this.mayResumeMutations())
             this.options.mutationRuntime.applyAuthorizationRecoveryState(
               "resumed",
             );
-          }
           this.publishPresenceNow();
         }
         return;
@@ -1078,24 +1091,23 @@ class WorkbookCollaborationCoordinatorRuntime {
               ? "incident_access_lost"
               : "session_unavailable",
         });
-        this.authorizationRecoveryMachine =
-          terminateWorkbookAuthorizationRecovery(
-            this.authorizationRecoveryMachine,
-          );
-        if (plan.kind === "incident_access_lost")
-          this.options.onIncidentAccessLost?.();
-        else this.options.onSessionLost?.();
+        this.authorization = { phase: "terminal" };
+        // A terminal envelope is an authoritative observation; the incident
+        // authority forwards the loss to the application.
+        this.options.mutationRuntime.incidentAuthority.observeLoss(
+          plan.kind === "incident_access_lost" ? "incident_access" : "session",
+        );
         return;
       case "recover_authorization":
         this.requestAuthorizationRecovery();
         return;
+      case "observe_authorization":
+        this.observeAfterUnopenedConnection();
+        return;
       case "incident_closed":
         this.cancelReset();
         this.cancelAuthorizationWork();
-        this.authorizationRecoveryMachine =
-          terminateWorkbookAuthorizationRecovery(
-            this.authorizationRecoveryMachine,
-          );
+        this.authorization = { phase: "terminal" };
         this.applyInvalidationPlan({ kind: "incident_closed" });
         return;
     }
@@ -1128,7 +1140,6 @@ export function createWorkbookCollaborationCoordinator(
     registerClientTxnResolver: (
       resolver: (clientTxnId: string | null | undefined) => boolean,
     ) => runtime.registerClientTxnResolver(resolver),
-    requestAuthorizationRecovery: () => runtime.requestAuthorizationRecovery(),
     retain: () => runtime.retain(),
     setActiveSheet: (sheetRef: SheetRef) => runtime.setActiveSheet(sheetRef),
     subscribe: runtime.subscribe,

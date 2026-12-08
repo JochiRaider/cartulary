@@ -11,6 +11,10 @@ import {
   buildQueryRequest,
   emptyWorkbookQueryState,
 } from "../models/workbookQuery";
+import {
+  authorityDenialReport,
+  type WorkbookAuthorityReporter,
+} from "../mutations/workbookMutationAuthority";
 import { workbookFailureLifecycle } from "../ports/WorkbookPortResult";
 import { acceptWorkbookRowObservation } from "../query/acceptWorkbookRowObservation";
 import type { WorkbookReadScopeSource } from "../query/WorkbookQueryRow";
@@ -21,7 +25,8 @@ export function createPartyLinkReader(options: {
   apiBase: string | undefined;
   incidentId: string;
   readScope?: WorkbookReadScopeSource;
-  recheckAuthority?: (() => void) | undefined;
+  /** Reports a denial of a read under the revision the read began in. */
+  authority?: WorkbookAuthorityReporter | undefined;
 }): PartyLinkReadPort {
   const operations = createWorkbookOperationExecutor(options);
   async function page(
@@ -30,6 +35,9 @@ export function createPartyLinkReader(options: {
     signal: AbortSignal,
   ): Promise<PartyPage> {
     const scope = options.readScope?.() ?? null;
+    const denied = options.authority
+      ? authorityDenialReport(options.authority)
+      : undefined;
     const contract = requireViewContract(viewSchemaId);
     const result = await operations.execute({
       operationID: "queryWorkbookView",
@@ -54,7 +62,7 @@ export function createPartyLinkReader(options: {
         workbookFailureLifecycle(result.failure).kind ===
         "authority_unavailable"
       )
-        options.recheckAuthority?.();
+        denied?.();
       throw new Error("Current records could not be loaded. Retry the read.");
     }
     const { data, meta } = result.value;

@@ -35,6 +35,13 @@ fallback does not replace extension-owned page focus. Operational-state actions
 retain their return anchor across deferred acceptance and temporary document-body
 focus caused by a disabled control.
 
+`rowsConcealed` marks rows that their owner withdraws while it confirms
+authority. Before the withdrawing render commits, `viewportRetention.ts` reads
+the record at the top of the scrollport and its offset. When rows return after a
+concealment, the scrollport returns to that record, or to its former position if
+the record left, and focus stays where it is. Rows withdrawn without concealment
+return at the top.
+
 Reordering reconciles the vendor editor position by semantic record and field
 even when an external control owns focus. Reattachment retains the exact draft
 and text selection without a write; only an editor that previously owned focus

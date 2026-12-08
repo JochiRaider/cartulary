@@ -17,7 +17,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/recoverystate"
 )
 
-func TestVNextGraphRestoreCurrentProjectionContract_Unit(t *testing.T) {
+func TestGraphRestoreCurrentProjectionContract_Unit(t *testing.T) {
 	t.Parallel()
 	if len(contractrecovery.RecoveryGenerations) != 1 {
 		t.Fatalf("Recovery generations = %d, want one current generation", len(contractrecovery.RecoveryGenerations))
@@ -77,8 +77,8 @@ func TestVNextGraphRestoreCurrentProjectionContract_Unit(t *testing.T) {
 	}
 }
 
-func TestVNextGraphRestoreArtifactsResolveOnlyCurrent_Unit(t *testing.T) {
-	registry, err := loadVNextRecoveryGenerationRegistry()
+func TestGraphRestoreArtifactsResolveOnlyCurrent_Unit(t *testing.T) {
+	registry, err := loadRecoveryGenerationRegistry()
 	if err != nil {
 		t.Fatalf("load Recovery generation registry: %v", err)
 	}
@@ -87,7 +87,7 @@ func TestVNextGraphRestoreArtifactsResolveOnlyCurrent_Unit(t *testing.T) {
 		"graph-registry-current": []byte(projected.GraphSourceRegistryJSON),
 		"graph-binding-current":  []byte(projected.GraphImplementationBindingJSON),
 	}}
-	service := &VNextRestoreService{storage: storage, generations: registry}
+	service := &RestoreService{storage: storage, generations: registry}
 	proofs := currentGraphRestoreProofs(projected)
 	resolved, err := service.resolveGraphProjectionRestoreArtifacts(context.Background(), registry.current, proofs)
 	if err != nil || resolved.AlgorithmID != "graphprojection.restore_rebuild.v5" ||
@@ -101,8 +101,8 @@ func TestVNextGraphRestoreArtifactsResolveOnlyCurrent_Unit(t *testing.T) {
 	}
 }
 
-func TestVNextGraphRestoreArtifactsRejectRetiredBeforeArtifactRead_Unit(t *testing.T) {
-	registry, err := loadVNextRecoveryGenerationRegistry()
+func TestGraphRestoreArtifactsRejectRetiredBeforeArtifactRead_Unit(t *testing.T) {
+	registry, err := loadRecoveryGenerationRegistry()
 	if err != nil {
 		t.Fatalf("load Recovery generation registry: %v", err)
 	}
@@ -110,7 +110,7 @@ func TestVNextGraphRestoreArtifactsRejectRetiredBeforeArtifactRead_Unit(t *testi
 	for _, schemas := range retiredGraphRestoreSchemaPairs(t, projected) {
 		t.Run(schemas[0]+"-"+schemas[1], func(t *testing.T) {
 			storage := &graphRestoreArtifactStorage{bodies: map[string][]byte{}}
-			service := &VNextRestoreService{storage: storage, generations: registry}
+			service := &RestoreService{storage: storage, generations: registry}
 			proofs := currentGraphRestoreProofs(projected)
 			registryProof := proofs["graph-registry-current"]
 			registryProof.SchemaID = "cartulary.graph_projection_restore_source_registry." + schemas[0]
@@ -118,7 +118,7 @@ func TestVNextGraphRestoreArtifactsRejectRetiredBeforeArtifactRead_Unit(t *testi
 			bindingProof := proofs["graph-binding-current"]
 			bindingProof.SchemaID = "cartulary.graph_projection_restore_implementation_binding." + schemas[1]
 			proofs["graph-binding-current"] = bindingProof
-			if _, err := service.resolveGraphProjectionRestoreArtifacts(context.Background(), registry.current, proofs); !errors.Is(err, ErrVNextBackup) {
+			if _, err := service.resolveGraphProjectionRestoreArtifacts(context.Background(), registry.current, proofs); !errors.Is(err, ErrInvalidBackup) {
 				t.Fatalf("retired Graph %v artifacts were admitted: %v", schemas, err)
 			}
 			if storage.readCalls != 0 {
@@ -128,8 +128,8 @@ func TestVNextGraphRestoreArtifactsRejectRetiredBeforeArtifactRead_Unit(t *testi
 	}
 }
 
-func TestVNextRestoreRejectsRetiredGraphBindingsBeforeTargetMutation_Unit(t *testing.T) {
-	registry, err := loadVNextRecoveryGenerationRegistry()
+func TestRestoreRejectsRetiredGraphBindingsBeforeTargetMutation_Unit(t *testing.T) {
+	registry, err := loadRecoveryGenerationRegistry()
 	if err != nil {
 		t.Fatalf("load Recovery generation registry: %v", err)
 	}
@@ -145,24 +145,24 @@ func TestVNextRestoreRejectsRetiredGraphBindingsBeforeTargetMutation_Unit(t *tes
 				bindingProof.SchemaID = "cartulary.graph_projection_restore_implementation_binding." + schemas[1]
 				proofs["graph-binding-current"] = bindingProof
 			}
-			otherProof := VNextArtifactProof{
+			otherProof := ArtifactProof{
 				Kind: "postgres_snapshot", SchemaID: PostgresSnapshotArtifactV3SchemaID,
 				LogicalRef: "postgres", ContentType: "application/json", PlaintextBytes: 2,
 			}
 			at := time.Date(2026, 8, 29, 20, 0, 0, 0, time.UTC)
-			manifest := VNextBackupIntegrityManifest{
+			manifest := BackupIntegrityManifest{
 				ApplicationCryptoFormat: ApplicationCryptoFormatID,
 				SchemaID:                BackupIntegrityManifestV4SchemaID, BackupSetID: "00000000-0000-0000-0000-000000009401",
 				ConsistencyPointAt: at, CreatedAt: at.Add(time.Minute), RetainedUntil: at.Add(30 * 24 * time.Hour),
 				RecoveryStateCatalogSHA256: projected.CatalogDigestSHA256,
 				CodecRegistrySHA256:        projected.CodecRegistrySHA256,
 				PostgresSnapshotRef:        "postgres", ObjectStoreManifestRef: "postgres",
-				Artifacts: []VNextArtifactProof{proofs["graph-registry-current"], proofs["graph-binding-current"], otherProof},
+				Artifacts: []ArtifactProof{proofs["graph-registry-current"], proofs["graph-binding-current"], otherProof},
 			}
 			if schemas[0] == "reference_pack" {
 				manifest.RecoveryStateCatalogSHA256 = "b2b352c3fb2105c7371ae6d03f62572408fd7814fddd7203e5a3f00d25530be1"
 			}
-			if err := assignSelfDigest(vNextIntegrityManifestDigestDomain, &manifest.ManifestSHA256, manifest); err != nil {
+			if err := assignSelfDigest(integrityManifestDigestDomain, &manifest.ManifestSHA256, manifest); err != nil {
 				t.Fatalf("digest old-Graph manifest: %v", err)
 			}
 			manifestBody, err := json.Marshal(manifest)
@@ -175,15 +175,15 @@ func TestVNextRestoreRejectsRetiredGraphBindingsBeforeTargetMutation_Unit(t *tes
 				"graph-binding-current":  []byte(projected.GraphImplementationBindingJSON),
 				"postgres":               []byte(`{}`),
 			}}
-			service := &VNextRestoreService{storage: storage, generations: registry}
+			service := &RestoreService{storage: storage, generations: registry}
 			if _, err := service.validateIntegrityManifest(manifest); err != nil && schemas[0] != "reference_pack" {
 				t.Fatalf("negative fixture fails unrelated manifest admission: %v", err)
 			}
 			target := &recordingAtomicRestoreTarget{}
 			if err := service.Restore(context.Background(), target, BackupArtifactStreamProof{
 				LogicalRef: "integrity", ContentType: "application/json", PlaintextBytes: int64(len(manifestBody)),
-			}); !errors.Is(err, ErrVNextBackup) {
-				t.Fatalf("retired Graph %v restore error = %v, want ErrVNextBackup", schemas, err)
+			}); !errors.Is(err, ErrInvalidBackup) {
+				t.Fatalf("retired Graph %v restore error = %v, want ErrInvalidBackup", schemas, err)
 			}
 			expectedReads := 4
 			if schemas[0] == "reference_pack" {
@@ -199,16 +199,16 @@ func TestVNextRestoreRejectsRetiredGraphBindingsBeforeTargetMutation_Unit(t *tes
 	}
 }
 
-func TestVNextGraphRestoreArtifactsFailClosedWhenMissingOrUnselected_Unit(t *testing.T) {
-	registry, err := loadVNextRecoveryGenerationRegistry()
+func TestGraphRestoreArtifactsFailClosedWhenMissingOrUnselected_Unit(t *testing.T) {
+	registry, err := loadRecoveryGenerationRegistry()
 	if err != nil {
 		t.Fatalf("load Recovery generation registry: %v", err)
 	}
-	service := &VNextRestoreService{generations: registry}
-	if _, err := service.resolveGraphProjectionRestoreArtifacts(context.Background(), registry.current, map[string]VNextArtifactProof{}); !errors.Is(err, ErrVNextBackup) {
+	service := &RestoreService{generations: registry}
+	if _, err := service.resolveGraphProjectionRestoreArtifacts(context.Background(), registry.current, map[string]ArtifactProof{}); !errors.Is(err, ErrInvalidBackup) {
 		t.Fatalf("missing Graph restore artifacts were admitted: %v", err)
 	}
-	if _, err := service.resolveGraphProjectionRestoreArtifacts(context.Background(), nil, currentGraphRestoreProofs(contractrecovery.RecoveryGenerations[0])); !errors.Is(err, ErrVNextBackup) {
+	if _, err := service.resolveGraphProjectionRestoreArtifacts(context.Background(), nil, currentGraphRestoreProofs(contractrecovery.RecoveryGenerations[0])); !errors.Is(err, ErrInvalidBackup) {
 		t.Fatalf("unselected Graph restore generation was admitted: %v", err)
 	}
 	projected := contractrecovery.RecoveryGenerations[0]
@@ -228,8 +228,8 @@ func TestVNextGraphRestoreArtifactsFailClosedWhenMissingOrUnselected_Unit(t *tes
 					// Still valid JSON, but not the generation's exact canonical bytes.
 					storage.bodies[ref] = append(storage.bodies[ref], ' ')
 				}
-				service := &VNextRestoreService{storage: storage, generations: registry}
-				if _, err := service.resolveGraphProjectionRestoreArtifacts(context.Background(), registry.current, proofs); !errors.Is(err, ErrVNextBackup) {
+				service := &RestoreService{storage: storage, generations: registry}
+				if _, err := service.resolveGraphProjectionRestoreArtifacts(context.Background(), registry.current, proofs); !errors.Is(err, ErrInvalidBackup) {
 					t.Fatalf("corrupted current Graph artifact admitted: %v", err)
 				}
 				if corruptProof && storage.readCalls != 0 {
@@ -264,8 +264,8 @@ func graphRestoreSchemaVersion(t *testing.T, schemaID string, prefix string) int
 	return version
 }
 
-func currentGraphRestoreProofs(projected contractrecovery.RecoveryGeneration) map[string]VNextArtifactProof {
-	return map[string]VNextArtifactProof{
+func currentGraphRestoreProofs(projected contractrecovery.RecoveryGeneration) map[string]ArtifactProof {
+	return map[string]ArtifactProof{
 		"graph-registry-current": {
 			Kind: "graph_projection_restore_source_registry", SchemaID: projected.GraphSourceRegistrySchemaID,
 			LogicalRef: "graph-registry-current", PlaintextBytes: int64(len(projected.GraphSourceRegistryJSON)),
@@ -289,7 +289,7 @@ type recordingAtomicRestoreTarget struct{ atomicCalls int }
 func (target *recordingAtomicRestoreTarget) WithAtomicRestore(
 	context.Context,
 	*recoverystate.Catalog,
-	func(VNextRestoreMutation) error,
+	func(RestoreMutation) error,
 ) error {
 	target.atomicCalls++
 	return errors.New("unexpected target mutation")

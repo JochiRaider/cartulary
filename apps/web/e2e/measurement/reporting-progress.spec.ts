@@ -18,6 +18,7 @@ import {
   startAc043SnapshotTraffic,
 } from "../support/performance/ac043Snapshot";
 import type { OwnedBrowserScope } from "../support/runtime/cleanup";
+import { settledAlternative } from "../support/runtime/settledAlternative";
 import { expect, test } from "./fixtures";
 import type { JobProgressCompletion } from "./jobProgressPaint";
 import {
@@ -51,6 +52,9 @@ async function runReportingProgress(
   let target: Parameters<typeof attachReportingProgressObservation>[2];
   let attached = false,
     primary: unknown;
+  // Set once a step dispatches a job into the panel; cleanup owns the panel's
+  // current job only after that point.
+  let jobDispatched = false;
   const panel = page.getByRole("region", {
     name: "Snapshots and reports",
     exact: true,
@@ -96,6 +100,7 @@ async function runReportingProgress(
       await panel
         .getByRole("button", { name: "Create snapshot", exact: true })
         .click();
+      jobDispatched = true;
       const ready = panel.locator("p").filter({ hasText: /^Snapshot ready:/ });
       const snapshotJob = panel.locator('[data-job-purpose="snapshot"]');
       await expect(snapshotJob).toHaveAttribute(
@@ -191,6 +196,7 @@ async function runReportingProgress(
       },
       async () => {
         await page.keyboard.press("Enter");
+        jobDispatched = true;
         await page.mouse.click(clickPoint.x, clickPoint.y);
         const editor = page.getByTestId(editorId);
         await editor.press("End");
@@ -251,17 +257,27 @@ async function runReportingProgress(
     }
     try {
       await page.keyboard.press("Escape");
-      const cancel = panel.getByRole("button", {
-        name: "Cancel job",
-        exact: true,
-      });
-      let cancellationRequested = false;
-      if ((await cancel.isVisible()) && (await cancel.isEnabled())) {
-        await cancel.click();
-        cancellationRequested = true;
-      }
-      const job = panel.locator("[data-job-id]");
-      if (await job.count()) {
+      if (jobDispatched) {
+        const job = panel.locator("[data-job-id]");
+        // The measured job may finish before cleanup can cancel it. A running
+        // job offers cancellation once the panel admits it; a terminal job is
+        // no longer cancelable.
+        const cancel = job.getByRole("button", {
+          name: "Cancel job",
+          exact: true,
+          disabled: false,
+        });
+        const terminal = panel.locator(
+          '[data-job-id]:is([data-job-status="succeeded"], [data-job-status="failed"], [data-job-status="canceled"])',
+        );
+        const cancellationRequested =
+          (await settledAlternative(
+            cancel,
+            terminal,
+            "independent_settlement",
+            { timeout: 120_000 },
+          )) === "primary";
+        if (cancellationRequested) await cancel.click();
         await expect(job).toHaveAttribute(
           "data-job-status",
           /^(succeeded|failed|canceled)$/,

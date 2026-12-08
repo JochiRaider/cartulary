@@ -28,7 +28,7 @@ type PostgresBindingProof struct {
 	BindingDigest               string `json:"binding_digest"`
 }
 
-type bindingQuery func(context.Context, sqlshape.Fragment, ...any) (VNextRows, error)
+type bindingQuery func(context.Context, sqlshape.Fragment, ...any) (SnapshotRows, error)
 
 // logicalBindingEntries confines a reader to the admitted mapping. Only the
 // selected logical fields cross this boundary; no transaction or SQL port does.

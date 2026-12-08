@@ -328,6 +328,41 @@
       "reason": "The mixed selection is split into exact service-free and managed-service assertions; every original symbol and assurance tier remains selected without acquiring unused infrastructure."
     },
     {
+      "retired_row_id": "module.recovery.unit.graph_restore_v4_contract_projection",
+      "replacement_row_ids": [
+        "module.recovery.unit.graph_restore_projection_matches_the_current_con_4e95fae42a"
+      ],
+      "reason": "The row ID named a superseded format version (v2 or v4) that the current code no longer has or rejects. The replacement names the behavior; selector package, tests and evidence class are unchanged apart from version-neutral test names."
+    },
+    {
+      "retired_row_id": "module.recovery.unit.owner_registered_workbook_probe_and_v2_artifact_a881cb6053",
+      "replacement_row_ids": [
+        "module.recovery.unit.owner_registered_workbook_probe_binds_the_curren_6ebf97ee4c"
+      ],
+      "reason": "The row ID named a superseded format version (v2 or v4) that the current code no longer has or rejects. The replacement names the behavior; selector package, tests and evidence class are unchanged apart from version-neutral test names."
+    },
+    {
+      "retired_row_id": "module.recovery.unit.restore_target_marker_v2_validates_purpose_gener_492d40e257",
+      "replacement_row_ids": [
+        "module.recovery.unit.restore_target_marker_validates_purpose_generati_2461176b58"
+      ],
+      "reason": "The row ID named a superseded format version (v2 or v4) that the current code no longer has or rejects. The replacement names the behavior; selector package, tests and evidence class are unchanged apart from version-neutral test names."
+    },
+    {
+      "retired_row_id": "module.recovery.unit.streaming_authenticated_envelope_v2_75ff1a51f9",
+      "replacement_row_ids": [
+        "module.recovery.unit.streaming_authenticated_backup_envelope_fails_cl_c7e83d167b"
+      ],
+      "reason": "The row ID named a superseded format version (v2 or v4) that the current code no longer has or rejects. The replacement names the behavior; selector package, tests and evidence class are unchanged apart from version-neutral test names."
+    },
+    {
+      "retired_row_id": "module.recovery.unit.vnext_parallel_capture_restore_codecs_8d6a20d34c",
+      "replacement_row_ids": [
+        "module.recovery.unit.current_capture_and_restore_use_the_exact_genera_c1e3f0dafe"
+      ],
+      "reason": "The row ID named the vNext transition label, which no longer names anything in the code. The replacement names the behavior; selector package, evidence class and tests are unchanged apart from version-neutral test names."
+    },
+    {
       "retired_row_id": "module.reference_data.browser.administration_async_recovery",
       "replacement_row_ids": [
         "module.reference_data.browser.supports_synchronous_exact_actions_with_idempote_6216950e7b"

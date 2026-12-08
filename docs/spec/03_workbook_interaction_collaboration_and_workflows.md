@@ -632,6 +632,23 @@ defines no server shutdown event (Core 04 REQ-04-146a).
 Profiles: base
 Verified by: AC-569, AC-607
 
+**REQ-03-299b**
+A connection attempt that closes before its socket opens may be an upgrade the
+server refused because the caller has no incident access (Core 01
+REQ-01-708), which a browser cannot tell from a network failure. After each
+such attempt, while incident authorization is accepted, the client MUST
+observe incident authorization with a REQ-03-100 freshness check that
+suspends nothing; it joins an observation already in progress instead of
+starting another. An observation that finds incident access lost follows
+REQ-03-299's incident exit, and one that finds the session lost follows
+REQ-03-100's account-session recovery. An authorized observation or a failed
+read changes neither presentation nor the REQ-03-299a backoff. An attempt
+that closes after its socket opened, and an attempt made while authorization
+is uncertain or the account session is in recovery, starts no observation of
+its own.
+Profiles: base
+Verified by: AC-663
+
 ### 2.4 Startup and default surface selection
 
 **REQ-03-027**
@@ -1809,6 +1826,26 @@ Replay dispatch capability MUST belong to the retained runtime independently of
 mounted surface callbacks. A presentation attachment supplies presentation
 effects, not the lifetime of admitted work or its dispatch authority.
 
+Incident authorization becomes uncertain when an incident-scoped operation
+receives an authorization denial, or when an authoritative authorization
+observation fails without establishing loss. Uncertainty applies to the whole
+incident. The retained runtime MUST suspend all protected work of that incident
+together, keep at most one authoritative authorization observation in progress,
+and apply its outcome to all of that work. Suspension conceals protected rows,
+previews, inspectors and authoring as account-session recovery does, and
+refuses new commands and dispatch. It preserves retained work, its revisions
+and its presentation attachment. An authorized observation exposes that work
+again in place under the observed role, without moving focus, and resumes
+dispatch when the role permits writes. Write-role loss or closure keeps readable
+authoring visible with its commands unavailable; access loss follows
+REQ-03-299; session loss follows this requirement's account-session recovery.
+A failed observation keeps the incident suspended and retries on a bounded
+schedule; it MUST NOT assume authorization or loss. An observation begun before
+a newer authority was accepted is obsolete and MUST NOT change exposure,
+suspension or retained work. Freshness checks before admission, replay and
+refresh use the same observation. These rules hold whether or not a workbook
+presentation is mounted.
+
 The pending work retained across session loss MUST remain associated with its
 originating account within the same browser runtime. Reauthentication by that same
 account preserves it. Before exposing a validated session for a different account,
@@ -1845,7 +1882,7 @@ recovery under REQ-03-302 starts a new attempt subject to current preparation;
 it does not rewrite an uncertain attempt. No additional workbook tab, saved view,
 or inspector workflow is required for this credential-lifecycle behavior.
 Profiles: base
-Verified by: AC-156..AC-163, AC-376..AC-382
+Verified by: AC-156..AC-163, AC-376..AC-382, AC-662
 
 **REQ-03-301**
 Every new logical browser mutation that requires `client_txn_id` MUST receive a cryptographically collision-resistant identifier whose uniqueness does not depend on a component counter, wall-clock value, mount lifecycle, tab, or browser instance. The browser MUST use Web Crypto randomness and MUST fail the mutation locally with safe user-facing feedback when secure randomness is unavailable; it MUST NOT fall back to a counter, `Date.now()`, `Math.random()`, or another non-cryptographic source. An uncertain transport replay of the same logical mutation MUST retain its existing `client_txn_id`. A new identifier MUST be created only for a new logical action or for the explicit `client_txn_conflict` recovery defined by REQ-03-302.

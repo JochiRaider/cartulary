@@ -1649,7 +1649,8 @@
     },
     "harness.reference_pack_runtime_boundary": {
       "needs": [
-        "harness.toolchain_drift"
+        "harness.toolchain_drift",
+        "harness.embedded_web_assets"
       ],
       "estimated_work_ms": 1500,
       "resource_profile_id": "standard",
@@ -5180,7 +5181,8 @@
       "execution": {
         "type": "step_command",
         "prerequisites": [
-          "$(NODE_BIN)"
+          "$(NODE_BIN)",
+          "$(EMBEDDED_WEB_ASSET_ARCHIVE)"
         ],
         "mode": "run_step",
         "step_label": "reference-pack-runtime-boundary",

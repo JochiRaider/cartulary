@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"github.com/JochiRaider/cartulary/internal/app/recoveryassembly"
+	"github.com/JochiRaider/cartulary/internal/app/referenceassembly"
 	"github.com/JochiRaider/cartulary/internal/platform/recoverystate"
+	"github.com/JochiRaider/cartulary/internal/testutil/referencetest"
 	"github.com/google/uuid"
 	"strings"
 	"testing"
@@ -53,7 +55,12 @@ func TestVerificationResetPreservesMigrationIdentity_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	target := recovery.RestoreTarget{Postgres: pool.Pool(), ObjectStore: objects}
+	packs, err := referenceassembly.NewRecoveryStorage(t.TempDir(), t.TempDir(), referencetest.DefaultLimits(), referencetest.Lifetime(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(packs.Close)
+	target := recovery.RestoreTarget{Postgres: pool.Pool(), ObjectStore: objects, ReferencePacks: packs, ExportOutputs: testExportOutputs(t)}
 	catalog := currentStateCatalog(t)
 	extensions := testExtensionBackupCatalog(t)
 	admission, err := recoveryassembly.AcquireTargetServingAdmission(ctx, pool, 5*time.Second, 5*time.Second)

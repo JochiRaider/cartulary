@@ -112,7 +112,12 @@ export type NetworkAnalysisWorkspaceProps = {
   readonly currentUserId?: string | null | undefined;
   readonly currentIncidentRole: WorkbookIncidentRole | null;
   readonly incidentId: string;
-  readonly onIncidentAccessLost?: (() => void) | undefined;
+  /**
+   * Receives a denied protected read. A denial makes the incident's
+   * authorization uncertain; it never establishes access loss by itself (Core
+   * 03 REQ-03-100).
+   */
+  readonly onAuthorizationDenied?: (() => void) | undefined;
   /** The shell's in-memory seed hand-off for this workspace (NF-REQ-054g). */
   readonly entrySeed?: NetworkAnalysisSeedOfferPort | undefined;
 };
@@ -132,7 +137,7 @@ function NetworkAnalysisWorkspaceContent({
   apiBase,
   currentIncidentRole,
   incidentId,
-  onIncidentAccessLost,
+  onAuthorizationDenied,
   entrySeed,
 }: NetworkAnalysisWorkspaceProps) {
   const extensionAvailability = useExtensionAvailabilityController();
@@ -281,7 +286,7 @@ function NetworkAnalysisWorkspaceContent({
       !seededActive,
     incidentId,
     onError: handleWorkspaceError,
-    onIncidentAccessLost,
+    onAuthorizationDenied,
   });
   const seededRowsController = useNetworkFlowSeededRowsController({
     availability: extensionAvailability,
@@ -290,7 +295,7 @@ function NetworkAnalysisWorkspaceContent({
     incidentId,
     isCurrentRead,
     onError: handleWorkspaceError,
-    onIncidentAccessLost,
+    onAuthorizationDenied,
     onProtectedStateLoss: onQueryProtectedStateLoss,
     readIdentity,
     seed,
@@ -309,7 +314,7 @@ function NetworkAnalysisWorkspaceContent({
     enabled: mode === "rejected" && queryAuthoring.contextKey !== null,
     incidentId,
     onError: handleWorkspaceError,
-    onIncidentAccessLost,
+    onAuthorizationDenied,
   });
   const graphSelectionChanged = useRef<(context: string) => void>(() => {});
   const graphController = useNetworkFlowGraphController({
@@ -330,7 +335,7 @@ function NetworkAnalysisWorkspaceContent({
     enabled: mode === "graph" && queryAuthoring.contextKey !== null,
     incidentId,
     onError: handleWorkspaceError,
-    onIncidentAccessLost,
+    onAuthorizationDenied,
     query: rowsController.query,
     tables: tableController.tables,
   });

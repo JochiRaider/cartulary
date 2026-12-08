@@ -3,6 +3,7 @@ import {
   rowCellTestId,
   timelineInspectorTestId,
   timelineMutationSubstrateReadyTestId,
+  timelineScalarEditorTestId,
 } from "@cartulary/ui-contracts";
 import {
   taskRequestsViewSchemaId,
@@ -82,8 +83,17 @@ async function selectRow(page: Page, recordId: string) {
   const cell = rowCellTestId(recordId, summaryField);
   await ensureTimelineGridTargetVisible(page, cell);
   await page.getByTestId(cell).click({ position: { x: 3, y: 3 } });
-  if (await page.locator('[data-grid-editing="true"]').count())
-    await page.keyboard.press("Escape");
+  // The gesture also opens the writable summary's editor; cancel it.
+  const editor = page.getByTestId(
+    timelineScalarEditorTestId({
+      fieldKey: summaryField,
+      recordId,
+      surface: "grid",
+    }),
+  );
+  await expect(editor).toBeFocused();
+  await editor.press("Escape");
+  await expect(editor).toHaveCount(0);
   await expect(page.getByTestId(timelineInspectorTestId())).toHaveAttribute(
     "data-record-id",
     recordId,

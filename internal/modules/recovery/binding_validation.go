@@ -94,8 +94,8 @@ func classifyBindingRestoreResult(bindingID string, result bindingRestoreResult,
 	}
 }
 
-func (mutation *vNextRestoreMutation) ValidatePostgresBinding(ctx context.Context, binding ExtensionBackupBinding, expected PostgresBindingProof) error {
-	entries := logicalBindingEntries(ctx, binding.CurrentCodec.Postgres, func(ctx context.Context, query sqlshape.Fragment, args ...any) (VNextRows, error) {
+func (mutation *restoreMutation) ValidatePostgresBinding(ctx context.Context, binding ExtensionBackupBinding, expected PostgresBindingProof) error {
+	entries := logicalBindingEntries(ctx, binding.CurrentCodec.Postgres, func(ctx context.Context, query sqlshape.Fragment, args ...any) (SnapshotRows, error) {
 		return mutation.tx.Query(ctx, sqlshape.Text(query), args...)
 	})
 	result := validatePostgresBinding(ctx, binding, expected, entries, mutation.proofScratch)
