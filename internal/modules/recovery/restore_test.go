@@ -34,7 +34,8 @@ func TestRestoreCandidateUsesObjectStoreBackupLatestTieBreakers(t *testing.T) {
 		}
 	}
 
-	selected, err := store.RestoreCandidateBackup(ctx, asOf)
+	catalog := capture.Catalog(t)
+	selected, err := catalog.RestoreCandidateBackup(ctx, asOf)
 	if err != nil {
 		t.Fatalf("select restore candidate: %v", err)
 	}
@@ -62,7 +63,7 @@ func TestRestoreCandidateUsesObjectStoreBackupLatestTieBreakers(t *testing.T) {
 		}); err != nil {
 			t.Fatalf("capture %s backup set: %v", step.reason, err)
 		}
-		selected, err := store.RestoreCandidateBackup(ctx, asOf)
+		selected, err := catalog.RestoreCandidateBackup(ctx, asOf)
 		if err != nil {
 			t.Fatalf("select restore candidate after %s: %v", step.reason, err)
 		}

@@ -16,13 +16,13 @@
       "const": "cartulary.object_store_backup_manifest.v2"
     },
     "backup_set_id": {
-      "$ref": "common.v1.schema.json#/$defs/uuid"
+      "$ref": "common.v2.schema.json#/$defs/uuid"
     },
     "consistency_point_at": {
-      "$ref": "common.v1.schema.json#/$defs/timestamp"
+      "$ref": "common.v2.schema.json#/$defs/timestamp"
     },
     "recovery_state_catalog_sha256": {
-      "$ref": "common.v1.schema.json#/$defs/sha256"
+      "$ref": "common.v2.schema.json#/$defs/sha256"
     },
     "objects": {
       "type": "array",
@@ -42,13 +42,13 @@
         ],
         "properties": {
           "owner_id": {
-            "$ref": "common.v1.schema.json#/$defs/identifier"
+            "$ref": "common.v2.schema.json#/$defs/identifier"
           },
           "object_family_id": {
-            "$ref": "common.v1.schema.json#/$defs/identifier"
+            "$ref": "common.v2.schema.json#/$defs/identifier"
           },
           "logical_object_id": {
-            "$ref": "common.v1.schema.json#/$defs/identifier"
+            "$ref": "common.v2.schema.json#/$defs/identifier"
           },
           "storage_key": {
             "type": "string",
@@ -57,7 +57,7 @@
             "pattern": "^[^\\u0000\\r\\n]+$"
           },
           "content_type": {
-            "$ref": "common.v1.schema.json#/$defs/content_type"
+            "$ref": "common.v2.schema.json#/$defs/content_type"
           },
           "plaintext_bytes": {
             "type": "integer",
@@ -65,16 +65,16 @@
             "maximum": 9223372036854775807
           },
           "plaintext_sha256": {
-            "$ref": "common.v1.schema.json#/$defs/sha256"
+            "$ref": "common.v2.schema.json#/$defs/sha256"
           },
           "artifact_ref": {
-            "$ref": "common.v1.schema.json#/$defs/logical_ref"
+            "$ref": "common.v2.schema.json#/$defs/logical_ref"
           }
         }
       }
     },
     "manifest_sha256": {
-      "$ref": "common.v1.schema.json#/$defs/sha256"
+      "$ref": "common.v2.schema.json#/$defs/sha256"
     }
   }
 }

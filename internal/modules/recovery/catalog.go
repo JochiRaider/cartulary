@@ -2,13 +2,9 @@ package recovery
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"os"
 	"sort"
 	"time"
-
-	"github.com/google/uuid"
 
 	recoverystate "github.com/JochiRaider/cartulary/internal/platform/recoverystate"
 )
@@ -18,17 +14,6 @@ type BackupCatalog struct {
 	storage          BackupStorage
 	extensionBackups *ExtensionBackupCatalog
 	stateCatalog     *recoverystate.Catalog
-}
-
-type BackupCatalogSelection struct {
-	BackupSet             BackupSet
-	DurabilityDiagnostics []BackupDurabilityDiagnostic
-}
-
-type BackupDurabilityDiagnostic struct {
-	BackupSetID        uuid.UUID
-	ConsistencyPointAt time.Time
-	Code               string
 }
 
 const restoreVerificationMaximumAge = 7 * 24 * time.Hour
@@ -44,39 +29,26 @@ func NewBackupCatalog(
 	}
 }
 
-func (catalog *BackupCatalog) LatestSuccessfulRetainedBackup(ctx context.Context, asOf time.Time) (BackupSet, error) {
-	return catalog.RestoreCandidateBackup(ctx, asOf)
-}
-
 func (catalog *BackupCatalog) RestoreCandidateBackup(ctx context.Context, asOf time.Time) (BackupSet, error) {
-	selection, err := catalog.RestoreCandidateBackupSelection(ctx, asOf)
+	backupSet, err := catalog.IntactRetainedBackup(ctx, asOf)
 	if err != nil {
 		return BackupSet{}, err
 	}
-	return selection.BackupSet, nil
+	if backupSet.ConsistencyPointAt.Before(normalizeAsOf(asOf).Add(-latestSuccessfulBackupMaxAge)) {
+		return BackupSet{}, ErrLatestSuccessfulBackupStale
+	}
+	return backupSet, nil
 }
 
-func (catalog *BackupCatalog) RestoreCandidateBackupSelection(ctx context.Context, asOf time.Time) (BackupCatalogSelection, error) {
-	selection, err := catalog.IntactRetainedBackupSelection(ctx, asOf)
-	if err != nil {
-		return selection, err
-	}
-	asOf = normalizeAsOf(asOf)
-	if selection.BackupSet.ConsistencyPointAt.Before(asOf.Add(-LatestSuccessfulBackupMaxAge)) {
-		return BackupCatalogSelection{}, &LatestSuccessfulBackupStaleError{BackupSet: selection.BackupSet, AsOf: asOf, MaxAge: LatestSuccessfulBackupMaxAge}
-	}
-	return selection, nil
-}
-
-// IntactRetainedBackupSelection separates recoverability from operating freshness.
-func (catalog *BackupCatalog) IntactRetainedBackupSelection(ctx context.Context, asOf time.Time) (BackupCatalogSelection, error) {
+// IntactRetainedBackup separates recoverability from operating freshness.
+func (catalog *BackupCatalog) IntactRetainedBackup(ctx context.Context, asOf time.Time) (BackupSet, error) {
 	if catalog == nil || catalog.store == nil || catalog.storage == nil || catalog.extensionBackups == nil {
-		return BackupCatalogSelection{}, fmt.Errorf("%w: backup catalog requires store and backup storage", ErrInvalidBackupMetadata)
+		return BackupSet{}, fmt.Errorf("%w: backup catalog requires store and backup storage", ErrInvalidBackupMetadata)
 	}
 	asOf = normalizeAsOf(asOf)
 	backupSets, err := catalog.store.ListRetainedBackupSetMetadata(ctx, asOf)
 	if err != nil {
-		return BackupCatalogSelection{}, err
+		return BackupSet{}, err
 	}
 	sort.Slice(backupSets, func(i, j int) bool {
 		if !backupSets[i].ConsistencyPointAt.Equal(backupSets[j].ConsistencyPointAt) {
@@ -87,35 +59,35 @@ func (catalog *BackupCatalog) IntactRetainedBackupSelection(ctx context.Context,
 		}
 		return backupSets[i].BackupSetID.String() > backupSets[j].BackupSetID.String()
 	})
-
-	diagnostics := make([]BackupDurabilityDiagnostic, 0)
+	var skipped error
 	for _, candidate := range backupSets {
-		if err := catalog.VerifyBackupSetDurability(ctx, candidate); err != nil {
-			diagnostics = append(diagnostics, BackupDurabilityDiagnostic{
-				BackupSetID:        candidate.BackupSetID,
-				ConsistencyPointAt: candidate.ConsistencyPointAt,
-				Code:               backupDurabilityDiagnosticCode(err),
-			})
-			continue
-		}
 		if candidate.ConsistencyPointAt.After(asOf) {
 			continue
 		}
-
-		return BackupCatalogSelection{
-			BackupSet:             candidate,
-			DurabilityDiagnostics: diagnostics,
-		}, nil
+		if err := catalog.VerifyBackupSetDurability(ctx, candidate); err != nil {
+			// Interruption is not damage: a cancelled or timed-out read ends
+			// the selection instead of skipping the candidate.
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return BackupSet{}, ctxErr
+			}
+			if skipped == nil {
+				skipped = err
+			}
+			continue
+		}
+		return candidate, nil
 	}
-	return BackupCatalogSelection{}, ErrNoSuccessfulRetainedBackup
+	if skipped != nil {
+		// No candidate is intact. A key or storage error fails every candidate
+		// the same way, so the first failure stays in the message.
+		return BackupSet{}, fmt.Errorf("%w: %v", ErrNoSuccessfulRetainedBackup, skipped)
+	}
+	return BackupSet{}, ErrNoSuccessfulRetainedBackup
 }
 
 func (catalog *BackupCatalog) VerifyBackupSetDurability(ctx context.Context, backupSet BackupSet) error {
 	if catalog == nil || catalog.storage == nil || catalog.extensionBackups == nil {
 		return fmt.Errorf("%w: backup catalog requires backup storage", ErrInvalidBackupMetadata)
-	}
-	if _, current := LogicalRefFromMetadataKey(backupSet.IntegrityManifestKey); !current {
-		return fmt.Errorf("%w: retired backup representation", ErrInvalidBackupArtifact)
 	}
 	return verifyBackupSetDurability(ctx, catalog.storage, catalog.stateCatalog, catalog.extensionBackups, backupSet)
 }
@@ -126,9 +98,6 @@ func (catalog *BackupCatalog) RecoveryGenerationIdentity(
 ) (RecoveryGenerationIdentity, error) {
 	if catalog == nil || catalog.storage == nil || catalog.stateCatalog == nil {
 		return RecoveryGenerationIdentity{}, fmt.Errorf("%w: backup catalog requires backup storage and current recovery-state catalog", ErrInvalidBackupMetadata)
-	}
-	if _, streamed := LogicalRefFromMetadataKey(backupSet.IntegrityManifestKey); !streamed {
-		return RecoveryGenerationIdentity{}, fmt.Errorf("%w: registered Recovery generation requires a stream metadata key", ErrInvalidBackup)
 	}
 	selection, err := readBackupSetGeneration(ctx, catalog.storage, catalog.stateCatalog, catalog.extensionBackups, backupSet)
 	if err != nil {
@@ -154,11 +123,23 @@ func (catalog *BackupCatalog) ListBackupsDueForRestoreVerification(
 		return nil, err
 	}
 	due := make([]BackupSet, 0, len(backupSets))
+	readable := 0
+	var unreadable error
 	for _, backupSet := range backupSets {
 		identity, err := catalog.RecoveryGenerationIdentity(ctx, backupSet)
 		if err != nil {
-			return nil, err
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return nil, ctxErr
+			}
+			// A backup whose generation cannot be read cannot prove its basis
+			// current, so it is due. Its attempt records why it failed.
+			if unreadable == nil {
+				unreadable = err
+			}
+			due = append(due, backupSet)
+			continue
 		}
+		readable++
 		expectedBasis := restoreVerificationBasisForGeneration(verificationBasis, identity)
 		expectedBasisSHA256, err := expectedBasis.SHA256()
 		if err != nil {
@@ -167,6 +148,12 @@ func (catalog *BackupCatalog) ListBackupsDueForRestoreVerification(
 		if backupDueForRestoreVerification(backupSet, asOf, expectedBasisSHA256) {
 			due = append(due, backupSet)
 		}
+	}
+	// A readable backup proves the recovery key and the backup root. Without
+	// one, the cause may be the environment and not any one backup, so the
+	// selection fails and no attempt records a backup as a failed verification.
+	if readable == 0 && unreadable != nil {
+		return nil, unreadable
 	}
 	sort.Slice(due, func(i, j int) bool {
 		if !due[i].ConsistencyPointAt.Equal(due[j].ConsistencyPointAt) {
@@ -190,21 +177,4 @@ func backupDueForRestoreVerification(backupSet BackupSet, asOf time.Time, expect
 	return backupSet.LastVerifiedRestoreAt == nil ||
 		!backupSet.LastVerifiedRestoreAt.After(asOf.Add(-restoreVerificationMaximumAge)) ||
 		backupSet.LastVerificationBasisSHA256 != expectedBasisSHA256
-}
-
-func backupDurabilityDiagnosticCode(err error) string {
-	switch {
-	case errors.Is(err, os.ErrNotExist):
-		return "artifact_missing"
-	case errors.Is(err, ErrInvalidBackupArtifact):
-		return "invalid_backup_artifact"
-	case errors.Is(err, ErrEncryptedBackupStorage):
-		return "encrypted_backup_storage_required"
-	case errors.Is(err, ErrRecoveryMasterKeyRequired):
-		return "recovery_master_key_required"
-	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
-		return "interrupted"
-	default:
-		return "durability_check_failed"
-	}
 }

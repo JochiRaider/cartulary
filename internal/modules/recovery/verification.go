@@ -2,13 +2,8 @@ package recovery
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"sort"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -25,7 +20,6 @@ type RestoreVerificationTarget struct {
 }
 
 type RestoreVerificationService struct {
-	backups       backupRepository
 	verifications verificationRepository
 	runner        *RestoreRunner
 	now           func() time.Time
@@ -34,77 +28,17 @@ type RestoreVerificationService struct {
 type RestoreVerificationResult struct {
 	BackupSet     BackupSet
 	Run           RestoreVerificationRun
-	RestoreResult RestoreResult
-	Artifact      RestoreVerificationArtifact
 	ArtifactProof BackupArtifactProof
 }
 
-func NewRestoreVerificationService(repository recoveryRepository, runner *RestoreRunner) *RestoreVerificationService {
+func NewRestoreVerificationService(repository verificationRepository, runner *RestoreRunner) *RestoreVerificationService {
 	return &RestoreVerificationService{
-		backups:       repository,
 		verifications: repository,
 		runner:        runner,
 		now: func() time.Time {
 			return time.Now().UTC()
 		},
 	}
-}
-
-func RestoreVerificationBasisSHA256(parts map[string]string) (string, error) {
-	if len(parts) == 0 {
-		return "", ErrInvalidVerificationBasis
-	}
-	normalized := make(map[string]string, len(parts))
-	keys := make([]string, 0, len(parts))
-	for key, value := range parts {
-		key = strings.TrimSpace(key)
-		value = strings.TrimSpace(value)
-		if key == "" || value == "" {
-			return "", ErrInvalidVerificationBasis
-		}
-		keys = append(keys, key)
-		normalized[key] = value
-	}
-	sort.Strings(keys)
-	canonical := make([]struct {
-		Key   string `json:"key"`
-		Value string `json:"value"`
-	}, 0, len(keys))
-	for _, key := range keys {
-		canonical = append(canonical, struct {
-			Key   string `json:"key"`
-			Value string `json:"value"`
-		}{Key: key, Value: normalized[key]})
-	}
-	body, err := json.Marshal(canonical)
-	if err != nil {
-		return "", fmt.Errorf("encode restore verification basis: %w", err)
-	}
-	sum := sha256.Sum256(body)
-	return hex.EncodeToString(sum[:]), nil
-}
-
-func (service *RestoreVerificationService) VerifyLatestSuccessfulRetained(ctx context.Context, target RestoreVerificationTarget, asOf time.Time, verificationBasis RestoreVerificationBasis) (RestoreVerificationResult, error) {
-	if service == nil || service.backups == nil || service.verifications == nil || service.runner == nil {
-		return RestoreVerificationResult{}, fmt.Errorf("%w: restore verification requires store and runner", ErrInvalidBackupMetadata)
-	}
-	if err := verificationBasis.Validate(); err != nil {
-		return RestoreVerificationResult{}, err
-	}
-	if asOf.IsZero() {
-		asOf = service.now()
-	}
-	asOf = asOf.UTC()
-	backupSet, err := NewBackupCatalog(
-		service.backups,
-		service.runner.storage,
-		service.runner.extensionBackups,
-		service.runner.stateCatalog,
-	).RestoreCandidateBackup(ctx, asOf)
-	if err != nil {
-		return RestoreVerificationResult{}, err
-	}
-	return service.VerifyBackupSet(ctx, target, backupSet, verificationBasis)
 }
 
 func (service *RestoreVerificationService) AdmitRestore(ctx context.Context, capability TargetControlCapability, target RestoreVerificationTarget, backupSet BackupSet, identity RestoreTargetIdentity, writeAdmission func(context.Context) error) (*FencedRestore, error) {
@@ -114,10 +48,6 @@ func (service *RestoreVerificationService) AdmitRestore(ctx context.Context, cap
 	return service.runner.AdmitRestore(ctx, capability, target.RestoreTarget, backupSet, identity, writeAdmission)
 }
 
-func (service *RestoreVerificationService) VerifyBackupSet(ctx context.Context, target RestoreVerificationTarget, backupSet BackupSet, verificationBasis RestoreVerificationBasis) (RestoreVerificationResult, error) {
-	return service.VerifyBackupSetAttempt(ctx, target, backupSet, verificationBasis, uuid.New())
-}
-
 func (service *RestoreVerificationService) VerifyBackupSetAttempt(
 	ctx context.Context,
 	target RestoreVerificationTarget,
@@ -125,7 +55,7 @@ func (service *RestoreVerificationService) VerifyBackupSetAttempt(
 	verificationBasis RestoreVerificationBasis,
 	runID uuid.UUID,
 ) (RestoreVerificationResult, error) {
-	if service == nil || service.backups == nil || service.verifications == nil || service.runner == nil {
+	if service == nil || service.verifications == nil || service.runner == nil {
 		return RestoreVerificationResult{}, fmt.Errorf("%w: restore verification requires store and runner", ErrInvalidBackupMetadata)
 	}
 	if runID == uuid.Nil {
@@ -167,35 +97,112 @@ func (service *RestoreVerificationService) VerifyBackupSetAttempt(
 		}
 	}
 
+	return service.updateAttestation(ctx, verificationOutcome{
+		runID:              runID,
+		backupSet:          backupSet,
+		restoreResult:      restoreResult,
+		restoreErr:         restoreErr,
+		incidentErr:        incidentErr,
+		probeErr:           probeErr,
+		selectedIncidentID: selectedIncidentID,
+		basis:              verificationBasis,
+		basisSHA256:        verificationBasisSHA256,
+		startedAt:          startedAt,
+	})
+}
+
+// RecordUnreadableBackup records a due attempt that failed before admission
+// because the backup's artifacts or generation cannot be read. The completion
+// record is the same one a failed restore writes. No target was touched, so the
+// consistency report is empty. It returns cause, with a recording failure only
+// added to the message, as for other failed verifications.
+func (service *RestoreVerificationService) RecordUnreadableBackup(
+	ctx context.Context,
+	backupSet BackupSet,
+	verificationBasis RestoreVerificationBasis,
+	runID uuid.UUID,
+	startedAt time.Time,
+	cause error,
+) error {
+	if cause == nil {
+		return nil
+	}
+	if service == nil || service.verifications == nil {
+		return fmt.Errorf("%w; additionally failed to record restore verification failure: %v", cause, ErrInvalidBackupMetadata)
+	}
+	basisSHA256, err := verificationBasis.SHA256()
+	if err == nil {
+		_, _, err = service.verifications.RecordRestoreVerificationCompletion(ctx, CreateRestoreVerificationRunParams{
+			RestoreVerificationRunID: runID,
+			BackupSetID:              backupSet.BackupSetID,
+			StartedAt:                startedAt,
+			CompletedAt:              service.now().UTC(),
+			VerificationState:        VerificationFailed,
+			VerificationBasisSHA256:  basisSHA256,
+			FailureReason:            restoreVerificationFailureReason(cause),
+			FailureMessage:           "restore verification failed; inspect protected run logs for details",
+		})
+	}
+	if err != nil {
+		return fmt.Errorf("%w; additionally failed to record restore verification failure: %v", cause, err)
+	}
+	return cause
+}
+
+// verificationOutcome is what an attempt established before its attestation
+// update. restoreErr already includes an incident-selection or probe failure.
+type verificationOutcome struct {
+	runID              uuid.UUID
+	backupSet          BackupSet
+	restoreResult      RestoreResult
+	restoreErr         error
+	incidentErr        error
+	probeErr           error
+	selectedIncidentID *string
+	basis              RestoreVerificationBasis
+	basisSHA256        string
+	startedAt          time.Time
+}
+
+// updateAttestation writes the verification artifact and records the
+// completion. When one of those fails after a passing verification, the
+// failure carries RestoreStepAttestationUpdate. An earlier failure stays
+// primary, and a later attestation failure is only added to its message.
+func (service *RestoreVerificationService) updateAttestation(ctx context.Context, outcome verificationOutcome) (RestoreVerificationResult, error) {
+	restoreErr := outcome.restoreErr
 	completedAt := service.now().UTC()
-	artifact, artifactProof, artifactErr := service.writeRestoreVerificationArtifact(
+	artifactProof, artifactErr := service.writeRestoreVerificationArtifact(
 		ctx,
-		runID,
-		backupSet,
-		restoreResult,
+		outcome.runID,
+		outcome.backupSet,
+		outcome.restoreResult,
 		restoreErr,
-		incidentErr,
-		probeErr,
-		selectedIncidentID,
-		verificationBasis,
-		verificationBasisSHA256,
+		outcome.incidentErr,
+		outcome.probeErr,
+		outcome.selectedIncidentID,
+		outcome.basis,
+		outcome.basisSHA256,
 		completedAt,
 	)
 	if artifactErr != nil {
-		restoreErr = artifactErr
+		if restoreErr == nil {
+			restoreErr = restoreStageFailure(RestoreStepAttestationUpdate, artifactErr)
+		} else {
+			restoreErr = fmt.Errorf("%w; additionally failed to write restore verification artifact: %v", restoreErr, artifactErr)
+		}
 		completedAt = service.now().UTC()
 	}
 	if restoreErr != nil {
 		runParams := CreateRestoreVerificationRunParams{
-			RestoreVerificationRunID: runID,
-			BackupSetID:              backupSet.BackupSetID,
-			StartedAt:                startedAt,
+			RestoreVerificationRunID: outcome.runID,
+			BackupSetID:              outcome.backupSet.BackupSetID,
+			StartedAt:                outcome.startedAt,
 			CompletedAt:              completedAt,
 			VerificationState:        VerificationFailed,
-			VerificationBasisSHA256:  verificationBasisSHA256,
+			VerificationBasisSHA256:  outcome.basisSHA256,
 			FailureReason:            restoreVerificationFailureReason(restoreErr),
 			FailureMessage:           "restore verification failed; inspect protected run logs for details",
-			ConsistencyReport:        restoreResult.ConsistencyReport,
+			ConsistencyReport:        outcome.restoreResult.ConsistencyReport,
 		}
 		updated, run, recordErr := service.verifications.RecordRestoreVerificationCompletion(ctx, runParams)
 		if recordErr != nil {
@@ -204,30 +211,26 @@ func (service *RestoreVerificationService) VerifyBackupSetAttempt(
 		return RestoreVerificationResult{
 			BackupSet:     updated,
 			Run:           run,
-			RestoreResult: restoreResult,
-			Artifact:      artifact,
 			ArtifactProof: artifactProof,
 		}, restoreErr
 	}
 
 	runParams := CreateRestoreVerificationRunParams{
-		RestoreVerificationRunID: runID,
-		BackupSetID:              restoreResult.BackupSet.BackupSetID,
-		StartedAt:                startedAt,
+		RestoreVerificationRunID: outcome.runID,
+		BackupSetID:              outcome.restoreResult.BackupSet.BackupSetID,
+		StartedAt:                outcome.startedAt,
 		CompletedAt:              completedAt,
 		VerificationState:        VerificationVerified,
-		VerificationBasisSHA256:  verificationBasisSHA256,
-		ConsistencyReport:        restoreResult.ConsistencyReport,
+		VerificationBasisSHA256:  outcome.basisSHA256,
+		ConsistencyReport:        outcome.restoreResult.ConsistencyReport,
 	}
 	updated, run, err := service.verifications.RecordRestoreVerificationCompletion(ctx, runParams)
 	if err != nil {
-		return RestoreVerificationResult{}, err
+		return RestoreVerificationResult{}, restoreStageFailure(RestoreStepAttestationUpdate, err)
 	}
 	return RestoreVerificationResult{
 		BackupSet:     updated,
 		Run:           run,
-		RestoreResult: restoreResult,
-		Artifact:      artifact,
 		ArtifactProof: artifactProof,
 	}, nil
 }
@@ -244,9 +247,9 @@ func (service *RestoreVerificationService) writeRestoreVerificationArtifact(
 	verificationBasis RestoreVerificationBasis,
 	verificationBasisSHA256 string,
 	completedAt time.Time,
-) (RestoreVerificationArtifact, BackupArtifactProof, error) {
+) (BackupArtifactProof, error) {
 	if service == nil || service.runner == nil || service.runner.storage == nil {
-		return RestoreVerificationArtifact{}, BackupArtifactProof{}, fmt.Errorf("%w: restore verification artifact requires backup storage", ErrInvalidBackupMetadata)
+		return BackupArtifactProof{}, fmt.Errorf("%w: restore verification artifact requires backup storage", ErrInvalidBackupMetadata)
 	}
 	artifact := buildRestoreVerificationArtifact(
 		runID,
@@ -262,18 +265,18 @@ func (service *RestoreVerificationService) writeRestoreVerificationArtifact(
 	)
 	body, err := EncodeRestoreVerificationArtifact(artifact)
 	if err != nil {
-		return RestoreVerificationArtifact{}, BackupArtifactProof{}, fmt.Errorf("encode restore verification artifact: %w", err)
+		return BackupArtifactProof{}, fmt.Errorf("encode restore verification artifact: %w", err)
 	}
-	decoded, err := DecodeRestoreVerificationArtifact(body)
-	if err != nil {
-		return RestoreVerificationArtifact{}, BackupArtifactProof{}, err
+	// Self-check: the stored body must satisfy the strict decoder that readers use.
+	if _, err := DecodeRestoreVerificationArtifact(body); err != nil {
+		return BackupArtifactProof{}, err
 	}
 	key := fmt.Sprintf("backup_sets/%s/restore-verification-%s.json", backupSet.BackupSetID.String(), runID.String())
 	proof, err := service.runner.storage.WriteArtifact(ctx, key, body, "application/json")
 	if err != nil {
-		return decoded, BackupArtifactProof{}, fmt.Errorf("write restore verification artifact: %w", err)
+		return BackupArtifactProof{}, fmt.Errorf("write restore verification artifact: %w", err)
 	}
-	return decoded, proof, nil
+	return proof, nil
 }
 
 func buildRestoreVerificationArtifact(
@@ -365,8 +368,6 @@ func restoreVerificationFailureReason(err error) string {
 		return "invalid_backup_artifact"
 	case errors.Is(err, ErrNoSuccessfulRetainedBackup):
 		return "no_successful_retained_backup"
-	case errors.Is(err, ErrAmbiguousBackupSelection):
-		return "ambiguous_backup_selection"
 	case errors.Is(err, ErrLatestSuccessfulBackupStale):
 		return "latest_backup_stale"
 	default:

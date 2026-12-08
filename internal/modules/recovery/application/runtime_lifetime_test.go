@@ -78,23 +78,22 @@ type lifetimeOperation struct {
 	// invariantKind is the operation's failure kind for a post-acquisition
 	// state-catalog failure.
 	invariantKind application.FailureKind
-	run           func(application.Service) (application.Result, error)
+	run           func(context.Context, application.Service) (application.Result, error)
 }
 
 func liveRestoreOperations() []lifetimeOperation {
-	ctx := context.Background()
 	return []lifetimeOperation{
-		{"restore latest", application.FailureRestoreInvariantCheck, func(service application.Service) (application.Result, error) {
+		{"restore latest", application.FailureRestoreInvariantCheck, func(ctx context.Context, service application.Service) (application.Result, error) {
 			return service.RestoreLatest(ctx, application.RestoreLatestRequest{
 				OperationID: uuid.New(), SourceConfigPath: lifetimeSourceConfig, TargetConfigPath: lifetimeTargetConfig, ConfirmedBackupSet: uuid.New(),
 			}, nil)
 		}},
-		{"restore-verify latest", application.FailureVerificationInvariantCheck, func(service application.Service) (application.Result, error) {
+		{"restore-verify latest", application.FailureVerificationInvariantCheck, func(ctx context.Context, service application.Service) (application.Result, error) {
 			return service.RestoreVerifyLatest(ctx, application.RestoreVerifyLatestRequest{
 				OperationID: uuid.New(), SourceConfigPath: lifetimeSourceConfig, TargetConfigPath: lifetimeTargetConfig,
 			}, nil)
 		}},
-		{"restore-verify due", application.FailureVerificationInvariantCheck, func(service application.Service) (application.Result, error) {
+		{"restore-verify due", application.FailureVerificationInvariantCheck, func(ctx context.Context, service application.Service) (application.Result, error) {
 			return service.RestoreVerifyDue(ctx, application.RestoreVerifyDueRequest{
 				OperationID: uuid.New(), SourceConfigPath: lifetimeSourceConfig, TargetConfigPath: lifetimeTargetConfig, AttemptTimeout: time.Minute,
 			}, nil)
@@ -103,18 +102,25 @@ func liveRestoreOperations() []lifetimeOperation {
 }
 
 func sourceOnlyOperations() []lifetimeOperation {
-	ctx := context.Background()
 	return []lifetimeOperation{
-		{"backup inspect latest", "", func(service application.Service) (application.Result, error) {
+		{"backup inspect latest", "", func(ctx context.Context, service application.Service) (application.Result, error) {
 			return service.BackupInspectLatest(ctx, application.BackupInspectLatestRequest{OperationID: uuid.New(), SourceConfigPath: lifetimeSourceConfig}, nil)
 		}},
-		{"backup create", "", func(service application.Service) (application.Result, error) {
+		{"backup create", "", func(ctx context.Context, service application.Service) (application.Result, error) {
 			return service.BackupCreate(ctx, application.BackupCreateRequest{OperationID: uuid.New(), SourceConfigPath: lifetimeSourceConfig}, nil)
 		}},
-		{"backup export latest", "", func(service application.Service) (application.Result, error) {
+		{"backup export latest", "", func(ctx context.Context, service application.Service) (application.Result, error) {
 			return service.BackupExportLatest(ctx, application.BackupExportLatestRequest{OperationID: uuid.New(), SourceConfigPath: lifetimeSourceConfig, OutputDirectory: "/lifetime/export"}, nil)
 		}},
 	}
+}
+
+func portableRestoreOperation() lifetimeOperation {
+	return lifetimeOperation{name: "restore bundle", run: func(ctx context.Context, service application.Service) (application.Result, error) {
+		return service.RestoreBundle(ctx, application.RestoreBundleRequest{
+			OperationID: uuid.New(), BundleDirectory: "/lifetime/bundle", TargetConfigPath: lifetimeTargetConfig, ConfirmedBackupSet: uuid.New(),
+		}, nil)
+	}}
 }
 
 // TestRestoreRuntimeFailureClosesCreatedResourcesInReverseOrder_Unit fails
@@ -168,7 +174,7 @@ func TestLiveRestoreOperationsReleaseRuntimeOnceAfterUse_Unit(t *testing.T) {
 			fixture.use(db, "use")
 			return errInjectedCoverage
 		}
-		_, err := operation.run(service)
+		_, err := operation.run(context.Background(), service)
 		if !errors.Is(err, errInjectedCoverage) {
 			t.Fatalf("%s: error = %v; want the injected state-coverage failure", operation.name, err)
 		}
@@ -195,7 +201,7 @@ func TestLiveRestoreOperationsReleaseRuntimeOnceAfterUse_Unit(t *testing.T) {
 		return lifetimeJournal{fixture: fixture, pool: pool}, nil
 	}
 	fixture.queryableSource = true
-	result, err := liveRestoreOperations()[2].run(service)
+	result, err := liveRestoreOperations()[2].run(context.Background(), service)
 	if err != nil {
 		t.Fatalf("no-due verification failed: %v", err)
 	}
@@ -226,11 +232,7 @@ func TestRestoreEntryPointsRequireEveryTargetOpener_Unit(t *testing.T) {
 		{"export-output storage opener", func(deployment *application.Deployment) { deployment.OpenExportOutputs = nil }},
 		{"proof scratch opener", func(deployment *application.Deployment) { deployment.OpenProofScratch = nil }},
 	}
-	portable := lifetimeOperation{name: "restore bundle", run: func(service application.Service) (application.Result, error) {
-		return service.RestoreBundle(context.Background(), application.RestoreBundleRequest{
-			OperationID: uuid.New(), BundleDirectory: "/lifetime/bundle", TargetConfigPath: lifetimeTargetConfig, ConfirmedBackupSet: uuid.New(),
-		}, nil)
-	}}
+	portable := portableRestoreOperation()
 	for _, operation := range append(liveRestoreOperations(), portable) {
 		loads := []string{"acquire source-configuration", "acquire target-configuration"}
 		if operation.name == portable.name {
@@ -239,7 +241,7 @@ func TestRestoreEntryPointsRequireEveryTargetOpener_Unit(t *testing.T) {
 		for _, removal := range removals {
 			fixture := newLifetimeFixture(t, nil)
 			fixture.editTarget = removal.remove
-			_, err := operation.run(fixture.portableService())
+			_, err := operation.run(context.Background(), fixture.portableService())
 			label := fmt.Sprintf("%s without the target %s", operation.name, removal.opener)
 			if kind, ok := application.FailureKindOf(err); !ok || kind != application.FailureLocalConfigInvalid || !strings.Contains(err.Error(), removal.opener) {
 				t.Fatalf("%s: error = %v (kind %q); want local_config_invalid naming the %s", label, err, kind, removal.opener)
@@ -249,10 +251,45 @@ func TestRestoreEntryPointsRequireEveryTargetOpener_Unit(t *testing.T) {
 	}
 }
 
+// TestEveryCommandReportsAnExpiredDeadlineAsTimeout_Unit lets one step of each
+// recovery command outlive the operation deadline and then fail with an error
+// that names no deadline. The step's own classification would report a local
+// configuration failure; every command reports timeout_elapsed instead, as
+// Core 01 REQ-01-595 requires, and keeps the step's error.
+func TestEveryCommandReportsAnExpiredDeadlineAsTimeout_Unit(t *testing.T) {
+	const deadline = 20 * time.Millisecond
+	assertTimeout := func(name string, err error) {
+		t.Helper()
+		if kind, ok := application.FailureKindOf(err); !ok || kind != application.FailureTimeoutElapsed || !errors.Is(err, errInjectedAcquisition) {
+			t.Fatalf("%s after its deadline: error = %v (kind %q); want timeout_elapsed keeping the step error", name, err, kind)
+		}
+	}
+	for _, operation := range append(liveRestoreOperations(), sourceOnlyOperations()...) {
+		ctx, cancel := context.WithTimeout(context.Background(), deadline)
+		fixture := newLifetimeFixture(t, nil)
+		fixture.stall, fixture.stallUntil = "source-postgres", ctx
+		_, err := operation.run(ctx, fixture.service())
+		cancel()
+		assertTimeout(operation.name, err)
+	}
+
+	// A restore bundle opens no source. Its recovery key load is the step.
+	ctx, cancel := context.WithTimeout(context.Background(), deadline)
+	defer cancel()
+	service := newLifetimeFixture(t, nil).portableService()
+	service.LoadRecoveryKey = func() (recovery.RecoveryEncryptionKey, error) {
+		<-ctx.Done()
+		return recovery.RecoveryEncryptionKey{}, errInjectedAcquisition
+	}
+	operation := portableRestoreOperation()
+	_, err := operation.run(ctx, service)
+	assertTimeout(operation.name, err)
+}
+
 func assertAcquisitionFailure(t *testing.T, operation lifetimeOperation, order []string, step acquisitionStep, wantKind application.FailureKind, injected error) {
 	t.Helper()
 	fixture := newLifetimeFixture(t, map[string]error{step.resource: injected})
-	_, err := operation.run(fixture.service())
+	_, err := operation.run(context.Background(), fixture.service())
 	label := fmt.Sprintf("%s with %s failing (%v)", operation.name, step.resource, injected)
 	if !errors.Is(err, injected) || !strings.Contains(err.Error(), step.context) {
 		t.Fatalf("%s: error = %v; want the injected failure wrapped as %q", label, err, step.context)
@@ -298,6 +335,10 @@ type lifetimeFixture struct {
 	queryableSource bool
 	// editTarget, when set, changes the loaded target deployment.
 	editTarget func(*application.Deployment)
+	// stall, when set, names an acquisition that waits until stallUntil is done
+	// and then fails with errInjectedAcquisition.
+	stall      string
+	stallUntil context.Context
 }
 
 func newLifetimeFixture(t *testing.T, failures map[string]error) *lifetimeFixture {
@@ -349,6 +390,11 @@ func (fixture *lifetimeFixture) record(event string) {
 }
 
 func (fixture *lifetimeFixture) acquire(resource string) error {
+	if resource == fixture.stall {
+		<-fixture.stallUntil.Done()
+		fixture.record("fail " + resource)
+		return errInjectedAcquisition
+	}
 	if err := fixture.failures[resource]; err != nil {
 		fixture.record("fail " + resource)
 		return err

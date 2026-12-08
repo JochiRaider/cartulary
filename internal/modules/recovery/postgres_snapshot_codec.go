@@ -15,7 +15,7 @@ func postgresSnapshotDigest(snapshot PostgresSnapshotArtifact) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return digestBytes(append([]byte(postgresSnapshotDigestDomain), body...)), nil
+	return sha256Hex(append([]byte(postgresSnapshotDigestDomain), body...)), nil
 }
 
 func decodePostgresSnapshot(body []byte, snapshot *PostgresSnapshotArtifact) error {

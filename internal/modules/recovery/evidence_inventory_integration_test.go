@@ -145,25 +145,6 @@ func TestRecoveryEvidenceInventoryClosure_Integration(t *testing.T) {
 		t.Fatalf("required Evidence objects=%#v want=%#v", objects, wantObjects)
 	}
 
-	index, err := recovery.RequiredBlobObjectIDsByStorageRef(ctx, provider)
-	if err != nil {
-		t.Fatalf("build Evidence recovery object index: %v", err)
-	}
-	wantIndex := map[string]uuid.UUID{
-		key(availableAttachedID):     availableAttachedID,
-		key(availableUnattachedID):   availableUnattachedID,
-		key(quarantinedAttachedID):   quarantinedAttachedID,
-		key(quarantinedUnattachedID): quarantinedUnattachedID,
-	}
-	if len(index) != len(wantIndex) {
-		t.Fatalf("Evidence recovery object index = %#v, want %#v", index, wantIndex)
-	}
-	for key, wantID := range wantIndex {
-		if index[key] != wantID {
-			t.Fatalf("Evidence recovery object index[%q] = %s, want %s", key, index[key], wantID)
-		}
-	}
-
 	tx, err := harness.Pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if err != nil {
 		t.Fatalf("begin Evidence inventory snapshot: %v", err)

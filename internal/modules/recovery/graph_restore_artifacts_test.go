@@ -19,10 +19,7 @@ import (
 
 func TestGraphRestoreCurrentProjectionContract_Unit(t *testing.T) {
 	t.Parallel()
-	if len(contractrecovery.RecoveryGenerations) != 1 {
-		t.Fatalf("Recovery generations = %d, want one current generation", len(contractrecovery.RecoveryGenerations))
-	}
-	projected := contractrecovery.RecoveryGenerations[0]
+	projected := contractrecovery.CurrentRecoveryGeneration
 	for _, artifact := range []struct {
 		name, body, digest, selectedBody, selectedDigest string
 	}{
@@ -71,25 +68,24 @@ func TestGraphRestoreCurrentProjectionContract_Unit(t *testing.T) {
 		binding["recovery_state_catalog_sha256"] != projected.CatalogDigestSHA256 ||
 		binding["source_registry_sha256"] != projected.GraphSourceRegistrySHA256 ||
 		projected.GraphSourceRegistrySchemaID != registry.SchemaID ||
-		projected.GraphImplementationBindingSchemaID != binding["schema_id"] ||
-		binding["historical_dispatch_algorithm_ids"] != nil {
+		projected.GraphImplementationBindingSchemaID != binding["schema_id"] {
 		t.Fatalf("current Graph restore implementation binding drifted: %#v", binding)
 	}
 }
 
 func TestGraphRestoreArtifactsResolveOnlyCurrent_Unit(t *testing.T) {
-	registry, err := loadRecoveryGenerationRegistry()
+	generation, err := loadCurrentRecoveryGeneration()
 	if err != nil {
-		t.Fatalf("load Recovery generation registry: %v", err)
+		t.Fatalf("load current Recovery generation: %v", err)
 	}
-	projected := contractrecovery.RecoveryGenerations[0]
+	projected := contractrecovery.CurrentRecoveryGeneration
 	storage := &graphRestoreArtifactStorage{bodies: map[string][]byte{
 		"graph-registry-current": []byte(projected.GraphSourceRegistryJSON),
 		"graph-binding-current":  []byte(projected.GraphImplementationBindingJSON),
 	}}
-	service := &RestoreService{storage: storage, generations: registry}
+	service := &RestoreService{storage: storage, generation: generation}
 	proofs := currentGraphRestoreProofs(projected)
-	resolved, err := service.resolveGraphProjectionRestoreArtifacts(context.Background(), registry.current, proofs)
+	resolved, err := service.resolveGraphProjectionRestoreArtifacts(context.Background(), generation, proofs)
 	if err != nil || resolved.AlgorithmID != "graphprojection.restore_rebuild.v5" ||
 		resolved.RecoveryStateCatalogSHA256 != projected.CatalogDigestSHA256 ||
 		resolved.SourceRegistrySHA256 != projected.GraphSourceRegistrySHA256 ||
@@ -102,15 +98,15 @@ func TestGraphRestoreArtifactsResolveOnlyCurrent_Unit(t *testing.T) {
 }
 
 func TestGraphRestoreArtifactsRejectRetiredBeforeArtifactRead_Unit(t *testing.T) {
-	registry, err := loadRecoveryGenerationRegistry()
+	generation, err := loadCurrentRecoveryGeneration()
 	if err != nil {
-		t.Fatalf("load Recovery generation registry: %v", err)
+		t.Fatalf("load current Recovery generation: %v", err)
 	}
-	projected := contractrecovery.RecoveryGenerations[0]
+	projected := contractrecovery.CurrentRecoveryGeneration
 	for _, schemas := range retiredGraphRestoreSchemaPairs(t, projected) {
 		t.Run(schemas[0]+"-"+schemas[1], func(t *testing.T) {
 			storage := &graphRestoreArtifactStorage{bodies: map[string][]byte{}}
-			service := &RestoreService{storage: storage, generations: registry}
+			service := &RestoreService{storage: storage, generation: generation}
 			proofs := currentGraphRestoreProofs(projected)
 			registryProof := proofs["graph-registry-current"]
 			registryProof.SchemaID = "cartulary.graph_projection_restore_source_registry." + schemas[0]
@@ -118,7 +114,7 @@ func TestGraphRestoreArtifactsRejectRetiredBeforeArtifactRead_Unit(t *testing.T)
 			bindingProof := proofs["graph-binding-current"]
 			bindingProof.SchemaID = "cartulary.graph_projection_restore_implementation_binding." + schemas[1]
 			proofs["graph-binding-current"] = bindingProof
-			if _, err := service.resolveGraphProjectionRestoreArtifacts(context.Background(), registry.current, proofs); !errors.Is(err, ErrInvalidBackup) {
+			if _, err := service.resolveGraphProjectionRestoreArtifacts(context.Background(), generation, proofs); !errors.Is(err, ErrInvalidBackup) {
 				t.Fatalf("retired Graph %v artifacts were admitted: %v", schemas, err)
 			}
 			if storage.readCalls != 0 {
@@ -129,11 +125,11 @@ func TestGraphRestoreArtifactsRejectRetiredBeforeArtifactRead_Unit(t *testing.T)
 }
 
 func TestRestoreRejectsRetiredGraphBindingsBeforeTargetMutation_Unit(t *testing.T) {
-	registry, err := loadRecoveryGenerationRegistry()
+	generation, err := loadCurrentRecoveryGeneration()
 	if err != nil {
-		t.Fatalf("load Recovery generation registry: %v", err)
+		t.Fatalf("load current Recovery generation: %v", err)
 	}
-	projected := contractrecovery.RecoveryGenerations[0]
+	projected := contractrecovery.CurrentRecoveryGeneration
 	for _, schemas := range append(retiredGraphRestoreSchemaPairs(t, projected), [2]string{"reference_pack", "v1"}) {
 		t.Run(schemas[0]+"-"+schemas[1], func(t *testing.T) {
 			proofs := currentGraphRestoreProofs(projected)
@@ -175,7 +171,7 @@ func TestRestoreRejectsRetiredGraphBindingsBeforeTargetMutation_Unit(t *testing.
 				"graph-binding-current":  []byte(projected.GraphImplementationBindingJSON),
 				"postgres":               []byte(`{}`),
 			}}
-			service := &RestoreService{storage: storage, generations: registry}
+			service := &RestoreService{storage: storage, generation: generation}
 			if _, err := service.validateIntegrityManifest(manifest); err != nil && schemas[0] != "reference_pack" {
 				t.Fatalf("negative fixture fails unrelated manifest admission: %v", err)
 			}
@@ -200,18 +196,18 @@ func TestRestoreRejectsRetiredGraphBindingsBeforeTargetMutation_Unit(t *testing.
 }
 
 func TestGraphRestoreArtifactsFailClosedWhenMissingOrUnselected_Unit(t *testing.T) {
-	registry, err := loadRecoveryGenerationRegistry()
+	generation, err := loadCurrentRecoveryGeneration()
 	if err != nil {
-		t.Fatalf("load Recovery generation registry: %v", err)
+		t.Fatalf("load current Recovery generation: %v", err)
 	}
-	service := &RestoreService{generations: registry}
-	if _, err := service.resolveGraphProjectionRestoreArtifacts(context.Background(), registry.current, map[string]ArtifactProof{}); !errors.Is(err, ErrInvalidBackup) {
+	service := &RestoreService{generation: generation}
+	if _, err := service.resolveGraphProjectionRestoreArtifacts(context.Background(), generation, map[string]ArtifactProof{}); !errors.Is(err, ErrInvalidBackup) {
 		t.Fatalf("missing Graph restore artifacts were admitted: %v", err)
 	}
-	if _, err := service.resolveGraphProjectionRestoreArtifacts(context.Background(), nil, currentGraphRestoreProofs(contractrecovery.RecoveryGenerations[0])); !errors.Is(err, ErrInvalidBackup) {
+	if _, err := service.resolveGraphProjectionRestoreArtifacts(context.Background(), nil, currentGraphRestoreProofs(contractrecovery.CurrentRecoveryGeneration)); !errors.Is(err, ErrInvalidBackup) {
 		t.Fatalf("unselected Graph restore generation was admitted: %v", err)
 	}
-	projected := contractrecovery.RecoveryGenerations[0]
+	projected := contractrecovery.CurrentRecoveryGeneration
 	for _, ref := range []string{"graph-registry-current", "graph-binding-current"} {
 		for _, corruptProof := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/proof=%t", ref, corruptProof), func(t *testing.T) {
@@ -228,8 +224,8 @@ func TestGraphRestoreArtifactsFailClosedWhenMissingOrUnselected_Unit(t *testing.
 					// Still valid JSON, but not the generation's exact canonical bytes.
 					storage.bodies[ref] = append(storage.bodies[ref], ' ')
 				}
-				service := &RestoreService{storage: storage, generations: registry}
-				if _, err := service.resolveGraphProjectionRestoreArtifacts(context.Background(), registry.current, proofs); !errors.Is(err, ErrInvalidBackup) {
+				service := &RestoreService{storage: storage, generation: generation}
+				if _, err := service.resolveGraphProjectionRestoreArtifacts(context.Background(), generation, proofs); !errors.Is(err, ErrInvalidBackup) {
 					t.Fatalf("corrupted current Graph artifact admitted: %v", err)
 				}
 				if corruptProof && storage.readCalls != 0 {

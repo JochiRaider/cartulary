@@ -44,11 +44,11 @@ func TestFailureKindsAreClosedUniqueAndRoundTrip_Unit(t *testing.T) {
 
 func TestEnsureFailurePreservesTypedFailureAndClassifiesDeadline_Unit(t *testing.T) {
 	typed := NewFailure(FailureBackupObject, errors.New("object capture failed"))
-	if got := EnsureFailure(FailureBackupPublication, typed); got != typed {
-		t.Fatal("EnsureFailure replaced an existing typed failure")
+	if got := ensureFailure(FailureBackupPublication, typed); got != typed {
+		t.Fatal("ensureFailure replaced an existing typed failure")
 	}
 
-	deadline := EnsureFailure(FailureBackupPublication, context.DeadlineExceeded)
+	deadline := ensureFailure(FailureBackupPublication, context.DeadlineExceeded)
 	kind, ok := FailureKindOf(deadline)
 	if !ok || kind != FailureTimeoutElapsed {
 		t.Fatalf("deadline failure got (%q, %t) want (%q, true)", kind, ok, FailureTimeoutElapsed)

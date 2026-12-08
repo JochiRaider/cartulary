@@ -2,6 +2,8 @@ package testsupport
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"maps"
 	"os"
@@ -73,7 +75,7 @@ func (location EvidenceLocation) Dir() (string, error) {
 	return filepath.Join(filepath.Clean(location.ResultsRoot), location.RunID, location.Target, location.Group), nil
 }
 
-func WriteEvidenceArtifact(t testing.TB, location EvidenceLocation, name string, body []byte) string {
+func writeEvidenceArtifact(t testing.TB, location EvidenceLocation, name string, body []byte) string {
 	t.Helper()
 	if filepath.Base(filepath.Clean(name)) != name || name == "." || name == ".." {
 		t.Fatalf("Recovery evidence name must be one normalized path segment: %q", name)
@@ -98,11 +100,15 @@ func WriteEvidenceArtifact(t testing.TB, location EvidenceLocation, name string,
 	return path
 }
 
-func RequireStoredArtifactProof(t testing.TB, storage recovery.BackupStorage, proof recovery.BackupArtifactProof) []byte {
+func requireStoredArtifactProof(t testing.TB, storage recovery.BackupStorage, proof recovery.BackupArtifactProof) []byte {
 	t.Helper()
-	body, err := recovery.VerifyArtifactProof(context.Background(), storage, proof)
+	body, err := storage.ReadArtifact(context.Background(), proof.Key, proof.SizeBytes)
 	if err != nil {
-		t.Fatalf("verify stored artifact proof for %s: %v", proof.Key, err)
+		t.Fatalf("read stored artifact %s: %v", proof.Key, err)
+	}
+	sum := sha256.Sum256(body)
+	if int64(len(body)) != proof.SizeBytes || hex.EncodeToString(sum[:]) != proof.SHA256 {
+		t.Fatalf("stored artifact %s does not match its proof", proof.Key)
 	}
 	return body
 }
@@ -118,7 +124,7 @@ type VerificationExpectation struct {
 
 func RequireVerificationArtifact(t testing.TB, storage recovery.BackupStorage, result recovery.RestoreVerificationResult, location EvidenceLocation, expected VerificationExpectation) string {
 	t.Helper()
-	body := RequireStoredArtifactProof(t, storage, result.ArtifactProof)
+	body := requireStoredArtifactProof(t, storage, result.ArtifactProof)
 	artifact, err := recovery.DecodeRestoreVerificationArtifact(body)
 	if err != nil {
 		t.Fatalf("decode restore verification artifact: %v", err)
@@ -132,5 +138,5 @@ func RequireVerificationArtifact(t testing.TB, storage recovery.BackupStorage, r
 		artifact.RestoredObjectCount != expected.ObjectCount || artifact.Result != "pass" {
 		t.Fatalf("restore verification artifact got %#v want %#v", artifact, expected)
 	}
-	return WriteEvidenceArtifact(t, location, "restore-verification.json", body)
+	return writeEvidenceArtifact(t, location, "restore-verification.json", body)
 }

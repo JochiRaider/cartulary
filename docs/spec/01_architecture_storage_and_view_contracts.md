@@ -14939,14 +14939,15 @@ Profiles: incident_portability
 Verified by: AC-656
 
 **REQ-01-689**
-Recovery generation `recovery.incident_portability.v1` is the sole current
-successor generation. It includes committed source records and blobs and
-state-7 Network Flow source reconstruction. Incident-transfer exclusions do not
-redefine Recovery's authoritative deployment inventory. Recovery retains its
-operator lifecycle, session invalidation, job reconciliation and serving gates.
-Older generation/state admission fails before destructive or schema work.
-Fresh initialization and current-state reopening are supported; conversion,
-backfill, dual readers, automatic reset and in-place downgrade are not.
+The current Recovery generation is the one named in Core 04 "Generic Reference
+Pack coordinated amendment — 2026-11-08". It includes committed source records
+and blobs and state-7 Network Flow source reconstruction. Incident-transfer
+exclusions do not redefine Recovery's authoritative deployment inventory.
+Recovery retains its operator lifecycle, session invalidation, job
+reconciliation and serving gates. Older generation/state admission fails before
+destructive or schema work. Fresh initialization and current-state reopening are
+supported; conversion, backfill, dual readers, automatic reset and in-place
+downgrade are not.
 Profiles: base
 Verified by: AC-657
 

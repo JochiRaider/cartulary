@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"os"
-	"reflect"
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
@@ -17,21 +16,20 @@ import (
 func TestRestoreReadinessAndCoherentStoreOrder_Unit(t *testing.T) {
 	ctx := t.Context()
 	failing := newRestoreProjectionContractFixture(t, ctx, "backup_restore-u-10-02-failing", uuid.New())
-	failingObserver := &restoreStepRecorder{}
 	failing.Target.Projections = failingProjectionRebuilder{}
-	failing.Target.Observer = failingObserver
 	admitted := admitCurrentRestore(t, failing.capturedBackupContractFixture, failing.Runner, failing.Target)
 	_, err := failing.Runner.RestoreBackupSet(ctx, admitted.Fence.Target(), failing.BackupSet)
 	if !errors.Is(err, errProjectionRebuildBlocked) {
 		t.Fatalf("projection failure = %v", err)
 	}
 	assertRestoreQuarantined(t, failing.Target, admitted)
-	if want := []recovery.RestoreStep{recovery.RestoreStepPostgresRestore, recovery.RestoreStepObjectStoreRestore, recovery.RestoreStepProjectionRebuild}; !reflect.DeepEqual(failingObserver.Steps, want) {
-		t.Fatalf("failure phase order = %v, want %v", failingObserver.Steps, want)
+	// The operator classifies a failed restore by the stage it reached; a
+	// rebuild failure means the store restore already ran.
+	var stageErr *recovery.RestoreStageError
+	if !errors.As(err, &stageErr) || stageErr.Stage != recovery.RestoreStepProjectionRebuild {
+		t.Fatalf("projection failure stage = %#v, want %s", stageErr, recovery.RestoreStepProjectionRebuild)
 	}
 	success := newRestoreProjectionContractFixture(t, ctx, "backup_restore-u-10-02-success", uuid.New())
-	observer := &restoreStepRecorder{}
-	success.Target.Observer = observer
 	completed := admitCurrentRestore(t, success.capturedBackupContractFixture, success.Runner, success.Target)
 	result, err := success.Runner.RestoreBackupSet(ctx, completed.Fence.Target(), success.BackupSet)
 	if err != nil {
@@ -41,10 +39,10 @@ func TestRestoreReadinessAndCoherentStoreOrder_Unit(t *testing.T) {
 		t.Fatal("Core rebuild incomplete")
 	}
 	assertRestoreQuarantined(t, success.Target, completed)
-	if want := []recovery.RestoreStep{recovery.RestoreStepPostgresRestore, recovery.RestoreStepObjectStoreRestore, recovery.RestoreStepProjectionRebuild, recovery.RestoreStepConsistencyCheck}; !reflect.DeepEqual(observer.Steps, want) {
-		t.Fatalf("success phase order = %v, want %v", observer.Steps, want)
+	if result.ConsistencyReport.AuthoritativeRowCount == 0 || result.ConsistencyReport.BlobHashesSHA256 == "" {
+		t.Fatalf("restore completed without its consistency check: %#v", result.ConsistencyReport)
 	}
-	completed.Complete(t, result)
+	completed.Complete(t, result.BackupSet)
 	control, err := recovery.ReadTargetControl(ctx, success.Target.Postgres)
 	if err != nil || control.RequireServing(completed.Identity.BindingDigests) != nil {
 		t.Fatal("durable completion did not admit serving", err)
@@ -53,12 +51,10 @@ func TestRestoreReadinessAndCoherentStoreOrder_Unit(t *testing.T) {
 
 func TestMissingArtifactFailsBeforeReadinessBlocked_Integration(t *testing.T) {
 	fixture := newRestoreProjectionContractFixture(t, t.Context(), "backup_restore-i-10-03", uuid.New())
-	observer := &restoreStepRecorder{}
-	fixture.Target.Observer = observer
-	runner := recovery.NewVersionedRestoreRunner(fixture.Store, tamperedBackupStorage{Inner: fixture.BackupStorage, Missing: map[string]bool{fixture.BackupSet.ObjectStoreArtifactKey: true}}, testExtensionBackupCatalog(t), currentStateCatalog(t))
+	runner := recovery.NewRestoreRunner(tamperedBackupStorage{Inner: fixture.BackupStorage, Missing: map[string]bool{fixture.BackupSet.ObjectStoreArtifactKey: true}}, testExtensionBackupCatalog(t), currentStateCatalog(t))
 	admitted, err := tryAdmitCurrentRestore(t, fixture.capturedBackupContractFixture, runner, fixture.Target, fixture.BackupSet)
-	if !errors.Is(err, os.ErrNotExist) || admitted.Fence != nil || len(observer.Steps) != 0 {
-		t.Fatalf("missing artifact passed admission: %v, steps %v", err, observer.Steps)
+	if !errors.Is(err, os.ErrNotExist) || admitted.Fence != nil {
+		t.Fatalf("missing artifact passed admission: %v", err)
 	}
 	control, err := recovery.ReadTargetControl(t.Context(), fixture.Target.Postgres)
 	if err != nil || control.State != recovery.TargetInitialized {
@@ -89,10 +85,9 @@ func TestFailClosedRestoreVerificationBlocked_Unit(t *testing.T) {
 			} else {
 				storage.Replacements = map[string][]byte{tc.key: tc.body}
 			}
-			observer := &restoreStepRecorder{}
 			rebuilder := &recordingProjectionRebuilder{inner: fixture.Target.Projections}
-			fixture.Target.Projections, fixture.Target.Observer = rebuilder, observer
-			runner := recovery.NewVersionedRestoreRunner(source.Store, storage, testExtensionBackupCatalog(t), source.state)
+			fixture.Target.Projections = rebuilder
+			runner := recovery.NewRestoreRunner(storage, testExtensionBackupCatalog(t), source.state)
 			admitted, err := tryAdmitCurrentRestore(t, source, runner, fixture.Target, source.BackupSet)
 			if err == nil {
 				_, err = runner.RestoreBackupSet(ctx, admitted.Fence.Target(), source.BackupSet)
@@ -105,8 +100,8 @@ func TestFailClosedRestoreVerificationBlocked_Unit(t *testing.T) {
 			}
 			if admitted.Fence != nil {
 				assertRestoreQuarantined(t, fixture.Target, admitted)
-			} else if len(observer.Steps) != 0 {
-				t.Fatalf("rejected admission mutated target: %v", observer.Steps)
+			} else if control, err := recovery.ReadTargetControl(ctx, fixture.Target.Postgres); err != nil || control.State != recovery.TargetInitialized {
+				t.Fatal("rejected admission mutated target", err)
 			}
 		})
 	}
@@ -126,14 +121,14 @@ func TestFailClosedRestoreVerificationBlocked_Unit(t *testing.T) {
 	if err := admitted.admit(t, success.Runner, success.Target, source.BackupSet); err != nil {
 		t.Fatal(err)
 	}
-	verified, err := recovery.NewRestoreVerificationService(source.Store, success.Runner).VerifyBackupSet(ctx, recovery.RestoreVerificationTarget{RestoreTarget: admitted.Fence.Target()}, source.BackupSet, basis)
+	verified, err := recovery.NewRestoreVerificationService(source.Store, success.Runner).VerifyBackupSetAttempt(ctx, recovery.RestoreVerificationTarget{RestoreTarget: admitted.Fence.Target()}, source.BackupSet, basis, admitted.Identity.OperationID)
 	if err != nil {
 		t.Fatal("current verification failed", err)
 	}
 	if verified.BackupSet.VerificationState != recovery.VerificationVerified || verified.BackupSet.LastVerifiedRestoreAt == nil || verified.BackupSet.LastVerificationBasisSHA256 != basisSHA256 || verified.Run.VerificationState != recovery.VerificationVerified {
 		t.Fatalf("verification metadata = %#v", verified)
 	}
-	admitted.Complete(t, verified.RestoreResult)
+	admitted.Complete(t, verified.BackupSet)
 	control, err := recovery.ReadTargetControl(ctx, success.Target.Postgres)
 	if err != nil || control.State != recovery.TargetComplete || control.RequireServing(admitted.Identity.BindingDigests) == nil {
 		t.Fatal("verification target became an ordinary serving target", err)
@@ -146,13 +141,13 @@ func TestFailClosedRestoreVerificationBlocked_Unit(t *testing.T) {
 	if err := rejected.admit(t, failure.Runner, failure.Target, failure.BackupSet); err != nil {
 		t.Fatal(err)
 	}
-	_, err = recovery.NewRestoreVerificationService(failure.Store, failure.Runner).VerifyBackupSet(ctx, recovery.RestoreVerificationTarget{RestoreTarget: rejected.Fence.Target()}, failure.BackupSet, basis)
+	_, err = recovery.NewRestoreVerificationService(failure.Store, failure.Runner).VerifyBackupSetAttempt(ctx, recovery.RestoreVerificationTarget{RestoreTarget: rejected.Fence.Target()}, failure.BackupSet, basis, rejected.Identity.OperationID)
 	if !errors.Is(err, errProjectionRebuildBlocked) {
 		t.Fatalf("failed verification = %v", err)
 	}
-	failed, err := failure.Store.GetBackupSet(ctx, failure.BackupSet.BackupSetID)
-	if err != nil {
-		t.Fatal(err)
+	failed, retained := retainedBackupSet(t, failure.Store, failure.AsOf, failure.BackupSet.BackupSetID)
+	if !retained {
+		t.Fatal("failed verification removed retained backup metadata")
 	}
 	if failed.VerificationState != recovery.VerificationFailed || failed.LastVerifiedRestoreAt == nil || failed.LastVerificationBasisSHA256 != basisSHA256 {
 		t.Fatalf("failed verification metadata = %#v", failed)
@@ -166,14 +161,6 @@ func assertRestoreQuarantined(t testing.TB, target recovery.RestoreTarget, admit
 	if err != nil || control.State != recovery.TargetRestoring || control.RequireServing(admitted.Identity.BindingDigests) == nil {
 		t.Fatal("incomplete restore escaped durable quarantine", err)
 	}
-}
-
-type restoreStepRecorder struct {
-	Steps []recovery.RestoreStep
-}
-
-func (recorder *restoreStepRecorder) RecordRestoreStep(step recovery.RestoreStep) {
-	recorder.Steps = append(recorder.Steps, step)
 }
 
 var errProjectionRebuildBlocked = errors.New("projection rebuild blocked")

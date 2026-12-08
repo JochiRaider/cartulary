@@ -119,7 +119,7 @@ func assertReportingPrivateBackupRestore(t *testing.T, runtime *appsupport.Runti
 	}
 	_, err = appsupport.RestoreCurrentBackup(ctx, appsupport.CurrentRestoreParams{
 		Source: sourceConnection, Backup: saved, Key: key,
-		Runner:   recovery.NewVersionedRestoreRunner(store, backup, extensions, catalog),
+		Runner:   recovery.NewRestoreRunner(backup, extensions, catalog),
 		Catalog:  recovery.NewBackupCatalog(store, backup, extensions, catalog),
 		Target:   recovery.RestoreTarget{ProofScratch: recoverytest.ProofScratch(t), Postgres: targetConnection, ObjectStore: targetObjects, ReferencePacks: targetPacks, ExportOutputs: targetExports, EvidenceObjects: evidence.NewRecoveryProvider(targetPool), Projections: projections},
 		Bindings: recovery.TargetBindingDigests{DatabaseSHA256: strings.Repeat("1", 64), ObjectStoreSHA256: strings.Repeat("2", 64), ReferencePackStorageSHA256: strings.Repeat("3", 64), ExportOutputsSHA256: strings.Repeat("4", 64)},

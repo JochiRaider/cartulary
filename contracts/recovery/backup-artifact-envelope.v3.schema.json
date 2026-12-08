@@ -19,10 +19,10 @@
       "const": "cartulary.backup_artifact_envelope.v3"
     },
     "logical_ref": {
-      "$ref": "common.v1.schema.json#/$defs/logical_ref"
+      "$ref": "common.v2.schema.json#/$defs/logical_ref"
     },
     "content_type": {
-      "$ref": "common.v1.schema.json#/$defs/content_type"
+      "$ref": "common.v2.schema.json#/$defs/content_type"
     },
     "kdf": {
       "const": "hkdf_sha256_v2"

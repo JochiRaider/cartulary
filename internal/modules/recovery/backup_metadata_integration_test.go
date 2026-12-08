@@ -313,11 +313,7 @@ VALUES ('network_flow_activity','network_flow_activity.state_v1',7,1,now(),now()
 	}
 	t.Cleanup(targetPacks.Close)
 
-	algorithms, err := recovery.NewRestoreAlgorithmCatalog(stateCatalog, recovery.RequiredRestoreAlgorithmIDs(stateCatalog)...)
-	if err != nil {
-		t.Fatal(err)
-	}
-	structural, err := recovery.NewRestoreService(streaming, stateCatalog, algorithms, testExtensionBackupCatalog(t))
+	structural, err := recovery.NewRestoreService(streaming, stateCatalog, testExtensionBackupCatalog(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -334,7 +330,7 @@ VALUES ('network_flow_activity','network_flow_activity.state_v1',7,1,now(),now()
 		t.Run("binding readback rejects "+defect, func(t *testing.T) {
 			failedDB := runtimeHarness.PrepareIsolatedDatabase(t, "binding-readback-"+defect)
 			failedPool := openCurrentRestorePool(t, failedDB)
-			runner := recovery.NewVersionedRestoreRunner(reopenedStore, backupStorage, testExtensionBackupCatalog(t), stateCatalog)
+			runner := recovery.NewRestoreRunner(backupStorage, testExtensionBackupCatalog(t), stateCatalog)
 			admitted := admitCurrentRestore(t, restoreSource, runner, composeTarget(t, failedPool))
 			trace := &observedBindingRestore{AtomicRestoreTarget: recovery.AtomicRestoreTargetForTest(admitted.Fence), defect: defect}
 			if err := structural.Restore(ctx, trace, latestCaptured.IntegrityProof); !errors.Is(err, recovery.ErrExtensionBindingInvalid) {
@@ -353,13 +349,17 @@ VALUES ('network_flow_activity','network_flow_activity.state_v1',7,1,now(),now()
 			}
 		})
 	}
-	runner := recovery.NewVersionedRestoreRunner(reopenedStore, backupStorage, testExtensionBackupCatalog(t), stateCatalog)
+	runner := recovery.NewRestoreRunner(backupStorage, testExtensionBackupCatalog(t), stateCatalog)
+	selected, err := recovery.NewBackupCatalog(reopenedStore, backupStorage, testExtensionBackupCatalog(t), stateCatalog).RestoreCandidateBackup(ctx, asOf)
+	if err != nil || selected.BackupSetID != latestID {
+		t.Fatalf("latest successful retained selection against real backing Postgres = %s, want %s: %v", selected.BackupSetID, latestID, err)
+	}
 	admitted := admitCurrentRestore(t, restoreSource, runner, composeTarget(t, targetAdmissionPool))
-	serviceBackedRestore, err := runner.RestoreLatestSuccessfulRetained(ctx, admitted.Fence.Target(), asOf)
+	serviceBackedRestore, err := runner.RestoreBackupSet(ctx, admitted.Fence.Target(), selected)
 	if err != nil {
 		t.Fatalf("restore latest retained backup into fresh SeaweedFS-backed target: %v", err)
 	}
-	admitted.Complete(t, serviceBackedRestore)
+	admitted.Complete(t, serviceBackedRestore.BackupSet)
 	if err := targetPacks.ValidateHistoricalState(ctx, targetPool); err != nil {
 		t.Fatal("restored reference availability", err)
 	}
@@ -492,9 +492,9 @@ SELECT count(*)
 		t.Fatalf("restored object blob row differs from source:\nsource   %s\nrestored %s", sourceBlob, restoredBlob)
 	}
 
-	reloaded, err := reopenedStore.GetBackupSet(ctx, latestID)
-	if err != nil {
-		t.Fatalf("reload committed latest backup metadata: %v", err)
+	reloaded, retained := retainedBackupSet(t, reopenedStore, asOf, latestID)
+	if !retained {
+		t.Fatal("committed latest backup metadata is not retained")
 	}
 	if reloaded.BackupSetID != latestCreated.BackupSetID ||
 		!reloaded.ConsistencyPointAt.Equal(latestCreated.ConsistencyPointAt) ||
@@ -547,14 +547,6 @@ SELECT count(*)
 	requireRetentionFloor(t, reloaded.CreatedAt, reloaded.RetainedUntil, "retained_until")
 	requireRetentionFloor(t, reloaded.CreatedAt, reloaded.PostgresRestoreAnchorRetainedUntil, "postgres_restore_anchor_retained_until")
 	requireRetentionFloor(t, reloaded.CreatedAt, reloaded.ObjectStoreRestoreAnchorRetainedUntil, "object_store_restore_anchor_retained_until")
-
-	latest, err := reopenedStore.LatestSuccessfulRetainedBackup(ctx, asOf)
-	if err != nil {
-		t.Fatalf("latest successful retained lookup against real backing Postgres: %v", err)
-	}
-	if latest.BackupSetID != latestID {
-		t.Fatalf("latest lookup got %s want %s", latest.BackupSetID, latestID)
-	}
 }
 
 func S3StoreForBucket(t testing.TB, harness *appsupport.ServerHarness, objects *s3test.Harness, bucket string) objectstore.Store {

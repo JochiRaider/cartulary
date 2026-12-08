@@ -79,7 +79,7 @@ func TestRestoreTargetMarkerIssuanceAndAdmission_Unit(t *testing.T) {
 		ExpiresAt:               now.Add(time.Hour).Format(time.RFC3339Nano),
 	}
 	validMaterial := markerMaterialForTest(t, validMarker, generationID)
-	if err := ValidateRestoreTargetMarker(validMaterial, RestoreVerificationTargetPurpose, expected, now); err != nil {
+	if _, err := admitRestoreTargetMarker(validMaterial, RestoreVerificationTargetPurpose, expected, now); err != nil {
 		t.Fatalf("valid marker rejected: %v", err)
 	}
 
@@ -109,7 +109,7 @@ func TestRestoreTargetMarkerIssuanceAndAdmission_Unit(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			if err := ValidateRestoreTargetMarker(test.material, test.purpose, test.expected, now); err == nil || !strings.Contains(err.Error(), test.want) {
+			if _, err := admitRestoreTargetMarker(test.material, test.purpose, test.expected, now); err == nil || !strings.Contains(err.Error(), test.want) {
 				t.Fatalf("invalid restore target marker error = %v, want containing %q", err, test.want)
 			}
 		})
@@ -127,7 +127,7 @@ func TestRestoreTargetMarkerAdmissionReturnsValidatedGeneration_Unit(t *testing.
 		IssuedAt:  now.Add(-time.Minute).Format(time.RFC3339Nano),
 		ExpiresAt: now.Add(time.Hour).Format(time.RFC3339Nano),
 	}, generationID)
-	admitted, err := AdmitRestoreTargetMarker(material, RestoreTargetPurpose, expected, now)
+	admitted, err := admitRestoreTargetMarker(material, RestoreTargetPurpose, expected, now)
 	if err != nil {
 		t.Fatalf("admit restore target marker: %v", err)
 	}

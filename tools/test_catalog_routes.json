@@ -123,7 +123,7 @@
       "selector": {
         "tests": [
           "TestFailClosedRestoreVerificationBlocked_Unit",
-          "TestRestoreRejectsLegacyOrInvalidExtensionBindingEvidenceBeforeMutation_Integration",
+          "TestRestoreRejectsMalformedKeyOrInvalidExtensionBindingEvidenceBeforeMutation_Integration",
           "TestRestoreRejectsNonemptyTargetBeforeMutation_Integration"
         ]
       }

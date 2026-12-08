@@ -30,14 +30,14 @@ func executeDueVerificationBatch(
 		return Result{}, NewFailure(FailureVerificationInvariantCheck, errors.New("due verification batch configuration is invalid"))
 	}
 
-	outcome := ResultForStoredBackupSet(due[0])
+	outcome := resultForStoredBackupSet(due[0])
 	var firstErr error
 	for _, backupSet := range due {
 		if err := ctx.Err(); err != nil {
 			if firstErr != nil {
 				return outcome, firstErr
 			}
-			return outcome, EnsureFailure(FailureVerificationInvariantCheck, err)
+			return outcome, operationFailure(ctx, OperationRestoreVerifyDue, err)
 		}
 		attemptID := newAttemptID()
 		if attemptID == uuid.Nil {
@@ -50,7 +50,10 @@ func executeDueVerificationBatch(
 		cancel()
 
 		outcome.ArtifactRefs = append(outcome.ArtifactRefs, attemptOutcome.ArtifactRefs...)
-		if contextErr != nil {
+		// An attempt that returned no failure completed, and its journal record
+		// says so. A deadline that passes afterwards is not its failure; the
+		// loop sees a cancelled batch before the next attempt.
+		if contextErr != nil && (attemptErr != nil || stop) {
 			attemptErr = dueAttemptContextFailure(attemptCtx, attemptErr)
 			stop = true
 		}
@@ -67,17 +70,13 @@ func executeDueVerificationBatch(
 	return outcome, firstErr
 }
 
+// dueAttemptContextFailure is the failure of an attempt whose context ended:
+// the operation rule applied to the attempt context and its deadline.
 func dueAttemptContextFailure(ctx context.Context, err error) error {
-	if ctx != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) {
-		return NewFailure(FailureTimeoutElapsed, context.DeadlineExceeded)
-	}
 	if err == nil && ctx != nil {
 		err = ctx.Err()
 	}
-	if err == nil {
-		return nil
-	}
-	return EnsureFailure(FailureVerificationInvariantCheck, err)
+	return operationFailure(ctx, OperationRestoreVerifyDue, err)
 }
 
 func dueAttemptMustStop(err error) bool {

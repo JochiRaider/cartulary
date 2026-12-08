@@ -33,7 +33,7 @@ func TestStructuralRestoreNeedsOnlyCoreRebuilds_Integration(t *testing.T) {
 			t.Fatal("structural restore populated derived Graph state", name, count, err)
 		}
 	}
-	admitted.Complete(t, result)
+	admitted.Complete(t, result.BackupSet)
 	control, err := recovery.ReadTargetControl(ctx, fixture.Target.Postgres)
 	if err != nil || control.RequireServing(admitted.Identity.BindingDigests) != nil {
 		t.Fatal("structural completion did not admit independent Core serving", err)

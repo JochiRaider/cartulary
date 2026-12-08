@@ -37,7 +37,7 @@ func TestExtensionBackupCatalogUsesOnlyExactCurrentCodec(t *testing.T) {
 	for _, identity := range [][2]string{{"codec.retired", strings.Repeat("2", 64)}, {binding.CurrentCodec.CodecID, strings.Repeat("2", 64)}, {"codec.retired", binding.CurrentCodec.CodecSHA256}} {
 		changed := proof
 		changed.BackupCodecID, changed.BackupCodecSHA256 = identity[0], identity[1]
-		if err := admitPostgresBindingProof(changed, binding); !errors.Is(err, ErrExtensionCodecUnsupported) {
+		if err := admitPostgresBindingProof(changed, binding); !errors.Is(err, errExtensionCodecUnsupported) {
 			t.Fatalf("noncurrent pair: %v", err)
 		}
 	}

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sort"
 	"strings"
 	"time"
 
@@ -22,20 +21,17 @@ const (
 	VerificationFailed     VerificationState = "failed"
 
 	MinimumRetentionDuration     = 30 * 24 * time.Hour
-	LatestSuccessfulBackupMaxAge = 24 * time.Hour
+	latestSuccessfulBackupMaxAge = 24 * time.Hour
 )
 
 var (
-	ErrBackupSetNotFound              = errors.New("recovery: backup set not found")
-	ErrNoSuccessfulRetainedBackup     = errors.New("recovery: no successful retained backup")
-	ErrAmbiguousBackupSelection       = errors.New("recovery: ambiguous latest successful retained backup selection")
-	ErrLatestSuccessfulBackupStale    = errors.New("recovery: latest successful retained backup is older than 24 hours")
-	ErrInvalidBackupMetadata          = errors.New("recovery: invalid backup metadata")
-	ErrInvalidVerificationState       = errors.New("recovery: invalid verification state")
-	ErrInvalidVerificationBasis       = errors.New("recovery: invalid verification basis")
-	ErrVerificationTimestampRequired  = errors.New("recovery: verification timestamp required")
-	ErrVerificationTimestampForbidden = errors.New("recovery: verification timestamp forbidden")
-	ErrRetentionFloor                 = errors.New("recovery: retention floor not satisfied")
+	ErrBackupSetNotFound           = errors.New("recovery: backup set not found")
+	ErrNoSuccessfulRetainedBackup  = errors.New("recovery: no successful retained backup")
+	ErrLatestSuccessfulBackupStale = errors.New("recovery: latest successful retained backup is older than 24 hours")
+	ErrInvalidBackupMetadata       = errors.New("recovery: invalid backup metadata")
+	ErrInvalidVerificationState    = errors.New("recovery: invalid verification state")
+	errInvalidVerificationBasis    = errors.New("recovery: invalid verification basis")
+	ErrRetentionFloor              = errors.New("recovery: retention floor not satisfied")
 )
 
 type VerificationState string
@@ -111,33 +107,6 @@ type createBackupSetParams struct {
 	ObjectStoreRestoreAnchorRetainedUntil time.Time
 }
 
-type LatestSuccessfulBackupStaleError struct {
-	BackupSet BackupSet
-	AsOf      time.Time
-	MaxAge    time.Duration
-}
-
-type AmbiguousBackupSelectionError struct {
-	ConsistencyPointAt time.Time
-	BackupSetIDs       []uuid.UUID
-}
-
-func (err *AmbiguousBackupSelectionError) Error() string {
-	return ErrAmbiguousBackupSelection.Error()
-}
-
-func (err *AmbiguousBackupSelectionError) Unwrap() error {
-	return ErrAmbiguousBackupSelection
-}
-
-func (err *LatestSuccessfulBackupStaleError) Error() string {
-	return ErrLatestSuccessfulBackupStale.Error()
-}
-
-func (err *LatestSuccessfulBackupStaleError) Unwrap() error {
-	return ErrLatestSuccessfulBackupStale
-}
-
 func NewStore(pool dbport.DB) *Store {
 	return &Store{pool: pool}
 }
@@ -157,9 +126,9 @@ func (s *Store) PublishCapturedBackup(
 			ErrInvalidBackupMetadata,
 		)
 	}
-	postgresKey := MetadataArtifactKey(captured.PostgresProof.LogicalRef)
-	objectKey := MetadataArtifactKey(captured.ObjectManifestProof.LogicalRef)
-	integrityKey := MetadataArtifactKey(captured.IntegrityProof.LogicalRef)
+	postgresKey := captured.PostgresProof.LogicalRef
+	objectKey := captured.ObjectManifestProof.LogicalRef
+	integrityKey := captured.IntegrityProof.LogicalRef
 	return s.createCapturedBackupSet(ctx, createBackupSetParams{
 		BackupSetID:                           captured.BackupSetID,
 		ConsistencyPointAt:                    manifest.ConsistencyPointAt,
@@ -212,59 +181,6 @@ func (s *Store) createCapturedBackupSet(ctx context.Context, params createBackup
 	return backupSetFromSQL(row)
 }
 
-func (s *Store) GetBackupSet(ctx context.Context, backupSetID uuid.UUID) (BackupSet, error) {
-	row, err := sqlc.New(s.pool).GetBackupSetByID(ctx, pgUUID(backupSetID))
-	if errors.Is(err, pgx.ErrNoRows) {
-		return BackupSet{}, ErrBackupSetNotFound
-	}
-	if err != nil {
-		return BackupSet{}, fmt.Errorf("get backup set: %w", err)
-	}
-	return backupSetFromSQL(row)
-}
-
-func (s *Store) LatestSuccessfulRetainedBackup(ctx context.Context, asOf time.Time) (BackupSet, error) {
-	asOf = normalizeAsOf(asOf)
-	backupSets, err := s.ListRetainedBackupSetMetadata(ctx, asOf)
-	if err != nil {
-		return BackupSet{}, err
-	}
-	if len(backupSets) == 0 {
-		return BackupSet{}, ErrNoSuccessfulRetainedBackup
-	}
-	sortBackupSetsForObjectStoreBackupLatest(backupSets)
-	backupSet := backupSets[0]
-	if backupSet.ConsistencyPointAt.Before(asOf.Add(-LatestSuccessfulBackupMaxAge)) {
-		return BackupSet{}, &LatestSuccessfulBackupStaleError{
-			BackupSet: backupSet,
-			AsOf:      asOf,
-			MaxAge:    LatestSuccessfulBackupMaxAge,
-		}
-	}
-	return backupSet, nil
-}
-
-func (s *Store) RestoreCandidateBackup(ctx context.Context, asOf time.Time) (BackupSet, error) {
-	asOf = normalizeAsOf(asOf)
-	backupSets, err := s.ListRetainedBackupSetMetadata(ctx, asOf)
-	if err != nil {
-		return BackupSet{}, err
-	}
-	if len(backupSets) == 0 {
-		return BackupSet{}, ErrNoSuccessfulRetainedBackup
-	}
-	sortBackupSetsForObjectStoreBackupLatest(backupSets)
-	backupSet := backupSets[0]
-	if backupSet.ConsistencyPointAt.Before(asOf.Add(-LatestSuccessfulBackupMaxAge)) {
-		return BackupSet{}, &LatestSuccessfulBackupStaleError{
-			BackupSet: backupSet,
-			AsOf:      asOf,
-			MaxAge:    LatestSuccessfulBackupMaxAge,
-		}
-	}
-	return backupSet, nil
-}
-
 func (s *Store) ListRetainedBackupSetMetadata(ctx context.Context, asOf time.Time) ([]BackupSet, error) {
 	rows, err := sqlc.New(s.pool).ListRetainedBackupSetMetadata(ctx, pgTimestamptz(normalizeAsOf(asOf)))
 	if err != nil {
@@ -281,72 +197,9 @@ func (s *Store) ListRetainedBackupSetMetadata(ctx context.Context, asOf time.Tim
 	return backupSets, nil
 }
 
-func sortBackupSetsForObjectStoreBackupLatest(backupSets []BackupSet) {
-	sort.Slice(backupSets, func(i, j int) bool {
-		if !backupSets[i].ConsistencyPointAt.Equal(backupSets[j].ConsistencyPointAt) {
-			return backupSets[i].ConsistencyPointAt.After(backupSets[j].ConsistencyPointAt)
-		}
-		if !backupSets[i].CreatedAt.Equal(backupSets[j].CreatedAt) {
-			return backupSets[i].CreatedAt.After(backupSets[j].CreatedAt)
-		}
-		return backupSets[i].BackupSetID.String() > backupSets[j].BackupSetID.String()
-	})
-}
-
-func (s *Store) UpdateVerificationState(ctx context.Context, backupSetID uuid.UUID, state VerificationState, lastVerifiedRestoreAt *time.Time, verificationBasisSHA256 ...string) (BackupSet, error) {
-	basis := ""
-	if len(verificationBasisSHA256) > 0 {
-		basis = verificationBasisSHA256[0]
-	}
-	if err := validateVerificationTransition(state, lastVerifiedRestoreAt, basis); err != nil {
-		return BackupSet{}, err
-	}
-	row, err := sqlc.New(s.pool).UpdateBackupSetVerificationState(ctx, sqlc.UpdateBackupSetVerificationStateParams{
-		BackupSetID:                 pgUUID(backupSetID),
-		VerificationState:           string(state),
-		LastVerifiedRestoreAt:       pgOptionalTimestamptz(lastVerifiedRestoreAt),
-		LastVerificationBasisSha256: pgOptionalText(basis),
-	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return BackupSet{}, ErrBackupSetNotFound
-	}
-	if err != nil {
-		return BackupSet{}, fmt.Errorf("update backup verification state: %w", err)
-	}
-	return backupSetFromSQL(row)
-}
-
-func (s *Store) CreateRestoreVerificationRun(ctx context.Context, params CreateRestoreVerificationRunParams) (RestoreVerificationRun, error) {
-	normalized, err := normalizeRestoreVerificationRunParams(params)
-	if err != nil {
-		return RestoreVerificationRun{}, err
-	}
-	row, err := sqlc.New(s.pool).CreateRestoreVerificationRun(ctx, sqlc.CreateRestoreVerificationRunParams{
-		RestoreVerificationRunID: pgUUID(normalized.RestoreVerificationRunID),
-		BackupSetID:              pgUUID(normalized.BackupSetID),
-		StartedAt:                pgTimestamptz(normalized.StartedAt),
-		CompletedAt:              pgTimestamptz(normalized.CompletedAt),
-		VerificationState:        string(normalized.VerificationState),
-		VerificationBasisSha256:  normalized.VerificationBasisSHA256,
-		FailureReason:            pgOptionalText(normalized.FailureReason),
-		FailureMessage:           pgOptionalText(normalized.FailureMessage),
-		AuthoritativeRowCount:    pgOptionalInt4(normalized.ConsistencyReport.AuthoritativeRowCount),
-		BlobHashesSha256:         pgOptionalText(normalized.ConsistencyReport.BlobHashesSHA256),
-		BlobCount:                pgOptionalInt4(normalized.ConsistencyReport.BlobCount),
-	})
-	if err != nil {
-		return RestoreVerificationRun{}, fmt.Errorf("create restore verification run: %w", err)
-	}
-	return restoreVerificationRunFromSQL(row)
-}
-
 func (s *Store) RecordRestoreVerificationCompletion(ctx context.Context, params CreateRestoreVerificationRunParams) (BackupSet, RestoreVerificationRun, error) {
 	normalized, err := normalizeRestoreVerificationRunParams(params)
 	if err != nil {
-		return BackupSet{}, RestoreVerificationRun{}, err
-	}
-	lastVerifiedAt := normalized.CompletedAt
-	if err := validateVerificationTransition(normalized.VerificationState, &lastVerifiedAt, normalized.VerificationBasisSHA256); err != nil {
 		return BackupSet{}, RestoreVerificationRun{}, err
 	}
 
@@ -362,7 +215,7 @@ func (s *Store) RecordRestoreVerificationCompletion(ctx context.Context, params 
 	backupRow, err := queries.UpdateBackupSetVerificationState(ctx, sqlc.UpdateBackupSetVerificationStateParams{
 		BackupSetID:                 pgUUID(normalized.BackupSetID),
 		VerificationState:           string(normalized.VerificationState),
-		LastVerifiedRestoreAt:       pgTimestamptz(lastVerifiedAt),
+		LastVerifiedRestoreAt:       pgTimestamptz(normalized.CompletedAt),
 		LastVerificationBasisSha256: pgOptionalText(normalized.VerificationBasisSHA256),
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -403,10 +256,22 @@ func (s *Store) RecordRestoreVerificationCompletion(ctx context.Context, params 
 
 func normalizeCreateBackupSetParams(params createBackupSetParams) (createBackupSetParams, error) {
 	if params.BackupSetID == uuid.Nil {
-		params.BackupSetID = uuid.New()
+		return createBackupSetParams{}, fmt.Errorf("%w: backup_set_id is required", ErrInvalidBackupMetadata)
 	}
 	if params.ConsistencyPointAt.IsZero() {
 		return createBackupSetParams{}, fmt.Errorf("%w: consistency_point_at is required", ErrInvalidBackupMetadata)
+	}
+	if params.CreatedAt.IsZero() {
+		return createBackupSetParams{}, fmt.Errorf("%w: created_at is required", ErrInvalidBackupMetadata)
+	}
+	if params.RetainedUntil.IsZero() {
+		return createBackupSetParams{}, fmt.Errorf("%w: retained_until is required", ErrInvalidBackupMetadata)
+	}
+	if params.PostgresRestoreAnchorRetainedUntil.IsZero() {
+		return createBackupSetParams{}, fmt.Errorf("%w: postgres_restore_anchor_retained_until is required", ErrInvalidBackupMetadata)
+	}
+	if params.ObjectStoreRestoreAnchorRetainedUntil.IsZero() {
+		return createBackupSetParams{}, fmt.Errorf("%w: object_store_restore_anchor_retained_until is required", ErrInvalidBackupMetadata)
 	}
 	if strings.TrimSpace(params.PostgresRestoreAnchor) == "" {
 		return createBackupSetParams{}, fmt.Errorf("%w: postgres_restore_anchor is required", ErrInvalidBackupMetadata)
@@ -441,32 +306,20 @@ func normalizeCreateBackupSetParams(params createBackupSetParams) (createBackupS
 	if params.IntegrityManifestSizeBytes <= 0 {
 		return createBackupSetParams{}, fmt.Errorf("%w: integrity_manifest_size_bytes is required", ErrInvalidBackupMetadata)
 	}
-	if params.CreatedAt.IsZero() {
-		params.CreatedAt = time.Now().UTC()
-	}
 	params.CreatedAt = params.CreatedAt.UTC()
 	params.ConsistencyPointAt = params.ConsistencyPointAt.UTC()
 
 	retentionFloor := params.CreatedAt.Add(MinimumRetentionDuration)
-	if params.RetainedUntil.IsZero() {
-		params.RetainedUntil = retentionFloor
-	}
 	params.RetainedUntil = params.RetainedUntil.UTC()
 	if params.RetainedUntil.Before(retentionFloor) {
 		return createBackupSetParams{}, fmt.Errorf("%w: retained_until before created_at plus 30 days", ErrRetentionFloor)
 	}
 
-	if params.PostgresRestoreAnchorRetainedUntil.IsZero() {
-		params.PostgresRestoreAnchorRetainedUntil = params.RetainedUntil
-	}
 	params.PostgresRestoreAnchorRetainedUntil = params.PostgresRestoreAnchorRetainedUntil.UTC()
 	if params.PostgresRestoreAnchorRetainedUntil.Before(retentionFloor) {
 		return createBackupSetParams{}, fmt.Errorf("%w: postgres_restore_anchor_retained_until before created_at plus 30 days", ErrRetentionFloor)
 	}
 
-	if params.ObjectStoreRestoreAnchorRetainedUntil.IsZero() {
-		params.ObjectStoreRestoreAnchorRetainedUntil = params.RetainedUntil
-	}
 	params.ObjectStoreRestoreAnchorRetainedUntil = params.ObjectStoreRestoreAnchorRetainedUntil.UTC()
 	if params.ObjectStoreRestoreAnchorRetainedUntil.Before(retentionFloor) {
 		return createBackupSetParams{}, fmt.Errorf("%w: object_store_restore_anchor_retained_until before created_at plus 30 days", ErrRetentionFloor)
@@ -497,7 +350,7 @@ func normalizeRestoreVerificationRunParams(params CreateRestoreVerificationRunPa
 		return CreateRestoreVerificationRunParams{}, ErrInvalidVerificationState
 	}
 	if !validSHA256Hex(params.VerificationBasisSHA256) {
-		return CreateRestoreVerificationRunParams{}, ErrInvalidVerificationBasis
+		return CreateRestoreVerificationRunParams{}, errInvalidVerificationBasis
 	}
 	if params.VerificationState == VerificationFailed {
 		if strings.TrimSpace(params.FailureReason) == "" || strings.TrimSpace(params.FailureMessage) == "" {
@@ -514,27 +367,6 @@ func normalizeRestoreVerificationRunParams(params CreateRestoreVerificationRunPa
 		return CreateRestoreVerificationRunParams{}, fmt.Errorf("%w: successful restore verification requires the restored blob digest", ErrInvalidBackupMetadata)
 	}
 	return params, nil
-}
-
-func validateVerificationTransition(state VerificationState, lastVerifiedRestoreAt *time.Time, verificationBasisSHA256 string) error {
-	if !validVerificationState(state) {
-		return ErrInvalidVerificationState
-	}
-	if !validOptionalSHA256Hex(verificationBasisSHA256) {
-		return ErrInvalidVerificationBasis
-	}
-	if state == VerificationUnverified {
-		if lastVerifiedRestoreAt != nil {
-			return ErrVerificationTimestampForbidden
-		}
-		return nil
-	}
-	if lastVerifiedRestoreAt == nil || lastVerifiedRestoreAt.IsZero() {
-		return ErrVerificationTimestampRequired
-	}
-	normalized := lastVerifiedRestoreAt.UTC()
-	*lastVerifiedRestoreAt = normalized
-	return nil
 }
 
 func validVerificationState(state VerificationState) bool {
@@ -556,10 +388,6 @@ func validSHA256Hex(value string) bool {
 		}
 	}
 	return true
-}
-
-func validOptionalSHA256Hex(value string) bool {
-	return strings.TrimSpace(value) == "" || validSHA256Hex(value)
 }
 
 func normalizeAsOf(asOf time.Time) time.Time {
@@ -673,13 +501,6 @@ func uuidFromPG(value pgtype.UUID) (uuid.UUID, error) {
 
 func pgTimestamptz(value time.Time) pgtype.Timestamptz {
 	return pgtype.Timestamptz{Time: value.UTC(), Valid: true}
-}
-
-func pgOptionalTimestamptz(value *time.Time) pgtype.Timestamptz {
-	if value == nil {
-		return pgtype.Timestamptz{}
-	}
-	return pgTimestamptz(*value)
 }
 
 func pgOptionalText(value string) pgtype.Text {

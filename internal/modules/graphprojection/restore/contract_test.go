@@ -77,10 +77,8 @@ func TestGraphRestoreCurrentRegistryAndBindingsAreExact(t *testing.T) {
 			}
 		})
 	}
-	if len(contractrecovery.RecoveryGenerations) != 1 ||
-		contractrecovery.RecoveryGenerations[0].GenerationID == "" ||
-		!contractrecovery.RecoveryGenerations[0].CaptureCurrent {
-		t.Fatalf("recovery must project exactly one current Graph v5 generation: %#v", contractrecovery.RecoveryGenerations)
+	if contractrecovery.CurrentRecoveryGeneration.GenerationID == "" {
+		t.Fatalf("recovery must project one current Graph v5 generation: %#v", contractrecovery.CurrentRecoveryGeneration)
 	}
 	currentPaths := map[string]bool{
 		"contracts/recovery/graph-projection-restore-implementation-binding.v9.schema.json":   true,
@@ -281,7 +279,7 @@ func restoreResultSchema(t testing.TB) *jsonschema.Schema {
 	compiler := jsonschema.NewCompiler()
 	compiler.UseLoader(jsonschema.SchemeURLLoader{})
 	for _, artifact := range contractrecovery.Artifacts {
-		if artifact.Path != "contracts/recovery/common.v1.schema.json" && artifact.Path != "contracts/recovery/graph-projection-restore-rebuild-result.v6.schema.json" {
+		if artifact.Path != "contracts/recovery/common.v2.schema.json" && artifact.Path != "contracts/recovery/graph-projection-restore-rebuild-result.v6.schema.json" {
 			continue
 		}
 		var document any

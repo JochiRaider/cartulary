@@ -422,8 +422,12 @@ func TestCanonicalOperatorBackupCreate_Process(t *testing.T) {
 	if reloaded.BackupSetID.String() != *payload.BackupSetID || reloaded.VerificationState != recovery.VerificationUnverified {
 		t.Fatalf("reloaded backup changed identity or verification state: %#v payload=%#v", reloaded, payload)
 	}
-	if _, ok := recovery.LogicalRefFromMetadataKey(reloaded.IntegrityManifestKey); !ok {
-		t.Fatalf("new backup did not publish the stream metadata selector: %#v", reloaded)
+	// backup_sets keys are bare logical refs, and each restore anchor names its
+	// artifact's key in backup storage.
+	if reloaded.IntegrityManifestKey != "backup_sets/"+*payload.BackupSetID+"/integrity_manifest.json" ||
+		reloaded.PostgresRestoreAnchor != "backup-storage://"+reloaded.PostgresArtifactKey ||
+		reloaded.ObjectStoreRestoreAnchor != "backup-storage://"+reloaded.ObjectStoreArtifactKey {
+		t.Fatalf("new backup did not publish logical-ref keys and storage anchors: %#v", reloaded)
 	}
 
 	missingKeyEnv := mergeOperatorEnv(env)
@@ -843,6 +847,61 @@ VALUES ($1, 'recovery-zero-incident', 'recovery-zero-incident', 'Recovery zero i
 		payload.OperationID,
 		[]uuid.UUID{failedBackupSetID, successfulBackupSetID},
 		[]string{"failed", "succeeded"},
+	)
+}
+
+// An unreadable backup between two healthy ones is selected as due, fails
+// before target admission as a determinate failure, and is recorded as a
+// failed verification. The healthy backups on both sides are still verified,
+// and the batch reports that one failure.
+func TestOperatorRestoreVerifyDueContinuesPastUnreadableBackup_Process(t *testing.T) {
+	ctx := context.Background()
+	postgresHarness := pgtest.Start(t)
+	sourceDB := postgresHarness.PrepareIsolatedDatabaseT(t, "backup_restore-g-22-unreadable-source")
+	targetDB := postgresHarness.PrepareIsolatedDatabaseT(t, "backup_restore-g-22-unreadable-target")
+	sourceConfig := operatorExplicitConfig(t, sourceDB.DSN, postgres.PurposeRecovery)
+	targetConfig := operatorExplicitConfig(t, targetDB.DSN, postgres.PurposeRecovery)
+	seedOperatorUser(t, sourceDB.DSN, "backup_restore-g-22-unreadable@example.test", true, true)
+	sourcePool := mustOpenOperatorPool(t, sourceDB.DSN)
+	backupStorage := newOperatorEncryptedBackupStorage(t, sourceConfig.backupRoot)
+	now := time.Now().UTC()
+	firstHealthyID := uuid.MustParse("00000000-0000-0000-0000-000000122801")
+	unreadableID := uuid.MustParse("00000000-0000-0000-0000-000000122802")
+	lastHealthyID := uuid.MustParse("00000000-0000-0000-0000-000000122803")
+	seedOperatorRecoveryBackupSet(t, ctx, sourcePool, sourceConfig, backupStorage, firstHealthyID, now.Add(-3*time.Minute), "backup_restore-before-unreadable")
+	seedOperatorRecoveryBackupSet(t, ctx, sourcePool, sourceConfig, backupStorage, unreadableID, now.Add(-2*time.Minute), "backup_restore-unreadable")
+	seedOperatorRecoveryBackupSet(t, ctx, sourcePool, sourceConfig, backupStorage, lastHealthyID, now.Add(-time.Minute), "backup_restore-after-unreadable")
+	// The integrity manifest carries the backup's generation, so without it
+	// the backup can be neither proven durable nor identified.
+	if err := os.Remove(filepath.Join(sourceConfig.backupRoot, "backup_sets", unreadableID.String(), "integrity_manifest.json.envelope.json")); err != nil {
+		t.Fatalf("remove unreadable backup integrity manifest: %v", err)
+	}
+
+	stdout, stderr, exitCode := runOperatorBinary(t, injectedOperatorBinary(t),
+		operatorRecoveryEnv(),
+		"restore-verify",
+		"due",
+		"--source-config-file",
+		sourceConfig.path,
+		"--target-config-file",
+		targetConfig.path,
+	)
+	requireOperatorRecoveryFailure(t, stdout, stderr, exitCode, "restore_verify_due", 3, "backup_integrity_failed", "artifact_missing")
+	payload := decodeOperatorRecoveryResult(t, stdout)
+	if payload.BackupSetID == nil || *payload.BackupSetID != firstHealthyID.String() {
+		t.Fatalf("due batch result backup_set_id got %v want first selected backup %s", payload.BackupSetID, firstHealthyID)
+	}
+	requireOperatorRecoveryArtifactKind(t, payload, "restore_verification", recovery.RestoreVerificationArtifactSchemaID, 2)
+	requireOperatorBackupVerificationState(t, sourceDB.DSN, firstHealthyID, recovery.VerificationVerified)
+	requireOperatorBackupVerificationState(t, sourceDB.DSN, unreadableID, recovery.VerificationFailed)
+	requireOperatorBackupVerificationState(t, sourceDB.DSN, lastHealthyID, recovery.VerificationVerified)
+	requireOperatorRestoreTargetUnmutated(t, targetDB.DSN)
+	requireOperatorDueAttemptEvidence(
+		t,
+		sourceDB.DSN,
+		payload.OperationID,
+		[]uuid.UUID{firstHealthyID, unreadableID, lastHealthyID},
+		[]string{"succeeded", "failed", "succeeded"},
 	)
 }
 

@@ -195,60 +195,6 @@ func (q *Queries) CreateRestoreVerificationRun(ctx context.Context, arg CreateRe
 	return i, err
 }
 
-const getBackupSetByID = `-- name: GetBackupSetByID :one
-SELECT
-    backup_set_id,
-    consistency_point_at,
-    postgres_restore_anchor,
-    object_store_restore_anchor,
-    postgres_artifact_key,
-    postgres_artifact_sha256,
-    postgres_artifact_size_bytes,
-    object_store_artifact_key,
-    object_store_artifact_sha256,
-    object_store_artifact_size_bytes,
-    integrity_manifest_key,
-    integrity_manifest_sha256,
-    integrity_manifest_size_bytes,
-    created_at,
-    retained_until,
-    postgres_restore_anchor_retained_until,
-    object_store_restore_anchor_retained_until,
-    verification_state,
-    last_verified_restore_at,
-    last_verification_basis_sha256
-FROM backup_sets
-WHERE backup_set_id = $1
-`
-
-func (q *Queries) GetBackupSetByID(ctx context.Context, backupSetID pgtype.UUID) (BackupSet, error) {
-	row := q.db.QueryRow(ctx, getBackupSetByID, backupSetID)
-	var i BackupSet
-	err := row.Scan(
-		&i.BackupSetID,
-		&i.ConsistencyPointAt,
-		&i.PostgresRestoreAnchor,
-		&i.ObjectStoreRestoreAnchor,
-		&i.PostgresArtifactKey,
-		&i.PostgresArtifactSha256,
-		&i.PostgresArtifactSizeBytes,
-		&i.ObjectStoreArtifactKey,
-		&i.ObjectStoreArtifactSha256,
-		&i.ObjectStoreArtifactSizeBytes,
-		&i.IntegrityManifestKey,
-		&i.IntegrityManifestSha256,
-		&i.IntegrityManifestSizeBytes,
-		&i.CreatedAt,
-		&i.RetainedUntil,
-		&i.PostgresRestoreAnchorRetainedUntil,
-		&i.ObjectStoreRestoreAnchorRetainedUntil,
-		&i.VerificationState,
-		&i.LastVerifiedRestoreAt,
-		&i.LastVerificationBasisSha256,
-	)
-	return i, err
-}
-
 const listRetainedBackupSetMetadata = `-- name: ListRetainedBackupSetMetadata :many
 SELECT
     backup_set_id,

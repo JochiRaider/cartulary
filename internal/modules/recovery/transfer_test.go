@@ -20,9 +20,9 @@ func exerciseTransferClosure(t *testing.T, storage recovery.BackupStorage, key r
 	catalog := recovery.NewBackupCatalog(nil, storage, emptyExtensionBackupCatalog(t), state)
 	at := captured.IntegrityManifest.ConsistencyPointAt
 	backup := recovery.BackupSet{BackupSetID: captured.BackupSetID, ConsistencyPointAt: at, CreatedAt: captured.IntegrityManifest.CreatedAt, RetainedUntil: captured.IntegrityManifest.RetainedUntil,
-		PostgresArtifactKey: recovery.MetadataArtifactKey(captured.PostgresProof.LogicalRef), PostgresArtifactSHA256: captured.PostgresProof.PlaintextSHA256, PostgresArtifactSizeBytes: captured.PostgresProof.PlaintextBytes,
-		ObjectStoreArtifactKey: recovery.MetadataArtifactKey(captured.ObjectManifestProof.LogicalRef), ObjectStoreArtifactSHA256: captured.ObjectManifestProof.PlaintextSHA256, ObjectStoreArtifactSizeBytes: captured.ObjectManifestProof.PlaintextBytes,
-		IntegrityManifestKey: recovery.MetadataArtifactKey(captured.IntegrityProof.LogicalRef), IntegrityManifestSHA256: captured.IntegrityProof.PlaintextSHA256, IntegrityManifestSizeBytes: captured.IntegrityProof.PlaintextBytes}
+		PostgresArtifactKey: captured.PostgresProof.LogicalRef, PostgresArtifactSHA256: captured.PostgresProof.PlaintextSHA256, PostgresArtifactSizeBytes: captured.PostgresProof.PlaintextBytes,
+		ObjectStoreArtifactKey: captured.ObjectManifestProof.LogicalRef, ObjectStoreArtifactSHA256: captured.ObjectManifestProof.PlaintextSHA256, ObjectStoreArtifactSizeBytes: captured.ObjectManifestProof.PlaintextBytes,
+		IntegrityManifestKey: captured.IntegrityProof.LogicalRef, IntegrityManifestSHA256: captured.IntegrityProof.PlaintextSHA256, IntegrityManifestSizeBytes: captured.IntegrityProof.PlaintextBytes}
 	output := filepath.Join(t.TempDir(), "export")
 	destination, err := recoveryassembly.NewTransferDirectory(output)
 	if err != nil {
@@ -115,11 +115,7 @@ func exerciseTransferClosure(t *testing.T, storage recovery.BackupStorage, key r
 	if err != nil {
 		t.Fatal(err)
 	}
-	algorithms, err := recovery.NewRestoreAlgorithmCatalog(state, recovery.RequiredRestoreAlgorithmIDs(state)...)
-	if err != nil {
-		t.Fatal(err)
-	}
-	restorer, err := recovery.NewRestoreService(capturedStreaming, state, algorithms, emptyExtensionBackupCatalog(t))
+	restorer, err := recovery.NewRestoreService(capturedStreaming, state, emptyExtensionBackupCatalog(t))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -24,7 +24,6 @@ var (
 		"canonicalization",
 		"current_schema_ids",
 		"codec_schemas",
-		"retired_schema_ids",
 		"limits",
 		"schemas",
 		"canonical_fixtures",
@@ -39,7 +38,6 @@ var (
 		"common.v2.schema.json":                                          "cartulary.recovery_common.v2",
 		"backup-artifact-envelope.v3.schema.json":                        "cartulary.backup_artifact_envelope.v3",
 		"backup-integrity-manifest.v4.schema.json":                       "cartulary.backup_integrity_manifest.v4",
-		"common.v1.schema.json":                                          "cartulary.recovery_common.v1",
 		"graph-projection-restore-implementation-binding.v9.schema.json": "cartulary.graph_projection_restore_implementation_binding.v9",
 		"graph-projection-restore-rebuild-result.v6.schema.json":         "cartulary.graph_projection_restore_rebuild_result.v6",
 		"graph-projection-restore-source-registry.v6.schema.json":        "cartulary.graph_projection_restore_source_registry.v6",
@@ -157,7 +155,6 @@ func validateRecoveryRegistry(value any) error {
 	}
 	for _, field := range []string{
 		"current_schema_ids",
-		"retired_schema_ids",
 		"schemas",
 		"canonical_fixtures",
 	} {
@@ -241,21 +238,13 @@ func validateRecoveryGenerationRegistry(base string) error {
 	}
 	generation := generations[0]
 	label := "Recovery generation registry generations[1]"
-	if err := requireAllowedKeys(generation, stringSet("generation_id", "capture_current", "catalog", "codec_registry", "graph"), label); err != nil {
+	if err := requireAllowedKeys(generation, stringSet("generation_id", "catalog", "codec_registry", "graph"), label); err != nil {
 		return err
 	}
-	generationID, err := requiredString(generation, "generation_id", label)
-	if err != nil {
-		return err
-	}
-	captureCurrent, err := requiredBool(generation, "capture_current", label)
-	if err != nil {
-		return err
-	}
-	// The authored registry selects the opaque generation identity. Codec and
+	// The authored registry names the opaque generation identity. Codec and
 	// artifact bindings below establish current compatibility.
-	if !captureCurrent {
-		return fmt.Errorf("%s is not the exact current generation", generationID)
+	if _, err := requiredString(generation, "generation_id", label); err != nil {
+		return err
 	}
 	catalog, err := asObject(generation["catalog"], label+".catalog")
 	if err != nil {
@@ -407,7 +396,7 @@ func validateRecoveryGenerationGraphBinding(
 		return err
 	}
 	for field, wantPath := range map[string]string{
-		"source_registry":        pathForGraphGeneration(wantBindingPath),
+		"source_registry":        graphGenerationSourceRegistryPath,
 		"implementation_binding": wantBindingPath,
 	} {
 		binding, err := asObject(graph[field], label+"."+field)
@@ -439,9 +428,7 @@ func validateRecoveryGenerationGraphBinding(
 	return nil
 }
 
-func pathForGraphGeneration(bindingPath string) string {
-	return "fixtures/graph-projection-restore-source-registry.v6.json"
-}
+const graphGenerationSourceRegistryPath = "fixtures/graph-projection-restore-source-registry.v6.json"
 
 func readRecoveryCanonicalArtifact(base string, relativePath string) (map[string]any, string, error) {
 	artifact, err := readRecoveryObject(base, relativePath)
@@ -579,7 +566,7 @@ func validateGraphProjectionRestoreV5Contracts(base string) error {
 	}
 	for _, view := range views {
 		if view["semantic_query_schema_id"] != "cartulary.network_flow.graph_semantic_query.v3" {
-			return fmt.Errorf("graph projection v5 result fixture must contain semantic-query v2 only")
+			return fmt.Errorf("graph projection v5 result fixture must contain semantic-query v3 only")
 		}
 	}
 	cleared, err := stringArray(result["cleared_table_ids"], "Graph Projection v5 restore cleared tables", true)

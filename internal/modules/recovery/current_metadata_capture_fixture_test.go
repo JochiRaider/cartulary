@@ -53,6 +53,12 @@ func (fixture currentMetadataCaptureFixture) CaptureAndPublish(ctx context.Conte
 	return fixture.Store.PublishCapturedBackup(ctx, captured)
 }
 
+// Catalog selects among this fixture's backups the way restore admission does.
+func (fixture currentMetadataCaptureFixture) Catalog(t testing.TB) *recovery.BackupCatalog {
+	t.Helper()
+	return recovery.NewBackupCatalog(fixture.Store, fixture.Storage, testExtensionBackupCatalog(t), currentStateCatalog(t))
+}
+
 type emptyMetadataSnapshotRepository struct{}
 
 func (emptyMetadataSnapshotRepository) WithinRepeatableReadReadOnly(ctx context.Context, run func(recovery.Snapshot, recovery.TargetControl) error) error {

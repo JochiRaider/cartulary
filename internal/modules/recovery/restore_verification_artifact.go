@@ -46,10 +46,10 @@ func (basis RestoreVerificationBasis) SHA256() (string, error) {
 
 func (basis RestoreVerificationBasis) Validate() error {
 	if basis.ApplicationCryptoFormat != ApplicationCryptoFormatID {
-		return ErrInvalidVerificationBasis
+		return errInvalidVerificationBasis
 	}
 	if !recoveryIdentifierPattern.MatchString(basis.MechanismID) {
-		return fmt.Errorf("%w: mechanism_id is invalid", ErrInvalidVerificationBasis)
+		return fmt.Errorf("%w: mechanism_id is invalid", errInvalidVerificationBasis)
 	}
 	for name, value := range map[string]string{
 		"database_binding_sha256":               basis.DatabaseBindingSHA256,
@@ -61,7 +61,7 @@ func (basis RestoreVerificationBasis) Validate() error {
 		"codec_registry_sha256":                 basis.CodecRegistrySHA256,
 	} {
 		if !validSHA256Hex(value) {
-			return fmt.Errorf("%w: %s is invalid", ErrInvalidVerificationBasis, name)
+			return fmt.Errorf("%w: %s is invalid", errInvalidVerificationBasis, name)
 		}
 	}
 	return nil
@@ -93,30 +93,31 @@ type RestoreVerificationArtifact struct {
 }
 
 func EncodeRestoreVerificationArtifact(artifact RestoreVerificationArtifact) ([]byte, error) {
-	if err := ValidateRestoreVerificationArtifact(artifact); err != nil {
+	if err := validateRestoreVerificationArtifact(artifact); err != nil {
 		return nil, err
 	}
-	return canonicalRestoreVerificationArtifactV5Bytes(artifact), nil
+	return canonicalRestoreVerificationArtifactV5Bytes(artifact)
 }
 
 func DecodeRestoreVerificationArtifact(body []byte) (RestoreVerificationArtifact, error) {
-	if err := rejectDuplicateJSONKeys(body); err != nil {
-		return RestoreVerificationArtifact{}, fmt.Errorf("%w: restore verification v5 JSON keys must be unique: %v", ErrInvalidBackupArtifact, err)
-	}
 	var artifact RestoreVerificationArtifact
-	if err := decodeStrictJSON(body, &artifact); err != nil {
+	if err := strictDecodeJSON(body, &artifact); err != nil {
 		return RestoreVerificationArtifact{}, fmt.Errorf("%w: decode restore verification v5: %v", ErrInvalidBackupArtifact, err)
 	}
-	if err := ValidateRestoreVerificationArtifact(artifact); err != nil {
+	if err := validateRestoreVerificationArtifact(artifact); err != nil {
 		return RestoreVerificationArtifact{}, err
 	}
-	if !bytes.Equal(body, canonicalRestoreVerificationArtifactV5Bytes(artifact)) {
+	canonical, err := canonicalRestoreVerificationArtifactV5Bytes(artifact)
+	if err != nil {
+		return RestoreVerificationArtifact{}, err
+	}
+	if !bytes.Equal(body, canonical) {
 		return RestoreVerificationArtifact{}, fmt.Errorf("%w: restore verification v5 is not canonical JSON", ErrInvalidBackupArtifact)
 	}
 	return artifact, nil
 }
 
-func ValidateRestoreVerificationArtifact(artifact RestoreVerificationArtifact) error {
+func validateRestoreVerificationArtifact(artifact RestoreVerificationArtifact) error {
 	if artifact.SchemaID != RestoreVerificationArtifactSchemaID {
 		return fmt.Errorf("%w: unsupported restore verification schema %q", ErrInvalidBackupArtifact, artifact.SchemaID)
 	}
@@ -186,7 +187,7 @@ func ValidateRestoreVerificationArtifact(artifact RestoreVerificationArtifact) e
 	return nil
 }
 
-func canonicalRestoreVerificationArtifactV5Bytes(artifact RestoreVerificationArtifact) []byte {
+func canonicalRestoreVerificationArtifactV5Bytes(artifact RestoreVerificationArtifact) ([]byte, error) {
 	workbookProbe := map[string]any{
 		"status": artifact.WorkbookProbe.Status,
 	}
@@ -197,7 +198,7 @@ func canonicalRestoreVerificationArtifactV5Bytes(artifact RestoreVerificationArt
 		workbookProbe["view_schema_id"] = artifact.WorkbookProbe.ViewSchemaID
 		workbookProbe["row_count"] = *artifact.WorkbookProbe.RowCount
 	}
-	return marshalCanonical(map[string]any{
+	body, err := json.Marshal(map[string]any{
 		"schema_id":               artifact.SchemaID,
 		"verification_attempt_id": artifact.VerificationAttemptID,
 		"backup_set_id":           artifact.BackupSetID,
@@ -223,6 +224,10 @@ func canonicalRestoreVerificationArtifactV5Bytes(artifact RestoreVerificationArt
 		"result":                        artifact.Result,
 		"completed_at":                  artifact.CompletedAt,
 	})
+	if err != nil {
+		return nil, fmt.Errorf("encode restore verification v5: %w", err)
+	}
+	return append(body, '\n'), nil
 }
 
 func SHA256String(value string) string {

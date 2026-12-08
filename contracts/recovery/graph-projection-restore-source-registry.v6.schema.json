@@ -30,16 +30,16 @@
         ],
         "properties": {
           "source_registration_id": {
-            "$ref": "common.v1.schema.json#/$defs/identifier"
+            "$ref": "common.v2.schema.json#/$defs/identifier"
           },
           "source_owner_id": {
-            "$ref": "common.v1.schema.json#/$defs/identifier"
+            "$ref": "common.v2.schema.json#/$defs/identifier"
           },
           "authoritative_family_id": {
-            "$ref": "common.v1.schema.json#/$defs/identifier"
+            "$ref": "common.v2.schema.json#/$defs/identifier"
           },
           "enumerator_binding_id": {
-            "$ref": "common.v1.schema.json#/$defs/identifier"
+            "$ref": "common.v2.schema.json#/$defs/identifier"
           },
           "semantic_query_schema_ids": {
             "const": [

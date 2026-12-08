@@ -184,7 +184,7 @@ func (capture *CurrentCapture) RestoreServer(t testing.TB, options ServerOptions
 		target := recovery.RestoreTarget{Postgres: targetPool, ObjectStore: targetObjects, ReferencePacks: targetPacks, ExportOutputs: targetExports, ProofScratch: recoverytest.ProofScratch(t), EvidenceObjects: evidence.NewRecoveryProvider(targetPool), Projections: core.RecoveryPorts().Rebuilder}
 		params := CurrentRestoreParams{
 			Source: capture.sourcePool, Target: target,
-			Runner:  recovery.NewVersionedRestoreRunner(capture.store, capture.storage, capture.extensions, capture.state),
+			Runner:  recovery.NewRestoreRunner(capture.storage, capture.extensions, capture.state),
 			Catalog: recovery.NewBackupCatalog(capture.store, capture.storage, capture.extensions, capture.state),
 			Backup:  capture.backup, Key: capture.key, Bindings: bindings,
 		}

@@ -24,9 +24,8 @@ const (
 	BackupArtifactEnvelopeV3Cipher   = "aes_256_gcm_random_nonce_chunked_v2"
 
 	BackupArtifactChunkPlaintextBytes = 4 * 1024 * 1024
-	backupArtifactEnvelopeV3SaltBytes = cryptography.SaltBytes
 	backupArtifactEnvelopeV3Overhead  = 12 + 16
-	BackupArtifactMaximumChunks       = cryptography.MaxArtifactSeals
+	backupArtifactMaximumChunks       = cryptography.MaxArtifactSeals
 )
 
 var ErrStreamingBackupStorage = errors.New("recovery: streaming backup storage required")
@@ -412,7 +411,7 @@ func writeBackupArtifactEnvelopeV3(
 		default:
 			return 0, "", fmt.Errorf("read streaming backup artifact plaintext: %w", readErr)
 		}
-		if index >= BackupArtifactMaximumChunks {
+		if index >= backupArtifactMaximumChunks {
 			return 0, "", fmt.Errorf("%w: streaming artifact has too many chunks", ErrInvalidBackupArtifact)
 		}
 		if !firstChunk {
@@ -559,7 +558,7 @@ func decryptBackupArtifactEnvelopeV3(ctx context.Context, reader io.Reader, mast
 		if err := ctx.Err(); err != nil {
 			return BackupArtifactProof{}, err
 		}
-		if index >= BackupArtifactMaximumChunks || !decoder.More() {
+		if index >= backupArtifactMaximumChunks || !decoder.More() {
 			return fail()
 		}
 		chunkIndex, length, final, encoded, err := decodeBackupArtifactEnvelopeV3Chunk(decoder)
@@ -777,7 +776,7 @@ func expectedBackupArtifactEnvelopeV3Chunks(plaintextBytes int64) (uint64, error
 	}
 	chunks := (uint64(plaintextBytes) + BackupArtifactChunkPlaintextBytes - 1) /
 		BackupArtifactChunkPlaintextBytes
-	if chunks > BackupArtifactMaximumChunks {
+	if chunks > backupArtifactMaximumChunks {
 		return 0, fmt.Errorf("%w: streaming artifact has too many chunks", ErrInvalidBackupArtifact)
 	}
 	return chunks, nil

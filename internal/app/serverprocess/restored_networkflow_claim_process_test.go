@@ -85,13 +85,13 @@ func TestRestoredNetworkFlowClaimBoundary_Process(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			runner := recovery.NewVersionedRestoreRunner(fixture.SourceStore, fixture.BackupStorage, recoveryExtensionCatalog(t), catalog)
+			runner := recovery.NewRestoreRunner(fixture.BackupStorage, recoveryExtensionCatalog(t), catalog)
 			admitted := admitProcessRestore(t, fixture, target, runner, recovery.RestoreTarget{ProofScratch: recoverytest.ProofScratch(t), Postgres: target.RecoveryPool, ObjectStore: target.ObjectStore, ReferencePacks: openRecoveryPackStorage(t, target.Env), ExportOutputs: openRecoveryExportStorage(t, target.Env), EvidenceObjects: evidencemodule.NewRecoveryProvider(target.Postgres), Projections: core.RecoveryPorts().Rebuilder}, application.OperationRestoreLatest)
-			result, err := runner.RestoreLatestSuccessfulRetained(t.Context(), admitted.Fence.Target(), fixture.AsOf)
+			result, err := runner.RestoreBackupSet(t.Context(), admitted.Fence.Target(), admitted.BackupSet)
 			if err != nil {
 				t.Fatal("inactive structural restore invoked profile semantics", err)
 			}
-			admitted.Complete(t, result)
+			admitted.Complete(t, result.BackupSet)
 			if err := admitted.Admission.Release(t.Context()); err != nil {
 				t.Fatal(err)
 			}

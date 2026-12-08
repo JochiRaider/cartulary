@@ -121,14 +121,14 @@ func (sink ProgressSinkFunc) ReportProgress(progress Progress) {
 	}
 }
 
-func ReportProgress(sink ProgressSink, phase string, completed int, total *int) {
+func reportProgress(sink ProgressSink, phase string, completed int, total *int) {
 	if sink == nil {
 		return
 	}
 	sink.ReportProgress(Progress{Phase: phase, Completed: completed, Total: total})
 }
 
-func IntPtr(value int) *int {
+func intPtr(value int) *int {
 	return &value
 }
 
@@ -241,6 +241,9 @@ func (kind FailureKind) Valid() bool {
 type Failure struct {
 	Kind  FailureKind
 	Cause error
+	// recorded marks a failure whose kind terminal evidence already holds, so
+	// no later step decides its kind again.
+	recorded bool
 }
 
 func (failure *Failure) Error() string {
@@ -278,7 +281,59 @@ func FailureKindOf(err error) (FailureKind, bool) {
 	return failure.Kind, true
 }
 
-func EnsureFailure(defaultKind FailureKind, err error) error {
+// operationFailure decides the kind an operation reports for err. An expired
+// operation deadline is timeout_elapsed whichever step observed it (Core 01
+// REQ-01-595), and err stays in the chain. Two failures stand even then: one
+// that terminal evidence already recorded, so the journal and the result agree,
+// and a journal write failure, because missing evidence must be reported.
+// Caller cancellation is not a timeout. Otherwise a typed failure stands and an
+// untyped one gets the operation's default kind.
+func operationFailure(ctx context.Context, operation Operation, err error) error {
+	if err == nil {
+		return nil
+	}
+	var failure *Failure
+	if errors.As(err, &failure) && failure != nil && (failure.recorded || failure.Kind.journalWrite()) {
+		return err
+	}
+	if ctx != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		if kind, _ := FailureKindOf(err); kind == FailureTimeoutElapsed {
+			return err
+		}
+		return NewFailure(FailureTimeoutElapsed, err)
+	}
+	return ensureFailure(defaultFailureKind(operation), err)
+}
+
+// journalLookupFailure is the failure of a journal read made before any
+// evidence write. A read that failed after the operation deadline is the
+// timeout; any other failed read keeps the journal kind.
+func journalLookupFailure(ctx context.Context, kind FailureKind, err error) error {
+	if ctx != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return NewFailure(FailureTimeoutElapsed, err)
+	}
+	return NewFailure(kind, err)
+}
+
+// recordedFailure marks err as held by terminal evidence. Its kind is final.
+func recordedFailure(err error) error {
+	kind, ok := FailureKindOf(err)
+	if !ok {
+		return err
+	}
+	return &Failure{Kind: kind, Cause: err, recorded: true}
+}
+
+func (kind FailureKind) journalWrite() bool {
+	switch kind {
+	case FailureBackupJournalWrite, FailureExportJournalWrite, FailureRestoreJournalWrite, FailureVerificationJournalWrite:
+		return true
+	default:
+		return false
+	}
+}
+
+func ensureFailure(defaultKind FailureKind, err error) error {
 	if err == nil {
 		return nil
 	}
@@ -291,9 +346,9 @@ func EnsureFailure(defaultKind FailureKind, err error) error {
 	return NewFailure(defaultKind, err)
 }
 
-func ResultForBackupSet(backupSet recovery.BackupSet, kind string, schemaID string) Result {
-	result := ResultForStoredBackupSet(backupSet)
-	result.ArtifactRefs = append(result.ArtifactRefs, ArtifactRefFor(
+func resultForBackupSet(backupSet recovery.BackupSet, kind string, schemaID string) Result {
+	result := resultForStoredBackupSet(backupSet)
+	result.ArtifactRefs = append(result.ArtifactRefs, artifactRefFor(
 		kind,
 		schemaID,
 		kind+":"+backupSet.BackupSetID.String(),
@@ -302,7 +357,7 @@ func ResultForBackupSet(backupSet recovery.BackupSet, kind string, schemaID stri
 	return result
 }
 
-func ResultForStoredBackupSet(backupSet recovery.BackupSet) Result {
+func resultForStoredBackupSet(backupSet recovery.BackupSet) Result {
 	if backupSet.BackupSetID == uuid.Nil {
 		return Result{ArtifactRefs: []ArtifactRef{}}
 	}
@@ -315,12 +370,12 @@ func ResultForStoredBackupSet(backupSet recovery.BackupSet) Result {
 	}
 }
 
-func ResultForCandidate(backupSetID uuid.UUID, consistencyPointAt time.Time) Result {
+func resultForCandidate(backupSetID uuid.UUID, consistencyPointAt time.Time) Result {
 	id := backupSetID
 	at := consistencyPointAt.UTC()
 	return Result{BackupSetID: &id, ConsistencyPointAt: &at, ArtifactRefs: []ArtifactRef{}}
 }
 
-func ArtifactRefFor(kind string, schemaID string, refID string, backupSetID *uuid.UUID) ArtifactRef {
+func artifactRefFor(kind string, schemaID string, refID string, backupSetID *uuid.UUID) ArtifactRef {
 	return ArtifactRef{Kind: kind, SchemaID: schemaID, RefID: refID, BackupSetID: backupSetID}
 }

@@ -13,7 +13,7 @@ import (
 var (
 	ErrRestoreObjectNamespaceNotFresh = errors.New("recovery: restore object namespace is not pristine")
 	ErrRestoreTargetNotEmpty          = errors.New("recovery: restore target is not empty")
-	ErrExtensionCodecUnsupported      = errors.New("recovery: extension backup codec unsupported")
+	errExtensionCodecUnsupported      = errors.New("recovery: extension backup codec unsupported")
 	ErrExtensionBindingInvalid        = errors.New("recovery: extension backup binding invalid")
 )
 

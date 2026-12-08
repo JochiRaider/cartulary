@@ -14,7 +14,7 @@ import (
 	"github.com/google/uuid"
 )
 
-const PortableRestoreIntentSchemaID = "cartulary.portable_restore_intent.v1"
+const portableRestoreIntentSchemaID = "cartulary.portable_restore_intent.v1"
 const portableJournalMaximumBytes = 16 << 20
 
 // PortableJournal owns confined, exclusive files outside restored database state.
@@ -36,8 +36,13 @@ type PortableRestoreIntent struct {
 	StartedAt          time.Time                     `json:"started_at"`
 }
 
-func (service Service) RestoreBundle(ctx context.Context, request RestoreBundleRequest, progress ProgressSink) (outcome Result, operationErr error) {
-	ReportProgress(progress, "preflight", 0, nil)
+func (service Service) RestoreBundle(ctx context.Context, request RestoreBundleRequest, progress ProgressSink) (Result, error) {
+	result, err := service.restoreBundle(ctx, request, progress)
+	return result, operationFailure(ctx, OperationRestoreBundle, err)
+}
+
+func (service Service) restoreBundle(ctx context.Context, request RestoreBundleRequest, progress ProgressSink) (outcome Result, operationErr error) {
+	reportProgress(progress, "preflight", 0, nil)
 	if request.OperationID == uuid.Nil || service.OpenTransferDirectory == nil || service.NewTransferDirectory == nil || service.OpenPortableJournal == nil || service.LoadRecoveryKey == nil || service.ReleaseIdentity == nil || service.ReadTargetMarker == nil || service.ProjectFailureEvidence == nil {
 		return Result{}, NewFailure(FailureLocalConfigInvalid, errors.New("portable restore composition unavailable"))
 	}
@@ -86,7 +91,7 @@ func (service Service) RestoreBundle(ctx context.Context, request RestoreBundleR
 			operationErr = NewFailure(FailureRestoreJournalWrite, err)
 		}
 	}()
-	ReportProgress(progress, "artifact_validate", 0, nil)
+	reportProgress(progress, "artifact_validate", 0, nil)
 	catalog := recovery.NewBackupCatalog(nil, nil, service.ExtensionBackups, service.RecoveryStateCatalog)
 	manifest, digest, err := catalog.CaptureTransfer(ctx, input, captured, key, release)
 	if err != nil {
@@ -96,7 +101,7 @@ func (service Service) RestoreBundle(ctx context.Context, request RestoreBundleR
 		return Result{}, NewFailure(FailureTransferInvalid, err)
 	}
 	backup := manifest.Selection.BackupSet()
-	outcome = ResultForStoredBackupSet(backup)
+	outcome = resultForStoredBackupSet(backup)
 	if backup.BackupSetID != request.ConfirmedBackupSet {
 		return outcome, NewFailure(FailureConfirmationMismatch, errors.New("confirmed selection differs"))
 	}
@@ -146,7 +151,7 @@ func (service Service) RestoreBundle(ctx context.Context, request RestoreBundleR
 	if service.NewTargetAdmission == nil {
 		return outcome, NewFailure(FailureTargetServingTraffic, errors.New("target admission unavailable"))
 	}
-	admission, err := service.NewTargetAdmission(ctx, pool, minPositiveDuration(deployment.ServingLeaseAcquireTimeout, RestoreTargetServingLeaseAcquireMax), deployment.ServingLeaseLossDetection)
+	admission, err := service.NewTargetAdmission(ctx, pool, minPositiveDuration(deployment.ServingLeaseAcquireTimeout, restoreTargetServingLeaseAcquireMax), deployment.ServingLeaseLossDetection)
 	if err != nil {
 		return outcome, NewFailure(FailureTargetServingTraffic, err)
 	}
@@ -167,7 +172,7 @@ func (service Service) RestoreBundle(ctx context.Context, request RestoreBundleR
 		if err != nil {
 			return outcome, NewFailure(FailureTargetMarkerInvalid, err)
 		}
-		generation, err := AdmitRestoreTargetMarker(material, RestoreTargetPurpose, bindings, intent.StartedAt)
+		generation, err := admitRestoreTargetMarker(material, RestoreTargetPurpose, bindings, intent.StartedAt)
 		if err != nil || generation != intent.TargetGenerationID {
 			return outcome, NewFailure(FailureTargetMarkerInvalid, recovery.ErrInvalidTransfer)
 		}
@@ -204,8 +209,8 @@ func (service Service) RestoreBundle(ctx context.Context, request RestoreBundleR
 		if err := recovery.ReconcileTargetCompletion(admission.Context(), admission, proof); err != nil {
 			return outcome, NewFailure(FailureRestoreJournalWrite, err)
 		}
-		ReportProgress(progress, "journal_write", 1, IntPtr(1))
-		ReportProgress(progress, "finalize", 1, IntPtr(1))
+		reportProgress(progress, "journal_write", 1, intPtr(1))
+		reportProgress(progress, "finalize", 1, intPtr(1))
 		return portableResult(backup, record), nil
 	}
 	if !errors.Is(err, os.ErrNotExist) {
@@ -230,7 +235,7 @@ func (service Service) RestoreBundle(ctx context.Context, request RestoreBundleR
 	if err := recovery.InspectPristineRestoreTarget(admission.Context(), target, service.ExtensionBackups, service.RecoveryStateCatalog); err != nil {
 		return outcome, NewFailure(FailureTargetDatabaseNotFresh, err)
 	}
-	intent := PortableRestoreIntent{BackupSetID: backup.BackupSetID, ConsistencyPointAt: backup.ConsistencyPointAt, SchemaID: PortableRestoreIntentSchemaID, OperationID: request.OperationID, TransferSHA256: digest, TargetGenerationID: generation, TargetBindings: bindings, StartedAt: service.now()}
+	intent := PortableRestoreIntent{BackupSetID: backup.BackupSetID, ConsistencyPointAt: backup.ConsistencyPointAt, SchemaID: portableRestoreIntentSchemaID, OperationID: request.OperationID, TransferSHA256: digest, TargetGenerationID: generation, TargetBindings: bindings, StartedAt: service.now()}
 	body, err := canonicaljson.Marshal(intent)
 	if err != nil {
 		return outcome, NewFailure(FailureRestoreJournalWrite, err)
@@ -240,7 +245,7 @@ func (service Service) RestoreBundle(ctx context.Context, request RestoreBundleR
 		return outcome, classifyAdmissionFailure(err)
 	}
 	identity := restoreControlIdentity(operationRequest{OperationID: request.OperationID, Operation: OperationRestoreBundle}, backup, generationIdentity, deployment, generation, RestoreTargetPurpose)
-	runner := recovery.NewSelectedRestoreRunner(storage, service.ExtensionBackups, service.RecoveryStateCatalog)
+	runner := recovery.NewRestoreRunner(storage, service.ExtensionBackups, service.RecoveryStateCatalog)
 	fence, err := runner.AdmitRestore(admission.Context(), admission, target, backup, identity, func(work context.Context) error {
 		return writePortableRecord(work, journal, key, request.OperationID, "intent", body)
 	})
@@ -254,12 +259,8 @@ func (service Service) RestoreBundle(ctx context.Context, request RestoreBundleR
 		if operationErr == nil || terminal != nil {
 			return
 		}
-		kind, ok := FailureKindOf(operationErr)
-		if !ok {
-			kind = FailureRestoreInvariantCheck
-		}
-		code, reason := service.ProjectFailureEvidence(kind)
-		record := RecoveryCompletionRecord{OperationID: request.OperationID, Operation: OperationRestoreBundle, StartedAt: intent.StartedAt, CompletedAt: service.now(), Result: ResultFailed, BackupSetID: outcome.BackupSetID, ConsistencyPointAt: outcome.ConsistencyPointAt, ArtifactCounts: ArtifactCountsFor(outcome.ArtifactRefs), ErrorCode: &code, ErrorReason: &reason, TargetBindings: &bindings}
+		record, decided := service.failedBundleCompletion(ctx, operationErr, RecoveryCompletionRecord{OperationID: request.OperationID, Operation: OperationRestoreBundle, StartedAt: intent.StartedAt, CompletedAt: service.now(), BackupSetID: outcome.BackupSetID, ConsistencyPointAt: outcome.ConsistencyPointAt, ArtifactCounts: artifactCountsFor(outcome.ArtifactRefs), TargetBindings: &bindings})
+		operationErr = decided
 		body, encodeErr := EncodeRecoveryCompletion(record)
 		if encodeErr == nil {
 			terminalCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), terminalEvidenceTimeout)
@@ -267,19 +268,21 @@ func (service Service) RestoreBundle(ctx context.Context, request RestoreBundleR
 			encodeErr = writePortableRecord(terminalCtx, journal, key, request.OperationID, "completion", body)
 		}
 		if encodeErr != nil {
-			operationErr = NewFailure(FailureRestoreJournalWrite, encodeErr)
+			replaceWithJournalFailure(&operationErr, OperationRestoreBundle, encodeErr)
+			return
 		}
+		operationErr = recordedFailure(operationErr)
 	}()
 
 	for _, phase := range []string{"postgres_restore", "object_restore", "projection_rebuild", "invariant_check"} {
-		ReportProgress(progress, phase, 0, nil)
+		reportProgress(progress, phase, 0, nil)
 	}
 	result, err := runner.RestoreBackupSet(admission.Context(), target, backup)
 	if err != nil {
 		return outcome, classifyRestoreFailure(err, false)
 	}
-	completed := ResultForBackupSet(result.BackupSet, "restore_operation", "cartulary.restore_operation.v1")
-	record := RecoveryCompletionRecord{OperationID: request.OperationID, Operation: OperationRestoreBundle, StartedAt: intent.StartedAt, CompletedAt: service.now(), Result: ResultSucceeded, BackupSetID: completed.BackupSetID, ConsistencyPointAt: completed.ConsistencyPointAt, ArtifactCounts: ArtifactCountsFor(completed.ArtifactRefs), RestoreGeneration: result.RestoreGeneration, TargetBindings: &bindings}
+	completed := resultForBackupSet(result.BackupSet, "restore_operation", "cartulary.restore_operation.v1")
+	record := RecoveryCompletionRecord{OperationID: request.OperationID, Operation: OperationRestoreBundle, StartedAt: intent.StartedAt, CompletedAt: service.now(), Result: ResultSucceeded, BackupSetID: completed.BackupSetID, ConsistencyPointAt: completed.ConsistencyPointAt, ArtifactCounts: artifactCountsFor(completed.ArtifactRefs), RestoreGeneration: result.RestoreGeneration, TargetBindings: &bindings}
 	body, err = EncodeRecoveryCompletion(record)
 	if err != nil {
 		return outcome, NewFailure(FailureRestoreJournalWrite, err)
@@ -291,7 +294,7 @@ func (service Service) RestoreBundle(ctx context.Context, request RestoreBundleR
 	if err := admission.AssertHeld(); err != nil {
 		return outcome, NewFailure(FailureTargetServingTraffic, err)
 	}
-	ReportProgress(progress, "journal_write", 0, nil)
+	reportProgress(progress, "journal_write", 0, nil)
 	if err := service.publishPortableCompletion(admission.Context(), pool, *terminal); err != nil {
 		return outcome, NewFailure(FailureRestoreJournalWrite, err)
 	}
@@ -302,15 +305,26 @@ func (service Service) RestoreBundle(ctx context.Context, request RestoreBundleR
 	if err != nil {
 		return outcome, NewFailure(FailureRestoreJournalWrite, err)
 	}
-	ReportProgress(progress, "finalize", 1, IntPtr(1))
+	reportProgress(progress, "finalize", 1, intPtr(1))
 	return portableResult(backup, *terminal), nil
+}
+
+// failedBundleCompletion decides the failure a restore bundle reports and
+// builds the failed terminal record that holds it, from base.
+func (service Service) failedBundleCompletion(ctx context.Context, operationErr error, base RecoveryCompletionRecord) (RecoveryCompletionRecord, error) {
+	operationErr = operationFailure(ctx, OperationRestoreBundle, operationErr)
+	kind, _ := FailureKindOf(operationErr)
+	code, reason := service.failureEvidenceFields(kind)
+	base.Result = ResultFailed
+	base.ErrorCode, base.ErrorReason = &code, &reason
+	return base, operationErr
 }
 
 func catalogForCaptured(service Service, storage recovery.BackupStorage) *recovery.BackupCatalog {
 	return recovery.NewBackupCatalog(nil, storage, service.ExtensionBackups, service.RecoveryStateCatalog)
 }
 func portableResult(backup recovery.BackupSet, record RecoveryCompletionRecord) Result {
-	result := ResultForBackupSet(backup, "restore_operation", "cartulary.restore_operation.v1")
+	result := resultForBackupSet(backup, "restore_operation", "cartulary.restore_operation.v1")
 	result.restoreGeneration, result.targetBindings = record.RestoreGeneration, record.TargetBindings
 	result.StartedAt, result.CompletedAt = &record.StartedAt, &record.CompletedAt
 	return result
@@ -335,7 +349,7 @@ func (service Service) publishPortableCompletion(ctx context.Context, pool Postg
 	return repository.AppendCompletion(ctx, record)
 }
 func portableJournalAAD(operation uuid.UUID, kind string) string {
-	return PortableRestoreIntentSchemaID + ":" + operation.String() + ":" + kind
+	return portableRestoreIntentSchemaID + ":" + operation.String() + ":" + kind
 }
 func readPortableRecord(ctx context.Context, journal PortableJournal, key recovery.RecoveryEncryptionKey, operation uuid.UUID, kind string) ([]byte, error) {
 	body, err := journal.ReadArtifact(ctx, operation.String()+"/"+kind+".sealed", portableJournalMaximumBytes)
@@ -387,7 +401,7 @@ func decodePortableIntent(body []byte) (PortableRestoreIntent, error) {
 	if err := decodePortableStrict(body, &intent); err != nil {
 		return intent, err
 	}
-	if intent.SchemaID != PortableRestoreIntentSchemaID || intent.OperationID == uuid.Nil || intent.TargetGenerationID == uuid.Nil || intent.StartedAt.IsZero() || intent.BackupSetID == uuid.Nil || intent.ConsistencyPointAt.IsZero() || !isLowerSHA256(intent.TransferSHA256) {
+	if intent.SchemaID != portableRestoreIntentSchemaID || intent.OperationID == uuid.Nil || intent.TargetGenerationID == uuid.Nil || intent.StartedAt.IsZero() || intent.BackupSetID == uuid.Nil || intent.ConsistencyPointAt.IsZero() || !isLowerSHA256(intent.TransferSHA256) {
 		return intent, recovery.ErrInvalidTransfer
 	}
 	return intent, nil

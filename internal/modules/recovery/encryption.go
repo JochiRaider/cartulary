@@ -19,7 +19,6 @@ import (
 const (
 	RecoveryMasterKeyEnv              = "CARTULARY_RECOVERY_MASTER_KEY"
 	ApplicationCryptoFormatID         = "cartulary.application_crypto_format.v1"
-	BackupArtifactEnvelopeSchemaID    = "cartulary.backup_artifact_envelope.v3"
 	OperatorRecoveryJournalSchemaID   = "cartulary.operator_recovery_journal_envelope.v2"
 	BackupStorageEncryptionModeAESGCM = "aes-256-gcm-envelope"
 )

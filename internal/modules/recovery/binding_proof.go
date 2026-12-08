@@ -102,7 +102,7 @@ func computePostgresBindingProof(ctx context.Context, binding ExtensionBackupBin
 
 func admitPostgresBindingProof(proof PostgresBindingProof, binding ExtensionBackupBinding) error {
 	if proof.BackupCodecID != binding.CurrentCodec.CodecID || proof.BackupCodecSHA256 != binding.CurrentCodec.CodecSHA256 {
-		return ErrExtensionCodecUnsupported
+		return errExtensionCodecUnsupported
 	}
 	if proof.SchemaID != PostgresBindingProofV1SchemaID || proof.ProfileID != binding.ProfileID || proof.BindingID != binding.BindingID ||
 		proof.PhysicalStateBindingSHA256 != binding.PhysicalStateBindingSHA256 || proof.ImplementationBindingSHA256 != binding.ImplementationBindingSHA256 ||

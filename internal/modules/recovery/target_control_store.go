@@ -51,11 +51,11 @@ func (identity RestoreTargetIdentity) validate() error {
 	if err := identity.control().Validate(); err != nil {
 		return err
 	}
-	registry, err := loadRecoveryGenerationRegistry()
+	generation, err := loadCurrentRecoveryGeneration()
 	if err != nil {
 		return err
 	}
-	if identity.RecoveryStateCatalogSHA256 != registry.current.stateCatalog.DigestSHA256() || identity.CodecRegistrySHA256 != registry.current.codecRegistrySHA256 {
+	if !generation.admits(identity.RecoveryStateCatalogSHA256, identity.CodecRegistrySHA256) {
 		return ErrTargetIncomplete
 	}
 	return nil

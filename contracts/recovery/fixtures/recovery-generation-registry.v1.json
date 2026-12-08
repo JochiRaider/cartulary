@@ -3,7 +3,6 @@
   "generations": [
     {
       "generation_id": "recovery.revision_history_order.v5",
-      "capture_current": true,
       "catalog": {
         "artifact_path": "fixtures/recovery-state-catalog.v3.json",
         "schema_id": "cartulary.recovery_state_catalog.v3",

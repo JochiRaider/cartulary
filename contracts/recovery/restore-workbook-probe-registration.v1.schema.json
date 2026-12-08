@@ -20,7 +20,7 @@
       "const": "cartulary.restore_workbook_probe_registration.v1"
     },
     "registration_id": {
-      "$ref": "common.v1.schema.json#/$defs/identifier"
+      "$ref": "common.v2.schema.json#/$defs/identifier"
     },
     "owner_id": {
       "const": "module.timeline"

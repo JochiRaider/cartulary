@@ -4544,12 +4544,12 @@ stopped; an unresolved live child remains owned and blocks another operation.
   - Claim: `base`
 - **AC-403**: `roots.backup_storage` is present in the effective deployment configuration; the disconnected binding uses `binding_kind='filesystem_root'`; the on-prem or cloud binding uses only `filesystem_root` or `managed_service`; `/var/lib/cartulary/backups` is the canonical disconnected example path; `roots.export_outputs` and `roots.temporary_work` are not treated as authoritative backup roots; and backup artifacts or restore-verification extracts that carry incident data remain on encrypted storage, with the current filesystem-backed realization proving this through authenticated encrypted artifact envelopes and fail-closed missing-key behavior.
   - Claim: `base`
-- **AC-657**: Recovery writes and admits only generation
-  `recovery.incident_portability.v1`, which includes committed-source records
-  and blobs and Network Flow source state. An older generation or state fails
-  before any destructive or schema work. Fresh initialization and reopening
-  current state succeed, and no conversion, backfill, dual reader, automatic
-  reset or downgrade path exists.
+- **AC-657**: Recovery writes and admits only the current generation named in
+  Core 04 "Generic Reference Pack coordinated amendment — 2026-11-08", which
+  includes committed-source records and blobs and Network Flow source state. An
+  older generation or state fails before any destructive or schema work. Fresh
+  initialization and reopening current state succeed, and no conversion,
+  backfill, dual reader, automatic reset or downgrade path exists.
   - Claim: `base`
 
 ### 9.15 Investigation workbench acceptance

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"os"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 
@@ -26,8 +25,7 @@ type (
 	untouchedProjections    struct {
 		restorecontract.ProjectionRebuilder
 	}
-	untouchedRepository struct{ backupRepository }
-	untouchedStorage    struct{ BackupStorage }
+	untouchedStorage struct{ BackupStorage }
 )
 
 // untouchedCapability answers only the nil checks every entry point makes
@@ -85,7 +83,7 @@ func TestRestoreTargetEntryPointsRequireEveryParticipant_Unit(t *testing.T) {
 		{"proof scratch", func(target *RestoreTarget) { target.ProofScratch = nil }},
 	}...)
 	ctx := context.Background()
-	runner := &RestoreRunner{store: untouchedRepository{}, storage: untouchedStorage{}, extensionBackups: extensions, now: time.Now}
+	runner := &RestoreRunner{storage: untouchedStorage{}, extensionBackups: extensions}
 	entryPoints := []struct {
 		name         string
 		participants int
@@ -105,10 +103,6 @@ func TestRestoreTargetEntryPointsRequireEveryParticipant_Unit(t *testing.T) {
 				t.Fatal("restore admission journal written for an incomplete target")
 				return nil
 			})
-			return err
-		}},
-		{"restore", len(restore), func(target RestoreTarget) error {
-			_, err := runner.RestoreLatestSuccessfulRetained(ctx, target, time.Time{})
 			return err
 		}},
 	}

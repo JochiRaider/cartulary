@@ -63,10 +63,10 @@ func TestRecoveryCurrentEncryptionPolicy_Unit(t *testing.T) {
 	if _, err := EncryptOperatorRecoveryJournalPayload(key, id, "", body); err == nil {
 		t.Fatal("missing owner context admitted")
 	}
-	if _, err := expectedBackupArtifactEnvelopeV3Chunks(int64(BackupArtifactMaximumChunks) * BackupArtifactChunkPlaintextBytes); err != nil {
+	if _, err := expectedBackupArtifactEnvelopeV3Chunks(int64(backupArtifactMaximumChunks) * BackupArtifactChunkPlaintextBytes); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := expectedBackupArtifactEnvelopeV3Chunks(int64(BackupArtifactMaximumChunks)*BackupArtifactChunkPlaintextBytes + 1); err == nil {
+	if _, err := expectedBackupArtifactEnvelopeV3Chunks(int64(backupArtifactMaximumChunks)*BackupArtifactChunkPlaintextBytes + 1); err == nil {
 		t.Fatal("excess key usage admitted")
 	}
 

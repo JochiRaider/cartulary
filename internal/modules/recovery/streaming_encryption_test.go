@@ -131,7 +131,7 @@ func TestStreamingBackupArtifactEnvelopeFailsClosedAndBoundsMemory_Unit(t *testi
 			if err != nil {
 				t.Fatal(err)
 			}
-			opened, err := recovery.VerifyArtifactProof(ctx, storage, proof)
+			opened, err := storage.ReadArtifact(ctx, proof.Key, proof.SizeBytes)
 			if err != nil || !bytes.Equal(opened, body) {
 				t.Fatalf("small read: %q %v", opened, err)
 			}

@@ -18,13 +18,13 @@
       "const": "cartulary.postgres_snapshot_artifact.v3"
     },
     "backup_set_id": {
-      "$ref": "common.v1.schema.json#/$defs/uuid"
+      "$ref": "common.v2.schema.json#/$defs/uuid"
     },
     "consistency_point_at": {
-      "$ref": "common.v1.schema.json#/$defs/timestamp"
+      "$ref": "common.v2.schema.json#/$defs/timestamp"
     },
     "recovery_state_catalog_sha256": {
-      "$ref": "common.v1.schema.json#/$defs/sha256"
+      "$ref": "common.v2.schema.json#/$defs/sha256"
     },
     "transaction_isolation": {
       "const": "repeatable_read_read_only"
@@ -53,7 +53,7 @@
             "const": "cartulary.postgres_snapshot_unit.v1"
           },
           "logical_ref": {
-            "$ref": "common.v1.schema.json#/$defs/logical_ref"
+            "$ref": "common.v2.schema.json#/$defs/logical_ref"
           },
           "row_count": {
             "type": "integer",
@@ -66,13 +66,13 @@
             "maximum": 9223372036854775807
           },
           "plaintext_sha256": {
-            "$ref": "common.v1.schema.json#/$defs/sha256"
+            "$ref": "common.v2.schema.json#/$defs/sha256"
           }
         }
       }
     },
     "snapshot_sha256": {
-      "$ref": "common.v1.schema.json#/$defs/sha256"
+      "$ref": "common.v2.schema.json#/$defs/sha256"
     },
     "extension_binding_proofs": {
       "type": "array",

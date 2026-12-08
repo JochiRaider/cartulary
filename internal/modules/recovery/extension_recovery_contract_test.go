@@ -32,7 +32,7 @@ func TestExtensionBackupManifestRecordsCanonicalBindingProofs_Integration(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	proof, err := recovery.ProofFromMetadata(context.Background(), capture.Storage, backupSet.PostgresArtifactKey, "application/json", backupSet.PostgresArtifactSizeBytes, backupSet.PostgresArtifactSHA256)
+	proof, err := recovery.ProofFromMetadata(context.Background(), capture.Storage, backupSet.PostgresArtifactKey, backupSet.PostgresArtifactSizeBytes, backupSet.PostgresArtifactSHA256)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,9 +125,7 @@ INSERT INTO extension_state_metadata (
 			fixture.Target.Projections = &recordingProjectionRebuilder{}
 			tc.mutate(t, &fixture.Target)
 			storage := &countingBackupStorage{Inner: fixture.BackupStorage}
-			runner := recovery.NewVersionedRestoreRunner(fixture.Store, storage, testExtensionBackupCatalog(t), currentStateCatalog(t))
-			observer := &restoreStepRecorder{}
-			fixture.Target.Observer = observer
+			runner := recovery.NewRestoreRunner(storage, testExtensionBackupCatalog(t), currentStateCatalog(t))
 			before, err := recovery.ReadTargetControl(ctx, fixture.Target.Postgres)
 			if err != nil {
 				t.Fatal(err)
@@ -139,7 +137,7 @@ INSERT INTO extension_state_metadata (
 			if storage.Reads == 0 {
 				t.Fatal("current selected input was not authenticated")
 			}
-			if admitted.Fence != nil || len(observer.Steps) != 0 {
+			if admitted.Fence != nil {
 				t.Fatal("nonempty target reached mutation")
 			}
 			after, err := recovery.ReadTargetControl(ctx, fixture.Target.Postgres)
@@ -151,32 +149,42 @@ INSERT INTO extension_state_metadata (
 	}
 }
 
-func TestRestoreRejectsLegacyOrInvalidExtensionBindingEvidenceBeforeMutation_Integration(t *testing.T) {
+func TestRestoreRejectsMalformedKeyOrInvalidExtensionBindingEvidenceBeforeMutation_Integration(t *testing.T) {
 	ctx := context.Background()
 	fixture := newRestoreProjectionContractFixture(t, ctx, "backup_restore-i-10-06-extension-proof", uuid.MustParse("00000000-0000-0000-0000-000000104201"))
 	fixture.Target.Projections = &recordingProjectionRebuilder{}
-	retired := fixture.BackupSet
-	retired.IntegrityManifestKey = "backup_sets/retired/integrity-manifest.json"
-	unread := &countingBackupStorage{Inner: fixture.BackupStorage}
-	retiredRunner := recovery.NewVersionedRestoreRunner(fixture.Store, unread, testExtensionBackupCatalog(t), currentStateCatalog(t))
-	retiredAdmission, retiredErr := tryAdmitCurrentRestore(t, fixture.capturedBackupContractFixture, retiredRunner, fixture.Target, retired)
-	if err := retiredAdmission.Admission.Release(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if err := retiredErr; !errors.Is(err, recovery.ErrInvalidBackupArtifact) {
-		t.Fatalf("retired restore representation: %v", err)
-	}
-	if err := recovery.NewBackupCatalog(fixture.Store, unread, testExtensionBackupCatalog(t), currentStateCatalog(t)).VerifyBackupSetDurability(ctx, retired); !errors.Is(err, recovery.ErrInvalidBackupArtifact) {
-		t.Fatalf("retired catalog representation: %v", err)
-	}
-	if unread.Reads != 0 {
-		t.Fatal("retired representation read storage")
+	// A backup_sets key is the artifact's canonical logical ref. Restore and
+	// durability checks reject any other key before reading storage.
+	for _, key := range []string{
+		"backup-stream-v3://" + fixture.BackupSet.IntegrityManifestKey,
+		"./" + fixture.BackupSet.IntegrityManifestKey,
+		"backup_sets/../" + fixture.BackupSet.IntegrityManifestKey,
+		"/" + fixture.BackupSet.IntegrityManifestKey,
+		"backup_sets/integrity manifest.json",
+	} {
+		malformed := fixture.BackupSet
+		malformed.IntegrityManifestKey = key
+		unread := &countingBackupStorage{Inner: fixture.BackupStorage}
+		malformedRunner := recovery.NewRestoreRunner(unread, testExtensionBackupCatalog(t), currentStateCatalog(t))
+		malformedAdmission, malformedErr := tryAdmitCurrentRestore(t, fixture.capturedBackupContractFixture, malformedRunner, fixture.Target, malformed)
+		if err := malformedAdmission.Admission.Release(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if err := malformedErr; !errors.Is(err, recovery.ErrInvalidBackupArtifact) {
+			t.Fatalf("restore admitted malformed key %q: %v", key, err)
+		}
+		if err := recovery.NewBackupCatalog(fixture.Store, unread, testExtensionBackupCatalog(t), currentStateCatalog(t)).VerifyBackupSetDurability(ctx, malformed); !errors.Is(err, recovery.ErrInvalidBackupArtifact) {
+			t.Fatalf("catalog accepted malformed key %q: %v", key, err)
+		}
+		if unread.Reads != 0 {
+			t.Fatalf("malformed key %q read storage", key)
+		}
 	}
 	streaming, err := recovery.RequireStreamingBackupStorage(fixture.BackupStorage)
 	if err != nil {
 		t.Fatal(err)
 	}
-	proof, err := recovery.ProofFromMetadata(ctx, streaming, fixture.BackupSet.IntegrityManifestKey, "application/json", fixture.BackupSet.IntegrityManifestSizeBytes, fixture.BackupSet.IntegrityManifestSHA256)
+	proof, err := recovery.ProofFromMetadata(ctx, streaming, fixture.BackupSet.IntegrityManifestKey, fixture.BackupSet.IntegrityManifestSizeBytes, fixture.BackupSet.IntegrityManifestSHA256)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -261,13 +269,11 @@ func TestRestoreRejectsLegacyOrInvalidExtensionBindingEvidenceBeforeMutation_Int
 			if err != nil {
 				t.Fatal(err)
 			}
-			backupSet.IntegrityManifestKey = recovery.MetadataArtifactKey(logical)
+			backupSet.IntegrityManifestKey = logical
 			backupSet.IntegrityManifestSHA256 = changed.PlaintextSHA256
 			backupSet.IntegrityManifestSizeBytes = changed.PlaintextBytes
-			observer := &restoreStepRecorder{}
 			target := fixture.Target
-			target.Observer = observer
-			runner := recovery.NewVersionedRestoreRunner(fixture.Store, fixture.BackupStorage, testExtensionBackupCatalog(t), currentStateCatalog(t))
+			runner := recovery.NewRestoreRunner(fixture.BackupStorage, testExtensionBackupCatalog(t), currentStateCatalog(t))
 			admitted, err := tryAdmitCurrentRestore(t, fixture.capturedBackupContractFixture, runner, target, backupSet)
 			if tc.admit {
 				if err != nil || admitted.Fence == nil {
@@ -278,8 +284,8 @@ func TestRestoreRejectsLegacyOrInvalidExtensionBindingEvidenceBeforeMutation_Int
 			if !errors.Is(err, recovery.ErrInvalidBackup) || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("restore error got %v want invalid catalog-driven backup containing %q", err, tc.want)
 			}
-			if len(observer.Steps) != 0 || admitted.Fence != nil {
-				t.Fatalf("invalid evidence reached mutation: %v", observer.Steps)
+			if admitted.Fence != nil {
+				t.Fatal("invalid evidence reached mutation")
 			}
 			control, err := recovery.ReadTargetControl(ctx, target.Postgres)
 			if err != nil || control.State != recovery.TargetInitialized {

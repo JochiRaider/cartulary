@@ -28,22 +28,13 @@ func requiredRecoveryCodecSchemas(registry map[string]any) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	retired, err := stringArray(registry["retired_schema_ids"], "Recovery retired schemas", true)
-	if err != nil {
-		return nil, err
-	}
-	for _, id := range current {
-		if slices.Contains(retired, id) {
-			return nil, fmt.Errorf("recovery schema %s is both current and retired", id)
-		}
-	}
 	ids := make([]string, 0, len(recoveryCodecRoles))
 	for _, role := range recoveryCodecRoles {
 		id, err := requiredString(roles, role, "Recovery codec schemas")
 		if err != nil {
 			return nil, err
 		}
-		if !strings.HasPrefix(id, "cartulary."+role+".v") || !slices.Contains(current, id) || slices.Contains(retired, id) {
+		if !strings.HasPrefix(id, "cartulary."+role+".v") || !slices.Contains(current, id) {
 			return nil, fmt.Errorf("recovery codec role %s must name its current schema", role)
 		}
 		ids = append(ids, id)

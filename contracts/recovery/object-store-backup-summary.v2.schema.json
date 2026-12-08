@@ -17,10 +17,10 @@
       "const": "cartulary.object_store_backup_summary.v2"
     },
     "backup_set_id": {
-      "$ref": "common.v1.schema.json#/$defs/uuid"
+      "$ref": "common.v2.schema.json#/$defs/uuid"
     },
     "consistency_point_at": {
-      "$ref": "common.v1.schema.json#/$defs/timestamp"
+      "$ref": "common.v2.schema.json#/$defs/timestamp"
     },
     "object_count": {
       "type": "integer",
@@ -36,11 +36,11 @@
       "type": "array",
       "maxItems": 128,
       "items": {
-        "$ref": "common.v1.schema.json#/$defs/artifact_count"
+        "$ref": "common.v2.schema.json#/$defs/artifact_count"
       }
     },
     "manifest_sha256": {
-      "$ref": "common.v1.schema.json#/$defs/sha256"
+      "$ref": "common.v2.schema.json#/$defs/sha256"
     }
   }
 }

@@ -76,7 +76,7 @@ func (catalog *BackupCatalog) ExportTransfer(ctx context.Context, backup BackupS
 	if err != nil {
 		return TransferManifest{}, err
 	}
-	integrity, err := ProofFromMetadata(ctx, streaming, backup.IntegrityManifestKey, jsonContentType, backup.IntegrityManifestSizeBytes, backup.IntegrityManifestSHA256)
+	integrity, err := ProofFromMetadata(ctx, streaming, backup.IntegrityManifestKey, backup.IntegrityManifestSizeBytes, backup.IntegrityManifestSHA256)
 	if err != nil {
 		return TransferManifest{}, err
 	}
@@ -155,7 +155,7 @@ func (catalog *BackupCatalog) ValidateTransfer(ctx context.Context, storage Tran
 	if err != nil {
 		return TransferManifest{}, err
 	}
-	integrity, err := ProofFromMetadata(ctx, streaming, manifest.Selection.Integrity.Reference, jsonContentType, manifest.Selection.Integrity.SizeBytes, manifest.Selection.Integrity.SHA256)
+	integrity, err := ProofFromMetadata(ctx, streaming, manifest.Selection.Integrity.Reference, manifest.Selection.Integrity.SizeBytes, manifest.Selection.Integrity.SHA256)
 	if err != nil {
 		return TransferManifest{}, ErrInvalidTransfer
 	}
@@ -177,7 +177,7 @@ func (catalog *BackupCatalog) ValidateTransfer(ctx context.Context, storage Tran
 
 func copyTransferArtifact(ctx context.Context, destination io.Writer, source io.Reader, size int64, digest string) error {
 	// The current chunked envelope bound is shared with encrypted artifact reads.
-	maximum, err := maximumBackupArtifactEnvelopeV3Bytes(int64(BackupArtifactChunkPlaintextBytes) * int64(BackupArtifactMaximumChunks))
+	maximum, err := maximumBackupArtifactEnvelopeV3Bytes(int64(BackupArtifactChunkPlaintextBytes) * int64(backupArtifactMaximumChunks))
 	if err != nil || size <= 0 || uint64(size) > maximum {
 		return ErrInvalidTransfer
 	}

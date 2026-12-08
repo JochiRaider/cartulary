@@ -15,17 +15,17 @@
     "created_at": "2026-08-16T12:00:00Z",
     "retained_until": "2026-09-16T12:00:00Z",
     "postgres": {
-      "reference": "backup-stream-v3://backup/fixture",
+      "reference": "backup/fixture",
       "size_bytes": 1,
       "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
     },
     "objects": {
-      "reference": "backup-stream-v3://backup/fixture",
+      "reference": "backup/fixture",
       "size_bytes": 1,
       "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
     },
     "integrity": {
-      "reference": "backup-stream-v3://backup/fixture",
+      "reference": "backup/fixture",
       "size_bytes": 1,
       "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
     }

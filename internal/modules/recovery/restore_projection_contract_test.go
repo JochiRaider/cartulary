@@ -55,7 +55,7 @@ func TestRestoreProjectionRebuildReceivesStructuredRequest(t *testing.T) {
 	if err != nil || control.State != recovery.TargetRestoring || control.RequireServing(admitted.Identity.BindingDigests) == nil {
 		t.Fatal("structural payload alone opened serving", err)
 	}
-	admitted.Complete(t, result)
+	admitted.Complete(t, result.BackupSet)
 	control, err = recovery.ReadTargetControl(ctx, fixture.Target.Postgres)
 	if err != nil || control.RequireServing(admitted.Identity.BindingDigests) != nil {
 		t.Fatal("durable completion did not admit serving", err)
@@ -151,7 +151,7 @@ func newRestoreTargetContractFixture(t *testing.T, ctx context.Context, postgres
 	return restoreProjectionContractFixture{
 		capturedBackupContractFixture: captured,
 		targetDatabase:                targetDB,
-		Runner:                        recovery.NewVersionedRestoreRunner(captured.Store, captured.BackupStorage, testExtensionBackupCatalog(t), captured.state),
+		Runner:                        recovery.NewRestoreRunner(captured.BackupStorage, testExtensionBackupCatalog(t), captured.state),
 		Target: recovery.RestoreTarget{ProofScratch: recoverytest.ProofScratch(t),
 			RestoreOperationID: uuid.New(), TargetGenerationID: uuid.New(),
 			ReferencePacks: targetPacks, ExportOutputs: testExportOutputs(t), Postgres: targetPool,

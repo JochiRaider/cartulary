@@ -43,7 +43,6 @@
   "schemas": [
     "backup-artifact-envelope.v3.schema.json",
     "backup-integrity-manifest.v4.schema.json",
-    "common.v1.schema.json",
     "common.v2.schema.json",
     "extension-postgres-binding-proof.v1.schema.json",
     "graph-projection-restore-implementation-binding.v9.schema.json",
@@ -90,28 +89,6 @@
     "fixtures/restore-target-marker.v5.json",
     "fixtures/restore-verification.v5.json",
     "fixtures/restore-workbook-probe-registration.v1.json"
-  ],
-  "retired_schema_ids": [
-    "cartulary.backup_artifact_envelope.v1",
-    "cartulary.backup_artifact_envelope.v2",
-    "cartulary.backup_integrity_manifest.v2",
-    "cartulary.backup_integrity_manifest.v3",
-    "cartulary.graph_projection_restore_implementation_binding.v6",
-    "cartulary.object_store_backup_manifest.v1",
-    "cartulary.object_store_backup_summary.v1",
-    "cartulary.object_store_snapshot_artifact.v2",
-    "cartulary.operator_recovery_audit_summary.v2",
-    "cartulary.operator_recovery_journal_payload.v2",
-    "cartulary.operator_recovery_journal_payload.v3",
-    "cartulary.operator_recovery_journal_payload.v4",
-    "cartulary.operator_recovery_journal_payload.v5",
-    "cartulary.operator_recovery_journal_payload.v6",
-    "cartulary.postgres_snapshot_artifact.v1",
-    "cartulary.postgres_snapshot_artifact.v2",
-    "cartulary.recovery_state_catalog.v2",
-    "cartulary.restore_target_marker.v4",
-    "cartulary.restore_verification.v1",
-    "cartulary.restore_verification.v4"
   ],
   "codec_schemas": {
     "backup_artifact_envelope": "cartulary.backup_artifact_envelope.v3",

@@ -7,8 +7,13 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
 )
 
-func (service Service) BackupExportLatest(ctx context.Context, request BackupExportLatestRequest, progress ProgressSink) (outcome Result, operationErr error) {
-	ReportProgress(progress, "preflight", 0, nil)
+func (service Service) BackupExportLatest(ctx context.Context, request BackupExportLatestRequest, progress ProgressSink) (Result, error) {
+	result, err := service.backupExportLatest(ctx, request, progress)
+	return result, operationFailure(ctx, OperationBackupExportLatest, err)
+}
+
+func (service Service) backupExportLatest(ctx context.Context, request BackupExportLatestRequest, progress ProgressSink) (outcome Result, operationErr error) {
+	reportProgress(progress, "preflight", 0, nil)
 	source, err := service.openSourceRuntime(ctx, request.SourceConfigPath)
 	if err != nil {
 		return Result{}, err
@@ -24,10 +29,10 @@ func (service Service) BackupExportLatest(ctx context.Context, request BackupExp
 		return Result{}, err
 	}
 	defer func() {
-		ReportProgress(progress, "journal_write", 0, nil)
+		reportProgress(progress, "journal_write", 0, nil)
 		service.finishJournalAndAudit(ctx, source.pool, parsed, outcome, &operationErr)
 		if operationErr == nil {
-			ReportProgress(progress, "finalize", 1, IntPtr(1))
+			reportProgress(progress, "finalize", 1, intPtr(1))
 		}
 	}()
 	if service.NewTransferDirectory == nil || service.ReleaseIdentity == nil {
@@ -37,13 +42,13 @@ func (service Service) BackupExportLatest(ctx context.Context, request BackupExp
 	if err != nil {
 		return Result{}, NewFailure(FailureTransferReleaseMismatch, err)
 	}
-	ReportProgress(progress, "catalog_select", 0, nil)
+	reportProgress(progress, "catalog_select", 0, nil)
 	catalog := recovery.NewBackupCatalog(recovery.NewStore(source.pool), source.backups, service.ExtensionBackups, service.RecoveryStateCatalog)
-	selection, err := catalog.IntactRetainedBackupSelection(ctx, service.now())
+	backupSet, err := catalog.IntactRetainedBackup(ctx, service.now())
 	if err != nil {
 		return Result{}, classifyAdmissionFailure(err)
 	}
-	outcome = ResultForStoredBackupSet(selection.BackupSet)
+	outcome = resultForStoredBackupSet(backupSet)
 	destination, err := service.NewTransferDirectory(request.OutputDirectory)
 	if err != nil {
 		return outcome, NewFailure(FailureTransferPublication, err)
@@ -53,14 +58,14 @@ func (service Service) BackupExportLatest(ctx context.Context, request BackupExp
 			operationErr = NewFailure(FailureTransferPublication, err)
 		}
 	}()
-	ReportProgress(progress, "artifact_validate", 0, nil)
-	ReportProgress(progress, "transfer_copy", 0, nil)
-	if _, err := catalog.ExportTransfer(ctx, selection.BackupSet, release, service.now(), destination); err != nil {
+	reportProgress(progress, "artifact_validate", 0, nil)
+	reportProgress(progress, "transfer_copy", 0, nil)
+	if _, err := catalog.ExportTransfer(ctx, backupSet, release, service.now(), destination); err != nil {
 		return outcome, NewFailure(FailureTransferCopy, err)
 	}
 	if err := destination.Publish(ctx); err != nil {
 		return outcome, NewFailure(FailureTransferPublication, err)
 	}
-	outcome = ResultForBackupSet(selection.BackupSet, "recovery_transfer", recovery.TransferManifestSchemaID)
+	outcome = resultForBackupSet(backupSet, "recovery_transfer", recovery.TransferManifestSchemaID)
 	return outcome, nil
 }

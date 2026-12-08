@@ -6,7 +6,7 @@ import (
 )
 
 func TestTargetControlServingAdmission(t *testing.T) {
-	registry, err := loadRecoveryGenerationRegistry()
+	generation, err := loadCurrentRecoveryGeneration()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -17,7 +17,7 @@ func TestTargetControlServingAdmission(t *testing.T) {
 		TargetGenerationID: text("10000000-0000-4000-8000-000000000001"), Purpose: text("restore_target"),
 		Operation: text("restore_latest"), OperationID: text("20000000-0000-4000-8000-000000000001"),
 		BackupSetID:                text("30000000-0000-4000-8000-000000000001"),
-		RecoveryStateCatalogSHA256: text(registry.current.stateCatalog.DigestSHA256()), CodecRegistrySHA256: text(registry.current.codecRegistrySHA256),
+		RecoveryStateCatalogSHA256: text(generation.stateCatalog.DigestSHA256()), CodecRegistrySHA256: text(generation.codecRegistrySHA256),
 		BindingDigests: &bindings, CompletionEvidenceSHA256: text(strings.Repeat("5", 64)),
 	}
 	for _, tc := range []struct {

@@ -22,8 +22,8 @@ const (
 	RestoreTargetMarkerSchemaID         = "cartulary.restore_target_marker.v5"
 	RestoreTargetMarkerMaximumBytes     = int64(65536)
 	RestoreTargetGenerationMaximumBytes = int64(64)
-	RestoreTargetMarkerMaximumLifetime  = 24 * time.Hour
-	RestoreTargetServingLeaseAcquireMax = time.Second
+	restoreTargetMarkerMaximumLifetime  = 24 * time.Hour
+	restoreTargetServingLeaseAcquireMax = time.Second
 
 	RestoreTargetPurpose             = "restore_target"
 	RestoreVerificationTargetPurpose = "restore_verification_target"
@@ -61,12 +61,7 @@ type TargetServingAdmission interface {
 
 type TargetServingAdmissionFactory func(context.Context, PostgresPool, time.Duration, time.Duration) (TargetServingAdmission, error)
 
-func ValidateRestoreTargetMarker(material TargetMarkerMaterial, purpose string, expected recovery.TargetBindingDigests, now time.Time) error {
-	_, err := AdmitRestoreTargetMarker(material, purpose, expected, now)
-	return err
-}
-
-func AdmitRestoreTargetMarker(material TargetMarkerMaterial, purpose string, expected recovery.TargetBindingDigests, now time.Time) (uuid.UUID, error) {
+func admitRestoreTargetMarker(material TargetMarkerMaterial, purpose string, expected recovery.TargetBindingDigests, now time.Time) (uuid.UUID, error) {
 	claims, err := parseTargetMarkerClaims(material, purpose, expected)
 	if err != nil {
 		return uuid.Nil, err
@@ -141,7 +136,7 @@ func parseTargetMarkerClaims(material TargetMarkerMaterial, purpose string, expe
 		return targetMarkerClaims{}, fmt.Errorf("restore target marker expires_at: %w", err)
 	}
 	lifetime := expiresAt.Sub(issuedAt)
-	if lifetime <= 0 || lifetime > RestoreTargetMarkerMaximumLifetime {
+	if lifetime <= 0 || lifetime > restoreTargetMarkerMaximumLifetime {
 		return targetMarkerClaims{}, errors.New("restore target marker lifetime is invalid")
 	}
 	return targetMarkerClaims{generation: markerGenerationID, issuedAt: issuedAt, expiresAt: expiresAt}, nil
@@ -175,7 +170,7 @@ func prepareTargetMarker(material TargetMarkerMaterial, readErr error, purpose s
 	var generation uuid.UUID
 	if readErr == nil {
 		var err error
-		generation, err = AdmitRestoreTargetMarker(material, purpose, expected, now)
+		generation, err = admitRestoreTargetMarker(material, purpose, expected, now)
 		if err == nil {
 			return generation, nil
 		}
@@ -204,13 +199,13 @@ func prepareTargetMarker(material TargetMarkerMaterial, readErr error, purpose s
 	if generation == uuid.Nil {
 		generation = uuid.New()
 	}
-	marker := RestoreTargetMarker{ApplicationCryptoFormat: recovery.ApplicationCryptoFormatID, SchemaID: RestoreTargetMarkerSchemaID, Purpose: purpose, TargetGenerationID: generation.String(), BindingDigests: expected, IssuedAt: now.UTC().Format(time.RFC3339Nano), ExpiresAt: now.UTC().Add(RestoreTargetMarkerMaximumLifetime).Format(time.RFC3339Nano)}
+	marker := RestoreTargetMarker{ApplicationCryptoFormat: recovery.ApplicationCryptoFormatID, SchemaID: RestoreTargetMarkerSchemaID, Purpose: purpose, TargetGenerationID: generation.String(), BindingDigests: expected, IssuedAt: now.UTC().Format(time.RFC3339Nano), ExpiresAt: now.UTC().Add(restoreTargetMarkerMaximumLifetime).Format(time.RFC3339Nano)}
 	body, err := json.Marshal(marker)
 	if err != nil {
 		return uuid.Nil, err
 	}
 	prepared := TargetMarkerMaterial{MarkerBody: body, GenerationBody: []byte(generation.String() + "\n")}
-	if _, err := AdmitRestoreTargetMarker(prepared, purpose, expected, now); err != nil {
+	if _, err := admitRestoreTargetMarker(prepared, purpose, expected, now); err != nil {
 		return uuid.Nil, err
 	}
 	if err := publish(material, prepared); err != nil {

@@ -73,6 +73,35 @@ func TestRecoveryCatalogRejectsEveryExactSetAndClassificationMutation(t *testing
 			},
 		},
 		{
+			name: "rebuildable table without algorithm",
+			mutate: func(contributions []Contribution) {
+				ownerIndex, tableIndex := findRecoveryTableByInclusion(t, contributions, InclusionRebuildable)
+				contributions[ownerIndex].Tables[tableIndex].AlgorithmID = nil
+			},
+		},
+		{
+			name: "security table without algorithm",
+			mutate: func(contributions []Contribution) {
+				ownerIndex, tableIndex := findRecoveryTableByInclusion(t, contributions, InclusionSecurity)
+				contributions[ownerIndex].Tables[tableIndex].AlgorithmID = nil
+			},
+		},
+		{
+			name: "transient table without algorithm",
+			mutate: func(contributions []Contribution) {
+				ownerIndex, tableIndex := findRecoveryTableByInclusion(t, contributions, InclusionTransient)
+				contributions[ownerIndex].Tables[tableIndex].AlgorithmID = nil
+			},
+		},
+		{
+			name: "authoritative table with algorithm",
+			mutate: func(contributions []Contribution) {
+				ownerIndex, tableIndex := findRecoveryTableByInclusion(t, contributions, InclusionRequired)
+				unowned := "cartulary.unowned_algorithm.v1"
+				contributions[ownerIndex].Tables[tableIndex].AlgorithmID = &unowned
+			},
+		},
+		{
 			name: "contribution owner mismatch",
 			mutate: func(contributions []Contribution) {
 				contributions[0].OwnerID = "module.wrong_owner"
@@ -171,5 +200,18 @@ func findRecoveryTable(t testing.TB, contributions []Contribution, name string) 
 		}
 	}
 	t.Fatalf("Recovery table %s is unavailable", name)
+	return 0, 0
+}
+
+func findRecoveryTableByInclusion(t testing.TB, contributions []Contribution, inclusion BackupInclusion) (int, int) {
+	t.Helper()
+	for ownerIndex := range contributions {
+		for tableIndex := range contributions[ownerIndex].Tables {
+			if contributions[ownerIndex].Tables[tableIndex].BackupInclusion == inclusion {
+				return ownerIndex, tableIndex
+			}
+		}
+	}
+	t.Fatalf("Recovery table with backup inclusion %s is unavailable", inclusion)
 	return 0, 0
 }

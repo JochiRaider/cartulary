@@ -35,23 +35,6 @@ func CloseBackupStorage(storage BackupStorage) error {
 	return nil
 }
 
-func VerifyArtifactProof(ctx context.Context, storage BackupStorage, proof BackupArtifactProof) ([]byte, error) {
-	if storage == nil {
-		return nil, fmt.Errorf("%w: backup storage is required", ErrInvalidBackupArtifact)
-	}
-	body, err := storage.ReadArtifact(ctx, proof.Key, proof.SizeBytes)
-	if err != nil {
-		return nil, err
-	}
-	if int64(len(body)) != proof.SizeBytes {
-		return nil, fmt.Errorf("%w: artifact size mismatch for %s", ErrInvalidBackupArtifact, proof.Key)
-	}
-	if sha256Hex(body) != proof.SHA256 {
-		return nil, fmt.Errorf("%w: artifact sha256 mismatch for %s", ErrInvalidBackupArtifact, proof.Key)
-	}
-	return body, nil
-}
-
 func backupTimestamp(value time.Time) time.Time {
 	return value.UTC().Truncate(time.Microsecond)
 }

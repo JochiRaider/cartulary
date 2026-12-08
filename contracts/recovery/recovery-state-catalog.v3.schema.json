@@ -15,7 +15,7 @@
       "const": "cartulary.recovery_state_catalog.v3"
     },
     "catalog_digest_sha256": {
-      "$ref": "common.v1.schema.json#/$defs/sha256"
+      "$ref": "common.v2.schema.json#/$defs/sha256"
     },
     "contribution_digests": {
       "type": "array",
@@ -30,10 +30,10 @@
         ],
         "properties": {
           "owner_id": {
-            "$ref": "common.v1.schema.json#/$defs/identifier"
+            "$ref": "common.v2.schema.json#/$defs/identifier"
           },
           "sha256": {
-            "$ref": "common.v1.schema.json#/$defs/sha256"
+            "$ref": "common.v2.schema.json#/$defs/sha256"
           }
         }
       }
@@ -56,7 +56,7 @@
         ],
         "properties": {
           "owner_id": {
-            "$ref": "common.v1.schema.json#/$defs/identifier"
+            "$ref": "common.v2.schema.json#/$defs/identifier"
           },
           "table_name": {
             "type": "string",
@@ -93,7 +93,7 @@
           "codec_id": {
             "oneOf": [
               {
-                "$ref": "common.v1.schema.json#/$defs/schema_id"
+                "$ref": "common.v2.schema.json#/$defs/schema_id"
               },
               {
                 "type": "null"
@@ -103,7 +103,7 @@
           "algorithm_id": {
             "oneOf": [
               {
-                "$ref": "common.v1.schema.json#/$defs/identifier"
+                "$ref": "common.v2.schema.json#/$defs/identifier"
               },
               {
                 "type": "null"
@@ -132,10 +132,10 @@
         ],
         "properties": {
           "owner_id": {
-            "$ref": "common.v1.schema.json#/$defs/identifier"
+            "$ref": "common.v2.schema.json#/$defs/identifier"
           },
           "object_family_id": {
-            "$ref": "common.v1.schema.json#/$defs/identifier"
+            "$ref": "common.v2.schema.json#/$defs/identifier"
           },
           "state_class": {
             "enum": [
@@ -166,13 +166,13 @@
             ]
           },
           "inventory_algorithm_id": {
-            "$ref": "common.v1.schema.json#/$defs/identifier"
+            "$ref": "common.v2.schema.json#/$defs/identifier"
           },
           "validation_algorithm_id": {
-            "$ref": "common.v1.schema.json#/$defs/identifier"
+            "$ref": "common.v2.schema.json#/$defs/identifier"
           },
           "restore_algorithm_id": {
-            "$ref": "common.v1.schema.json#/$defs/identifier"
+            "$ref": "common.v2.schema.json#/$defs/identifier"
           }
         }
       }

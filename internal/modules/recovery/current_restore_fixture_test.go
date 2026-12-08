@@ -114,10 +114,13 @@ func (fixture *currentRestoreAdmissionFixture) admit(t testing.TB, runner *recov
 	return nil
 }
 
-func (fixture currentRestoreAdmissionFixture) Complete(t testing.TB, result recovery.RestoreResult) {
+// Complete writes the completion record the way the operator does: its
+// generation evidence comes from the admitted identity, not the restore result.
+func (fixture currentRestoreAdmissionFixture) Complete(t testing.TB, backupSet recovery.BackupSet) {
 	t.Helper()
-	point := result.BackupSet.ConsistencyPointAt
-	record := application.RecoveryCompletionRecord{OperationID: fixture.Identity.OperationID, Operation: application.Operation(fixture.Identity.Operation), StartedAt: fixture.StartedAt, CompletedAt: time.Now().UTC(), Result: application.ResultSucceeded, BackupSetID: &fixture.Identity.BackupSetID, ConsistencyPointAt: &point, ArtifactCounts: []application.ArtifactCount{}, RestoreGeneration: result.RestoreGeneration, TargetBindings: &fixture.Identity.BindingDigests}
+	point := backupSet.ConsistencyPointAt
+	generation := recovery.RestoreGenerationEvidence{TargetGenerationID: fixture.Identity.TargetGenerationID, RecoveryStateCatalogSHA256: fixture.Identity.RecoveryStateCatalogSHA256, CodecRegistrySHA256: fixture.Identity.CodecRegistrySHA256}
+	record := application.RecoveryCompletionRecord{OperationID: fixture.Identity.OperationID, Operation: application.Operation(fixture.Identity.Operation), StartedAt: fixture.StartedAt, CompletedAt: time.Now().UTC(), Result: application.ResultSucceeded, BackupSetID: &fixture.Identity.BackupSetID, ConsistencyPointAt: &point, ArtifactCounts: []application.ArtifactCount{}, RestoreGeneration: &generation, TargetBindings: &fixture.Identity.BindingDigests}
 	if err := fixture.Repository.AppendCompletion(t.Context(), record); err != nil {
 		t.Fatal(err)
 	}

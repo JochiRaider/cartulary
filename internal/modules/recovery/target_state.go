@@ -113,12 +113,11 @@ func (control TargetControl) RequireServing(bindings TargetBindingDigests) error
 	if control.State != TargetComplete || *control.Purpose != "restore_target" || !bindings.valid() || *control.BindingDigests != bindings {
 		return ErrTargetIncomplete
 	}
-	registry, err := loadRecoveryGenerationRegistry()
+	generation, err := loadCurrentRecoveryGeneration()
 	if err != nil {
 		return errors.Join(ErrTargetIncomplete, err)
 	}
-	identity := registry.current.identity()
-	if *control.RecoveryStateCatalogSHA256 != identity.RecoveryStateCatalogSHA256 || *control.CodecRegistrySHA256 != identity.CodecRegistrySHA256 {
+	if !generation.admits(*control.RecoveryStateCatalogSHA256, *control.CodecRegistrySHA256) {
 		return ErrTargetIncomplete
 	}
 	return nil

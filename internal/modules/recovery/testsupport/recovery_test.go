@@ -30,7 +30,7 @@ func TestEvidenceArtifactUsesPrivatePermissions_Unit(t *testing.T) {
 		Target:      "backend-process",
 		Group:       "backup-restore",
 	}
-	path := WriteEvidenceArtifact(t, location, "proof.json", []byte("safe"))
+	path := writeEvidenceArtifact(t, location, "proof.json", []byte("safe"))
 
 	dirInfo, err := os.Stat(filepath.Dir(path))
 	if err != nil {

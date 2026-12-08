@@ -14,7 +14,7 @@
       "const": "cartulary.recovery_state_contribution.v1"
     },
     "owner_id": {
-      "$ref": "common.v1.schema.json#/$defs/identifier"
+      "$ref": "common.v2.schema.json#/$defs/identifier"
     },
     "tables": {
       "type": "array",
@@ -63,7 +63,7 @@
     "nullable_schema_id": {
       "oneOf": [
         {
-          "$ref": "common.v1.schema.json#/$defs/schema_id"
+          "$ref": "common.v2.schema.json#/$defs/schema_id"
         },
         {
           "type": "null"
@@ -73,7 +73,7 @@
     "nullable_algorithm_id": {
       "oneOf": [
         {
-          "$ref": "common.v1.schema.json#/$defs/identifier"
+          "$ref": "common.v2.schema.json#/$defs/identifier"
         },
         {
           "type": "null"
@@ -127,7 +127,7 @@
       ],
       "properties": {
         "object_family_id": {
-          "$ref": "common.v1.schema.json#/$defs/identifier"
+          "$ref": "common.v2.schema.json#/$defs/identifier"
         },
         "state_class": {
           "$ref": "#/$defs/state_class"

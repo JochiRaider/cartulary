@@ -586,7 +586,7 @@
         "package": "./internal/modules/recovery",
         "tests": [
           "TestFailClosedRestoreVerificationBlocked_Unit",
-          "TestRestoreRejectsLegacyOrInvalidExtensionBindingEvidenceBeforeMutation_Integration",
+          "TestRestoreRejectsMalformedKeyOrInvalidExtensionBindingEvidenceBeforeMutation_Integration",
           "TestRestoreRejectsNonemptyTargetBeforeMutation_Integration"
         ]
       },
@@ -615,6 +615,7 @@
       "selector": {
         "package": "./internal/modules/recovery",
         "tests": [
+          "TestDueSelectionListsUnreadableBackupAsDue_Unit",
           "TestDurableCatalogSkipsMetadataWithMissingArtifacts_Unit",
           "TestMissingArtifactFailsBeforeReadinessBlocked_Integration"
         ]
@@ -808,7 +809,8 @@
       "selector": {
         "package": "./internal/modules/recovery/operatortest",
         "tests": [
-          "TestOperatorRestoreVerifyDueContinuesAfterDeterminateFailure_Process"
+          "TestOperatorRestoreVerifyDueContinuesAfterDeterminateFailure_Process",
+          "TestOperatorRestoreVerifyDueContinuesPastUnreadableBackup_Process"
         ]
       },
       "evidence_class": "integration",
@@ -1013,6 +1015,7 @@
       "selector": {
         "package": "./internal/modules/recovery",
         "tests": [
+          "TestCaptureFailuresCarryTheirBackupCreateStage_Unit",
           "TestCaptureRequiresEncryptedBackupStorage_Unit"
         ]
       },
@@ -1122,8 +1125,12 @@
       "selector": {
         "package": "./internal/modules/recovery/application",
         "tests": [
+          "TestCaptureAndVerificationCausesMapToRegistryReasons_Unit",
           "TestEnsureFailurePreservesTypedFailureAndClassifiesDeadline_Unit",
+          "TestExpiredDeadlineIsTimeoutWhicheverStepSawIt_Unit",
+          "TestFailedBundleCompletionRecordsTimeout_Unit",
           "TestFailureKindsAreClosedUniqueAndRoundTrip_Unit",
+          "TestTerminalEvidenceDecidesTheDeadlineOnce_Unit",
           "TestTerminalEvidenceFailureOverridesPriorOperationFailureKind_Unit"
         ]
       },
@@ -1210,7 +1217,9 @@
       "selector": {
         "package": "./internal/modules/recovery/application",
         "tests": [
+          "TestDueAttemptKeepsRecordedFailureWhenItsDeadlineEnds_Unit",
           "TestDueAttemptMustStopOnlyForUnsafeContinuation",
+          "TestDueAttemptPastRetentionIsJournaledAndContinues_Unit",
           "TestExecuteDueVerificationBatchStopsOnAttemptTimeout",
           "TestExecuteDueVerificationBatchUsesIndependentAttemptsAndReturnsFirstFailure"
         ]
@@ -1347,7 +1356,8 @@
       "selector": {
         "package": "./internal/modules/recovery",
         "tests": [
-          "TestObjectStoreSnapshotCarriesRestorableBytes"
+          "TestObjectStoreSnapshotCarriesRestorableBytes",
+          "TestRestoredEvidenceDigestReadIsBounded_Unit"
         ]
       },
       "evidence_class": "unit",
@@ -1378,7 +1388,8 @@
           "TestRestoreVerificationArtifactCanonicalFixture_Unit",
           "TestRestoreVerificationArtifactRejectsRetiredSchema_Unit",
           "TestRestoreVerificationIncidentSelectionIsLexicographicAndSingleShot",
-          "TestRestoreVerificationWorkbookProbe"
+          "TestRestoreVerificationWorkbookProbe",
+          "TestVerificationAttestationFailuresKeepTheirCause_Unit"
         ]
       },
       "evidence_class": "unit",
@@ -1512,6 +1523,7 @@
       "selector": {
         "package": "./internal/modules/recovery/application",
         "tests": [
+          "TestEveryCommandReportsAnExpiredDeadlineAsTimeout_Unit",
           "TestLiveRestoreOperationsReleaseRuntimeOnceAfterUse_Unit",
           "TestRestoreEntryPointsRequireEveryTargetOpener_Unit",
           "TestRestoreRuntimeFailureClosesCreatedResourcesInReverseOrder_Unit",

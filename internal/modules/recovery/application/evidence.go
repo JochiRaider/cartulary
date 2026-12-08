@@ -250,7 +250,7 @@ type recoveryJournalCompletionPayloadV7 struct {
 	TargetBindings    *recovery.TargetBindingDigests      `json:"target_binding_digests"`
 }
 
-func ArtifactCountsFor(refs []ArtifactRef) []ArtifactCount {
+func artifactCountsFor(refs []ArtifactRef) []ArtifactCount {
 	counts := make(map[string]int)
 	for _, ref := range refs {
 		kind := strings.TrimSpace(ref.Kind)

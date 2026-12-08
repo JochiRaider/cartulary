@@ -50,8 +50,8 @@ func TestExecuteDueVerificationBatchUsesIndependentAttemptsAndReturnsFirstFailur
 				time.Sleep(60 * time.Millisecond)
 			}
 			refBackupSetID := backupSet.BackupSetID
-			result := ResultForStoredBackupSet(backupSet)
-			result.ArtifactRefs = append(result.ArtifactRefs, ArtifactRefFor(
+			result := resultForStoredBackupSet(backupSet)
+			result.ArtifactRefs = append(result.ArtifactRefs, artifactRefFor(
 				"restore_verification",
 				recovery.RestoreVerificationArtifactSchemaID,
 				"restore_verification:"+attemptID.String(),
@@ -96,9 +96,9 @@ func TestExecuteDueVerificationBatchUsesIndependentAttemptsAndReturnsFirstFailur
 				attemptCount++
 				switch attemptCount {
 				case 1:
-					return ResultForStoredBackupSet(backupSet), firstFailure, false
+					return resultForStoredBackupSet(backupSet), firstFailure, false
 				case 2:
-					return ResultForStoredBackupSet(backupSet), NewFailure(
+					return resultForStoredBackupSet(backupSet), NewFailure(
 						FailureVerificationInvariantCheck,
 						errors.New("target reset failed"),
 					), true
@@ -134,7 +134,7 @@ func TestExecuteDueVerificationBatchStopsOnAttemptTimeout(t *testing.T) {
 		func(ctx context.Context, backupSet recovery.BackupSet, _ uuid.UUID) (Result, error, bool) {
 			attempts++
 			<-ctx.Done()
-			return ResultForStoredBackupSet(backupSet), ctx.Err(), false
+			return resultForStoredBackupSet(backupSet), ctx.Err(), false
 		},
 	)
 	if attempts != 1 {
@@ -146,6 +146,24 @@ func TestExecuteDueVerificationBatchStopsOnAttemptTimeout(t *testing.T) {
 	}
 	if outcome.BackupSetID == nil || *outcome.BackupSetID != due[0].BackupSetID {
 		t.Fatalf("timed-out batch lost first selected backup identity: %#v", outcome)
+	}
+
+	// An attempt that completed before its deadline passed succeeded: the
+	// batch goes on to the next backup and reports no failure.
+	attempts = 0
+	_, err = executeDueVerificationBatch(
+		context.Background(),
+		due,
+		10*time.Millisecond,
+		uuid.New,
+		func(ctx context.Context, backupSet recovery.BackupSet, _ uuid.UUID) (Result, error, bool) {
+			attempts++
+			<-ctx.Done()
+			return resultForStoredBackupSet(backupSet), nil, false
+		},
+	)
+	if attempts != 2 || err != nil {
+		t.Fatalf("batch of completed attempts ran %d attempts and returned %v; want 2 and no failure", attempts, err)
 	}
 }
 
@@ -164,6 +182,8 @@ func TestDueAttemptMustStopOnlyForUnsafeContinuation(t *testing.T) {
 		{"indeterminate mutation", indeterminate, true},
 		{"lease loss", NewFailure(FailureTargetServingTraffic, errors.New("lease lost")), true},
 		{"reset failure", NewFailure(FailureVerificationInvariantCheck, errors.New("reset failed")), false},
+		{"selected backup no longer retained", NewFailure(FailureSelectedBackupNotRetained, errors.New("retention ended")), false},
+		{"attestation update failure", NewFailure(FailureVerificationAttestationUpdate, &recovery.RestoreStageError{Stage: recovery.RestoreStepAttestationUpdate, Cause: errors.New("record failed")}), false},
 		{"timeout", NewFailure(FailureTimeoutElapsed, context.DeadlineExceeded), true},
 		{"cancellation", context.Canceled, true},
 	}

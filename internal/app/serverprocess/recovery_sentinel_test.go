@@ -54,16 +54,16 @@ func TestFreshEnvironmentRestoreWorkbookConsistency_Integration(t *testing.T) {
 		t.Fatal(err)
 	}
 	packs := openRecoveryPackStorage(t, target.Env)
-	runner := recovery.NewVersionedRestoreRunner(fixture.SourceStore, fixture.BackupStorage, recoveryExtensionCatalog(t), stateCatalog)
+	runner := recovery.NewRestoreRunner(fixture.BackupStorage, recoveryExtensionCatalog(t), stateCatalog)
 	admitted := admitProcessRestore(t, fixture, target, runner, recovery.RestoreTarget{ProofScratch: recoverytest.ProofScratch(t), Postgres: target.RecoveryPool, ObjectStore: target.ObjectStore, ReferencePacks: packs, ExportOutputs: openRecoveryExportStorage(t, target.Env), EvidenceObjects: evidencemodule.NewRecoveryProvider(target.Postgres), Projections: projectionRuntime.RecoveryPorts().Rebuilder}, application.OperationRestoreLatest)
-	restored, err := runner.RestoreLatestSuccessfulRetained(ctx, admitted.Fence.Target(), fixture.AsOf)
+	restored, err := runner.RestoreBackupSet(ctx, admitted.Fence.Target(), admitted.BackupSet)
 	if err != nil {
 		t.Fatalf("restore current process fixture: %v", err)
 	}
 	if restored.BackupSet.BackupSetID != fixture.LatestBackupSetID || restored.ConsistencyReport.BlobCount != 1 || restored.RestoredObjectCount != fixture.ObjectCount || restored.RestoreGeneration == nil {
 		t.Fatalf("incomplete current restore: %#v", restored)
 	}
-	admitted.Complete(t, restored)
+	admitted.Complete(t, restored.BackupSet)
 	var restoredProofs int
 	if err := target.Postgres.QueryRow(ctx, `SELECT count(*) FROM evidence_blob_verifications`).Scan(&restoredProofs); err != nil {
 		t.Fatal(err)
@@ -90,14 +90,14 @@ func TestFreshEnvironmentRestoreWorkbookConsistency_Integration(t *testing.T) {
 	}
 	verificationPacks := openRecoveryPackStorage(t, verificationTarget.Env)
 	verificationAdmission := admitProcessRestore(t, fixture, verificationTarget, runner, recovery.RestoreTarget{ProofScratch: recoverytest.ProofScratch(t), Postgres: verificationTarget.RecoveryPool, ObjectStore: verificationTarget.ObjectStore, ReferencePacks: verificationPacks, ExportOutputs: openRecoveryExportStorage(t, verificationTarget.Env), EvidenceObjects: evidencemodule.NewRecoveryProvider(verificationTarget.Postgres), Projections: verificationRebuilder}, application.OperationRestoreVerifyLatest)
-	verification, err := recovery.NewRestoreVerificationService(fixture.SourceStore, runner).VerifyLatestSuccessfulRetained(ctx, recovery.RestoreVerificationTarget{RestoreTarget: verificationAdmission.Fence.Target(), Probe: recovery.RestoreVerificationWorkbookProbe{Executor: verificationQuery}}, fixture.AsOf, basis)
+	verification, err := recovery.NewRestoreVerificationService(fixture.SourceStore, runner).VerifyBackupSetAttempt(ctx, recovery.RestoreVerificationTarget{RestoreTarget: verificationAdmission.Fence.Target(), Probe: recovery.RestoreVerificationWorkbookProbe{Executor: verificationQuery}}, verificationAdmission.BackupSet, basis, verificationAdmission.Identity.OperationID)
 	if err != nil {
 		t.Fatalf("verify restored process fixture: %v", err)
 	}
-	if verification.BackupSet.VerificationState != recovery.VerificationVerified || verification.Artifact.Result != "pass" {
+	if verification.BackupSet.VerificationState != recovery.VerificationVerified {
 		t.Fatalf("restore verification did not pass: %#v", verification)
 	}
-	verificationAdmission.Complete(t, verification.RestoreResult)
+	verificationAdmission.Complete(t, verification.BackupSet)
 	verificationPath := recoverytestsupport.RequireVerificationArtifact(t, fixture.BackupStorage, verification, recoveryEvidenceLocation(t, "backup-restore"), recoverytestsupport.VerificationExpectation{
 		BackupSetID:        fixture.LatestBackupSetID,
 		ConsistencyPointAt: fixture.ConsistencyPointAt,
@@ -463,6 +463,8 @@ type processRestoreAdmission struct {
 	Identity   recovery.RestoreTargetIdentity
 	Repository application.RecoveryEvidenceRepository
 	StartedAt  time.Time
+	// BackupSet is the candidate the backup catalog selected for admission.
+	BackupSet recovery.BackupSet
 }
 
 func admitProcessRestore(t testing.TB, source sourceBackupFixture, target processRestoreTarget, runner *recovery.RestoreRunner, resources recovery.RestoreTarget, operation application.Operation) processRestoreAdmission {
@@ -528,17 +530,20 @@ func admitProcessRestore(t testing.TB, source sourceBackupFixture, target proces
 			t.Error(err)
 		}
 	})
-	return processRestoreAdmission{fence, admission, identity, repository, started}
+	return processRestoreAdmission{fence, admission, identity, repository, started, backup}
 }
 
-func (admitted processRestoreAdmission) Complete(t testing.TB, result recovery.RestoreResult) {
+// Complete writes the completion record the way the operator does: its
+// generation evidence comes from the admitted identity, not the restore result.
+func (admitted processRestoreAdmission) Complete(t testing.TB, backupSet recovery.BackupSet) {
 	t.Helper()
-	point := result.BackupSet.ConsistencyPointAt
+	point := backupSet.ConsistencyPointAt
+	generation := recovery.RestoreGenerationEvidence{TargetGenerationID: admitted.Identity.TargetGenerationID, RecoveryStateCatalogSHA256: admitted.Identity.RecoveryStateCatalogSHA256, CodecRegistrySHA256: admitted.Identity.CodecRegistrySHA256}
 	kind := "restore_operation"
 	if admitted.Identity.Operation == string(application.OperationRestoreVerifyLatest) {
 		kind = "restore_verification"
 	}
-	record := application.RecoveryCompletionRecord{OperationID: admitted.Identity.OperationID, Operation: application.Operation(admitted.Identity.Operation), StartedAt: admitted.StartedAt, CompletedAt: time.Now().UTC(), Result: application.ResultSucceeded, BackupSetID: &admitted.Identity.BackupSetID, ConsistencyPointAt: &point, ArtifactCounts: []application.ArtifactCount{{Kind: kind, Count: 1}}, RestoreGeneration: result.RestoreGeneration, TargetBindings: &admitted.Identity.BindingDigests}
+	record := application.RecoveryCompletionRecord{OperationID: admitted.Identity.OperationID, Operation: application.Operation(admitted.Identity.Operation), StartedAt: admitted.StartedAt, CompletedAt: time.Now().UTC(), Result: application.ResultSucceeded, BackupSetID: &admitted.Identity.BackupSetID, ConsistencyPointAt: &point, ArtifactCounts: []application.ArtifactCount{{Kind: kind, Count: 1}}, RestoreGeneration: &generation, TargetBindings: &admitted.Identity.BindingDigests}
 	if err := admitted.Repository.AppendCompletion(t.Context(), record); err != nil {
 		t.Fatal(err)
 	}

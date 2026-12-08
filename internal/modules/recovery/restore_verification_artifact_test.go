@@ -82,8 +82,16 @@ func TestRestoreVerificationArtifactBindsWorkbookExecutionAndBasis_Unit(t *testi
 		[]byte(`"schema_id":"cartulary.restore_verification.v5","schema_id":"cartulary.restore_verification.v5"`),
 		1,
 	)
-	if _, err := recovery.DecodeRestoreVerificationArtifact(duplicate); err == nil {
+	_, err = recovery.DecodeRestoreVerificationArtifact(duplicate)
+	if err == nil {
 		t.Fatal("duplicate restore verification member was accepted")
+	}
+	// The rejection names the rule, never the untrusted member name.
+	if !strings.Contains(err.Error(), "duplicate object member") || strings.Contains(err.Error(), "schema_id") {
+		t.Fatalf("duplicate restore verification member rejection got %v", err)
+	}
+	if _, err := recovery.DecodeRestoreVerificationArtifact(append(append([]byte(nil), body...), `{}`...)); err == nil {
+		t.Fatal("trailing restore verification content was accepted")
 	}
 
 	artifact.WorkbookProbe.RegistrationID = ""

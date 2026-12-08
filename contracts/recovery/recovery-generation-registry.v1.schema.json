@@ -35,10 +35,10 @@
           "pattern": "^fixtures/[a-z0-9][a-z0-9.-]*\\.json$"
         },
         "schema_id": {
-          "$ref": "common.v1.schema.json#/$defs/schema_id"
+          "$ref": "common.v2.schema.json#/$defs/schema_id"
         },
         "canonical_sha256": {
-          "$ref": "common.v1.schema.json#/$defs/sha256"
+          "$ref": "common.v2.schema.json#/$defs/sha256"
         }
       }
     },
@@ -61,13 +61,13 @@
           "pattern": "^fixtures/[a-z0-9][a-z0-9.-]*\\.json$"
         },
         "schema_id": {
-          "$ref": "common.v1.schema.json#/$defs/schema_id"
+          "$ref": "common.v2.schema.json#/$defs/schema_id"
         },
         "canonical_sha256": {
-          "$ref": "common.v1.schema.json#/$defs/sha256"
+          "$ref": "common.v2.schema.json#/$defs/sha256"
         },
         "catalog_digest_sha256": {
-          "$ref": "common.v1.schema.json#/$defs/sha256"
+          "$ref": "common.v2.schema.json#/$defs/sha256"
         },
         "contribution_count": {
           "type": "integer",
@@ -104,11 +104,11 @@
           "minItems": 1,
           "maxItems": 128,
           "items": {
-            "$ref": "common.v1.schema.json#/$defs/schema_id"
+            "$ref": "common.v2.schema.json#/$defs/schema_id"
           }
         },
         "digest_sha256": {
-          "$ref": "common.v1.schema.json#/$defs/sha256"
+          "$ref": "common.v2.schema.json#/$defs/sha256"
         }
       }
     },
@@ -122,7 +122,7 @@
       ],
       "properties": {
         "algorithm_id": {
-          "$ref": "common.v1.schema.json#/$defs/identifier"
+          "$ref": "common.v2.schema.json#/$defs/identifier"
         },
         "source_registry": {
           "$ref": "#/$defs/artifact_binding"
@@ -137,17 +137,13 @@
       "additionalProperties": false,
       "required": [
         "generation_id",
-        "capture_current",
         "catalog",
         "codec_registry",
         "graph"
       ],
       "properties": {
         "generation_id": {
-          "$ref": "common.v1.schema.json#/$defs/identifier"
-        },
-        "capture_current": {
-          "type": "boolean"
+          "$ref": "common.v2.schema.json#/$defs/identifier"
         },
         "catalog": {
           "$ref": "#/$defs/catalog_binding"

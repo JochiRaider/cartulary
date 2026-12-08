@@ -8,10 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -34,6 +34,9 @@ const (
 	RestoreStepObjectStoreRestore RestoreStep = "object_store_restore"
 	RestoreStepProjectionRebuild  RestoreStep = "projection_rebuild"
 	RestoreStepConsistencyCheck   RestoreStep = "consistency_check"
+	// RestoreStepAttestationUpdate is verification's last step: the
+	// verification artifact write and the completion record.
+	RestoreStepAttestationUpdate RestoreStep = "attestation_update"
 )
 
 type RestoreStageError struct {
@@ -63,10 +66,8 @@ func restoreStageFailure(stage RestoreStep, cause error) error {
 }
 
 type RestoreRunner struct {
-	store            backupRepository
 	storage          BackupStorage
 	extensionBackups *ExtensionBackupCatalog
-	now              func() time.Time
 	stateCatalog     *recoverystate.Catalog
 }
 
@@ -81,7 +82,6 @@ type RestoreTarget struct {
 	ExportOutputs      RootObjectStorage
 	EvidenceObjects    EvidenceRecoveryProvider
 	Projections        restorecontract.ProjectionRebuilder
-	Observer           RestoreStepObserver
 }
 
 // requireStorageParticipants rejects a target that omits a storage root the
@@ -119,10 +119,6 @@ func (target RestoreTarget) requireRestoreParticipants() error {
 	return nil
 }
 
-type RestoreStepObserver interface {
-	RecordRestoreStep(step RestoreStep)
-}
-
 type RestoreResult struct {
 	BackupSet                  BackupSet
 	ConsistencyReport          RestoreConsistencyReport
@@ -145,42 +141,12 @@ type RestoreConsistencyReport struct {
 	BlobCount             int
 }
 
-func NewVersionedRestoreRunner(store backupRepository, storage BackupStorage, extensionBackups *ExtensionBackupCatalog, stateCatalog *recoverystate.Catalog) *RestoreRunner {
+func NewRestoreRunner(storage BackupStorage, extensionBackups *ExtensionBackupCatalog, stateCatalog *recoverystate.Catalog) *RestoreRunner {
 	return &RestoreRunner{
-		store:            store,
 		storage:          storage,
 		extensionBackups: extensionBackups,
 		stateCatalog:     stateCatalog,
-		now: func() time.Time {
-			return time.Now().UTC()
-		},
 	}
-}
-
-// NewSelectedRestoreRunner consumes an already authenticated selection without a
-// live catalog repository. Both live and portable selection use RestoreBackupSet.
-func NewSelectedRestoreRunner(storage BackupStorage, extensions *ExtensionBackupCatalog, catalog *recoverystate.Catalog) *RestoreRunner {
-	return NewVersionedRestoreRunner(nil, storage, extensions, catalog)
-}
-
-func (runner *RestoreRunner) RestoreLatestSuccessfulRetained(ctx context.Context, target RestoreTarget, asOf time.Time) (RestoreResult, error) {
-	if runner == nil || runner.store == nil || runner.storage == nil || runner.extensionBackups == nil {
-		return RestoreResult{}, fmt.Errorf("%w: restore runner requires store and backup storage", ErrInvalidBackupMetadata)
-	}
-	if target.Postgres == nil {
-		return RestoreResult{}, fmt.Errorf("%w: restore target postgres is required", ErrTargetIncomplete)
-	}
-	if err := target.requireRestoreParticipants(); err != nil {
-		return RestoreResult{}, err
-	}
-	if asOf.IsZero() {
-		asOf = runner.now()
-	}
-	backupSet, err := NewBackupCatalog(runner.store, runner.storage, runner.extensionBackups, runner.stateCatalog).RestoreCandidateBackup(ctx, asOf)
-	if err != nil {
-		return RestoreResult{}, err
-	}
-	return runner.RestoreBackupSet(ctx, target, backupSet)
 }
 
 func (runner *RestoreRunner) RestoreBackupSet(ctx context.Context, target RestoreTarget, backupSet BackupSet) (result RestoreResult, restoreErr error) {
@@ -225,15 +191,12 @@ func (runner *RestoreRunner) restoreBackupSet(
 ) (RestoreResult, error) {
 	restore, integrityProof, verificationEvidence := target.fence.service, target.fence.proof, target.fence.evidence
 
-	recordStep(target.Observer, RestoreStepPostgresRestore)
-	recordStep(target.Observer, RestoreStepObjectStoreRestore)
 	if err := restore.Restore(ctx, &atomicRestoreTarget{
 		target:           target,
 		extensionBackups: runner.extensionBackups,
 	}, integrityProof); err != nil {
 		return RestoreResult{BackupSet: backupSet}, restoreStageFailure(RestoreStepPostgresRestore, err)
 	}
-	recordStep(target.Observer, RestoreStepProjectionRebuild)
 	if err := target.ReferencePacks.ValidateHistoricalState(ctx, target.Postgres); err != nil {
 		return RestoreResult{BackupSet: backupSet}, restoreStageFailure(RestoreStepProjectionRebuild, err)
 	}
@@ -242,7 +205,6 @@ func (runner *RestoreRunner) restoreBackupSet(
 		return RestoreResult{BackupSet: backupSet, ProjectionRebuildResult: projectionResult}, restoreStageFailure(RestoreStepProjectionRebuild, err)
 	}
 
-	recordStep(target.Observer, RestoreStepConsistencyCheck)
 	report, err := restoredConsistencyReport(ctx, target, verificationEvidence.stateCatalog)
 	if err != nil {
 		return RestoreResult{BackupSet: backupSet}, restoreStageFailure(RestoreStepConsistencyCheck, err)
@@ -872,6 +834,26 @@ ORDER BY ordinal_position ASC
 	return nil
 }
 
+// digestRestoredObject streams one restored object through SHA-256 and counts
+// its bytes. It reads at most byteSize+1 bytes, enough to detect an object
+// longer than its record, so memory stays at the copy buffer whatever the
+// object's size.
+func digestRestoredObject(reader io.Reader, byteSize int64) (string, int64, error) {
+	if byteSize < 0 {
+		return "", 0, fmt.Errorf("%w: restored Evidence object byte_size is negative", ErrInvalidBackupArtifact)
+	}
+	limit := byteSize
+	if limit < math.MaxInt64 {
+		limit++
+	}
+	hash := sha256.New()
+	size, err := io.Copy(hash, io.LimitReader(reader, limit))
+	if err != nil {
+		return "", size, err
+	}
+	return hex.EncodeToString(hash.Sum(nil)), size, nil
+}
+
 func verifyRestoredBlobRowsDetailed(ctx context.Context, provider EvidenceRecoveryProvider, store objectstore.Store) (string, int, error) {
 	if provider == nil {
 		return "", 0, fmt.Errorf("%w: Evidence recovery provider is required", ErrInvalidBackupArtifact)
@@ -888,7 +870,7 @@ func verifyRestoredBlobRowsDetailed(ctx context.Context, provider EvidenceRecove
 		if err != nil {
 			return "", count, fmt.Errorf("read restored Evidence object %s: %w", object.StorageKey, err)
 		}
-		body, readErr := io.ReadAll(reader)
+		sha, size, readErr := digestRestoredObject(reader, object.ByteSize)
 		closeErr := reader.Close()
 		if readErr != nil {
 			return "", count, fmt.Errorf("read restored Evidence object body %s: %w", object.StorageKey, readErr)
@@ -896,11 +878,10 @@ func verifyRestoredBlobRowsDetailed(ctx context.Context, provider EvidenceRecove
 		if closeErr != nil {
 			return "", count, fmt.Errorf("close restored Evidence object %s: %w", object.StorageKey, closeErr)
 		}
-		sha := sha256Hex(body)
-		if int64(len(body)) != object.ByteSize {
+		if size != object.ByteSize {
 			return "", count, fmt.Errorf("%w: restored Evidence object byte_size mismatch for %s", ErrInvalidBackupArtifact, object.StorageKey)
 		}
-		if object.ObservedSize != nil && *object.ObservedSize != int64(len(body)) {
+		if object.ObservedSize != nil && *object.ObservedSize != size {
 			return "", count, fmt.Errorf("%w: restored Evidence object observed_size mismatch for %s", ErrInvalidBackupArtifact, object.StorageKey)
 		}
 		for label, value := range map[string]*string{
@@ -924,12 +905,6 @@ func verifyRestoredBlobRowsDetailed(ctx context.Context, provider EvidenceRecove
 func blobHashMatches(value string, sha string) bool {
 	normalized := strings.TrimSpace(strings.ToLower(value))
 	return normalized == sha || normalized == "sha256:"+sha
-}
-
-func recordStep(observer RestoreStepObserver, step RestoreStep) {
-	if observer != nil {
-		observer.RecordRestoreStep(step)
-	}
 }
 
 // InspectPristineRestoreTarget shares the restore engine's catalog-driven admission

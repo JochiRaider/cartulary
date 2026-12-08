@@ -158,11 +158,7 @@ func TestCurrentCaptureRestoreUsesExactCatalogAndCodecs_Unit(t *testing.T) {
 	exerciseTransferClosure(t, byteStorage, key, stateCatalog, captured)
 
 	algorithmIDs := recovery.RequiredRestoreAlgorithmIDs(stateCatalog)
-	algorithms, err := recovery.NewRestoreAlgorithmCatalog(stateCatalog, algorithmIDs...)
-	if err != nil {
-		t.Fatalf("build restore algorithms: %v", err)
-	}
-	restore, err := recovery.NewRestoreService(streamingStorage, stateCatalog, algorithms, emptyExtensionBackupCatalog(t))
+	restore, err := recovery.NewRestoreService(streamingStorage, stateCatalog, emptyExtensionBackupCatalog(t))
 	if err != nil {
 		t.Fatalf("create restore: %v", err)
 	}

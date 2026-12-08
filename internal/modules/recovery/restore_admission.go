@@ -3,7 +3,6 @@ package recovery
 import (
 	"context"
 	"errors"
-	"fmt"
 	"sync"
 	"time"
 
@@ -38,22 +37,15 @@ func (runner *RestoreRunner) prepareRestore(ctx context.Context, backupSet Backu
 	if runner == nil || runner.storage == nil || runner.extensionBackups == nil || runner.stateCatalog == nil {
 		return nil, BackupArtifactStreamProof{}, RestoreVerificationEvidence{}, ErrInvalidBackupMetadata
 	}
-	if _, current := LogicalRefFromMetadataKey(backupSet.IntegrityManifestKey); !current {
-		return nil, BackupArtifactStreamProof{}, RestoreVerificationEvidence{}, fmt.Errorf("%w: retired backup representation", ErrInvalidBackupArtifact)
-	}
 	streaming, err := RequireStreamingBackupStorage(runner.storage)
 	if err != nil {
 		return nil, BackupArtifactStreamProof{}, RestoreVerificationEvidence{}, err
 	}
-	algorithms, err := NewRestoreAlgorithmCatalog(runner.stateCatalog, RequiredRestoreAlgorithmIDs(runner.stateCatalog)...)
+	service, err := NewRestoreService(streaming, runner.stateCatalog, runner.extensionBackups)
 	if err != nil {
 		return nil, BackupArtifactStreamProof{}, RestoreVerificationEvidence{}, err
 	}
-	service, err := NewRestoreService(streaming, runner.stateCatalog, algorithms, runner.extensionBackups)
-	if err != nil {
-		return nil, BackupArtifactStreamProof{}, RestoreVerificationEvidence{}, err
-	}
-	proof, err := ProofFromMetadata(ctx, streaming, backupSet.IntegrityManifestKey, jsonContentType, backupSet.IntegrityManifestSizeBytes, backupSet.IntegrityManifestSHA256)
+	proof, err := ProofFromMetadata(ctx, streaming, backupSet.IntegrityManifestKey, backupSet.IntegrityManifestSizeBytes, backupSet.IntegrityManifestSHA256)
 	if err != nil {
 		return nil, BackupArtifactStreamProof{}, RestoreVerificationEvidence{}, err
 	}

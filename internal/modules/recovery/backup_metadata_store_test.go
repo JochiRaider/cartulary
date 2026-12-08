@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -58,28 +59,20 @@ func TestBackupMetadataShapeAndRetentionFloors_Unit(t *testing.T) {
 	requireRetentionFloor(t, created.CreatedAt, created.PostgresRestoreAnchorRetainedUntil, "postgres_restore_anchor_retained_until")
 	requireRetentionFloor(t, created.CreatedAt, created.ObjectStoreRestoreAnchorRetainedUntil, "object_store_restore_anchor_retained_until")
 
-	reloaded, err := store.GetBackupSet(ctx, backupSetID)
+	retained, err := store.ListRetainedBackupSetMetadata(ctx, asOf)
 	if err != nil {
-		t.Fatalf("reload backup metadata: %v", err)
+		t.Fatalf("list retained backup metadata: %v", err)
 	}
-	if reloaded != created {
-		t.Fatalf("reloaded metadata changed stable identity or anchors:\ncreated=%#v\nreloaded=%#v", created, reloaded)
+	if len(retained) != 1 || retained[0] != created {
+		t.Fatalf("reloaded metadata changed stable identity or anchors:\ncreated=%#v\nretained=%#v", created, retained)
 	}
 
-	latest, err := store.LatestSuccessfulRetainedBackup(ctx, asOf)
+	latest, err := capture.Catalog(t).RestoreCandidateBackup(ctx, asOf)
 	if err != nil {
 		t.Fatalf("latest successful retained backup: %v", err)
 	}
 	if latest.BackupSetID != backupSetID || !latest.ConsistencyPointAt.Equal(consistencyPointAt) {
 		t.Fatalf("latest lookup returned wrong backup metadata: %#v", latest)
-	}
-
-	retained, err := store.ListRetainedBackupSetMetadata(ctx, asOf)
-	if err != nil {
-		t.Fatalf("list retained backup metadata: %v", err)
-	}
-	if len(retained) != 1 || retained[0].BackupSetID != backupSetID {
-		t.Fatalf("expected exactly one retained successful backup, got %#v", retained)
 	}
 }
 
@@ -140,19 +133,28 @@ UPDATE backup_sets
  WHERE backup_set_id = $1
 `, backupSetID)
 
-	if _, err := store.UpdateVerificationState(ctx, backupSetID, recovery.VerificationState("pending"), nil); !errors.Is(err, recovery.ErrInvalidVerificationState) {
-		t.Fatalf("invalid store vocabulary error got %v want %v", err, recovery.ErrInvalidVerificationState)
+	completion := func(state recovery.VerificationState, completedAt time.Time) recovery.CreateRestoreVerificationRunParams {
+		params := recovery.CreateRestoreVerificationRunParams{
+			BackupSetID: backupSetID, StartedAt: completedAt.Add(-time.Minute), CompletedAt: completedAt,
+			VerificationState: state, VerificationBasisSHA256: strings.Repeat("a", 64),
+		}
+		if state == recovery.VerificationFailed {
+			params.FailureReason, params.FailureMessage = "restore_verification_failed", "restore verification failed"
+		} else {
+			params.ConsistencyReport = recovery.RestoreConsistencyReport{AuthoritativeRowCount: 5, BlobHashesSHA256: strings.Repeat("c", 64), BlobCount: 1}
+		}
+		return params
 	}
-	nonNullWhileUnverified := createdAt.Add(2 * time.Hour)
-	if _, err := store.UpdateVerificationState(ctx, backupSetID, recovery.VerificationUnverified, &nonNullWhileUnverified); !errors.Is(err, recovery.ErrVerificationTimestampForbidden) {
-		t.Fatalf("unverified non-null timestamp error got %v want %v", err, recovery.ErrVerificationTimestampForbidden)
-	}
-	if _, err := store.UpdateVerificationState(ctx, backupSetID, recovery.VerificationVerified, nil); !errors.Is(err, recovery.ErrVerificationTimestampRequired) {
-		t.Fatalf("verified null timestamp error got %v want %v", err, recovery.ErrVerificationTimestampRequired)
+	// A completion records an outcome, so neither an unknown state nor
+	// "unverified" is admitted.
+	for _, state := range []recovery.VerificationState{"pending", recovery.VerificationUnverified} {
+		if _, _, err := store.RecordRestoreVerificationCompletion(ctx, completion(state, createdAt.Add(2*time.Hour))); !errors.Is(err, recovery.ErrInvalidVerificationState) {
+			t.Fatalf("%s completion error got %v want %v", state, err, recovery.ErrInvalidVerificationState)
+		}
 	}
 
 	verifiedAt := createdAt.Add(3 * time.Hour)
-	verified, err := store.UpdateVerificationState(ctx, backupSetID, recovery.VerificationVerified, &verifiedAt)
+	verified, _, err := store.RecordRestoreVerificationCompletion(ctx, completion(recovery.VerificationVerified, verifiedAt))
 	if err != nil {
 		t.Fatalf("set verified state: %v", err)
 	}
@@ -161,7 +163,7 @@ UPDATE backup_sets
 	}
 
 	failedAt := createdAt.Add(4 * time.Hour)
-	failed, err := store.UpdateVerificationState(ctx, backupSetID, recovery.VerificationFailed, &failedAt)
+	failed, _, err := store.RecordRestoreVerificationCompletion(ctx, completion(recovery.VerificationFailed, failedAt))
 	if err != nil {
 		t.Fatalf("set failed state: %v", err)
 	}
@@ -188,10 +190,12 @@ func TestRestoreVerificationAtomicCompletion(t *testing.T) {
 	if err != nil {
 		t.Fatalf("capture backup set for restore verification due selection: %v", err)
 	}
-	basisA, err := recovery.RestoreVerificationBasisSHA256(map[string]string{
-		"backup_mechanism": "test.v1",
-		"source_root":      "root-a",
-	})
+	basisA, err := recovery.RestoreVerificationBasis{
+		ApplicationCryptoFormat: recovery.ApplicationCryptoFormatID, MechanismID: "test.v1",
+		DatabaseBindingSHA256: recovery.SHA256String("database"), ObjectStoreBindingSHA256: recovery.SHA256String("objects"),
+		ReferencePackStorageBindingSHA256: recovery.SHA256String("reference-packs"), ExportOutputsBindingSHA256: recovery.SHA256String("exports"),
+		BackupStorageBindingSHA256: recovery.SHA256String("root-a"), RecoveryStateCatalogSHA256: currentStateCatalog(t).DigestSHA256(), CodecRegistrySHA256: recovery.CodecRegistrySHA256(),
+	}.SHA256()
 	if err != nil {
 		t.Fatalf("basis A: %v", err)
 	}
@@ -244,13 +248,9 @@ func TestLatestSuccessfulRetainedBackupRequiresTwentyFourHourFloor_Unit(t *testi
 		t.Fatalf("create stale retained backup metadata: %v", err)
 	}
 
-	if _, err := store.LatestSuccessfulRetainedBackup(ctx, asOf); !errors.Is(err, recovery.ErrLatestSuccessfulBackupStale) {
+	catalog := capture.Catalog(t)
+	if _, err := catalog.RestoreCandidateBackup(ctx, asOf); !errors.Is(err, recovery.ErrLatestSuccessfulBackupStale) {
 		t.Fatalf("stale latest backup error got %v want %v", err, recovery.ErrLatestSuccessfulBackupStale)
-	} else {
-		var staleErr *recovery.LatestSuccessfulBackupStaleError
-		if !errors.As(err, &staleErr) || staleErr.BackupSet.BackupSetID != staleBackupSetID {
-			t.Fatalf("stale error must identify the latest retained backup, got %#v", err)
-		}
 	}
 
 	expiredCreatedAt := asOf.Add(-40 * 24 * time.Hour)
@@ -262,7 +262,7 @@ func TestLatestSuccessfulRetainedBackupRequiresTwentyFourHourFloor_Unit(t *testi
 	}); err != nil {
 		t.Fatalf("create expired but otherwise fresh-looking backup metadata: %v", err)
 	}
-	if _, err := store.LatestSuccessfulRetainedBackup(ctx, asOf); !errors.Is(err, recovery.ErrLatestSuccessfulBackupStale) {
+	if _, err := catalog.RestoreCandidateBackup(ctx, asOf); !errors.Is(err, recovery.ErrLatestSuccessfulBackupStale) {
 		t.Fatalf("expired fresh-looking backup must not satisfy latest retained lookup: %v", err)
 	}
 
@@ -277,7 +277,7 @@ func TestLatestSuccessfulRetainedBackupRequiresTwentyFourHourFloor_Unit(t *testi
 	if err != nil {
 		t.Fatalf("create fresh retained backup metadata: %v", err)
 	}
-	latest, err := store.LatestSuccessfulRetainedBackup(ctx, asOf)
+	latest, err := catalog.RestoreCandidateBackup(ctx, asOf)
 	if err != nil {
 		t.Fatalf("fresh latest backup should satisfy 24-hour floor: %v", err)
 	}
@@ -308,30 +308,22 @@ func TestDurableCatalogSkipsMetadataWithMissingArtifacts_Unit(t *testing.T) {
 		Inner:   fixture.BackupStorage,
 		Missing: map[string]bool{newer.IntegrityManifestKey: true},
 	}, testExtensionBackupCatalog(t), currentStateCatalog(t))
-	selection, err := catalog.RestoreCandidateBackupSelection(ctx, asOf)
+	selected, err := catalog.RestoreCandidateBackup(ctx, asOf)
 	if err != nil {
 		t.Fatalf("select latest durable backup: %v", err)
 	}
-	selected := selection.BackupSet
 	if selected.BackupSetID != older.BackupSetID {
-		t.Fatalf("catalog selected %s want older durable %s", selected.BackupSetID, older.BackupSetID)
-	}
-	if len(selection.DurabilityDiagnostics) != 1 {
-		t.Fatalf("durability diagnostics count got %d want 1: %#v", len(selection.DurabilityDiagnostics), selection.DurabilityDiagnostics)
-	}
-	diagnostic := selection.DurabilityDiagnostics[0]
-	if diagnostic.BackupSetID != newer.BackupSetID || diagnostic.Code != "artifact_missing" {
-		t.Fatalf("unexpected redacted durability diagnostic: %#v", diagnostic)
+		t.Fatalf("catalog selected %s want older durable %s over newer %s", selected.BackupSetID, older.BackupSetID, newer.BackupSetID)
 	}
 	boundary := older.ConsistencyPointAt.Add(24 * time.Hour)
-	if _, err := catalog.RestoreCandidateBackupSelection(ctx, boundary); err != nil {
+	if _, err := catalog.RestoreCandidateBackup(ctx, boundary); err != nil {
 		t.Fatal("24 hour boundary rejected", err)
 	}
-	if _, err := catalog.RestoreCandidateBackupSelection(ctx, boundary.Add(time.Nanosecond)); !errors.Is(err, recovery.ErrLatestSuccessfulBackupStale) {
+	if _, err := catalog.RestoreCandidateBackup(ctx, boundary.Add(time.Nanosecond)); !errors.Is(err, recovery.ErrLatestSuccessfulBackupStale) {
 		t.Fatal("stale operating selection accepted", err)
 	}
-	intact, err := catalog.IntactRetainedBackupSelection(ctx, boundary.Add(time.Hour))
-	if err != nil || intact.BackupSet.BackupSetID != older.BackupSetID {
+	intact, err := catalog.IntactRetainedBackup(ctx, boundary.Add(time.Hour))
+	if err != nil || intact.BackupSetID != older.BackupSetID {
 		t.Fatal("intact stale backup unavailable for export", err)
 	}
 
@@ -429,7 +421,7 @@ func (storage tamperedBackupStorage) WriteArtifactStream(ctx context.Context, re
 }
 
 func (storage tamperedBackupStorage) ReadArtifactStream(ctx context.Context, proof recovery.BackupArtifactStreamProof, destination io.Writer) error {
-	key := recovery.MetadataArtifactKey(proof.LogicalRef)
+	key := proof.LogicalRef
 	if storage.Missing[key] {
 		return os.ErrNotExist
 	}
@@ -491,8 +483,8 @@ func TestCaptureRequiresArtifactProofs_Unit(t *testing.T) {
 			if _, err := store.PublishCapturedBackup(ctx, invalid); !errors.Is(err, recovery.ErrInvalidBackupMetadata) {
 				t.Fatalf("missing %s proof: %v", kind, err)
 			}
-			if _, err := store.GetBackupSet(ctx, captured.BackupSetID); !errors.Is(err, recovery.ErrBackupSetNotFound) {
-				t.Fatalf("invalid capture published metadata: %v", err)
+			if _, published := retainedBackupSet(t, store, createdAt, captured.BackupSetID); published {
+				t.Fatal("invalid capture published metadata")
 			}
 		})
 	}
@@ -529,7 +521,7 @@ func TestEncryptedBackupStorageFailsClosedWithWrongKey_Unit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create wrong-key storage: %v", err)
 	}
-	if _, err := recovery.VerifyArtifactProof(ctx, wrongStorage, proof); !errors.Is(err, recovery.ErrInvalidBackupArtifact) {
+	if _, err := wrongStorage.ReadArtifact(ctx, proof.Key, proof.SizeBytes); !errors.Is(err, recovery.ErrInvalidBackupArtifact) {
 		t.Fatalf("wrong-key artifact proof error got %v want %v", err, recovery.ErrInvalidBackupArtifact)
 	}
 }
@@ -599,6 +591,22 @@ func validBackupSetInsertArgs(backupSetID uuid.UUID, createdAt time.Time, retain
 		postgresRetainedUntil,
 		objectRetainedUntil,
 	}
+}
+
+// retainedBackupSet reads backup metadata through the retained listing that
+// backup selection uses.
+func retainedBackupSet(t testing.TB, store *recovery.Store, asOf time.Time, backupSetID uuid.UUID) (recovery.BackupSet, bool) {
+	t.Helper()
+	backupSets, err := store.ListRetainedBackupSetMetadata(t.Context(), asOf)
+	if err != nil {
+		t.Fatalf("list retained backup metadata: %v", err)
+	}
+	for _, backupSet := range backupSets {
+		if backupSet.BackupSetID == backupSetID {
+			return backupSet, true
+		}
+	}
+	return recovery.BackupSet{}, false
 }
 
 func requireRetentionFloor(t *testing.T, createdAt time.Time, retainedUntil time.Time, label string) {

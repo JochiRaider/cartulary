@@ -159,11 +159,7 @@ func captureCurrentObjects(t *testing.T, members []recovery.ObjectMember) (curre
 	if err != nil {
 		t.Fatal(err)
 	}
-	algorithms, err := recovery.NewRestoreAlgorithmCatalog(state, recovery.RequiredRestoreAlgorithmIDs(state)...)
-	if err != nil {
-		t.Fatal(err)
-	}
-	restore, err := recovery.NewRestoreService(storage, state, algorithms, extensions)
+	restore, err := recovery.NewRestoreService(storage, state, extensions)
 	if err != nil {
 		t.Fatal(err)
 	}

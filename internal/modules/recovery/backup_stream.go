@@ -25,18 +25,17 @@ import (
 
 const (
 	PostgresSnapshotArtifactV3SchemaID  = "cartulary.postgres_snapshot_artifact.v3"
-	PostgresSnapshotUnitV1SchemaID      = "cartulary.postgres_snapshot_unit.v1"
+	postgresSnapshotUnitV1SchemaID      = "cartulary.postgres_snapshot_unit.v1"
 	ObjectStoreBackupManifestV2SchemaID = "cartulary.object_store_backup_manifest.v2"
 	ObjectStoreBackupSummaryV2SchemaID  = "cartulary.object_store_backup_summary.v2"
 	BackupIntegrityManifestV4SchemaID   = "cartulary.backup_integrity_manifest.v4"
-	SnapshotTransactionIsolation        = "repeatable_read_read_only"
+	snapshotTransactionIsolation        = "repeatable_read_read_only"
 	codecRegistryDomain                 = "CARTULARY-RECOVERY-CODEC-REGISTRY-V1\n"
 	postgresSnapshotDigestDomain        = "CARTULARY-POSTGRES-SNAPSHOT-ARTIFACT-V3\n"
 	objectManifestDigestDomain          = "CARTULARY-OBJECT-STORE-BACKUP-MANIFEST-V2\n"
 	integrityManifestDigestDomain       = "CARTULARY-BACKUP-INTEGRITY-MANIFEST-V4\n"
 	ndjsonContentType                   = "application/x-ndjson"
 	jsonContentType                     = "application/json"
-	MetadataArtifactScheme              = "backup-stream-v3://"
 )
 
 var ErrInvalidBackup = errors.New("recovery: invalid backup")
@@ -323,6 +322,44 @@ type CaptureParams struct {
 	RetainedUntil      time.Time
 }
 
+// CaptureStage names the Core 01 backup_create phase whose work failed.
+// Integrity proof is not a reported phase; its failure has its own reason.
+type CaptureStage string
+
+const (
+	CaptureStagePostgresBackup CaptureStage = "postgres_backup"
+	CaptureStageObjectBackup   CaptureStage = "object_backup"
+	CaptureStageIntegrityProof CaptureStage = "integrity_proof"
+)
+
+// CaptureStageError attributes a capture failure to its stage. The cause stays
+// wrapped, and the message is the cause's.
+type CaptureStageError struct {
+	Stage CaptureStage
+	Cause error
+}
+
+func (err *CaptureStageError) Error() string {
+	if err == nil || err.Cause == nil {
+		return "recovery: capture stage failed"
+	}
+	return err.Cause.Error()
+}
+
+func (err *CaptureStageError) Unwrap() error {
+	if err == nil {
+		return nil
+	}
+	return err.Cause
+}
+
+func captureStageFailure(stage CaptureStage, cause error) error {
+	if cause == nil {
+		return nil
+	}
+	return &CaptureStageError{Stage: stage, Cause: cause}
+}
+
 type CaptureService struct {
 	snapshots    SnapshotRepository
 	storage      StreamingBackupStorage
@@ -350,11 +387,11 @@ func NewCaptureService(
 	if len(stateCatalog.RequiredTableNames()) != recoverystate.RequiredTableCount {
 		return nil, fmt.Errorf("%w: required table count drift", ErrInvalidBackup)
 	}
-	registry, err := loadRecoveryGenerationRegistry()
+	generation, err := loadCurrentRecoveryGeneration()
 	if err != nil {
 		return nil, err
 	}
-	if stateCatalog.DigestSHA256() != registry.current.stateCatalog.DigestSHA256() {
+	if stateCatalog.DigestSHA256() != generation.stateCatalog.DigestSHA256() {
 		return nil, fmt.Errorf("%w: capture requires the current Recovery generation catalog", ErrInvalidBackup)
 	}
 	if err := extensions.validateStateCatalog(stateCatalog); err != nil {
@@ -362,7 +399,7 @@ func NewCaptureService(
 	}
 	return &CaptureService{
 		snapshots: snapshots, storage: storage, state: stateCatalog, inventories: inventories,
-		generation: registry.current, extensions: extensions, proofScratch: proofScratch,
+		generation: generation, extensions: extensions, proofScratch: proofScratch,
 	}, nil
 }
 
@@ -384,42 +421,18 @@ func (service *CaptureService) Capture(
 		return CapturedBackup{}, fmt.Errorf("%w: capture timestamps are invalid", ErrInvalidBackup)
 	}
 
-	var unitProofs []ArtifactProof
-	var units []PostgresUnitDescriptor
-	var objectProofs map[string]BackupArtifactStreamProof
-	var objectEntries []ObjectManifestEntry
-	bindingProofs := make([]PostgresBindingProof, 0, len(service.extensions.bindings))
+	var snapshotted snapshotCapture
+	var runErr error
 	err := service.snapshots.WithinRepeatableReadReadOnly(ctx, func(snapshot Snapshot, control TargetControl) error {
-		if snapshot == nil {
-			return fmt.Errorf("%w: snapshot capability is nil", ErrInvalidBackup)
-		}
-		if err := control.RequireServing(params.SourceBindings); err != nil {
-			return err
-		}
-		for _, tableName := range service.state.RequiredTableNames() {
-			proof, rowCount, err := service.captureTableUnit(ctx, snapshot, params.BackupSetID, tableName)
-			if err != nil {
-				return err
-			}
-			units = append(units, PostgresUnitDescriptor{
-				TableName: tableName, CodecID: PostgresSnapshotUnitV1SchemaID,
-				LogicalRef: proof.LogicalRef, RowCount: rowCount,
-				PlaintextBytes: proof.PlaintextBytes, PlaintextSHA256: proof.PlaintextSHA256,
-			})
-			unitProofs = append(unitProofs, artifactProof("postgres_snapshot_unit", PostgresSnapshotUnitV1SchemaID, proof))
-		}
-		for _, binding := range service.extensions.bindings {
-			proof, err := computePostgresBindingProof(ctx, binding, service.proofScratch, snapshot.QueryRows)
-			if err != nil {
-				return fmt.Errorf("%w: logical binding capture failed", ErrExtensionBindingInvalid)
-			}
-			bindingProofs = append(bindingProofs, proof)
-		}
-		var err error
-		objectEntries, objectProofs, err = service.captureObjectInventories(ctx, snapshot, params.BackupSetID)
-		return err
+		snapshotted, runErr = service.captureSnapshot(ctx, snapshot, control, params)
+		return runErr
 	})
 	if err != nil {
+		if runErr == nil {
+			// The snapshot transaction failed around the capture: its
+			// retention lease, begin, target-control read or commit.
+			err = captureStageFailure(CaptureStagePostgresBackup, err)
+		}
 		return CapturedBackup{}, err
 	}
 
@@ -428,21 +441,21 @@ func (service *CaptureService) Capture(
 		BackupSetID:                params.BackupSetID.String(),
 		ConsistencyPointAt:         params.ConsistencyPointAt,
 		RecoveryStateCatalogSHA256: service.state.DigestSHA256(),
-		TransactionIsolation:       SnapshotTransactionIsolation,
-		Units:                      units,
-		ExtensionBindingProofs:     bindingProofs,
+		TransactionIsolation:       snapshotTransactionIsolation,
+		Units:                      snapshotted.units,
+		ExtensionBindingProofs:     snapshotted.bindingProofs,
 	}
 	postgresArtifact.SnapshotSHA256, err = postgresSnapshotDigest(postgresArtifact)
 	if err != nil {
-		return CapturedBackup{}, err
+		return CapturedBackup{}, captureStageFailure(CaptureStagePostgresBackup, err)
 	}
 	postgresBody, err := canonicaljson.MarshalExtension(postgresArtifact)
 	if err != nil || len(postgresBody) > maxPostgresSnapshotMetadataBytes {
-		return CapturedBackup{}, fmt.Errorf("%w: snapshot metadata encoding or size", ErrInvalidBackup)
+		return CapturedBackup{}, captureStageFailure(CaptureStagePostgresBackup, fmt.Errorf("%w: snapshot metadata encoding or size", ErrInvalidBackup))
 	}
 	postgresProof, err := service.writeRawJSONArtifact(ctx, params.BackupSetID, "postgres_snapshot", postgresBody)
 	if err != nil {
-		return CapturedBackup{}, err
+		return CapturedBackup{}, captureStageFailure(CaptureStagePostgresBackup, err)
 	}
 
 	objectManifest := ObjectStoreBackupManifest{
@@ -450,24 +463,26 @@ func (service *CaptureService) Capture(
 		BackupSetID:                params.BackupSetID.String(),
 		ConsistencyPointAt:         params.ConsistencyPointAt,
 		RecoveryStateCatalogSHA256: service.state.DigestSHA256(),
-		Objects:                    objectEntries,
+		Objects:                    snapshotted.objectEntries,
 	}
 	if err := assignSelfDigest(objectManifestDigestDomain, &objectManifest.ManifestSHA256, objectManifest); err != nil {
-		return CapturedBackup{}, err
+		return CapturedBackup{}, captureStageFailure(CaptureStageObjectBackup, err)
 	}
 	objectManifestProof, err := service.writeJSONArtifact(
 		ctx, params.BackupSetID, "object_store_manifest", ObjectStoreBackupManifestV2SchemaID, objectManifest,
 	)
 	if err != nil {
-		return CapturedBackup{}, err
+		return CapturedBackup{}, captureStageFailure(CaptureStageObjectBackup, err)
 	}
 	summary := buildObjectSummary(params, objectManifest)
 	objectSummaryProof, err := service.writeJSONArtifact(
 		ctx, params.BackupSetID, "object_store_summary", ObjectStoreBackupSummaryV2SchemaID, summary,
 	)
 	if err != nil {
-		return CapturedBackup{}, err
+		return CapturedBackup{}, captureStageFailure(CaptureStageObjectBackup, err)
 	}
+	// The Graph restore registry and binding are generation proofs that the
+	// integrity manifest binds, so their failures belong to integrity proof.
 	graphSourceRegistryProof, err := service.writeRawJSONArtifact(
 		ctx,
 		params.BackupSetID,
@@ -475,7 +490,7 @@ func (service *CaptureService) Capture(
 		service.generation.graph.SourceRegistryJSON,
 	)
 	if err != nil {
-		return CapturedBackup{}, err
+		return CapturedBackup{}, captureStageFailure(CaptureStageIntegrityProof, err)
 	}
 	graphImplementationBindingProof, err := service.writeRawJSONArtifact(
 		ctx,
@@ -484,10 +499,10 @@ func (service *CaptureService) Capture(
 		service.generation.graph.ImplementationBindingJSON,
 	)
 	if err != nil {
-		return CapturedBackup{}, err
+		return CapturedBackup{}, captureStageFailure(CaptureStageIntegrityProof, err)
 	}
 
-	artifacts := append([]ArtifactProof(nil), unitProofs...)
+	artifacts := append([]ArtifactProof(nil), snapshotted.unitProofs...)
 	artifacts = append(artifacts,
 		artifactProof("graph_projection_restore_implementation_binding", service.generation.bindingSchemaID, graphImplementationBindingProof),
 		artifactProof("graph_projection_restore_source_registry", service.generation.registrySchemaID, graphSourceRegistryProof),
@@ -515,15 +530,14 @@ func (service *CaptureService) Capture(
 		Artifacts:                  artifacts,
 	}
 	if err := assignSelfDigest(integrityManifestDigestDomain, &integrity.ManifestSHA256, integrity); err != nil {
-		return CapturedBackup{}, err
+		return CapturedBackup{}, captureStageFailure(CaptureStageIntegrityProof, err)
 	}
 	integrityProof, err := service.writeJSONArtifact(
 		ctx, params.BackupSetID, "integrity_manifest", BackupIntegrityManifestV4SchemaID, integrity,
 	)
 	if err != nil {
-		return CapturedBackup{}, err
+		return CapturedBackup{}, captureStageFailure(CaptureStageIntegrityProof, err)
 	}
-	_ = objectProofs // object proofs are bound by the private object manifest.
 	return CapturedBackup{
 		BackupSetID: params.BackupSetID, PostgresProof: postgresProof,
 		ObjectManifestProof: objectManifestProof,
@@ -531,32 +545,83 @@ func (service *CaptureService) Capture(
 	}, nil
 }
 
-func MetadataArtifactKey(logicalRef string) string {
-	return MetadataArtifactScheme + logicalRef
+// snapshotCapture is what one repeatable-read snapshot yields: the Postgres
+// units and binding proofs, and the object inventory entries.
+type snapshotCapture struct {
+	units         []PostgresUnitDescriptor
+	unitProofs    []ArtifactProof
+	bindingProofs []PostgresBindingProof
+	objectEntries []ObjectManifestEntry
 }
 
-func LogicalRefFromMetadataKey(key string) (string, bool) {
-	if !strings.HasPrefix(key, MetadataArtifactScheme) {
-		return "", false
+// captureSnapshot reads one snapshot. A source that is not serving fails
+// before any phase starts, so that failure carries no stage.
+func (service *CaptureService) captureSnapshot(
+	ctx context.Context,
+	snapshot Snapshot,
+	control TargetControl,
+	params CaptureParams,
+) (snapshotCapture, error) {
+	if snapshot == nil {
+		return snapshotCapture{}, fmt.Errorf("%w: snapshot capability is nil", ErrInvalidBackup)
 	}
-	logicalRef := strings.TrimPrefix(key, MetadataArtifactScheme)
-	if _, err := validateBackupLogicalRef(logicalRef); err != nil {
-		return "", false
+	if err := control.RequireServing(params.SourceBindings); err != nil {
+		return snapshotCapture{}, err
 	}
-	return logicalRef, true
+	captured := snapshotCapture{bindingProofs: make([]PostgresBindingProof, 0, len(service.extensions.bindings))}
+	for _, tableName := range service.state.RequiredTableNames() {
+		proof, rowCount, err := service.captureTableUnit(ctx, snapshot, params.BackupSetID, tableName)
+		if err != nil {
+			return snapshotCapture{}, captureStageFailure(CaptureStagePostgresBackup, err)
+		}
+		captured.units = append(captured.units, PostgresUnitDescriptor{
+			TableName: tableName, CodecID: postgresSnapshotUnitV1SchemaID,
+			LogicalRef: proof.LogicalRef, RowCount: rowCount,
+			PlaintextBytes: proof.PlaintextBytes, PlaintextSHA256: proof.PlaintextSHA256,
+		})
+		captured.unitProofs = append(captured.unitProofs, artifactProof("postgres_snapshot_unit", postgresSnapshotUnitV1SchemaID, proof))
+	}
+	for _, binding := range service.extensions.bindings {
+		proof, err := computePostgresBindingProof(ctx, binding, service.proofScratch, snapshot.QueryRows)
+		if err != nil {
+			return snapshotCapture{}, captureStageFailure(
+				CaptureStagePostgresBackup,
+				fmt.Errorf("%w: logical binding capture failed: %w", ErrExtensionBindingInvalid, err),
+			)
+		}
+		captured.bindingProofs = append(captured.bindingProofs, proof)
+	}
+	objectEntries, err := service.captureObjectInventories(ctx, snapshot, params.BackupSetID)
+	if err != nil {
+		return snapshotCapture{}, captureStageFailure(CaptureStageObjectBackup, err)
+	}
+	captured.objectEntries = objectEntries
+	return captured, nil
 }
 
+// validateMetadataKey admits a backup_sets artifact key. The key is the
+// artifact's logical ref in canonical form, so each artifact has one key.
+func validateMetadataKey(key string) error {
+	if _, err := validateBackupLogicalRef(key); err != nil {
+		return fmt.Errorf("backup metadata key: %w", err)
+	}
+	if canonical, err := normalizeArtifactKey(key); err != nil || canonical != key {
+		return fmt.Errorf("%w: backup metadata key is not a canonical logical reference", ErrInvalidBackupArtifact)
+	}
+	return nil
+}
+
+// ProofFromMetadata resolves the stream proof of the artifact a backup_sets
+// key names. A malformed key fails before any storage read.
 func ProofFromMetadata(
 	ctx context.Context,
 	storage StreamingBackupStorage,
 	key string,
-	contentType string,
 	plaintextBytes int64,
 	plaintextSHA256 string,
 ) (BackupArtifactStreamProof, error) {
-	logicalRef, ok := LogicalRefFromMetadataKey(key)
-	if !ok {
-		return BackupArtifactStreamProof{}, fmt.Errorf("%w: invalid stream metadata key", ErrInvalidBackup)
+	if err := validateMetadataKey(key); err != nil {
+		return BackupArtifactStreamProof{}, err
 	}
 	resolver, ok := storage.(ObjectProofResolver)
 	if !ok {
@@ -565,10 +630,10 @@ func ProofFromMetadata(
 	return resolver.ResolveObjectProof(ctx, ObjectManifestEntry{
 		LogicalObjectID: "metadata",
 		StorageKey:      key,
-		ContentType:     contentType,
+		ContentType:     jsonContentType,
 		PlaintextBytes:  plaintextBytes,
 		PlaintextSHA256: plaintextSHA256,
-		ArtifactRef:     logicalRef,
+		ArtifactRef:     key,
 	})
 }
 
@@ -610,7 +675,7 @@ func writePostgresUnit(
 		SchemaID   string `json:"schema_id"`
 		RecordKind string `json:"record_kind"`
 		TableName  string `json:"table_name"`
-	}{PostgresSnapshotUnitV1SchemaID, "header", tableName}); err != nil {
+	}{postgresSnapshotUnitV1SchemaID, "header", tableName}); err != nil {
 		return 0, err
 	}
 	var rowCount int64
@@ -623,7 +688,7 @@ func writePostgresUnit(
 			SchemaID   string          `json:"schema_id"`
 			RecordKind string          `json:"record_kind"`
 			Row        json.RawMessage `json:"row"`
-		}{PostgresSnapshotUnitV1SchemaID, "row", canonical}
+		}{postgresSnapshotUnitV1SchemaID, "row", canonical}
 		line, err := json.Marshal(record)
 		if err != nil {
 			return err
@@ -647,7 +712,7 @@ func writePostgresUnit(
 		RowCount   int64  `json:"row_count"`
 		RowsSHA256 string `json:"rows_sha256"`
 	}{
-		PostgresSnapshotUnitV1SchemaID, "trailer", rowCount,
+		postgresSnapshotUnitV1SchemaID, "trailer", rowCount,
 		hex.EncodeToString(rowsHasher.Sum(nil)),
 	}); err != nil {
 		return 0, err
@@ -659,20 +724,19 @@ func (service *CaptureService) captureObjectInventories(
 	ctx context.Context,
 	snapshot Snapshot,
 	backupSetID uuid.UUID,
-) ([]ObjectManifestEntry, map[string]BackupArtifactStreamProof, error) {
+) ([]ObjectManifestEntry, error) {
 	familyIDs := make([]string, 0, len(service.inventories.providers))
 	for familyID := range service.inventories.providers {
 		familyIDs = append(familyIDs, familyID)
 	}
 	sort.Strings(familyIDs)
 	entries := make([]ObjectManifestEntry, 0)
-	proofs := make(map[string]BackupArtifactStreamProof)
 	seenStorageKeys := make(map[string]struct{})
 	for _, familyID := range familyIDs {
 		provider := service.inventories.providers[familyID]
 		members, err := provider.Inventory(ctx, snapshot)
 		if err != nil {
-			return nil, nil, fmt.Errorf("inventory object family %s: %w", familyID, err)
+			return nil, fmt.Errorf("inventory object family %s: %w", familyID, err)
 		}
 		sort.Slice(members, func(left, right int) bool {
 			if members[left].LogicalObjectID != members[right].LogicalObjectID {
@@ -683,19 +747,19 @@ func (service *CaptureService) captureObjectInventories(
 		seenIDs := make(map[string]struct{}, len(members))
 		for _, member := range members {
 			if err := validateObjectMember(member); err != nil {
-				return nil, nil, fmt.Errorf("inventory object family %s: %w", familyID, err)
+				return nil, fmt.Errorf("inventory object family %s: %w", familyID, err)
 			}
 			if _, duplicate := seenIDs[member.LogicalObjectID]; duplicate {
-				return nil, nil, fmt.Errorf("%w: duplicate logical object %s/%s", ErrInvalidBackup, familyID, member.LogicalObjectID)
+				return nil, fmt.Errorf("%w: duplicate logical object %s/%s", ErrInvalidBackup, familyID, member.LogicalObjectID)
 			}
 			seenIDs[member.LogicalObjectID] = struct{}{}
 			if _, duplicate := seenStorageKeys[member.StorageKey]; duplicate {
-				return nil, nil, fmt.Errorf("%w: storage key %q is owned more than once", ErrInvalidBackup, member.StorageKey)
+				return nil, fmt.Errorf("%w: storage key %q is owned more than once", ErrInvalidBackup, member.StorageKey)
 			}
 			seenStorageKeys[member.StorageKey] = struct{}{}
 			body, err := member.Open(ctx)
 			if err != nil {
-				return nil, nil, fmt.Errorf("open object %s/%s: %w", familyID, member.LogicalObjectID, err)
+				return nil, fmt.Errorf("open object %s/%s: %w", familyID, member.LogicalObjectID, err)
 			}
 			logicalRef := fmt.Sprintf(
 				"backup_sets/%s/objects/%s/%s",
@@ -707,16 +771,15 @@ func (service *CaptureService) captureObjectInventories(
 			})
 			closeErr := body.Close()
 			if writeErr != nil {
-				return nil, nil, fmt.Errorf("capture object %s/%s: %w", familyID, member.LogicalObjectID, writeErr)
+				return nil, fmt.Errorf("capture object %s/%s: %w", familyID, member.LogicalObjectID, writeErr)
 			}
 			if closeErr != nil {
-				return nil, nil, fmt.Errorf("close object %s/%s: %w", familyID, member.LogicalObjectID, closeErr)
+				return nil, fmt.Errorf("close object %s/%s: %w", familyID, member.LogicalObjectID, closeErr)
 			}
 			if proof.PlaintextBytes != member.PlaintextBytes ||
 				proof.PlaintextSHA256 != member.PlaintextSHA256 {
-				return nil, nil, fmt.Errorf("%w: object changed during capture: %s/%s", ErrInvalidBackup, familyID, member.LogicalObjectID)
+				return nil, fmt.Errorf("%w: object changed during capture: %s/%s", ErrInvalidBackup, familyID, member.LogicalObjectID)
 			}
-			proofs[logicalRef] = proof
 			entries = append(entries, ObjectManifestEntry{
 				OwnerID: provider.OwnerID(), ObjectFamilyID: familyID,
 				LogicalObjectID: member.LogicalObjectID, StorageKey: member.StorageKey,
@@ -731,7 +794,7 @@ func (service *CaptureService) captureObjectInventories(
 		}
 		return entries[left].LogicalObjectID < entries[right].LogicalObjectID
 	})
-	return entries, proofs, nil
+	return entries, nil
 }
 
 func (service *CaptureService) writeJSONArtifact(
@@ -794,7 +857,7 @@ func buildObjectSummary(
 }
 
 func CodecRegistrySHA256() string {
-	return contractrecovery.RecoveryGenerations[0].CodecRegistrySHA256
+	return contractrecovery.CurrentRecoveryGeneration.CodecRegistrySHA256
 }
 
 func artifactProof(kind string, schemaID string, proof BackupArtifactStreamProof) ArtifactProof {
@@ -890,55 +953,6 @@ type AtomicRestoreTarget interface {
 	WithAtomicRestore(context.Context, *recoverystate.Catalog, func(RestoreMutation) error) error
 }
 
-type RestoreAlgorithmCatalog struct {
-	algorithms map[string]struct{}
-}
-
-func NewRestoreAlgorithmCatalog(
-	stateCatalog *recoverystate.Catalog,
-	algorithmIDs ...string,
-) (*RestoreAlgorithmCatalog, error) {
-	if stateCatalog == nil {
-		return nil, fmt.Errorf("%w: recovery-state catalog is required", ErrInvalidBackup)
-	}
-	expected := make(map[string]struct{})
-	for _, table := range stateCatalog.Document().Tables {
-		if table.RestoreAction == recoverystate.RebuildState ||
-			table.RestoreAction == recoverystate.InvalidateState {
-			if table.AlgorithmID == nil {
-				return nil, fmt.Errorf("%w: table %s lacks restore algorithm", ErrInvalidBackup, table.TableName)
-			}
-			expected[*table.AlgorithmID] = struct{}{}
-		}
-	}
-	for _, family := range stateCatalog.Document().ObjectFamilies {
-		if family.ValidationAlgorithmID != nil {
-			expected[*family.ValidationAlgorithmID] = struct{}{}
-		}
-		if family.RestoreAlgorithmID != nil {
-			expected[*family.RestoreAlgorithmID] = struct{}{}
-		}
-	}
-	actual := make(map[string]struct{}, len(algorithmIDs))
-	for _, algorithmID := range algorithmIDs {
-		if _, admitted := expected[algorithmID]; !admitted {
-			return nil, fmt.Errorf("%w: unowned restore algorithm %q", ErrInvalidBackup, algorithmID)
-		}
-		actual[algorithmID] = struct{}{}
-	}
-	missing := make([]string, 0)
-	for algorithmID := range expected {
-		if _, exists := actual[algorithmID]; !exists {
-			missing = append(missing, algorithmID)
-		}
-	}
-	if len(missing) != 0 {
-		sort.Strings(missing)
-		return nil, fmt.Errorf("%w: missing restore algorithms: %s", ErrInvalidBackup, strings.Join(missing, ", "))
-	}
-	return &RestoreAlgorithmCatalog{algorithms: actual}, nil
-}
-
 func RequiredRestoreAlgorithmIDs(stateCatalog *recoverystate.Catalog) []string {
 	if stateCatalog == nil {
 		return nil
@@ -966,11 +980,10 @@ func RequiredRestoreAlgorithmIDs(stateCatalog *recoverystate.Catalog) []string {
 }
 
 type RestoreService struct {
-	storage     StreamingBackupStorage
-	state       *recoverystate.Catalog
-	algorithms  *RestoreAlgorithmCatalog
-	generations *recoveryGenerationRegistry
-	extensions  *ExtensionBackupCatalog
+	storage    StreamingBackupStorage
+	state      *recoverystate.Catalog
+	generation *recoveryGeneration
+	extensions *ExtensionBackupCatalog
 }
 
 type RestoreVerificationEvidence struct {
@@ -984,27 +997,26 @@ type RestoreVerificationEvidence struct {
 func NewRestoreService(
 	storage StreamingBackupStorage,
 	stateCatalog *recoverystate.Catalog,
-	algorithms *RestoreAlgorithmCatalog,
 	extensions *ExtensionBackupCatalog,
 ) (*RestoreService, error) {
-	if storage == nil || stateCatalog == nil || algorithms == nil || extensions == nil {
+	if storage == nil || stateCatalog == nil || extensions == nil {
 		return nil, fmt.Errorf("%w: restore dependencies are required", ErrInvalidBackup)
 	}
 	if err := stateCatalog.ValidateFrozen(); err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrInvalidBackup, err)
 	}
-	generations, err := loadRecoveryGenerationRegistry()
+	generation, err := loadCurrentRecoveryGeneration()
 	if err != nil {
 		return nil, err
 	}
-	if stateCatalog.DigestSHA256() != generations.current.stateCatalog.DigestSHA256() {
+	if stateCatalog.DigestSHA256() != generation.stateCatalog.DigestSHA256() {
 		return nil, fmt.Errorf("%w: restore composition requires the current Recovery catalog", ErrInvalidBackup)
 	}
 	if err := extensions.validateStateCatalog(stateCatalog); err != nil {
 		return nil, err
 	}
 	return &RestoreService{
-		storage: storage, state: stateCatalog, algorithms: algorithms, generations: generations, extensions: extensions,
+		storage: storage, state: stateCatalog, generation: generation, extensions: extensions,
 	}, nil
 }
 
@@ -1233,7 +1245,7 @@ func decodePostgresUnit(
 		if err := json.Unmarshal(raw, &discriminator); err != nil {
 			return fmt.Errorf("%w: decode unit line %d: %v", ErrInvalidBackup, line, err)
 		}
-		if discriminator.SchemaID != PostgresSnapshotUnitV1SchemaID {
+		if discriminator.SchemaID != postgresSnapshotUnitV1SchemaID {
 			return fmt.Errorf("%w: wrong unit schema", ErrInvalidBackup)
 		}
 		switch discriminator.RecordKind {
@@ -1318,12 +1330,9 @@ func (service *RestoreService) readJSONArtifact(
 func (service *RestoreService) validateIntegrityManifest(
 	manifest BackupIntegrityManifest,
 ) (*recoveryGeneration, error) {
-	generation, admitted := service.generations.lookup(
-		manifest.RecoveryStateCatalogSHA256,
-		manifest.CodecRegistrySHA256,
-	)
+	generation := service.generation
 	if manifest.ApplicationCryptoFormat != ApplicationCryptoFormatID || manifest.SchemaID != BackupIntegrityManifestV4SchemaID ||
-		!admitted ||
+		!generation.admits(manifest.RecoveryStateCatalogSHA256, manifest.CodecRegistrySHA256) ||
 		len(manifest.Artifacts) < 3 || len(manifest.Artifacts) > 4096 {
 		return nil, fmt.Errorf("%w: integrity manifest facts mismatch", ErrInvalidBackup)
 	}
@@ -1398,7 +1407,7 @@ func (service *RestoreService) validatePostgresArtifact(
 		artifact.BackupSetID != integrity.BackupSetID ||
 		!artifact.ConsistencyPointAt.Equal(integrity.ConsistencyPointAt) ||
 		artifact.RecoveryStateCatalogSHA256 != integrity.RecoveryStateCatalogSHA256 ||
-		artifact.TransactionIsolation != SnapshotTransactionIsolation ||
+		artifact.TransactionIsolation != snapshotTransactionIsolation ||
 		generation == nil ||
 		len(artifact.Units) != len(generation.stateCatalog.RequiredTableNames()) {
 		return fmt.Errorf("%w: postgres snapshot facts mismatch", ErrInvalidBackup)
@@ -1423,13 +1432,13 @@ func (service *RestoreService) validatePostgresArtifact(
 		}
 		seenRefs[unit.LogicalRef] = true
 		if unit.TableName != expectedTables[index] ||
-			unit.CodecID != PostgresSnapshotUnitV1SchemaID ||
+			unit.CodecID != postgresSnapshotUnitV1SchemaID ||
 			unit.RowCount < 0 ||
 			!validSHA256Hex(unit.PlaintextSHA256) {
 			return fmt.Errorf("%w: postgres unit facts mismatch", ErrInvalidBackup)
 		}
 		proof, ok := proofs[unit.LogicalRef]
-		if !ok || proof.SchemaID != PostgresSnapshotUnitV1SchemaID ||
+		if !ok || proof.SchemaID != postgresSnapshotUnitV1SchemaID ||
 			proof.PlaintextBytes != unit.PlaintextBytes ||
 			proof.PlaintextSHA256 != unit.PlaintextSHA256 {
 			return fmt.Errorf("%w: postgres unit proof mismatch", ErrInvalidBackup)
@@ -1505,20 +1514,9 @@ func verifyBackupSetDurability(
 	extensions *ExtensionBackupCatalog,
 	backupSet BackupSet,
 ) error {
-	_, err := selectBackupSetGeneration(ctx, storage, stateCatalog, extensions, backupSet)
-	return err
-}
-
-func selectBackupSetGeneration(
-	ctx context.Context,
-	storage BackupStorage,
-	stateCatalog *recoverystate.Catalog,
-	extensions *ExtensionBackupCatalog,
-	backupSet BackupSet,
-) (*recoveryGeneration, error) {
 	selection, err := readBackupSetGeneration(ctx, storage, stateCatalog, extensions, backupSet)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	restore := selection.restore
 	integrity := selection.integrity
@@ -1526,45 +1524,43 @@ func selectBackupSetGeneration(
 	proofs := selection.proofs
 	for _, proof := range proofs {
 		if err := restore.storage.ReadArtifactStream(ctx, streamProof(proof), io.Discard); err != nil {
-			return nil, err
+			return err
 		}
 	}
-	postgresLogicalRef, ok := LogicalRefFromMetadataKey(backupSet.PostgresArtifactKey)
-	if !ok || postgresLogicalRef != integrity.PostgresSnapshotRef {
-		return nil, fmt.Errorf("%w: postgres metadata selector mismatch", ErrInvalidBackup)
+	if backupSet.PostgresArtifactKey != integrity.PostgresSnapshotRef {
+		return fmt.Errorf("%w: postgres metadata selector mismatch", ErrInvalidBackup)
 	}
-	postgresProof, ok := proofs[postgresLogicalRef]
+	postgresProof, ok := proofs[backupSet.PostgresArtifactKey]
 	if !ok ||
 		postgresProof.PlaintextBytes != backupSet.PostgresArtifactSizeBytes ||
 		postgresProof.PlaintextSHA256 != backupSet.PostgresArtifactSHA256 {
-		return nil, fmt.Errorf("%w: postgres metadata proof mismatch", ErrInvalidBackup)
+		return fmt.Errorf("%w: postgres metadata proof mismatch", ErrInvalidBackup)
 	}
 	postgresBody, err := restore.readJSONArtifact(ctx, streamProof(postgresProof), maxPostgresSnapshotMetadataBytes)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	var postgresArtifact PostgresSnapshotArtifact
 	if err := decodePostgresSnapshot(postgresBody, &postgresArtifact); err != nil {
-		return nil, fmt.Errorf("%w: decode postgres snapshot: %v", ErrInvalidBackup, err)
+		return fmt.Errorf("%w: decode postgres snapshot: %v", ErrInvalidBackup, err)
 	}
 	if err := restore.validatePostgresArtifact(integrity, generation, postgresArtifact, proofs); err != nil {
-		return nil, err
+		return err
 	}
-	objectLogicalRef, ok := LogicalRefFromMetadataKey(backupSet.ObjectStoreArtifactKey)
-	if !ok || objectLogicalRef != integrity.ObjectStoreManifestRef {
-		return nil, fmt.Errorf("%w: object metadata selector mismatch", ErrInvalidBackup)
+	if backupSet.ObjectStoreArtifactKey != integrity.ObjectStoreManifestRef {
+		return fmt.Errorf("%w: object metadata selector mismatch", ErrInvalidBackup)
 	}
-	objectProof, ok := proofs[objectLogicalRef]
+	objectProof, ok := proofs[backupSet.ObjectStoreArtifactKey]
 	if !ok ||
 		objectProof.PlaintextBytes != backupSet.ObjectStoreArtifactSizeBytes ||
 		objectProof.PlaintextSHA256 != backupSet.ObjectStoreArtifactSHA256 {
-		return nil, fmt.Errorf("%w: object metadata proof mismatch", ErrInvalidBackup)
+		return fmt.Errorf("%w: object metadata proof mismatch", ErrInvalidBackup)
 	}
 	if _, _, err := restore.readObjectClosure(ctx, integrity, generation, objectProof); err != nil {
-		return nil, err
+		return err
 	}
 
-	return generation, nil
+	return nil
 }
 
 type backupGenerationSelection struct {
@@ -1592,7 +1588,6 @@ func readBackupSetGeneration(
 		ctx,
 		streaming,
 		backupSet.IntegrityManifestKey,
-		jsonContentType,
 		backupSet.IntegrityManifestSizeBytes,
 		backupSet.IntegrityManifestSHA256,
 	)
@@ -1610,14 +1605,7 @@ func readBackupSetGeneration(
 	if err := strictDecodeJSON(integrityBody.Bytes(), &integrity); err != nil {
 		return backupGenerationSelection{}, fmt.Errorf("%w: decode integrity manifest: %v", ErrInvalidBackup, err)
 	}
-	algorithms, err := NewRestoreAlgorithmCatalog(
-		stateCatalog,
-		RequiredRestoreAlgorithmIDs(stateCatalog)...,
-	)
-	if err != nil {
-		return backupGenerationSelection{}, err
-	}
-	restore, err := NewRestoreService(streaming, stateCatalog, algorithms, extensions)
+	restore, err := NewRestoreService(streaming, stateCatalog, extensions)
 	if err != nil {
 		return backupGenerationSelection{}, err
 	}

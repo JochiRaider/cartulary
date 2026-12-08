@@ -29,10 +29,10 @@
       ]
     },
     "recovery_state_catalog_sha256": {
-      "$ref": "common.v1.schema.json#/$defs/sha256"
+      "$ref": "common.v2.schema.json#/$defs/sha256"
     },
     "source_registry_sha256": {
-      "$ref": "common.v1.schema.json#/$defs/sha256"
+      "$ref": "common.v2.schema.json#/$defs/sha256"
     },
     "graph_table_ids": {
       "const": [
