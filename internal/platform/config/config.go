@@ -21,11 +21,13 @@ const (
 	expectedConfigSchemaID      = "cartulary.deployment_config.v3"
 
 	defaultObjectBlobMaxDeclaredByteSize         int64 = 536870912
-	defaultImportMaxCSVSourceBytes               int64 = 33554432
+	defaultImportMaxCSVSourceBytes               int64 = 536870912
 	defaultImportMaxXLSXSourceBytes              int64 = 67108864
 	defaultImportMaxRows                         int64 = 100000
 	defaultImportMaxColumns                      int64 = 256
 	defaultImportMaxCells                        int64 = 5000000
+	defaultImportMaxUnitsPerSession              int64 = 1000
+	defaultImportMaxDiscoveredCellsPerSession    int64 = 5000000
 	defaultArchiveMaxExtractedBytes              int64 = 2147483648
 	defaultArchiveMaxCompressionRatio            int64 = 100
 	defaultArchiveMaxMembers                     int64 = 10000
@@ -157,11 +159,13 @@ type ObjectBlobLimits struct {
 }
 
 type ImportLimits struct {
-	MaxCSVSourceBytes  int64 `toml:"max_csv_source_bytes"`
-	MaxXLSXSourceBytes int64 `toml:"max_xlsx_source_bytes"`
-	MaxRows            int64 `toml:"max_rows"`
-	MaxColumns         int64 `toml:"max_columns"`
-	MaxCells           int64 `toml:"max_cells"`
+	MaxCSVSourceBytes            int64 `toml:"max_csv_source_bytes"`
+	MaxXLSXSourceBytes           int64 `toml:"max_xlsx_source_bytes"`
+	MaxRows                      int64 `toml:"max_rows"`
+	MaxColumns                   int64 `toml:"max_columns"`
+	MaxCells                     int64 `toml:"max_cells"`
+	MaxUnitsPerSession           int64 `toml:"max_units_per_session"`
+	MaxDiscoveredCellsPerSession int64 `toml:"max_discovered_cells_per_session"`
 }
 
 type ArchiveLimits struct {

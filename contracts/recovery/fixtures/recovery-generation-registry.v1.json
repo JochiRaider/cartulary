@@ -6,11 +6,11 @@
       "catalog": {
         "artifact_path": "fixtures/recovery-state-catalog.v3.json",
         "schema_id": "cartulary.recovery_state_catalog.v3",
-        "canonical_sha256": "7fa2027daf4a4421c3f7bc6fcef5d88ee01b4f71b62088bdb0e6e4b224013d2d",
-        "catalog_digest_sha256": "864bc59cbe10e7f3ee087301073c9434a091bab6c03403a2f9f53620aff7e028",
+        "canonical_sha256": "1ceafad15c6e783c95a97deb44eb3f943fa49b04ac0fd29788fce95cf3487566",
+        "catalog_digest_sha256": "fb7b9b95b445c1f0cee1a4ed09d6126a9376dab5774c70840a5cff9fa9eb96ce",
         "contribution_count": 30,
-        "authored_table_count": 164,
-        "required_table_count": 123,
+        "authored_table_count": 166,
+        "required_table_count": 125,
         "object_family_count": 7
       },
       "codec_registry": {
@@ -38,7 +38,7 @@
         "implementation_binding": {
           "artifact_path": "fixtures/graph-projection-restore-implementation-binding.v9.json",
           "schema_id": "cartulary.graph_projection_restore_implementation_binding.v9",
-          "canonical_sha256": "82a687e1ae7e17c21915c3536c17aaf399e41234b4168e14171f442f7704f550"
+          "canonical_sha256": "ce14515f5814805b69a1d371e41e37ef5cdcdc0dba8adddc897d852961e682e4"
         }
       }
     }

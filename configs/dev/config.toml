@@ -56,11 +56,13 @@ claimed = true
 max_declared_byte_size = 536870912
 
 [limits.imports]
-max_csv_source_bytes = 33554432
+max_csv_source_bytes = 536870912
 max_xlsx_source_bytes = 67108864
 max_rows = 100000
 max_columns = 256
 max_cells = 5000000
+max_units_per_session = 1000
+max_discovered_cells_per_session = 5000000
 
 [limits.archives]
 default_max_extracted_bytes = 2147483648

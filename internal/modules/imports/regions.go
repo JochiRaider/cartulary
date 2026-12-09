@@ -149,12 +149,14 @@ func (s *store) createOperatorRegion(
 	}
 	var locatorKind string
 	var sourceStreamRef *string
-	var currentSourceSHA string
+	var currentSourceSHA *string
 	if err := tx.QueryRow(ctx, `
-SELECT u.locator_kind, u.source_stream_ref, streams.source_content_sha256
+SELECT u.locator_kind, u.source_stream_ref, sources.source_content_sha256
   FROM import_units u
   LEFT JOIN import_source_streams streams
     ON streams.source_stream_ref = u.source_stream_ref
+  LEFT JOIN import_session_sources sources
+    ON sources.import_session_id = streams.import_session_id
  WHERE u.import_session_id = $1
    AND u.import_unit_id = $2
  FOR UPDATE OF u
@@ -164,8 +166,8 @@ SELECT u.locator_kind, u.source_stream_ref, streams.source_content_sha256
 		}
 		return createOperatorRegionResult{}, err
 	}
-	if locatorKind != "xlsx_used_range" || sourceStreamRef == nil ||
-		currentSourceSHA != params.ExpectedSourceContentSHA256 {
+	if locatorKind != "xlsx_used_range" || sourceStreamRef == nil || currentSourceSHA == nil ||
+		*currentSourceSHA != params.ExpectedSourceContentSHA256 {
 		return createOperatorRegionResult{}, errInvalidSourceRect
 	}
 	if existingUnit, findErr := scanUnitResource(tx.QueryRow(
@@ -234,15 +236,7 @@ VALUES (
 		regionSequence, params.Now.UTC()); err != nil {
 		return createOperatorRegionResult{}, err
 	}
-	if _, err := tx.Exec(ctx, `
-INSERT INTO import_source_streams (
-    source_stream_ref, import_session_id, import_unit_id, source_content_sha256,
-    source_media_type, source_byte_size, source_bytes, created_at
-)
-SELECT $1, $2, $3, source_content_sha256, source_media_type, source_byte_size, source_bytes, $4
-  FROM import_source_streams
- WHERE source_stream_ref = $5
-`, regionStreamRef, params.SessionID, unitID, params.Now.UTC(), *sourceStreamRef); err != nil {
+	if err := insertUnitSourceStreamTx(ctx, tx, regionStreamRef, params.SessionID, unitID, params.Now); err != nil {
 		return createOperatorRegionResult{}, err
 	}
 	unit, err := scanUnitResource(tx.QueryRow(

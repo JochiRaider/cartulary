@@ -95,11 +95,11 @@ func TestNetworkFlowGraphCapacityCertification_Integration(t *testing.T) {
 	workloads := []graphCapacityWorkload{
 		{
 			Name: "default_skew", Profile: "default", Mode: "default_flow_edge_v1",
-			Rows: 250_000, Vertices: 2, Edges: 1, Limits: defaultLimits, SelectionEligible: true,
+			Rows: int(defaultLimits.MaxContributingRowsPerGraph), Vertices: 2, Edges: 1, Limits: defaultLimits, SelectionEligible: true,
 		},
 		{
 			Name: "default_dense", Profile: "default", Mode: "default_flow_edge_v1",
-			Rows: 250_000, Vertices: 5_000, Edges: 10_000, Limits: defaultLimits, SelectionEligible: true,
+			Rows: int(defaultLimits.MaxContributingRowsPerGraph), Vertices: 5_000, Edges: 10_000, Limits: defaultLimits, SelectionEligible: true,
 		},
 		{
 			Name: "raised_dense", Profile: "raised", Mode: "default_flow_edge_v1",
@@ -107,7 +107,7 @@ func TestNetworkFlowGraphCapacityCertification_Integration(t *testing.T) {
 		},
 		{
 			Name: "temporal_default", Profile: "default", Mode: "time_bucket_v1",
-			Rows: 250_000, Vertices: 2, Edges: 256, Buckets: 256, BucketWidth: 60,
+			Rows: int(defaultLimits.MaxContributingRowsPerGraph), Vertices: 2, Edges: 256, Buckets: 256, BucketWidth: 60,
 			Limits: defaultLimits, SelectionEligible: true,
 		},
 		{

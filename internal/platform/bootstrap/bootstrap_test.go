@@ -6,12 +6,14 @@ import (
 	"crypto/sha256"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"io/fs"
+	"os"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/platform/config"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/diagnosticstest"
 	"github.com/JochiRaider/cartulary/internal/testutil/fixtures"
 )
@@ -38,6 +40,20 @@ func TestBootstrapManifestValidation_Unit(t *testing.T) {
 		if !manifest.MFARequired {
 			t.Fatal("expected omitted mfa_required to default to true")
 		}
+	})
+
+	// The package installer copies this example to the live manifest path. Its
+	// placeholder password must fail local_password_provision_v1, so an
+	// unedited installation cannot create an administrator with a published
+	// password: first startup fails closed until the operator sets one.
+	t.Run("rejects the shipped package example until its password is replaced", func(t *testing.T) {
+		//cartulary:reads deploy/mvp/bootstrap-admin.json.example
+		raw, err := os.ReadFile(checkout.Path(t, "deploy/mvp/bootstrap-admin.json.example"))
+		if err != nil {
+			t.Fatalf("read package example: %v", err)
+		}
+		_, err = parseBootstrapManifest(raw)
+		requireBootstrapDiagnostic(t, err, "bootstrap.first_admin_manifest.initial_password", "bootstrap_manifest_schema_invalid")
 	})
 
 	t.Run("rejects explicit false mfa_required", func(t *testing.T) {

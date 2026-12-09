@@ -1,6 +1,7 @@
 package networkflow
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 )
@@ -28,9 +30,29 @@ type parsedCSV struct {
 type csvRecord struct {
 	SourceRowNumber int64
 	Fields          []string
-	Cells           []csvCell
-	RawFieldCount   int
-	FieldCountOK    bool
+	// Oversized lists, in column order, the fields truncated at the scalar
+	// limit.
+	Oversized     []oversizedCell
+	RawFieldCount int
+	FieldCountOK  bool
+}
+
+// oversizedCell reports whether the field at index was truncated.
+func (r csvRecord) oversizedCell(index int) (oversizedCell, bool) {
+	for _, cell := range r.Oversized {
+		if cell.Index == index {
+			return cell, true
+		}
+	}
+	return oversizedCell{}, false
+}
+
+// cellSHA256 is the SHA-256 of the field's complete decoded value.
+func (r csvRecord) cellSHA256(index int) string {
+	if cell, ok := r.oversizedCell(index); ok {
+		return cell.SHA256
+	}
+	return sha256Hex([]byte(r.Fields[index]))
 }
 
 type parseMode int
@@ -93,16 +115,16 @@ func invalidHeaderText(value string, limits EffectiveLimits) bool {
 
 func addColumnSamples(columns []sourceColumnDescriptor, record csvRecord) {
 	for index := range columns {
-		cell := record.Cells[index]
-		if cell.ScalarCount == 0 {
+		_, oversized := record.oversizedCell(index)
+		if record.Fields[index] == "" && !oversized {
 			columns[index].DetectedEmptyCount++
 		}
 		if len(columns[index].SampleValues) >= previewRecordLimit {
 			continue
 		}
-		sample := safeSample{RawValueSHA256: stringPtr(cell.SHA256)}
-		if !cell.OverLimit && safeNumericSample(record.Fields[index]) {
-			sample.SafeSample = stringPtr(record.Fields[index])
+		sample := safeSample{RawValueSHA256: stringPtr(record.cellSHA256(index))}
+		if !oversized && safeNumericSample(record.Fields[index]) {
+			sample.SafeSample = stringPtr(strings.Clone(record.Fields[index]))
 		}
 		columns[index].SampleValues = append(columns[index].SampleValues, sample)
 	}
@@ -121,9 +143,9 @@ type previewValidationResult struct {
 
 func validatePreview(parsed parsedCSV, mapping approvedMapping, fingerprint string, limits EffectiveLimits) (previewValidationResult, error) {
 	result := previewValidationResult{Diagnostics: []rejectedRowDiagnostic{}}
-	fieldMappings := sourceFieldMappings(mapping)
+	plan := newRecordPlan(mapping)
 	for _, record := range parsed.Records {
-		row, diagnostics, err := validateCSVRecord(record, parsed.SourceColumns, mapping, fingerprint, parsed.SourceContentSHA256, limits, fieldMappings)
+		row, diagnostics, err := validateCSVRecordWith(record, parsed.SourceColumns, mapping, fingerprint, parsed.SourceContentSHA256, limits, plan, false)
 		if err != nil {
 			return previewValidationResult{}, err
 		}
@@ -142,22 +164,21 @@ func validatePreview(parsed parsedCSV, mapping approvedMapping, fingerprint stri
 	return result, nil
 }
 
-func validateCSVRecord(record csvRecord, columns []sourceColumnDescriptor, mapping approvedMapping, fingerprint, sourceSHA string, limits EffectiveLimits, fieldMappings map[string]fieldMapping) (normalizedRow, []rejectedRowDiagnostic, error) {
-	return validateCSVRecordWith(record, columns, mapping, fingerprint, sourceSHA, limits, fieldMappings, true)
+func validateCSVRecord(record csvRecord, columns []sourceColumnDescriptor, mapping approvedMapping, fingerprint, sourceSHA string, limits EffectiveLimits, plan recordPlan) (normalizedRow, []rejectedRowDiagnostic, error) {
+	return validateCSVRecordWith(record, columns, mapping, fingerprint, sourceSHA, limits, plan, true)
 }
 
 // validateCSVRecordWith validates one record. Without materialize it computes
-// every check, diagnostic and digest but leaves the row's JSON members
-// (direction evidence and unmapped values) unencoded, for a pass that keeps
-// only digests and counts.
-func validateCSVRecordWith(record csvRecord, columns []sourceColumnDescriptor, mapping approvedMapping, fingerprint, sourceSHA string, limits EffectiveLimits, fieldMappings map[string]fieldMapping, materialize bool) (normalizedRow, []rejectedRowDiagnostic, error) {
+// every check, diagnostic and digest but leaves the row's stored unmapped
+// values unencoded, for a pass that keeps only digests and counts.
+func validateCSVRecordWith(record csvRecord, columns []sourceColumnDescriptor, mapping approvedMapping, fingerprint, sourceSHA string, limits EffectiveLimits, plan recordPlan, materialize bool) (normalizedRow, []rejectedRowDiagnostic, error) {
 	var row normalizedRow
 	var diagnostics []rejectedRowDiagnostic
 	if !record.FieldCountOK {
 		diagnostics = []rejectedRowDiagnostic{fieldCountDiagnostic(record, len(columns))}
 	} else {
 		var err error
-		row, diagnostics, err = validateRecordWith(record, mapping, fingerprint, fieldMappings, limits, materialize)
+		row, diagnostics, err = validateRecordWith(record, mapping, fingerprint, plan, limits, materialize)
 		if err != nil {
 			return normalizedRow{}, nil, err
 		}
@@ -170,12 +191,11 @@ func validateCSVRecordWith(record csvRecord, columns []sourceColumnDescriptor, m
 	return row, diagnostics, nil
 }
 
-func validateRecordWith(record csvRecord, mapping approvedMapping, mappingFingerprint string, fieldMappings map[string]fieldMapping, limits EffectiveLimits, materialize bool) (normalizedRow, []rejectedRowDiagnostic, error) {
+func validateRecordWith(record csvRecord, mapping approvedMapping, mappingFingerprint string, plan recordPlan, limits EffectiveLimits, materialize bool) (normalizedRow, []rejectedRowDiagnostic, error) {
+	fieldMappings := plan.fields
 	diagnostics := []rejectedRowDiagnostic{}
-	for index, cell := range record.Cells {
-		if !cell.OverLimit {
-			continue
-		}
+	for _, cell := range record.Oversized {
+		index := cell.Index
 		var fieldKey *string
 		for _, mapped := range fieldMappings {
 			if mapped.SourceColumnOrdinal == index+1 {
@@ -236,49 +256,51 @@ func validateRecordWith(record csvRecord, mapping approvedMapping, mappingFinger
 	if len(diagnostics) > 0 {
 		return normalizedRow{}, diagnostics, nil
 	}
-	endpoints, evidence, err := normalizeRecordEndpoints(record, mapping, values, fieldMappings)
+	endpoints, evidence, err := normalizeRecordEndpoints(record, mapping, values, plan.evidenceInputs)
 	if err != nil {
 		return normalizedRow{}, nil, err
 	}
-	var evidenceJSON []byte
-	if materialize {
-		if evidenceJSON, err = json.Marshal(evidence); err != nil {
-			return normalizedRow{}, nil, err
-		}
-	}
-	unmappedRaw := unmappedRawValues(record, mapping)
-	sourceRowDigest := sourceRowDigest(mapping.ParserProfileID, record.SourceRowNumber, record.Fields)
+	scratch := recordScratch.Get().(*bytes.Buffer)
+	defer putRecordScratch(scratch)
+	sourceRowDigest := sourceRowDigest(scratch, mapping.ParserProfileID, record.SourceRowNumber, record.Fields)
 	normalizedValues := map[string]any{
-		fieldFlowStartUTC:         formatTimestamp(values[fieldFlowStartUTC].(time.Time)),
-		fieldFlowEndUTC:           formatTimestamp(values[fieldFlowEndUTC].(time.Time)),
-		fieldEndpointAIP:          endpoints.A.IP,
-		fieldEndpointBIP:          endpoints.B.IP,
-		fieldEndpointAPort:        nullableInt32Value(endpoints.A.Port),
-		fieldEndpointBPort:        nullableInt32Value(endpoints.B.Port),
-		fieldIPProtocol:           values[fieldIPProtocol],
-		fieldBytesCount:           values[fieldBytesCount],
-		fieldPacketsCount:         values[fieldPacketsCount],
-		fieldExporterID:           nil,
-		fieldInputInterface:       values[fieldInputInterface],
-		fieldOutputInterface:      values[fieldOutputInterface],
-		fieldTCPFlags:             nil,
-		fieldApplicationLabel:     nil,
-		fieldDirection:            endpoints.Direction.resource(),
-		fieldDirectionEvidence:    evidence,
+		fieldFlowStartUTC:     formatTimestamp(values[fieldFlowStartUTC].(time.Time)),
+		fieldFlowEndUTC:       formatTimestamp(values[fieldFlowEndUTC].(time.Time)),
+		fieldEndpointAIP:      endpoints.A.IP,
+		fieldEndpointBIP:      endpoints.B.IP,
+		fieldEndpointAPort:    nullableInt32Value(endpoints.A.Port),
+		fieldEndpointBPort:    nullableInt32Value(endpoints.B.Port),
+		fieldIPProtocol:       values[fieldIPProtocol],
+		fieldBytesCount:       values[fieldBytesCount],
+		fieldPacketsCount:     values[fieldPacketsCount],
+		fieldExporterID:       nil,
+		fieldInputInterface:   values[fieldInputInterface],
+		fieldOutputInterface:  values[fieldOutputInterface],
+		fieldTCPFlags:         nil,
+		fieldApplicationLabel: nil,
+		fieldDirection:        endpoints.Direction.resource(),
+		fieldDirectionEvidence: canonicalAppender(func(b *bytes.Buffer) error {
+			return plan.evidenceInputs.appendPublic(b, mapping.EndpointDerivationID, evidence)
+		}),
 		fieldObservationSourceRef: nil,
 	}
-	normalizedDigest, err := normalizedRowDigest(mappingFingerprint, normalizedValues, unmappedRaw)
+	normalizedDigest, err := normalizedRowDigest(scratch, mappingFingerprint, normalizedValues, func(b *bytes.Buffer) error {
+		return plan.unmapped.appendRecordCanonical(b, record.Fields)
+	})
 	if err != nil {
 		return normalizedRow{}, nil, err
 	}
-	var unmappedJSON []byte
+	var storedUnmapped []byte
 	if materialize {
-		if unmappedJSON, err = json.Marshal(unmappedRaw); err != nil {
+		scratch.Reset()
+		err := plan.unmapped.appendStoredValues(scratch, record.Fields)
+		storedUnmapped = bytes.Clone(scratch.Bytes())
+		if err != nil {
 			return normalizedRow{}, nil, err
 		}
 	}
 	return normalizedRow{
-		Direction: endpoints.Direction, DirectionEvidence: evidenceJSON,
+		Direction: endpoints.Direction, Evidence: evidence,
 		SourceRowNumber:           record.SourceRowNumber,
 		SourceRowDigestSHA256:     sourceRowDigest,
 		NormalizedRowDigestSHA256: normalizedDigest,
@@ -293,14 +315,28 @@ func validateRecordWith(record csvRecord, mapping approvedMapping, mappingFinger
 		PacketsCount:              values[fieldPacketsCount].(string),
 		InputInterface:            stringPtrFromAny(values[fieldInputInterface]),
 		OutputInterface:           stringPtrFromAny(values[fieldOutputInterface]),
-		UnmappedRaw:               unmappedJSON,
+		UnmappedValues:            storedUnmapped,
 		normalizedDerivationID:    mapping.EndpointDerivationID,
 	}, nil, nil
 }
 
+// recordScratch reuses, across records, the buffer a record's digests and
+// stored values are framed in; an export-width record frames about 30 KiB. A
+// buffer grown past maxPooledRecordScratch is left to the collector.
+var recordScratch = sync.Pool{New: func() any { return new(bytes.Buffer) }}
+
+const maxPooledRecordScratch = 1 << 20
+
+func putRecordScratch(b *bytes.Buffer) {
+	if b.Cap() <= maxPooledRecordScratch {
+		recordScratch.Put(b)
+	}
+}
+
 func cellValidationBlocked(record csvRecord, mapping approvedMapping, field fieldMapping, key string) bool {
 	oversized := func(ordinal int) bool {
-		return ordinal > 0 && ordinal <= len(record.Cells) && record.Cells[ordinal-1].OverLimit
+		_, ok := record.oversizedCell(ordinal - 1)
+		return ok
 	}
 	if oversized(field.SourceColumnOrdinal) {
 		return true
@@ -464,41 +500,23 @@ func containsForbiddenBoundedTextControl(value string) bool {
 	return false
 }
 
+// recordPlan is what validating a record needs from its approved mapping,
+// derived once per pass rather than once per record.
+type recordPlan struct {
+	fields         map[string]fieldMapping
+	unmapped       unmappedColumns
+	evidenceInputs directionEvidenceInputs
+}
+
+func newRecordPlan(mapping approvedMapping) recordPlan {
+	return recordPlan{fields: sourceFieldMappings(mapping), unmapped: unmappedColumnsForMapping(mapping), evidenceInputs: directionEvidenceInputsForMapping(mapping)}
+}
+
 func sourceFieldMappings(mapping approvedMapping) map[string]fieldMapping {
 	result := map[string]fieldMapping{}
 	for _, fieldMapping := range mapping.FieldMappings {
 		if fieldMapping.MappingKind == mappingKindSourceColumn {
 			result[fieldMapping.FieldKey] = fieldMapping
-		}
-	}
-	return result
-}
-
-func unmappedRawValues(record csvRecord, mapping approvedMapping) retainedRawValues {
-	used := map[int]struct{}{}
-	for _, fieldMapping := range mapping.FieldMappings {
-		if fieldMapping.MappingKind == mappingKindSourceColumn || fieldMapping.MappingKind == mappingKindIgnoredSourceColumn {
-			used[fieldMapping.SourceColumnOrdinal] = struct{}{}
-		}
-	}
-	if mapping.UnknownColumnPolicy != unknownColumnPolicyPreserve {
-		return retainedRawValues{}
-	}
-	result := retainedRawValues{}
-	for _, column := range mapping.SourceColumns {
-		if _, ok := used[column.SourceColumnOrdinal]; ok {
-			continue
-		}
-		if column.SourceColumnOrdinal <= 0 || column.SourceColumnOrdinal > len(record.Fields) {
-			continue
-		}
-		value := record.Fields[column.SourceColumnOrdinal-1]
-		result[column.SourceColumnOrdinal] = retainedRawValue{
-			SourceColumnOrdinal: column.SourceColumnOrdinal,
-			RawHeaderText:       column.RawHeaderText,
-			RawHeaderSHA256:     column.RawHeaderSHA256,
-			DecodedValue:        value,
-			DecodedValueSHA256:  sha256Hex([]byte(value)),
 		}
 	}
 	return result
@@ -535,7 +553,8 @@ func sampleForValue(value string) safeSample {
 	hash := sha256Hex([]byte(value))
 	sample := safeSample{RawValueSHA256: &hash}
 	if safeNumericSample(value) {
-		v := value
+		// A retained diagnostic must not hold its record's decoded text.
+		v := strings.Clone(value)
 		sample.SafeSample = &v
 	}
 	return sample

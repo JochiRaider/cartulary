@@ -1116,6 +1116,14 @@
           "summary": "The import source exceeds limits.imports.max_cells."
         },
         {
+          "code": "import_units_exceeded",
+          "summary": "Discovery of the import source exceeds limits.imports.max_units_per_session."
+        },
+        {
+          "code": "import_discovered_cells_exceeded",
+          "summary": "Discovery of the import source exceeds limits.imports.max_discovered_cells_per_session."
+        },
+        {
           "code": "archive_extracted_bytes_exceeded",
           "summary": "The archive extracted-byte total exceeds the configured limit."
         },

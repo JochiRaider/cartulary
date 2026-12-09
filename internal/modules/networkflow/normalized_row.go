@@ -1,7 +1,6 @@
 package networkflow
 
 import (
-	"bytes"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -15,8 +14,10 @@ import (
 // normalizedRow is the write input from record normalization. Storage identity,
 // import attribution and observation provenance cannot be supplied through it.
 type normalizedRow struct {
-	Direction                 flowDirection
-	DirectionEvidence         json.RawMessage
+	Direction flowDirection
+	// Evidence is the row's stored part of its direction evidence; the
+	// table's inputs complete it (row_storage.go).
+	Evidence                  storedDirectionEvidence
 	SourceRowNumber           int64
 	SourceRowDigestSHA256     string
 	NormalizedRowDigestSHA256 string
@@ -34,11 +35,13 @@ type normalizedRow struct {
 	OutputInterface           *string
 	TCPFlags                  *int32
 	ApplicationLabel          *string
-	UnmappedRaw               json.RawMessage
+	// UnmappedValues is the row's stored unmapped form: its non-empty
+	// unmapped values keyed by source column ordinal (unmapped_storage.go).
+	UnmappedValues json.RawMessage
 	// normalizedDerivationID is set only by validateRecord, which derives
-	// Direction and DirectionEvidence together from the same endpoints with
-	// this derivation. persistedRow then checks the derivation against the
-	// table's profile instead of re-decoding evidence it already built; the
+	// Direction and Evidence together from the same endpoints with this
+	// derivation. persistedRow then checks the derivation against the table's
+	// profile instead of re-deriving the direction it already derived; the
 	// row CHECK still validates the stored evidence. Rows from any other
 	// producer leave it empty and are fully re-validated.
 	normalizedDerivationID string
@@ -49,53 +52,39 @@ var errInvalidNormalizedRow = errors.New("invalid normalized network flow row")
 
 type rowImportContext struct {
 	incidentID, actorUserID, committedSourceID           uuid.UUID
-	committedSourceText                                  string
 	sourceSHA, fingerprint, sourceProfile, parserProfile string
-	createdAt                                            time.Time
-}
-
-var emptyUnmappedRaw = []byte(`{}`)
-
-// committedSourceString reuses the text form validatedRowImportContext caches;
-// contexts built elsewhere format it on demand.
-func (context rowImportContext) committedSourceString() string {
-	if context.committedSourceText != "" {
-		return context.committedSourceText
-	}
-	return context.committedSourceID.String()
-}
-
-// observationProvenance encodes each row's observation source reference. Its
-// members are in key order, so the bytes equal the former map encoding.
-type observationProvenance struct {
-	CommittedSourceID     string `json:"committed_source_id"`
-	MappingFingerprint    string `json:"mapping_fingerprint"`
-	ParserProfileID       string `json:"parser_profile_id"`
-	SourceContentSHA256   string `json:"source_content_sha256"`
-	SourceProfileID       string `json:"source_profile_id"`
-	SourceRowDigestSHA256 string `json:"source_row_digest_sha256"`
-	SourceRowNumber       int64  `json:"source_row_number"`
+	// derivation and evidenceInputs are the table's endpoint derivation and
+	// direction-evidence inputs, which every row's stored evidence completes;
+	// unmapped is the table's retained unmapped columns, which every row's
+	// stored values name.
+	derivation     string
+	evidenceInputs directionEvidenceInputs
+	unmapped       unmappedColumns
+	createdAt      time.Time
 }
 
 // Validate before any table write. Only Imports supplies this context in product
 // code; the borrowed transaction remains under its commit/rollback authority.
 func validatedRowImportContext(params createTableParams) (rowImportContext, error) {
 	profile, knownProfile := mappingSourceProfile(params.SourceProfileID)
+	derivation, knownDerivation := sourceProfileDerivation(params.SourceProfileID)
 	now := params.Now.UTC()
 	if params.IncidentID == uuid.Nil || params.ActorUserID == uuid.Nil || params.ImportSessionID == uuid.Nil || params.ImportUnitID == uuid.Nil || params.CommittedSourceID == uuid.Nil ||
 		params.ImportRows == nil || params.SourceRawCellScalarLimit < 1 || params.SourceRawCellScalarLimit > 16384 ||
 		!validLowerSHA256(params.SourceContentSHA256) || !validLowerSHA256(params.MappingFingerprint) ||
 		!validLowerSHA256(params.SourceFilenameDigest) || !safeKeyIDPattern.MatchString(params.SourceFilenameDigestKeyID) ||
 		!knownProfile || profile.ConformanceStatus != "required_v1" || params.ParserProfileID == "" || params.ParserProfileID != profile.ParserProfileID ||
+		!knownDerivation || !params.DirectionEvidenceInputs.validFor(derivation) ||
 		params.Now.IsZero() || now.Year() < 1 || now.Year() > 9999 {
 		return rowImportContext{}, errInvalidImportContext
 	}
 	return rowImportContext{
 		incidentID: params.IncidentID, actorUserID: params.ActorUserID,
-		committedSourceID: params.CommittedSourceID, committedSourceText: params.CommittedSourceID.String(),
-		sourceSHA: params.SourceContentSHA256, fingerprint: params.MappingFingerprint,
+		committedSourceID: params.CommittedSourceID,
+		sourceSHA:         params.SourceContentSHA256, fingerprint: params.MappingFingerprint,
 		sourceProfile: params.SourceProfileID, parserProfile: params.ParserProfileID,
-		createdAt: now,
+		derivation: derivation, evidenceInputs: params.DirectionEvidenceInputs,
+		unmapped: params.UnmappedColumns, createdAt: now,
 	}, nil
 }
 
@@ -111,31 +100,22 @@ func (context rowImportContext) persistedRow(tableID string, source normalizedRo
 	}
 	a, b := flowEndpoint{source.EndpointAIP, source.EndpointAPort}, flowEndpoint{source.EndpointBIP, source.EndpointBPort}
 	if source.normalizedDerivationID != "" {
-		profile, ok := mappingSourceProfile(context.sourceProfile)
-		if !ok || profile.EndpointDerivationID != source.normalizedDerivationID || !canonicalEndpointsValid(a, b) || !source.Direction.valid() {
+		if context.derivation == "" || context.derivation != source.normalizedDerivationID || !canonicalEndpointsValid(a, b) || !source.Direction.valid() ||
+			len(source.Evidence.InputValueDigests) != 64*len(context.evidenceInputs) {
 			return flowRow{}, errInvalidNormalizedRow
 		}
-	} else if err := validateObservationDirection(a, b, source.Direction, source.DirectionEvidence, context.sourceProfile); err != nil {
+	} else if err := validateStoredDirection(a, b, source.Direction, source.Evidence, context.derivation, len(context.evidenceInputs)); err != nil {
 		return flowRow{}, err
 	}
-	// An empty object is the common case and needs no decode to be admitted.
-	if !bytes.Equal(source.UnmappedRaw, emptyUnmappedRaw) {
-		var retained retainedRawValues
-		if err := json.Unmarshal(source.UnmappedRaw, &retained); err != nil {
-			return flowRow{}, fmt.Errorf("%w: unmapped values: %w", errInvalidNormalizedRow, err)
+	// validateRecord's stored values come from the record plan's encoder for
+	// the table's columns, so only their shape is checked; any other
+	// producer's values are checked against the columns as every read is.
+	if source.normalizedDerivationID != "" {
+		if !storedValuesObject(source.UnmappedValues) {
+			return flowRow{}, fmt.Errorf("%w: unmapped values", errInvalidNormalizedRow)
 		}
-	}
-	provenance, err := json.Marshal(observationProvenance{
-		CommittedSourceID:     context.committedSourceString(),
-		MappingFingerprint:    context.fingerprint,
-		ParserProfileID:       context.parserProfile,
-		SourceContentSHA256:   context.sourceSHA,
-		SourceProfileID:       context.sourceProfile,
-		SourceRowDigestSHA256: source.SourceRowDigestSHA256,
-		SourceRowNumber:       source.SourceRowNumber,
-	})
-	if err != nil {
-		return flowRow{}, fmt.Errorf("encode network flow observation provenance: %w", err)
+	} else if _, err := context.unmapped.storedValues(source.UnmappedValues); err != nil {
+		return flowRow{}, fmt.Errorf("%w: unmapped values: %w", errInvalidNormalizedRow, err)
 	}
 	return flowRow{
 		RowID:              rowID(context.incidentID, tableID, source.SourceRowNumber, source.SourceRowDigestSHA256, source.NormalizedRowDigestSHA256),
@@ -144,14 +124,14 @@ func (context rowImportContext) persistedRow(tableID string, source normalizedRo
 		SourceRowDigestSHA256:     source.SourceRowDigestSHA256,
 		NormalizedRowDigestSHA256: source.NormalizedRowDigestSHA256,
 		MappingFingerprint:        context.fingerprint,
-		Direction:                 source.Direction, DirectionEvidence: append(json.RawMessage(nil), source.DirectionEvidence...),
+		Direction:                 source.Direction, Evidence: source.Evidence,
 		FlowStartUTC: source.FlowStartUTC, FlowEndUTC: source.FlowEndUTC,
 		EndpointAIP: source.EndpointAIP, EndpointBIP: source.EndpointBIP,
 		EndpointAPort: source.EndpointAPort, EndpointBPort: source.EndpointBPort, IPProtocol: source.IPProtocol,
 		BytesCount: source.BytesCount, PacketsCount: source.PacketsCount,
 		ExporterID: source.ExporterID, InputInterface: source.InputInterface, OutputInterface: source.OutputInterface,
 		TCPFlags: source.TCPFlags, ApplicationLabel: source.ApplicationLabel,
-		UnmappedRaw:          append(json.RawMessage(nil), source.UnmappedRaw...),
-		ObservationSourceRef: provenance, CreatedAt: context.createdAt, CreatedByUserID: context.actorUserID,
+		UnmappedValues: append(json.RawMessage(nil), source.UnmappedValues...),
+		CreatedAt:      context.createdAt, CreatedByUserID: context.actorUserID,
 	}, nil
 }

@@ -11,6 +11,9 @@ import { spawnSync } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 
 const [, work, project, origin, artifacts] = process.argv.slice(2);
+// The smoke generates the bootstrap password; this manifest is its only copy.
+const bootstrapAdmin = JSON.parse(readFileSync(path.join(work, "bootstrap-admin.json"), "utf8"));
+const adminCredentials = { username: bootstrapAdmin.email, password: bootstrapAdmin.initial_password };
 assertPackageQualificationSource(work, project);
 const checks = [];
 // Each scenario is a stage of the unit's execution record: from the one before
@@ -107,7 +110,7 @@ function totp(secret, now = Date.now()) {
 assert.equal(totp("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZA", 59000), "119246");
 const retainedFactors=new WeakMap();
 async function login(stack) {
-  const credentials = { username: "admin@example.test", password: "ReplaceThisBootstrap1!" };
+  const credentials = adminCredentials;
   const rejection = await stack.request("/api/v1/auth/login", credentials, { status: 401 });
   assert.equal(rejection.code, "mfa_setup_required");
   const bearer = rejection.details.bootstrap_token;
@@ -352,7 +355,7 @@ mkdirSync(path.join(recoveredWork,"tls"));copyFileSync(path.join(work,"tls/ca.pe
 // Auth's Recovery contribution invalidates operational sessions. Credentials
 // and the separately held MFA factor establish a new post-restore session.
 assert.equal((await fetch(destinationOrigin+"/api/v1/auth/session",{headers:{Cookie:source.cookieHeader()},signal:AbortSignal.timeout(10000)})).status,401);
-await recovered.request("/api/v1/auth/login",{username:"admin@example.test",password:"ReplaceThisBootstrap1!",second_factor:{kind:"totp",assertion:{code:totp(retainedFactors.get(source))}}});
+await recovered.request("/api/v1/auth/login",{...adminCredentials,second_factor:{kind:"totp",assertion:{code:totp(retainedFactors.get(source))}}});
 assert.equal((await recovered.request("/api/v1/auth/session")).user_id,actor);
 writeFileSync(path.join(artifacts,"source-loss-client.json"),JSON.stringify(clientProbe(recoveredWork,destinationOrigin,{cookie:recovered.cookieHeader(),incident:incidentID}),null,2));
 writeFileSync(path.join(artifacts,"recovery.json"),JSON.stringify({backup_set_id:backup.backup_set_id,restore_result:restored.result,snapshot_id:snapshot,pack_set_id:selected,rendered_releases:renderedReleases,source_services_destroyed:true,source_configuration_removed:true,exact_retry:true,fresh_backup_gate:true,prior_session_rejected:true,fresh_mfa_session:true}));

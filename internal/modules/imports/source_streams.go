@@ -207,14 +207,19 @@ func loadSourceMetadata(ctx context.Context, querier sourceStreamQuerier, source
 	var stream ImportSourceStream
 	query := `
 SELECT streams.source_stream_ref, streams.import_session_id, streams.import_unit_id,
-       streams.source_content_sha256, streams.source_media_type, streams.source_byte_size,
+       sources.source_content_sha256, sessions.source_media_type, sources.source_byte_size,
        sessions.original_filename
   FROM import_source_streams streams
+  JOIN import_session_sources sources
+    ON sources.import_session_id = streams.import_session_id
   JOIN import_sessions sessions
     ON sessions.import_session_id = streams.import_session_id
  WHERE streams.source_stream_ref = $1
 `
 	if protect {
+		// Holding the unit's capability also holds the session's bytes: the
+		// runtime cannot rewrite a session source, and the cascade that
+		// removes it cannot commit while this stream is held.
 		query += " FOR SHARE OF streams"
 	}
 	err := querier.QueryRow(ctx, query, sourceStreamRef).Scan(

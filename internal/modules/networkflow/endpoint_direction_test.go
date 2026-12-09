@@ -59,26 +59,64 @@ func testEndpointOrientation(t *testing.T) {
 	}
 
 	a, b := flowEndpoint{"192.0.2.1", nil}, flowEndpoint{"192.0.2.2", nil}
-	evidence := declaredEvidenceFixture()
+	evidence := declaredStoredEvidenceFixture()
 	direction := flowDirection{Kind: directionSourceDestination, FromEndpoint: "a"}
-	if err := validateObservationDirection(a, b, direction, evidence, "cisco_sna_netflow_csv_v2"); err != nil {
+	if err := validateStoredDirection(a, b, direction, evidence, deriveDeclaredDirection, 4); err != nil {
 		t.Fatal(err)
 	}
-	var reordered map[string]any
-	if err := json.Unmarshal(evidence, &reordered); err != nil {
-		t.Fatal(err)
+	for name, invalid := range map[string]func(*storedDirectionEvidence, *flowDirection) int{
+		"missing digest": func(e *storedDirectionEvidence, _ *flowDirection) int {
+			e.InputValueDigests = e.InputValueDigests[64:]
+			return 4
+		},
+		"extra input": func(*storedDirectionEvidence, *flowDirection) int { return 6 },
+		"upper digest": func(e *storedDirectionEvidence, _ *flowDirection) int {
+			e.InputValueDigests = strings.ToUpper(e.InputValueDigests)
+			return 4
+		},
+		"supplied role":   func(e *storedDirectionEvidence, _ *flowDirection) int { e.FirstRole = "client"; return 4 },
+		"other slot":      func(e *storedDirectionEvidence, _ *flowDirection) int { e.FirstEndpoint = "b"; return 4 },
+		"unknown slot":    func(e *storedDirectionEvidence, _ *flowDirection) int { e.FirstEndpoint = "c"; return 4 },
+		"other direction": func(_ *storedDirectionEvidence, d *flowDirection) int { d.FromEndpoint = "b"; return 4 },
+	} {
+		e, d := evidence, direction
+		if validateStoredDirection(a, b, d, e, deriveDeclaredDirection, invalid(&e, &d)) == nil {
+			t.Fatalf("invalid stored evidence admitted: %s", name)
+		}
 	}
-	inputs := reordered["inputs"].([]any)
-	inputs[0], inputs[1] = inputs[1], inputs[0]
-	rawEvidence, _ := json.Marshal(reordered)
-	if validateObservationDirection(a, b, direction, rawEvidence, "cisco_sna_netflow_csv_v2") == nil {
+	inputs := declaredEvidenceInputsFixture()
+	if !inputs.validFor(deriveDeclaredDirection) || inputs.validFor(deriveCiscoOrientation) {
+		t.Fatal("declared evidence inputs")
+	}
+	reordered := append(directionEvidenceInputs(nil), inputs...)
+	reordered[0], reordered[1] = reordered[1], reordered[0]
+	if reordered.validFor(deriveDeclaredDirection) {
 		t.Fatal("noncanonical evidence input ordering admitted")
+	}
+	public, err := inputs.public(deriveDeclaredDirection, evidence)
+	if err != nil || !canonicalEqual(public, declaredEvidenceFixture()) {
+		t.Fatalf("rebuilt evidence differs: %s %v", public, err)
+	}
+	if split, err := inputs.storedFrom(deriveDeclaredDirection, declaredEvidenceFixture()); err != nil || split != evidence {
+		t.Fatalf("split evidence differs: %#v %v", split, err)
 	}
 	null := flowEndpoint{"2001:db8::1", nil}
 	populated := flowEndpoint{"2001:db8::1", &serverPort}
 	if compareFlowEndpoints(null, populated) >= 0 || compareFlowEndpoints(server, null) >= 0 {
 		t.Fatal("family/null ordering")
 	}
+}
+
+func declaredEvidenceInputsFixture() directionEvidenceInputs {
+	inputs := directionEvidenceInputs{}
+	for i, key := range []string{fieldInputFirstIP, fieldInputFirstPort, fieldInputSecondIP, fieldInputSecondPort} {
+		inputs = append(inputs, directionEvidenceInput{InputKey: key, SourceColumnOrdinal: i + 1, RawHeaderSHA256: strings.Repeat("a", 64)})
+	}
+	return inputs
+}
+
+func declaredStoredEvidenceFixture() storedDirectionEvidence {
+	return storedDirectionEvidence{FirstEndpoint: "a", InputValueDigests: strings.Repeat("b", 4*64)}
 }
 
 func declaredEvidenceFixture() json.RawMessage {
@@ -128,7 +166,7 @@ func testOrientationImportBoundaries(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			row, diagnostics, err := validateCSVRecord(parsed.Records[0], parsed.SourceColumns, mapping, fingerprint, parsed.SourceContentSHA256, defaultLimits(), sourceFieldMappings(mapping))
+			row, diagnostics, err := validateCSVRecord(parsed.Records[0], parsed.SourceColumns, mapping, fingerprint, parsed.SourceContentSHA256, defaultLimits(), newRecordPlan(mapping))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -185,7 +223,7 @@ func testOrientationImportBoundaries(t *testing.T) {
 	}
 	baseline.SourceColumns = parsed.SourceColumns
 	fingerprint := mustMappingFingerprint(baseline, parsed.SourceContentSHA256)
-	swappedRow, diagnostics, err := validateCSVRecord(parsed.Records[0], parsed.SourceColumns, baseline, fingerprint, parsed.SourceContentSHA256, defaultLimits(), sourceFieldMappings(baseline))
+	swappedRow, diagnostics, err := validateCSVRecord(parsed.Records[0], parsed.SourceColumns, baseline, fingerprint, parsed.SourceContentSHA256, defaultLimits(), newRecordPlan(baseline))
 	if err != nil || len(diagnostics) != 0 || swappedRow.Direction != firstRow.Direction || swappedRow.EndpointAIP != firstRow.EndpointAIP || swappedRow.EndpointBIP != firstRow.EndpointBIP || swappedRow.NormalizedRowDigestSHA256 == firstRow.NormalizedRowDigestSHA256 || swappedRow.SourceRowDigestSHA256 == firstRow.SourceRowDigestSHA256 {
 		t.Fatal("connection semantics conflated with observation identity")
 	}

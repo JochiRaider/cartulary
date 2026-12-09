@@ -121,6 +121,8 @@ func (r *portabilityExportAccess) ExportRetained(ctx context.Context, members in
 	if r == nil || members == nil || actors == nil {
 		return incidentbundles.ErrPortabilityUnavailable
 	}
+	// Tables export first; their columns rebuild the rows' public objects.
+	tables := map[string]tableRecord{}
 	err := exportPortabilityFamily(ctx, r, members, actors, "tables.ndjson", "network_flow_tables", func(after *portableTable) ([]portableTable, error) {
 		cursor := ""
 		if after != nil {
@@ -132,6 +134,7 @@ func (r *portabilityExportAccess) ExportRetained(ctx context.Context, members in
 		}
 		return portabilityPage(rows, func(row pgx.Row) (portableTable, error) {
 			value, err := scanTable(row)
+			tables[value.TableID] = value
 			return portableTableRecord(value), err
 		})
 	}, func(value *portableTable) (string, *uuid.UUID) { return value.TableID, &value.CreatedByUserID })
@@ -152,7 +155,18 @@ func (r *portabilityExportAccess) ExportRetained(ctx context.Context, members in
 		}
 		return portabilityPage(rows, func(row pgx.Row) (portableObservation, error) {
 			value, err := scanFlowRow(row)
-			return portableFlowRow(value), err
+			if err != nil {
+				return portableObservation{}, err
+			}
+			table, ok := tables[value.NetworkFlowTableID]
+			if !ok {
+				return portableObservation{}, fmt.Errorf("network flow row has no exported table: %w", errCanonicalValue)
+			}
+			observation, err := portableFlowRow(value, table)
+			if err != nil {
+				return portableObservation{}, fmt.Errorf("rebuild network flow row objects: %w", err)
+			}
+			return observation, nil
 		})
 	}, func(value *portableObservation) (string, *uuid.UUID) { return value.RowID, &value.CreatedByUserID })
 	if err != nil {

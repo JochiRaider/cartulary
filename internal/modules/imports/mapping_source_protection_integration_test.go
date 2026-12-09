@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	importtest "github.com/JochiRaider/cartulary/internal/modules/imports/testsupport"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 )
@@ -144,7 +145,7 @@ func TestMappingApprovalProtectsPreparedSource_Integration(t *testing.T) {
 				switch scenario {
 				case "changed":
 					changed := []byte(content + "\n")
-					if _, err = tx.ExecContext(ctx, `UPDATE import_source_streams SET source_bytes=$2,source_byte_size=$3,source_content_sha256=$4 WHERE source_stream_ref=$1`, ref, changed, len(changed), fmt.Sprintf("%x", sha256.Sum256(changed))); err != nil {
+					if err = importtest.ReplaceSessionSource(ctx, tx, ref, changed, fmt.Sprintf("%x", sha256.Sum256(changed))); err != nil {
 						t.Fatal(err)
 					}
 				case "canceled":

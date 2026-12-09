@@ -3,10 +3,12 @@ package testsupport
 import (
 	"archive/zip"
 	"bytes"
+	"fmt"
 	"io"
 	"mime/multipart"
 	"net/http"
 	"net/textproto"
+	"strings"
 	"testing"
 	"time"
 
@@ -84,18 +86,83 @@ func WaitJobTerminal(t testing.TB, serverURL string, login authcookietest.AuthCo
 // the session and its only unit.
 func StartCSVSession(t testing.TB, serverURL string, login authcookietest.AuthCookies, incidentID string, clientTxnID string, csv string, filename string) (string, string) {
 	t.Helper()
-	sessionID, unitIDs := startDiscoveredSession(t, serverURL, login, incidentID, clientTxnID, []byte(csv), filename, "text/csv")
+	sessionID, unitIDs := startDiscoveredSession(t, serverURL, login, incidentID, clientTxnID, func(metadata string) *http.Response {
+		return PostUpload(t, serverURL, login, metadata, []byte(csv), filename, "text/csv", false)
+	})
 	if len(unitIDs) != 1 {
 		t.Fatalf("expected one import unit, got %d", len(unitIDs))
 	}
 	return sessionID, unitIDs[0]
 }
 
+// StreamCSVSession is StartCSVSession for a source too large to buffer: the
+// request body streams from csv in chunks, as a large client upload does.
+func StreamCSVSession(t testing.TB, serverURL string, login authcookietest.AuthCookies, incidentID string, clientTxnID string, csv io.Reader, filename string) (string, string) {
+	t.Helper()
+	sessionID, unitIDs := startDiscoveredSession(t, serverURL, login, incidentID, clientTxnID, func(metadata string) *http.Response {
+		return streamUpload(t, serverURL, login, metadata, csv, filename, "text/csv")
+	})
+	if len(unitIDs) != 1 {
+		t.Fatalf("expected one import unit, got %d", len(unitIDs))
+	}
+	return sessionID, unitIDs[0]
+}
+
+// streamUpload submits createImportSession's multipart envelope, metadata
+// first, writing the file part from file while the request is sent.
+func streamUpload(t testing.TB, serverURL string, login authcookietest.AuthCookies, metadata string, file io.Reader, filename string, contentType string) *http.Response {
+	t.Helper()
+	body, pipe := io.Pipe()
+	writer := multipart.NewWriter(pipe)
+	go func() {
+		err := func() error {
+			part, err := writer.CreatePart(textproto.MIMEHeader{
+				"Content-Disposition": []string{`form-data; name="metadata"`},
+				"Content-Type":        []string{"application/json"},
+			})
+			if err == nil {
+				_, err = io.WriteString(part, metadata)
+			}
+			if err == nil {
+				part, err = writer.CreatePart(textproto.MIMEHeader{
+					"Content-Disposition": []string{`form-data; name="file"; filename="` + filename + `"`},
+					"Content-Type":        []string{contentType},
+				})
+			}
+			if err == nil {
+				_, err = io.Copy(part, file)
+			}
+			if err == nil {
+				err = writer.Close()
+			}
+			return err
+		}()
+		_ = pipe.CloseWithError(err)
+	}()
+	req, err := http.NewRequest(http.MethodPost, serverURL+"/api/v1/import-sessions", body)
+	if err != nil {
+		_ = body.CloseWithError(err)
+		t.Fatalf("build import request: %v", err)
+	}
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+	req.Header.Set(authn.CSRFHeaderName, login.CSRF.Value)
+	req.AddCookie(login.Session)
+	req.AddCookie(login.CSRF)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("stream import upload: %v", err)
+	}
+	return resp
+}
+
 // StartXLSXSession uploads MultipleSheetXLSX, waits for discovery to succeed
 // and returns the session and its units in discovery (sheet) order.
 func StartXLSXSession(t testing.TB, serverURL string, login authcookietest.AuthCookies, incidentID string, clientTxnID string, filename string) (string, []string) {
 	t.Helper()
-	return startDiscoveredSession(t, serverURL, login, incidentID, clientTxnID, MultipleSheetXLSX(t), filename, XLSXMediaType)
+	file := MultipleSheetXLSX(t)
+	return startDiscoveredSession(t, serverURL, login, incidentID, clientTxnID, func(metadata string) *http.Response {
+		return PostUpload(t, serverURL, login, metadata, file, filename, XLSXMediaType, false)
+	})
 }
 
 // PrepareReadyTimelineImport starts a one-column CSV session, approves a
@@ -155,10 +222,10 @@ func UnitRoute(sessionID string, unitID string, action string) string {
 	return "/api/v1/import-sessions/" + sessionID + "/units/" + unitID + "/" + action
 }
 
-func startDiscoveredSession(t testing.TB, serverURL string, login authcookietest.AuthCookies, incidentID string, clientTxnID string, file []byte, filename string, contentType string) (string, []string) {
+func startDiscoveredSession(t testing.TB, serverURL string, login authcookietest.AuthCookies, incidentID string, clientTxnID string, post func(metadata string) *http.Response) (string, []string) {
 	t.Helper()
 	metadata := `{"client_txn_id":"` + clientTxnID + `","incident_id":"` + incidentID + `"}`
-	uploadResp := PostUpload(t, serverURL, login, metadata, file, filename, contentType, false)
+	uploadResp := post(metadata)
 	uploadJob := httptestx.RequireSuccessEnvelope(t, uploadResp, http.StatusAccepted)["data"].(map[string]any)
 	job := WaitJobTerminal(t, serverURL, login, uploadJob["job_id"].(string))
 	if job["status"] != "succeeded" {
@@ -242,6 +309,49 @@ func MultipleSheetXLSX(t testing.TB) []byte {
     <row r="1"><c r="A1" t="inlineStr"><is><t>indicator</t></is></c><c r="B1" t="inlineStr"><is><t>type</t></is></c></row>
     <row r="2"><c r="A2" t="inlineStr"><is><t>203.0.113.42</t></is></c><c r="B2" t="inlineStr"><is><t>ipv4_addr</t></is></c></row>
   </sheetData>
+</worksheet>`)
+	if err := writer.Close(); err != nil {
+		t.Fatalf("close XLSX zip: %v", err)
+	}
+	return buffer.Bytes()
+}
+
+// DefinedNameXLSX is a one-sheet workbook whose used range runs from A1 to
+// the cell at lastColumn and lastRow, with names defined names that each cover
+// that same range. Discovery locates the used range and every name, so the
+// workbook yields names+1 units over the same cells.
+func DefinedNameXLSX(t testing.TB, lastColumn string, lastRow int, names int) []byte {
+	t.Helper()
+	reference := fmt.Sprintf("Sheet1!$A$1:$%s$%d", lastColumn, lastRow)
+	var definedNames strings.Builder
+	for index := 1; index <= names; index++ {
+		fmt.Fprintf(&definedNames, `<definedName name="Block%d">%s</definedName>`, index, reference)
+	}
+	lastCell := ""
+	if lastColumn+fmt.Sprint(lastRow) != "A1" {
+		lastCell = fmt.Sprintf(`<row r="%d"><c r="%s%d"><v>1</v></c></row>`, lastRow, lastColumn, lastRow)
+	}
+	var buffer bytes.Buffer
+	writer := zip.NewWriter(&buffer)
+	writeZipText(t, writer, "[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+  <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+</Types>`)
+	writeZipText(t, writer, "xl/workbook.xml", `<?xml version="1.0" encoding="UTF-8"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets>
+  <definedNames>`+definedNames.String()+`</definedNames>
+</workbook>`)
+	writeZipText(t, writer, "xl/_rels/workbook.xml.rels", `<?xml version="1.0" encoding="UTF-8"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+</Relationships>`)
+	writeZipText(t, writer, "xl/worksheets/sheet1.xml", `<?xml version="1.0" encoding="UTF-8"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>header</t></is></c></row>`+lastCell+`</sheetData>
 </worksheet>`)
 	if err := writer.Close(); err != nil {
 		t.Fatalf("close XLSX zip: %v", err)

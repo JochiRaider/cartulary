@@ -2,7 +2,6 @@ package networkflow
 
 import (
 	"cmp"
-	"encoding/json"
 	"errors"
 	"net/netip"
 	"strings"
@@ -198,7 +197,10 @@ func counterSemanticsForProfile(id string) string {
 	return p.CounterSemantics
 }
 
-func normalizeRecordEndpoints(record csvRecord, mapping approvedMapping, values map[string]any, fields map[string]fieldMapping) (endpointDerivationResult, map[string]any, error) {
+// normalizeRecordEndpoints derives a record's canonical endpoints and
+// direction, and its stored part of the direction evidence for the mapping's
+// inputs.
+func normalizeRecordEndpoints(record csvRecord, mapping approvedMapping, values map[string]any, inputs directionEvidenceInputs) (endpointDerivationResult, storedDirectionEvidence, error) {
 	port := func(v any) *int32 {
 		if v == nil {
 			return nil
@@ -212,18 +214,9 @@ func normalizeRecordEndpoints(record csvRecord, mapping approvedMapping, values 
 		flowEndpoint{values[fieldInputFirstIP].(string), port(values[fieldInputFirstPort])},
 		flowEndpoint{values[fieldInputSecondIP].(string), port(values[fieldInputSecondPort])}, firstRole, secondRole)
 	if err != nil {
-		return r, nil, err
+		return r, storedDirectionEvidence{}, err
 	}
-	inputs := make([]any, 0, 6)
-	for _, key := range []string{fieldInputFirstIP, fieldInputFirstPort, fieldInputFirstOrientation, fieldInputSecondIP, fieldInputSecondPort, fieldInputSecondOrientation} {
-		binding, ok := fields[key]
-		if !ok {
-			continue
-		}
-		ordinal := binding.SourceColumnOrdinal
-		inputs = append(inputs, map[string]any{"input_key": key, "source_column_ordinal": ordinal, "raw_header_sha256": mapping.SourceColumns[ordinal-1].RawHeaderSHA256, "raw_value_sha256": sha256Hex([]byte(record.Fields[ordinal-1]))})
-	}
-	evidence := map[string]any{"derivation_id": mapping.EndpointDerivationID, "first_endpoint": r.FirstEndpoint, "first_role": firstRole, "second_role": secondRole, "inputs": inputs}
+	evidence := storedDirectionEvidence{FirstEndpoint: r.FirstEndpoint, FirstRole: firstRole, SecondRole: secondRole, InputValueDigests: inputs.valueDigests(record.Fields)}
 	return r, evidence, nil
 }
 
@@ -240,58 +233,4 @@ func (row flowRow) directedEndpoints() (flowEndpoint, flowEndpoint, bool) {
 		return b, a, true
 	}
 	return a, b, true
-}
-
-// validateObservationDirection is the owner invariant at write and restore
-// boundaries. Evidence is required even when unmapped source columns are ignored.
-func validateObservationDirection(a, b flowEndpoint, direction flowDirection, raw json.RawMessage, profileID string) error {
-	if !canonicalEndpointsValid(a, b) || !direction.valid() {
-		return errInvalidNormalizedRow
-	}
-	var evidence struct {
-		DerivationID  string            `json:"derivation_id"`
-		FirstEndpoint string            `json:"first_endpoint"`
-		FirstRole     string            `json:"first_role"`
-		SecondRole    string            `json:"second_role"`
-		Inputs        []json.RawMessage `json:"inputs"`
-	}
-	if _, err := decodeClosedImportObject(raw, "derivation_id first_endpoint first_role second_role inputs", "", "", &evidence); err != nil {
-		return errInvalidNormalizedRow
-	}
-	profile, ok := mappingSourceProfile(profileID)
-	if !ok || evidence.DerivationID != profile.EndpointDerivationID || evidence.FirstEndpoint != "a" && evidence.FirstEndpoint != "b" {
-		return errInvalidNormalizedRow
-	}
-	first, second := a, b
-	if evidence.FirstEndpoint == "b" {
-		first, second = b, a
-	}
-	derived, err := deriveEndpoints(evidence.DerivationID, first, second, evidence.FirstRole, evidence.SecondRole)
-	if err != nil || derived.Direction != direction || derived.FirstEndpoint != evidence.FirstEndpoint {
-		return errInvalidNormalizedRow
-	}
-	required := []string{fieldInputFirstIP, fieldInputFirstPort, fieldInputSecondIP, fieldInputSecondPort}
-	if evidence.DerivationID == deriveCiscoOrientation {
-		required = []string{fieldInputFirstIP, fieldInputFirstPort, fieldInputFirstOrientation, fieldInputSecondIP, fieldInputSecondPort, fieldInputSecondOrientation}
-	}
-	if len(evidence.Inputs) != len(required) {
-		return errInvalidNormalizedRow
-	}
-	ordinals := map[int64]bool{}
-	for index, rawInput := range evidence.Inputs {
-		var input struct {
-			Key     string `json:"input_key"`
-			Ordinal int64  `json:"source_column_ordinal"`
-			Header  string `json:"raw_header_sha256"`
-			Value   string `json:"raw_value_sha256"`
-		}
-		if _, err := decodeClosedImportObject(rawInput, "input_key source_column_ordinal raw_header_sha256 raw_value_sha256", "", "", &input); err != nil {
-			return errInvalidNormalizedRow
-		}
-		if input.Key != required[index] || ordinals[input.Ordinal] || input.Ordinal < 1 || !validLowerSHA256(input.Header) || !validLowerSHA256(input.Value) {
-			return errInvalidNormalizedRow
-		}
-		ordinals[input.Ordinal] = true
-	}
-	return nil
 }

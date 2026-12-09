@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -144,7 +143,7 @@ func insertStagedBlob(ctx context.Context, tx pgx.Tx, payloads incidentportabili
 	if err != nil {
 		return err
 	}
-	chunks := &stagedBlobChunks{reader: reader, digest: blob.Digest, buffer: make([]byte, sourceReadChunkBytes)}
+	chunks := newSourceChunkRows(reader, blob.Digest)
 	_, copyErr := tx.CopyFrom(ctx, pgx.Identifier{"import_committed_source_chunks"}, []string{"content_sha256", "chunk_ordinal", "source_bytes"}, chunks)
 	if err := errors.Join(copyErr, chunks.err, reader.Close()); err != nil {
 		return err
@@ -154,41 +153,3 @@ func insertStagedBlob(ctx context.Context, tx pgx.Tx, payloads incidentportabili
 	}
 	return nil
 }
-
-type stagedBlobChunks struct {
-	reader  io.Reader
-	digest  string
-	buffer  []byte
-	chunk   []byte
-	ordinal int64
-	bytes   int64
-	done    bool
-	err     error
-}
-
-func (c *stagedBlobChunks) Next() bool {
-	if c.done || c.err != nil {
-		return false
-	}
-	n, err := io.ReadFull(c.reader, c.buffer)
-	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
-		c.done = true
-	} else if err != nil {
-		c.err = err
-		return false
-	}
-	if n == 0 {
-		return false
-	}
-	c.chunk = c.buffer[:n]
-	c.bytes += int64(n)
-	return true
-}
-
-func (c *stagedBlobChunks) Values() ([]any, error) {
-	ordinal := c.ordinal
-	c.ordinal++
-	return []any{c.digest, ordinal, c.chunk}, nil
-}
-
-func (c *stagedBlobChunks) Err() error { return c.err }

@@ -206,22 +206,67 @@ func validatePersistedTableProfiles(ctx context.Context, querier extensionstore.
 	return rows.Err()
 }
 
+// validatePersistedObservationFamily checks every row's stored direction
+// evidence against its table's derivation and evidence inputs (NF-REQ-080g),
+// and its stored unmapped values against its table's retained columns.
 func validatePersistedObservationFamily(ctx context.Context, querier extensionstore.Querier) error {
-	rows, err := querier.Query(ctx, `SELECT r.endpoint_a_ip,r.endpoint_a_port,r.endpoint_b_ip,r.endpoint_b_port,r.direction_kind,r.from_endpoint,r.direction_reason,r.direction_evidence,t.source_profile_id FROM network_flow_rows r JOIN network_flow_tables t USING (network_flow_table_id) ORDER BY r.network_flow_table_id,r.network_flow_row_id`)
+	type tableEvidence struct {
+		derivation string
+		inputs     int
+		unmapped   unmappedColumns
+	}
+	tables := map[string]tableEvidence{}
+	tableRows, err := querier.Query(ctx, `SELECT network_flow_table_id,source_profile_id,direction_evidence_inputs,unmapped_source_columns FROM network_flow_tables ORDER BY network_flow_table_id`)
+	if err != nil {
+		return err
+	}
+	defer tableRows.Close()
+	for tableRows.Next() {
+		var tableID, profile string
+		var stored, storedUnmapped []byte
+		if err := tableRows.Scan(&tableID, &profile, &stored, &storedUnmapped); err != nil {
+			return err
+		}
+		inputs, err := decodeDirectionEvidenceInputs(stored, profile)
+		if err != nil {
+			return errInvalidNormalizedRow
+		}
+		unmapped, err := decodeUnmappedColumns(storedUnmapped)
+		if err != nil {
+			return errInvalidNormalizedRow
+		}
+		derivation, _ := sourceProfileDerivation(profile)
+		tables[tableID] = tableEvidence{derivation: derivation, inputs: len(inputs), unmapped: unmapped}
+	}
+	if err := tableRows.Err(); err != nil {
+		return err
+	}
+	tableRows.Close()
+	rows, err := querier.Query(ctx, `SELECT network_flow_table_id,endpoint_a_ip,endpoint_a_port,endpoint_b_ip,endpoint_b_port,direction_kind,from_endpoint,direction_reason,direction_first_endpoint,direction_first_role,direction_second_role,direction_input_value_digests,unmapped_values FROM network_flow_rows ORDER BY network_flow_table_id,network_flow_row_id`)
 	if err != nil {
 		return err
 	}
 	defer rows.Close()
 	for rows.Next() {
+		var tableID string
 		var a, b flowEndpoint
 		var direction flowDirection
-		var evidence []byte
-		var profile string
-		if err := rows.Scan(&a.IP, &a.Port, &b.IP, &b.Port, &direction.Kind, &direction.FromEndpoint, &direction.Reason, &evidence, &profile); err != nil {
+		var evidence storedDirectionEvidence
+		var unmappedValues []byte
+		if err := rows.Scan(&tableID, &a.IP, &a.Port, &b.IP, &b.Port, &direction.Kind, &direction.FromEndpoint, &direction.Reason, &evidence.FirstEndpoint, &evidence.FirstRole, &evidence.SecondRole, &evidence.InputValueDigests, &unmappedValues); err != nil {
 			return err
 		}
-		if err := validateObservationDirection(a, b, direction, evidence, profile); err != nil {
+		table, ok := tables[tableID]
+		if !ok {
+			return errInvalidNormalizedRow
+		}
+		if err := validateStoredDirection(a, b, direction, evidence, table.derivation, table.inputs); err != nil {
 			return err
+		}
+		// Every read rebuilds unmapped_raw from these values, so a restored
+		// row must name only its table's retained columns.
+		if _, err := table.unmapped.storedValues(unmappedValues); err != nil {
+			return errInvalidNormalizedRow
 		}
 	}
 	return rows.Err()

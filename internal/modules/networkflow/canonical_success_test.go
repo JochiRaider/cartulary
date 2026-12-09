@@ -1,6 +1,10 @@
 package networkflow
 
-import "github.com/google/uuid"
+import (
+	"bytes"
+
+	"github.com/google/uuid"
+)
 
 // Successful-value assertions only: policy remains in the checked production functions.
 func canonicalTestValue[T any](value T, err error) T {
@@ -17,7 +21,7 @@ func mustMappingFingerprint(mapping approvedMapping, sourceContentSHA256 string)
 }
 
 func mustNormalizedRowDigest(mappingFingerprint string, values map[string]any, unmappedRaw retainedRawValues) string {
-	return canonicalTestValue(normalizedRowDigest(mappingFingerprint, values, unmappedRaw))
+	return canonicalTestValue(normalizedRowDigest(new(bytes.Buffer), mappingFingerprint, values, canonicalBytes(mustCanonicalJSON(unmappedRaw))))
 }
 
 func mustGraphQueryDigestV2(incidentID uuid.UUID, tableIDs []string, filters []queryFilter, timeRange graphTimeRange, aggregation graphAggregation) string {

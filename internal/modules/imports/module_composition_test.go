@@ -153,7 +153,7 @@ func validModuleTestDependencies() ModuleDependencies {
 		JobTransactions:        jobService,
 		JobOperations:          jobService,
 		JobRunner:              &moduleTestRunner{},
-		Limits:                 Limits{MaxCSVSourceBytes: 1, MaxXLSXSourceBytes: 1, MaxRows: 1, MaxColumns: 1, MaxCells: 1},
+		Limits:                 Limits{MaxCSVSourceBytes: 1, MaxXLSXSourceBytes: 1, MaxRows: 1, MaxColumns: 1, MaxCells: 1, MaxUnitsPerSession: 1, MaxDiscoveredCellsPerSession: 1},
 		ArchiveLimits:          ArchiveLimits{DefaultMaxExtractedBytes: 1, MaxCompressionRatio: 1, MaxMembers: 1},
 		OwnerCreateRegistry:    &ownerfacade.ImportOwnerCreateRegistry{},
 		RevisionAppender:       &revisions.Appender{},
@@ -161,6 +161,7 @@ func validModuleTestDependencies() ModuleDependencies {
 			return profileID == networkFlowExtensionProfileID
 		},
 		JobSuccessFinalizer:    &moduleTestFinalizer{},
+		SourceStaging:          &memorySourceStaging{},
 		ExtensionImportFacades: []ExtensionImportFacade{&moduleTestFacade{binding: validModuleTestBinding()}},
 	}
 }
@@ -181,6 +182,7 @@ func TestImportsModuleRejectsEveryMissingDependency(t *testing.T) {
 		{name: "Revisions", remove: func(deps *ModuleDependencies) { deps.RevisionAppender = nil }},
 		{name: "profile admission", remove: func(deps *ModuleDependencies) { deps.ExtensionProfileAdmission = nil }},
 		{name: "job finalizer", remove: func(deps *ModuleDependencies) { deps.JobSuccessFinalizer = nil }},
+		{name: "source staging", remove: func(deps *ModuleDependencies) { deps.SourceStaging = nil }},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -203,6 +205,8 @@ func TestImportsModuleRejectsEveryNonPositiveLimit(t *testing.T) {
 		{name: "MaxRows", set: func(deps *ModuleDependencies, value int64) { deps.Limits.MaxRows = value }},
 		{name: "MaxColumns", set: func(deps *ModuleDependencies, value int64) { deps.Limits.MaxColumns = value }},
 		{name: "MaxCells", set: func(deps *ModuleDependencies, value int64) { deps.Limits.MaxCells = value }},
+		{name: "MaxUnitsPerSession", set: func(deps *ModuleDependencies, value int64) { deps.Limits.MaxUnitsPerSession = value }},
+		{name: "MaxDiscoveredCellsPerSession", set: func(deps *ModuleDependencies, value int64) { deps.Limits.MaxDiscoveredCellsPerSession = value }},
 		{name: "DefaultMaxExtractedBytes", set: func(deps *ModuleDependencies, value int64) { deps.ArchiveLimits.DefaultMaxExtractedBytes = value }},
 		{name: "MaxCompressionRatio", set: func(deps *ModuleDependencies, value int64) { deps.ArchiveLimits.MaxCompressionRatio = value }},
 		{name: "MaxMembers", set: func(deps *ModuleDependencies, value int64) { deps.ArchiveLimits.MaxMembers = value }},

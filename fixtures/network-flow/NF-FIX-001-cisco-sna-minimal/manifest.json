@@ -5,7 +5,7 @@
   "profile_id": "network_flow_activity",
   "freeze": {
     "status": "frozen",
-    "revision": 12,
+    "revision": 13,
     "change_policy": "new_fixture_revision_required"
   },
   "source_files": [
@@ -38,8 +38,8 @@
     {
       "logical_path": "expected/cisco-sna-minimal.expected.json",
       "media_type": "application/json; charset=utf-8",
-      "size_bytes": 97265,
-      "sha256": "16f1015cc11935775fae2c87859a2daae64a2b34819c75ef8c196ef7588cb1ab",
+      "size_bytes": 96460,
+      "sha256": "5261c6b5744c7912707a7ef06ded4f7d5c64214a2cf49d7daa0fc5134ca24aae",
       "role": "expected_response"
     }
   ],
@@ -47,11 +47,11 @@
     {
       "logical_path": "transcripts/cisco-sna-minimal.transcript.json",
       "media_type": "application/json; charset=utf-8",
-      "size_bytes": 97265,
-      "sha256": "16f1015cc11935775fae2c87859a2daae64a2b34819c75ef8c196ef7588cb1ab",
+      "size_bytes": 96460,
+      "sha256": "5261c6b5744c7912707a7ef06ded4f7d5c64214a2cf49d7daa0fc5134ca24aae",
       "transcript_kind": "fixture_validation"
     }
   ],
   "source_bundle_sha256": "ed44bc2fe117424713d02193afabc6c7ac69617eec779b0cf873fe5bc0c0724e",
-  "expected_bundle_sha256": "79e907cf582b37a195cc1749d5d5c5b8b739f9472951ba1e127eedc2df70237b"
+  "expected_bundle_sha256": "a1b3e043a67ad51fcb5e6cbb378027c2a5389072ecad0ba8ed8e9e4ecfba807c"
 }

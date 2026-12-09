@@ -4326,7 +4326,7 @@ For public evidence and blob routes, `object_store_invalid_request` applies only
 **REQ-01-238**
 When the public API or collaboration stream uses a structured `reason_code` family listed below, it MUST use one of the exact tokens shown. A listed `reason_code` family MUST NOT define alternate tokens for the same meaning elsewhere in the core.
 Profiles: base
-Verified by: AC-126, AC-128, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-219, AC-239..AC-240, AC-252, AC-255, AC-260, AC-293, AC-321..AC-328, AC-336..AC-337, AC-339, AC-341, AC-349, AC-351, AC-375, AC-388..AC-391, AC-415..AC-418, AC-421, AC-438, AC-478..AC-479, AC-483, AC-606
+Verified by: AC-126, AC-128, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-219, AC-239..AC-240, AC-252, AC-255, AC-260, AC-293, AC-321..AC-328, AC-336..AC-337, AC-339, AC-341, AC-349, AC-351, AC-375, AC-388..AC-391, AC-415..AC-418, AC-421, AC-438, AC-478..AC-479, AC-483, AC-606, AC-664..AC-665
 
 `invalid_incident_create` `error.details.reason_code` values:
 
@@ -4740,6 +4740,8 @@ spelling `missing_minimum_create_signal` MUST NOT be accepted or emitted.
 | `import_rows_exceeded` | The parsed selected unit exceeds `limits.imports.max_rows`. |
 | `import_columns_exceeded` | The parsed selected unit exceeds `limits.imports.max_columns`. |
 | `import_cells_exceeded` | The parsed selected unit exceeds `limits.imports.max_cells`. |
+| `import_units_exceeded` | Discovery of the source would create more units than `limits.imports.max_units_per_session`. |
+| `import_discovered_cells_exceeded` | Discovery of the source would create units whose cells sum to more than `limits.imports.max_discovered_cells_per_session`. |
 | `archive_extracted_bytes_exceeded` | The extracted regular-file byte total exceeds the applicable extracted-bytes ceiling. |
 | `archive_compression_ratio_exceeded` | The extracted regular-file byte total exceeds `compressed_bytes * limits.archives.max_compression_ratio`. |
 | `archive_member_count_exceeded` | The extracted regular-file member count exceeds `limits.archives.max_members`. |
@@ -13296,11 +13298,11 @@ idempotency codes, the import route family MUST use only `invalid_import_request
 
 `import_source_unsupported` MUST use only `encrypted_or_unparseable_workbook`, `unsupported_named_range`, and `formula_cached_value_missing`.
 
-`import_source_rejected` MUST use only `csv_source_too_large`, `xlsx_source_too_large`, `import_rows_exceeded`, `import_columns_exceeded`, `import_cells_exceeded`, `archive_bytes_exceeded`, `archive_extracted_bytes_exceeded`, `archive_compression_ratio_exceeded`, and `archive_member_count_exceeded`.
+`import_source_rejected` MUST use only `csv_source_too_large`, `xlsx_source_too_large`, `import_rows_exceeded`, `import_columns_exceeded`, `import_cells_exceeded`, `import_units_exceeded`, `import_discovered_cells_exceeded`, `archive_bytes_exceeded`, `archive_extracted_bytes_exceeded`, `archive_compression_ratio_exceeded`, and `archive_member_count_exceeded`.
 
 `import_apply_blocked` MUST use only `overlapping_units`, `duplicate_apply_blocked`, `unit_not_ready`, `target_view_schema_not_importable`, `target_kind_not_importable`, `owner_create_contract_unavailable`, `owner_apply_contract_unavailable`, `owner_create_validation_failed`, `owner_apply_validation_failed`, and `source_changed`.
 Profiles: import
-Verified by: AC-265..AC-266, AC-323..AC-325
+Verified by: AC-265..AC-266, AC-323..AC-325, AC-664..AC-665
 
 ### 17.3 Snapshot and Reporting Extension Profile public contract
 

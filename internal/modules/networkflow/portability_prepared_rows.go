@@ -86,33 +86,62 @@ var portableTableColumns = []string{
 	"source_filename_display", "source_filename_digest", "source_filename_digest_key_id",
 	"mapping_fingerprint", "source_profile_id", "parser_profile_id", "row_count_accepted",
 	"row_count_rejected", "diagnostics_truncated", "created_by_user_id", "created_at", "updated_at",
-	"deleted_at", "source_raw_cell_scalar_limit",
+	"deleted_at", "source_raw_cell_scalar_limit", "unmapped_source_columns", "direction_evidence_inputs",
 }
 
 // tableCodec stages a table with its final status, version and deployment-keyed
 // filename digest, so COPY writes the final row (no insert-then-update).
 type tableCodec struct{}
 
+// storedTableColumns encodes a table's columns that its rows' public objects
+// are rebuilt from.
+func storedTableColumns(t tableRecord) (unmapped, evidenceInputs []byte, err error) {
+	if unmapped, err = t.UnmappedColumns.storedJSON(); err != nil {
+		return nil, nil, err
+	}
+	evidenceInputs, err = t.DirectionEvidenceInputs.storedJSON()
+	return unmapped, evidenceInputs, err
+}
+
 func (tableCodec) Encode(t tableRecord) ([]byte, error) {
+	unmapped, evidenceInputs, err := storedTableColumns(t)
+	if err != nil {
+		return nil, err
+	}
 	return encodePositional(t.TableID, t.IncidentID, t.DisplayName, t.TableVersion, t.TableStatus, t.CommittedSourceID,
 		t.SourceInterpretationSHA256, t.SourceContentSHA256, t.SourceFilenameDisplay, t.SourceFilenameDigest,
 		t.SourceFilenameDigestKeyID, t.MappingFingerprint, t.SourceProfileID, t.ParserProfileID, t.RowCountAccepted,
-		t.RowCountRejected, t.DiagnosticsTruncated, t.CreatedByUserID, t.CreatedAt, t.UpdatedAt, t.DeletedAt, t.SourceRawCellScalarLimit)
+		t.RowCountRejected, t.DiagnosticsTruncated, t.CreatedByUserID, t.CreatedAt, t.UpdatedAt, t.DeletedAt, t.SourceRawCellScalarLimit,
+		json.RawMessage(unmapped), json.RawMessage(evidenceInputs))
 }
 func (tableCodec) Decode(line []byte) (tableRecord, error) {
 	var t tableRecord
+	var unmapped, evidenceInputs json.RawMessage
 	err := decodePositional(line, &t.TableID, &t.IncidentID, &t.DisplayName, &t.TableVersion, &t.TableStatus, &t.CommittedSourceID,
 		&t.SourceInterpretationSHA256, &t.SourceContentSHA256, &t.SourceFilenameDisplay, &t.SourceFilenameDigest,
 		&t.SourceFilenameDigestKeyID, &t.MappingFingerprint, &t.SourceProfileID, &t.ParserProfileID, &t.RowCountAccepted,
-		&t.RowCountRejected, &t.DiagnosticsTruncated, &t.CreatedByUserID, &t.CreatedAt, &t.UpdatedAt, &t.DeletedAt, &t.SourceRawCellScalarLimit)
+		&t.RowCountRejected, &t.DiagnosticsTruncated, &t.CreatedByUserID, &t.CreatedAt, &t.UpdatedAt, &t.DeletedAt, &t.SourceRawCellScalarLimit,
+		&unmapped, &evidenceInputs)
+	if err != nil {
+		return t, err
+	}
+	if t.UnmappedColumns, err = decodeUnmappedColumns(unmapped); err != nil {
+		return t, err
+	}
+	t.DirectionEvidenceInputs, err = decodeDirectionEvidenceInputs(evidenceInputs, t.SourceProfileID)
 	return t, err
 }
 func (tableCodec) Columns() []string { return portableTableColumns }
 func (tableCodec) Values(t tableRecord) ([]any, error) {
+	unmapped, evidenceInputs, err := storedTableColumns(t)
+	if err != nil {
+		return nil, err
+	}
 	return []any{t.TableID, t.IncidentID, t.DisplayName, t.TableVersion, t.TableStatus, t.CommittedSourceID,
 		t.SourceInterpretationSHA256, t.SourceContentSHA256, t.SourceFilenameDisplay, t.SourceFilenameDigest,
 		t.SourceFilenameDigestKeyID, t.MappingFingerprint, t.SourceProfileID, t.ParserProfileID, t.RowCountAccepted,
-		t.RowCountRejected, t.DiagnosticsTruncated, t.CreatedByUserID, t.CreatedAt, t.UpdatedAt, t.DeletedAt, t.SourceRawCellScalarLimit}, nil
+		t.RowCountRejected, t.DiagnosticsTruncated, t.CreatedByUserID, t.CreatedAt, t.UpdatedAt, t.DeletedAt, t.SourceRawCellScalarLimit,
+		string(unmapped), string(evidenceInputs)}, nil
 }
 
 // observationCodec stages an accepted observation exactly as the live import
@@ -123,16 +152,18 @@ func (observationCodec) Encode(r flowRow) ([]byte, error) {
 	return encodePositional(r.RowID, r.NetworkFlowTableID, r.IncidentID, r.SourceRowNumber, r.SourceRowDigestSHA256,
 		r.NormalizedRowDigestSHA256, r.MappingFingerprint, r.FlowStartUTC, r.FlowEndUTC, r.EndpointAIP, r.EndpointBIP,
 		r.EndpointAPort, r.EndpointBPort, r.IPProtocol, r.BytesCount, r.PacketsCount, r.ExporterID, r.InputInterface,
-		r.OutputInterface, r.TCPFlags, r.ApplicationLabel, r.UnmappedRaw, r.ObservationSourceRef, r.CreatedAt,
-		r.CreatedByUserID, r.Direction.Kind, r.Direction.FromEndpoint, r.Direction.Reason, r.DirectionEvidence)
+		r.OutputInterface, r.TCPFlags, r.ApplicationLabel, r.UnmappedValues, r.CreatedAt,
+		r.CreatedByUserID, r.Direction.Kind, r.Direction.FromEndpoint, r.Direction.Reason,
+		r.Evidence.FirstEndpoint, r.Evidence.FirstRole, r.Evidence.SecondRole, r.Evidence.InputValueDigests)
 }
 func (observationCodec) Decode(line []byte) (flowRow, error) {
 	var r flowRow
 	err := decodePositional(line, &r.RowID, &r.NetworkFlowTableID, &r.IncidentID, &r.SourceRowNumber, &r.SourceRowDigestSHA256,
 		&r.NormalizedRowDigestSHA256, &r.MappingFingerprint, &r.FlowStartUTC, &r.FlowEndUTC, &r.EndpointAIP, &r.EndpointBIP,
 		&r.EndpointAPort, &r.EndpointBPort, &r.IPProtocol, &r.BytesCount, &r.PacketsCount, &r.ExporterID, &r.InputInterface,
-		&r.OutputInterface, &r.TCPFlags, &r.ApplicationLabel, &r.UnmappedRaw, &r.ObservationSourceRef, &r.CreatedAt,
-		&r.CreatedByUserID, &r.Direction.Kind, &r.Direction.FromEndpoint, &r.Direction.Reason, &r.DirectionEvidence)
+		&r.OutputInterface, &r.TCPFlags, &r.ApplicationLabel, &r.UnmappedValues, &r.CreatedAt,
+		&r.CreatedByUserID, &r.Direction.Kind, &r.Direction.FromEndpoint, &r.Direction.Reason,
+		&r.Evidence.FirstEndpoint, &r.Evidence.FirstRole, &r.Evidence.SecondRole, &r.Evidence.InputValueDigests)
 	return r, err
 }
 func (observationCodec) Columns() []string               { return retainedFlowRowColumns }

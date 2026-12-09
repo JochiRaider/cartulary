@@ -23,7 +23,7 @@ import (
 // to keep the reviewed expectation compact. Full durable bytes and transport
 // are retained by the publication adapter.
 func TestCiscoSNAFlowSearchExampleFixtureComparison(t *testing.T) {
-	RunFixtureComparison(t, "NF-FIX-029-cisco-sna-flow-search", 9, func(bundle *networkflowfixtures.Bundle) ([]map[string]any, error) {
+	RunFixtureComparison(t, "NF-FIX-029-cisco-sna-flow-search", 10, func(bundle *networkflowfixtures.Bundle) ([]map[string]any, error) {
 		data, err := bundle.Read("source/cases.json")
 		if err != nil {
 			return nil, err
@@ -90,12 +90,16 @@ func TestCiscoSNAFlowSearchExampleFixtureComparison(t *testing.T) {
 			var encoded bytes.Buffer
 			encoder := json.NewEncoder(&encoded)
 			encoder.SetEscapeHTML(false)
-			if err := encoder.Encode(row["unmapped_raw"]); err != nil {
+			values, ok := row["unmapped_values"].(map[string]any)
+			if !ok {
+				return nil, fmt.Errorf("durable row has no stored unmapped values")
+			}
+			if err := encoder.Encode(values); err != nil {
 				return nil, err
 			}
 			digest := sha256.Sum256(bytes.TrimSuffix(encoded.Bytes(), []byte("\n")))
-			row["unmapped_raw_sha256"] = hex.EncodeToString(digest[:])
-			delete(row, "unmapped_raw")
+			row["unmapped_values_sha256"] = hex.EncodeToString(digest[:])
+			delete(row, "unmapped_values")
 		}
 		return []map[string]any{result}, nil
 	})

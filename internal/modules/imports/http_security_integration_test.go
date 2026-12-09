@@ -474,6 +474,7 @@ func importsSecurityState(t testing.TB, db *sql.DB) map[string]int {
 		"sessions":             `SELECT COUNT(*) FROM import_sessions`,
 		"units":                `SELECT COUNT(*) FROM import_units`,
 		"source_streams":       `SELECT COUNT(*) FROM import_source_streams`,
+		"session_sources":      `SELECT COUNT(*) FROM import_session_sources`,
 		"apply_plans":          `SELECT COUNT(*) FROM import_apply_unit_plans`,
 		"unit_outcomes":        `SELECT COUNT(*) FROM import_unit_apply_outcomes`,
 		"apply_journal":        `SELECT COUNT(*) FROM import_apply_journal`,

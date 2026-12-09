@@ -166,7 +166,7 @@
     },
     {
       "path": "profiles/network_flow_activity/postgres-rows.json",
-      "schema_id": "cartulary.network_flow_activity.postgres_rows.v3",
+      "schema_id": "cartulary.network_flow_activity.postgres_rows.v4",
       "owner_id": "network_flow_activity",
       "artifact_class": "profile_contract"
     },

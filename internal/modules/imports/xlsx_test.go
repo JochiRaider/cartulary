@@ -5,8 +5,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"math"
 	"slices"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 )
 
 func TestXLSXIndexDiscoversSemanticLocatorsAndFormulaDiagnostics(t *testing.T) {
@@ -97,6 +100,39 @@ func TestXLSXIndexRejectsDynamicNamedRangeAndArchiveAbuse(t *testing.T) {
 		memberErr.Details["reason_code"] != "archive_member_count_exceeded" {
 		t.Fatalf("archive member limit did not fail closed: %#v", memberErr)
 	}
+
+	// REQ-04-175: the session ceilings stop discovery at the first unit that
+	// would exceed them, before any unit is decoded, at the AC-664 and AC-665
+	// shapes under the default ceilings.
+	defaults := Limits{MaxUnitsPerSession: 1000, MaxDiscoveredCellsPerSession: 5_000_000}
+	located := func(count int, bottom int, right int) []xlsxLocatedRange {
+		ranges := make([]xlsxLocatedRange, count)
+		for index := range ranges {
+			ranges[index] = xlsxLocatedRange{kind: "xlsx_named_range", rect: sourceRectangle{top: 1, left: 1, bottom: bottom, right: right}}
+		}
+		return ranges
+	}
+	requireSessionCeiling := func(apiErr *httpapi.APIError, reason string, requested int64, limit int64) {
+		t.Helper()
+		if apiErr == nil || apiErr.Status != 413 || apiErr.Code != "import_source_rejected" ||
+			apiErr.Details["reason_code"] != reason ||
+			apiErr.Details["requested_byte_size"] != requested ||
+			apiErr.Details["configured_limit_bytes"] != limit {
+			t.Fatalf("session ceiling = %#v, want %s requested %d limit %d", apiErr, reason, requested, limit)
+		}
+	}
+	if apiErr := admitDiscoveryOutput(located(1000, 2, 1), defaults); apiErr != nil {
+		t.Fatalf("1000 units were rejected: %#v", apiErr)
+	}
+	requireSessionCeiling(admitDiscoveryOutput(located(1001, 2, 1), defaults), "import_units_exceeded", 1001, 1000)
+	requireSessionCeiling(admitDiscoveryOutput(located(3, 100000, 26), defaults), "import_discovered_cells_exceeded", 2*99999*26, 5_000_000)
+	if apiErr := admitDiscoveryOutput(located(1000, 1, 256), Limits{MaxUnitsPerSession: 1000, MaxDiscoveredCellsPerSession: 1}); apiErr != nil {
+		t.Fatalf("header-only units counted cells: %#v", apiErr)
+	}
+	requireSessionCeiling(
+		admitDiscoveryOutput(located(2, 1<<31+1, 1<<31), Limits{MaxUnitsPerSession: 2, MaxDiscoveredCellsPerSession: math.MaxInt64}),
+		"import_discovered_cells_exceeded", math.MaxInt64, math.MaxInt64,
+	)
 }
 
 func TestFormulaCacheBlockerClearsOnlyWhenAffectedColumnIsUnmapped(t *testing.T) {

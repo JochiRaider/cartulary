@@ -96,7 +96,7 @@ func TestNetworkFlowExportUsesOneSnapshotDuringConcurrentMutations_Integration(t
 		t.Fatal(err)
 	}
 	var mapping json.RawMessage
-	_, err = networkflowfixtures.Run(networkflowfixtures.Config{CorpusRoot: checkout.Path(t, "fixtures", "network-flow"), EvidenceRoot: evidenceRoot, FixtureID: "NF-FIX-001-cisco-sna-minimal", Revision: 12}, func(bundle *networkflowfixtures.Bundle) error {
+	_, err = networkflowfixtures.Run(networkflowfixtures.Config{CorpusRoot: checkout.Path(t, "fixtures", "network-flow"), EvidenceRoot: evidenceRoot, FixtureID: "NF-FIX-001-cisco-sna-minimal", Revision: 13}, func(bundle *networkflowfixtures.Bundle) error {
 		raw, err := bundle.Read("source/cases.json")
 		if err != nil {
 			return err

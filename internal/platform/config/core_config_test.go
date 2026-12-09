@@ -697,6 +697,9 @@ func TestResourceLimits_Unit(t *testing.T) {
 		if cfg.Limits.Previews.MaxTextInlineBytes != defaultPreviewMaxTextInlineBytes {
 			t.Fatalf("unexpected preview inline default: got %d want %d", cfg.Limits.Previews.MaxTextInlineBytes, defaultPreviewMaxTextInlineBytes)
 		}
+		if cfg.Limits.Imports.MaxUnitsPerSession != 1000 || cfg.Limits.Imports.MaxDiscoveredCellsPerSession != 5000000 {
+			t.Fatalf("unexpected import session defaults: units=%d cells=%d", cfg.Limits.Imports.MaxUnitsPerSession, cfg.Limits.Imports.MaxDiscoveredCellsPerSession)
+		}
 	})
 
 	t.Run("applies explicit overrides to only the targeted declared key", func(t *testing.T) {
@@ -802,11 +805,20 @@ func TestResourceLimits_Unit(t *testing.T) {
 	// "rejects undeclared pseudo resource-limit keys" owns their invariance.
 	t.Run("applies declared import and archive limit overrides", func(t *testing.T) {
 		cfg := mustLoadConfig(t, string(fixtures.MustRead("config", "valid.toml")), map[string]string{
-			"CARTULARY__LIMITS__IMPORTS__MAX_ROWS":     "777",
-			"CARTULARY__LIMITS__ARCHIVES__MAX_MEMBERS": "123",
+			"CARTULARY__LIMITS__IMPORTS__MAX_ROWS":                         "777",
+			"CARTULARY__LIMITS__ARCHIVES__MAX_MEMBERS":                     "123",
+			"CARTULARY__LIMITS__IMPORTS__MAX_UNITS_PER_SESSION":            "7",
+			"CARTULARY__LIMITS__IMPORTS__MAX_DISCOVERED_CELLS_PER_SESSION": "8",
 		})
 		if cfg.Limits.Imports.MaxRows != 777 || cfg.Limits.Archives.MaxMembers != 123 {
 			t.Fatalf("overrides not applied: max_rows=%d max_members=%d", cfg.Limits.Imports.MaxRows, cfg.Limits.Archives.MaxMembers)
+		}
+		if cfg.Limits.Imports.MaxUnitsPerSession != 7 || cfg.Limits.Imports.MaxDiscoveredCellsPerSession != 8 {
+			t.Fatalf("session overrides not applied: units=%d cells=%d", cfg.Limits.Imports.MaxUnitsPerSession, cfg.Limits.Imports.MaxDiscoveredCellsPerSession)
+		}
+		for _, path := range []string{"limits.imports.max_units_per_session", "limits.imports.max_discovered_cells_per_session"} {
+			envKey := "CARTULARY__" + strings.ToUpper(strings.ReplaceAll(path, ".", "__"))
+			requireDiagnostic(t, loadInvalidConfig(t, string(fixtures.MustRead("config", "valid.toml")), map[string]string{envKey: "0"}), path, "value_below_minimum")
 		}
 		if cfg.Limits.Imports.MaxColumns != defaultImportMaxColumns {
 			t.Fatalf("unrelated import column limit changed: got %d want %d", cfg.Limits.Imports.MaxColumns, defaultImportMaxColumns)

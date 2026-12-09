@@ -1,0 +1,4274 @@
+{
+  "schema_id": "cartulary.security_threat_model.v1",
+  "reviewed_on": "2026-12-08",
+  "boundaries": [
+    {
+      "boundary_id": "B01",
+      "name": "Client edge: browser, automation client and optional proxy to the app's TLS listener",
+      "crossing": "Session cookies or bearer tokens, CSRF tokens, JSON and multipart bodies, WebSocket frames, web assets."
+    },
+    {
+      "boundary_id": "B02",
+      "name": "App to enterprise IdP",
+      "crossing": "OIDC authorization codes with PKCE, ID tokens, SAML assertions."
+    },
+    {
+      "boundary_id": "B03",
+      "name": "Authenticated principal to incident-scoped data, inside the server",
+      "crossing": "Incident and record identifiers, role decisions, opaque capabilities (handles, upload tokens, job IDs), socket subscriptions."
+    },
+    {
+      "boundary_id": "B04",
+      "name": "Hostile content to parsers",
+      "crossing": "Evidence uploads, XLSX and CSV imports, Network Flow imports, incident bundles from other deployments, clipboard paste."
+    },
+    {
+      "boundary_id": "B05",
+      "name": "Reference-pack producer to deployment",
+      "crossing": "Signed containers, trust bootstrap, administrative upload and operator import."
+    },
+    {
+      "boundary_id": "B06",
+      "name": "Extension profiles to the server",
+      "crossing": "Compiled-in profiles, configuration claims, reserved route families, staged extension objects."
+    },
+    {
+      "boundary_id": "B07",
+      "name": "Server to render sandbox",
+      "crossing": "Post-redaction slide source and assets in; PDF and SVG files and a protocol message out."
+    },
+    {
+      "boundary_id": "B08",
+      "name": "Release and export egress",
+      "crossing": "Approved releases, incident bundles, retained artifacts, clipboard and spreadsheet exports."
+    },
+    {
+      "boundary_id": "B09",
+      "name": "Telemetry egress",
+      "crossing": "OTLP spans, metrics and logs; exporter headers; startup diagnostics."
+    },
+    {
+      "boundary_id": "B10",
+      "name": "Processes to PostgreSQL",
+      "crossing": "Purpose logins (runtime, migration, recovery), SQL, grants and triggers."
+    },
+    {
+      "boundary_id": "B11",
+      "name": "Processes to the object store",
+      "crossing": "S3 credentials and requests; SeaweedFS internal listeners on the Compose network."
+    },
+    {
+      "boundary_id": "B12",
+      "name": "Container to host",
+      "crossing": "Volumes, image files, seccomp and capabilities, environment secrets, data at rest."
+    },
+    {
+      "boundary_id": "B13",
+      "name": "Operator plane",
+      "crossing": "Operator and migrate commands, backup and restore, restore verification."
+    },
+    {
+      "boundary_id": "B14",
+      "name": "Deployment configuration, secrets and keys",
+      "crossing": "`config.toml`, `.env`, master keys, key rings, the first-admin bootstrap manifest."
+    },
+    {
+      "boundary_id": "B15",
+      "name": "Release supply chain and build profiles",
+      "crossing": "Release archive and image delivery; production versus harness builds."
+    }
+  ],
+  "entries": [
+    {
+      "entry_id": "B01-S1",
+      "boundary_id": "B01",
+      "stride": [
+        "spoofing"
+      ],
+      "threat": "Online guessing of a known account's password, then its TOTP.",
+      "controls": [
+        "Global PBKDF2 budget only (REQ-04-166; `authn/password.go:20-77`)."
+      ],
+      "verification_hooks": [],
+      "status": "gap",
+      "severity": "medium",
+      "requirement_refs": [
+        "REQ-04-166"
+      ]
+    },
+    {
+      "entry_id": "B01-S2",
+      "boundary_id": "B01",
+      "stride": [
+        "spoofing"
+      ],
+      "threat": "Login CSRF through a cross-site `text/plain` form; also overwriting a user's enterprise-binding cookie.",
+      "controls": [],
+      "verification_hooks": [],
+      "status": "gap",
+      "severity": "low",
+      "requirement_refs": [
+        "REQ-04-003"
+      ]
+    },
+    {
+      "entry_id": "B01-S3",
+      "boundary_id": "B01",
+      "stride": [
+        "spoofing"
+      ],
+      "threat": "Replay of a captured TOTP code within about 90 seconds.",
+      "controls": [],
+      "verification_hooks": [],
+      "status": "gap",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B01-S4",
+      "boundary_id": "B01",
+      "stride": [
+        "spoofing"
+      ],
+      "threat": "Account enumeration by login timing.",
+      "controls": [],
+      "verification_hooks": [
+        {
+          "row_id": "module.auth.unit.credential_capacity_public_boundary",
+          "tests": [
+            "TestLoginCapacityAdmissionDoesNotDiscloseAccountExistence_Unit"
+          ]
+        }
+      ],
+      "status": "gap",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B01-S5",
+      "boundary_id": "B01",
+      "stride": [
+        "spoofing"
+      ],
+      "threat": "Cookie tossing or fixation from a same-site sibling host.",
+      "controls": [
+        "`Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`; CSRF token is an HMAC of the session token. No `__Host-` prefix."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "app.server.process.process_smoke_exercises_login_csrf_session_revoc_c6fd6eb90f",
+          "tests": [
+            "TestAdminPasswordReset_Process",
+            "TestAdminTOTPResetAndBootstrapBoundaries_Process",
+            "TestCSRFFailClosed_Process",
+            "TestConcurrencyCapRevokesSocket_Process",
+            "TestFirstEnrollmentFlow_Process",
+            "TestLoginSessionAndLogout_Process",
+            "TestPasswordChangeFlow_Process",
+            "TestUserAdminAndRevokeAll_Process"
+          ]
+        },
+        {
+          "row_id": "module.auth.unit.authentication_cookies_enforce_secure_visibility_c3f91d9946",
+          "tests": [
+            "TestAuthCookiePolicyRejectsInvalidCookies"
+          ]
+        }
+      ],
+      "status": "partial",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B01-S6",
+      "boundary_id": "B01",
+      "stride": [
+        "spoofing"
+      ],
+      "threat": "Guessing or stealing session tokens at rest.",
+      "controls": [
+        "32 CSPRNG bytes; only an HKDF-keyed HMAC fingerprint is stored (`authn.go:199-260`). REQ-04-002."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "app.server.process.process_smoke_exercises_login_csrf_session_revoc_c6fd6eb90f",
+          "tests": [
+            "TestLoginSessionAndLogout_Process"
+          ]
+        },
+        {
+          "row_id": "module.auth.unit.the_real_login_handler_creates_exactly_one_sessi_3b913a16a6",
+          "tests": [
+            "TestLoginCreatesSessionAndResource_Unit"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "requirement_refs": [
+        "REQ-04-002"
+      ]
+    },
+    {
+      "entry_id": "B01-S7",
+      "boundary_id": "B01",
+      "stride": [
+        "spoofing"
+      ],
+      "threat": "Session lifetime abuse after logout, disablement or credential change.",
+      "controls": [
+        "Idle 30 min and absolute 12 h; user row re-read per request; all sessions revoked on credential change; five-session cap. Core 04 §1.1.1."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "app.server.process.process_smoke_exercises_login_csrf_session_revoc_c6fd6eb90f",
+          "tests": [
+            "TestPasswordChangeFlow_Process",
+            "TestUserAdminAndRevokeAll_Process"
+          ]
+        },
+        {
+          "row_id": "module.auth.store.the_real_login_handler_creates_the_sixth_session_b3a9603ee1",
+          "tests": [
+            "TestConcurrencyLimitRevokesLRUNonCurrent_Integration"
+          ]
+        },
+        {
+          "row_id": "platform.httpruntime.unit.the_central_authenticator_applies_the_credential_3cce8332fd",
+          "tests": [
+            "TestCentralAuthenticatorPublishesSessionExpiry"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B01-S8",
+      "boundary_id": "B01",
+      "stride": [
+        "spoofing"
+      ],
+      "threat": "Using a bootstrap token as a session or on `/ws/v1/*`.",
+      "controls": [
+        "Admitted only on operations declaring it; rejected beside a cookie (`httpauth.go:97-114`); socket admission rejects it. REQ-04-084."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.auth.integration.bootstrap_tokens_work_only_on_totp_begin_and_tot_36751ad438",
+          "tests": [
+            "TestBootstrapTokenRouteBoundaries_Integration"
+          ]
+        },
+        {
+          "row_id": "platform.httpruntime.unit.the_central_authenticator_applies_the_credential_3cce8332fd",
+          "tests": [
+            "TestCentralAuthenticatorCredentialPrecedence"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "requirement_refs": [
+        "REQ-04-084"
+      ]
+    },
+    {
+      "entry_id": "B01-S9",
+      "boundary_id": "B01",
+      "stride": [
+        "spoofing"
+      ],
+      "threat": "Spoofed `X-Forwarded-*` headers or a mismatched public origin.",
+      "controls": [
+        "No forwarded-header use; origin only from validated `application.public_origin`; TLS 1.3 listener whose certificate must cover the origin."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "app.server.support_unit.server_runner_writes_diagnostics_and_returns_fai_1f2addc1fd",
+          "tests": [
+            "TestServerRunnerRejectsTLSBeforeRuntime"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B01-T1",
+      "boundary_id": "B01",
+      "stride": [
+        "tampering"
+      ],
+      "threat": "CSRF on cookie-authenticated mutations.",
+      "controls": [
+        "Fail-closed HMAC double submit (`httpauth.go:148-160,265-274`). Non-constant-time comparison; five cookie-only POST operations (workbook query and locate, report-composition validate, imports mapping preview and source inspection). REQ-04-003, CWE-352."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "app.server.process.process_smoke_exercises_login_csrf_session_revoc_c6fd6eb90f",
+          "tests": [
+            "TestCSRFFailClosed_Process"
+          ]
+        },
+        {
+          "row_id": "module.auth.unit.cookie_mutations_reject_missing_or_invalid_csrf_dfaa827393",
+          "tests": [
+            "TestCookieMutationCSRF_Unit"
+          ]
+        },
+        {
+          "row_id": "platform.openapi.unit.runtime_profile_catalog",
+          "tests": [
+            "TestSecurityGuardHonoursDeclarations"
+          ]
+        }
+      ],
+      "status": "partial",
+      "severity": "low",
+      "requirement_refs": [
+        "CWE-352",
+        "REQ-04-003"
+      ]
+    },
+    {
+      "entry_id": "B01-T2",
+      "boundary_id": "B01",
+      "stride": [
+        "tampering"
+      ],
+      "threat": "Cross-site WebSocket hijacking.",
+      "controls": [
+        "Origin must equal the public origin before authentication; session and membership checked before upgrade (`ws.go:59-65`). CWE-352."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.collaboration.integration.cookie_authenticated_browser_socket_upgrades_rej_73faec66da",
+          "tests": [
+            "TestCookieSocketRejectsUntrustedOrigin_Integration"
+          ]
+        },
+        {
+          "row_id": "platform.ws.support_unit.generic_transport_frame_io_and_origin_f9129f9942",
+          "tests": [
+            "TestConnectionFrameIOAndOrigin"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "requirement_refs": [
+        "CWE-352"
+      ]
+    },
+    {
+      "entry_id": "B01-T3",
+      "boundary_id": "B01",
+      "stride": [
+        "tampering"
+      ],
+      "threat": "Duplicate or smuggled JSON members.",
+      "controls": [
+        "`strictjson` rejects duplicates and trailing data; routes reject unknown members."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.auth.unit.login_request_shape_validation_rejects_unknown_t_3a3eb47266",
+          "tests": [
+            "TestLoginRequestShape_Unit"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B01-T4",
+      "boundary_id": "B01",
+      "stride": [
+        "tampering"
+      ],
+      "threat": "Substituted packaged web assets.",
+      "controls": [
+        "Every embedded asset hashed and matched both ways against a manifest bound to an integrity pin; a mismatch stops startup (`webassets.go:96-284`). Pin and assets ship in the same binary, so this proves consistency; provenance rests on binary integrity (B15)."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "app.server.process.the_packaged_standalone_server_serves_its_embedd_9d0f816da3",
+          "tests": [
+            "TestServerEmbeddedFrontendAssets_ProcessSmoke"
+          ]
+        },
+        {
+          "row_id": "harness.command_surface.unit.embedded_asset_layout",
+          "tests": [
+            "TestReadBrowserRootHTMLRejectsStaticMappingMismatch"
+          ]
+        },
+        {
+          "row_id": "harness.generated_artifacts.unit.write_client_build_contracts_binds_exact_static_26b5141e93",
+          "tests": [
+            "TestWriteClientBuildContractsBindsExactStaticMapping"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B01-R1",
+      "boundary_id": "B01",
+      "stride": [
+        "repudiation"
+      ],
+      "threat": "Undetectable brute force; denied requests not attributable.",
+      "controls": [
+        "Telemetry records status only; user and session IDs are forbidden attributes. Core 04 §3 does not require denial audit."
+      ],
+      "verification_hooks": [],
+      "status": "gap",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B01-R2",
+      "boundary_id": "B01",
+      "stride": [
+        "repudiation"
+      ],
+      "threat": "Forged or colliding correlation IDs in audit rows.",
+      "controls": [
+        "None; header used verbatim (`httpapi.go:460-475`)."
+      ],
+      "verification_hooks": [],
+      "status": "partial",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B01-I1",
+      "boundary_id": "B01",
+      "stride": [
+        "information_disclosure"
+      ],
+      "threat": "Missing browser security headers weaken XSS, framing and sniffing defences.",
+      "controls": [
+        "React escaping only."
+      ],
+      "verification_hooks": [],
+      "status": "gap",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B01-I2",
+      "boundary_id": "B01",
+      "stride": [
+        "information_disclosure"
+      ],
+      "threat": "Caching of responses carrying the TOTP seed or bootstrap token.",
+      "controls": [
+        "`no-store` is opt-in per operation (`operation_catalog.go:310-316`); auth does not opt in."
+      ],
+      "verification_hooks": [],
+      "status": "partial",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B01-I3",
+      "boundary_id": "B01",
+      "stride": [
+        "information_disclosure"
+      ],
+      "threat": "Internal error details in responses.",
+      "controls": [
+        "`internal_error` carries empty details (`api_error.go:28-35`; `httpapi.go:433-438`)."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "platform.openapi.unit.runtime_profile_catalog",
+          "tests": [
+            "TestErrorCodeGuardHonoursDeclarations"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B01-I4",
+      "boundary_id": "B01",
+      "stride": [
+        "information_disclosure"
+      ],
+      "threat": "Script execution from incident-authored text in the UI (CWE-79).",
+      "controls": [
+        "No `dangerouslySetInnerHTML`, `innerHTML`, `insertAdjacentHTML`, `eval` or `srcdoc` in `apps/web/src`; clipboard HTML parsed into an inert `<template>` with active elements rejected (`packages/grid-adapter/src/clipboardCodec.ts:292`); evidence links must be same-origin handle paths; no HTML-rendering dependency. The preview iframe is B04-E1."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.imports.frontend.committed_sources"
+        },
+        {
+          "row_id": "package.grid_adapter.regression.clipboard_representation"
+        },
+        {
+          "row_id": "web.application.regression.administrative_audit_browsing"
+        }
+      ],
+      "status": "mitigated",
+      "requirement_refs": [
+        "AC-049",
+        "CWE-79"
+      ]
+    },
+    {
+      "entry_id": "B01-I5",
+      "boundary_id": "B01",
+      "stride": [
+        "information_disclosure"
+      ],
+      "threat": "Credentials retained in browser storage.",
+      "controls": [
+        "No localStorage or IndexedDB; login password held 300 s at most (`authenticationModel.ts:499`). Core 04 §1.1."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.auth.frontend.the_anonymous_login_surface_renders_enabled_ente_c6ef40ae5a"
+        },
+        {
+          "row_id": "module.auth.frontend.the_ordinary_account_security_panel_issues_totp_c01d03e02c"
+        },
+        {
+          "row_id": "module.auth.frontend.the_ordinary_deployment_admin_panel_sends_create_615ead62f4"
+        },
+        {
+          "row_id": "module.auth.frontend.the_ordinary_login_shell_consumes_mfa_setup_requ_c161bc9e87"
+        },
+        {
+          "row_id": "module.auth.frontend.the_ordinary_shell_starts_anonymous_sends_the_lo_4713643923"
+        },
+        {
+          "row_id": "module.auth.frontend_integration.verify_api_client_requests_stay_under_api_v1_pre_752a6fcc0e"
+        },
+        {
+          "row_id": "web.application.regression.app_keeps_deployment_admin_target_actions_disabl_fe7a9b4dad"
+        },
+        {
+          "row_id": "web.application.regression.authentication_security_operation_lifetime_8021a8bd90"
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B01-D1",
+      "boundary_id": "B01",
+      "stride": [
+        "denial_of_service"
+      ],
+      "threat": "Memory exhaustion with large JSON bodies, including unauthenticated ones.",
+      "controls": [
+        "Per-route limits only where an owner added one."
+      ],
+      "verification_hooks": [],
+      "status": "gap",
+      "severity": "medium"
+    },
+    {
+      "entry_id": "B01-D2",
+      "boundary_id": "B01",
+      "stride": [
+        "denial_of_service"
+      ],
+      "threat": "Slow-body and idle-connection exhaustion.",
+      "controls": [
+        "`ReadHeaderTimeout` only."
+      ],
+      "verification_hooks": [],
+      "status": "gap",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B01-D3",
+      "boundary_id": "B01",
+      "stride": [
+        "denial_of_service"
+      ],
+      "threat": "Unauthenticated starvation of the shared credential budget.",
+      "controls": [
+        "Global bound of two active and eight queued workflows with a 2 s wait (REQ-04-166); slot taken before the account lookup to avoid an existence oracle; app published on `127.0.0.1` only. No per-source fairness."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.auth.unit.bounded_password_and_sha256_totp",
+          "tests": [
+            "TestPasswordWorkflowCapacityCancellationAndLifetime",
+            "TestPasswordWorkflowQueueDeadline"
+          ]
+        },
+        {
+          "row_id": "module.auth.unit.credential_capacity_public_boundary",
+          "tests": [
+            "TestLoginCapacityAdmissionDoesNotDiscloseAccountExistence_Unit"
+          ]
+        }
+      ],
+      "status": "partial",
+      "severity": "medium",
+      "requirement_refs": [
+        "REQ-04-166"
+      ]
+    },
+    {
+      "entry_id": "B01-D4",
+      "boundary_id": "B01",
+      "stride": [
+        "denial_of_service"
+      ],
+      "threat": "Unlimited sockets per session.",
+      "controls": [
+        "32 KiB frames, 10 s first-message timeout, heartbeat."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.collaboration.store.presence_payloads_are_incident_scoped_and_epheme_185de72cf2",
+          "tests": [
+            "TestIncidentSocketHeartbeatIdleExpiry_Unit"
+          ]
+        }
+      ],
+      "status": "gap",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B01-E1",
+      "boundary_id": "B01",
+      "stride": [
+        "elevation_of_privilege"
+      ],
+      "threat": "Wildcard or credentialed CORS.",
+      "controls": [
+        "No `Access-Control-*` header is emitted."
+      ],
+      "verification_hooks": [],
+      "status": "partial",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B02-S1",
+      "boundary_id": "B02",
+      "stride": [
+        "spoofing"
+      ],
+      "threat": "Forged ID token or assertion, login CSRF through the IdP, open redirect.",
+      "controls": [
+        "OIDC PKCE S256, state, nonce and a browser-binding cookie; issuer and audience checks; RS256, PS256 and ES256 only; discovered endpoints must equal configured ones. SAML checks InResponseTo, Destination, Recipient, audience and expiry. `return_to` must be relative. Core 04 §1.2."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.auth.integration.enterprise_provider_discovery_proves_sorted_exac_059973abc3",
+          "tests": [
+            "TestEnterpriseAuthProviderOIDC_Integration"
+          ]
+        },
+        {
+          "row_id": "module.auth.integration.saml_sp_initiated_begin_acs_verifies_determinist_3b5547023b",
+          "tests": [
+            "TestEnterpriseSAMLACS_Integration"
+          ]
+        },
+        {
+          "row_id": "module.auth.unit.enterprise_provider_cryptographic_policy",
+          "tests": [
+            "TestProductionOIDCVerifierNegativeReasonCodes",
+            "TestProductionSAMLVerifierNegativeReasonCodes"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B02-T1",
+      "boundary_id": "B02",
+      "stride": [
+        "tampering"
+      ],
+      "threat": "The deterministic test verifier reaching production.",
+      "controls": [
+        "Selectable only through a Go `ModuleOverrides` entry that only tests populate (`auth/routes.go:296-316`); neither the production profile (build tag `!cartulary_harness`) nor the harness profile sets overrides; no environment or config key selects it. No import-boundary rule forbids production imports of the test support package."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "app.server.support_unit.server_runner_writes_diagnostics_and_returns_fai_1f2addc1fd",
+          "tests": [
+            "TestServerRunnerRejectsHarnessEnvironmentBeforeConfigLoad"
+          ]
+        },
+        {
+          "row_id": "module.auth.unit.enterprise_route_registration_requires_exact_adm_1f99782c9f",
+          "tests": [
+            "TestEnterpriseProtocolOverrideIsOneCompleteUnit_Unit"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B02-E1",
+      "boundary_id": "B02",
+      "stride": [
+        "elevation_of_privilege"
+      ],
+      "threat": "IdP claims creating users or granting roles.",
+      "controls": [
+        "A provider subject maps only to an existing binding; no just-in-time users or group mapping."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.auth.integration.deployment_admin_binding_create_replay_divergent_85cb20830a",
+          "tests": [
+            "TestEnterpriseAuthBindingLifecycle_Integration"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B02-N1",
+      "boundary_id": "B02",
+      "stride": [
+        "spoofing",
+        "tampering",
+        "denial_of_service"
+      ],
+      "threat": "SAML XML parsing and signature attacks: wrapping, comments, entities, weak algorithms.",
+      "controls": [
+        "`gosaml2` v0.12.0 and `goxmldsig` v1.6.1, past every advisory known at review time; a streaming pre-scan admits one Response with one Assertion, unique IDs, no directives, at most 50,000 tokens and depth 64 (`enterpriseauth/saml_xml.go`); the signed element is the one consumed; unsigned assertions rejected; RSA-SHA256 only; zero clock skew. Canonicalization algorithms are not restricted."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.auth.unit.enterprise_provider_cryptographic_policy",
+          "tests": [
+            "TestEnterpriseSAMLAlgorithmAdmission",
+            "TestEnterpriseSAMLClaimAndTrustAdmission",
+            "TestEnterpriseSAMLStructuralAdmission"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B03-E1",
+      "boundary_id": "B03",
+      "stride": [
+        "elevation_of_privilege"
+      ],
+      "threat": "A new or edited incident route omits the incident check (CWE-639).",
+      "controls": [
+        "Per-handler convention; central admission authenticates only. REQ-04-023, REQ-04-127."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "app.server.integration.every_bound_public_operation_is_admitted_central_80ea383736",
+          "tests": [
+            "TestEveryBoundPublicOperationIsAdmittedCentrally_Integration"
+          ]
+        },
+        {
+          "row_id": "app.server.integration.non_members_receive_the_missing_resource_respons_4fbc2a81d1",
+          "tests": [
+            "TestNonMemberConcealmentConformance"
+          ]
+        },
+        {
+          "row_id": "module.evidence.integration.the_object_blob_create_route_enforces_request_sh_17b6e1b674",
+          "tests": [
+            "TestEvidenceAuthorizationMatrixAC543_Integration"
+          ]
+        },
+        {
+          "row_id": "module.incidents.integration.incident_resource_current_authorization_b010ae008a",
+          "tests": [
+            "TestIncidentResourceAuthorization_Integration"
+          ]
+        }
+      ],
+      "status": "partial",
+      "severity": "medium",
+      "requirement_refs": [
+        "CWE-639",
+        "REQ-04-023",
+        "REQ-04-127"
+      ]
+    },
+    {
+      "entry_id": "B03-E2",
+      "boundary_id": "B03",
+      "stride": [
+        "elevation_of_privilege"
+      ],
+      "threat": "A member removed between route check and transaction commits once more.",
+      "controls": [
+        "Route-level `Check`; most stores recheck lifecycle only (`RequireOpenTx`). Revisions, membership, notes, assessments and Network Flow use `CheckTx`."
+      ],
+      "verification_hooks": [],
+      "status": "partial",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B03-E3",
+      "boundary_id": "B03",
+      "stride": [
+        "elevation_of_privilege"
+      ],
+      "threat": "`deployment_admin` resets a member's credentials and impersonates them.",
+      "controls": [
+        "Resets audited; sessions revoked. No step-up or notice. REQ-04-029, REQ-04-083."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.auth.integration.administrative_routes_require_current_deployment_71dd666a37",
+          "tests": [
+            "TestDeploymentAdminAuthorizationRefresh_Integration"
+          ]
+        }
+      ],
+      "status": "partial",
+      "severity": "medium",
+      "requirement_refs": [
+        "REQ-04-029",
+        "REQ-04-083"
+      ]
+    },
+    {
+      "entry_id": "B03-E4",
+      "boundary_id": "B03",
+      "stride": [
+        "elevation_of_privilege"
+      ],
+      "threat": "`deployment_admin` used as an incident bypass.",
+      "controls": [
+        "Capability re-read per request; incident routes require membership; bundle export requires both. REQ-04-028 to 030."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.auth.integration.administrative_routes_require_current_deployment_71dd666a37",
+          "tests": [
+            "TestDeploymentAdminAuthorizationRefresh_Integration"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "requirement_refs": [
+        "REQ-04-028"
+      ]
+    },
+    {
+      "entry_id": "B03-E5",
+      "boundary_id": "B03",
+      "stride": [
+        "elevation_of_privilege"
+      ],
+      "threat": "Self-escalation or removal of the last administrator.",
+      "controls": [
+        "Membership changes need incident admin under `FOR UPDATE`; deployment-admin changes under an advisory lock with a last-admin guard."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "app.server.process.process_smoke_exercises_incident_creation_valida_541e2263d1",
+          "tests": [
+            "TestMembershipPatchDeleteAndLastAdmin_Process"
+          ]
+        },
+        {
+          "row_id": "module.auth.store.the_real_patch_route_rejects_missing_base_user_v_e16c180611",
+          "tests": [
+            "TestUserPatchAndLastAdminGuard_Integration"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B03-E6",
+      "boundary_id": "B03",
+      "stride": [
+        "elevation_of_privilege"
+      ],
+      "threat": "Destructive actions by an under-privileged role.",
+      "controls": [
+        "Role gates on rollback, restore, delete, merge and lifecycle, checked in the transaction."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.incidents.integration.incident_timeline_mutations_current_authorizatio_ecdb3731da",
+          "tests": [
+            "TestIncidentTimelineMutationsAuthorization_Integration"
+          ]
+        },
+        {
+          "row_id": "module.revisions.store.destructive_commands_authorize_the_current_actor_ad6fddd708",
+          "tests": [
+            "TestDestructiveCommandAuthorizationTransaction_Integration"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B03-E7",
+      "boundary_id": "B03",
+      "stride": [
+        "elevation_of_privilege"
+      ],
+      "threat": "Client-supplied `record_id` from another incident in a batch.",
+      "controls": [
+        "Targets validated against the route incident before version checks (`timeline/batch_mutation_store.go:315-345`); composite foreign keys; mention trigger. AC-054."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.workbook.integration.shared_ingest_workbook_clipboard_paste_persists_5ae6dc0770",
+          "tests": [
+            "TestClipboardPasteAndBulkRejectCrossIncidentTargets_Integration"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "requirement_refs": [
+        "AC-054"
+      ]
+    },
+    {
+      "entry_id": "B03-E8",
+      "boundary_id": "B03",
+      "stride": [
+        "elevation_of_privilege"
+      ],
+      "threat": "Reading or cancelling another user's jobs.",
+      "controls": [
+        "Policy re-derived on every poll and cancel."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.jobapi.integration.deployment_scoped_common_job_reads_and_cancel_re_85147de44e",
+          "tests": [
+            "TestDeploymentJobAuthorizationReDerivedAtRequestTime_Unit"
+          ]
+        },
+        {
+          "row_id": "module.jobapi.integration.incident_scoped_common_job_read_and_cancel_autho_821120b13c",
+          "tests": [
+            "TestIncidentJobAuthorizationReDerivedAtRequestTime_Unit"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B03-I1",
+      "boundary_id": "B03",
+      "stride": [
+        "information_disclosure"
+      ],
+      "threat": "A socket on another instance survives session revocation.",
+      "controls": [
+        "In-process hub; per-message membership check. REQ-04-017 accepts process-local termination."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.collaboration.store.the_socket_keeps_a_session_extended_over_http_pa_3755d35cd2",
+          "tests": [
+            "TestIncidentSocketRereadsSessionExpiryBeforeRevoking_Integration"
+          ]
+        }
+      ],
+      "status": "partial",
+      "severity": "low",
+      "requirement_refs": [
+        "REQ-04-017"
+      ]
+    },
+    {
+      "entry_id": "B03-I2",
+      "boundary_id": "B03",
+      "stride": [
+        "information_disclosure"
+      ],
+      "threat": "Existence probing and capability guessing.",
+      "controls": [
+        "Hidden incidents return 404; handles are 160-bit, session-bound, short-lived and single-use for download; redemption rechecks current state."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.evidence.integration.evidence_routes_are_admitted_centrally_in_the_re_a3781e1958",
+          "tests": [
+            "TestEvidenceRouteAdmissionOrder_Integration"
+          ]
+        },
+        {
+          "row_id": "module.evidence.integration.preview_and_download_handle_issuance_accepts_onl_84f55ae52b",
+          "tests": [
+            "TestEvidenceHandles_Integration"
+          ]
+        },
+        {
+          "row_id": "module.evidence.store.handle_access_revalidates_current_evidence_blob_7f02f9ebce",
+          "tests": [
+            "TestHandleRedemptionRechecksCurrentState_Unit"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B03-I3",
+      "boundary_id": "B03",
+      "stride": [
+        "information_disclosure"
+      ],
+      "threat": "Cross-incident listing and query.",
+      "controls": [
+        "Visible-incident list joins memberships; the query engine binds the incident. Provider filters spot-checked only."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.incidents.integration.incident_workbook_queries_current_authorization_581c7192f2",
+          "tests": [
+            "TestIncidentWorkbookQueriesAuthorization_Integration"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B03-I4",
+      "boundary_id": "B03",
+      "stride": [
+        "information_disclosure"
+      ],
+      "threat": "`incident_key_conflict` and `user_not_found` reveal existence.",
+      "controls": [
+        "Required by Core 01."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.incidents.integration.real_create_with_trimmed_decomposed_input_normal_f1c6efb6b6",
+          "tests": [
+            "TestIncidentCreateReplayAndDuplicateKeyConflictUseNormalizedState_Integration"
+          ]
+        },
+        {
+          "row_id": "module.incidents.support_integration.incident_create_bootstraps_creator_and_workbook_e012cac972",
+          "tests": [
+            "TestMembershipCreateRequiresOneSelectorClosedRolesAndNoInvitationFieldsHTTPConformance"
+          ]
+        }
+      ],
+      "status": "accepted",
+      "requirement_refs": [
+        "AC-174"
+      ]
+    },
+    {
+      "entry_id": "B03-I5",
+      "boundary_id": "B03",
+      "stride": [
+        "information_disclosure"
+      ],
+      "threat": "Locator routes revealing a target's existence or state (REQ-04-170).",
+      "controls": [
+        "Principal, incident membership, schema and body admitted before the target read; absent, deleted, other-incident and wrong-surface targets return zero rows from one query and the same `{\"outcome\":\"unavailable\"}` (`workbook/routes_locate.go:57-103`, `querypage/location.go:55-63`); provider errors stay internal errors; cursors use the actor-bound codec."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.workbook.catalog.locator_consistent_read_c33982976c",
+          "tests": [
+            "TestWorkbookLocatorConsistentReadAndTransactionLifetime_Integration"
+          ]
+        },
+        {
+          "row_id": "module.workbook.catalog.locator_public_contract",
+          "tests": [
+            "TestWorkbookLocatorBoundedWindowAndOrdinaryCursor_Integration"
+          ]
+        },
+        {
+          "row_id": "module.workbook.catalog.locator_validation",
+          "tests": [
+            "TestLocatorValidationPrecedence_Unit"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "requirement_refs": [
+        "REQ-04-170"
+      ]
+    },
+    {
+      "entry_id": "B03-S1",
+      "boundary_id": "B03",
+      "stride": [
+        "spoofing"
+      ],
+      "threat": "Actor identity taken from the request body.",
+      "controls": [
+        "Principal only from the central authenticator; idempotency keyed by actor."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "app.server.integration.every_bound_public_operation_is_admitted_central_80ea383736",
+          "tests": [
+            "TestEveryBoundPublicOperationIsAdmittedCentrally_Integration"
+          ]
+        },
+        {
+          "row_id": "module.timeline.support_integration.integration_route_idempotency_is_actor_scoped_ab7992bb7d",
+          "tests": [
+            "TestRouteIdempotencyIsActorScoped"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B03-T1",
+      "boundary_id": "B03",
+      "stride": [
+        "tampering"
+      ],
+      "threat": "Idempotent replay bypassing the role check.",
+      "controls": [
+        "Role check precedes replay."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.incidents.store.concurrent_idempotent_admission_and_immutable_me_7c7f728e49",
+          "tests": [
+            "TestConcurrentIncidentReceiptsAndMembershipReplay_Integration"
+          ]
+        },
+        {
+          "row_id": "module.workbook.integration.note_associations_public_contract",
+          "tests": [
+            "TestNoteAssociationHTTPGuardsAndEffects"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B03-R1",
+      "boundary_id": "B03",
+      "stride": [
+        "repudiation"
+      ],
+      "threat": "System-originated changes not attributable.",
+      "controls": [
+        "Audit supports `system` and `operator` actors; incident history requires a user actor; evidence workers write no audit. REQ-04-036."
+      ],
+      "verification_hooks": [],
+      "status": "partial",
+      "severity": "low",
+      "requirement_refs": [
+        "REQ-04-036"
+      ]
+    },
+    {
+      "entry_id": "B03-R2",
+      "boundary_id": "B03",
+      "stride": [
+        "repudiation"
+      ],
+      "threat": "Saved-view and default-preference changes without trace.",
+      "controls": [
+        "`updated_by_user_id` on preferences only. REQ-04-037."
+      ],
+      "verification_hooks": [],
+      "status": "partial",
+      "severity": "low",
+      "requirement_refs": [
+        "REQ-04-037"
+      ]
+    },
+    {
+      "entry_id": "B03-R3",
+      "boundary_id": "B03",
+      "stride": [
+        "repudiation"
+      ],
+      "threat": "Administrative actions denied.",
+      "controls": [
+        "Same-transaction audit; runtime INSERT and SELECT only; reject trigger."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "platform.audit.store.immutable_projection_rollback",
+          "tests": [
+            "TestAdministrativeAuditProjectionStore_Integration"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B03-R4",
+      "boundary_id": "B03",
+      "stride": [
+        "repudiation"
+      ],
+      "threat": "Record mutations denied.",
+      "controls": [
+        "Change set with actor, source, client transaction, request ID and before and after values. REQ-04-037."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.timeline.integration.real_http_create_patch_review_supersede_replay_m_37e5c78ca1",
+          "tests": [
+            "TestCreatePatchReplayAndRollback_Integration"
+          ]
+        },
+        {
+          "row_id": "module.workbook.support_integration.workbook_surface_create_query_and_patch_contract_ae5c34d894",
+          "tests": [
+            "TestWorkbookSurfaceContracts_Integration"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "requirement_refs": [
+        "REQ-04-037"
+      ]
+    },
+    {
+      "entry_id": "B03-D1",
+      "boundary_id": "B03",
+      "stride": [
+        "denial_of_service"
+      ],
+      "threat": "Socket fan-out: two membership queries per delivered message per subscriber, and per inbound frame.",
+      "controls": [
+        "32-message buffers; slow durable consumers closed and presence dropped. No caching, no inbound rate limit, no socket cap; push revocation already exists."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.collaboration.support_unit.semantic_hub_and_payload_ownership_d1e2f3a4b5",
+          "tests": [
+            "TestHubDeliverExtensionResourceChanged",
+            "TestHubDeliverJobProgress",
+            "TestHubIncidentTerminalSubscribers",
+            "TestHubSessionRevocationSubscribers",
+            "TestValidatePresenceInputAcceptsExtensionWorkspace",
+            "TestWSContractExtensionResourceChangedPayloadShape",
+            "TestWSContractJobProgressPayloadShape"
+          ]
+        },
+        {
+          "row_id": "module.collaboration.unit.replayable_intent_validation_admits_owner_additi_39345aa09a",
+          "tests": [
+            "TestReplayableIntentValidationAdmitsOwnerAdditiveMembers"
+          ]
+        }
+      ],
+      "status": "gap",
+      "severity": "medium"
+    },
+    {
+      "entry_id": "B04-D1",
+      "boundary_id": "B04",
+      "stride": [
+        "denial_of_service"
+      ],
+      "threat": "Heap exhaustion with one import-session upload.",
+      "controls": [
+        "The upload envelope never buffers a file part: each route's receiver bounds it. Imports spool at most the ceiling of the kind the leading bytes select (512 MiB CSV, 64 MiB XLSX by default) into an unnamed private file on temporary_work, hashing as they write, and count the rest. An accepted source is copied into 64 KiB database chunks, so no request or statement holds a whole source in memory. Metadata is capped at 256 KiB. REQ-01-473.",
+        "Concurrent uploads multiply the per-request spool on temporary_work disk; the HTTP edge has no body timeout or connection cap (B01-D2, B01-D4)."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.imports.unit.target_neutral_csv_source_admission",
+          "tests": [
+            "TestUploadedSourceRetentionIsBounded"
+          ]
+        },
+        {
+          "row_id": "module.imports.integration.target_neutral_public_source_admission",
+          "tests": [
+            "TestNetworkFlowPublicSourceAdmission"
+          ]
+        },
+        {
+          "row_id": "platform.httpruntime.unit.upload_envelope_accepts_exact_metadata_and_file_b6ba5249df",
+          "tests": [
+            "TestUploadEnvelopeAcceptsExactMetadataAndFileParts"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "requirement_refs": [
+        "REQ-01-473",
+        "AC-323"
+      ]
+    },
+    {
+      "entry_id": "B04-D2",
+      "boundary_id": "B04",
+      "stride": [
+        "denial_of_service"
+      ],
+      "threat": "Discovery amplification from a small workbook.",
+      "controls": [
+        "Discovery runs in the import.discovery_v1 job, not the upload request (REQ-01-473). The job reads the session's one stored source and decodes and writes one unit at a time inside the transaction that completes it, so it holds the rows of one unit. A source error fails the job and the session with 413 import_source_rejected or 409 import_source_unsupported and leaves no unit (AC-324).",
+        "Each session stores its source once (import_session_sources); a unit holds a capability row over it, not a copy.",
+        "Discovery of one source creates at most limits.imports.max_units_per_session units (default 1000), whose data rows multiplied by columns sum to at most limits.imports.max_discovered_cells_per_session (default 5000000); operator regions are not counted. The job checks both ceilings against the located ranges, in discovery order, before it decodes any unit, and fails the job and the session with 413 import_source_rejected and reason import_units_exceeded or import_discovered_cells_exceeded (REQ-04-175, AC-664, AC-665)."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.imports.integration.target_neutral_public_source_admission",
+          "tests": [
+            "TestNetworkFlowPublicSourceAdmission"
+          ]
+        },
+        {
+          "row_id": "module.imports.unit.xlsx_locator_security_and_formula_index_41d0b577ac",
+          "tests": [
+            "TestXLSXIndexRejectsDynamicNamedRangeAndArchiveAbuse"
+          ]
+        },
+        {
+          "row_id": "module.imports.integration.xlsx_import_discovery_accepts_a_bounded_open_xml_d7c25ef6c8",
+          "tests": [
+            "TestXLSXDiscoveryUsesBoundedUsedRange_Integration"
+          ]
+        },
+        {
+          "row_id": "module.database_migrations.integration.schema_bootstrap",
+          "tests": [
+            "TestSchemaBootstrap_Integration"
+          ]
+        },
+        {
+          "row_id": "platform.config.unit.resource_limit_validation_resolves_defaults_dete_13cd1f63b3",
+          "tests": [
+            "TestResourceLimits_Unit"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "requirement_refs": [
+        "REQ-01-473",
+        "REQ-04-175",
+        "AC-324",
+        "AC-664",
+        "AC-665"
+      ]
+    },
+    {
+      "entry_id": "B04-D3",
+      "boundary_id": "B04",
+      "stride": [
+        "denial_of_service"
+      ],
+      "threat": "XLSX decompression and parse cost.",
+      "controls": [
+        "Member-count cap; central-directory pre-scan of total declared size (2 GiB) and ratio (100); 64 MiB source cap; cell limits after parsing (REQ-04-079). No per-member cap; quadratic merged-cell check; re-parse per region request."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.imports.unit.xlsx_locator_security_and_formula_index_41d0b577ac",
+          "tests": [
+            "TestXLSXIndexRejectsDynamicNamedRangeAndArchiveAbuse"
+          ]
+        }
+      ],
+      "status": "partial",
+      "severity": "medium",
+      "requirement_refs": [
+        "REQ-04-079"
+      ]
+    },
+    {
+      "entry_id": "B04-D4",
+      "boundary_id": "B04",
+      "stride": [
+        "denial_of_service"
+      ],
+      "threat": "Oversized clipboard batch parsed before its bound.",
+      "controls": [
+        "8 MiB check after `io.ReadAll` and a full decode. REQ-04-053."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.tabularingest.support_unit.shared_tabular_ingest_parses_maps_and_groups_bat_de89e370ba",
+          "tests": [
+            "TestSharedTabularIngestParsesMapsAndGroupsBatch"
+          ]
+        },
+        {
+          "row_id": "module.timeline.frontend.timeline_scalar_editor_e5035bb033"
+        }
+      ],
+      "status": "partial",
+      "severity": "medium",
+      "requirement_refs": [
+        "REQ-04-053"
+      ]
+    },
+    {
+      "entry_id": "B04-D5",
+      "boundary_id": "B04",
+      "stride": [
+        "denial_of_service"
+      ],
+      "threat": "Very wide CSV in generic preview.",
+      "controls": [
+        "32 MiB source cap only; column ceiling disabled; no row ceiling at approval. REQ-04-079 exempts CSV. About 351 bytes of heap per column (STRIDE review v1 §8.4)."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.imports.unit.target_neutral_csv_source_admission",
+          "tests": [
+            "TestGenericCSVPreviewRetentionBudget",
+            "TestGenericCSVRaggedResourceBudget"
+          ]
+        }
+      ],
+      "status": "partial",
+      "severity": "high",
+      "requirement_refs": [
+        "REQ-04-079"
+      ]
+    },
+    {
+      "entry_id": "B04-D6",
+      "boundary_id": "B04",
+      "stride": [
+        "denial_of_service"
+      ],
+      "threat": "Job-slot starvation by one user.",
+      "controls": [
+        "Eight shared slots; no quotas."
+      ],
+      "verification_hooks": [],
+      "status": "partial",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B04-D7",
+      "boundary_id": "B04",
+      "stride": [
+        "denial_of_service"
+      ],
+      "threat": "Storage exhaustion through pending upload slots.",
+      "controls": [
+        "512 MiB per slot; 24-hour expiry; spec allows operational controls."
+      ],
+      "verification_hooks": [],
+      "status": "partial",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B04-D8",
+      "boundary_id": "B04",
+      "stride": [
+        "denial_of_service"
+      ],
+      "threat": "Oversized evidence, bundle bombs, large Network Flow input.",
+      "controls": [
+        "Exact Content-Length plus `MaxBytesReader` on evidence PUT; bundle end-of-directory pre-scan and ratio ceilings; Network Flow column and row ceilings."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.evidence.store.blob_create_size_ceilings_reject_oversize_byte_s_9ba60e8bdd",
+          "tests": [
+            "TestBlobCreateSizeCeiling_Unit",
+            "TestPreviewPayloadCeiling_Unit"
+          ]
+        },
+        {
+          "row_id": "module.incidentbundles.unit.compression_ratio_boundary_uses_threshold_compar_9c4165a1f9",
+          "tests": [
+            "TestCompressionRatioBoundaryUsesThresholdComparison_Unit"
+          ]
+        },
+        {
+          "row_id": "module.incidentbundles.unit.member_stream_archives",
+          "tests": [
+            "TestArchiveStream_Unit_AllContainersAndRejections"
+          ]
+        },
+        {
+          "row_id": "module.networkflow.integration.resource_limits_fixture_compares_application_con_77d0adda0f",
+          "tests": [
+            "TestNetworkFlowResourceLimitsFixtureComparison"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B04-E1",
+      "boundary_id": "B04",
+      "stride": [
+        "elevation_of_privilege"
+      ],
+      "threat": "Active content previewed in the application origin.",
+      "controls": [
+        "MIME-string allowlist on a client-influenced type; HTML and SVG excluded. CWE-434, AC-053."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.evidence.integration.dedicated_database_assertions_for_when_quarantin_f5c765cb0c",
+          "tests": [
+            "TestEvidenceObjectBoundaryAndActiveContent_Integration"
+          ]
+        }
+      ],
+      "status": "gap",
+      "severity": "medium",
+      "requirement_refs": [
+        "AC-053",
+        "CWE-434"
+      ]
+    },
+    {
+      "entry_id": "B04-E2",
+      "boundary_id": "B04",
+      "stride": [
+        "elevation_of_privilege"
+      ],
+      "threat": "Known-malicious evidence cannot be withheld.",
+      "controls": [
+        "Blob quarantine enforced but unreachable outside tests. An editor can move Evidence from available to received, which blocks handles, and deletion or blob replacement invalidates them; any editor can reverse it. Scanning sidecar optional (REQ-04-048, accepted)."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.evidence.integration.a_redeemed_preview_or_download_handle_fails_clos_cbb006eb24",
+          "tests": [
+            "TestHandleRedeemInvalidatesOnCurrentStateLoss_Integration"
+          ]
+        }
+      ],
+      "status": "partial",
+      "severity": "low",
+      "requirement_refs": [
+        "REQ-04-048"
+      ]
+    },
+    {
+      "entry_id": "B04-E3",
+      "boundary_id": "B04",
+      "stride": [
+        "elevation_of_privilege"
+      ],
+      "threat": "Path traversal through `filename_hint` (CWE-22, CWE-73).",
+      "controls": [
+        "Server-assigned keys (`blobref.go:24-35`); sanitized Content-Disposition. Bidi characters survive. AC-051."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.evidence.store.download_responses_use_authoritative_metadata_fo_a55dbb9aac",
+          "tests": [
+            "TestDownloadDispositionFallback_Unit",
+            "TestSanitizeFilenameRemovesNUL_Unit"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "requirement_refs": [
+        "AC-051",
+        "CWE-22",
+        "CWE-73"
+      ]
+    },
+    {
+      "entry_id": "B04-E4",
+      "boundary_id": "B04",
+      "stride": [
+        "elevation_of_privilege"
+      ],
+      "threat": "Workbook formulas, macros, external links or XXE executed.",
+      "controls": [
+        "Cached values only; external relationships skipped; `vbaProject` never read; Go `encoding/xml` resolves no external entities."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.imports.unit.xlsx_locator_security_and_formula_index_41d0b577ac",
+          "tests": [
+            "TestXLSXIndexDiscoversSemanticLocatorsAndFormulaDiagnostics"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B04-E5",
+      "boundary_id": "B04",
+      "stride": [
+        "elevation_of_privilege"
+      ],
+      "threat": "Bundle entries escaping staging (absolute, `..`, links, devices, duplicates).",
+      "controls": [
+        "`safeBundlePath`; regular files only; duplicates rejected; `rootedfs` no-follow chains. AC-051."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.incidentbundles.unit.member_stream_archives",
+          "tests": [
+            "TestArchiveStream_Unit_AllContainersAndRejections"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "requirement_refs": [
+        "AC-051"
+      ]
+    },
+    {
+      "entry_id": "B04-E6",
+      "boundary_id": "B04",
+      "stride": [
+        "elevation_of_privilege"
+      ],
+      "threat": "Authorization skipped on upload, handle or bundle routes.",
+      "controls": [
+        "Role and incident rechecked on upload PUT, handle issue and redeem; bundle import requires `deployment_admin`."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.evidence.integration.evidence_handle_issuance_reports_registered_unav_e4474a6987",
+          "tests": [
+            "TestEvidenceHandleIssuanceReportsRegisteredUnavailableReasons"
+          ]
+        },
+        {
+          "row_id": "module.incidentbundles.integration.incident_bundle_import_reuses_the_shared_upload_698c072755",
+          "tests": [
+            "TestImportEnvelopeIdempotencyAndImportedIncidentOpen_Integration"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B04-S1",
+      "boundary_id": "B04",
+      "stride": [
+        "spoofing"
+      ],
+      "threat": "Forged, replayed or reused upload target.",
+      "controls": [
+        "Same-origin HMAC token bound to lease, blob, incident, user, session, size and digest; claimed once; 60-minute expiry."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.evidence.integration.expired_slot_replay_returns_the_same_expired_slo_6d29ac9f3a",
+          "tests": [
+            "TestExpiredSlotReplay_Integration"
+          ]
+        },
+        {
+          "row_id": "module.evidence.integration.the_object_blob_create_route_enforces_request_sh_17b6e1b674",
+          "tests": [
+            "TestObjectUploadCapabilityRoute_Integration"
+          ]
+        },
+        {
+          "row_id": "module.evidence.unit.evidence_create_attach_preview_issuance_and_rede_cef38b411a",
+          "tests": [
+            "TestObjectUploadCapabilityOpaqueBindingAndBounds_Unit"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B04-S2",
+      "boundary_id": "B04",
+      "stride": [
+        "spoofing"
+      ],
+      "threat": "Bundle-carried actor identities impersonating local users.",
+      "controls": [
+        "Imported attribution maps to the importing admin; source actors kept as data."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.incidentbundles.integration.actor_export_combines_native_users_and_imported_f4f3ed2ecc",
+          "tests": [
+            "TestActorExportCombinesNativeAndImportedDescriptorsAndRejectsCollisions_Integration"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B04-S3",
+      "boundary_id": "B04",
+      "stride": [
+        "spoofing"
+      ],
+      "threat": "Clipboard HTML metadata claiming rights.",
+      "controls": [
+        "Inert template; server receives text only."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.timeline.frontend.timeline_scalar_editor_e5035bb033"
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B04-T1",
+      "boundary_id": "B04",
+      "stride": [
+        "tampering"
+      ],
+      "threat": "Aliased XLSX members show different content to Excel and Cartulary.",
+      "controls": [
+        "None."
+      ],
+      "verification_hooks": [],
+      "status": "partial",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B04-T2",
+      "boundary_id": "B04",
+      "stride": [
+        "tampering"
+      ],
+      "threat": "Stored bytes differ from the declared upload.",
+      "controls": [
+        "Verification job re-hashes the object. Redemption does not re-hash."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.evidence.integration.initial_blob_create_atomic_replay_concealment_73c81fe329",
+          "tests": [
+            "TestObjectUploadAtomicEvidenceCreate_Integration"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B04-T3",
+      "boundary_id": "B04",
+      "stride": [
+        "tampering"
+      ],
+      "threat": "Modified bundle (CWE-353).",
+      "controls": [
+        "Upload digest re-verified; complete, sorted checksum inventory; signature files fail closed. Checksums are unkeyed. REQ-04-047."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.incidentbundles.unit.incident_bundle_archive_construction_emits_deter_d848a55dc0",
+          "tests": [
+            "TestBundleManifestChecksumDeterministic_Unit"
+          ]
+        },
+        {
+          "row_id": "module.incidentbundles.unit.member_stream_archives",
+          "tests": [
+            "TestArchiveStream_Unit_AdmittedUploadDigest"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "requirement_refs": [
+        "CWE-353",
+        "REQ-04-047"
+      ]
+    },
+    {
+      "entry_id": "B04-T4",
+      "boundary_id": "B04",
+      "stride": [
+        "tampering"
+      ],
+      "threat": "Source changes between reads.",
+      "controls": [
+        "Network Flow re-hashes the stream; staged objects verified against their seal."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.networkflow.unit.network_flow_selector_covers_empty_csv_forbidden_421ddebc7c",
+          "tests": [
+            "TestNetworkFlow_CSVParserEdgeOutcomes_Unit"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B04-R1",
+      "boundary_id": "B04",
+      "stride": [
+        "repudiation"
+      ],
+      "threat": "Upload, import or bundle actions denied.",
+      "controls": [
+        "Lease issuer, job submitter, `created_by_user_id`, bundle actor."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.incidentbundles.integration.incident_bundle_import_reuses_the_shared_upload_698c072755",
+          "tests": [
+            "TestImportEnvelopeIdempotencyAndImportedIncidentOpen_Integration"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B04-I1",
+      "boundary_id": "B04",
+      "stride": [
+        "information_disclosure"
+      ],
+      "threat": "Evidence left in the browser cache.",
+      "controls": [
+        "None."
+      ],
+      "verification_hooks": [],
+      "status": "partial",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B05-S1",
+      "boundary_id": "B05",
+      "stride": [
+        "spoofing"
+      ],
+      "threat": "Substituted pack and bootstrap on first install; silent trust addition by config edit.",
+      "controls": [
+        "Root must sign itself, which is not a spoofing control; conflicting roots fail startup; config-added repositories audited as `system`; content needs administrator import and activation. RP-REQ-061 to 063."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.reference_data.integration.canonical_persistence",
+          "tests": [
+            "TestCanonicalCoordinatorLeasedJobsAndTerminalReplay_Integration"
+          ]
+        }
+      ],
+      "status": "partial",
+      "severity": "medium",
+      "requirement_refs": [
+        "RP-REQ-061"
+      ]
+    },
+    {
+      "entry_id": "B05-S2",
+      "boundary_id": "B05",
+      "stride": [
+        "spoofing"
+      ],
+      "threat": "A second trusted repository supplies content for another repository's `pack_key`.",
+      "controls": [
+        "Staged import plus explicit activation (RP-REQ-177)."
+      ],
+      "verification_hooks": [],
+      "status": "partial",
+      "severity": "medium",
+      "requirement_refs": [
+        "RP-REQ-177"
+      ]
+    },
+    {
+      "entry_id": "B05-S3",
+      "boundary_id": "B05",
+      "stride": [
+        "spoofing"
+      ],
+      "threat": "Poisoned upstream data at the producer.",
+      "controls": [
+        "HTTPS, redirect allowlists, source locks; eleven sources unpinned."
+      ],
+      "verification_hooks": [],
+      "status": "partial",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B05-S4",
+      "boundary_id": "B05",
+      "stride": [
+        "spoofing"
+      ],
+      "threat": "Forged signer.",
+      "controls": [
+        "Ed25519 TUF; every signature from an authorized key; recomputed key IDs; at least three root keys, threshold two. RP-REQ-058, 064 to 067."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.reference_data.unit.canonical_pack_trust",
+          "tests": [
+            "TestOfflineTUFRequiresBothRootThresholdsAndRejectsExtraSignatures_Unit"
+          ]
+        },
+        {
+          "row_id": "module.reference_data.unit.independent_format_envelope",
+          "tests": [
+            "TestOfflineTUFRequiresBothRootThresholdsAndRejectsExtraSignatures_Unit"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "requirement_refs": [
+        "AC-013",
+        "RP-REQ-058"
+      ]
+    },
+    {
+      "entry_id": "B05-S5",
+      "boundary_id": "B05",
+      "stride": [
+        "spoofing"
+      ],
+      "threat": "Non-admin import or activation.",
+      "controls": [
+        "`deployment_admin` checked by the family policy and each handler; CSRF."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.reference_data.integration.reference_pack_import_jobs_re_derive_route_famil_dd456a1690",
+          "tests": [
+            "TestJobsRequireDeploymentAdminAtPollAndCancelTime_Integration"
+          ]
+        },
+        {
+          "row_id": "module.reference_data.integration.reference_pack_upload_envelope_failures_create_n_710dd1d70f",
+          "tests": [
+            "TestUploadEnvelopeFailureCreatesNoDurableStateAndAdminIsRequired_Integration"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B05-S6",
+      "boundary_id": "B05",
+      "stride": [
+        "spoofing"
+      ],
+      "threat": "An incident bundle supplying its own trust.",
+      "controls": [
+        "Destination verifies with its own frozen roots."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.reference_data.integration.canonical_persistence",
+          "tests": [
+            "TestIncidentReferencesRetainLocalVersionsAndUnavailableHistory_Integration"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B05-T1",
+      "boundary_id": "B05",
+      "stride": [
+        "tampering"
+      ],
+      "threat": "One stolen file compromises a repository.",
+      "controls": [
+        "Owner-only file mode checked; seeds kept out of public roots. The `Signer` port allows an HSM adapter, but none exists. A thief can also rotate the root and lock the producer out."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.reference_data.unit.independent_format_publication",
+          "tests": [
+            "TestPublicationRejectsAuthorityAndOutputMismatch"
+          ]
+        }
+      ],
+      "status": "partial",
+      "severity": "medium"
+    },
+    {
+      "entry_id": "B05-T2",
+      "boundary_id": "B05",
+      "stride": [
+        "tampering"
+      ],
+      "threat": "No recovery from a compromised online key or expiring root.",
+      "controls": [
+        "Runtime supports signed root rotation; producers cannot emit it."
+      ],
+      "verification_hooks": [],
+      "status": "gap",
+      "severity": "medium"
+    },
+    {
+      "entry_id": "B05-T3",
+      "boundary_id": "B05",
+      "stride": [
+        "tampering"
+      ],
+      "threat": "Forged root inserted through a compromised runtime role.",
+      "controls": [
+        "Current root checked for its own quorum; restore re-walks the chain."
+      ],
+      "verification_hooks": [],
+      "status": "partial",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B05-T4",
+      "boundary_id": "B05",
+      "stride": [
+        "tampering"
+      ],
+      "threat": "Signer revoked by rotation still usable.",
+      "controls": [
+        "Re-verification against the current root until `trust_valid_until`."
+      ],
+      "verification_hooks": [],
+      "status": "partial",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B05-T5",
+      "boundary_id": "B05",
+      "stride": [
+        "tampering"
+      ],
+      "threat": "Checksum, signature, completeness or expiry failure (CWE-353).",
+      "controls": [
+        "Fail-closed TUF and container checks. AC-052."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.reference_data.unit.canonical_pack_trust",
+          "tests": [
+            "TestOfflineTUFFailsClosedOnTamperingAndExpiry_Unit"
+          ]
+        },
+        {
+          "row_id": "module.reference_data.unit.independent_format_envelope",
+          "tests": [
+            "TestOfflineTUFDescriptorAdmission_Unit",
+            "TestOfflineTUFFailsClosedOnTamperingAndExpiry_Unit"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "requirement_refs": [
+        "AC-052",
+        "CWE-353"
+      ]
+    },
+    {
+      "entry_id": "B05-T6",
+      "boundary_id": "B05",
+      "stride": [
+        "tampering"
+      ],
+      "threat": "Downgrade or replay within a repository.",
+      "controls": [
+        "Sequence rollback and collision checks; metadata rollback checks; rollback activation admin-only and attested."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.reference_data.integration.reference_pack_activation_prior_active_retention_af4f8ee94a",
+          "tests": [
+            "TestLiveVerificationIdentityPrecedesContentAndRuntimeChecks_Integration"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "requirement_refs": [
+        "AC-016"
+      ]
+    },
+    {
+      "entry_id": "B05-T7",
+      "boundary_id": "B05",
+      "stride": [
+        "tampering"
+      ],
+      "threat": "Archive traversal, links, special files or bombs.",
+      "controls": [
+        "Path validation; extension headers rejected; two-pass extraction of an admitted list."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.reference_data.unit.canonical_pack_archive_admission",
+          "tests": [
+            "TestArchiveAdmissionRejectsAttacksAndLimits_Unit",
+            "TestArchiveRatioUsesCompleteContainerOnceAndHandlesOverflow_Unit"
+          ]
+        },
+        {
+          "row_id": "module.reference_data.unit.independent_format_envelope",
+          "tests": [
+            "TestArchiveAdmissionRejectsAttacksAndLimits_Unit",
+            "TestArchiveRatioUsesCompleteContainerOnceAndHandlesOverflow_Unit"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B05-T8",
+      "boundary_id": "B05",
+      "stride": [
+        "tampering"
+      ],
+      "threat": "Symlink or rename races in storage roots.",
+      "controls": [
+        "`rootedfs` no-follow chains, identity revalidation, single-link files."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "app.operator.unit.operator_registry_eight_paths_and_collaboration_01217009b8",
+          "tests": [
+            "TestOperatorReferencePackClosedTransport_Unit"
+          ]
+        },
+        {
+          "row_id": "platform.rootedfs.unit.operation_containment",
+          "tests": [
+            "TestRootedFSDetectsComponentAndRootReplacementRaces_Unit"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B05-T9",
+      "boundary_id": "B05",
+      "stride": [
+        "tampering"
+      ],
+      "threat": "Change between verification and use.",
+      "controls": [
+        "Members re-hashed on read; revision guards at publication; retained bytes rechecked at activation."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.reference_data.integration.reference_pack_activation_prior_active_retention_af4f8ee94a",
+          "tests": [
+            "TestConcurrentRootPublicationRejectsFrozenOtherKey_Integration"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B05-T10",
+      "boundary_id": "B05",
+      "stride": [
+        "tampering"
+      ],
+      "threat": "Changed bootstrap file replaces retained trust.",
+      "controls": [
+        "Only unseen repositories installed; conflicting roots fail startup."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.reference_data.integration.canonical_persistence",
+          "tests": [
+            "TestCanonicalCoordinatorLeasedJobsAndTerminalReplay_Integration"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B05-R1",
+      "boundary_id": "B05",
+      "stride": [
+        "repudiation"
+      ],
+      "threat": "Import, activation or rollback denied.",
+      "controls": [
+        "Attributed attestations and audit. Local operator imports carry no human identity (RP-REQ-182, accepted)."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.reference_data.integration.canonical_persistence",
+          "tests": [
+            "TestCanonicalCoordinatorLeasedJobsAndTerminalReplay_Integration"
+          ]
+        },
+        {
+          "row_id": "module.reference_data.integration.reference_pack_activation_prior_active_retention_af4f8ee94a",
+          "tests": [
+            "TestMixedRefreshCommitsCohortFallbackAndReplay_Integration"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "requirement_refs": [
+        "AC-051",
+        "AC-052",
+        "RP-REQ-182"
+      ]
+    },
+    {
+      "entry_id": "B05-I1",
+      "boundary_id": "B05",
+      "stride": [
+        "information_disclosure"
+      ],
+      "threat": "Enrichment credentials in packs or clients (REQ-04-040).",
+      "controls": [
+        "No credential configuration (`reference_packs` has only `clock_trusted` and `trust_bootstrap_path`); closed schemas; no runtime enrichment client. Offline producers fetch public sources without credentials."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.extensions.unit.coordinator_registry_1dce9a539a",
+          "tests": [
+            "TestCoordinatorGeneratedRegistry_Unit"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "requirement_refs": [
+        "REQ-04-040"
+      ]
+    },
+    {
+      "entry_id": "B05-D1",
+      "boundary_id": "B05",
+      "stride": [
+        "denial_of_service"
+      ],
+      "threat": "Archive, metadata or root-history bombs.",
+      "controls": [
+        "Limits; one operation per key; admin-only. Untrusted clock refuses work (RP-REQ-075, accepted)."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.reference_data.unit.canonical_pack_archive_admission",
+          "tests": [
+            "TestArchiveRatioUsesCompleteContainerOnceAndHandlesOverflow_Unit"
+          ]
+        },
+        {
+          "row_id": "module.reference_data.unit.canonical_pack_trust",
+          "tests": [
+            "TestOfflineTUFFailsClosedOnTamperingAndExpiry_Unit"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "requirement_refs": [
+        "RP-REQ-075"
+      ]
+    },
+    {
+      "entry_id": "B05-E1",
+      "boundary_id": "B05",
+      "stride": [
+        "elevation_of_privilege"
+      ],
+      "threat": "Pack content executed.",
+      "controls": [
+        "Media-type allowlist; closed schemas; runtime never imports producer code."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.reference_data.unit.type_registry_host_independently_validates_canon_2d41993e71",
+          "tests": [
+            "TestHostRegistryProfileContent_Unit"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B06-S1",
+      "boundary_id": "B06",
+      "stride": [
+        "spoofing"
+      ],
+      "threat": "A fake extension profile or route claim.",
+      "controls": [
+        "Profiles compiled in; claims from configuration only; unclaimed families return 404. EXT-REQ-002, REQ-04-143."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.reference_data.unit.canonical_pack_manifest",
+          "tests": [
+            "TestBuiltinBindingClosesIdentityAndShape_Unit"
+          ]
+        },
+        {
+          "row_id": "platform.httpruntime.unit.new_handler_serves_embedded_root_and_assets_41dd7a2589",
+          "tests": [
+            "TestNewHandler_KeepsUnclaimedReservedExtensionRootsUnavailable"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "requirement_refs": [
+        "EXT-REQ-002",
+        "REQ-04-143"
+      ]
+    },
+    {
+      "entry_id": "B06-T1",
+      "boundary_id": "B06",
+      "stride": [
+        "tampering"
+      ],
+      "threat": "Encoded-path bypass of family routing.",
+      "controls": [
+        "Raw and cleaned spellings both matched."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "platform.httpruntime.unit.central_admission_authenticates_before_admitting_96ab64b661",
+          "tests": [
+            "TestCentralAdmissionOrderAndPathParameters"
+          ]
+        },
+        {
+          "row_id": "platform.openapi.unit.runtime_profile_catalog",
+          "tests": [
+            "TestRouteRegistryRejectsUnknownOwnerDuplicateAndProfileMismatch"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B06-T2",
+      "boundary_id": "B06",
+      "stride": [
+        "tampering"
+      ],
+      "threat": "Swapped staged extension object.",
+      "controls": [
+        "Bound to operation, profile, size and digest; proofs unkeyed."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.extensions.integration.job_finalization_cancellation_and_reconciliation_2c712826c2",
+          "tests": [
+            "TestExtensionCancellationObservationIsAtomic_Integration",
+            "TestOwnerFinalizerAtomicSuccessAndFailure_Integration"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B06-E1",
+      "boundary_id": "B06",
+      "stride": [
+        "elevation_of_privilege"
+      ],
+      "threat": "Extension code runs with the server's privileges.",
+      "controls": [
+        "No separate extension host."
+      ],
+      "verification_hooks": [],
+      "status": "accepted",
+      "requirement_refs": [
+        "EXT-REQ-002"
+      ]
+    },
+    {
+      "entry_id": "B07-E1",
+      "boundary_id": "B07",
+      "stride": [
+        "elevation_of_privilege"
+      ],
+      "threat": "A renderer exploit gains the Node stage's power.",
+      "controls": [
+        "bwrap namespaces with no capabilities and a cleared environment; an allow-by-default inner filter for networking and namespace calls; the app container's seccomp profile and dropped capabilities. Chromium sandbox disabled; same UID as the server; no per-attempt memory or PID limit."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.reporting.integration.renderer_process",
+          "tests": [
+            "TestRenderNetworkPolicy",
+            "TestRenderProcessIsolation"
+          ]
+        }
+      ],
+      "status": "partial",
+      "severity": "medium"
+    },
+    {
+      "entry_id": "B07-E2",
+      "boundary_id": "B07",
+      "stride": [
+        "elevation_of_privilege"
+      ],
+      "threat": "Server compromise reaches the user-namespace kernel surface.",
+      "controls": [
+        "Outer seccomp admits only the exact all-private clone mask; kernel checks remain. REQ-04-046c."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "harness.release.behavior.package_readiness_contract"
+        },
+        {
+          "row_id": "harness.release.behavior.standup_package"
+        }
+      ],
+      "status": "accepted",
+      "requirement_refs": [
+        "REQ-04-046c"
+      ]
+    },
+    {
+      "entry_id": "B07-E3",
+      "boundary_id": "B07",
+      "stride": [
+        "elevation_of_privilege"
+      ],
+      "threat": "Escape from the inner sandbox.",
+      "controls": [
+        "Irreversible filter: no namespace flags, `unshare`, `setns`, `ptrace`, `userfaultfd` or io_uring; AF_UNIX and TCP only."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.reporting.integration.renderer_process",
+          "tests": [
+            "TestRenderNetworkPolicy"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B07-E4",
+      "boundary_id": "B07",
+      "stride": [
+        "elevation_of_privilege"
+      ],
+      "threat": "Caller selects executables or arguments.",
+      "controls": [
+        "Fixed launcher argv; executables from the installation only."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.reporting.integration.renderer_process",
+          "tests": [
+            "TestRenderProcessRejectsInvalidCapabilities"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B07-S1",
+      "boundary_id": "B07",
+      "stride": [
+        "spoofing"
+      ],
+      "threat": "Renderer forges sandbox evidence.",
+      "controls": [
+        "Supervisor observation required separately; protocol bound to request, source, assets and file digests."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.reporting.integration.renderer_process",
+          "tests": [
+            "TestRenderNetworkPolicy"
+          ]
+        },
+        {
+          "row_id": "module.reporting.unit.renderer_stage_result_admission",
+          "tests": [
+            "TestReportingRenderStageRejectsUnboundOutputs"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B07-T1",
+      "boundary_id": "B07",
+      "stride": [
+        "tampering"
+      ],
+      "threat": "Altered render installation or host library substitution.",
+      "controls": [
+        "Complete-set hashing before and after each render; bundled loader. REQ-04-046c."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "harness.release.behavior.standup_package"
+        },
+        {
+          "row_id": "module.reporting.integration.renderer_process",
+          "tests": [
+            "TestRenderInstallationAdmission"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "requirement_refs": [
+        "REQ-04-046c"
+      ]
+    },
+    {
+      "entry_id": "B07-T2",
+      "boundary_id": "B07",
+      "stride": [
+        "tampering"
+      ],
+      "threat": "Hostile output files (links, FIFOs, oversize, active SVG).",
+      "controls": [
+        "`OpenRoot`, no-follow, regular single-link files, size cap; SVG allowlist checked twice."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.reporting.integration.renderer_process",
+          "tests": [
+            "TestRenderProcessCancellationAndOutputAdmission"
+          ]
+        },
+        {
+          "row_id": "module.reporting.unit.build_export_model_uses_reporting_owned_metadata_bdda4b2393",
+          "tests": [
+            "TestRenderedSVGClosedOutputBoundary"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B07-T3",
+      "boundary_id": "B07",
+      "stride": [
+        "tampering"
+      ],
+      "threat": "Markdown, Vue or Mermaid injection from incident text (CWE-79).",
+      "controls": [
+        "Escaping, JSON-quoted headmatter, inert text tokens, declared assets only, strict Mermaid grammar."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.reporting.integration.renderer_mermaid"
+        },
+        {
+          "row_id": "module.reporting.integration.renderer_slidev"
+        },
+        {
+          "row_id": "module.reporting.unit.renderer_mermaid_admission"
+        }
+      ],
+      "status": "mitigated",
+      "requirement_refs": [
+        "CWE-79"
+      ]
+    },
+    {
+      "entry_id": "B07-I1",
+      "boundary_id": "B07",
+      "stride": [
+        "information_disclosure"
+      ],
+      "threat": "Secrets or network egress from the sandbox.",
+      "controls": [
+        "`--clearenv`; read-only root; private `/dev` and network namespace; loopback-only connect broker; local fonts. REQ-04-046a, 046b."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.reporting.integration.renderer_process",
+          "tests": [
+            "TestRenderNetworkPolicy",
+            "TestRenderProcessIsolation"
+          ]
+        },
+        {
+          "row_id": "module.reporting.unit.renderer_browser_policy"
+        }
+      ],
+      "status": "mitigated",
+      "requirement_refs": [
+        "REQ-04-046a"
+      ]
+    },
+    {
+      "entry_id": "B07-I2",
+      "boundary_id": "B07",
+      "stride": [
+        "information_disclosure"
+      ],
+      "threat": "Redacted content left behind after a hostile cleanup failure.",
+      "controls": [
+        "Fails closed as `ErrCleanup`; data not removed."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.reporting.unit.renderer_stage_result_admission",
+          "tests": [
+            "TestReportingStageEnforcesDeclaredLimits"
+          ]
+        },
+        {
+          "row_id": "module.reporting.unit.reporting_job_worker_cancels_before_work_68d5024f75",
+          "tests": [
+            "TestReportingJobWorkerTimeoutRetainsFailedRelease"
+          ]
+        }
+      ],
+      "status": "partial",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B07-D1",
+      "boundary_id": "B07",
+      "stride": [
+        "denial_of_service"
+      ],
+      "threat": "Render attempt exhausts memory, PIDs or the shared tmp root.",
+      "controls": [
+        "Deadlines and output caps only."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.reporting.unit.renderer_stage_result_admission",
+          "tests": [
+            "TestReportingStageEnforcesDeclaredLimits"
+          ]
+        }
+      ],
+      "status": "partial",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B07-D2",
+      "boundary_id": "B07",
+      "stride": [
+        "denial_of_service"
+      ],
+      "threat": "Runaway processes or protocol floods.",
+      "controls": [
+        "64 KiB protocol and stderr caps; 768 MiB request cap; process-group kill; parent-death signal."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.reporting.integration.renderer_process",
+          "tests": [
+            "TestRenderProcessCancellationAndOutputAdmission"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B08-I1",
+      "boundary_id": "B08",
+      "stride": [
+        "information_disclosure"
+      ],
+      "threat": "Free text naming an unrecorded party released to an unrelated recipient (REQ-04-046).",
+      "controls": [
+        "Partition propagation and filter; an empty set is allowed everywhere. Recording the other party makes the whole release fail closed."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.reporting.unit.snapshot_reporting_recipient_redaction_profiles_75c820718c",
+          "tests": [
+            "TestDisclosurePartitionsAndCuratedSupportRefsFailClosed_Unit"
+          ]
+        }
+      ],
+      "status": "partial",
+      "severity": "medium",
+      "requirement_refs": [
+        "REQ-04-046"
+      ]
+    },
+    {
+      "entry_id": "B08-T1",
+      "boundary_id": "B08",
+      "stride": [
+        "tampering"
+      ],
+      "threat": "Active PDF content in an approved external release.",
+      "controls": [
+        "`%PDF-` prefix check only."
+      ],
+      "verification_hooks": [],
+      "status": "gap",
+      "severity": "medium"
+    },
+    {
+      "entry_id": "B08-T2",
+      "boundary_id": "B08",
+      "stride": [
+        "tampering"
+      ],
+      "threat": "Vue expressions evaluated when a recipient renders `slides.md`.",
+      "controls": [
+        "Braces neutralized only by Cartulary's renderer."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.reporting.integration.renderer_slidev"
+        }
+      ],
+      "status": "partial",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B08-T3",
+      "boundary_id": "B08",
+      "stride": [
+        "tampering"
+      ],
+      "threat": "Spreadsheet formula injection through copy (CWE-1236).",
+      "controls": [
+        "Grid range copy prefixes `'`; inspector copy writes raw text. AC-050."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "package.grid_adapter.regression.clipboard_representation"
+        }
+      ],
+      "status": "partial",
+      "severity": "low",
+      "requirement_refs": [
+        "AC-050",
+        "CWE-1236"
+      ]
+    },
+    {
+      "entry_id": "B08-T4",
+      "boundary_id": "B08",
+      "stride": [
+        "tampering"
+      ],
+      "threat": "Release bytes substituted after approval.",
+      "controls": [
+        "Approval binds output, redaction manifest and recipients; external releases re-rendered and compared."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.reporting.integration.external_releases_require_distinct_reviewer_and_0df12b0a47",
+          "tests": [
+            "TestExternalReleaseApprovalPublishAndStateConflicts_Integration"
+          ]
+        },
+        {
+          "row_id": "module.reporting.unit.build_export_model_uses_reporting_owned_metadata_bdda4b2393",
+          "tests": [
+            "TestRenderBundleExternalReleaseRecordsDeterminismDigest"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B08-I2",
+      "boundary_id": "B08",
+      "stride": [
+        "information_disclosure"
+      ],
+      "threat": "External release includes working material, raw bytes or unsupported narrative.",
+      "controls": [
+        "Content rules, recipient validation, defaults off, two distinct approvers. REQ-04-045, 046a. For the built-in profile the recipient match is tautological; two-person approval is the real control."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.reporting.unit.snapshot_reporting_post_redaction_validation_fai_9df5c768cd",
+          "tests": [
+            "TestExternalValidationRejectsOpaqueBytesAndWorkingMaterial_Unit"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "requirement_refs": [
+        "AC-059",
+        "REQ-04-045"
+      ]
+    },
+    {
+      "entry_id": "B08-I3",
+      "boundary_id": "B08",
+      "stride": [
+        "information_disclosure"
+      ],
+      "threat": "Reveal maps exposed.",
+      "controls": [
+        "Separate tables; no read route; retained for recovery."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.reporting.unit.build_export_model_uses_reporting_owned_metadata_bdda4b2393",
+          "tests": [
+            "TestRenderBundleSeparatesSensitiveRedactionArtifacts"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B08-I4",
+      "boundary_id": "B08",
+      "stride": [
+        "information_disclosure"
+      ],
+      "threat": "Downloads served to unauthorized users or as active content.",
+      "controls": [
+        "Retained artifacts as attachment with `nosniff` and `no-store`; bundles need membership and `deployment_admin` per request."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.incidentbundles.integration.network_flow_portability",
+          "tests": [
+            "TestNetworkFlowIncidentTransferThroughPublicOperations_Integration"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B08-R1",
+      "boundary_id": "B08",
+      "stride": [
+        "repudiation"
+      ],
+      "threat": "Approval without inspection.",
+      "controls": [
+        "None for native releases; a `deployment_admin` can reach the bytes only through an incident-bundle export. No download is specified."
+      ],
+      "verification_hooks": [],
+      "status": "partial",
+      "severity": "medium"
+    },
+    {
+      "entry_id": "B08-R2",
+      "boundary_id": "B08",
+      "stride": [
+        "repudiation"
+      ],
+      "threat": "Publish or invalidate actor not durable.",
+      "controls": [
+        "Idempotency record only."
+      ],
+      "verification_hooks": [],
+      "status": "partial",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B08-R3",
+      "boundary_id": "B08",
+      "stride": [
+        "repudiation"
+      ],
+      "threat": "Bundle exfiltration leaves no record.",
+      "controls": [
+        "None."
+      ],
+      "verification_hooks": [],
+      "status": "partial",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B09-S1",
+      "boundary_id": "B09",
+      "stride": [
+        "spoofing"
+      ],
+      "threat": "Environment or proxy redirects telemetry egress; collector impersonation.",
+      "controls": [
+        "HTTPS only with explicit port; pinned authority; redirects refused; no proxy; `OTEL_*` cleared during build."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "platform.telemetry.unit.configuration_environment_binding",
+          "tests": [
+            "TestOpenTelemetryEnvironmentBindingParser"
+          ]
+        },
+        {
+          "row_id": "platform.telemetry.unit.exporter_failure_invariance",
+          "tests": [
+            "TestBuildOTLPHTTPURLsRejectsUnsupportedEndpointShapes"
+          ]
+        },
+        {
+          "row_id": "platform.telemetry.unit.qualified_transports",
+          "tests": [
+            "TestQualifiedTelemetryTransports"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B09-I1",
+      "boundary_id": "B09",
+      "stride": [
+        "information_disclosure"
+      ],
+      "threat": "Exporter headers leak; browser configures or exports telemetry.",
+      "controls": [
+        "`secret_ref_v1` headers; redacted diagnostics; no OTel packages in the browser."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "platform.telemetry.unit.exporter_failure_invariance",
+          "tests": [
+            "TestBuildExporterRequestHeadersRedactsConfiguredSecrets"
+          ]
+        },
+        {
+          "row_id": "web.application.boundary_support.otelboundary_keeps_browser_state_from_creating_t_f4f164609b",
+          "tests": [
+            "OpenTelemetry browser boundary keeps the browser package closure free of telemetry exporters, vendor SDKs, session replay and analytics"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B09-I2",
+      "boundary_id": "B09",
+      "stride": [
+        "information_disclosure"
+      ],
+      "threat": "A future call site records incident content.",
+      "controls": [
+        "`SafeAttributes` at every current call site; not enforced statically."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "platform.telemetry.unit.privacy_and_redaction",
+          "tests": [
+            "TestSafeAttributesOmitsForbiddenValueFamiliesBeforeRecording"
+          ]
+        }
+      ],
+      "status": "partial",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B09-I3",
+      "boundary_id": "B09",
+      "stride": [
+        "information_disclosure"
+      ],
+      "threat": "Raw environment value in startup diagnostics.",
+      "controls": [
+        "Integers and decimals pre-checked; booleans not."
+      ],
+      "verification_hooks": [],
+      "status": "partial",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B09-I4",
+      "boundary_id": "B09",
+      "stride": [
+        "information_disclosure"
+      ],
+      "threat": "Handler panic value in logs.",
+      "controls": [
+        "`net/http` recovery writes the value and stack through the structured logger, unredacted; job workers recover; socket read goroutines do not, so a panic there ends the process."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "platform.httpruntime.support_unit.serve_inherited_listener_and_graceful_cancellati_97cc1e4ffc",
+          "tests": [
+            "TestServeLogsConnectionErrorsAsStructuredRecords"
+          ]
+        }
+      ],
+      "status": "partial",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B09-T1",
+      "boundary_id": "B09",
+      "stride": [
+        "tampering"
+      ],
+      "threat": "Conformance evidence points to a missing test.",
+      "controls": [
+        "Evidence rows required to be non-empty only."
+      ],
+      "verification_hooks": [],
+      "status": "partial",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B09-D1",
+      "boundary_id": "B09",
+      "stride": [
+        "denial_of_service"
+      ],
+      "threat": "Exporter failure changes product behaviour.",
+      "controls": [
+        "Bounded queues, drop-new logs, retry cutoff."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "platform.telemetry.unit.exporter_failure_invariance",
+          "tests": [
+            "TestPlanRetryEnvelope"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B10-R1",
+      "boundary_id": "B10",
+      "stride": [
+        "repudiation"
+      ],
+      "threat": "Silent rewrite or deletion of history and custody.",
+      "controls": [
+        "Code convention only. REQ-04-051 (\"attributed append-only history\"); Core 02 (\"Revisions MUST be append-only in normal operation\")."
+      ],
+      "verification_hooks": [],
+      "status": "gap",
+      "severity": "medium",
+      "requirement_refs": [
+        "REQ-04-051"
+      ]
+    },
+    {
+      "entry_id": "B10-R2",
+      "boundary_id": "B10",
+      "stride": [
+        "repudiation"
+      ],
+      "threat": "Audit rows altered.",
+      "controls": [
+        "Runtime INSERT and SELECT only; reject triggers. Recovery may bypass with `session_replication_role` (REQ-04-153, accepted)."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "platform.postgres.integration.purpose_identity_roles_and_acl",
+          "tests": [
+            "TestPostgresRolesOwnershipAndPrivileges_Integration"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "requirement_refs": [
+        "REQ-04-153"
+      ]
+    },
+    {
+      "entry_id": "B10-E1",
+      "boundary_id": "B10",
+      "stride": [
+        "elevation_of_privilege"
+      ],
+      "threat": "Runtime role runs DDL, truncates or changes identity.",
+      "controls": [
+        "No DDL, TRUNCATE, CREATE or TEMPORARY; `SET ROLE` with identity check per connection."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "platform.postgres.integration.purpose_identity_roles_and_acl",
+          "tests": [
+            "TestPostgresEffectiveRoleMismatchClosesConnection_Integration",
+            "TestPostgresRolesOwnershipAndPrivileges_Integration"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "requirement_refs": [
+        "AC-542"
+      ]
+    },
+    {
+      "entry_id": "B10-E2",
+      "boundary_id": "B10",
+      "stride": [
+        "elevation_of_privilege"
+      ],
+      "threat": "Restore-verification credentials act on the primary database; production credentials reach the restored copy.",
+      "controls": [
+        "Application distinct-target checks only. REQ-04-153, REQ-04-167."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.recovery.process.canonical_operator_process_evidence_maps_the_imp_9808fdd4e9",
+          "tests": [
+            "TestCanonicalOperatorRestoreLatest_Process",
+            "TestCanonicalOperatorRestoreVerifyLatest_Process"
+          ]
+        }
+      ],
+      "status": "partial",
+      "severity": "medium",
+      "requirement_refs": [
+        "REQ-04-153",
+        "REQ-04-167"
+      ]
+    },
+    {
+      "entry_id": "B10-E3",
+      "boundary_id": "B10",
+      "stride": [
+        "elevation_of_privilege"
+      ],
+      "threat": "Broad extension routine access.",
+      "controls": [
+        "EXECUTE on every pgcrypto and citext routine."
+      ],
+      "verification_hooks": [],
+      "status": "partial",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B10-E4",
+      "boundary_id": "B10",
+      "stride": [
+        "elevation_of_privilege"
+      ],
+      "threat": "`SECURITY DEFINER` search-path hijack.",
+      "controls": [
+        "All definer functions pin `search_path`; runtime cannot create in `public`."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.database_migrations.integration.production_ddl_recurrence",
+          "tests": [
+            "TestProductionDDLCatalogManifestParity_Integration"
+          ]
+        },
+        {
+          "row_id": "platform.postgres.integration.purpose_identity_roles_and_acl",
+          "tests": [
+            "TestPostgresRolesOwnershipAndPrivileges_Integration"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B10-T1",
+      "boundary_id": "B10",
+      "stride": [
+        "tampering"
+      ],
+      "threat": "SQL injection.",
+      "controls": [
+        "`sqlshape` and `sqltemplate` closed fragments; one allowlisted `Sprintf` site; static analyzer."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "harness.command_surface.unit.go_import_inspection_distinguishes_declarations_8c659e57a3",
+          "tests": [
+            "TestAnalyzeSQL"
+          ]
+        },
+        {
+          "row_id": "platform.viewquery.unit.closed_sql_fragments",
+          "tests": [
+            "TestClosedSQLFragments"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B10-T2",
+      "boundary_id": "B10",
+      "stride": [
+        "tampering"
+      ],
+      "threat": "Interception in transit.",
+      "controls": [
+        "TLS 1.3 with `verify-full` and `require_auth=none`; closed DSN grammar."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "platform.postgres.support_unit.root_bound_dsn_is_bounded_and_no_follow_5c8a0a293d",
+          "tests": [
+            "TestPostgresCertificateDSNPolicy"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B10-S1",
+      "boundary_id": "B10",
+      "stride": [
+        "spoofing"
+      ],
+      "threat": "Password or environment-driven login spoofing.",
+      "controls": [
+        "Certificate-only logins with null passwords; `hostssl` cert map; `PG*` variables rejected."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "platform.postgres.integration.purpose_identity_roles_and_acl",
+          "tests": [
+            "TestPostgresPurposeConnectionsEstablishExactIdentity_Integration"
+          ]
+        },
+        {
+          "row_id": "platform.postgres.support_unit.certificate_authentication_policy_rejects_passwo_d477ceca4c",
+          "tests": [
+            "TestPostgresDriverCertificateAuthenticationPolicy"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B10-D1",
+      "boundary_id": "B10",
+      "stride": [
+        "denial_of_service"
+      ],
+      "threat": "Advisory-lock squatting blocks startup, backup or restore.",
+      "controls": [
+        "Certificate-only logins; every purpose login needs the advisory functions, so PUBLIC EXECUTE adds nothing (confirmed in STRIDE review v1 §8)."
+      ],
+      "verification_hooks": [],
+      "status": "partial",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B10-V1",
+      "boundary_id": "B10",
+      "stride": [
+        "tampering"
+      ],
+      "threat": "Role tests drift from the packaged provisioning SQL.",
+      "controls": [
+        "Parallel copies without a parity check."
+      ],
+      "verification_hooks": [],
+      "status": "partial",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B11-E1",
+      "boundary_id": "B11",
+      "stride": [
+        "elevation_of_privilege"
+      ],
+      "threat": "One admin S3 identity for every process.",
+      "controls": [],
+      "verification_hooks": [],
+      "status": "gap",
+      "severity": "medium",
+      "requirement_refs": [
+        "REQ-04-051"
+      ]
+    },
+    {
+      "entry_id": "B11-E2",
+      "boundary_id": "B11",
+      "stride": [
+        "tampering",
+        "information_disclosure",
+        "denial_of_service",
+        "elevation_of_privilege"
+      ],
+      "threat": "Credential-free read, write and delete of objects, and minting of S3 admin identities, from a peer container.",
+      "controls": [
+        "Ports not published to the host; under Docker Desktop, container addresses are unreachable from WSL and Windows (STRIDE review v1 §8.5)."
+      ],
+      "verification_hooks": [],
+      "status": "gap",
+      "severity": "medium"
+    },
+    {
+      "entry_id": "B11-S1",
+      "boundary_id": "B11",
+      "stride": [
+        "spoofing"
+      ],
+      "threat": "Endpoint impersonation or credential-chain confusion.",
+      "controls": [
+        "Static credentials; fixed endpoint and authority; configured CA; redirects refused."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "platform.objectstore.unit.cryptographic_policy",
+          "tests": [
+            "TestS3CryptographicPolicy"
+          ]
+        },
+        {
+          "row_id": "platform.objectstore.unit.typed_adapter_purpose_and_error_contract_a1b2c3d4e5",
+          "tests": [
+            "TestObjectStoreAdapterContractHardening"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B11-S2",
+      "boundary_id": "B11",
+      "stride": [
+        "spoofing"
+      ],
+      "threat": "Restore-verification bucket credentials not distinct.",
+      "controls": [
+        "None; package forces the same endpoint."
+      ],
+      "verification_hooks": [],
+      "status": "partial",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B11-I1",
+      "boundary_id": "B11",
+      "stride": [
+        "information_disclosure"
+      ],
+      "threat": "Raw keys, buckets or presigned URLs reach browsers.",
+      "controls": [
+        "Same-origin tokens; presigning only in the startup probe; S3 not published; single CORS origin."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.evidence.integration.public_evidence_responses_do_not_leak_object_sto_9e5c545bd7",
+          "tests": [
+            "TestPublicEvidenceResponsesDoNotLeakObjectStoreIdentifiers"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B11-T1",
+      "boundary_id": "B11",
+      "stride": [
+        "tampering"
+      ],
+      "threat": "Object or key tampering.",
+      "controls": [
+        "Canonical key grammar; SHA-256 upload checksums; digest verification."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.evidence.integration.initial_blob_create_atomic_replay_concealment_73c81fe329",
+          "tests": [
+            "TestObjectUploadAtomicEvidenceCreate_Integration"
+          ]
+        },
+        {
+          "row_id": "module.evidence.unit.object_blob_storage_key_contract_39027d143c",
+          "tests": [
+            "TestObjectBlobStorageKeyContract"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B12-T1",
+      "boundary_id": "B12",
+      "stride": [
+        "tampering",
+        "denial_of_service"
+      ],
+      "threat": "Compromised app destroys backups and blocks start.",
+      "controls": [
+        "Authenticated envelopes prevent forgery only."
+      ],
+      "verification_hooks": [],
+      "status": "gap",
+      "severity": "medium"
+    },
+    {
+      "entry_id": "B12-T2",
+      "boundary_id": "B12",
+      "stride": [
+        "tampering"
+      ],
+      "threat": "App rewrites its own image binaries.",
+      "controls": [
+        "Container recreated on package start."
+      ],
+      "verification_hooks": [],
+      "status": "partial",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B12-E1",
+      "boundary_id": "B12",
+      "stride": [
+        "elevation_of_privilege"
+      ],
+      "threat": "Operator containers and host units run unhardened.",
+      "controls": [
+        "Hardening applies to `app` only."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "harness.release.behavior.standup_package"
+        }
+      ],
+      "status": "partial",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B12-E2",
+      "boundary_id": "B12",
+      "stride": [
+        "elevation_of_privilege"
+      ],
+      "threat": "App container privilege.",
+      "controls": [
+        "`cap_drop: [ALL]`, `no-new-privileges`, shipped seccomp profile, non-root user. REQ-04-046c."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "harness.release.behavior.package_readiness_contract"
+        },
+        {
+          "row_id": "harness.release.behavior.standup_package"
+        }
+      ],
+      "status": "mitigated",
+      "requirement_refs": [
+        "REQ-04-046c"
+      ]
+    },
+    {
+      "entry_id": "B12-I1",
+      "boundary_id": "B12",
+      "stride": [
+        "information_disclosure"
+      ],
+      "threat": "Plaintext incident data on unencrypted roots (CWE-312).",
+      "controls": [
+        "Backups sealed; other roots operator-provided. AC-055."
+      ],
+      "verification_hooks": [],
+      "status": "partial",
+      "severity": "low",
+      "requirement_refs": [
+        "AC-055",
+        "CWE-312"
+      ]
+    },
+    {
+      "entry_id": "B12-I2",
+      "boundary_id": "B12",
+      "stride": [
+        "information_disclosure"
+      ],
+      "threat": "Secrets visible in process environment.",
+      "controls": [
+        "Renderer gets an empty environment; `secret_ref_v1` supports `kind=env` only (REQ-04-111)."
+      ],
+      "verification_hooks": [],
+      "status": "partial",
+      "severity": "low",
+      "requirement_refs": [
+        "REQ-04-111"
+      ]
+    },
+    {
+      "entry_id": "B12-I3",
+      "boundary_id": "B12",
+      "stride": [
+        "information_disclosure"
+      ],
+      "threat": "Internal services exposed on the host.",
+      "controls": [
+        "Only `127.0.0.1:8080` published."
+      ],
+      "verification_hooks": [],
+      "status": "partial",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B13-S1",
+      "boundary_id": "B13",
+      "stride": [
+        "spoofing"
+      ],
+      "threat": "Network caller drives backup or restore.",
+      "controls": [
+        "No listener; authority is OS execution rights plus secrets. REQ-04-106, REQ-04-151."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.recovery.unit.authored_public_route_inventory_exposes_no_api_v_bb82dec1de",
+          "tests": [
+            "TestPublicRouteAbsenceStaticInventory_Unit"
+          ]
+        }
+      ],
+      "status": "accepted",
+      "requirement_refs": [
+        "AC-402",
+        "REQ-04-106",
+        "REQ-04-151"
+      ]
+    },
+    {
+      "entry_id": "B13-T1",
+      "boundary_id": "B13",
+      "stride": [
+        "tampering"
+      ],
+      "threat": "Tampered or substituted backup restored.",
+      "controls": [
+        "Envelope v3 with per-artifact keys and bound associated data; sealed manifests; database digest cross-check; exact backup-set confirmation."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.recovery.process.portable_source_loss_restore",
+          "tests": [
+            "TestCanonicalOperatorRestoreBundle_Process"
+          ]
+        },
+        {
+          "row_id": "module.recovery.store.service_free_contract_assertions_for_incident_be_c37e0a4dad",
+          "tests": [
+            "TestEncryptedBackupStorageFailsClosedWithWrongKey_Unit"
+          ]
+        },
+        {
+          "row_id": "module.recovery.unit.streaming_authenticated_backup_envelope_fails_cl_c7e83d167b",
+          "tests": [
+            "TestStreamingBackupArtifactEnvelopeFailsClosedAndBoundsMemory_Unit"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "requirement_refs": [
+        "AC-400",
+        "AC-538",
+        "AC-601"
+      ]
+    },
+    {
+      "entry_id": "B13-T2",
+      "boundary_id": "B13",
+      "stride": [
+        "tampering"
+      ],
+      "threat": "Restore into the wrong database.",
+      "controls": [
+        "Distinct targets; pristine check; target marker; serving lease."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.recovery.integration.restore_target_serving_admission_cancels_mutatio_f73b480d23",
+          "tests": [
+            "TestTargetServingAdmissionCancelsOnLeaseLoss_Integration"
+          ]
+        },
+        {
+          "row_id": "module.recovery.process.real_operator_interruption_preserves_quarantine_ed07ead5c1",
+          "tests": [
+            "TestRecoveryRestoreInterruptionAndCompletionReplay_Process"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B13-T3",
+      "boundary_id": "B13",
+      "stride": [
+        "tampering"
+      ],
+      "threat": "`migrate up` over existing data.",
+      "controls": [
+        "Pristine-state inspection."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.database_migrations.integration.cryptographic_state_admission",
+          "tests": [
+            "TestCryptoAdmissionRejectsRetainedState_Integration"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B13-R1",
+      "boundary_id": "B13",
+      "stride": [
+        "repudiation"
+      ],
+      "threat": "Recovery operation denied.",
+      "controls": [
+        "Encrypted journal and audit summary; generic operator actor."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.recovery.integration.managed_service_assertions_for_atomic_typed_term_417dd0514c",
+          "tests": [
+            "TestRecoveryEvidenceCompletionIsTypedEncryptedAndAtomic_Integration"
+          ]
+        }
+      ],
+      "status": "partial",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B13-R2",
+      "boundary_id": "B13",
+      "stride": [
+        "repudiation"
+      ],
+      "threat": "Migration or object-store init denied.",
+      "controls": [
+        "Goose ledger; optional migration evidence capture."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "app.operator.integration.migration_evidence_transport_and_resource_lifecy_6f6f81a872",
+          "tests": [
+            "TestMigrationEvidenceTransport_Integration"
+          ]
+        },
+        {
+          "row_id": "module.database_migrations.integration.migration_evidence_database_semantics",
+          "tests": [
+            "TestMigrationEvidenceSemantics_Integration"
+          ]
+        }
+      ],
+      "status": "partial",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B13-I1",
+      "boundary_id": "B13",
+      "stride": [
+        "information_disclosure"
+      ],
+      "threat": "Backup read without the key.",
+      "controls": [
+        "Sealed artifacts; key excluded from bundles. Plaintext digest beside the journal ciphertext."
+      ],
+      "verification_hooks": [],
+      "status": "partial",
+      "severity": "low",
+      "requirement_refs": [
+        "AC-538"
+      ]
+    },
+    {
+      "entry_id": "B13-I2",
+      "boundary_id": "B13",
+      "stride": [
+        "information_disclosure"
+      ],
+      "threat": "Failed restore-verification copy left readable.",
+      "controls": [
+        "Due path resets the target; failed targets kept by design. The runtime login can connect to the verification database (confirmed in STRIDE review v1 §8)."
+      ],
+      "verification_hooks": [],
+      "status": "partial",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B13-I3",
+      "boundary_id": "B13",
+      "stride": [
+        "information_disclosure"
+      ],
+      "threat": "Operator output leaks detail.",
+      "controls": [
+        "Closed code and reason vocabulary."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "app.operator.unit.object_store_init_typed_failure_transport_5cee6a5190",
+          "tests": [
+            "TestOperatorObjectStoreInitCommand_U_RedactsFailure"
+          ]
+        },
+        {
+          "row_id": "app.operator.unit.recovery_failure_mapping_is_exhaustive_465f2ab0de",
+          "tests": [
+            "TestOperatorRecoveryFailureKindsMapExhaustivelyToClosedWirePairs"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "requirement_refs": [
+        "AC-428",
+        "AC-536"
+      ]
+    },
+    {
+      "entry_id": "B13-E1",
+      "boundary_id": "B13",
+      "stride": [
+        "elevation_of_privilege"
+      ],
+      "threat": "Concurrent destructive work.",
+      "controls": [
+        "Process and serving leases, package lock, migration lock; recovery lock unmonitored; migrate does not check the server is stopped."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "app.server.integration.extension_application_process_lease_43130392c4",
+          "tests": [
+            "TestPostgresApplicationProcessLease_Integration"
+          ]
+        },
+        {
+          "row_id": "app.server.integration.server_shared_and_restore_exclusive_serving_leas_1da2a38098",
+          "tests": [
+            "TestPostgresServingLeaseSharedExclusive_Integration"
+          ]
+        }
+      ],
+      "status": "partial",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B14-S1",
+      "boundary_id": "B14",
+      "stride": [
+        "spoofing",
+        "elevation_of_privilege"
+      ],
+      "threat": "First-admin takeover with the shipped password.",
+      "controls": [
+        "The shipped example's `initial_password` is `replace-me`, which fails `local_password_provision_v1`, so an unedited installation fails closed at bootstrap. Release smokes generate their own password.",
+        "MFA forced; 12-character minimum; app published on loopback."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "platform.bootstrap.unit.bootstrap_manifest_validation_accepts_only_the_v_fefdd450cd",
+          "tests": [
+            "TestBootstrapManifestValidation_Unit"
+          ]
+        },
+        {
+          "row_id": "app.server.integration.successful_bootstrap_commits_exactly_one_active_9859f7c12b",
+          "tests": [
+            "TestFirstAdminBootstrap_Integration"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "requirement_refs": [
+        "AC-343"
+      ]
+    },
+    {
+      "entry_id": "B14-I1",
+      "boundary_id": "B14",
+      "stride": [
+        "information_disclosure"
+      ],
+      "threat": "Fixture or shared master key in production.",
+      "controls": [
+        "Length check only; Revisions ring rejects its fixture."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.auth.unit.bound_secret_envelopes",
+          "tests": [
+            "TestMasterKeyAdmissionAndHKDFPurposes"
+          ]
+        }
+      ],
+      "status": "gap",
+      "severity": "medium"
+    },
+    {
+      "entry_id": "B14-I2",
+      "boundary_id": "B14",
+      "stride": [
+        "information_disclosure"
+      ],
+      "threat": "Offline guessing of an unchanged initial password from the stored manifest digest.",
+      "controls": [
+        "Required by REQ-02-246."
+      ],
+      "verification_hooks": [],
+      "status": "partial",
+      "severity": "low",
+      "requirement_refs": [
+        "REQ-02-246"
+      ]
+    },
+    {
+      "entry_id": "B14-I3",
+      "boundary_id": "B14",
+      "stride": [
+        "information_disclosure"
+      ],
+      "threat": "Raw database error text in bootstrap diagnostics.",
+      "controls": [
+        "None."
+      ],
+      "verification_hooks": [],
+      "status": "partial",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B14-E1",
+      "boundary_id": "B14",
+      "stride": [
+        "elevation_of_privilege"
+      ],
+      "threat": "No overlap rotation for Auth and Recovery keys.",
+      "controls": [
+        "Recovery journal entries carry a key fingerprint and fail on mismatch; no ring or key ID for either key. REQ-04-165 is silent."
+      ],
+      "verification_hooks": [],
+      "status": "gap",
+      "severity": "medium",
+      "requirement_refs": [
+        "REQ-04-165"
+      ]
+    },
+    {
+      "entry_id": "B14-R1",
+      "boundary_id": "B14",
+      "stride": [
+        "repudiation"
+      ],
+      "threat": "Unattributed configuration and key-ring changes.",
+      "controls": [
+        "AC-401 verification-basis digest (no keys, `.env` or actor); trust-bootstrap additions audited as `system`; Recovery key fingerprint detects a change."
+      ],
+      "verification_hooks": [],
+      "status": "gap",
+      "severity": "medium",
+      "requirement_refs": [
+        "AC-401"
+      ]
+    },
+    {
+      "entry_id": "B14-T1",
+      "boundary_id": "B14",
+      "stride": [
+        "tampering"
+      ],
+      "threat": "Config or manifest replaced through a link or loose mode.",
+      "controls": [
+        "Bounded no-follow reads for manifests (`securefile`); main config via `os.ReadFile`."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "platform.config.unit.configuration_discovery_enforces_canonical_selec_05a3b9ee90",
+          "tests": [
+            "TestConfigDiscovery_Unit"
+          ]
+        }
+      ],
+      "status": "partial",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B14-T2",
+      "boundary_id": "B14",
+      "stride": [
+        "tampering"
+      ],
+      "threat": "Sealed-value tampering or key-purpose confusion.",
+      "controls": [
+        "Per-message HKDF salt and key; AES-256-GCM; length-prefixed info; bound record, subject and purpose."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.auth.unit.bound_secret_envelopes",
+          "tests": [
+            "TestAuthSecretEnvelopeRecordAndPurposeBinding"
+          ]
+        },
+        {
+          "row_id": "platform.cryptography.unit.sealing_primitives",
+          "tests": [
+            "TestKeyAdmissionAndDomainSeparation",
+            "TestPrimitiveContractAndIndependentVector",
+            "TestSealingBoundsAndAdversarialInputs"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "requirement_refs": [
+        "AC-652"
+      ]
+    },
+    {
+      "entry_id": "B14-E2",
+      "boundary_id": "B14",
+      "stride": [
+        "elevation_of_privilege"
+      ],
+      "threat": "Startup with weak or unknown configuration.",
+      "controls": [
+        "Unknown keys rejected; exact 32-byte keys; purpose registry; `.env` placeholders rejected. Core 04 §12.6."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "module.auth.unit.bound_secret_envelopes",
+          "tests": [
+            "TestMasterKeyAdmissionAndHKDFPurposes"
+          ]
+        },
+        {
+          "row_id": "platform.config.unit.configuration_discovery_enforces_canonical_selec_05a3b9ee90",
+          "tests": [
+            "TestConfigDiscovery_Unit"
+          ]
+        }
+      ],
+      "status": "mitigated"
+    },
+    {
+      "entry_id": "B14-E3",
+      "boundary_id": "B14",
+      "stride": [
+        "elevation_of_privilege"
+      ],
+      "threat": "Unqualified crypto module or weak randomness.",
+      "controls": [
+        "Execution admission in all three binaries; no `math/rand`."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "platform.cryptography.unit.execution_identity",
+          "tests": [
+            "TestExecutionActualIdentity",
+            "TestExecutionIdentityMatrix"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "requirement_refs": [
+        "AC-651"
+      ]
+    },
+    {
+      "entry_id": "B14-E4",
+      "boundary_id": "B14",
+      "stride": [
+        "elevation_of_privilege"
+      ],
+      "threat": "Bootstrap replayed or raced.",
+      "controls": [
+        "Marker and audit in one transaction; unique constraints; exclusive process lease; no-follow bounded read. No lost-admin recovery (REQ-04-090, accepted)."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "app.server.integration.existing_active_admins_skip_stale_or_invalid_man_c8b4b869ec",
+          "tests": [
+            "TestBootstrapSkipAndRecovery_Integration"
+          ]
+        },
+        {
+          "row_id": "app.server.integration.required_bootstrap_failures_for_missing_unreadab_4ca79573fd",
+          "tests": [
+            "TestBootstrapFailures_Integration"
+          ]
+        },
+        {
+          "row_id": "platform.bootstrap.unit.bootstrap_manifest_validation_accepts_only_the_v_fefdd450cd",
+          "tests": [
+            "TestBootstrapManifestValidation_Unit"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "requirement_refs": [
+        "REQ-04-090"
+      ]
+    },
+    {
+      "entry_id": "B14-E5",
+      "boundary_id": "B14",
+      "stride": [
+        "elevation_of_privilege"
+      ],
+      "threat": "Runtime re-arms bootstrap by deleting its marker.",
+      "controls": [
+        "None; arbitrary runtime SQL could grant admin anyway."
+      ],
+      "verification_hooks": [],
+      "status": "partial",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B15-T1",
+      "boundary_id": "B15",
+      "stride": [
+        "tampering"
+      ],
+      "threat": "Altered release archive or image.",
+      "controls": [
+        "`release-verify.sh` checks hashes, modes, membership, image IDs and platform before every operation; images pinned by digest; literal `.env` parsing. Authenticity rests on the delivery channel."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "harness.release.behavior.package_readiness_contract"
+        }
+      ],
+      "status": "partial",
+      "severity": "low"
+    },
+    {
+      "entry_id": "B15-E1",
+      "boundary_id": "B15",
+      "stride": [
+        "elevation_of_privilege"
+      ],
+      "threat": "Harness routes or hooks enabled in production (REQ-04-109).",
+      "controls": [
+        "`cartulary_harness` build tag; production rejects harness environment variables; module-boundary rule; separately named harness binary."
+      ],
+      "verification_hooks": [
+        {
+          "row_id": "app.server.support_unit.server_runner_writes_diagnostics_and_returns_fai_1f2addc1fd",
+          "tests": [
+            "TestServerRunnerRejectsHarnessEnvironmentBeforeConfigLoad"
+          ]
+        },
+        {
+          "row_id": "platform.httpruntime.unit.new_test_route_guard_requires_harness_owned_runt_bade7ee617",
+          "tests": [
+            "TestNewTestRouteGuardRequiresHarnessOwnedRuntime"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "requirement_refs": [
+        "AC-413",
+        "REQ-04-109"
+      ]
+    }
+  ],
+  "scope_coverage": [
+    {
+      "scope": "Analyst sessions, provider identities, explicit system actors",
+      "entry_ids": [
+        "B01-S1",
+        "B01-S2",
+        "B01-S3",
+        "B01-S4",
+        "B01-S5",
+        "B01-S6",
+        "B01-S7",
+        "B01-S8",
+        "B01-S9",
+        "B02-S1",
+        "B03-S1",
+        "B03-R1"
+      ]
+    },
+    {
+      "scope": "Object-store upload and download capabilities, direct-upload scope",
+      "entry_ids": [
+        "B03-I2",
+        "B04-S1",
+        "B11-I1"
+      ]
+    },
+    {
+      "scope": "SeaweedFS endpoint identity, admin surfaces, anonymous access, wildcard credentials and CORS",
+      "entry_ids": [
+        "B01-E1",
+        "B11-E1",
+        "B11-E2",
+        "B11-S1",
+        "B11-I1"
+      ]
+    },
+    {
+      "scope": "Reverse-proxy trust boundary",
+      "entry_ids": [
+        "B01-S9"
+      ]
+    },
+    {
+      "scope": "Incident records and revisions",
+      "entry_ids": [
+        "B03-E1",
+        "B03-E2",
+        "B03-E3",
+        "B03-E4",
+        "B03-E5",
+        "B03-E6",
+        "B03-E7",
+        "B03-E8",
+        "B03-R4",
+        "B10-R1",
+        "B10-T1"
+      ]
+    },
+    {
+      "scope": "Evidence blobs and previews",
+      "entry_ids": [
+        "B03-I2",
+        "B04-E1",
+        "B04-E2",
+        "B04-E3",
+        "B04-E4",
+        "B04-E5",
+        "B04-E6",
+        "B04-T2",
+        "B04-I1"
+      ]
+    },
+    {
+      "scope": "Object metadata drift, overwrite and delete",
+      "entry_ids": [
+        "B04-T2",
+        "B11-E2",
+        "B11-T1"
+      ]
+    },
+    {
+      "scope": "Backup manifests, artifacts and restore-verification extracts",
+      "entry_ids": [
+        "B12-T1",
+        "B13-T1",
+        "B13-T2",
+        "B13-I1",
+        "B13-I2"
+      ]
+    },
+    {
+      "scope": "Reference packs and import bundles",
+      "entry_ids": [
+        "B04-E5",
+        "B04-S2",
+        "B04-T3",
+        "B05-S1",
+        "B05-S2",
+        "B05-S3",
+        "B05-S4",
+        "B05-S5",
+        "B05-S6",
+        "B05-T1",
+        "B05-T2",
+        "B05-T3",
+        "B05-T4",
+        "B05-T5",
+        "B05-T6",
+        "B05-T7",
+        "B05-T8",
+        "B05-T9",
+        "B05-T10",
+        "B05-R1",
+        "B05-I1",
+        "B05-D1",
+        "B05-E1"
+      ]
+    },
+    {
+      "scope": "Snapshots, exports and generated presentations",
+      "entry_ids": [
+        "B07-E1",
+        "B07-E2",
+        "B07-E3",
+        "B07-E4",
+        "B07-S1",
+        "B07-T1",
+        "B07-T2",
+        "B07-T3",
+        "B07-I1",
+        "B07-I2",
+        "B07-D1",
+        "B07-D2",
+        "B08-I1",
+        "B08-T1",
+        "B08-T2",
+        "B08-T3",
+        "B08-T4",
+        "B08-I2",
+        "B08-I3",
+        "B08-I4",
+        "B08-R1",
+        "B08-R2",
+        "B08-R3"
+      ]
+    },
+    {
+      "scope": "Evidence lifecycle actions and attach finalization",
+      "entry_ids": [
+        "B03-R1",
+        "B04-E2",
+        "B04-R1"
+      ]
+    },
+    {
+      "scope": "Migration copy and validation events",
+      "entry_ids": [
+        "B13-T3",
+        "B13-R2"
+      ]
+    },
+    {
+      "scope": "Secrets, portable runtime roots and flyaway encryption",
+      "entry_ids": [
+        "B12-I1",
+        "B12-I2",
+        "B14-I1",
+        "B14-E1"
+      ]
+    },
+    {
+      "scope": "Oversized evidence, archive bombs, pathological imports",
+      "entry_ids": [
+        "B04-D1",
+        "B04-D2",
+        "B04-D3",
+        "B04-D4",
+        "B04-D5",
+        "B04-D6",
+        "B04-D7",
+        "B04-D8",
+        "B05-D1"
+      ]
+    },
+    {
+      "scope": "Expensive report or preview jobs",
+      "entry_ids": [
+        "B04-D6",
+        "B07-D1",
+        "B07-D2"
+      ]
+    },
+    {
+      "scope": "Object-store listing, storage exhaustion, range reads, probe cleanup",
+      "entry_ids": [
+        "B04-D7",
+        "B11-E2"
+      ]
+    },
+    {
+      "scope": "Destructive operations and role gates",
+      "entry_ids": [
+        "B03-E5",
+        "B03-E6",
+        "B13-E1"
+      ]
+    },
+    {
+      "scope": "Job-worker storage access and least-privilege credentials",
+      "entry_ids": [
+        "B10-E1",
+        "B11-E1",
+        "B12-E1"
+      ]
+    },
+    {
+      "scope": "Default-service confusion",
+      "entry_ids": [
+        "B11-S1"
+      ]
+    },
+    {
+      "scope": "Telemetry endpoints, headers, source snapshots, constants, redaction, browser non-export, failure invariance",
+      "entry_ids": [
+        "B09-S1",
+        "B09-I1",
+        "B09-I2",
+        "B09-I3",
+        "B09-I4",
+        "B09-T1",
+        "B09-D1"
+      ]
+    },
+    {
+      "scope": "Telemetry test hooks and environment autoconfiguration",
+      "entry_ids": [
+        "B09-S1",
+        "B15-E1"
+      ]
+    }
+  ]
+}

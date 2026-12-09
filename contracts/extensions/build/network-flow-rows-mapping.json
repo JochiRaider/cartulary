@@ -1,7 +1,7 @@
 {
   "schema_id": "cartulary.extension_postgres_binding_mapping.v1",
   "binding_id": "network_flow_activity.rows",
-  "codec_contract_ref": "cartulary.network_flow_activity.postgres_rows.v3",
+  "codec_contract_ref": "cartulary.network_flow_activity.postgres_rows.v4",
   "schema_name": "public",
   "table_name": "network_flow_rows",
   "columns": [
@@ -22,8 +22,16 @@
       "column_name": "created_by_user_id"
     },
     {
-      "field_id": "direction_evidence",
-      "column_name": "direction_evidence"
+      "field_id": "direction_first_endpoint",
+      "column_name": "direction_first_endpoint"
+    },
+    {
+      "field_id": "direction_first_role",
+      "column_name": "direction_first_role"
+    },
+    {
+      "field_id": "direction_input_value_digests",
+      "column_name": "direction_input_value_digests"
     },
     {
       "field_id": "direction_kind",
@@ -32,6 +40,10 @@
     {
       "field_id": "direction_reason",
       "column_name": "direction_reason"
+    },
+    {
+      "field_id": "direction_second_role",
+      "column_name": "direction_second_role"
     },
     {
       "field_id": "endpoint_a_ip",
@@ -94,10 +106,6 @@
       "column_name": "normalized_row_digest_sha256"
     },
     {
-      "field_id": "observation_source_ref",
-      "column_name": "observation_source_ref"
-    },
-    {
       "field_id": "output_interface",
       "column_name": "output_interface"
     },
@@ -118,8 +126,8 @@
       "column_name": "tcp_flags"
     },
     {
-      "field_id": "unmapped_raw",
-      "column_name": "unmapped_raw"
+      "field_id": "unmapped_values",
+      "column_name": "unmapped_values"
     }
   ]
 }

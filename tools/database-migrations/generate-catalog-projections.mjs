@@ -58,6 +58,9 @@ const profileByVersion = new Map([
   [32, "reference_pack"],
   [33, "reference_pack"],
   [34, "reference_pack"],
+  [36, "import"],
+  [37, "import"],
+  [38, "network_flow_activity"],
 ]);
 const recoveryCatalog = JSON.parse(
   readFileSync(path.join(root, "contracts/recovery/fixtures/recovery-state-catalog.v3.json"), "utf8"),
@@ -362,6 +365,8 @@ function toManifestEntry(object) {
   ]);
   const runtimeAppendOnlyTables = new Set([
     "import_committed_source_records",
+    "import_session_source_chunks",
+    "import_session_sources",
     "administrative_audit_projections",
     "deployment_admin_audit_events",
     "reference_pack_attempt_members",
@@ -409,7 +414,7 @@ function toManifestEntry(object) {
     "entities_source_codepoints_admitted_v1",
     "entities_trim_unicode_space_v1",
     "indicator_support_refs_are_valid",
-    "network_flow_direction_evidence_is_valid_v2",
+    "network_flow_direction_evidence_inputs_are_valid_v1",
     "network_flow_endpoints_are_valid_v1",
     "network_flow_ip_literal_is_canonical_v1",
     "network_flow_orientation_state_is_valid_v2",

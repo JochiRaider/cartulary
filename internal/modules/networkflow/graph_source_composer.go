@@ -221,7 +221,7 @@ func (s *graphSourceComposer) projectNetworkFlowGraph(ctx context.Context, sourc
 }
 
 func (s *graphSourceComposer) queryGraphContributorPage(ctx context.Context, incidentID uuid.UUID, semantic graphSemanticRequest, expectedDigest string, selector graphSelector, position *contributorCursorPosition, limit int) ([]flowRow, bool, map[string]int, *semanticFailure) {
-	_, tableIDs, tableRanks, apiErr := s.resolveGraphTables(ctx, incidentID, tableScope{Mode: "selected_tables", SelectedTableIDs: semantic.SelectedTableIDs})
+	tables, tableIDs, tableRanks, apiErr := s.resolveGraphTables(ctx, incidentID, tableScope{Mode: "selected_tables", SelectedTableIDs: semantic.SelectedTableIDs})
 	if apiErr != nil {
 		return nil, false, nil, apiErr
 	}
@@ -287,6 +287,10 @@ func (s *graphSourceComposer) queryGraphContributorPage(ctx context.Context, inc
 	hasMore := len(rows) > limit
 	if hasMore {
 		rows = rows[:limit]
+	}
+	// Only the presented page pays for rebuilding its public row objects.
+	if err := presentRows(rows, indexTables(tables)); err != nil {
+		return nil, false, nil, internalSemanticFailure(err)
 	}
 	if s.resolveRowAuthors != nil {
 		if err := s.resolveRowAuthors(ctx, incidentID, rows); err != nil {

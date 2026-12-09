@@ -27,51 +27,62 @@ func hmacSHA256Hex(key []byte, data []byte) string {
 	return hex.EncodeToString(mac.Sum(nil))
 }
 
-func sourceRowDigest(parserProfileID string, sourceRowNumber int64, decodedFields []string) string {
-	var b bytes.Buffer
-	writeDigestPart(&b, "cartulary.network_flow.source_row_digest.v1")
-	writeDigestPart(&b, parserProfileID)
-	writeDigestPart(&b, strconv.FormatInt(sourceRowNumber, 10))
-	writeDigestPart(&b, strconv.Itoa(len(decodedFields)))
+// The per-row digests frame their input in a scratch buffer they reset first,
+// so a caller that digests many rows reuses one buffer for all of them.
+
+func sourceRowDigest(scratch *bytes.Buffer, parserProfileID string, sourceRowNumber int64, decodedFields []string) string {
+	b := scratch
+	b.Reset()
+	writeDigestPart(b, "cartulary.network_flow.source_row_digest.v1")
+	writeDigestPart(b, parserProfileID)
+	writeDigestInt(b, sourceRowNumber)
+	writeDigestInt(b, int64(len(decodedFields)))
 	for index, field := range decodedFields {
-		writeDigestPart(&b, strconv.Itoa(index+1))
-		writeDigestPart(&b, strconv.Itoa(len([]byte(field))))
-		writeDigestPart(&b, field)
+		writeDigestInt(b, int64(index+1))
+		writeDigestInt(b, int64(len(field)))
+		writeDigestPart(b, field)
 	}
 	return sha256Hex(b.Bytes())
 }
 
-func normalizedRowDigest(mappingFingerprint string, values map[string]any, unmappedRaw retainedRawValues) (string, error) {
-	var b bytes.Buffer
-	b.Grow(2048)
+// normalizedRowDigest frames the registered row fields and the canonical public
+// unmapped_raw object, which appendUnmapped writes in place.
+func normalizedRowDigest(scratch *bytes.Buffer, mappingFingerprint string, values map[string]any, appendUnmapped func(*bytes.Buffer) error) (string, error) {
+	b := scratch
+	b.Reset()
 	// Values are appended in place: on success the bytes equal writeCanonical's
 	// and on failure the partial digest input is discarded with the error.
 	active := map[canonicalVisit]bool{}
-	appendValue := func(out *bytes.Buffer, value any) error {
-		return appendCanonical(out, reflect.ValueOf(value), active)
-	}
-	writeDigestPart(&b, "cartulary.network_flow.normalized_row_digest.v2")
-	writeDigestPart(&b, mappingFingerprint)
+	writeDigestPart(b, "cartulary.network_flow.normalized_row_digest.v2")
+	writeDigestPart(b, mappingFingerprint)
 	for _, fieldKey := range registeredRowFieldKeys() {
-		writeDigestPart(&b, fieldKey)
+		writeDigestPart(b, fieldKey)
 		value, ok := values[fieldKey]
 		if !ok || value == nil {
-			writeDigestPart(&b, "n")
-			writeDigestPart(&b, "null")
+			writeDigestPart(b, "n")
+			writeDigestPart(b, "null")
 			continue
 		}
-		writeDigestPart(&b, "p")
-		if err := appendValue(&b, value); err != nil {
+		writeDigestPart(b, "p")
+		if err := appendCanonical(b, reflect.ValueOf(value), active); err != nil {
 			return "", err
 		}
 		b.WriteByte(0)
 	}
-	writeDigestPart(&b, "unmapped_raw")
-	if err := appendValue(&b, unmappedRaw); err != nil {
+	writeDigestPart(b, "unmapped_raw")
+	if err := appendUnmapped(b); err != nil {
 		return "", err
 	}
 	b.WriteByte(0)
 	return sha256Hex(b.Bytes()), nil
+}
+
+// canonicalBytes is an appendUnmapped for an object already encoded.
+func canonicalBytes(encoded []byte) func(*bytes.Buffer) error {
+	return func(b *bytes.Buffer) error {
+		b.Write(encoded)
+		return nil
+	}
 }
 
 func rowID(incidentID uuid.UUID, tableID string, sourceRowNumber int64, sourceRowDigest string, normalizedRowDigest string) string {
@@ -167,6 +178,12 @@ func safeDigest(keyID string, key []byte, valueClass string, canonicalValue stri
 
 func writeDigestPart(b *bytes.Buffer, value string) {
 	b.WriteString(value)
+	b.WriteByte(0)
+}
+
+// writeDigestInt writes the decimal digest part for value.
+func writeDigestInt(b *bytes.Buffer, value int64) {
+	b.Write(strconv.AppendInt(b.AvailableBuffer(), value, 10))
 	b.WriteByte(0)
 }
 

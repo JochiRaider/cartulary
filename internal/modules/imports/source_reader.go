@@ -10,11 +10,40 @@ import (
 	"sync"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
 const sourceReadChunkBytes = 64 * 1024
-const sourceReadQuery = `SELECT substring(source_bytes FROM $2 FOR $3) FROM import_source_streams WHERE source_stream_ref=$1`
+
+// sourceReadQuery reads a slice of a unit's session source. The reader asks
+// for at most one 64 KiB chunk from a chunk-aligned offset. A missing chunk
+// reads as empty, so a short source fails the reader's size check, and an
+// unknown stream has no row.
+const sourceReadQuery = `SELECT COALESCE(substring(chunks.source_bytes FROM (($2::bigint-1)%65536+1)::integer FOR $3),'\x'::bytea)
+  FROM import_source_streams streams
+  LEFT JOIN import_session_source_chunks chunks
+    ON chunks.import_session_id = streams.import_session_id
+   AND chunks.chunk_ordinal = ($2::bigint-1)/65536
+ WHERE streams.source_stream_ref=$1`
+
+// sessionSourceChunkQuery reads a slice of a session source by session, with
+// the alignment and empty-chunk rule of sourceReadQuery. It always yields one
+// row.
+const sessionSourceChunkQuery = `SELECT COALESCE((SELECT substring(source_bytes FROM (($2::bigint-1)%65536+1)::integer FOR $3)
+FROM import_session_source_chunks WHERE import_session_id=$1::uuid AND chunk_ordinal=($2::bigint-1)/65536),'\x'::bytea)`
+
+// newSessionSourceReader reads a session source by session through tx and
+// checks its size and digest like a unit's stream.
+func newSessionSourceReader(ctx context.Context, tx pgx.Tx, sessionID uuid.UUID, digest string, size int64) *sourceReader {
+	reader := newSourceReader(ctx, nil, ImportSourceCapability{SourceStreamRef: sessionID.String(), SourceContentSHA256: digest, SourceByteSize: size}, false)
+	reader.readChunk = func(offset, length int64) ([]byte, error) {
+		var data []byte
+		err := tx.QueryRow(ctx, sessionSourceChunkQuery, sessionID, offset, length).Scan(&data)
+		return data, err
+	}
+	return reader
+}
 
 // sourceReader retains at most one database slice. Every query is completed
 // before Read returns, so a borrowed connection can also insert accepted rows.

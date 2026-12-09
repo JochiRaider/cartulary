@@ -1,7 +1,7 @@
 ---
 title: Network Flow Activity NLSpec
 status: adopted/current
-document_version: 11.0.1
+document_version: 11.2.0
 contract_major: 11
 profile_id: network_flow_activity
 document_class: nlspec
@@ -9,7 +9,45 @@ document_class: nlspec
 
 ## 1. Status, scope, authority, and extension profile
 
-Version `11.0.1` is adopted/current. It is an editorial patch made on
+Version `11.2.0` is adopted/current. The maintainer adopted it on 2026-12-08
+after a 400,000-row, 116-column export stored about 29 KB of retained
+unmapped JSON for each 1 KB source row and missed the NF-REQ-171a budget.
+Durable state now keeps each table's unmapped header text once and each row's
+non-empty unmapped values only (NF-REQ-106a), and reads rebuild the public
+`unmapped_raw` object. In the same version, at the maintainer's instruction
+"Full plan", a table keeps its direction-evidence inputs once and a row keeps
+only its first endpoint slot, roles and input value digests (NF-REQ-080g), and
+rows no longer store the observation source reference (NF-REQ-109a); reads
+rebuild both public objects. The maintainer chose to amend Table 1-A rather than
+increment the contract major: Table 1-A gains a minor-version class for a
+storage-only change. Table 25-A adds the `tables` fields
+`unmapped_source_columns` and `direction_evidence_inputs`, replaces the `rows`
+field `unmapped_raw` with `unmapped_values`, and replaces the `rows` fields
+`direction_evidence` and `observation_source_ref` with
+`direction_first_endpoint`, `direction_first_role`, `direction_second_role` and
+`direction_input_value_digests`, so the logical row contract becomes
+`cartulary.network_flow_activity.postgres_rows.v4` (NF-REQ-184) and backups
+written under `v3` are not restorable. NF-REQ-181 names this document version.
+Contract major 11, state 7, configuration major 2, every route, wire contract,
+schema identifier, row object, digest, identifier, error code and closed wire
+token are unchanged.
+
+Version `11.1.0` was adopted on 2026-12-08
+to support exports of up to 400,000 rows from a common flow-search product,
+choosing to amend Table 1-A rather than increment the contract major. Table 1-A
+gains a change class: raising a Table 20-A default within its unchanged minimum
+and maximum is a minor version, because discovery already reports each
+deployment's effective limits and a deployment could already configure the new
+value. Table 20-A raises the defaults of `network_flow.max_rows_per_csv`,
+`network_flow.max_accepted_rows_per_table` and
+`network_flow.max_contributing_rows_per_graph` from 250,000 to 400,000.
+NF-REQ-171a requires its capacity evidence rows to be as wide as the NF-FIX-029
+export, and NF-REQ-181 names this document version. Core 04 raises the CSV
+source-byte default that such an export needs. Contract major 11, state 7,
+configuration major 2, every route, wire contract, schema identifier, error
+code, closed wire token and persisted resource are unchanged.
+
+Version `11.0.1` was an editorial patch made on
 2026-12-04 at the maintainer's instruction "All four", adopting companion C-6a:
 `target_table_schema_id` is restated as the persisted mapping target
 identifier. The approved-mapping table and the two import-request member
@@ -146,7 +184,9 @@ Network Flow MUST NOT define or emit profile-local contract-discovery metadata. 
 | New workspace entry behavior that adds no route, request member, response member, error code, closed wire token, persisted resource, or state, and changes no existing default | Increment minor version. |
 | New additive capability | Requires a later adopted Extensions capability contract and the version action that contract assigns; contract major `11` advertises none. |
 | New public route, request member, response member, error code, or closed token not explicitly reserved as additive | Increment contract major and affected schema IDs. |
-| Changed default, limit, ordering, normalization, identity, digest, lifecycle, authorization, disclosure, or audit behavior | Increment contract major and every affected schema or algorithm ID. |
+| Changed durable storage form of retained state, with a new logical row contract version, that every read rebuilds into unchanged routes, wire members, schemas, persisted resources, identifiers, digests, error codes and closed tokens | Increment minor version. |
+| Raised Table 20-A resource-limit default, within that limit's unchanged minimum and maximum, that changes no route, wire member, schema, state, error code, or closed token | Increment minor version. |
+| Any other changed default, limit, ordering, normalization, identity, digest, lifecycle, authorization, disclosure, or audit behavior | Increment contract major and every affected schema or algorithm ID. |
 | Changed source aliases, requiredness, transform, empty-value policy, or timestamp interpretation | Introduce a new immutable `source_profile_id`; do not mutate the prior profile. |
 
 Patch-version changes MUST NOT alter canonical bytes, identifiers, persisted resources, route status codes, error selection, audit output, fixture output, or caller-visible UI semantic state. Capability facts and nonempty capability arrays are invalid in contract major `11`; attempted activation fails with `extension_capability_not_supported`.
@@ -1411,6 +1451,25 @@ profile at write, claim and restore boundaries. Unknown direction is permitted
 only for the Flow Search derivation and retains the appropriate missing or
 incomplete reason. These invariants are part of current state admission.
 
+**NF-REQ-080g — stored direction evidence**
+Durable state MUST NOT repeat a table's evidence inputs on every row. A
+table's `direction_evidence_inputs` MUST be the NF-REQ-080f `inputs` array its
+approved mapping binds, without `raw_value_sha256`: each entry contains exactly
+`input_key`, `source_column_ordinal` and `raw_header_sha256`, in NF-REQ-080f
+order, four entries for `declared_source_destination_v1` and six for
+`cisco_flow_search_orientation_v1`. A row MUST store `direction_first_endpoint`,
+`direction_first_role` and `direction_second_role` with the NF-REQ-080f
+`first_endpoint`, `first_role` and `second_role` values, and
+`direction_input_value_digests`, the concatenation of each input's
+64-character `raw_value_sha256` in the table's input order. Every read that
+serves, exports or verifies a row MUST rebuild exactly the NF-REQ-080f object:
+`derivation_id` from the table's source profile, the row's slot and roles, and
+each table input with the row's digest for it. The NF-REQ-080f invariants apply
+to the rebuilt object at write, claim and restore boundaries. A portable import
+derives `direction_evidence_inputs` from the table's committed source mapping,
+and each portable record's evidence MUST equal its rebuild; portable records
+keep the NF-REQ-080f object.
+
 Directional `from_ip`, `from_port`, `to_ip` and `to_port` query predicates require
 established direction, including null predicates. Unknown rows remain available
 through neutral fields, either-endpoint queries and direction kind/reason.
@@ -2024,6 +2083,19 @@ Each accepted `network_flow_row` MUST expose the fields in Table 12-A to extensi
 | `decoded_value` | string | Yes | Exact decoded cell value before transforms. |
 | `decoded_value_sha256` | `sha256_hex_v1` | Yes | Digest of exact UTF-8 `decoded_value`. |
 
+**NF-REQ-106a**
+Durable state MUST NOT repeat retained header text or Table 12-A1 digests on
+every row. A table's `unmapped_source_columns` MUST map each source column the
+table's approved mapping retains under `preserve_unmapped_raw` to its exact
+`raw_header_text`, keyed as in NF-REQ-106, and MUST be `{}` when the table
+retains none. A row's `unmapped_values` MUST map the ordinal of each retained
+column whose `decoded_value` is non-empty to that exact value and MUST omit
+every other ordinal; every key MUST name one of its table's retained columns.
+Every read that serves, exports or verifies a row MUST rebuild exactly the
+NF-REQ-106 object from both, an omitted ordinal standing for the empty
+`decoded_value`. A portable import derives `unmapped_source_columns` from the
+table's committed source mapping; portable records keep the NF-REQ-106 object.
+
 ### 12.2 Row ref object
 
 **NF-REQ-107**
@@ -2059,6 +2131,15 @@ The `network_flow.observation_source_ref` object MUST include exactly the member
 | `source_row_digest_sha256` | `sha256_hex_v1` | Yes |
 
 Every member is server-derived under NF-REQ-093b. The object MUST NOT contain filenames, storage paths, upload URLs, raw source values, or actor credentials.
+
+**NF-REQ-109a**
+Durable rows MUST NOT store the observation source reference. Every read that
+serves, exports or verifies a row MUST rebuild exactly the Table 12-C object
+from its table's `committed_source_id`, `source_content_sha256`,
+`source_profile_id`, `parser_profile_id` and `mapping_fingerprint` and the
+row's `source_row_number` and `source_row_digest_sha256`; that rebuilt object
+is the row's NF-REQ-093b materialization. A portable record's reference MUST
+equal that rebuild; portable records keep the Table 12-C object.
 
 ### 12.4 Row validation and rejected-row diagnostics
 
@@ -3472,8 +3553,8 @@ receives one immutable complete effective value and performs no defaulting.
 | `network_flow.max_columns_per_csv` | 1 | 256 | 512 | Header decode; resource-limit failure allocates no table. |
 | `network_flow.max_header_scalar_length` | 1 | 256 | 256 | Header decode; resource-limit failure allocates no table. |
 | `network_flow.max_raw_cell_scalar_length` | 1 | 4,096 | 16,384 | Field decode; reject the row and retain no oversized value. |
-| `network_flow.max_rows_per_csv` | 1 | 250,000 | 5,000,000 | CSV streaming; resource-limit failure activates no table. |
-| `network_flow.max_accepted_rows_per_table` | 1 | 250,000 | 5,000,000 | Row validation; resource-limit failure activates no table. |
+| `network_flow.max_rows_per_csv` | 1 | 400,000 | 5,000,000 | CSV streaming; resource-limit failure activates no table. |
+| `network_flow.max_accepted_rows_per_table` | 1 | 400,000 | 5,000,000 | Row validation; resource-limit failure activates no table. |
 | `network_flow.max_rejected_row_diagnostics` | 0 | 10,000 | 100,000 | Diagnostic retention; truncate under §12.4 and set the truncation flag. |
 | `network_flow.max_filters_per_query` | 0 | 16 | 16 | Query admission; invalid-filter failure returns no rows. |
 | `network_flow.max_sorts_per_query` | 0 | 8 | 8 | Query admission; invalid-sort failure returns no rows. |
@@ -3486,7 +3567,7 @@ receives one immutable complete effective value and performs no defaulting.
 | `network_flow.max_example_row_refs_per_edge` | 0 | 10 | 100 | Graph aggregation; retain the bounded prefix and set truncation metadata. |
 | `network_flow.max_binding_source_row_refs` | 1 | 16 | 1,000 | Indicator-link commit; retain the bounded prefix and set truncation metadata. |
 | `network_flow.max_aggregate_counter_digits` | 1 | 39 | 128 | Graph aggregation; counter-limit failure returns no partial graph. |
-| `network_flow.max_contributing_rows_per_graph` | 1 | 250,000 | 5,000,000 | Graph iteration; graph-limit failure stops at `limit+1`. |
+| `network_flow.max_contributing_rows_per_graph` | 1 | 400,000 | 5,000,000 | Graph iteration; graph-limit failure stops at `limit+1`. |
 | `network_flow.max_time_buckets_per_graph` | 1 | 256 | 1,024 | Temporal admission; graph-limit failure runs no source scan. |
 | `network_flow.graph_materialization_timeout_seconds` | 30 | 300 | 3,600 | Saved-handler deadline; terminal timeout preserves the prior selected result. |
 
@@ -3495,7 +3576,8 @@ The Table 20-A defaults and the Extensions Table 9-C defaults MUST be jointly
 satisfiable. With every limit and timeout at its default, an import unit of
 `network_flow.max_accepted_rows_per_table` accepted rows MUST commit within
 `timeouts.extensions.transaction_participant_seconds` on the reference test
-environment. The retained capacity evidence MUST be an asserting row in the
+environment. Each evidence row MUST carry at least as many source columns as
+the NF-FIX-029 export, 116. The retained capacity evidence MUST be an asserting row in the
 Testing Harness `standard` placement, so that `check` runs it alongside its
 other concurrent work. A deployment that raises a row limit MUST select a
 participant budget covered by the same kind of evidence.
@@ -4043,7 +4125,7 @@ This NLSpec may remain `adopted/current` only while the adoption checklist in Ta
 
 **NF-REQ-181**
 The primary owner document identity is
-`cartulary.network_flow_activity.current.v11`, version `11.0.1`. Its runtime
+`cartulary.network_flow_activity.current.v11`, version `11.2.0`. Its runtime
 dependency is `profile_id='import'`, `required_contract_major=1`, bound to the
 exact Import owner manifest version and digest selected by the Extensions
 dependency declaration set. The recognized profile is claimable at contract
@@ -4121,7 +4203,7 @@ file resolution.
 The `cartulary.extension_physical_state_binding.v1` declaration contains exactly
 five authoritative PostgreSQL bindings, one for each NF-REQ-182 family. Every
 binding uses `backup_inclusion='required'`, a digest-bound
-`cartulary.network_flow_activity.postgres_rows.v3` codec, the shared PostgreSQL
+`cartulary.network_flow_activity.postgres_rows.v4` codec, the shared PostgreSQL
 post-restore structural validator, and `rebuild_algorithm_id=null`. Restore
 order groups are `100` for `tables`, `200` for `rows`, `300` for
 `rejected_row_diagnostics`, `400` for `indicator_bindings`, and `500` for
@@ -4134,7 +4216,7 @@ inactive, and never serves a failed target. The Graph v5 derived binding is
 excluded/rebuildable and executes only after a later successful claim, never as
 inactive-profile restore code.
 
-The logical contract `cartulary.network_flow_activity.postgres_rows.v3` MUST be
+The logical contract `cartulary.network_flow_activity.postgres_rows.v4` MUST be
 an authored, packaged, registry-integrity-bound closed JSON object with exactly
 `schema_id` (that identifier), `profile_id='network_flow_activity'`, and
 `families[]`. The array contains exactly the five rows in Table 25-A, sorted by
@@ -4160,11 +4242,12 @@ does not infer that this state is semantically valid.
 | `tables` | `int64` | `table_version`, `row_count_accepted`, `row_count_rejected` |
 | `tables` | `boolean` | `diagnostics_truncated` |
 | `tables` | `timestamp` | `created_at`, `updated_at`, `deleted_at?` |
-| `rows` | `text` | `network_flow_row_id`, `network_flow_table_id`, `source_row_digest_sha256`, `normalized_row_digest_sha256`, `mapping_fingerprint`, `endpoint_a_ip`, `endpoint_b_ip`, `direction_kind`, `from_endpoint`, `direction_reason`, `bytes_count`, `packets_count`, `exporter_id?`, `input_interface?`, `output_interface?`, `application_label?` |
+| `tables` | `json` | `unmapped_source_columns`, `direction_evidence_inputs` |
+| `rows` | `text` | `network_flow_row_id`, `network_flow_table_id`, `source_row_digest_sha256`, `normalized_row_digest_sha256`, `mapping_fingerprint`, `endpoint_a_ip`, `endpoint_b_ip`, `direction_kind`, `from_endpoint`, `direction_reason`, `direction_first_endpoint`, `direction_first_role`, `direction_second_role`, `direction_input_value_digests`, `bytes_count`, `packets_count`, `exporter_id?`, `input_interface?`, `output_interface?`, `application_label?` |
 | `rows` | `uuid` | `incident_id`, `created_by_user_id` |
 | `rows` | `int64` | `source_row_number`, `endpoint_a_port?`, `endpoint_b_port?`, `ip_protocol`, `tcp_flags?` |
 | `rows` | `timestamp` | `flow_start_utc`, `flow_end_utc`, `created_at` |
-| `rows` | `json` | `unmapped_raw`, `observation_source_ref`, `direction_evidence` |
+| `rows` | `json` | `unmapped_values` |
 | `rejected_row_diagnostics` | `text` | `diagnostic_id`, `network_flow_table_id`, `raw_header_sha256?`, `field_key?`, `error_code`, `reason_code`, `safe_sample?`, `raw_value_sha256?`, `message_key`, `message`, `limit_name?` |
 | `rejected_row_diagnostics` | `uuid` | `incident_id` |
 | `rejected_row_diagnostics` | `int64` | `source_row_number`, `source_column_ordinal?`, `limit_value?`, `actual_value?` |

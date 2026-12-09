@@ -442,25 +442,25 @@ func runPublicationBytes(t *testing.T, bundle *networkflowfixtures.Bundle, input
 }
 
 func TestNetworkFlowMinimalImportFixtureComparison(t *testing.T) {
-	RunFixtureComparison(t, "NF-FIX-001-cisco-sna-minimal", 12, func(bundle *networkflowfixtures.Bundle) ([]map[string]any, error) {
+	RunFixtureComparison(t, "NF-FIX-001-cisco-sna-minimal", 13, func(bundle *networkflowfixtures.Bundle) ([]map[string]any, error) {
 		return publicationFixtureOutcomes(t, bundle)
 	})
 }
 
 func TestNetworkFlowInterfacesImportFixtureComparison(t *testing.T) {
-	RunFixtureComparison(t, "NF-FIX-002-cisco-sna-interface-fields", 9, func(bundle *networkflowfixtures.Bundle) ([]map[string]any, error) {
+	RunFixtureComparison(t, "NF-FIX-002-cisco-sna-interface-fields", 10, func(bundle *networkflowfixtures.Bundle) ([]map[string]any, error) {
 		return publicationFixtureOutcomes(t, bundle)
 	})
 }
 
 func TestNetworkFlowRejectedImportFixtureComparison(t *testing.T) {
-	RunFixtureComparison(t, "NF-FIX-004-rejected-rows", 10, func(bundle *networkflowfixtures.Bundle) ([]map[string]any, error) {
+	RunFixtureComparison(t, "NF-FIX-004-rejected-rows", 11, func(bundle *networkflowfixtures.Bundle) ([]map[string]any, error) {
 		return publicationFixtureOutcomes(t, bundle)
 	})
 }
 
 func TestNetworkFlowAtomicImportFixtureComparison(t *testing.T) {
-	RunFixtureComparison(t, "NF-FIX-020-atomic-import-commit", 6, func(bundle *networkflowfixtures.Bundle) ([]map[string]any, error) {
+	RunFixtureComparison(t, "NF-FIX-020-atomic-import-commit", 7, func(bundle *networkflowfixtures.Bundle) ([]map[string]any, error) {
 		return publicationFixtureOutcomes(t, bundle)
 	})
 }
@@ -490,9 +490,19 @@ func (r *publicationFixtureRuntime) addSource(input publicationFixtureCase, sour
 		VALUES ($1,$2,'discovered','csv_file','file',$3,1,$4,$4)`, input.UnitID, input.SessionID, streamRef, now); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := tx.Exec(`INSERT INTO import_session_sources
+		(import_session_id,source_content_sha256,source_byte_size,created_at)
+		VALUES ($1,$2,$3,$4)`, input.SessionID, sourceHash, len(source), now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(`INSERT INTO import_session_source_chunks (import_session_id,chunk_ordinal,source_bytes)
+		SELECT $1,part.byte_offset/65536,substring($2::bytea FROM (part.byte_offset+1)::integer FOR 65536)
+		FROM generate_series(0::bigint,octet_length($2::bytea)-1,65536::bigint) AS part(byte_offset)`, input.SessionID, source); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := tx.Exec(`INSERT INTO import_source_streams
-		(source_stream_ref,import_session_id,import_unit_id,source_content_sha256,source_media_type,source_byte_size,source_bytes,created_at)
-		VALUES ($1,$2,$3,$4,'text/csv',$5,$6,$7)`, streamRef, input.SessionID, input.UnitID, sourceHash, len(source), source, now); err != nil {
+		(source_stream_ref,import_session_id,import_unit_id,created_at)
+		VALUES ($1,$2,$3,$4)`, streamRef, input.SessionID, input.UnitID, now); err != nil {
 		t.Fatal(err)
 	}
 	if err := tx.Commit(); err != nil {

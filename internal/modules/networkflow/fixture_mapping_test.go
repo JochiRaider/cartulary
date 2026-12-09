@@ -139,8 +139,9 @@ func mappingFixtureOutcomes(bundle *networkflowfixtures.Bundle) ([]map[string]an
 				return nil, err
 			}
 			records := []map[string]any{}
+			plan := newRecordPlan(mapping)
 			for _, record := range parsed.Records {
-				row, diagnostics, err := validateCSVRecord(record, parsed.SourceColumns, mapping, prepared.MappingFingerprint, parsed.SourceContentSHA256, defaultLimits(), sourceFieldMappings(mapping))
+				row, diagnostics, err := validateCSVRecord(record, parsed.SourceColumns, mapping, prepared.MappingFingerprint, parsed.SourceContentSHA256, defaultLimits(), plan)
 				if err != nil {
 					return nil, err
 				}
@@ -151,7 +152,16 @@ func mappingFixtureOutcomes(bundle *networkflowfixtures.Bundle) ([]map[string]an
 					}
 					records = append(records, map[string]any{"status": "rejected", "source_row_number": record.SourceRowNumber, "diagnostics": resources})
 				} else {
-					records = append(records, normalizedFixtureRecord(row))
+					// Fixtures hold the public objects; rebuild them from storage.
+					public, err := plan.unmapped.public(row.UnmappedValues)
+					if err != nil {
+						return nil, err
+					}
+					evidence, err := plan.evidenceInputs.public(mapping.EndpointDerivationID, row.Evidence)
+					if err != nil {
+						return nil, err
+					}
+					records = append(records, normalizedFixtureRecord(row, public, evidence))
 				}
 			}
 			outcome["result"] = map[string]any{"status": "accepted", "prepared": prepared, "normalized_records": records}
@@ -163,13 +173,13 @@ func mappingFixtureOutcomes(bundle *networkflowfixtures.Bundle) ([]map[string]an
 
 // Only semantic input and source digests belong to normalization. Storage
 // attribution, identities and observation provenance are compared after apply.
-func normalizedFixtureRecord(row normalizedRow) map[string]any {
+func normalizedFixtureRecord(row normalizedRow, unmappedRaw, directionEvidence json.RawMessage) map[string]any {
 	return map[string]any{
 		"status": "accepted", "source_row_number": row.SourceRowNumber,
 		"source_row_digest_sha256":     row.SourceRowDigestSHA256,
 		"normalized_row_digest_sha256": row.NormalizedRowDigestSHA256,
-		"unmapped_raw":                 row.UnmappedRaw,
-		"direction_evidence":           rawJSONValue(row.DirectionEvidence),
+		"unmapped_raw":                 unmappedRaw,
+		"direction_evidence":           rawJSONValue(directionEvidence),
 		"values": map[string]any{
 			fieldFlowStartUTC: formatTimestamp(row.FlowStartUTC), fieldFlowEndUTC: formatTimestamp(row.FlowEndUTC),
 			fieldEndpointAIP: row.EndpointAIP, fieldEndpointBIP: row.EndpointBIP, fieldEndpointAPort: row.EndpointAPort, fieldEndpointBPort: row.EndpointBPort,

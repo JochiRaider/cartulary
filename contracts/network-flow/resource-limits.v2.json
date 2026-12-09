@@ -53,14 +53,14 @@
       "config_key": "max_rows_per_csv",
       "discovery_key": "network_flow.max_rows_per_csv",
       "minimum": 1,
-      "default": 250000,
+      "default": 400000,
       "maximum": 5000000
     },
     {
       "config_key": "max_accepted_rows_per_table",
       "discovery_key": "network_flow.max_accepted_rows_per_table",
       "minimum": 1,
-      "default": 250000,
+      "default": 400000,
       "maximum": 5000000
     },
     {
@@ -151,7 +151,7 @@
       "config_key": "max_contributing_rows_per_graph",
       "discovery_key": "network_flow.max_contributing_rows_per_graph",
       "minimum": 1,
-      "default": 250000,
+      "default": 400000,
       "maximum": 5000000
     },
     {

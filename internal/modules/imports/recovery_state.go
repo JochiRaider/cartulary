@@ -12,6 +12,8 @@ func RecoveryStateContribution() recoverystate.Contribution {
 			"import_committed_source_chunks",
 			"import_committed_source_records",
 			"import_committed_sources",
+			"import_session_source_chunks",
+			"import_session_sources",
 			"import_sessions",
 			"import_source_streams",
 			"import_unit_apply_outcomes",

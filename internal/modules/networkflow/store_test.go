@@ -691,7 +691,7 @@ func testFlowRow(sourceRowNumber int64) NormalizedRow {
 	srcPort := int32(443)
 	dstPort := int32(51515)
 	tcpFlags := int32(24)
-	return NormalizedRow{Direction: FlowDirection{Kind: "source_to_destination", FromEndpoint: "a"}, DirectionEvidence: DeclaredEvidenceFixture(),
+	return NormalizedRow{Direction: FlowDirection{Kind: "source_to_destination", FromEndpoint: "a"}, Evidence: DeclaredStoredEvidenceFixture(),
 		SourceRowNumber:           sourceRowNumber,
 		SourceRowDigestSHA256:     testSHA1,
 		NormalizedRowDigestSHA256: testSHA4,
@@ -709,7 +709,7 @@ func testFlowRow(sourceRowNumber int64) NormalizedRow {
 		OutputInterface:           stringPtr("outside"),
 		TCPFlags:                  &tcpFlags,
 		ApplicationLabel:          stringPtr("https"),
-		UnmappedRaw:               json.RawMessage(`{}`),
+		UnmappedValues:            json.RawMessage(`{}`),
 	}
 }
 

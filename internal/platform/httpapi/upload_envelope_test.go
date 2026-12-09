@@ -50,8 +50,8 @@ func TestUploadEnvelopeAcceptsExactMetadataAndFileParts(t *testing.T) {
 				}
 				continue
 			}
-			if shapeErr != nil || len(envelope.File) != 0 {
-				t.Fatalf("streaming file buffered or shape rejected: %v", shapeErr)
+			if shapeErr != nil {
+				t.Fatalf("streaming envelope rejected: %v", shapeErr)
 			}
 			h := sha256.Sum256(file.Body)
 			if envelope.FileSHA256Hex != hex.EncodeToString(h[:]) {
@@ -87,12 +87,12 @@ func TestUploadEnvelopeAcceptsExactMetadataAndFileParts(t *testing.T) {
 		},
 	}, "")
 
-	envelope, apiErr := ParseUploadEnvelope(request, UploadEnvelopePolicy{FileContentTypes: testUploadEnvelopeFileTypes})
+	envelope, received, apiErr := parseReceivedUploadEnvelope(t, request, UploadEnvelopePolicy{FileContentTypes: testUploadEnvelopeFileTypes})
 	if apiErr != nil {
-		t.Fatalf("ParseUploadEnvelope() error: %v details=%#v", apiErr, apiErr.Details())
+		t.Fatalf("ParseStreamingUploadEnvelope() error: %v details=%#v", apiErr, apiErr.Details())
 	}
-	if string(envelope.File) != string(fileBody) {
-		t.Fatalf("unexpected file body: %q", string(envelope.File))
+	if string(received) != string(fileBody) {
+		t.Fatalf("unexpected file body: %q", string(received))
 	}
 	hash := sha256.Sum256(fileBody)
 	if envelope.FileSHA256Hex != hex.EncodeToString(hash[:]) {
@@ -330,9 +330,9 @@ func TestUploadEnvelopeRejectsClosedEnvelopeFailures(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			_, apiErr := ParseUploadEnvelope(tc.request(t), UploadEnvelopePolicy{FileContentTypes: testUploadEnvelopeFileTypes})
+			_, _, apiErr := parseReceivedUploadEnvelope(t, tc.request(t), UploadEnvelopePolicy{FileContentTypes: testUploadEnvelopeFileTypes})
 			if apiErr == nil {
-				t.Fatal("ParseUploadEnvelope() succeeded, want error")
+				t.Fatal("ParseStreamingUploadEnvelope() succeeded, want error")
 			}
 			if apiErr.ReasonCode != tc.reasonCode {
 				t.Fatalf("unexpected reason: got %q want %q details=%#v", apiErr.ReasonCode, tc.reasonCode, apiErr.Details())
@@ -351,12 +351,12 @@ func TestUploadEnvelopeInvalidPartContentTypeDetails(t *testing.T) {
 		validMetadataPart(`{"client_txn_id":"txn-1"}`),
 		{Name: "file", ContentType: "text/plain", Body: []byte("plain")},
 	}, "")
-	_, apiErr := ParseUploadEnvelope(request, UploadEnvelopePolicy{FileContentTypes: []string{
+	_, _, apiErr := parseReceivedUploadEnvelope(t, request, UploadEnvelopePolicy{FileContentTypes: []string{
 		"application/octet-stream",
 		"text/csv",
 	}})
 	if apiErr == nil {
-		t.Fatal("ParseUploadEnvelope() succeeded, want error")
+		t.Fatal("ParseStreamingUploadEnvelope() succeeded, want error")
 	}
 
 	details := apiErr.Details()
@@ -391,6 +391,23 @@ func TestUploadEnvelopeClosedReasonRegistry(t *testing.T) {
 	if got := MetadataUploadEnvelopeContentTypes(); !reflect.DeepEqual(got, wantMetadataTypes) {
 		t.Fatalf("unexpected metadata content types: got %#v want %#v", got, wantMetadataTypes)
 	}
+}
+
+// parseReceivedUploadEnvelope parses with a receiver that keeps the file part,
+// so shape tests can compare the bytes the receiver was given.
+func parseReceivedUploadEnvelope(t testing.TB, request *http.Request, policy UploadEnvelopePolicy) (UploadEnvelope, []byte, *UploadEnvelopeError) {
+	t.Helper()
+	var received []byte
+	envelope, shapeErr, receiveErr := ParseStreamingUploadEnvelope(request, policy, 1<<20, func(source io.Reader) (string, error) {
+		var err error
+		received, err = io.ReadAll(source)
+		digest := sha256.Sum256(received)
+		return hex.EncodeToString(digest[:]), err
+	})
+	if receiveErr != nil {
+		t.Fatalf("test receiver failed: %v", receiveErr)
+	}
+	return envelope, received, shapeErr
 }
 
 type uploadEnvelopeTestPart struct {

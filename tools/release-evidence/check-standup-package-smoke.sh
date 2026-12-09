@@ -72,7 +72,8 @@ image="$package_image"
 postgres_image="$package_postgres_image"
 compose_file="$PACKAGE_DIR/docker-compose.yml"
 cp "$PACKAGE_DIR/config.toml.example" "$work_dir/config.toml"
-cp "$PACKAGE_DIR/bootstrap-admin.json.example" "$work_dir/bootstrap-admin.json"
+# The shipped manifest's placeholder password is unusable; each run sets its own.
+jq --arg password "smoke-$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')" '.initial_password = $password' "$PACKAGE_DIR/bootstrap-admin.json.example" >"$work_dir/bootstrap-admin.json"
 cp "$PACKAGE_DIR/revisions-conflict-token-key-ring.json.example" "$work_dir/revisions-conflict-token-key-ring.json"
 # shellcheck source=tools/release-evidence/package-fixture-tls.sh
 source "$ROOT_DIR/tools/release-evidence/package-fixture-tls.sh"

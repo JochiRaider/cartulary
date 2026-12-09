@@ -321,7 +321,7 @@ func TestNetworkFlowRoutesQueryPageAndInvalidateAfterSoftDelete(t *testing.T) {
 	}
 	effectiveLimits := sourceProfiles["effective_limits"].(map[string]any)
 	if len(effectiveLimits) != 23 || effectiveLimits["network_flow.max_header_scalar_length"] != float64(256) ||
-		effectiveLimits["network_flow.max_contributing_rows_per_graph"] != float64(250000) ||
+		effectiveLimits["network_flow.max_contributing_rows_per_graph"] != float64(400000) ||
 		effectiveLimits["network_flow.max_time_buckets_per_graph"] != float64(256) ||
 		effectiveLimits["network_flow.graph_materialization_timeout_seconds"] != float64(300) {
 		t.Fatalf("source-profile effective limits = %#v", effectiveLimits)

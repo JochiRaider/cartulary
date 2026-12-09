@@ -83,7 +83,8 @@ cp "$PACKAGE_DIR/config.toml.example" "$work_dir/config.toml"
 # shellcheck source=tools/release-evidence/package-fixture-tls.sh
 source "$ROOT_DIR/tools/release-evidence/package-fixture-tls.sh"
 provision_package_fixture_tls "$ROOT_DIR" "$PACKAGE_DIR" "$work_dir"
-cp "$PACKAGE_DIR/bootstrap-admin.json.example" "$work_dir/bootstrap-admin.json"
+# The shipped manifest's placeholder password is unusable; each run sets its own.
+jq --arg password "smoke-$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')" '.initial_password = $password' "$PACKAGE_DIR/bootstrap-admin.json.example" >"$work_dir/bootstrap-admin.json"
 cp "$PACKAGE_DIR/revisions-conflict-token-key-ring.json.example" "$work_dir/revisions-conflict-token-key-ring.json"
 cp "$PACKAGE_DIR/restore-verification-target.toml.example" "$work_dir/restore-verification-target.toml"
 chmod 0644 \

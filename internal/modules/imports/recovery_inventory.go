@@ -1,7 +1,6 @@
 package imports
 
 import (
-	"bytes"
 	"context"
 	"fmt"
 	"io"
@@ -10,6 +9,9 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/sqlshape"
 )
 
+// RecoveryObjectInventory lists each session source once. Like the committed
+// source inventory it retains metadata only and streams bounded chunks from
+// the caller-owned Recovery snapshot on demand.
 func RecoveryObjectInventory() recovery.ObjectInventoryProvider {
 	return recovery.NewObjectInventoryProvider(
 		"module.imports",
@@ -17,41 +19,69 @@ func RecoveryObjectInventory() recovery.ObjectInventoryProvider {
 		"imports.snapshot_source_stream_inventory.v1",
 		func(ctx context.Context, snapshot recovery.Snapshot) ([]recovery.ObjectMember, error) {
 			rows, err := snapshot.QueryRows(ctx, sqlshape.Literal(`
-SELECT source_stream_ref, source_media_type, source_byte_size,
-       source_content_sha256, source_bytes
-  FROM import_source_streams
- ORDER BY source_stream_ref ASC
+SELECT sources.import_session_id::text, sessions.source_media_type, sources.source_byte_size,
+       sources.source_content_sha256
+  FROM import_session_sources sources
+  JOIN import_sessions sessions
+    ON sessions.import_session_id = sources.import_session_id
+ ORDER BY sources.import_session_id ASC
 `))
 			if err != nil {
-				return nil, fmt.Errorf("inventory Import source streams: %w", err)
+				return nil, fmt.Errorf("inventory Import session sources: %w", err)
 			}
 			defer rows.Close()
-			var members []recovery.ObjectMember
+			members := []recovery.ObjectMember{}
 			for rows.Next() {
 				var logicalID, contentType, digest string
 				var size int64
-				var body []byte
-				if err := rows.Scan(&logicalID, &contentType, &size, &digest, &body); err != nil {
-					return nil, fmt.Errorf("scan Import source stream: %w", err)
+				if err := rows.Scan(&logicalID, &contentType, &size, &digest); err != nil {
+					return nil, fmt.Errorf("scan Import session source: %w", err)
 				}
-				immutable := append([]byte(nil), body...)
 				members = append(members, recovery.ObjectMember{
 					LogicalObjectID: logicalID,
-					StorageKey:      "database-inline/import_source_streams/" + logicalID,
+					StorageKey:      "database-inline/import_session_sources/" + logicalID,
 					ContentType:     contentType,
 					PlaintextBytes:  size,
 					PlaintextSHA256: digest,
-					Open: func(context.Context) (io.ReadCloser, error) {
-						return io.NopCloser(bytes.NewReader(immutable)), nil
+					Open: func(readCtx context.Context) (io.ReadCloser, error) {
+						reader := newSourceReader(readCtx, nil, ImportSourceCapability{SourceStreamRef: logicalID, SourceContentSHA256: digest, SourceByteSize: size}, false)
+						reader.readChunk = func(offset, length int64) ([]byte, error) {
+							return snapshotChunk(readCtx, snapshot, sqlshape.Literal(sessionSourceChunkQuery), logicalID, offset, length)
+						}
+						return reader, nil
 					},
 				})
 			}
 			if err := rows.Err(); err != nil {
-				return nil, fmt.Errorf("iterate Import source streams: %w", err)
+				return nil, fmt.Errorf("iterate Import session sources: %w", err)
 			}
 			return members, nil
 		},
 	)
+}
+
+// snapshotChunk reads one chunk through a Recovery snapshot and requires
+// exactly one row.
+func snapshotChunk(ctx context.Context, snapshot recovery.Snapshot, query sqlshape.Fragment, key string, offset int64, length int64) ([]byte, error) {
+	chunks, err := snapshot.QueryRows(ctx, query, key, offset, length)
+	if err != nil {
+		return nil, err
+	}
+	defer chunks.Close()
+	if !chunks.Next() {
+		if err := chunks.Err(); err != nil {
+			return nil, err
+		}
+		return nil, fmt.Errorf("source chunk unavailable")
+	}
+	var value []byte
+	if err := chunks.Scan(&value); err != nil {
+		return nil, err
+	}
+	if chunks.Next() {
+		return nil, fmt.Errorf("source chunk is not unique")
+	}
+	return value, chunks.Err()
 }
 
 // CommittedSourceInventory retains metadata only. Each object streams
@@ -76,25 +106,7 @@ func CommittedSourceInventory() recovery.ObjectInventoryProvider {
 					Open: func(readCtx context.Context) (io.ReadCloser, error) {
 						reader := newSourceReader(readCtx, nil, ImportSourceCapability{SourceStreamRef: digest, SourceContentSHA256: digest, SourceByteSize: size}, false)
 						reader.readChunk = func(offset, length int64) ([]byte, error) {
-							chunks, err := snapshot.QueryRows(readCtx, sqlshape.Literal(committedBlobChunkQuery), digest, offset, length)
-							if err != nil {
-								return nil, err
-							}
-							defer chunks.Close()
-							if !chunks.Next() {
-								if err := chunks.Err(); err != nil {
-									return nil, err
-								}
-								return nil, fmt.Errorf("committed source chunk unavailable")
-							}
-							var value []byte
-							if err := chunks.Scan(&value); err != nil {
-								return nil, err
-							}
-							if chunks.Next() {
-								return nil, fmt.Errorf("committed source chunk is not unique")
-							}
-							return value, chunks.Err()
+							return snapshotChunk(readCtx, snapshot, sqlshape.Literal(committedBlobChunkQuery), digest, offset, length)
 						}
 						return reader, nil
 					},

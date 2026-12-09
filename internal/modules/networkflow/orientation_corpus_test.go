@@ -113,7 +113,8 @@ func TestOrientationCorpus(t *testing.T) {
 			}
 			incident := uuid.MustParse("11111111-1111-4111-8111-111111111111")
 			table := tableRecord{TableID: "nft_11111111111111111111111111111111", IncidentID: incident, SourceProfileID: profile.SourceProfileID, MappingFingerprint: fingerprint}
-			context := rowImportContext{incidentID: incident, sourceProfile: profile.SourceProfileID, parserProfile: mapping.ParserProfileID, fingerprint: fingerprint, sourceSHA: parsed.SourceContentSHA256, createdAt: time.Date(2026, 11, 4, 0, 0, 0, 0, time.UTC)}
+			inputs := directionEvidenceInputsForMapping(mapping)
+			context := rowImportContext{incidentID: incident, sourceProfile: profile.SourceProfileID, parserProfile: mapping.ParserProfileID, fingerprint: fingerprint, sourceSHA: parsed.SourceContentSHA256, derivation: mapping.EndpointDerivationID, evidenceInputs: inputs, createdAt: time.Date(2026, 11, 4, 0, 0, 0, 0, time.UTC)}
 			composition := graphComposition{Vertices: map[string]*graphVertex{}, Edges: map[string]*graphEdge{}, TableRanks: map[string]int{table.TableID: 0}, ResultLimits: graphResultLimits{MaxVertices: 10000, MaxEdges: 10000, MaxExampleRowRefsPerEdge: 5000, MaxAggregateCounterDigits: 100, MaxContributingRows: 10000}, IncludeExamples: true}
 			if len(parsed.Records) != dataset.Observations || len(expected.Rows) != dataset.Observations {
 				t.Fatal("observation count")
@@ -121,7 +122,7 @@ func TestOrientationCorpus(t *testing.T) {
 			unknown, reversals := 0, 0
 			identities := map[string]bool{}
 			for i, record := range parsed.Records {
-				normalized, diagnostics, err := validateCSVRecord(record, parsed.SourceColumns, mapping, fingerprint, parsed.SourceContentSHA256, defaultLimits(), sourceFieldMappings(mapping))
+				normalized, diagnostics, err := validateCSVRecord(record, parsed.SourceColumns, mapping, fingerprint, parsed.SourceContentSHA256, defaultLimits(), newRecordPlan(mapping))
 				if err != nil || len(diagnostics) != 0 {
 					t.Fatalf("row %d rejected: %v %v", record.SourceRowNumber, diagnostics, err)
 				}
@@ -141,13 +142,10 @@ func TestOrientationCorpus(t *testing.T) {
 				if row.Direction.Kind == directionUnknown {
 					unknown++
 				}
-				var evidence struct {
-					FirstRole string `json:"first_role"`
-				}
-				if json.Unmarshal(row.DirectionEvidence, &evidence) != nil {
+				if row.Evidence.FirstEndpoint == "" || len(row.Evidence.InputValueDigests) != 64*len(inputs) {
 					t.Fatal("missing evidence")
 				}
-				if evidence.FirstRole == "server" {
+				if row.Evidence.FirstRole == "server" {
 					reversals++
 				}
 				if failure := composeDefaultGraphRow(incident, row, map[string]tableRecord{table.TableID: table}, &composition); failure != nil {

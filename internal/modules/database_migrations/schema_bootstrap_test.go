@@ -14,7 +14,7 @@ import (
 
 func TestSchemaBootstrap_Integration(t *testing.T) {
 	postgresHarness := pgtest.Start(t)
-	t.Run("Current Imports source storage and copy preserve uncompressed bytes", func(t *testing.T) {
+	t.Run("Current Imports session source is stored once and uncompressed", func(t *testing.T) {
 		db := postgresHarness.MigrationDatabaseThroughT(t, canonicalRepositoryHead(t)).SQL()
 		assertCurrentImportSourceStorage(t, db)
 	})
@@ -58,25 +58,44 @@ VALUES ($1,$2,$3,'storage','test','csv','storage.csv',$4,'text/csv',$5,'test','1
 		exec(`INSERT INTO import_units (import_unit_id,import_session_id,unit_status,locator_kind,locator,discovery_sequence)
 VALUES ($1,$2,'discovered','csv_file','file',$3)`, id, session, i+1)
 	}
-	exec(`INSERT INTO import_source_streams (source_stream_ref,import_session_id,import_unit_id,source_content_sha256,
-source_media_type,source_byte_size,source_bytes) VALUES ($1,$2,$3,$4,'text/csv',$5,$6)`, ref, session, unit, digest, len(content), content)
+	// A unit's capability cannot exist before its session source.
+	if _, err := db.ExecContext(ctx, `INSERT INTO import_source_streams (source_stream_ref,import_session_id,import_unit_id) VALUES ($1,$2,$3)`, ref, session, unit); err == nil {
+		t.Fatal("source capability admitted without a session source")
+	}
+	// Source bytes are 64 KiB chunks of a session source, never a chunk alone.
+	if _, err := db.ExecContext(ctx, `INSERT INTO import_session_source_chunks (import_session_id,chunk_ordinal,source_bytes) VALUES ($1,0,$2)`, session, content[:65536]); err == nil {
+		t.Fatal("source chunk admitted without a session source")
+	}
+	exec(`INSERT INTO import_session_sources (import_session_id,source_content_sha256,source_byte_size) VALUES ($1,$2,$3)`, session, digest, len(content))
+	if _, err := db.ExecContext(ctx, `INSERT INTO import_session_source_chunks (import_session_id,chunk_ordinal,source_bytes) VALUES ($1,0,$2)`, session, content[:65537]); err == nil {
+		t.Fatal("oversized source chunk admitted")
+	}
+	for offset := 0; offset < len(content); offset += 65536 {
+		exec(`INSERT INTO import_session_source_chunks (import_session_id,chunk_ordinal,source_bytes) VALUES ($1,$2,$3)`, session, offset/65536, content[offset:min(offset+65536, len(content))])
+	}
 	var compressed bool
-	if err := db.QueryRowContext(ctx, `SELECT pg_column_compression(source_bytes) IS NOT NULL FROM import_source_streams WHERE source_stream_ref=$1`, ref).Scan(&compressed); err != nil || compressed {
+	if err := db.QueryRowContext(ctx, `SELECT bool_or(pg_column_compression(source_bytes) IS NOT NULL) FROM import_session_source_chunks WHERE import_session_id=$1`, session).Scan(&compressed); err != nil || compressed {
 		t.Fatalf("current source storage must be uncompressed: compressed=%v err=%v", compressed, err)
 	}
 	if _, err := db.ExecContext(ctx, `UPDATE import_units SET source_rows_json='[]' WHERE import_unit_id=$1`, unit); err == nil {
 		t.Fatal("partially present projection admitted")
 	}
 	var storage string
-	if err := db.QueryRowContext(ctx, `SELECT attstorage FROM pg_attribute WHERE attrelid='public.import_source_streams'::regclass AND attname='source_bytes'`).Scan(&storage); err != nil || storage != "e" {
+	if err := db.QueryRowContext(ctx, `SELECT attstorage FROM pg_attribute WHERE attrelid='public.import_session_source_chunks'::regclass AND attname='source_bytes'`).Scan(&storage); err != nil || storage != "e" {
 		t.Fatalf("external storage policy: %q %v", storage, err)
 	}
-	// The operator-region path copies the bytea through INSERT SELECT. Verify the
-	// copied value and the original source both remain uncompressed and identical.
-	exec(`INSERT INTO import_source_streams (source_stream_ref,import_session_id,import_unit_id,source_content_sha256,source_media_type,source_byte_size,source_bytes)
-SELECT 'impsrc_10000000000000000000000000000002',import_session_id,$2,source_content_sha256,source_media_type,source_byte_size,source_bytes
-FROM import_source_streams WHERE source_stream_ref=$1`, ref, copiedUnit)
-	rows, err := db.QueryContext(ctx, `SELECT source_bytes,source_content_sha256,source_byte_size,pg_column_compression(source_bytes) IS NOT NULL FROM import_source_streams`)
+	// Every unit of a session, an operator region included, reads the one
+	// stored source through its own capability.
+	exec(`INSERT INTO import_source_streams (source_stream_ref,import_session_id,import_unit_id) VALUES ($1,$2,$3)`, ref, session, unit)
+	exec(`INSERT INTO import_source_streams (source_stream_ref,import_session_id,import_unit_id) VALUES ('impsrc_10000000000000000000000000000002',$1,$2)`, session, copiedUnit)
+	var sources int
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM import_session_sources`).Scan(&sources); err != nil || sources != 1 {
+		t.Fatalf("session source count: %d %v", sources, err)
+	}
+	rows, err := db.QueryContext(ctx, `SELECT (SELECT string_agg(chunks.source_bytes,''::bytea ORDER BY chunks.chunk_ordinal) FROM import_session_source_chunks chunks WHERE chunks.import_session_id=sources.import_session_id),
+       sources.source_content_sha256,sources.source_byte_size,
+       (SELECT bool_or(pg_column_compression(chunks.source_bytes) IS NOT NULL) FROM import_session_source_chunks chunks WHERE chunks.import_session_id=sources.import_session_id)
+FROM import_source_streams streams JOIN import_session_sources sources ON sources.import_session_id=streams.import_session_id`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +109,7 @@ FROM import_source_streams WHERE source_stream_ref=$1`, ref, copiedUnit)
 			t.Fatal(err)
 		}
 		if compressed || size != len(content) || gotDigest != digest || !bytes.Equal(got, content) || fmt.Sprintf("%x", sha256.Sum256(got)) != digest {
-			t.Fatal("source storage or copy changed logical content or retained compression")
+			t.Fatal("source storage changed logical content or retained compression")
 		}
 		count++
 	}
@@ -98,7 +117,7 @@ FROM import_source_streams WHERE source_stream_ref=$1`, ref, copiedUnit)
 		t.Fatal(err)
 	}
 	if count != 2 {
-		t.Fatalf("source count: %d", count)
+		t.Fatalf("source capability count: %d", count)
 	}
 }
 

@@ -105,11 +105,17 @@ func TestExtensionImportUploadExactReplayAndReadResources(t *testing.T) {
 	if replayJob["job_id"] != firstJobID {
 		t.Fatalf("exact replay returned different job: first=%q replay=%q", firstJobID, replayJob["job_id"])
 	}
-	requireImportCounts(t, harness.DB, importCounts{Sessions: 1, Units: 1, SourceStreams: 1, Jobs: 1, RouteIdempotency: 1})
+	// The source is stored once with the session; units appear when the
+	// discovery job completes.
+	requireImportCounts(t, harness.DB, importCounts{Sessions: 1, SessionSources: 1, Jobs: 1, RouteIdempotency: 1})
+	if job := waitImportJobTerminal(t, harness.Server.HTTP.URL, adminLogin, firstJobID); job["status"] != "succeeded" {
+		t.Fatalf("unexpected discovery job: %#v", job)
+	}
+	requireImportCounts(t, harness.DB, importCounts{Sessions: 1, SessionSources: 1, Units: 1, SourceStreams: 1, Jobs: 1, RouteIdempotency: 1})
 
 	divergentResp := postImportUpload(t, harness.Server.HTTP.URL, adminLogin, metadata, "host,summary\nhost-3,gamma\n", "first.csv", false)
 	httptestx.RequireErrorEnvelope(t, divergentResp, http.StatusConflict, "client_txn_conflict")
-	requireImportCounts(t, harness.DB, importCounts{Sessions: 1, Units: 1, SourceStreams: 1, Jobs: 1, RouteIdempotency: 1})
+	requireImportCounts(t, harness.DB, importCounts{Sessions: 1, SessionSources: 1, Units: 1, SourceStreams: 1, Jobs: 1, RouteIdempotency: 1})
 
 	job := waitImportJobTerminal(t, harness.Server.HTTP.URL, adminLogin, firstJobID)
 	if job["status"] != "succeeded" {
@@ -151,10 +157,14 @@ func TestExtensionImportUploadExactReplayAndReadResources(t *testing.T) {
 	var sourceContentSHA256 string
 	var sourceBytes []byte
 	if err := harness.DB.QueryRowContext(context.Background(), `
-SELECT source_stream_ref, source_content_sha256, source_bytes
-  FROM import_source_streams
- WHERE import_session_id::text = $1
-   AND import_unit_id::text = $2
+SELECT streams.source_stream_ref, sources.source_content_sha256,
+       (SELECT string_agg(chunks.source_bytes, ''::bytea ORDER BY chunks.chunk_ordinal)
+          FROM import_session_source_chunks chunks
+         WHERE chunks.import_session_id = sources.import_session_id)
+  FROM import_source_streams streams
+  JOIN import_session_sources sources ON sources.import_session_id = streams.import_session_id
+ WHERE streams.import_session_id::text = $1
+   AND streams.import_unit_id::text = $2
 `, sessionID, unitID).Scan(&sourceStreamRef, &sourceContentSHA256, &sourceBytes); err != nil {
 		t.Fatalf("query private import source stream: %v", err)
 	}
@@ -222,6 +232,18 @@ func TestXLSXDiscoveryUsesBoundedUsedRange_Integration(t *testing.T) {
 	if unit["locator"].(map[string]any)["sheet_name"] != "Sheet1" ||
 		units[1].(map[string]any)["locator"].(map[string]any)["sheet_name"] != "Sheet2" {
 		t.Fatalf("workbook units are not in sheet order: %#v", units)
+	}
+	// The workbook is stored once for the session; each unit holds only a
+	// capability over it.
+	if got := dbassert.CountSQL(t, harness.DB, `SELECT count(*) FROM import_session_sources WHERE import_session_id::text=$1`, sessionID); got != 1 {
+		t.Fatalf("session sources = %d, want 1", got)
+	}
+	if got := dbassert.CountSQL(t, harness.DB, `
+SELECT count(DISTINCT streams.source_stream_ref)
+  FROM import_source_streams streams
+  JOIN import_units units ON units.source_stream_ref = streams.source_stream_ref AND units.import_unit_id = streams.import_unit_id
+ WHERE streams.import_session_id::text=$1`, sessionID); got != 2 {
+		t.Fatalf("unit source capabilities = %d, want 2", got)
 	}
 
 	previewResp := httptestx.DoJSON(t, http.DefaultClient, http.MethodGet, harness.Server.HTTP.URL+"/api/v1/import-sessions/"+sessionID+"/units/"+unit["import_unit_id"].(string)+"/preview", nil, httptestx.WithCookies(adminLogin.Session))
@@ -347,6 +369,9 @@ SELECT base_import_unit_id::text,
 	); count != 1 {
 		t.Fatalf("operator region must retain exactly one private source stream, got %d", count)
 	}
+	if count := dbassert.CountSQL(t, harness.DB, `SELECT COUNT(*) FROM import_session_sources WHERE import_session_id::text = $1`, sessionID); count != 1 {
+		t.Fatalf("operator region must share the session's one stored source, got %d", count)
+	}
 
 	// Core 01 REQ-01-620e and REQ-01-706: a retained base source whose bytes no
 	// longer match its recorded digest is no typed region-creation condition.
@@ -354,10 +379,10 @@ SELECT base_import_unit_id::text,
 	// the apply-time import_apply_blocked, which this operation does not
 	// declare (REQ-01-702).
 	if _, err := harness.DB.ExecContext(context.Background(), `
-UPDATE import_source_streams
+UPDATE import_session_sources
    SET source_content_sha256 = repeat('0', 64)
- WHERE import_unit_id::text = $1
-`, baseUnitID); err != nil {
+ WHERE import_session_id::text = $1
+`, sessionID); err != nil {
 		t.Fatalf("corrupt the base source digest: %v", err)
 	}
 	unitsBefore := dbassert.CountSQL(t, harness.DB, `SELECT COUNT(*) FROM import_units WHERE import_session_id::text = $1`, sessionID)
@@ -1166,7 +1191,8 @@ func TestApplyRevalidatesTransactionCurrentState_Integration(t *testing.T) {
 		reasonCode string
 	}{
 		{analytical: true, name: "analytical source changed", mutateArgs: "unit", errorCode: "import_apply_blocked", reasonCode: "source_changed",
-			mutateSQL: `UPDATE import_source_streams SET source_content_sha256=repeat('0',64) WHERE import_session_id::text=$1 AND import_unit_id::text=$2`},
+			mutateSQL: `UPDATE import_session_sources sources SET source_content_sha256=repeat('0',64) FROM import_source_streams streams
+WHERE sources.import_session_id=streams.import_session_id AND streams.import_session_id::text=$1 AND streams.import_unit_id::text=$2`},
 		{analytical: true, name: "analytical mapping changed", mutateArgs: "unit", errorCode: "import_apply_blocked", reasonCode: "source_changed",
 			mutateSQL: `UPDATE import_units SET mapping_fingerprint=repeat('0',64) WHERE import_session_id::text=$1 AND import_unit_id::text=$2`},
 		{
@@ -2946,6 +2972,7 @@ SELECT source_metadata, source_header_json, raw_value, cell_kind,
 
 type importCounts struct {
 	Sessions         int
+	SessionSources   int
 	Units            int
 	SourceStreams    int
 	Jobs             int
@@ -3105,6 +3132,7 @@ func requireImportCounts(t testing.TB, db *sql.DB, want importCounts) {
 	t.Helper()
 	got := importCounts{
 		Sessions:         dbassert.CountSQL(t, db, `SELECT COUNT(*) FROM import_sessions`),
+		SessionSources:   dbassert.CountSQL(t, db, `SELECT COUNT(*) FROM import_session_sources`),
 		Units:            dbassert.CountSQL(t, db, `SELECT COUNT(*) FROM import_units`),
 		SourceStreams:    dbassert.CountSQL(t, db, `SELECT COUNT(*) FROM import_source_streams`),
 		Jobs:             dbassert.CountSQL(t, db, `SELECT COUNT(*) FROM jobs`),

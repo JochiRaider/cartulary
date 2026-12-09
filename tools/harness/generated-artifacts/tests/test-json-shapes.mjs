@@ -5,7 +5,8 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
-import { validateContractFamilyRegistryShape } from "../check-json-shapes.mjs";
+import { validateContractFamilyRegistryShape, validateSecurityThreatModel } from "../check-json-shapes.mjs";
+import validateSecurityThreatModelSchema from "../../contract/generated/schema-validators/validateCartularySecurityThreatModel.cjs";
 import validateHarnessRunManifestSchema from "../../contract/generated/schema-validators/validateCartularyHarnessRunManifest.cjs";
 import { findHandBuiltDocuments, findSchemaIdentifierLiterals, findValidationStyleViolations, findVitestBoundaryViolations } from "../schema-identifier-literals.mjs";
 import { registeredFamilies, validatorFilename, versionedValidatorFilename } from "../schema-validator-compiler.mjs";
@@ -205,6 +206,39 @@ export function registerJSONShapeTests() {
     finally {
       rmSync(scratch, { recursive: true, force: true });
     }
+  });
+
+  test("security threat model: hooks name active catalog rows and the tests those rows select", () => {
+    const row = { row_id: "harness.example.unit.threat_hook_0123456789", status: "active", runner: "go", aggregate_placement: "standard", selector: { package: "./internal/example", tests: ["TestControl"] } };
+    const shell = { row_id: "harness.example.behavior.operation", status: "active", runner: "shell", aggregate_placement: "full", selector: { operation_id: "harness.example" } };
+    const manual = { row_id: "harness.example.behavior.manual", status: "active", runner: "shell", aggregate_placement: "explicit_only", selector: { operation_id: "harness.example.manual" } };
+    const catalog = { rowByID: new Map([[row.row_id, row], [shell.row_id, shell], [manual.row_id, manual]]) };
+    const model = (entry = {}) => ({
+      schema_id: validateSecurityThreatModelSchema.schemaID,
+      reviewed_on: "2026-12-08",
+      boundaries: [{ boundary_id: "B01", name: "Client edge", crossing: "Requests" }],
+      entries: [{ entry_id: "B01-S1", boundary_id: "B01", stride: ["spoofing"], threat: "Session theft", controls: ["Opaque sessions"], verification_hooks: [{ row_id: row.row_id, tests: ["TestControl"] }], status: "mitigated", ...entry }],
+      scope_coverage: [{ scope: "Analyst sessions", entry_ids: ["B01-S1"] }],
+    });
+    validateSecurityThreatModel(model(), catalog);
+    validateSecurityThreatModel(model({ verification_hooks: [{ row_id: shell.row_id }] }), catalog);
+    validateSecurityThreatModel(model({ status: "gap", severity: "low", controls: [], verification_hooks: [] }), catalog);
+    assert.throws(() => validateSecurityThreatModel(model({ verification_hooks: [{ row_id: "harness.example.unit.absent_0123456789" }] }), catalog), /not an active catalog row/u);
+    assert.throws(() => validateSecurityThreatModel(model({ verification_hooks: [{ row_id: row.row_id, tests: ["TestOther"] }] }), catalog), /does not select/u);
+    assert.throws(() => validateSecurityThreatModel(model({ verification_hooks: [{ row_id: shell.row_id, tests: ["TestControl"] }] }), catalog), /does not select/u);
+    // A mitigated entry needs a hook on a row that an aggregate selects.
+    validateSecurityThreatModel(model({ verification_hooks: [{ row_id: manual.row_id }, { row_id: row.row_id }] }), catalog);
+    validateSecurityThreatModel(model({ status: "partial", severity: "low", verification_hooks: [{ row_id: manual.row_id }] }), catalog);
+    assert.throws(() => validateSecurityThreatModel(model({ verification_hooks: [{ row_id: manual.row_id }] }), catalog), /every hook names an explicit_only row/u);
+    // The schema decides these: a mitigated entry needs a hook and has no
+    // severity, an open entry needs one, and an accepted entry names the
+    // requirement that accepts it.
+    assert.throws(() => validateSecurityThreatModel(model({ verification_hooks: [] }), catalog), /verification_hooks must NOT have fewer than 1 items/u);
+    assert.throws(() => validateSecurityThreatModel(model({ status: "gap", controls: [], verification_hooks: [] }), catalog), /must have required property 'severity'/u);
+    assert.throws(() => validateSecurityThreatModel(model({ severity: "high" }), catalog), /validation failed:\s+\/entries\/0 must NOT be valid/u);
+    assert.throws(() => validateSecurityThreatModel(model({ status: "accepted" }), catalog), /must have required property 'requirement_refs'/u);
+    assert.throws(() => validateSecurityThreatModel(model({ boundary_id: "B02" }), catalog), /does not belong/u);
+    assert.throws(() => validateSecurityThreatModel({ ...model(), scope_coverage: [{ scope: "Sessions", entry_ids: ["B01-S2"] }] }, catalog), /unknown entry B01-S2/u);
   });
 
   test("current structured harness inputs have exact schema identities and valid shapes", () => {

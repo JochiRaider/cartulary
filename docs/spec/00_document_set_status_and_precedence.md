@@ -471,6 +471,58 @@ REQ-03-299b's `Verified by` line; the Base manifest selects it through
 requirement identifier, acceptance criterion or subsystem version changes.
 The client behavior is downstream implementation, separate from this adoption.
 
+The maintainer's 2026-12-08 answer "Adopt both units" adopts units A and B of
+the import discovery-output amendment drafted as REQ-04-175 in Core 04 §12.3.1,
+as drafted. Unit A adds `limits.imports.max_units_per_session`, default `1000`,
+and unit B adds `limits.imports.max_discovered_cells_per_session`, default
+`5000000`, to the REQ-04-079 table. REQ-04-175 requires discovery of one source
+to stop at the first unit that would exceed either ceiling, to fail its job with
+`413 error.code='import_source_rejected'`, to create no import unit and to
+leave the session `failed` with its blocking diagnostic. Core 01 REQ-01-475 and
+the REQ-01-238 `import_source_rejected` reason table gain
+`import_units_exceeded` and `import_discovered_cells_exceeded`. Core 04 adds
+AC-664 and AC-665 after AC-325 with Import claims, cited in the trailers of
+REQ-04-175, REQ-04-079, REQ-01-238 and REQ-01-475; the Import manifest selects
+them through `claim:import`. Appendix F navigation is regenerated from the
+trailers. No other requirement identifier, acceptance criterion or subsystem
+version changes. Enforcement is downstream implementation, separate from this
+adoption.
+
+The maintainer's further 2026-12-08 answers "Rows, bytes, streaming", "Raise
+to 400,000", "Export-width rows" and "Amend Table 1-A" adopt support for exports
+of up to 400,000 rows from a common flow-search product. Network Flow 11.1.0
+gives Table 1-A a minor-version change class for a raised Table 20-A default
+within that limit's unchanged minimum and maximum, raises the Table 20-A
+defaults of `network_flow.max_rows_per_csv`,
+`network_flow.max_accepted_rows_per_table` and
+`network_flow.max_contributing_rows_per_graph` from 250,000 to 400,000, and
+requires NF-REQ-171a evidence rows at least as wide as the 116-column
+NF-FIX-029 export. Core 04 REQ-04-079 raises the
+`limits.imports.max_csv_source_bytes` default from `33554432` to `536870912`,
+and AC-323 rejects a CSV source of `536870913` bytes. The §4.2 profile table,
+NF-REQ-181 and Extensions EXT-REQ-170 name Network Flow 11.1.0; Extensions
+stays at 0.14.11. Contract major 11, state 7, configuration major 2 and every
+requirement and acceptance-criterion identifier are unchanged. Streaming
+uploads into chunked storage and the capacity evidence are downstream
+implementation, separate from this adoption.
+
+The maintainer's further 2026-12-08 answers "Optimize, then remeasure", "Once
+per table" and "Amend Table 1-A again" adopt Network Flow 11.2.0. A
+400,000-row, 116-column export stored about 29 KB of retained unmapped JSON for
+each 1 KB source row and missed the NF-REQ-171a budget. NF-REQ-106a stores each
+table's retained unmapped header text once, in the new Table 25-A `tables`
+field `unmapped_source_columns`, and each row's non-empty unmapped values only,
+in the `rows` field `unmapped_values` that replaces `unmapped_raw`; every read
+rebuilds the unchanged public `unmapped_raw` object. Table 1-A gains a
+minor-version class for such a storage-only change, and NF-REQ-184 names the
+logical row contract `cartulary.network_flow_activity.postgres_rows.v4`, so
+backups written under `v3` are not restorable. The §4.2 profile table,
+NF-REQ-181 and Extensions EXT-REQ-170 name Network Flow 11.2.0; Extensions
+stays at 0.14.11. Contract major 11, state 7, configuration major 2, every
+route, wire contract, row object, digest and identifier, and every earlier
+requirement and acceptance-criterion identifier are unchanged. Migration 38
+and the rebuilt reads are downstream implementation.
+
 ### Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -546,6 +598,9 @@ read, stat, hash, or otherwise consume this ledger or any other Markdown.
 | Workbook incident-authority footer status | 2026-12-07 | Unit IA-4 adopted as drafted | Design 0.7.6: the first §10.1 secondary-message row, the renumbered rows, the contract paragraph after the table and the §16.7 closing note. No requirement identifier, acceptance criterion or subsystem version changes. The record is the "Adopt IA-4" paragraph of §1 above this ledger. | None |
 | Workbook refused-connection observation | 2026-12-07 | Unit IA-5 adopted as drafted | Core 03 REQ-03-299b after REQ-03-299a, with AC-663 in its trailer. Core 04 AC-663 with a Base claim. Appendix F navigation. No other requirement identifier, acceptance criterion or subsystem version changes. The record is the "Adopt IA-5" paragraph of §1 above this ledger. | None |
 | Editorial patch | 2026-12-08 | Recovery generation reference | Core 01 REQ-01-689 and Core 04 AC-657 now identify the current Recovery generation as the one named in Core 04 "Generic Reference Pack coordinated amendment — 2026-11-08", instead of restating the identifier that was current when "Complete incident portability" was adopted. The Recovery generation registry moved past that identifier on 2026-11-06. Core 04 has named the later current generation since the 2026-11-08 amendment; its 2026-11-14 restatement as `recovery.revision_history_order.v5` has no ledger row of its own. The current generation carries the content REQ-01-689 requires: committed-source records and blobs, and Network Flow state 7. No behavior, requirement identifier, acceptance criterion, trailer or document version changes. The maintainer approved the correction with "Yes, adopt SA-3", recorded as unit SA-3 of `docs/handoffs/recovery-module-refactor-tracker.md`. | None |
+| Import discovery-output ceilings | 2026-12-08 | Units A and B of REQ-04-175 adopted as drafted | Core 04 REQ-04-175, the REQ-04-079 keys `limits.imports.max_units_per_session` and `limits.imports.max_discovered_cells_per_session`, and AC-664 and AC-665 with Import claims. Core 01 REQ-01-475 and the REQ-01-238 `import_source_rejected` reasons `import_units_exceeded` and `import_discovered_cells_exceeded`. Appendix F navigation. No other requirement identifier, acceptance criterion or subsystem version changes. The record is the "Adopt both units" paragraph of §1 above this ledger. | None |
+| Network Flow 400,000-row exports | 2026-12-08 | Network Flow 11.1.0 and the Core 04 CSV source-byte default adopted | Network Flow 11.1.0: the status paragraph, the Table 1-A change class, the Table 20-A defaults of `network_flow.max_rows_per_csv`, `network_flow.max_accepted_rows_per_table` and `network_flow.max_contributing_rows_per_graph`, NF-REQ-171a and NF-REQ-181. Core 04 REQ-04-079 (`limits.imports.max_csv_source_bytes`) and AC-323. The §4.2 profile table and Extensions EXT-REQ-170 name 11.1.0; Extensions stays at 0.14.11. No contract major, state, requirement or acceptance-criterion identifier changes. The record is the "Rows, bytes, streaming" paragraph of §1 above this ledger. | None |
+| Network Flow unmapped storage | 2026-12-08 | Network Flow 11.2.0 adopted | Network Flow 11.2.0: the status paragraph, the Table 1-A storage-only change class, NF-REQ-106a, Table 25-A (`tables.unmapped_source_columns`; `rows.unmapped_values` replaces `rows.unmapped_raw`), NF-REQ-184 (`postgres_rows.v4`) and NF-REQ-181. The §4.2 profile table and Extensions EXT-REQ-170 name 11.2.0; Extensions stays at 0.14.11. Backups written under `postgres_rows.v3` are not restorable. No contract major, state, row object, digest, requirement or acceptance-criterion identifier changes. The record is the "Optimize, then remeasure" paragraph of §1 above this ledger. | None |
 
 ## 2. Precedence
 
@@ -633,7 +688,7 @@ With `docs/extension-subsystem-nlspec.md` and every companion named by its coord
 | `enterprise_authentication` | `true` | `1` | Enterprise Authentication owner sections in Core 01/Core 04 | `[]` |
 | `import` | `true` | `1` | Import owner sections in Core 01 | `[]` |
 | `incident_portability` | `true` | `1` | Incident Portability owner sections in Core 01 | `[]` |
-| `network_flow_activity` | `true` | `11` | `docs/network-flow-activity-nlspec.md` version `11.0.1` | exactly `import@1` |
+| `network_flow_activity` | `true` | `11` | `docs/network-flow-activity-nlspec.md` version `11.2.0` | exactly `import@1` |
 | `reference_pack` | `true` | `4` | Reference Pack owner sections in Core 01, specialized by the coordinated Reference Pack NLSpec, version `0.7.0` | `[]` |
 | `snapshot_reporting` | `true` | `1` | adopted Reporting and Report Composition owner documents | `[]` |
 

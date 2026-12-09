@@ -13,9 +13,12 @@ import (
 // wait for COPY at a few MiB; one admitted row larger than the bound still
 // travels alone. The read-ahead size sets how much protected source one
 // connection hand-off reads, and therefore how long each COPY statement runs.
+// Every hand-off drains COPY and leaves PostgreSQL idle while the source is
+// read, so a hand-off covers 16 MiB: a 400,000-row export of about 425 MiB
+// then takes 26 statements rather than 406.
 const (
 	pipelinedCopyQueueBytes  = 4 << 20
-	pipelinedSourceReadAhead = 1 << 20
+	pipelinedSourceReadAhead = 16 << 20
 )
 
 // rowCopyPipeline overlaps row production with PostgreSQL's COPY work. The

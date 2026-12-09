@@ -4457,7 +4457,7 @@ Verified by: EXT-AC-003, EXT-AC-072
 Core 00, Core 01, Core 03, Core 04, and the Network Flow Activity NLSpec MUST be amended together so that discovery has one generic seven-member shape, inactive dispatch has one precedence, client support uses one major, and the current Network Flow contract-major action is explicit.
 
 The current coordinated action is Network Flow `contract_major=11`, document
-version `11.0.1`, state version `7`, minimum migratable state `7`, configuration
+version `11.2.0`, state version `7`, minimum migratable state `7`, configuration
 contract major `2`, and the exact owner-declared semantic-query-v3-only,
 ledger-verification, saved-graph, worker-runtime, cleanup, current Recovery, and
 Reporting contributions. A partial major, state, job,

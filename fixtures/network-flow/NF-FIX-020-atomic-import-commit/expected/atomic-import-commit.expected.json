@@ -1,6 +1,6 @@
 {
   "fixture_id": "NF-FIX-020-atomic-import-commit",
-  "freeze_revision": 6,
+  "freeze_revision": 7,
   "outcomes": [
     {
       "case": "before_owner_apply",
@@ -5730,7 +5730,30 @@
             "deleted_at": null,
             "committed_source_id": "ed5268bb-7988-5aa3-a73d-690d661045e9",
             "source_interpretation_sha256": "e5094650dce011d954700b68aee85eadd486de0d5b26dae95bca255849b6fa27",
-            "source_raw_cell_scalar_limit": 4096
+            "source_raw_cell_scalar_limit": 4096,
+            "unmapped_source_columns": {},
+            "direction_evidence_inputs": [
+              {
+                "input_key": "network_flow.input_first_ip",
+                "source_column_ordinal": 3,
+                "raw_header_sha256": "8a3cb9cde61a3b9f92522efd85336e798601bcf6bb36d581e7cbe772bb07764b"
+              },
+              {
+                "input_key": "network_flow.input_first_port",
+                "source_column_ordinal": 5,
+                "raw_header_sha256": "0fee0d3049b97cc4647ab425bd927d7e08d1ad5a9ea144fea2cdb1fe697279b5"
+              },
+              {
+                "input_key": "network_flow.input_second_ip",
+                "source_column_ordinal": 4,
+                "raw_header_sha256": "f4a32fd7f9abc0f91274cbaeb42bcc3068970045940be964147804d5bdd95cb8"
+              },
+              {
+                "input_key": "network_flow.input_second_port",
+                "source_column_ordinal": 6,
+                "raw_header_sha256": "91c7669d71fb26e8819e685cc2129ec7d6750b19e6fe549d9621488d410e35d3"
+              }
+            ]
           }
         ],
         "rows": [
@@ -5752,16 +5775,7 @@
             "output_interface": null,
             "tcp_flags": null,
             "application_label": null,
-            "unmapped_raw": {},
-            "observation_source_ref": {
-              "source_content_sha256": "23611155c65157e2c0bd5de6dc608a0b394eef2cd831693bd9af2f27414dd5f1",
-              "source_profile_id": "cisco_sna_netflow_csv_v2",
-              "parser_profile_id": "rfc4180_headered_csv_v1",
-              "mapping_fingerprint": "6bbc8135f50f0887b5db6a5adfecb64f166d597d39cfa393be28aad54f10070f",
-              "source_row_number": 2,
-              "source_row_digest_sha256": "c9f179bee38439fb1c264010c9158bb717fbc0ca2dcfeca66b254932b9911188",
-              "committed_source_id": "ed5268bb-7988-5aa3-a73d-690d661045e9"
-            },
+            "unmapped_values": {},
             "created_at": "2026-07-10T12:00:00+00:00",
             "created_by_user_id": "00000000-0000-4000-8000-000000000001",
             "endpoint_a_ip": "192.0.2.10",
@@ -5771,38 +5785,10 @@
             "direction_kind": "source_to_destination",
             "from_endpoint": "a",
             "direction_reason": "",
-            "direction_evidence": {
-              "derivation_id": "declared_source_destination_v1",
-              "first_endpoint": "a",
-              "first_role": "",
-              "second_role": "",
-              "inputs": [
-                {
-                  "input_key": "network_flow.input_first_ip",
-                  "source_column_ordinal": 3,
-                  "raw_header_sha256": "8a3cb9cde61a3b9f92522efd85336e798601bcf6bb36d581e7cbe772bb07764b",
-                  "raw_value_sha256": "6d99cbd08fc6c99cdb2d942a4cbb097c6b54496bbbc3ffd6351b145508dd2935"
-                },
-                {
-                  "input_key": "network_flow.input_first_port",
-                  "source_column_ordinal": 5,
-                  "raw_header_sha256": "0fee0d3049b97cc4647ab425bd927d7e08d1ad5a9ea144fea2cdb1fe697279b5",
-                  "raw_value_sha256": "6d05621ab7cb7b4fb796ca2ffbe1a141e0d4319d3deb6a05322b9de85d69b923"
-                },
-                {
-                  "input_key": "network_flow.input_second_ip",
-                  "source_column_ordinal": 4,
-                  "raw_header_sha256": "f4a32fd7f9abc0f91274cbaeb42bcc3068970045940be964147804d5bdd95cb8",
-                  "raw_value_sha256": "140cc81db30fc9c9e2c65d79fe98abcab9bd5e3b86e6fb77244705c51c51ff86"
-                },
-                {
-                  "input_key": "network_flow.input_second_port",
-                  "source_column_ordinal": 6,
-                  "raw_header_sha256": "91c7669d71fb26e8819e685cc2129ec7d6750b19e6fe549d9621488d410e35d3",
-                  "raw_value_sha256": "848a77d2a85dd525b2187048a33b41f680ca5513548351030ed162c7d3eb6ac9"
-                }
-              ]
-            }
+            "direction_first_endpoint": "a",
+            "direction_first_role": "",
+            "direction_second_role": "",
+            "direction_input_value_digests": "6d99cbd08fc6c99cdb2d942a4cbb097c6b54496bbbc3ffd6351b145508dd29356d05621ab7cb7b4fb796ca2ffbe1a141e0d4319d3deb6a05322b9de85d69b923140cc81db30fc9c9e2c65d79fe98abcab9bd5e3b86e6fb77244705c51c51ff86848a77d2a85dd525b2187048a33b41f680ca5513548351030ed162c7d3eb6ac9"
           }
         ],
         "diagnostics": [

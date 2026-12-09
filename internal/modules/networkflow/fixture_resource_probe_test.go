@@ -60,7 +60,7 @@ func CaptureFixtureResourceParsers(t testing.TB, bundle *networkflowfixtures.Bun
 			}
 			result = map[string]any{"status": "rejected", "error": invalid}
 		} else {
-			result = map[string]any{"status": "accepted", "source_sha256": parsed.SourceContentSHA256, "columns": parsed.SourceColumns, "records": parsed.Records}
+			result = map[string]any{"status": "accepted", "source_sha256": parsed.SourceContentSHA256, "columns": parsed.SourceColumns, "records": fixtureCSVRecords(parsed.Records)}
 		}
 		outcomes = append(outcomes, map[string]any{"kind": "parser", "case": input.Name, "request": input, "result": result})
 	}

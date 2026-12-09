@@ -1355,6 +1355,12 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 		}
 		analyticalImportFacades = append(analyticalImportFacades, facade)
 	}
+	importSourceStaging, err := importassembly.NewSourceStaging(normalizedCfg.Roots.TemporaryWork.Path)
+	if err != nil {
+		runtime.Close()
+		return nil, fmt.Errorf("compose Imports source staging: %w", err)
+	}
+	runtime.own("import_source_staging", func(context.Context) error { return importSourceStaging.Close() })
 	importModule, err := imports.NewModule(imports.ModuleDependencies{
 		ImportedAttributions:   incidentbundles.ImportedAttributionResolver(),
 		ApplyTransactions:      registryTransactions,
@@ -1376,6 +1382,7 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 			jobTransactions,
 			now,
 		),
+		SourceStaging:          importSourceStaging,
 		ExtensionImportFacades: analyticalImportFacades,
 		Env:                    options.Env,
 		CursorCodec:            cursorCodec,

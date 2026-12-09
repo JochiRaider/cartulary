@@ -476,8 +476,8 @@ func AssertImportRuntime(t *testing.T) {
 	if accepted[0].ExporterID != nil || accepted[0].InputInterface != nil || accepted[0].OutputInterface != nil {
 		t.Fatalf("omitted nullable public fields must remain null: %#v", accepted[0])
 	}
-	if !bytes.Contains(accepted[0].UnmappedRaw, []byte("=1+1")) {
-		t.Fatalf("formula-like unmapped value must remain inert data: %s", accepted[0].UnmappedRaw)
+	if !bytes.Contains(accepted[0].UnmappedValues, []byte("=1+1")) {
+		t.Fatalf("formula-like unmapped value must remain inert data: %s", accepted[0].UnmappedValues)
 	}
 	facade, request, _ = streamingApplySourceFixture(t, header+"\n"+invalid+"\n", defaultLimits())
 	_, err = applyPass(context.Background(), facade, request, nil)

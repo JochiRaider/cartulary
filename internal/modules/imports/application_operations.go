@@ -19,11 +19,10 @@ func (s *service) applicationCreateSession(
 	ctx context.Context,
 	actorUserID uuid.UUID,
 	envelope httpapi.UploadEnvelope,
+	source uploadedSource,
 	request createSessionRequest,
 ) (createAcceptedSessionResult, error, *httpapi.APIError) {
-	sourceFileKind := detectSourceFileKind(envelope)
-	units, apiErr := s.discoverImportUnits(envelope, sourceFileKind)
-	if apiErr != nil {
+	if apiErr := s.admitUploadedSourceSize(source); apiErr != nil {
 		return createAcceptedSessionResult{}, nil, apiErr
 	}
 	normalized, err := json.Marshal(map[string]any{
@@ -38,13 +37,12 @@ func (s *service) applicationCreateSession(
 	result, err := s.store.createAcceptedSession(ctx, createAcceptedSessionParams{
 		ActorUserID:         actorUserID,
 		Request:             request,
-		SourceFileKind:      sourceFileKind,
+		SourceFileKind:      source.Kind,
 		OriginalFilename:    envelope.FileName,
 		SourceContentSHA256: envelope.FileSHA256Hex,
 		SourceMediaType:     envelope.FileContentType,
-		SourceByteSize:      int64(len(envelope.File)),
-		SourceBytes:         envelope.File,
-		Units:               units,
+		SourceByteSize:      source.ByteSize,
+		Source:              source.Staged,
 		NormalizedRequest:   normalized,
 		Now:                 s.now(),
 	})

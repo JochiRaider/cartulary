@@ -92,7 +92,7 @@ func TestCoordinatorGeneratedRegistry_Unit(t *testing.T) {
 		}
 		definition := decodeMutableObject(t, artifact.JSON)
 		families, ok := definition["families"].([]any)
-		if !ok || len(families) != 5 || definition["schema_id"] != "cartulary.network_flow_activity.postgres_rows.v3" {
+		if !ok || len(families) != 5 || definition["schema_id"] != "cartulary.network_flow_activity.postgres_rows.v4" {
 			t.Fatal("logical PostgreSQL row contract is incomplete")
 		}
 	})
@@ -249,7 +249,7 @@ func TestCoordinatorGeneratedRegistry_Unit(t *testing.T) {
 				if _, present := body["historical_restore_codecs"]; present {
 					t.Errorf("admitted codec %v retains historical support", body["backup_codec_id"])
 				}
-				if body["codec_contract_ref"] != "cartulary.network_flow_activity.postgres_rows.v3" {
+				if body["codec_contract_ref"] != "cartulary.network_flow_activity.postgres_rows.v4" {
 					t.Errorf("admitted codec %v omits its logical contract", body["backup_codec_id"])
 				}
 				count++

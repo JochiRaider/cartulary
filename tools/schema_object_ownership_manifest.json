@@ -8411,6 +8411,160 @@
       "approval": null
     },
     {
+      "object_id": "constraint.public.import-session-source-chunks.import-session-source-chunks-import-session-id-fkey",
+      "object_kind": "constraint",
+      "qualified_name": "public.import_session_source_chunks.import_session_source_chunks_import_session_id_fkey",
+      "management_class": "cartulary_authored",
+      "source_owner": "imports",
+      "migration_version": 37,
+      "migration_file": "00037_import_session_source_chunks.sql",
+      "dependency_object_ids": [
+        "table.public.import-session-source-chunks",
+        "table.public.import-session-sources"
+      ],
+      "runtime_access_class": "not_applicable",
+      "recovery_access_class": "not_applicable",
+      "extension_profile_id": "import",
+      "recovery_classification": "not_applicable",
+      "sqlc_input": false,
+      "foreign_key_index_status": "covered",
+      "approval": null
+    },
+    {
+      "object_id": "constraint.public.import-session-source-chunks.import-session-source-chunks-ordinal-ck",
+      "object_kind": "constraint",
+      "qualified_name": "public.import_session_source_chunks.import_session_source_chunks_ordinal_ck",
+      "management_class": "cartulary_authored",
+      "source_owner": "imports",
+      "migration_version": 37,
+      "migration_file": "00037_import_session_source_chunks.sql",
+      "dependency_object_ids": [
+        "table.public.import-session-source-chunks"
+      ],
+      "runtime_access_class": "not_applicable",
+      "recovery_access_class": "not_applicable",
+      "extension_profile_id": "import",
+      "recovery_classification": "not_applicable",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
+      "object_id": "constraint.public.import-session-source-chunks.import-session-source-chunks-pkey",
+      "object_kind": "constraint",
+      "qualified_name": "public.import_session_source_chunks.import_session_source_chunks_pkey",
+      "management_class": "cartulary_authored",
+      "source_owner": "imports",
+      "migration_version": 37,
+      "migration_file": "00037_import_session_source_chunks.sql",
+      "dependency_object_ids": [
+        "table.public.import-session-source-chunks"
+      ],
+      "runtime_access_class": "not_applicable",
+      "recovery_access_class": "not_applicable",
+      "extension_profile_id": "import",
+      "recovery_classification": "not_applicable",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
+      "object_id": "constraint.public.import-session-source-chunks.import-session-source-chunks-size-ck",
+      "object_kind": "constraint",
+      "qualified_name": "public.import_session_source_chunks.import_session_source_chunks_size_ck",
+      "management_class": "cartulary_authored",
+      "source_owner": "imports",
+      "migration_version": 37,
+      "migration_file": "00037_import_session_source_chunks.sql",
+      "dependency_object_ids": [
+        "table.public.import-session-source-chunks"
+      ],
+      "runtime_access_class": "not_applicable",
+      "recovery_access_class": "not_applicable",
+      "extension_profile_id": "import",
+      "recovery_classification": "not_applicable",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
+      "object_id": "constraint.public.import-session-sources.import-session-sources-import-session-id-fkey",
+      "object_kind": "constraint",
+      "qualified_name": "public.import_session_sources.import_session_sources_import_session_id_fkey",
+      "management_class": "cartulary_authored",
+      "source_owner": "imports",
+      "migration_version": 36,
+      "migration_file": "00036_import_session_sources.sql",
+      "dependency_object_ids": [
+        "table.public.import-session-sources",
+        "table.public.import-sessions"
+      ],
+      "runtime_access_class": "not_applicable",
+      "recovery_access_class": "not_applicable",
+      "extension_profile_id": "import",
+      "recovery_classification": "not_applicable",
+      "sqlc_input": false,
+      "foreign_key_index_status": "covered",
+      "approval": null
+    },
+    {
+      "object_id": "constraint.public.import-session-sources.import-session-sources-pkey",
+      "object_kind": "constraint",
+      "qualified_name": "public.import_session_sources.import_session_sources_pkey",
+      "management_class": "cartulary_authored",
+      "source_owner": "imports",
+      "migration_version": 36,
+      "migration_file": "00036_import_session_sources.sql",
+      "dependency_object_ids": [
+        "table.public.import-session-sources"
+      ],
+      "runtime_access_class": "not_applicable",
+      "recovery_access_class": "not_applicable",
+      "extension_profile_id": "import",
+      "recovery_classification": "not_applicable",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
+      "object_id": "constraint.public.import-session-sources.import-session-sources-sha-ck",
+      "object_kind": "constraint",
+      "qualified_name": "public.import_session_sources.import_session_sources_sha_ck",
+      "management_class": "cartulary_authored",
+      "source_owner": "imports",
+      "migration_version": 36,
+      "migration_file": "00036_import_session_sources.sql",
+      "dependency_object_ids": [
+        "table.public.import-session-sources"
+      ],
+      "runtime_access_class": "not_applicable",
+      "recovery_access_class": "not_applicable",
+      "extension_profile_id": "import",
+      "recovery_classification": "not_applicable",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
+      "object_id": "constraint.public.import-session-sources.import-session-sources-source-byte-size-ck",
+      "object_kind": "constraint",
+      "qualified_name": "public.import_session_sources.import_session_sources_source_byte_size_ck",
+      "management_class": "cartulary_authored",
+      "source_owner": "imports",
+      "migration_version": 37,
+      "migration_file": "00037_import_session_source_chunks.sql",
+      "dependency_object_ids": [
+        "table.public.import-session-sources"
+      ],
+      "runtime_access_class": "not_applicable",
+      "recovery_access_class": "not_applicable",
+      "extension_profile_id": "import",
+      "recovery_classification": "not_applicable",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
       "object_id": "constraint.public.import-sessions.import-sessions-apply-job-id-fkey",
       "object_kind": "constraint",
       "qualified_name": "public.import_sessions.import_sessions_apply_job_id_fkey",
@@ -8591,10 +8745,10 @@
       "qualified_name": "public.import_source_streams.import_source_streams_import_session_id_fkey",
       "management_class": "cartulary_authored",
       "source_owner": "imports",
-      "migration_version": 19,
-      "migration_file": "00019_imports.sql",
+      "migration_version": 36,
+      "migration_file": "00036_import_session_sources.sql",
       "dependency_object_ids": [
-        "table.public.import-sessions",
+        "table.public.import-session-sources",
         "table.public.import-source-streams"
       ],
       "runtime_access_class": "not_applicable",
@@ -8667,44 +8821,6 @@
       "object_id": "constraint.public.import-source-streams.import-source-streams-ref-ck",
       "object_kind": "constraint",
       "qualified_name": "public.import_source_streams.import_source_streams_ref_ck",
-      "management_class": "cartulary_authored",
-      "source_owner": "imports",
-      "migration_version": 19,
-      "migration_file": "00019_imports.sql",
-      "dependency_object_ids": [
-        "table.public.import-source-streams"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": "import",
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
-      "object_id": "constraint.public.import-source-streams.import-source-streams-sha-ck",
-      "object_kind": "constraint",
-      "qualified_name": "public.import_source_streams.import_source_streams_sha_ck",
-      "management_class": "cartulary_authored",
-      "source_owner": "imports",
-      "migration_version": 19,
-      "migration_file": "00019_imports.sql",
-      "dependency_object_ids": [
-        "table.public.import-source-streams"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": "import",
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
-      "object_id": "constraint.public.import-source-streams.import-source-streams-source-byte-size-ck",
-      "object_kind": "constraint",
-      "qualified_name": "public.import_source_streams.import_source_streams_source_byte_size_ck",
       "management_class": "cartulary_authored",
       "source_owner": "imports",
       "migration_version": 19,
@@ -13191,8 +13307,8 @@
       "qualified_name": "public.network_flow_rows.network_flow_rows_direction_evidence_ck",
       "management_class": "cartulary_authored",
       "source_owner": "networkflow",
-      "migration_version": 20,
-      "migration_file": "00020_network_flow.sql",
+      "migration_version": 38,
+      "migration_file": "00038_network_flow_row_storage.sql",
       "dependency_object_ids": [
         "table.public.network-flow-rows"
       ],
@@ -13246,25 +13362,6 @@
       "object_id": "constraint.public.network-flow-rows.network-flow-rows-nullable-text-ck",
       "object_kind": "constraint",
       "qualified_name": "public.network_flow_rows.network_flow_rows_nullable_text_ck",
-      "management_class": "cartulary_authored",
-      "source_owner": "networkflow",
-      "migration_version": 20,
-      "migration_file": "00020_network_flow.sql",
-      "dependency_object_ids": [
-        "table.public.network-flow-rows"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": "network_flow_activity",
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
-      "object_id": "constraint.public.network-flow-rows.network-flow-rows-observation-source-ref-object-ck",
-      "object_kind": "constraint",
-      "qualified_name": "public.network_flow_rows.network_flow_rows_observation_source_ref_object_ck",
       "management_class": "cartulary_authored",
       "source_owner": "networkflow",
       "migration_version": 20,
@@ -13414,13 +13511,13 @@
       "approval": null
     },
     {
-      "object_id": "constraint.public.network-flow-rows.network-flow-rows-unmapped-raw-object-ck",
+      "object_id": "constraint.public.network-flow-rows.network-flow-rows-unmapped-values-object-ck",
       "object_kind": "constraint",
-      "qualified_name": "public.network_flow_rows.network_flow_rows_unmapped_raw_object_ck",
+      "qualified_name": "public.network_flow_rows.network_flow_rows_unmapped_values_object_ck",
       "management_class": "cartulary_authored",
       "source_owner": "networkflow",
-      "migration_version": 20,
-      "migration_file": "00020_network_flow.sql",
+      "migration_version": 38,
+      "migration_file": "00038_network_flow_row_storage.sql",
       "dependency_object_ids": [
         "table.public.network-flow-rows"
       ],
@@ -13518,6 +13615,25 @@
       "source_owner": "networkflow",
       "migration_version": 20,
       "migration_file": "00020_network_flow.sql",
+      "dependency_object_ids": [
+        "table.public.network-flow-tables"
+      ],
+      "runtime_access_class": "not_applicable",
+      "recovery_access_class": "not_applicable",
+      "extension_profile_id": "network_flow_activity",
+      "recovery_classification": "not_applicable",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
+      "object_id": "constraint.public.network-flow-tables.network-flow-tables-direction-evidence-inputs-ck",
+      "object_kind": "constraint",
+      "qualified_name": "public.network_flow_tables.network_flow_tables_direction_evidence_inputs_ck",
+      "management_class": "cartulary_authored",
+      "source_owner": "networkflow",
+      "migration_version": 38,
+      "migration_file": "00038_network_flow_row_storage.sql",
       "dependency_object_ids": [
         "table.public.network-flow-tables"
       ],
@@ -13785,6 +13901,25 @@
       "source_owner": "networkflow",
       "migration_version": 20,
       "migration_file": "00020_network_flow.sql",
+      "dependency_object_ids": [
+        "table.public.network-flow-tables"
+      ],
+      "runtime_access_class": "not_applicable",
+      "recovery_access_class": "not_applicable",
+      "extension_profile_id": "network_flow_activity",
+      "recovery_classification": "not_applicable",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
+      "object_id": "constraint.public.network-flow-tables.network-flow-tables-unmapped-source-columns-object-ck",
+      "object_kind": "constraint",
+      "qualified_name": "public.network_flow_tables.network_flow_tables_unmapped_source_columns_object_ck",
+      "management_class": "cartulary_authored",
+      "source_owner": "networkflow",
+      "migration_version": 38,
+      "migration_file": "00038_network_flow_row_storage.sql",
       "dependency_object_ids": [
         "table.public.network-flow-tables"
       ],
@@ -27841,6 +27976,46 @@
       "approval": null
     },
     {
+      "object_id": "index.public.import-session-source-chunks-pkey",
+      "object_kind": "index",
+      "qualified_name": "public.import_session_source_chunks_pkey",
+      "management_class": "cartulary_authored",
+      "source_owner": "imports",
+      "migration_version": 37,
+      "migration_file": "00037_import_session_source_chunks.sql",
+      "dependency_object_ids": [
+        "constraint.public.import-session-source-chunks.import-session-source-chunks-pkey",
+        "table.public.import-session-source-chunks"
+      ],
+      "runtime_access_class": "not_applicable",
+      "recovery_access_class": "not_applicable",
+      "extension_profile_id": "import",
+      "recovery_classification": "not_applicable",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
+      "object_id": "index.public.import-session-sources-pkey",
+      "object_kind": "index",
+      "qualified_name": "public.import_session_sources_pkey",
+      "management_class": "cartulary_authored",
+      "source_owner": "imports",
+      "migration_version": 36,
+      "migration_file": "00036_import_session_sources.sql",
+      "dependency_object_ids": [
+        "constraint.public.import-session-sources.import-session-sources-pkey",
+        "table.public.import-session-sources"
+      ],
+      "runtime_access_class": "not_applicable",
+      "recovery_access_class": "not_applicable",
+      "extension_profile_id": "import",
+      "recovery_classification": "not_applicable",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
       "object_id": "index.public.import-sessions-apply-job-id-fk-idx",
       "object_kind": "index",
       "qualified_name": "public.import_sessions_apply_job_id_fk_idx",
@@ -35387,13 +35562,13 @@
       "approval": null
     },
     {
-      "object_id": "routine.public.network-flow-direction-evidence-is-valid-v2",
+      "object_id": "routine.public.network-flow-direction-evidence-inputs-are-valid-v1",
       "object_kind": "routine",
-      "qualified_name": "public.network_flow_direction_evidence_is_valid_v2",
+      "qualified_name": "public.network_flow_direction_evidence_inputs_are_valid_v1",
       "management_class": "cartulary_authored",
       "source_owner": "networkflow",
-      "migration_version": 20,
-      "migration_file": "00020_network_flow.sql",
+      "migration_version": 38,
+      "migration_file": "00038_network_flow_row_storage.sql",
       "dependency_object_ids": [],
       "runtime_access_class": "routine_application",
       "recovery_access_class": "routine_recovery",
@@ -35443,8 +35618,8 @@
       "qualified_name": "public.network_flow_orientation_state_is_valid_v2",
       "management_class": "cartulary_authored",
       "source_owner": "networkflow",
-      "migration_version": 20,
-      "migration_file": "00020_network_flow.sql",
+      "migration_version": 38,
+      "migration_file": "00038_network_flow_row_storage.sql",
       "dependency_object_ids": [],
       "runtime_access_class": "routine_application",
       "recovery_access_class": "routine_recovery",
@@ -36943,6 +37118,40 @@
       "migration_file": "00019_imports.sql",
       "dependency_object_ids": [],
       "runtime_access_class": "table_immutable",
+      "recovery_access_class": "table_restore",
+      "extension_profile_id": "import",
+      "recovery_classification": "authoritative_required",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
+      "object_id": "table.public.import-session-source-chunks",
+      "object_kind": "table",
+      "qualified_name": "public.import_session_source_chunks",
+      "management_class": "cartulary_authored",
+      "source_owner": "imports",
+      "migration_version": 37,
+      "migration_file": "00037_import_session_source_chunks.sql",
+      "dependency_object_ids": [],
+      "runtime_access_class": "table_append_only",
+      "recovery_access_class": "table_restore",
+      "extension_profile_id": "import",
+      "recovery_classification": "authoritative_required",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
+      "object_id": "table.public.import-session-sources",
+      "object_kind": "table",
+      "qualified_name": "public.import_session_sources",
+      "management_class": "cartulary_authored",
+      "source_owner": "imports",
+      "migration_version": 36,
+      "migration_file": "00036_import_session_sources.sql",
+      "dependency_object_ids": [],
+      "runtime_access_class": "table_append_only",
       "recovery_access_class": "table_restore",
       "extension_profile_id": "import",
       "recovery_classification": "authoritative_required",

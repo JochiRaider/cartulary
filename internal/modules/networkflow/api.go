@@ -25,8 +25,8 @@ const (
 	defaultMaxColumnsPerCSV                   = 256
 	defaultMaxHeaderScalarLength              = 256
 	defaultMaxRawCellScalarLength             = 4096
-	defaultMaxRowsPerCSV                      = 250000
-	defaultMaxAcceptedRowsPerTable            = 250000
+	defaultMaxRowsPerCSV                      = 400000
+	defaultMaxAcceptedRowsPerTable            = 400000
 	defaultMaxRejectedRowDiagnostics          = 10000
 	defaultMaxFiltersPerQuery                 = 16
 	defaultMaxSortsPerQuery                   = 8
@@ -39,7 +39,7 @@ const (
 	defaultMaxExampleRowRefsPerEdge           = 10
 	defaultMaxBindingSourceRowRefs            = 16
 	defaultMaxAggregateCounterDigits          = 39
-	defaultMaxContributingRowsPerGraph        = 250000
+	defaultMaxContributingRowsPerGraph        = 400000
 	defaultMaxTimeBucketsPerGraph             = 256
 	defaultGraphMaterializationTimeoutSeconds = 300
 )

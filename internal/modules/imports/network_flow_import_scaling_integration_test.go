@@ -335,11 +335,12 @@ func TestNetworkFlowImportScalingSweep(t *testing.T) {
 	cases := []networkFlowScalingCase{
 		// The default-budget case runs first so concurrent-load selections
 		// overlap it with the rest of their work.
-		{Name: "default_budget_250000", Rows: 250000, BudgetSeconds: 30, DefaultBudget: true},
+		{Name: "default_budget_400000", Rows: 400000, BudgetSeconds: 30, DefaultBudget: true},
 		{Name: "rows_25000", Rows: 25000, BudgetSeconds: 300},
 		{Name: "rows_50000", Rows: 50000, BudgetSeconds: 300},
 		{Name: "rows_100001", Rows: 100001, BudgetSeconds: 300},
 		{Name: "rows_250000", Rows: 250000, BudgetSeconds: 300},
+		{Name: "rows_400000", Rows: 400000, BudgetSeconds: 300},
 	}
 	evidence := networkFlowScalingEvidence{
 		ArtifactKind: "cartulary.network_flow_import_scaling_evidence.v1",
@@ -649,19 +650,18 @@ func costNetworkFlowRowChecks(t *testing.T, db *sql.DB, session string, rows int
 
 // networkFlowEnvironment records, read-only, what can change the cost of the
 // row CHECK functions: server and session settings, database locale, role
-// settings, and how the stored evidence is compressed.
+// settings, and how many bytes rows store for evidence and unmapped values.
 type networkFlowEnvironment struct {
-	Settings          map[string]string  `json:"settings"`
-	Database          map[string]string  `json:"database"`
-	RoleSettings      []string           `json:"role_settings"`
-	EvidenceStorage   []map[string]any   `json:"evidence_storage"`
-	EvidenceCheckCost map[string]float64 `json:"evidence_check_ns_per_row"`
+	Settings        map[string]string `json:"settings"`
+	Database        map[string]string `json:"database"`
+	RoleSettings    []string          `json:"role_settings"`
+	EvidenceStorage []map[string]any  `json:"evidence_storage"`
 }
 
 func inspectNetworkFlowEnvironment(t *testing.T, db *sql.DB, session string) *networkFlowEnvironment {
 	t.Helper()
 	ctx := t.Context()
-	env := &networkFlowEnvironment{Settings: map[string]string{}, Database: map[string]string{}, EvidenceCheckCost: map[string]float64{}}
+	env := &networkFlowEnvironment{Settings: map[string]string{}, Database: map[string]string{}}
 	rows, err := db.QueryContext(ctx, `SELECT name, setting FROM pg_settings WHERE name = ANY($1) OR name LIKE 'plpgsql.%' OR name LIKE 'auto_explain.%' OR name LIKE 'pg_stat_statements.%' ORDER BY name`,
 		"{shared_preload_libraries,session_preload_libraries,local_preload_libraries,track_functions,track_io_timing,track_activities,jit,jit_provider,jit_above_cost,default_toast_compression,search_path,server_version_num,debug_assertions,log_statement,log_min_duration_statement,max_stack_depth,work_mem,role,session_authorization}")
 	if err != nil {
@@ -696,48 +696,13 @@ func inspectNetworkFlowEnvironment(t *testing.T, db *sql.DB, session string) *ne
 	if err := db.QueryRowContext(ctx, `SELECT t.network_flow_table_id FROM network_flow_tables t JOIN import_committed_sources s ON s.committed_source_id=t.committed_source_id WHERE s.origin_import_session_id::text=$1`, session).Scan(&tableID); err != nil {
 		t.Fatal(err)
 	}
-	rows, err = db.QueryContext(ctx, `SELECT coalesce(pg_column_compression(direction_evidence), 'none'), count(*), avg(pg_column_size(direction_evidence))::bigint, avg(octet_length(direction_evidence::text))::bigint, avg(pg_column_size(r.*))::bigint FROM network_flow_rows r WHERE network_flow_table_id = $1 GROUP BY 1 ORDER BY 1`, tableID)
-	if err != nil {
+	// Rows keep their stored part of the direction evidence and their
+	// non-empty unmapped values; their table keeps the rest (NF-REQ-080g,
+	// NF-REQ-106a).
+	var count, evidence, unmapped, tuple int64
+	if err := db.QueryRowContext(ctx, `SELECT count(*), coalesce(avg(pg_column_size(direction_first_endpoint) + pg_column_size(direction_first_role) + pg_column_size(direction_second_role) + pg_column_size(direction_input_value_digests)), 0)::bigint, coalesce(avg(pg_column_size(unmapped_values)), 0)::bigint, coalesce(avg(pg_column_size(r.*)), 0)::bigint FROM network_flow_rows r WHERE network_flow_table_id = $1`, tableID).Scan(&count, &evidence, &unmapped, &tuple); err != nil {
 		t.Fatal(err)
 	}
-	for rows.Next() {
-		var method string
-		var count, stored, text, tuple int64
-		if err := rows.Scan(&method, &count, &stored, &text, &tuple); err != nil {
-			t.Fatal(err)
-		}
-		env.EvidenceStorage = append(env.EvidenceStorage, map[string]any{"compression": method, "rows": count, "stored_bytes": stored, "text_bytes": text, "row_bytes": tuple})
-	}
-	_ = rows.Close()
-	conn, err := db.Conn(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close()
-	if _, err := conn.ExecContext(ctx, `SET max_parallel_workers_per_gather = 0`); err != nil {
-		t.Fatal(err)
-	}
-	var count int
-	timeScan := func(predicate string) float64 {
-		best := time.Duration(0)
-		for attempt := 0; attempt < 2; attempt++ {
-			start := time.Now()
-			if err := conn.QueryRowContext(ctx, `SELECT count(*) FILTER (WHERE `+predicate+`) FROM network_flow_rows WHERE network_flow_table_id = $1`, tableID).Scan(&count); err != nil {
-				t.Fatalf("time %s: %v", predicate, err)
-			}
-			if elapsed := time.Since(start); attempt == 0 || elapsed < best {
-				best = elapsed
-			}
-		}
-		return float64(best.Nanoseconds()) / float64(count)
-	}
-	call := func(evidence string) string {
-		return `public.network_flow_direction_evidence_is_valid_v2(` + evidence + `, direction_kind, from_endpoint, direction_reason, endpoint_a_ip = endpoint_b_ip AND endpoint_a_port IS NOT DISTINCT FROM endpoint_b_port) IS TRUE`
-	}
-	base := timeScan("true")
-	detoast := timeScan("(direction_evidence #> '{}') IS NOT NULL")
-	env.EvidenceCheckCost["stored_value"] = timeScan(call("direction_evidence")) - base
-	env.EvidenceCheckCost["detoasted_once"] = timeScan(call("(direction_evidence #> '{}')")) - base
-	env.EvidenceCheckCost["detoast_only"] = detoast - base
+	env.EvidenceStorage = append(env.EvidenceStorage, map[string]any{"rows": count, "evidence_bytes": evidence, "unmapped_bytes": unmapped, "row_bytes": tuple})
 	return env
 }

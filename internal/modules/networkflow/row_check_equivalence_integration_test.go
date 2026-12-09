@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
+	. "github.com/JochiRaider/cartulary/internal/modules/networkflow"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
 )
@@ -116,18 +117,25 @@ func TestNetworkFlowRowCheckPredicateEquivalence_Integration(t *testing.T) {
 		}
 	})
 	t.Run("direction_evidence_hashes", func(t *testing.T) {
-		for _, member := range []string{"raw_header_sha256", "raw_value_sha256"} {
+		live := liveRowCheck(t, h.DB, "network_flow_rows_direction_evidence_ck")
+		for _, tc := range rowCheckBoundaryValues() {
+			if tc.value == nil {
+				continue // SQL NULL cannot be a JSON string or a stored digest; NOT NULL and the type checks own it.
+			}
+			want := nullableBool(t, h.DB, `SELECT $1::text ~ '`+legacyHexPattern+`'`, *tc.value)
 			for _, input := range []int{0, 3} {
-				for _, tc := range rowCheckBoundaryValues() {
-					if tc.value == nil {
-						continue // SQL NULL cannot be a JSON string; the type check owns it.
-					}
-					want := nullableBool(t, h.DB, `SELECT $1::text ~ '`+legacyHexPattern+`'`, *tc.value)
-					path := fmt.Sprintf("{inputs,%d,%s}", input, member)
-					got := nullableBool(t, h.DB, `SELECT public.network_flow_direction_evidence_is_valid_v2(jsonb_set(direction_evidence,$2::text[],to_jsonb($3::text)),direction_kind,from_endpoint,direction_reason,false) FROM network_flow_rows WHERE network_flow_table_id=$1`, table.TableID, path, *tc.value)
-					if got != want {
-						t.Errorf("%s input %d %s: current=%v legacy=%v", member, input, tc.name, got, want)
-					}
+				// A table input's header digest.
+				path := fmt.Sprintf("{%d,raw_header_sha256}", input)
+				got := nullableBool(t, h.DB, `SELECT public.network_flow_direction_evidence_inputs_are_valid_v1(jsonb_set(direction_evidence_inputs,$2::text[],to_jsonb($3::text)),source_profile_id) FROM network_flow_tables WHERE network_flow_table_id=$1`, table.TableID, path, *tc.value)
+				if got != want {
+					t.Errorf("raw_header_sha256 input %d %s: current=%v legacy=%v", input, tc.name, got, want)
+				}
+				// A row's value digest, in its input's place among the others.
+				got = nullableBool(t, h.DB, `SELECT `+live+` FROM (SELECT endpoint_a_ip, endpoint_a_port, endpoint_b_ip, endpoint_b_port, direction_kind, from_endpoint, direction_reason,
+ direction_first_endpoint, direction_first_role, direction_second_role, overlay(direction_input_value_digests placing $3::text from 64 * $2::integer + 1 for 64) AS direction_input_value_digests
+ FROM network_flow_rows WHERE network_flow_table_id=$1 ORDER BY source_row_number LIMIT 1) AS network_flow_rows`, table.TableID, input, *tc.value)
+				if got != want {
+					t.Errorf("raw_value_sha256 input %d %s: current=%v legacy=%v", input, tc.name, got, want)
 				}
 			}
 		}
@@ -141,7 +149,10 @@ func TestNetworkFlowRowCheckPredicateEquivalence_Integration(t *testing.T) {
 			{"short_source_digest", "network_flow_rows_sha_ck", `source_row_digest_sha256 := '` + short + `'`, "23514"},
 			{"long_normalized_digest", "network_flow_rows_sha_ck", `normalized_row_digest_sha256 := '` + valid + `0'`, "23514"},
 			{"uppercase_fingerprint", "network_flow_rows_sha_ck", `mapping_fingerprint := '` + strings.ToUpper(valid) + `'`, "23514"},
-			{"short_evidence_hash", "network_flow_rows_direction_evidence_ck", `direction_evidence := jsonb_set(direction_evidence,'{inputs,1,raw_value_sha256}',to_jsonb('` + short + `'::text))`, "23514"},
+			{"short_evidence_digests", "network_flow_rows_direction_evidence_ck", `direction_input_value_digests := left(direction_input_value_digests, 255)`, "23514"},
+			{"uppercase_evidence_digest", "network_flow_rows_direction_evidence_ck", `direction_input_value_digests := upper(direction_input_value_digests)`, "23514"},
+			{"declared_role", "network_flow_rows_direction_evidence_ck", `direction_first_role := 'client'`, "23514"},
+			{"other_first_endpoint", "network_flow_rows_direction_evidence_ck", `direction_first_endpoint := 'b'`, "23514"},
 			// The row-to-table key still proves the row's incident.
 			{"foreign_incident", "network_flow_rows_table_key", `incident_id := '00000000-0000-4000-8000-000000000999'`, "23503"},
 			{"unknown_table", "network_flow_rows_table_key", `network_flow_table_id := 'nft_` + strings.Repeat("e", 32) + `'`, "23503"},
@@ -151,71 +162,74 @@ func TestNetworkFlowRowCheckPredicateEquivalence_Integration(t *testing.T) {
 			})
 		}
 	})
-	t.Run("direction_evidence_read_once", func(t *testing.T) {
-		// The predicate rebinds a non-null object argument to e #> '{}' before its
-		// first member test. That must be the identity on every object, and every
-		// NULL or non-object argument must still be rejected before it.
-		for _, tc := range []struct {
-			name, expression string
-			want             bool
-		}{
-			{"stored", `direction_evidence`, true},
-			{"reparsed", `direction_evidence::text::jsonb`, true},
-			{"sql_null", `NULL::jsonb`, false},
-			{"json_null", `'null'::jsonb`, false},
-			{"number", `'1'::jsonb`, false},
-			{"string", `'"object"'::jsonb`, false},
-			{"boolean", `'true'::jsonb`, false},
-			{"empty_array", `'[]'::jsonb`, false},
-			{"wrapped", `jsonb_build_array(direction_evidence)`, false},
-			{"empty_object", `'{}'::jsonb`, false},
-			{"extra_member", `direction_evidence || '{"extra":1}'::jsonb`, false},
-			{"missing_member", `direction_evidence - 'inputs'`, false},
-			{"missing_input", `direction_evidence #- '{inputs,0}'`, false},
-		} {
-			var valid, identity sql.NullBool
-			query := `SELECT public.network_flow_direction_evidence_is_valid_v2(` + tc.expression + `,direction_kind,from_endpoint,direction_reason,endpoint_a_ip = endpoint_b_ip AND endpoint_a_port IS NOT DISTINCT FROM endpoint_b_port),
- CASE WHEN jsonb_typeof(` + tc.expression + `) = 'object' THEN (` + tc.expression + ` #> '{}') IS NOT DISTINCT FROM ` + tc.expression + ` AND (` + tc.expression + ` #> '{}')::text = (` + tc.expression + `)::text END
- FROM network_flow_rows WHERE network_flow_table_id=$1`
-			if err := h.DB.QueryRow(t.Context(), query, table.TableID).Scan(&valid, &identity); err != nil {
-				t.Fatalf("%s: %v", tc.name, err)
-			}
-			if !valid.Valid || valid.Bool != tc.want {
-				t.Errorf("%s: predicate=%v, want %t", tc.name, valid, tc.want)
-			}
-			if identity.Valid && !identity.Bool {
-				t.Errorf("%s: #> '{}' changed the object", tc.name)
-			}
-		}
-	})
-	t.Run("evidence_columns_use_lz4", func(t *testing.T) {
-		rows, err := h.DB.Query(t.Context(), `SELECT attname::text, attcompression::text FROM pg_attribute WHERE attrelid='public.network_flow_rows'::regclass AND attname IN ('direction_evidence','observation_source_ref') ORDER BY attname`)
+	t.Run("direction_evidence_check_matches_owner_invariant", func(t *testing.T) {
+		// Every combination of stored direction and evidence, for distinct and
+		// identical endpoints and both input counts. The row CHECKs admit a row
+		// exactly when the owner invariant admits it under the derivation its
+		// direction belongs to; the orientation predicate then ties that
+		// derivation to the table's profile.
+		directionCheck, evidenceCheck := liveRowCheck(t, h.DB, "network_flow_rows_direction_ck"), liveRowCheck(t, h.DB, "network_flow_rows_direction_evidence_ck")
+		rows, err := h.DB.Query(t.Context(), `SELECT endpoint_a_ip, endpoint_a_port, endpoint_b_ip, endpoint_b_port, direction_kind, from_endpoint, direction_reason,
+ direction_first_endpoint, direction_first_role, direction_second_role, char_length(direction_input_value_digests) / 64, (`+directionCheck+`) AND (`+evidenceCheck+`)
+ FROM (SELECT '192.0.2.1'::text AS endpoint_a_ip, 443 AS endpoint_a_port, b.ip AS endpoint_b_ip, b.port AS endpoint_b_port, kind AS direction_kind, origin AS from_endpoint, reason AS direction_reason,
+       slot AS direction_first_endpoint, first_role AS direction_first_role, second_role AS direction_second_role, repeat('a', 64 * inputs) AS direction_input_value_digests
+  FROM (VALUES ('192.0.2.2'::text, 51515), ('192.0.2.1', 443)) b(ip, port),
+       unnest(ARRAY['source_to_destination','client_to_server','unknown']) kind,
+       unnest(ARRAY['','a','b']) origin,
+       unnest(ARRAY['','missing_orientation','incomplete_orientation']) reason,
+       unnest(ARRAY['a','b','c']) slot,
+       unnest(ARRAY['','client','server','x']) first_role,
+       unnest(ARRAY['','client','server','x']) second_role,
+       unnest(ARRAY[4,6]) inputs) AS network_flow_rows`)
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer rows.Close()
-		seen := 0
+		checked, admitted := 0, 0
 		for rows.Next() {
-			var column, method string
-			if err := rows.Scan(&column, &method); err != nil {
+			var aIP, bIP, kind, origin, reason, slot, firstRole, secondRole string
+			var aPort, bPort int32
+			var inputs int
+			var live sql.NullBool
+			if err := rows.Scan(&aIP, &aPort, &bIP, &bPort, &kind, &origin, &reason, &slot, &firstRole, &secondRole, &inputs, &live); err != nil {
 				t.Fatal(err)
 			}
-			seen++
-			if method != "l" {
-				t.Errorf("%s compression = %q, want lz4", column, method)
+			want := false
+			for derivation, count := range map[string]int{DeriveDeclaredDirection: 4, DeriveCiscoOrientation: 6} {
+				want = want || inputs == count && ValidStoredDirection(aIP, &aPort, bIP, &bPort, kind, origin, reason, slot, firstRole, secondRole, inputs, derivation)
+			}
+			if !live.Valid || live.Bool != want {
+				t.Errorf("a=%s:%d b=%s:%d kind=%q from=%q reason=%q slot=%q roles=%q/%q inputs=%d: check=%v invariant=%v", aIP, aPort, bIP, bPort, kind, origin, reason, slot, firstRole, secondRole, inputs, live, want)
+			}
+			checked++
+			if want {
+				admitted++
 			}
 		}
-		if err := rows.Err(); err != nil || seen != 2 {
-			t.Fatalf("read column compression: err=%v columns=%d", err, seen)
+		if err := rows.Err(); err != nil || checked != 2*3*3*3*3*4*4*2 || admitted == 0 {
+			t.Fatalf("combinations checked=%d admitted=%d err=%v", checked, admitted, err)
 		}
-		// Compression is physical; "stored" and "reparsed" above read the same
-		// logical value. A compressed fixture value must use the column method.
-		var stored sql.NullString
-		if err := h.DB.QueryRow(t.Context(), `SELECT pg_column_compression(direction_evidence) FROM network_flow_rows WHERE network_flow_table_id=$1`, table.TableID).Scan(&stored); err != nil {
+	})
+	t.Run("rows_store_compact_evidence", func(t *testing.T) {
+		// The public evidence and source reference are rebuilt on read; rows
+		// keep four plain text columns (NF-REQ-080g, NF-REQ-109a).
+		rows, err := h.DB.Query(t.Context(), `SELECT attname::text, format_type(atttypid, atttypmod), attnotnull FROM pg_attribute WHERE attrelid='public.network_flow_rows'::regclass AND NOT attisdropped AND attname IN ('direction_evidence','observation_source_ref','direction_first_endpoint','direction_first_role','direction_second_role','direction_input_value_digests') ORDER BY attname`)
+		if err != nil {
 			t.Fatal(err)
 		}
-		if stored.Valid && stored.String != "lz4" {
-			t.Errorf("stored evidence compression = %q, want lz4", stored.String)
+		defer rows.Close()
+		got := []string{}
+		for rows.Next() {
+			var column, kind string
+			var notNull bool
+			if err := rows.Scan(&column, &kind, &notNull); err != nil {
+				t.Fatal(err)
+			}
+			got = append(got, fmt.Sprintf("%s %s %t", column, kind, notNull))
+		}
+		want := "[direction_first_endpoint text true direction_first_role text true direction_input_value_digests text true direction_second_role text true]"
+		if err := rows.Err(); err != nil || fmt.Sprint(got) != want {
+			t.Fatalf("row evidence columns = %v, want %s (err=%v)", got, want, err)
 		}
 	})
 	other := authstoretest.SeedActor(t, h.DB, authstoretest.ActorAttributes{Email: "row-check-other@example.test", DisplayName: "Other importer"})
@@ -273,8 +287,9 @@ var flowRowColumns = []string{"network_flow_row_id", "network_flow_table_id", "i
 	"source_row_digest_sha256", "normalized_row_digest_sha256", "mapping_fingerprint",
 	"flow_start_utc", "flow_end_utc", "endpoint_a_ip", "endpoint_b_ip", "endpoint_a_port", "endpoint_b_port", "ip_protocol",
 	"bytes_count", "packets_count", "exporter_id", "input_interface", "output_interface",
-	"tcp_flags", "application_label", "unmapped_raw", "observation_source_ref", "created_at", "created_by_user_id",
-	"direction_kind", "from_endpoint", "direction_reason", "direction_evidence"}
+	"tcp_flags", "application_label", "unmapped_values", "created_at", "created_by_user_id",
+	"direction_kind", "from_endpoint", "direction_reason",
+	"direction_first_endpoint", "direction_first_role", "direction_second_role", "direction_input_value_digests"}
 
 // assertRowInsertRejected copies the table's first row with one assignment
 // changed, under a savepoint, and requires the named constraint to reject it.

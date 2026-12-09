@@ -29,6 +29,7 @@ func TestModuleSettingsProjection_Unit(t *testing.T) {
 			ObjectBlobs: config.ObjectBlobLimits{MaxDeclaredByteSize: 11},
 			Imports: config.ImportLimits{
 				MaxCSVSourceBytes: 21, MaxXLSXSourceBytes: 22, MaxRows: 23, MaxColumns: 24, MaxCells: 25,
+				MaxUnitsPerSession: 26, MaxDiscoveredCellsPerSession: 27,
 			},
 			Archives:        config.ArchiveLimits{DefaultMaxExtractedBytes: 31, MaxCompressionRatio: 32, MaxMembers: 33},
 			ReferencePacks:  config.ReferencePackLimits{MaxExtractedBytes: 41, MaxContainerBytes: 42, MaxVerificationSeconds: 43},
@@ -52,6 +53,7 @@ func TestModuleSettingsProjection_Unit(t *testing.T) {
 	importOwner, importArchive := projection.Imports()
 	if want := (imports.Limits{
 		MaxCSVSourceBytes: 21, MaxXLSXSourceBytes: 22, MaxRows: 23, MaxColumns: 24, MaxCells: 25,
+		MaxUnitsPerSession: 26, MaxDiscoveredCellsPerSession: 27,
 	}); !reflect.DeepEqual(importOwner, want) {
 		t.Fatalf("import limits = %#v, want %#v", importOwner, want)
 	}

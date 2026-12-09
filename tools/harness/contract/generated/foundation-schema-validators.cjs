@@ -218,6 +218,7 @@ exports.foundationSchemaValidators = Object.freeze({
   get "cartulary.schema_object_ownership_manifest.v2"() { return require("./schema-validators/validateCartularySchemaObjectOwnershipManifest.cjs"); },
   get "cartulary.seaweedfs_release_gate_summary.v3"() { return require("./schema-validators/validateCartularySeaweedfsReleaseGateSummary.cjs"); },
   get "cartulary.seaweedfs_s3_compatibility_report.v1"() { return require("./schema-validators/validateCartularySeaweedfsS3CompatibilityReport.cjs"); },
+  get "cartulary.security_threat_model.v1"() { return require("./schema-validators/validateCartularySecurityThreatModel.cjs"); },
   get "cartulary.task_guide_summary.v7"() { return require("./schema-validators/validateCartularyTaskGuideSummary.cjs"); },
   get "cartulary.task_surface_owner.v5"() { return require("./schema-validators/validateCartularyTaskSurfaceOwner.cjs"); },
   get "cartulary.test.clock_control.v1"() { return require("./schema-validators/validateCartularyTestClockControl.cjs"); },

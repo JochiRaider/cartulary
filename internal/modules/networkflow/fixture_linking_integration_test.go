@@ -254,13 +254,13 @@ func runLinkFixtureFamily(t *testing.T, bundle *networkflowfixtures.Bundle, afte
 }
 
 func TestNetworkFlowIndicatorLinkingFixtureComparison(t *testing.T) {
-	RunFixtureComparison(t, "NF-FIX-007-indicator-linking", 8, func(bundle *networkflowfixtures.Bundle) ([]map[string]any, error) {
+	RunFixtureComparison(t, "NF-FIX-007-indicator-linking", 9, func(bundle *networkflowfixtures.Bundle) ([]map[string]any, error) {
 		return runLinkFixtureFamily(t, bundle, nil)
 	})
 }
 
 func TestNetworkFlowIndicatorMismatchFixtureComparison(t *testing.T) {
-	RunFixtureComparison(t, "NF-FIX-017-indicator-link-mismatch", 7, func(bundle *networkflowfixtures.Bundle) ([]map[string]any, error) {
+	RunFixtureComparison(t, "NF-FIX-017-indicator-link-mismatch", 8, func(bundle *networkflowfixtures.Bundle) ([]map[string]any, error) {
 		return runLinkFixtureFamily(t, bundle, nil)
 	})
 }

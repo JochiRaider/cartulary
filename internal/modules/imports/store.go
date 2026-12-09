@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -85,8 +86,7 @@ type createAcceptedSessionParams struct {
 	SourceContentSHA256 string
 	SourceMediaType     string
 	SourceByteSize      int64
-	SourceBytes         []byte
-	Units               []discoveredUnit
+	Source              io.Reader
 	NormalizedRequest   []byte
 	Now                 time.Time
 }
@@ -244,9 +244,6 @@ func (s *store) createAcceptedSession(ctx context.Context, params createAccepted
 	}
 
 	sessionID := uuid.New()
-	if len(params.Units) == 0 {
-		return createAcceptedSessionResult{}, fmt.Errorf("import session requires at least one discovered unit")
-	}
 	handlerPayload, err := json.Marshal(discoveryJobHandlerPayload{ImportSessionID: sessionID.String()})
 	if err != nil {
 		return createAcceptedSessionResult{}, err
@@ -285,46 +282,18 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'created', $13, $14, 
 `, sessionID, params.Request.IncidentID, params.ActorUserID, params.Request.ClientTxnID, params.Request.AssistantProfile, params.SourceFileKind, params.OriginalFilename, params.SourceContentSHA256, params.SourceMediaType, params.SourceByteSize, parserProfileWorkbookImport, parserVersionWorkbookImport, jobID, params.Now.UTC()); err != nil {
 		return createAcceptedSessionResult{}, err
 	}
-	for index, unit := range params.Units {
-		unitID := uuid.New()
-		sourceStreamRef := newImportSourceStreamRef()
-		previewRows, err := json.Marshal(unit.PreviewRows)
-		if err != nil {
-			return createAcceptedSessionResult{}, err
-		}
-		sourceRows, err := json.Marshal(unit.SourceRows)
-		if err != nil {
-			return createAcceptedSessionResult{}, err
-		}
-		columns, err := json.Marshal(unit.Columns)
-		if err != nil {
-			return createAcceptedSessionResult{}, err
-		}
-		if unit.SourceRectA1 == "" {
-			columns, sourceRows, previewRows = nil, nil, nil
-		}
-		if _, err := tx.Exec(ctx, `
-	INSERT INTO import_units (
-	    import_unit_id, import_session_id, unit_status, locator_kind, locator, source_rect_a1,
-	    header_row_ref, data_start_row_ref, inferred_row_count, inferred_column_count,
-	    warning_codes, blocking_source_column_ordinals, columns_json, source_rows_json,
-	    preview_rows_json, source_stream_ref, discovery_sequence, created_at, updated_at
-	)
-	VALUES ($1, $2, 'discovered', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $17)
-	`, unitID, sessionID, unit.LocatorKind, unit.Locator, nullableString(unit.SourceRectA1),
-			projectionMetadata(unit, unit.HeaderRowRef), projectionMetadata(unit, unit.DataStartRowRef), projectionMetadata(unit, unit.InferredRowCount), projectionMetadata(unit, unit.InferredColumnCount),
-			unit.WarningCodes, unit.BlockingColumns, columns, sourceRows, previewRows, sourceStreamRef, index+1, params.Now.UTC()); err != nil {
-			return createAcceptedSessionResult{}, err
-		}
-		if _, err := tx.Exec(ctx, `
-	INSERT INTO import_source_streams (
-	    source_stream_ref, import_session_id, import_unit_id, source_content_sha256,
-	    source_media_type, source_byte_size, source_bytes, created_at
-	)
-	VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-	`, sourceStreamRef, sessionID, unitID, params.SourceContentSHA256, params.SourceMediaType, params.SourceByteSize, params.SourceBytes, params.Now.UTC()); err != nil {
-			return createAcceptedSessionResult{}, err
-		}
+	// The session keeps one copy of its source. Discovery reads it in the
+	// background job and writes each unit's capability over it.
+	if _, err := tx.Exec(ctx, `
+INSERT INTO import_session_sources (
+    import_session_id, source_content_sha256, source_byte_size, created_at
+)
+VALUES ($1, $2, $3, $4)
+`, sessionID, params.SourceContentSHA256, params.SourceByteSize, params.Now.UTC()); err != nil {
+		return createAcceptedSessionResult{}, err
+	}
+	if err := insertSessionSourceChunks(ctx, tx, sessionID, params.Source, params.SourceByteSize); err != nil {
+		return createAcceptedSessionResult{}, err
 	}
 	if err := authn.InsertRouteIdempotencyPayload(ctx, tx, key, nil, requestHash, http.StatusAccepted, job); err != nil {
 		return createAcceptedSessionResult{}, err
@@ -333,6 +302,128 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'created', $13, $14, 
 		return createAcceptedSessionResult{}, err
 	}
 	return createAcceptedSessionResult{Job: job, ImportSessionID: sessionID}, nil
+}
+
+// insertSessionSourceChunks copies a staged source into its session in 64 KiB
+// chunks with one COPY, holding one chunk at a time. The staged bytes are the
+// ones the receiver hashed; readers verify that digest again.
+func insertSessionSourceChunks(ctx context.Context, tx pgx.Tx, sessionID uuid.UUID, source io.Reader, size int64) error {
+	if source == nil {
+		return fmt.Errorf("imports: session source is not staged")
+	}
+	chunks := newSourceChunkRows(source, sessionID)
+	_, copyErr := tx.CopyFrom(ctx, pgx.Identifier{"import_session_source_chunks"}, []string{"import_session_id", "chunk_ordinal", "source_bytes"}, chunks)
+	if err := errors.Join(copyErr, chunks.err); err != nil {
+		return fmt.Errorf("store session source: %w", err)
+	}
+	if chunks.bytes != size {
+		return fmt.Errorf("store session source: staged %d bytes, want %d", chunks.bytes, size)
+	}
+	return nil
+}
+
+// lockDiscoverySourceTx locks a session that awaits discovery and returns its
+// source kind and, for a workbook, its bytes, read through the digest check.
+// CSV discovery yields the whole file as one unit without reading it.
+// Cancellation and a second attempt wait for this transaction.
+func (s *store) lockDiscoverySourceTx(ctx context.Context, tx pgx.Tx, sessionID uuid.UUID) (string, []byte, error) {
+	var kind, digest string
+	var size int64
+	err := tx.QueryRow(ctx, `
+SELECT sessions.source_file_kind, sources.source_content_sha256, sources.source_byte_size
+  FROM import_sessions sessions
+  JOIN import_session_sources sources
+    ON sources.import_session_id = sessions.import_session_id
+ WHERE sessions.import_session_id = $1
+   AND sessions.session_status = 'created'
+ FOR UPDATE OF sessions
+`, sessionID).Scan(&kind, &digest, &size)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil, errNotFound
+	}
+	if err != nil || kind != sourceFileKindXLSX {
+		return kind, nil, err
+	}
+	reader := newSessionSourceReader(ctx, tx, sessionID, digest, size)
+	defer reader.Close()
+	source := make([]byte, size)
+	if _, err := io.ReadFull(reader, source); err != nil {
+		return "", nil, err
+	}
+	// The read past the last byte is the one that checks the digest.
+	if n, err := reader.Read(make([]byte, 1)); n != 0 || !errors.Is(err, io.EOF) {
+		if err == nil {
+			err = importApplyBlockedError("source_changed")
+		}
+		return "", nil, err
+	}
+	return kind, source, nil
+}
+
+// insertDiscoveredUnitTx writes one discovered unit and the capability that
+// binds its stream reference to the session source.
+func (s *store) insertDiscoveredUnitTx(ctx context.Context, tx pgx.Tx, sessionID uuid.UUID, unit discoveredUnit, sequence int, now time.Time) error {
+	unitID := uuid.New()
+	sourceStreamRef := newImportSourceStreamRef()
+	var columns, sourceRows, previewRows []byte
+	if unit.SourceRectA1 != "" {
+		var err error
+		if columns, err = json.Marshal(unit.Columns); err != nil {
+			return err
+		}
+		if sourceRows, err = json.Marshal(unit.SourceRows); err != nil {
+			return err
+		}
+		if previewRows, err = json.Marshal(unit.PreviewRows); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.Exec(ctx, `
+INSERT INTO import_units (
+    import_unit_id, import_session_id, unit_status, locator_kind, locator, source_rect_a1,
+    header_row_ref, data_start_row_ref, inferred_row_count, inferred_column_count,
+    warning_codes, blocking_source_column_ordinals, columns_json, source_rows_json,
+    preview_rows_json, source_stream_ref, discovery_sequence, created_at, updated_at
+)
+VALUES ($1, $2, 'discovered', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $17)
+`, unitID, sessionID, unit.LocatorKind, unit.Locator, nullableString(unit.SourceRectA1),
+		projectionMetadata(unit, unit.HeaderRowRef), projectionMetadata(unit, unit.DataStartRowRef), projectionMetadata(unit, unit.InferredRowCount), projectionMetadata(unit, unit.InferredColumnCount),
+		unit.WarningCodes, unit.BlockingColumns, columns, sourceRows, previewRows, sourceStreamRef, sequence, now.UTC()); err != nil {
+		return err
+	}
+	return insertUnitSourceStreamTx(ctx, tx, sourceStreamRef, sessionID, unitID, now)
+}
+
+func insertUnitSourceStreamTx(ctx context.Context, tx pgx.Tx, sourceStreamRef string, sessionID uuid.UUID, unitID uuid.UUID, now time.Time) error {
+	_, err := tx.Exec(ctx, `
+INSERT INTO import_source_streams (source_stream_ref, import_session_id, import_unit_id, created_at)
+VALUES ($1, $2, $3, $4)
+`, sourceStreamRef, sessionID, unitID, now.UTC())
+	return err
+}
+
+// failDiscoveryTx records why the source could not be discovered. The session
+// keeps no units.
+func (s *store) failDiscoveryTx(ctx context.Context, tx pgx.Tx, sessionID uuid.UUID, diagnostic map[string]any, now time.Time) error {
+	diagnostics, err := json.Marshal([]map[string]any{diagnostic})
+	if err != nil {
+		return err
+	}
+	tag, err := tx.Exec(ctx, `
+UPDATE import_sessions
+   SET session_status = 'failed',
+       blocking_diagnostics_json = $2,
+       updated_at = $3
+ WHERE import_session_id = $1
+   AND session_status = 'created'
+`, sessionID, diagnostics, now.UTC())
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() != 1 {
+		return errNotFound
+	}
+	return nil
 }
 
 func (s *store) markDiscoveredTx(ctx context.Context, tx pgx.Tx, sessionID uuid.UUID, now time.Time) error {

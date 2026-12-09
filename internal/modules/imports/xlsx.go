@@ -574,13 +574,20 @@ func parseStaticDefinedName(
 	return sheet, rect, true
 }
 
-func validateXLSXRectangle(rect sourceRectangle, limits Limits) *httpapi.APIError {
-	width := int64(rect.right - rect.left + 1)
-	height := int64(rect.bottom - rect.top + 1)
-	dataRows := height - 1
+// rectangleDataShape returns the data rows, after the header row, and the
+// columns of a unit's rectangle: the counts that the unit records as its
+// inferred row and column counts.
+func rectangleDataShape(rect sourceRectangle) (dataRows int64, width int64) {
+	width = int64(rect.right - rect.left + 1)
+	dataRows = int64(rect.bottom-rect.top+1) - 1
 	if dataRows < 0 {
 		dataRows = 0
 	}
+	return dataRows, width
+}
+
+func validateXLSXRectangle(rect sourceRectangle, limits Limits) *httpapi.APIError {
+	dataRows, width := rectangleDataShape(rect)
 	if width > limits.MaxColumns {
 		return importSourceRejected("import_columns_exceeded", width, limits.MaxColumns)
 	}

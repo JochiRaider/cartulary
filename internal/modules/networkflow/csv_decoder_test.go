@@ -96,9 +96,10 @@ func assertIncrementalCSVDialect(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			cell := parsed.Records[0].Cells[0]
-			if cell.ScalarCount != int64(count) || cell.OverLimit != (count > 4) || cell.SHA256 != fmt.Sprintf("%x", sha256.Sum256([]byte(value))) || len(parsed.Records[0].Fields[0]) > 12 {
-				t.Fatalf("cell accounting: %#v", cell)
+			record := parsed.Records[0]
+			cell, oversized := record.oversizedCell(0)
+			if oversized != (count > 4) || oversized && cell.ScalarCount != int64(count) || !oversized && record.Fields[0] != value || record.Fields[0] != value[:min(len(value), 12)] || record.cellSHA256(0) != fmt.Sprintf("%x", sha256.Sum256([]byte(value))) {
+				t.Fatalf("cell accounting: %#v", record)
 			}
 			if count > 4 && parsed.SourceColumns[0].SampleValues[0].SafeSample != nil {
 				t.Fatal("oversized sample exposed")

@@ -50,7 +50,7 @@ func rowResource(row flowRow) map[string]any {
 		"network_flow.endpoint_a":      flowEndpoint{row.EndpointAIP, row.EndpointAPort},
 		"network_flow.endpoint_b":      flowEndpoint{row.EndpointBIP, row.EndpointBPort},
 		fieldDirection:                 row.Direction.resource(),
-		fieldDirectionEvidence:         rawJSONValue(row.DirectionEvidence),
+		fieldDirectionEvidence:         rebuiltRowObject(row.DirectionEvidence),
 		fieldIPProtocol:                row.IPProtocol,
 		fieldBytesCount:                row.BytesCount,
 		fieldPacketsCount:              row.PacketsCount,
@@ -59,8 +59,8 @@ func rowResource(row flowRow) map[string]any {
 		fieldOutputInterface:           nullableStringValue(row.OutputInterface),
 		fieldTCPFlags:                  nullableInt32Value(row.TCPFlags),
 		fieldApplicationLabel:          nullableStringValue(row.ApplicationLabel),
-		"unmapped_raw":                 rawJSONValue(row.UnmappedRaw),
-		fieldObservationSourceRef:      rawJSONValue(row.ObservationSourceRef),
+		"unmapped_raw":                 rebuiltRowObject(row.UnmappedRaw),
+		fieldObservationSourceRef:      rebuiltRowObject(row.ObservationSourceRef),
 		"created_at":                   timestamp(row.CreatedAt),
 		"created_by_user_id":           row.CreatedByUserID.String(),
 	}
@@ -211,6 +211,17 @@ func nullableInt64Value(value *int64) any {
 		return nil
 	}
 	return *value
+}
+
+// rebuiltRowObject is a public row object that readers rebuild from the row's
+// table (presentRow): unmapped_raw, direction evidence and the observation
+// source ref. A row whose reader did not rebuild them renders null, which the
+// row schema rejects, rather than an empty object that would pass silently.
+func rebuiltRowObject(raw json.RawMessage) any {
+	if raw == nil {
+		return nil
+	}
+	return rawJSONValue(raw)
 }
 
 func rawJSONValue(raw json.RawMessage) any {

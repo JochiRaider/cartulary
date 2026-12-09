@@ -3,6 +3,7 @@ package imports
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
 
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/admission"
@@ -106,14 +107,34 @@ func (s *service) admitSessionRoute(w http.ResponseWriter, r *http.Request, unit
 
 // handleCreateSession parses the upload envelope before visibility: its
 // metadata incident_id addresses the incident whose visibility is decided
-// (Core 01 Table 17.2-A).
+// (Core 01 Table 17.2-A). The file part is received under the source ceiling
+// of its kind, so the parse holds at most that ceiling in memory; the size
+// rejection itself stays after the role check (REQ-01-473), except for a part
+// still arriving at twice its ceiling, which is cut off and rejected at once.
 func (s *service) handleCreateSession(w http.ResponseWriter, r *http.Request) {
 	principal, apiErr := admittedPrincipal(r)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	envelope, envelopeErr := httpapi.ParseUploadEnvelope(r, httpapi.UploadEnvelopePolicy{FileContentTypes: importSessionFileContentTypes})
+	var source uploadedSource
+	defer func() { _ = source.Close() }()
+	envelope, envelopeErr, receiveErr := httpapi.ParseStreamingUploadEnvelope(r,
+		httpapi.UploadEnvelopePolicy{FileContentTypes: importSessionFileContentTypes}, importSessionMetadataByteLimit,
+		func(part io.Reader) (string, error) { return s.receiveUploadedSource(r.Context(), part, &source) })
+	if errors.Is(receiveErr, errSourceStaging) {
+		writeAPIError(w, r, internalAPIError(receiveErr))
+		return
+	}
+	if errors.Is(receiveErr, errSourceOverrun) {
+		writeAPIError(w, r, s.admitUploadedSourceSize(source))
+		return
+	}
+	if receiveErr != nil {
+		// Any other receiver failure is a failed read of the request body:
+		// the client's malformed file part, not a server fault.
+		envelopeErr = &httpapi.UploadEnvelopeError{ReasonCode: httpapi.UploadEnvelopeReasonUnsupportedUploadEnvelope, PartName: "file"}
+	}
 	if envelopeErr != nil {
 		writeAPIError(w, r, uploadEnvelopeAPIError(envelopeErr))
 		return
@@ -127,7 +148,7 @@ func (s *service) handleCreateSession(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	result, err, apiErr := s.applicationCreateSession(r.Context(), principal.User.ID, envelope, request)
+	result, err, apiErr := s.applicationCreateSession(r.Context(), principal.User.ID, envelope, source, request)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return

@@ -68,6 +68,9 @@ Revisions token material, S3 credentials, first administrator credentials, publi
 origin, purpose TLS identities and source/verification namespace names. Protect
 settings and keys with owner-only host permissions and the specific container
 read permissions described below. Do not ship configured secrets in a release.
+The example bootstrap manifest's `initial_password` is `replace-me`, shorter
+than the 12-character minimum, so first startup fails at the private bootstrap
+gate until you set the first administrator's own password.
 
 Mounted configuration, bootstrap and key-ring files must be readable by container
 GID 65532 (for example owner:65532 with mode 0640). Keep the installation directory

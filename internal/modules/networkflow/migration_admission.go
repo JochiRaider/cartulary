@@ -11,9 +11,11 @@ import (
 
 // ValidateMigrationAdmission runs before the migration provider can touch an
 // older database. Historical observations remain in their matching environment.
+// Rows carry their direction from migration 20 onward, so its column marks a
+// current database both before and after migration 38 compacts the evidence.
 func ValidateMigrationAdmission(ctx context.Context, conn *sql.Conn) error {
 	var current bool
-	if err := conn.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='network_flow_rows' AND column_name='direction_evidence')`).Scan(&current); err != nil {
+	if err := conn.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='network_flow_rows' AND column_name='direction_kind')`).Scan(&current); err != nil {
 		return err
 	}
 	if current {

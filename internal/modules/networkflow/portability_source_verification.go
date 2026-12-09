@@ -19,7 +19,7 @@ type portableSourceVerifier struct {
 	reader                              io.ReadCloser
 	decoder                             *csvDecoder
 	mapping                             approvedMapping
-	fields                              map[string]fieldMapping
+	plan                                recordPlan
 	limits                              EffectiveLimits
 	digest                              hash.Hash
 	diagnostics                         map[string]rejectedRowDiagnostic
@@ -62,7 +62,7 @@ func (p *preparedNetworkFlow) openSourceVerifier(ctx context.Context, sources co
 	if !sourceColumnsMatch(mapping.SourceColumns, decoder.Columns) {
 		return nil, errPortableNetworkFlow
 	}
-	v := &portableSourceVerifier{table: table, reader: reader, decoder: decoder, mapping: mapping, fields: sourceFieldMappings(mapping), limits: limits, digest: sha256.New(), diagnostics: map[string]rejectedRowDiagnostic{}}
+	v := &portableSourceVerifier{table: table, reader: reader, decoder: decoder, mapping: mapping, plan: newRecordPlan(mapping), limits: limits, digest: sha256.New(), diagnostics: map[string]rejectedRowDiagnostic{}}
 	err = walkPortable(ctx, p.members, "diagnostics.ndjson", portableDiagnosticMembers, "", func(d portableDiagnostic) error {
 		if d.TableID == table.TableID {
 			v.diagnostics[d.Diagnostic.DiagnosticID] = d.Diagnostic
@@ -85,14 +85,14 @@ func (v *portableSourceVerifier) next(ctx context.Context) (flowRow, error) {
 		if err != nil {
 			return flowRow{}, err
 		}
-		row, diagnostics, err := validateCSVRecord(record, v.decoder.Columns, v.mapping, v.table.MappingFingerprint, v.table.SourceContentSHA256, v.limits, v.fields)
+		row, diagnostics, err := validateCSVRecord(record, v.decoder.Columns, v.mapping, v.table.MappingFingerprint, v.table.SourceContentSHA256, v.limits, v.plan)
 		if err != nil {
 			return flowRow{}, err
 		}
 		if len(diagnostics) == 0 {
 			v.accepted++
 			_, _ = v.digest.Write([]byte(row.SourceRowDigestSHA256 + row.NormalizedRowDigestSHA256))
-			identity := rowImportContext{incidentID: v.table.IncidentID, actorUserID: v.table.CreatedByUserID, committedSourceID: v.table.CommittedSourceID, sourceSHA: v.table.SourceContentSHA256, fingerprint: v.table.MappingFingerprint, sourceProfile: v.table.SourceProfileID, parserProfile: v.table.ParserProfileID, createdAt: v.table.CreatedAt}
+			identity := rowImportContext{incidentID: v.table.IncidentID, actorUserID: v.table.CreatedByUserID, committedSourceID: v.table.CommittedSourceID, sourceSHA: v.table.SourceContentSHA256, fingerprint: v.table.MappingFingerprint, sourceProfile: v.table.SourceProfileID, parserProfile: v.table.ParserProfileID, derivation: v.mapping.EndpointDerivationID, evidenceInputs: v.table.DirectionEvidenceInputs, unmapped: v.table.UnmappedColumns, createdAt: v.table.CreatedAt}
 			return identity.persistedRow(v.table.TableID, row)
 		}
 		v.rejected++
@@ -165,7 +165,11 @@ func (p *preparedNetworkFlow) verifyCommittedObservations(ctx context.Context, s
 		if err != nil {
 			return err
 		}
-		want, err := json.Marshal(portableFlowRow(expected))
+		portable, err := portableFlowRow(expected, table)
+		if err != nil {
+			return err
+		}
+		want, err := json.Marshal(portable)
 		if err != nil {
 			return err
 		}
@@ -179,6 +183,8 @@ func (p *preparedNetworkFlow) verifyCommittedObservations(ctx context.Context, s
 		p.counts["observations"]++
 		previous = &row
 		retained := row
+		retained.UnmappedValues = expected.UnmappedValues
+		retained.Evidence = expected.Evidence
 		retained.CreatedByUserID = p.actorID
 		return emit(retained)
 	})

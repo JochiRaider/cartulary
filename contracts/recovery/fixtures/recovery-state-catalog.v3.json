@@ -1,6 +1,6 @@
 {
   "schema_id": "cartulary.recovery_state_catalog.v3",
-  "catalog_digest_sha256": "864bc59cbe10e7f3ee087301073c9434a091bab6c03403a2f9f53620aff7e028",
+  "catalog_digest_sha256": "fb7b9b95b445c1f0cee1a4ed09d6126a9376dab5774c70840a5cff9fa9eb96ce",
   "contribution_digests": [
     {
       "owner_id": "module.artifacts",
@@ -48,7 +48,7 @@
     },
     {
       "owner_id": "module.imports",
-      "sha256": "8cb73c42a037d99ab5c8a7ff4b49d6046057cdcabd657e94d1a89065b62c0ba1"
+      "sha256": "b804a98c9d739a4384c0045e771a7be23a1357f3e7a3b4d09c898a6c36589a84"
     },
     {
       "owner_id": "module.incidentbundles",
@@ -667,6 +667,24 @@
     {
       "owner_id": "module.imports",
       "table_name": "import_committed_sources",
+      "state_class": "authoritative",
+      "backup_inclusion": "authoritative_required",
+      "restore_action": "restore",
+      "codec_id": "cartulary.postgres_snapshot_unit.v1",
+      "algorithm_id": null
+    },
+    {
+      "owner_id": "module.imports",
+      "table_name": "import_session_source_chunks",
+      "state_class": "authoritative",
+      "backup_inclusion": "authoritative_required",
+      "restore_action": "restore",
+      "codec_id": "cartulary.postgres_snapshot_unit.v1",
+      "algorithm_id": null
+    },
+    {
+      "owner_id": "module.imports",
+      "table_name": "import_session_sources",
       "state_class": "authoritative",
       "backup_inclusion": "authoritative_required",
       "restore_action": "restore",

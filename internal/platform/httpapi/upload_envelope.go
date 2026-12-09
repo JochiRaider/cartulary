@@ -2,8 +2,6 @@ package httpapi
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -46,10 +44,12 @@ type UploadEnvelopePolicy struct {
 	FileContentTypes []string
 }
 
+// UploadEnvelope is an admitted upload envelope. It carries the file part's
+// digest and headers but never the file bytes: the owner's receiver consumes
+// those under the owner's own bound.
 type UploadEnvelope struct {
 	Metadata              map[string]json.RawMessage
 	MetadataRaw           json.RawMessage
-	File                  []byte
 	FileSHA256Hex         string
 	FileContentType       string
 	FileContentTypeHeader string
@@ -99,12 +99,10 @@ func MetadataUploadEnvelopeContentTypes() []string {
 	return append([]string(nil), metadataUploadEnvelopeContentTypes...)
 }
 
-func ParseUploadEnvelope(r *http.Request, policy UploadEnvelopePolicy) (UploadEnvelope, *UploadEnvelopeError) {
-	return parseUploadEnvelope(r, policy, 0, nil)
-}
-
 // ParseStreamingUploadEnvelope admits the complete multipart shape while an
 // owner-controlled receiver consumes the file with its own streaming bound.
+// It is the only upload-envelope parser: it reads at most
+// maximumMetadataBytes of metadata and never buffers the file part itself.
 // The receiver must not perform semantic admission until this function has
 // returned success: a later duplicate or malformed part rejects the envelope.
 // The owner remains responsible for discarding unadmitted prepared input.
@@ -162,12 +160,8 @@ func parseUploadEnvelope(r *http.Request, policy UploadEnvelopePolicy, maximumMe
 				}
 				return UploadEnvelope{}, uploadEnvelopeError(UploadEnvelopeReasonInvalidPartContentType, "metadata", received, metadataUploadEnvelopeContentTypes)
 			}
-			var metadataReader io.Reader = part
-			if maximumMetadataBytes > 0 {
-				metadataReader = io.LimitReader(part, maximumMetadataBytes+1)
-			}
-			metadataBytes, err := io.ReadAll(metadataReader)
-			if maximumMetadataBytes > 0 && int64(len(metadataBytes)) > maximumMetadataBytes {
+			metadataBytes, err := io.ReadAll(io.LimitReader(part, maximumMetadataBytes+1))
+			if int64(len(metadataBytes)) > maximumMetadataBytes {
 				return UploadEnvelope{}, uploadEnvelopeError(UploadEnvelopeReasonMalformedMetadataJSON, "metadata", nil, nil)
 			}
 			if err != nil {
@@ -196,21 +190,11 @@ func parseUploadEnvelope(r *http.Request, policy UploadEnvelopePolicy, maximumMe
 				}
 				return UploadEnvelope{}, uploadEnvelopeError(UploadEnvelopeReasonInvalidPartContentType, "file", received, allowedFileTypes)
 			}
-			if receive != nil {
-				digest, err := receive(part)
-				if err != nil {
-					return UploadEnvelope{}, uploadEnvelopeError(UploadEnvelopeReasonUnsupportedUploadEnvelope, "file", nil, nil)
-				}
-				envelope.FileSHA256Hex = digest
-			} else {
-				fileBytes, err := io.ReadAll(part)
-				if err != nil {
-					return UploadEnvelope{}, uploadEnvelopeError(UploadEnvelopeReasonUnsupportedUploadEnvelope, "file", nil, nil)
-				}
-				hash := sha256.Sum256(fileBytes)
-				envelope.File = fileBytes
-				envelope.FileSHA256Hex = hex.EncodeToString(hash[:])
+			digest, err := receive(part)
+			if err != nil {
+				return UploadEnvelope{}, uploadEnvelopeError(UploadEnvelopeReasonUnsupportedUploadEnvelope, "file", nil, nil)
 			}
+			envelope.FileSHA256Hex = digest
 			envelope.FileContentType = normalizedContentType
 			envelope.FileContentTypeHeader = rawContentType
 			envelope.FileName = part.FileName()

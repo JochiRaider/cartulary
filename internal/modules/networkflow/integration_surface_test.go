@@ -32,6 +32,17 @@ type NormalizedRow = normalizedRow
 type FlowDirection = flowDirection
 
 var DeclaredEvidenceFixture = declaredEvidenceFixture
+var DeclaredStoredEvidenceFixture = declaredStoredEvidenceFixture
+
+const DeriveDeclaredDirection = deriveDeclaredDirection
+const DeriveCiscoOrientation = deriveCiscoOrientation
+
+// ValidStoredDirection reports whether the owner invariant admits a row's
+// stored direction and evidence, with inputs value digests, under derivation.
+func ValidStoredDirection(aIP string, aPort *int32, bIP string, bPort *int32, kind, from, reason, firstEndpoint, firstRole, secondRole string, inputs int, derivation string) bool {
+	evidence := storedDirectionEvidence{FirstEndpoint: firstEndpoint, FirstRole: firstRole, SecondRole: secondRole, InputValueDigests: strings.Repeat("a", 64*inputs)}
+	return validateStoredDirection(flowEndpoint{aIP, aPort}, flowEndpoint{bIP, bPort}, flowDirection{Kind: kind, FromEndpoint: from, Reason: reason}, evidence, derivation, inputs) == nil
+}
 
 func DeclaredApprovedMappingFixture() []byte {
 	return marshalApprovedMapping(approvedMappingFixture(sourceProfileCiscoSNANetFlowCSV))

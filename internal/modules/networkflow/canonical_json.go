@@ -246,7 +246,13 @@ var (
 	canonicalInt64Type  = reflect.TypeFor[int64]()
 	canonicalMapType    = reflect.TypeFor[map[string]any]()
 	canonicalSliceType  = reflect.TypeFor[[]any]()
+
+	canonicalAppenderType = reflect.TypeFor[canonicalAppender]()
 )
+
+// canonicalAppender writes an owner value's canonical bytes directly, for a
+// value a row's digest frames once per row (row_storage.go).
+type canonicalAppender func(*bytes.Buffer) error
 
 // appendCanonicalPlain encodes the unnamed types row normalization builds
 // without the reflective marshaler checks. These types have no methods, so
@@ -257,6 +263,11 @@ func appendCanonicalPlain(out *bytes.Buffer, value reflect.Value, active map[can
 		return false, nil
 	}
 	switch value.Type() {
+	case canonicalAppenderType:
+		if value.IsNil() {
+			return true, errCanonicalValue
+		}
+		return true, value.Interface().(canonicalAppender)(out)
 	case canonicalStringType:
 		return true, appendCanonicalString(out, value.String())
 	case canonicalIntType, canonicalInt32Type, canonicalInt64Type:

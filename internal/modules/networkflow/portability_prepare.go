@@ -1,6 +1,7 @@
 package networkflow
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -151,6 +152,11 @@ func prepareNetworkFlow(ctx context.Context, invocation incidentbundles.ImportIn
 			return errPortableNetworkFlow
 		}
 		sourceIDs[table.CommittedSourceID] = true
+		table.UnmappedColumns = unmappedColumnsForMapping(mapping)
+		table.DirectionEvidenceInputs = directionEvidenceInputsForMapping(mapping)
+		if derivation, ok := sourceProfileDerivation(table.SourceProfileID); !ok || !table.DirectionEvidenceInputs.validFor(derivation) {
+			return errPortableNetworkFlow
+		}
 		p.tables[table.TableID] = table
 		p.counts["tables"]++
 		return nil
@@ -207,7 +213,15 @@ func (p *preparedNetworkFlow) validateObservation(row flowRow, table tableRecord
 	if row.IncidentID != p.incidentID || row.MappingFingerprint != table.MappingFingerprint || !p.actor(row.CreatedByUserID) || !validPortableTime(row.CreatedAt) || !row.CreatedAt.Equal(table.CreatedAt) || !validLowerSHA256(row.SourceRowDigestSHA256) || !validLowerSHA256(row.NormalizedRowDigestSHA256) || row.RowID != rowID(row.IncidentID, row.NetworkFlowTableID, row.SourceRowNumber, row.SourceRowDigestSHA256, row.NormalizedRowDigestSHA256) || !validPortableTime(row.FlowStartUTC) || !validPortableTime(row.FlowEndUTC) || row.FlowEndUTC.Before(row.FlowStartUTC) || row.IPProtocol < 0 || row.IPProtocol > 255 {
 		return fmt.Errorf("observation metadata: %w", errPortableNetworkFlow)
 	}
-	if err := validateObservationDirection(flowEndpoint{row.EndpointAIP, row.EndpointAPort}, flowEndpoint{row.EndpointBIP, row.EndpointBPort}, row.Direction, row.DirectionEvidence, table.SourceProfileID); err != nil {
+	derivation, ok := sourceProfileDerivation(table.SourceProfileID)
+	if !ok {
+		return errPortableNetworkFlow
+	}
+	evidence, err := table.DirectionEvidenceInputs.storedFrom(derivation, row.DirectionEvidence)
+	if err != nil {
+		return err
+	}
+	if err := validateStoredDirection(flowEndpoint{row.EndpointAIP, row.EndpointAPort}, flowEndpoint{row.EndpointBIP, row.EndpointBPort}, row.Direction, evidence, derivation, len(table.DirectionEvidenceInputs)); err != nil {
 		return err
 	}
 	for _, port := range []*int32{row.EndpointAPort, row.EndpointBPort} {
@@ -224,6 +238,10 @@ func (p *preparedNetworkFlow) validateObservation(row flowRow, table tableRecord
 	if json.Unmarshal(row.UnmappedRaw, &retained) != nil || retained == nil {
 		return errPortableNetworkFlow
 	}
+	retainedCanonical, err := canonicalJSON(retained)
+	if err != nil {
+		return errPortableNetworkFlow
+	}
 	values := rowResource(row)
 	values[fieldDirectionEvidence] = row.DirectionEvidence
 	values[fieldEndpointAIP] = row.EndpointAIP
@@ -231,7 +249,7 @@ func (p *preparedNetworkFlow) validateObservation(row flowRow, table tableRecord
 	values[fieldEndpointAPort] = nullableInt32Value(row.EndpointAPort)
 	values[fieldEndpointBPort] = nullableInt32Value(row.EndpointBPort)
 	values[fieldObservationSourceRef] = nil
-	digest, err := normalizedRowDigest(row.MappingFingerprint, values, retained)
+	digest, err := normalizedRowDigest(new(bytes.Buffer), row.MappingFingerprint, values, canonicalBytes(retainedCanonical))
 	if err != nil || digest != row.NormalizedRowDigestSHA256 {
 		return fmt.Errorf("normalized observation digest: %w", errPortableNetworkFlow)
 	}

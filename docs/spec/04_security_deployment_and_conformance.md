@@ -4462,11 +4462,15 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
   - Claim: `base`
 - **AC-322**: Preview-handle issuance for an otherwise available `text_inline` evidence record backed by a `104857600`-byte blob fails with `409`, `error.code='evidence_access_unavailable'`, and `reason_code='preview_payload_too_large'`, while download-handle issuance for that same evidence succeeds; a previewable payload at exactly `limits.previews.max_previewable_payload_bytes` succeeds when media class and preview kind are otherwise allowed.
   - Claim: `base`
-- **AC-323**: `POST /api/v1/import-sessions` rejects a CSV source of `33554433` bytes with `413 error.code='import_source_rejected' reason_code='csv_source_too_large'` and rejects an XLSX source of `67108865` bytes with `413 error.code='import_source_rejected' reason_code='xlsx_source_too_large'`; neither rejection creates an `import_session` or discovery job.
+- **AC-323**: `POST /api/v1/import-sessions` rejects a CSV source of `536870913` bytes with `413 error.code='import_source_rejected' reason_code='csv_source_too_large'` and rejects an XLSX source of `67108865` bytes with `413 error.code='import_source_rejected' reason_code='xlsx_source_too_large'`; neither rejection creates an `import_session` or discovery job.
   - Claim: `import`
 - **AC-324**: An XLSX source below the raw source-byte ceiling but with `100001` rows, `257` columns, or `5000001` cells fails before apply with `413 error.code='import_source_rejected'` and the exact corresponding `reason_code` `import_rows_exceeded`, `import_columns_exceeded`, or `import_cells_exceeded`.
   - Claim: `import`
 - **AC-325**: Structured import of an archive-backed or XLSX-backed source that stays under raw source-byte ceilings but exceeds `2147483648` extracted bytes, `limits.archives.max_compression_ratio=100`, or `limits.archives.max_members=10000` fails before imported incident data becomes visible with `413 error.code='import_source_rejected'` and the exact corresponding `reason_code` `archive_extracted_bytes_exceeded`, `archive_compression_ratio_exceeded`, or `archive_member_count_exceeded`.
+  - Claim: `import`
+- **AC-664**: An XLSX source within every byte, archive and per-unit ceiling whose discovery would create `1001` units is accepted by `POST /api/v1/import-sessions`; its discovery job fails with `error_summary.code='import_source_rejected'` and `reason_code='import_units_exceeded'`, and the session has `session_status='failed'`, one blocking diagnostic and no import unit.
+  - Claim: `import`
+- **AC-665**: An XLSX source within every byte, archive and per-unit ceiling whose defined names each cover the same `100000` by `26` used range fails discovery at the second such unit with `reason_code='import_discovered_cells_exceeded'` and leaves no import unit.
   - Claim: `import`
 - **AC-326**: Reference-pack import, reverify, or refresh of a bundle that exceeds `limits.reference_packs.max_extracted_bytes=536870912`, `limits.archives.max_compression_ratio=100`, or `limits.archives.max_members=10000` fails closed with `409 error.code='reference_pack_verification_failed'` and the exact corresponding `reason_code`; a bundle with `42949672960` extracted bytes is rejected under the same family because the reference-pack override is narrower than the incident-bundle override.
   - Claim: `reference_pack`
@@ -5002,16 +5006,18 @@ Verified by: AC-477
 **REQ-04-079**
 The stable deployment-configuration keys for the resource-limit registry MUST be the following, and omitted keys MUST resolve to exactly the declared defaults.
 Profiles: base
-Verified by: AC-320, AC-321, AC-322, AC-323, AC-324, AC-325, AC-326, AC-327, AC-328, AC-615
+Verified by: AC-320, AC-321, AC-322, AC-323, AC-324, AC-325, AC-326, AC-327, AC-328, AC-615, AC-664, AC-665
 
 | Key | Default | Applies to |
 | --- | --- | --- |
 | `limits.object_blobs.max_declared_byte_size` | `536870912` | Declared `byte_size` ceiling for `POST /api/v1/object-blobs`. |
-| `limits.imports.max_csv_source_bytes` | `33554432` | Raw CSV source-byte ceiling for `POST /api/v1/import-sessions`. |
+| `limits.imports.max_csv_source_bytes` | `536870912` | Raw CSV source-byte ceiling for `POST /api/v1/import-sessions`. |
 | `limits.imports.max_xlsx_source_bytes` | `67108864` | Raw XLSX source-byte ceiling for `POST /api/v1/import-sessions`. |
 | `limits.imports.max_rows` | `100000` | XLSX row ceiling per selected unit after parsing; not CSV admission or interpretation. |
 | `limits.imports.max_columns` | `256` | XLSX column ceiling per selected unit after parsing; not CSV admission or interpretation. |
 | `limits.imports.max_cells` | `5000000` | XLSX cell ceiling per selected unit after parsing; not CSV admission or interpretation. |
+| `limits.imports.max_units_per_session` | `1000` | Ceiling on the import units that discovery of one `POST /api/v1/import-sessions` source creates. Operator regions created later through their own route are not counted. |
+| `limits.imports.max_discovered_cells_per_session` | `5000000` | Ceiling on the sum, over the units that discovery of one source creates, of each unit's data rows multiplied by its columns. |
 | `limits.archives.default_max_extracted_bytes` | `2147483648` | Default extracted-bytes ceiling for structured import and other archive-backed workflows that do not declare a narrower or wider family override. |
 | `limits.archives.max_compression_ratio` | `100` | Maximum allowed extracted-bytes to compressed-bytes multiplier for archive-backed workflows. |
 | `limits.archives.max_members` | `10000` | Maximum allowed extracted regular-file member count for archive-backed workflows. |
@@ -5042,6 +5048,27 @@ Verified by: AC-320..AC-328
 Every resource-limit key above MUST be present in the effective configuration either explicitly or by omitted-key default resolution. Each configured value MUST be an integer within the closed deployment-configuration domain for that key family: byte-count and count limits MUST be in `1..9223372036854775807`, `limits.archives.max_compression_ratio` MUST be in `1..1000`, and `limits.database.max_runtime_pool_connections` MUST be in `4..1024`. Values below the minimum MUST fail with `invalid_deployment_config` and `reason_code='value_below_minimum'`. Values above the maximum MUST fail with `invalid_deployment_config` and `reason_code='value_above_maximum'`.
 Profiles: base
 Verified by: AC-320, AC-323, AC-615
+
+**REQ-04-175**
+The per-unit ceilings `limits.imports.max_rows`, `limits.imports.max_columns`
+and `limits.imports.max_cells` bound each discovered unit. Every sheet used
+range, table and defined name becomes a unit, and defined names may cover the
+same cells repeatedly, so the session ceilings of REQ-04-079 also bound what
+discovery of one `POST /api/v1/import-sessions` source creates:
+`limits.imports.max_units_per_session` bounds the number of import units, and
+`limits.imports.max_discovered_cells_per_session` bounds the sum, over those
+units, of each unit's data rows multiplied by its columns. Operator regions
+created later through their own route are not counted.
+
+For either ceiling, discovery MUST stop at the first unit that would exceed the
+ceiling, MUST fail the discovery job with `413 error.code='import_source_rejected'`
+and create no import unit, and MUST record the failure as the session's blocking
+diagnostic with durable `session_status='failed'`. The REQ-01-475 reason is
+`import_units_exceeded` for the unit ceiling and
+`import_discovered_cells_exceeded` for the cell ceiling. Error details carry the
+requested count and the configured limit.
+Profiles: import
+Verified by: AC-664, AC-665
 
 **REQ-04-071**
 The required stable deployment-configuration keys for runtime roots MUST be:

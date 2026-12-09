@@ -1,5 +1,5 @@
 {
-  "schema_id": "cartulary.network_flow_activity.postgres_rows.v3",
+  "schema_id": "cartulary.network_flow_activity.postgres_rows.v4",
   "profile_id": "network_flow_activity",
   "families": [
     {
@@ -344,8 +344,18 @@
           "nullable": false
         },
         {
-          "field_id": "direction_evidence",
-          "value_kind": "json",
+          "field_id": "direction_first_endpoint",
+          "value_kind": "text",
+          "nullable": false
+        },
+        {
+          "field_id": "direction_first_role",
+          "value_kind": "text",
+          "nullable": false
+        },
+        {
+          "field_id": "direction_input_value_digests",
+          "value_kind": "text",
           "nullable": false
         },
         {
@@ -355,6 +365,11 @@
         },
         {
           "field_id": "direction_reason",
+          "value_kind": "text",
+          "nullable": false
+        },
+        {
+          "field_id": "direction_second_role",
           "value_kind": "text",
           "nullable": false
         },
@@ -434,11 +449,6 @@
           "nullable": false
         },
         {
-          "field_id": "observation_source_ref",
-          "value_kind": "json",
-          "nullable": false
-        },
-        {
           "field_id": "output_interface",
           "value_kind": "text",
           "nullable": true
@@ -464,7 +474,7 @@
           "nullable": true
         },
         {
-          "field_id": "unmapped_raw",
+          "field_id": "unmapped_values",
           "value_kind": "json",
           "nullable": false
         }
@@ -499,6 +509,11 @@
         {
           "field_id": "diagnostics_truncated",
           "value_kind": "boolean",
+          "nullable": false
+        },
+        {
+          "field_id": "direction_evidence_inputs",
+          "value_kind": "json",
           "nullable": false
         },
         {
@@ -579,6 +594,11 @@
         {
           "field_id": "table_version",
           "value_kind": "int64",
+          "nullable": false
+        },
+        {
+          "field_id": "unmapped_source_columns",
+          "value_kind": "json",
           "nullable": false
         },
         {

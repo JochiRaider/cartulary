@@ -86,6 +86,7 @@ import validateNetworkFlowOperationPolicy from "../contract/generated/schema-val
 import validateNetworkFlowResourceLimits from "../contract/generated/schema-validators/validateCartularyNetworkFlowResourceLimits.cjs";
 import validateNetworkFlowTimezoneRulesetProvenance from "../contract/generated/schema-validators/validateCartularyNetworkFlowTimezoneRulesetProvenance.cjs";
 import validateProjectionProviderManifest from "../contract/generated/schema-validators/validateCartularyProjectionProviderManifest.cjs";
+import validateSecurityThreatModelSchema from "../contract/generated/schema-validators/validateCartularySecurityThreatModel.cjs";
 import validateTestSupportInventory from "../contract/generated/schema-validators/validateCartularyTestSupportInventory.cjs";
 import validateToolRunSummary from "../contract/generated/schema-validators/validateCartularyToolRunSummary.cjs";
 import validateHarnessInstrumentationDefs from "../contract/generated/schema-validators/validateCartularyHarnessInstrumentationDefs.cjs";
@@ -3712,6 +3713,10 @@ function validateSourceFacts(root, context) {
   validateTestCatalogImportBoundary(root);
   validateExecutableInputPolicy(root);
   validateSchemaIdentifierLiterals(root);
+  validateSecurityThreatModel(
+    readShapeFile(repoFile(root, "contracts/security/threat-model.v1.json")),
+    testCatalog,
+  );
   const visualFixtureRegistry = readShapeFile(
     repoFile(root, "tools/frontend_visual_fixture_registry.json"),
   );
@@ -3869,6 +3874,56 @@ function validateSourceFacts(root, context) {
   validateMigrationHistory(root);
   validateMigrationHistoryEvidenceContracts(root);
   validateSchemaObjectOwnership(root);
+}
+
+// The project-local STRIDE threat model (Core 04 §4.4, AC-048) maps each
+// threat to controls and verification hooks. A hook names an active catalog
+// row, and optionally tests or titles that row selects. An explicit_only row
+// runs only on request, so a mitigated entry needs at least one hook on a row
+// that an aggregate selects.
+export function validateSecurityThreatModel(model, testCatalog) {
+  assertSchema(validateSecurityThreatModelSchema, model);
+  const boundaries = new Set();
+  for (const boundary of model.boundaries) {
+    if (boundaries.has(boundary.boundary_id)) {
+      throw new Error(`threat model duplicates boundary ${boundary.boundary_id}`);
+    }
+    boundaries.add(boundary.boundary_id);
+  }
+  const entries = new Set();
+  const covered = new Set();
+  for (const entry of model.entries) {
+    const label = `threat model entry ${entry.entry_id}`;
+    if (entries.has(entry.entry_id)) throw new Error(`${label} is duplicated`);
+    entries.add(entry.entry_id);
+    if (!boundaries.has(entry.boundary_id) || !entry.entry_id.startsWith(`${entry.boundary_id}-`)) {
+      throw new Error(`${label} does not belong to boundary ${entry.boundary_id}`);
+    }
+    covered.add(entry.boundary_id);
+    let gated = false;
+    for (const hook of entry.verification_hooks) {
+      const row = testCatalog.rowByID.get(hook.row_id);
+      if (row?.status !== "active") {
+        throw new Error(`${label} names ${hook.row_id}, which is not an active catalog row`);
+      }
+      gated ||= row.aggregate_placement !== "explicit_only";
+      const selected = new Set(row.runner === "go" ? row.selector.tests : (row.selector.titles ?? []));
+      for (const name of hook.tests ?? []) {
+        if (!selected.has(name)) throw new Error(`${label} names ${name}, which row ${hook.row_id} does not select`);
+      }
+    }
+    if (entry.status === "mitigated" && !gated) {
+      throw new Error(`${label} is mitigated, but every hook names an explicit_only row`);
+    }
+  }
+  for (const boundary of boundaries) {
+    if (!covered.has(boundary)) throw new Error(`threat model boundary ${boundary} has no entries`);
+  }
+  for (const scope of model.scope_coverage) {
+    for (const entryID of scope.entry_ids) {
+      if (!entries.has(entryID)) throw new Error(`threat model scope "${scope.scope}" names unknown entry ${entryID}`);
+    }
+  }
 }
 
 export function validateSourceShapes(context) {

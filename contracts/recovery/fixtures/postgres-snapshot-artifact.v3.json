@@ -286,6 +286,22 @@
       "plaintext_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
+      "table_name": "import_session_source_chunks",
+      "codec_id": "cartulary.postgres_snapshot_unit.v1",
+      "logical_ref": "postgres/import_session_source_chunks",
+      "row_count": 0,
+      "plaintext_bytes": 0,
+      "plaintext_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "table_name": "import_session_sources",
+      "codec_id": "cartulary.postgres_snapshot_unit.v1",
+      "logical_ref": "postgres/import_session_sources",
+      "row_count": 0,
+      "plaintext_bytes": 0,
+      "plaintext_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
       "table_name": "import_sessions",
       "codec_id": "cartulary.postgres_snapshot_unit.v1",
       "logical_ref": "postgres/import_sessions",

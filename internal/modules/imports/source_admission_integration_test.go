@@ -25,6 +25,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/crossownertransaction"
 	"github.com/JochiRaider/cartulary/internal/modules/imports"
+	importtest "github.com/JochiRaider/cartulary/internal/modules/imports/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
 	"github.com/JochiRaider/cartulary/internal/modules/networkflow"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
@@ -168,6 +169,10 @@ func TestNetworkFlowPublicSourceAdmission(t *testing.T) {
 		"CARTULARY__LIMITS__IMPORTS__MAX_COLUMNS":          "1",
 		"CARTULARY__LIMITS__IMPORTS__MAX_CELLS":            "1",
 		"CARTULARY__LIMITS__IMPORTS__MAX_CSV_SOURCE_BYTES": "32768",
+		// The session ceilings of REQ-04-175 never gate a CSV source, which is
+		// one unit whose cells discovery does not count.
+		"CARTULARY__LIMITS__IMPORTS__MAX_UNITS_PER_SESSION":            "3",
+		"CARTULARY__LIMITS__IMPORTS__MAX_DISCOVERED_CELLS_PER_SESSION": "2",
 	})
 	for _, tc := range []struct {
 		name, body                       string
@@ -197,7 +202,7 @@ func TestNetworkFlowPublicSourceAdmission(t *testing.T) {
 				resp := httptestx.DoJSON(t, http.DefaultClient, http.MethodGet, h.Server.HTTP.URL+base+"/preview", nil, httptestx.WithCookies(login.Session))
 				httptestx.RequireSuccessEnvelope(t, resp, http.StatusOK)
 			}
-			assertPublicAnalyticalSource(t, h, login, session, unit, sourceAdmissionHeader+tc.body, tc.previewOK, tc.applyOK, tc.accepted)
+			assertPublicAnalyticalSource(t, h, login, session, unit, narrowAnalyticalSource(sourceAdmissionHeader+tc.body), tc.previewOK, tc.applyOK, tc.accepted)
 		})
 	}
 	t.Run("owner_column_limit", func(t *testing.T) {
@@ -211,12 +216,78 @@ func TestNetworkFlowPublicSourceAdmission(t *testing.T) {
 			counts = append(counts, dbassert.CountSQL(t, h.DB, "SELECT count(*) FROM "+table))
 		}
 		metadata := fmt.Sprintf(`{"client_txn_id":"byte-overflow","incident_id":%q}`, incident)
-		resp := postImportUpload(t, h.Server.HTTP.URL, login, metadata, strings.Repeat("x", 32769), "overflow.csv", false)
-		httptestx.RequireErrorEnvelope(t, resp, http.StatusRequestEntityTooLarge, "import_source_rejected")
+		// The receiver stages up to the 32768-byte ceiling and counts the rest
+		// up to the ceiling again, so a source twice its ceiling still reports
+		// its exact size. One still arriving after that is cut off, and the
+		// rejection reports the bytes read.
+		for _, tc := range []struct{ sent, reported int }{{2 * 32768, 2 * 32768}, {3*32768 + 5, 2*32768 + 1}} {
+			resp := postImportUpload(t, h.Server.HTTP.URL, login, metadata, strings.Repeat("x", tc.sent), "overflow.csv", false)
+			body := httptestx.RequireErrorEnvelope(t, resp, http.StatusRequestEntityTooLarge, "import_source_rejected")
+			details := httptestx.RequireErrorDetails(t, body)
+			if details["reason_code"] != "csv_source_too_large" || fmt.Sprint(details["requested_byte_size"]) != fmt.Sprint(tc.reported) || fmt.Sprint(details["configured_limit_bytes"]) != "32768" {
+				t.Fatalf("overflow of %d bytes: details = %#v", tc.sent, details)
+			}
+		}
 		for i, table := range []string{"import_sessions", "jobs", "route_idempotency"} {
 			if got := dbassert.CountSQL(t, h.DB, "SELECT count(*) FROM "+table); got != counts[i] {
 				t.Fatalf("overflow persisted %s", table)
 			}
+		}
+	})
+	// Byte ceilings are the only source limits the upload applies (REQ-01-473).
+	// The discovery job applies the rest, so a workbook over the column limit,
+	// over a session ceiling (REQ-04-175) or one that cannot be read is
+	// admitted and then fails its job and session. A header-only range has no
+	// cells, so four such units exceed only the unit ceiling of three; three
+	// one-cell units stay within it and exceed the two-cell session ceiling.
+	t.Run("xlsx_discovery_rejections_fail_the_job", func(t *testing.T) {
+		for _, tc := range []struct {
+			name, code, reason string
+			body               []byte
+			requested, limit   int
+		}{
+			{"column_limit", "import_source_rejected", "import_columns_exceeded", multipleSheetXLSX(t), 2, 1},
+			{"unit_count", "import_source_rejected", "import_units_exceeded", importtest.DefinedNameXLSX(t, "A", 1, 3), 4, 3},
+			{"discovered_cells", "import_source_rejected", "import_discovered_cells_exceeded", importtest.DefinedNameXLSX(t, "A", 2, 2), 3, 2},
+			{"unparseable", "import_source_unsupported", "encrypted_or_unparseable_workbook", []byte("PK\x03\x04 is not an archive"), 0, 0},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				metadata := fmt.Sprintf(`{"client_txn_id":"xlsx-discovery-%s","incident_id":%q}`, tc.name, incident)
+				resp := postImportUploadBytes(t, h.Server.HTTP.URL, login, metadata, tc.body, tc.name+".xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", false)
+				jobID := httptestx.RequireSuccessEnvelope(t, resp, http.StatusAccepted)["data"].(map[string]any)["job_id"].(string)
+				job := waitImportJobTerminal(t, h.Server.HTTP.URL, login, jobID)
+				summary, _ := job["error_summary"].(map[string]any)
+				details, _ := summary["details"].(map[string]any)
+				if job["status"] != "failed" || summary["code"] != tc.code || summary["retryable"] != false || details["reason_code"] != tc.reason || job["result_summary"] != nil {
+					t.Fatalf("discovery job = %#v", job)
+				}
+				if tc.limit != 0 && (fmt.Sprint(details["requested_byte_size"]) != fmt.Sprint(tc.requested) || fmt.Sprint(details["configured_limit_bytes"]) != fmt.Sprint(tc.limit)) {
+					t.Fatalf("discovery rejection details = %#v, want requested %d and limit %d", details, tc.requested, tc.limit)
+				}
+				var session string
+				if err := h.DB.QueryRowContext(context.Background(), `SELECT import_session_id::text FROM import_sessions WHERE discovery_job_id::text=$1`, jobID).Scan(&session); err != nil {
+					t.Fatal(err)
+				}
+				read := httptestx.DoJSON(t, http.DefaultClient, http.MethodGet, h.Server.HTTP.URL+"/api/v1/import-sessions/"+session, nil, httptestx.WithCookies(login.Session))
+				resource := httptestx.RequireSuccessEnvelope(t, read, http.StatusOK)["data"].(map[string]any)
+				diagnostics, _ := resource["blocking_diagnostics"].([]any)
+				if resource["session_status"] != "failed" || len(diagnostics) != 1 {
+					t.Fatalf("failed session = %#v", resource)
+				}
+				diagnostic := diagnostics[0].(map[string]any)
+				if len(diagnostic) != 3 || diagnostic["code"] != tc.code || diagnostic["reason_code"] != tc.reason || diagnostic["message"] == "" {
+					t.Fatalf("blocking diagnostic = %#v", diagnostic)
+				}
+				for query, want := range map[string]int{
+					`SELECT count(*) FROM import_units WHERE import_session_id::text=$1`:           0,
+					`SELECT count(*) FROM import_source_streams WHERE import_session_id::text=$1`:  0,
+					`SELECT count(*) FROM import_session_sources WHERE import_session_id::text=$1`: 1,
+				} {
+					if got := dbassert.CountSQL(t, h.DB, query, session); got != want {
+						t.Fatalf("%s = %d, want %d", query, got, want)
+					}
+				}
+			})
 		}
 	})
 }
@@ -225,37 +296,126 @@ const networkFlowDefaultLimitTestName = "TestNetworkFlowPublicDefaultLimitsCommi
 
 // This is NF-REQ-171a's retained capacity evidence: with every limit and
 // timeout at its default, a unit of exactly the default accepted-row limit
-// commits within the default participant budget. The harness runs it in the
-// standard placement, alongside check's other concurrent work. 250,000 rows
-// also exceed Workbook's former 100,000-row ceiling, so the public
-// source-admission assertions stay. The poll's own deadline only bounds the
-// observation; the unit fails with a retryable timeout when it overruns the
-// participant budget.
+// commits within the default participant budget. Its rows are as wide as the
+// NF-FIX-029 export, 116 columns at that export's mean of 1,062 bytes, so the
+// source nearly reaches the default CSV byte ceiling. The upload streams and
+// the server stages it, so neither side holds the source in memory. The
+// harness runs it in the standard placement, alongside check's other
+// concurrent work. The poll's own deadline only bounds the observation; the
+// unit fails with a retryable timeout when it overruns the participant budget.
 func TestNetworkFlowPublicDefaultLimitsCommitAcceptedRowLimit(t *testing.T) {
 	h, login, incident := sourceAdmissionHarness(t, nil)
 	limits := h.Server.Config.NetworkFlowActivity.EffectiveResourceLimits()
-	if limits.MaxAcceptedRowsPerTable != 250000 || limits.MaxRowsPerCSV != 250000 || h.Server.Config.Timeouts.Extensions.TransactionParticipantSeconds != 30 {
-		t.Fatalf("defaults are not in effect: accepted=%d rows=%d participant_seconds=%d", limits.MaxAcceptedRowsPerTable, limits.MaxRowsPerCSV, h.Server.Config.Timeouts.Extensions.TransactionParticipantSeconds)
+	if limits.MaxAcceptedRowsPerTable != 400000 || limits.MaxRowsPerCSV != 400000 || h.Server.Config.Limits.Imports.MaxCSVSourceBytes != 536870912 || h.Server.Config.Timeouts.Extensions.TransactionParticipantSeconds != 30 {
+		t.Fatalf("defaults are not in effect: accepted=%d rows=%d csv_bytes=%d participant_seconds=%d", limits.MaxAcceptedRowsPerTable, limits.MaxRowsPerCSV, h.Server.Config.Limits.Imports.MaxCSVSourceBytes, h.Server.Config.Timeouts.Extensions.TransactionParticipantSeconds)
 	}
-	rows := int(limits.MaxAcceptedRowsPerTable)
-	content := sourceAdmissionHeader + strings.Repeat(sourceAdmissionRow, rows)
-	if int64(len(content)) > h.Server.Config.Limits.Imports.MaxCSVSourceBytes {
-		t.Fatalf("default-limit source of %d bytes exceeds the default CSV source bound", len(content))
+	source := newExportWidthSource(int(limits.MaxAcceptedRowsPerTable))
+	if source.size > h.Server.Config.Limits.Imports.MaxCSVSourceBytes {
+		t.Fatalf("default-limit source of %d bytes exceeds the default CSV source bound", source.size)
 	}
-	session, unit := startCSVImportSession(t, h.Server.HTTP.URL, login, incident, "large-source", content, "large.csv")
-	assertPublicAnalyticalSource(t, h, login, session, unit, content, true, true, rows)
+	session, unit := importtest.StreamCSVSession(t, h.Server.HTTP.URL, login, incident, "large-source", source.reader(), "large.csv")
+	assertPublicAnalyticalSource(t, h, login, session, unit, source.analytical, true, true, source.rows)
 }
 
-func assertPublicAnalyticalSource(t *testing.T, h *appsupport.ServerHarness, login authcookietest.AuthCookies, session, unit, content string, previewOK, applyOK bool, accepted int) {
+// exportColumns and exportRowBytes are the NF-FIX-029 export's width: its
+// column count and its mean row length, line ending included.
+const (
+	exportColumns  = 116
+	exportRowBytes = 1062
+)
+
+// exportWidthSource is a CSV of identical export-width rows. The first eleven
+// columns are the ones networkFlowMappingPayload maps; the rest are
+// unmapped, as most of an export's columns are, and are kept raw.
+type exportWidthSource struct {
+	header, row string
+	rows        int
+	size        int64
+	analytical  analyticalTestSource
+}
+
+func newExportWidthSource(rows int) exportWidthSource {
+	headers := strings.Split(strings.TrimSuffix(sourceAdmissionHeader, "\n"), ",")
+	values := strings.TrimSuffix(sourceAdmissionRow, "\n")
+	extra := exportColumns - len(headers)
+	for len(headers) < exportColumns {
+		headers = append(headers, fmt.Sprintf("Export Column %03d", len(headers)+1))
+	}
+	// Each unmapped value is a comma and a filler run; the remainder spreads
+	// one byte over the first values.
+	filler := exportRowBytes - len(values) - 1 - extra
+	cells := make([]string, extra)
+	for i := range cells {
+		width := filler / extra
+		if i < filler%extra {
+			width++
+		}
+		cells[i] = strings.Repeat("x", width)
+	}
+	source := exportWidthSource{
+		header: strings.Join(headers, ",") + "\n",
+		row:    values + "," + strings.Join(cells, ",") + "\n",
+		rows:   rows,
+	}
+	source.size = int64(len(source.header)) + int64(rows)*int64(len(source.row))
+	digest := sha256.New()
+	_, _ = io.Copy(digest, source.reader())
+	source.analytical = analyticalTestSource{headers: headers, sha256: hex.EncodeToString(digest.Sum(nil))}
+	return source
+}
+
+func (s exportWidthSource) reader() io.Reader {
+	return io.MultiReader(strings.NewReader(s.header), &repeatedRows{row: s.row, remaining: s.rows})
+}
+
+// repeatedRows reads one row remaining times without materializing them.
+type repeatedRows struct {
+	row       string
+	remaining int
+	offset    int
+}
+
+func (r *repeatedRows) Read(p []byte) (int, error) {
+	n := 0
+	for n < len(p) && r.remaining > 0 {
+		copied := copy(p[n:], r.row[r.offset:])
+		n += copied
+		r.offset += copied
+		if r.offset == len(r.row) {
+			r.offset = 0
+			r.remaining--
+		}
+	}
+	if n == 0 {
+		return 0, io.EOF
+	}
+	return n, nil
+}
+
+// analyticalTestSource is what an analytical import must report back about
+// its source: the raw headers in order and the digest of the exact bytes.
+type analyticalTestSource struct {
+	headers []string
+	sha256  string
+}
+
+func narrowAnalyticalSource(content string) analyticalTestSource {
+	return analyticalTestSource{
+		headers: strings.Split(strings.TrimSuffix(sourceAdmissionHeader, "\n"), ","),
+		sha256:  fmt.Sprintf("%x", sha256.Sum256([]byte(content))),
+	}
+}
+
+func assertPublicAnalyticalSource(t *testing.T, h *appsupport.ServerHarness, login authcookietest.AuthCookies, session, unit string, source analyticalTestSource, previewOK, applyOK bool, accepted int) {
 	t.Helper()
 	base := "/api/v1/import-sessions/" + session + "/units/" + unit
 	inspection := doImportJSON(t, h.Server.HTTP.URL, login, http.MethodPost, base+"/source-inspection", map[string]any{"target_kind": "network_flow_table", "extension_profile_id": "network_flow_activity"})
 	owner := httptestx.RequireSuccessEnvelope(t, inspection, http.StatusOK)["data"].(map[string]any)["owner_result"].(map[string]any)
-	wantSHA := fmt.Sprintf("%x", sha256.Sum256([]byte(content)))
+	wantSHA := source.sha256
 	if owner["source_content_sha256"] != wantSHA {
 		t.Fatalf("inspection source digest = %v, want %s", owner["source_content_sha256"], wantSHA)
 	}
-	wantHeaders := strings.Split(strings.TrimSuffix(sourceAdmissionHeader, "\n"), ",")
+	wantHeaders := source.headers
 	columns := owner["source_columns"].([]any)
 	if len(columns) != len(wantHeaders) {
 		t.Fatalf("inspection columns = %d, want %d", len(columns), len(wantHeaders))
@@ -282,11 +442,17 @@ func assertPublicAnalyticalSource(t *testing.T, h *appsupport.ServerHarness, log
 	}
 	mapping := networkFlowMappingPayload("map-" + unit)
 	echoes := mapping["source_columns"].([]map[string]any)
+	// Every inspected column is echoed; those past the mapped ones stay
+	// unmapped and are kept raw.
+	for len(echoes) < len(columns) {
+		echoes = append(echoes, map[string]any{"field_key": nil, "entity_binding_mode": nil, "transform_id": nil, "transform_options": map[string]any{}, "empty_value_policy": "omit_field"})
+	}
 	for i, raw := range columns {
 		column := raw.(map[string]any)
 		echoes[i]["source_header_text"] = column["raw_header_text"]
 		echoes[i]["source_column_ordinal"] = column["source_column_ordinal"]
 	}
+	mapping["source_columns"] = echoes
 	resp := doImportJSON(t, h.Server.HTTP.URL, login, http.MethodPut, base+"/mapping", mapping)
 	approved := httptestx.RequireSuccessEnvelope(t, resp, http.StatusOK)["data"].(map[string]any)
 	if approved["mapping_fingerprint"] != fingerprint {
@@ -295,6 +461,7 @@ func assertPublicAnalyticalSource(t *testing.T, h *appsupport.ServerHarness, log
 	resp = doImportJSON(t, h.Server.HTTP.URL, login, http.MethodPost, base+"/select", map[string]any{"client_txn_id": "select-" + unit})
 	httptestx.RequireSuccessEnvelope(t, resp, http.StatusOK)
 	applyBody := map[string]any{"client_txn_id": "apply-" + unit}
+	applyStarted := time.Now()
 	resp = doImportJSON(t, h.Server.HTTP.URL, login, http.MethodPost, "/api/v1/import-sessions/"+session+"/apply", applyBody)
 	jobID := httptestx.RequireSuccessEnvelope(t, resp, http.StatusAccepted)["data"].(map[string]any)["job_id"].(string)
 	// The declared large-input bound is the poll's own deadline; if it
@@ -302,6 +469,7 @@ func assertPublicAnalyticalSource(t *testing.T, h *appsupport.ServerHarness, log
 	job := httptestx.PollJob(t, h.Server.HTTP.URL, jobID, httptestx.PollOptions{
 		Timeout: 2 * time.Minute, Interval: 50 * time.Millisecond, Request: []func(*http.Request){httptestx.WithCookies(login.Session)}, LockWaits: h.DB,
 	}, "succeeded", "failed", "canceled")
+	t.Logf("apply of %d accepted rows reached %v in %v", accepted, job["status"], time.Since(applyStarted).Round(time.Millisecond))
 	wantStatus := "failed"
 	if applyOK {
 		wantStatus = "succeeded"

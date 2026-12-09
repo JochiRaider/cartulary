@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/JochiRaider/cartulary/internal/modules/imports"
+	importtest "github.com/JochiRaider/cartulary/internal/modules/imports/testsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 )
 
@@ -35,7 +36,7 @@ func assertBoundedSourceReaders(t *testing.T, harness *appsupport.ServerHarness,
 	}
 	write := func(t *testing.T, content []byte, digest string) {
 		t.Helper()
-		if _, err := harness.DB.ExecContext(ctx, `UPDATE import_source_streams SET source_bytes=$2,source_byte_size=$3,source_content_sha256=$4 WHERE source_stream_ref=$1`, ref, content, len(content), digest); err != nil {
+		if err := importtest.ReplaceSessionSource(ctx, harness.DB, ref, content, digest); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -174,7 +175,12 @@ func assertBoundedSourceReaders(t *testing.T, harness *appsupport.ServerHarness,
 			content := bytes.Repeat([]byte{'c'}, size)
 			write(t, content, sum(content))
 			var planJSON []byte
-			if err := harness.DB.QueryRowContext(ctx, `EXPLAIN (ANALYZE,BUFFERS,FORMAT JSON) SELECT substring(source_bytes FROM 65537 FOR 65536) FROM import_source_streams WHERE source_stream_ref=$1`, ref).Scan(&planJSON); err != nil {
+			if err := harness.DB.QueryRowContext(ctx, `EXPLAIN (ANALYZE,BUFFERS,FORMAT JSON) SELECT COALESCE(substring(chunks.source_bytes FROM 1 FOR 65536),'\x'::bytea)
+  FROM import_source_streams streams
+  LEFT JOIN import_session_source_chunks chunks
+    ON chunks.import_session_id = streams.import_session_id
+   AND chunks.chunk_ordinal = 1
+ WHERE streams.source_stream_ref=$1`, ref).Scan(&planJSON); err != nil {
 				t.Fatal(err)
 			}
 			var plan []struct{ Plan map[string]any }
@@ -252,16 +258,34 @@ func assertBoundedSourceReaders(t *testing.T, harness *appsupport.ServerHarness,
 		if err := stream.Reader.Close(); err != nil {
 			t.Fatal(err)
 		}
-		other, err := harness.DB.BeginTx(ctx, nil)
-		if err != nil {
-			t.Fatal(err)
+		// The unit's capability and the session source stay protected. The
+		// runtime cannot change a session source or its chunks, and both
+		// leave only by a cascade through the stream the reader holds.
+		for _, table := range []string{"import_session_sources", "import_session_source_chunks"} {
+			for _, privilege := range []string{"UPDATE", "DELETE"} {
+				var granted bool
+				if err := harness.DB.QueryRowContext(ctx, `SELECT has_table_privilege('cartulary_runtime','public.'||$1,$2)`, table, privilege).Scan(&granted); err != nil || granted {
+					t.Fatalf("runtime %s on %s = %v %v", privilege, table, granted, err)
+				}
+			}
 		}
-		defer other.Rollback()
-		if _, err := other.ExecContext(ctx, "SET LOCAL lock_timeout='100ms'"); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := other.ExecContext(ctx, `UPDATE import_source_streams SET source_media_type='text/plain' WHERE source_stream_ref=$1`, ref); err == nil || !strings.Contains(err.Error(), "lock timeout") {
-			t.Fatalf("source not protected: %v", err)
+		for _, change := range []string{
+			`UPDATE import_source_streams SET created_at=created_at WHERE source_stream_ref=$1`,
+			`DELETE FROM import_session_sources sources
+USING import_source_streams streams WHERE streams.source_stream_ref=$1 AND sources.import_session_id=streams.import_session_id`,
+		} {
+			other, err := harness.DB.BeginTx(ctx, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := other.ExecContext(ctx, "SET LOCAL lock_timeout='100ms'"); err != nil {
+				t.Fatal(err)
+			}
+			_, err = other.ExecContext(ctx, change, ref)
+			_ = other.Rollback()
+			if err == nil || !strings.Contains(err.Error(), "lock timeout") {
+				t.Fatalf("source not protected against %q: %v", change, err)
+			}
 		}
 		if _, err := tx.Exec(ctx, "SELECT 1"); err != nil {
 			t.Fatal(err)
@@ -278,7 +302,7 @@ type boundedSourceTx struct {
 }
 
 func (tx *boundedSourceTx) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
-	if strings.Contains(sql, "substring(source_bytes") {
+	if strings.Contains(sql, "substring(chunks.source_bytes") {
 		if tx.readError != nil {
 			return sourceTestRow{err: tx.readError}
 		}
@@ -288,7 +312,7 @@ func (tx *boundedSourceTx) QueryRow(ctx context.Context, sql string, args ...any
 			tx.t.Fatalf("unbounded SQL read: %d", length)
 		}
 		tx.maxBytes = max(tx.maxBytes, length)
-	} else if strings.Contains(sql, "streams.source_bytes") {
+	} else if strings.Contains(sql, "source_bytes") {
 		tx.t.Fatal("metadata query materialized source content")
 	}
 	return sourceTestRow{Row: tx.Tx.QueryRow(ctx, sql, args...), declaredDelta: tx.declaredDelta}

@@ -82,37 +82,46 @@ func (value portableTable) retained() tableRecord {
 }
 
 type portableObservation struct {
-	Direction                 flowDirection   `json:"direction"`
-	DirectionEvidence         json.RawMessage `json:"direction_evidence"`
-	RowID                     string          `json:"network_flow_row_id"`
-	NetworkFlowTableID        string          `json:"network_flow_table_id"`
-	IncidentID                uuid.UUID       `json:"incident_id"`
-	SourceRowNumber           int64           `json:"source_row_number"`
-	SourceRowDigestSHA256     string          `json:"source_row_digest_sha256"`
-	NormalizedRowDigestSHA256 string          `json:"normalized_row_digest_sha256"`
-	MappingFingerprint        string          `json:"mapping_fingerprint"`
-	FlowStartUTC              time.Time       `json:"flow_start_utc"`
-	FlowEndUTC                time.Time       `json:"flow_end_utc"`
-	EndpointAIP               string          `json:"endpoint_a_ip"`
-	EndpointBIP               string          `json:"endpoint_b_ip"`
-	EndpointAPort             *int32          `json:"endpoint_a_port"`
-	EndpointBPort             *int32          `json:"endpoint_b_port"`
-	IPProtocol                int32           `json:"ip_protocol"`
-	BytesCount                string          `json:"bytes_count"`
-	PacketsCount              string          `json:"packets_count"`
-	ExporterID                *string         `json:"exporter_id"`
-	InputInterface            *string         `json:"input_interface"`
-	OutputInterface           *string         `json:"output_interface"`
-	TCPFlags                  *int32          `json:"tcp_flags"`
-	ApplicationLabel          *string         `json:"application_label"`
-	UnmappedRaw               json.RawMessage `json:"unmapped_raw"`
-	ObservationSourceRef      json.RawMessage `json:"observation_source_ref"`
-	CreatedAt                 time.Time       `json:"created_at"`
-	CreatedByUserID           uuid.UUID       `json:"created_by_user_id"`
+	Direction         flowDirection   `json:"direction"`
+	DirectionEvidence json.RawMessage `json:"direction_evidence"`
+	// Evidence is storage-only; portable records carry the public object.
+	Evidence                  storedDirectionEvidence `json:"-"`
+	RowID                     string                  `json:"network_flow_row_id"`
+	NetworkFlowTableID        string                  `json:"network_flow_table_id"`
+	IncidentID                uuid.UUID               `json:"incident_id"`
+	SourceRowNumber           int64                   `json:"source_row_number"`
+	SourceRowDigestSHA256     string                  `json:"source_row_digest_sha256"`
+	NormalizedRowDigestSHA256 string                  `json:"normalized_row_digest_sha256"`
+	MappingFingerprint        string                  `json:"mapping_fingerprint"`
+	FlowStartUTC              time.Time               `json:"flow_start_utc"`
+	FlowEndUTC                time.Time               `json:"flow_end_utc"`
+	EndpointAIP               string                  `json:"endpoint_a_ip"`
+	EndpointBIP               string                  `json:"endpoint_b_ip"`
+	EndpointAPort             *int32                  `json:"endpoint_a_port"`
+	EndpointBPort             *int32                  `json:"endpoint_b_port"`
+	IPProtocol                int32                   `json:"ip_protocol"`
+	BytesCount                string                  `json:"bytes_count"`
+	PacketsCount              string                  `json:"packets_count"`
+	ExporterID                *string                 `json:"exporter_id"`
+	InputInterface            *string                 `json:"input_interface"`
+	OutputInterface           *string                 `json:"output_interface"`
+	TCPFlags                  *int32                  `json:"tcp_flags"`
+	ApplicationLabel          *string                 `json:"application_label"`
+	UnmappedRaw               json.RawMessage         `json:"unmapped_raw"`
+	// UnmappedValues is storage-only; portable records carry the public object.
+	UnmappedValues       json.RawMessage `json:"-"`
+	ObservationSourceRef json.RawMessage `json:"observation_source_ref"`
+	CreatedAt            time.Time       `json:"created_at"`
+	CreatedByUserID      uuid.UUID       `json:"created_by_user_id"`
 }
 
-func portableFlowRow(value flowRow) portableObservation {
-	return portableObservation(value)
+// portableFlowRow carries the row's public objects, rebuilt from its stored
+// form and its table (NF-REQ-080g, NF-REQ-106a, NF-REQ-109a).
+func portableFlowRow(value flowRow, table tableRecord) (portableObservation, error) {
+	if err := table.presentRow(&value); err != nil {
+		return portableObservation{}, err
+	}
+	return portableObservation(value), nil
 }
 
 func (value portableObservation) retained() flowRow {

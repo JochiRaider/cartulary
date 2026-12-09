@@ -44,7 +44,7 @@ func TestNetworkFlowOrientationDiagnosticDependencies(t *testing.T) {
 			m := mapping
 			m.SourceColumns = parsed.SourceColumns
 			fingerprint := mustMappingFingerprint(m, parsed.SourceContentSHA256)
-			row, diagnostics, err := validateCSVRecord(parsed.Records[0], parsed.SourceColumns, m, fingerprint, parsed.SourceContentSHA256, limits, sourceFieldMappings(m))
+			row, diagnostics, err := validateCSVRecord(parsed.Records[0], parsed.SourceColumns, m, fingerprint, parsed.SourceContentSHA256, limits, newRecordPlan(m))
 			if err != nil || !reflect.DeepEqual(row, normalizedRow{}) || len(diagnostics) != len(tc.ordinals) {
 				t.Fatalf("rejected normalization: %v %#v %#v", err, row, diagnostics)
 			}

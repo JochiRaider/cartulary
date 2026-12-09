@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"time"
 
@@ -37,6 +38,7 @@ type service struct {
 	extensionImportFacades   map[analyticalImportTargetKey]ExtensionImportFacade
 	extensionProfileAdmitted func(string) bool
 	jobSuccessFinalizer      JobSuccessFinalizer
+	sourceStaging            SourceStaging
 	now                      func() time.Time
 }
 
@@ -56,6 +58,14 @@ type importJobOperations interface {
 type importJobRunner interface {
 	RegisterHandler(string, jobs.HandlerFunc) error
 	Notify(uuid.UUID)
+}
+
+// SourceStaging spools one upload into private scratch space, so a request
+// never holds a whole source in memory. write may emit at most maxBytes. The
+// returned reader reads the staged bytes from the start, and closing it
+// releases the space.
+type SourceStaging interface {
+	StageSource(ctx context.Context, maxBytes int64, write func(io.Writer) error) (io.ReadCloser, error)
 }
 
 // ApplyTransactions opens a mutation transaction with participating owners'
@@ -78,6 +88,7 @@ type ModuleDependencies struct {
 	RevisionAppender          *revisions.Appender
 	ExtensionProfileAdmission func(string) bool
 	JobSuccessFinalizer       JobSuccessFinalizer
+	SourceStaging             SourceStaging
 	ExtensionImportFacades    []ExtensionImportFacade
 	Env                       map[string]string
 	CursorCodec               *pagination.Codec
@@ -118,6 +129,9 @@ func NewModule(dependencies ModuleDependencies) (*Module, error) {
 	}
 	if nilInterface(dependencies.JobSuccessFinalizer) {
 		return nil, fmt.Errorf("imports module requires a job finalizer")
+	}
+	if nilInterface(dependencies.SourceStaging) {
+		return nil, fmt.Errorf("imports module requires source staging")
 	}
 	if err := validateModuleLimits(dependencies.Limits, dependencies.ArchiveLimits); err != nil {
 		return nil, err
@@ -168,6 +182,7 @@ func NewModule(dependencies ModuleDependencies) (*Module, error) {
 		extensionImportFacades:   extensionImportFacades,
 		extensionProfileAdmitted: dependencies.ExtensionProfileAdmission,
 		jobSuccessFinalizer:      dependencies.JobSuccessFinalizer,
+		sourceStaging:            dependencies.SourceStaging,
 		now:                      now,
 	}
 	return &Module{service: service}, nil
@@ -199,6 +214,8 @@ func validateModuleLimits(limits Limits, archiveLimits ArchiveLimits) error {
 		{name: "MaxRows", value: limits.MaxRows},
 		{name: "MaxColumns", value: limits.MaxColumns},
 		{name: "MaxCells", value: limits.MaxCells},
+		{name: "MaxUnitsPerSession", value: limits.MaxUnitsPerSession},
+		{name: "MaxDiscoveredCellsPerSession", value: limits.MaxDiscoveredCellsPerSession},
 		{name: "DefaultMaxExtractedBytes", value: archiveLimits.DefaultMaxExtractedBytes},
 		{name: "MaxCompressionRatio", value: archiveLimits.MaxCompressionRatio},
 		{name: "MaxMembers", value: archiveLimits.MaxMembers},

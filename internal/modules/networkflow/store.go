@@ -80,11 +80,22 @@ type tableRecord struct {
 	CreatedAt                  time.Time
 	UpdatedAt                  time.Time
 	DeletedAt                  *time.Time
+	// UnmappedColumns is the table's retained unmapped source columns, stored
+	// once for all of its rows (unmapped_storage.go).
+	UnmappedColumns unmappedColumns
+	// DirectionEvidenceInputs is the table's direction-evidence inputs, stored
+	// once for all of its rows (row_storage.go).
+	DirectionEvidenceInputs directionEvidenceInputs
 }
 
 type flowRow struct {
-	Direction                 flowDirection
-	DirectionEvidence         json.RawMessage
+	Direction flowDirection
+	// DirectionEvidence is the public direction_evidence object. Readers that
+	// present a row rebuild it from Evidence and the row's table; it is nil
+	// until then.
+	DirectionEvidence json.RawMessage
+	// Evidence is the row's stored part of its direction evidence.
+	Evidence                  storedDirectionEvidence
 	RowID                     string
 	NetworkFlowTableID        string
 	IncidentID                uuid.UUID
@@ -106,10 +117,17 @@ type flowRow struct {
 	OutputInterface           *string
 	TCPFlags                  *int32
 	ApplicationLabel          *string
-	UnmappedRaw               json.RawMessage
-	ObservationSourceRef      json.RawMessage
-	CreatedAt                 time.Time
-	CreatedByUserID           uuid.UUID
+	// UnmappedRaw is the public unmapped_raw object. Readers that present a
+	// row rebuild it from UnmappedValues and the table's columns; it is nil
+	// until then.
+	UnmappedRaw json.RawMessage
+	// UnmappedValues is the stored form: non-empty unmapped values by ordinal.
+	UnmappedValues json.RawMessage
+	// ObservationSourceRef is the public observation_source_ref object, rebuilt
+	// with the other public objects from the row's table; rows store none.
+	ObservationSourceRef json.RawMessage
+	CreatedAt            time.Time
+	CreatedByUserID      uuid.UUID
 }
 
 type rejectedRowDiagnostic struct {
@@ -147,6 +165,8 @@ type createTableParams struct {
 	SourceProfileID           string
 	ParserProfileID           string
 	DisplayNameOverride       *string
+	UnmappedColumns           unmappedColumns
+	DirectionEvidenceInputs   directionEvidenceInputs
 	// ImportRows runs the import's single validating pass (§9.2). It hands
 	// each accepted row to visit in source order while COPY consumes earlier
 	// ones, and returns the pass's summary. Any statement it needs runs
@@ -250,6 +270,8 @@ func (s *store) CreateTableTx(ctx context.Context, tx pgx.Tx, params createTable
 		DiagnosticsTruncated:       unpublishedSummary.DiagnosticsTruncated,
 		CreatedByUserID:            params.ActorUserID,
 		CreatedAt:                  now,
+		UnmappedColumns:            params.UnmappedColumns,
+		DirectionEvidenceInputs:    rowContext.evidenceInputs,
 	})
 	if err != nil {
 		return tableRecord{}, err
@@ -447,7 +469,8 @@ func (s *store) softDeleteTableTx(ctx context.Context, tx pgx.Tx, params softDel
 
 // GetAcceptedRow reads one immutable source row after active-table admission.
 func (s *store) GetAcceptedRow(ctx context.Context, incidentID uuid.UUID, tableID, rowID string) (flowRow, error) {
-	if _, err := s.GetActiveTable(ctx, incidentID, tableID); err != nil {
+	table, err := s.GetActiveTable(ctx, incidentID, tableID)
+	if err != nil {
 		return flowRow{}, err
 	}
 	row, err := scanFlowRow(s.pool.QueryRow(ctx, `
@@ -467,6 +490,9 @@ SELECT `+flowRowColumnList()+`
 		return row, err
 	}
 	values := []flowRow{row}
+	if err := table.presentRow(&values[0]); err != nil {
+		return flowRow{}, fmt.Errorf("rebuild network flow row objects: %w", err)
+	}
 	err = s.resolveRowAuthors(ctx, incidentID, values)
 	return values[0], err
 }
@@ -501,6 +527,8 @@ type insertTableParams struct {
 	DiagnosticsTruncated       bool
 	CreatedByUserID            uuid.UUID
 	CreatedAt                  time.Time
+	UnmappedColumns            unmappedColumns
+	DirectionEvidenceInputs    directionEvidenceInputs
 }
 
 // publicationDisplayNameTx checks the retained-table limits and allocates the
@@ -568,19 +596,28 @@ RETURNING `+tableColumnList(), incidentID, tableID, displayName, summary.RowCoun
 }
 
 func insertTableTx(ctx context.Context, tx pgx.Tx, tableID string, params insertTableParams) (tableRecord, error) {
+	unmappedColumns, err := params.UnmappedColumns.storedJSON()
+	if err != nil {
+		return tableRecord{}, fmt.Errorf("encode network flow unmapped columns: %w", err)
+	}
+	evidenceInputs, err := params.DirectionEvidenceInputs.storedJSON()
+	if err != nil {
+		return tableRecord{}, fmt.Errorf("encode network flow direction evidence inputs: %w", err)
+	}
 	row := tx.QueryRow(ctx, `
 INSERT INTO network_flow_tables (
     network_flow_table_id, incident_id, display_name, table_version, table_status,
     committed_source_id, source_interpretation_sha256, source_content_sha256,
     source_filename_display, source_filename_digest, source_filename_digest_key_id,
     mapping_fingerprint, source_profile_id, parser_profile_id, row_count_accepted,
-    row_count_rejected, diagnostics_truncated, created_by_user_id, created_at, updated_at, source_raw_cell_scalar_limit
+    row_count_rejected, diagnostics_truncated, created_by_user_id, created_at, updated_at, source_raw_cell_scalar_limit,
+    unmapped_source_columns, direction_evidence_inputs
 ) VALUES (
     $1, $2, $3, 1, 'active', $4, $5, $6, $7, $8, $9, $10, $11, $12,
-    $13, $14, $15, $16, $17, $17, $18
+    $13, $14, $15, $16, $17, $17, $18, $19, $20
 )
 ON CONFLICT ON CONSTRAINT network_flow_tables_pkey DO NOTHING
-RETURNING `+tableColumnList(), tableID, params.IncidentID, params.DisplayName, params.CommittedSourceID, params.SourceInterpretationSHA256, params.SourceContentSHA256, params.SourceFilenameDisplay, params.SourceFilenameDigest, params.SourceFilenameDigestKeyID, params.MappingFingerprint, params.SourceProfileID, params.ParserProfileID, params.RowCountAccepted, params.RowCountRejected, params.DiagnosticsTruncated, params.CreatedByUserID, params.CreatedAt, params.SourceRawCellScalarLimit)
+RETURNING `+tableColumnList(), tableID, params.IncidentID, params.DisplayName, params.CommittedSourceID, params.SourceInterpretationSHA256, params.SourceContentSHA256, params.SourceFilenameDisplay, params.SourceFilenameDigest, params.SourceFilenameDigestKeyID, params.MappingFingerprint, params.SourceProfileID, params.ParserProfileID, params.RowCountAccepted, params.RowCountRejected, params.DiagnosticsTruncated, params.CreatedByUserID, params.CreatedAt, params.SourceRawCellScalarLimit, string(unmappedColumns), string(evidenceInputs))
 	table, err := scanTable(row)
 	if err != nil {
 		return tableRecord{}, fmt.Errorf("insert network flow table: %w", err)
@@ -669,12 +706,13 @@ var retainedFlowRowColumns = []string{
 	"source_row_digest_sha256", "normalized_row_digest_sha256", "mapping_fingerprint",
 	"flow_start_utc", "flow_end_utc", "endpoint_a_ip", "endpoint_b_ip", "endpoint_a_port", "endpoint_b_port", "ip_protocol",
 	"bytes_count", "packets_count", "exporter_id", "input_interface", "output_interface",
-	"tcp_flags", "application_label", "unmapped_raw", "observation_source_ref", "created_at", "created_by_user_id",
-	"direction_kind", "from_endpoint", "direction_reason", "direction_evidence",
+	"tcp_flags", "application_label", "unmapped_values", "created_at", "created_by_user_id",
+	"direction_kind", "from_endpoint", "direction_reason",
+	"direction_first_endpoint", "direction_first_role", "direction_second_role", "direction_input_value_digests",
 }
 
 func retainedFlowRowValues(row flowRow) []any {
-	return []any{row.RowID, row.NetworkFlowTableID, row.IncidentID, row.SourceRowNumber, row.SourceRowDigestSHA256, row.NormalizedRowDigestSHA256, row.MappingFingerprint, row.FlowStartUTC, row.FlowEndUTC, row.EndpointAIP, row.EndpointBIP, nullableInt32(row.EndpointAPort), nullableInt32(row.EndpointBPort), row.IPProtocol, row.BytesCount, row.PacketsCount, row.ExporterID, row.InputInterface, row.OutputInterface, nullableInt32(row.TCPFlags), row.ApplicationLabel, string(row.UnmappedRaw), string(row.ObservationSourceRef), row.CreatedAt, row.CreatedByUserID, row.Direction.Kind, row.Direction.FromEndpoint, row.Direction.Reason, string(row.DirectionEvidence)}
+	return []any{row.RowID, row.NetworkFlowTableID, row.IncidentID, row.SourceRowNumber, row.SourceRowDigestSHA256, row.NormalizedRowDigestSHA256, row.MappingFingerprint, row.FlowStartUTC, row.FlowEndUTC, row.EndpointAIP, row.EndpointBIP, nullableInt32(row.EndpointAPort), nullableInt32(row.EndpointBPort), row.IPProtocol, row.BytesCount, row.PacketsCount, row.ExporterID, row.InputInterface, row.OutputInterface, nullableInt32(row.TCPFlags), row.ApplicationLabel, string(row.UnmappedValues), row.CreatedAt, row.CreatedByUserID, row.Direction.Kind, row.Direction.FromEndpoint, row.Direction.Reason, row.Evidence.FirstEndpoint, row.Evidence.FirstRole, row.Evidence.SecondRole, row.Evidence.InputValueDigests}
 }
 
 // retainedFlowRowSize estimates one row's encoded size for batch and queue bounds.
@@ -839,12 +877,14 @@ func tableColumnList() string {
        committed_source_id, source_raw_cell_scalar_limit, source_interpretation_sha256, source_content_sha256,
        source_filename_display, source_filename_digest, source_filename_digest_key_id,
        mapping_fingerprint, source_profile_id, parser_profile_id, row_count_accepted,
-       row_count_rejected, diagnostics_truncated, created_by_user_id, created_at, updated_at, deleted_at`
+       row_count_rejected, diagnostics_truncated, created_by_user_id, created_at, updated_at, deleted_at,
+       unmapped_source_columns, direction_evidence_inputs`
 }
 
 func scanTable(row pgx.Row) (tableRecord, error) {
 	var record tableRecord
 	var deletedAt pgtype.Timestamptz
+	var unmappedColumns, evidenceInputs []byte
 	if err := row.Scan(
 		&record.TableID,
 		&record.IncidentID,
@@ -868,8 +908,19 @@ func scanTable(row pgx.Row) (tableRecord, error) {
 		&record.CreatedAt,
 		&record.UpdatedAt,
 		&deletedAt,
+		&unmappedColumns,
+		&evidenceInputs,
 	); err != nil {
 		return tableRecord{}, err
+	}
+	columns, err := decodeUnmappedColumns(unmappedColumns)
+	if err != nil {
+		return tableRecord{}, fmt.Errorf("decode network flow unmapped columns: %w", err)
+	}
+	record.UnmappedColumns = columns
+	record.DirectionEvidenceInputs, err = decodeDirectionEvidenceInputs(evidenceInputs, record.SourceProfileID)
+	if err != nil {
+		return tableRecord{}, fmt.Errorf("decode network flow direction evidence inputs: %w", err)
 	}
 	record.CreatedAt = record.CreatedAt.UTC()
 	record.UpdatedAt = record.UpdatedAt.UTC()
@@ -911,11 +962,11 @@ func scanFlowRow(row rowScanner) (flowRow, error) {
 		&record.OutputInterface,
 		&tcpFlags,
 		&record.ApplicationLabel,
-		&record.UnmappedRaw,
-		&record.ObservationSourceRef,
+		&record.UnmappedValues,
 		&record.CreatedAt,
 		&record.CreatedByUserID,
-		&record.Direction.Kind, &record.Direction.FromEndpoint, &record.Direction.Reason, &record.DirectionEvidence,
+		&record.Direction.Kind, &record.Direction.FromEndpoint, &record.Direction.Reason,
+		&record.Evidence.FirstEndpoint, &record.Evidence.FirstRole, &record.Evidence.SecondRole, &record.Evidence.InputValueDigests,
 	); err != nil {
 		return flowRow{}, err
 	}

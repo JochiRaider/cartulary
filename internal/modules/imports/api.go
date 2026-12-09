@@ -43,6 +43,12 @@ const (
 	extensionMappingPreviewResultSchemaID = "cartulary.imports.extension_mapping_preview_result.v1"
 )
 
+// importSessionMetadataByteLimit bounds the create-session metadata part, which
+// carries only incident_id, client_txn_id and assistant_profile. No requirement
+// names a ceiling for it; this reuses the incident-route JSON body ceiling of
+// REQ-01-166b, far above any valid metadata.
+const importSessionMetadataByteLimit = 262144
+
 var importSessionFileContentTypes = []string{
 	mediaTypeCSV,
 	mediaTypeXLSX,

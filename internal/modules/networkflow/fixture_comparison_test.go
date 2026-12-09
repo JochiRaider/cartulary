@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 
@@ -26,35 +27,35 @@ type fixtureComparisonRegistration struct {
 }
 
 var behavioralFixtureComparisons = map[string]fixtureComparisonRegistration{
-	"NF-FIX-029-cisco-sna-flow-search":       {9, "TestCiscoSNAFlowSearchExampleFixtureComparison"},
-	"NF-FIX-001-cisco-sna-minimal":           {12, "TestNetworkFlowMinimalImportFixtureComparison"},
-	"NF-FIX-002-cisco-sna-interface-fields":  {9, "TestNetworkFlowInterfacesImportFixtureComparison"},
+	"NF-FIX-029-cisco-sna-flow-search":       {10, "TestCiscoSNAFlowSearchExampleFixtureComparison"},
+	"NF-FIX-001-cisco-sna-minimal":           {13, "TestNetworkFlowMinimalImportFixtureComparison"},
+	"NF-FIX-002-cisco-sna-interface-fields":  {10, "TestNetworkFlowInterfacesImportFixtureComparison"},
 	"NF-FIX-003-duplicate-headers":           {5, "TestNetworkFlowOrdinalFixtureComparison"},
-	"NF-FIX-004-rejected-rows":               {10, "TestNetworkFlowRejectedImportFixtureComparison"},
+	"NF-FIX-004-rejected-rows":               {11, "TestNetworkFlowRejectedImportFixtureComparison"},
 	"NF-FIX-005-csv-parser-edges":            {3, "TestNetworkFlowCSVFixtureComparison"},
-	"NF-FIX-006-cross-table-graph":           {7, "TestNetworkFlowCrossTableGraphFixtureComparison"},
-	"NF-FIX-007-indicator-linking":           {8, "TestNetworkFlowIndicatorLinkingFixtureComparison"},
-	"NF-FIX-008-large-limits":                {7, "TestNetworkFlowLargeLimitsFixtureComparison"},
-	"NF-FIX-009-soft-delete-stale-graph":     {8, "TestNetworkFlowStaleGraphFixtureComparison"},
+	"NF-FIX-006-cross-table-graph":           {8, "TestNetworkFlowCrossTableGraphFixtureComparison"},
+	"NF-FIX-007-indicator-linking":           {9, "TestNetworkFlowIndicatorLinkingFixtureComparison"},
+	"NF-FIX-008-large-limits":                {8, "TestNetworkFlowLargeLimitsFixtureComparison"},
+	"NF-FIX-009-soft-delete-stale-graph":     {9, "TestNetworkFlowStaleGraphFixtureComparison"},
 	"NF-FIX-010-json-admission":              {6, "TestNetworkFlowJSONFixtureComparison"},
 	"NF-FIX-011-alias-collision":             {5, "TestNetworkFlowAliasFixtureComparison"},
 	"NF-FIX-012-sys-uptime-timestamps":       {4, "TestNetworkFlowUptimeFixtureComparison"},
-	"NF-FIX-013-filename-display":            {7, "TestNetworkFlowNamesFixtureComparison"},
-	"NF-FIX-014-cursor-pagination":           {9, "TestNetworkFlowPagingFixtureComparison"},
-	"NF-FIX-015-graph-adapter-input":         {8, "TestNetworkFlowGraphAdapterFixtureComparison"},
-	"NF-FIX-016-redaction":                   {13, "TestNetworkFlowPrivacyFixtureComparison"},
-	"NF-FIX-017-indicator-link-mismatch":     {7, "TestNetworkFlowIndicatorMismatchFixtureComparison"},
-	"NF-FIX-018-resource-limits":             {8, "TestNetworkFlowResourceLimitsFixtureComparison"},
+	"NF-FIX-013-filename-display":            {8, "TestNetworkFlowNamesFixtureComparison"},
+	"NF-FIX-014-cursor-pagination":           {10, "TestNetworkFlowPagingFixtureComparison"},
+	"NF-FIX-015-graph-adapter-input":         {9, "TestNetworkFlowGraphAdapterFixtureComparison"},
+	"NF-FIX-016-redaction":                   {14, "TestNetworkFlowPrivacyFixtureComparison"},
+	"NF-FIX-017-indicator-link-mismatch":     {8, "TestNetworkFlowIndicatorMismatchFixtureComparison"},
+	"NF-FIX-018-resource-limits":             {9, "TestNetworkFlowResourceLimitsFixtureComparison"},
 	"NF-FIX-019-canonical-json-unicode":      {6, "TestNetworkFlowCanonicalFixtureComparison"},
-	"NF-FIX-020-atomic-import-commit":        {6, "TestNetworkFlowAtomicImportFixtureComparison"},
+	"NF-FIX-020-atomic-import-commit":        {7, "TestNetworkFlowAtomicImportFixtureComparison"},
 	"NF-FIX-021-preview-boundaries":          {3, "TestNetworkFlowPreviewFixtureComparison"},
 	"NF-FIX-022-timestamp-rulesets":          {5, "TestNetworkFlowTimestampFixtureComparison"},
 	"NF-FIX-023-import-facade-source-change": {7, "TestNetworkFlowSourceChangedImportFixtureComparison"},
-	"NF-FIX-024-query-normalization-cursors": {9, "TestNetworkFlowQueryNormalizationFixtureComparison"},
-	"NF-FIX-025-graph-contributors":          {7, "TestNetworkFlowContributorsFixtureComparison"},
-	"NF-FIX-026-audit-and-replay":            {9, "TestNetworkFlowAuditReplayFixtureComparison"},
-	"NF-FIX-027-retention-soft-delete":       {8, "TestNetworkFlowRetentionFixtureComparison"},
-	"NF-FIX-028-graph-aggregate-bounds":      {7, "TestNetworkFlowAggregateBoundsFixtureComparison"},
+	"NF-FIX-024-query-normalization-cursors": {10, "TestNetworkFlowQueryNormalizationFixtureComparison"},
+	"NF-FIX-025-graph-contributors":          {8, "TestNetworkFlowContributorsFixtureComparison"},
+	"NF-FIX-026-audit-and-replay":            {10, "TestNetworkFlowAuditReplayFixtureComparison"},
+	"NF-FIX-027-retention-soft-delete":       {9, "TestNetworkFlowRetentionFixtureComparison"},
+	"NF-FIX-028-graph-aggregate-bounds":      {8, "TestNetworkFlowAggregateBoundsFixtureComparison"},
 }
 
 func runFixtureComparison(t *testing.T, id string, revision int, compare func(*networkflowfixtures.Bundle) ([]map[string]any, error)) {
@@ -490,11 +491,43 @@ func csvFixtureOutcomes(bundle *networkflowfixtures.Bundle) ([]map[string]any, e
 				return nil, err
 			}
 		} else {
-			result = map[string]any{"status": "accepted", "source_sha256": parsed.SourceContentSHA256, "columns": parsed.SourceColumns, "records": parsed.Records}
+			result = map[string]any{"status": "accepted", "source_sha256": parsed.SourceContentSHA256, "columns": parsed.SourceColumns, "records": fixtureCSVRecords(parsed.Records)}
 		}
 		outcomes = append(outcomes, map[string]any{"case": test.Name, "request": test, "result": result})
 	}
 	return outcomes, nil
+}
+
+// fixtureCSVRecord is the CSV fixtures' frozen view of a decoded record: each
+// retained field with its complete value's scalar count and SHA-256, and
+// whether the scalar limit truncated it.
+type fixtureCSVRecord struct {
+	SourceRowNumber int64
+	Fields          []string
+	Cells           []fixtureCSVCell
+	RawFieldCount   int
+	FieldCountOK    bool
+}
+
+type fixtureCSVCell struct {
+	ScalarCount int64
+	SHA256      string
+	OverLimit   bool
+}
+
+func fixtureCSVRecords(records []csvRecord) []fixtureCSVRecord {
+	views := make([]fixtureCSVRecord, 0, len(records))
+	for _, record := range records {
+		view := fixtureCSVRecord{SourceRowNumber: record.SourceRowNumber, Fields: record.Fields, Cells: make([]fixtureCSVCell, len(record.Fields)), RawFieldCount: record.RawFieldCount, FieldCountOK: record.FieldCountOK}
+		for i, field := range record.Fields {
+			view.Cells[i] = fixtureCSVCell{ScalarCount: int64(utf8.RuneCountInString(field)), SHA256: record.cellSHA256(i)}
+			if cell, ok := record.oversizedCell(i); ok {
+				view.Cells[i].ScalarCount, view.Cells[i].OverLimit = cell.ScalarCount, true
+			}
+		}
+		views = append(views, view)
+	}
+	return views
 }
 
 func TestNetworkFlowJSONFixtureComparison(t *testing.T) {

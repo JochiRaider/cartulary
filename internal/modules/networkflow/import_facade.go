@@ -259,6 +259,8 @@ func (f *importFacade) prepareImportApply(ctx context.Context, tx pgx.Tx, reques
 		SourceProfileID:           mapping.SourceProfileID,
 		ParserProfileID:           mapping.ParserProfileID,
 		DisplayNameOverride:       mapping.DisplayNameOverride,
+		UnmappedColumns:           unmappedColumnsForMapping(mapping),
+		DirectionEvidenceInputs:   directionEvidenceInputsForMapping(mapping),
 		Now:                       now,
 		ImportRows: func(gate rowSourceGate, visit func(normalizedRow) error) (importSummary, error) {
 			pass, err := f.validateImportSource(ctx, stream.Reader, request, mapping, gate, visit)

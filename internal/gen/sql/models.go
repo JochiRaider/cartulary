@@ -974,15 +974,24 @@ type ImportSession struct {
 	UpdatedAt               pgtype.Timestamptz `json:"updated_at"`
 }
 
-type ImportSourceStream struct {
-	SourceStreamRef     string             `json:"source_stream_ref"`
+type ImportSessionSource struct {
 	ImportSessionID     pgtype.UUID        `json:"import_session_id"`
-	ImportUnitID        pgtype.UUID        `json:"import_unit_id"`
 	SourceContentSha256 string             `json:"source_content_sha256"`
-	SourceMediaType     string             `json:"source_media_type"`
 	SourceByteSize      int64              `json:"source_byte_size"`
-	SourceBytes         []byte             `json:"source_bytes"`
 	CreatedAt           pgtype.Timestamptz `json:"created_at"`
+}
+
+type ImportSessionSourceChunk struct {
+	ImportSessionID pgtype.UUID `json:"import_session_id"`
+	ChunkOrdinal    int64       `json:"chunk_ordinal"`
+	SourceBytes     []byte      `json:"source_bytes"`
+}
+
+type ImportSourceStream struct {
+	SourceStreamRef string             `json:"source_stream_ref"`
+	ImportSessionID pgtype.UUID        `json:"import_session_id"`
+	ImportUnitID    pgtype.UUID        `json:"import_unit_id"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
 }
 
 type ImportUnit struct {
@@ -1398,35 +1407,37 @@ type NetworkFlowRejectedRowDiagnostic struct {
 }
 
 type NetworkFlowRow struct {
-	NetworkFlowRowID          string             `json:"network_flow_row_id"`
-	NetworkFlowTableID        string             `json:"network_flow_table_id"`
-	IncidentID                pgtype.UUID        `json:"incident_id"`
-	SourceRowNumber           int64              `json:"source_row_number"`
-	SourceRowDigestSha256     string             `json:"source_row_digest_sha256"`
-	NormalizedRowDigestSha256 string             `json:"normalized_row_digest_sha256"`
-	MappingFingerprint        string             `json:"mapping_fingerprint"`
-	FlowStartUtc              pgtype.Timestamptz `json:"flow_start_utc"`
-	FlowEndUtc                pgtype.Timestamptz `json:"flow_end_utc"`
-	EndpointAIp               string             `json:"endpoint_a_ip"`
-	EndpointBIp               string             `json:"endpoint_b_ip"`
-	EndpointAPort             pgtype.Int4        `json:"endpoint_a_port"`
-	EndpointBPort             pgtype.Int4        `json:"endpoint_b_port"`
-	IpProtocol                int32              `json:"ip_protocol"`
-	BytesCount                string             `json:"bytes_count"`
-	PacketsCount              string             `json:"packets_count"`
-	ExporterID                pgtype.Text        `json:"exporter_id"`
-	InputInterface            pgtype.Text        `json:"input_interface"`
-	OutputInterface           pgtype.Text        `json:"output_interface"`
-	TcpFlags                  pgtype.Int4        `json:"tcp_flags"`
-	ApplicationLabel          pgtype.Text        `json:"application_label"`
-	UnmappedRaw               []byte             `json:"unmapped_raw"`
-	ObservationSourceRef      []byte             `json:"observation_source_ref"`
-	CreatedAt                 pgtype.Timestamptz `json:"created_at"`
-	CreatedByUserID           pgtype.UUID        `json:"created_by_user_id"`
-	DirectionKind             string             `json:"direction_kind"`
-	FromEndpoint              string             `json:"from_endpoint"`
-	DirectionReason           string             `json:"direction_reason"`
-	DirectionEvidence         []byte             `json:"direction_evidence"`
+	NetworkFlowRowID           string             `json:"network_flow_row_id"`
+	NetworkFlowTableID         string             `json:"network_flow_table_id"`
+	IncidentID                 pgtype.UUID        `json:"incident_id"`
+	SourceRowNumber            int64              `json:"source_row_number"`
+	SourceRowDigestSha256      string             `json:"source_row_digest_sha256"`
+	NormalizedRowDigestSha256  string             `json:"normalized_row_digest_sha256"`
+	MappingFingerprint         string             `json:"mapping_fingerprint"`
+	FlowStartUtc               pgtype.Timestamptz `json:"flow_start_utc"`
+	FlowEndUtc                 pgtype.Timestamptz `json:"flow_end_utc"`
+	EndpointAIp                string             `json:"endpoint_a_ip"`
+	EndpointBIp                string             `json:"endpoint_b_ip"`
+	EndpointAPort              pgtype.Int4        `json:"endpoint_a_port"`
+	EndpointBPort              pgtype.Int4        `json:"endpoint_b_port"`
+	IpProtocol                 int32              `json:"ip_protocol"`
+	BytesCount                 string             `json:"bytes_count"`
+	PacketsCount               string             `json:"packets_count"`
+	ExporterID                 pgtype.Text        `json:"exporter_id"`
+	InputInterface             pgtype.Text        `json:"input_interface"`
+	OutputInterface            pgtype.Text        `json:"output_interface"`
+	TcpFlags                   pgtype.Int4        `json:"tcp_flags"`
+	ApplicationLabel           pgtype.Text        `json:"application_label"`
+	UnmappedValues             []byte             `json:"unmapped_values"`
+	CreatedAt                  pgtype.Timestamptz `json:"created_at"`
+	CreatedByUserID            pgtype.UUID        `json:"created_by_user_id"`
+	DirectionKind              string             `json:"direction_kind"`
+	FromEndpoint               string             `json:"from_endpoint"`
+	DirectionReason            string             `json:"direction_reason"`
+	DirectionFirstEndpoint     string             `json:"direction_first_endpoint"`
+	DirectionFirstRole         string             `json:"direction_first_role"`
+	DirectionSecondRole        string             `json:"direction_second_role"`
+	DirectionInputValueDigests string             `json:"direction_input_value_digests"`
 }
 
 type NetworkFlowTable struct {
@@ -1452,6 +1463,8 @@ type NetworkFlowTable struct {
 	CommittedSourceID          pgtype.UUID        `json:"committed_source_id"`
 	SourceInterpretationSha256 string             `json:"source_interpretation_sha256"`
 	SourceRawCellScalarLimit   int64              `json:"source_raw_cell_scalar_limit"`
+	UnmappedSourceColumns      []byte             `json:"unmapped_source_columns"`
+	DirectionEvidenceInputs    []byte             `json:"direction_evidence_inputs"`
 }
 
 type ObjectBlob struct {

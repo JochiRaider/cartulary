@@ -344,7 +344,7 @@
       "owner_id": "network_flow_activity"
     },
     {
-      "schema_id": "cartulary.network_flow_activity.postgres_rows.v3",
+      "schema_id": "cartulary.network_flow_activity.postgres_rows.v4",
       "artifact_class": "durable_contract",
       "owner_id": "network_flow_activity"
     },

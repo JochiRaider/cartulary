@@ -37,8 +37,9 @@ func commitSourceTx(ctx context.Context, tx pgx.Tx, start applyStartResult, unit
 		return err
 	}
 	result, err := tx.Exec(ctx, `INSERT INTO import_committed_source_blobs (content_sha256, byte_size)
-SELECT source_content_sha256, source_byte_size
-FROM import_source_streams WHERE source_stream_ref=$1 AND source_content_sha256=$2
+SELECT sources.source_content_sha256, sources.source_byte_size
+FROM import_source_streams streams JOIN import_session_sources sources ON sources.import_session_id = streams.import_session_id
+WHERE streams.source_stream_ref=$1 AND sources.source_content_sha256=$2
 ON CONFLICT (content_sha256) DO NOTHING`, unit.SourceStreamRef, unit.SourceContentSHA256)
 	if err != nil {
 		return fmt.Errorf("retain committed source bytes: %w", err)
@@ -55,9 +56,10 @@ ON CONFLICT (content_sha256) DO NOTHING`, unit.SourceStreamRef, unit.SourceConte
 		}
 	} else {
 		chunks, err := tx.Exec(ctx, `INSERT INTO import_committed_source_chunks (content_sha256,chunk_ordinal,source_bytes)
-SELECT s.source_content_sha256,part.byte_offset/65536,substring(s.source_bytes FROM (part.byte_offset+1)::integer FOR 65536)
-FROM import_source_streams s CROSS JOIN LATERAL generate_series(0::bigint,s.source_byte_size-1,65536::bigint) AS part(byte_offset)
-WHERE s.source_stream_ref=$1`, unit.SourceStreamRef)
+SELECT sources.source_content_sha256,chunks.chunk_ordinal,chunks.source_bytes
+FROM import_source_streams streams JOIN import_session_sources sources ON sources.import_session_id = streams.import_session_id
+JOIN import_session_source_chunks chunks ON chunks.import_session_id = streams.import_session_id
+WHERE streams.source_stream_ref=$1`, unit.SourceStreamRef)
 		if err != nil {
 			return fmt.Errorf("retain committed source chunks: %w", err)
 		}

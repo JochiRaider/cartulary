@@ -94,7 +94,7 @@ func portableAdmissionFixture(t *testing.T) (incidentbundles.ImportInvocation, p
 	if err != nil {
 		t.Fatal(err)
 	}
-	table := tableRecord{TableID: tableID, IncidentID: request.IncidentID, DisplayName: "Original flow source", TableVersion: 1, TableStatus: tableStatusActive, CommittedSourceID: params.CommittedSourceID, SourceInterpretationSHA256: summary.SourceInterpretationSHA256, SourceRawCellScalarLimit: params.SourceRawCellScalarLimit, SourceContentSHA256: params.SourceContentSHA256, SourceFilenameDisplay: "source.csv", MappingFingerprint: params.MappingFingerprint, SourceProfileID: params.SourceProfileID, ParserProfileID: params.ParserProfileID, RowCountAccepted: 2, CreatedByUserID: request.ActorUserID, CreatedAt: params.Now, UpdatedAt: params.Now}
+	table := tableRecord{TableID: tableID, IncidentID: request.IncidentID, DisplayName: "Original flow source", TableVersion: 1, TableStatus: tableStatusActive, CommittedSourceID: params.CommittedSourceID, SourceInterpretationSHA256: summary.SourceInterpretationSHA256, SourceRawCellScalarLimit: params.SourceRawCellScalarLimit, SourceContentSHA256: params.SourceContentSHA256, SourceFilenameDisplay: "source.csv", MappingFingerprint: params.MappingFingerprint, SourceProfileID: params.SourceProfileID, ParserProfileID: params.ParserProfileID, RowCountAccepted: 2, CreatedByUserID: request.ActorUserID, CreatedAt: params.Now, UpdatedAt: params.Now, UnmappedColumns: params.UnmappedColumns, DirectionEvidenceInputs: params.DirectionEvidenceInputs}
 	sort.Slice(rows, func(i, j int) bool { return comparePortableRows(rows[i], rows[j]) < 0 })
 	members := portableFixtureMembers{MapBundle: portabilitysupport.MapBundle{}}
 	for _, path := range portabilityFamilyPaths {
@@ -109,7 +109,11 @@ func portableAdmissionFixture(t *testing.T) (incidentbundles.ImportInvocation, p
 	}
 	encode("tables.ndjson", portableTableRecord(table))
 	for _, row := range rows {
-		encode("observations.ndjson", portableFlowRow(row))
+		observation, err := portableFlowRow(row, table)
+		if err != nil {
+			t.Fatal(err)
+		}
+		encode("observations.ndjson", observation)
 	}
 	catalog, err := sourceport.NewActorCatalog([]sourceport.ActorDescriptor{{SourceActorID: request.ActorUserID.String(), DisplayName: "Historical author"}})
 	if err != nil {

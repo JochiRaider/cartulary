@@ -2042,12 +2042,14 @@ func TestDecodeImportMetadataUsesUploadHash_Unit(t *testing.T) {
 	}
 	for _, contentType := range wantMediaTypes {
 		t.Run(contentType, func(t *testing.T) {
-			envelope, envelopeErr := httpapi.ParseUploadEnvelope(
+			envelope, envelopeErr, receiveErr := httpapi.ParseStreamingUploadEnvelope(
 				incidentBundleUploadEnvelopeRequest(t, contentType),
 				httpapi.UploadEnvelopePolicy{FileContentTypes: acceptedIncidentBundleFileContentTypes()},
+				PortabilityParticipantByteLimit,
+				func(source io.Reader) (string, error) { _, err := io.Copy(io.Discard, source); return "", err },
 			)
-			if envelopeErr != nil {
-				t.Fatalf("exact media type %q was rejected: %v", contentType, envelopeErr)
+			if envelopeErr != nil || receiveErr != nil {
+				t.Fatalf("exact media type %q was rejected: %v %v", contentType, envelopeErr, receiveErr)
 			}
 			if envelope.FileContentType != contentType {
 				t.Fatalf("normalized media type = %q; want %q", envelope.FileContentType, contentType)

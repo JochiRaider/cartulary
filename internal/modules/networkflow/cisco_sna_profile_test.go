@@ -76,7 +76,7 @@ func TestCiscoSNAFlowSearchProfile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	row, diagnostics, err := validateCSVRecord(parsed.Records[0], parsed.SourceColumns, mapping, fingerprint, parsed.SourceContentSHA256, defaultLimits(), sourceFieldMappings(mapping))
+	row, diagnostics, err := validateCSVRecord(parsed.Records[0], parsed.SourceColumns, mapping, fingerprint, parsed.SourceContentSHA256, defaultLimits(), newRecordPlan(mapping))
 	if err != nil || len(diagnostics) != 0 || row.EndpointAPort != nil || row.EndpointBPort != nil || row.IPProtocol != 1 {
 		t.Fatalf("nullable ICMP: %#v %#v %v", row, diagnostics, err)
 	}
@@ -182,7 +182,7 @@ func assertCiscoDefaultPolicies(t *testing.T) {
 				t.Fatal(err)
 			}
 			record := input.Records[0]
-			row, diagnostics, err := validateCSVRecord(record, parsed.SourceColumns, mapping, baselineFingerprint, parsed.SourceContentSHA256, defaultLimits(), sourceFieldMappings(mapping))
+			row, diagnostics, err := validateCSVRecord(record, parsed.SourceColumns, mapping, baselineFingerprint, parsed.SourceContentSHA256, defaultLimits(), newRecordPlan(mapping))
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -130,6 +130,8 @@ func SnapshotIncidentEffects(t testing.TB, h *appsupport.ServerHarness, incident
 		{"imports", &effects.Imports, `SELECT jsonb_build_object(
  'sessions',(SELECT coalesce(jsonb_agg(to_jsonb(s) ORDER BY s.import_session_id),'[]') FROM import_sessions s WHERE incident_id=$1),
  'units',(SELECT coalesce(jsonb_agg(to_jsonb(u) ORDER BY u.import_unit_id),'[]') FROM import_units u JOIN import_sessions s USING(import_session_id) WHERE s.incident_id=$1),
+ 'sources',(SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.import_session_id),'[]') FROM import_session_sources x JOIN import_sessions s USING(import_session_id) WHERE s.incident_id=$1),
+ 'source_chunks',(SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.import_session_id,x.chunk_ordinal),'[]') FROM import_session_source_chunks x JOIN import_sessions s USING(import_session_id) WHERE s.incident_id=$1),
  'streams',(SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.source_stream_ref),'[]') FROM import_source_streams x JOIN import_sessions s USING(import_session_id) WHERE s.incident_id=$1),
  'unit_projection',(SELECT coalesce(jsonb_agg(to_jsonb(p) ORDER BY to_jsonb(p)::text),'[]') FROM import_unit_projection_rows p JOIN import_units u USING(import_unit_id) JOIN import_sessions s USING(import_session_id) WHERE s.incident_id=$1),
  'plans',(SELECT coalesce(jsonb_agg(to_jsonb(p) ORDER BY to_jsonb(p)::text),'[]') FROM import_apply_unit_plans p JOIN import_sessions s USING(import_session_id) WHERE s.incident_id=$1),

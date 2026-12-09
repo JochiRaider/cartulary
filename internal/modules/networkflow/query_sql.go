@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/JochiRaider/cartulary/internal/platform/sqlshape"
 )
@@ -49,10 +50,36 @@ func (s *store) QueryRowsPage(ctx context.Context, incidentID uuid.UUID, tableID
 		result = result[:limit]
 	}
 	rows.Close()
+	tables, err := loadRowTables(ctx, s.pool, incidentID, tableIDs)
+	if err != nil {
+		return nil, false, err
+	}
+	if err := presentRows(result, tables); err != nil {
+		return nil, false, fmt.Errorf("rebuild Network Flow row objects: %w", err)
+	}
 	if err := s.resolveRowAuthors(ctx, incidentID, result); err != nil {
 		return nil, false, err
 	}
 	return result, hasMore, nil
+}
+
+type rowsQuerier interface {
+	Query(context.Context, string, ...any) (pgx.Rows, error)
+}
+
+// loadRowTables reads the named tables, whose stored columns rebuild their
+// rows' public objects.
+func loadRowTables(ctx context.Context, q rowsQuerier, incidentID uuid.UUID, tableIDs []string) (map[string]tableRecord, error) {
+	rows, err := q.Query(ctx, `SELECT `+tableColumnList()+` FROM network_flow_tables WHERE incident_id = $1 AND network_flow_table_id = ANY($2::text[])`, incidentID, tableIDs)
+	if err != nil {
+		return nil, fmt.Errorf("query Network Flow row tables: %w", err)
+	}
+	defer rows.Close()
+	tables, err := scanTables(rows)
+	if err != nil {
+		return nil, err
+	}
+	return indexTables(tables), nil
 }
 
 // rowsPageStatement builds the rows-page statement and its arguments: the
@@ -344,7 +371,8 @@ func flowRowColumnList() string {
        source_row_digest_sha256, normalized_row_digest_sha256, mapping_fingerprint,
        flow_start_utc, flow_end_utc, endpoint_a_ip, endpoint_b_ip, endpoint_a_port, endpoint_b_port, ip_protocol,
        bytes_count, packets_count, exporter_id, input_interface, output_interface,
-       tcp_flags, application_label, unmapped_raw, observation_source_ref, created_at, created_by_user_id, direction_kind, from_endpoint, direction_reason, direction_evidence`
+       tcp_flags, application_label, unmapped_values, created_at, created_by_user_id, direction_kind, from_endpoint, direction_reason,
+       direction_first_endpoint, direction_first_role, direction_second_role, direction_input_value_digests`
 }
 
 func (s *store) QueryRejectedDiagnosticsPage(ctx context.Context, incidentID uuid.UUID, tableID string, request rejectedRowsQueryRequest, position *diagnosticCursorPosition, limit int) ([]rejectedRowDiagnostic, bool, error) {

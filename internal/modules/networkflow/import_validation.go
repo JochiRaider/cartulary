@@ -53,7 +53,7 @@ func (f *importFacade) validateImportSource(ctx context.Context, source io.Reade
 		return summary, importOwnerError("network_flow_source_changed", nil)
 	}
 	digest := sha256.New()
-	fields := sourceFieldMappings(mapping)
+	plan := newRecordPlan(mapping)
 	summary.Diagnostics = []rejectedRowDiagnostic{}
 	summary.Sample = []rejectedRowDiagnostic{}
 	for {
@@ -68,7 +68,7 @@ func (f *importFacade) validateImportSource(ctx context.Context, source io.Reade
 			return summary, facadeError(err)
 		}
 		// A pass without a visitor keeps only counts and digests.
-		row, diagnostics, err := validateCSVRecordWith(record, d.Columns, mapping, request.MappingFingerprint, request.ExpectedSourceContentSHA256, f.limits, fields, visit != nil)
+		row, diagnostics, err := validateCSVRecordWith(record, d.Columns, mapping, request.MappingFingerprint, request.ExpectedSourceContentSHA256, f.limits, plan, visit != nil)
 		if err != nil {
 			return summary, err
 		}

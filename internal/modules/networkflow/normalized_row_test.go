@@ -24,7 +24,8 @@ func assertCanonicalRowConstruction(t *testing.T) {
 		SourceContentSHA256:      strings.Repeat("2", 64), MappingFingerprint: strings.Repeat("3", 64),
 		SourceFilenameDigest: strings.Repeat("5", 64), SourceFilenameDigestKeyID: "constructor-test",
 		SourceProfileID: sourceProfileCiscoSNANetFlowCSV, ParserProfileID: parserProfileRFC4180HeaderedCSV,
-		Now: time.Date(2026, 7, 10, 12, 0, 0, 0, time.UTC),
+		DirectionEvidenceInputs: declaredEvidenceInputsFixture(),
+		Now:                     time.Date(2026, 7, 10, 12, 0, 0, 0, time.UTC),
 		ImportRows: func(rowSourceGate, func(normalizedRow) error) (importSummary, error) {
 			t.Fatal("invalid context invoked the import pass")
 			return importSummary{}, nil
@@ -45,6 +46,7 @@ func assertCanonicalRowConstruction(t *testing.T) {
 			"source profile":   func(p *createTableParams) { p.SourceProfileID = "unknown" },
 			"missing parser":   func(p *createTableParams) { p.ParserProfileID = "" },
 			"wrong parser":     func(p *createTableParams) { p.ParserProfileID = "unknown" },
+			"evidence inputs":  func(p *createTableParams) { p.DirectionEvidenceInputs = p.DirectionEvidenceInputs[:3] },
 			"missing time":     func(p *createTableParams) { p.Now = time.Time{} },
 			"invalid time":     func(p *createTableParams) { p.Now = time.Date(10000, 1, 1, 0, 0, 0, 0, time.UTC) },
 		}
@@ -64,10 +66,10 @@ func assertCanonicalRowConstruction(t *testing.T) {
 		t.Fatal(err)
 	}
 	const tableID = "nft_0123456789abcdef0123456789abcdef"
-	source := normalizedRow{Direction: flowDirection{Kind: directionSourceDestination, FromEndpoint: "a"}, DirectionEvidence: declaredEvidenceFixture(),
+	source := normalizedRow{Direction: flowDirection{Kind: directionSourceDestination, FromEndpoint: "a"}, Evidence: declaredStoredEvidenceFixture(),
 		SourceRowNumber: 2, SourceRowDigestSHA256: strings.Repeat("1", 64), NormalizedRowDigestSHA256: strings.Repeat("4", 64),
 		FlowStartUTC: time.Date(1, 1, 1, 0, 0, 0, 0, time.UTC), FlowEndUTC: time.Date(1, 1, 1, 0, 0, 1, 0, time.UTC),
-		EndpointAIP: "192.0.2.1", EndpointBIP: "2001:db8::1", IPProtocol: 6, BytesCount: "0", PacketsCount: "0", UnmappedRaw: json.RawMessage(`{}`),
+		EndpointAIP: "192.0.2.1", EndpointBIP: "2001:db8::1", IPProtocol: 6, BytesCount: "0", PacketsCount: "0", UnmappedValues: json.RawMessage(`{}`),
 	}
 	t.Run("identity provenance and nullable values", func(t *testing.T) {
 		row, err := rowContext.persistedRow(tableID, source)
@@ -82,14 +84,27 @@ func assertCanonicalRowConstruction(t *testing.T) {
 			t.Fatalf("storage-owned identity or attribution changed: %#v", row)
 		}
 		expectedSource := source
-		actualSource := normalizedRow{Direction: row.Direction, DirectionEvidence: row.DirectionEvidence,
+		actualSource := normalizedRow{Direction: row.Direction, Evidence: row.Evidence,
 			SourceRowNumber: row.SourceRowNumber, SourceRowDigestSHA256: row.SourceRowDigestSHA256, NormalizedRowDigestSHA256: row.NormalizedRowDigestSHA256,
 			FlowStartUTC: row.FlowStartUTC, FlowEndUTC: row.FlowEndUTC, EndpointAIP: row.EndpointAIP, EndpointBIP: row.EndpointBIP, EndpointAPort: row.EndpointAPort, EndpointBPort: row.EndpointBPort,
 			IPProtocol: row.IPProtocol, BytesCount: row.BytesCount, PacketsCount: row.PacketsCount, ExporterID: row.ExporterID,
-			InputInterface: row.InputInterface, OutputInterface: row.OutputInterface, TCPFlags: row.TCPFlags, ApplicationLabel: row.ApplicationLabel, UnmappedRaw: row.UnmappedRaw,
+			InputInterface: row.InputInterface, OutputInterface: row.OutputInterface, TCPFlags: row.TCPFlags, ApplicationLabel: row.ApplicationLabel, UnmappedValues: row.UnmappedValues,
 		}
 		if !reflect.DeepEqual(actualSource, expectedSource) {
 			t.Fatalf("normalized values changed: %#v", actualSource)
+		}
+		// Rows store no source reference; their table rebuilds it (NF-REQ-109a).
+		if row.ObservationSourceRef != nil || row.DirectionEvidence != nil {
+			t.Fatalf("stored row carries public objects: %#v", row)
+		}
+		table := tableRecord{TableID: tableID, CommittedSourceID: params.CommittedSourceID, SourceContentSHA256: params.SourceContentSHA256,
+			SourceProfileID: params.SourceProfileID, ParserProfileID: params.ParserProfileID, MappingFingerprint: params.MappingFingerprint,
+			UnmappedColumns: newUnmappedColumns(nil), DirectionEvidenceInputs: params.DirectionEvidenceInputs}
+		if err := table.presentRow(&row); err != nil {
+			t.Fatal(err)
+		}
+		if !canonicalEqual(row.DirectionEvidence, declaredEvidenceFixture()) {
+			t.Fatalf("direction evidence: %s", row.DirectionEvidence)
 		}
 		var provenance map[string]any
 		if err := json.Unmarshal(row.ObservationSourceRef, &provenance); err != nil {
@@ -120,10 +135,13 @@ func assertCanonicalRowConstruction(t *testing.T) {
 			"locator":           func(r *normalizedRow) { r.SourceRowNumber = 0 },
 			"source digest":     func(r *normalizedRow) { r.SourceRowDigestSHA256 = "" },
 			"normalized digest": func(r *normalizedRow) { r.NormalizedRowDigestSHA256 = "invalid" },
-			"missing raw":       func(r *normalizedRow) { r.UnmappedRaw = nil },
-			"null raw":          func(r *normalizedRow) { r.UnmappedRaw = json.RawMessage(`null`) },
-			"malformed raw":     func(r *normalizedRow) { r.UnmappedRaw = json.RawMessage(`{"1":null}`) },
-			"duplicate raw":     func(r *normalizedRow) { r.UnmappedRaw = json.RawMessage(`{"1":null,"1":null}`) },
+			"missing values":    func(r *normalizedRow) { r.UnmappedValues = nil },
+			"null values":       func(r *normalizedRow) { r.UnmappedValues = json.RawMessage(`null`) },
+			"array values":      func(r *normalizedRow) { r.UnmappedValues = json.RawMessage(`[]`) },
+			"scalar values":     func(r *normalizedRow) { r.UnmappedValues = json.RawMessage(`"1"`) },
+			"unretained column": func(r *normalizedRow) { r.UnmappedValues = json.RawMessage(`{"999":"x"}`) },
+			"evidence digests":  func(r *normalizedRow) { r.Evidence.InputValueDigests += strings.Repeat("b", 64) },
+			"evidence slot":     func(r *normalizedRow) { r.Evidence.FirstEndpoint = "b" },
 		}
 		for name, mutate := range cases {
 			t.Run(name, func(t *testing.T) {

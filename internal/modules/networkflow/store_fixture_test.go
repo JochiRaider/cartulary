@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -27,11 +28,26 @@ type createTableFixtureParams struct {
 	SourceProfileID           string
 	ParserProfileID           string
 	DisplayNameOverride       *string
-	Rows                      []normalizedRow
-	RowCountRejected          int64
-	Diagnostics               []rejectedRowDiagnostic
-	DiagnosticsTruncated      bool
-	Now                       time.Time
+	// DirectionEvidenceInputs defaults to fixtureEvidenceInputs for the
+	// source profile.
+	DirectionEvidenceInputs directionEvidenceInputs
+	Rows                    []normalizedRow
+	RowCountRejected        int64
+	Diagnostics             []rejectedRowDiagnostic
+	DiagnosticsTruncated    bool
+	Now                     time.Time
+}
+
+// fixtureEvidenceInputs binds a source profile's evidence inputs to the first
+// source columns, as declaredEvidenceInputsFixture does for the declared
+// derivation.
+func fixtureEvidenceInputs(sourceProfileID string) directionEvidenceInputs {
+	derivation, _ := sourceProfileDerivation(sourceProfileID)
+	inputs := directionEvidenceInputs{}
+	for i, key := range evidenceInputKeys[derivation] {
+		inputs = append(inputs, directionEvidenceInput{InputKey: key, SourceColumnOrdinal: i + 1, RawHeaderSHA256: strings.Repeat("a", 64)})
+	}
+	return inputs
 }
 
 // Fixture-only convenience operations wrap the actual transaction-bound owner.
@@ -66,6 +82,7 @@ func (s *store) CreateTable(ctx context.Context, fixture createTableFixtureParam
 		SourceProfileID:           fixture.SourceProfileID,
 		ParserProfileID:           fixture.ParserProfileID,
 		DisplayNameOverride:       fixture.DisplayNameOverride,
+		DirectionEvidenceInputs:   fixture.DirectionEvidenceInputs,
 		Now:                       fixture.Now,
 		ImportRows: func(_ rowSourceGate, visit func(normalizedRow) error) (importSummary, error) {
 			for _, row := range ordered {
@@ -85,6 +102,9 @@ func (s *store) CreateTable(ctx context.Context, fixture createTableFixtureParam
 
 	if fixture.CommittedSourceID != uuid.Nil {
 		params.CommittedSourceID = fixture.CommittedSourceID
+	}
+	if params.DirectionEvidenceInputs == nil {
+		params.DirectionEvidenceInputs = fixtureEvidenceInputs(fixture.SourceProfileID)
 	}
 	var table tableRecord
 	err := withinTransaction(ctx, s.pool, pgx.TxOptions{}, func(tx pgx.Tx) error {

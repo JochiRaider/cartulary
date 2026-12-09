@@ -246,9 +246,9 @@ func AssertGraphProjectionAdapterAcceptsCanonicalImportFixture(t *testing.T) {
 	mapping.SourceColumns = parsed.SourceColumns
 	fingerprint := mustMappingFingerprint(mapping, parsed.SourceContentSHA256)
 	normalized := []normalizedRow{}
-	fields := sourceFieldMappings(mapping)
+	plan := newRecordPlan(mapping)
 	for _, record := range parsed.Records {
-		row, diagnostics, err := validateCSVRecord(record, parsed.SourceColumns, mapping, fingerprint, parsed.SourceContentSHA256, defaultLimits(), fields)
+		row, diagnostics, err := validateCSVRecord(record, parsed.SourceColumns, mapping, fingerprint, parsed.SourceContentSHA256, defaultLimits(), plan)
 		if err != nil || len(diagnostics) != 0 {
 			t.Fatalf("graph unit vector normalization: diagnostics=%#v err=%v", diagnostics, err)
 		}
@@ -261,7 +261,7 @@ func AssertGraphProjectionAdapterAcceptsCanonicalImportFixture(t *testing.T) {
 	for index, row := range normalized {
 		rows = append(rows, flowRow{
 			IncidentID: incidentID, NetworkFlowTableID: tableID, RowID: fmt.Sprintf("nfr_%064x", index+1),
-			SourceRowNumber: row.SourceRowNumber, MappingFingerprint: fingerprint, Direction: row.Direction, DirectionEvidence: row.DirectionEvidence,
+			SourceRowNumber: row.SourceRowNumber, MappingFingerprint: fingerprint, Direction: row.Direction, Evidence: row.Evidence,
 			FlowStartUTC: row.FlowStartUTC, FlowEndUTC: row.FlowEndUTC, EndpointAIP: row.EndpointAIP, EndpointBIP: row.EndpointBIP,
 			EndpointAPort: row.EndpointAPort, EndpointBPort: row.EndpointBPort, IPProtocol: row.IPProtocol, BytesCount: row.BytesCount, PacketsCount: row.PacketsCount,
 		})
@@ -392,7 +392,7 @@ func AssertDigestAlgorithms(t *testing.T) {
 	t.Helper()
 	assertCanonicalRowConstruction(t)
 	assertUnicode17TextCanonicalization(t)
-	rowDigest := sourceRowDigest(parserProfileRFC4180HeaderedCSV, 2, []string{"192.0.2.10", "443"})
+	rowDigest := sourceRowDigest(new(bytes.Buffer), parserProfileRFC4180HeaderedCSV, 2, []string{"192.0.2.10", "443"})
 	if !hex64(rowDigest) {
 		t.Fatalf("source row digest is not sha256 hex: %q", rowDigest)
 	}

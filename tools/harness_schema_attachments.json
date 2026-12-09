@@ -1595,6 +1595,13 @@
       "validation": "harness.json_shape_check"
     },
     {
+      "schema_id": "cartulary.security_threat_model.v1",
+      "path": "tools/schemas/cartulary.security_threat_model.v1.schema.json",
+      "classification": "owner_input",
+      "producer": "project-local STRIDE threat-model owner",
+      "validation": "harness.json_shape_check"
+    },
+    {
       "schema_id": "cartulary.task_guide_summary.v7",
       "path": "tools/schemas/cartulary.task_guide_summary.v7.schema.json",
       "classification": "public_contract",

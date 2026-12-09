@@ -192,13 +192,13 @@ func portableSharedNameFixture(t *testing.T, incidentID, localActor uuid.UUID) i
 		if index > 0 {
 			committed = uuid.MustParse("55555555-5555-4555-8555-555555555555")
 		}
-		table := tableRecord{TableID: "nft_" + strings.Repeat(string(rune('a'+index)), 32), IncidentID: incidentID, DisplayName: "Shared flow source", TableVersion: 1, TableStatus: status, CommittedSourceID: committed, SourceInterpretationSHA256: summary.SourceInterpretationSHA256, SourceRawCellScalarLimit: params.SourceRawCellScalarLimit, SourceContentSHA256: params.SourceContentSHA256, SourceFilenameDisplay: "source.csv", MappingFingerprint: params.MappingFingerprint, SourceProfileID: params.SourceProfileID, ParserProfileID: params.ParserProfileID, RowCountAccepted: 2, CreatedByUserID: request.ActorUserID, CreatedAt: params.Now, UpdatedAt: params.Now}
+		table := tableRecord{TableID: "nft_" + strings.Repeat(string(rune('a'+index)), 32), IncidentID: incidentID, DisplayName: "Shared flow source", TableVersion: 1, TableStatus: status, CommittedSourceID: committed, SourceInterpretationSHA256: summary.SourceInterpretationSHA256, SourceRawCellScalarLimit: params.SourceRawCellScalarLimit, SourceContentSHA256: params.SourceContentSHA256, SourceFilenameDisplay: "source.csv", MappingFingerprint: params.MappingFingerprint, SourceProfileID: params.SourceProfileID, ParserProfileID: params.ParserProfileID, RowCountAccepted: 2, CreatedByUserID: request.ActorUserID, CreatedAt: params.Now, UpdatedAt: params.Now, UnmappedColumns: params.UnmappedColumns, DirectionEvidenceInputs: params.DirectionEvidenceInputs}
 		if status != tableStatusActive {
 			table.TableVersion, table.UpdatedAt, table.DeletedAt = 2, deleted, &deleted
 		}
 		encode("tables.ndjson", portableTableRecord(table))
 		rowSource := rowContext
-		rowSource.committedSourceID, rowSource.committedSourceText = committed, committed.String()
+		rowSource.committedSourceID = committed
 		var rows []flowRow
 		for _, row := range normalized {
 			retained, err := rowSource.persistedRow(table.TableID, row)
@@ -209,7 +209,11 @@ func portableSharedNameFixture(t *testing.T, incidentID, localActor uuid.UUID) i
 		}
 		sort.Slice(rows, func(i, j int) bool { return comparePortableRows(rows[i], rows[j]) < 0 })
 		for _, row := range rows {
-			encode("observations.ndjson", portableFlowRow(row))
+			observation, err := portableFlowRow(row, table)
+			if err != nil {
+				t.Fatal(err)
+			}
+			encode("observations.ndjson", observation)
 		}
 		sources[committed] = portableFixtureSources{source: imports.CommittedSource{CommittedSourceID: committed, IncidentID: incidentID, ContentSHA256: request.ExpectedSourceContentSHA256, MappingFingerprint: request.MappingFingerprint, TargetKind: targetKindNetworkFlowTable, ExtensionProfileID: ProfileID, SourceFileKind: "csv", OriginalFilename: "source.csv", HeaderRowRef: 1, DataStartRowRef: 2, LocatorKind: "csv_file", Locator: "file", CreatedByUserID: request.ActorUserID, ApprovedMapping: envelope, CommittedAt: params.Now}, bytes: []byte(sourceFixture.source)}
 	}

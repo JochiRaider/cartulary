@@ -212,6 +212,24 @@
       "filename": "00035_restore_verification_run_residue.sql",
       "sha256": "79491058b5aa0bd99d68d7e49f7371dadd5026071bde0b0e61e7725052357b47",
       "historical_phase_shaped": false
+    },
+    {
+      "version": 36,
+      "filename": "00036_import_session_sources.sql",
+      "sha256": "647f9219c2c9077b3242e9b1c94d31ec5adad6074072962361865e108aa71944",
+      "historical_phase_shaped": false
+    },
+    {
+      "version": 37,
+      "filename": "00037_import_session_source_chunks.sql",
+      "sha256": "7d80b3e90b6530f0323e4f15825534d7a3c61a3f839cecb57ad783c780bc761d",
+      "historical_phase_shaped": false
+    },
+    {
+      "version": 38,
+      "filename": "00038_network_flow_row_storage.sql",
+      "sha256": "ea3fd0bd7e93d1fe20715286f448bb42d67166ce518fc45bae73f761f8f26a55",
+      "historical_phase_shaped": false
     }
   ]
 }
