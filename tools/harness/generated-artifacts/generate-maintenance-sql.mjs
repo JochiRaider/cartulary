@@ -10,7 +10,10 @@ if(catalog.schema_id!=='cartulary.recovery_state_catalog.v3' || tables.some(tabl
 const ownership=JSON.parse(readFileSync('tools/schema_object_ownership_manifest.json','utf8'));
 if(ownership.goose_ledger!=='public.goose_db_version') throw new Error('unqualified migration ledger');
 const readable=[...tables,{table_name:'goose_db_version'}].sort((a,b)=>a.table_name.localeCompare(b.table_name));
-const mutable=tables.filter(t=>t.backup_inclusion!=='excluded_schema_metadata' && t.table_name!=='recovery_target_state');
+// Recovery's control tables are never locked, cleared or restored with
+// payload; the list matches recovery.ControlTableNames.
+const recoveryControlTables=new Set(['recovery_target_state','recovery_target_marker','recovery_portable_journal','recovery_backup_candidates']);
+const mutable=tables.filter(t=>t.backup_inclusion!=='excluded_schema_metadata' && !recoveryControlTables.has(t.table_name));
 const restored=tables.filter(t=>t.restore_action==='restore');
 const quote=JSON.stringify;
 const relation=t=>`"public"."${t.table_name}"`;

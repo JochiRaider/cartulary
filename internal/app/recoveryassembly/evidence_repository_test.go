@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -36,13 +38,75 @@ func TestRecoveryEvidenceCompletionIsTypedEncryptedAndAtomic_Integration(t *test
 	backupSetID := uuid.MustParse("00000000-0000-0000-0000-000000000428")
 	startedAt := time.Date(2026, 7, 29, 2, 55, 0, 0, time.UTC)
 	completedAt := startedAt.Add(5 * time.Minute)
+	// A backup_create admission must name its candidate.
+	if err := repository.AppendAdmission(ctx, application.RecoveryAdmissionRecord{
+		OperationID: operationID,
+		Operation:   application.OperationBackupCreate,
+		StartedAt:   startedAt,
+	}); err == nil {
+		t.Fatal("backup_create admission without a candidate was accepted")
+	}
 	if err := repository.AppendAdmission(ctx, application.RecoveryAdmissionRecord{
 		OperationID:   operationID,
 		Operation:     application.OperationBackupCreate,
 		StartedAt:     startedAt,
+		BackupSetID:   &backupSetID,
 		ArtifactKinds: []string{"postgres_snapshot", "object_snapshot", "postgres_snapshot"},
 	}); err != nil {
 		t.Fatalf("append recovery admission: %v", err)
+	}
+	// The admission and its candidate commit together: the register holds
+	// the candidate, and an admission whose candidate is already registered
+	// leaves no journal row behind.
+	var registered string
+	if err := db.QueryRow(ctx, `SELECT operation_id::text FROM recovery_backup_candidates WHERE backup_set_id = $1`, backupSetID).Scan(&registered); err != nil || registered != operationID.String() {
+		t.Fatalf("candidate register after admission: %q %v", registered, err)
+	}
+	reused := uuid.MustParse("00000000-0000-0000-0000-000000004285")
+	if err := repository.AppendAdmission(ctx, application.RecoveryAdmissionRecord{
+		OperationID: reused,
+		Operation:   application.OperationBackupCreate,
+		StartedAt:   startedAt,
+		BackupSetID: &backupSetID,
+	}); err == nil {
+		t.Fatal("a registered candidate was allocated twice")
+	}
+	var orphaned int
+	if err := db.QueryRow(ctx, `SELECT count(*) FROM operator_recovery_journal WHERE operation_id = $1`, reused).Scan(&orphaned); err != nil || orphaned != 0 {
+		t.Fatalf("failed candidate registration left %d journal rows: %v", orphaned, err)
+	}
+	// Only backup_create registers a candidate.
+	verifiedSetID := uuid.MustParse("00000000-0000-0000-0000-000000000429")
+	attempt := "attempt-1"
+	if err := repository.AppendAdmission(ctx, application.RecoveryAdmissionRecord{
+		OperationID: uuid.MustParse("00000000-0000-0000-0000-000000004286"),
+		Operation:   application.OperationRestoreVerifyDue,
+		AttemptID:   &attempt,
+		StartedAt:   startedAt,
+		BackupSetID: &verifiedSetID,
+	}); err != nil {
+		t.Fatalf("append verification attempt admission: %v", err)
+	}
+	var registeredCount int
+	if err := db.QueryRow(ctx, `SELECT count(*) FROM recovery_backup_candidates`).Scan(&registeredCount); err != nil || registeredCount != 1 {
+		t.Fatalf("candidate register holds %d rows: %v", registeredCount, err)
+	}
+	// The lookup sees a start-only record of the exact identity and attempt.
+	otherAttempt := "other-attempt"
+	for _, lookup := range []struct {
+		name      string
+		operation application.Operation
+		attempt   *string
+		want      bool
+	}{
+		{"exact identity", application.OperationBackupCreate, nil, true},
+		{"another attempt", application.OperationBackupCreate, &otherAttempt, false},
+		{"another operation", application.OperationBackupExportLatest, nil, false},
+	} {
+		evidence, err := repository.FindEvidence(ctx, operationID, lookup.operation, lookup.attempt)
+		if err != nil || evidence.Admitted != lookup.want || evidence.Completion != nil {
+			t.Fatalf("start-only lookup, %s: %#v %v", lookup.name, evidence, err)
+		}
 	}
 	if err := repository.AppendCompletion(ctx, application.RecoveryCompletionRecord{
 		OperationID:        operationID,
@@ -165,6 +229,11 @@ WHERE request_id = $1
 	if got := sortedJSONKeys(summary); strings.Join(got, ",") != strings.Join(wantAuditKeys, ",") {
 		t.Fatalf("audit summary keys got %v want %v", got, wantAuditKeys)
 	}
+	evidence, err := repository.FindEvidence(ctx, operationID, application.OperationBackupCreate, nil)
+	if err != nil || !evidence.Admitted || evidence.Completion == nil || evidence.Completion.Result != application.ResultSucceeded ||
+		evidence.Completion.BackupSetID == nil || *evidence.Completion.BackupSetID != backupSetID {
+		t.Fatalf("completed lookup: %#v %v", evidence, err)
+	}
 }
 
 func TestRecoveryTerminalEvidenceRollsBackJournalWhenAuditFails_Integration(t *testing.T) {
@@ -231,6 +300,88 @@ SELECT count(*) FROM deployment_admin_audit_events WHERE request_id = $1
 	if auditCount != 0 {
 		t.Fatalf("terminal audit committed despite failure: count=%d", auditCount)
 	}
+
+	// A portable restore's terminal record commits with the operator journal's
+	// terminal record and the audit summary, or none of them commits.
+	journal, err := NewPortableRestoreJournal(db, func() (recovery.RecoveryEncryptionKey, error) {
+		return key, nil
+	})
+	if err != nil {
+		t.Fatalf("construct portable restore journal: %v", err)
+	}
+	portableID := uuid.MustParse("00000000-0000-0000-0000-000000004286")
+	seal := func(kind application.PortableRecordKind) recovery.OperatorRecoveryJournalEnvelope {
+		t.Helper()
+		sealed, err := recovery.EncryptOperatorRecoveryJournalPayload(key, uuid.NewString(),
+			"cartulary.portable_restore_intent.v1:"+portableID.String()+":"+string(kind), []byte(`{"record":"`+string(kind)+`"}`))
+		if err != nil {
+			t.Fatalf("seal portable %s record: %v", kind, err)
+		}
+		return sealed
+	}
+	portableRecord := application.RecoveryCompletionRecord{
+		OperationID: portableID,
+		Operation:   application.OperationRestoreBundle,
+		StartedAt:   startedAt,
+		CompletedAt: startedAt.Add(time.Minute),
+		Result:      application.ResultFailed,
+		ErrorCode:   &errorCode,
+		ErrorReason: &errorReason,
+	}
+	countPortable := func() (portable, journalRows, audit int) {
+		t.Helper()
+		if err := db.QueryRow(ctx, `SELECT
+    (SELECT count(*) FROM recovery_portable_journal WHERE operation_id = $1 AND record_kind = 'completion'),
+    (SELECT count(*) FROM operator_recovery_journal WHERE operation_id = $1),
+    (SELECT count(*) FROM deployment_admin_audit_events WHERE request_id = $2)`, portableID, portableID.String()).Scan(&portable, &journalRows, &audit); err != nil {
+			t.Fatalf("count portable terminal evidence: %v", err)
+		}
+		return portable, journalRows, audit
+	}
+	if _, err := journal.ReadRecord(ctx, portableID, application.PortableRecordCompletion); !errors.Is(err, application.ErrPortableRecordNotFound) {
+		t.Fatalf("missing portable completion lookup: %v", err)
+	}
+	intent := seal(application.PortableRecordIntent)
+	if err := journal.AppendIntent(ctx, portableID, intent); err != nil {
+		t.Fatalf("append portable intent: %v", err)
+	}
+	if err := journal.AppendIntent(ctx, portableID, seal(application.PortableRecordIntent)); err == nil {
+		t.Fatal("portable intent appended twice")
+	}
+	if stored, err := journal.ReadRecord(ctx, portableID, application.PortableRecordIntent); err != nil || !reflect.DeepEqual(stored, intent) {
+		t.Fatalf("portable intent read back %+v, %v", stored, err)
+	}
+	completion := seal(application.PortableRecordCompletion)
+	err = journal.AppendCompletion(ctx, completion, portableRecord)
+	if err == nil || !strings.Contains(err.Error(), "injected recovery audit failure") {
+		t.Fatalf("portable terminal evidence failure got %v", err)
+	}
+	if portable, journalRows, audit := countPortable(); portable+journalRows+audit != 0 {
+		t.Fatalf("portable terminal evidence committed without audit: portable=%d journal=%d audit=%d", portable, journalRows, audit)
+	}
+	if _, err := db.Exec(ctx, `DROP TRIGGER fail_recovery_audit_insert ON deployment_admin_audit_events`); err != nil {
+		t.Fatalf("remove recovery audit failure injection: %v", err)
+	}
+	if err := journal.AppendCompletion(ctx, completion, portableRecord); err != nil {
+		t.Fatalf("append portable terminal evidence: %v", err)
+	}
+	if portable, journalRows, audit := countPortable(); portable != 1 || journalRows != 1 || audit != 1 {
+		t.Fatalf("portable terminal evidence: portable=%d journal=%d audit=%d", portable, journalRows, audit)
+	}
+	if err := journal.AppendCompletion(ctx, seal(application.PortableRecordCompletion), portableRecord); err == nil {
+		t.Fatal("portable terminal record appended twice")
+	}
+	if portable, journalRows, audit := countPortable(); portable != 1 || journalRows != 1 || audit != 1 {
+		t.Fatalf("rejected duplicate changed portable terminal evidence: portable=%d journal=%d audit=%d", portable, journalRows, audit)
+	}
+	if stored, err := journal.ReadRecord(ctx, portableID, application.PortableRecordCompletion); err != nil || !reflect.DeepEqual(stored, completion) {
+		t.Fatalf("portable completion read back %+v, %v", stored, err)
+	}
+	other := portableRecord
+	other.Operation = application.OperationRestoreLatest
+	if err := journal.AppendCompletion(ctx, completion, other); err == nil {
+		t.Fatal("portable journal recorded a terminal record for another operation")
+	}
 }
 
 func TestRecoveryCompletionRecordsCloseEveryOperationAndFailureTiming_Unit(t *testing.T) {
@@ -262,6 +413,10 @@ func TestRecoveryCompletionRecordsCloseEveryOperationAndFailureTiming_Unit(t *te
 		{"backup success", application.OperationBackupCreate, application.ResultSucceeded, true, false, false},
 		{"backup early failure", application.OperationBackupCreate, application.ResultFailed, false, false, false},
 		{"backup late failure", application.OperationBackupCreate, application.ResultFailed, true, false, false},
+		{"prune no op", application.OperationBackupPrune, application.ResultNoOp, true, false, false},
+		{"prune success", application.OperationBackupPrune, application.ResultSucceeded, true, false, false},
+		{"prune early failure", application.OperationBackupPrune, application.ResultFailed, false, false, false},
+		{"prune late failure", application.OperationBackupPrune, application.ResultFailed, true, false, false},
 		{"export success", application.OperationBackupExportLatest, application.ResultSucceeded, true, false, false},
 		{"export early failure", application.OperationBackupExportLatest, application.ResultFailed, false, false, false},
 		{"export late failure", application.OperationBackupExportLatest, application.ResultFailed, true, false, false},
@@ -343,12 +498,11 @@ func TestRecoveryCompletionRecordsCloseEveryOperationAndFailureTiming_Unit(t *te
 			if _, exists := decoded["graph_projection_completion"]; exists {
 				t.Fatal("retired Graph completion field entered the current journal")
 			}
-			current, err := application.DecodeRecoveryJournalPayload(body)
+			current, err := application.DecodeRecoveryCompletion(body)
 			if err != nil {
 				t.Fatalf("current typed journal rejected completion: %v", err)
 			}
-			if current.SchemaID != application.RecoveryJournalPayloadSchemaID || current.RecordKind != "completion" ||
-				(current.RestoreGeneration != nil) != test.admitted || (current.TargetBindings != nil) != test.admitted {
+			if (current.RestoreGeneration != nil) != test.admitted || (current.TargetBindings != nil) != test.admitted {
 				t.Fatalf("completion lost current identity or proof presence: %#v", current)
 			}
 			if test.admitted && (*current.RestoreGeneration != generation || *current.TargetBindings != bindings) {

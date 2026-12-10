@@ -65,7 +65,7 @@ func (s *RecoveryStorage) StatRecoveryObject(ctx context.Context, key string) (r
 		return recovery.ObjectSourceInfo{}, err
 	}
 	defer file.Close()
-	return recovery.ObjectSourceInfo{PlaintextBytes: metadata.Size, ContentType: "application/zip"}, nil
+	return recovery.ObjectSourceInfo{PlaintextBytes: metadata.Size}, nil
 }
 func (s *RecoveryStorage) RestoreMember(ctx context.Context, key, digest string, size int64, source io.Reader) error {
 	if size < 0 || size == math.MaxInt64 || !incidentBundleSHA256Pattern.MatchString(digest) || source == nil {

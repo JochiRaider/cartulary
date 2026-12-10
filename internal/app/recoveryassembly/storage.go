@@ -1,25 +1,28 @@
 package recoveryassembly
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
-	"os"
+	"io/fs"
 	pathpkg "path"
+	"sort"
 	"strings"
 
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
+	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
 	"github.com/JochiRaider/cartulary/internal/platform/rootedfs"
 )
 
-var ErrUnsupportedBackupBinding = errors.New("recovery assembly: unsupported backup storage binding")
-
 type FilesystemStorage struct {
 	root *rootedfs.Root
+	// spool, when set, holds plaintext read spools instead of root. Backup
+	// storage spools under roots.temporary_work, never on the backup volume;
+	// a transfer directory spools within its own root.
+	spool *rootedfs.Root
 }
 
 type storedArtifactWriter struct {
@@ -35,7 +38,7 @@ func (writer *storedArtifactWriter) Write(body []byte) (int, error) {
 
 func NewFilesystemStorage(rootPath string) (*FilesystemStorage, error) {
 	if strings.TrimSpace(rootPath) == "" {
-		return nil, fmt.Errorf("%w: backup storage root path is required", ErrUnsupportedBackupBinding)
+		return nil, errors.New("open backup storage: root path is required")
 	}
 	root, err := rootedfs.OpenOrCreate(rootPath)
 	if err != nil {
@@ -44,24 +47,72 @@ func NewFilesystemStorage(rootPath string) (*FilesystemStorage, error) {
 	return &FilesystemStorage{root: root}, nil
 }
 
-func NewBackupStorage(bindingKind string, rootPath string, env map[string]string) (recovery.BackupStorage, error) {
-	switch bindingKind {
-	case "filesystem_root":
-		raw, err := NewFilesystemStorage(rootPath)
-		if err != nil {
-			return nil, err
-		}
-		encrypted, err := recovery.NewEncryptedBackupStorageFromEnv(raw, env)
-		if err != nil {
-			_ = raw.Close()
-			return nil, err
-		}
-		return encrypted, nil
-	case "managed_service":
-		return nil, fmt.Errorf("%w: managed-service backup storage is not implemented", ErrUnsupportedBackupBinding)
-	default:
-		return nil, fmt.Errorf("%w: binding kind must be configured", ErrUnsupportedBackupBinding)
+// ResolveBackupSettings resolves a managed_service roots.backup_storage binding
+// from its CARTULARY_S3_<REF>_* variables, and returns zero settings for
+// filesystem_root. Only Recovery operator commands call it, so the server
+// never reads these variables. When objects, the resolved
+// roots.object_storage, is also a managed service, the backup endpoint and
+// bucket pair and the access key ID must each differ from its own (Core 04
+// REQ-04-108). It accesses no storage. A nil env reads the process
+// environment.
+func ResolveBackupSettings(binding recovery.RootBinding, objects objectstore.Settings, env map[string]string) (objectstore.Settings, error) {
+	if binding.BindingKind != "managed_service" {
+		return objectstore.Settings{}, nil
 	}
+	settings, err := objectstore.ResolveSettings(objectstore.Binding{BindingKind: "managed_service", ServiceRef: binding.ServiceRef}, env)
+	if err != nil {
+		return objectstore.Settings{}, fmt.Errorf("resolve backup storage binding: %w", err)
+	}
+	if objects.BindingKind == "managed_service" {
+		if sameEndpoint(settings.Endpoint, objects.Endpoint) && settings.Bucket == objects.Bucket {
+			return objectstore.Settings{}, errors.New("resolve backup storage binding: the backup bucket must differ from the object-storage bucket")
+		}
+		if settings.AccessKey == objects.AccessKey {
+			return objectstore.Settings{}, errors.New("resolve backup storage binding: the backup access key ID must differ from the object-storage access key ID")
+		}
+	}
+	return settings, nil
+}
+
+func sameEndpoint(left, right string) bool {
+	return strings.EqualFold(strings.TrimRight(strings.TrimSpace(left), "/"), strings.TrimRight(strings.TrimSpace(right), "/"))
+}
+
+// NewBackupStorage opens roots.backup_storage with envelope encryption. For
+// managed_service, service holds the settings ResolveBackupSettings resolved;
+// filesystem_root ignores it. Plaintext read spools and private staging go to
+// temporaryWork, the deployment's roots.temporary_work.
+func NewBackupStorage(ctx context.Context, binding recovery.RootBinding, service objectstore.Settings, temporaryWork string, env map[string]string) (recovery.BackupStorage, error) {
+	var raw interface {
+		recovery.BackupStorage
+		Close() error
+	}
+	switch binding.BindingKind {
+	case "filesystem_root":
+		filesystem, err := NewFilesystemStorage(binding.Path)
+		if err != nil {
+			return nil, err
+		}
+		if filesystem.spool, err = rootedfs.Open(temporaryWork); err != nil {
+			_ = filesystem.Close()
+			return nil, fmt.Errorf("open backup read spool: %w", err)
+		}
+		raw = filesystem
+	case "managed_service":
+		managed, err := openManagedStorage(ctx, service, temporaryWork)
+		if err != nil {
+			return nil, err
+		}
+		raw = managed
+	default:
+		return nil, errors.New("open backup storage: binding_kind must be configured")
+	}
+	encrypted, err := recovery.NewEncryptedBackupStorageFromEnv(raw, env)
+	if err != nil {
+		_ = raw.Close()
+		return nil, err
+	}
+	return encrypted, nil
 }
 
 func (storage *FilesystemStorage) WriteArtifact(ctx context.Context, key string, body []byte, contentType string) (recovery.BackupArtifactProof, error) {
@@ -209,24 +260,94 @@ func (storage *FilesystemStorage) StageArtifact(ctx context.Context, maxBytes in
 	if storage == nil || storage.root == nil {
 		return nil, fmt.Errorf("stage backup artifact: storage is unavailable")
 	}
+	if storage.spool != nil {
+		return storage.spool.Stage(ctx, maxBytes, write)
+	}
 	return storage.root.Stage(ctx, maxBytes, write)
 }
 
-func (storage *FilesystemStorage) ReadTargetMarker(maxMarkerBytes int64, maxGenerationBytes int64) ([]byte, []byte, error) {
+// ListArtifactChildren lists the entries of one directory under the root. It
+// follows no link: a link or other non-regular entry fails the listing.
+func (storage *FilesystemStorage) ListArtifactChildren(ctx context.Context, parent string) ([]string, error) {
 	if storage == nil || storage.root == nil {
-		return nil, nil, fmt.Errorf("read recovery marker: storage is unavailable")
+		return nil, fmt.Errorf("list backup artifacts: storage is unavailable")
 	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	reference, err := rootedfs.ParseReference(parent)
+	if err != nil {
+		return nil, fmt.Errorf("list backup artifacts: invalid logical reference: %w", err)
+	}
+	entries, err := storage.directoryEntries(ctx, reference)
+	if err != nil {
+		return nil, fmt.Errorf("list backup artifacts: %w", err)
+	}
+	names := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		names = append(names, pathpkg.Base(entry.Reference.String()))
+	}
+	sort.Strings(names)
+	return names, nil
+}
 
-	markerBody, _, markerErr := storage.root.ReadRegular(rootedfs.MustParseReference("restore-target-marker.json"), maxMarkerBytes)
-	generationBody, _, generationErr := storage.root.ReadRegular(rootedfs.MustParseReference("restore-target-generation"), maxGenerationBytes)
-	if markerErr != nil && !errors.Is(markerErr, os.ErrNotExist) {
-		return markerBody, generationBody, markerErr
+// DeleteArtifactTree removes the regular files under parent, then each emptied
+// directory, parent included. It follows no link: a link or other non-regular
+// entry stops the deletion before that entry.
+func (storage *FilesystemStorage) DeleteArtifactTree(ctx context.Context, parent string) error {
+	if storage == nil || storage.root == nil {
+		return fmt.Errorf("delete backup artifacts: storage is unavailable")
 	}
-	if generationErr != nil && !errors.Is(generationErr, os.ErrNotExist) {
-		return markerBody, generationBody, generationErr
+	if err := ctx.Err(); err != nil {
+		return err
 	}
-	return markerBody, generationBody, errors.Join(markerErr, generationErr)
+	reference, err := rootedfs.ParseReference(parent)
+	if err != nil {
+		return fmt.Errorf("delete backup artifacts: invalid logical reference: %w", err)
+	}
+	if err := storage.deleteTree(ctx, reference); err != nil {
+		return fmt.Errorf("delete backup artifacts: %w", err)
+	}
+	return nil
+}
 
+func (storage *FilesystemStorage) deleteTree(ctx context.Context, reference rootedfs.Reference) error {
+	entries, err := storage.directoryEntries(ctx, reference)
+	if err != nil || entries == nil {
+		return err
+	}
+	for _, entry := range entries {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if entry.Directory {
+			err = storage.deleteTree(ctx, entry.Reference)
+		} else {
+			err = storage.root.RemoveRegular(entry.Reference)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return storage.root.RemoveEmptyDir(reference)
+}
+
+// directoryEntries reads a whole directory before any caller mutates it. A
+// missing directory returns nil entries; an existing empty one returns an
+// empty, non-nil slice.
+func (storage *FilesystemStorage) directoryEntries(ctx context.Context, reference rootedfs.Reference) ([]rootedfs.DirectoryEntry, error) {
+	entries := []rootedfs.DirectoryEntry{}
+	err := storage.root.VisitDirectory(ctx, reference, func(entry rootedfs.DirectoryEntry) error {
+		entries = append(entries, entry)
+		return nil
+	})
+	if errors.Is(err, fs.ErrNotExist) && len(entries) == 0 {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return entries, nil
 }
 
 func (storage *FilesystemStorage) Close() error {
@@ -234,7 +355,10 @@ func (storage *FilesystemStorage) Close() error {
 		return nil
 	}
 	err := storage.root.Close()
-	storage.root = nil
+	if storage.spool != nil {
+		err = errors.Join(err, storage.spool.Close())
+	}
+	storage.root, storage.spool = nil, nil
 	return err
 }
 
@@ -251,29 +375,4 @@ func makeParent(root *rootedfs.Root, reference rootedfs.Reference) error {
 		return fmt.Errorf("create backup artifact parent: %w", err)
 	}
 	return nil
-}
-
-// WriteTargetMarker commits the generation first. An interrupted first issuance
-// retains that identity; Recovery must inspect pristine state before finishing it.
-func (storage *FilesystemStorage) WriteTargetMarker(ctx context.Context, previousMarker, previousGeneration, marker, generation []byte) error {
-	currentMarker, currentGeneration, err := storage.ReadTargetMarker(65536, 64)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
-	}
-	if !bytes.Equal(currentMarker, previousMarker) || !bytes.Equal(currentGeneration, previousGeneration) {
-		return errors.New("target proof changed during preparation")
-	}
-	if len(previousGeneration) == 0 {
-		if err := storage.root.CreateExclusive(ctx, rootedfs.MustParseReference("restore-target-generation"), func(w io.Writer) error { _, err := w.Write(generation); return err }); err != nil {
-			return err
-		}
-	} else if strings.TrimSpace(string(previousGeneration)) != strings.TrimSpace(string(generation)) {
-		return errors.New("target generation cannot change")
-	}
-	write := func(w io.Writer) error { _, err := w.Write(marker); return err }
-	ref := rootedfs.MustParseReference("restore-target-marker.json")
-	if len(previousMarker) == 0 {
-		return storage.root.CreateExclusive(ctx, ref, write)
-	}
-	return storage.root.AtomicReplace(ctx, ref, write)
 }

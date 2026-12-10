@@ -64,7 +64,6 @@ SELECT
     last_verified_restore_at,
     last_verification_basis_sha256
 FROM backup_sets
-WHERE retained_until >= $1
 ORDER BY created_at ASC, backup_set_id ASC;
 
 -- name: UpdateBackupSetVerificationState :one

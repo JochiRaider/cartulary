@@ -44,22 +44,10 @@ type ExtensionBackupBinding struct {
 }
 
 type ExtensionBackupCatalog struct {
-	bindings             []ExtensionBackupBinding
-	pristineMetadataRows map[string]ExtensionPristineMetadata
+	bindings []ExtensionBackupBinding
 }
 
-// ExtensionPristineMetadata declares an exact schema-migration-owned metadata
-// seed that is present before any application process starts. It is not a
-// compatibility allowance for initialized deployment state.
-type ExtensionPristineMetadata struct {
-	ProfileID          string
-	MigrationLineageID string
-	StateVersion       int
-	MetadataVersion    int
-	LastMigrationID    string
-}
-
-func NewExtensionBackupCatalog(source []ExtensionBackupBinding, pristineMetadata []ExtensionPristineMetadata) (*ExtensionBackupCatalog, error) {
+func NewExtensionBackupCatalog(source []ExtensionBackupBinding) (*ExtensionBackupCatalog, error) {
 	if len(source) > 4096 {
 		return nil, ErrExtensionBindingInvalid
 	}
@@ -107,18 +95,7 @@ func NewExtensionBackupCatalog(source []ExtensionBackupBinding, pristineMetadata
 			seenTables[table] = struct{}{}
 		}
 	}
-	pristine := make(map[string]ExtensionPristineMetadata, len(pristineMetadata))
-	for _, row := range pristineMetadata {
-		if row.ProfileID == "" || row.MigrationLineageID == "" ||
-			row.StateVersion < 1 || row.MetadataVersion < 1 {
-			return nil, fmt.Errorf("%w: invalid pristine metadata row for %s", ErrExtensionBindingInvalid, row.ProfileID)
-		}
-		if _, duplicate := pristine[row.ProfileID]; duplicate {
-			return nil, fmt.Errorf("%w: duplicate pristine metadata row for %s", ErrExtensionBindingInvalid, row.ProfileID)
-		}
-		pristine[row.ProfileID] = row
-	}
-	return &ExtensionBackupCatalog{bindings: bindings, pristineMetadataRows: pristine}, nil
+	return &ExtensionBackupCatalog{bindings: bindings}, nil
 }
 
 func (c *ExtensionBackupCatalog) Bindings() []ExtensionBackupBinding {

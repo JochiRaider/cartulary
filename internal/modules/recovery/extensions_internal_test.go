@@ -27,7 +27,7 @@ func currentTestProof(binding ExtensionBackupBinding) PostgresBindingProof {
 
 func TestExtensionBackupCatalogUsesOnlyExactCurrentCodec(t *testing.T) {
 	binding := logicalTestBinding(t, "binding", "family", "test_table", 1)
-	if _, err := NewExtensionBackupCatalog([]ExtensionBackupBinding{binding}, nil); err != nil {
+	if _, err := NewExtensionBackupCatalog([]ExtensionBackupBinding{binding}); err != nil {
 		t.Fatal(err)
 	}
 	proof := currentTestProof(binding)
@@ -44,7 +44,7 @@ func TestExtensionBackupCatalogUsesOnlyExactCurrentCodec(t *testing.T) {
 	for _, algorithm := range []string{"", "test_profile.validate_state_v1", "extension_validate_filesystem_binding_restore_v1"} {
 		changed := binding
 		changed.PostRestoreValidationAlgorithm = algorithm
-		if _, err := NewExtensionBackupCatalog([]ExtensionBackupBinding{changed}, nil); !errors.Is(err, ErrExtensionBindingInvalid) {
+		if _, err := NewExtensionBackupCatalog([]ExtensionBackupBinding{changed}); !errors.Is(err, ErrExtensionBindingInvalid) {
 			t.Fatalf("unsupported restore algorithm %q: %v", algorithm, err)
 		}
 	}
@@ -54,7 +54,7 @@ func TestExtensionBackupCatalogCanonicalizesBindingsAndRejectsSharedTables(t *te
 	first := logicalTestBinding(t, "first", "z_family", "z_table", 1)
 	second := logicalTestBinding(t, "second", "a_family", "a_table", 1)
 	last := logicalTestBinding(t, "last", "a_family", "last_table", 2)
-	catalog, err := NewExtensionBackupCatalog([]ExtensionBackupBinding{last, first, second}, nil)
+	catalog, err := NewExtensionBackupCatalog([]ExtensionBackupBinding{last, first, second})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +63,7 @@ func TestExtensionBackupCatalogCanonicalizesBindingsAndRejectsSharedTables(t *te
 		t.Fatalf("binding order: %#v", got)
 	}
 	duplicate := logicalTestBinding(t, "duplicate", "duplicate", "a_table", 3)
-	if _, err := NewExtensionBackupCatalog(append(got, duplicate), nil); !errors.Is(err, ErrExtensionBindingInvalid) {
+	if _, err := NewExtensionBackupCatalog(append(got, duplicate)); !errors.Is(err, ErrExtensionBindingInvalid) {
 		t.Fatalf("shared table admitted: %v", err)
 	}
 	got[0].ProfileID = "mutated"

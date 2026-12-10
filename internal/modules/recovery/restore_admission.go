@@ -29,27 +29,27 @@ type FencedRestore struct {
 	admitted                           TargetControl
 	service                            *RestoreService
 	proof                              BackupArtifactStreamProof
-	evidence                           RestoreVerificationEvidence
+	evidence                           restoreVerificationEvidence
 	used, committed, validated, closed bool
 }
 
-func (runner *RestoreRunner) prepareRestore(ctx context.Context, backupSet BackupSet) (*RestoreService, BackupArtifactStreamProof, RestoreVerificationEvidence, error) {
+func (runner *RestoreRunner) prepareRestore(ctx context.Context, backupSet BackupSet) (*RestoreService, BackupArtifactStreamProof, restoreVerificationEvidence, error) {
 	if runner == nil || runner.storage == nil || runner.extensionBackups == nil || runner.stateCatalog == nil {
-		return nil, BackupArtifactStreamProof{}, RestoreVerificationEvidence{}, ErrInvalidBackupMetadata
+		return nil, BackupArtifactStreamProof{}, restoreVerificationEvidence{}, ErrInvalidBackupMetadata
 	}
 	streaming, err := RequireStreamingBackupStorage(runner.storage)
 	if err != nil {
-		return nil, BackupArtifactStreamProof{}, RestoreVerificationEvidence{}, err
+		return nil, BackupArtifactStreamProof{}, restoreVerificationEvidence{}, err
 	}
 	service, err := NewRestoreService(streaming, runner.stateCatalog, runner.extensionBackups)
 	if err != nil {
-		return nil, BackupArtifactStreamProof{}, RestoreVerificationEvidence{}, err
+		return nil, BackupArtifactStreamProof{}, restoreVerificationEvidence{}, err
 	}
 	proof, err := ProofFromMetadata(ctx, streaming, backupSet.IntegrityManifestKey, backupSet.IntegrityManifestSizeBytes, backupSet.IntegrityManifestSHA256)
 	if err != nil {
-		return nil, BackupArtifactStreamProof{}, RestoreVerificationEvidence{}, err
+		return nil, BackupArtifactStreamProof{}, restoreVerificationEvidence{}, err
 	}
-	evidence, err := service.ReadVerificationEvidence(ctx, proof)
+	evidence, err := service.readVerificationEvidence(ctx, proof)
 	return service, proof, evidence, err
 }
 

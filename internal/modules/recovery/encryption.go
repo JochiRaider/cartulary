@@ -155,7 +155,7 @@ func (storage encryptedBackupStorage) ReadArtifact(ctx context.Context, key stri
 	if maxBytes < 0 {
 		return nil, ErrInvalidBackupArtifact
 	}
-	bound, err := maximumBackupArtifactEnvelopeV3Bytes(maxBytes)
+	bound, err := maximumBackupArtifactEnvelopeBytes(maxBytes)
 	if err != nil || bound > math.MaxInt64 {
 		return nil, ErrInvalidBackupArtifact
 	}
@@ -164,7 +164,7 @@ func (storage encryptedBackupStorage) ReadArtifact(ctx context.Context, key stri
 		return nil, err
 	}
 	var body bytes.Buffer
-	if _, err := decryptBackupArtifactEnvelopeV3(ctx, bytes.NewReader(envelope), storage.key, key, "", maxBytes, &body); err != nil {
+	if _, err := decryptBackupArtifactEnvelope(ctx, bytes.NewReader(envelope), storage.key, key, "", maxBytes, &body); err != nil {
 		return nil, err
 	}
 	return body.Bytes(), nil

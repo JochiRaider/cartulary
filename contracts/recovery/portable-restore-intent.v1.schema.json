@@ -33,7 +33,7 @@
       "$ref": "common.v2.schema.json#/$defs/uuid"
     },
     "target_binding_digests": {
-      "$ref": "common.v2.schema.json#/$defs/binding_digests_v3"
+      "$ref": "common.v2.schema.json#/$defs/binding_digests"
     },
     "started_at": {
       "$ref": "common.v2.schema.json#/$defs/timestamp"

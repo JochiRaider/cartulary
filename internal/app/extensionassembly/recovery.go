@@ -48,7 +48,7 @@ func RecoveryCatalog(plans []extensions.BackupPlan) (*recovery.ExtensionBackupCa
 			})
 		}
 	}
-	return recovery.NewExtensionBackupCatalog(bindings, nil)
+	return recovery.NewExtensionBackupCatalog(bindings)
 }
 
 func recoveryCodec(codec extensions.BackupCodec) recovery.ExtensionBackupCodec {

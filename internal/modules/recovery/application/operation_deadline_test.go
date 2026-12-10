@@ -161,7 +161,7 @@ func TestTerminalEvidenceDecidesTheDeadlineOnce_Unit(t *testing.T) {
 	}
 	// Only a written terminal record marks a failure recorded.
 	isRecorded := func(err error) bool {
-		var failure *Failure
+		var failure *failure
 		return errors.As(err, &failure) && failure.recorded
 	}
 	if isRecorded(reported) {

@@ -320,6 +320,13 @@
       "reason": "The mixed selection is split into exact service-free and managed-service assertions; every original symbol and assurance tier remains selected without acquiring unused infrastructure."
     },
     {
+      "retired_row_id": "module.recovery.integration.restore_candidate_uses_object_store_backup_lates_c2cf211fbd",
+      "replacement_row_ids": [
+        "module.recovery.integration.restore_candidate_prefers_the_latest_consistency_48f0d0b365"
+      ],
+      "reason": "Recovery G-35: the test name and row ID named sortBackupSetsForObjectStoreBackupLatest, which G-14 deleted. The renamed test checks the same restore-candidate ordering."
+    },
+    {
       "retired_row_id": "module.recovery.store.incident_bearing_backup_capture_requires_an_encr_4c5363373e",
       "replacement_row_ids": [
         "module.recovery.store.managed_service_assertions_for_incident_bearing_f5fc1b4643",
@@ -354,6 +361,13 @@
         "module.recovery.unit.streaming_authenticated_backup_envelope_fails_cl_c7e83d167b"
       ],
       "reason": "The row ID named a superseded format version (v2 or v4) that the current code no longer has or rejects. The replacement names the behavior; selector package, tests and evidence class are unchanged apart from version-neutral test names."
+    },
+    {
+      "retired_row_id": "module.recovery.unit.support_object_store_backup_object_store_backup_445727db3c",
+      "replacement_row_ids": [
+        "module.recovery.unit.object_store_backup_manifests_are_canonical_and_e65b321ab1"
+      ],
+      "reason": "Recovery G-35: the test names and row ID named the deleted phase_e_artifacts.go support file. The renamed tests check the same object-store manifest behavior."
     },
     {
       "retired_row_id": "module.recovery.unit.vnext_parallel_capture_restore_codecs_8d6a20d34c",

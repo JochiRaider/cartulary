@@ -230,6 +230,18 @@
       "filename": "00038_network_flow_row_storage.sql",
       "sha256": "ea3fd0bd7e93d1fe20715286f448bb42d67166ce518fc45bae73f761f8f26a55",
       "historical_phase_shaped": false
+    },
+    {
+      "version": 39,
+      "filename": "00039_recovery_target_local_state.sql",
+      "sha256": "d3293c70f4cddf1e7513730ecf954c845d3521450e803ed83dbeba9d56aab085",
+      "historical_phase_shaped": false
+    },
+    {
+      "version": 40,
+      "filename": "00040_recovery_backup_candidates.sql",
+      "sha256": "d9c942d995d7ff0a9c18429cce0e4da143f49e715ab18a90e91dab44fcf3ff50",
+      "historical_phase_shaped": false
     }
   ]
 }

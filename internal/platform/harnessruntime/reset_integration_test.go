@@ -189,6 +189,12 @@ WHERE n.nspname IN ('public','pg_toast') AND c.relkind IN ('r','i','t','S')`).Sc
 		t.Fatal(err)
 	}
 	seedTestRuntimeResetRows(t, db)
+	// Recovery's target-local control tables survive a reset: a candidate
+	// register row recorded before the reset is still there after it.
+	if _, err := db.ExecContext(ctx, `INSERT INTO recovery_backup_candidates(backup_set_id, operation_id, allocated_at) VALUES (gen_random_uuid(), gen_random_uuid(), now())`); err != nil {
+		t.Fatal(err)
+	}
+	beforeCandidates := requireSQLCount(t, db, `SELECT COUNT(*) FROM recovery_backup_candidates`)
 	// Seed a real host envelope/source so the typed FK is satisfied, then inject
 	// a stale derived claim using the fixture's migration handle. Recovery has
 	// read/rebuild authority over claims, not arbitrary INSERT authority.
@@ -225,6 +231,12 @@ SELECT incident_id,'external_ref','stale-reset-claim',record_id FROM records WHE
 	}
 	requireSQLCountEqual(t, db, `SELECT COUNT(*) FROM goose_db_version`, beforeGooseVersions)
 	requireSQLCountEqual(t, db, `SELECT COUNT(*) FROM schema_migration_lineage`, beforeLineage)
+	requireSQLCountEqual(t, db, `SELECT COUNT(*) FROM recovery_backup_candidates`, beforeCandidates)
+	for _, control := range recovery.ControlTableNames() {
+		if slices.Contains(result.TablesReset, control) {
+			t.Fatalf("reset selected Recovery control table %s as mutable data", control)
+		}
+	}
 	requireSQLCountEqual(t, db, `SELECT COUNT(*) FROM users WHERE is_active = true AND is_deployment_admin = true`, 1)
 	requireSQLCountEqual(t, db, `SELECT COUNT(*) FROM deployment_bootstrap_state`, 1)
 	requireSQLCountEqual(t, db, `SELECT COUNT(*) FROM incidents`, 0)

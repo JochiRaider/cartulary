@@ -185,7 +185,7 @@ func (s *S3Store) Put(ctx context.Context, request PutObjectRequest) (PutObjectR
 		options.ChecksumAlgorithm = transfertypes.ChecksumAlgorithmSha256
 		options.RequestChecksumCalculation = aws.RequestChecksumCalculationWhenRequired
 	})
-	output, err := runWithRetry(ctx, OperationPutObject, objectMutationTimeout, false, func(ctx context.Context) (*transfermanager.UploadObjectOutput, error) {
+	output, err := runWithRetry(ctx, OperationPutObject, transferTimeout(request.Purpose, objectMutationTimeout), false, func(ctx context.Context) (*transfermanager.UploadObjectOutput, error) {
 		return manager.UploadObject(ctx, input)
 	})
 	if err != nil {
@@ -221,7 +221,7 @@ func (s *S3Store) Get(ctx context.Context, request GetObjectRequest) (io.ReadClo
 		input.Range = aws.String(value)
 	}
 	for attempt := 1; attempt <= maxTotalAttempts; attempt++ {
-		attemptCtx, cancel := context.WithTimeout(ctx, objectReadTimeout)
+		attemptCtx, cancel := attemptContext(ctx, transferTimeout(request.Purpose, objectReadTimeout))
 		output, err := s.client.GetObject(attemptCtx, input)
 		if err == nil {
 			return closeObservedStream(operation, request.Key, cancelOnCloseReadCloser{ReadCloser: output.Body, cancel: cancel}), info, nil

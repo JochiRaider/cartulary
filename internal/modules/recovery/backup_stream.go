@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"sort"
 	"strings"
 	"time"
@@ -132,7 +131,6 @@ type ObjectSource interface {
 
 type ObjectSourceInfo struct {
 	PlaintextBytes int64
-	ContentType    string
 }
 
 func StoredObjectMember(
@@ -256,7 +254,7 @@ type ObjectStoreBackupManifest struct {
 	ManifestSHA256             string                `json:"manifest_sha256"`
 }
 
-type ArtifactCount struct {
+type artifactCount struct {
 	Kind  string `json:"kind"`
 	Count int64  `json:"count"`
 }
@@ -267,7 +265,7 @@ type ObjectStoreBackupSummary struct {
 	ConsistencyPointAt  time.Time       `json:"consistency_point_at"`
 	ObjectCount         int64           `json:"object_count"`
 	TotalPlaintextBytes int64           `json:"total_plaintext_bytes"`
-	FamilyCounts        []ArtifactCount `json:"family_counts"`
+	FamilyCounts        []artifactCount `json:"family_counts"`
 	ManifestSHA256      string          `json:"manifest_sha256"`
 }
 
@@ -305,7 +303,7 @@ type CapturedBackup struct {
 	IntegrityManifest   BackupIntegrityManifest
 }
 
-type GraphProjectionRestoreArtifacts struct {
+type graphProjectionRestoreArtifacts struct {
 	AlgorithmID                 string
 	RecoveryStateCatalogSHA256  string
 	SourceRegistryJSON          []byte
@@ -367,7 +365,7 @@ type CaptureService struct {
 	inventories  *ObjectInventoryCatalog
 	generation   *recoveryGeneration
 	extensions   *ExtensionBackupCatalog
-	proofScratch *os.Root // borrowed for this service's operation lifetime
+	proofScratch PrivateStaging // borrowed for this service's operation lifetime
 }
 
 func NewCaptureService(
@@ -376,7 +374,7 @@ func NewCaptureService(
 	stateCatalog *recoverystate.Catalog,
 	inventories *ObjectInventoryCatalog,
 	extensions *ExtensionBackupCatalog,
-	proofScratch *os.Root,
+	proofScratch PrivateStaging,
 ) (*CaptureService, error) {
 	if snapshots == nil || storage == nil || stateCatalog == nil || inventories == nil || extensions == nil || proofScratch == nil {
 		return nil, fmt.Errorf("%w: capture dependencies are required", ErrInvalidBackup)
@@ -468,9 +466,14 @@ func (service *CaptureService) Capture(
 	if err := assignSelfDigest(objectManifestDigestDomain, &objectManifest.ManifestSHA256, objectManifest); err != nil {
 		return CapturedBackup{}, captureStageFailure(CaptureStageObjectBackup, err)
 	}
-	objectManifestProof, err := service.writeJSONArtifact(
-		ctx, params.BackupSetID, "object_store_manifest", ObjectStoreBackupManifestV2SchemaID, objectManifest,
-	)
+	objectManifestBody, err := json.Marshal(objectManifest)
+	if err != nil {
+		return CapturedBackup{}, captureStageFailure(CaptureStageObjectBackup, fmt.Errorf("encode object_store_manifest: %w", err))
+	}
+	if err := requireObjectManifestSize(int64(len(objectManifestBody))); err != nil {
+		return CapturedBackup{}, captureStageFailure(CaptureStageObjectBackup, err)
+	}
+	objectManifestProof, err := service.writeRawJSONArtifact(ctx, params.BackupSetID, "object_store_manifest", objectManifestBody)
 	if err != nil {
 		return CapturedBackup{}, captureStageFailure(CaptureStageObjectBackup, err)
 	}
@@ -843,9 +846,9 @@ func buildObjectSummary(
 		families = append(families, family)
 	}
 	sort.Strings(families)
-	familyCounts := make([]ArtifactCount, 0, len(families))
+	familyCounts := make([]artifactCount, 0, len(families))
 	for _, family := range families {
-		familyCounts = append(familyCounts, ArtifactCount{Kind: family, Count: counts[family]})
+		familyCounts = append(familyCounts, artifactCount{Kind: family, Count: counts[family]})
 	}
 	return ObjectStoreBackupSummary{
 		SchemaID:           ObjectStoreBackupSummaryV2SchemaID,
@@ -981,15 +984,14 @@ func RequiredRestoreAlgorithmIDs(stateCatalog *recoverystate.Catalog) []string {
 
 type RestoreService struct {
 	storage    StreamingBackupStorage
-	state      *recoverystate.Catalog
 	generation *recoveryGeneration
 	extensions *ExtensionBackupCatalog
 }
 
-type RestoreVerificationEvidence struct {
+type restoreVerificationEvidence struct {
 	ManifestSHA256        string
 	RestoredObjectCount   int64
-	GraphRestoreArtifacts GraphProjectionRestoreArtifacts
+	GraphRestoreArtifacts graphProjectionRestoreArtifacts
 	stateCatalog          *recoverystate.Catalog
 	codecRegistrySHA256   string
 }
@@ -1016,34 +1018,34 @@ func NewRestoreService(
 		return nil, err
 	}
 	return &RestoreService{
-		storage: storage, state: stateCatalog, generation: generation, extensions: extensions,
+		storage: storage, generation: generation, extensions: extensions,
 	}, nil
 }
 
-func (service *RestoreService) ReadVerificationEvidence(
+func (service *RestoreService) readVerificationEvidence(
 	ctx context.Context,
 	integrityProof BackupArtifactStreamProof,
-) (RestoreVerificationEvidence, error) {
+) (restoreVerificationEvidence, error) {
 	if service == nil {
-		return RestoreVerificationEvidence{}, fmt.Errorf("%w: restore service is required", ErrInvalidBackup)
+		return restoreVerificationEvidence{}, fmt.Errorf("%w: restore service is required", ErrInvalidBackup)
 	}
 	integrityBody, err := service.readJSONArtifact(ctx, integrityProof, 32<<20)
 	if err != nil {
-		return RestoreVerificationEvidence{}, err
+		return restoreVerificationEvidence{}, err
 	}
 	var integrity BackupIntegrityManifest
 	if err := strictDecodeJSON(integrityBody, &integrity); err != nil {
-		return RestoreVerificationEvidence{}, fmt.Errorf("%w: decode integrity manifest: %v", ErrInvalidBackup, err)
+		return restoreVerificationEvidence{}, fmt.Errorf("%w: decode integrity manifest: %v", ErrInvalidBackup, err)
 	}
 	generation, err := service.validateIntegrityManifest(integrity)
 	if err != nil {
-		return RestoreVerificationEvidence{}, err
+		return restoreVerificationEvidence{}, err
 	}
 	proofs := make(map[string]ArtifactProof, len(integrity.Artifacts))
 	var objectManifestProof ArtifactProof
 	for _, proof := range integrity.Artifacts {
 		if _, duplicate := proofs[proof.LogicalRef]; duplicate {
-			return RestoreVerificationEvidence{}, fmt.Errorf("%w: duplicate artifact proof", ErrInvalidBackup)
+			return restoreVerificationEvidence{}, fmt.Errorf("%w: duplicate artifact proof", ErrInvalidBackup)
 		}
 		proofs[proof.LogicalRef] = proof
 		if proof.LogicalRef == integrity.ObjectStoreManifestRef {
@@ -1052,23 +1054,16 @@ func (service *RestoreService) ReadVerificationEvidence(
 	}
 	graphArtifacts, err := service.resolveGraphProjectionRestoreArtifacts(ctx, generation, proofs)
 	if err != nil {
-		return RestoreVerificationEvidence{}, err
+		return restoreVerificationEvidence{}, err
 	}
 	if objectManifestProof.SchemaID != ObjectStoreBackupManifestV2SchemaID {
-		return RestoreVerificationEvidence{}, fmt.Errorf("%w: object manifest proof is missing", ErrInvalidBackup)
+		return restoreVerificationEvidence{}, fmt.Errorf("%w: object manifest proof is missing", ErrInvalidBackup)
 	}
-	objectBody, err := service.readJSONArtifact(ctx, streamProof(objectManifestProof), 1<<30)
+	objectManifest, err := service.readObjectManifest(ctx, integrity, generation, objectManifestProof)
 	if err != nil {
-		return RestoreVerificationEvidence{}, err
+		return restoreVerificationEvidence{}, err
 	}
-	var objectManifest ObjectStoreBackupManifest
-	if err := strictDecodeJSON(objectBody, &objectManifest); err != nil {
-		return RestoreVerificationEvidence{}, fmt.Errorf("%w: decode object manifest: %v", ErrInvalidBackup, err)
-	}
-	if err := service.validateObjectManifest(integrity, generation, objectManifest); err != nil {
-		return RestoreVerificationEvidence{}, err
-	}
-	return RestoreVerificationEvidence{
+	return restoreVerificationEvidence{
 		ManifestSHA256:        integrity.ManifestSHA256,
 		RestoredObjectCount:   int64(len(objectManifest.Objects)),
 		GraphRestoreArtifacts: graphArtifacts,
@@ -1176,10 +1171,10 @@ func (service *RestoreService) Restore(
 			_ = reader.Close()
 			readErr := <-streamErr
 			if restoreErr != nil {
-				return restoreErr
+				return restoreStageFailure(RestoreStepObjectStoreRestore, restoreErr)
 			}
 			if readErr != nil {
-				return readErr
+				return restoreStageFailure(RestoreStepObjectStoreRestore, readErr)
 			}
 		}
 		for _, algorithmID := range RequiredRestoreAlgorithmIDs(generation.stateCatalog) {
@@ -1349,7 +1344,7 @@ func (service *RestoreService) resolveGraphProjectionRestoreArtifacts(
 	ctx context.Context,
 	generation *recoveryGeneration,
 	proofs map[string]ArtifactProof,
-) (GraphProjectionRestoreArtifacts, error) {
+) (graphProjectionRestoreArtifacts, error) {
 	var registryProofs []ArtifactProof
 	var bindingProofs []ArtifactProof
 	for _, proof := range proofs {
@@ -1361,33 +1356,33 @@ func (service *RestoreService) resolveGraphProjectionRestoreArtifacts(
 		}
 	}
 	if generation == nil || len(registryProofs) != 1 || len(bindingProofs) != 1 {
-		return GraphProjectionRestoreArtifacts{}, fmt.Errorf("%w: Graph Projection restore artifacts are missing or duplicated", ErrInvalidBackup)
+		return graphProjectionRestoreArtifacts{}, fmt.Errorf("%w: Graph Projection restore artifacts are missing or duplicated", ErrInvalidBackup)
 	}
 	registryProof := registryProofs[0]
 	bindingProof := bindingProofs[0]
 	if registryProof.Kind != "graph_projection_restore_source_registry" ||
 		bindingProof.Kind != "graph_projection_restore_implementation_binding" {
-		return GraphProjectionRestoreArtifacts{}, fmt.Errorf("%w: Graph Projection restore artifact binding mismatch", ErrInvalidBackup)
+		return graphProjectionRestoreArtifacts{}, fmt.Errorf("%w: Graph Projection restore artifact binding mismatch", ErrInvalidBackup)
 	}
 	if registryProof.SchemaID != generation.registrySchemaID ||
 		registryProof.PlaintextSHA256 != generation.graph.SourceRegistrySHA256 ||
 		bindingProof.SchemaID != generation.bindingSchemaID ||
 		bindingProof.PlaintextSHA256 != generation.graph.ImplementationBindingSHA256 {
-		return GraphProjectionRestoreArtifacts{}, fmt.Errorf("%w: Graph Projection restore artifact binding mismatch", ErrInvalidBackup)
+		return graphProjectionRestoreArtifacts{}, fmt.Errorf("%w: Graph Projection restore artifact binding mismatch", ErrInvalidBackup)
 	}
 	registryBody, err := service.readJSONArtifact(ctx, streamProof(registryProof), 1<<20)
 	if err != nil {
-		return GraphProjectionRestoreArtifacts{}, err
+		return graphProjectionRestoreArtifacts{}, err
 	}
 	bindingBody, err := service.readJSONArtifact(ctx, streamProof(bindingProof), 1<<20)
 	if err != nil {
-		return GraphProjectionRestoreArtifacts{}, err
+		return graphProjectionRestoreArtifacts{}, err
 	}
 	if !bytes.Equal(registryBody, generation.graph.SourceRegistryJSON) ||
 		!bytes.Equal(bindingBody, generation.graph.ImplementationBindingJSON) {
-		return GraphProjectionRestoreArtifacts{}, fmt.Errorf("%w: Graph Projection restore artifact canonical bytes mismatch", ErrInvalidBackup)
+		return graphProjectionRestoreArtifacts{}, fmt.Errorf("%w: Graph Projection restore artifact canonical bytes mismatch", ErrInvalidBackup)
 	}
-	return GraphProjectionRestoreArtifacts{
+	return graphProjectionRestoreArtifacts{
 		AlgorithmID:                 generation.graph.AlgorithmID,
 		RecoveryStateCatalogSHA256:  generation.stateCatalog.DigestSHA256(),
 		SourceRegistryJSON:          append([]byte(nil), registryBody...),
@@ -1632,18 +1627,39 @@ func readBackupSetGeneration(
 	}, nil
 }
 
-// readObjectClosure is the single authenticated traversal of private object
-// manifests used by restore, durability admission and portable distribution.
-func (service *RestoreService) readObjectClosure(ctx context.Context, integrity BackupIntegrityManifest, generation *recoveryGeneration, objectManifestProof ArtifactProof) (ObjectStoreBackupManifest, map[string]BackupArtifactStreamProof, error) {
-	objectBody, err := service.readJSONArtifact(ctx, streamProof(objectManifestProof), 1<<30)
+// maxObjectManifestBytes bounds the object-store manifest. Restore reads no
+// larger manifest, so capture refuses to write one.
+const maxObjectManifestBytes = 1 << 30
+
+func requireObjectManifestSize(size int64) error {
+	if size > maxObjectManifestBytes {
+		return fmt.Errorf("%w: object manifest is %d bytes; restore reads at most %d", ErrInvalidBackup, size, int64(maxObjectManifestBytes))
+	}
+	return nil
+}
+
+// readObjectManifest reads, decodes and validates the object-store manifest
+// without reading any object.
+func (service *RestoreService) readObjectManifest(ctx context.Context, integrity BackupIntegrityManifest, generation *recoveryGeneration, objectManifestProof ArtifactProof) (ObjectStoreBackupManifest, error) {
+	objectBody, err := service.readJSONArtifact(ctx, streamProof(objectManifestProof), maxObjectManifestBytes)
 	if err != nil {
-		return ObjectStoreBackupManifest{}, nil, err
+		return ObjectStoreBackupManifest{}, err
 	}
 	var objectManifest ObjectStoreBackupManifest
 	if err := strictDecodeJSON(objectBody, &objectManifest); err != nil {
-		return ObjectStoreBackupManifest{}, nil, fmt.Errorf("%w: decode object manifest: %v", ErrInvalidBackup, err)
+		return ObjectStoreBackupManifest{}, fmt.Errorf("%w: decode object manifest: %v", ErrInvalidBackup, err)
 	}
 	if err := service.validateObjectManifest(integrity, generation, objectManifest); err != nil {
+		return ObjectStoreBackupManifest{}, err
+	}
+	return objectManifest, nil
+}
+
+// readObjectClosure is the single authenticated traversal of private object
+// manifests used by restore, durability admission and portable distribution.
+func (service *RestoreService) readObjectClosure(ctx context.Context, integrity BackupIntegrityManifest, generation *recoveryGeneration, objectManifestProof ArtifactProof) (ObjectStoreBackupManifest, map[string]BackupArtifactStreamProof, error) {
+	objectManifest, err := service.readObjectManifest(ctx, integrity, generation, objectManifestProof)
+	if err != nil {
 		return ObjectStoreBackupManifest{}, nil, err
 	}
 	objectProofs := make(map[string]BackupArtifactStreamProof, len(objectManifest.Objects))

@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/JochiRaider/cartulary/internal/app/extensionassembly"
-	"github.com/JochiRaider/cartulary/internal/testutil/recoverytest"
 	"io"
 	"reflect"
 	"strings"
@@ -175,7 +174,12 @@ func TestExtensionRecoveryCaptureRejectsInvalidBytes_Integration(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			capture, err := recovery.NewCaptureService(NewSnapshotRepository(recoveryDB), observedStorage, state, inventories, extensionCatalog, recoverytest.ProofScratch(t))
+			proofScratch, err := OpenTemporaryWork(t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = proofScratch.Close() })
+			capture, err := recovery.NewCaptureService(NewSnapshotRepository(recoveryDB), observedStorage, state, inventories, extensionCatalog, proofScratch)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -330,7 +334,7 @@ func (s *extensionInventoryBytes) StatRecoveryObject(_ context.Context, key stri
 	if !ok {
 		return recovery.ObjectSourceInfo{}, errors.New("unexpected inventory object")
 	}
-	return recovery.ObjectSourceInfo{PlaintextBytes: int64(len(body)), ContentType: "application/octet-stream"}, nil
+	return recovery.ObjectSourceInfo{PlaintextBytes: int64(len(body))}, nil
 }
 
 type extensionCaptureStorage struct {

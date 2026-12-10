@@ -55,7 +55,7 @@ func TestEvidenceLocationRejectsNestedExecutionSegments_Unit(t *testing.T) {
 		Target:      "backend-process",
 		Group:       "backup-restore",
 	}
-	if _, err := location.Dir(); err == nil {
+	if _, err := location.dir(); err == nil {
 		t.Fatal("nested run ID was accepted")
 	}
 }

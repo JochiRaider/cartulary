@@ -3,7 +3,6 @@ package recovery
 import (
 	"context"
 	"errors"
-	"os"
 	"testing"
 
 	"github.com/google/uuid"
@@ -25,7 +24,8 @@ type (
 	untouchedProjections    struct {
 		restorecontract.ProjectionRebuilder
 	}
-	untouchedStorage struct{ BackupStorage }
+	untouchedStorage      struct{ BackupStorage }
+	untouchedProofScratch struct{ TemporaryWork }
 )
 
 // untouchedCapability answers only the nil checks every entry point makes
@@ -43,12 +43,7 @@ func (capability untouchedCapability) TargetDatabase() dbport.DB { return capabi
 // restore admission and restore need every participant. Each rejects the
 // target with ErrTargetIncomplete before touching anything.
 func TestRestoreTargetEntryPointsRequireEveryParticipant_Unit(t *testing.T) {
-	scratch, err := os.OpenRoot(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = scratch.Close() })
-	extensions, err := NewExtensionBackupCatalog(nil, nil)
+	extensions, err := NewExtensionBackupCatalog(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +52,7 @@ func TestRestoreTargetEntryPointsRequireEveryParticipant_Unit(t *testing.T) {
 	bindings := TargetBindingDigestsFor(TargetBindingInputs{})
 	complete := func() RestoreTarget {
 		return RestoreTarget{
-			ProofScratch:    scratch,
+			ProofScratch:    untouchedProofScratch{},
 			Postgres:        db,
 			ObjectStore:     untouchedObjectStore{},
 			ReferencePacks:  untouchedReferencePacks{},

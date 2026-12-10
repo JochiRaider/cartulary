@@ -17,7 +17,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func TestSupportObjectStoreBackup_ObjectStoreBackupManifestCanonicalAndSummaryRedacted(t *testing.T) {
+func TestObjectStoreBackupManifestIsCanonicalAndSummaryRedacted_Unit(t *testing.T) {
 	members := []recovery.ObjectMember{
 		currentObjectMember("b", "private/objects/b.txt", []byte("second")),
 		currentObjectMember("a", "private/objects/a.txt", []byte("first")),
@@ -67,7 +67,7 @@ func TestSupportObjectStoreBackup_ObjectStoreBackupManifestCanonicalAndSummaryRe
 	}
 }
 
-func TestSupportObjectStoreBackup_DuplicateArtifactKeysRejected(t *testing.T) {
+func TestObjectStoreBackupRestoreRejectsDuplicateJSONMembers_Unit(t *testing.T) {
 	fixture, captured := captureCurrentObjects(t, nil)
 	body := readCurrentArtifact(t, fixture.storage, captured.IntegrityProof)
 	duplicate := append([]byte(`{"schema_id":"cartulary.backup_integrity_manifest.v4",`), body[1:]...)
@@ -87,7 +87,7 @@ func TestSupportObjectStoreBackup_DuplicateArtifactKeysRejected(t *testing.T) {
 	}
 }
 
-func TestSupportObjectStoreBackup_CaptureCurrentArtifactsFromObjectStore(t *testing.T) {
+func TestObjectStoreBackupRoundTripsObjectBytes_Unit(t *testing.T) {
 	assertCurrentObjectRoundTrip(t, []byte("object-store backup bytes"))
 }
 

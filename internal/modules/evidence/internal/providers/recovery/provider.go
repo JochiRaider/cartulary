@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"reflect"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/JochiRaider/cartulary/internal/modules/evidence/internal/policy"
@@ -26,8 +25,7 @@ func (provider *provider) ListRequiredRecoveryObjects(ctx context.Context) ([]re
 		return nil, fmt.Errorf("evidence recovery provider requires database")
 	}
 	rows, err := provider.db.Query(ctx, `
-SELECT b.object_blob_id,
-       b.storage_key,
+SELECT b.storage_key,
        b.byte_size,
        b.observed_size,
        b.expected_sha256_hex,
@@ -46,7 +44,6 @@ SELECT b.object_blob_id,
 
 	objects := make([]recoverycontract.EvidenceObjectState, 0)
 	for rows.Next() {
-		var objectBlobID uuid.UUID
 		var storageKey string
 		var byteSize int64
 		var observedSize pgtype.Int8
@@ -54,7 +51,6 @@ SELECT b.object_blob_id,
 		var observedSHA pgtype.Text
 		var blobHash pgtype.Text
 		if err := rows.Scan(
-			&objectBlobID,
 			&storageKey,
 			&byteSize,
 			&observedSize,
@@ -68,7 +64,6 @@ SELECT b.object_blob_id,
 			return nil, fmt.Errorf("%w: invalid finalized Evidence object metadata", recoverycontract.ErrInvalidBackupArtifact)
 		}
 		objects = append(objects, recoverycontract.EvidenceObjectState{
-			ObjectBlobID:      objectBlobID,
 			StorageKey:        storageKey,
 			ByteSize:          byteSize,
 			ObservedSize:      int64Pointer(observedSize),

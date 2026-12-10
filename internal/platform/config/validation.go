@@ -62,6 +62,7 @@ func validateConfigStructure(cfg *document, presence configPresence) []Diagnosti
 	validateRootBinding(&cfg.Roots.ReferencePackStorage, "roots.reference_pack_storage", cfg.DeploymentProfile, false, false, &diagnostics)
 	validateRootBinding(&cfg.Roots.TemporaryWork, "roots.temporary_work", cfg.DeploymentProfile, false, false, &diagnostics)
 	validateRootBinding(&cfg.Roots.ExportOutputs, "roots.export_outputs", cfg.DeploymentProfile, false, false, &diagnostics)
+	validateDistinctManagedServiceRefs(cfg.Roots, &diagnostics)
 	validateBootstrapManifestPath(&cfg.Bootstrap, presence, &diagnostics)
 	applyDefaultExtensionRuntimeValues(cfg, presence)
 	validateLimitRegistry(cfg.Limits, &diagnostics)
@@ -264,6 +265,52 @@ func validateRootBinding(binding *RootBinding, path string, deploymentProfile st
 			Message:    fmt.Sprintf("binding_kind %q is not supported", binding.BindingKind),
 		})
 	}
+}
+
+// validateDistinctManagedServiceRefs rejects a managed backup binding that
+// names the object-storage service: both would resolve the same
+// CARTULARY_S3_<REF>_* variables (Core 04 REQ-04-108). It reads no
+// environment, so the server applies it without resolving the backup binding.
+func validateDistinctManagedServiceRefs(roots RootBindings, diagnostics *[]Diagnostic) {
+	object, backup := roots.ObjectStorage, roots.BackupStorage
+	if object.BindingKind != "managed_service" || backup.BindingKind != "managed_service" {
+		return
+	}
+	normalized := normalizeServiceRef(backup.ServiceRef)
+	if normalized == "" || normalized != normalizeServiceRef(object.ServiceRef) {
+		return
+	}
+	*diagnostics = append(*diagnostics, Diagnostic{
+		Path:       "roots.backup_storage.service_ref",
+		ReasonCode: "managed_service_ref_invalid",
+		Message:    "backup storage service_ref must differ from roots.object_storage.service_ref after normalization",
+	})
+}
+
+// normalizeServiceRef maps a managed-service reference to the <REF> segment of
+// its service-binding variables (Core 04): letters are upper-cased, digits
+// kept, and every other run of bytes becomes one underscore, trimmed at both
+// ends. The objectstore and postgres adapters apply the same rule to name
+// their variables; they keep their own copies because adapter construction
+// must not import deployment configuration.
+func normalizeServiceRef(value string) string {
+	var builder strings.Builder
+	previousUnderscore := false
+	for i := 0; i < len(value); i++ {
+		c := value[i]
+		switch {
+		case c >= 'a' && c <= 'z':
+			builder.WriteByte(c - ('a' - 'A'))
+			previousUnderscore = false
+		case c >= 'A' && c <= 'Z' || c >= '0' && c <= '9':
+			builder.WriteByte(c)
+			previousUnderscore = false
+		case !previousUnderscore:
+			builder.WriteByte('_')
+			previousUnderscore = true
+		}
+	}
+	return strings.Trim(builder.String(), "_")
 }
 
 func validateConfiguredPath(raw string, path string) (string, *Diagnostic) {

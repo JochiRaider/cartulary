@@ -425,7 +425,7 @@
       ]
     },
     {
-      "row_id": "module.recovery.integration.restore_candidate_uses_object_store_backup_lates_c2cf211fbd",
+      "row_id": "module.recovery.integration.restore_candidate_prefers_the_latest_consistency_48f0d0b365",
       "owner_id": "module.recovery",
       "family_id": "module.recovery.integration",
       "collaborator_ids": [],
@@ -436,7 +436,7 @@
       "selector": {
         "package": "./internal/modules/recovery",
         "tests": [
-          "TestRestoreCandidateUsesObjectStoreBackupLatestTieBreakers"
+          "TestRestoreCandidatePrefersLatestPointThenCreationThenID_Integration"
         ]
       },
       "evidence_class": "integration",
@@ -1345,6 +1345,33 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "module.recovery.unit.object_store_backup_manifests_are_canonical_and_e65b321ab1",
+      "owner_id": "module.recovery",
+      "family_id": "module.recovery.unit",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.recovery.verification.source_contracts"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/recovery",
+        "tests": [
+          "TestObjectStoreBackupManifestIsCanonicalAndSummaryRedacted_Unit",
+          "TestObjectStoreBackupRestoreRejectsDuplicateJSONMembers_Unit",
+          "TestObjectStoreBackupRoundTripsObjectBytes_Unit"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "module.recovery.unit.object_store_snapshot_carries_restorable_bytes_3d67535266",
       "owner_id": "module.recovery",
       "family_id": "module.recovery.unit",
@@ -1556,33 +1583,6 @@
         "tests": [
           "TestRecoveryCurrentEncryptionPolicy_Unit",
           "TestStreamingBackupArtifactEnvelopeFailsClosedAndBoundsMemory_Unit"
-        ]
-      },
-      "evidence_class": "unit",
-      "runtime_profile_id": "none",
-      "resource_profile_id": "standard",
-      "claim_posture": "implementation",
-      "status": "active",
-      "fixture_capability": "none",
-      "aggregate_placement": "fast",
-      "service_dependencies": [],
-      "postgres_isolation": "none"
-    },
-    {
-      "row_id": "module.recovery.unit.support_object_store_backup_object_store_backup_445727db3c",
-      "owner_id": "module.recovery",
-      "family_id": "module.recovery.unit",
-      "collaborator_ids": [],
-      "verification_ids": [
-        "module.recovery.verification.source_contracts"
-      ],
-      "runner": "go",
-      "selector": {
-        "package": "./internal/modules/recovery",
-        "tests": [
-          "TestSupportObjectStoreBackup_CaptureCurrentArtifactsFromObjectStore",
-          "TestSupportObjectStoreBackup_DuplicateArtifactKeysRejected",
-          "TestSupportObjectStoreBackup_ObjectStoreBackupManifestCanonicalAndSummaryRedacted"
         ]
       },
       "evidence_class": "unit",

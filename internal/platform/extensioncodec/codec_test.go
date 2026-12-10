@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"testing"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 	"github.com/JochiRaider/cartulary/internal/platform/extensioncodec"
+	"github.com/JochiRaider/cartulary/internal/platform/rootedfs"
 )
 
 func TestLogicalCodecAndBindingProof_Unit(t *testing.T) {
@@ -189,8 +191,8 @@ func TestLogicalCodecAndBindingProof_Unit(t *testing.T) {
 			{"duplicate", extensioncodec.Limits{MaxItems: 2, MaxEntryBytes: 1, MaxBindingBytes: 2}, []extensioncodec.Entry{{Identity: []byte("a")}, {Identity: []byte("a")}}, extensioncodec.ErrDuplicateIdentity},
 		} {
 			t.Run(test.name, func(t *testing.T) {
-				path, root := proofScratch(t)
-				proof, err := extensioncodec.ComputeProof(context.Background(), "test.rows", "postgres", test.limits, root, func(yield func(extensioncodec.Entry) error) error {
+				staging := newProofStaging(t)
+				proof, err := extensioncodec.ComputeProof(context.Background(), "test.rows", "postgres", test.limits, staging, func(yield func(extensioncodec.Entry) error) error {
 					for _, entry := range test.entries {
 						_ = yield(entry)
 					}
@@ -199,13 +201,13 @@ func TestLogicalCodecAndBindingProof_Unit(t *testing.T) {
 				if !errors.Is(err, test.want) || proof != (extensioncodec.Proof{}) {
 					t.Fatalf("proof=%+v error=%v", proof, err)
 				}
-				requireEmptyScratch(t, path)
+				staging.requireReleased(t)
 			})
 		}
-		path, root := proofScratch(t)
+		staging := newProofStaging(t)
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		_, err := extensioncodec.ComputeProof(ctx, "test.rows", "postgres", proofLimits(), root, func(yield func(extensioncodec.Entry) error) error {
+		_, err := extensioncodec.ComputeProof(ctx, "test.rows", "postgres", proofLimits(), staging, func(yield func(extensioncodec.Entry) error) error {
 			if err := yield(extensioncodec.Entry{Identity: []byte("a")}); err != nil {
 				return err
 			}
@@ -215,11 +217,15 @@ func TestLogicalCodecAndBindingProof_Unit(t *testing.T) {
 		if !errors.Is(err, context.Canceled) {
 			t.Fatalf("cancellation error=%v", err)
 		}
-		requireEmptyScratch(t, path)
+		staging.requireReleased(t)
 	})
+	// 266241 entries make 66 chunks of at most 4096 records, more parts than
+	// a proof may hold open at once. Parts merge as they accumulate, so the
+	// peak stays within the bound however many parts the proof stages.
 	t.Run("bounded merge across many chunks", func(t *testing.T) {
-		const count = 131073
-		path, root := proofScratch(t)
+		const count = 266241
+		const maximumOpenParts = 64
+		staging := newProofStaging(t)
 		stream := func(reverse, duplicate bool) extensioncodec.Entries {
 			return func(yield func(extensioncodec.Entry) error) error {
 				for i := 0; i < count; i++ {
@@ -237,21 +243,29 @@ func TestLogicalCodecAndBindingProof_Unit(t *testing.T) {
 				return nil
 			}
 		}
-		first, err := extensioncodec.ComputeProof(context.Background(), "test.rows", "postgres", proofLimits(), root, stream(false, false))
+		first, err := extensioncodec.ComputeProof(context.Background(), "test.rows", "postgres", proofLimits(), staging, stream(false, false))
 		if err != nil {
 			t.Fatal(err)
 		}
-		second, err := extensioncodec.ComputeProof(context.Background(), "test.rows", "postgres", proofLimits(), root, stream(true, false))
+		staging.requireReleased(t)
+		second, err := extensioncodec.ComputeProof(context.Background(), "test.rows", "postgres", proofLimits(), staging, stream(true, false))
 		if err != nil {
 			t.Fatal(err)
 		}
+		staging.requireReleased(t)
 		if first != second || first.ItemCount != count || first.ContentBytes != count {
 			t.Fatal("multi-pass merge is not order independent")
 		}
-		if _, err := extensioncodec.ComputeProof(context.Background(), "test.rows", "postgres", proofLimits(), root, stream(false, true)); !errors.Is(err, extensioncodec.ErrDuplicateIdentity) {
+		if first.BindingDigest != "9849df61427b85cd78bdeedc3051fc7276e7aa8c720f3235c84d6e1c904f4ba0" {
+			t.Fatalf("multi-chunk digest = %s", first.BindingDigest)
+		}
+		if _, err := extensioncodec.ComputeProof(context.Background(), "test.rows", "postgres", proofLimits(), staging, stream(false, true)); !errors.Is(err, extensioncodec.ErrDuplicateIdentity) {
 			t.Fatalf("cross-chunk duplicate error=%v", err)
 		}
-		requireEmptyScratch(t, path)
+		staging.requireReleased(t)
+		if staging.staged <= maximumOpenParts || staging.peak > maximumOpenParts {
+			t.Fatalf("staged %d parts with at most %d open; want more than %d staged and at most %d open", staging.staged, staging.peak, maximumOpenParts, maximumOpenParts)
+		}
 	})
 }
 
@@ -269,10 +283,22 @@ func codecFixture() (extensioncodec.Definition, extensioncodec.Mapping, extensio
 func proofLimits() extensioncodec.Limits {
 	return extensioncodec.Limits{MaxItems: 1048576, MaxEntryBytes: 67108864, MaxBindingBytes: 9223372036854775807}
 }
-func proofScratch(t *testing.T) (string, *os.Root) {
+
+// proofStaging stages proof parts as unnamed files in its own directory and
+// counts the files open at once: staged parts not yet closed, and the part
+// being written.
+type proofStaging struct {
+	path   string
+	root   *rootedfs.Root
+	open   int
+	peak   int
+	staged int
+}
+
+func newProofStaging(t *testing.T) *proofStaging {
 	t.Helper()
 	path := t.TempDir()
-	root, err := os.OpenRoot(path)
+	root, err := rootedfs.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -281,19 +307,49 @@ func proofScratch(t *testing.T) (string, *os.Root) {
 			t.Error(err)
 		}
 	})
-	return path, root
+	return &proofStaging{path: path, root: root}
 }
-func requireEmptyScratch(t *testing.T, path string) {
+
+func (staging *proofStaging) Stage(ctx context.Context, maxBytes int64, write func(io.Writer) error) (io.ReadCloser, error) {
+	staging.open++
+	staging.staged++
+	staging.peak = max(staging.peak, staging.open)
+	file, err := staging.root.Stage(ctx, maxBytes, write)
+	if err != nil {
+		staging.open--
+		return nil, err
+	}
+	return &countedProofPart{ReadCloser: file, staging: staging}, nil
+}
+
+// requireReleased fails unless every staged part is closed and the directory
+// holds no entry.
+func (staging *proofStaging) requireReleased(t *testing.T) {
 	t.Helper()
-	files, err := os.ReadDir(path)
-	if err != nil || len(files) != 0 {
-		t.Fatalf("proof scratch not empty: %v", err)
+	files, err := os.ReadDir(staging.path)
+	if err != nil || len(files) != 0 || staging.open != 0 {
+		t.Fatalf("proof scratch holds %d entries and %d open parts: %v", len(files), staging.open, err)
 	}
 }
+
+type countedProofPart struct {
+	io.ReadCloser
+	staging *proofStaging
+	closed  bool
+}
+
+func (part *countedProofPart) Close() error {
+	if !part.closed {
+		part.closed = true
+		part.staging.open--
+	}
+	return part.ReadCloser.Close()
+}
+
 func proofFor(t *testing.T, entries []extensioncodec.Entry) extensioncodec.Proof {
 	t.Helper()
-	path, root := proofScratch(t)
-	proof, err := extensioncodec.ComputeProof(context.Background(), "test.rows", "postgres", proofLimits(), root, func(yield func(extensioncodec.Entry) error) error {
+	staging := newProofStaging(t)
+	proof, err := extensioncodec.ComputeProof(context.Background(), "test.rows", "postgres", proofLimits(), staging, func(yield func(extensioncodec.Entry) error) error {
 		for _, entry := range entries {
 			if err := yield(entry); err != nil {
 				return err
@@ -304,6 +360,6 @@ func proofFor(t *testing.T, entries []extensioncodec.Entry) extensioncodec.Proof
 	if err != nil {
 		t.Fatal(err)
 	}
-	requireEmptyScratch(t, path)
+	staging.requireReleased(t)
 	return proof
 }

@@ -67,7 +67,6 @@ type command struct {
 	SourceConfigPath       string
 	TargetConfigPath       string
 	ConfirmBackupSetID     string
-	Output                 string
 	Progress               string
 	TimeoutSeconds         int
 	Err                    *errorPayload
@@ -203,6 +202,8 @@ func parseCommand(args []string) command {
 		return parseFlags("backup_inspect_latest", args[3:], false, false)
 	case args[0] == "backup" && args[1] == "create":
 		return parseFlags("backup_create", args[2:], false, false)
+	case args[0] == "backup" && args[1] == "prune":
+		return parseFlags("backup_prune", args[2:], false, false)
 	case args[0] == "restore" && args[1] == "bundle":
 		return parseFlags("restore_bundle", args[2:], true, true)
 	case args[0] == "restore" && args[1] == "latest":
@@ -274,6 +275,9 @@ func parseFlags(operation string, args []string, requiresTarget bool, requiresCo
 		return invalidCommand(operation, "invalid_flag_value", "bundle flags require restore bundle")
 	}
 	target := strings.TrimSpace(*targetConfig)
+	if !requiresTarget && target != "" {
+		return invalidCommand(operation, "invalid_flag_value", "target-config-file is only valid for restore commands")
+	}
 	if requiresTarget {
 		if target == "" {
 			return invalidCommand(operation, "missing_required_flag", "target-config-file is required")
@@ -283,6 +287,9 @@ func parseFlags(operation string, args []string, requiresTarget bool, requiresCo
 		}
 	}
 	confirm := strings.TrimSpace(*confirmBackupSetID)
+	if !requiresConfirm && confirm != "" {
+		return invalidCommand(operation, "backup_selector_not_supported", "confirm-backup-set-id is only valid for restore latest and restore bundle")
+	}
 	if requiresConfirm {
 		if confirm == "" {
 			return invalidCommand(operation, "missing_required_flag", "confirm-backup-set-id is required")
@@ -308,7 +315,6 @@ func parseFlags(operation string, args []string, requiresTarget bool, requiresCo
 		SourceConfigPath:       strings.TrimSpace(*sourceConfig),
 		TargetConfigPath:       target,
 		ConfirmBackupSetID:     confirm,
-		Output:                 *output,
 		Progress:               *progress,
 		TimeoutSeconds:         timeout,
 	}
@@ -336,7 +342,7 @@ func timeoutBounds(operation string) (int, int, int) {
 	switch operation {
 	case "backup_inspect_latest":
 		return 30, 1, 3600
-	case "restore_bundle", "backup_export_latest", "backup_create", "restore_latest", "restore_verify_latest", "restore_verify_due":
+	case "restore_bundle", "backup_export_latest", "backup_create", "backup_prune", "restore_latest", "restore_verify_latest", "restore_verify_due":
 		return 14400, 60, 86400
 	default:
 		return 30, 1, 3600
@@ -418,6 +424,11 @@ func (runner runner) runOperation(ctx context.Context, operationID uuid.UUID, pa
 		}, progress)
 	case "backup_create":
 		return runner.facade.BackupCreate(ctx, application.BackupCreateRequest{
+			OperationID:      operationID,
+			SourceConfigPath: parsed.SourceConfigPath,
+		}, progress)
+	case "backup_prune":
+		return runner.facade.BackupPrune(ctx, application.BackupPruneRequest{
 			OperationID:      operationID,
 			SourceConfigPath: parsed.SourceConfigPath,
 		}, progress)
@@ -544,6 +555,12 @@ func failureMappingForKind(kind application.FailureKind) (failureMapping, bool) 
 		return failureMapping{"backup_create_failed", "backup_publication_failed", "backup publication failed", 4}, true
 	case application.FailureBackupJournalWrite:
 		return failureMapping{"backup_create_failed", "journal_write_failed", "backup terminal evidence write failed", 4}, true
+	case application.FailurePruneArtifactSweep:
+		return failureMapping{"backup_prune_failed", "artifact_sweep_failed", "backup artifact sweep failed", 4}, true
+	case application.FailurePruneBackupDisposal:
+		return failureMapping{"backup_prune_failed", "backup_disposal_failed", "backup disposal failed", 4}, true
+	case application.FailurePruneJournalWrite:
+		return failureMapping{"backup_prune_failed", "journal_write_failed", "prune terminal evidence write failed", 4}, true
 	case application.FailureRestorePostgres:
 		return failureMapping{"restore_failed", "postgres_restore_failed", "PostgreSQL restore failed", 4}, true
 	case application.FailureRestoreObject:
@@ -581,6 +598,8 @@ func fallbackFailureKind(operation string) application.FailureKind {
 		return application.FailureArtifactMissing
 	case "backup_create":
 		return application.FailureBackupPublication
+	case "backup_prune":
+		return application.FailurePruneArtifactSweep
 	case "restore_bundle", "restore_latest":
 		return application.FailureRestoreInvariantCheck
 	case "restore_verify_latest", "restore_verify_due":

@@ -10,5 +10,6 @@ export const ownersByVersion = new Map([
   [27, "extensions"], [28, "audit"], [29, "collaboration"], [30, "links"],
   [31, "networkflow"], [32, "reference_data"], [33, "reference_data"],
   [34, "reference_data"], [35, "deployment_admin"], [36, "imports"],
-  [37, "imports"], [38, "networkflow"],
+  [37, "imports"], [38, "networkflow"], [39, "recovery"],
+  [40, "recovery"],
 ]);

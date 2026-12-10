@@ -55,7 +55,23 @@ type RecoveryCompletionRecord struct {
 type RecoveryEvidenceRepository interface {
 	AppendAdmission(context.Context, RecoveryAdmissionRecord) error
 	AppendCompletion(context.Context, RecoveryCompletionRecord) error
-	FindCompletion(context.Context, uuid.UUID, Operation, *string) (*RecoveryCompletionRecord, error)
+	// FindEvidence returns the admission and terminal evidence recorded for one
+	// operation identity and attempt.
+	FindEvidence(context.Context, uuid.UUID, Operation, *string) (RecoveryOperationEvidence, error)
+}
+
+// RecoveryOperationEvidence is the journal evidence held for one operation
+// identity and attempt.
+type RecoveryOperationEvidence struct {
+	// Admitted reports a recorded admission.
+	Admitted bool
+	// Completion is the terminal record, or nil.
+	Completion *RecoveryCompletionRecord
+}
+
+// Exists reports whether the identity holds any journal evidence.
+func (evidence RecoveryOperationEvidence) Exists() bool {
+	return evidence.Admitted || evidence.Completion != nil
 }
 
 type RecoveryEvidenceRepositoryFactory func(PostgresPool) (RecoveryEvidenceRepository, error)
@@ -67,6 +83,11 @@ func NormalizeAdmissionRecord(record RecoveryAdmissionRecord) (RecoveryAdmission
 	record.StartedAt = record.StartedAt.UTC()
 	if record.StartedAt.IsZero() {
 		return RecoveryAdmissionRecord{}, fmt.Errorf("recovery admission started_at is required")
+	}
+	// A backup_create admission names the candidate it allocated, which the
+	// same transaction records in the candidate register (REQ-01-596 step 2).
+	if record.Operation == OperationBackupCreate && (record.BackupSetID == nil || *record.BackupSetID == uuid.Nil) {
+		return RecoveryAdmissionRecord{}, fmt.Errorf("backup_create admission requires its candidate backup_set_id")
 	}
 	record.ConsistencyPointAt = normalizedTimePointer(record.ConsistencyPointAt)
 	record.ArtifactKinds = normalizedArtifactKinds(record.ArtifactKinds)
@@ -96,8 +117,10 @@ func NormalizeCompletionRecord(record RecoveryCompletionRecord) (RecoveryComplet
 	}
 	switch record.Result {
 	case ResultSucceeded, ResultNoOp:
-		if record.Result == ResultNoOp && record.Operation != OperationRestoreVerifyDue {
-			return RecoveryCompletionRecord{}, fmt.Errorf("recovery completion no_op is only valid for restore_verify_due")
+		// Core 01 REQ-01-595: only a due run with nothing due and a prune that
+		// removed nothing end without doing their work.
+		if record.Result == ResultNoOp && record.Operation != OperationRestoreVerifyDue && record.Operation != OperationBackupPrune {
+			return RecoveryCompletionRecord{}, fmt.Errorf("recovery completion no_op is only valid for restore_verify_due and backup_prune")
 		}
 		if record.ErrorCode != nil || record.ErrorReason != nil {
 			return RecoveryCompletionRecord{}, fmt.Errorf("successful recovery completion must not contain error fields")
@@ -135,99 +158,6 @@ func NormalizeCompletionRecord(record RecoveryCompletionRecord) (RecoveryComplet
 	return record, nil
 }
 
-type DecodedRecoveryJournalPayload struct {
-	SchemaID          string
-	RecordKind        string
-	RestoreGeneration *recovery.RestoreGenerationEvidence
-	TargetBindings    *recovery.TargetBindingDigests
-}
-
-func DecodeRecoveryJournalPayload(body []byte) (DecodedRecoveryJournalPayload, error) {
-	if _, err := canonicaljson.DecodeStrict(body); err != nil {
-		return DecodedRecoveryJournalPayload{}, fmt.Errorf("invalid Recovery journal JSON")
-	}
-	var selector struct {
-		SchemaID   string `json:"schema_id"`
-		RecordKind string `json:"record_kind"`
-	}
-	if err := json.Unmarshal(body, &selector); err != nil {
-		return DecodedRecoveryJournalPayload{}, fmt.Errorf("decode Recovery journal selector: %w", err)
-	}
-	var destination any
-	switch selector.SchemaID {
-	case RecoveryJournalPayloadSchemaID:
-		if selector.RecordKind == "admission" {
-			destination = &recoveryJournalAdmissionPayloadV7{}
-		} else if selector.RecordKind == "completion" {
-			destination = &recoveryJournalCompletionPayloadV7{}
-		}
-	}
-	if destination == nil {
-		return DecodedRecoveryJournalPayload{}, fmt.Errorf("unsupported Recovery journal payload schema or record kind")
-	}
-	decoder := json.NewDecoder(bytes.NewReader(body))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(destination); err != nil {
-		return DecodedRecoveryJournalPayload{}, fmt.Errorf("decode Recovery journal payload: %w", err)
-	}
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		return DecodedRecoveryJournalPayload{}, fmt.Errorf("recovery journal payload has trailing content")
-	}
-	if selector.SchemaID == RecoveryJournalPayloadSchemaID {
-		// All current members are required, including nullable members. Comparing
-		// the lossless admitted object with its typed projection rejects omitted
-		// fields and null-to-zero decoding at every nested struct boundary.
-		admitted, err := canonicaljson.Canonicalize(body)
-		projected, projectionErr := canonicaljson.Marshal(destination)
-		if err != nil || projectionErr != nil || !bytes.Equal(admitted, projected) {
-			return DecodedRecoveryJournalPayload{}, fmt.Errorf("recovery journal payload has an incomplete or invalid shape")
-		}
-		if err := validateCurrentJournalPayload(destination); err != nil {
-			return DecodedRecoveryJournalPayload{}, fmt.Errorf("recovery journal payload violates its current contract")
-		}
-	}
-	decoded := DecodedRecoveryJournalPayload{SchemaID: selector.SchemaID, RecordKind: selector.RecordKind}
-	if completion, ok := destination.(*recoveryJournalCompletionPayloadV7); ok {
-		decoded.RestoreGeneration = completion.RestoreGeneration
-		decoded.TargetBindings = completion.TargetBindings
-	}
-	return decoded, nil
-}
-
-func validateCurrentJournalPayload(destination any) error {
-	switch value := destination.(type) {
-	case *recoveryJournalAdmissionPayloadV7:
-		if value.ArtifactKinds == nil || len(value.ArtifactKinds) > 128 {
-			return fmt.Errorf("invalid artifact kinds")
-		}
-		normalized, err := NormalizeAdmissionRecord(RecoveryAdmissionRecord{OperationID: value.OperationID, Operation: value.Operation, AttemptID: value.AttemptID, StartedAt: value.StartedAt, BackupSetID: value.BackupSetID, ConsistencyPointAt: value.ConsistencyPointAt, ArtifactKinds: value.ArtifactKinds})
-		if err != nil || len(normalized.ArtifactKinds) != len(value.ArtifactKinds) {
-			return fmt.Errorf("invalid admission")
-		}
-		return nil
-	case *recoveryJournalCompletionPayloadV7:
-		if value.ArtifactCounts == nil || len(value.ArtifactCounts) > 128 {
-			return fmt.Errorf("invalid artifact counts")
-		}
-		_, err := NormalizeCompletionRecord(RecoveryCompletionRecord{OperationID: value.OperationID, Operation: value.Operation, AttemptID: value.AttemptID, StartedAt: value.StartedAt, CompletedAt: value.CompletedAt, Result: value.Result, BackupSetID: value.BackupSetID, ConsistencyPointAt: value.ConsistencyPointAt, ArtifactCounts: value.ArtifactCounts, ErrorCode: value.ErrorCode, ErrorReason: value.ErrorReason, RestoreGeneration: value.RestoreGeneration, TargetBindings: value.TargetBindings})
-		return err
-	default:
-		return fmt.Errorf("invalid record kind")
-	}
-}
-
-type recoveryJournalAdmissionPayloadV7 struct {
-	SchemaID           string     `json:"schema_id"`
-	RecordKind         string     `json:"record_kind"`
-	OperationID        uuid.UUID  `json:"operation_id"`
-	Operation          Operation  `json:"operation"`
-	AttemptID          *string    `json:"attempt_id"`
-	StartedAt          time.Time  `json:"started_at"`
-	BackupSetID        *uuid.UUID `json:"backup_set_id"`
-	ConsistencyPointAt *time.Time `json:"consistency_point_at"`
-	ArtifactKinds      []string   `json:"artifact_kinds"`
-}
-
 type recoveryJournalCompletionFields struct {
 	SchemaID           string          `json:"schema_id"`
 	RecordKind         string          `json:"record_kind"`
@@ -244,7 +174,7 @@ type recoveryJournalCompletionFields struct {
 	ErrorReason        *string         `json:"error_reason"`
 }
 
-type recoveryJournalCompletionPayloadV7 struct {
+type recoveryJournalCompletionPayload struct {
 	recoveryJournalCompletionFields
 	RestoreGeneration *recovery.RestoreGenerationEvidence `json:"restore_generation"`
 	TargetBindings    *recovery.TargetBindingDigests      `json:"target_binding_digests"`
@@ -273,7 +203,7 @@ func validateEvidenceIdentity(operationID uuid.UUID, operation Operation, attemp
 		return fmt.Errorf("recovery evidence operation_id is required")
 	}
 	switch operation {
-	case OperationBackupCreate, OperationBackupExportLatest, OperationRestoreBundle, OperationRestoreLatest, OperationRestoreVerifyLatest, OperationRestoreVerifyDue:
+	case OperationBackupCreate, OperationBackupPrune, OperationBackupExportLatest, OperationRestoreBundle, OperationRestoreLatest, OperationRestoreVerifyLatest, OperationRestoreVerifyDue:
 	default:
 		return fmt.Errorf("recovery evidence operation %q is not mutating", operation)
 	}
@@ -350,20 +280,41 @@ func EncodeRecoveryCompletion(record RecoveryCompletionRecord) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	value := recoveryJournalCompletionPayloadV7{
+	value := recoveryJournalCompletionPayload{
 		recoveryJournalCompletionFields: recoveryJournalCompletionFields{SchemaID: RecoveryJournalPayloadSchemaID, RecordKind: "completion", OperationID: record.OperationID, Operation: record.Operation, AttemptID: record.AttemptID, StartedAt: record.StartedAt, CompletedAt: record.CompletedAt, Result: record.Result, BackupSetID: record.BackupSetID, ConsistencyPointAt: record.ConsistencyPointAt, ArtifactCounts: record.ArtifactCounts, ErrorCode: record.ErrorCode, ErrorReason: record.ErrorReason},
 		RestoreGeneration:               record.RestoreGeneration, TargetBindings: record.TargetBindings,
 	}
 	return canonicaljson.Marshal(value)
 }
+
+// DecodeRecoveryCompletion admits only the exact current canonical encoding of
+// one completion record. All current members are required, including nullable
+// members: comparing the lossless admitted object with its typed projection
+// rejects omitted fields and null-to-zero decoding at every nested struct
+// boundary.
 func DecodeRecoveryCompletion(body []byte) (RecoveryCompletionRecord, error) {
-	decoded, err := DecodeRecoveryJournalPayload(body)
-	if err != nil || decoded.RecordKind != "completion" {
-		return RecoveryCompletionRecord{}, fmt.Errorf("invalid completion payload")
+	admitted, err := canonicaljson.Canonicalize(body)
+	if err != nil {
+		return RecoveryCompletionRecord{}, fmt.Errorf("invalid Recovery journal JSON")
 	}
-	var value recoveryJournalCompletionPayloadV7
-	if err := json.Unmarshal(body, &value); err != nil {
-		return RecoveryCompletionRecord{}, err
+	var value recoveryJournalCompletionPayload
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&value); err != nil {
+		return RecoveryCompletionRecord{}, fmt.Errorf("decode Recovery completion payload: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		return RecoveryCompletionRecord{}, fmt.Errorf("recovery completion payload has trailing content")
+	}
+	if value.SchemaID != RecoveryJournalPayloadSchemaID || value.RecordKind != "completion" {
+		return RecoveryCompletionRecord{}, fmt.Errorf("unsupported Recovery journal payload schema or record kind")
+	}
+	projected, err := canonicaljson.Marshal(value)
+	if err != nil || !bytes.Equal(admitted, projected) {
+		return RecoveryCompletionRecord{}, fmt.Errorf("recovery completion payload has an incomplete or invalid shape")
+	}
+	if value.ArtifactCounts == nil || len(value.ArtifactCounts) > 128 {
+		return RecoveryCompletionRecord{}, fmt.Errorf("recovery completion payload has invalid artifact counts")
 	}
 	record, err := NormalizeCompletionRecord(RecoveryCompletionRecord{OperationID: value.OperationID, Operation: value.Operation, AttemptID: value.AttemptID, StartedAt: value.StartedAt, CompletedAt: value.CompletedAt, Result: value.Result, BackupSetID: value.BackupSetID, ConsistencyPointAt: value.ConsistencyPointAt, ArtifactCounts: value.ArtifactCounts, ErrorCode: value.ErrorCode, ErrorReason: value.ErrorReason, RestoreGeneration: value.RestoreGeneration, TargetBindings: value.TargetBindings})
 	if err != nil {

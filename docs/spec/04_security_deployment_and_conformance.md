@@ -756,12 +756,13 @@ Portable recovery uses Core 01 §12.2.1.1 with the current cryptographic policy.
 The encrypted transfer manifest uses a dedicated purpose and authenticated
 binding. Deployment keys and private provisioning material MUST be held
 separately from the transfer. Recovery issues and renews target proof under
-REQ-04-113; package composition provisions services but cannot stamp compatibility.
-Portable restore uses target-local exclusion and durable encrypted operation
-evidence. Its cross-storage terminal publication must reconcile matching evidence
-without re-executing restore; partial completion never authorizes serving.
-Restored operation remains stale until a new successful fresh backup and required
-checks pass. Source retention expiry is not cryptographic transfer expiry.
+REQ-04-113; package composition provisions services but cannot stamp
+compatibility. Portable restore uses target-local exclusion and durable
+encrypted operation evidence in the target database. A retry accepts only
+matching completion without re-executing restore; partial completion never
+authorizes serving. Restored operation remains stale until a new successful
+fresh backup and required checks pass. Source retention expiry is not
+cryptographic transfer expiry.
 Profiles: base
 Verified by: AC-538, AC-601, AC-602
 
@@ -817,7 +818,7 @@ Profiles: base
 Verified by: AC-536, AC-599
 
 **REQ-04-113**
-The deployment recovery-operation exclusion boundary is a deployment-local mutual-exclusion boundary over admitted mutating recovery operations. `backup_create`, `backup_export_latest`, `restore_latest`, `restore_bundle`, `restore_verify_latest`, and each selected verification inside `restore_verify_due` MUST acquire this boundary before candidate allocation, source backup publication work, target database mutation, or target object-namespace mutation. `backup_inspect_latest` is non-mutating and MUST NOT require this boundary. `restore_verify_due` with no due backups returns `no_op` and need not acquire this boundary. If the boundary is unavailable, the operation MUST fail before mutation with `code='recovery_operation_in_progress'`, `reason_code='operation_lock_unavailable'`, and exit code `3` under REQ-01-595.
+The deployment recovery-operation exclusion boundary is a deployment-local mutual-exclusion boundary over admitted mutating recovery operations. `backup_create`, `backup_prune`, `backup_export_latest`, `restore_latest`, `restore_bundle`, `restore_verify_latest`, and each selected verification inside `restore_verify_due` MUST acquire this boundary before candidate allocation, source backup publication work, backup disposal, target database mutation, or target object-namespace mutation. `backup_inspect_latest` is non-mutating and MUST NOT require this boundary. `restore_verify_due` with no due backups returns `no_op` and need not acquire this boundary. If the boundary is unavailable, the operation MUST fail before mutation with `code='recovery_operation_in_progress'`, `reason_code='operation_lock_unavailable'`, and exit code `3` under REQ-01-595.
 
 Before `restore_latest`, `restore_bundle`, `restore_verify_latest`, or any selected verification inside `restore_verify_due` mutates a target database or target object namespace, the implementation MUST prove all target preflight conditions below:
 
@@ -837,8 +838,7 @@ Recovery MUST capture and restore published Incident Bundle files through the ad
 `cartulary.operator_recovery_journal_payload.v7`. Version 6 and older payloads
 require their matching release and MUST NOT be read, converted, rewritten or
 accepted as current completion or replay evidence. Current verification
-remains `cartulary.restore_verification.v5`. No old marker, completion or
-verification basis establishes current target admission.
+remains `cartulary.restore_verification.v5`. No old marker, completion or verification basis establishes current target admission. Recovery keeps the marker and its target generation in Recovery-owned recovery metadata of the target database, never in a storage root. Operation scratch, including a portable restore's captured input and every plaintext read spool, uses unnamed private files on the `roots.temporary_work` of the deployment whose recovery-operation exclusion the operation uses. A scratch file has no name, so no other process can open, link or publish it, and it is reclaimed when the operation closes it or the operation's process ends. No Recovery operation leaves scratch that another operation must find or remove.
 
 Every application server process MUST acquire and hold the shared counterpart
 of the serving lease before starting HTTP or WebSocket listeners and MUST
@@ -919,8 +919,7 @@ automatically resets data.
 
 Every admitted mutating recovery operation MUST append an encrypted
 `cartulary.operator_recovery_journal_payload.v7` admission record and terminal
-record before its terminal result is considered durable. `backup_create`,
-`backup_export_latest`, `restore_latest`, `restore_bundle`, `restore_verify_latest`, and each selected verification
+record before its terminal result is considered durable. `backup_create`, `backup_prune`, `backup_export_latest`, `restore_latest`, `restore_bundle`, `restore_verify_latest`, and each selected verification
 inside `restore_verify_due` are mutating recovery operations.
 `backup_inspect_latest` is non-mutating. A `restore_verify_due` no-op MUST
 append safe admission and terminal evidence for the scheduler invocation but
@@ -986,9 +985,7 @@ timestamps, nullable backup ID, nullable consistency point, sorted safe
 artifact kinds and counts, and nullable error code and reason code. The
 terminal encrypted journal record and its administrative-audit derivative for
 live-source operations MUST commit in one database transaction or neither may
-commit. Portable restore instead uses the target-local durable publication and
-reconciliation protocol in Core 01 REQ-01-679 because restoring the database
-cannot also be the storage boundary for its in-progress operation evidence. Failure of that
+commit. Portable restore commits them in one transaction of the target database, whose Recovery-owned recovery metadata restore never writes (Core 01 REQ-01-679). Failure of that
 transaction prevents a successful terminal result and maps through the
 existing `journal_write_failed` transport reason. Historical journal rows require their matching release for forensic inspection
 and MUST NOT be rewritten. Neither record
@@ -4531,7 +4528,7 @@ stopped; an unresolved live child remains owned and blocks another operation.
   - Claim: `base`
 - **AC-402**: The public route inventory under `/api/v1/` and `/ws/v1/` exposes no backup, restore, restore-verification, or backup-inspection family; no browser, workbook, incident, common-job, HTTP, WebSocket, or session-authorized surface can create backups, inspect retained backup metadata, restore backups, or run restore verification; recovery CLI invocation is not classified as a runtime `deployment_admin` capability; and CSRF or browser-origin controls are inapplicable because the recovery CLI has no browser or HTTP surface.
   - Claim: `base`
-- **AC-428**: Operator recovery conformance evidence maps the implementation-owned executable or wrapper to exactly the seven logical commands `operator backup inspect latest`, `operator backup create`, `operator restore latest`, `operator restore-verify latest`, `operator restore-verify due`, `operator backup export latest`, and `operator restore bundle`; proves `operator backup create` follows the Core 01 admission/publication algorithm, acquires the recovery-operation exclusion boundary, and maps Postgres artifact failure, object-store artifact failure, integrity-proof failure, artifact-readback failure, attestation-write failure, publication failure, journal-write failure, and timeout to the closed operator result and error vocabulary; proves failed `backup_create` results before candidate allocation emit `backup_set_id=null` and `consistency_point_at=null`; proves failed `backup_create` results after candidate allocation identify any allocated candidate only as diagnostic state and never make it selectable for restore, inspection, restore verification, or latest-successful-retained backup selection; proves `--output` omission defaults to `json` and any non-`json` value fails; proves stdout emits exactly one `cartulary.operator_recovery_result.v2` JSON object followed by LF with no extra stdout bytes; proves omitted `--progress` emits no progress records and `--progress=jsonl` emits only `cartulary.operator_recovery_progress.v2` JSONL records on stderr with operation-closed phase tokens; proves timeout defaults, allowed ranges, per-verification `restore_verify_due` behavior, `operation_timed_out`, and exit codes `0`, `2`, `3`, and `4`; proves required `--target-config-file` handling, absolute-path validation, and `restore_latest` `--confirm-backup-set-id` equality against the selected latest retained backup; proves invalid invocation, unknown flags, interactive confirmation, operator-supplied timestamp restore, unsupported backup selectors, and any operator-supplied backup scheduler flag fail closed with the required operator error codes and reason codes; proves `restore_verify_due` orders due backups by `consistency_point_at ASC, backup_set_id ASC` and returns deterministic `no_op` output when none are due; proves restore-target preflight rejects shared database bindings, shared object-store bindings, non-fresh target database or object namespace, target listeners serving traffic, invalid or unissuable target markers, missing recovery keys, missing artifacts, and failed integrity proofs before target mutation; proves timed-out restore targets remain not-ready and require reinitialization; proves admitted mutating recovery operations append encrypted operator recovery journal records; proves a writable database receives the safe administrative-audit summary; and proves outputs, progress, logs, journal records, and audit summaries omit credentials, secret references, raw DSNs, endpoint hosts, bucket names, object keys, raw storage paths, recovery keys, and incident content. Admitted failed or interrupted restores remain non-serving across operator exit, application restart and backup-root changes; exact completion/replay opens the gate only after durable proof. Disposable reset preserves the control identity, invalidates the earlier operation tuple before mutation, and cannot reopen a partially reset target with an old receipt.
+- **AC-428**: Operator recovery conformance evidence maps the implementation-owned executable or wrapper to exactly the eight logical commands `operator backup inspect latest`, `operator backup create`, `operator backup prune`, `operator restore latest`, `operator restore-verify latest`, `operator restore-verify due`, `operator backup export latest`, and `operator restore bundle`; proves `operator backup create` follows the Core 01 admission/publication algorithm, acquires the recovery-operation exclusion boundary, and maps Postgres artifact failure, object-store artifact failure, integrity-proof failure, artifact-readback failure, attestation-write failure, publication failure, journal-write failure, and timeout to the closed operator result and error vocabulary; proves failed `backup_create` results before candidate allocation emit `backup_set_id=null` and `consistency_point_at=null`; proves failed `backup_create` results after candidate allocation identify any allocated candidate only as diagnostic state and never make it selectable for restore, inspection, restore verification, or latest-successful-retained backup selection; proves `operator backup prune` deletes nothing when no set is intact, never disposes of the newest intact set or a newer one or a set before its `retained_until`, removes only leftovers its own backup candidate register records, and leaves a set past `retained_until` selectable until it is disposed of; proves `--output` omission defaults to `json` and any non-`json` value fails; proves stdout emits exactly one `cartulary.operator_recovery_result.v2` JSON object followed by LF with no extra stdout bytes; proves omitted `--progress` emits no progress records and `--progress=jsonl` emits only `cartulary.operator_recovery_progress.v2` JSONL records on stderr with operation-closed phase tokens; proves timeout defaults, allowed ranges, per-verification `restore_verify_due` behavior, `operation_timed_out`, and exit codes `0`, `2`, `3`, and `4`; proves required `--target-config-file` handling, absolute-path validation, and `restore_latest` `--confirm-backup-set-id` equality against the selected latest retained backup; proves invalid invocation, unknown flags, interactive confirmation, operator-supplied timestamp restore, unsupported backup selectors, and any operator-supplied backup scheduler flag fail closed with the required operator error codes and reason codes; proves `restore_verify_due` orders due backups by `consistency_point_at ASC, backup_set_id ASC` and returns deterministic `no_op` output when none are due; proves restore-target preflight rejects shared database bindings, shared object-store bindings, non-fresh target database or object namespace, target listeners serving traffic, invalid or unissuable target markers, missing recovery keys, missing artifacts, and failed integrity proofs before target mutation; proves timed-out restore targets remain not-ready and require reinitialization; proves admitted mutating recovery operations append encrypted operator recovery journal records; proves a writable database receives the safe administrative-audit summary; and proves outputs, progress, logs, journal records, and audit summaries omit credentials, secret references, raw DSNs, endpoint hosts, bucket names, object keys, raw storage paths, recovery keys, and incident content. Admitted failed or interrupted restores remain non-serving across operator exit, application restart and backup-root changes; exact completion/replay opens the gate only after durable proof. Disposable reset preserves the control identity, invalidates the earlier operation tuple before mutation, and cannot reopen a partially reset target with an old receipt.
   - Claim: `base`
 - **AC-535**: Collaboration requeue conformance maps exactly one implementation-owned command to `operator collaboration requeue`; proves the strict long-flag grammar, canonical non-zero UUID rule, literal absolute config path rule, config discovery precedence, timeout default/range, help-only exception, exact v2 member set/order/LF, closed code/reason/exit registry, caller-cancelled versus timeout behavior, and post-commit delivery exception; proves no v1 or parser alias remains; locks and validates the quarantined cursor and every pending intent; rejects an unrepaired payload without mutation; resets only the declared retry/quarantine fields; preserves payload/event/dispatch/sequencing identity; appends one safe raw non-public operator journal row atomically; rolls back all effects on journal or transaction failure; reports commit failure as outcome unknown; permits exactly one concurrent winner; makes a second invocation reject; closes all resources; and exposes no public route, browser, workbook, WebSocket, job, incident action, public audit projection, secret, raw DSN, endpoint, SQL, constraint, payload, record content, object key, storage path, or upstream error text.
   - Claim: `base`
@@ -5250,6 +5247,12 @@ Recovery classes are:
 - `table_rebuild`: table `SELECT`, `TRUNCATE`; valid only for excluded,
   rebuildable derived state whose owner-provided recovery routine reconstructs
   every row;
+- `table_read_update`: table `SELECT`, `UPDATE`; valid only for a
+  Recovery-owned `recovery_metadata` singleton that a migration seeds and that
+  capture and restore exclude;
+- `table_append_only`: table `SELECT`, `INSERT`; valid only for a
+  Recovery-owned `recovery_metadata` journal that capture and restore
+  exclude;
 - `table_read_only`: table `SELECT`;
 - `table_no_access`: no table privilege;
 - `migration_ledger_read`: migration metadata `SELECT` only;
@@ -5361,7 +5364,7 @@ Verified by: AC-403
 **REQ-04-108**
 `roots.backup_storage` is a persistent runtime root. When `deployment_profile='disconnected'`, it MUST use `binding_kind='filesystem_root'`. In `deployment_profile='on_prem'` or `deployment_profile='cloud'`, it MAY use `binding_kind='filesystem_root'` or `binding_kind='managed_service'`. `roots.export_outputs` and `roots.temporary_work` MUST NOT be treated as authoritative backup roots or used to satisfy the retained-backup floor.
 
-For the current filesystem-backed backup-storage realization, backup artifacts and restore-verification extracts that carry incident data MUST be written through authenticated application-level envelope encryption before they reach `roots.backup_storage`. File permissions, root separation, or an operator assertion that the underlying volume is encrypted are not sufficient implementation proof for this realization. Implementations MUST fail closed when the recovery encryption key material required to read or write those encrypted envelopes is unavailable.
+For every backup-storage realization, backup artifacts and restore-verification extracts that carry incident data MUST be written through authenticated application-level envelope encryption before they reach `roots.backup_storage`. File permissions, bucket policies, server-side encryption, root separation, or an operator assertion that the underlying storage is encrypted are not sufficient implementation proof. Implementations MUST fail closed when the recovery encryption key material required to read or write those encrypted envelopes is unavailable.
 
 For SeaweedFS S3 object-store backup and restore, operator-private object-store
 manifests and restore-verification artifacts are deployment-local recovery
@@ -5372,6 +5375,22 @@ Shareable summaries MUST redact those values before retention outside the
 deployment-local recovery boundary. The current profile defines no
 MinIO-source migration ledger, copy ledger, validation extract, cutover, or
 rollback artifact.
+
+For `roots.backup_storage.binding_kind='managed_service'`, `service_ref` uses
+the normalization, the `CARTULARY_S3_<REF>_*` service-binding variables, and the
+TLS, SigV4 and checksum rules defined for `roots.object_storage`. Only Recovery
+operator commands resolve these variables. An application server process MUST
+NOT require or read them; missing or invalid variables fail the Recovery
+operation before storage access with
+`invalid_operator_request/local_config_invalid`. When `roots.object_storage` is
+also a managed service, the two normalized references MUST differ, and before
+storage access Recovery MUST prove that the resolved endpoint and bucket pair
+and the access key ID each differ from the object-storage binding's. Backup
+credentials SHOULD be scoped so that the application's object-storage
+credentials can neither read nor change backup storage. A managed realization
+holds only backup artifacts and restore-verification extracts, one object per
+artifact. A capture whose artifact exceeds the realization's per-object bound
+MUST fail before publication.
 Profiles: base
 Verified by: AC-403
 

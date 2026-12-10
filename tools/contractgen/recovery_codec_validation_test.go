@@ -90,7 +90,7 @@ func TestRecoveryProjectionClosure(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := validateGraphProjectionRestoreV5Contracts(base); err == nil || !strings.Contains(err.Error(), "drifted from its authored source set") {
+		if err := validateGraphProjectionRestoreContracts(base); err == nil || !strings.Contains(err.Error(), "drifted from its authored source set") {
 			t.Fatalf("unsupported typed projection must reject before downstream artifact checks: %v", err)
 		}
 	})
@@ -182,6 +182,19 @@ func TestRecoveryProjectionClosure(t *testing.T) {
 			if err := validateRecoverySnapshotFixture(snapshot, required); err == nil {
 				t.Fatal("inexact table membership admitted")
 			}
+		}
+	})
+	t.Run("fixture that drifted from its schema", func(t *testing.T) {
+		base := copyInputs(t)
+		path := "fixtures/graph-projection-restore-implementation-binding.v9.json"
+		binding, err := readRecoveryObject(base, path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		binding["binding_id"] = "graphprojection.restore_rebuild.network_flow_graph_views.v7"
+		writeObject(t, filepath.Join(base, path), binding)
+		if err := validateRecoveryFixtureSchemas(base); err == nil || !strings.Contains(err.Error(), path) {
+			t.Fatalf("fixture outside its schema admitted: %v", err)
 		}
 	})
 }

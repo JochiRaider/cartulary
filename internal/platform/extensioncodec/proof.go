@@ -5,15 +5,12 @@ import (
 	"bytes"
 	"container/heap"
 	"context"
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"hash"
 	"io"
-	"os"
 	"sort"
 	"strconv"
 )
@@ -32,60 +29,54 @@ type Proof struct {
 
 type Entries func(yield func(Entry) error) error
 
+// Staging creates the private files that hold a proof's sorted parts. Every
+// file it creates must be unnamed, so a proof leaves nothing in a directory
+// however its process ends. Stage runs write against a file of at most maxBytes
+// and returns the file's reader only after write succeeds. Closing the reader
+// discards the file.
+type Staging interface {
+	Stage(ctx context.Context, maxBytes int64, write func(io.Writer) error) (io.ReadCloser, error)
+}
+
 // ComputeProof consumes one entry at a time and sorts only bounded chunks of
-// identity/hash/length records. Its confined spool contains no content bytes.
-// The item and identity bounds cap disk use; merging opens at most 32 inputs
-// and temporarily uses at most twice the complete metadata spool size.
-// scratch is a borrowed capability; this function removes only its private
-// child directory and does not close the caller's root.
-func ComputeProof(ctx context.Context, bindingID, storageKind string, limits Limits, scratch *os.Root, entries Entries) (proof Proof, resultErr error) {
-	if ctx == nil || scratch == nil || entries == nil || !validLogicalID(bindingID) || !limits.valid() ||
+// identity/hash/length records. Each sorted chunk becomes one part, a staged
+// file that holds no content bytes. Parts merge 32 at a time as they
+// accumulate, level by level, so no level holds more than 31 waiting parts.
+//
+// Limits allow at most 1048576 items. A chunk closes at 4096 records or at
+// 4 MiB of records of at most 4144 bytes each, so every chunk but the last
+// holds at least 1013 records and a proof has at most 1036 chunks. Level 2
+// therefore receives at most one part, and only once levels 0 and 1 have
+// emptied into it. At most 64 staged files are open at once: a level-0
+// merge's 32 inputs, the 31 parts waiting on level 1 and the merge's output.
+// The item and identity bounds cap disk use, and a merge holds its inputs and
+// its output together, so a proof uses at most twice its complete metadata.
+//
+// staging is borrowed. ComputeProof closes every part it staged before it
+// returns, whatever its result.
+func ComputeProof(ctx context.Context, bindingID, storageKind string, limits Limits, staging Staging, entries Entries) (proof Proof, resultErr error) {
+	if ctx == nil || staging == nil || entries == nil || !validLogicalID(bindingID) || !limits.valid() ||
 		(storageKind != "postgres" && storageKind != "object_store" && storageKind != "filesystem") {
 		return Proof{}, ErrInvalidContract
 	}
 	if err := ctx.Err(); err != nil {
 		return Proof{}, err
 	}
-	directory := "extension-proof-" + rand.Text()
-	if err := scratch.Mkdir(directory, 0700); err != nil {
-		return Proof{}, err
-	}
-	work, err := scratch.OpenRoot(directory)
-	if err != nil {
-		_ = scratch.Remove(directory)
-		return Proof{}, err
-	}
+	spool := &proofSpool{ctx: ctx, staging: staging}
 	defer func() {
-		cleanupErr := errors.Join(work.Close(), scratch.RemoveAll(directory))
-		if cleanupErr != nil {
+		if err := spool.close(); err != nil {
 			proof = Proof{}
-			resultErr = errors.Join(resultErr, cleanupErr)
+			resultErr = errors.Join(resultErr, err)
 		}
 	}()
-	parts := []string{}
 	chunk := make([]proofRecord, 0, min(int(limits.MaxItems), proofChunkEntries))
-	chunkBytes, sequence := 0, 0
-	var itemCount, contentBytes int64
-	writePart := func(emit func(func(proofRecord) error) error) (string, error) {
-		name := fmt.Sprintf("part-%08d", sequence)
-		sequence++
-		file, err := work.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
-		if err != nil {
-			return "", err
-		}
-		writer := bufio.NewWriterSize(file, 65536)
-		emitErr := emit(func(record proofRecord) error { return writeProofRecord(writer, record) })
-		if err := errors.Join(emitErr, writer.Flush(), file.Close()); err != nil {
-			return "", err
-		}
-		return name, nil
-	}
+	var chunkBytes, itemCount, contentBytes int64
 	flush := func() error {
 		if len(chunk) == 0 {
 			return nil
 		}
 		sort.Slice(chunk, func(i, j int) bool { return bytes.Compare(chunk[i].identity, chunk[j].identity) < 0 })
-		name, err := writePart(func(yield func(proofRecord) error) error {
+		part, err := spool.stage(chunkBytes, func(yield func(proofRecord) error) error {
 			for i, record := range chunk {
 				if err := ctx.Err(); err != nil {
 					return err
@@ -102,11 +93,10 @@ func ComputeProof(ctx context.Context, bindingID, storageKind string, limits Lim
 		if err != nil {
 			return err
 		}
-		parts = append(parts, name)
 		clear(chunk)
 		chunk = chunk[:0]
 		chunkBytes = 0
-		return nil
+		return spool.add(part)
 	}
 	admit := func(entry Entry) error {
 		if err := ctx.Err(); err != nil {
@@ -122,7 +112,7 @@ func ComputeProof(ctx context.Context, bindingID, storageKind string, limits Lim
 		itemCount++
 		contentBytes += length
 		chunk = append(chunk, proofRecord{identity: append([]byte(nil), entry.Identity...), digest: sha256.Sum256(entry.Content), length: length})
-		chunkBytes += len(entry.Identity) + 48
+		chunkBytes += proofRecordBytes(len(entry.Identity))
 		if len(chunk) >= proofChunkEntries || chunkBytes >= proofChunkBytes {
 			return flush()
 		}
@@ -141,22 +131,9 @@ func ComputeProof(ctx context.Context, bindingID, storageKind string, limits Lim
 	if err := flush(); err != nil {
 		return Proof{}, err
 	}
-	for len(parts) > proofMergeFanIn {
-		next := make([]string, 0, (len(parts)+proofMergeFanIn-1)/proofMergeFanIn)
-		for start := 0; start < len(parts); start += proofMergeFanIn {
-			group := parts[start:min(start+proofMergeFanIn, len(parts))]
-			name, err := writePart(func(yield func(proofRecord) error) error { return mergeProofRecords(ctx, work, group, yield) })
-			if err != nil {
-				return Proof{}, err
-			}
-			next = append(next, name)
-			for _, old := range group {
-				if err := work.Remove(old); err != nil {
-					return Proof{}, err
-				}
-			}
-		}
-		parts = next
+	parts, err := spool.finish()
+	if err != nil {
+		return Proof{}, err
 	}
 	digest := sha256.New()
 	_, _ = digest.Write([]byte("cartulary.extension.binding.v1\x00"))
@@ -164,7 +141,7 @@ func ComputeProof(ctx context.Context, bindingID, storageKind string, limits Lim
 	hashProofFrame(digest, []byte(storageKind))
 	hashProofFrame(digest, []byte(strconv.FormatInt(itemCount, 10)))
 	var checkedItems, checkedBytes int64
-	if err := mergeProofRecords(ctx, work, parts, func(record proofRecord) error {
+	if err := mergeProofRecords(ctx, parts, func(record proofRecord) error {
 		if record.length > limits.MaxEntryBytes || record.length > limits.MaxBindingBytes-checkedBytes {
 			return ErrLimitExceeded
 		}
@@ -184,6 +161,139 @@ func ComputeProof(ctx context.Context, bindingID, storageKind string, limits Lim
 		return Proof{}, ErrInvalidEntry
 	}
 	return Proof{ItemCount: itemCount, ContentBytes: contentBytes, BindingDigest: hex.EncodeToString(digest.Sum(nil))}, nil
+}
+
+// proofPart is one sorted run of records in a staged file.
+type proofPart struct {
+	file  io.ReadCloser
+	bytes int64
+}
+
+// proofSpool owns every part of one proof that is still open. While entries
+// arrive, levels[i] holds parts that each merge 32^i chunks; finish files its
+// own merges on the top level.
+type proofSpool struct {
+	ctx     context.Context
+	staging Staging
+	levels  [][]proofPart
+}
+
+// stage writes one sorted part of at most size bytes. The caller owns the
+// returned part.
+func (spool *proofSpool) stage(size int64, emit func(yield func(proofRecord) error) error) (proofPart, error) {
+	file, err := spool.staging.Stage(spool.ctx, size, func(w io.Writer) error {
+		writer := bufio.NewWriterSize(w, 65536)
+		if err := emit(func(record proofRecord) error { return writeProofRecord(writer, record) }); err != nil {
+			return err
+		}
+		return writer.Flush()
+	})
+	if err != nil {
+		return proofPart{}, err
+	}
+	return proofPart{file: file, bytes: size}, nil
+}
+
+// add files a new chunk's part on level 0. A level that reaches 32 parts
+// merges them into one part on the next level, and so on upward.
+func (spool *proofSpool) add(part proofPart) error {
+	for level := 0; ; level++ {
+		if level == len(spool.levels) {
+			spool.levels = append(spool.levels, nil)
+		}
+		spool.levels[level] = append(spool.levels[level], part)
+		if len(spool.levels[level]) < proofMergeFanIn {
+			return nil
+		}
+		group := spool.levels[level]
+		spool.levels[level] = nil
+		merged, err := spool.merge(group)
+		if err != nil {
+			return err
+		}
+		part = merged
+	}
+}
+
+// finish merges the smallest parts, which are on the lowest levels, until at
+// most 32 remain, and returns those. The spool still owns them.
+func (spool *proofSpool) finish() ([]proofPart, error) {
+	for {
+		parts := spool.open()
+		if len(parts) <= proofMergeFanIn {
+			return parts, nil
+		}
+		group := spool.takeLowest(min(proofMergeFanIn, len(parts)-proofMergeFanIn+1))
+		merged, err := spool.merge(group)
+		if err != nil {
+			return nil, err
+		}
+		spool.levels[len(spool.levels)-1] = append(spool.levels[len(spool.levels)-1], merged)
+	}
+}
+
+// merge writes one part holding every record of group, then closes group
+// whatever the outcome. The caller owns the merged part.
+func (spool *proofSpool) merge(group []proofPart) (proofPart, error) {
+	var size int64
+	for _, part := range group {
+		size += part.bytes
+	}
+	merged, err := spool.stage(size, func(yield func(proofRecord) error) error {
+		return mergeProofRecords(spool.ctx, group, yield)
+	})
+	if err := errors.Join(err, closeProofParts(group)); err != nil {
+		if merged.file != nil {
+			err = errors.Join(err, merged.file.Close())
+		}
+		return proofPart{}, err
+	}
+	return merged, nil
+}
+
+// open lists the parts the spool owns, lowest level first.
+func (spool *proofSpool) open() []proofPart {
+	parts := []proofPart{}
+	for _, level := range spool.levels {
+		parts = append(parts, level...)
+	}
+	return parts
+}
+
+// takeLowest removes count parts from the lowest levels and gives the caller
+// ownership of them.
+func (spool *proofSpool) takeLowest(count int) []proofPart {
+	group := make([]proofPart, 0, count)
+	for level := range spool.levels {
+		take := min(count-len(group), len(spool.levels[level]))
+		group = append(group, spool.levels[level][:take]...)
+		spool.levels[level] = spool.levels[level][take:]
+	}
+	return group
+}
+
+// close discards every part the spool still owns.
+func (spool *proofSpool) close() error {
+	var err error
+	for level, parts := range spool.levels {
+		err = errors.Join(err, closeProofParts(parts))
+		spool.levels[level] = nil
+	}
+	return err
+}
+
+func closeProofParts(parts []proofPart) error {
+	var err error
+	for _, part := range parts {
+		err = errors.Join(err, part.file.Close())
+	}
+	return err
+}
+
+// proofRecordBytes is the encoded size of one record: the identity length,
+// the identity, the content digest and the content length.
+func proofRecordBytes(identityBytes int) int64 {
+	return int64(identityBytes) + 48
 }
 
 func hashProofFrame(digest hash.Hash, value []byte) {
@@ -256,34 +366,24 @@ func (h *proofHeap) Pop() any {
 	return value
 }
 
-func mergeProofRecords(ctx context.Context, root *os.Root, names []string, yield func(proofRecord) error) error {
-	if len(names) > proofMergeFanIn {
-		return ErrLimitExceeded
-	}
-	files := make([]*os.File, 0, len(names))
-	defer func() {
-		for _, file := range files {
-			_ = file.Close()
-		}
-	}()
+// mergeProofRecords yields the records of sorted parts in identity order. It
+// reads each part once from its start and leaves closing the parts to their
+// owner.
+func mergeProofRecords(ctx context.Context, parts []proofPart, yield func(proofRecord) error) error {
 	queue := proofHeap{}
-	for _, name := range names {
+	for _, part := range parts {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		file, err := root.Open(name)
-		if err != nil {
-			return err
-		}
-		files = append(files, file)
-		cursor := &proofCursor{reader: bufio.NewReaderSize(file, 65536)}
-		cursor.record, err = readProofRecord(cursor.reader)
+		cursor := &proofCursor{reader: bufio.NewReaderSize(part.file, 65536)}
+		record, err := readProofRecord(cursor.reader)
 		if errors.Is(err, io.EOF) {
 			continue
 		}
 		if err != nil {
 			return err
 		}
+		cursor.record = record
 		heap.Push(&queue, cursor)
 	}
 	var previous []byte

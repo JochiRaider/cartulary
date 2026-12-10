@@ -523,6 +523,80 @@ route, wire contract, row object, digest and identifier, and every earlier
 requirement and acceptance-criterion identifier are unchanged. Migration 38
 and the rebuilt reads are downstream implementation.
 
+The maintainer's 2026-12-09 answer "Adopt SA-4" adopts unit SA-4 of
+`docs/handoffs/recovery-module-refactor-tracker.md`, as drafted. Core 01
+REQ-01-678 bounds the portable transfer manifest to 16 MiB and no longer bounds
+it to 4096 artifact references. Every stored object is one transfer artifact
+reference, so the count made export fail at about 4,000 stored objects while
+backup of the same deployment succeeded. The 16 MiB bound still caps manifest
+memory, and Recovery chunk limits still bound artifact streaming. AC-538 is
+unchanged. No requirement identifier, acceptance criterion, trailer, transfer
+format or document version changes. Removing the count from export and import
+is downstream implementation, separate from this adoption.
+
+The maintainer's 2026-12-09 answer "Adopt all three" adopts units SA-5, SA-6 and
+SA-7 of `docs/handoffs/recovery-module-refactor-tracker.md`, as inserted. SA-5
+makes `retained_until` the earliest disposal time instead of an end of
+selection: a missed backup schedule no longer stops restore, export or
+verification of bytes that still exist. Core 01 REQ-01-573 gains the disposal
+algorithm of the new logical command `operator backup prune` (`backup_prune`),
+which keeps the newest intact set and every newer one and removes only leftovers
+that its own journal proves it owns. REQ-01-593 to REQ-01-596 and REQ-01-678,
+Core 04 REQ-04-113 and AC-428 carry the command, its timeout, phases and failure
+code, and capture records its candidate `backup_set_id` in its journal admission
+record. REQ-01-573 now names AC-428 in its trailer, with the matching Appendix F
+rows. SA-6 requires envelope encryption for every backup-storage realization and
+defines Core 04 REQ-04-108's managed binding: `CARTULARY_S3_<REF>_*` resolved by
+Recovery commands only, separated from object storage by reference, endpoint and
+bucket, and access key. SA-7 keeps the target-admission marker and the portable
+operation journal in Recovery-owned recovery metadata of the target database,
+where portable completion and its audit derivative commit in one transaction,
+and keeps Recovery scratch in `roots.temporary_work` (Core 01 REQ-01-647 and
+REQ-01-679, Core 04 REQ-04-113 and REQ-04-168). No requirement or
+acceptance-criterion identifier or document version changes. The command, the
+selection change, the migration, the managed backend and the move of target
+state are downstream implementation, separate from this adoption.
+
+The maintainer's 2026-12-09 answer "Adopt SA-8" adopts unit SA-8 of
+`docs/handoffs/recovery-module-refactor-tracker.md`, as inserted. Core 04
+REQ-04-153's closed list of Recovery access classes gains `table_read_update`
+(table `SELECT` and `UPDATE`, for a Recovery-owned `recovery_metadata` singleton
+that a migration seeds and that capture and restore exclude) and
+`table_append_only` (table `SELECT` and `INSERT`, for a Recovery-owned
+`recovery_metadata` journal that capture and restore exclude). The
+object-ownership manifest already assigned `table_read_update` to the
+target-state singleton, and it assigns both classes to the target-local state
+that SA-7 adopted, so the list had fallen behind the manifest. No runtime class,
+requirement or acceptance-criterion identifier, or document version changes.
+
+The maintainer's 2026-12-09 answer "Adopt SA-9" adopts unit SA-9 of
+`docs/handoffs/recovery-module-refactor-tracker.md`, as inserted. Core 04
+REQ-04-113 now requires Recovery operation scratch, including a portable
+restore's captured input and every plaintext read spool, to use unnamed private
+files on the operation's deployment `roots.temporary_work`, which no other
+process can open and which are reclaimed when closed or when the process ends,
+so no operation leaves scratch for another to remove. This replaces the
+per-operation directory that SA-7 adopted: a named directory outlives a process
+that dies, and portable restore stages before it holds the exclusion, so no
+later operation could tell live scratch from abandoned scratch. Step 3 of the
+Core 01 REQ-01-573 prune algorithm no longer removes Recovery scratch
+directories. No requirement or acceptance-criterion identifier, or document
+version changes.
+
+The maintainer's 2026-12-09 answer "Adopt SA-10" adopts unit SA-10 of
+`docs/handoffs/recovery-module-refactor-tracker.md`, as inserted. Step 2 of the
+Core 01 REQ-01-596 `backup_create` algorithm now records the allocated
+`backup_set_id` in the journal admission record and in the deployment's backup
+candidate register in one transaction. REQ-01-596 defines that register as
+Recovery-owned recovery metadata, with rows only appended, that backup capture
+excludes and that restore and restore-verification reset never read or write.
+Step 3 of the Core 01 REQ-01-573 prune algorithm now proves that a leftover
+belongs to the deployment through that register instead of the recovery
+journal, and Core 04 AC-428 follows. The journal is restored state and the
+published backup sets are not, so under journal ownership a restored deployment
+that kept its source's backup root would have removed every source backup. No
+requirement or acceptance-criterion identifier, or document version changes.
+
 ### Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -590,7 +664,7 @@ read, stat, hash, or otherwise consume this ledger or any other Markdown.
 | Closure follow-on Appendix E note | 2026-12-04 | Unit E1 adopted | Appendix E §E.1.6: what the closure follow-on remediation closed, and the six Reporting pairs of companion draft C-2 that wait for a Reporting amendment. Supporting material only: no requirement, acceptance criterion or document version changes. The record is the "Adopt it" paragraph of §1 above this ledger. | None |
 | Reference Data amendment units | 2026-12-06 | Units U-1 to U-4 adopted as drafted; RP-REQ-202 and RP-AC-055 corrected the same day for the generic-profile lookup | Reference Pack 0.6.0: RP-REQ-019, RP-REQ-092, RP-REQ-180, RP-REQ-182, RP-REQ-200, RP-REQ-202, RP-REQ-205, RP-REQ-252, RP-REQ-284, RP-AC-055 and RP-AC-056. OpenTelemetry: the Reference Pack paragraphs of OTEL-REQ-060, the OTEL-REQ-078 table and OTEL-AC-026C. Core 01 REQ-01-714; Core 04 REQ-04-174, AC-660 and AC-661; the §4.2 profile table. Contract major 4 and pack contract v3 are unchanged. The record is the "Yes, all four" paragraph of §1 above this ledger. | Reference Data amendment units U-5 and U-6 |
 | Reference Data amendment units U-5 and U-6 | 2026-12-06 | Units U-5 and U-6 adopted as drafted; the optional companion O-2 not adopted | Reference Pack 0.7.0: RP-REQ-182, new RP-REQ-285, RP-AC-057 and RP-AC-058; the §4.2 profile table. Contract major 4 and pack contract v3 are unchanged, and so are Core 04 REQ-04-028 and AC-427. The record is the "Adopt U-5 and U-6" paragraph of §1 above this ledger. | Reference Data amendment companion O-2 |
-| Reference Data amendment unit U-7 | 2026-12-06 | Unit U-7 adopted as drafted; the optional companion O-2 still not adopted | Core 04 REQ-04-153: the runtime access class `table_read_insert_update`. No table is assigned to it, and no Recovery class, requirement identifier or acceptance criterion changes. The record is the "Adopt U-7" paragraph of §1 above this ledger. | None |
+| Reference Data amendment unit U-7 | 2026-12-06 | Unit U-7 adopted as drafted; the optional companion O-2 still not adopted | Core 04 REQ-04-153: the runtime access class `table_read_insert_update`. No table is assigned to it, and no Recovery class, requirement identifier or acceptance criterion changes. The record is the "Adopt U-7" paragraph of §1 above this ledger. | Recovery access classes, for the Recovery class list |
 | Reference Data amendment companion O-2 | 2026-12-06 | Companion O-2 of unit U-6 adopted as drafted | Core 04 REQ-04-028: the matrix row "Invoke `operator reference-pack import` when `reference_pack` is claimed". Core 04 AC-427: the audit clause names the Reference Pack operator import beside the recovery CLI. No authorization, requirement identifier, acceptance-criterion identifier or subsystem version changes. The record is the "I approve O-2" paragraph of §1 above this ledger. | None |
 | Editorial patch | 2026-12-07 | Recovery catalog identity restated | Core 01 REQ-01-647 names `cartulary.recovery_state_catalog.v3` in place of its retired v2 predecessor. The Recovery amendment adopted with "Generic reference packs and independence" had already made v3 the current catalog and retired v2, and Core 04 "Generic Reference Pack coordinated amendment — 2026-11-08" rejects a predecessor catalog digest during transfer preflight. No behavior, requirement identifier, acceptance criterion, trailer or document version changes. The maintainer approved the correction with "Yes, adopt SA-1", recorded as unit SA-1 of `docs/handoffs/recovery-module-refactor-tracker.md`. | None |
 | Editorial patch | 2026-12-07 | Restore format qualifier removed | The second paragraph of Core 01 REQ-01-575 begins "Recovery restores only `authoritative_required` units" in place of "For vNext backups, Recovery restores only `authoritative_required` units". "vNext" named the format that was next during the transition to frozen catalogs. The same paragraph allows one current format and forbids a legacy decoder, format converter or dual writer, so the qualifier restricted nothing. No behavior, requirement identifier, acceptance criterion, trailer or document version changes. The maintainer approved the correction with "Adopt SA-2", recorded as unit SA-2 of `docs/handoffs/recovery-module-refactor-tracker.md`. | None |
@@ -601,6 +675,13 @@ read, stat, hash, or otherwise consume this ledger or any other Markdown.
 | Import discovery-output ceilings | 2026-12-08 | Units A and B of REQ-04-175 adopted as drafted | Core 04 REQ-04-175, the REQ-04-079 keys `limits.imports.max_units_per_session` and `limits.imports.max_discovered_cells_per_session`, and AC-664 and AC-665 with Import claims. Core 01 REQ-01-475 and the REQ-01-238 `import_source_rejected` reasons `import_units_exceeded` and `import_discovered_cells_exceeded`. Appendix F navigation. No other requirement identifier, acceptance criterion or subsystem version changes. The record is the "Adopt both units" paragraph of §1 above this ledger. | None |
 | Network Flow 400,000-row exports | 2026-12-08 | Network Flow 11.1.0 and the Core 04 CSV source-byte default adopted | Network Flow 11.1.0: the status paragraph, the Table 1-A change class, the Table 20-A defaults of `network_flow.max_rows_per_csv`, `network_flow.max_accepted_rows_per_table` and `network_flow.max_contributing_rows_per_graph`, NF-REQ-171a and NF-REQ-181. Core 04 REQ-04-079 (`limits.imports.max_csv_source_bytes`) and AC-323. The §4.2 profile table and Extensions EXT-REQ-170 name 11.1.0; Extensions stays at 0.14.11. No contract major, state, requirement or acceptance-criterion identifier changes. The record is the "Rows, bytes, streaming" paragraph of §1 above this ledger. | None |
 | Network Flow unmapped storage | 2026-12-08 | Network Flow 11.2.0 adopted | Network Flow 11.2.0: the status paragraph, the Table 1-A storage-only change class, NF-REQ-106a, Table 25-A (`tables.unmapped_source_columns`; `rows.unmapped_values` replaces `rows.unmapped_raw`), NF-REQ-184 (`postgres_rows.v4`) and NF-REQ-181. The §4.2 profile table and Extensions EXT-REQ-170 name 11.2.0; Extensions stays at 0.14.11. Backups written under `postgres_rows.v3` are not restorable. No contract major, state, row object, digest, requirement or acceptance-criterion identifier changes. The record is the "Optimize, then remeasure" paragraph of §1 above this ledger. | None |
+| Recovery transfer reference count | 2026-12-09 | Unit SA-4 adopted as drafted | Core 01 REQ-01-678: the portable transfer manifest is bounded to 16 MiB, without the 4096 artifact-reference count. AC-538 is unchanged. No requirement identifier, acceptance criterion, trailer, transfer format or document version changes. The record is the "Adopt SA-4" paragraph of §1 above this ledger. | None |
+| Recovery backup disposal | 2026-12-09 | Unit SA-5 adopted as inserted | Core 01 REQ-01-573 (`retained_until` is the earliest disposal time; the `operator backup prune` algorithm; trailer gains AC-428), REQ-01-593 (eighth command and its timeout), REQ-01-594 (operation token and phases), REQ-01-595 (`backup_prune_failed`; `selected_backup_not_retained` reports a disposed set), REQ-01-596 (candidate ID in the admission record; retention leaves the fallback rule; prune SHOULD follow create) and REQ-01-678 (retention leaves export selection). Core 04 REQ-04-113 (both operation lists; disposal under the exclusion boundary) and AC-428 (eight commands; prune clauses). Appendix F rows for REQ-01-573 and AC-428. No requirement or acceptance-criterion identifier or document version changes. The record is the "Adopt all three" paragraph of §1 above this ledger. | Recovery operation scratch, for REQ-01-573 step 3; Recovery backup candidate register, for REQ-01-596 step 2, REQ-01-573 step 3 and AC-428 |
+| Managed backup storage | 2026-12-09 | Unit SA-6 adopted as inserted | Core 04 REQ-04-108: envelope encryption for every backup-storage realization; the `managed_service` binding resolves `CARTULARY_S3_<REF>_*` in Recovery commands only, differs from `roots.object_storage` by reference, endpoint and bucket, and access key ID, holds only artifacts and extracts, and fails a capture over its per-object bound before publication. No requirement or acceptance-criterion identifier or document version changes. The record is the "Adopt all three" paragraph of §1 above this ledger. | None |
+| Recovery target-local state | 2026-12-09 | Unit SA-7 adopted as inserted | Core 01 REQ-01-679 (portable journal in Recovery-owned recovery metadata of the target database; completion and audit derivative in one transaction) and REQ-01-647 (marker table and portable journal catalogued like `recovery_target_state`). Core 04 REQ-04-113 (marker in the target database; scratch under `roots.temporary_work`; portable publication in one transaction) and REQ-04-168. No requirement or acceptance-criterion identifier or document version changes. The record is the "Adopt all three" paragraph of §1 above this ledger. | Recovery operation scratch, for the REQ-04-113 scratch sentence |
+| Recovery access classes | 2026-12-09 | Unit SA-8 adopted as inserted | Core 04 REQ-04-153: the Recovery access classes `table_read_update` (`SELECT`, `UPDATE`; a seeded Recovery-owned `recovery_metadata` singleton that capture and restore exclude) and `table_append_only` (`SELECT`, `INSERT`; a Recovery-owned `recovery_metadata` journal that capture and restore exclude). No runtime class, requirement or acceptance-criterion identifier, or document version changes. The record is the "Adopt SA-8" paragraph of §1 above this ledger. | None |
+| Recovery operation scratch | 2026-12-09 | Unit SA-9 adopted as inserted | Core 04 REQ-04-113 (operation scratch, including captured portable input and plaintext read spools, uses unnamed private files on the operation's deployment `roots.temporary_work`; no operation leaves scratch for another to remove) and Core 01 REQ-01-573 (prune step 3 no longer removes Recovery scratch directories). No requirement or acceptance-criterion identifier, or document version changes. The record is the "Adopt SA-9" paragraph of §1 above this ledger. | None |
+| Recovery backup candidate register | 2026-12-09 | Unit SA-10 adopted as inserted | Core 01 REQ-01-596 (step 2 records the candidate in the admission record and the backup candidate register in one transaction; the register is Recovery-owned recovery metadata, rows only appended, that capture excludes and restore and restore-verification reset never read or write) and REQ-01-573 (step 3 proves ownership of a leftover by that register). Core 04 AC-428 (prune removes only leftovers its own register records). No requirement or acceptance-criterion identifier, or document version changes. The record is the "Adopt SA-10" paragraph of §1 above this ledger. | None |
 
 ## 2. Precedence
 

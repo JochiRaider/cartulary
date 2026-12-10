@@ -114,7 +114,7 @@ func TestNewReturnsReadyPortsAndImmutableDescriptorSet(t *testing.T) {
 	if want := []string{"artifact", "assessment", "decision", "evidence", "host", "identity", "indicator", "party", "task_request", "timeline"}; !slices.Equal(providerIDs, want) {
 		t.Fatalf("composed projection providers = %v, want %v", providerIDs, want)
 	}
-	if !ports.RecoveryPorts().Ready() ||
+	if ports.RecoveryPorts().Rebuilder == nil ||
 		ports.MaintenanceRebuilder() == nil ||
 		ports.Timeline().Writer == nil ||
 		ports.EntityMutationRows() == nil || ports.EntityQueryReader() == nil ||
@@ -144,7 +144,7 @@ func TestNewReturnsReadyPortsAndImmutableDescriptorSet(t *testing.T) {
 		t.Fatalf("descriptor lookup exposed mutable state: %#v", again)
 	}
 
-	recoveryState := ports.RecoveryPorts().StateContribution
+	recoveryState := providercontract.RecoveryStateContribution()
 	tableIDs := make([]string, 0, len(recoveryState.Tables))
 	for _, table := range recoveryState.Tables {
 		tableIDs = append(tableIDs, table.TableName)
@@ -154,8 +154,8 @@ func TestNewReturnsReadyPortsAndImmutableDescriptorSet(t *testing.T) {
 		t.Fatalf("recovery state tables = %v", tableIDs)
 	}
 	recoveryState.Tables[0].TableName = "mutated_grid_projection"
-	if ports.RecoveryPorts().StateContribution.Tables[0].TableName == "mutated_grid_projection" {
-		t.Fatalf("recovery state contribution exposed mutable adapter state")
+	if providercontract.RecoveryStateContribution().Tables[0].TableName == "mutated_grid_projection" {
+		t.Fatalf("recovery state contribution exposed mutable state")
 	}
 }
 
@@ -299,7 +299,7 @@ func requireCompositionError(t testing.TB, dependencies adapters.Dependencies, w
 	if err == nil || !strings.Contains(err.Error(), want) {
 		t.Fatalf("adapters.New ports=%#v error=%v, want containing %q", ports, err, want)
 	}
-	if ports.DescriptorSet().Len() != 0 || ports.RecoveryPorts().Ready() {
+	if ports.DescriptorSet().Len() != 0 || ports.RecoveryPorts().Rebuilder != nil {
 		t.Fatalf("failed composition returned usable ports: %#v", ports)
 	}
 }

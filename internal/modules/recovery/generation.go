@@ -19,7 +19,7 @@ import (
 type recoveryGeneration struct {
 	stateCatalog        *recoverystate.Catalog
 	codecRegistrySHA256 string
-	graph               GraphProjectionRestoreArtifacts
+	graph               graphProjectionRestoreArtifacts
 	registrySchemaID    string
 	bindingSchemaID     string
 }
@@ -126,7 +126,7 @@ func loadRecoveryGeneration(projected contractrecovery.RecoveryGeneration) (*rec
 		codecRegistrySHA256: projected.CodecRegistrySHA256,
 		registrySchemaID:    projected.GraphSourceRegistrySchemaID,
 		bindingSchemaID:     projected.GraphImplementationBindingSchemaID,
-		graph: GraphProjectionRestoreArtifacts{
+		graph: graphProjectionRestoreArtifacts{
 			AlgorithmID: projected.GraphAlgorithmID, RecoveryStateCatalogSHA256: projected.CatalogDigestSHA256,
 			SourceRegistryJSON:          []byte(projected.GraphSourceRegistryJSON),
 			SourceRegistrySHA256:        projected.GraphSourceRegistrySHA256,

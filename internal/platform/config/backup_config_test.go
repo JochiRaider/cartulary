@@ -47,6 +47,23 @@ func TestBackupStorageRootBindingConfig(t *testing.T) {
 		}
 	})
 
+	t.Run("rejects a managed backup service that names the object-storage service", func(t *testing.T) {
+		for _, refs := range [][2]string{{"shared", "shared"}, {"Object-Store", "object_store"}, {"s3 primary", "S3--PRIMARY"}} {
+			cfg := backupDeploymentProfileConfig(t, "cloud")
+			cfg.Roots.ObjectStorage = RootBinding{BindingKind: "managed_service", ServiceRef: refs[0]}
+			cfg.Roots.BackupStorage = RootBinding{BindingKind: "managed_service", ServiceRef: refs[1]}
+
+			_, err := validate(cfg)
+			requireDiagnostic(t, err, "roots.backup_storage.service_ref", "managed_service_ref_invalid")
+		}
+		cfg := backupDeploymentProfileConfig(t, "cloud")
+		cfg.Roots.ObjectStorage = RootBinding{BindingKind: "managed_service", ServiceRef: "object-store"}
+		cfg.Roots.BackupStorage = RootBinding{BindingKind: "managed_service", ServiceRef: "backup-vault"}
+		if _, err := validate(cfg); err != nil {
+			t.Fatalf("validate distinct managed services: %v", err)
+		}
+	})
+
 	t.Run("rejects unknown backup storage binding kind", func(t *testing.T) {
 		cfg := backupDeploymentProfileConfig(t, "on_prem")
 		cfg.Roots.BackupStorage = RootBinding{

@@ -2,7 +2,6 @@ package operator
 
 import (
 	"context"
-	"os"
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/app/configassembly"
@@ -28,7 +27,7 @@ type recoveryExecutor struct {
 	loadConfig       func(string) (configassembly.Loaded, error)
 	setupPostgres    func(context.Context, postgres.Settings) (operatorPostgresPool, error)
 	setupObjectStore func(context.Context, objectstore.Settings, objectstore.Instrumentation) (objectstore.Store, error)
-	newBackupStorage func(string, string) (recovery.BackupStorage, error)
+	newBackupStorage func(ctx context.Context, binding recovery.RootBinding, service objectstore.Settings, temporaryWork string) (recovery.BackupStorage, error)
 	now              func() time.Time
 }
 
@@ -52,36 +51,15 @@ func (executor recoveryExecutor) runCLI(ctx context.Context, args []string) (boo
 		application.Service{
 			NewTransferDirectory:  recoveryassembly.NewTransferDirectory,
 			OpenTransferDirectory: recoveryassembly.OpenTransferDirectory,
-			OpenPortableJournal:   recoveryassembly.OpenPortableJournal,
-			LoadRecoveryKey:       func() (recovery.RecoveryEncryptionKey, error) { return recovery.LoadRecoveryEncryptionKey(nil) },
-			ReleaseIdentity:       recoveryassembly.OperatorReleaseIdentity,
-			LoadDeployment:        executor.loadDeployment,
-			ReadTargetMarker: func(bindingKind string, rootPath string) (application.TargetMarkerMaterial, error) {
-				if bindingKind != "filesystem_root" {
-					return application.TargetMarkerMaterial{}, application.ErrTargetMarkerRequiresFilesystemStorage
-				}
-				storage, err := recoveryassembly.NewFilesystemStorage(rootPath)
-				if err != nil {
-					return application.TargetMarkerMaterial{}, err
-				}
-				defer storage.Close()
-				markerBody, generationBody, err := storage.ReadTargetMarker(
-					application.RestoreTargetMarkerMaximumBytes,
-					application.RestoreTargetGenerationMaximumBytes,
-				)
-				return application.TargetMarkerMaterial{
-					MarkerBody:     markerBody,
-					GenerationBody: generationBody,
-				}, err
+			NewPortableJournal: func(pool application.PostgresPool) (application.PortableRestoreJournal, error) {
+				return recoveryassembly.NewPortableRestoreJournal(pool, func() (recovery.RecoveryEncryptionKey, error) {
+					return recovery.LoadRecoveryEncryptionKey(nil)
+				})
 			},
-			WriteTargetMarker: func(ctx context.Context, rootPath string, previous, next application.TargetMarkerMaterial) error {
-				storage, err := recoveryassembly.NewFilesystemStorage(rootPath)
-				if err != nil {
-					return err
-				}
-				defer storage.Close()
-				return storage.WriteTargetMarker(ctx, previous.MarkerBody, previous.GenerationBody, next.MarkerBody, next.GenerationBody)
-			},
+			OpenTemporaryWork: recoveryassembly.OpenTemporaryWork,
+			LoadRecoveryKey:   func() (recovery.RecoveryEncryptionKey, error) { return recovery.LoadRecoveryEncryptionKey(nil) },
+			ReleaseIdentity:   recoveryassembly.OperatorReleaseIdentity,
+			LoadDeployment:    executor.loadDeployment,
 			NewProjectionServices: func(db dbport.DB) (restorecontract.ProjectionRebuilder, workbookprobe.Executor, error) {
 				return projectionassembly.NewRecoveryServices(db)
 			},
@@ -106,7 +84,7 @@ func (executor recoveryExecutor) runCLI(ctx context.Context, args []string) (boo
 				exportOutputs recovery.ObjectSource,
 				storage recovery.BackupStorage,
 				state *recoverystate.Catalog,
-				proofScratch *os.Root,
+				proofScratch recovery.PrivateStaging,
 			) (*recovery.CaptureService, error) {
 				streaming, err := recovery.RequireStreamingBackupStorage(storage)
 				if err != nil {
@@ -148,6 +126,15 @@ func (executor recoveryExecutor) loadDeployment(path string) (application.Deploy
 	if err != nil {
 		return application.Deployment{}, err
 	}
+	backupBinding := recovery.RootBinding{
+		BindingKind: cfg.Roots.BackupStorage.BindingKind,
+		Path:        cfg.Roots.BackupStorage.Path,
+		ServiceRef:  cfg.Roots.BackupStorage.ServiceRef,
+	}
+	backupSettings, err := recoveryassembly.ResolveBackupSettings(backupBinding, objectSettings, nil)
+	if err != nil {
+		return application.Deployment{}, err
+	}
 	return application.Deployment{
 		DatabaseStorage: recovery.RootBinding{
 			BindingKind: cfg.Roots.DatabaseStorage.BindingKind,
@@ -161,20 +148,17 @@ func (executor recoveryExecutor) loadDeployment(path string) (application.Deploy
 		},
 		ExportOutputs:        recovery.RootBinding{BindingKind: cfg.Roots.ExportOutputs.BindingKind, Path: cfg.Roots.ExportOutputs.Path, ServiceRef: cfg.Roots.ExportOutputs.ServiceRef},
 		ReferencePackStorage: recovery.RootBinding{BindingKind: cfg.Roots.ReferencePackStorage.BindingKind, Path: cfg.Roots.ReferencePackStorage.Path, ServiceRef: cfg.Roots.ReferencePackStorage.ServiceRef},
-		BackupStorage: recovery.RootBinding{
-			BindingKind: cfg.Roots.BackupStorage.BindingKind,
-			Path:        cfg.Roots.BackupStorage.Path,
-			ServiceRef:  cfg.Roots.BackupStorage.ServiceRef,
-		},
-		PostgresSettings: postgresSettings,
-		ObjectSettings:   objectSettings,
+		BackupStorage:        backupBinding,
+		BackupSettings:       backupSettings,
+		TemporaryWorkPath:    cfg.Roots.TemporaryWork.Path,
+		PostgresSettings:     postgresSettings,
+		ObjectSettings:       objectSettings,
 		OpenPostgres: func(ctx context.Context) (application.PostgresPool, error) {
 			return executor.setupPostgres(ctx, postgresSettings)
 		},
 		OpenObjectStore: func(ctx context.Context) (objectstore.Store, error) {
 			return executor.setupObjectStore(ctx, objectSettings, configassembly.ObjectStoreInstrumentation(cfg))
 		},
-		OpenProofScratch: func() (*os.Root, error) { return os.OpenRoot(cfg.Roots.TemporaryWork.Path) },
 		OpenReferencePacks: func() (recovery.ReferencePackStorage, error) {
 			lifetime, err := referenceVerificationLifetime(time.Duration(cfg.Timeouts.Extensions.CancellationGraceSeconds)*time.Second, executor.transport.stderr)
 			if err != nil {
@@ -185,11 +169,8 @@ func (executor recoveryExecutor) loadDeployment(path string) (application.Deploy
 		OpenExportOutputs: func() (recovery.RootObjectStorage, error) {
 			return incidentportabilityassembly.NewRecoveryStorage(cfg.Roots.ExportOutputs.Path)
 		},
-		OpenBackup: func() (recovery.BackupStorage, error) {
-			return executor.newBackupStorage(
-				cfg.Roots.BackupStorage.BindingKind,
-				cfg.Roots.BackupStorage.Path,
-			)
+		OpenBackup: func(ctx context.Context) (recovery.BackupStorage, error) {
+			return executor.newBackupStorage(ctx, backupBinding, backupSettings, cfg.Roots.TemporaryWork.Path)
 		},
 		ServingLeaseAcquireTimeout: time.Duration(cfg.Timeouts.Extensions.ProcessLeaseAcquireSeconds) * time.Second,
 		ServingLeaseLossDetection:  time.Duration(cfg.Timeouts.Extensions.ProcessLeaseLossDetectionSeconds) * time.Second,

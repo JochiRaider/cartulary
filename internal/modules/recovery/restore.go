@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"io"
 	"math"
-	"os"
 	"sort"
 	"strings"
 
@@ -58,9 +57,15 @@ func (err *RestoreStageError) Unwrap() error {
 	return err.Cause
 }
 
+// restoreStageFailure labels cause with stage. A cause that an inner step
+// already labelled keeps that label, so the first step that failed names it.
 func restoreStageFailure(stage RestoreStep, cause error) error {
 	if cause == nil {
 		return nil
+	}
+	var inner *RestoreStageError
+	if errors.As(cause, &inner) {
+		return cause
 	}
 	return &RestoreStageError{Stage: stage, Cause: cause}
 }
@@ -75,7 +80,7 @@ type RestoreTarget struct {
 	fence              *FencedRestore
 	RestoreOperationID uuid.UUID
 	TargetGenerationID uuid.UUID
-	ProofScratch       *os.Root // borrowed; caller closes after the operation
+	ProofScratch       TemporaryWork // borrowed; caller closes after the operation
 	Postgres           dbport.DB
 	ObjectStore        objectstore.Store
 	ReferencePacks     ReferencePackStorage
@@ -191,10 +196,7 @@ func (runner *RestoreRunner) restoreBackupSet(
 ) (RestoreResult, error) {
 	restore, integrityProof, verificationEvidence := target.fence.service, target.fence.proof, target.fence.evidence
 
-	if err := restore.Restore(ctx, &atomicRestoreTarget{
-		target:           target,
-		extensionBackups: runner.extensionBackups,
-	}, integrityProof); err != nil {
+	if err := restore.Restore(ctx, &atomicRestoreTarget{target: target}, integrityProof); err != nil {
 		return RestoreResult{BackupSet: backupSet}, restoreStageFailure(RestoreStepPostgresRestore, err)
 	}
 	if err := target.ReferencePacks.ValidateHistoricalState(ctx, target.Postgres); err != nil {
@@ -227,7 +229,7 @@ func (runner *RestoreRunner) restoreBackupSet(
 
 // Frozen Graph identities are admitted as metadata. Extension-derived tables
 // remain absent; only independent Core providers execute during structural restore.
-func (runner *RestoreRunner) runProjectionRebuilds(ctx context.Context, target RestoreTarget, backupSet BackupSet, verification RestoreVerificationEvidence) (restorecontract.ProjectionRebuildResult, error) {
+func (runner *RestoreRunner) runProjectionRebuilds(ctx context.Context, target RestoreTarget, backupSet BackupSet, verification restoreVerificationEvidence) (restorecontract.ProjectionRebuildResult, error) {
 	graphTables := make([]string, 0, len(graphrestore.RestoreGraphTableIDs()))
 	for _, table := range verification.stateCatalog.Document().Tables {
 		if table.OwnerID == "module.graphprojection" && table.RestoreAction == recoverystate.RebuildState {
@@ -281,8 +283,7 @@ func equalStringSlices(left, right []string) bool {
 }
 
 type atomicRestoreTarget struct {
-	extensionBackups *ExtensionBackupCatalog
-	target           RestoreTarget
+	target RestoreTarget
 }
 
 func (target *atomicRestoreTarget) WithAtomicRestore(
@@ -328,7 +329,7 @@ func (target *atomicRestoreTarget) WithAtomicRestore(
 
 type restoreMutation struct {
 	tx             pgx.Tx
-	proofScratch   *os.Root
+	proofScratch   PrivateStaging
 	objects        objectstore.Store
 	referencePacks ReferencePackStorage
 	exportOutputs  RootObjectStorage
@@ -566,12 +567,6 @@ func requireEmptyRestoreTargetWithReader(ctx context.Context, target RestoreTarg
 	}
 
 	for _, tableName := range tableNames {
-		if tableName == "extension_state_metadata" {
-			if err := requirePristineExtensionMetadata(ctx, db, extensionBackups); err != nil {
-				return err
-			}
-			continue
-		}
 		var count int64
 		from, fromErr := maintenancequery.From(tableName)
 		if fromErr != nil {
@@ -597,42 +592,6 @@ func requireEmptyRestoreTargetWithReader(ctx context.Context, target RestoreTarg
 	}
 	if err := target.ReferencePacks.RequireEmpty(ctx); err != nil {
 		return fmt.Errorf("%w: Reference Pack storage is not empty", ErrRestoreTargetNotEmpty)
-	}
-	return nil
-}
-
-func requirePristineExtensionMetadata(ctx context.Context, db restoreTargetReader, catalog *ExtensionBackupCatalog) error {
-	if catalog == nil {
-		return fmt.Errorf("%w: extension backup catalog is required", ErrRestoreTargetNotEmpty)
-	}
-	rows, err := db.Query(ctx, `
-SELECT profile_id, migration_lineage_id, state_version,
-       COALESCE(last_migration_id, ''), metadata_version
-  FROM extension_state_metadata
- ORDER BY profile_id ASC
-`)
-	if err != nil {
-		return fmt.Errorf("inspect restore target extension metadata: %w", err)
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var actual ExtensionPristineMetadata
-		if err := rows.Scan(
-			&actual.ProfileID,
-			&actual.MigrationLineageID,
-			&actual.StateVersion,
-			&actual.LastMigrationID,
-			&actual.MetadataVersion,
-		); err != nil {
-			return fmt.Errorf("scan restore target extension metadata: %w", err)
-		}
-		expected, admitted := catalog.pristineMetadataRows[actual.ProfileID]
-		if !admitted || actual != expected {
-			return fmt.Errorf("%w: extension metadata for %s is not a pristine migration seed", ErrRestoreTargetNotEmpty, actual.ProfileID)
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return fmt.Errorf("iterate restore target extension metadata: %w", err)
 	}
 	return nil
 }
@@ -666,7 +625,7 @@ func mutableRestoreTargetTables(ctx context.Context, db restoreTargetReader, cat
 	}
 	var mutable []string
 	for _, table := range catalog.Document().Tables {
-		if table.BackupInclusion != recoverystate.InclusionSchemaMetadata && table.TableName != TargetStateTableName {
+		if table.BackupInclusion != recoverystate.InclusionSchemaMetadata && !isControlTable(table.TableName) {
 			mutable = append(mutable, table.TableName)
 		}
 	}
@@ -726,26 +685,6 @@ func ResetRestoreVerificationTarget(ctx context.Context, capability TargetContro
 	}
 	if _, err = tx.Exec(ctx, sqlshape.CommandText(command)); err != nil {
 		return fmt.Errorf("truncate restore verification target: %w", err)
-	}
-	profileIDs := make([]string, 0, len(catalog.pristineMetadataRows))
-	for profileID := range catalog.pristineMetadataRows {
-		profileIDs = append(profileIDs, profileID)
-	}
-	sort.Strings(profileIDs)
-	for _, profileID := range profileIDs {
-		row := catalog.pristineMetadataRows[profileID]
-		var lastMigrationID any
-		if row.LastMigrationID != "" {
-			lastMigrationID = row.LastMigrationID
-		}
-		if _, err := tx.Exec(ctx, `
-INSERT INTO extension_state_metadata (
-    profile_id, migration_lineage_id, state_version, last_migration_id,
-    metadata_version, created_at, updated_at
-) VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-`, row.ProfileID, row.MigrationLineageID, row.StateVersion, lastMigrationID, row.MetadataVersion); err != nil {
-			return fmt.Errorf("restore pristine extension metadata for %s: %w", profileID, err)
-		}
 	}
 	if err := capability.AssertHeld(); err != nil {
 		return err

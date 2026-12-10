@@ -5,7 +5,7 @@
   "semantic_query_schema_ids": [
     "cartulary.network_flow.graph_semantic_query.v3"
   ],
-  "recovery_state_catalog_sha256": "fb7b9b95b445c1f0cee1a4ed09d6126a9376dab5774c70840a5cff9fa9eb96ce",
+  "recovery_state_catalog_sha256": "d34464d35cef9ab8b478c84d4f06ba5df763640d10165f24c0186f4799aa7280",
   "source_registry_sha256": "320b231b6ac35d24692b53ee83e5782ca2c8fbbd74e083f2ad25857b09670c18",
   "graph_table_ids": [
     "graph_projection_result_edges",

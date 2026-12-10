@@ -41,7 +41,30 @@ const (
 	PurposeDiagnostic          Purpose = "diagnostic"
 	PurposeStagedCleanup       Purpose = "staged_cleanup"
 	PurposeEvidenceCleanup     Purpose = "evidence_cleanup"
+	// PurposeBackupArtifact stores, reads, lists and deletes Recovery backup
+	// artifacts in a managed backup bucket. One artifact can be far larger than
+	// a product object, so its transfers are bounded by the caller's deadline,
+	// the Recovery operation timeout, instead of a per-attempt timeout.
+	PurposeBackupArtifact Purpose = "backup_artifact"
 )
+
+// attemptContext bounds one attempt by timeout, or by ctx alone when timeout
+// is zero.
+func attemptContext(ctx context.Context, timeout time.Duration) (context.Context, context.CancelFunc) {
+	if timeout > 0 {
+		return context.WithTimeout(ctx, timeout)
+	}
+	return context.WithCancel(ctx)
+}
+
+// transferTimeout returns the per-attempt timeout of a whole object transfer,
+// or zero when the caller's deadline alone bounds it.
+func transferTimeout(purpose Purpose, product time.Duration) time.Duration {
+	if purpose == PurposeBackupArtifact {
+		return 0
+	}
+	return product
+}
 
 type Operation string
 
@@ -302,7 +325,7 @@ func runWithRetry[T any](ctx context.Context, operation Operation, perAttemptTim
 		if err := ctx.Err(); err != nil {
 			return zero, mapBackendError(operation, err)
 		}
-		attemptCtx, cancel := context.WithTimeout(ctx, perAttemptTimeout)
+		attemptCtx, cancel := attemptContext(ctx, perAttemptTimeout)
 		result, err := fn(attemptCtx)
 		cancel()
 		if err == nil {
@@ -380,7 +403,7 @@ func validatePutObjectRequest(request PutObjectRequest) error {
 		return err
 	}
 	switch request.Purpose {
-	case PurposeProductUpload, PurposeProbeStartup, PurposeMigrationCopy:
+	case PurposeProductUpload, PurposeProbeStartup, PurposeMigrationCopy, PurposeBackupArtifact:
 		return nil
 	default:
 		return invalidRequest(OperationPutObject, "purpose is not allowed for put")
@@ -392,7 +415,7 @@ func validateHeadObjectRequest(request HeadObjectRequest) error {
 		return err
 	}
 	switch request.Purpose {
-	case PurposeProductUpload, PurposeProductRead, PurposeProbeStartup, PurposeBackupManifest, PurposeRestoreVerification, PurposeMigrationCopy, PurposeMigrationValidation, PurposeDiagnostic:
+	case PurposeProductUpload, PurposeProductRead, PurposeProbeStartup, PurposeBackupManifest, PurposeRestoreVerification, PurposeMigrationCopy, PurposeMigrationValidation, PurposeDiagnostic, PurposeBackupArtifact:
 		return nil
 	default:
 		return invalidRequest(OperationHeadObject, "purpose is not allowed for head")
@@ -417,7 +440,7 @@ func validateGetObjectRequest(request GetObjectRequest) error {
 		}
 	}
 	switch request.Purpose {
-	case PurposeProductRead, PurposeProbeStartup, PurposeBackupManifest, PurposeRestoreVerification, PurposeMigrationCopy, PurposeMigrationValidation:
+	case PurposeProductRead, PurposeProbeStartup, PurposeBackupManifest, PurposeRestoreVerification, PurposeMigrationCopy, PurposeMigrationValidation, PurposeBackupArtifact:
 		return nil
 	default:
 		return invalidRequest(operation, "purpose is not allowed for get")
@@ -434,7 +457,7 @@ func validateListPrefixRequest(request ListPrefixRequest) error {
 		return invalidRequest(OperationListPrefix, "continuation tokens are not supported by this adapter page")
 	}
 	switch request.Purpose {
-	case PurposeTestCleanup, PurposeBackupManifest, PurposeRestoreVerification, PurposeMigrationCopy, PurposeMigrationValidation, PurposeDiagnostic:
+	case PurposeTestCleanup, PurposeBackupManifest, PurposeRestoreVerification, PurposeMigrationCopy, PurposeMigrationValidation, PurposeDiagnostic, PurposeBackupArtifact:
 		return nil
 	default:
 		return invalidRequest(OperationListPrefix, "purpose is not allowed for list")
@@ -446,7 +469,7 @@ func validateDeleteObjectRequest(request DeleteObjectRequest) error {
 		return err
 	}
 	switch request.Purpose {
-	case PurposeProbeStartup, PurposeTestCleanup, PurposeMigrationValidation, PurposeStagedCleanup, PurposeEvidenceCleanup:
+	case PurposeProbeStartup, PurposeTestCleanup, PurposeMigrationValidation, PurposeStagedCleanup, PurposeEvidenceCleanup, PurposeBackupArtifact:
 		return nil
 	default:
 		return invalidRequest(OperationDeleteObject, "purpose is not allowed for delete")

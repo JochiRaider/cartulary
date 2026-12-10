@@ -96,7 +96,7 @@ func EncodeRestoreVerificationArtifact(artifact RestoreVerificationArtifact) ([]
 	if err := validateRestoreVerificationArtifact(artifact); err != nil {
 		return nil, err
 	}
-	return canonicalRestoreVerificationArtifactV5Bytes(artifact)
+	return canonicalRestoreVerificationArtifactBytes(artifact)
 }
 
 func DecodeRestoreVerificationArtifact(body []byte) (RestoreVerificationArtifact, error) {
@@ -107,7 +107,7 @@ func DecodeRestoreVerificationArtifact(body []byte) (RestoreVerificationArtifact
 	if err := validateRestoreVerificationArtifact(artifact); err != nil {
 		return RestoreVerificationArtifact{}, err
 	}
-	canonical, err := canonicalRestoreVerificationArtifactV5Bytes(artifact)
+	canonical, err := canonicalRestoreVerificationArtifactBytes(artifact)
 	if err != nil {
 		return RestoreVerificationArtifact{}, err
 	}
@@ -187,7 +187,7 @@ func validateRestoreVerificationArtifact(artifact RestoreVerificationArtifact) e
 	return nil
 }
 
-func canonicalRestoreVerificationArtifactV5Bytes(artifact RestoreVerificationArtifact) ([]byte, error) {
+func canonicalRestoreVerificationArtifactBytes(artifact RestoreVerificationArtifact) ([]byte, error) {
 	workbookProbe := map[string]any{
 		"status": artifact.WorkbookProbe.Status,
 	}

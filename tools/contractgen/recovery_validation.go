@@ -9,6 +9,10 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
+
+	"github.com/dlclark/regexp2"
+	jsonschema "github.com/santhosh-tekuri/jsonschema/v6"
 )
 
 const (
@@ -197,10 +201,13 @@ func validateRecoveryContractFamily(root string) error {
 	if err := validateRecoverySnapshotSchemaBounds(base, registry); err != nil {
 		return err
 	}
-	if err := validateGraphProjectionRestoreV5Contracts(base); err != nil {
+	if err := validateGraphProjectionRestoreContracts(base); err != nil {
 		return err
 	}
 	if err := validateRecoveryGenerationRegistry(base); err != nil {
+		return err
+	}
+	if err := validateRecoveryFixtureSchemas(base); err != nil {
 		return err
 	}
 	catalog, err := readRecoveryObject(base, "fixtures/recovery-state-catalog.v3.json")
@@ -216,6 +223,66 @@ func validateRecoveryContractFamily(root string) error {
 		return err
 	}
 	return validateRecoverySnapshotFixture(snapshot, requiredTables)
+}
+
+// validateRecoveryFixtureSchemas validates every canonical fixture against the
+// schema its schema_id names, so a schema cannot drift from its example.
+// Patterns use the ECMA-262 dialect that JSON Schema specifies.
+func validateRecoveryFixtureSchemas(base string) error {
+	const resourceBase = "https://recovery.invalid/"
+	compiler := jsonschema.NewCompiler()
+	compiler.UseLoader(jsonschema.SchemeURLLoader{})
+	compiler.DefaultDraft(jsonschema.Draft2020)
+	compiler.AssertFormat()
+	compiler.UseRegexpEngine(func(pattern string) (jsonschema.Regexp, error) {
+		expression, err := regexp2.Compile(pattern, regexp2.ECMAScript)
+		if err != nil {
+			return nil, err
+		}
+		expression.MatchTimeout = time.Second
+		return ecmaSchemaRegexp{expression}, nil
+	})
+	schemaPaths := make(map[string]string, len(recoverySchemaIDsByPath))
+	for path, schemaID := range recoverySchemaIDsByPath {
+		schema, err := readRecoveryObject(base, path)
+		if err != nil {
+			return err
+		}
+		if err := compiler.AddResource(resourceBase+path, schema); err != nil {
+			return fmt.Errorf("contracts/recovery/%s is not a schema resource: %w", path, err)
+		}
+		schemaPaths[schemaID] = path
+	}
+	fixturePaths := make([]string, 0, len(recoveryFixtureIDsByPath))
+	for path := range recoveryFixtureIDsByPath {
+		fixturePaths = append(fixturePaths, path)
+	}
+	sort.Strings(fixturePaths)
+	for _, path := range fixturePaths {
+		schemaPath, ok := schemaPaths[recoveryFixtureIDsByPath[path]]
+		if !ok {
+			return fmt.Errorf("contracts/recovery/%s names no Recovery schema", path)
+		}
+		schema, err := compiler.Compile(resourceBase + schemaPath)
+		if err != nil {
+			return fmt.Errorf("compile contracts/recovery/%s: %w", schemaPath, err)
+		}
+		fixture, err := readRecoveryObject(base, path)
+		if err != nil {
+			return err
+		}
+		if err := schema.Validate(fixture); err != nil {
+			return fmt.Errorf("contracts/recovery/%s does not satisfy contracts/recovery/%s: %v", path, schemaPath, err)
+		}
+	}
+	return nil
+}
+
+type ecmaSchemaRegexp struct{ *regexp2.Regexp }
+
+func (expression ecmaSchemaRegexp) MatchString(value string) bool {
+	matched, err := expression.Regexp.MatchString(value)
+	return err == nil && matched
 }
 
 func validateRecoveryGenerationRegistry(base string) error {
@@ -443,7 +510,7 @@ func readRecoveryCanonicalArtifact(base string, relativePath string) (map[string
 	return artifact, hex.EncodeToString(sum[:]), nil
 }
 
-func validateGraphProjectionRestoreV5Contracts(base string) error {
+func validateGraphProjectionRestoreContracts(base string) error {
 	registry, err := readRecoveryObject(base, "fixtures/graph-projection-restore-source-registry.v6.json")
 	if err != nil {
 		return err

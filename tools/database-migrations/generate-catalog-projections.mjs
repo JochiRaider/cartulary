@@ -355,8 +355,16 @@ function toManifestEntry(object) {
   const runtimeNoAccessTables = new Set([
     "backup_sets",
     "operator_recovery_journal",
+    "recovery_backup_candidates",
+    "recovery_portable_journal",
+    "recovery_target_marker",
     "restore_verification_runs",
   ]);
+  // Recovery's control tables. Capture, restore and reset never touch them;
+  // Recovery updates the two seeded singletons and appends the portable
+  // journal and the backup candidate register.
+  const recoveryReadUpdateTables = new Set(["recovery_target_marker", "recovery_target_state"]);
+  const recoveryAppendOnlyTables = new Set(["recovery_backup_candidates", "recovery_portable_journal"]);
   const runtimeImmutableTables = new Set([
     "import_committed_source_blobs",
     "import_committed_source_chunks",
@@ -471,8 +479,10 @@ function toManifestEntry(object) {
   const recoveryAccessClass = {
     table: ["schema_migration_lineage", "application_crypto_format"].includes(bareName)
       ? "migration_ledger_read"
-      : bareName === "recovery_target_state"
+      : recoveryReadUpdateTables.has(bareName)
         ? "table_read_update"
+        : recoveryAppendOnlyTables.has(bareName)
+        ? "table_append_only"
         : derivedReadOnlyTables.has(bareName)
         ? "table_rebuild"
         : "table_restore",

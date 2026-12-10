@@ -28,17 +28,7 @@
     "cartulary.restore_workbook_probe_registration.v1"
   ],
   "limits": {
-    "chunk_plaintext_bytes": 4194304,
-    "envelope_salt_bytes": 32,
-    "maximum_chunks": 1048576,
-    "maximum_artifact_refs": 4096,
-    "maximum_artifact_kinds": 128,
-    "maximum_contributions": 128,
-    "maximum_object_families": 128,
-    "maximum_tables": 4096,
-    "envelope_random_nonce_bytes": 12,
-    "transfer_manifest_maximum_bytes": 16777216,
-    "portable_journal_maximum_bytes": 16777216
+    "maximum_tables": 4096
   },
   "schemas": [
     "backup-artifact-envelope.v3.schema.json",

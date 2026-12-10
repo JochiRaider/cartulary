@@ -11,11 +11,11 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
 )
 
-// A due attempt whose backup passed retained_until after selection fails
-// before target admission. It still receives its own journal admission and
-// terminal record, and the batch continues. Only a journal failure stops it.
-// The catalog and the verification service are nil: neither may be reached,
-// because the expired backup is neither read nor recorded as a failed
+// A due attempt whose backup prune disposed of after selection fails before
+// target admission. It still receives its own journal admission and terminal
+// record, and the batch continues. Only a journal failure stops it. The
+// catalog answers only the retained lookup and the verification service is
+// nil: the disposed backup is neither read nor recorded as a failed
 // verification.
 func TestDueAttemptPastRetentionIsJournaledAndContinues_Unit(t *testing.T) {
 	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
@@ -84,9 +84,10 @@ func TestDueAttemptPastRetentionIsJournaledAndContinues_Unit(t *testing.T) {
 					return "backup_set_not_found", string(kind)
 				},
 			}
-			_, ended := service.checkDueBackupBeforeAdmission(context.Background(), nil, request, nil, nil, backupSet, recovery.RestoreVerificationBasis{}, attemptID)
+			catalog := recovery.NewBackupCatalog(retainedLookup{}, nil, nil, nil)
+			_, ended := service.checkDueBackupBeforeAdmission(context.Background(), nil, request, catalog, nil, backupSet, recovery.RestoreVerificationBasis{}, attemptID)
 			if ended == nil {
-				t.Fatal("expired backup went on to target admission")
+				t.Fatal("disposed backup went on to target admission")
 			}
 			if kind, ok := FailureKindOf(ended.err); !ok || kind != test.wantKind || ended.stop != test.wantStop {
 				t.Fatalf("attempt ended with (%q, %t) stop=%t want (%q, true) stop=%t: %v", kind, ok, ended.stop, test.wantKind, test.wantStop, ended.err)
@@ -138,9 +139,24 @@ func (journal *recordingDueJournal) AppendCompletion(_ context.Context, record R
 	return nil
 }
 
-func (journal *recordingDueJournal) FindCompletion(context.Context, uuid.UUID, Operation, *string) (*RecoveryCompletionRecord, error) {
+func (journal *recordingDueJournal) FindEvidence(context.Context, uuid.UUID, Operation, *string) (RecoveryOperationEvidence, error) {
 	if journal.completed {
-		return &RecoveryCompletionRecord{}, nil
+		return RecoveryOperationEvidence{Admitted: true, Completion: &RecoveryCompletionRecord{}}, nil
 	}
-	return nil, nil
+	return RecoveryOperationEvidence{}, nil
+}
+
+// retainedLookup is a backup repository that answers only whether a selected
+// backup set is still published.
+type retainedLookup struct {
+	retained bool
+	err      error
+}
+
+func (retainedLookup) ListRetainedBackupSetMetadata(context.Context) ([]recovery.BackupSet, error) {
+	return nil, errors.New("retainedLookup does not list backup sets")
+}
+
+func (lookup retainedLookup) BackupSetRetained(context.Context, uuid.UUID) (bool, error) {
+	return lookup.retained, lookup.err
 }

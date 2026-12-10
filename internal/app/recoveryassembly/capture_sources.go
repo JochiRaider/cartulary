@@ -138,8 +138,5 @@ func (source *ObjectSource) StatRecoveryObject(
 	if err != nil {
 		return recovery.ObjectSourceInfo{}, err
 	}
-	return recovery.ObjectSourceInfo{
-		PlaintextBytes: info.Size,
-		ContentType:    info.ContentType,
-	}, nil
+	return recovery.ObjectSourceInfo{PlaintextBytes: info.Size}, nil
 }

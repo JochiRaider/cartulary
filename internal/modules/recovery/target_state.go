@@ -10,19 +10,40 @@ import (
 )
 
 const (
-	TargetStateSchemaID  = "cartulary.recovery_target_state.v1"
-	TargetStateTableName = "recovery_target_state"
+	TargetStateSchemaID         = "cartulary.recovery_target_state.v1"
+	TargetStateTableName        = "recovery_target_state"
+	TargetMarkerTableName       = "recovery_target_marker"
+	PortableRestoreJournalTable = "recovery_portable_journal"
+	BackupCandidateTable        = "recovery_backup_candidates"
 )
 
-type TargetState string
+// ControlTableNames lists Recovery's control tables: the target state, the
+// target-admission marker, the portable restore journal and the backup
+// candidate register. They are excluded recovery metadata that capture,
+// restore and verification reset never read or write, so they are never among
+// the mutable restore tables, and a restored database never inherits them.
+func ControlTableNames() []string {
+	return []string{TargetStateTableName, TargetMarkerTableName, PortableRestoreJournalTable, BackupCandidateTable}
+}
+
+func isControlTable(name string) bool {
+	for _, control := range ControlTableNames() {
+		if name == control {
+			return true
+		}
+	}
+	return false
+}
+
+type targetState string
 
 const (
-	TargetUnproven          TargetState = "unproven"
-	TargetInitialized       TargetState = "initialized"
-	TargetVerificationReady TargetState = "verification_ready"
-	TargetRestoring         TargetState = "restoring"
-	TargetComplete          TargetState = "complete"
-	TargetResetting         TargetState = "resetting"
+	TargetUnproven          targetState = "unproven"
+	TargetInitialized       targetState = "initialized"
+	TargetVerificationReady targetState = "verification_ready"
+	TargetRestoring         targetState = "restoring"
+	TargetComplete          targetState = "complete"
+	TargetResetting         targetState = "resetting"
 )
 
 var ErrTargetIncomplete = errors.New("recovery: target completion is not established")
@@ -31,7 +52,7 @@ var ErrTargetIncomplete = errors.New("recovery: target completion is not establi
 // restored as payload, and application credentials cannot mutate it.
 type TargetControl struct {
 	SchemaID                   string                `json:"schema_id"`
-	State                      TargetState           `json:"state"`
+	State                      targetState           `json:"state"`
 	Revision                   int64                 `json:"revision"`
 	TargetGenerationID         *string               `json:"target_generation_id"`
 	Purpose                    *string               `json:"purpose"`

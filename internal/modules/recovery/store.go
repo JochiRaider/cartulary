@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -61,18 +62,6 @@ type BackupSet struct {
 	VerificationState                     VerificationState
 	LastVerifiedRestoreAt                 *time.Time
 	LastVerificationBasisSHA256           string
-}
-
-type RestoreVerificationRun struct {
-	RestoreVerificationRunID uuid.UUID
-	BackupSetID              uuid.UUID
-	StartedAt                time.Time
-	CompletedAt              time.Time
-	VerificationState        VerificationState
-	VerificationBasisSHA256  string
-	FailureReason            string
-	FailureMessage           string
-	ConsistencyReport        RestoreConsistencyReport
 }
 
 type CreateRestoreVerificationRunParams struct {
@@ -181,8 +170,11 @@ func (s *Store) createCapturedBackupSet(ctx context.Context, params createBackup
 	return backupSetFromSQL(row)
 }
 
-func (s *Store) ListRetainedBackupSetMetadata(ctx context.Context, asOf time.Time) ([]BackupSet, error) {
-	rows, err := sqlc.New(s.pool).ListRetainedBackupSetMetadata(ctx, pgTimestamptz(normalizeAsOf(asOf)))
+// ListRetainedBackupSetMetadata lists every published backup set. A set stays
+// retained, and selectable, until prune disposes of it: retained_until is the
+// earliest disposal time, not a selection rule (Core 01 REQ-01-573).
+func (s *Store) ListRetainedBackupSetMetadata(ctx context.Context) ([]BackupSet, error) {
+	rows, err := sqlc.New(s.pool).ListRetainedBackupSetMetadata(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list retained backup set metadata: %w", err)
 	}
@@ -197,15 +189,15 @@ func (s *Store) ListRetainedBackupSetMetadata(ctx context.Context, asOf time.Tim
 	return backupSets, nil
 }
 
-func (s *Store) RecordRestoreVerificationCompletion(ctx context.Context, params CreateRestoreVerificationRunParams) (BackupSet, RestoreVerificationRun, error) {
+func (s *Store) RecordRestoreVerificationCompletion(ctx context.Context, params CreateRestoreVerificationRunParams) (BackupSet, error) {
 	normalized, err := normalizeRestoreVerificationRunParams(params)
 	if err != nil {
-		return BackupSet{}, RestoreVerificationRun{}, err
+		return BackupSet{}, err
 	}
 
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
-		return BackupSet{}, RestoreVerificationRun{}, fmt.Errorf("begin restore verification completion: %w", err)
+		return BackupSet{}, fmt.Errorf("begin restore verification completion: %w", err)
 	}
 	defer func() {
 		_ = tx.Rollback(ctx)
@@ -219,12 +211,12 @@ func (s *Store) RecordRestoreVerificationCompletion(ctx context.Context, params 
 		LastVerificationBasisSha256: pgOptionalText(normalized.VerificationBasisSHA256),
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return BackupSet{}, RestoreVerificationRun{}, ErrBackupSetNotFound
+		return BackupSet{}, ErrBackupSetNotFound
 	}
 	if err != nil {
-		return BackupSet{}, RestoreVerificationRun{}, fmt.Errorf("update backup verification state: %w", err)
+		return BackupSet{}, fmt.Errorf("update backup verification state: %w", err)
 	}
-	runRow, err := queries.CreateRestoreVerificationRun(ctx, sqlc.CreateRestoreVerificationRunParams{
+	if _, err := queries.CreateRestoreVerificationRun(ctx, sqlc.CreateRestoreVerificationRunParams{
 		RestoreVerificationRunID: pgUUID(normalized.RestoreVerificationRunID),
 		BackupSetID:              pgUUID(normalized.BackupSetID),
 		StartedAt:                pgTimestamptz(normalized.StartedAt),
@@ -236,22 +228,19 @@ func (s *Store) RecordRestoreVerificationCompletion(ctx context.Context, params 
 		AuthoritativeRowCount:    pgOptionalInt4(normalized.ConsistencyReport.AuthoritativeRowCount),
 		BlobHashesSha256:         pgOptionalText(normalized.ConsistencyReport.BlobHashesSHA256),
 		BlobCount:                pgOptionalInt4(normalized.ConsistencyReport.BlobCount),
-	})
-	if err != nil {
-		return BackupSet{}, RestoreVerificationRun{}, fmt.Errorf("create restore verification run: %w", err)
+	}); err != nil {
+		return BackupSet{}, fmt.Errorf("create restore verification run: %w", err)
 	}
-	if err := tx.Commit(ctx); err != nil {
-		return BackupSet{}, RestoreVerificationRun{}, fmt.Errorf("commit restore verification completion: %w", err)
-	}
+	// Map the row before the commit, so no error can follow a committed
+	// completion.
 	backupSet, err := backupSetFromSQL(backupRow)
 	if err != nil {
-		return BackupSet{}, RestoreVerificationRun{}, err
+		return BackupSet{}, err
 	}
-	run, err := restoreVerificationRunFromSQL(runRow)
-	if err != nil {
-		return BackupSet{}, RestoreVerificationRun{}, err
+	if err := tx.Commit(ctx); err != nil {
+		return BackupSet{}, fmt.Errorf("commit restore verification completion: %w", err)
 	}
-	return backupSet, run, nil
+	return backupSet, nil
 }
 
 func normalizeCreateBackupSetParams(params createBackupSetParams) (createBackupSetParams, error) {
@@ -352,6 +341,13 @@ func normalizeRestoreVerificationRunParams(params CreateRestoreVerificationRunPa
 	if !validSHA256Hex(params.VerificationBasisSHA256) {
 		return CreateRestoreVerificationRunParams{}, errInvalidVerificationBasis
 	}
+	// The run columns are PostgreSQL integer. A count outside that range is
+	// rejected rather than truncated into wrong evidence.
+	for _, count := range []int{params.ConsistencyReport.AuthoritativeRowCount, params.ConsistencyReport.BlobCount} {
+		if count < 0 || count > math.MaxInt32 {
+			return CreateRestoreVerificationRunParams{}, fmt.Errorf("%w: consistency count %d is outside the recorded range", ErrInvalidBackupMetadata, count)
+		}
+	}
 	if params.VerificationState == VerificationFailed {
 		if strings.TrimSpace(params.FailureReason) == "" || strings.TrimSpace(params.FailureMessage) == "" {
 			return CreateRestoreVerificationRunParams{}, fmt.Errorf("%w: failed restore verification requires redacted failure details", ErrInvalidBackupMetadata)
@@ -450,44 +446,6 @@ func backupSetFromSQL(row sqlc.BackupSet) (BackupSet, error) {
 	}, nil
 }
 
-func restoreVerificationRunFromSQL(row sqlc.RestoreVerificationRun) (RestoreVerificationRun, error) {
-	runID, err := uuidFromPG(row.RestoreVerificationRunID)
-	if err != nil {
-		return RestoreVerificationRun{}, fmt.Errorf("restore_verification_run_id: %w", err)
-	}
-	backupSetID, err := uuidFromPG(row.BackupSetID)
-	if err != nil {
-		return RestoreVerificationRun{}, fmt.Errorf("backup_set_id: %w", err)
-	}
-	startedAt, err := timeFromPG(row.StartedAt)
-	if err != nil {
-		return RestoreVerificationRun{}, fmt.Errorf("started_at: %w", err)
-	}
-	completedAt, err := timeFromPG(row.CompletedAt)
-	if err != nil {
-		return RestoreVerificationRun{}, fmt.Errorf("completed_at: %w", err)
-	}
-	state := VerificationState(row.VerificationState)
-	if !validVerificationState(state) || state == VerificationUnverified {
-		return RestoreVerificationRun{}, fmt.Errorf("%w: %s", ErrInvalidVerificationState, row.VerificationState)
-	}
-	return RestoreVerificationRun{
-		RestoreVerificationRunID: runID,
-		BackupSetID:              backupSetID,
-		StartedAt:                startedAt,
-		CompletedAt:              completedAt,
-		VerificationState:        state,
-		VerificationBasisSHA256:  row.VerificationBasisSha256,
-		FailureReason:            optionalTextFromPG(row.FailureReason),
-		FailureMessage:           optionalTextFromPG(row.FailureMessage),
-		ConsistencyReport: RestoreConsistencyReport{
-			AuthoritativeRowCount: optionalInt4FromPG(row.AuthoritativeRowCount),
-			BlobHashesSHA256:      optionalTextFromPG(row.BlobHashesSha256),
-			BlobCount:             optionalInt4FromPG(row.BlobCount),
-		},
-	}, nil
-}
-
 func pgUUID(value uuid.UUID) pgtype.UUID {
 	return pgtype.UUID{Bytes: [16]byte(value), Valid: true}
 }
@@ -511,6 +469,8 @@ func pgOptionalText(value string) pgtype.Text {
 	return pgtype.Text{String: value, Valid: true}
 }
 
+// pgOptionalInt4 takes a count that normalizeRestoreVerificationRunParams
+// already bounded to 0..math.MaxInt32.
 func pgOptionalInt4(value int) pgtype.Int4 {
 	if value == 0 {
 		return pgtype.Int4{}
@@ -538,11 +498,4 @@ func optionalTextFromPG(value pgtype.Text) string {
 		return ""
 	}
 	return value.String
-}
-
-func optionalInt4FromPG(value pgtype.Int4) int {
-	if !value.Valid {
-		return 0
-	}
-	return int(value.Int32)
 }

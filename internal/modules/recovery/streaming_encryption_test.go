@@ -221,8 +221,8 @@ func TestStreamingBackupArtifactEnvelopeFailsClosedAndBoundsMemory_Unit(t *testi
 		}
 		envelope := readStreamingEnvelopeFixture(t, rootPath, proof.EnvelopeRef)
 		if envelope.SchemaID != recovery.BackupArtifactEnvelopeV3SchemaID ||
-			envelope.KDF != recovery.BackupArtifactEnvelopeV3KDF ||
-			envelope.Cipher != recovery.BackupArtifactEnvelopeV3Cipher ||
+			envelope.KDF != recovery.BackupArtifactEnvelopeKDF ||
+			envelope.Cipher != recovery.BackupArtifactEnvelopeCipher ||
 			envelope.ChunkPlaintextSize != recovery.BackupArtifactChunkPlaintextBytes {
 			t.Fatalf("streaming envelope algorithms = %#v", envelope)
 		}

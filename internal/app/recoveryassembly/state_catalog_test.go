@@ -11,7 +11,7 @@ import (
 )
 
 func TestRecoveryStateCatalogClassifiesEveryAuthoredUnitAndRejectsDrift_Unit(t *testing.T) {
-	contributions, err := CurrentRecoveryStateContributions()
+	contributions, err := currentRecoveryStateContributions()
 	if err != nil {
 		t.Fatalf("construct current recovery state contributions: %v", err)
 	}

@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 	"time"
 
@@ -20,8 +19,6 @@ import (
 
 const (
 	RestoreTargetMarkerSchemaID         = "cartulary.restore_target_marker.v5"
-	RestoreTargetMarkerMaximumBytes     = int64(65536)
-	RestoreTargetGenerationMaximumBytes = int64(64)
 	restoreTargetMarkerMaximumLifetime  = 24 * time.Hour
 	restoreTargetServingLeaseAcquireMax = time.Second
 
@@ -31,16 +28,6 @@ const (
 
 var ErrTargetServingLeaseLost = errors.New("restore target serving lease lost")
 var errTargetMarkerExpired = errors.New("restore target marker has expired")
-
-type TargetMarkerMaterial struct {
-	MarkerBody     []byte
-	GenerationBody []byte
-}
-
-type TargetMarkerReader func(bindingKind string, rootPath string) (TargetMarkerMaterial, error)
-
-// TargetMarkerWriter publishes owner-issued material under the target serving lease.
-type TargetMarkerWriter func(context.Context, string, TargetMarkerMaterial, TargetMarkerMaterial) error
 
 type RestoreTargetMarker struct {
 	ApplicationCryptoFormat string                        `json:"application_crypto_format"`
@@ -61,8 +48,8 @@ type TargetServingAdmission interface {
 
 type TargetServingAdmissionFactory func(context.Context, PostgresPool, time.Duration, time.Duration) (TargetServingAdmission, error)
 
-func admitRestoreTargetMarker(material TargetMarkerMaterial, purpose string, expected recovery.TargetBindingDigests, now time.Time) (uuid.UUID, error) {
-	claims, err := parseTargetMarkerClaims(material, purpose, expected)
+func admitRestoreTargetMarker(marker recovery.TargetMarker, purpose string, expected recovery.TargetBindingDigests, now time.Time) (uuid.UUID, error) {
+	claims, err := parseTargetMarkerClaims(marker, purpose, expected)
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -78,8 +65,8 @@ func admitRestoreTargetMarker(material TargetMarkerMaterial, purpose string, exp
 // A successful authenticated completion establishes the original operation's
 // admission. Marker issuance may follow command start; later wall-clock expiry
 // must not turn a completed exact retry into a new restore.
-func admitCompletedTargetMarker(material TargetMarkerMaterial, purpose string, expected recovery.TargetBindingDigests, startedAt, completedAt time.Time) (uuid.UUID, error) {
-	claims, err := parseTargetMarkerClaims(material, purpose, expected)
+func admitCompletedTargetMarker(marker recovery.TargetMarker, purpose string, expected recovery.TargetBindingDigests, startedAt, completedAt time.Time) (uuid.UUID, error) {
+	claims, err := parseTargetMarkerClaims(marker, purpose, expected)
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -95,14 +82,14 @@ type targetMarkerClaims struct {
 	expiresAt  time.Time
 }
 
-func parseTargetMarkerClaims(material TargetMarkerMaterial, purpose string, expected recovery.TargetBindingDigests) (targetMarkerClaims, error) {
+func parseTargetMarkerClaims(stored recovery.TargetMarker, purpose string, expected recovery.TargetBindingDigests) (targetMarkerClaims, error) {
 	if purpose != RestoreTargetPurpose && purpose != RestoreVerificationTargetPurpose {
 		return targetMarkerClaims{}, fmt.Errorf("restore target marker purpose %q is invalid", purpose)
 	}
-	if err := strictjson.ValidateObject(material.MarkerBody); err != nil {
+	if err := strictjson.ValidateObject(stored.Body); err != nil {
 		return targetMarkerClaims{}, fmt.Errorf("restore target marker is not strict JSON: %w", err)
 	}
-	decoder := json.NewDecoder(bytes.NewReader(material.MarkerBody))
+	decoder := json.NewDecoder(bytes.NewReader(stored.Body))
 	decoder.DisallowUnknownFields()
 	var marker RestoreTargetMarker
 	if err := decoder.Decode(&marker); err != nil {
@@ -111,15 +98,13 @@ func parseTargetMarkerClaims(material TargetMarkerMaterial, purpose string, expe
 	if marker.ApplicationCryptoFormat != recovery.ApplicationCryptoFormatID || marker.SchemaID != RestoreTargetMarkerSchemaID || marker.Purpose != purpose {
 		return targetMarkerClaims{}, errors.New("restore target marker has the wrong schema or purpose")
 	}
-	generationText := strings.TrimSpace(string(material.GenerationBody))
-	generationID, err := uuid.Parse(generationText)
-	if err != nil || generationID == uuid.Nil || generationText != generationID.String() {
+	if stored.GenerationID == uuid.Nil {
 		return targetMarkerClaims{}, errors.New("restore target generation proof is invalid")
 	}
 	markerGenerationID, err := uuid.Parse(marker.TargetGenerationID)
 	if err != nil || markerGenerationID == uuid.Nil ||
 		marker.TargetGenerationID != markerGenerationID.String() ||
-		markerGenerationID != generationID {
+		markerGenerationID != stored.GenerationID {
 		return targetMarkerClaims{}, errors.New("restore target marker has the wrong target generation")
 	}
 	if marker.BindingDigests != expected ||
@@ -164,31 +149,27 @@ func parseCanonicalMarkerTime(value string) (time.Time, error) {
 	return parsed.UTC(), nil
 }
 
-// prepareTargetMarker preserves admitted generations and only issues or renews a
-// proof after the owner has inspected pristine state under exclusive admission.
-func prepareTargetMarker(material TargetMarkerMaterial, readErr error, purpose string, expected recovery.TargetBindingDigests, now time.Time, pristine func() error, publish func(TargetMarkerMaterial, TargetMarkerMaterial) error) (uuid.UUID, error) {
+// prepareTargetMarker keeps a current marker, renews an expired one with its
+// generation, and issues a new generation only for an unissued marker. Renewal
+// and issuance both follow the owner's inspection of pristine state under
+// exclusive admission.
+func prepareTargetMarker(current recovery.TargetMarker, readErr error, purpose string, expected recovery.TargetBindingDigests, now time.Time, pristine func() error, publish func(previous, next recovery.TargetMarker) error) (uuid.UUID, error) {
 	var generation uuid.UUID
-	if readErr == nil {
+	switch {
+	case readErr == nil:
 		var err error
-		generation, err = admitRestoreTargetMarker(material, purpose, expected, now)
+		generation, err = admitRestoreTargetMarker(current, purpose, expected, now)
 		if err == nil {
 			return generation, nil
 		}
 		if !errors.Is(err, errTargetMarkerExpired) {
 			return uuid.Nil, err
 		}
-	} else {
-		if !errors.Is(readErr, os.ErrNotExist) || len(material.MarkerBody) != 0 {
-			return uuid.Nil, readErr
-		}
-		if len(material.GenerationBody) != 0 {
-			value := strings.TrimSpace(string(material.GenerationBody))
-			var err error
-			generation, err = uuid.Parse(value)
-			if err != nil || generation == uuid.Nil || generation.String() != value {
-				return uuid.Nil, errors.New("invalid incomplete target generation")
-			}
-		}
+	case errors.Is(readErr, recovery.ErrTargetMarkerNotIssued):
+		current = recovery.TargetMarker{}
+		generation = uuid.New()
+	default:
+		return uuid.Nil, readErr
 	}
 	if pristine == nil || publish == nil {
 		return uuid.Nil, errors.New("target proof preparation unavailable")
@@ -196,19 +177,16 @@ func prepareTargetMarker(material TargetMarkerMaterial, readErr error, purpose s
 	if err := pristine(); err != nil {
 		return uuid.Nil, err
 	}
-	if generation == uuid.Nil {
-		generation = uuid.New()
-	}
 	marker := RestoreTargetMarker{ApplicationCryptoFormat: recovery.ApplicationCryptoFormatID, SchemaID: RestoreTargetMarkerSchemaID, Purpose: purpose, TargetGenerationID: generation.String(), BindingDigests: expected, IssuedAt: now.UTC().Format(time.RFC3339Nano), ExpiresAt: now.UTC().Add(restoreTargetMarkerMaximumLifetime).Format(time.RFC3339Nano)}
 	body, err := json.Marshal(marker)
 	if err != nil {
 		return uuid.Nil, err
 	}
-	prepared := TargetMarkerMaterial{MarkerBody: body, GenerationBody: []byte(generation.String() + "\n")}
+	prepared := recovery.TargetMarker{GenerationID: generation, Body: body}
 	if _, err := admitRestoreTargetMarker(prepared, purpose, expected, now); err != nil {
 		return uuid.Nil, err
 	}
-	if err := publish(material, prepared); err != nil {
+	if err := publish(current, prepared); err != nil {
 		return uuid.Nil, err
 	}
 	return generation, nil

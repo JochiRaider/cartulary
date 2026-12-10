@@ -21,6 +21,35 @@ type BackupStorage interface {
 	ReadArtifact(ctx context.Context, key string, maxBytes int64) ([]byte, error)
 }
 
+// BackupArtifactInventory lists and deletes stored backup artifacts through
+// their key hierarchy, where "/" separates segments. It never reads artifact
+// contents, so encrypted backup storage exposes its backend's inventory as is.
+type BackupArtifactInventory interface {
+	// ListArtifactChildren returns, in ascending order, the distinct segments
+	// that directly follow parent in stored keys. A parent with no stored
+	// artifacts lists nothing.
+	ListArtifactChildren(ctx context.Context, parent string) ([]string, error)
+	// DeleteArtifactTree deletes every stored artifact whose key lies under
+	// parent. A parent with no stored artifacts is not an error.
+	DeleteArtifactTree(ctx context.Context, parent string) error
+}
+
+var ErrBackupArtifactInventory = errors.New("recovery: backup storage cannot list or delete artifacts")
+
+// RequireBackupArtifactInventory returns the inventory of a backup storage
+// backend, looking through the encryption layer.
+func RequireBackupArtifactInventory(storage BackupStorage) (BackupArtifactInventory, error) {
+	var candidate any = storage
+	if encrypted, ok := storage.(encryptedBackupStorage); ok {
+		candidate = encrypted.backend
+	}
+	inventory, ok := candidate.(BackupArtifactInventory)
+	if !ok {
+		return nil, ErrBackupArtifactInventory
+	}
+	return inventory, nil
+}
+
 type BackupArtifactProof struct {
 	Key         string `json:"key"`
 	SHA256      string `json:"sha256"`

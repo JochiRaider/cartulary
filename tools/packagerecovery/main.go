@@ -64,7 +64,12 @@ func run() error {
 		return err
 	}
 	defer exports.Close()
-	storage, err := recoveryassembly.NewBackupStorage(cfg.Roots.BackupStorage.BindingKind, cfg.Roots.BackupStorage.Path, nil)
+	backupBinding := recovery.RootBinding{BindingKind: cfg.Roots.BackupStorage.BindingKind, Path: cfg.Roots.BackupStorage.Path, ServiceRef: cfg.Roots.BackupStorage.ServiceRef}
+	backupSettings, err := recoveryassembly.ResolveBackupSettings(backupBinding, objectsSettings, nil)
+	if err != nil {
+		return err
+	}
+	storage, err := recoveryassembly.NewBackupStorage(ctx, backupBinding, backupSettings, cfg.Roots.TemporaryWork.Path, nil)
 	if err != nil {
 		return err
 	}
@@ -85,7 +90,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	proofScratch, err := os.OpenRoot(cfg.Roots.TemporaryWork.Path)
+	proofScratch, err := recoveryassembly.OpenTemporaryWork(cfg.Roots.TemporaryWork.Path)
 	if err != nil {
 		return err
 	}
@@ -108,13 +113,13 @@ func run() error {
 		return err
 	}
 	digest := sha256.Sum256(manifest)
-	destination, err := recoveryassembly.NewTransferDirectory("/transfer-output/stale")
+	destination, err := recoveryassembly.NewTransferDirectory(ctx, "/transfer-output/stale", uuid.New(), func(context.Context, uuid.UUID) (bool, error) { return false, nil })
 	if err != nil {
 		return err
 	}
 	defer destination.Close()
 	catalog := recovery.NewBackupCatalog(recovery.NewStore(pool), storage, extension, state)
-	if _, err = catalog.ExportTransfer(ctx, backup, hex.EncodeToString(digest[:]), point.Add(time.Second), destination); err != nil {
+	if err = catalog.ExportTransfer(ctx, backup, hex.EncodeToString(digest[:]), point.Add(time.Second), destination); err != nil {
 		return err
 	}
 	if err = destination.Publish(ctx); err != nil {

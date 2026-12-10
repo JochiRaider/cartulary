@@ -26,8 +26,10 @@ type RestoreVerificationService struct {
 }
 
 type RestoreVerificationResult struct {
-	BackupSet     BackupSet
-	Run           RestoreVerificationRun
+	BackupSet BackupSet
+	// RunID is the attempt's run ID, set only once its completion record
+	// committed.
+	RunID         uuid.UUID
 	ArtifactProof BackupArtifactProof
 }
 
@@ -132,7 +134,7 @@ func (service *RestoreVerificationService) RecordUnreadableBackup(
 	}
 	basisSHA256, err := verificationBasis.SHA256()
 	if err == nil {
-		_, _, err = service.verifications.RecordRestoreVerificationCompletion(ctx, CreateRestoreVerificationRunParams{
+		_, err = service.verifications.RecordRestoreVerificationCompletion(ctx, CreateRestoreVerificationRunParams{
 			RestoreVerificationRunID: runID,
 			BackupSetID:              backupSet.BackupSetID,
 			StartedAt:                startedAt,
@@ -204,13 +206,13 @@ func (service *RestoreVerificationService) updateAttestation(ctx context.Context
 			FailureMessage:           "restore verification failed; inspect protected run logs for details",
 			ConsistencyReport:        outcome.restoreResult.ConsistencyReport,
 		}
-		updated, run, recordErr := service.verifications.RecordRestoreVerificationCompletion(ctx, runParams)
+		updated, recordErr := service.verifications.RecordRestoreVerificationCompletion(ctx, runParams)
 		if recordErr != nil {
 			return RestoreVerificationResult{}, fmt.Errorf("%w; additionally failed to record restore verification failure: %v", restoreErr, recordErr)
 		}
 		return RestoreVerificationResult{
 			BackupSet:     updated,
-			Run:           run,
+			RunID:         runParams.RestoreVerificationRunID,
 			ArtifactProof: artifactProof,
 		}, restoreErr
 	}
@@ -224,13 +226,13 @@ func (service *RestoreVerificationService) updateAttestation(ctx context.Context
 		VerificationBasisSHA256:  outcome.basisSHA256,
 		ConsistencyReport:        outcome.restoreResult.ConsistencyReport,
 	}
-	updated, run, err := service.verifications.RecordRestoreVerificationCompletion(ctx, runParams)
+	updated, err := service.verifications.RecordRestoreVerificationCompletion(ctx, runParams)
 	if err != nil {
 		return RestoreVerificationResult{}, restoreStageFailure(RestoreStepAttestationUpdate, err)
 	}
 	return RestoreVerificationResult{
 		BackupSet:     updated,
-		Run:           run,
+		RunID:         runParams.RestoreVerificationRunID,
 		ArtifactProof: artifactProof,
 	}, nil
 }
@@ -366,10 +368,6 @@ func restoreVerificationFailureReason(err error) string {
 	switch {
 	case errors.Is(err, ErrInvalidBackupArtifact):
 		return "invalid_backup_artifact"
-	case errors.Is(err, ErrNoSuccessfulRetainedBackup):
-		return "no_successful_retained_backup"
-	case errors.Is(err, ErrLatestSuccessfulBackupStale):
-		return "latest_backup_stale"
 	default:
 		return "restore_verification_failed"
 	}

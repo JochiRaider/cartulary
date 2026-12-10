@@ -3,6 +3,7 @@ package recovery
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -94,6 +95,13 @@ func TestVerificationAttestationFailuresKeepTheirCause_Unit(t *testing.T) {
 			}
 		})
 	}
+	// A stage that an inner step set survives an outer label, so the first
+	// step that failed names the failure.
+	inner := restoreStageFailure(RestoreStepObjectStoreRestore, injected)
+	var stage *RestoreStageError
+	if outer := restoreStageFailure(RestoreStepPostgresRestore, fmt.Errorf("atomic restore: %w", inner)); !errors.As(outer, &stage) || stage.Stage != RestoreStepObjectStoreRestore || !errors.Is(outer, injected) {
+		t.Fatalf("outer label replaced the inner stage: %v", outer)
+	}
 }
 
 type attestationStorage struct {
@@ -118,10 +126,10 @@ type attestationRepository struct {
 	recorded []CreateRestoreVerificationRunParams
 }
 
-func (repository *attestationRepository) RecordRestoreVerificationCompletion(_ context.Context, params CreateRestoreVerificationRunParams) (BackupSet, RestoreVerificationRun, error) {
+func (repository *attestationRepository) RecordRestoreVerificationCompletion(_ context.Context, params CreateRestoreVerificationRunParams) (BackupSet, error) {
 	repository.recorded = append(repository.recorded, params)
 	if repository.err != nil {
-		return BackupSet{}, RestoreVerificationRun{}, repository.err
+		return BackupSet{}, repository.err
 	}
-	return BackupSet{BackupSetID: params.BackupSetID}, RestoreVerificationRun{RestoreVerificationRunID: params.RestoreVerificationRunID}, nil
+	return BackupSet{BackupSetID: params.BackupSetID}, nil
 }

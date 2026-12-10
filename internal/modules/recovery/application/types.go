@@ -16,6 +16,7 @@ type Operation string
 const (
 	OperationBackupInspectLatest Operation = "backup_inspect_latest"
 	OperationBackupCreate        Operation = "backup_create"
+	OperationBackupPrune         Operation = "backup_prune"
 	OperationBackupExportLatest  Operation = "backup_export_latest"
 	OperationRestoreBundle       Operation = "restore_bundle"
 	OperationRestoreLatest       Operation = "restore_latest"
@@ -35,6 +36,11 @@ type BackupExportLatestRequest struct {
 }
 
 type BackupCreateRequest struct {
+	OperationID      uuid.UUID
+	SourceConfigPath string
+}
+
+type BackupPruneRequest struct {
 	OperationID      uuid.UUID
 	SourceConfigPath string
 }
@@ -72,6 +78,7 @@ type Facade interface {
 	BackupExportLatest(context.Context, BackupExportLatestRequest, ProgressSink) (Result, error)
 	BackupInspectLatest(context.Context, BackupInspectLatestRequest, ProgressSink) (Result, error)
 	BackupCreate(context.Context, BackupCreateRequest, ProgressSink) (Result, error)
+	BackupPrune(context.Context, BackupPruneRequest, ProgressSink) (Result, error)
 	RestoreLatest(context.Context, RestoreLatestRequest, ProgressSink) (Result, error)
 	RestoreVerifyLatest(context.Context, RestoreVerifyLatestRequest, ProgressSink) (Result, error)
 	RestoreVerifyDue(context.Context, RestoreVerifyDueRequest, ProgressSink) (Result, error)
@@ -168,6 +175,9 @@ const (
 	FailureBackupAttestationWrite        FailureKind = "backup_attestation_write_failed"
 	FailureBackupPublication             FailureKind = "backup_publication_failed"
 	FailureBackupJournalWrite            FailureKind = "backup_journal_write_failed"
+	FailurePruneArtifactSweep            FailureKind = "prune_artifact_sweep_failed"
+	FailurePruneBackupDisposal           FailureKind = "prune_backup_disposal_failed"
+	FailurePruneJournalWrite             FailureKind = "prune_journal_write_failed"
 	FailureRestorePostgres               FailureKind = "restore_postgres_failed"
 	FailureRestoreObject                 FailureKind = "restore_object_failed"
 	FailureRestoreProjectionRebuild      FailureKind = "restore_projection_rebuild_failed"
@@ -211,6 +221,9 @@ var allFailureKinds = []FailureKind{
 	FailureBackupAttestationWrite,
 	FailureBackupPublication,
 	FailureBackupJournalWrite,
+	FailurePruneArtifactSweep,
+	FailurePruneBackupDisposal,
+	FailurePruneJournalWrite,
 	FailureRestorePostgres,
 	FailureRestoreObject,
 	FailureRestoreProjectionRebuild,
@@ -229,7 +242,7 @@ func AllFailureKinds() []FailureKind {
 	return append([]FailureKind(nil), allFailureKinds...)
 }
 
-func (kind FailureKind) Valid() bool {
+func (kind FailureKind) valid() bool {
 	for _, candidate := range allFailureKinds {
 		if kind == candidate {
 			return true
@@ -238,7 +251,7 @@ func (kind FailureKind) Valid() bool {
 	return false
 }
 
-type Failure struct {
+type failure struct {
 	Kind  FailureKind
 	Cause error
 	// recorded marks a failure whose kind terminal evidence already holds, so
@@ -246,7 +259,7 @@ type Failure struct {
 	recorded bool
 }
 
-func (failure *Failure) Error() string {
+func (failure *failure) Error() string {
 	if failure == nil {
 		return "recovery operation failed"
 	}
@@ -256,7 +269,7 @@ func (failure *Failure) Error() string {
 	return failure.Cause.Error()
 }
 
-func (failure *Failure) Unwrap() error {
+func (failure *failure) Unwrap() error {
 	if failure == nil {
 		return nil
 	}
@@ -264,18 +277,18 @@ func (failure *Failure) Unwrap() error {
 }
 
 func NewFailure(kind FailureKind, cause error) error {
-	if !kind.Valid() {
+	if !kind.valid() {
 		panic(fmt.Sprintf("invalid recovery failure kind %q", kind))
 	}
 	if cause == nil {
 		cause = errors.New(string(kind))
 	}
-	return &Failure{Kind: kind, Cause: cause}
+	return &failure{Kind: kind, Cause: cause}
 }
 
 func FailureKindOf(err error) (FailureKind, bool) {
-	var failure *Failure
-	if !errors.As(err, &failure) || failure == nil || !failure.Kind.Valid() {
+	var failure *failure
+	if !errors.As(err, &failure) || failure == nil || !failure.Kind.valid() {
 		return "", false
 	}
 	return failure.Kind, true
@@ -292,7 +305,7 @@ func operationFailure(ctx context.Context, operation Operation, err error) error
 	if err == nil {
 		return nil
 	}
-	var failure *Failure
+	var failure *failure
 	if errors.As(err, &failure) && failure != nil && (failure.recorded || failure.Kind.journalWrite()) {
 		return err
 	}
@@ -321,12 +334,12 @@ func recordedFailure(err error) error {
 	if !ok {
 		return err
 	}
-	return &Failure{Kind: kind, Cause: err, recorded: true}
+	return &failure{Kind: kind, Cause: err, recorded: true}
 }
 
 func (kind FailureKind) journalWrite() bool {
 	switch kind {
-	case FailureBackupJournalWrite, FailureExportJournalWrite, FailureRestoreJournalWrite, FailureVerificationJournalWrite:
+	case FailureBackupJournalWrite, FailurePruneJournalWrite, FailureExportJournalWrite, FailureRestoreJournalWrite, FailureVerificationJournalWrite:
 		return true
 	default:
 		return false

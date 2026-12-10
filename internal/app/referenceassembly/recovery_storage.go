@@ -92,7 +92,7 @@ func (s *RecoverySource) StatRecoveryObject(ctx context.Context, key string) (re
 	if err := r.Close(); err != nil {
 		return recovery.ObjectSourceInfo{}, err
 	}
-	return recovery.ObjectSourceInfo{PlaintextBytes: size, ContentType: "application/octet-stream"}, nil
+	return recovery.ObjectSourceInfo{PlaintextBytes: size}, nil
 }
 
 func (s *RecoveryStorage) RestoreMember(ctx context.Context, key, digest string, size int64, source io.Reader) error {

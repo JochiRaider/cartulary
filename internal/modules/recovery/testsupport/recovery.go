@@ -52,7 +52,7 @@ type EvidenceLocation struct {
 	Group       string
 }
 
-func (location EvidenceLocation) Dir() (string, error) {
+func (location EvidenceLocation) dir() (string, error) {
 	parts := []struct {
 		name  string
 		value string
@@ -80,7 +80,7 @@ func writeEvidenceArtifact(t testing.TB, location EvidenceLocation, name string,
 	if filepath.Base(filepath.Clean(name)) != name || name == "." || name == ".." {
 		t.Fatalf("Recovery evidence name must be one normalized path segment: %q", name)
 	}
-	dir, err := location.Dir()
+	dir, err := location.dir()
 	if err != nil {
 		t.Fatal(err)
 	}

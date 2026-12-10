@@ -8,8 +8,6 @@ import (
 	"io"
 	"testing"
 
-	"github.com/google/uuid"
-
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
 )
 
@@ -36,7 +34,7 @@ func TestRestoredEvidenceDigestReadIsBounded_Unit(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			reader := &countingObjectReader{body: body, length: test.length}
-			object := EvidenceObjectState{ObjectBlobID: uuid.New(), StorageKey: "evidence/blob", ByteSize: test.byteSize}
+			object := EvidenceObjectState{StorageKey: "evidence/blob", ByteSize: test.byteSize}
 			if test.hash != "" {
 				object.ExpectedSHA256Hex = &test.hash
 			}
@@ -63,6 +61,23 @@ func TestRestoredEvidenceDigestReadIsBounded_Unit(t *testing.T) {
 			}
 		})
 	}
+	t.Run("object manifest size bound", func(t *testing.T) {
+		// Capture and restore apply the same bound: a manifest of exactly
+		// maxObjectManifestBytes is written and read, and one byte more is not.
+		if err := requireObjectManifestSize(maxObjectManifestBytes); err != nil {
+			t.Fatalf("manifest at the bound rejected: %v", err)
+		}
+		if err := requireObjectManifestSize(maxObjectManifestBytes + 1); !errors.Is(err, ErrInvalidBackup) {
+			t.Fatalf("manifest over the bound: %v", err)
+		}
+		// The reader rejects an oversized manifest from its proof, before it
+		// touches storage; this service has none.
+		service := &RestoreService{}
+		_, err := service.readObjectManifest(context.Background(), BackupIntegrityManifest{}, nil, ArtifactProof{PlaintextBytes: maxObjectManifestBytes + 1})
+		if !errors.Is(err, ErrInvalidBackup) {
+			t.Fatalf("oversized manifest read: %v", err)
+		}
+	})
 }
 
 // countingObjectReader serves length bytes, repeating body, and counts the

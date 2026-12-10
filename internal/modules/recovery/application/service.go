@@ -27,8 +27,6 @@ const (
 	terminalEvidenceTimeout                = 30 * time.Second
 )
 
-var ErrTargetMarkerRequiresFilesystemStorage = errors.New("restore target marker requires filesystem backup storage")
-
 type PostgresPool interface {
 	dbport.DB
 	Close()
@@ -38,24 +36,31 @@ type PostgresPool interface {
 // Resource factories are application-owned closures so recovery never receives
 // or interprets the complete deployment configuration.
 type Deployment struct {
-	DatabaseStorage            recovery.RootBinding
-	ObjectStorage              recovery.RootBinding
-	ReferencePackStorage       recovery.RootBinding
-	ExportOutputs              recovery.RootBinding
-	BackupStorage              recovery.RootBinding
+	DatabaseStorage      recovery.RootBinding
+	ObjectStorage        recovery.RootBinding
+	ReferencePackStorage recovery.RootBinding
+	ExportOutputs        recovery.RootBinding
+	BackupStorage        recovery.RootBinding
+	// BackupSettings is the resolved managed_service BackupStorage, separated
+	// from ObjectSettings before any storage access. It is zero for
+	// filesystem_root.
+	BackupSettings objectstore.Settings
+	// TemporaryWorkPath is roots.temporary_work. Service.OpenTemporaryWork
+	// opens it for unnamed private files: portable restore's input and read
+	// spools, and the binding-proof scratch of capture and restore.
+	TemporaryWorkPath          string
 	PostgresSettings           postgres.Settings
 	ObjectSettings             objectstore.Settings
 	OpenPostgres               func(context.Context) (PostgresPool, error)
 	OpenObjectStore            func(context.Context) (objectstore.Store, error)
 	OpenReferencePacks         func() (recovery.ReferencePackStorage, error)
 	OpenExportOutputs          func() (recovery.RootObjectStorage, error)
-	OpenProofScratch           func() (*os.Root, error)
-	OpenBackup                 func() (recovery.BackupStorage, error)
+	OpenBackup                 func(context.Context) (recovery.BackupStorage, error)
 	ServingLeaseAcquireTimeout time.Duration
 	ServingLeaseLossDetection  time.Duration
 }
 
-func (deployment Deployment) TargetBindings() recovery.TargetBindingDigests {
+func (deployment Deployment) targetBindings() recovery.TargetBindingDigests {
 	return recovery.TargetBindingDigestsFor(recovery.TargetBindingInputs{
 		DatabaseStorage: deployment.DatabaseStorage, ObjectStorage: deployment.ObjectStorage,
 		ReferencePackStorage: deployment.ReferencePackStorage, ExportOutputs: deployment.ExportOutputs,
@@ -63,11 +68,12 @@ func (deployment Deployment) TargetBindings() recovery.TargetBindingDigests {
 	})
 }
 
-// requireRestoreTargetOpeners rejects a target deployment that cannot supply
-// every restore participant. Each restore entry point checks it once, after
-// loading the target configuration and before opening any resource, so no
-// later stage tests an opener or skips a participant it lacks.
-func (deployment Deployment) requireRestoreTargetOpeners() error {
+// requireRestoreTargetOpeners rejects a target that cannot supply every
+// restore participant: the deployment's openers, and the temporary-work opener
+// that stages the target's proof scratch. Each restore entry point checks it
+// once, after loading the target configuration and before opening any
+// resource, so no later stage tests an opener or skips a participant it lacks.
+func (service Service) requireRestoreTargetOpeners(deployment Deployment) error {
 	switch {
 	case deployment.OpenPostgres == nil:
 		return errors.New("restore target postgres opener is required")
@@ -77,8 +83,8 @@ func (deployment Deployment) requireRestoreTargetOpeners() error {
 		return errors.New("restore target Reference Pack storage opener is required")
 	case deployment.OpenExportOutputs == nil:
 		return errors.New("restore target export-output storage opener is required")
-	case deployment.OpenProofScratch == nil:
-		return errors.New("restore target proof scratch opener is required")
+	case service.OpenTemporaryWork == nil:
+		return errors.New("restore target temporary work opener is required")
 	}
 	return nil
 }
@@ -95,18 +101,17 @@ type CaptureFactory func(
 	recovery.ObjectSource,
 	recovery.BackupStorage,
 	*recoverystate.Catalog,
-	*os.Root,
+	recovery.PrivateStaging,
 ) (*recovery.CaptureService, error)
 
 type Service struct {
 	OpenTransferDirectory  func(string) (recovery.TransferDirectory, error)
-	OpenPortableJournal    func(string) (PortableJournal, error)
+	NewPortableJournal     PortableRestoreJournalFactory
+	OpenTemporaryWork      func(path string) (recovery.TemporaryWork, error)
 	LoadRecoveryKey        func() (recovery.RecoveryEncryptionKey, error)
-	NewTransferDirectory   func(string) (recovery.TransferDirectory, error)
+	NewTransferDirectory   func(context.Context, string, uuid.UUID, recovery.TransferStageOwner) (recovery.TransferDirectory, error)
 	ReleaseIdentity        func() (string, error)
 	LoadDeployment         DeploymentLoader
-	ReadTargetMarker       TargetMarkerReader
-	WriteTargetMarker      TargetMarkerWriter
 	NewProjectionServices  ProjectionServicesFactory
 	NewEvidenceProvider    EvidenceRecoveryProviderFactory
 	NewEvidenceRepository  RecoveryEvidenceRepositoryFactory
@@ -220,11 +225,22 @@ func (service Service) backupCreate(ctx context.Context, parsed operationRequest
 		return Result{}, err
 	}
 	defer source.Close()
-	unlock, err := service.acquireOperationLock(ctx, source.pool)
+	lock, err := service.acquireOperationLock(ctx, source.pool)
 	if err != nil {
 		return Result{}, err
 	}
-	defer unlock()
+	defer lock.release()
+	prior, err := service.priorOperationEvidence(ctx, source.pool, parsed)
+	if err != nil {
+		return Result{}, journalLookupFailure(ctx, FailureBackupJournalWrite, err)
+	}
+	if prior.Exists() {
+		return service.replayBackupCreate(ctx, source.pool, prior, progress)
+	}
+	// The candidate is allocated, and its ID recorded in the admission record,
+	// before any artifact is written under it (Core 01 REQ-01-596 step 2).
+	backupSetID := uuid.New()
+	parsed.BackupSetID = &backupSetID
 	if err := service.recordRecoveryStart(ctx, source.pool, parsed); err != nil {
 		return Result{}, err
 	}
@@ -234,7 +250,6 @@ func (service Service) backupCreate(ctx context.Context, parsed operationRequest
 	}
 
 	consistencyPointAt := service.now()
-	backupSetID := uuid.New()
 	objectStore, err := service.setupObjectStore(ctx, source.deployment)
 	if err != nil {
 		return resultForCandidate(backupSetID, consistencyPointAt), NewFailure(FailureBackupObject, fmt.Errorf("open object store: %w", err))
@@ -262,10 +277,10 @@ func (service Service) backupCreate(ctx context.Context, parsed operationRequest
 		return resultForCandidate(backupSetID, consistencyPointAt), NewFailure(FailureBackupObject, err)
 	}
 	defer exports.Close()
-	if source.deployment.OpenProofScratch == nil {
-		return resultForCandidate(backupSetID, consistencyPointAt), NewFailure(FailureBackupPublication, errors.New("proof scratch capability is required"))
+	if service.OpenTemporaryWork == nil {
+		return resultForCandidate(backupSetID, consistencyPointAt), NewFailure(FailureBackupPublication, errors.New("temporary work opener is required"))
 	}
-	proofScratch, err := source.deployment.OpenProofScratch()
+	proofScratch, err := service.OpenTemporaryWork(source.deployment.TemporaryWorkPath)
 	if err != nil {
 		return resultForCandidate(backupSetID, consistencyPointAt), NewFailure(FailureBackupPublication, err)
 	}
@@ -277,7 +292,7 @@ func (service Service) backupCreate(ctx context.Context, parsed operationRequest
 	reportProgress(progress, "postgres_backup", 0, nil)
 	reportProgress(progress, "object_backup", 0, nil)
 	captured, err := capture.Capture(ctx, recovery.CaptureParams{
-		SourceBindings:     source.deployment.TargetBindings(),
+		SourceBindings:     source.deployment.targetBindings(),
 		BackupSetID:        backupSetID,
 		ConsistencyPointAt: consistencyPointAt,
 		CreatedAt:          consistencyPointAt,
@@ -287,6 +302,9 @@ func (service Service) backupCreate(ctx context.Context, parsed operationRequest
 		return resultForCandidate(backupSetID, consistencyPointAt), classifyCaptureFailure(fmt.Errorf("capture backup: %w", err))
 	}
 	reportProgress(progress, "attestation_write", 0, nil)
+	if err := lock.assertHeld(ctx); err != nil {
+		return resultForCandidate(backupSetID, consistencyPointAt), err
+	}
 	backupSet, err := recovery.NewStore(source.pool).PublishCapturedBackup(ctx, captured)
 	if err != nil {
 		return resultForCandidate(backupSetID, consistencyPointAt), NewFailure(FailureBackupAttestationWrite, fmt.Errorf("publish backup attestation: %w", err))
@@ -352,11 +370,11 @@ func (service Service) runRestoreLatest(ctx context.Context, parsed operationReq
 	if err := service.preflightRestoreTarget(ctx, parsed.SourceConfigPath, parsed.TargetConfigPath, live.source, live.target, live.targetPool, live.targetObjects); err != nil {
 		return resultForStoredBackupSet(backupSet), err
 	}
-	unlock, err := service.acquireOperationLock(ctx, live.sourcePool)
+	lock, err := service.acquireOperationLock(ctx, live.sourcePool)
 	if err != nil {
 		return Result{}, err
 	}
-	defer unlock()
+	defer lock.release()
 	if err := service.requireUnusedRestoreOperation(ctx, live.sourcePool, parsed); err != nil {
 		return resultForStoredBackupSet(backupSet), journalLookupFailure(ctx, FailureRestoreJournalWrite, err)
 	}
@@ -413,10 +431,15 @@ func (service Service) runRestoreLatest(ctx context.Context, parsed operationReq
 	if err != nil {
 		return resultForStoredBackupSet(backupSet), classifyRestoreFailure(err, false)
 	}
+	// The terminal record and the target completion that admits the target
+	// to serving follow this return.
+	if err := lock.assertHeld(admission.Context()); err != nil {
+		return resultForStoredBackupSet(backupSet), err
+	}
 	reportProgress(progress, "journal_write", 0, nil)
 	reportProgress(progress, "finalize", 1, intPtr(1))
 	outcome = resultForBackupSet(result.BackupSet, "restore_operation", "cartulary.restore_operation.v1")
-	bindings := live.target.TargetBindings()
+	bindings := live.target.targetBindings()
 	outcome.targetBindings = &bindings
 	return outcome, nil
 }
@@ -456,11 +479,11 @@ func (service Service) runRestoreVerifyLatest(ctx context.Context, parsed operat
 	if err := service.preflightRestoreTarget(ctx, parsed.SourceConfigPath, parsed.TargetConfigPath, live.source, live.target, live.targetPool, live.targetObjects); err != nil {
 		return resultForStoredBackupSet(backupSet), err
 	}
-	unlock, err := service.acquireOperationLock(ctx, live.sourcePool)
+	lock, err := service.acquireOperationLock(ctx, live.sourcePool)
 	if err != nil {
 		return Result{}, err
 	}
-	defer unlock()
+	defer lock.release()
 	if err := service.requireUnusedRestoreOperation(ctx, live.sourcePool, parsed); err != nil {
 		return resultForStoredBackupSet(backupSet), journalLookupFailure(ctx, FailureVerificationJournalWrite, err)
 	}
@@ -492,7 +515,7 @@ func (service Service) runRestoreVerifyLatest(ctx context.Context, parsed operat
 	reportProgress(progress, "invariant_check", 0, nil)
 	reportProgress(progress, "workbook_probe", 0, nil)
 	runner := recovery.NewRestoreRunner(live.backups, service.ExtensionBackups, service.RecoveryStateCatalog)
-	verify := recovery.NewRestoreVerificationService(sourceStore, runner)
+	verify := recovery.NewRestoreVerificationService(lockedVerifications{store: sourceStore, lock: lock}, runner)
 	identity := restoreControlIdentity(parsed, backupSet, generationIdentity, live.target, targetGenerationID, RestoreVerificationTargetPurpose)
 	var fence *recovery.FencedRestore
 	started := false
@@ -518,10 +541,10 @@ func (service Service) runRestoreVerifyLatest(ctx context.Context, parsed operat
 	target.RestoreTarget = fence.Target()
 	result, err := verify.VerifyBackupSetAttempt(admission.Context(), target, backupSet, basis, parsed.OperationID)
 	outcome = resultForStoredBackupSet(result.BackupSet)
-	bindings := live.target.TargetBindings()
+	bindings := live.target.targetBindings()
 	outcome.targetBindings = &bindings
-	if result.Run.RestoreVerificationRunID != uuid.Nil {
-		outcome.ArtifactRefs = append(outcome.ArtifactRefs, artifactRefFor("restore_verification", recovery.RestoreVerificationArtifactSchemaID, "restore_verification:"+result.Run.RestoreVerificationRunID.String(), outcome.BackupSetID))
+	if result.RunID != uuid.Nil {
+		outcome.ArtifactRefs = append(outcome.ArtifactRefs, artifactRefFor("restore_verification", recovery.RestoreVerificationArtifactSchemaID, "restore_verification:"+result.RunID.String(), outcome.BackupSetID))
 	}
 	if admissionErr := admission.AssertHeld(); admissionErr != nil {
 		return outcome, NewFailure(FailureTargetServingTraffic, admissionErr)
@@ -568,6 +591,9 @@ func (service Service) runRestoreVerifyDue(ctx context.Context, parsed operation
 	}
 	if len(due) == 0 {
 		outcome = Result{ArtifactRefs: []ArtifactRef{}, Status: ResultNoOp}
+		if err := service.requireUnusedOperation(ctx, live.sourcePool, parsed); err != nil {
+			return Result{}, err
+		}
 		if err := service.recordRecoveryStart(ctx, live.sourcePool, parsed); err != nil {
 			return Result{}, err
 		}
@@ -576,14 +602,7 @@ func (service Service) runRestoreVerifyDue(ctx context.Context, parsed operation
 		reportProgress(progress, "finalize", 0, intPtr(0))
 		return outcome, nil
 	}
-	verify := recovery.NewRestoreVerificationService(
-		sourceStore,
-		recovery.NewRestoreRunner(
-			live.backups,
-			service.ExtensionBackups,
-			service.RecoveryStateCatalog,
-		),
-	)
+	runner := recovery.NewRestoreRunner(live.backups, service.ExtensionBackups, service.RecoveryStateCatalog)
 	outcome, err = executeDueVerificationBatch(
 		ctx,
 		due,
@@ -596,7 +615,7 @@ func (service Service) runRestoreVerifyDue(ctx context.Context, parsed operation
 				progress,
 				live,
 				catalog,
-				verify,
+				runner,
 				backupSet,
 				basis,
 				attemptID,
@@ -615,7 +634,7 @@ func (service Service) runRestoreVerifyDueAttempt(
 	progress ProgressSink,
 	live *restoreRuntime,
 	catalog *recovery.BackupCatalog,
-	verify *recovery.RestoreVerificationService,
+	runner *recovery.RestoreRunner,
 	backupSet recovery.BackupSet,
 	basis recovery.RestoreVerificationBasis,
 	attemptID uuid.UUID,
@@ -637,11 +656,13 @@ func (service Service) runRestoreVerifyDueAttempt(
 	if err := service.preflightRestoreTarget(ctx, parsed.SourceConfigPath, parsed.TargetConfigPath, live.source, live.target, live.targetPool, live.targetObjects); err != nil {
 		return outcome, dueAttemptContextFailure(ctx, err), true
 	}
-	unlock, err := service.acquireOperationLock(ctx, live.sourcePool)
+	lock, err := service.acquireOperationLock(ctx, live.sourcePool)
 	if err != nil {
 		return outcome, dueAttemptContextFailure(ctx, err), true
 	}
-	defer unlock()
+	defer lock.release()
+	// Each attempt publishes its verification result under its own lock.
+	verify := recovery.NewRestoreVerificationService(lockedVerifications{store: recovery.NewStore(live.sourcePool), lock: lock}, runner)
 	generationIdentity, ended := service.checkDueBackupBeforeAdmission(ctx, live.sourcePool, attemptRequest, catalog, verify, backupSet, basis, attemptID)
 	if ended != nil {
 		return outcome, ended.err, ended.stop
@@ -713,9 +734,9 @@ func (service Service) runRestoreVerifyDueAttempt(
 	reportProgress(progress, "invariant_check", 0, nil)
 	reportProgress(progress, "workbook_probe", 0, nil)
 	result, verifyErr := verify.VerifyBackupSetAttempt(admission.Context(), target, backupSet, basis, attemptID)
-	bindings := live.target.TargetBindings()
+	bindings := live.target.targetBindings()
 	outcome.targetBindings = &bindings
-	if result.ArtifactProof.Key != "" && result.Run.RestoreVerificationRunID == attemptID {
+	if result.ArtifactProof.Key != "" && result.RunID == attemptID {
 		outcome.ArtifactRefs = append(outcome.ArtifactRefs, artifactRefFor(
 			"restore_verification",
 			recovery.RestoreVerificationArtifactSchemaID,
@@ -736,7 +757,7 @@ func (service Service) runRestoreVerifyDueAttempt(
 	if closeErr := fence.Close(); closeErr != nil {
 		return outcome, NewFailure(FailureVerificationInvariantCheck, closeErr), true
 	}
-	if resetErr := recovery.ResetRestoreVerificationTarget(admission.Context(), admission, target.RestoreTarget, targetGenerationID, live.target.TargetBindings(), service.ExtensionBackups, service.RecoveryStateCatalog); resetErr != nil {
+	if resetErr := recovery.ResetRestoreVerificationTarget(admission.Context(), admission, target.RestoreTarget, targetGenerationID, live.target.targetBindings(), service.ExtensionBackups, service.RecoveryStateCatalog); resetErr != nil {
 		attemptErr = dueAttemptContextFailure(
 			admission.Context(),
 			NewFailure(FailureVerificationInvariantCheck, fmt.Errorf("reset disposable restore verification target: %w", resetErr)),
@@ -798,7 +819,7 @@ func (service Service) openSourceRuntime(ctx context.Context, sourceConfigPath s
 		return nil, acquisitionFailure("source postgres", err)
 	}
 	runtime.resources.push(runtime.pool.Close)
-	if runtime.backups, err = service.newBackupStorage(deployment); err != nil {
+	if runtime.backups, err = service.newBackupStorage(ctx, deployment); err != nil {
 		return nil, acquisitionFailure("source backup storage", err)
 	}
 	backups := runtime.backups
@@ -838,7 +859,7 @@ func (service Service) openRestoreRuntime(ctx context.Context, parsed operationR
 	if err != nil {
 		return nil, NewFailure(FailureLocalConfigInvalid, fmt.Errorf("load target deployment configuration: %w", err))
 	}
-	if err := target.requireRestoreTargetOpeners(); err != nil {
+	if err := service.requireRestoreTargetOpeners(target); err != nil {
 		return nil, NewFailure(FailureLocalConfigInvalid, err)
 	}
 	runtime := &restoreRuntime{source: source, target: target}
@@ -860,7 +881,7 @@ func (service Service) openRestoreRuntime(ctx context.Context, parsed operationR
 	}
 	targetObjects := runtime.targetObjects
 	runtime.resources.push(func() { _ = targetObjects.Close() })
-	if runtime.backups, err = service.newBackupStorage(source); err != nil {
+	if runtime.backups, err = service.newBackupStorage(ctx, source); err != nil {
 		return nil, acquisitionFailure("source backup storage", err)
 	}
 	backups := runtime.backups
@@ -904,7 +925,7 @@ func (service Service) restoreVerificationTarget(
 		packs.Close()
 		return recovery.RestoreVerificationTarget{}, err
 	}
-	proofScratch, err := targetCfg.OpenProofScratch()
+	proofScratch, err := service.OpenTemporaryWork(targetCfg.TemporaryWorkPath)
 	if err != nil {
 		packs.Close()
 		exports.Close()
@@ -977,6 +998,9 @@ func requireDistinctRestoreTarget(sourceConfigPath string, targetConfigPath stri
 	if objectStoreBindingID(sourceObject) == objectStoreBindingID(targetObject) {
 		return NewFailure(FailureSameObjectStoreBinding, errors.New("restore target source and target object-store bindings must differ"))
 	}
+	if sourceBackup := sourceDeployment.BackupSettings; sourceBackup.BindingKind == "managed_service" && objectStoreBindingID(sourceBackup) == objectStoreBindingID(targetObject) {
+		return NewFailure(FailureSameObjectStoreBinding, errors.New("restore target object store must not be the source backup bucket"))
+	}
 	sourceRoot, targetRoot := sourceDeployment.ReferencePackStorage, targetDeployment.ReferencePackStorage
 	if sourceRoot.BindingKind != "filesystem_root" || targetRoot.BindingKind != "filesystem_root" || !filepath.IsAbs(sourceRoot.Path) || !filepath.IsAbs(targetRoot.Path) {
 		return NewFailure(FailureSameObjectStoreBinding, errors.New("restore source and target Reference Pack roots must be distinct admitted filesystem roots"))
@@ -1046,32 +1070,24 @@ func (service Service) prepareAdmittedTarget(targetDeployment Deployment, purpos
 		releaseOnError()
 		return nil, NewFailure(FailureTargetDatabaseNotFresh, recovery.ErrTargetIncomplete)
 	}
-	if control.State == recovery.TargetVerificationReady && (purpose != RestoreVerificationTargetPurpose || control.BindingDigests == nil || *control.BindingDigests != targetDeployment.TargetBindings()) {
+	if control.State == recovery.TargetVerificationReady && (purpose != RestoreVerificationTargetPurpose || control.BindingDigests == nil || *control.BindingDigests != targetDeployment.targetBindings()) {
 		releaseOnError()
 		return nil, NewFailure(FailureTargetMarkerInvalid, recovery.ErrTargetIncomplete)
 	}
-	if service.ReadTargetMarker == nil {
-		releaseOnError()
-		return nil, NewFailure(FailureTargetMarkerMissing, errors.New("restore target marker reader is required"))
-	}
-	material, err := service.ReadTargetMarker(
-		targetDeployment.BackupStorage.BindingKind,
-		targetDeployment.BackupStorage.Path,
-	)
-
-	targetGenerationID, err := prepareTargetMarker(material, err, purpose, targetDeployment.TargetBindings(), service.now(), func() error {
-		if service.WriteTargetMarker == nil || objects == nil {
+	marker, err := recovery.ReadTargetMarker(admission.Context(), admission.TargetDatabase())
+	targetGenerationID, err := prepareTargetMarker(marker, err, purpose, targetDeployment.targetBindings(), service.now(), func() error {
+		if objects == nil {
 			return errors.New("target proof preparation unavailable")
 		}
 		if err := admission.AssertHeld(); err != nil {
 			return err
 		}
 		return service.inspectPristineTarget(admission.Context(), targetDeployment, admission.TargetDatabase(), objects)
-	}, func(previous, next TargetMarkerMaterial) error {
+	}, func(previous, next recovery.TargetMarker) error {
 		if err := admission.AssertHeld(); err != nil {
 			return err
 		}
-		return service.WriteTargetMarker(admission.Context(), targetDeployment.BackupStorage.Path, previous, next)
+		return recovery.PublishTargetMarker(admission.Context(), admission.TargetDatabase(), previous, next)
 	})
 	if err != nil {
 		releaseOnError()
@@ -1096,7 +1112,7 @@ func (service Service) prepareAdmittedTarget(targetDeployment Deployment, purpos
 		}
 		defer exports.Close()
 		target := recovery.RestoreTarget{ObjectStore: objects, ReferencePacks: packs, ExportOutputs: exports}
-		if err := recovery.AdmitVerificationTargetGeneration(admission.Context(), admission, target, targetGenerationID, targetDeployment.TargetBindings(), service.ExtensionBackups, service.RecoveryStateCatalog); err != nil {
+		if err := recovery.AdmitVerificationTargetGeneration(admission.Context(), admission, target, targetGenerationID, targetDeployment.targetBindings(), service.ExtensionBackups, service.RecoveryStateCatalog); err != nil {
 			releaseOnError()
 			return nil, NewFailure(FailureTargetMarkerInvalid, err)
 		}
@@ -1153,7 +1169,16 @@ func (service Service) validateRecoveryStateCatalog(ctx context.Context, pool Po
 	return nil
 }
 
-func (service Service) acquireOperationLock(ctx context.Context, pool PostgresPool) (func(), error) {
+// operationLock is the Core 04 Recovery operation exclusion: a
+// transaction-scoped advisory lock on a transaction that stays idle for the
+// whole operation. Its session can end silently, through an idle timeout,
+// termination, a network drop or a failover, and the lock ends with it. Every
+// publication step therefore calls assertHeld first.
+type operationLock struct {
+	tx pgx.Tx
+}
+
+func (service Service) acquireOperationLock(ctx context.Context, pool PostgresPool) (*operationLock, error) {
 	tx, err := pool.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
 		return nil, fmt.Errorf("begin recovery operation exclusion transaction: %w", err)
@@ -1167,7 +1192,36 @@ func (service Service) acquireOperationLock(ctx context.Context, pool PostgresPo
 		_ = tx.Rollback(context.Background())
 		return nil, NewFailure(FailureOperationLockUnavailable, errors.New("recovery operation lock unavailable"))
 	}
-	return func() { _ = tx.Rollback(context.Background()) }, nil
+	return &operationLock{tx: tx}, nil
+}
+
+// assertHeld runs a trivial query on the lock's own transaction. The query
+// fails when that session, and with it the lock, is gone, and the operation
+// then stops before it publishes anything.
+func (lock *operationLock) assertHeld(ctx context.Context) error {
+	var one int
+	if err := lock.tx.QueryRow(ctx, `SELECT 1`).Scan(&one); err != nil {
+		return NewFailure(FailureOperationLockUnavailable, fmt.Errorf("recovery operation lock was lost: %w", err))
+	}
+	return nil
+}
+
+func (lock *operationLock) release() {
+	_ = lock.tx.Rollback(context.Background())
+}
+
+// lockedVerifications publishes a restore verification result only while the
+// operation lock is held.
+type lockedVerifications struct {
+	store *recovery.Store
+	lock  *operationLock
+}
+
+func (verifications lockedVerifications) RecordRestoreVerificationCompletion(ctx context.Context, params recovery.CreateRestoreVerificationRunParams) (recovery.BackupSet, error) {
+	if err := verifications.lock.assertHeld(ctx); err != nil {
+		return recovery.BackupSet{}, err
+	}
+	return verifications.store.RecordRestoreVerificationCompletion(ctx, params)
 }
 
 type advisoryLockQueryer interface {
@@ -1180,6 +1234,61 @@ func tryRecoveryOperationAdvisoryLock(ctx context.Context, pool advisoryLockQuer
 		return false, fmt.Errorf("acquire recovery operation advisory lock: %w", err)
 	}
 	return locked, nil
+}
+
+// errOperationIdentityUsed is the cause when a supplied operation ID already
+// holds journal evidence that the operation cannot replay.
+var errOperationIdentityUsed = errors.New("recovery operation identity already holds journal evidence")
+
+// priorOperationEvidence is the one journal lookup every operation runs before
+// it writes its admission record. Callers that publish hold the operation lock,
+// so no other run can append evidence for the identity in between.
+func (service Service) priorOperationEvidence(ctx context.Context, pool PostgresPool, request operationRequest) (RecoveryOperationEvidence, error) {
+	repository, err := service.evidenceRepository(pool)
+	if err != nil {
+		return RecoveryOperationEvidence{}, err
+	}
+	return repository.FindEvidence(ctx, request.OperationID, request.Operation, request.AttemptID)
+}
+
+// requireUnusedOperation fails closed, and writes nothing, when the operation
+// identity already holds any journal evidence. Only backup creation and the
+// restore operations replay a prior result.
+func (service Service) requireUnusedOperation(ctx context.Context, pool PostgresPool, request operationRequest) error {
+	kind := journalFailureKind(request.Operation)
+	prior, err := service.priorOperationEvidence(ctx, pool, request)
+	if err != nil {
+		return journalLookupFailure(ctx, kind, err)
+	}
+	if prior.Exists() {
+		return NewFailure(kind, errOperationIdentityUsed)
+	}
+	return nil
+}
+
+// replayBackupCreate answers an exact retry from its succeeded terminal record,
+// while the recorded backup set is still published, that is, not yet disposed
+// of. Any other prior evidence fails closed. A replay writes nothing.
+func (service Service) replayBackupCreate(ctx context.Context, pool PostgresPool, prior RecoveryOperationEvidence, progress ProgressSink) (Result, error) {
+	record := prior.Completion
+	if record == nil || record.Result != ResultSucceeded || record.BackupSetID == nil || record.ConsistencyPointAt == nil {
+		return Result{}, NewFailure(FailureBackupJournalWrite, errOperationIdentityUsed)
+	}
+	retained, err := recovery.NewStore(pool).ListRetainedBackupSetMetadata(ctx)
+	if err != nil {
+		return Result{}, journalLookupFailure(ctx, FailureBackupJournalWrite, err)
+	}
+	for _, backupSet := range retained {
+		if backupSet.BackupSetID != *record.BackupSetID || !backupSet.ConsistencyPointAt.Equal(*record.ConsistencyPointAt) {
+			continue
+		}
+		reportProgress(progress, "journal_write", 0, nil)
+		reportProgress(progress, "finalize", 1, intPtr(1))
+		result := resultForBackupSet(backupSet, "backup_attestation", "cartulary.backup_attestation.v1")
+		result.StartedAt, result.CompletedAt = &record.StartedAt, &record.CompletedAt
+		return result, nil
+	}
+	return Result{}, NewFailure(FailureBackupJournalWrite, fmt.Errorf("%w: its backup set is no longer published", errOperationIdentityUsed))
 }
 
 func (service Service) recordRecoveryStart(ctx context.Context, pool PostgresPool, parsed operationRequest) error {
@@ -1273,7 +1382,8 @@ func (service Service) replaySuccessfulRestore(
 	if err != nil {
 		return Result{}, false, err
 	}
-	record, err := repository.FindCompletion(ctx, parsed.OperationID, parsed.Operation, parsed.AttemptID)
+	prior, err := repository.FindEvidence(ctx, parsed.OperationID, parsed.Operation, parsed.AttemptID)
+	record := prior.Completion
 	if err != nil || record == nil {
 		return Result{}, false, err
 	}
@@ -1284,15 +1394,12 @@ func (service Service) replaySuccessfulRestore(
 	if parsed.Operation == OperationRestoreVerifyLatest {
 		purpose = RestoreVerificationTargetPurpose
 	}
-	targetBindings := targetDeployment.TargetBindings()
-	if service.ReadTargetMarker == nil {
-		return Result{}, false, errors.New("restore target marker reader is required")
-	}
-	material, err := service.ReadTargetMarker(targetDeployment.BackupStorage.BindingKind, targetDeployment.BackupStorage.Path)
+	targetBindings := targetDeployment.targetBindings()
+	marker, err := recovery.ReadTargetMarker(ctx, targetPool)
 	if err != nil {
 		return Result{}, false, err
 	}
-	targetGenerationID, err := admitCompletedTargetMarker(material, purpose, targetBindings, record.StartedAt, record.CompletedAt)
+	targetGenerationID, err := admitCompletedTargetMarker(marker, purpose, targetBindings, record.StartedAt, record.CompletedAt)
 	if err != nil {
 		return Result{}, false, err
 	}
@@ -1301,11 +1408,11 @@ func (service Service) replaySuccessfulRestore(
 		record.ConsistencyPointAt == nil || !record.ConsistencyPointAt.Equal(backupSet.ConsistencyPointAt) || !generationIdentity.AdmitsRestoreGeneration(*completion) {
 		return Result{}, false, recovery.ErrTargetIncomplete
 	}
-	unlock, err := service.acquireOperationLock(ctx, pool)
+	lock, err := service.acquireOperationLock(ctx, pool)
 	if err != nil {
 		return Result{}, false, err
 	}
-	defer unlock()
+	defer lock.release()
 	if service.NewTargetAdmission == nil {
 		return Result{}, false, ErrTargetServingLeaseLost
 	}
@@ -1314,7 +1421,8 @@ func (service Service) replaySuccessfulRestore(
 		return Result{}, false, err
 	}
 	defer releaseTargetAdmission(admission, targetDeployment.ServingLeaseLossDetection)
-	confirmed, err := repository.FindCompletion(admission.Context(), parsed.OperationID, parsed.Operation, parsed.AttemptID)
+	reread, err := repository.FindEvidence(admission.Context(), parsed.OperationID, parsed.Operation, parsed.AttemptID)
+	confirmed := reread.Completion
 	if err != nil || confirmed == nil {
 		if err == nil {
 			err = recovery.ErrTargetIncomplete
@@ -1331,6 +1439,9 @@ func (service Service) replaySuccessfulRestore(
 	}
 	identity := restoreControlIdentity(parsed, backupSet, generationIdentity, targetDeployment, targetGenerationID, purpose)
 	proof, err := targetCompletionProof(*confirmed, identity, generationIdentity)
+	if err == nil {
+		err = lock.assertHeld(admission.Context())
+	}
 	if err == nil {
 		err = recovery.ReconcileTargetCompletion(admission.Context(), admission, proof)
 	}
@@ -1431,8 +1542,6 @@ func classifyAdmissionFailure(err error) error {
 	case errors.Is(err, recovery.ErrNoSuccessfulRetainedBackup),
 		errors.Is(err, recovery.ErrLatestSuccessfulBackupStale):
 		return NewFailure(FailureNoSuccessfulRetainedBackup, err)
-	case errors.Is(err, recovery.ErrBackupSetNotFound):
-		return NewFailure(FailureSelectedBackupNotRetained, err)
 	case errors.Is(err, os.ErrNotExist):
 		return NewFailure(FailureArtifactMissing, err)
 	case errors.Is(err, recovery.ErrEncryptedBackupStorage):
@@ -1491,9 +1600,7 @@ func classifyRestoreFailure(err error, verification bool) error {
 		}
 	}
 	switch {
-	case errors.Is(err, recovery.ErrNoSuccessfulRetainedBackup),
-		errors.Is(err, recovery.ErrLatestSuccessfulBackupStale),
-		errors.Is(err, os.ErrNotExist),
+	case errors.Is(err, os.ErrNotExist),
 		errors.Is(err, recovery.ErrEncryptedBackupStorage),
 		errors.Is(err, recovery.ErrInvalidBackupArtifact):
 		return classifyAdmissionFailure(err)
@@ -1533,12 +1640,13 @@ type dueAttemptEnd struct {
 // generation when the attempt may go on to admission, and otherwise how the
 // attempt ended.
 //
-// A backup past its retention, or one that cannot be read, is a determinate
-// failure that touches no target, so the batch continues. Each such attempt
-// still receives its journal admission and terminal record, as every selected
-// backup does. An unreadable backup is also recorded as a failed verification.
-// A backup past retention is not, because that failure is not a verification
-// result. A journal failure, cancellation or timeout stops the batch.
+// A backup that prune disposed of after selection, or one that cannot be read,
+// is a determinate failure that touches no target, so the batch continues.
+// Each such attempt still receives its journal admission and terminal record,
+// as every selected backup does. An unreadable backup is also recorded as a
+// failed verification. A disposed backup is not, because that failure is not a
+// verification result. A journal failure, a failed lookup, cancellation or
+// timeout stops the batch.
 func (service Service) checkDueBackupBeforeAdmission(
 	ctx context.Context,
 	pool PostgresPool,
@@ -1552,7 +1660,10 @@ func (service Service) checkDueBackupBeforeAdmission(
 	if err := service.requireUnusedRestoreOperation(ctx, pool, attemptRequest); err != nil {
 		return recovery.RecoveryGenerationIdentity{}, &dueAttemptEnd{err: journalLookupFailure(ctx, FailureVerificationJournalWrite, err), stop: true}
 	}
-	if err := requireSelectedBackupRetained(backupSet, service.now()); err != nil {
+	if err := requireSelectedBackupRetained(ctx, catalog, backupSet); err != nil {
+		if kind, _ := FailureKindOf(err); kind != FailureSelectedBackupNotRetained {
+			return recovery.RecoveryGenerationIdentity{}, &dueAttemptEnd{err: dueAttemptContextFailure(ctx, err), stop: true}
+		}
 		return recovery.RecoveryGenerationIdentity{}, service.journalDueAttemptBeforeAdmission(ctx, pool, attemptRequest, backupSet, func() error {
 			return err
 		})
@@ -1598,12 +1709,18 @@ func readDueBackupGeneration(ctx context.Context, catalog *recovery.BackupCatalo
 	return catalog.RecoveryGenerationIdentity(ctx, backupSet)
 }
 
-// requireSelectedBackupRetained rechecks retention for a backup that a due
-// batch selected before its first attempt. A later attempt can start after the
-// backup's retained_until; it then fails before touching the target.
-func requireSelectedBackupRetained(backupSet recovery.BackupSet, now time.Time) error {
-	if backupSet.RetainedUntil.Before(now) {
-		return NewFailure(FailureSelectedBackupNotRetained, errors.New("selected backup set is no longer retained"))
+// requireSelectedBackupRetained rechecks, under the attempt's operation lock,
+// that a backup a due batch selected before its first attempt is still
+// published. Each attempt takes the lock on its own, so a prune between two
+// attempts may have disposed of it; the attempt then fails before touching the
+// target (Core 01 REQ-01-595). retained_until alone never ends selection.
+func requireSelectedBackupRetained(ctx context.Context, catalog *recovery.BackupCatalog, backupSet recovery.BackupSet) error {
+	retained, err := catalog.BackupSetRetained(ctx, backupSet.BackupSetID)
+	if err != nil {
+		return classifyAdmissionFailure(err)
+	}
+	if !retained {
+		return NewFailure(FailureSelectedBackupNotRetained, errors.New("selected backup set was disposed of"))
 	}
 	return nil
 }
@@ -1616,6 +1733,8 @@ func defaultFailureKind(operation Operation) FailureKind {
 		return FailureArtifactMissing
 	case OperationBackupCreate:
 		return FailureBackupPublication
+	case OperationBackupPrune:
+		return FailurePruneArtifactSweep
 	case OperationRestoreLatest, OperationRestoreBundle:
 		return FailureRestoreInvariantCheck
 	case OperationRestoreVerifyLatest, OperationRestoreVerifyDue:
@@ -1631,6 +1750,8 @@ func journalFailureKind(operation Operation) FailureKind {
 		return FailureExportJournalWrite
 	case OperationBackupCreate:
 		return FailureBackupJournalWrite
+	case OperationBackupPrune:
+		return FailurePruneJournalWrite
 	case OperationRestoreLatest, OperationRestoreBundle:
 		return FailureRestoreJournalWrite
 	case OperationRestoreVerifyLatest, OperationRestoreVerifyDue:
@@ -1668,11 +1789,11 @@ func (service Service) setupObjectStore(ctx context.Context, deployment Deployme
 	return deployment.OpenObjectStore(ctx)
 }
 
-func (service Service) newBackupStorage(deployment Deployment) (recovery.BackupStorage, error) {
+func (service Service) newBackupStorage(ctx context.Context, deployment Deployment) (recovery.BackupStorage, error) {
 	if deployment.OpenBackup == nil {
 		return nil, errors.New("operator recovery requires backup-storage opener")
 	}
-	return deployment.OpenBackup()
+	return deployment.OpenBackup(ctx)
 }
 
 func (service Service) newProjectionServices(db dbport.DB) (restorecontract.ProjectionRebuilder, workbookprobe.Executor, error) {

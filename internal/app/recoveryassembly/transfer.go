@@ -3,12 +3,12 @@ package recoveryassembly
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"sort"
 	"strings"
 
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
-	"github.com/JochiRaider/cartulary/internal/modules/recovery/application"
 	"github.com/JochiRaider/cartulary/internal/platform/rootedfs"
 	"github.com/google/uuid"
 )
@@ -21,8 +21,16 @@ type transferDirectory struct {
 	retained    bool
 }
 
-func NewTransferDirectory(output string) (recovery.TransferDirectory, error) {
-	if !filepath.IsAbs(output) || filepath.Clean(output) != output {
+// transferStagePrefix names an export stage: the prefix and the canonical
+// operation ID of the export that created it.
+const transferStagePrefix = "transfer-stage-"
+
+// NewTransferDirectory stages an export beside its destination, named by the
+// export's operation ID. It first removes every sibling stage whose operation
+// ID owner proves is an earlier export of this deployment; it lists only the
+// parent's child directories, follows no link and touches no other name.
+func NewTransferDirectory(ctx context.Context, output string, operationID uuid.UUID, owner recovery.TransferStageOwner) (recovery.TransferDirectory, error) {
+	if !filepath.IsAbs(output) || filepath.Clean(output) != output || operationID == uuid.Nil || owner == nil {
 		return nil, recovery.ErrInvalidTransfer
 	}
 	parent, err := rootedfs.Open(filepath.Dir(output))
@@ -34,12 +42,20 @@ func NewTransferDirectory(output string) (recovery.TransferDirectory, error) {
 		parent.Close()
 		return nil, err
 	}
+	if err := removeOwnedStages(ctx, parent, operationID, owner); err != nil {
+		parent.Close()
+		return nil, fmt.Errorf("remove earlier transfer stages: %w", err)
+	}
 	occupied, err := parent.Exists(destination)
-	if err != nil || occupied {
+	if err != nil {
+		parent.Close()
+		return nil, fmt.Errorf("check transfer destination: %w", err)
+	}
+	if occupied {
 		parent.Close()
 		return nil, recovery.ErrInvalidTransfer
 	}
-	name := "transfer-stage-" + uuid.NewString()
+	name := transferStagePrefix + operationID.String()
 	if err := parent.MakePrivateDir(rootedfs.MustParseReference(name)); err != nil {
 		parent.Close()
 		return nil, err
@@ -51,6 +67,55 @@ func NewTransferDirectory(output string) (recovery.TransferDirectory, error) {
 		return nil, err
 	}
 	return &transferDirectory{FilesystemStorage: &FilesystemStorage{root: root}, parent: parent, name: name, destination: destination.String()}, nil
+}
+
+// removeOwnedStages removes the stages of this deployment's earlier exports.
+// A name that is not exactly a stage name, and a stage the journal does not
+// prove, are left alone.
+func removeOwnedStages(ctx context.Context, parent *rootedfs.Root, current uuid.UUID, owner recovery.TransferStageOwner) error {
+	owned := []rootedfs.Reference{}
+	err := parent.VisitRootDirectories(ctx, func(child rootedfs.Reference) error {
+		raw, ok := strings.CutPrefix(child.String(), transferStagePrefix)
+		if !ok {
+			return nil
+		}
+		id, err := uuid.Parse(raw)
+		if err != nil || id == uuid.Nil || id.String() != raw || id == current {
+			return nil
+		}
+		proven, err := owner(ctx, id)
+		if err != nil {
+			return err
+		}
+		if proven {
+			owned = append(owned, child)
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	for _, stage := range owned {
+		if err := removeStageTree(ctx, parent, stage); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// removeStageTree removes a stage and everything in it. A stage holds only
+// regular files and directories, so any other entry fails the removal.
+func removeStageTree(ctx context.Context, parent *rootedfs.Root, stage rootedfs.Reference) error {
+	err := parent.VisitDirectory(ctx, stage, func(entry rootedfs.DirectoryEntry) error {
+		if entry.Directory {
+			return removeStageTree(ctx, parent, entry.Reference)
+		}
+		return parent.RemoveRegular(entry.Reference)
+	})
+	if err != nil {
+		return err
+	}
+	return parent.RemoveEmptyDir(stage)
 }
 
 func OpenTransferDirectory(input string) (recovery.TransferDirectory, error) {
@@ -72,7 +137,10 @@ func OpenTransferDirectory(input string) (recovery.TransferDirectory, error) {
 	return &transferDirectory{FilesystemStorage: &FilesystemStorage{root: root}, parent: parent, name: filepath.Base(input), retained: true}, nil
 }
 
-func (d *transferDirectory) ListArtifacts(ctx context.Context) ([]string, error) {
+func (d *transferDirectory) ListArtifacts(ctx context.Context, maximum int) ([]string, error) {
+	if maximum < 1 {
+		return nil, recovery.ErrInvalidTransfer
+	}
 	if err := d.root.Check(); err != nil {
 		return nil, err
 	}
@@ -86,7 +154,7 @@ func (d *transferDirectory) ListArtifacts(ctx context.Context) ([]string, error)
 			if len(strings.TrimPrefix(entry.Reference.String(), d.name+"/")) > 512 {
 				return recovery.ErrInvalidTransfer
 			}
-			if count > recovery.TransferMaximumArtifacts*512+1 {
+			if count > maximum*512+1 {
 				return recovery.ErrInvalidTransfer
 			}
 			if entry.Directory {
@@ -94,7 +162,7 @@ func (d *transferDirectory) ListArtifacts(ctx context.Context) ([]string, error)
 				return visit(entry.Reference)
 			}
 			name := strings.TrimPrefix(entry.Reference.String(), d.name+"/")
-			if len(name) > 512 || len(names) >= recovery.TransferMaximumArtifacts+1 {
+			if len(name) > 512 || len(names) >= maximum {
 				return recovery.ErrInvalidTransfer
 			}
 			names = append(names, name)
@@ -141,30 +209,13 @@ func (d *transferDirectory) Close() error {
 	}
 	var cleanupErr error
 	if !d.retained {
-		var remove func(rootedfs.Reference) error
-		remove = func(ref rootedfs.Reference) error {
-			err := d.parent.VisitDirectory(context.Background(), ref, func(entry rootedfs.DirectoryEntry) error {
-				if entry.Directory {
-					return remove(entry.Reference)
-				}
-				return d.parent.RemoveRegular(entry.Reference)
-			})
-			if err != nil {
-				return err
-			}
-			return d.parent.RemoveEmptyDir(ref)
-		}
 		if err := d.root.Check(); err != nil {
 			cleanupErr = err
 		} else {
-			cleanupErr = remove(rootedfs.MustParseReference(d.name))
+			cleanupErr = removeStageTree(context.Background(), d.parent, rootedfs.MustParseReference(d.name))
 		}
 	}
 	err := errors.Join(cleanupErr, d.FilesystemStorage.Close(), d.parent.Close())
 	d.parent = nil
 	return err
-}
-
-func OpenPortableJournal(rootPath string) (application.PortableJournal, error) {
-	return NewFilesystemStorage(filepath.Join(rootPath, "portable-restore-journal"))
 }

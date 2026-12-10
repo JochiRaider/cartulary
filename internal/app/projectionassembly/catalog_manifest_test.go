@@ -129,7 +129,7 @@ func TestProjectionAssemblyPortsAreCompleteAndDescriptorsImmutable(t *testing.T)
 	if bundle.DescriptorSet().Len() != 10 {
 		t.Fatalf("projection adapter descriptors are incomplete: %d", bundle.DescriptorSet().Len())
 	}
-	if !bundle.RecoveryPorts().Ready() ||
+	if bundle.RecoveryPorts().Rebuilder == nil ||
 		bundle.MaintenanceRebuilder() == nil ||
 		bundle.TimelinePorts().Writer == nil ||
 		bundle.EntityMutationRows() == nil || bundle.EntityQueryReader() == nil ||

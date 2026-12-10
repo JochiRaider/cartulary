@@ -125,7 +125,7 @@ func TestFailClosedRestoreVerificationBlocked_Unit(t *testing.T) {
 	if err != nil {
 		t.Fatal("current verification failed", err)
 	}
-	if verified.BackupSet.VerificationState != recovery.VerificationVerified || verified.BackupSet.LastVerifiedRestoreAt == nil || verified.BackupSet.LastVerificationBasisSHA256 != basisSHA256 || verified.Run.VerificationState != recovery.VerificationVerified {
+	if verified.BackupSet.VerificationState != recovery.VerificationVerified || verified.BackupSet.LastVerifiedRestoreAt == nil || verified.BackupSet.LastVerificationBasisSHA256 != basisSHA256 || verified.RunID != admitted.Identity.OperationID {
 		t.Fatalf("verification metadata = %#v", verified)
 	}
 	admitted.Complete(t, verified.BackupSet)
@@ -145,7 +145,7 @@ func TestFailClosedRestoreVerificationBlocked_Unit(t *testing.T) {
 	if !errors.Is(err, errProjectionRebuildBlocked) {
 		t.Fatalf("failed verification = %v", err)
 	}
-	failed, retained := retainedBackupSet(t, failure.Store, failure.AsOf, failure.BackupSet.BackupSetID)
+	failed, retained := retainedBackupSet(t, failure.Store, failure.BackupSet.BackupSetID)
 	if !retained {
 		t.Fatal("failed verification removed retained backup metadata")
 	}

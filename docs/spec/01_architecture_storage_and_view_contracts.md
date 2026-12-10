@@ -8875,6 +8875,13 @@ and disposable verification reset preserve its identity and use the Recovery
 owner lifecycle to change its state. A snapshot containing a unit for this
 excluded table MUST reject before payload mutation.
 
+The target-admission marker table, a singleton holding the current
+`cartulary.restore_target_marker.v5` and its target generation, and the portable
+operation journal, which the Recovery role may only read and append to, MUST
+each appear exactly once under `module.recovery` with the same exclusion.
+Capture and restore MUST NOT export, import, truncate or replace them, and
+disposable verification reset preserves them.
+
 The current object families are Evidence blobs, import source streams,
 Extension staged objects, Incident Bundle files, Reference Pack members, and
 Reporting render and preview members. An object present in the configured
@@ -8917,8 +8924,10 @@ Verified by: AC-398, AC-401
 An admitted `backup_create` operation MUST execute the following publication algorithm:
 
 1. acquire the deployment recovery-operation exclusion boundary defined by Core 04;
-2. validate and freeze the complete recovery-state catalog, then allocate one
-   new `backup_set_id`;
+2. allocate one new `backup_set_id` and, in one transaction, record it in the
+   operation's journal admission record and in the deployment's backup
+   candidate register, then validate and freeze the complete recovery-state
+   catalog;
 3. begin one read-only repeatable-read Postgres transaction, export or retain
    its snapshot for every structured-state reader, and define
    `consistency_point_at` from that admitted snapshot;
@@ -8936,26 +8945,52 @@ An admitted `backup_create` operation MUST execute the following publication alg
 9. atomically publish the candidate as a successful retained `backup_set`;
 10. release the deployment recovery-operation exclusion boundary.
 
+The backup candidate register is Recovery-owned recovery metadata that holds
+each `backup_set_id` this database allocated. Rows are only appended. Backup
+capture excludes it, and restore and restore-verification reset never read or
+write it, so a restored database holds no other database's candidates.
+
 Step 9 is the only success-publication point. A timeout or failure before step 9
-MUST leave latest-successful-retained backup selection unchanged, MUST expose
-no candidate as a successful retained `backup_set`, MUST emit a failed operator
+MUST leave latest-successful-retained backup selection unchanged, MUST expose no
+candidate as a successful retained `backup_set`, MUST emit a failed operator
 result, MUST append the required recovery journal entry under Core 04, and MUST
 either remove staged artifacts or retain them only as non-success diagnostic
 material that cannot be selected for restore, inspection, or restore
-verification. If no prior successful retained backup exists, failure before
-step 9 leaves latest-successful-retained backup selection absent. If a prior
+verification. If no prior successful retained backup exists, failure before step
+9 leaves latest-successful-retained backup selection absent. If a prior
 successful retained backup exists, failure before step 9 MUST NOT replace,
 invalidate, or sort ahead of that backup when the prior backup still satisfies
-freshness, retention, artifact-readability, and proof checks.
+freshness, artifact-readability, and proof checks.
 
-The current profile includes no browser scheduler, editable backup cadence setting, "Backup now" HTTP action, public route, WebSocket action, workbook action, common-job action, operator-supplied timestamp selector, operator-supplied scheduler flag, or Cartulary-managed internal scheduler for backup creation. Deployment tooling MUST invoke `operator backup create` frequently enough to satisfy REQ-01-573.
+The current profile includes no browser scheduler, editable backup cadence setting, "Backup now" HTTP action, public route, WebSocket action, workbook action, common-job action, operator-supplied timestamp selector, operator-supplied scheduler flag, or Cartulary-managed internal scheduler for backup creation. Deployment tooling MUST invoke `operator backup create` frequently enough to satisfy REQ-01-573. Deployment tooling SHOULD invoke `operator backup prune` after each successful `operator backup create`.
 Profiles: base
 Verified by: AC-398, AC-402, AC-428
 
 **REQ-01-573**
-The base profile MUST retain at least one successful retained `backup_set` whose `consistency_point_at` is no older than 24 hours, and each successful `backup_set` plus its restoreable artifacts MUST be retained for at least 30 days before disposal.
+The base profile MUST retain at least one successful retained `backup_set` whose `consistency_point_at` is no older than 24 hours, and each successful `backup_set` plus its restoreable artifacts MUST be retained for at least 30 days before disposal. `retained_until` is the earliest time a successful `backup_set` may be disposed of. It does not end selection: a published set stays retained, and selectable, until `operator backup prune` disposes of it.
+
+Disposal uses only `operator backup prune`. An admitted `backup_prune` operation MUST execute the following algorithm:
+
+1. acquire the deployment recovery-operation exclusion boundary defined by Core 04;
+2. find the newest intact successful retained `backup_set` in the ordinary
+   selection order, regardless of age; if no set is intact, delete nothing
+   and fail with `code='backup_set_not_found'` and
+   `reason_code='no_successful_retained_backup'`;
+3. remove only leftovers that this deployment proves it allocated: artifacts
+   under a `backup_set_id` that this database's backup candidate register
+   holds and no published `backup_set` names;
+4. in one transaction, delete every published `backup_set` whose
+   `retained_until` has passed and that sorts before the newest intact set,
+   together with its restore-verification runs;
+5. delete those sets' artifacts;
+6. release the deployment recovery-operation exclusion boundary.
+
+A crash between steps 4 and 5 leaves leftovers that the next prune removes
+under step 3. `result='succeeded'` means something was removed and
+`result='no_op'` means nothing was; both exit `0` and identify the newest
+intact set in `backup_set_id` and `consistency_point_at`.
 Profiles: base
-Verified by: AC-398
+Verified by: AC-398, AC-428
 
 **REQ-01-574**
 Postgres base backup plus WAL archiving together with object-store bucket snapshotting or versioning is the RECOMMENDED realization. Another mechanism is conformant only if it produces a durable named `backup_set`, defines one declared `consistency_point_at` across Postgres and object storage, restores authoritative structured state and required blob bytes for that same point, preserves the same retention floor, passes the restore-verification contract in §12.2, and does not depend on projections as authoritative state. A live copy of the Postgres data directory without consistent snapshot semantics and a live object namespace without versioning, immutable snapshot semantics, or another independent restore anchor are not equivalent.
@@ -9384,13 +9419,14 @@ The Base Profile recovery operator interface is a deployment-local logical CLI. 
 | --- | --- | --- |
 | `operator backup inspect latest` | `backup_inspect_latest` | Inspect and validate the latest successful retained backup. |
 | `operator backup create` | `backup_create` | Create and publish one successful retained `backup_set` through §12.1. |
+| `operator backup prune` | `backup_prune` | Dispose of backup sets that retention no longer requires, and of unpublished leftovers. |
 | `operator backup export latest` | `backup_export_latest` | Export the newest intact successful retained backup as a complete encrypted portable set. |
 | `operator restore bundle` | `restore_bundle` | Restore an explicitly confirmed authenticated portable set without the original deployment. |
 | `operator restore latest` | `restore_latest` | Restore the latest successful retained backup into a fresh target. |
 | `operator restore-verify latest` | `restore_verify_latest` | Verify the latest successful retained backup in an isolated target. |
 | `operator restore-verify due` | `restore_verify_due` | Select and verify every retained backup due by verification age or verification-basis change. |
 
-The source deployment is the deployment identified by the effective deployment configuration selected under Core 04 §12. Implementation-owned source-config selection flags MAY exist only when they resolve to the same Core 04 configuration contract and do not change the logical command grammar. A recovery invocation that is not one of the seven logical commands above is negative evidence only and MUST NOT create backup creation behavior, backup selection behavior, scheduler behavior, output schemas, exit-code mappings, or public route surfaces.
+The source deployment is the deployment identified by the effective deployment configuration selected under Core 04 §12. Implementation-owned source-config selection flags MAY exist only when they resolve to the same Core 04 configuration contract and do not change the logical command grammar. A recovery invocation that is not one of the eight logical commands above is negative evidence only and MUST NOT create backup creation behavior, backup selection behavior, scheduler behavior, output schemas, exit-code mappings, or public route surfaces.
 
 `--output` is optional. Omission resolves to `json`. If supplied, the only valid value is exactly `json`. For every invocation that reaches the operator process, stdout MUST contain exactly one final UTF-8 JSON object conforming to `cartulary.operator_recovery_result.v2` followed by LF and no other stdout bytes. `--progress` is optional. Omission means no progress records are emitted. If supplied, the only valid value is exactly `jsonl`, and progress records MUST be emitted to stderr as UTF-8 JSON Lines conforming to `cartulary.operator_recovery_progress.v2`.
 
@@ -9400,6 +9436,7 @@ The source deployment is the deployment identified by the effective deployment c
 | --- | ---: | ---: |
 | `backup_inspect_latest` | `30` | `1..3600` |
 | `backup_create` | `14400` | `60..86400` |
+| `backup_prune` | `14400` | `60..86400` |
 | `backup_export_latest` | `14400` | `60..86400` |
 | `restore_bundle` | `14400` | `60..86400` |
 | `restore_latest` | `14400` | `60..86400` |
@@ -9427,7 +9464,7 @@ The final result object schema ID MUST be exactly `cartulary.operator_recovery_r
 | --- | --- |
 | `schema_id` | Exact string `cartulary.operator_recovery_result.v2`. |
 | `operation_id` | Stable non-secret operation identifier, retained across an exact retry when `--operation-id` is supplied. |
-| `operation` | One of `backup_inspect_latest`, `backup_create`, `restore_latest`, `restore_verify_latest`, `restore_verify_due`, `backup_export_latest`, `restore_bundle`, or `unknown`. `unknown` is valid only for unparsable invocations. |
+| `operation` | One of `backup_inspect_latest`, `backup_create`, `backup_prune`, `restore_latest`, `restore_verify_latest`, `restore_verify_due`, `backup_export_latest`, `restore_bundle`, or `unknown`. `unknown` is valid only for unparsable invocations. |
 | `result` | One of `succeeded`, `no_op`, or `failed`. |
 | `started_at` | RFC 3339 UTC timestamp for operation start. |
 | `completed_at` | RFC 3339 UTC timestamp for terminal result emission. |
@@ -9448,6 +9485,7 @@ The progress record schema ID MUST be exactly `cartulary.operator_recovery_progr
 | --- | --- |
 | `backup_inspect_latest` | `preflight`, `catalog_select`, `artifact_validate`, `finalize` |
 | `backup_create` | `preflight`, `postgres_backup`, `object_backup`, `attestation_write`, `journal_write`, `finalize` |
+| `backup_prune` | `preflight`, `catalog_select`, `artifact_validate`, `artifact_sweep`, `backup_disposal`, `journal_write`, `finalize` |
 | `backup_export_latest` | `preflight`, `catalog_select`, `artifact_validate`, `transfer_copy`, `journal_write`, `finalize` |
 | `restore_bundle` | `preflight`, `artifact_validate`, `postgres_restore`, `object_restore`, `projection_rebuild`, `invariant_check`, `journal_write`, `finalize` |
 | `restore_latest` | `preflight`, `postgres_restore`, `object_restore`, `projection_rebuild`, `invariant_check`, `journal_write`, `finalize` |
@@ -9496,9 +9534,13 @@ Operator recovery errors MUST use only the following `code` and `reason_code` co
 | `recovery_operation_in_progress` | `3` | `operation_lock_unavailable` |
 | `operation_timed_out` | `4` | `timeout_elapsed` |
 | `backup_create_failed` | `4` | `postgres_backup_failed`, `object_backup_failed`, `integrity_proof_failed`, `artifact_readback_failed`, `attestation_write_failed`, `backup_publication_failed`, `journal_write_failed` |
+| `backup_prune_failed` | `4` | `artifact_sweep_failed`, `backup_disposal_failed`, `journal_write_failed` |
 | `backup_export_failed` | `4` | `transfer_copy_failed`, `transfer_publication_failed`, `journal_write_failed` |
 | `restore_failed` | `4` | `postgres_restore_failed`, `object_restore_failed`, `projection_rebuild_failed`, `invariant_check_failed`, `journal_write_failed` |
 | `verification_failed` | `4` | `postgres_restore_failed`, `object_restore_failed`, `projection_rebuild_failed`, `invariant_check_failed`, `workbook_probe_failed`, `attestation_update_failed`, `journal_write_failed` |
+
+`selected_backup_not_retained` reports a selected set that was disposed of
+before its attempt.
 
 Recovery semantic operations MUST represent failures with one closed typed
 failure kind that maps exhaustively to this registry. CLI parsing, JSON/JSONL
@@ -9516,11 +9558,11 @@ Verified by: AC-428
 **REQ-01-678**
 `operator backup export latest` requires `--output-directory <absolute-path>`.
 The destination MUST be absent and its parent MUST be an admitted directory.
-Selection uses the same deterministic newest-intact-retained ordering as ordinary
-Recovery selection, but MUST NOT reject a backup solely because its consistency
-point is older than 24 hours. Source retention is checked at selection. Export
-MUST hold the source recovery-operation exclusion through artifact readback and
-publication so retention cannot remove selected inputs during transfer.
+Selection uses the same deterministic newest-intact-retained ordering as
+ordinary Recovery selection, but MUST NOT reject a backup solely because its
+consistency point is older than 24 hours. Export MUST hold the source
+recovery-operation exclusion through artifact readback and publication so
+disposal cannot remove selected inputs during transfer.
 
 The current transfer format is `cartulary.recovery_transfer_manifest.v1`. One
 portable directory contains an authenticated encrypted manifest and all encrypted
@@ -9530,9 +9572,9 @@ bindings, complete owner contributions, backup metadata and the exact release
 identity, and exclude deployment master keys and provisioning credentials. The
 manifest MUST bind every member's confined relative locator, byte length and
 SHA-256. No source filesystem locator is a transfer member locator. The manifest
-is bounded to 16 MiB and 4096 artifact references; artifact streaming retains
-current Recovery chunk limits. Duplicate, missing, extra, escaping, linked or
-non-regular members, incompatible identities and incomplete streams MUST reject.
+is bounded to 16 MiB; artifact streaming retains current Recovery chunk limits.
+Duplicate, missing, extra, escaping, linked or non-regular members, incompatible
+identities and incomplete streams MUST reject.
 Unknown fields and unsupported transfer versions MUST reject.
 
 Export MUST stage within the destination parent using an operation-owned private
@@ -9564,22 +9606,23 @@ nor restore resets backup freshness or implies restore verification success.
 Live and portable inputs MUST use the same catalog-resolved restore execution,
 source-owner storage capabilities, projection rebuilds and invariant checks.
 Portable restore MUST open no source database, object store or source journal.
-The admitted target owns an encrypted append-only operation journal outside the
-restored database contents, binding the operation ID, transfer digest, backup,
-consistency point, target generation, target bindings and structural generation completion.
-Once restored target storage permits it, terminal completion MUST publish the
-safe administrative-audit derivative. Success requires both durable terminal
-records; response-loss retry reconciles only matching completion and MUST NOT
-repeat committed restore mutations. Interrupted or indeterminate mutation leaves
-the target isolated and requires explicitly provisioned replacement state.
-The immutable intent schema is `cartulary.portable_restore_intent.v1`, with exactly
-`schema_id`, `operation_id`, `backup_set_id`, `consistency_point_at`,
-`transfer_sha256`, `target_generation_id`, `target_binding_digests` and `started_at`.
-Intent and current v7 terminal payloads use the current journal envelope and
-operation/record-kind authenticated context, bounded to 16 MiB per sealed record.
-A completed exact retry validates the unchanged proof at its original admission
-instant under a new exclusive lease; expiry alone neither invalidates completion
-nor authorizes renewal of a non-pristine target.
+The admitted target owns an encrypted append-only operation journal in
+Recovery-owned recovery metadata of the target database, which restore never
+writes, binding the operation ID, transfer digest, backup, consistency point,
+target generation, target bindings and structural generation completion. The
+terminal record and its safe administrative-audit derivative MUST commit in one
+target-database transaction, or neither commits. Response-loss retry accepts
+only matching completion and MUST NOT repeat committed restore mutations.
+Interrupted or indeterminate mutation leaves the target isolated and requires
+explicitly provisioned replacement state. The immutable intent schema is
+`cartulary.portable_restore_intent.v1`, with exactly `schema_id`,
+`operation_id`, `backup_set_id`, `consistency_point_at`, `transfer_sha256`,
+`target_generation_id`, `target_binding_digests` and `started_at`. Intent and
+current v7 terminal payloads use the current journal envelope and
+operation/record-kind authenticated context, bounded to 16 MiB per sealed
+record. A completed exact retry validates the unchanged proof at its original
+admission instant under a new exclusive lease; expiry alone neither invalidates
+completion nor authorizes renewal of a non-pristine target.
 Profiles: base
 Verified by: AC-601
 

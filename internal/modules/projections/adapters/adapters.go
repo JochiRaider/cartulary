@@ -197,10 +197,7 @@ func (ports Ports) RecoveryPorts() restorecontract.ProjectionPorts {
 	if ports.restore == nil {
 		return restorecontract.ProjectionPorts{}
 	}
-	return restorecontract.ProjectionPorts{
-		Rebuilder:         ports.restore,
-		StateContribution: providercontract.RecoveryStateContribution(),
-	}
+	return restorecontract.ProjectionPorts{Rebuilder: ports.restore}
 }
 
 func (ports Ports) MaintenanceRebuilder() MaintenanceRebuilder {

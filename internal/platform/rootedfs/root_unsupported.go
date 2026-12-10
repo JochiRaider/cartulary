@@ -16,6 +16,9 @@ func (*Root) LockDirectory(context.Context, Reference) (io.Closer, error) {
 func (*Root) VisitDirectory(context.Context, Reference, func(DirectoryEntry) error) error {
 	return ErrUnsupportedPlatform
 }
+func (*Root) VisitRootDirectories(context.Context, func(Reference) error) error {
+	return ErrUnsupportedPlatform
+}
 
 type Root struct{}
 

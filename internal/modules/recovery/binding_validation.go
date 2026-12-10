@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 
 	"github.com/JochiRaider/cartulary/internal/modules/extensions/validation"
 	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
@@ -43,15 +42,38 @@ func invalidBindingRestoreResult(bindingID string) bindingRestoreResult {
 
 // validatePostgresBinding receives only logical entries from one admitted
 // binding. It has neither a transaction/query port nor a profile callback.
-func validatePostgresBinding(ctx context.Context, binding ExtensionBackupBinding, expected PostgresBindingProof, entries extensioncodec.Entries, scratch *os.Root) bindingRestoreResult {
+// Restored data that does not match the proof is an invalid result. A failure
+// to read the entries or to stage proof parts in scratch is returned as an
+// error with its cause, because it says nothing about the backup.
+func validatePostgresBinding(ctx context.Context, binding ExtensionBackupBinding, expected PostgresBindingProof, entries extensioncodec.Entries, scratch PrivateStaging) (bindingRestoreResult, error) {
 	if admitPostgresBindingProof(expected, binding) != nil || binding.CurrentCodec.Postgres == nil {
-		return invalidBindingRestoreResult(binding.BindingID)
+		return invalidBindingRestoreResult(binding.BindingID), nil
 	}
-	actual, err := extensioncodec.ComputeProof(ctx, binding.BindingID, binding.StorageKind, binding.CurrentCodec.Postgres.Binding().Limits, scratch, entries)
+	actual, err := computeBindingProof(ctx, binding, scratch, entries)
+	if err != nil && !invalidBindingData(err) {
+		return bindingRestoreResult{}, fmt.Errorf("recovery: read restored binding %s: %w", binding.BindingID, err)
+	}
 	if err != nil || actual.ItemCount != expected.ItemCount || actual.ContentBytes != expected.ContentBytes || actual.BindingDigest != expected.BindingDigest {
-		return invalidBindingRestoreResult(binding.BindingID)
+		return invalidBindingRestoreResult(binding.BindingID), nil
 	}
-	return bindingRestoreResult{SchemaID: bindingRestoreResultSchemaID, BindingID: binding.BindingID, Status: "valid", Findings: []bindingRestoreFinding{}}
+	return bindingRestoreResult{SchemaID: bindingRestoreResultSchemaID, BindingID: binding.BindingID, Status: "valid", Findings: []bindingRestoreFinding{}}, nil
+}
+
+// invalidBindingData reports whether a proof failure came from the entries
+// themselves rather than from reading them.
+func invalidBindingData(err error) bool {
+	for _, data := range []error{
+		extensioncodec.ErrInvalidContract,
+		extensioncodec.ErrInvalidEntry,
+		extensioncodec.ErrLimitExceeded,
+		extensioncodec.ErrDuplicateIdentity,
+		ErrExtensionBindingInvalid,
+	} {
+		if errors.Is(err, data) {
+			return true
+		}
+	}
+	return false
 }
 
 func classifyBindingRestoreResult(bindingID string, result bindingRestoreResult, invocationErr error) error {
@@ -98,6 +120,9 @@ func (mutation *restoreMutation) ValidatePostgresBinding(ctx context.Context, bi
 	entries := logicalBindingEntries(ctx, binding.CurrentCodec.Postgres, func(ctx context.Context, query sqlshape.Fragment, args ...any) (SnapshotRows, error) {
 		return mutation.tx.Query(ctx, sqlshape.Text(query), args...)
 	})
-	result := validatePostgresBinding(ctx, binding, expected, entries, mutation.proofScratch)
+	result, err := validatePostgresBinding(ctx, binding, expected, entries, mutation.proofScratch)
+	if err != nil {
+		return err
+	}
 	return classifyBindingRestoreResult(binding.BindingID, result, ctx.Err())
 }

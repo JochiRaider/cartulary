@@ -183,7 +183,8 @@ func TestRestoreControlFencesAdmissionCompletionAndReset_Integration(t *testing.
 			if err := repository.AppendCompletion(ctx, record); err != nil {
 				t.Fatal(err)
 			}
-			stored, err := repository.FindCompletion(ctx, identity.OperationID, record.Operation, nil)
+			evidence, err := repository.FindEvidence(ctx, identity.OperationID, record.Operation, nil)
+			stored := evidence.Completion
 			if err != nil || stored == nil {
 				t.Fatalf("authenticated terminal lookup: %v", err)
 			}

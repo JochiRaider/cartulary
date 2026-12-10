@@ -203,9 +203,32 @@ type sourceStreamQuerier interface {
 	QueryRow(context.Context, string, ...any) pgx.Row
 }
 
+// loadSourceMetadata reads a stream's session source metadata. With protect, it
+// first holds the unit's capability for the rest of the caller's READ COMMITTED
+// transaction. That also holds the session's bytes: the runtime cannot rewrite a
+// session source, and the cascade that removes it cannot commit while this
+// stream is held. The metadata is read by the next statement, whose snapshot
+// follows any wait for the lock. A locking read that waits re-reads only the
+// rows it locks, so a source joined to that read could be returned as it was
+// before the wait.
 func loadSourceMetadata(ctx context.Context, querier sourceStreamQuerier, sourceStreamRef string, protect bool) (ImportSourceStream, error) {
+	if protect {
+		var held string
+		err := querier.QueryRow(ctx, `
+SELECT source_stream_ref
+  FROM import_source_streams
+ WHERE source_stream_ref = $1
+   FOR SHARE
+`, sourceStreamRef).Scan(&held)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ImportSourceStream{}, errNotFound
+		}
+		if err != nil {
+			return ImportSourceStream{}, err
+		}
+	}
 	var stream ImportSourceStream
-	query := `
+	err := querier.QueryRow(ctx, `
 SELECT streams.source_stream_ref, streams.import_session_id, streams.import_unit_id,
        sources.source_content_sha256, sessions.source_media_type, sources.source_byte_size,
        sessions.original_filename
@@ -215,14 +238,7 @@ SELECT streams.source_stream_ref, streams.import_session_id, streams.import_unit
   JOIN import_sessions sessions
     ON sessions.import_session_id = streams.import_session_id
  WHERE streams.source_stream_ref = $1
-`
-	if protect {
-		// Holding the unit's capability also holds the session's bytes: the
-		// runtime cannot rewrite a session source, and the cascade that
-		// removes it cannot commit while this stream is held.
-		query += " FOR SHARE OF streams"
-	}
-	err := querier.QueryRow(ctx, query, sourceStreamRef).Scan(
+`, sourceStreamRef).Scan(
 		&stream.SourceStreamRef,
 		&stream.ImportSessionID,
 		&stream.ImportUnitID,

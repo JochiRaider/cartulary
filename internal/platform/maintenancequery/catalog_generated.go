@@ -219,6 +219,12 @@ func From(table string) (sqlshape.Fragment, error) {
 		return sqlshape.Literal("FROM \"public\".\"record_tags\""), nil
 	case "records":
 		return sqlshape.Literal("FROM \"public\".\"records\""), nil
+	case "recovery_backup_candidates":
+		return sqlshape.Literal("FROM \"public\".\"recovery_backup_candidates\""), nil
+	case "recovery_portable_journal":
+		return sqlshape.Literal("FROM \"public\".\"recovery_portable_journal\""), nil
+	case "recovery_target_marker":
+		return sqlshape.Literal("FROM \"public\".\"recovery_target_marker\""), nil
 	case "recovery_target_state":
 		return sqlshape.Literal("FROM \"public\".\"recovery_target_state\""), nil
 	case "reference_pack_attempt_members":

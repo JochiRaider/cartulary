@@ -40,7 +40,8 @@ func TestRecoveryStructuralGenerationEvidenceAndConflictingTerminal_Integration(
 	}); err != nil {
 		t.Fatalf("persist structural terminal generation: %v", err)
 	}
-	replayed, err := repository.FindCompletion(ctx, operationID, application.OperationRestoreLatest, nil)
+	evidence, err := repository.FindEvidence(ctx, operationID, application.OperationRestoreLatest, nil)
+	replayed := evidence.Completion
 	if err != nil || replayed == nil || replayed.RestoreGeneration == nil ||
 		*replayed.RestoreGeneration != *completion {
 		t.Fatalf("replay protected structural terminal generation: record=%#v err=%v", replayed, err)
@@ -52,7 +53,7 @@ func TestRecoveryStructuralGenerationEvidenceAndConflictingTerminal_Integration(
 	if err := repository.AppendCompletion(ctx, conflicting); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := repository.FindCompletion(ctx, operationID, application.OperationRestoreLatest, nil); err == nil {
+	if _, err := repository.FindEvidence(ctx, operationID, application.OperationRestoreLatest, nil); err == nil {
 		t.Fatal("conflicting terminal history authorized replay")
 	}
 }

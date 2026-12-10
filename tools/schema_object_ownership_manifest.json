@@ -14243,8 +14243,8 @@
       "qualified_name": "public.operator_recovery_journal.operator_recovery_journal_operation_check",
       "management_class": "cartulary_authored",
       "source_owner": "recovery",
-      "migration_version": 4,
-      "migration_file": "00004_recovery.sql",
+      "migration_version": 39,
+      "migration_file": "00039_recovery_target_local_state.sql",
       "dependency_object_ids": [
         "table.public.operator-recovery-journal"
       ],
@@ -15555,6 +15555,291 @@
       "recovery_classification": "not_applicable",
       "sqlc_input": false,
       "foreign_key_index_status": "covered",
+      "approval": null
+    },
+    {
+      "object_id": "constraint.public.recovery-backup-candidates.recovery-backup-candidates-operation-key",
+      "object_kind": "constraint",
+      "qualified_name": "public.recovery_backup_candidates.recovery_backup_candidates_operation_key",
+      "management_class": "cartulary_authored",
+      "source_owner": "recovery",
+      "migration_version": 40,
+      "migration_file": "00040_recovery_backup_candidates.sql",
+      "dependency_object_ids": [
+        "table.public.recovery-backup-candidates"
+      ],
+      "runtime_access_class": "not_applicable",
+      "recovery_access_class": "not_applicable",
+      "extension_profile_id": null,
+      "recovery_classification": "not_applicable",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
+      "object_id": "constraint.public.recovery-backup-candidates.recovery-backup-candidates-pkey",
+      "object_kind": "constraint",
+      "qualified_name": "public.recovery_backup_candidates.recovery_backup_candidates_pkey",
+      "management_class": "cartulary_authored",
+      "source_owner": "recovery",
+      "migration_version": 40,
+      "migration_file": "00040_recovery_backup_candidates.sql",
+      "dependency_object_ids": [
+        "table.public.recovery-backup-candidates"
+      ],
+      "runtime_access_class": "not_applicable",
+      "recovery_access_class": "not_applicable",
+      "extension_profile_id": null,
+      "recovery_classification": "not_applicable",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
+      "object_id": "constraint.public.recovery-backup-candidates.recovery-backup-candidates-uuid-check",
+      "object_kind": "constraint",
+      "qualified_name": "public.recovery_backup_candidates.recovery_backup_candidates_uuid_check",
+      "management_class": "cartulary_authored",
+      "source_owner": "recovery",
+      "migration_version": 40,
+      "migration_file": "00040_recovery_backup_candidates.sql",
+      "dependency_object_ids": [
+        "table.public.recovery-backup-candidates"
+      ],
+      "runtime_access_class": "not_applicable",
+      "recovery_access_class": "not_applicable",
+      "extension_profile_id": null,
+      "recovery_classification": "not_applicable",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
+      "object_id": "constraint.public.recovery-portable-journal.recovery-portable-journal-encryption-mode-check",
+      "object_kind": "constraint",
+      "qualified_name": "public.recovery_portable_journal.recovery_portable_journal_encryption_mode_check",
+      "management_class": "cartulary_authored",
+      "source_owner": "recovery",
+      "migration_version": 39,
+      "migration_file": "00039_recovery_target_local_state.sql",
+      "dependency_object_ids": [
+        "table.public.recovery-portable-journal"
+      ],
+      "runtime_access_class": "not_applicable",
+      "recovery_access_class": "not_applicable",
+      "extension_profile_id": null,
+      "recovery_classification": "not_applicable",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
+      "object_id": "constraint.public.recovery-portable-journal.recovery-portable-journal-envelope-schema-id-check",
+      "object_kind": "constraint",
+      "qualified_name": "public.recovery_portable_journal.recovery_portable_journal_envelope_schema_id_check",
+      "management_class": "cartulary_authored",
+      "source_owner": "recovery",
+      "migration_version": 39,
+      "migration_file": "00039_recovery_target_local_state.sql",
+      "dependency_object_ids": [
+        "table.public.recovery-portable-journal"
+      ],
+      "runtime_access_class": "not_applicable",
+      "recovery_access_class": "not_applicable",
+      "extension_profile_id": null,
+      "recovery_classification": "not_applicable",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
+      "object_id": "constraint.public.recovery-portable-journal.recovery-portable-journal-key-fingerprint-sha256-check",
+      "object_kind": "constraint",
+      "qualified_name": "public.recovery_portable_journal.recovery_portable_journal_key_fingerprint_sha256_check",
+      "management_class": "cartulary_authored",
+      "source_owner": "recovery",
+      "migration_version": 39,
+      "migration_file": "00039_recovery_target_local_state.sql",
+      "dependency_object_ids": [
+        "table.public.recovery-portable-journal"
+      ],
+      "runtime_access_class": "not_applicable",
+      "recovery_access_class": "not_applicable",
+      "extension_profile_id": null,
+      "recovery_classification": "not_applicable",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
+      "object_id": "constraint.public.recovery-portable-journal.recovery-portable-journal-payload-sha256-check",
+      "object_kind": "constraint",
+      "qualified_name": "public.recovery_portable_journal.recovery_portable_journal_payload_sha256_check",
+      "management_class": "cartulary_authored",
+      "source_owner": "recovery",
+      "migration_version": 39,
+      "migration_file": "00039_recovery_target_local_state.sql",
+      "dependency_object_ids": [
+        "table.public.recovery-portable-journal"
+      ],
+      "runtime_access_class": "not_applicable",
+      "recovery_access_class": "not_applicable",
+      "extension_profile_id": null,
+      "recovery_classification": "not_applicable",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
+      "object_id": "constraint.public.recovery-portable-journal.recovery-portable-journal-pkey",
+      "object_kind": "constraint",
+      "qualified_name": "public.recovery_portable_journal.recovery_portable_journal_pkey",
+      "management_class": "cartulary_authored",
+      "source_owner": "recovery",
+      "migration_version": 39,
+      "migration_file": "00039_recovery_target_local_state.sql",
+      "dependency_object_ids": [
+        "table.public.recovery-portable-journal"
+      ],
+      "runtime_access_class": "not_applicable",
+      "recovery_access_class": "not_applicable",
+      "extension_profile_id": null,
+      "recovery_classification": "not_applicable",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
+      "object_id": "constraint.public.recovery-portable-journal.recovery-portable-journal-record-key",
+      "object_kind": "constraint",
+      "qualified_name": "public.recovery_portable_journal.recovery_portable_journal_record_key",
+      "management_class": "cartulary_authored",
+      "source_owner": "recovery",
+      "migration_version": 39,
+      "migration_file": "00039_recovery_target_local_state.sql",
+      "dependency_object_ids": [
+        "table.public.recovery-portable-journal"
+      ],
+      "runtime_access_class": "not_applicable",
+      "recovery_access_class": "not_applicable",
+      "extension_profile_id": null,
+      "recovery_classification": "not_applicable",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
+      "object_id": "constraint.public.recovery-portable-journal.recovery-portable-journal-record-kind-check",
+      "object_kind": "constraint",
+      "qualified_name": "public.recovery_portable_journal.recovery_portable_journal_record_kind_check",
+      "management_class": "cartulary_authored",
+      "source_owner": "recovery",
+      "migration_version": 39,
+      "migration_file": "00039_recovery_target_local_state.sql",
+      "dependency_object_ids": [
+        "table.public.recovery-portable-journal"
+      ],
+      "runtime_access_class": "not_applicable",
+      "recovery_access_class": "not_applicable",
+      "extension_profile_id": null,
+      "recovery_classification": "not_applicable",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
+      "object_id": "constraint.public.recovery-portable-journal.recovery-portable-journal-sealed-payload-check",
+      "object_kind": "constraint",
+      "qualified_name": "public.recovery_portable_journal.recovery_portable_journal_sealed_payload_check",
+      "management_class": "cartulary_authored",
+      "source_owner": "recovery",
+      "migration_version": 39,
+      "migration_file": "00039_recovery_target_local_state.sql",
+      "dependency_object_ids": [
+        "table.public.recovery-portable-journal"
+      ],
+      "runtime_access_class": "not_applicable",
+      "recovery_access_class": "not_applicable",
+      "extension_profile_id": null,
+      "recovery_classification": "not_applicable",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
+      "object_id": "constraint.public.recovery-portable-journal.recovery-portable-journal-uuid-check",
+      "object_kind": "constraint",
+      "qualified_name": "public.recovery_portable_journal.recovery_portable_journal_uuid_check",
+      "management_class": "cartulary_authored",
+      "source_owner": "recovery",
+      "migration_version": 39,
+      "migration_file": "00039_recovery_target_local_state.sql",
+      "dependency_object_ids": [
+        "table.public.recovery-portable-journal"
+      ],
+      "runtime_access_class": "not_applicable",
+      "recovery_access_class": "not_applicable",
+      "extension_profile_id": null,
+      "recovery_classification": "not_applicable",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
+      "object_id": "constraint.public.recovery-target-marker.recovery-target-marker-issued-check",
+      "object_kind": "constraint",
+      "qualified_name": "public.recovery_target_marker.recovery_target_marker_issued_check",
+      "management_class": "cartulary_authored",
+      "source_owner": "recovery",
+      "migration_version": 39,
+      "migration_file": "00039_recovery_target_local_state.sql",
+      "dependency_object_ids": [
+        "table.public.recovery-target-marker"
+      ],
+      "runtime_access_class": "not_applicable",
+      "recovery_access_class": "not_applicable",
+      "extension_profile_id": null,
+      "recovery_classification": "not_applicable",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
+      "object_id": "constraint.public.recovery-target-marker.recovery-target-marker-pkey",
+      "object_kind": "constraint",
+      "qualified_name": "public.recovery_target_marker.recovery_target_marker_pkey",
+      "management_class": "cartulary_authored",
+      "source_owner": "recovery",
+      "migration_version": 39,
+      "migration_file": "00039_recovery_target_local_state.sql",
+      "dependency_object_ids": [
+        "table.public.recovery-target-marker"
+      ],
+      "runtime_access_class": "not_applicable",
+      "recovery_access_class": "not_applicable",
+      "extension_profile_id": null,
+      "recovery_classification": "not_applicable",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
+      "object_id": "constraint.public.recovery-target-marker.recovery-target-marker-singleton-check",
+      "object_kind": "constraint",
+      "qualified_name": "public.recovery_target_marker.recovery_target_marker_singleton_check",
+      "management_class": "cartulary_authored",
+      "source_owner": "recovery",
+      "migration_version": 39,
+      "migration_file": "00039_recovery_target_local_state.sql",
+      "dependency_object_ids": [
+        "table.public.recovery-target-marker"
+      ],
+      "runtime_access_class": "not_applicable",
+      "recovery_access_class": "not_applicable",
+      "extension_profile_id": null,
+      "recovery_classification": "not_applicable",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
       "approval": null
     },
     {
@@ -31616,6 +31901,106 @@
       "approval": null
     },
     {
+      "object_id": "index.public.recovery-backup-candidates-operation-key",
+      "object_kind": "index",
+      "qualified_name": "public.recovery_backup_candidates_operation_key",
+      "management_class": "cartulary_authored",
+      "source_owner": "recovery",
+      "migration_version": 40,
+      "migration_file": "00040_recovery_backup_candidates.sql",
+      "dependency_object_ids": [
+        "constraint.public.recovery-backup-candidates.recovery-backup-candidates-operation-key",
+        "table.public.recovery-backup-candidates"
+      ],
+      "runtime_access_class": "not_applicable",
+      "recovery_access_class": "not_applicable",
+      "extension_profile_id": null,
+      "recovery_classification": "not_applicable",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
+      "object_id": "index.public.recovery-backup-candidates-pkey",
+      "object_kind": "index",
+      "qualified_name": "public.recovery_backup_candidates_pkey",
+      "management_class": "cartulary_authored",
+      "source_owner": "recovery",
+      "migration_version": 40,
+      "migration_file": "00040_recovery_backup_candidates.sql",
+      "dependency_object_ids": [
+        "constraint.public.recovery-backup-candidates.recovery-backup-candidates-pkey",
+        "table.public.recovery-backup-candidates"
+      ],
+      "runtime_access_class": "not_applicable",
+      "recovery_access_class": "not_applicable",
+      "extension_profile_id": null,
+      "recovery_classification": "not_applicable",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
+      "object_id": "index.public.recovery-portable-journal-pkey",
+      "object_kind": "index",
+      "qualified_name": "public.recovery_portable_journal_pkey",
+      "management_class": "cartulary_authored",
+      "source_owner": "recovery",
+      "migration_version": 39,
+      "migration_file": "00039_recovery_target_local_state.sql",
+      "dependency_object_ids": [
+        "constraint.public.recovery-portable-journal.recovery-portable-journal-pkey",
+        "table.public.recovery-portable-journal"
+      ],
+      "runtime_access_class": "not_applicable",
+      "recovery_access_class": "not_applicable",
+      "extension_profile_id": null,
+      "recovery_classification": "not_applicable",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
+      "object_id": "index.public.recovery-portable-journal-record-key",
+      "object_kind": "index",
+      "qualified_name": "public.recovery_portable_journal_record_key",
+      "management_class": "cartulary_authored",
+      "source_owner": "recovery",
+      "migration_version": 39,
+      "migration_file": "00039_recovery_target_local_state.sql",
+      "dependency_object_ids": [
+        "constraint.public.recovery-portable-journal.recovery-portable-journal-record-key",
+        "table.public.recovery-portable-journal"
+      ],
+      "runtime_access_class": "not_applicable",
+      "recovery_access_class": "not_applicable",
+      "extension_profile_id": null,
+      "recovery_classification": "not_applicable",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
+      "object_id": "index.public.recovery-target-marker-pkey",
+      "object_kind": "index",
+      "qualified_name": "public.recovery_target_marker_pkey",
+      "management_class": "cartulary_authored",
+      "source_owner": "recovery",
+      "migration_version": 39,
+      "migration_file": "00039_recovery_target_local_state.sql",
+      "dependency_object_ids": [
+        "constraint.public.recovery-target-marker.recovery-target-marker-pkey",
+        "table.public.recovery-target-marker"
+      ],
+      "runtime_access_class": "not_applicable",
+      "recovery_access_class": "not_applicable",
+      "extension_profile_id": null,
+      "recovery_classification": "not_applicable",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
       "object_id": "index.public.recovery-target-state-pkey",
       "object_kind": "index",
       "qualified_name": "public.recovery_target_state_pkey",
@@ -37852,6 +38237,57 @@
       "recovery_access_class": "table_restore",
       "extension_profile_id": null,
       "recovery_classification": "authoritative_required",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
+      "object_id": "table.public.recovery-backup-candidates",
+      "object_kind": "table",
+      "qualified_name": "public.recovery_backup_candidates",
+      "management_class": "cartulary_authored",
+      "source_owner": "recovery",
+      "migration_version": 40,
+      "migration_file": "00040_recovery_backup_candidates.sql",
+      "dependency_object_ids": [],
+      "runtime_access_class": "table_no_access",
+      "recovery_access_class": "table_append_only",
+      "extension_profile_id": null,
+      "recovery_classification": "excluded_recovery_metadata",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
+      "object_id": "table.public.recovery-portable-journal",
+      "object_kind": "table",
+      "qualified_name": "public.recovery_portable_journal",
+      "management_class": "cartulary_authored",
+      "source_owner": "recovery",
+      "migration_version": 39,
+      "migration_file": "00039_recovery_target_local_state.sql",
+      "dependency_object_ids": [],
+      "runtime_access_class": "table_no_access",
+      "recovery_access_class": "table_append_only",
+      "extension_profile_id": null,
+      "recovery_classification": "excluded_recovery_metadata",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
+      "object_id": "table.public.recovery-target-marker",
+      "object_kind": "table",
+      "qualified_name": "public.recovery_target_marker",
+      "management_class": "cartulary_authored",
+      "source_owner": "recovery",
+      "migration_version": 39,
+      "migration_file": "00039_recovery_target_local_state.sql",
+      "dependency_object_ids": [],
+      "runtime_access_class": "table_no_access",
+      "recovery_access_class": "table_read_update",
+      "extension_profile_id": null,
+      "recovery_classification": "excluded_recovery_metadata",
       "sqlc_input": false,
       "foreign_key_index_status": "not_applicable",
       "approval": null

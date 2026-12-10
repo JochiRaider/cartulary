@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -50,11 +51,17 @@ type recoveryPackFixture struct {
 	ManifestSHA256, PayloadSHA256, SetSHA256 string
 }
 
+// The pack rows keep filesystem backup storage, so this row runs the same
+// capture and restore against a managed backup bucket (Core 04 REQ-04-108).
 func TestRealBackingStorageMetadataPersistsAndLatestLookup_Integration(t *testing.T) {
-	runBackingStorageMetadataRestore(t, nil)
+	restoreBackingStorageMetadata(t, "managed_service", nil)
 }
 
 func runBackingStorageMetadataRestore(t *testing.T, pack *recoveryPackFixture, historical ...*recoveryPackFixture) {
+	restoreBackingStorageMetadata(t, "filesystem_root", pack, historical...)
+}
+
+func restoreBackingStorageMetadata(t *testing.T, backupBindingKind string, pack *recoveryPackFixture, historical ...*recoveryPackFixture) {
 	var previous *recoveryPackFixture
 	if len(historical) > 0 {
 		previous = historical[0]
@@ -87,15 +94,29 @@ func runBackingStorageMetadataRestore(t *testing.T, pack *recoveryPackFixture, h
 	t.Cleanup(recoveryAdmission.Close)
 	recoveryPool := recoveryAdmission.Pool()
 	store := recovery.NewStore(recoveryPool)
-	backupStorage, err := recoveryassembly.NewBackupStorage(
-		harness.Server.Config.Roots.BackupStorage.BindingKind,
-		harness.Server.Config.Roots.BackupStorage.Path,
-		map[string]string{
-			recovery.RecoveryMasterKeyEnv: RecoveryMasterKey,
-		},
-	)
+	backupBinding := recovery.RootBinding{BindingKind: "filesystem_root", Path: harness.Server.Config.Roots.BackupStorage.Path}
+	backupEnv := map[string]string{recovery.RecoveryMasterKeyEnv: RecoveryMasterKey}
+	var backupBucket string
+	if backupBindingKind == "managed_service" {
+		backupBucket = fmt.Sprintf("recovery-backup-vault-%d", time.Now().UnixNano())
+		if err := objects.CreateBucket(ctx, backupBucket); err != nil {
+			t.Fatalf("create backup bucket: %v", err)
+		}
+		t.Cleanup(func() {
+			if err := objects.CleanupBucket(context.Background(), backupBucket); err != nil {
+				t.Logf("cleanup backup bucket: %v", err)
+			}
+		})
+		backupBinding = recovery.RootBinding{BindingKind: "managed_service", ServiceRef: "backup_vault"}
+		maps.Copy(backupEnv, objects.EnvForServiceRef(backupBinding.ServiceRef, backupBucket))
+	}
+	backupSettings, err := recoveryassembly.ResolveBackupSettings(backupBinding, objectstore.Settings{}, backupEnv)
 	if err != nil {
-		t.Fatalf("create backup storage from runtime config: %v", err)
+		t.Fatalf("resolve backup storage binding: %v", err)
+	}
+	backupStorage, err := recoveryassembly.NewBackupStorage(ctx, backupBinding, backupSettings, harness.Server.Config.Roots.TemporaryWork.Path, backupEnv)
+	if err != nil {
+		t.Fatalf("create backup storage: %v", err)
 	}
 
 	adminLogin, adminUserID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
@@ -492,7 +513,7 @@ SELECT count(*)
 		t.Fatalf("restored object blob row differs from source:\nsource   %s\nrestored %s", sourceBlob, restoredBlob)
 	}
 
-	reloaded, retained := retainedBackupSet(t, reopenedStore, asOf, latestID)
+	reloaded, retained := retainedBackupSet(t, reopenedStore, latestID)
 	if !retained {
 		t.Fatal("committed latest backup metadata is not retained")
 	}
@@ -512,9 +533,25 @@ SELECT count(*)
 	if incidentProof.LogicalRef == "" {
 		t.Fatal("backup omitted incident table unit")
 	}
-	rawBody, err := os.ReadFile(filepath.Join(harness.Server.Config.Roots.BackupStorage.Path, filepath.FromSlash(incidentProof.EnvelopeRef)))
-	if err != nil {
-		t.Fatal(err)
+	var rawBody []byte
+	if backupBindingKind == "managed_service" {
+		reader, _, err := S3StoreForBucket(t, harness, objects, backupBucket).ReadObject(ctx, incidentProof.EnvelopeRef, objectstore.ReadOptions{})
+		if err != nil {
+			t.Fatalf("read the envelope from the backup bucket: %v", err)
+		}
+		rawBody, err = io.ReadAll(reader)
+		_ = reader.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(filepath.Join(harness.Server.Config.Roots.BackupStorage.Path, "backup_sets")); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("managed backup storage wrote to the filesystem root: %v", err)
+		}
+	} else {
+		rawBody, err = os.ReadFile(filepath.Join(harness.Server.Config.Roots.BackupStorage.Path, filepath.FromSlash(incidentProof.EnvelopeRef)))
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
 	if bytes.Contains(rawBody, []byte("backup_restore-i-10-01")) {
 		t.Fatal("encrypted backup envelope contains incident plaintext")

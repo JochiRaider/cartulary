@@ -2,9 +2,11 @@ package application
 
 import (
 	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -12,20 +14,30 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
+	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
 )
 
 func TestRestoreTargetMarkerIssuanceAndAdmission_Unit(t *testing.T) {
-	t.Run("owner issuance renewal and interrupted identity", func(t *testing.T) {
+	t.Run("owner issuance renewal and generation identity", func(t *testing.T) {
 		now := time.Date(2026, 10, 6, 0, 0, 0, 0, time.UTC)
-		bindings := (Deployment{}).TargetBindings()
-		var stored TargetMarkerMaterial
+		bindings := (Deployment{}).targetBindings()
+		var stored recovery.TargetMarker
 		inspections, writes := 0, 0
 		pristine := func() error { inspections++; return nil }
-		publish := func(_, next TargetMarkerMaterial) error { writes++; stored = next; return nil }
-		generation, err := prepareTargetMarker(stored, os.ErrNotExist, RestoreTargetPurpose, bindings, now, pristine, publish)
-		if err != nil || generation == uuid.Nil || inspections != 1 || writes != 1 {
+		// publish behaves like the store: it replaces only the marker it was
+		// told is current.
+		publish := func(previous, next recovery.TargetMarker) error {
+			if previous.GenerationID != stored.GenerationID || !bytes.Equal(previous.Body, stored.Body) {
+				return recovery.ErrTargetMarkerConflict
+			}
+			writes++
+			stored = next
+			return nil
+		}
+		generation, err := prepareTargetMarker(stored, recovery.ErrTargetMarkerNotIssued, RestoreTargetPurpose, bindings, now, pristine, publish)
+		if err != nil || generation == uuid.Nil || stored.GenerationID != generation || inspections != 1 || writes != 1 {
 			t.Fatalf("initial issuance: %s %v %d %d", generation, err, inspections, writes)
 		}
 		original := stored
@@ -34,21 +46,17 @@ func TestRestoreTargetMarkerIssuanceAndAdmission_Unit(t *testing.T) {
 			t.Fatal("valid replay rewrote or inspected proof", err)
 		}
 		renewed, err := prepareTargetMarker(stored, nil, RestoreTargetPurpose, bindings, now.Add(25*time.Hour), pristine, publish)
-		if err != nil || renewed != generation || writes != 2 || inspections != 2 || bytes.Equal(original.MarkerBody, stored.MarkerBody) {
+		if err != nil || renewed != generation || stored.GenerationID != generation || writes != 2 || inspections != 2 || bytes.Equal(original.Body, stored.Body) {
 			t.Fatal("renewal lost generation", err)
 		}
-		partial := TargetMarkerMaterial{GenerationBody: stored.GenerationBody}
-		resumed, err := prepareTargetMarker(partial, os.ErrNotExist, RestoreTargetPurpose, bindings, now.Add(26*time.Hour), pristine, publish)
-		if err != nil || resumed != generation {
-			t.Fatal("interrupted issuance replaced generation", err)
-		}
 		writesBefore := writes
-		for _, material := range []TargetMarkerMaterial{original, {}} {
-			readErr := error(nil)
-			if len(material.MarkerBody) == 0 {
-				readErr = os.ErrNotExist
-			}
-			_, err := prepareTargetMarker(material, readErr, RestoreTargetPurpose, bindings, now.Add(48*time.Hour), func() error { return errors.New("partial state") }, publish)
+		// Neither renewal of an expired marker nor first issuance stamps a
+		// target that fails its pristine inspection.
+		for _, current := range []struct {
+			marker  recovery.TargetMarker
+			readErr error
+		}{{original, nil}, {recovery.TargetMarker{}, recovery.ErrTargetMarkerNotIssued}} {
+			_, err := prepareTargetMarker(current.marker, current.readErr, RestoreTargetPurpose, bindings, now.Add(48*time.Hour), func() error { return errors.New("partial state") }, publish)
 			if err == nil || writes != writesBefore {
 				t.Fatal("partial target restamped")
 			}
@@ -58,8 +66,18 @@ func TestRestoreTargetMarkerIssuanceAndAdmission_Unit(t *testing.T) {
 		if _, err := prepareTargetMarker(original, nil, RestoreTargetPurpose, changed, now.Add(48*time.Hour), pristine, publish); err == nil || writes != writesBefore {
 			t.Fatal("changed binding renewed")
 		}
-		if _, err := prepareTargetMarker(TargetMarkerMaterial{MarkerBody: original.MarkerBody}, os.ErrNotExist, RestoreTargetPurpose, bindings, now, pristine, publish); err == nil {
-			t.Fatal("missing generation replaced")
+		if _, err := prepareTargetMarker(recovery.TargetMarker{Body: original.Body}, nil, RestoreTargetPurpose, bindings, now, pristine, publish); err == nil || writes != writesBefore {
+			t.Fatal("marker without generation admitted")
+		}
+		// A failed read is never taken for an unissued marker.
+		readFailure := errors.New("marker read failed")
+		if _, err := prepareTargetMarker(recovery.TargetMarker{}, readFailure, RestoreTargetPurpose, bindings, now, pristine, publish); !errors.Is(err, readFailure) || writes != writesBefore {
+			t.Fatal("read failure issued a marker", err)
+		}
+		// A renewal that loses the publication race fails and keeps the
+		// stored marker.
+		if _, err := prepareTargetMarker(original, nil, RestoreTargetPurpose, bindings, now.Add(50*time.Hour), pristine, publish); !errors.Is(err, recovery.ErrTargetMarkerConflict) || writes != writesBefore {
+			t.Fatal("stale renewal replaced the marker", err)
 		}
 	})
 	now := time.Date(2026, 7, 29, 17, 30, 0, 0, time.UTC)
@@ -85,7 +103,7 @@ func TestRestoreTargetMarkerIssuanceAndAdmission_Unit(t *testing.T) {
 
 	tests := []struct {
 		name     string
-		material TargetMarkerMaterial
+		material recovery.TargetMarker
 		purpose  string
 		expected recovery.TargetBindingDigests
 		want     string
@@ -93,16 +111,16 @@ func TestRestoreTargetMarkerIssuanceAndAdmission_Unit(t *testing.T) {
 		{"wrong purpose", validMaterial, RestoreTargetPurpose, expected, "wrong schema or purpose"},
 		{"wrong database binding", validMaterial, RestoreVerificationTargetPurpose, recovery.TargetBindingDigests{DatabaseSHA256: strings.Repeat("3", 64), ObjectStoreSHA256: expected.ObjectStoreSHA256}, "wrong target binding"},
 		{"wrong object binding", validMaterial, RestoreVerificationTargetPurpose, recovery.TargetBindingDigests{DatabaseSHA256: expected.DatabaseSHA256, ObjectStoreSHA256: strings.Repeat("3", 64)}, "wrong target binding"},
-		{"wrong generation", TargetMarkerMaterial{MarkerBody: validMaterial.MarkerBody, GenerationBody: []byte("00000000-0000-0000-0000-000000005002\n")}, RestoreVerificationTargetPurpose, expected, "wrong target generation"},
-		{"missing generation", TargetMarkerMaterial{MarkerBody: validMaterial.MarkerBody}, RestoreVerificationTargetPurpose, expected, "generation proof is invalid"},
+		{"wrong generation", recovery.TargetMarker{Body: validMaterial.Body, GenerationID: uuid.MustParse("00000000-0000-0000-0000-000000005002")}, RestoreVerificationTargetPurpose, expected, "wrong target generation"},
+		{"missing generation", recovery.TargetMarker{Body: validMaterial.Body}, RestoreVerificationTargetPurpose, expected, "generation proof is invalid"},
 		{"v1 schema", replaceMarkerMember(validMaterial, RestoreTargetMarkerSchemaID, "cartulary.restore_verification_target.v1"), RestoreVerificationTargetPurpose, expected, "wrong schema or purpose"},
 		{"v2 schema", replaceMarkerMember(validMaterial, RestoreTargetMarkerSchemaID, "cartulary.restore_target_marker.v2"), RestoreVerificationTargetPurpose, expected, "wrong schema or purpose"},
 		{"v4 schema", replaceMarkerMember(validMaterial, RestoreTargetMarkerSchemaID, "cartulary.restore_target_marker.v4"), RestoreVerificationTargetPurpose, expected, "wrong schema or purpose"},
 		{"wrong application format", replaceMarkerMember(validMaterial, recovery.ApplicationCryptoFormatID, "cartulary.application_crypto_format.v0"), RestoreVerificationTargetPurpose, expected, "wrong schema or purpose"},
 		{"wrong Reference Pack root", replaceMarkerMember(validMaterial, expected.ReferencePackStorageSHA256, strings.Repeat("4", 64)), RestoreVerificationTargetPurpose, expected, "wrong target binding"},
-		{"duplicate member", TargetMarkerMaterial{MarkerBody: bytes.Replace(validMaterial.MarkerBody, []byte(`"purpose":`), []byte(`"purpose":"restore_verification_target","purpose":`), 1), GenerationBody: validMaterial.GenerationBody}, RestoreVerificationTargetPurpose, expected, "not strict JSON"},
-		{"unknown member", TargetMarkerMaterial{MarkerBody: bytes.Replace(validMaterial.MarkerBody, []byte(`{`), []byte(`{"unknown":true,`), 1), GenerationBody: validMaterial.GenerationBody}, RestoreVerificationTargetPurpose, expected, "decode restore target marker"},
-		{"trailing data", TargetMarkerMaterial{MarkerBody: append(append([]byte(nil), validMaterial.MarkerBody...), []byte(` {}`)...), GenerationBody: validMaterial.GenerationBody}, RestoreVerificationTargetPurpose, expected, "not strict JSON"},
+		{"duplicate member", recovery.TargetMarker{Body: bytes.Replace(validMaterial.Body, []byte(`"purpose":`), []byte(`"purpose":"restore_verification_target","purpose":`), 1), GenerationID: validMaterial.GenerationID}, RestoreVerificationTargetPurpose, expected, "not strict JSON"},
+		{"unknown member", recovery.TargetMarker{Body: bytes.Replace(validMaterial.Body, []byte(`{`), []byte(`{"unknown":true,`), 1), GenerationID: validMaterial.GenerationID}, RestoreVerificationTargetPurpose, expected, "decode restore target marker"},
+		{"trailing data", recovery.TargetMarker{Body: append(append([]byte(nil), validMaterial.Body...), []byte(` {}`)...), GenerationID: validMaterial.GenerationID}, RestoreVerificationTargetPurpose, expected, "not strict JSON"},
 		{"expired", markerMaterialForTest(t, markerWithTimes(validMarker, now.Add(-2*time.Hour), now.Add(-time.Hour)), generationID), RestoreVerificationTargetPurpose, expected, "restore target marker has expired"},
 		{"future issued", markerMaterialForTest(t, markerWithTimes(validMarker, now.Add(time.Minute), now.Add(time.Hour)), generationID), RestoreVerificationTargetPurpose, expected, "not currently valid"},
 		{"lifetime over 24 hours", markerMaterialForTest(t, markerWithTimes(validMarker, now.Add(-time.Minute), now.Add(24*time.Hour)), generationID), RestoreVerificationTargetPurpose, expected, "lifetime is invalid"},
@@ -182,7 +200,7 @@ func TestRecoveryJournalRequiresCurrentStructuralGeneration_Unit(t *testing.T) {
 	targetGenerationID := uuid.MustParse("00000000-0000-0000-0000-000000005001")
 	consistencyPoint := time.Date(2026, 7, 29, 17, 0, 0, 0, time.UTC)
 	completion := &recovery.RestoreGenerationEvidence{TargetGenerationID: targetGenerationID, RecoveryStateCatalogSHA256: strings.Repeat("9", 64), CodecRegistrySHA256: strings.Repeat("8", 64)}
-	current := recoveryJournalCompletionPayloadV7{
+	current := recoveryJournalCompletionPayload{
 		recoveryJournalCompletionFields: recoveryJournalCompletionFields{
 			SchemaID: RecoveryJournalPayloadSchemaID, RecordKind: "completion", OperationID: operationID,
 			Operation: OperationRestoreLatest, StartedAt: consistencyPoint, CompletedAt: consistencyPoint.Add(time.Minute),
@@ -190,11 +208,11 @@ func TestRecoveryJournalRequiresCurrentStructuralGeneration_Unit(t *testing.T) {
 		}, RestoreGeneration: completion,
 		TargetBindings: &recovery.TargetBindingDigests{DatabaseSHA256: strings.Repeat("1", 64), ObjectStoreSHA256: strings.Repeat("2", 64), ReferencePackStorageSHA256: strings.Repeat("3", 64), ExportOutputsSHA256: strings.Repeat("4", 64)},
 	}
-	encoded, err := json.Marshal(current)
+	encoded, err := canonicaljson.Marshal(current)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := DecodeRecoveryJournalPayload(encoded); err != nil {
+	if _, err := DecodeRecoveryCompletion(encoded); err != nil {
 		t.Fatal("valid current journal", err)
 	}
 	failed := current
@@ -206,11 +224,11 @@ func TestRecoveryJournalRequiresCurrentStructuralGeneration_Unit(t *testing.T) {
 		if !admitted {
 			terminal.RestoreGeneration, terminal.TargetBindings = nil, nil
 		}
-		body, marshalErr := json.Marshal(terminal)
+		body, marshalErr := canonicaljson.Marshal(terminal)
 		if marshalErr != nil {
 			t.Fatal(marshalErr)
 		}
-		decoded, decodeErr := DecodeRecoveryJournalPayload(body)
+		decoded, decodeErr := DecodeRecoveryCompletion(body)
 		if decodeErr != nil || (decoded.RestoreGeneration != nil) != admitted {
 			t.Fatalf("failed terminal admission=%v decoded=%#v err=%v", admitted, decoded, decodeErr)
 		}
@@ -219,7 +237,7 @@ func TestRecoveryJournalRequiresCurrentStructuralGeneration_Unit(t *testing.T) {
 	// journal readers for them.
 	for _, version := range []string{"v2", "v3", "v4", "v5", "v6"} {
 		historical := bytes.Replace(encoded, []byte(RecoveryJournalPayloadSchemaID), []byte("cartulary.operator_recovery_journal_payload."+version), 1)
-		if _, err := DecodeRecoveryJournalPayload(historical); err == nil {
+		if _, err := DecodeRecoveryCompletion(historical); err == nil {
 			t.Fatalf("historical %s journal admitted", version)
 		}
 	}
@@ -231,13 +249,13 @@ func TestRecoveryJournalRequiresCurrentStructuralGeneration_Unit(t *testing.T) {
 	checkObjects = func(object map[string]any) {
 		for name, original := range object {
 			delete(object, name)
-			changed, _ := json.Marshal(root)
-			if _, err := DecodeRecoveryJournalPayload(changed); err == nil {
+			changed, _ := canonicaljson.Marshal(root)
+			if _, err := DecodeRecoveryCompletion(changed); err == nil {
 				t.Fatalf("omitted journal member admitted: %s", name)
 			}
 			object[name] = true
-			changed, _ = json.Marshal(root)
-			if _, err := DecodeRecoveryJournalPayload(changed); err == nil {
+			changed, _ = canonicaljson.Marshal(root)
+			if _, err := DecodeRecoveryCompletion(changed); err == nil {
 				t.Fatalf("wrong journal member type admitted: %s", name)
 			}
 			object[name] = original
@@ -246,8 +264,8 @@ func TestRecoveryJournalRequiresCurrentStructuralGeneration_Unit(t *testing.T) {
 			}
 		}
 		object["unexpected"] = true
-		changed, _ := json.Marshal(root)
-		if _, err := DecodeRecoveryJournalPayload(changed); err == nil {
+		changed, _ := canonicaljson.Marshal(root)
+		if _, err := DecodeRecoveryCompletion(changed); err == nil {
 			t.Fatal("unknown journal member admitted")
 		}
 		delete(object, "unexpected")
@@ -258,11 +276,136 @@ func TestRecoveryJournalRequiresCurrentStructuralGeneration_Unit(t *testing.T) {
 		bytes.Replace(encoded, []byte(`"attempt_id":null`), []byte(`"attempt_id":"\ud800"`), 1),
 		bytes.Replace(encoded, []byte(`"artifact_counts":[]`), []byte(`"artifact_counts":null`), 1),
 	} {
-		if _, err := DecodeRecoveryJournalPayload(bad); err == nil {
+		if _, err := DecodeRecoveryCompletion(bad); err == nil {
 			t.Fatal("lossy or null journal content admitted")
 		}
 	}
 
+	generation := recovery.RecoveryGenerationIdentity{RecoveryStateCatalogSHA256: completion.RecoveryStateCatalogSHA256, CodecRegistrySHA256: completion.CodecRegistrySHA256}
+	identity := recovery.RestoreTargetIdentity{
+		TargetGenerationID: targetGenerationID, Purpose: RestoreTargetPurpose, Operation: string(OperationRestoreLatest), OperationID: operationID, BackupSetID: backupSetID,
+		RecoveryStateCatalogSHA256: generation.RecoveryStateCatalogSHA256, CodecRegistrySHA256: generation.CodecRegistrySHA256, BindingDigests: *current.TargetBindings,
+	}
+	succeeded, err := DecodeRecoveryCompletion(encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Run("completion proof requires the admitted identity and generation", func(t *testing.T) {
+		proof, err := targetCompletionProof(succeeded, identity, generation)
+		digest := sha256.Sum256(encoded)
+		if err != nil || proof.Identity != identity || proof.EvidenceSHA256 != hex.EncodeToString(digest[:]) {
+			t.Fatalf("matching completion proof = %#v, %v", proof, err)
+		}
+		other := uuid.MustParse("00000000-0000-0000-0000-000000005002")
+		otherDigest := strings.Repeat("7", 64)
+		attempt := "attempt-1"
+		// Encoding already rejects a successful restore record without a backup,
+		// target bindings or restore generation; those cases want any error.
+		for _, test := range []struct {
+			name            string
+			change          func(*RecoveryCompletionRecord, *recovery.RestoreTargetIdentity, *recovery.RecoveryGenerationIdentity)
+			encodingRejects bool
+		}{
+			{"failed result", func(record *RecoveryCompletionRecord, _ *recovery.RestoreTargetIdentity, _ *recovery.RecoveryGenerationIdentity) {
+				code, reason := "restore_failed", "invariant_check_failed"
+				record.Result, record.ErrorCode, record.ErrorReason = ResultFailed, &code, &reason
+			}, false},
+			{"other operation ID", func(_ *RecoveryCompletionRecord, identity *recovery.RestoreTargetIdentity, _ *recovery.RecoveryGenerationIdentity) {
+				identity.OperationID = other
+			}, false},
+			{"other operation", func(_ *RecoveryCompletionRecord, identity *recovery.RestoreTargetIdentity, _ *recovery.RecoveryGenerationIdentity) {
+				identity.Operation = string(OperationRestoreBundle)
+			}, false},
+			{"other attempt", func(_ *RecoveryCompletionRecord, identity *recovery.RestoreTargetIdentity, _ *recovery.RecoveryGenerationIdentity) {
+				identity.AttemptID = &attempt
+			}, false},
+			{"no backup", func(record *RecoveryCompletionRecord, _ *recovery.RestoreTargetIdentity, _ *recovery.RecoveryGenerationIdentity) {
+				record.BackupSetID = nil
+			}, true},
+			{"other backup", func(_ *RecoveryCompletionRecord, identity *recovery.RestoreTargetIdentity, _ *recovery.RecoveryGenerationIdentity) {
+				identity.BackupSetID = other
+			}, false},
+			{"no target bindings", func(record *RecoveryCompletionRecord, _ *recovery.RestoreTargetIdentity, _ *recovery.RecoveryGenerationIdentity) {
+				record.TargetBindings = nil
+			}, true},
+			{"other target bindings", func(_ *RecoveryCompletionRecord, identity *recovery.RestoreTargetIdentity, _ *recovery.RecoveryGenerationIdentity) {
+				identity.BindingDigests.DatabaseSHA256 = otherDigest
+			}, false},
+			{"no restore generation", func(record *RecoveryCompletionRecord, _ *recovery.RestoreTargetIdentity, _ *recovery.RecoveryGenerationIdentity) {
+				record.RestoreGeneration = nil
+			}, true},
+			{"other target generation", func(_ *RecoveryCompletionRecord, identity *recovery.RestoreTargetIdentity, _ *recovery.RecoveryGenerationIdentity) {
+				identity.TargetGenerationID = other
+			}, false},
+			{"identity catalog differs from the generation", func(_ *RecoveryCompletionRecord, identity *recovery.RestoreTargetIdentity, _ *recovery.RecoveryGenerationIdentity) {
+				identity.RecoveryStateCatalogSHA256 = otherDigest
+			}, false},
+			{"identity codecs differ from the generation", func(_ *RecoveryCompletionRecord, identity *recovery.RestoreTargetIdentity, _ *recovery.RecoveryGenerationIdentity) {
+				identity.CodecRegistrySHA256 = otherDigest
+			}, false},
+			{"generation does not admit the completion", func(record *RecoveryCompletionRecord, _ *recovery.RestoreTargetIdentity, _ *recovery.RecoveryGenerationIdentity) {
+				changed := *record.RestoreGeneration
+				changed.RecoveryStateCatalogSHA256 = otherDigest
+				record.RestoreGeneration = &changed
+			}, false},
+		} {
+			record, changedIdentity, changedGeneration := succeeded, identity, generation
+			test.change(&record, &changedIdentity, &changedGeneration)
+			_, err := targetCompletionProof(record, changedIdentity, changedGeneration)
+			if test.encodingRejects && err == nil || !test.encodingRejects && !errors.Is(err, recovery.ErrTargetIncomplete) {
+				t.Errorf("%s: proof error %v; want %v", test.name, err, recovery.ErrTargetIncomplete)
+			}
+		}
+	})
+	t.Run("a journaled operation cannot start another restore", func(t *testing.T) {
+		request := operationRequest{OperationID: operationID, Operation: OperationRestoreLatest}
+		lookupErr := errors.New("injected completion lookup failure")
+		for _, test := range []struct {
+			name       string
+			repository *completionLookupRepository
+			want       error
+		}{
+			{"unused", &completionLookupRepository{}, nil},
+			// An interrupted restore left only its admission; the target
+			// marker decides whether it may run again.
+			{"admitted only", &completionLookupRepository{admitted: true}, nil},
+			{"completed", &completionLookupRepository{record: &succeeded}, recovery.ErrTargetIncomplete},
+			{"lookup failure", &completionLookupRepository{err: lookupErr}, lookupErr},
+		} {
+			service := Service{NewEvidenceRepository: func(PostgresPool) (RecoveryEvidenceRepository, error) { return test.repository, nil }}
+			err := service.requireUnusedRestoreOperation(context.Background(), nil, request)
+			if (test.want == nil) != (err == nil) || (test.want != nil && !errors.Is(err, test.want)) {
+				t.Errorf("%s: error %v; want %v", test.name, err, test.want)
+			}
+			if test.repository.lookups != 1 || test.repository.operationID != operationID || test.repository.operation != OperationRestoreLatest {
+				t.Errorf("%s: lookups %d of %s %s; want one of the request", test.name, test.repository.lookups, test.repository.operationID, test.repository.operation)
+			}
+		}
+	})
+}
+
+// completionLookupRepository answers FindEvidence and records the lookup.
+type completionLookupRepository struct {
+	admitted    bool
+	record      *RecoveryCompletionRecord
+	err         error
+	lookups     int
+	operationID uuid.UUID
+	operation   Operation
+}
+
+func (*completionLookupRepository) AppendAdmission(context.Context, RecoveryAdmissionRecord) error {
+	return errors.New("admission is outside this fixture")
+}
+
+func (*completionLookupRepository) AppendCompletion(context.Context, RecoveryCompletionRecord) error {
+	return errors.New("completion is outside this fixture")
+}
+
+func (repository *completionLookupRepository) FindEvidence(_ context.Context, operationID uuid.UUID, operation Operation, _ *string) (RecoveryOperationEvidence, error) {
+	repository.lookups++
+	repository.operationID, repository.operation = operationID, operation
+	return RecoveryOperationEvidence{Admitted: repository.admitted || repository.record != nil, Completion: repository.record}, repository.err
 }
 
 func TestRestoreTargetBindingDigestsExcludeCredentials_Unit(t *testing.T) {
@@ -285,7 +428,7 @@ func TestRestoreTargetBindingDigestsExcludeCredentials_Unit(t *testing.T) {
 	rotatedCredentials.PostgresSettings.DSN = "postgres://operator:second-secret@db.example/restore"
 	rotatedCredentials.ObjectSettings.AccessKey = "second-access"
 	rotatedCredentials.ObjectSettings.SecretKey = "second-secret"
-	if base.TargetBindings() != rotatedCredentials.TargetBindings() {
+	if base.targetBindings() != rotatedCredentials.targetBindings() {
 		t.Fatal("credential rotation changed non-secret restore target binding digests")
 	}
 	for _, change := range []func(*Deployment){
@@ -294,23 +437,23 @@ func TestRestoreTargetBindingDigestsExcludeCredentials_Unit(t *testing.T) {
 	} {
 		changed := base
 		change(&changed)
-		if base.TargetBindings() == changed.TargetBindings() {
+		if base.targetBindings() == changed.targetBindings() {
 			t.Fatal("physical namespace absent from target proof")
 		}
 	}
 	differentTarget := base
 	differentTarget.ObjectStorage.ServiceRef = "other_target"
-	if base.TargetBindings() == differentTarget.TargetBindings() {
+	if base.targetBindings() == differentTarget.targetBindings() {
 		t.Fatal("different restore target binding produced identical digest pair")
 	}
 	differentTarget = base
 	differentTarget.ReferencePackStorage = recovery.RootBinding{BindingKind: "filesystem_root", Path: "/different/reference-packs"}
-	if base.TargetBindings() == differentTarget.TargetBindings() {
+	if base.targetBindings() == differentTarget.targetBindings() {
 		t.Fatal("Reference Pack root absent from restore target identity")
 	}
 	differentTarget = base
 	differentTarget.ExportOutputs = recovery.RootBinding{BindingKind: "filesystem_root", Path: "/different/exports"}
-	if base.TargetBindings() == differentTarget.TargetBindings() {
+	if base.targetBindings() == differentTarget.targetBindings() {
 		t.Fatal("export root absent from target identity")
 	}
 	source := Deployment{PostgresSettings: postgres.Settings{DSN: "source"}, ObjectSettings: objectstore.Settings{BindingKind: "filesystem_root", RootPath: "/source/objects"},
@@ -359,15 +502,15 @@ func TestRestoreTargetBindingDigestsExcludeCredentials_Unit(t *testing.T) {
 
 }
 
-func markerMaterialForTest(t testing.TB, marker RestoreTargetMarker, generationID uuid.UUID) TargetMarkerMaterial {
+func markerMaterialForTest(t testing.TB, marker RestoreTargetMarker, generationID uuid.UUID) recovery.TargetMarker {
 	t.Helper()
 	body, err := json.Marshal(marker)
 	if err != nil {
 		t.Fatalf("encode marker fixture: %v", err)
 	}
-	return TargetMarkerMaterial{
-		MarkerBody:     body,
-		GenerationBody: []byte(generationID.String() + "\n"),
+	return recovery.TargetMarker{
+		Body:         body,
+		GenerationID: generationID,
 	}
 }
 
@@ -377,9 +520,9 @@ func markerWithTimes(marker RestoreTargetMarker, issuedAt time.Time, expiresAt t
 	return marker
 }
 
-func replaceMarkerMember(material TargetMarkerMaterial, oldValue string, newValue string) TargetMarkerMaterial {
-	return TargetMarkerMaterial{
-		MarkerBody:     bytes.Replace(material.MarkerBody, []byte(oldValue), []byte(newValue), 1),
-		GenerationBody: material.GenerationBody,
+func replaceMarkerMember(material recovery.TargetMarker, oldValue string, newValue string) recovery.TargetMarker {
+	return recovery.TargetMarker{
+		Body:         bytes.Replace(material.Body, []byte(oldValue), []byte(newValue), 1),
+		GenerationID: material.GenerationID,
 	}
 }

@@ -136,11 +136,12 @@ func TestRecoveryEvidenceInventoryClosure_Integration(t *testing.T) {
 	ptr := func(value string) *string { return &value }
 	sizePtr := func(value int64) *int64 { return &value }
 	wantObjects := []recovery.EvidenceObjectState{
-		{ObjectBlobID: availableAttachedID, StorageKey: key(availableAttachedID), ByteSize: 11, ObservedSize: sizePtr(11), ExpectedSHA256Hex: ptr(digestA), ObservedSHA256Hex: ptr(digestA), BlobHash: ptr(digestA)},
-		{ObjectBlobID: availableUnattachedID, StorageKey: key(availableUnattachedID), ByteSize: 12, ObservedSize: sizePtr(12), ExpectedSHA256Hex: ptr(digestB), ObservedSHA256Hex: ptr(digestB)},
-		{ObjectBlobID: quarantinedAttachedID, StorageKey: key(quarantinedAttachedID), ByteSize: 15, ObservedSize: sizePtr(15), ExpectedSHA256Hex: ptr(digestC), ObservedSHA256Hex: ptr(digestC), BlobHash: ptr(digestC)},
-		{ObjectBlobID: quarantinedUnattachedID, StorageKey: key(quarantinedUnattachedID), ByteSize: 16, ObservedSize: sizePtr(16), ObservedSHA256Hex: ptr(digestD)},
+		{StorageKey: key(availableAttachedID), ByteSize: 11, ObservedSize: sizePtr(11), ExpectedSHA256Hex: ptr(digestA), ObservedSHA256Hex: ptr(digestA), BlobHash: ptr(digestA)},
+		{StorageKey: key(availableUnattachedID), ByteSize: 12, ObservedSize: sizePtr(12), ExpectedSHA256Hex: ptr(digestB), ObservedSHA256Hex: ptr(digestB)},
+		{StorageKey: key(quarantinedAttachedID), ByteSize: 15, ObservedSize: sizePtr(15), ExpectedSHA256Hex: ptr(digestC), ObservedSHA256Hex: ptr(digestC), BlobHash: ptr(digestC)},
+		{StorageKey: key(quarantinedUnattachedID), ByteSize: 16, ObservedSize: sizePtr(16), ObservedSHA256Hex: ptr(digestD)},
 	}
+	wantBlobIDs := []uuid.UUID{availableAttachedID, availableUnattachedID, quarantinedAttachedID, quarantinedUnattachedID}
 	if !reflect.DeepEqual(objects, wantObjects) {
 		t.Fatalf("required Evidence objects=%#v want=%#v", objects, wantObjects)
 	}
@@ -167,7 +168,7 @@ func TestRecoveryEvidenceInventoryClosure_Integration(t *testing.T) {
 		}
 		for i, want := range wantObjects {
 			got := members[i]
-			if got.LogicalObjectID != want.ObjectBlobID.String() || got.StorageKey != want.StorageKey || got.ContentType != "text/plain" || got.PlaintextBytes != want.ByteSize || got.PlaintextSHA256 != *want.ObservedSHA256Hex || got.Open == nil {
+			if got.LogicalObjectID != wantBlobIDs[i].String() || got.StorageKey != want.StorageKey || got.ContentType != "text/plain" || got.PlaintextBytes != want.ByteSize || got.PlaintextSHA256 != *want.ObservedSHA256Hex || got.Open == nil {
 				t.Fatalf("inventory[%d]=%#v want=%#v", i, got, want)
 			}
 		}

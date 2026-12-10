@@ -3,16 +3,18 @@ package recovery_test
 import (
 	"context"
 	"errors"
+	"strings"
+	"testing"
+	"time"
+
 	"github.com/JochiRaider/cartulary/internal/app/recoveryassembly"
 	"github.com/JochiRaider/cartulary/internal/app/referenceassembly"
 	"github.com/JochiRaider/cartulary/internal/platform/recoverystate"
 	"github.com/JochiRaider/cartulary/internal/testutil/referencetest"
 	"github.com/google/uuid"
-	"strings"
-	"testing"
-	"time"
 
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
+	"github.com/JochiRaider/cartulary/internal/modules/recovery/application"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
@@ -78,6 +80,59 @@ func TestVerificationResetPreservesMigrationIdentity_Integration(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// The Recovery role issues the target marker once, never changes its
+	// generation, and replaces it only while the stored marker is the one it
+	// read. Reset preserves the marker and the portable journal.
+	if _, err := recovery.ReadTargetMarker(ctx, pool.Pool()); !errors.Is(err, recovery.ErrTargetMarkerNotIssued) {
+		t.Fatalf("unissued target marker: %v", err)
+	}
+	issued := recovery.TargetMarker{GenerationID: generation, Body: []byte(`{"marker":1}`)}
+	renewed := recovery.TargetMarker{GenerationID: generation, Body: []byte(`{"marker":2}`)}
+	for _, step := range []struct {
+		name           string
+		previous, next recovery.TargetMarker
+		want           error
+	}{
+		{"issue", recovery.TargetMarker{}, issued, nil},
+		{"issue again", recovery.TargetMarker{}, recovery.TargetMarker{GenerationID: uuid.New(), Body: issued.Body}, recovery.ErrTargetMarkerConflict},
+		{"renew", issued, renewed, nil},
+		{"renew from a stale read", issued, recovery.TargetMarker{GenerationID: generation, Body: []byte(`{"marker":3}`)}, recovery.ErrTargetMarkerConflict},
+		{"change generation", renewed, recovery.TargetMarker{GenerationID: uuid.New(), Body: renewed.Body}, recovery.ErrTargetMarkerConflict},
+	} {
+		if err := recovery.PublishTargetMarker(ctx, pool.Pool(), step.previous, step.next); !errors.Is(err, step.want) {
+			t.Fatalf("%s target marker: %v, want %v", step.name, err, step.want)
+		}
+	}
+	key, err := recovery.ParseRecoveryEncryptionKey(RecoveryMasterKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	portableJournal, err := recoveryassembly.NewPortableRestoreJournal(pool.Pool(), func() (recovery.RecoveryEncryptionKey, error) { return key, nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	portableOperation := uuid.New()
+	portableIntent, err := recovery.EncryptOperatorRecoveryJournalPayload(key, uuid.NewString(), "cartulary.portable_restore_intent.v1:"+portableOperation.String()+":intent", []byte(`{"record":"intent"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := portableJournal.AppendIntent(ctx, portableOperation, portableIntent); err != nil {
+		t.Fatalf("append portable intent as the Recovery role: %v", err)
+	}
+	requireTargetLocalState := func() {
+		t.Helper()
+		if marker, err := recovery.ReadTargetMarker(ctx, pool.Pool()); err != nil || marker.GenerationID != generation || string(marker.Body) != string(renewed.Body) {
+			t.Fatalf("target marker after reset: %+v, %v", marker, err)
+		}
+		if stored, err := portableJournal.ReadRecord(ctx, portableOperation, application.PortableRecordIntent); err != nil || stored.RecordID != portableIntent.RecordID || string(stored.SealedPayload) != string(portableIntent.SealedPayload) {
+			t.Fatalf("portable intent after reset: %+v, %v", stored, err)
+		}
+	}
+	if err := recovery.ResetRestoreVerificationTarget(ctx, admission, target, generation, bindings, extensions, catalog); err != nil {
+		t.Fatal(err)
+	}
+	requireTargetLocalState()
+
 	var ledgerBefore, lineageBefore int
 	if err := admin.QueryRow(`SELECT (SELECT count(*) FROM goose_db_version), (SELECT count(*) FROM schema_migration_lineage)`).Scan(&ledgerBefore, &lineageBefore); err != nil {
 		t.Fatal(err)
@@ -111,6 +166,7 @@ func TestVerificationResetPreservesMigrationIdentity_Integration(t *testing.T) {
 		if (markerCount == 1) != present || (present && format != recovery.ApplicationCryptoFormatID) || users != 0 || ledger != ledgerBefore || lineage != lineageBefore {
 			t.Fatalf("reset changed metadata or retained mutable state: present=%t marker=%d/%q users=%d ledger=%d lineage=%d", present, markerCount, format, users, ledger, lineage)
 		}
+		requireTargetLocalState()
 	}
 	var canWrite bool
 	if err := pool.Pool().QueryRow(ctx, `SELECT has_table_privilege(current_user,'application_crypto_format','INSERT,UPDATE,DELETE,TRUNCATE')`).Scan(&canWrite); err != nil || canWrite {

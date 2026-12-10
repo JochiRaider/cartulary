@@ -35,7 +35,7 @@ import (
 	recoverystate "github.com/JochiRaider/cartulary/internal/platform/recoverystate"
 )
 
-func CurrentRecoveryStateContributions() ([]recoverystate.Contribution, error) {
+func currentRecoveryStateContributions() ([]recoverystate.Contribution, error) {
 	artifactsContribution, err := artifacts.RecoveryStateContribution()
 	if err != nil {
 		return nil, fmt.Errorf("recovery assembly: Artifacts state contribution: %w", err)
@@ -97,7 +97,7 @@ func constructIncidentsStateContribution(
 }
 
 func CurrentRecoveryStateCatalog() (*recoverystate.Catalog, error) {
-	contributions, err := CurrentRecoveryStateContributions()
+	contributions, err := currentRecoveryStateContributions()
 	if err != nil {
 		return nil, err
 	}

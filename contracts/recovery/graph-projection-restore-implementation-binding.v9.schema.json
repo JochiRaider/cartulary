@@ -21,7 +21,7 @@
       "const": "graphprojection.restore_rebuild.v5"
     },
     "binding_id": {
-      "const": "graphprojection.restore_rebuild.network_flow_graph_views.v7"
+      "const": "graphprojection.restore_rebuild.network_flow_graph_views.v8"
     },
     "semantic_query_schema_ids": {
       "const": [

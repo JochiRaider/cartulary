@@ -129,6 +129,46 @@ func testDirectoryLeases(t *testing.T) {
 	if err := a.VisitDirectory(ctx, dir, func(DirectoryEntry) error { t.Fatal("unsafe child reached visitor"); return nil }); err == nil {
 		t.Fatal("traversal admitted symlink")
 	}
+	// The root's child directories are listed without failing on, or
+	// following, any other kind of entry, and the visitor may mutate the root.
+	for _, name := range []string{"stage", `odd\name`} {
+		if err := os.Mkdir(filepath.Join(path, name), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(path, "plain"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := unix.Mkfifo(filepath.Join(path, "pipe"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	directories := map[string]bool{}
+	if err := a.VisitRootDirectories(ctx, func(child Reference) error {
+		if directories[child.String()] {
+			t.Fatal("duplicate root directory", child)
+		}
+		directories[child.String()] = true
+		if child.String() == "stage" {
+			return a.RemoveEmptyDir(child)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(directories) != 2 || !directories["work"] || !directories["stage"] {
+		t.Fatal("root directory listing got", directories)
+	}
+	if _, err := os.Stat(filepath.Join(path, "stage")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("visitor removal", err)
+	}
+	if err := a.VisitRootDirectories(ctx, nil); err == nil {
+		t.Fatal("root directory listing admitted a nil visitor")
+	}
+	for _, name := range []string{`odd\name`, "plain", "pipe"} {
+		if err := os.Remove(filepath.Join(path, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if _, _, err := a.TryLockDirectory(Reference{}); !errors.Is(err, ErrInvalidReference) {
 		t.Fatal("zero reference acquired root lease", err)
 	}

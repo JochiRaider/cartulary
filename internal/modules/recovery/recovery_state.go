@@ -6,7 +6,7 @@ func RecoveryStateContribution() recoverystate.Contribution {
 	return recoverystate.NewContribution(
 		"module.recovery",
 		append(recoverystate.AuthoritativeTables("operator_recovery_journal"),
-			recoverystate.RecoveryMetadataTables("recovery_target_state")...),
+			recoverystate.RecoveryMetadataTables(ControlTableNames()...)...),
 	)
 }
 

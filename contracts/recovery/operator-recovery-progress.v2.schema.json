@@ -33,6 +33,8 @@
         "workbook_probe",
         "attestation_update",
         "transfer_copy",
+        "artifact_sweep",
+        "backup_disposal",
         "journal_write",
         "finalize"
       ]

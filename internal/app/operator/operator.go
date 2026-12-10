@@ -69,12 +69,8 @@ func newOperatorRunner(stdout io.Writer, stderr io.Writer) operatorRunner {
 	ensureObjectStoreBucket := func(ctx context.Context, settings objectstore.Settings) (objectstore.EnsureBucketResult, error) {
 		return objectstore.EnsureBucket(ctx, settings)
 	}
-	newBackupStorage := func(bindingKind string, rootPath string) (recovery.BackupStorage, error) {
-		return recoveryassembly.NewBackupStorage(
-			bindingKind,
-			rootPath,
-			nil,
-		)
+	newBackupStorage := func(ctx context.Context, binding recovery.RootBinding, service objectstore.Settings, temporaryWork string) (recovery.BackupStorage, error) {
+		return recoveryassembly.NewBackupStorage(ctx, binding, service, temporaryWork, nil)
 	}
 	now := func() time.Time {
 		return time.Now().UTC()

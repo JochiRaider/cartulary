@@ -129,7 +129,7 @@
     "module.records.reporting.envelope_facts",
     "module.recovery.integration.database_coverage_rejects_an_unclassified_recove_a609c7d3a3",
     "module.recovery.integration.managed_service_assertions_for_atomic_typed_term_417dd0514c",
-    "module.recovery.integration.restore_candidate_uses_object_store_backup_lates_c2cf211fbd",
+    "module.recovery.integration.restore_candidate_prefers_the_latest_consistency_48f0d0b365",
     "module.recovery.integration.restore_verification_atomic_completion_449dbe5d91",
     "module.recovery.store.durable_backup_set_creation_requires_artifact_ba_d68130215e",
     "module.reference_data.integration.reference_pack_storage_schema",

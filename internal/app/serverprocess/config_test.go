@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -26,6 +27,15 @@ func TestEffectiveConfigBackupRoot_Process(t *testing.T) {
 	const websocketPath = "/ws/v1/incidents/00000000-0000-0000-0000-000000000000"
 
 	validConfig := string(fixtures.MustRead("config", "valid.toml"))
+	// managedRoots binds backup storage, and object storage when objectRef is
+	// set, to managed services in the on_prem profile.
+	managedRoots := func(objectRef string, backupRef string) string {
+		text := strings.Replace(validConfig, `deployment_profile = "disconnected"`, `deployment_profile = "on_prem"`, 1)
+		if objectRef != "" {
+			text = strings.Replace(text, "[roots.object_storage]\nbinding_kind = \"filesystem_root\"\npath = \"/var/lib/cartulary/object-store\"", "[roots.object_storage]\nbinding_kind = \"managed_service\"\nservice_ref = \""+objectRef+"\"", 1)
+		}
+		return strings.Replace(text, "[roots.backup_storage]\nbinding_kind = \"filesystem_root\"\npath = \"/var/lib/cartulary/backups\"", "[roots.backup_storage]\nbinding_kind = \"managed_service\"\nservice_ref = \""+backupRef+"\"", 1)
+	}
 	cases := []struct {
 		name       string
 		configText string
@@ -54,6 +64,16 @@ func TestEffectiveConfigBackupRoot_Process(t *testing.T) {
 			},
 			wantPath:   "roots.backup_storage.binding_kind",
 			wantReason: "profile_incompatible_binding",
+		},
+		{
+			name:       "managed backup storage naming the object-storage service",
+			configText: managedRoots("backup-vault", "Backup_Vault"),
+			mutateEnv: func(env map[string]string) {
+				delete(env, "CARTULARY__ROOTS__OBJECT_STORAGE__PATH")
+				delete(env, "CARTULARY__ROOTS__BACKUP_STORAGE__PATH")
+			},
+			wantPath:   "roots.backup_storage.service_ref",
+			wantReason: "managed_service_ref_invalid",
 		},
 		{
 			name:       "backup storage satisfied by export outputs",
@@ -93,6 +113,28 @@ func TestEffectiveConfigBackupRoot_Process(t *testing.T) {
 			server.RequireDiagnosticsField(t, tc.wantPath, tc.wantReason)
 		})
 	}
+
+	// Only Recovery operator commands resolve a managed backup binding, so
+	// the server reaches readiness without its variables (Core 04
+	// REQ-04-108).
+	t.Run("managed backup storage reaches readiness without its variables", func(t *testing.T) {
+		postgresHarness, s3Harness := sharedProcessHarnesses(t)
+		testDB := postgresHarness.PrepareIsolatedDatabaseT(t, "backup-root-managed-ready")
+		bucket := bucketName("backup-root-managed-ready")
+		defer cleanupBucket(t, s3Harness, bucket)
+		env := newProcessEnv(t, processEnvOptions{Database: testDB.Env(), ObjectStore: s3Harness.Env(bucket), ConfigPath: writeConfig(t, managedRoots("", "backup-vault")), BootstrapPath: fixtures.Path("bootstrap-admin", "canonical.json")})
+		delete(env, "CARTULARY__ROOTS__BACKUP_STORAGE__PATH")
+		for key := range env {
+			if strings.HasPrefix(key, "CARTULARY_S3_BACKUP_VAULT_") {
+				t.Fatalf("server environment carries backup binding variable %s", key)
+			}
+		}
+
+		server := processtest.StartServer(t, processtest.ServerOptions{Env: env})
+		defer server.Stop(t)
+		server.WaitForReady(t)
+		server.RequireStatus(t, "/readyz", http.StatusOK)
+	})
 }
 
 type cleanupReporterProbe struct {

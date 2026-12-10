@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 
+	"github.com/google/uuid"
+
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
 )
 
@@ -19,12 +21,17 @@ func (service Service) backupExportLatest(ctx context.Context, request BackupExp
 		return Result{}, err
 	}
 	defer source.Close()
-	unlock, err := service.acquireOperationLock(ctx, source.pool)
+	lock, err := service.acquireOperationLock(ctx, source.pool)
 	if err != nil {
 		return Result{}, err
 	}
-	defer unlock()
+	defer lock.release()
 	parsed := operationRequest{OperationID: request.OperationID, Operation: OperationBackupExportLatest, StartedAt: service.now(), SourceConfigPath: request.SourceConfigPath, ArtifactKinds: []string{"recovery_transfer"}}
+	// An export does not replay: its completion record does not bind the
+	// published transfer's bytes.
+	if err := service.requireUnusedOperation(ctx, source.pool, parsed); err != nil {
+		return Result{}, err
+	}
 	if err := service.recordRecoveryStart(ctx, source.pool, parsed); err != nil {
 		return Result{}, err
 	}
@@ -49,7 +56,14 @@ func (service Service) backupExportLatest(ctx context.Context, request BackupExp
 		return Result{}, classifyAdmissionFailure(err)
 	}
 	outcome = resultForStoredBackupSet(backupSet)
-	destination, err := service.NewTransferDirectory(request.OutputDirectory)
+	// The stage is named by this operation's ID. Creating it first removes
+	// the stages of this deployment's earlier exports in the same parent: the
+	// lock proves none of them is running.
+	owner, err := service.exportStageOwner(source.pool, request.OperationID)
+	if err != nil {
+		return outcome, NewFailure(FailureTransferPublication, err)
+	}
+	destination, err := service.NewTransferDirectory(ctx, request.OutputDirectory, request.OperationID, owner)
 	if err != nil {
 		return outcome, NewFailure(FailureTransferPublication, err)
 	}
@@ -60,12 +74,35 @@ func (service Service) backupExportLatest(ctx context.Context, request BackupExp
 	}()
 	reportProgress(progress, "artifact_validate", 0, nil)
 	reportProgress(progress, "transfer_copy", 0, nil)
-	if _, err := catalog.ExportTransfer(ctx, backupSet, release, service.now(), destination); err != nil {
+	if err := catalog.ExportTransfer(ctx, backupSet, release, service.now(), destination); err != nil {
 		return outcome, NewFailure(FailureTransferCopy, err)
+	}
+	if err := lock.assertHeld(ctx); err != nil {
+		return outcome, err
 	}
 	if err := destination.Publish(ctx); err != nil {
 		return outcome, NewFailure(FailureTransferPublication, err)
 	}
 	outcome = resultForBackupSet(backupSet, "recovery_transfer", recovery.TransferManifestSchemaID)
 	return outcome, nil
+}
+
+// exportStageOwner proves ownership of an export stage from the journal: the
+// stage's operation ID must be another export with an authenticated admission
+// record in this deployment's journal.
+func (service Service) exportStageOwner(pool PostgresPool, current uuid.UUID) (recovery.TransferStageOwner, error) {
+	repository, err := service.evidenceRepository(pool)
+	if err != nil {
+		return nil, err
+	}
+	return func(ctx context.Context, operationID uuid.UUID) (bool, error) {
+		if operationID == current {
+			return false, nil
+		}
+		evidence, err := repository.FindEvidence(ctx, operationID, OperationBackupExportLatest, nil)
+		if err != nil {
+			return false, err
+		}
+		return evidence.Admitted, nil
+	}, nil
 }

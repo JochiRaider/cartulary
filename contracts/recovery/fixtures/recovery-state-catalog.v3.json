@@ -1,6 +1,6 @@
 {
   "schema_id": "cartulary.recovery_state_catalog.v3",
-  "catalog_digest_sha256": "fb7b9b95b445c1f0cee1a4ed09d6126a9376dab5774c70840a5cff9fa9eb96ce",
+  "catalog_digest_sha256": "d34464d35cef9ab8b478c84d4f06ba5df763640d10165f24c0186f4799aa7280",
   "contribution_digests": [
     {
       "owner_id": "module.artifacts",
@@ -88,7 +88,7 @@
     },
     {
       "owner_id": "module.recovery",
-      "sha256": "ac25157f0c2daa4edd5045103569cc7b70f7f3489ffdf1391660e06dbf0f78d6"
+      "sha256": "b5a64e6936f8b71ff349c551269b03de9c8cef93b4178380a29b28cfc90e4554"
     },
     {
       "owner_id": "module.reference_data",
@@ -1058,6 +1058,33 @@
       "backup_inclusion": "authoritative_required",
       "restore_action": "restore",
       "codec_id": "cartulary.postgres_snapshot_unit.v1",
+      "algorithm_id": null
+    },
+    {
+      "owner_id": "module.recovery",
+      "table_name": "recovery_backup_candidates",
+      "state_class": "recovery_metadata",
+      "backup_inclusion": "excluded_recovery_metadata",
+      "restore_action": "ignore",
+      "codec_id": null,
+      "algorithm_id": null
+    },
+    {
+      "owner_id": "module.recovery",
+      "table_name": "recovery_portable_journal",
+      "state_class": "recovery_metadata",
+      "backup_inclusion": "excluded_recovery_metadata",
+      "restore_action": "ignore",
+      "codec_id": null,
+      "algorithm_id": null
+    },
+    {
+      "owner_id": "module.recovery",
+      "table_name": "recovery_target_marker",
+      "state_class": "recovery_metadata",
+      "backup_inclusion": "excluded_recovery_metadata",
+      "restore_action": "ignore",
+      "codec_id": null,
       "algorithm_id": null
     },
     {

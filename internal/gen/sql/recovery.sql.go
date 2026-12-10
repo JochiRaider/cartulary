@@ -218,12 +218,11 @@ SELECT
     last_verified_restore_at,
     last_verification_basis_sha256
 FROM backup_sets
-WHERE retained_until >= $1
 ORDER BY created_at ASC, backup_set_id ASC
 `
 
-func (q *Queries) ListRetainedBackupSetMetadata(ctx context.Context, retainedUntil pgtype.Timestamptz) ([]BackupSet, error) {
-	rows, err := q.db.Query(ctx, listRetainedBackupSetMetadata, retainedUntil)
+func (q *Queries) ListRetainedBackupSetMetadata(ctx context.Context) ([]BackupSet, error) {
+	rows, err := q.db.Query(ctx, listRetainedBackupSetMetadata)
 	if err != nil {
 		return nil, err
 	}

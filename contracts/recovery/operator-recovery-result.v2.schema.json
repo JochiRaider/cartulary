@@ -233,6 +233,20 @@
             {
               "properties": {
                 "code": {
+                  "const": "backup_prune_failed"
+                },
+                "reason_code": {
+                  "enum": [
+                    "artifact_sweep_failed",
+                    "backup_disposal_failed",
+                    "journal_write_failed"
+                  ]
+                }
+              }
+            },
+            {
+              "properties": {
+                "code": {
                   "const": "backup_export_failed"
                 },
                 "reason_code": {

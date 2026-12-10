@@ -6,10 +6,13 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"github.com/google/uuid"
+	"fmt"
 	"io"
 	"sort"
+	"strings"
 	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 )
@@ -17,24 +20,36 @@ import (
 const TransferManifestSchemaID = "cartulary.recovery_transfer_manifest.v1"
 const TransferManifestName = "transfer-manifest.sealed"
 const TransferManifestMaximumBytes = 16 << 20
-const TransferMaximumArtifacts = 4096
 
 var ErrInvalidTransfer = errors.New("recovery: invalid transfer bundle")
 var ErrTransferReleaseMismatch = errors.New("recovery: transfer requires matching release")
 
 // TransferSource is an external read capability. Authentication and capture must
 // never require staging plaintext or writing inside the supplied transfer media.
+// ListArtifacts returns every member and rejects media holding more than
+// maximum members.
 type TransferSource interface {
 	ReadArtifact(context.Context, string, int64) ([]byte, error)
 	OpenStoredArtifact(context.Context, string) (io.ReadCloser, int64, error)
-	ListArtifacts(context.Context) ([]string, error)
+	ListArtifacts(ctx context.Context, maximum int) ([]string, error)
 }
+
+// TransferStorage is a readable transfer: the stored-artifact capability that
+// the encryption layer reads through, and the complete member inventory.
+type TransferStorage interface {
+	StoredStreamingBackupStorage
+	ListArtifacts(ctx context.Context, maximum int) ([]string, error)
+}
+
+// TransferStageOwner reports whether the export operation whose ID names an
+// export stage is an earlier export recorded in this deployment's journal.
+// Export removes only such a stage (Core 01 REQ-01-678, tracker RB-019).
+type TransferStageOwner func(ctx context.Context, operationID uuid.UUID) (bool, error)
 
 // TransferDirectory is a private, confined publication capability. Until Publish
 // succeeds Close discards its unpublished files. It never replaces a destination.
 type TransferDirectory interface {
-	StoredStreamingBackupStorage
-	ListArtifacts(context.Context) ([]string, error)
+	TransferStorage
 	Publish(context.Context) error
 	Close() error
 }
@@ -57,32 +72,36 @@ type TransferManifest struct {
 
 // ExportTransfer copies exactly the authenticated catalog closure, retaining the
 // current encrypted artifact bytes. The caller holds source retention exclusion.
-func (catalog *BackupCatalog) ExportTransfer(ctx context.Context, backup BackupSet, release string, now time.Time, destination TransferDirectory) (TransferManifest, error) {
+func (catalog *BackupCatalog) ExportTransfer(ctx context.Context, backup BackupSet, release string, now time.Time, destination TransferDirectory) error {
 	if catalog == nil {
-		return TransferManifest{}, ErrInvalidTransfer
+		return ErrInvalidTransfer
 	}
 	encrypted, ok := catalog.storage.(encryptedBackupStorage)
 	if !ok || !validSHA256Hex(release) || destination == nil {
-		return TransferManifest{}, ErrInvalidTransfer
-	}
-	if err := catalog.VerifyBackupSetDurability(ctx, backup); err != nil {
-		return TransferManifest{}, err
+		return ErrInvalidTransfer
 	}
 	selection, err := readBackupSetGeneration(ctx, catalog.storage, catalog.stateCatalog, catalog.extensionBackups, backup)
 	if err != nil {
-		return TransferManifest{}, err
+		return err
+	}
+	frame := TransferManifest{SchemaID: TransferManifestSchemaID, ApplicationCryptoFormat: ApplicationCryptoFormatID, ReleaseSHA256: release, Generation: transferGeneration(selection.generation.identity()), Selection: transferSelection(backup), ExportedAt: now.UTC()}
+	if err := requireTransferManifestBound(ctx, selection, frame); err != nil {
+		return err
+	}
+	if err := catalog.VerifyBackupSetDurability(ctx, backup); err != nil {
+		return err
 	}
 	streaming, err := RequireStreamingBackupStorage(catalog.storage)
 	if err != nil {
-		return TransferManifest{}, err
+		return err
 	}
 	integrity, err := ProofFromMetadata(ctx, streaming, backup.IntegrityManifestKey, backup.IntegrityManifestSizeBytes, backup.IntegrityManifestSHA256)
 	if err != nil {
-		return TransferManifest{}, err
+		return err
 	}
 	expected, err := transferClosure(ctx, selection, integrity)
 	if err != nil {
-		return TransferManifest{}, err
+		return err
 	}
 
 	refs := make([]string, 0, len(expected))
@@ -90,48 +109,49 @@ func (catalog *BackupCatalog) ExportTransfer(ctx context.Context, backup BackupS
 		refs = append(refs, ref)
 	}
 	sort.Strings(refs)
-	manifest := TransferManifest{SchemaID: TransferManifestSchemaID, ApplicationCryptoFormat: ApplicationCryptoFormatID, ReleaseSHA256: release, Generation: transferGeneration(selection.generation.identity()), Selection: transferSelection(backup), Artifacts: make([]TransferArtifact, 0, len(refs)), ExportedAt: now.UTC()}
+	manifest := frame
+	manifest.Artifacts = make([]TransferArtifact, 0, len(refs))
 	for _, ref := range refs {
 		if err := ctx.Err(); err != nil {
-			return TransferManifest{}, err
+			return err
 		}
 		reader, size, err := encrypted.backend.OpenStoredArtifact(ctx, ref)
 		if err != nil {
-			return TransferManifest{}, err
+			return err
 		}
 		proof, copyErr := destination.WriteStoredArtifact(ctx, ref, "application/octet-stream", func(w io.Writer) error {
 			return copyTransferArtifact(ctx, w, reader, size, expected[ref])
 		})
 		closeErr := reader.Close()
 		if err := errors.Join(copyErr, closeErr); err != nil {
-			return TransferManifest{}, err
+			return err
 		}
 		if proof.SizeBytes != size || proof.SHA256 != expected[ref] {
-			return TransferManifest{}, ErrInvalidTransfer
+			return ErrInvalidTransfer
 		}
 		manifest.Artifacts = append(manifest.Artifacts, TransferArtifact{Reference: ref, SizeBytes: size, SHA256: expected[ref]})
 	}
 	body, err := canonicaljson.Marshal(manifest)
 	if err != nil || len(body) > TransferManifestMaximumBytes {
-		return TransferManifest{}, ErrInvalidTransfer
+		return ErrInvalidTransfer
 	}
 	sealed, err := encrypted.key.key.Seal(TransferManifestSchemaID, []string{ApplicationCryptoFormatID}, body, nil)
 	if err != nil {
-		return TransferManifest{}, err
+		return err
 	}
 	if _, err := destination.WriteArtifact(ctx, TransferManifestName, sealed, "application/octet-stream"); err != nil {
-		return TransferManifest{}, err
+		return err
 	}
 	if _, err := catalog.ValidateTransfer(ctx, destination, encrypted.key, release); err != nil {
-		return TransferManifest{}, err
+		return err
 	}
-	return manifest, nil
+	return nil
 }
 
 // ValidateTransfer authenticates metadata, exact membership and every encrypted
 // byte, then asks the existing catalog to authenticate and validate the closure.
 // No source database or object service is used by this path.
-func (catalog *BackupCatalog) ValidateTransfer(ctx context.Context, storage TransferDirectory, key RecoveryEncryptionKey, release string) (TransferManifest, error) {
+func (catalog *BackupCatalog) ValidateTransfer(ctx context.Context, storage TransferStorage, key RecoveryEncryptionKey, release string) (TransferManifest, error) {
 	manifest, err := authenticateTransferMembers(ctx, storage, key, release)
 	if err != nil {
 		return TransferManifest{}, err
@@ -157,7 +177,7 @@ func (catalog *BackupCatalog) ValidateTransfer(ctx context.Context, storage Tran
 	}
 	integrity, err := ProofFromMetadata(ctx, streaming, manifest.Selection.Integrity.Reference, manifest.Selection.Integrity.SizeBytes, manifest.Selection.Integrity.SHA256)
 	if err != nil {
-		return TransferManifest{}, ErrInvalidTransfer
+		return TransferManifest{}, fmt.Errorf("%w: integrity proof: %w", ErrInvalidTransfer, err)
 	}
 	closure, err := transferClosure(ctx, selected, integrity)
 	if err != nil {
@@ -177,7 +197,7 @@ func (catalog *BackupCatalog) ValidateTransfer(ctx context.Context, storage Tran
 
 func copyTransferArtifact(ctx context.Context, destination io.Writer, source io.Reader, size int64, digest string) error {
 	// The current chunked envelope bound is shared with encrypted artifact reads.
-	maximum, err := maximumBackupArtifactEnvelopeV3Bytes(int64(BackupArtifactChunkPlaintextBytes) * int64(backupArtifactMaximumChunks))
+	maximum, err := maximumBackupArtifactEnvelopeBytes(int64(BackupArtifactChunkPlaintextBytes) * int64(backupArtifactMaximumChunks))
 	if err != nil || size <= 0 || uint64(size) > maximum {
 		return ErrInvalidTransfer
 	}
@@ -258,7 +278,7 @@ func authenticateTransferMembers(ctx context.Context, storage TransferSource, ke
 		return TransferManifest{}, ErrInvalidTransfer
 	}
 	canonical, err := canonicaljson.Marshal(manifest)
-	if err != nil || !bytes.Equal(body, canonical) || manifest.SchemaID != TransferManifestSchemaID || manifest.ApplicationCryptoFormat != ApplicationCryptoFormatID || len(manifest.Artifacts) == 0 || len(manifest.Artifacts) > TransferMaximumArtifacts || manifest.ExportedAt.IsZero() || manifest.Selection.ConsistencyPointAt.After(manifest.ExportedAt) {
+	if err != nil || !bytes.Equal(body, canonical) || manifest.SchemaID != TransferManifestSchemaID || manifest.ApplicationCryptoFormat != ApplicationCryptoFormatID || len(manifest.Artifacts) == 0 || manifest.ExportedAt.IsZero() || manifest.Selection.ConsistencyPointAt.After(manifest.ExportedAt) {
 		return TransferManifest{}, ErrInvalidTransfer
 	}
 	if manifest.Selection.BackupSetID == uuid.Nil || manifest.Selection.CreatedAt.IsZero() || manifest.Selection.CreatedAt.After(manifest.ExportedAt) || !manifest.Selection.RetainedUntil.After(manifest.Selection.ConsistencyPointAt) {
@@ -267,7 +287,7 @@ func authenticateTransferMembers(ctx context.Context, storage TransferSource, ke
 	if !validSHA256Hex(release) || manifest.ReleaseSHA256 != release {
 		return TransferManifest{}, ErrTransferReleaseMismatch
 	}
-	names, err := storage.ListArtifacts(ctx)
+	names, err := storage.ListArtifacts(ctx, len(manifest.Artifacts)+1)
 	if err != nil {
 		return TransferManifest{}, err
 	}
@@ -304,46 +324,62 @@ func authenticateTransferMembers(ctx context.Context, storage TransferSource, ke
 	return manifest, nil
 }
 
-// CaptureTransfer validates the external input, copies its exact encrypted bytes
-// into private storage, and validates the captured closure again before restore.
-func (catalog *BackupCatalog) CaptureTransfer(ctx context.Context, input TransferSource, captured TransferDirectory, key RecoveryEncryptionKey, release string) (TransferManifest, string, error) {
-	manifest, err := authenticateTransferMembers(ctx, input, key, release)
-	if err != nil {
-		return TransferManifest{}, "", err
+// requireTransferManifestBound rejects an export whose transfer manifest cannot
+// fit TransferManifestMaximumBytes, from the integrity and object manifests
+// alone, so it fails before it reads any other artifact. The exact check runs on
+// the final manifest body.
+func requireTransferManifestBound(ctx context.Context, selection backupGenerationSelection, frame TransferManifest) error {
+	proof, ok := selection.proofs[selection.integrity.ObjectStoreManifestRef]
+	if !ok {
+		return ErrInvalidTransfer
 	}
-	sealed, err := input.ReadArtifact(ctx, TransferManifestName, TransferManifestMaximumBytes+65536)
+	manifest, err := selection.restore.readObjectManifest(ctx, selection.integrity, selection.generation, proof)
 	if err != nil {
-		return TransferManifest{}, "", err
+		return err
 	}
-	for _, artifact := range manifest.Artifacts {
-		reader, size, err := input.OpenStoredArtifact(ctx, artifact.Reference)
+	return requireTransferManifestLowerBound(frame, selection.proofs, manifest.Objects)
+}
+
+// requireTransferManifestLowerBound sums the canonical manifest that frame and
+// these artifacts would export, without their unknown values, and rejects it once
+// the sum exceeds TransferManifestMaximumBytes. The sum never exceeds the exported
+// manifest: it leaves out the integrity envelope, names each object by its
+// logical reference, which its envelope reference extends, and gives every
+// artifact a one-digit size.
+func requireTransferManifestLowerBound(frame TransferManifest, proofs map[string]ArtifactProof, objects []ObjectManifestEntry) error {
+	frame.Artifacts = []TransferArtifact{}
+	empty, err := canonicaljson.Marshal(frame)
+	if err != nil {
+		return ErrInvalidTransfer
+	}
+	size, entries := len(empty), 0
+	add := func(artifact TransferArtifact) error {
+		entry, err := canonicaljson.Marshal(artifact)
 		if err != nil {
-			return TransferManifest{}, "", err
+			return ErrInvalidTransfer
 		}
-		_, copyErr := captured.WriteStoredArtifact(ctx, artifact.Reference, "application/octet-stream", func(w io.Writer) error {
-			if size != artifact.SizeBytes {
-				return ErrInvalidTransfer
-			}
-			return copyTransferArtifact(ctx, w, reader, size, artifact.SHA256)
-		})
-		if err := errors.Join(copyErr, reader.Close()); err != nil {
-			return TransferManifest{}, "", err
+		if entries > 0 {
+			size++
+		}
+		size += len(entry)
+		entries++
+		if size > TransferManifestMaximumBytes {
+			return fmt.Errorf("%w: transfer manifest needs more than %d bytes", ErrInvalidTransfer, TransferManifestMaximumBytes)
+		}
+		return nil
+	}
+	for _, proof := range proofs {
+		if err := add(TransferArtifact{Reference: proof.EnvelopeRef, SHA256: proof.EnvelopeSHA256}); err != nil {
+			return err
 		}
 	}
-	if _, err := captured.WriteArtifact(ctx, TransferManifestName, sealed, "application/octet-stream"); err != nil {
-		return TransferManifest{}, "", err
+	unknownDigest := strings.Repeat("0", 2*sha256.Size)
+	for _, object := range objects {
+		if err := add(TransferArtifact{Reference: object.ArtifactRef, SHA256: unknownDigest}); err != nil {
+			return err
+		}
 	}
-	verified, err := catalog.ValidateTransfer(ctx, captured, key, release)
-	if err != nil {
-		return TransferManifest{}, "", err
-	}
-	first, _ := canonicaljson.Marshal(manifest)
-	second, _ := canonicaljson.Marshal(verified)
-	if !bytes.Equal(first, second) {
-		return TransferManifest{}, "", ErrInvalidTransfer
-	}
-	digest := sha256.Sum256(sealed)
-	return verified, hex.EncodeToString(digest[:]), nil
+	return nil
 }
 
 func transferClosure(ctx context.Context, selection backupGenerationSelection, integrity BackupArtifactStreamProof) (map[string]string, error) {
@@ -353,9 +389,6 @@ func transferClosure(ctx context.Context, selection backupGenerationSelection, i
 			return ErrInvalidTransfer
 		}
 		expected[proof.EnvelopeRef] = proof.EnvelopeSHA256
-		if len(expected) > TransferMaximumArtifacts {
-			return ErrInvalidTransfer
-		}
 		return nil
 	}
 	for _, proof := range selection.proofs {

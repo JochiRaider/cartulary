@@ -1,6 +1,8 @@
 package recovery
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"slices"
@@ -11,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	contractrecovery "github.com/JochiRaider/cartulary/internal/gen/contractrecovery"
+	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 )
 
 func TestRecoveryGenerationRegistryOwnsOneExactCurrentGeneration_Unit(t *testing.T) {
@@ -142,6 +145,85 @@ func TestRecoveryGenerationSelectionDrivesCatalogCodecAndGraphValidation_Unit(t 
 	if generation.identity().AdmitsRestoreGeneration(RestoreGenerationEvidence{TargetGenerationID: uuid.New(), RecoveryStateCatalogSHA256: strings.Repeat("f", 64), CodecRegistrySHA256: projected.CodecRegistrySHA256}) {
 		t.Fatal("unknown-generation replay identity was admitted")
 	}
+	t.Run("transfer closure rejects repeated artifacts", func(t *testing.T) {
+		// The rejection happens before the closure reads the object manifest,
+		// which this selection has no restore service to read.
+		const manifestRef = "objects/manifest.json"
+		integrity := BackupArtifactStreamProof{EnvelopeRef: "integrity.json.envelope.json", EnvelopeSHA256: strings.Repeat("b", 64)}
+		repeated := map[string]ArtifactProof{manifestRef: {LogicalRef: manifestRef, EnvelopeRef: integrity.EnvelopeRef, EnvelopeSHA256: integrity.EnvelopeSHA256}}
+		selection := backupGenerationSelection{integrity: BackupIntegrityManifest{ObjectStoreManifestRef: manifestRef}, generation: generation, proofs: repeated}
+		if _, err := transferClosure(t.Context(), selection, integrity); !errors.Is(err, ErrInvalidTransfer) {
+			t.Errorf("repeated artifacts: closure error %v; want %v", err, ErrInvalidTransfer)
+		}
+	})
+	t.Run("transfer manifest lower bound", func(t *testing.T) {
+		at := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+		frame := TransferManifest{SchemaID: TransferManifestSchemaID, ApplicationCryptoFormat: ApplicationCryptoFormatID, ReleaseSHA256: strings.Repeat("a", 64),
+			Generation: transferGeneration(generation.identity()), ExportedAt: at.Add(time.Minute),
+			Selection: transferSelection(BackupSet{BackupSetID: uuid.MustParse("10000000-0000-4000-8000-000000000043"), ConsistencyPointAt: at, CreatedAt: at, RetainedUntil: at.Add(time.Hour)})}
+		digest := func(seed string) string {
+			sum := sha256.Sum256([]byte(seed))
+			return hex.EncodeToString(sum[:])
+		}
+		proofs := map[string]ArtifactProof{}
+		for _, ref := range []string{"objects/manifest.json", "postgres/snapshot.json"} {
+			proofs[ref] = ArtifactProof{LogicalRef: ref, EnvelopeRef: ref + ".envelope.json", EnvelopeSHA256: digest(ref)}
+		}
+		objects := make([]ObjectManifestEntry, 1000)
+		for index := range objects {
+			objects[index].ArtifactRef = fmt.Sprintf("backup_sets/b/objects/f/object-%04d", index)
+		}
+		size := func(artifacts []TransferArtifact) int {
+			t.Helper()
+			manifest := frame
+			manifest.Artifacts = artifacts
+			body, err := canonicaljson.Marshal(manifest)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return len(body)
+		}
+		// summed is the manifest the bound adds up. exported is the one export
+		// writes: it adds the integrity envelope, and every object has its
+		// envelope reference, size and digest.
+		summed := func() int {
+			artifacts := []TransferArtifact{}
+			for _, proof := range proofs {
+				artifacts = append(artifacts, TransferArtifact{Reference: proof.EnvelopeRef, SHA256: proof.EnvelopeSHA256})
+			}
+			for _, object := range objects {
+				artifacts = append(artifacts, TransferArtifact{Reference: object.ArtifactRef, SHA256: strings.Repeat("0", 64)})
+			}
+			return size(artifacts)
+		}
+		exported := func() int {
+			artifacts := []TransferArtifact{{Reference: "integrity.json.envelope.json", SizeBytes: 9000, SHA256: digest("integrity")}}
+			for _, proof := range proofs {
+				artifacts = append(artifacts, TransferArtifact{Reference: proof.EnvelopeRef, SizeBytes: 1 << 20, SHA256: proof.EnvelopeSHA256})
+			}
+			for index, object := range objects {
+				artifacts = append(artifacts, TransferArtifact{Reference: object.ArtifactRef + ".envelope.json", SizeBytes: int64(1000 + index), SHA256: digest(object.ArtifactRef)})
+			}
+			return size(artifacts)
+		}
+		pad := func(count int) { objects[0].ArtifactRef += strings.Repeat("p", count) }
+
+		pad(TransferManifestMaximumBytes - exported())
+		if got := exported(); got != TransferManifestMaximumBytes {
+			t.Fatalf("padded exported manifest is %d bytes; want %d", got, TransferManifestMaximumBytes)
+		}
+		if err := requireTransferManifestLowerBound(frame, proofs, objects); err != nil {
+			t.Fatalf("an exported manifest of exactly the maximum was rejected: %v", err)
+		}
+		pad(TransferManifestMaximumBytes - summed())
+		if err := requireTransferManifestLowerBound(frame, proofs, objects); err != nil {
+			t.Fatalf("a summed manifest of exactly the maximum was rejected: %v", err)
+		}
+		pad(1)
+		if err := requireTransferManifestLowerBound(frame, proofs, objects); !errors.Is(err, ErrInvalidTransfer) {
+			t.Fatalf("a summed manifest one byte over the maximum: error %v; want %v", err, ErrInvalidTransfer)
+		}
+	})
 }
 
 func TestRecoveryGenerationSelectionDrivesVerificationBasisAndCadence_Unit(t *testing.T) {

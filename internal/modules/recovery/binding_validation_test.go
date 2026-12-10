@@ -5,18 +5,18 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 	"github.com/JochiRaider/cartulary/internal/platform/extensioncodec"
-	"github.com/JochiRaider/cartulary/internal/testutil/recoverytest"
 )
 
 func TestPostgresBindingProofEnforcement_Unit(t *testing.T) {
 	binding := logicalTestBinding(t, "binding", "family", "physical_rows", 0)
-	scratch := recoverytest.ProofScratch(t)
+	scratch := memoryProofScratch{}
 	entries := func(rows ...[2]string) extensioncodec.Entries {
 		return func(yield func(extensioncodec.Entry) error) error {
 			for _, row := range rows {
@@ -32,7 +32,7 @@ func TestPostgresBindingProofEnforcement_Unit(t *testing.T) {
 		}
 	}
 	source := entries([2]string{"b", "second"}, [2]string{"a", "first"})
-	proof, err := extensioncodec.ComputeProof(t.Context(), binding.BindingID, "postgres", binding.CurrentCodec.Postgres.Binding().Limits, scratch, source)
+	proof, err := extensioncodec.ComputeProof(t.Context(), binding.BindingID, "postgres", binding.CurrentCodec.Postgres.Binding().Limits, proofStaging{staging: scratch}, source)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,10 @@ func TestPostgresBindingProofEnforcement_Unit(t *testing.T) {
 	expected.ItemCount, expected.ContentBytes, expected.BindingDigest = proof.ItemCount, proof.ContentBytes, proof.BindingDigest
 	check := func(t *testing.T, expected PostgresBindingProof, read extensioncodec.Entries, valid bool) {
 		t.Helper()
-		result := validatePostgresBinding(t.Context(), binding, expected, read, scratch)
+		result, readErr := validatePostgresBinding(t.Context(), binding, expected, read, scratch)
+		if readErr != nil {
+			t.Fatalf("read failure %v; want a validation result", readErr)
+		}
 		err := classifyBindingRestoreResult(binding.BindingID, result, nil)
 		if (err == nil) != valid || (result.Status == "valid") != valid {
 			t.Fatalf("result=%#v err=%v want valid=%v", result, err, valid)
@@ -60,10 +63,17 @@ func TestPostgresBindingProofEnforcement_Unit(t *testing.T) {
 		"same size changed bytes":    entries([2]string{"a", "First"}, [2]string{"b", "second"}),
 		"duplicate identity":         entries([2]string{"a", "first"}, [2]string{"a", "first"}),
 		"entry byte limit":           entries([2]string{"a", strings.Repeat("x", 129)}),
-		"storage failure":            func(func(extensioncodec.Entry) error) error { return errors.New("private-storage-secret") },
 	} {
 		t.Run(name, func(t *testing.T) { check(t, expected, read, false) })
 	}
+	t.Run("storage failure", func(t *testing.T) {
+		// A failed read keeps its cause and is not a finding about the backup.
+		storageErr := errors.New("private-storage-secret")
+		result, err := validatePostgresBinding(t.Context(), binding, expected, func(func(extensioncodec.Entry) error) error { return storageErr }, scratch)
+		if !errors.Is(err, storageErr) || errors.Is(err, ErrExtensionBindingInvalid) || result.Status != "" {
+			t.Fatalf("storage failure became result %#v err %v; want the cause only", result, err)
+		}
+	})
 	for _, field := range []string{"profile", "binding", "physical", "implementation", "codec", "codec digest", "storage", "count", "bytes", "digest"} {
 		t.Run(field, func(t *testing.T) {
 			changed := expected
@@ -93,7 +103,7 @@ func TestPostgresBindingProofEnforcement_Unit(t *testing.T) {
 		})
 	}
 	t.Run("empty bindings have an explicit proof", func(t *testing.T) {
-		proof, err := extensioncodec.ComputeProof(t.Context(), binding.BindingID, "postgres", binding.CurrentCodec.Postgres.Binding().Limits, scratch, entries())
+		proof, err := extensioncodec.ComputeProof(t.Context(), binding.BindingID, "postgres", binding.CurrentCodec.Postgres.Binding().Limits, proofStaging{staging: scratch}, entries())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -145,3 +155,23 @@ func TestPostgresBindingProofEnforcement_Unit(t *testing.T) {
 		}
 	})
 }
+
+// memoryProofScratch stages proof parts in memory. These tests check binding
+// validation; where its scratch lives is tested with the codec and the
+// capture and restore integration tests.
+type memoryProofScratch struct{}
+
+func (memoryProofScratch) Stage(_ context.Context, maxBytes int64, write func(io.Writer) error) (StagedFile, error) {
+	var body bytes.Buffer
+	if err := write(&body); err != nil {
+		return nil, err
+	}
+	if int64(body.Len()) > maxBytes {
+		return nil, errors.New("staged proof part exceeds its bound")
+	}
+	return memoryStagedFile{Reader: bytes.NewReader(body.Bytes())}, nil
+}
+
+type memoryStagedFile struct{ *bytes.Reader }
+
+func (memoryStagedFile) Close() error { return nil }

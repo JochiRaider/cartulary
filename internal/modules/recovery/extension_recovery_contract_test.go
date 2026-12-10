@@ -87,7 +87,7 @@ VALUES ('restore-target@example.test', 'Restore Target', 'not-a-real-hash', fals
 			},
 		},
 		{
-			name:    "altered extension metadata",
+			name:    "extension metadata row",
 			wantErr: recovery.ErrRestoreTargetNotEmpty,
 			mutate: func(t *testing.T, target *recovery.RestoreTarget) {
 				t.Helper()
@@ -100,7 +100,7 @@ INSERT INTO extension_state_metadata (
     1, statement_timestamp(), statement_timestamp()
 )
 `); err != nil {
-					t.Fatalf("alter extension metadata: %v", err)
+					t.Fatalf("seed extension metadata: %v", err)
 				}
 			},
 		},

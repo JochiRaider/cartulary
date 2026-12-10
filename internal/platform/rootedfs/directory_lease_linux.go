@@ -103,22 +103,62 @@ func (root *Root) lockDirectory(ctx context.Context, reference Reference, mode i
 // order is unspecified. The visitor may use other Root operations; no Root
 // mutex is held during its callback. Callers requiring a stable namespace
 // must hold the relevant directory lease across enumeration and mutation.
-func (root *Root) VisitDirectory(ctx context.Context, reference Reference, visit func(DirectoryEntry) error) (resultErr error) {
+func (root *Root) VisitDirectory(ctx context.Context, reference Reference, visit func(DirectoryEntry) error) error {
 	if err := validateReference(reference.value); err != nil {
 		return err
 	}
 	if visit == nil {
 		return operationError("visit-directory", reference, "visitor required", nil)
 	}
+	return root.visitChildren(ctx, "visit-directory", reference, func(name string, stat unix.Stat_t) error {
+		child, err := ParseReference(reference.String() + "/" + name)
+		if err != nil {
+			return err
+		}
+		isDirectory := stat.Mode&unix.S_IFMT == unix.S_IFDIR
+		if !isDirectory {
+			if err := requireAllowedRegularStat(stat, true); err != nil {
+				return err
+			}
+		}
+		return visit(DirectoryEntry{Reference: child, Directory: isDirectory})
+	})
+}
+
+// VisitRootDirectories streams the root's immediate child directories in
+// bounded batches, in unspecified order. It follows no link and skips every
+// other entry, including a name that is not a valid Reference, so a root can
+// be a directory its owner shares with files of any kind. The visitor may use
+// other Root operations, as with VisitDirectory.
+func (root *Root) VisitRootDirectories(ctx context.Context, visit func(Reference) error) error {
+	if visit == nil {
+		return operationError("visit-root-directories", Reference{}, "visitor required", nil)
+	}
+	return root.visitChildren(ctx, "visit-root-directories", Reference{}, func(name string, stat unix.Stat_t) error {
+		if stat.Mode&unix.S_IFMT != unix.S_IFDIR {
+			return nil
+		}
+		child, err := ParseReference(name)
+		if err != nil {
+			return nil
+		}
+		return visit(child)
+	})
+}
+
+// visitChildren reads one directory in bounded batches. It checks the root and
+// the directory chain before each batch and before each callback, and holds no
+// Root mutex during a callback. The zero Reference names the root itself.
+func (root *Root) visitChildren(ctx context.Context, operation string, reference Reference, visit func(string, unix.Stat_t) error) (resultErr error) {
 	root.mu.RLock()
-	if err := root.checkReady("visit-directory"); err != nil {
+	if err := root.checkReady(operation); err != nil {
 		root.mu.RUnlock()
 		return err
 	}
 	chain, err := root.openDirectoryChain(reference, false)
 	root.mu.RUnlock()
 	if err != nil {
-		return operationError("visit-directory", reference, "directory traversal failed", err)
+		return operationError(operation, reference, "directory traversal failed", err)
 	}
 	defer chain.close()
 	fd, err := unix.Openat(chain.lastFD(), ".", directoryOpenFlags, 0)
@@ -130,7 +170,7 @@ func (root *Root) VisitDirectory(ctx context.Context, reference Reference, visit
 	check := func() error {
 		root.mu.RLock()
 		defer root.mu.RUnlock()
-		if err := root.checkReady("visit-directory"); err != nil {
+		if err := root.checkReady(operation); err != nil {
 			return err
 		}
 		return root.validateChain(chain)
@@ -150,24 +190,14 @@ func (root *Root) VisitDirectory(ctx context.Context, reference Reference, visit
 			if err := ctx.Err(); err != nil {
 				return err
 			}
-			child, err := ParseReference(reference.String() + "/" + entry.Name())
-			if err != nil {
-				return err
-			}
 			var stat unix.Stat_t
 			if err := unix.Fstatat(chain.lastFD(), entry.Name(), &stat, unix.AT_SYMLINK_NOFOLLOW); err != nil {
 				return err
 			}
-			isDirectory := stat.Mode&unix.S_IFMT == unix.S_IFDIR
-			if !isDirectory {
-				if err := requireAllowedRegularStat(stat, true); err != nil {
-					return err
-				}
-			}
 			if err := check(); err != nil {
 				return err
 			}
-			if err := visit(DirectoryEntry{Reference: child, Directory: isDirectory}); err != nil {
+			if err := visit(entry.Name(), stat); err != nil {
 				return err
 			}
 		}

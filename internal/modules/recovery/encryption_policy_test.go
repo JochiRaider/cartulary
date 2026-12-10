@@ -63,10 +63,10 @@ func TestRecoveryCurrentEncryptionPolicy_Unit(t *testing.T) {
 	if _, err := EncryptOperatorRecoveryJournalPayload(key, id, "", body); err == nil {
 		t.Fatal("missing owner context admitted")
 	}
-	if _, err := expectedBackupArtifactEnvelopeV3Chunks(int64(backupArtifactMaximumChunks) * BackupArtifactChunkPlaintextBytes); err != nil {
+	if _, err := expectedBackupArtifactEnvelopeChunks(int64(backupArtifactMaximumChunks) * BackupArtifactChunkPlaintextBytes); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := expectedBackupArtifactEnvelopeV3Chunks(int64(backupArtifactMaximumChunks)*BackupArtifactChunkPlaintextBytes + 1); err == nil {
+	if _, err := expectedBackupArtifactEnvelopeChunks(int64(backupArtifactMaximumChunks)*BackupArtifactChunkPlaintextBytes + 1); err == nil {
 		t.Fatal("excess key usage admitted")
 	}
 
@@ -108,7 +108,7 @@ func TestRecoveryCurrentEncryptionPolicy_Unit(t *testing.T) {
 		wire.WriteByte('}')
 		var ref string
 		_ = json.Unmarshal(fields["logical_ref"], &ref)
-		proof, err := decryptBackupArtifactEnvelopeV3(context.Background(), bytes.NewReader(wire.Bytes()), key, ref, "application/octet-stream", 0, io.Discard)
+		proof, err := decryptBackupArtifactEnvelope(context.Background(), bytes.NewReader(wire.Bytes()), key, ref, "application/octet-stream", 0, io.Discard)
 		if err != nil || proof.SizeBytes != 0 || proof.SHA256 != sha256Hex(nil) {
 			t.Fatalf("independent vector: %#v %v", proof, err)
 		}
@@ -122,13 +122,13 @@ func TestRecoveryCurrentEncryptionPolicy_Unit(t *testing.T) {
 			prefix := `"` + attack.field + `":"`
 			malformed := bytes.Replace(wire.Bytes(), []byte(prefix), []byte(prefix+strings.Repeat("A", attack.size)), 1)
 			input := &countedReader{reader: bytes.NewReader(malformed)}
-			if _, err := decryptBackupArtifactEnvelopeV3(context.Background(), input, key, ref, "", 0, io.Discard); err == nil || input.count > int64(attack.limit) {
+			if _, err := decryptBackupArtifactEnvelope(context.Background(), input, key, ref, "", 0, io.Discard); err == nil || input.count > int64(attack.limit) {
 				t.Fatalf("unbounded %s parsing: bytes=%d err=%v", attack.field, input.count, err)
 			}
 		}
 		for _, old := range []string{"cartulary.backup_artifact_envelope.v1", "cartulary.backup_artifact_envelope.v2"} {
 			bad := bytes.ReplaceAll(wire.Bytes(), []byte(BackupArtifactEnvelopeV3SchemaID), []byte(old))
-			if _, err := decryptBackupArtifactEnvelopeV3(context.Background(), bytes.NewReader(bad), key, ref, "", 0, io.Discard); err == nil {
+			if _, err := decryptBackupArtifactEnvelope(context.Background(), bytes.NewReader(bad), key, ref, "", 0, io.Discard); err == nil {
 				t.Fatal("old envelope admitted")
 			}
 		}

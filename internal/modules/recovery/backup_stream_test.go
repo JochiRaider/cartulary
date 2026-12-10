@@ -156,6 +156,9 @@ func TestCurrentCaptureRestoreUsesExactCatalogAndCodecs_Unit(t *testing.T) {
 	}
 
 	exerciseTransferClosure(t, byteStorage, key, stateCatalog, captured)
+	t.Run("transfer beyond the retired reference count", func(t *testing.T) {
+		exerciseTransferBeyondRetiredCount(t, key, stateCatalog, wantArtifactProofs)
+	})
 
 	algorithmIDs := recovery.RequiredRestoreAlgorithmIDs(stateCatalog)
 	restore, err := recovery.NewRestoreService(streamingStorage, stateCatalog, emptyExtensionBackupCatalog(t))
@@ -191,6 +194,23 @@ func TestCurrentCaptureRestoreUsesExactCatalogAndCodecs_Unit(t *testing.T) {
 	sort.Strings(target.algorithms)
 	if got, want := target.algorithms, algorithmIDs; !equalStrings(got, want) {
 		t.Fatalf("restore algorithms = %v, want %v", got, want)
+	}
+	// Only an object write labels its own stage. The runner labels every other
+	// failure of this pass as the PostgreSQL stage.
+	for _, test := range []struct {
+		name        string
+		target      *atomicRestoreTargetFake
+		objectStage bool
+	}{
+		{"object write failure", &atomicRestoreTargetFake{objectErr: errors.New("injected object write failure")}, true},
+		{"PostgreSQL row failure", &atomicRestoreTargetFake{rowErr: errors.New("injected row failure")}, false},
+	} {
+		err := restore.Restore(ctx, test.target, captured.IntegrityProof)
+		var stage *recovery.RestoreStageError
+		staged := errors.As(err, &stage)
+		if err == nil || staged != test.objectStage || (staged && stage.Stage != recovery.RestoreStepObjectStoreRestore) || test.target.rollbacks != 1 {
+			t.Fatalf("%s: restore error %v, object stage %t, rollbacks %d", test.name, err, staged, test.target.rollbacks)
+		}
 	}
 	for _, raw := range []json.RawMessage{
 		json.RawMessage(`{"a":"one","a":"two"}`),
@@ -246,6 +266,8 @@ func (snapshotFake) QueryRows(
 }
 
 type atomicRestoreTargetFake struct {
+	objectErr          error
+	rowErr             error
 	tables             []string
 	rows               map[string][]json.RawMessage
 	objects            map[string][]byte
@@ -262,8 +284,10 @@ func (target *atomicRestoreTargetFake) WithAtomicRestore(
 ) error {
 	target.stateCatalogSHA256 = stateCatalog.DigestSHA256()
 	mutation := &restoreMutationFake{
-		rows:    make(map[string][]json.RawMessage),
-		objects: make(map[string][]byte),
+		objectErr: target.objectErr,
+		rowErr:    target.rowErr,
+		rows:      make(map[string][]json.RawMessage),
+		objects:   make(map[string][]byte),
 	}
 	if err := run(mutation); err != nil {
 		target.rollbacks++
@@ -278,6 +302,8 @@ func (target *atomicRestoreTargetFake) WithAtomicRestore(
 }
 
 type restoreMutationFake struct {
+	objectErr  error
+	rowErr     error
 	tables     []string
 	rows       map[string][]json.RawMessage
 	objects    map[string][]byte
@@ -297,6 +323,9 @@ func (mutation *restoreMutationFake) InsertPostgresRow(
 	tableName string,
 	row json.RawMessage,
 ) error {
+	if mutation.rowErr != nil {
+		return mutation.rowErr
+	}
 	mutation.rows[tableName] = append(mutation.rows[tableName], append(json.RawMessage(nil), row...))
 	return nil
 }
@@ -310,6 +339,9 @@ func (mutation *restoreMutationFake) RestoreObject(
 	object recovery.ObjectManifestEntry,
 	reader io.Reader,
 ) error {
+	if mutation.objectErr != nil {
+		return mutation.objectErr
+	}
 	body, err := io.ReadAll(reader)
 	if err != nil {
 		return err
@@ -340,7 +372,7 @@ func equalStrings(left []string, right []string) bool {
 
 func emptyExtensionBackupCatalog(t testing.TB) *recovery.ExtensionBackupCatalog {
 	t.Helper()
-	catalog, err := recovery.NewExtensionBackupCatalog(nil, nil)
+	catalog, err := recovery.NewExtensionBackupCatalog(nil)
 	if err != nil {
 		t.Fatal(err)
 	}

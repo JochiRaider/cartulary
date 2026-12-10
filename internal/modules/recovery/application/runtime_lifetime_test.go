@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -192,7 +191,7 @@ func TestLiveRestoreOperationsReleaseRuntimeOnceAfterUse_Unit(t *testing.T) {
 		fixture.use(db, "use")
 		return nil
 	}
-	extensions, err := recovery.NewExtensionBackupCatalog(nil, nil)
+	extensions, err := recovery.NewExtensionBackupCatalog(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -211,26 +210,122 @@ func TestLiveRestoreOperationsReleaseRuntimeOnceAfterUse_Unit(t *testing.T) {
 	want := append(acquired(liveRestoreAcquisitions),
 		"use source-postgres",
 		"query source-postgres",
+		"journal-lookup source-postgres",
 		"journal-admission source-postgres",
 		"journal-completion source-postgres no_op",
 	)
 	fixture.assertEvents("no-due verification", append(want, release...))
+
+	t.Run("a reused operation identity", func(t *testing.T) {
+		exerciseOperationIdentityReuse(t, catalog, extensions)
+	})
+}
+
+// exerciseOperationIdentityReuse runs backup creation, export and a no-due
+// verification against each kind of prior journal evidence for their
+// operation identity. A fresh identity is admitted. A succeeded backup
+// creation replays only while its backup set is published and retained; this
+// fixture holds no retained backup set, so the replay fails closed (the
+// process rows cover a replay that succeeds). Every other prior record fails
+// closed with the operation's journal failure and writes nothing.
+func exerciseOperationIdentityReuse(t *testing.T, catalog *recoverystate.Catalog, extensions *recovery.ExtensionBackupCatalog) {
+	backupSetID := uuid.New()
+	point := time.Date(2026, 7, 1, 0, 0, 0, 0, time.UTC)
+	completion := func(result application.ResultStatus) *application.RecoveryCompletionRecord {
+		return &application.RecoveryCompletionRecord{Result: result, BackupSetID: &backupSetID, ConsistencyPointAt: &point, StartedAt: point, CompletedAt: point.Add(time.Minute)}
+	}
+	priors := []struct {
+		name  string
+		prior application.RecoveryOperationEvidence
+	}{
+		{"fresh", application.RecoveryOperationEvidence{}},
+		{"started only", application.RecoveryOperationEvidence{Admitted: true}},
+		{"failed", application.RecoveryOperationEvidence{Admitted: true, Completion: completion(application.ResultFailed)}},
+		{"succeeded", application.RecoveryOperationEvidence{Admitted: true, Completion: completion(application.ResultSucceeded)}},
+	}
+	releaseSource := []string{"release source-backups", "release source-postgres"}
+	for _, operation := range []struct {
+		name string
+		run  func(context.Context, application.Service) (application.Result, error)
+		// fresh is what a fresh identity records after the lookup, and
+		// freshKind its failure in this fixture.
+		fresh     []string
+		freshKind application.FailureKind
+		journal   application.FailureKind
+	}{
+		{"backup create", sourceOnlyOperations()[1].run,
+			[]string{"journal-admission source-postgres", "use source-postgres", "journal-completion source-postgres failed"},
+			application.FailureBackupPublication, application.FailureBackupJournalWrite},
+		{"backup export latest", sourceOnlyOperations()[2].run,
+			[]string{"journal-admission source-postgres", "journal-completion source-postgres failed"},
+			application.FailureTransferPublication, application.FailureExportJournalWrite},
+	} {
+		for _, prior := range priors {
+			fixture := newLifetimeFixture(t, nil)
+			fixture.lockableSource, fixture.queryableSource = true, true
+			service := fixture.service()
+			service.RecoveryStateCatalog, service.ExtensionBackups = catalog, extensions
+			service.ValidateStateCoverage = func(_ context.Context, db dbport.DB, _ *recoverystate.Catalog) error {
+				fixture.use(db, "use")
+				return errInjectedCoverage
+			}
+			service.ProjectFailureEvidence = func(kind application.FailureKind) (string, string) { return "recovery_failed", string(kind) }
+			service.NewEvidenceRepository = func(pool application.PostgresPool) (application.RecoveryEvidenceRepository, error) {
+				return lifetimeJournal{fixture: fixture, pool: pool, prior: prior.prior}, nil
+			}
+			_, err := operation.run(context.Background(), service)
+			want := append(acquired(sourceOnlyAcquisitions), "lock source-postgres", "journal-lookup source-postgres")
+			wantKind := operation.journal
+			switch {
+			case prior.name == "fresh":
+				want, wantKind = append(want, operation.fresh...), operation.freshKind
+			case prior.name == "succeeded" && operation.name == "backup create":
+				want = append(want, "query source-postgres")
+			}
+			if kind, _ := application.FailureKindOf(err); kind != wantKind {
+				t.Errorf("%s after %s: failure kind %q (%v); want %q", operation.name, prior.name, kind, err, wantKind)
+			}
+			fixture.assertEvents(operation.name+" after "+prior.name, append(want, releaseSource...))
+		}
+	}
+	for _, prior := range priors[1:] {
+		fixture := newLifetimeFixture(t, nil)
+		fixture.queryableSource = true
+		service := fixture.service()
+		service.RecoveryStateCatalog, service.ExtensionBackups = catalog, extensions
+		service.ValidateStateCoverage = func(_ context.Context, db dbport.DB, _ *recoverystate.Catalog) error {
+			fixture.use(db, "use")
+			return nil
+		}
+		service.NewEvidenceRepository = func(pool application.PostgresPool) (application.RecoveryEvidenceRepository, error) {
+			return lifetimeJournal{fixture: fixture, pool: pool, prior: prior.prior}, nil
+		}
+		_, err := liveRestoreOperations()[2].run(context.Background(), service)
+		if kind, _ := application.FailureKindOf(err); kind != application.FailureVerificationJournalWrite {
+			t.Errorf("no-due verification after %s: failure kind %q (%v)", prior.name, kind, err)
+		}
+		want := append(acquired(liveRestoreAcquisitions), "use source-postgres", "query source-postgres", "journal-lookup source-postgres")
+		fixture.assertEvents("no-due verification after "+prior.name, append(want,
+			"release source-backups", "release target-objects", "release target-postgres", "release source-postgres"))
+	}
 }
 
 // TestRestoreEntryPointsRequireEveryTargetOpener_Unit removes each target
-// participant opener in turn. Every restore entry point, portable restore
-// included, rejects the target as invalid configuration after loading it and
-// before opening any resource, so no later stage can skip a participant.
+// participant opener in turn, the temporary-work opener that stages proof
+// scratch included. Every restore entry point, portable restore included,
+// rejects the target as invalid configuration after loading it and before
+// opening any resource, so no later stage can skip a participant.
 func TestRestoreEntryPointsRequireEveryTargetOpener_Unit(t *testing.T) {
 	removals := []struct {
-		opener string
-		remove func(*application.Deployment)
+		opener  string
+		remove  func(*application.Deployment)
+		service func(*application.Service)
 	}{
-		{"postgres opener", func(deployment *application.Deployment) { deployment.OpenPostgres = nil }},
-		{"object-store opener", func(deployment *application.Deployment) { deployment.OpenObjectStore = nil }},
-		{"Reference Pack storage opener", func(deployment *application.Deployment) { deployment.OpenReferencePacks = nil }},
-		{"export-output storage opener", func(deployment *application.Deployment) { deployment.OpenExportOutputs = nil }},
-		{"proof scratch opener", func(deployment *application.Deployment) { deployment.OpenProofScratch = nil }},
+		{"postgres opener", func(deployment *application.Deployment) { deployment.OpenPostgres = nil }, nil},
+		{"object-store opener", func(deployment *application.Deployment) { deployment.OpenObjectStore = nil }, nil},
+		{"Reference Pack storage opener", func(deployment *application.Deployment) { deployment.OpenReferencePacks = nil }, nil},
+		{"export-output storage opener", func(deployment *application.Deployment) { deployment.OpenExportOutputs = nil }, nil},
+		{"temporary work opener", nil, func(service *application.Service) { service.OpenTemporaryWork = nil }},
 	}
 	portable := portableRestoreOperation()
 	for _, operation := range append(liveRestoreOperations(), portable) {
@@ -241,13 +336,39 @@ func TestRestoreEntryPointsRequireEveryTargetOpener_Unit(t *testing.T) {
 		for _, removal := range removals {
 			fixture := newLifetimeFixture(t, nil)
 			fixture.editTarget = removal.remove
-			_, err := operation.run(context.Background(), fixture.portableService())
+			service := fixture.portableService()
+			if removal.service != nil {
+				removal.service(&service)
+			}
+			_, err := operation.run(context.Background(), service)
 			label := fmt.Sprintf("%s without the target %s", operation.name, removal.opener)
 			if kind, ok := application.FailureKindOf(err); !ok || kind != application.FailureLocalConfigInvalid || !strings.Contains(err.Error(), removal.opener) {
 				t.Fatalf("%s: error = %v (kind %q); want local_config_invalid naming the %s", label, err, kind, removal.opener)
 			}
 			fixture.assertEvents(label, loads)
 		}
+	}
+	// Before it opens anything, a portable restore rejects a bundle inside a
+	// target root and target roots inside each other.
+	for _, overlap := range []struct {
+		name   string
+		bundle string
+		edit   func(*application.Deployment)
+	}{
+		{"bundle inside the target backup storage", "/lifetime/target/backups/bundle", nil},
+		{"target export outputs inside the target backup storage", "/lifetime/bundle", func(deployment *application.Deployment) {
+			deployment.ExportOutputs.Path = deployment.BackupStorage.Path + "/exports"
+		}},
+	} {
+		fixture := newLifetimeFixture(t, nil)
+		fixture.editTarget = overlap.edit
+		_, err := fixture.portableService().RestoreBundle(context.Background(), application.RestoreBundleRequest{
+			OperationID: uuid.New(), BundleDirectory: overlap.bundle, TargetConfigPath: lifetimeTargetConfig, ConfirmedBackupSet: uuid.New(),
+		}, nil)
+		if kind, _ := application.FailureKindOf(err); kind != application.FailureSameObjectStoreBinding || !errors.Is(err, recovery.ErrInvalidTransfer) {
+			t.Fatalf("%s: error = %v (kind %q); want %q", overlap.name, err, kind, application.FailureSameObjectStoreBinding)
+		}
+		fixture.assertEvents(overlap.name, []string{"acquire target-configuration"})
 	}
 }
 
@@ -333,6 +454,8 @@ type lifetimeFixture struct {
 	events          []string
 	released        map[string]int
 	queryableSource bool
+	// lockableSource lets the source pool take the operation lock.
+	lockableSource bool
 	// editTarget, when set, changes the loaded target deployment.
 	editTarget func(*application.Deployment)
 	// stall, when set, names an acquisition that waits until stallUntil is done
@@ -346,17 +469,22 @@ func newLifetimeFixture(t *testing.T, failures map[string]error) *lifetimeFixtur
 }
 
 func (fixture *lifetimeFixture) service() application.Service {
-	return application.Service{LoadDeployment: func(path string) (application.Deployment, error) {
-		side := strings.TrimSuffix(filepath.Base(path), ".toml")
-		if err := fixture.acquire(side + "-configuration"); err != nil {
-			return application.Deployment{}, err
-		}
-		deployment := fixture.deployment(side)
-		if side == "target" && fixture.editTarget != nil {
-			fixture.editTarget(&deployment)
-		}
-		return deployment, nil
-	}}
+	return application.Service{
+		LoadDeployment: func(path string) (application.Deployment, error) {
+			side := strings.TrimSuffix(filepath.Base(path), ".toml")
+			if err := fixture.acquire(side + "-configuration"); err != nil {
+				return application.Deployment{}, err
+			}
+			deployment := fixture.deployment(side)
+			if side == "target" && fixture.editTarget != nil {
+				fixture.editTarget(&deployment)
+			}
+			return deployment, nil
+		},
+		OpenTemporaryWork: func(string) (recovery.TemporaryWork, error) {
+			return nil, fixture.unexpected("temporary-work")
+		},
+	}
 }
 
 // portableService adds the portable-restore composition. Each part records an
@@ -366,10 +494,7 @@ func (fixture *lifetimeFixture) portableService() application.Service {
 	service.OpenTransferDirectory = func(string) (recovery.TransferDirectory, error) {
 		return nil, fixture.unexpected("transfer-input")
 	}
-	service.NewTransferDirectory = func(string) (recovery.TransferDirectory, error) {
-		return nil, fixture.unexpected("transfer-capture")
-	}
-	service.OpenPortableJournal = func(string) (application.PortableJournal, error) {
+	service.NewPortableJournal = func(application.PostgresPool) (application.PortableRestoreJournal, error) {
 		return nil, fixture.unexpected("portable-journal")
 	}
 	service.LoadRecoveryKey = func() (recovery.RecoveryEncryptionKey, error) {
@@ -377,9 +502,6 @@ func (fixture *lifetimeFixture) portableService() application.Service {
 	}
 	service.ReleaseIdentity = func() (string, error) {
 		return "", fixture.unexpected("release-identity")
-	}
-	service.ReadTargetMarker = func(string, string) (application.TargetMarkerMaterial, error) {
-		return application.TargetMarkerMaterial{}, fixture.unexpected("target-marker")
 	}
 	service.ProjectFailureEvidence = func(application.FailureKind) (string, string) { return "", "" }
 	return service
@@ -444,7 +566,7 @@ func (fixture *lifetimeFixture) deployment(side string) application.Deployment {
 			if err := fixture.acquire(side + "-postgres"); err != nil {
 				return nil, err
 			}
-			return &lifetimePool{name: side + "-postgres", fixture: fixture, queryable: side == "source" && fixture.queryableSource}, nil
+			return &lifetimePool{name: side + "-postgres", fixture: fixture, queryable: side == "source" && fixture.queryableSource, lockable: side == "source" && fixture.lockableSource}, nil
 		},
 		OpenObjectStore: func(context.Context) (objectstore.Store, error) {
 			if err := fixture.acquire(side + "-objects"); err != nil {
@@ -458,12 +580,9 @@ func (fixture *lifetimeFixture) deployment(side string) application.Deployment {
 		OpenExportOutputs: func() (recovery.RootObjectStorage, error) {
 			return nil, fixture.unexpected(side + "-exports")
 		},
-		OpenProofScratch: func() (*os.Root, error) {
-			return nil, fixture.unexpected(side + "-proof-scratch")
-		},
 	}
 	if side == "source" {
-		deployment.OpenBackup = func() (recovery.BackupStorage, error) {
+		deployment.OpenBackup = func(context.Context) (recovery.BackupStorage, error) {
 			if err := fixture.acquire("source-backups"); err != nil {
 				return nil, err
 			}
@@ -482,6 +601,7 @@ type lifetimePool struct {
 	name      string
 	fixture   *lifetimeFixture
 	queryable bool
+	lockable  bool
 }
 
 func (pool *lifetimePool) Close() {
@@ -504,8 +624,27 @@ func (*lifetimePool) QueryRow(context.Context, string, ...any) pgx.Row {
 	return lifetimeRow{}
 }
 
-func (*lifetimePool) BeginTx(context.Context, pgx.TxOptions) (pgx.Tx, error) {
-	return nil, errors.New("unexpected BeginTx")
+func (pool *lifetimePool) BeginTx(context.Context, pgx.TxOptions) (pgx.Tx, error) {
+	if !pool.lockable {
+		return nil, errors.New("unexpected BeginTx")
+	}
+	pool.fixture.use(pool, "lock")
+	return lifetimeLockTx{}, nil
+}
+
+// lifetimeLockTx grants the operation lock; any other use panics on the nil
+// embedded transaction.
+type lifetimeLockTx struct{ pgx.Tx }
+
+func (lifetimeLockTx) QueryRow(context.Context, string, ...any) pgx.Row { return grantedLockRow{} }
+
+func (lifetimeLockTx) Rollback(context.Context) error { return nil }
+
+type grantedLockRow struct{}
+
+func (grantedLockRow) Scan(destination ...any) error {
+	*destination[0].(*bool) = true
+	return nil
 }
 
 type lifetimeRow struct{}
@@ -586,6 +725,8 @@ func (storage *lifetimeBackupStorage) Close() error {
 type lifetimeJournal struct {
 	fixture *lifetimeFixture
 	pool    application.PostgresPool
+	// prior is the evidence the lookup returns.
+	prior application.RecoveryOperationEvidence
 }
 
 func (journal lifetimeJournal) AppendAdmission(context.Context, application.RecoveryAdmissionRecord) error {
@@ -600,8 +741,9 @@ func (journal lifetimeJournal) AppendCompletion(_ context.Context, record applic
 	return nil
 }
 
-func (lifetimeJournal) FindCompletion(context.Context, uuid.UUID, application.Operation, *string) (*application.RecoveryCompletionRecord, error) {
-	return nil, errors.New("unexpected FindCompletion")
+func (journal lifetimeJournal) FindEvidence(context.Context, uuid.UUID, application.Operation, *string) (application.RecoveryOperationEvidence, error) {
+	journal.fixture.use(journal.pool, "journal-lookup")
+	return journal.prior, nil
 }
 
 var (

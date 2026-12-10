@@ -140,7 +140,7 @@
         "target_binding_digests": {
           "oneOf": [
             {
-              "$ref": "common.v2.schema.json#/$defs/binding_digests_v3"
+              "$ref": "common.v2.schema.json#/$defs/binding_digests"
             },
             {
               "type": "null"
@@ -212,7 +212,7 @@
                   "$ref": "#/$defs/restore_generation"
                 },
                 "target_binding_digests": {
-                  "$ref": "common.v2.schema.json#/$defs/binding_digests_v3"
+                  "$ref": "common.v2.schema.json#/$defs/binding_digests"
                 },
                 "backup_set_id": {
                   "$ref": "common.v2.schema.json#/$defs/uuid"

@@ -13,7 +13,7 @@ import (
 func restoreControlIdentity(request operationRequest, backup recovery.BackupSet, generation recovery.RecoveryGenerationIdentity, deployment Deployment, targetGeneration uuid.UUID, purpose string) recovery.RestoreTargetIdentity {
 	return recovery.RestoreTargetIdentity{
 		TargetGenerationID: targetGeneration, Purpose: purpose, Operation: string(request.Operation), OperationID: request.OperationID, AttemptID: request.AttemptID, BackupSetID: backup.BackupSetID,
-		RecoveryStateCatalogSHA256: generation.RecoveryStateCatalogSHA256, CodecRegistrySHA256: generation.CodecRegistrySHA256, BindingDigests: deployment.TargetBindings(),
+		RecoveryStateCatalogSHA256: generation.RecoveryStateCatalogSHA256, CodecRegistrySHA256: generation.CodecRegistrySHA256, BindingDigests: deployment.targetBindings(),
 	}
 }
 
@@ -58,16 +58,14 @@ func (service Service) finishAdmittedRestore(ctx context.Context, pool PostgresP
 
 // Completed or failed operation identities cannot start another payload pass,
 // including after a disposable reset has cleared the old control tuple.
+// An interrupted restore leaves only an admission; the target marker, not the
+// journal, decides whether it may run again.
 func (service Service) requireUnusedRestoreOperation(ctx context.Context, pool PostgresPool, request operationRequest) error {
-	repository, err := service.evidenceRepository(pool)
+	prior, err := service.priorOperationEvidence(ctx, pool, request)
 	if err != nil {
 		return err
 	}
-	record, err := repository.FindCompletion(ctx, request.OperationID, request.Operation, request.AttemptID)
-	if err != nil {
-		return err
-	}
-	if record != nil {
+	if prior.Completion != nil {
 		return recovery.ErrTargetIncomplete
 	}
 	return nil

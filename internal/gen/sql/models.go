@@ -1626,6 +1626,30 @@ type RecordTag struct {
 	DeletedByUserID   pgtype.UUID        `json:"deleted_by_user_id"`
 }
 
+type RecoveryBackupCandidate struct {
+	BackupSetID pgtype.UUID        `json:"backup_set_id"`
+	OperationID pgtype.UUID        `json:"operation_id"`
+	AllocatedAt pgtype.Timestamptz `json:"allocated_at"`
+}
+
+type RecoveryPortableJournal struct {
+	RecoveryPortableJournalID pgtype.UUID        `json:"recovery_portable_journal_id"`
+	OperationID               pgtype.UUID        `json:"operation_id"`
+	RecordKind                string             `json:"record_kind"`
+	EnvelopeSchemaID          string             `json:"envelope_schema_id"`
+	EncryptionMode            string             `json:"encryption_mode"`
+	KeyFingerprintSha256      string             `json:"key_fingerprint_sha256"`
+	PayloadSha256             string             `json:"payload_sha256"`
+	SealedPayload             []byte             `json:"sealed_payload"`
+	CreatedAt                 pgtype.Timestamptz `json:"created_at"`
+}
+
+type RecoveryTargetMarker struct {
+	Singleton          bool        `json:"singleton"`
+	TargetGenerationID pgtype.UUID `json:"target_generation_id"`
+	MarkerBody         []byte      `json:"marker_body"`
+}
+
 type RecoveryTargetState struct {
 	Singleton                  bool        `json:"singleton"`
 	SchemaID                   string      `json:"schema_id"`

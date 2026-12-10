@@ -20,11 +20,11 @@ import (
 
 const (
 	BackupArtifactEnvelopeV3SchemaID = "cartulary.backup_artifact_envelope.v3"
-	BackupArtifactEnvelopeV3KDF      = "hkdf_sha256_v2"
-	BackupArtifactEnvelopeV3Cipher   = "aes_256_gcm_random_nonce_chunked_v2"
+	BackupArtifactEnvelopeKDF        = "hkdf_sha256_v2"
+	BackupArtifactEnvelopeCipher     = "aes_256_gcm_random_nonce_chunked_v2"
 
 	BackupArtifactChunkPlaintextBytes = 4 * 1024 * 1024
-	backupArtifactEnvelopeV3Overhead  = 12 + 16
+	backupArtifactEnvelopeOverhead    = 12 + 16
 	backupArtifactMaximumChunks       = cryptography.MaxArtifactSeals
 )
 
@@ -116,7 +116,7 @@ func (storage encryptedBackupStorage) WriteArtifactStream(
 		"application/json",
 		func(writer io.Writer) error {
 			var writeErr error
-			plaintextBytes, plaintextSHA256, writeErr = writeBackupArtifactEnvelopeV3(
+			plaintextBytes, plaintextSHA256, writeErr = writeBackupArtifactEnvelope(
 				ctx,
 				writer,
 				request.Plaintext,
@@ -163,7 +163,7 @@ func (storage encryptedBackupStorage) ReadArtifactStream(
 		return err
 	}
 	stage, err := storage.backend.StageArtifact(ctx, max(1, normalized.PlaintextBytes), func(writer io.Writer) error {
-		return storage.processBackupArtifactEnvelopeV3(ctx, normalized, writer)
+		return storage.processBackupArtifactEnvelope(ctx, normalized, writer)
 	})
 	if err != nil {
 		return err
@@ -221,7 +221,7 @@ func (storage encryptedBackupStorage) ResolveObjectProof(
 	}, nil
 }
 
-func (storage encryptedBackupStorage) processBackupArtifactEnvelopeV3(
+func (storage encryptedBackupStorage) processBackupArtifactEnvelope(
 	ctx context.Context,
 	proof BackupArtifactStreamProof,
 	destination io.Writer,
@@ -244,7 +244,7 @@ func (storage encryptedBackupStorage) processBackupArtifactEnvelopeV3(
 	if proof.EnvelopeBytes > 0 && storedBytes != proof.EnvelopeBytes {
 		return fmt.Errorf("%w: streaming envelope size mismatch", ErrInvalidBackupArtifact)
 	}
-	maxEnvelopeBytes, err := maximumBackupArtifactEnvelopeV3Bytes(proof.PlaintextBytes)
+	maxEnvelopeBytes, err := maximumBackupArtifactEnvelopeBytes(proof.PlaintextBytes)
 	if err != nil {
 		return err
 	}
@@ -255,7 +255,7 @@ func (storage encryptedBackupStorage) processBackupArtifactEnvelopeV3(
 	hasher := sha256.New()
 	counted := &countedReader{reader: reader}
 	envelopeReader := io.TeeReader(counted, hasher)
-	plaintext, err := decryptBackupArtifactEnvelopeV3(ctx, envelopeReader, storage.key, proof.LogicalRef, proof.ContentType, proof.PlaintextBytes, destination)
+	plaintext, err := decryptBackupArtifactEnvelope(ctx, envelopeReader, storage.key, proof.LogicalRef, proof.ContentType, proof.PlaintextBytes, destination)
 	if err != nil {
 		return err
 	}
@@ -314,7 +314,7 @@ func validateBackupArtifactStreamProof(
 		proof.EnvelopeBytes < 0 {
 		return BackupArtifactStreamProof{}, fmt.Errorf("%w: streaming artifact proof is invalid", ErrInvalidBackupArtifact)
 	}
-	if _, err := expectedBackupArtifactEnvelopeV3Chunks(proof.PlaintextBytes); err != nil {
+	if _, err := expectedBackupArtifactEnvelopeChunks(proof.PlaintextBytes); err != nil {
 		return BackupArtifactStreamProof{}, err
 	}
 	proof.LogicalRef = logicalRef
@@ -368,7 +368,7 @@ func validateBackupContentType(value string) (string, error) {
 	return value, nil
 }
 
-func writeBackupArtifactEnvelopeV3(
+func writeBackupArtifactEnvelope(
 	ctx context.Context,
 	writer io.Writer,
 	plaintext io.Reader,
@@ -376,7 +376,7 @@ func writeBackupArtifactEnvelopeV3(
 	contentType string,
 	artifactKey cryptography.ArtifactSealer,
 ) (int64, string, error) {
-	if err := writeBackupArtifactEnvelopeV3Header(writer, logicalRef, contentType, artifactKey.Salt()); err != nil {
+	if err := writeBackupArtifactEnvelopeHeader(writer, logicalRef, contentType, artifactKey.Salt()); err != nil {
 		return 0, "", err
 	}
 	buffered := bufio.NewReaderSize(plaintext, 64*1024)
@@ -427,12 +427,12 @@ func writeBackupArtifactEnvelopeV3(
 			return 0, "", fmt.Errorf("%w: streaming artifact size overflows", ErrInvalidBackupArtifact)
 		}
 		plaintextBytes += int64(count)
-		aad := backupArtifactEnvelopeV3AAD(logicalRef, contentType, uint32(index), count, final)
+		aad := backupArtifactEnvelopeAAD(logicalRef, contentType, uint32(index), count, final)
 		ciphertext, err := artifactKey.Seal(plaintextChunk, aad)
 		if err != nil {
 			return 0, "", err
 		}
-		if err := writeBackupArtifactEnvelopeV3Chunk(
+		if err := writeBackupArtifactEnvelopeChunk(
 			writer,
 			uint32(index),
 			count,
@@ -453,7 +453,7 @@ func writeBackupArtifactEnvelopeV3(
 	return plaintextBytes, hex.EncodeToString(plaintextHasher.Sum(nil)), nil
 }
 
-func writeBackupArtifactEnvelopeV3Header(
+func writeBackupArtifactEnvelopeHeader(
 	writer io.Writer,
 	logicalRef string,
 	contentType string,
@@ -464,8 +464,8 @@ func writeBackupArtifactEnvelopeV3Header(
 	header := `{"schema_id":"` + BackupArtifactEnvelopeV3SchemaID +
 		`","application_crypto_format":"` + ApplicationCryptoFormatID + `","logical_ref":` + string(logicalRefJSON) +
 		`,"content_type":` + string(contentTypeJSON) +
-		`,"kdf":"` + BackupArtifactEnvelopeV3KDF +
-		`","cipher":"` + BackupArtifactEnvelopeV3Cipher +
+		`,"kdf":"` + BackupArtifactEnvelopeKDF +
+		`","cipher":"` + BackupArtifactEnvelopeCipher +
 		`","salt_base64":"` + base64.StdEncoding.EncodeToString(salt[:]) +
 		`","chunk_plaintext_bytes":` + strconv.Itoa(BackupArtifactChunkPlaintextBytes) +
 		`,"chunks":[`
@@ -475,7 +475,7 @@ func writeBackupArtifactEnvelopeV3Header(
 	return nil
 }
 
-func writeBackupArtifactEnvelopeV3Chunk(
+func writeBackupArtifactEnvelopeChunk(
 	writer io.Writer,
 	index uint32,
 	plaintextLength int,
@@ -503,7 +503,7 @@ func writeBackupArtifactEnvelopeV3Chunk(
 	return nil
 }
 
-func decryptBackupArtifactEnvelopeV3(ctx context.Context, reader io.Reader, masterKey RecoveryEncryptionKey, logicalRef, contentType string, maxBytes int64, destination io.Writer) (BackupArtifactProof, error) {
+func decryptBackupArtifactEnvelope(ctx context.Context, reader io.Reader, masterKey RecoveryEncryptionKey, logicalRef, contentType string, maxBytes int64, destination io.Writer) (BackupArtifactProof, error) {
 	fail := func() (BackupArtifactProof, error) { return BackupArtifactProof{}, ErrInvalidBackupArtifact }
 	if maxBytes < 0 {
 		return fail()
@@ -523,7 +523,7 @@ func decryptBackupArtifactEnvelopeV3(ctx context.Context, reader io.Reader, mast
 			return BackupArtifactProof{}, err
 		}
 	}
-	if schemaID != BackupArtifactEnvelopeV3SchemaID || formatID != ApplicationCryptoFormatID || encodedRef != logicalRef || (contentType != "" && encodedType != contentType) || kdfID != BackupArtifactEnvelopeV3KDF || cipherID != BackupArtifactEnvelopeV3Cipher {
+	if schemaID != BackupArtifactEnvelopeV3SchemaID || formatID != ApplicationCryptoFormatID || encodedRef != logicalRef || (contentType != "" && encodedType != contentType) || kdfID != BackupArtifactEnvelopeKDF || cipherID != BackupArtifactEnvelopeCipher {
 		return fail()
 	}
 	if _, err := validateBackupContentType(encodedType); err != nil {
@@ -561,18 +561,18 @@ func decryptBackupArtifactEnvelopeV3(ctx context.Context, reader io.Reader, mast
 		if index >= backupArtifactMaximumChunks || !decoder.More() {
 			return fail()
 		}
-		chunkIndex, length, final, encoded, err := decodeBackupArtifactEnvelopeV3Chunk(decoder)
+		chunkIndex, length, final, encoded, err := decodeBackupArtifactEnvelopeChunk(decoder)
 		if err != nil {
 			return BackupArtifactProof{}, err
 		}
 		if chunkIndex != index || (!final && length != BackupArtifactChunkPlaintextBytes) || (length == 0 && index != 0) || int64(length) > maxBytes-size {
 			return fail()
 		}
-		ciphertext, err := decodeExactBase64(encoded, length+backupArtifactEnvelopeV3Overhead, "ciphertext")
+		ciphertext, err := decodeExactBase64(encoded, length+backupArtifactEnvelopeOverhead, "ciphertext")
 		if err != nil {
 			return fail()
 		}
-		plaintext, err := opener.Open(ciphertext, backupArtifactEnvelopeV3AAD(logicalRef, encodedType, uint32(index), length, final))
+		plaintext, err := opener.Open(ciphertext, backupArtifactEnvelopeAAD(logicalRef, encodedType, uint32(index), length, final))
 		if err != nil || len(plaintext) != length {
 			return fail()
 		}
@@ -603,7 +603,7 @@ func decryptBackupArtifactEnvelopeV3(ctx context.Context, reader io.Reader, mast
 	if err := expectJSONDelimiter(decoder, '}', "envelope object"); err != nil {
 		return BackupArtifactProof{}, err
 	}
-	if err := rejectBackupArtifactEnvelopeV3TrailingData(decoder.Decoder, reader); err != nil {
+	if err := rejectBackupArtifactEnvelopeTrailingData(decoder.Decoder, reader); err != nil {
 		return BackupArtifactProof{}, err
 	}
 	return BackupArtifactProof{Key: logicalRef, ContentType: encodedType, SizeBytes: size, SHA256: hex.EncodeToString(hasher.Sum(nil))}, nil
@@ -636,13 +636,13 @@ func (decoder *envelopeDecoder) More() bool { decoder.budget(2048); return decod
 func (decoder *envelopeDecoder) field(name string, value any) error {
 	bound := int64(2048)
 	if name == "ciphertext_base64" {
-		bound = int64(base64.StdEncoding.EncodedLen(BackupArtifactChunkPlaintextBytes+backupArtifactEnvelopeV3Overhead) + 32)
+		bound = int64(base64.StdEncoding.EncodedLen(BackupArtifactChunkPlaintextBytes+backupArtifactEnvelopeOverhead) + 32)
 	}
 	decoder.budget(bound)
 	return decoder.Decoder.Decode(value)
 }
 
-func decodeBackupArtifactEnvelopeV3Chunk(
+func decodeBackupArtifactEnvelopeChunk(
 	decoder *envelopeDecoder,
 ) (uint64, int, bool, string, error) {
 	if err := expectJSONDelimiter(decoder, '{', "chunk object"); err != nil {
@@ -725,7 +725,7 @@ func expectJSONDelimiter(decoder *envelopeDecoder, expected json.Delim, label st
 	return nil
 }
 
-func rejectBackupArtifactEnvelopeV3TrailingData(decoder *json.Decoder, reader io.Reader) error {
+func rejectBackupArtifactEnvelopeTrailingData(decoder *json.Decoder, reader io.Reader) error {
 	var trailing [1]byte
 	if count, _ := decoder.Buffered().Read(trailing[:]); count != 0 {
 		return fmt.Errorf("%w: streaming envelope has trailing data", ErrInvalidBackupArtifact)
@@ -753,7 +753,7 @@ func isASCIIAlphaNumeric(value byte) bool {
 		(value >= '0' && value <= '9')
 }
 
-func backupArtifactEnvelopeV3AAD(logicalRef, contentType string, index uint32, plaintextLength int, final bool) []byte {
+func backupArtifactEnvelopeAAD(logicalRef, contentType string, index uint32, plaintextLength int, final bool) []byte {
 	var result []byte
 	for _, value := range []string{ApplicationCryptoFormatID, BackupArtifactEnvelopeV3SchemaID, logicalRef, contentType} {
 		result = binary.BigEndian.AppendUint32(result, uint32(len(value)))
@@ -767,7 +767,7 @@ func backupArtifactEnvelopeV3AAD(logicalRef, contentType string, index uint32, p
 	return append(result, 0)
 }
 
-func expectedBackupArtifactEnvelopeV3Chunks(plaintextBytes int64) (uint64, error) {
+func expectedBackupArtifactEnvelopeChunks(plaintextBytes int64) (uint64, error) {
 	if plaintextBytes < 0 {
 		return 0, fmt.Errorf("%w: streaming artifact size is invalid", ErrInvalidBackupArtifact)
 	}
@@ -782,7 +782,7 @@ func expectedBackupArtifactEnvelopeV3Chunks(plaintextBytes int64) (uint64, error
 	return chunks, nil
 }
 
-func expectedBackupArtifactEnvelopeV3ChunkLength(
+func expectedBackupArtifactEnvelopeChunkLength(
 	plaintextBytes int64,
 	chunks uint64,
 	index uint64,
@@ -800,26 +800,26 @@ func expectedBackupArtifactEnvelopeV3ChunkLength(
 	return remainder
 }
 
-func maximumBackupArtifactEnvelopeV3Bytes(plaintextBytes int64) (uint64, error) {
-	chunks, err := expectedBackupArtifactEnvelopeV3Chunks(plaintextBytes)
+func maximumBackupArtifactEnvelopeBytes(plaintextBytes int64) (uint64, error) {
+	chunks, err := expectedBackupArtifactEnvelopeChunks(plaintextBytes)
 	if err != nil {
 		return 0, err
 	}
 	fullChunkEncodedBytes := uint64(base64.StdEncoding.EncodedLen(
-		BackupArtifactChunkPlaintextBytes + backupArtifactEnvelopeV3Overhead,
+		BackupArtifactChunkPlaintextBytes + backupArtifactEnvelopeOverhead,
 	))
 	fullChunks := chunks - 1
 	if fullChunks > math.MaxUint64/fullChunkEncodedBytes {
 		return 0, fmt.Errorf("%w: streaming envelope bound overflows", ErrInvalidBackupArtifact)
 	}
 	encodedCiphertextBytes := fullChunks * fullChunkEncodedBytes
-	lastPlaintextBytes := expectedBackupArtifactEnvelopeV3ChunkLength(
+	lastPlaintextBytes := expectedBackupArtifactEnvelopeChunkLength(
 		plaintextBytes,
 		chunks,
 		chunks-1,
 	)
 	lastEncodedBytes := uint64(base64.StdEncoding.EncodedLen(
-		lastPlaintextBytes + backupArtifactEnvelopeV3Overhead,
+		lastPlaintextBytes + backupArtifactEnvelopeOverhead,
 	))
 	if encodedCiphertextBytes > math.MaxUint64-lastEncodedBytes {
 		return 0, fmt.Errorf("%w: streaming envelope bound overflows", ErrInvalidBackupArtifact)

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"slices"
 	"sort"
 	"time"
 
@@ -157,18 +158,21 @@ func resetAdmittedDatabase(ctx context.Context, recovery *pgxpool.Pool, plan Dat
 	if err != nil || controlTable == "" {
 		return result, newResetFailure("recovery_reset_metadata_inventory_failed", errors.Join(errors.New("recovery control unavailable"), err))
 	}
+	// Migration metadata and Recovery's target-local control tables survive a
+	// reset unchanged: the reset clears runtime data, never the target's
+	// identity, admission marker, portable restore journal or backup candidate
+	// register.
 	protected := []string{"goose_db_version"}
 	foundControl := false
 	for _, table := range plan.Catalog.Document().Tables {
-		if table.StateClass == recoverystate.StateMigration {
+		switch {
+		case table.StateClass == recoverystate.StateMigration:
 			protected = append(protected, table.TableName)
-		}
-		if table.TableName == controlTable {
-			if table.OwnerID != "module.recovery" || table.StateClass != recoverystate.StateRecovery || table.BackupInclusion != recoverystate.InclusionRecoveryMetadata || table.RestoreAction != recoverystate.IgnoreState {
-				return result, newResetFailure("recovery_reset_metadata_inventory_failed", errors.New("invalid protected Recovery control"))
-			}
-			foundControl = true
-			protected = append(protected, controlTable)
+		case recoveryControlTable(table):
+			protected = append(protected, table.TableName)
+			foundControl = foundControl || table.TableName == controlTable
+		case table.TableName == controlTable:
+			return result, newResetFailure("recovery_reset_metadata_inventory_failed", errors.New("invalid protected Recovery control"))
 		}
 	}
 	if !foundControl {
@@ -185,7 +189,7 @@ func resetAdmittedDatabase(ctx context.Context, recovery *pgxpool.Pool, plan Dat
 	if checked, err := plan.InspectRecoveryControl(ctx, tx); err != nil || checked != controlTable {
 		return result, newResetFailure("recovery_reset_metadata_inventory_failed", errors.Join(errors.New("recovery control changed"), err))
 	}
-	tables, writable, rebuilds, err := inventoryResetTables(ctx, tx, plan, controlTable)
+	tables, writable, rebuilds, err := inventoryResetTables(ctx, tx, plan, protected)
 	if err != nil {
 		return result, newResetFailure("recovery_reset_inventory_failed", err)
 	}
@@ -274,7 +278,15 @@ func resetAdmittedDatabase(ctx context.Context, recovery *pgxpool.Pool, plan Dat
 	return result, nil
 }
 
-func inventoryResetTables(ctx context.Context, tx pgx.Tx, plan DatabaseResetPlan, controlTable string) ([]string, []string, []func(context.Context, pgx.Tx) error, error) {
+// recoveryControlTable reports whether table is one of Recovery's target-local
+// control tables: Recovery-owned recovery metadata that backups exclude and
+// restores ignore.
+func recoveryControlTable(table recoverystate.CatalogTable) bool {
+	return table.OwnerID == "module.recovery" && table.StateClass == recoverystate.StateRecovery &&
+		table.BackupInclusion == recoverystate.InclusionRecoveryMetadata && table.RestoreAction == recoverystate.IgnoreState
+}
+
+func inventoryResetTables(ctx context.Context, tx pgx.Tx, plan DatabaseResetPlan, protected []string) ([]string, []string, []func(context.Context, pgx.Tx) error, error) {
 	rows, err := tx.Query(ctx, `SELECT c.relname, has_table_privilege(current_user,c.oid,'DELETE')
 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
 WHERE n.nspname='public' AND c.relkind IN ('r','p','f') ORDER BY c.relname COLLATE "C"`)
@@ -304,7 +316,7 @@ WHERE n.nspname='public' AND c.relkind IN ('r','p','f') ORDER BY c.relname COLLA
 	tables, writable := []string{}, []string{}
 	algorithms := map[string]func(context.Context, pgx.Tx) error{}
 	for _, table := range plan.Catalog.Document().Tables {
-		if table.StateClass == recoverystate.StateMigration || table.TableName == controlTable {
+		if table.StateClass == recoverystate.StateMigration || slices.Contains(protected, table.TableName) {
 			continue
 		}
 		tables = append(tables, table.TableName)

@@ -3,7 +3,7 @@ package recovery
 import (
 	"context"
 	"fmt"
-	"os"
+	"io"
 
 	"github.com/JochiRaider/cartulary/internal/platform/extensioncodec"
 	"github.com/JochiRaider/cartulary/internal/platform/maintenancequery"
@@ -83,12 +83,31 @@ func logicalBindingEntries(ctx context.Context, codec *extensioncodec.Postgres, 
 	}
 }
 
-func computePostgresBindingProof(ctx context.Context, binding ExtensionBackupBinding, scratch *os.Root, query bindingQuery) (PostgresBindingProof, error) {
+// proofStaging lends Recovery's unnamed staging to the proof codec, which
+// keeps its sorted parts there.
+type proofStaging struct {
+	staging PrivateStaging
+}
+
+func (proof proofStaging) Stage(ctx context.Context, maxBytes int64, write func(io.Writer) error) (io.ReadCloser, error) {
+	file, err := proof.staging.Stage(ctx, maxBytes, write)
+	if err != nil {
+		return nil, err
+	}
+	return file, nil
+}
+
+// computeBindingProof proves entries with parts staged in scratch.
+func computeBindingProof(ctx context.Context, binding ExtensionBackupBinding, scratch PrivateStaging, entries extensioncodec.Entries) (extensioncodec.Proof, error) {
 	codec := binding.CurrentCodec.Postgres
 	if codec == nil {
-		return PostgresBindingProof{}, ErrExtensionBindingInvalid
+		return extensioncodec.Proof{}, ErrExtensionBindingInvalid
 	}
-	proof, err := extensioncodec.ComputeProof(ctx, binding.BindingID, binding.StorageKind, codec.Binding().Limits, scratch, logicalBindingEntries(ctx, codec, query))
+	return extensioncodec.ComputeProof(ctx, binding.BindingID, binding.StorageKind, codec.Binding().Limits, proofStaging{staging: scratch}, entries)
+}
+
+func computePostgresBindingProof(ctx context.Context, binding ExtensionBackupBinding, scratch PrivateStaging, query bindingQuery) (PostgresBindingProof, error) {
+	proof, err := computeBindingProof(ctx, binding, scratch, logicalBindingEntries(ctx, binding.CurrentCodec.Postgres, query))
 	if err != nil {
 		return PostgresBindingProof{}, err
 	}

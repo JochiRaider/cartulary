@@ -72,6 +72,7 @@
       "enum": [
         "backup_inspect_latest",
         "backup_create",
+        "backup_prune",
         "restore_latest",
         "restore_verify_latest",
         "restore_verify_due",
@@ -98,6 +99,7 @@
             "recovery_operation_in_progress",
             "operation_timed_out",
             "backup_create_failed",
+            "backup_prune_failed",
             "restore_failed",
             "verification_failed",
             "backup_export_failed"
@@ -181,7 +183,7 @@
         }
       }
     },
-    "binding_digests_v3": {
+    "binding_digests": {
       "type": "object",
       "additionalProperties": false,
       "required": [

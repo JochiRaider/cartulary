@@ -29,7 +29,7 @@ func (target admittedAtomicRestoreTestTarget) WithAtomicRestore(ctx context.Cont
 			err = errors.Join(err, rollbackRestoreTransaction(fence.tx))
 		}
 	}()
-	return (&atomicRestoreTarget{target: fence.target, extensionBackups: fence.runner.extensionBackups}).WithAtomicRestore(ctx, catalog, run)
+	return (&atomicRestoreTarget{target: fence.target}).WithAtomicRestore(ctx, catalog, run)
 }
 
 func RestoreMutationTransactionForTest(mutation RestoreMutation) pgx.Tx {

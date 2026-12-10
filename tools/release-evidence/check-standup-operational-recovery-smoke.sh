@@ -214,13 +214,14 @@ CARTULARY_MVP_DIR="$work_dir" \
   CARTULARY_MVP_ENV_FILE="$work_dir/.env" \
   "$PACKAGE_DIR/scripts/package.sh" restore-verify-due >"$restore_verify_json"
 
-# Repeated no-due maintenance must preserve the owner-issued proof exactly.
+# Repeated no-due maintenance must preserve the owner-issued proof exactly. The
+# proof is the marker singleton in the verification target's database.
 proof_digest() {
-  compose run --rm --no-deps --user 0 \
-    --volume "$work_dir/runtime/restore-verification-target:/target:ro" \
-    --entrypoint /bin/sh postgres -c 'sha256sum /target/backups/restore-target-marker.json /target/backups/restore-target-generation'
+  compose exec -T --user postgres postgres psql -U postgres -d cartulary_restore_verify -Atc \
+    "SELECT target_generation_id::text || ' ' || encode(sha256(marker_body), 'hex') FROM public.recovery_target_marker WHERE singleton"
 }
 proof_before="$(proof_digest)"
+[[ "$proof_before" =~ ^[0-9a-f-]{36}\ [0-9a-f]{64}$ ]] || fail "verification did not issue a target proof"
 CARTULARY_MVP_DIR="$work_dir" CARTULARY_MVP_ENV_FILE="$work_dir/.env" \
   "$PACKAGE_DIR/scripts/package.sh" restore-verify-due >"$work_dir/repeated-verification.json"
 [[ "$proof_before" == "$(proof_digest)" ]] || fail "no-op verification changed target proof"

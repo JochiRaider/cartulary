@@ -11,7 +11,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 )
 
-func TestRestoreCandidateUsesObjectStoreBackupLatestTieBreakers(t *testing.T) {
+func TestRestoreCandidatePrefersLatestPointThenCreationThenID_Integration(t *testing.T) {
 	db := pgtest.Start(t).BeginRollbackDBT(t, "backup_restore-u-10-02-latest-tiebreaker")
 	store := recovery.NewStore(db)
 	capture := newCurrentMetadataCapture(t, store)

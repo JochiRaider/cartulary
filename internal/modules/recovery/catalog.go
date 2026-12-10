@@ -6,6 +6,8 @@ import (
 	"sort"
 	"time"
 
+	"github.com/google/uuid"
+
 	recoverystate "github.com/JochiRaider/cartulary/internal/platform/recoverystate"
 )
 
@@ -46,7 +48,7 @@ func (catalog *BackupCatalog) IntactRetainedBackup(ctx context.Context, asOf tim
 		return BackupSet{}, fmt.Errorf("%w: backup catalog requires store and backup storage", ErrInvalidBackupMetadata)
 	}
 	asOf = normalizeAsOf(asOf)
-	backupSets, err := catalog.store.ListRetainedBackupSetMetadata(ctx, asOf)
+	backupSets, err := catalog.store.ListRetainedBackupSetMetadata(ctx)
 	if err != nil {
 		return BackupSet{}, err
 	}
@@ -85,6 +87,15 @@ func (catalog *BackupCatalog) IntactRetainedBackup(ctx context.Context, asOf tim
 	return BackupSet{}, ErrNoSuccessfulRetainedBackup
 }
 
+// BackupSetRetained reports whether a selected backup set is still published,
+// that is, prune has not disposed of it.
+func (catalog *BackupCatalog) BackupSetRetained(ctx context.Context, backupSetID uuid.UUID) (bool, error) {
+	if catalog == nil || catalog.store == nil {
+		return false, fmt.Errorf("%w: backup catalog requires store", ErrInvalidBackupMetadata)
+	}
+	return catalog.store.BackupSetRetained(ctx, backupSetID)
+}
+
 func (catalog *BackupCatalog) VerifyBackupSetDurability(ctx context.Context, backupSet BackupSet) error {
 	if catalog == nil || catalog.storage == nil || catalog.extensionBackups == nil {
 		return fmt.Errorf("%w: backup catalog requires backup storage", ErrInvalidBackupMetadata)
@@ -118,7 +129,7 @@ func (catalog *BackupCatalog) ListBackupsDueForRestoreVerification(
 		return nil, err
 	}
 	asOf = normalizeAsOf(asOf)
-	backupSets, err := catalog.store.ListRetainedBackupSetMetadata(ctx, asOf)
+	backupSets, err := catalog.store.ListRetainedBackupSetMetadata(ctx)
 	if err != nil {
 		return nil, err
 	}

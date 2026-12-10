@@ -20,7 +20,7 @@
   },
   "restore_generation": {
     "target_generation_id": "00000000-0000-0000-0000-000000000303",
-    "recovery_state_catalog_sha256": "fb7b9b95b445c1f0cee1a4ed09d6126a9376dab5774c70840a5cff9fa9eb96ce",
+    "recovery_state_catalog_sha256": "d34464d35cef9ab8b478c84d4f06ba5df763640d10165f24c0186f4799aa7280",
     "codec_registry_sha256": "456254886c50efc1b52206b03d8d8a194a0885b217935e3e897832d07969ec23"
   }
 }

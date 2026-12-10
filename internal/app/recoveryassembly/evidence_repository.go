@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"time"
 
 	"github.com/google/uuid"
@@ -96,6 +97,14 @@ func (repository *recoveryEvidenceRepository) AppendAdmission(ctx context.Contex
 	}); err != nil {
 		return err
 	}
+	// A backup_create admission and its candidate commit together, so the
+	// register never holds a candidate the journal did not admit, nor the
+	// reverse.
+	if record.Operation == application.OperationBackupCreate {
+		if err := recovery.RecordBackupCandidate(ctx, tx, *record.BackupSetID, record.OperationID, record.StartedAt); err != nil {
+			return err
+		}
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit recovery admission evidence transaction: %w", err)
 	}
@@ -103,19 +112,46 @@ func (repository *recoveryEvidenceRepository) AppendAdmission(ctx context.Contex
 }
 
 func (repository *recoveryEvidenceRepository) AppendCompletion(ctx context.Context, record application.RecoveryCompletionRecord) error {
-	record, err := application.NormalizeCompletionRecord(record)
+	completion, err := repository.prepareCompletion(record)
 	if err != nil {
 		return err
+	}
+	tx, err := repository.db.BeginTx(ctx, pgx.TxOptions{})
+	if err != nil {
+		return fmt.Errorf("begin recovery terminal evidence transaction: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := completion.append(ctx, tx); err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit recovery terminal evidence transaction: %w", err)
+	}
+	return nil
+}
+
+// preparedCompletion is a sealed operator-journal terminal record with its
+// administrative-audit summary, ready to append in the caller's transaction.
+type preparedCompletion struct {
+	record   application.RecoveryCompletionRecord
+	envelope recovery.OperatorRecoveryJournalEnvelope
+	summary  recoveryAuditSummary
+}
+
+func (repository *recoveryEvidenceRepository) prepareCompletion(record application.RecoveryCompletionRecord) (preparedCompletion, error) {
+	record, err := application.NormalizeCompletionRecord(record)
+	if err != nil {
+		return preparedCompletion{}, err
 	}
 	body, err := application.EncodeRecoveryCompletion(record)
 	if err != nil {
-		return err
+		return preparedCompletion{}, err
 	}
 	envelope, err := repository.encryptPayloadBytes(record.OperationID, record.Operation, "completion", body)
 	if err != nil {
-		return err
+		return preparedCompletion{}, err
 	}
-	summary := recoveryAuditSummary{
+	return preparedCompletion{record: record, envelope: envelope, summary: recoveryAuditSummary{
 		SchemaID:           application.RecoveryAuditSummarySchemaID,
 		OperationID:        record.OperationID,
 		Operation:          record.Operation,
@@ -128,13 +164,11 @@ func (repository *recoveryEvidenceRepository) AppendCompletion(ctx context.Conte
 		ArtifactCounts:     record.ArtifactCounts,
 		ErrorCode:          record.ErrorCode,
 		ErrorReason:        record.ErrorReason,
-	}
+	}}, nil
+}
 
-	tx, err := repository.db.BeginTx(ctx, pgx.TxOptions{})
-	if err != nil {
-		return fmt.Errorf("begin recovery terminal evidence transaction: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
+func (completion preparedCompletion) append(ctx context.Context, tx pgx.Tx) error {
+	record := completion.record
 	if err := appendRecoveryJournalEnvelope(ctx, tx, recoveryJournalEnvelopeRecord{
 		OperationID: record.OperationID,
 		Operation:   record.Operation,
@@ -142,66 +176,95 @@ func (repository *recoveryEvidenceRepository) AppendCompletion(ctx context.Conte
 		BackupSetID: record.BackupSetID,
 		ErrorCode:   record.ErrorCode,
 		ErrorReason: record.ErrorReason,
-		Envelope:    envelope,
+		Envelope:    completion.envelope,
 		RecordedAt:  record.CompletedAt,
 	}); err != nil {
 		return err
 	}
-	if err := appendRecoveryAuditSummary(ctx, tx, record, summary); err != nil {
-		return err
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("commit recovery terminal evidence transaction: %w", err)
-	}
-	return nil
+	return appendRecoveryAuditSummary(ctx, tx, record, completion.summary)
 }
 
-func (repository *recoveryEvidenceRepository) FindCompletion(ctx context.Context, operationID uuid.UUID, operation application.Operation, attemptID *string) (*application.RecoveryCompletionRecord, error) {
+func (repository *recoveryEvidenceRepository) FindEvidence(ctx context.Context, operationID uuid.UUID, operation application.Operation, attemptID *string) (application.RecoveryOperationEvidence, error) {
 	if repository == nil || repository.db == nil || operationID == uuid.Nil {
-		return nil, fmt.Errorf("recovery completion lookup requires exact identities")
+		return application.RecoveryOperationEvidence{}, fmt.Errorf("recovery evidence lookup requires exact identities")
 	}
-	rows, err := repository.db.Query(ctx, `SELECT envelope_schema_id,encryption_mode,key_fingerprint_sha256,payload_sha256,operator_recovery_journal_id::text,sealed_payload
- FROM operator_recovery_journal WHERE operation_id=$1 AND operation=$2 AND result<>'started'
+	rows, err := repository.db.Query(ctx, `SELECT result,envelope_schema_id,encryption_mode,key_fingerprint_sha256,payload_sha256,operator_recovery_journal_id::text,sealed_payload
+ FROM operator_recovery_journal WHERE operation_id=$1 AND operation=$2
  ORDER BY created_at,operator_recovery_journal_id`, operationID, operation)
 	if err != nil {
-		return nil, fmt.Errorf("query Recovery completion: %w", err)
+		return application.RecoveryOperationEvidence{}, fmt.Errorf("query Recovery evidence: %w", err)
 	}
 	defer rows.Close()
 	key, err := repository.loadKey()
 	if err != nil {
-		return nil, err
+		return application.RecoveryOperationEvidence{}, err
 	}
-	var selected *application.RecoveryCompletionRecord
+	var evidence application.RecoveryOperationEvidence
 	var selectedBody []byte
 	for rows.Next() {
+		var result string
 		var envelope recovery.OperatorRecoveryJournalEnvelope
-		if err := rows.Scan(&envelope.SchemaID, &envelope.EncryptionMode, &envelope.KeyFingerprintSHA256, &envelope.PayloadSHA256, &envelope.RecordID, &envelope.SealedPayload); err != nil {
-			return nil, err
+		if err := rows.Scan(&result, &envelope.SchemaID, &envelope.EncryptionMode, &envelope.KeyFingerprintSHA256, &envelope.PayloadSHA256, &envelope.RecordID, &envelope.SealedPayload); err != nil {
+			return application.RecoveryOperationEvidence{}, err
+		}
+		if result == "started" {
+			body, err := recovery.DecryptOperatorRecoveryJournalPayload(key, recoveryEvidenceAAD(operationID, operation, "admission"), envelope)
+			if err != nil {
+				return application.RecoveryOperationEvidence{}, err
+			}
+			admission, err := decodeRecoveryAdmission(body)
+			if err != nil {
+				return application.RecoveryOperationEvidence{}, err
+			}
+			if admission.OperationID != operationID || admission.Operation != operation {
+				return application.RecoveryOperationEvidence{}, fmt.Errorf("recovery admission identity mismatch")
+			}
+			if sameOptionalString(admission.AttemptID, attemptID) {
+				evidence.Admitted = true
+			}
+			continue
 		}
 		body, err := recovery.DecryptOperatorRecoveryJournalPayload(key, recoveryEvidenceAAD(operationID, operation, "completion"), envelope)
 		if err != nil {
-			return nil, err
+			return application.RecoveryOperationEvidence{}, err
 		}
 		record, err := application.DecodeRecoveryCompletion(body)
 		if err != nil {
-			return nil, err
+			return application.RecoveryOperationEvidence{}, err
 		}
 		if record.OperationID != operationID || record.Operation != operation {
-			return nil, fmt.Errorf("recovery completion identity mismatch")
+			return application.RecoveryOperationEvidence{}, fmt.Errorf("recovery completion identity mismatch")
 		}
 		if !sameOptionalString(record.AttemptID, attemptID) {
 			continue
 		}
-		if selected != nil && !bytes.Equal(selectedBody, body) {
-			return nil, fmt.Errorf("conflicting Recovery terminal evidence")
+		if evidence.Completion != nil && !bytes.Equal(selectedBody, body) {
+			return application.RecoveryOperationEvidence{}, fmt.Errorf("conflicting Recovery terminal evidence")
 		}
-		selected = &record
+		evidence.Completion = &record
 		selectedBody = body
 	}
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return application.RecoveryOperationEvidence{}, err
 	}
-	return selected, nil
+	return evidence, nil
+}
+
+// decodeRecoveryAdmission strictly decodes one admission payload.
+func decodeRecoveryAdmission(body []byte) (recoveryJournalAdmissionPayload, error) {
+	var payload recoveryJournalAdmissionPayload
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&payload); err != nil {
+		return recoveryJournalAdmissionPayload{}, fmt.Errorf("decode Recovery admission payload: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		return recoveryJournalAdmissionPayload{}, fmt.Errorf("recovery admission payload has trailing content")
+	}
+	if payload.SchemaID != application.RecoveryJournalPayloadSchemaID || payload.RecordKind != "admission" {
+		return recoveryJournalAdmissionPayload{}, fmt.Errorf("unsupported Recovery journal payload schema or record kind")
+	}
+	return payload, nil
 }
 
 func sameOptionalString(left *string, right *string) bool {

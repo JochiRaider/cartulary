@@ -28,6 +28,7 @@ func TestRecoveryCLIParserAndInvalidInvocationContract(t *testing.T) {
 			{name: "backup inspect latest", args: []string{"backup", "inspect", "latest"}, operation: "backup_inspect_latest", timeout: 30},
 			{name: "backup export latest", args: []string{"backup", "export", "latest", "--output-directory", "/tmp/export"}, operation: "backup_export_latest", timeout: 14400},
 			{name: "backup create", args: []string{"backup", "create"}, operation: "backup_create", timeout: 14400},
+			{name: "backup prune", args: []string{"backup", "prune"}, operation: "backup_prune", timeout: 14400},
 			{name: "restore bundle", args: []string{"restore", "bundle", "--bundle-directory", "/tmp/transfer", "--target-config-file", "/tmp/cartulary-target.toml", "--confirm-backup-set-id", backupID}, operation: "restore_bundle", timeout: 14400, target: "/tmp/cartulary-target.toml", confirm: backupID},
 			{name: "restore latest", args: []string{"restore", "latest", "--target-config-file", "/tmp/cartulary-target.toml", "--confirm-backup-set-id", backupID}, operation: "restore_latest", timeout: 14400, target: "/tmp/cartulary-target.toml", confirm: backupID},
 			{name: "restore verify latest", args: []string{"restore-verify", "latest", "--target-config-file", "/tmp/cartulary-target.toml"}, operation: "restore_verify_latest", timeout: 14400, target: "/tmp/cartulary-target.toml"},
@@ -42,7 +43,7 @@ func TestRecoveryCLIParserAndInvalidInvocationContract(t *testing.T) {
 				if parsed.Operation != test.operation || parsed.TimeoutSeconds != test.timeout {
 					t.Fatalf("parsed command mismatch: %#v", parsed)
 				}
-				if parsed.Output != "json" || parsed.Progress != "" || parsed.SourceConfigPath != "" {
+				if parsed.Progress != "" || parsed.SourceConfigPath != "" {
 					t.Fatalf("canonical defaults mismatch: %#v", parsed)
 				}
 				if parsed.TargetConfigPath != test.target || parsed.ConfirmBackupSetID != test.confirm {
@@ -77,6 +78,35 @@ func TestRecoveryCLIParserAndInvalidInvocationContract(t *testing.T) {
 		parsed := parseCommand(append(base, "--acknowledge-stale-backup", backupID, "--operation-id", operationID))
 		if parsed.Invalid || parsed.BundleDirectory != "/tmp/transfer" || parsed.AcknowledgeStaleBackup != backupID || parsed.OperationID != operationID {
 			t.Fatalf("portable flags lost: %#v", parsed)
+		}
+	})
+	t.Run("prune takes no target, selector or destination", func(t *testing.T) {
+		for _, extra := range []struct {
+			args   []string
+			reason string
+		}{
+			{[]string{"--target-config-file", "/tmp/target.toml"}, "invalid_flag_value"},
+			{[]string{"--confirm-backup-set-id", backupID}, "backup_selector_not_supported"},
+			{[]string{"--output-directory", "/tmp/export"}, "invalid_flag_value"},
+			{[]string{"--bundle-directory", "/tmp/transfer"}, "invalid_flag_value"},
+			{[]string{"latest"}, "invalid_flag_value"},
+		} {
+			assertInvalidRecoveryCommand(t, parseCommand(append([]string{"backup", "prune"}, extra.args...)), extra.reason)
+		}
+		// No command takes a selector or a target it does not use.
+		assertInvalidRecoveryCommand(t, parseCommand([]string{"backup", "create", "--confirm-backup-set-id", backupID}), "backup_selector_not_supported")
+		assertInvalidRecoveryCommand(t, parseCommand([]string{"restore-verify", "latest", "--target-config-file", "/tmp/target.toml", "--confirm-backup-set-id", backupID}), "backup_selector_not_supported")
+		assertInvalidRecoveryCommand(t, parseCommand([]string{"backup", "inspect", "latest", "--target-config-file", "/tmp/target.toml"}), "invalid_flag_value")
+		for _, timeout := range []struct {
+			raw    string
+			reason string
+		}{{"59", "timeout_below_minimum"}, {"86401", "timeout_above_maximum"}} {
+			assertInvalidRecoveryCommand(t, parseCommand([]string{"backup", "prune", "--timeout-seconds", timeout.raw}), timeout.reason)
+		}
+		for _, timeout := range []string{"60", "86400"} {
+			if parsed := parseCommand([]string{"backup", "prune", "--timeout-seconds", timeout, "--operation-id", operationID}); parsed.Invalid || parsed.OperationID != operationID {
+				t.Fatalf("backup prune rejected timeout %s: %#v", timeout, parsed)
+			}
 		}
 	})
 	t.Run("generic unknown recovery subcommand", func(t *testing.T) {
@@ -199,6 +229,9 @@ func TestOperatorRecoveryFailureKindsMapExhaustivelyToClosedWirePairs(t *testing
 		{application.FailureBackupAttestationWrite, "backup_create_failed", "attestation_write_failed", 4},
 		{application.FailureBackupPublication, "backup_create_failed", "backup_publication_failed", 4},
 		{application.FailureBackupJournalWrite, "backup_create_failed", "journal_write_failed", 4},
+		{application.FailurePruneArtifactSweep, "backup_prune_failed", "artifact_sweep_failed", 4},
+		{application.FailurePruneBackupDisposal, "backup_prune_failed", "backup_disposal_failed", 4},
+		{application.FailurePruneJournalWrite, "backup_prune_failed", "journal_write_failed", 4},
 		{application.FailureRestorePostgres, "restore_failed", "postgres_restore_failed", 4},
 		{application.FailureRestoreObject, "restore_failed", "object_restore_failed", 4},
 		{application.FailureRestoreProjectionRebuild, "restore_failed", "projection_rebuild_failed", 4},
@@ -271,6 +304,10 @@ func (facade *deadlineInspectingFacade) BackupInspectLatest(context.Context, app
 
 func (facade *deadlineInspectingFacade) BackupCreate(context.Context, application.BackupCreateRequest, application.ProgressSink) (application.Result, error) {
 	panic("unexpected BackupCreate call")
+}
+
+func (facade *deadlineInspectingFacade) BackupPrune(context.Context, application.BackupPruneRequest, application.ProgressSink) (application.Result, error) {
+	panic("unexpected BackupPrune call")
 }
 
 func (facade *deadlineInspectingFacade) RestoreLatest(context.Context, application.RestoreLatestRequest, application.ProgressSink) (application.Result, error) {

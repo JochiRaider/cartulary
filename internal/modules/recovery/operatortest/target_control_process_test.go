@@ -180,7 +180,8 @@ CREATE TRIGGER reject_payload_replay BEFORE INSERT OR UPDATE OR DELETE ON users 
 			if err != nil {
 				t.Fatal(err)
 			}
-			record, err := repository.FindCompletion(ctx, operationID, application.OperationRestoreLatest, nil)
+			evidence, err := repository.FindEvidence(ctx, operationID, application.OperationRestoreLatest, nil)
+			record := evidence.Completion
 			if err != nil || record == nil {
 				t.Fatal("missing authenticated terminal", err)
 			}
