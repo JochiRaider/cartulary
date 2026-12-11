@@ -224,4 +224,78 @@ func TestProductionFilesystemEffectBoundary_Unit(t *testing.T) {
 	if len(violations) != 0 {
 		t.Fatalf("unapproved production filesystem effects:\n%s", strings.Join(violations, "\n"))
 	}
+	requireDirectoryCreationSyncsParent(t, filepath.Join(repositoryRoot, "internal/platform/rootedfs"))
+}
+
+// requireDirectoryCreationSyncsParent holds rootedfs to one way of creating a
+// directory: makeDirectory, which creates the entry and then syncs the parent
+// descriptor it was given. A directory created anywhere else in the package
+// could be lost in a crash.
+func requireDirectoryCreationSyncsParent(t *testing.T, packageDirectory string) {
+	t.Helper()
+	entries, err := filepath.Glob(filepath.Join(packageDirectory, "*.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	isUnixCall := func(node ast.Node, name string) (*ast.CallExpr, bool) {
+		call, ok := node.(*ast.CallExpr)
+		if !ok {
+			return nil, false
+		}
+		selector, ok := call.Fun.(*ast.SelectorExpr)
+		if !ok || selector.Sel.Name != name {
+			return nil, false
+		}
+		identifier, ok := selector.X.(*ast.Ident)
+		return call, ok && identifier.Name == "unix"
+	}
+	creators, syncsParent := 0, false
+	for _, path := range entries {
+		if strings.HasSuffix(path, "_test.go") {
+			continue
+		}
+		file, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, declaration := range file.Decls {
+			function, ok := declaration.(*ast.FuncDecl)
+			if !ok || function.Body == nil {
+				continue
+			}
+			ast.Inspect(function.Body, func(node ast.Node) bool {
+				if _, ok := isUnixCall(node, "Mkdirat"); ok {
+					creators++
+					if function.Name.Name != "makeDirectory" {
+						t.Errorf("%s: %s creates a directory outside makeDirectory", filepath.Base(path), function.Name.Name)
+					}
+				}
+				return true
+			})
+			if function.Name.Name != "makeDirectory" {
+				continue
+			}
+			parameters := function.Type.Params.List
+			if len(parameters) == 0 || len(parameters[0].Names) == 0 {
+				t.Fatal("makeDirectory takes no parent descriptor")
+			}
+			parent := parameters[0].Names[0].Name
+			ast.Inspect(function.Body, func(node ast.Node) bool {
+				call, ok := isUnixCall(node, "Fsync")
+				if !ok || len(call.Args) != 1 {
+					return true
+				}
+				if argument, ok := call.Args[0].(*ast.Ident); ok && argument.Name == parent {
+					syncsParent = true
+				}
+				return true
+			})
+		}
+	}
+	if creators != 1 {
+		t.Errorf("rootedfs creates directories at %d call sites, want exactly one inside makeDirectory", creators)
+	}
+	if !syncsParent {
+		t.Error("makeDirectory does not sync the parent descriptor it creates in")
+	}
 }

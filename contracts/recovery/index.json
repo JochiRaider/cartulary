@@ -1,7 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "schema_id": "cartulary.recovery_contract_registry.v2",
-  "canonicalization": "cartulary.recovery_canonical_json.v1",
+  "schema_id": "cartulary.recovery_contract_registry.v3",
   "current_schema_ids": [
     "cartulary.backup_artifact_envelope.v3",
     "cartulary.backup_integrity_manifest.v4",

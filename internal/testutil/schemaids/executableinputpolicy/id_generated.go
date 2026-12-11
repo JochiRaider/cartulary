@@ -4,4 +4,4 @@
 package executableinputpolicy
 
 // ID is the schema's current ID.
-const ID = "cartulary.executable_input_policy.v1"
+const ID = "cartulary.executable_input_policy.v2"

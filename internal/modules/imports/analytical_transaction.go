@@ -30,6 +30,7 @@ type AnalyticalUnitCommit struct {
 	requestHash     []byte
 	participantID   string
 	stopObservation func()
+	sourceRead      *unitSourceRead
 	coreFailure     error
 	replayed        *unitApplyOutcome
 	outcome         unitApplyOutcome
@@ -74,9 +75,9 @@ func (s *service) applyAnalyticalUnit(ctx context.Context, execution jobs.Execut
 	}
 	commit := &AnalyticalUnitCommit{service: s, execution: execution, actor: actor, start: start,
 		unit: unit, target: target, request: request, requestHash: append([]byte(nil), record.RequestHash...),
-		participantID: participant.ID(), stopObservation: stopObservation}
+		participantID: participant.ID(), stopObservation: stopObservation, sourceRead: &unitSourceRead{}}
 	transaction := crossOwnerUnitTransaction{OperationID: unitCommitID(start.ImportSessionID, unitID), Timeout: s.analyticalTransactions.Timeout()}
-	_, err = s.analyticalTransactions.Execute(ctx, crossownertransaction.Operation{
+	_, err = s.analyticalTransactions.Execute(withUnitSourceRead(ctx, commit.sourceRead), crossownertransaction.Operation{
 		OperationID: transaction.OperationID, NormalizedRequestSHA256: hex.EncodeToString(record.RequestHash),
 		Participants: []crossownertransaction.Participant{participant}, Preconditions: commit, Finalizer: commit,
 	})
@@ -159,7 +160,7 @@ func PublishAnalyticalUnitTx(ctx context.Context, tx pgx.Tx, c *AnalyticalUnitCo
 		return crossownertransaction.ErrWrite
 	}
 	outcome, err := c.service.publishUnitTx(ctx, tx, c.execution, c.actor, c.start, c.unit, c.target,
-		appliedUnitCommit{OwnerResult: result.OwnerResponse, ResourceRefs: append([]jobs.ResourceRef(nil), result.ResourceRefs...)}, c.stopObservation)
+		appliedUnitCommit{OwnerResult: result.OwnerResponse, ResourceRefs: append([]jobs.ResourceRef(nil), result.ResourceRefs...)}, c.sourceRead, c.stopObservation)
 	if err != nil {
 		return err
 	}

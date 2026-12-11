@@ -7,8 +7,10 @@ import (
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
+	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	"github.com/JochiRaider/cartulary/internal/platform/sqlshape"
 	"github.com/JochiRaider/cartulary/internal/testutil/recoverytest"
+	"github.com/google/uuid"
 )
 
 // Store-local tests use the shipped current encoder and real encrypted storage.
@@ -18,9 +20,10 @@ type currentMetadataCaptureFixture struct {
 	Service *recovery.CaptureService
 	Store   *recovery.Store
 	Storage recovery.StreamingBackupStorage
+	db      dbport.DB
 }
 
-func newCurrentMetadataCapture(t *testing.T, store *recovery.Store) currentMetadataCaptureFixture {
+func newCurrentMetadataCapture(t *testing.T, db dbport.DB) currentMetadataCaptureFixture {
 	t.Helper()
 	storage, err := recovery.RequireStreamingBackupStorage(newEncryptedBackupStorage(t, t.TempDir()))
 	if err != nil {
@@ -42,12 +45,17 @@ func newCurrentMetadataCapture(t *testing.T, store *recovery.Store) currentMetad
 	if err != nil {
 		t.Fatal(err)
 	}
-	return currentMetadataCaptureFixture{Service: service, Store: store, Storage: storage}
+	return currentMetadataCaptureFixture{Service: service, Store: recovery.NewStore(db), Storage: storage, db: db}
 }
 
 func (fixture currentMetadataCaptureFixture) CaptureAndPublish(ctx context.Context, params recovery.CaptureParams) (recovery.BackupSet, error) {
 	captured, err := fixture.Service.Capture(ctx, params)
 	if err != nil {
+		return recovery.BackupSet{}, err
+	}
+	// Backup create registers each candidate at admission; a set is published
+	// only under a registered backup_set_id.
+	if err := recovery.RecordBackupCandidate(ctx, fixture.db, params.BackupSetID, uuid.New(), params.CreatedAt); err != nil {
 		return recovery.BackupSet{}, err
 	}
 	return fixture.Store.PublishCapturedBackup(ctx, captured)
@@ -59,13 +67,25 @@ func (fixture currentMetadataCaptureFixture) Catalog(t testing.TB) *recovery.Bac
 	return recovery.NewBackupCatalog(fixture.Store, fixture.Storage, testExtensionBackupCatalog(t), currentStateCatalog(t))
 }
 
+// selectedBackupSet returns the metadata of the backup a catalog selection
+// verified, and the zero BackupSet with the error of a selection that failed.
+func selectedBackupSet(verified *recovery.VerifiedBackup, err error) (recovery.BackupSet, error) {
+	if err != nil {
+		return recovery.BackupSet{}, err
+	}
+	return verified.BackupSet(), nil
+}
+
 type emptyMetadataSnapshotRepository struct{}
 
-func (emptyMetadataSnapshotRepository) WithinRepeatableReadReadOnly(ctx context.Context, run func(recovery.Snapshot, recovery.TargetControl) error) error {
+func (emptyMetadataSnapshotRepository) WithinCapture(ctx context.Context, run func(recovery.Snapshot, recovery.TargetControl) error, stored func() error) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return run(emptyMetadataSnapshot{}, recovery.TargetControl{SchemaID: recovery.TargetStateSchemaID, State: recovery.TargetInitialized, Revision: 1})
+	if err := run(emptyMetadataSnapshot{}, recovery.TargetControl{SchemaID: recovery.TargetStateSchemaID, State: recovery.TargetInitialized, Revision: 1}); err != nil {
+		return err
+	}
+	return stored()
 }
 
 type emptyMetadataSnapshot struct{}

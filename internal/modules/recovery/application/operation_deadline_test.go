@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
+	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
 
 func expiredDeadline(t *testing.T) context.Context {
@@ -124,14 +125,14 @@ func TestTerminalEvidenceDecidesTheDeadlineOnce_Unit(t *testing.T) {
 	finish := func(ctx context.Context, journal *recordingDueJournal, operationErr error) error {
 		service := Service{
 			Now: func() time.Time { return now },
-			NewEvidenceRepository: func(PostgresPool) (RecoveryEvidenceRepository, error) {
+			NewEvidenceRepository: func(dbport.DB) (RecoveryEvidenceRepository, error) {
 				return journal, nil
 			},
 			ProjectFailureEvidence: func(kind FailureKind) (string, string) {
 				return "projected", string(kind)
 			},
 		}
-		service.finishJournalAndAudit(ctx, nil, request, Result{}, &operationErr)
+		service.finishJournalAndAudit(ctx, journalRoute{}, request, Result{}, &operationErr)
 		return operationErr
 	}
 	expired := expiredDeadline(t)

@@ -37,11 +37,14 @@ func sourceRowDigest(scratch *bytes.Buffer, parserProfileID string, sourceRowNum
 	writeDigestPart(b, parserProfileID)
 	writeDigestInt(b, sourceRowNumber)
 	writeDigestInt(b, int64(len(decodedFields)))
+	// The fields are framed in the buffer's spare capacity and written once.
+	framed := b.AvailableBuffer()
 	for index, field := range decodedFields {
-		writeDigestInt(b, int64(index+1))
-		writeDigestInt(b, int64(len(field)))
-		writeDigestPart(b, field)
+		framed = append(strconv.AppendInt(framed, int64(index+1), 10), 0)
+		framed = append(strconv.AppendInt(framed, int64(len(field)), 10), 0)
+		framed = append(append(framed, field...), 0)
 	}
+	b.Write(framed)
 	return sha256Hex(b.Bytes())
 }
 

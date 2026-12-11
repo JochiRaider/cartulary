@@ -3,10 +3,10 @@ import { closeSync, constants, fstatSync, openSync, readSync, readdirSync } from
 import path from "node:path";
 import { openDirectory } from "../harness/contract/secure-directory.mjs";
 import { semanticJSONDigest } from "../harness/contract/semantic-json.mjs";
-import { isDocumentationOnlyPath, restrictedExecutableInputRoots } from "../harness/test-catalog/index.mjs";
+import { executableInputPolicy, isDocumentationOnlyPath } from "../harness/test-catalog/index.mjs";
 
 const repoRoot = path.resolve(import.meta.dirname, "../..");
-const restrictedRoots = restrictedExecutableInputRoots(repoRoot);
+const policy = executableInputPolicy(repoRoot);
 const maximumBytes = 8 * 1024 * 1024;
 const patterns = Object.freeze({
   package: /^(?:license|licence|copying|notice)(?:[._-].*)?$/iu,
@@ -16,7 +16,7 @@ const patterns = Object.freeze({
 
 function excluded(file) {
   const relative = path.relative(repoRoot, file).split(path.sep).join("/");
-  return isDocumentationOnlyPath(relative, restrictedRoots) || relative.split("/").some(part => /\.(?:mdown|mkd)$/iu.test(part));
+  return isDocumentationOnlyPath(relative, policy);
 }
 
 function readInput(directory, name) {

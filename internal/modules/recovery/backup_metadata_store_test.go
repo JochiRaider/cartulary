@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 	"io"
-	"math"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -22,7 +22,7 @@ import (
 func TestBackupMetadataShapeAndRetentionFloors_Unit(t *testing.T) {
 	db := pgtest.Start(t).BeginRollbackDBT(t, "backup_restore-u-10-01-shape")
 	store := recovery.NewStore(db)
-	capture := newCurrentMetadataCapture(t, store)
+	capture := newCurrentMetadataCapture(t, db)
 	ctx := context.Background()
 
 	asOf := time.Date(2026, 5, 22, 12, 0, 0, 0, time.UTC)
@@ -68,7 +68,7 @@ func TestBackupMetadataShapeAndRetentionFloors_Unit(t *testing.T) {
 		t.Fatalf("reloaded metadata changed stable identity or anchors:\ncreated=%#v\nretained=%#v", created, retained)
 	}
 
-	latest, err := capture.Catalog(t).RestoreCandidateBackup(ctx, asOf)
+	latest, err := selectedBackupSet(capture.Catalog(t).RestoreCandidateBackup(ctx, asOf))
 	if err != nil {
 		t.Fatalf("latest successful retained backup: %v", err)
 	}
@@ -84,6 +84,33 @@ func TestVerificationVocabularyAndTimestampRules_Unit(t *testing.T) {
 
 	createdAt := time.Date(2026, 5, 22, 10, 0, 0, 0, time.UTC)
 	backupSetID := uuid.MustParse("00000000-0000-0000-0000-000000100102")
+	// A backup set is published only under a backup_set_id that this
+	// database's candidate register holds (Core 01 REQ-01-596).
+	requireForeignKeyViolationExec(t, db, "backup_sets_backup_set_id_candidate_fkey", `
+INSERT INTO backup_sets (
+    backup_set_id,
+    consistency_point_at,
+    postgres_restore_anchor,
+    object_store_restore_anchor,
+    postgres_artifact_key,
+    postgres_artifact_sha256,
+    postgres_artifact_size_bytes,
+    object_store_artifact_key,
+    object_store_artifact_sha256,
+    object_store_artifact_size_bytes,
+    integrity_manifest_key,
+    integrity_manifest_sha256,
+    integrity_manifest_size_bytes,
+    created_at,
+    retained_until,
+    postgres_restore_anchor_retained_until,
+    object_store_restore_anchor_retained_until
+)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+`, validBackupSetInsertArgs(backupSetID, createdAt, createdAt.Add(30*24*time.Hour), createdAt.Add(30*24*time.Hour), createdAt.Add(30*24*time.Hour))...)
+	if err := recovery.RecordBackupCandidate(ctx, db, backupSetID, uuid.New(), createdAt); err != nil {
+		t.Fatal(err)
+	}
 	var (
 		state        string
 		verifiedTime pgtype.Timestamptz
@@ -136,13 +163,12 @@ UPDATE backup_sets
 
 	completion := func(state recovery.VerificationState, completedAt time.Time) recovery.CreateRestoreVerificationRunParams {
 		params := recovery.CreateRestoreVerificationRunParams{
-			BackupSetID: backupSetID, StartedAt: completedAt.Add(-time.Minute), CompletedAt: completedAt,
+			RestoreVerificationRunID: uuid.New(),
+			BackupSetID:              backupSetID, StartedAt: completedAt.Add(-time.Minute), CompletedAt: completedAt,
 			VerificationState: state, VerificationBasisSHA256: strings.Repeat("a", 64),
 		}
 		if state == recovery.VerificationFailed {
 			params.FailureReason, params.FailureMessage = "restore_verification_failed", "restore verification failed"
-		} else {
-			params.ConsistencyReport = recovery.RestoreConsistencyReport{AuthoritativeRowCount: 5, BlobHashesSHA256: strings.Repeat("c", 64), BlobCount: 1}
 		}
 		return params
 	}
@@ -176,7 +202,7 @@ UPDATE backup_sets
 func TestRestoreVerificationAtomicCompletion(t *testing.T) {
 	db := pgtest.Start(t).BeginRollbackDBT(t, "backup_restore-u-10-04-verification")
 	store := recovery.NewStore(db)
-	capture := newCurrentMetadataCapture(t, store)
+	capture := newCurrentMetadataCapture(t, db)
 	ctx := context.Background()
 
 	asOf := time.Date(2026, 5, 22, 12, 0, 0, 0, time.UTC)
@@ -201,33 +227,6 @@ func TestRestoreVerificationAtomicCompletion(t *testing.T) {
 		t.Fatalf("basis A: %v", err)
 	}
 	completedAt := asOf.Add(-6 * 24 * time.Hour)
-	wantReport := recovery.RestoreConsistencyReport{
-		AuthoritativeRowCount: 5,
-		BlobHashesSHA256:      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-		BlobCount:             1,
-	}
-	// A count beyond the integer column fails the write and records nothing.
-	overRange := wantReport
-	overRange.AuthoritativeRowCount = math.MaxInt32 + 1
-	if _, err := store.RecordRestoreVerificationCompletion(ctx, recovery.CreateRestoreVerificationRunParams{
-		RestoreVerificationRunID: uuid.MustParse("00000000-0000-0000-0000-000000100403"),
-		BackupSetID:              backupSet.BackupSetID,
-		StartedAt:                completedAt.Add(-2 * time.Minute),
-		CompletedAt:              completedAt,
-		VerificationState:        recovery.VerificationVerified,
-		VerificationBasisSHA256:  basisA,
-		ConsistencyReport:        overRange,
-	}); !errors.Is(err, recovery.ErrInvalidBackupMetadata) {
-		t.Fatalf("over-range count completion: %v", err)
-	}
-	var recordedRuns int
-	var state string
-	if err := db.QueryRow(ctx, `SELECT count(*) FROM restore_verification_runs WHERE backup_set_id = $1`, backupSetID).Scan(&recordedRuns); err != nil || recordedRuns != 0 {
-		t.Fatalf("over-range count recorded %d runs: %v", recordedRuns, err)
-	}
-	if err := db.QueryRow(ctx, `SELECT verification_state FROM backup_sets WHERE backup_set_id = $1`, backupSetID).Scan(&state); err != nil || recovery.VerificationState(state) != recovery.VerificationUnverified {
-		t.Fatalf("over-range count changed the backup state to %q: %v", state, err)
-	}
 	runID := uuid.MustParse("00000000-0000-0000-0000-000000100402")
 	completed, err := store.RecordRestoreVerificationCompletion(ctx, recovery.CreateRestoreVerificationRunParams{
 		RestoreVerificationRunID: runID,
@@ -236,7 +235,6 @@ func TestRestoreVerificationAtomicCompletion(t *testing.T) {
 		CompletedAt:              completedAt,
 		VerificationState:        recovery.VerificationVerified,
 		VerificationBasisSHA256:  basisA,
-		ConsistencyReport:        wantReport,
 	})
 	if err != nil {
 		t.Fatalf("record restore verification completion: %v", err)
@@ -249,27 +247,53 @@ func TestRestoreVerificationAtomicCompletion(t *testing.T) {
 	}
 	var runBackupSetID uuid.UUID
 	var runState, runBasis string
-	var runReport recovery.RestoreConsistencyReport
 	if err := db.QueryRow(ctx, `
-SELECT backup_set_id, verification_state, verification_basis_sha256,
-       authoritative_row_count, blob_hashes_sha256, blob_count
+SELECT backup_set_id, verification_state, verification_basis_sha256
   FROM restore_verification_runs
  WHERE restore_verification_run_id = $1
-`, runID).Scan(&runBackupSetID, &runState, &runBasis, &runReport.AuthoritativeRowCount, &runReport.BlobHashesSHA256, &runReport.BlobCount); err != nil {
+`, runID).Scan(&runBackupSetID, &runState, &runBasis); err != nil {
 		t.Fatalf("read restore verification run: %v", err)
 	}
 	if runBackupSetID != backupSetID ||
 		recovery.VerificationState(runState) != recovery.VerificationVerified ||
-		runBasis != basisA ||
-		runReport != wantReport {
-		t.Fatalf("restore verification run history not persisted: %s %s %s %#v", runBackupSetID, runState, runBasis, runReport)
+		runBasis != basisA {
+		t.Fatalf("restore verification run history not persisted: %s %s %s", runBackupSetID, runState, runBasis)
+	}
+
+	// The run row is what makes a run's stored artifact evidence, so it is
+	// looked up by backup set and run ID, and a completion needs its run ID.
+	unrecorded := uuid.MustParse("00000000-0000-0000-0000-000000100403")
+	for name, test := range map[string]struct {
+		backupSetID uuid.UUID
+		runIDs      []uuid.UUID
+		want        []uuid.UUID
+	}{
+		"the recorded run among others": {backupSetID, []uuid.UUID{unrecorded, runID}, []uuid.UUID{runID}},
+		"an unrecorded run":             {backupSetID, []uuid.UUID{unrecorded}, []uuid.UUID{}},
+		"another backup set":            {uuid.MustParse("00000000-0000-0000-0000-000000100404"), []uuid.UUID{runID}, []uuid.UUID{}},
+		"no run IDs":                    {backupSetID, nil, []uuid.UUID{}},
+	} {
+		got, err := store.RecordedRestoreVerificationRuns(ctx, test.backupSetID, test.runIDs)
+		if err != nil || !slices.Equal(got, test.want) {
+			t.Fatalf("recorded runs for %s got %v err=%v want %v", name, got, err, test.want)
+		}
+	}
+	if _, err := store.RecordRestoreVerificationCompletion(ctx, recovery.CreateRestoreVerificationRunParams{
+		BackupSetID: backupSet.BackupSetID, StartedAt: completedAt, CompletedAt: completedAt.Add(time.Minute),
+		VerificationState: recovery.VerificationVerified, VerificationBasisSHA256: basisA,
+	}); !errors.Is(err, recovery.ErrInvalidBackupMetadata) {
+		t.Fatalf("completion without a run ID got %v want %v", err, recovery.ErrInvalidBackupMetadata)
+	}
+	var runs int
+	if err := db.QueryRow(ctx, `SELECT count(*) FROM restore_verification_runs WHERE backup_set_id = $1`, backupSetID).Scan(&runs); err != nil || runs != 1 {
+		t.Fatalf("restore verification runs after a refused completion: %d %v", runs, err)
 	}
 }
 
 func TestLatestSuccessfulRetainedBackupRequiresTwentyFourHourFloor_Unit(t *testing.T) {
 	db := pgtest.Start(t).BeginRollbackDBT(t, "backup_restore-u-10-01-latest")
 	store := recovery.NewStore(db)
-	capture := newCurrentMetadataCapture(t, store)
+	capture := newCurrentMetadataCapture(t, db)
 	ctx := context.Background()
 
 	asOf := time.Date(2026, 5, 22, 12, 0, 0, 0, time.UTC)
@@ -304,7 +328,7 @@ func TestLatestSuccessfulRetainedBackupRequiresTwentyFourHourFloor_Unit(t *testi
 	if !expired.RetainedUntil.Before(asOf) {
 		t.Fatalf("fixture is not expired: retained_until %s", expired.RetainedUntil)
 	}
-	if selected, err := catalog.RestoreCandidateBackup(ctx, asOf); err != nil || selected.BackupSetID != expired.BackupSetID {
+	if selected, err := selectedBackupSet(catalog.RestoreCandidateBackup(ctx, asOf)); err != nil || selected.BackupSetID != expired.BackupSetID {
 		t.Fatalf("expired newest backup was not selected: %#v %v", selected, err)
 	}
 
@@ -319,7 +343,7 @@ func TestLatestSuccessfulRetainedBackupRequiresTwentyFourHourFloor_Unit(t *testi
 	if err != nil {
 		t.Fatalf("create fresh retained backup metadata: %v", err)
 	}
-	latest, err := catalog.RestoreCandidateBackup(ctx, asOf)
+	latest, err := selectedBackupSet(catalog.RestoreCandidateBackup(ctx, asOf))
 	if err != nil {
 		t.Fatalf("fresh latest backup should satisfy 24-hour floor: %v", err)
 	}
@@ -331,7 +355,8 @@ func TestLatestSuccessfulRetainedBackupRequiresTwentyFourHourFloor_Unit(t *testi
 	// than the newest intact set, with its verification runs. The expired set
 	// survives while it, or a set older than it, is the newest intact set.
 	if _, err := store.RecordRestoreVerificationCompletion(ctx, recovery.CreateRestoreVerificationRunParams{
-		BackupSetID: expired.BackupSetID, StartedAt: asOf.Add(-20 * time.Minute), CompletedAt: asOf.Add(-10 * time.Minute),
+		RestoreVerificationRunID: uuid.New(),
+		BackupSetID:              expired.BackupSetID, StartedAt: asOf.Add(-20 * time.Minute), CompletedAt: asOf.Add(-10 * time.Minute),
 		VerificationState: recovery.VerificationFailed, VerificationBasisSHA256: strings.Repeat("a", 64),
 		FailureReason: "restore_verification_failed", FailureMessage: "restore verification failed",
 	}); err != nil {
@@ -385,6 +410,9 @@ func TestDurableCatalogSkipsMetadataWithMissingArtifacts_Unit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("capture newer durable backup: %v", err)
 	}
+	if err := recovery.RecordBackupCandidate(ctx, fixture.sourcePool, captured.BackupSetID, uuid.New(), asOf); err != nil {
+		t.Fatalf("register newer backup candidate: %v", err)
+	}
 	newer, err := fixture.Store.PublishCapturedBackup(ctx, captured)
 	if err != nil {
 		t.Fatal(err)
@@ -393,7 +421,7 @@ func TestDurableCatalogSkipsMetadataWithMissingArtifacts_Unit(t *testing.T) {
 		Inner:   fixture.BackupStorage,
 		Missing: map[string]bool{newer.IntegrityManifestKey: true},
 	}, testExtensionBackupCatalog(t), currentStateCatalog(t))
-	selected, err := catalog.RestoreCandidateBackup(ctx, asOf)
+	selected, err := selectedBackupSet(catalog.RestoreCandidateBackup(ctx, asOf))
 	if err != nil {
 		t.Fatalf("select latest durable backup: %v", err)
 	}
@@ -407,7 +435,7 @@ func TestDurableCatalogSkipsMetadataWithMissingArtifacts_Unit(t *testing.T) {
 	if _, err := catalog.RestoreCandidateBackup(ctx, boundary.Add(time.Nanosecond)); !errors.Is(err, recovery.ErrLatestSuccessfulBackupStale) {
 		t.Fatal("stale operating selection accepted", err)
 	}
-	intact, err := catalog.IntactRetainedBackup(ctx, boundary.Add(time.Hour))
+	intact, err := selectedBackupSet(catalog.IntactRetainedBackup(ctx, boundary.Add(time.Hour)))
 	if err != nil || intact.BackupSetID != older.BackupSetID {
 		t.Fatal("intact stale backup unavailable for export", err)
 	}
@@ -416,8 +444,7 @@ func TestDurableCatalogSkipsMetadataWithMissingArtifacts_Unit(t *testing.T) {
 
 func TestRetentionFloorRejectsShortMetadataAndArtifacts_Unit(t *testing.T) {
 	db := pgtest.Start(t).BeginRollbackDBT(t, "backup_restore-u-10-01-retention")
-	store := recovery.NewStore(db)
-	capture := newCurrentMetadataCapture(t, store)
+	capture := newCurrentMetadataCapture(t, db)
 	ctx := context.Background()
 
 	createdAt := time.Date(2026, 5, 22, 10, 0, 0, 0, time.UTC)
@@ -526,24 +553,28 @@ func (storage tamperedBackupStorage) ReadArtifactStream(ctx context.Context, pro
 	return inner.ReadArtifactStream(ctx, proof, destination)
 }
 
-func (storage tamperedBackupStorage) ResolveObjectProof(ctx context.Context, entry recovery.ObjectManifestEntry) (recovery.BackupArtifactStreamProof, error) {
-	if storage.Missing[entry.StorageKey] {
+// ResolveArtifactStream applies the same damage as ReadArtifactStream. A
+// replacement that satisfies the retained digest is the stored plaintext, so
+// the wrapped storage reads it and returns the proof of its envelope.
+func (storage tamperedBackupStorage) ResolveArtifactStream(ctx context.Context, identity recovery.BackupArtifactIdentity, destination io.Writer) (recovery.BackupArtifactStreamProof, error) {
+	key := identity.LogicalRef
+	if storage.Missing[key] {
 		return recovery.BackupArtifactStreamProof{}, os.ErrNotExist
 	}
-	if body, ok := storage.Replacements[entry.StorageKey]; ok && recovery.SHA256String(string(body)) != entry.PlaintextSHA256 {
+	if replacement, ok := storage.Replacements[key]; ok && recovery.SHA256String(string(replacement)) != identity.PlaintextSHA256 {
 		return recovery.BackupArtifactStreamProof{}, recovery.ErrInvalidBackupArtifact
 	}
-	resolver, ok := storage.Inner.(recovery.ObjectProofResolver)
-	if !ok {
-		return recovery.BackupArtifactStreamProof{}, recovery.ErrInvalidBackupArtifact
+	inner, err := recovery.RequireStreamingBackupStorage(storage.Inner)
+	if err != nil {
+		return recovery.BackupArtifactStreamProof{}, err
 	}
-	return resolver.ResolveObjectProof(ctx, entry)
+	return inner.ResolveArtifactStream(ctx, identity, destination)
 }
 
 func TestCaptureRequiresArtifactProofs_Unit(t *testing.T) {
 	db := pgtest.Start(t).BeginRollbackDBT(t, "recovery-metadata-artifacts")
 	store := recovery.NewStore(db)
-	capture := newCurrentMetadataCapture(t, store)
+	capture := newCurrentMetadataCapture(t, db)
 	ctx := context.Background()
 	createdAt := time.Date(2026, 5, 22, 10, 0, 0, 0, time.UTC)
 	captured, err := capture.Service.Capture(ctx, recovery.CaptureParams{
@@ -718,6 +749,27 @@ func requireCheckViolation(t *testing.T, err error, constraintName string) {
 
 type rollbackExecer interface {
 	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
+}
+
+// requireForeignKeyViolationExec runs sql inside a savepoint and requires it
+// to fail on the named foreign key.
+func requireForeignKeyViolationExec(t *testing.T, db rollbackExecer, constraintName string, sql string, args ...any) {
+	t.Helper()
+	ctx := context.Background()
+	if _, err := db.Exec(ctx, "SAVEPOINT backup_restore_expected_key_violation"); err != nil {
+		t.Fatalf("create key-violation savepoint: %v", err)
+	}
+	_, err := db.Exec(ctx, sql, args...)
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.Code != "23503" || pgErr.ConstraintName != constraintName {
+		t.Errorf("expected foreign key violation %s, got %v", constraintName, err)
+	}
+	if _, rollbackErr := db.Exec(ctx, "ROLLBACK TO SAVEPOINT backup_restore_expected_key_violation"); rollbackErr != nil {
+		t.Fatalf("rollback key-violation savepoint: %v", rollbackErr)
+	}
+	if _, releaseErr := db.Exec(ctx, "RELEASE SAVEPOINT backup_restore_expected_key_violation"); releaseErr != nil {
+		t.Fatalf("release key-violation savepoint: %v", releaseErr)
+	}
 }
 
 func requireCheckViolationExec(t *testing.T, db rollbackExecer, constraintName string, sql string, args ...any) {

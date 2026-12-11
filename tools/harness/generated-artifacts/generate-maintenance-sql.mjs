@@ -12,7 +12,7 @@ if(ownership.goose_ledger!=='public.goose_db_version') throw new Error('unqualif
 const readable=[...tables,{table_name:'goose_db_version'}].sort((a,b)=>a.table_name.localeCompare(b.table_name));
 // Recovery's control tables are never locked, cleared or restored with
 // payload; the list matches recovery.ControlTableNames.
-const recoveryControlTables=new Set(['recovery_target_state','recovery_target_marker','recovery_portable_journal','recovery_backup_candidates']);
+const recoveryControlTables=new Set(['recovery_target_state','recovery_target_marker','recovery_portable_journal','recovery_backup_candidates','operator_recovery_journal']);
 const mutable=tables.filter(t=>t.backup_inclusion!=='excluded_schema_metadata' && !recoveryControlTables.has(t.table_name));
 const restored=tables.filter(t=>t.restore_action==='restore');
 const quote=JSON.stringify;

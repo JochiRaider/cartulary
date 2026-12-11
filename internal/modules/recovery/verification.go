@@ -10,6 +10,60 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+// restoreVerificationsSegment is the child of a backup set's key prefix that
+// holds its restore verifications, one child segment per run ID.
+const restoreVerificationsSegment = "restore_verifications"
+
+// restoreVerificationArtifactName is the last segment of a verification
+// artifact's key.
+const restoreVerificationArtifactName = "restore_verification.json"
+
+// Result tokens of a cartulary.restore_verification.v5 artifact, which its
+// storage key names.
+const (
+	restoreVerificationPass = "pass"
+	restoreVerificationFail = "fail"
+)
+
+// RestoreVerificationsPrefix is the key prefix under which a backup set's
+// verification runs store their artifacts.
+func RestoreVerificationsPrefix(backupSetID uuid.UUID) string {
+	return BackupSetKeyPrefix + "/" + backupSetID.String() + "/" + restoreVerificationsSegment
+}
+
+// RestoreVerificationRunPrefix is the key prefix of one verification run,
+// which the run itself may clear while no restore-verification run row
+// records it.
+func RestoreVerificationRunPrefix(backupSetID uuid.UUID, runID uuid.UUID) string {
+	return RestoreVerificationsPrefix(backupSetID) + "/" + runID.String()
+}
+
+// RestoreVerificationArtifactKey is the storage key of a verification
+// artifact: it names the run and the artifact's result, "pass" or "fail"
+// (Core 01 REQ-01-578).
+func RestoreVerificationArtifactKey(backupSetID uuid.UUID, runID uuid.UUID, result string) string {
+	return RestoreVerificationRunPrefix(backupSetID, runID) + "/" + result + "/" + restoreVerificationArtifactName
+}
+
+// RestoreVerificationEvidencePath is the key, relative to the backup set's
+// RestoreVerificationsPrefix, of the one artifact that a run recorded in
+// state is evidence for: the artifact under the result that the state
+// records. Every other stored entry under that prefix is a leftover.
+func RestoreVerificationEvidencePath(runID uuid.UUID, state VerificationState) (string, error) {
+	var result string
+	switch state {
+	case VerificationVerified:
+		result = restoreVerificationPass
+	case VerificationFailed:
+		result = restoreVerificationFail
+	default:
+		return "", fmt.Errorf("%w: restore verification run state %q records no result", ErrInvalidBackupMetadata, state)
+	}
+	return runID.String() + "/" + result + "/" + restoreVerificationArtifactName, nil
+}
+
+var errRestoreVerificationRunRecorded = errors.New("recovery: restore verification run is already recorded")
+
 type RestoreVerificationProbe interface {
 	ProbeRestoredBackup(ctx context.Context, result *RestoreResult) error
 }
@@ -19,9 +73,12 @@ type RestoreVerificationTarget struct {
 	Probe RestoreVerificationProbe
 }
 
+// RestoreVerificationService records verification attempts. storage is the
+// backup storage that holds the attempt's verification artifact.
 type RestoreVerificationService struct {
 	verifications verificationRepository
 	runner        *RestoreRunner
+	storage       BackupStorage
 	now           func() time.Time
 }
 
@@ -33,21 +90,22 @@ type RestoreVerificationResult struct {
 	ArtifactProof BackupArtifactProof
 }
 
-func NewRestoreVerificationService(repository verificationRepository, runner *RestoreRunner) *RestoreVerificationService {
+func NewRestoreVerificationService(repository verificationRepository, runner *RestoreRunner, storage BackupStorage) *RestoreVerificationService {
 	return &RestoreVerificationService{
 		verifications: repository,
 		runner:        runner,
+		storage:       storage,
 		now: func() time.Time {
 			return time.Now().UTC()
 		},
 	}
 }
 
-func (service *RestoreVerificationService) AdmitRestore(ctx context.Context, capability TargetControlCapability, target RestoreVerificationTarget, backupSet BackupSet, identity RestoreTargetIdentity, writeAdmission func(context.Context) error) (*FencedRestore, error) {
+func (service *RestoreVerificationService) AdmitRestore(ctx context.Context, capability TargetControlCapability, target RestoreVerificationTarget, verified *VerifiedBackup, identity RestoreTargetIdentity, writeAdmission func(context.Context) error) (*FencedRestore, error) {
 	if service == nil || service.runner == nil {
 		return nil, ErrInvalidBackupMetadata
 	}
-	return service.runner.AdmitRestore(ctx, capability, target.RestoreTarget, backupSet, identity, writeAdmission)
+	return service.runner.AdmitRestore(ctx, capability, target.RestoreTarget, verified, identity, writeAdmission)
 }
 
 func (service *RestoreVerificationService) VerifyBackupSetAttempt(
@@ -83,6 +141,7 @@ func (service *RestoreVerificationService) VerifyBackupSetAttempt(
 	var incidentErr error
 	var probeErr error
 	if restoreErr == nil {
+		service.runner.phases.start(PhaseWorkbookProbe)
 		selectedIncidentID, incidentErr = selectRestoreVerificationIncidentID(ctx, restoreTarget.Postgres)
 		restoreResult.SelectedIncidentID = selectedIncidentID
 		if incidentErr != nil {
@@ -99,6 +158,7 @@ func (service *RestoreVerificationService) VerifyBackupSetAttempt(
 		}
 	}
 
+	service.runner.phases.start(PhaseAttestationUpdate)
 	return service.updateAttestation(ctx, verificationOutcome{
 		runID:              runID,
 		backupSet:          backupSet,
@@ -115,9 +175,9 @@ func (service *RestoreVerificationService) VerifyBackupSetAttempt(
 
 // RecordUnreadableBackup records a due attempt that failed before admission
 // because the backup's artifacts or generation cannot be read. The completion
-// record is the same one a failed restore writes. No target was touched, so the
-// consistency report is empty. It returns cause, with a recording failure only
-// added to the message, as for other failed verifications.
+// record is the same one a failed restore writes. It returns cause, with a
+// recording failure only added to the message, as for other failed
+// verifications.
 func (service *RestoreVerificationService) RecordUnreadableBackup(
 	ctx context.Context,
 	backupSet BackupSet,
@@ -170,22 +230,51 @@ type verificationOutcome struct {
 // completion. When one of those fails after a passing verification, the
 // failure carries RestoreStepAttestationUpdate. An earlier failure stays
 // primary, and a later attestation failure is only added to its message.
+//
+// The run row is the authority for what the run's key prefix holds. A run
+// that is already recorded keeps its artifact, and this attempt fails without
+// touching it. An unrecorded run owns its prefix: whatever an earlier attempt
+// under the same ID left there is cleared before the exclusive write, and a
+// write that fails leaves nothing behind.
 func (service *RestoreVerificationService) updateAttestation(ctx context.Context, outcome verificationOutcome) (RestoreVerificationResult, error) {
 	restoreErr := outcome.restoreErr
+	recorded, lookupErr := service.verifications.RecordedRestoreVerificationRuns(ctx, outcome.backupSet.BackupSetID, []uuid.UUID{outcome.runID})
+	if lookupErr == nil && len(recorded) != 0 {
+		if restoreErr == nil {
+			return RestoreVerificationResult{}, restoreStageFailure(RestoreStepAttestationUpdate, errRestoreVerificationRunRecorded)
+		}
+		return RestoreVerificationResult{}, fmt.Errorf("%w; additionally %v", restoreErr, errRestoreVerificationRunRecorded)
+	}
+	// Without an answer the prefix is not known to be this attempt's, so
+	// nothing is cleared and the exclusive write decides.
+	ownsPrefix := lookupErr == nil
 	completedAt := service.now().UTC()
-	artifactProof, artifactErr := service.writeRestoreVerificationArtifact(
-		ctx,
-		outcome.runID,
-		outcome.backupSet,
-		outcome.restoreResult,
-		restoreErr,
-		outcome.incidentErr,
-		outcome.probeErr,
-		outcome.selectedIncidentID,
-		outcome.basis,
-		outcome.basisSHA256,
-		completedAt,
-	)
+	var artifactProof BackupArtifactProof
+	var artifactErr error
+	if ownsPrefix {
+		artifactErr = service.clearRunArtifacts(ctx, outcome.backupSet.BackupSetID, outcome.runID)
+	}
+	if artifactErr == nil {
+		artifactProof, artifactErr = service.writeRestoreVerificationArtifact(
+			ctx,
+			outcome.runID,
+			outcome.backupSet,
+			outcome.restoreResult,
+			restoreErr,
+			outcome.incidentErr,
+			outcome.probeErr,
+			outcome.selectedIncidentID,
+			outcome.basis,
+			outcome.basisSHA256,
+			completedAt,
+		)
+		if artifactErr != nil && ownsPrefix {
+			// A write can report an error after it stored the artifact.
+			if clearErr := service.clearRunArtifacts(ctx, outcome.backupSet.BackupSetID, outcome.runID); clearErr != nil {
+				artifactErr = fmt.Errorf("%w; additionally failed to clear the run's stored artifacts: %v", artifactErr, clearErr)
+			}
+		}
+	}
 	if artifactErr != nil {
 		if restoreErr == nil {
 			restoreErr = restoreStageFailure(RestoreStepAttestationUpdate, artifactErr)
@@ -204,7 +293,6 @@ func (service *RestoreVerificationService) updateAttestation(ctx context.Context
 			VerificationBasisSHA256:  outcome.basisSHA256,
 			FailureReason:            restoreVerificationFailureReason(restoreErr),
 			FailureMessage:           "restore verification failed; inspect protected run logs for details",
-			ConsistencyReport:        outcome.restoreResult.ConsistencyReport,
 		}
 		updated, recordErr := service.verifications.RecordRestoreVerificationCompletion(ctx, runParams)
 		if recordErr != nil {
@@ -224,7 +312,6 @@ func (service *RestoreVerificationService) updateAttestation(ctx context.Context
 		CompletedAt:              completedAt,
 		VerificationState:        VerificationVerified,
 		VerificationBasisSHA256:  outcome.basisSHA256,
-		ConsistencyReport:        outcome.restoreResult.ConsistencyReport,
 	}
 	updated, err := service.verifications.RecordRestoreVerificationCompletion(ctx, runParams)
 	if err != nil {
@@ -235,6 +322,22 @@ func (service *RestoreVerificationService) updateAttestation(ctx context.Context
 		RunID:         runParams.RestoreVerificationRunID,
 		ArtifactProof: artifactProof,
 	}, nil
+}
+
+// clearRunArtifacts removes whatever one unrecorded run stored under its key
+// prefix. An empty prefix is not an error.
+func (service *RestoreVerificationService) clearRunArtifacts(ctx context.Context, backupSetID uuid.UUID, runID uuid.UUID) error {
+	if service == nil || service.storage == nil {
+		return fmt.Errorf("%w: restore verification artifact requires backup storage", ErrInvalidBackupMetadata)
+	}
+	inventory, err := RequireBackupArtifactInventory(service.storage)
+	if err != nil {
+		return err
+	}
+	if err := inventory.DeleteArtifactTree(ctx, RestoreVerificationRunPrefix(backupSetID, runID)); err != nil {
+		return fmt.Errorf("clear restore verification run artifacts: %w", err)
+	}
+	return nil
 }
 
 func (service *RestoreVerificationService) writeRestoreVerificationArtifact(
@@ -250,7 +353,7 @@ func (service *RestoreVerificationService) writeRestoreVerificationArtifact(
 	verificationBasisSHA256 string,
 	completedAt time.Time,
 ) (BackupArtifactProof, error) {
-	if service == nil || service.runner == nil || service.runner.storage == nil {
+	if service == nil || service.storage == nil {
 		return BackupArtifactProof{}, fmt.Errorf("%w: restore verification artifact requires backup storage", ErrInvalidBackupMetadata)
 	}
 	artifact := buildRestoreVerificationArtifact(
@@ -273,8 +376,8 @@ func (service *RestoreVerificationService) writeRestoreVerificationArtifact(
 	if _, err := DecodeRestoreVerificationArtifact(body); err != nil {
 		return BackupArtifactProof{}, err
 	}
-	key := fmt.Sprintf("backup_sets/%s/restore-verification-%s.json", backupSet.BackupSetID.String(), runID.String())
-	proof, err := service.runner.storage.WriteArtifact(ctx, key, body, "application/json")
+	key := RestoreVerificationArtifactKey(backupSet.BackupSetID, runID, artifact.Result)
+	proof, err := service.storage.WriteArtifact(ctx, key, body, "application/json")
 	if err != nil {
 		return BackupArtifactProof{}, fmt.Errorf("write restore verification artifact: %w", err)
 	}
@@ -312,9 +415,9 @@ func buildRestoreVerificationArtifact(
 		workbookProbe.RowCount = &rowCount
 	}
 
-	result := "pass"
+	result := restoreVerificationPass
 	if restoreErr != nil || incidentErr != nil || probeErr != nil {
-		result = "fail"
+		result = restoreVerificationFail
 	}
 	return RestoreVerificationArtifact{
 		SchemaID:                   RestoreVerificationArtifactSchemaID,

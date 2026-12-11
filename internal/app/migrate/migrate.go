@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 
 	dbmigrations "github.com/JochiRaider/cartulary/db/migrations"
 	"github.com/JochiRaider/cartulary/internal/app/configassembly"
@@ -46,38 +47,51 @@ func newMigrateRunner(stderr io.Writer) migrateRunner {
 	}
 }
 
+// Core 04 REQ-04-176 codes owned by the command itself.
+const (
+	reasonInvocationInvalid              = "migrate_invocation_invalid"
+	reasonCryptographicExecutionRejected = "cryptographic_execution_rejected"
+	reasonCryptographicStateIncompatible = "cryptographic_state_incompatible"
+	reasonOperationFailed                = "migration_operation_failed"
+)
+
 func (runner migrateRunner) runCLI(ctx context.Context, args []string) int {
 	if !isExactMigrateUp(args) {
-		_, _ = fmt.Fprintln(runner.stderr, "usage: migrate up")
+		_, _ = fmt.Fprintln(runner.stderr, reasonInvocationInvalid)
 		return 2
 	}
-
 	if err := runner.run(ctx); err != nil {
-		if errors.Is(err, cryptography.ErrExecutionPolicy) || errors.Is(err, database_migrations.ErrIncompatibleCryptoState) {
-			_, _ = fmt.Fprintln(runner.stderr, err)
-			return 1
-		}
-		var postgresFailure *postgres.ConfigurationError
-		if errors.As(err, &postgresFailure) {
-			_, _ = fmt.Fprintln(runner.stderr, postgresFailure.Reason())
-			return 1
-		}
-		var remediation database_migrations.RemediationReporter
-		if errors.As(err, &remediation) {
-			_, _ = io.WriteString(runner.stderr, remediation.RemediationReportJSON())
-			_, _ = io.WriteString(runner.stderr, "\n")
-			return 1
-		}
-		var migrationFailure database_migrations.MigrationFailure
-		if errors.As(err, &migrationFailure) {
-			_, _ = fmt.Fprintln(runner.stderr, migrationFailure.ReasonCode())
-			return 1
-		}
-		_, _ = fmt.Fprintln(runner.stderr, "migration_operation_failed")
+		_, _ = fmt.Fprintln(runner.stderr, failureLine(err))
 		return 1
 	}
-
 	return 0
+}
+
+// failureLine is the one standard-error line Core 04 REQ-04-176 allows for a
+// failed run: the remediation report, or one code of the closed set. Resolver
+// reasons are closed where they are built. A migration reason its owner does
+// not list, such as a ReasonCode of another module's error, becomes
+// migration_operation_failed, so no cause text reaches the line.
+func failureLine(err error) string {
+	switch {
+	case errors.Is(err, cryptography.ErrExecutionPolicy):
+		return reasonCryptographicExecutionRejected
+	case errors.Is(err, database_migrations.ErrIncompatibleCryptoState):
+		return reasonCryptographicStateIncompatible
+	}
+	var postgresFailure *postgres.ConfigurationError
+	if errors.As(err, &postgresFailure) {
+		return postgresFailure.Reason()
+	}
+	var remediation database_migrations.RemediationReporter
+	if errors.As(err, &remediation) {
+		return remediation.RemediationReportJSON()
+	}
+	var migrationFailure database_migrations.MigrationFailure
+	if errors.As(err, &migrationFailure) && slices.Contains(database_migrations.FailureReasons(), migrationFailure.ReasonCode()) {
+		return migrationFailure.ReasonCode()
+	}
+	return reasonOperationFailed
 }
 
 func (runner migrateRunner) run(ctx context.Context) error {

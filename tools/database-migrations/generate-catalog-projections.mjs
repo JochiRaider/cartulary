@@ -362,9 +362,9 @@ function toManifestEntry(object) {
   ]);
   // Recovery's control tables. Capture, restore and reset never touch them;
   // Recovery updates the two seeded singletons and appends the portable
-  // journal and the backup candidate register.
+  // journal, the backup candidate register and the operator recovery journal.
   const recoveryReadUpdateTables = new Set(["recovery_target_marker", "recovery_target_state"]);
-  const recoveryAppendOnlyTables = new Set(["recovery_backup_candidates", "recovery_portable_journal"]);
+  const recoveryAppendOnlyTables = new Set(["operator_recovery_journal", "recovery_backup_candidates", "recovery_portable_journal"]);
   const runtimeImmutableTables = new Set([
     "import_committed_source_blobs",
     "import_committed_source_chunks",

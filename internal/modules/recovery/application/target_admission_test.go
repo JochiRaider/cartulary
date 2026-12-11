@@ -17,6 +17,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
+	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
 
 func TestRestoreTargetMarkerIssuanceAndAdmission_Unit(t *testing.T) {
@@ -132,7 +133,29 @@ func TestRestoreTargetMarkerIssuanceAndAdmission_Unit(t *testing.T) {
 			}
 		})
 	}
+
+	// A serving lease whose release fails reaches the observer and nothing
+	// else; a clean release and an absent observer report nothing.
+	observer := &releaseObserver{}
+	releaseTargetAdmission(releaseOnlyAdmission{err: ErrTargetServingLeaseLost}, time.Second, observer)
+	releaseTargetAdmission(releaseOnlyAdmission{}, time.Second, observer)
+	releaseTargetAdmission(releaseOnlyAdmission{err: ErrTargetServingLeaseLost}, time.Second, nil)
+	if observer.failures != 1 {
+		t.Fatalf("target release failures observed = %d, want 1", observer.failures)
+	}
 }
+
+type releaseObserver struct{ failures int }
+
+func (observer *releaseObserver) TargetReleaseFailed() { observer.failures++ }
+
+// releaseOnlyAdmission answers only Release.
+type releaseOnlyAdmission struct {
+	TargetServingAdmission
+	err error
+}
+
+func (admission releaseOnlyAdmission) Release(context.Context) error { return admission.err }
 
 func TestRestoreTargetMarkerAdmissionReturnsValidatedGeneration_Unit(t *testing.T) {
 	now := time.Date(2026, 7, 29, 17, 30, 0, 0, time.UTC)
@@ -372,8 +395,8 @@ func TestRecoveryJournalRequiresCurrentStructuralGeneration_Unit(t *testing.T) {
 			{"completed", &completionLookupRepository{record: &succeeded}, recovery.ErrTargetIncomplete},
 			{"lookup failure", &completionLookupRepository{err: lookupErr}, lookupErr},
 		} {
-			service := Service{NewEvidenceRepository: func(PostgresPool) (RecoveryEvidenceRepository, error) { return test.repository, nil }}
-			err := service.requireUnusedRestoreOperation(context.Background(), nil, request)
+			service := Service{NewEvidenceRepository: func(dbport.DB) (RecoveryEvidenceRepository, error) { return test.repository, nil }}
+			err := service.requireUnusedRestoreOperation(context.Background(), journalRoute{}, request)
 			if (test.want == nil) != (err == nil) || (test.want != nil && !errors.Is(err, test.want)) {
 				t.Errorf("%s: error %v; want %v", test.name, err, test.want)
 			}
@@ -382,6 +405,108 @@ func TestRecoveryJournalRequiresCurrentStructuralGeneration_Unit(t *testing.T) {
 			}
 		}
 	})
+	t.Run("admission is decided in the journal", func(t *testing.T) {
+		attempt := "attempt-1"
+		for _, test := range []struct {
+			request operationRequest
+			want    AdmissionRule
+		}{
+			{operationRequest{Operation: OperationBackupCreate}, AdmitUnused},
+			{operationRequest{Operation: OperationBackupPrune}, AdmitUnused},
+			{operationRequest{Operation: OperationBackupExportLatest}, AdmitUnused},
+			{operationRequest{Operation: OperationRestoreVerifyDue}, AdmitUnused},
+			{operationRequest{Operation: OperationRestoreVerifyDue, AttemptID: &attempt}, AdmitUncompleted},
+			{operationRequest{Operation: OperationRestoreLatest}, AdmitUncompleted},
+			{operationRequest{Operation: OperationRestoreVerifyLatest}, AdmitUncompleted},
+		} {
+			if got := admissionRule(test.request); got != test.want {
+				t.Errorf("%s (attempt %v): rule %d; want %d", test.request.Operation, test.request.AttemptID != nil, got, test.want)
+			}
+		}
+		completed := RecoveryOperationEvidence{Admitted: true, Completion: &succeeded}
+		for _, test := range []struct {
+			rule  AdmissionRule
+			prior RecoveryOperationEvidence
+			want  bool
+		}{
+			{AdmitUnused, RecoveryOperationEvidence{}, false},
+			{AdmitUnused, RecoveryOperationEvidence{Admitted: true}, true},
+			{AdmitUnused, completed, true},
+			{AdmitUncompleted, RecoveryOperationEvidence{}, false},
+			{AdmitUncompleted, RecoveryOperationEvidence{Admitted: true}, false},
+			{AdmitUncompleted, completed, true},
+			{AdmissionRule(0), RecoveryOperationEvidence{}, true},
+		} {
+			if got := test.rule.Refuses(test.prior); got != test.want {
+				t.Errorf("rule %d on %+v: refuses %t; want %t", test.rule, test.prior, got, test.want)
+			}
+		}
+
+		expired, cancel := context.WithDeadline(context.Background(), time.Unix(0, 0))
+		defer cancel()
+		writeErr := errors.New("injected admission write failure")
+		for _, test := range []struct {
+			name      string
+			ctx       context.Context
+			operation Operation
+			prior     RecoveryOperationEvidence
+			err       error
+			wantKind  FailureKind
+			wantIs    []error
+			wantNot   []error
+		}{
+			{"admitted", context.Background(), OperationBackupPrune, RecoveryOperationEvidence{}, nil, "", nil, nil},
+			{"used identity", context.Background(), OperationBackupPrune, completed, ErrOperationIdentityUsed, FailurePruneJournalWrite, []error{ErrOperationIdentityUsed}, []error{recovery.ErrTargetIncomplete}},
+			{"completed restore", context.Background(), OperationRestoreLatest, completed, ErrOperationIdentityUsed, FailureRestoreJournalWrite, []error{ErrOperationIdentityUsed, recovery.ErrTargetIncomplete}, nil},
+			{"another operation's ID", context.Background(), OperationRestoreVerifyDue, RecoveryOperationEvidence{}, ErrOperationIdentityMismatch, FailureVerificationJournalWrite, []error{ErrOperationIdentityMismatch}, []error{recovery.ErrTargetIncomplete}},
+			{"failed write", context.Background(), OperationBackupExportLatest, RecoveryOperationEvidence{}, writeErr, FailureExportJournalWrite, []error{writeErr}, nil},
+			{"failed write after the deadline", expired, OperationBackupExportLatest, RecoveryOperationEvidence{}, writeErr, FailureTimeoutElapsed, []error{writeErr}, nil},
+		} {
+			repository := &admissionDecisionRepository{prior: test.prior, err: test.err}
+			service := Service{NewEvidenceRepository: func(dbport.DB) (RecoveryEvidenceRepository, error) { return repository, nil }}
+			request := operationRequest{OperationID: operationID, Operation: test.operation, StartedAt: succeeded.StartedAt}
+			prior, err := service.admitOperation(test.ctx, journalRoute{}, request)
+			kind, _ := FailureKindOf(err)
+			if (test.err == nil) != (err == nil) || kind != test.wantKind || prior.Exists() != test.prior.Exists() {
+				t.Errorf("%s: prior %+v, kind %q, error %v; want kind %q", test.name, prior, kind, err, test.wantKind)
+			}
+			for _, want := range test.wantIs {
+				if !errors.Is(err, want) {
+					t.Errorf("%s: error %v does not wrap %v", test.name, err, want)
+				}
+			}
+			for _, unwanted := range test.wantNot {
+				if errors.Is(err, unwanted) {
+					t.Errorf("%s: error %v wraps %v", test.name, err, unwanted)
+				}
+			}
+			if len(repository.rules) != 1 || repository.rules[0] != admissionRule(request) || repository.record.OperationID != operationID || repository.record.Operation != test.operation {
+				t.Errorf("%s: admissions %v of %+v; want one under the operation's rule", test.name, repository.rules, repository.record)
+			}
+		}
+	})
+}
+
+// admissionDecisionRepository answers AppendAdmission with a fixed decision
+// and records the rule each admission asked for.
+type admissionDecisionRepository struct {
+	prior  RecoveryOperationEvidence
+	err    error
+	rules  []AdmissionRule
+	record RecoveryAdmissionRecord
+}
+
+func (repository *admissionDecisionRepository) AppendAdmission(_ context.Context, record RecoveryAdmissionRecord, rule AdmissionRule) (RecoveryOperationEvidence, error) {
+	repository.rules, repository.record = append(repository.rules, rule), record
+	return repository.prior, repository.err
+}
+
+func (*admissionDecisionRepository) AppendCompletion(context.Context, RecoveryCompletionRecord) error {
+	return errors.New("completion is outside this fixture")
+}
+
+func (*admissionDecisionRepository) FindEvidence(context.Context, uuid.UUID, Operation, *string) (RecoveryOperationEvidence, error) {
+	return RecoveryOperationEvidence{}, errors.New("lookup is outside this fixture")
 }
 
 // completionLookupRepository answers FindEvidence and records the lookup.
@@ -394,8 +519,8 @@ type completionLookupRepository struct {
 	operation   Operation
 }
 
-func (*completionLookupRepository) AppendAdmission(context.Context, RecoveryAdmissionRecord) error {
-	return errors.New("admission is outside this fixture")
+func (*completionLookupRepository) AppendAdmission(context.Context, RecoveryAdmissionRecord, AdmissionRule) (RecoveryOperationEvidence, error) {
+	return RecoveryOperationEvidence{}, errors.New("admission is outside this fixture")
 }
 
 func (*completionLookupRepository) AppendCompletion(context.Context, RecoveryCompletionRecord) error {

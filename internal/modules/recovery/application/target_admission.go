@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
+	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 	"github.com/JochiRaider/cartulary/internal/platform/strictjson"
 )
 
@@ -178,7 +179,7 @@ func prepareTargetMarker(current recovery.TargetMarker, readErr error, purpose s
 		return uuid.Nil, err
 	}
 	marker := RestoreTargetMarker{ApplicationCryptoFormat: recovery.ApplicationCryptoFormatID, SchemaID: RestoreTargetMarkerSchemaID, Purpose: purpose, TargetGenerationID: generation.String(), BindingDigests: expected, IssuedAt: now.UTC().Format(time.RFC3339Nano), ExpiresAt: now.UTC().Add(restoreTargetMarkerMaximumLifetime).Format(time.RFC3339Nano)}
-	body, err := json.Marshal(marker)
+	body, err := canonicaljson.Marshal(marker)
 	if err != nil {
 		return uuid.Nil, err
 	}

@@ -196,6 +196,56 @@
       ]
     }
   ],
+  "recovery_operator_code_owner": "contracts/recovery/common.v2.schema.json",
+  "recovery_operator_error_classes": [
+    {
+      "error_class": "request_invalid",
+      "error_codes": [
+        "invalid_operator_request"
+      ]
+    },
+    {
+      "error_class": "dependency_unavailable",
+      "error_codes": [
+        "recovery_key_unavailable"
+      ]
+    },
+    {
+      "error_class": "not_found",
+      "error_codes": [
+        "backup_set_not_found"
+      ]
+    },
+    {
+      "error_class": "policy_rejected",
+      "error_codes": [
+        "backup_integrity_failed",
+        "unsafe_restore_target"
+      ]
+    },
+    {
+      "error_class": "concurrency_conflict",
+      "error_codes": [
+        "recovery_operation_in_progress"
+      ]
+    },
+    {
+      "error_class": "timeout",
+      "error_codes": [
+        "operation_timed_out"
+      ]
+    },
+    {
+      "error_class": "internal_error",
+      "error_codes": [
+        "backup_create_failed",
+        "backup_prune_failed",
+        "backup_export_failed",
+        "restore_failed",
+        "verification_failed"
+      ]
+    }
+  ],
   "additional_error_classes": [
     {
       "error_class": "timeout",
@@ -236,6 +286,10 @@
     {
       "error_class": "recursion_guard",
       "scope": "Telemetry-about-telemetry recursion prevented."
+    },
+    {
+      "error_class": "target_release_failed",
+      "scope": "Releasing a Recovery target serving lease failed after the operation's result was decided. A non-error diagnostic class, used only on a Recovery operation span whose result is success or canceled."
     },
     {
       "error_class": "internal_error",

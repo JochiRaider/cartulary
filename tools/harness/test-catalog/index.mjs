@@ -18,7 +18,7 @@ export {
 } from "./target-routing.mjs";
 export { buildSourceSnapshot, executableProvenance } from "./source-snapshot.mjs";
 export { requiredServicesForFixture, assertFixtureServiceDependencies, assertPostgresIsolation } from "./service-dependencies.mjs";
-export { executableInputPathspec, executableRepositoryPaths, inspectExecutableRepositoryPath, isDocumentationOnlyPath, restrictedExecutableInputRoots, validateExecutableInputPolicy } from "./restricted-input-boundary.mjs";
+export { assertLocalInputPath, assertRepositoryEvidencePath, executableInputPathspec, executableInputPolicy, executableRepositoryPaths, inspectExecutableRepositoryPath, isDocumentationOnlyPath, localInputClass, restrictedExecutableInputRoots, validateExecutableInputPolicy } from "./restricted-input-boundary.mjs";
 export { playwrightLeafTitle, playwrightSelection, playwrightTitlePath } from "./playwright-titles.mjs";
 export { goRunnerBuildContext } from "./go-build-context.mjs";
 export { createValidatedContext } from "./validated-context.mjs";

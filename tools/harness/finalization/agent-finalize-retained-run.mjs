@@ -1,11 +1,11 @@
 import { closeSync, readdirSync } from "node:fs";
 import path from "node:path";
 
-import { assertMachineEvidencePath, readRetainedArtifactBytes } from "../contract/artifact-reader.mjs";
+import { readRetainedArtifactBytes } from "../contract/artifact-reader.mjs";
 import { openDirectory } from "../contract/secure-directory.mjs";
 import { canonicalJSONString } from "../contract/semantic-json.mjs";
 import { parseStrictJSON } from "../contract/strict-json.mjs";
-import { buildSourceSnapshot, loadTestCatalog } from "../test-catalog/index.mjs";
+import { assertLocalInputPath, buildSourceSnapshot, loadTestCatalog } from "../test-catalog/index.mjs";
 import { hostCapacity } from "../runtime/harness-binary.mjs";
 import { validateCanonicalRun } from "../observability/canonical-evidence.mjs";
 import { loadRetainedPlan } from "../observability/retained-plan.mjs";
@@ -38,7 +38,7 @@ export function createRetainedRunPreflight({ allowOlderResultsDir, relToRepo, re
   let current;
   function currentContract() {
     const override = process.env.CARTULARY_HARNESS_CAPACITY_OVERRIDE;
-    if (override) assertMachineEvidencePath(path.resolve(repoRoot, override));
+    if (override) assertLocalInputPath(repoRoot, override);
     if (!current) {
       // The planner's own capture is the comparison basis for its retained plan.
       const host = ports.capability && ports.host ? null : hostCapacity({ root: repoRoot, override });
@@ -70,7 +70,6 @@ export function createRetainedRunPreflight({ allowOlderResultsDir, relToRepo, re
 
   async function validateRetainedRunArtifacts(resolved, _resultsDir, actionID) {
     try {
-      assertMachineEvidencePath(resolved);
       const manifest = eligibleManifest(resolved);
       const run = await validateCanonicalRun(resolved, "check");
       if (!same(manifest, run.manifest)) throw new Error("retained manifest changed during preflight");
@@ -111,7 +110,6 @@ export function createRetainedRunPreflight({ allowOlderResultsDir, relToRepo, re
   }
 
   async function latestSuccessfulCheckRun(parentDir, actionID) {
-    assertMachineEvidencePath(parentDir);
     const descriptor = openDirectory(parentDir);
     let entries;
     try { entries = readdirSync(`/proc/self/fd/${descriptor}`, { withFileTypes: true }); }

@@ -9,16 +9,14 @@ import {spawnSync} from "node:child_process";
 import {goOutput} from "../harness/readiness/cryptographic-module.mjs";
 import {goRunnerBuildContext} from "../harness/test-catalog/index.mjs";
 import {clientProbe} from "./package-platform.mjs";
+import {commandOutcome} from "./package-operation-result.mjs";
 import {beginStage} from "../harness/runtime/unit-execution-record.mjs";
 
 const [work,project,origin,artifacts]=process.argv.slice(2);
 assertPackageQualificationSource(work,project);
 const command=(binary,args,options={})=>{
  const r=spawnSync(binary,args,{encoding:"utf8",timeout:300000,maxBuffer:16*1024*1024,...options});
- if(r.status!==0) {
-  const reasons=[...`${r.stdout || ""}\n${r.stderr || ""}`.matchAll(/"reason_code"\s*:\s*"([a-z0-9_]+)"/g)].map(x=>x[1]);
-  throw new Error(`portable package command failed: ${path.basename(binary)} ${args[0]} status=${r.status} reasons=${reasons.join(",")}`);
- }
+ if(r.status!==0) throw new Error(`portable package command failed: ${path.basename(binary)} ${args[0]} (status ${r.status}; ${commandOutcome(r)})`);
  return r.stdout.trim();
 };
 const compose=(directory,name,...args)=>command("docker",["compose","--project-name",name,"--env-file",path.join(directory,".env"),"-f",path.join(directory,"release/assets/docker-compose.yml"),...args],{env:{...process.env,CARTULARY_INSTALLATION_DIR:directory}});

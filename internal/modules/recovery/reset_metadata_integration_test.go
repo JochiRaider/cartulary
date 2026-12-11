@@ -12,6 +12,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/recoverystate"
 	"github.com/JochiRaider/cartulary/internal/testutil/referencetest"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
 	"github.com/JochiRaider/cartulary/internal/modules/recovery/application"
@@ -82,7 +83,8 @@ func TestVerificationResetPreservesMigrationIdentity_Integration(t *testing.T) {
 
 	// The Recovery role issues the target marker once, never changes its
 	// generation, and replaces it only while the stored marker is the one it
-	// read. Reset preserves the marker and the portable journal.
+	// read. Reset preserves the marker, the portable journal and the operator
+	// recovery journal.
 	if _, err := recovery.ReadTargetMarker(ctx, pool.Pool()); !errors.Is(err, recovery.ErrTargetMarkerNotIssued) {
 		t.Fatalf("unissued target marker: %v", err)
 	}
@@ -119,6 +121,17 @@ func TestVerificationResetPreservesMigrationIdentity_Integration(t *testing.T) {
 	if err := portableJournal.AppendIntent(ctx, portableOperation, portableIntent); err != nil {
 		t.Fatalf("append portable intent as the Recovery role: %v", err)
 	}
+	// The operator recovery journal is deployment-local, and the Recovery
+	// role only appends to it (Core 01 REQ-01-596, Core 04 REQ-04-113).
+	journalOperation := uuid.New()
+	journalRecord, err := recovery.EncryptOperatorRecoveryJournalPayload(key, uuid.NewString(), "reset-journal:"+journalOperation.String(), []byte(`{"record":"journal"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Pool().Exec(ctx, `INSERT INTO operator_recovery_journal (operation_id, operation, result, envelope_schema_id, encryption_mode, key_fingerprint_sha256, payload_sha256, operator_recovery_journal_id, sealed_payload)
+VALUES ($1, 'restore_verify_latest', 'started', $2, $3, $4, $5, $6, $7)`, journalOperation, journalRecord.SchemaID, journalRecord.EncryptionMode, journalRecord.KeyFingerprintSHA256, journalRecord.PayloadSHA256, journalRecord.RecordID, journalRecord.SealedPayload); err != nil {
+		t.Fatalf("append operator journal as the Recovery role: %v", err)
+	}
 	requireTargetLocalState := func() {
 		t.Helper()
 		if marker, err := recovery.ReadTargetMarker(ctx, pool.Pool()); err != nil || marker.GenerationID != generation || string(marker.Body) != string(renewed.Body) {
@@ -127,11 +140,26 @@ func TestVerificationResetPreservesMigrationIdentity_Integration(t *testing.T) {
 		if stored, err := portableJournal.ReadRecord(ctx, portableOperation, application.PortableRecordIntent); err != nil || stored.RecordID != portableIntent.RecordID || string(stored.SealedPayload) != string(portableIntent.SealedPayload) {
 			t.Fatalf("portable intent after reset: %+v, %v", stored, err)
 		}
+		var journaled int
+		if err := pool.Pool().QueryRow(ctx, `SELECT count(*) FROM operator_recovery_journal WHERE operation_id = $1 AND result = 'started' AND sealed_payload = $2`, journalOperation, journalRecord.SealedPayload).Scan(&journaled); err != nil || journaled != 1 {
+			t.Fatalf("operator journal after reset: %d rows, %v", journaled, err)
+		}
 	}
 	if err := recovery.ResetRestoreVerificationTarget(ctx, admission, target, generation, bindings, extensions, catalog); err != nil {
 		t.Fatal(err)
 	}
 	requireTargetLocalState()
+	// The Recovery role cannot rewrite or erase journal rows.
+	for name, statement := range map[string]string{
+		"update":   `UPDATE operator_recovery_journal SET result = 'failed'`,
+		"delete":   `DELETE FROM operator_recovery_journal`,
+		"truncate": `TRUNCATE operator_recovery_journal`,
+	} {
+		var refused *pgconn.PgError
+		if _, err := pool.Pool().Exec(ctx, statement); !errors.As(err, &refused) || refused.Code != "42501" {
+			t.Errorf("Recovery role %s of the operator journal: %v; want insufficient privilege", name, err)
+		}
+	}
 
 	var ledgerBefore, lineageBefore int
 	if err := admin.QueryRow(`SELECT (SELECT count(*) FROM goose_db_version), (SELECT count(*) FROM schema_migration_lineage)`).Scan(&ledgerBefore, &lineageBefore); err != nil {

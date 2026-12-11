@@ -233,7 +233,7 @@ func assertBoundedSourceReaders(t *testing.T, harness *appsupport.ServerHarness,
 		}
 		defer closeReader(t, stream.Reader)
 		cancel()
-		acquireCtx, done := context.WithTimeout(ctx, 2*time.Second)
+		acquireCtx, done := context.WithTimeout(ctx, settleWait)
 		defer done()
 		conn, err := pool.Acquire(acquireCtx)
 		if err != nil {

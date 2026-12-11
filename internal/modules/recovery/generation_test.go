@@ -1,6 +1,8 @@
 package recovery
 
 import (
+	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -55,7 +57,7 @@ func TestRecoveryGenerationSelectionDrivesCatalogCodecAndGraphValidation_Unit(t 
 	if err != nil {
 		t.Fatalf("load current Recovery generation: %v", err)
 	}
-	service := &RestoreService{generation: generation, extensions: &ExtensionBackupCatalog{}}
+	service := &restoreService{generation: generation, extensions: &ExtensionBackupCatalog{}}
 	projected := contractrecovery.CurrentRecoveryGeneration
 	integrity := BackupIntegrityManifest{
 		ApplicationCryptoFormat: ApplicationCryptoFormatID,
@@ -146,82 +148,78 @@ func TestRecoveryGenerationSelectionDrivesCatalogCodecAndGraphValidation_Unit(t 
 		t.Fatal("unknown-generation replay identity was admitted")
 	}
 	t.Run("transfer closure rejects repeated artifacts", func(t *testing.T) {
-		// The rejection happens before the closure reads the object manifest,
-		// which this selection has no restore service to read.
-		const manifestRef = "objects/manifest.json"
+		// Every member of a transfer is one stored envelope. Two artifacts
+		// that name the same envelope are no closure.
 		integrity := BackupArtifactStreamProof{EnvelopeRef: "integrity.json.envelope.json", EnvelopeSHA256: strings.Repeat("b", 64)}
-		repeated := map[string]ArtifactProof{manifestRef: {LogicalRef: manifestRef, EnvelopeRef: integrity.EnvelopeRef, EnvelopeSHA256: integrity.EnvelopeSHA256}}
-		selection := backupGenerationSelection{integrity: BackupIntegrityManifest{ObjectStoreManifestRef: manifestRef}, generation: generation, proofs: repeated}
-		if _, err := transferClosure(t.Context(), selection, integrity); !errors.Is(err, ErrInvalidTransfer) {
+		repeated := &VerifiedBackup{integrityProof: integrity, artifacts: map[string]BackupArtifactStreamProof{"objects/manifest.json": integrity}}
+		if _, err := repeated.envelopes(); !errors.Is(err, ErrInvalidTransfer) {
 			t.Errorf("repeated artifacts: closure error %v; want %v", err, ErrInvalidTransfer)
 		}
 	})
-	t.Run("transfer manifest lower bound", func(t *testing.T) {
+	t.Run("transfer manifest bound", func(t *testing.T) {
+		// The manifest is built from the verified backup alone, and bounded,
+		// before export copies anything.
 		at := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
-		frame := TransferManifest{SchemaID: TransferManifestSchemaID, ApplicationCryptoFormat: ApplicationCryptoFormatID, ReleaseSHA256: strings.Repeat("a", 64),
-			Generation: transferGeneration(generation.identity()), ExportedAt: at.Add(time.Minute),
-			Selection: transferSelection(BackupSet{BackupSetID: uuid.MustParse("10000000-0000-4000-8000-000000000043"), ConsistencyPointAt: at, CreatedAt: at, RetainedUntil: at.Add(time.Hour)})}
+		release := strings.Repeat("a", 64)
 		digest := func(seed string) string {
 			sum := sha256.Sum256([]byte(seed))
 			return hex.EncodeToString(sum[:])
 		}
-		proofs := map[string]ArtifactProof{}
-		for _, ref := range []string{"objects/manifest.json", "postgres/snapshot.json"} {
-			proofs[ref] = ArtifactProof{LogicalRef: ref, EnvelopeRef: ref + ".envelope.json", EnvelopeSHA256: digest(ref)}
+		envelope := func(ref string, size int64) BackupArtifactStreamProof {
+			return BackupArtifactStreamProof{LogicalRef: ref, EnvelopeRef: BackupArtifactEnvelopeRef(ref), EnvelopeSHA256: digest(ref), EnvelopeBytes: size}
 		}
-		objects := make([]ObjectManifestEntry, 1000)
-		for index := range objects {
-			objects[index].ArtifactRef = fmt.Sprintf("backup_sets/b/objects/f/object-%04d", index)
-		}
-		size := func(artifacts []TransferArtifact) int {
-			t.Helper()
-			manifest := frame
-			manifest.Artifacts = artifacts
-			body, err := canonicaljson.Marshal(manifest)
-			if err != nil {
-				t.Fatal(err)
+		build := func(padding int) *VerifiedBackup {
+			verified := &VerifiedBackup{
+				backupSet:      BackupSet{BackupSetID: uuid.MustParse("10000000-0000-4000-8000-000000000043"), ConsistencyPointAt: at, CreatedAt: at, RetainedUntil: at.Add(time.Hour)},
+				generation:     generation,
+				integrityProof: envelope("integrity.json", 9000),
+				artifacts:      map[string]BackupArtifactStreamProof{},
+				objectProofs:   map[string]BackupArtifactStreamProof{},
 			}
-			return len(body)
-		}
-		// summed is the manifest the bound adds up. exported is the one export
-		// writes: it adds the integrity envelope, and every object has its
-		// envelope reference, size and digest.
-		summed := func() int {
-			artifacts := []TransferArtifact{}
-			for _, proof := range proofs {
-				artifacts = append(artifacts, TransferArtifact{Reference: proof.EnvelopeRef, SHA256: proof.EnvelopeSHA256})
+			for _, ref := range []string{"objects/manifest.json", "postgres/snapshot.json"} {
+				verified.artifacts[ref] = envelope(ref, 1<<20)
 			}
-			for _, object := range objects {
-				artifacts = append(artifacts, TransferArtifact{Reference: object.ArtifactRef, SHA256: strings.Repeat("0", 64)})
+			for index := range 1000 {
+				ref := fmt.Sprintf("backup_sets/b/objects/f/object-%04d", index)
+				if index == 0 {
+					ref += strings.Repeat("p", padding)
+				}
+				verified.objectProofs[ref] = envelope(ref, int64(1000+index))
 			}
-			return size(artifacts)
+			return verified
 		}
-		exported := func() int {
-			artifacts := []TransferArtifact{{Reference: "integrity.json.envelope.json", SizeBytes: 9000, SHA256: digest("integrity")}}
-			for _, proof := range proofs {
-				artifacts = append(artifacts, TransferArtifact{Reference: proof.EnvelopeRef, SizeBytes: 1 << 20, SHA256: proof.EnvelopeSHA256})
+		manifest, body, err := transferManifestFor(build(0), release, at.Add(time.Minute))
+		if err != nil {
+			t.Fatalf("build transfer manifest: %v", err)
+		}
+		canonical, err := canonicaljson.Marshal(manifest)
+		if err != nil || !bytes.Equal(canonical, body) {
+			t.Fatalf("the manifest body is not the manifest's canonical bytes: %v", err)
+		}
+		if len(manifest.Artifacts) != 1003 || manifest.Artifacts[0].Reference != "backup_sets/b/objects/f/object-0000.envelope.json" || manifest.Artifacts[1002].Reference != "postgres/snapshot.json.envelope.json" {
+			t.Fatalf("the manifest does not list every envelope once in reference order: %d members", len(manifest.Artifacts))
+		}
+		for _, artifact := range manifest.Artifacts {
+			if artifact.SizeBytes <= 0 || artifact.SHA256 != digest(strings.TrimSuffix(artifact.Reference, ".envelope.json")) {
+				t.Fatalf("member %s does not carry the envelope the backup was verified with: %#v", artifact.Reference, artifact)
 			}
-			for index, object := range objects {
-				artifacts = append(artifacts, TransferArtifact{Reference: object.ArtifactRef + ".envelope.json", SizeBytes: int64(1000 + index), SHA256: digest(object.ArtifactRef)})
-			}
-			return size(artifacts)
 		}
-		pad := func(count int) { objects[0].ArtifactRef += strings.Repeat("p", count) }
-
-		pad(TransferManifestMaximumBytes - exported())
-		if got := exported(); got != TransferManifestMaximumBytes {
-			t.Fatalf("padded exported manifest is %d bytes; want %d", got, TransferManifestMaximumBytes)
+		atBound := TransferManifestMaximumBytes - len(body)
+		if _, exact, err := transferManifestFor(build(atBound), release, at.Add(time.Minute)); err != nil || len(exact) != TransferManifestMaximumBytes {
+			t.Fatalf("a manifest of exactly the maximum was rejected or mis-sized: %d bytes, %v", len(exact), err)
 		}
-		if err := requireTransferManifestLowerBound(frame, proofs, objects); err != nil {
-			t.Fatalf("an exported manifest of exactly the maximum was rejected: %v", err)
+		if _, _, err := transferManifestFor(build(atBound+1), release, at.Add(time.Minute)); !errors.Is(err, ErrInvalidTransfer) {
+			t.Fatalf("a manifest one byte over the maximum: error %v; want %v", err, ErrInvalidTransfer)
 		}
-		pad(TransferManifestMaximumBytes - summed())
-		if err := requireTransferManifestLowerBound(frame, proofs, objects); err != nil {
-			t.Fatalf("a summed manifest of exactly the maximum was rejected: %v", err)
-		}
-		pad(1)
-		if err := requireTransferManifestLowerBound(frame, proofs, objects); !errors.Is(err, ErrInvalidTransfer) {
-			t.Fatalf("a summed manifest one byte over the maximum: error %v; want %v", err, ErrInvalidTransfer)
+		// An export of that backup fails on the bound before it reads the
+		// source or writes to the destination. Both are nil underneath here,
+		// so either use would panic.
+		over := build(atBound + 1)
+		over.service = &restoreService{storage: encryptedBackupStorage{}}
+		destination := struct{ TransferDirectory }{}
+		err = (&BackupCatalog{}).ExportTransfer(context.Background(), over, release, at.Add(time.Minute), destination)
+		if !errors.Is(err, ErrInvalidTransfer) || !strings.Contains(err.Error(), "transfer manifest needs more than") {
+			t.Fatalf("an export over the manifest bound: error %v; want the bound failure", err)
 		}
 	})
 }

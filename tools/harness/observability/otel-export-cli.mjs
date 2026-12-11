@@ -3,6 +3,7 @@ import { checkRetainedObservability } from "./retained-checks.mjs";
 import { otlpProjection } from "./otlp-projection.mjs";
 
 import { readImmutableLocalFile } from "../runtime/secure-local-files.mjs";
+import { assertLocalInputPath } from "../test-catalog/index.mjs";
 import { parseStrictJSON } from "../contract/strict-json.mjs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,6 +12,7 @@ import {
   resolveExactRunDir,
 } from "./observability.mjs";
 
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 export const exporterTimeoutMs = 10_000;
 const usage = "usage: otel-export-cli.mjs --results-dir <root|run-dir> [--run-id <id>] --endpoint <url> [--headers-file <0600-json-file>]";
 
@@ -73,7 +75,7 @@ export function signalURL(endpoint, signal) {
 
 export function headersFromFile(file) {
   if (!file) return {};
-  const resolved = path.resolve(file);
+  const resolved = assertLocalInputPath(repoRoot, path.resolve(file));
   const value = parseStrictJSON(readImmutableLocalFile(resolved).toString("utf8"));
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error("HARNESS_OTLP_HEADERS_FILE must contain one JSON object");

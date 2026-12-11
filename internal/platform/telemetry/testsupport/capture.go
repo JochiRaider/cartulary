@@ -6,6 +6,7 @@ import (
 
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/metric"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
@@ -28,6 +29,17 @@ type Span struct {
 	StartedAt  time.Time
 	FinishedAt time.Time
 	Attributes map[string]string
+	// Scope is the instrumentation scope name. SpanID and ParentSpanID are
+	// hex span IDs; ParentSpanID is empty for a root span.
+	Scope        string
+	Kind         string
+	SpanID       string
+	ParentSpanID string
+	// StatusError reports OTel status Error; Description is its text.
+	StatusError bool
+	Description string
+	Links       int
+	Events      int
 }
 
 type MetricPoint struct {
@@ -69,9 +81,17 @@ func (capture *Capture) EndedSpans() []Span {
 	ended := capture.spanRecorder.Ended()
 	result := make([]Span, 0, len(ended))
 	for _, span := range ended {
+		parent := ""
+		if span.Parent().IsValid() {
+			parent = span.Parent().SpanID().String()
+		}
 		result = append(result, Span{
 			Name: span.Name(), StartedAt: span.StartTime(), FinishedAt: span.EndTime(),
 			Attributes: stringAttributes(span.Attributes()),
+			Scope:      span.InstrumentationScope().Name, Kind: span.SpanKind().String(),
+			SpanID: span.SpanContext().SpanID().String(), ParentSpanID: parent,
+			StatusError: span.Status().Code == codes.Error, Description: span.Status().Description,
+			Links: len(span.Links()), Events: len(span.Events()),
 		})
 	}
 	return result

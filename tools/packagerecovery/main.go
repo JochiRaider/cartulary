@@ -104,6 +104,11 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	// Backup create registers each candidate at admission; a set is
+	// published only under a registered backup_set_id.
+	if err := recovery.RecordBackupCandidate(ctx, pool, captured.BackupSetID, uuid.New(), point); err != nil {
+		return err
+	}
 	backup, err := recovery.NewStore(pool).PublishCapturedBackup(ctx, captured)
 	if err != nil {
 		return err
@@ -119,7 +124,11 @@ func run() error {
 	}
 	defer destination.Close()
 	catalog := recovery.NewBackupCatalog(recovery.NewStore(pool), storage, extension, state)
-	if err = catalog.ExportTransfer(ctx, backup, hex.EncodeToString(digest[:]), point.Add(time.Second), destination); err != nil {
+	verified, err := catalog.VerifyBackupSet(ctx, backup)
+	if err != nil {
+		return err
+	}
+	if err = catalog.ExportTransfer(ctx, verified, hex.EncodeToString(digest[:]), point.Add(time.Second), destination); err != nil {
 		return err
 	}
 	if err = destination.Publish(ctx); err != nil {

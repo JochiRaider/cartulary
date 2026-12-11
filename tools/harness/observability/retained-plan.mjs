@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import path from "node:path";
 
 import { lifecyclePolicy } from "../contract/generated/lifecycle-policy.mjs";
-import { assertMachineEvidencePath, readRetainedArtifactBytes } from "../contract/artifact-reader.mjs";
+import { readRetainedArtifactBytes } from "../contract/artifact-reader.mjs";
+import { assertEvidenceRelativePath } from "../contract/documentation-paths.mjs";
 import { canonicalJSONString, semanticJSONDigest } from "../contract/semantic-json.mjs";
 import { parseStrictJSON } from "../contract/strict-json.mjs";
 import validateHarnessCleanupResults from "../contract/generated/schema-validators/validateCartularyHarnessCleanupResults.cjs";
@@ -81,7 +82,7 @@ export function validateRetainedPlan(plan, canonical, cleanup) {
   for (const entry of source) {
     if (entry.path.includes("\\") || entry.path.includes("\0") || path.posix.isAbsolute(entry.path) ||
         entry.path.split("/").some((part) => !part || part === "." || part === "..")) throw new Error("unsafe retained source path");
-    assertMachineEvidencePath(entry.path);
+    assertEvidenceRelativePath(entry.path);
   }
   same(digest({ schema_id: "cartulary.source_snapshot_digest.v2", entries: source }), manifest.source_digest, "source snapshot");
   const sourceByPath = new Map(source.map((entry) => [entry.path, entry]));

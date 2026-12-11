@@ -242,6 +242,24 @@
       "filename": "00040_recovery_backup_candidates.sql",
       "sha256": "d9c942d995d7ff0a9c18429cce0e4da143f49e715ab18a90e91dab44fcf3ff50",
       "historical_phase_shaped": false
+    },
+    {
+      "version": 41,
+      "filename": "00041_restore_verification_run_measurements.sql",
+      "sha256": "15ffbc2828a19b2025047cb7a517116605143406f71d7c9cc42a2055322cd13d",
+      "historical_phase_shaped": false
+    },
+    {
+      "version": 42,
+      "filename": "00042_recovery_operator_journal_append_only.sql",
+      "sha256": "daab4c9343aacb972a7fe8fb4d27b1662f34a0c24bbff63ae5dd693bb7aa8b2e",
+      "historical_phase_shaped": false
+    },
+    {
+      "version": 43,
+      "filename": "00043_backup_set_candidate_key.sql",
+      "sha256": "adb71bce958fce6798be21f1c643ee892a5d32f43b9de5d36bd3488ee6bc6aa8",
+      "historical_phase_shaped": false
     }
   ]
 }

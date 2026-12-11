@@ -10,14 +10,13 @@
     "forbidden_attribute_classes": { "type": "array", "minItems": 9, "uniqueItems": true, "items": { "type": "string" } },
     "scopes": {
       "type": "array",
-      "minItems": 2,
-      "maxItems": 2,
+      "minItems": 1,
       "items": {
         "type": "object",
         "additionalProperties": false,
         "required": ["scope_name", "metrics"],
         "properties": {
-          "scope_name": { "enum": ["cartulary.jobs", "cartulary.network_flow"] },
+          "scope_name": { "type": "string", "pattern": "^cartulary\\.[a-z][a-z_]*$" },
           "metrics": {
             "type": "array",
             "minItems": 1,

@@ -77,15 +77,15 @@ func (journal *portableRestoreJournal) AppendCompletion(ctx context.Context, sea
 	if err != nil {
 		return err
 	}
-	tx, err := journal.db.BeginTx(ctx, pgx.TxOptions{})
+	tx, err := journal.evidence.beginIdentityTx(ctx, completion.record.OperationID)
 	if err != nil {
-		return fmt.Errorf("begin portable restore terminal transaction: %w", err)
+		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	if err := appendPortableRecord(ctx, tx, completion.record.OperationID, application.PortableRecordCompletion, sealed); err != nil {
 		return err
 	}
-	if err := completion.append(ctx, tx); err != nil {
+	if err := journal.evidence.appendTerminal(ctx, tx, completion); err != nil {
 		return err
 	}
 	if err := tx.Commit(ctx); err != nil {

@@ -9,7 +9,7 @@ import { once } from "node:events";
 import { createSourceAdmission } from "../source-admission.mjs";
 import { inspectBackendBoundaries } from "../backend-module-boundary-check.mjs";
 import { spawnSync } from "../../workspace/child-process.mjs";
-import { createFixture, repository } from "./fixtures.mjs";
+import { createFixture, policyPath, repository } from "./fixtures.mjs";
 import { emptyPolicy } from "./backend-boundary-fixtures.mjs";
 import { testSupportInventory } from "../../test-support/documents.mjs";
 
@@ -32,6 +32,15 @@ export function registerBoundariesTests() {
     assert.deepEqual(normal.entries('src').map(e=>e.name),['ok.go']);
     mkdirSync(path.join(fixture.root,'empty'));
     assert.deepEqual(normal.entries('empty'),[]);
+    // Documentation and restricted paths are not executable input: a walk
+    // never lists or reads them, and naming one fails.
+    const {restricted_roots:[restricted],documentation_maintenance_roots:[maintenance]}=fixture.readJSON(policyPath);
+    for(const file of [`${maintenance}/spec-trace/rows.mjs`,'tools/run.mjs','tools/README.go',`${restricted}/notes.go`,'internal/guide.md']) fixture.write(file,'package p');
+    assert.deepEqual(normal.entries('tools').map(e=>e.name),['executable_input_policy.json','run.mjs']);
+    assert.deepEqual(normal.entries('internal').map(e=>e.name),[]);
+    for(const [kind,file] of [['file',`${maintenance}/spec-trace/rows.mjs`],['file','tools/README.go'],['entries',maintenance],['directory',restricted]]) {
+      assert.throws(()=>normal[kind](file,'fixture scope'),new RegExp(`fixture scope: ${file} is not executable input`));
+    }
   });
   test("backend source admission rejects missing and linked inputs before completeness", async(t)=>{
     for(const scenario of ['regular','missing authored','missing migration','missing support','missing generated','linked file','dangling file','linked directory','linked root','linked ancestor','nonregular file','ordinary tmp directory','overlap']) {

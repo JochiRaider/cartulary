@@ -315,8 +315,8 @@
       ],
       "row_ids": [
         "module.imports.integration.current_workflows",
+        "module.imports.integration.current_cancellation",
         "module.imports.integration.timeline_unit_atomic_rollback_61c5e452e8",
-        "module.imports.integration.unit_commit_crash_recovery_108cd054a6",
         "module.imports.integration.uncommitted_unit_cancellation"
       ]
     },

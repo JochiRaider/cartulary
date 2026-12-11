@@ -20,6 +20,25 @@ const (
 	reasonSchemaMigrationPostcondition   = "schema_migration_postcondition_failed"
 )
 
+// FailureReasons returns the closed reason codes a migration failure reports
+// as a code line (Core 04 REQ-04-176). historical_migration_lineage is absent:
+// it is reported only inside the remediation report.
+func FailureReasons() []string {
+	return []string{
+		reasonMigrationContextInvalid,
+		reasonMigrationSourceInvalid,
+		reasonMigrationDatabaseUnavailable,
+		reasonMigrationLockAcquisitionFailed,
+		reasonSchemaExtensionPrerequisite,
+		reasonSchemaMigrationHistoryInvalid,
+		reasonSchemaMigrationRequired,
+		reasonSchemaVersionAhead,
+		reasonSchemaMigrationExecutionFailed,
+		reasonSchemaMigrationCleanupFailed,
+		reasonSchemaMigrationPostcondition,
+	}
+}
+
 // MigrationFailure is the closed, safe diagnostic surface for migration
 // failures. Implementations never return vendor or deployment data from
 // Error or ReasonCode.

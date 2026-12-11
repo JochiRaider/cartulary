@@ -273,6 +273,11 @@ func TestRecoveryFilesystemStorageContainment_Unit(t *testing.T) {
 		if err := storage.DeleteArtifactTree(ctx, "backup_sets/b"); err != nil {
 			t.Fatalf("deleting an absent tree: %v", err)
 		}
+		// A key that names one artifact is the tree of that artifact alone.
+		if err := storage.DeleteArtifactTree(ctx, "backup_sets/c"); err != nil {
+			t.Fatalf("delete one artifact: %v", err)
+		}
+		requireChildren("backup_sets", "a", "d", "f")
 
 		outside := t.TempDir()
 		outsideFile := filepath.Join(outside, "keep.json")
@@ -533,6 +538,13 @@ func TestRecoveryFilesystemStorageContainment_Unit(t *testing.T) {
 		}
 		if names, err := inventory.ListArtifactChildren(ctx, "backup_sets"); err != nil || !slices.Equal(names, []string{"ab", "b"}) {
 			t.Fatalf("children after deleting one tree = %v, %v", names, err)
+		}
+		// A key that names one object is the tree of that object alone.
+		if err := inventory.DeleteArtifactTree(ctx, "backup_sets/ab/two"); err != nil {
+			t.Fatal(err)
+		}
+		if names, err := inventory.ListArtifactChildren(ctx, "backup_sets"); err != nil || !slices.Equal(names, []string{"b"}) {
+			t.Fatalf("children after deleting one object = %v, %v", names, err)
 		}
 		if _, ok := objects.snapshot()["restore_verifications/r/result.json"]; !ok {
 			t.Fatal("tree deletion reached another prefix")

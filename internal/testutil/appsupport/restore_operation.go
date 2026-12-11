@@ -45,18 +45,20 @@ func RestoreCurrentBackup(ctx context.Context, params CurrentRestoreParams) (res
 		defer cancel()
 		resultErr = errors.Join(resultErr, admission.Release(settle))
 	}()
-	generation, err := params.Catalog.RecoveryGenerationIdentity(ctx, params.Backup)
+	verified, err := params.Catalog.VerifyBackupSet(ctx, params.Backup)
 	if err != nil {
 		return result, err
 	}
+	generation := verified.GenerationIdentity()
 	identity := recovery.RestoreTargetIdentity{TargetGenerationID: uuid.New(), Purpose: "restore_target", Operation: "restore_latest", OperationID: uuid.New(), BackupSetID: params.Backup.BackupSetID, RecoveryStateCatalogSHA256: generation.RecoveryStateCatalogSHA256, CodecRegistrySHA256: generation.CodecRegistrySHA256, BindingDigests: params.Bindings}
 	sourceJournal, err := recoveryassembly.NewRecoveryEvidenceRepository(params.Source, func() (recovery.RecoveryEncryptionKey, error) { return params.Key, nil })
 	if err != nil {
 		return result, err
 	}
 	started := time.Now().UTC()
-	fence, err := params.Runner.AdmitRestore(ctx, admission, params.Target, params.Backup, identity, func(work context.Context) error {
-		return sourceJournal.AppendAdmission(work, application.RecoveryAdmissionRecord{OperationID: identity.OperationID, Operation: application.OperationRestoreLatest, StartedAt: started, BackupSetID: &identity.BackupSetID, ArtifactKinds: []string{}})
+	fence, err := params.Runner.AdmitRestore(ctx, admission, params.Target, verified, identity, func(work context.Context) error {
+		_, err := sourceJournal.AppendAdmission(work, application.RecoveryAdmissionRecord{OperationID: identity.OperationID, Operation: application.OperationRestoreLatest, StartedAt: started, BackupSetID: &identity.BackupSetID, ArtifactKinds: []string{}}, application.AdmitUncompleted)
+		return err
 	})
 	if err != nil {
 		return result, err

@@ -57,4 +57,22 @@ func TestExtensionCanonicalEncoding(t *testing.T) {
 	if err != nil || string(got) != "{\"a\":9223372036854775807,\"z\":\"<\"}\n" {
 		t.Fatalf("canonicalization = %q, %v", got, err)
 	}
+	// The exact-number variant keeps each number's lexical form and applies the
+	// extension member-order, string and whitespace rules to everything else.
+	decoded, err := canonicaljson.DecodeStrict([]byte(`{"z":"\u003c&\u2028","n":9007199254740993,"d":123456789012345678901234567890.000001,"e":-1.5E+300,"m":-0,"a":[1.50,1e-7,{"y":null,"x":0}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err = canonicaljson.EncodeExtensionExactNumbers(decoded)
+	if want := "{\"a\":[1.50,1e-7,{\"x\":0,\"y\":null}],\"d\":123456789012345678901234567890.000001,\"e\":-1.5E+300,\"m\":-0,\"n\":9007199254740993,\"z\":\"<&\u2028\"}\n"; err != nil || string(got) != want {
+		t.Fatalf("exact-number encoding = %q, %v; want %q", got, err, want)
+	}
+	for _, invalid := range []any{
+		json.Number(""), json.Number("01"), json.Number("+1"), json.Number("1."), json.Number(`"1"`), json.Number("1 "),
+		float64(1), "\xff", map[string]any{"a": json.Number("NaN")},
+	} {
+		if _, err := canonicaljson.EncodeExtensionExactNumbers(invalid); err == nil {
+			t.Errorf("exact-number encoding accepted %#v", invalid)
+		}
+	}
 }

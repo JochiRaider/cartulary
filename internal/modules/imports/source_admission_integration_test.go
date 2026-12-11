@@ -28,7 +28,6 @@ import (
 	importtest "github.com/JochiRaider/cartulary/internal/modules/imports/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
 	"github.com/JochiRaider/cartulary/internal/modules/networkflow"
-	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
@@ -58,7 +57,57 @@ type sourceAdmissionDiagnostics struct {
 	timing *sourceAdmissionTiming
 }
 
-func (d sourceAdmissionDiagnostics) WrapDatabase(db dbport.DB) dbport.DB { return db }
+func (d sourceAdmissionDiagnostics) WrapDatabase(db dbport.DB) dbport.DB {
+	return singleSourcePassDB{DB: db, t: d.t}
+}
+
+// A unit transaction reads its protected source once: the pass that produces
+// the target effects also certifies the bytes that publication retains. A
+// slice offset read again before the committed source is published is a
+// second pass.
+type singleSourcePassDB struct {
+	dbport.DB
+	t testing.TB
+}
+
+func (d singleSourcePassDB) BeginTx(ctx context.Context, options pgx.TxOptions) (pgx.Tx, error) {
+	tx, err := d.DB.BeginTx(ctx, options)
+	if err != nil {
+		return tx, err
+	}
+	return &singleSourcePassTx{Tx: tx, t: d.t}, nil
+}
+
+type singleSourcePassTx struct {
+	pgx.Tx
+	t          testing.TB
+	mu         sync.Mutex
+	lastOffset int64
+	repeated   bool
+}
+
+func (tx *singleSourcePassTx) QueryRow(ctx context.Context, sql string, arguments ...any) pgx.Row {
+	if strings.Contains(sql, "substring(chunks.source_bytes") {
+		offset := arguments[1].(int64)
+		tx.mu.Lock()
+		tx.repeated = tx.repeated || offset <= tx.lastOffset
+		tx.lastOffset = max(tx.lastOffset, offset)
+		tx.mu.Unlock()
+	}
+	return tx.Tx.QueryRow(ctx, sql, arguments...)
+}
+
+func (tx *singleSourcePassTx) Exec(ctx context.Context, sql string, arguments ...any) (pgconn.CommandTag, error) {
+	if strings.Contains(sql, "INSERT INTO import_committed_sources (") {
+		tx.mu.Lock()
+		repeated := tx.repeated
+		tx.mu.Unlock()
+		if repeated {
+			tx.t.Error("unit transaction read its protected source again before publishing it")
+		}
+	}
+	return tx.Tx.Exec(ctx, sql, arguments...)
+}
 
 // Observe the real Imports-owned reader, including time between reads. This
 // distinguishes source I/O from normalization and writes without logging data.
@@ -668,104 +717,4 @@ SELECT count(*) FROM import_unit_apply_outcomes
 	}
 	// A fatal process answers every request with 503 extension_integrity_failure.
 	httptestx.RequireSuccessEnvelope(t, httptestx.DoJSON(t, http.DefaultClient, http.MethodGet, h.Server.HTTP.URL+"/api/v1/jobs/"+applied["job_id"].(string), nil, httptestx.WithCookies(login.Session)), http.StatusOK)
-}
-
-// unitCommitHoldComposition holds a view-schema unit transaction's COMMIT
-// until the attempt context that began the transaction ends, as when the job
-// runner stops or loses the execution while the commit is issued.
-type unitCommitHoldComposition struct {
-	entered chan struct{}
-	once    *sync.Once
-}
-
-func (c unitCommitHoldComposition) WrapDatabase(db dbport.DB) dbport.DB {
-	return unitCommitHoldDB{DB: db, composition: c}
-}
-func (unitCommitHoldComposition) ConfigureNetworkFlow(deps networkflow.ModuleDependencies) networkflow.ModuleDependencies {
-	return deps
-}
-func (unitCommitHoldComposition) WrapImportFacade(f imports.ExtensionImportFacade) imports.ExtensionImportFacade {
-	return f
-}
-
-type unitCommitHoldDB struct {
-	dbport.DB
-	composition unitCommitHoldComposition
-}
-
-func (d unitCommitHoldDB) BeginTx(ctx context.Context, options pgx.TxOptions) (pgx.Tx, error) {
-	tx, err := d.DB.BeginTx(ctx, options)
-	if err != nil {
-		return tx, err
-	}
-	return &unitCommitHoldTx{Tx: tx, begun: ctx, composition: d.composition}, nil
-}
-
-type unitCommitHoldTx struct {
-	pgx.Tx
-	begun       context.Context
-	composition unitCommitHoldComposition
-	unitOutcome bool
-}
-
-func (t *unitCommitHoldTx) Exec(ctx context.Context, sql string, arguments ...any) (pgconn.CommandTag, error) {
-	if strings.Contains(sql, "INSERT INTO import_unit_apply_outcomes") {
-		t.unitOutcome = true
-	}
-	return t.Tx.Exec(ctx, sql, arguments...)
-}
-
-func (t *unitCommitHoldTx) Commit(ctx context.Context) error {
-	if t.unitOutcome {
-		t.composition.once.Do(func() { close(t.composition.entered) })
-		<-t.begun.Done()
-	}
-	return t.Tx.Commit(ctx)
-}
-
-// The job runner stops while the unit transaction's COMMIT is issued: it
-// cancels the attempt and conditionally releases the execution. The unit
-// transaction's Jobs-locked validation already decided that race, so the
-// issued commit is awaited and its applied outcome is retained (REQ-01-620c).
-func assertIssuedUnitCommitSurvivesAttemptCancellation(t *testing.T) {
-	runtime := appsupport.StartRuntime(t)
-	database := runtime.PrepareIsolatedDatabase(t, "imports-issued-unit-commit")
-	durableObjects, err := objectstore.NewFilesystemStore(t.TempDir())
-	if err != nil {
-		t.Fatalf("create durable import object store: %v", err)
-	}
-	hold := unitCommitHoldComposition{entered: make(chan struct{}), once: &sync.Once{}}
-	h := runtime.StartServer(t, appsupport.ServerOptions{
-		Prefix: "imports-issued-unit-commit", Database: database, ObjectStore: durableObjects, TestRouteMode: appserver.TestRouteModeDisabled,
-		ConfigureRuntime: func(options *server.Options) { options.NetworkFlowComposition = hold },
-	})
-	login, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, h.Server.HTTP.URL)
-	incident := scenariotest.CreateIncident(t, h.Server, login, map[string]any{
-		"client_txn_id": "txn-imports-issued-commit-incident", "incident_key": "IR-IMPORT-ISSUED-COMMIT", "title": "Issued unit commit",
-	})
-	sessionID, unitID := prepareReadyTimelineImport(t, h, login, incident["incident_id"].(string), "imports-issued-commit")
-	applied := httptestx.RequireSuccessEnvelope(t, doImportJSON(t, h.Server.HTTP.URL, login, http.MethodPost, "/api/v1/import-sessions/"+sessionID+"/apply", map[string]any{"client_txn_id": "txn-imports-issued-commit-apply"}), http.StatusAccepted)["data"].(map[string]any)
-	select {
-	case <-hold.entered:
-	case <-time.After(30 * time.Second):
-		t.Fatalf("apply job %v never issued its unit commit", applied["job_id"])
-	}
-	closed := make(chan struct{})
-	go func() {
-		defer close(closed)
-		h.Server.Close()
-	}()
-	select {
-	case <-closed:
-	case <-time.After(60 * time.Second):
-		t.Fatal("server did not stop after the unit commit was released")
-	}
-	if got := dbassert.CountSQL(t, h.DB, `
-SELECT count(*)
-  FROM import_unit_apply_outcomes o
-  JOIN import_units u USING (import_session_id, import_unit_id)
- WHERE o.import_session_id::text = $1 AND o.import_unit_id::text = $2
-   AND o.outcome_status = 'applied' AND u.unit_status = 'applied'`, sessionID, unitID); got != 1 {
-		t.Fatalf("issued unit commit lost to attempt cancellation: applied outcomes = %d", got)
-	}
 }

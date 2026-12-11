@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
@@ -32,6 +33,83 @@ func TestTargetControlTransactionUsesOriginalLeaseSession_Integration(t *testing
 		t.Fatal(err)
 	}
 	defer pool.Close()
+
+	t.Run("a reserved operation ID makes a competing admission wait and then refuses it", func(t *testing.T) {
+		// A restore reserves its operation ID on its lock session before it
+		// touches its target, and admits only after the target is restoring.
+		// A run that holds no lock and uses the same ID in between must not
+		// take it: it waits, and then meets the restore's admission.
+		key, err := recovery.ParseRecoveryEncryptionKey(recoveryEvidenceTestKey)
+		if err != nil {
+			t.Fatal(err)
+		}
+		startedAt := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
+		session, err := OpenLockSession(ctx, pool)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer session.End()
+		loadKey := func() (recovery.RecoveryEncryptionKey, error) { return key, nil }
+		restore, err := NewRecoveryEvidenceRepository(session, loadKey)
+		if err != nil {
+			t.Fatal(err)
+		}
+		unlocked, err := NewRecoveryEvidenceRepository(pool, loadKey)
+		if err != nil {
+			t.Fatal(err)
+		}
+		reservedID := uuid.New()
+		if err := session.HoldIdentity(ctx, reservedID); err != nil {
+			t.Fatalf("reserve the operation ID: %v", err)
+		}
+		competing := make(chan error, 1)
+		go func() {
+			_, err := unlocked.AppendAdmission(ctx, application.RecoveryAdmissionRecord{OperationID: reservedID, Operation: application.OperationRestoreVerifyDue, StartedAt: startedAt}, application.AdmitUnused)
+			competing <- err
+		}()
+		waiting := func() bool {
+			var found bool
+			if err := pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND classid::bigint = $1 AND objid::bigint = $2 AND objsubid = 2)`,
+				int64(recoveryIdentityLockClass), int64(recoveryIdentityLockKey(reservedID))).Scan(&found); err != nil {
+				t.Fatal(err)
+			}
+			return found
+		}
+		for deadline := time.Now().Add(30 * time.Second); !waiting(); {
+			select {
+			case err := <-competing:
+				t.Fatalf("competing admission did not wait for the reservation: %v", err)
+			case <-time.After(10 * time.Millisecond):
+			}
+			if time.Now().After(deadline) {
+				t.Fatal("competing admission never reached the reservation")
+			}
+		}
+		// The restore's own admission runs on the reserving session and does
+		// not wait. The reservation outlives that transaction.
+		if prior, err := restore.AppendAdmission(ctx, application.RecoveryAdmissionRecord{OperationID: reservedID, Operation: application.OperationRestoreLatest, StartedAt: startedAt}, application.AdmitUncompleted); err != nil || prior.Exists() {
+			t.Fatalf("admission under the restore's own reservation: %#v %v", prior, err)
+		}
+		if !waiting() {
+			t.Fatal("the reservation ended with the admission transaction")
+		}
+		if err := session.ReleaseIdentity(ctx, reservedID); err != nil {
+			t.Fatalf("release the reservation: %v", err)
+		}
+		select {
+		case err := <-competing:
+			if !errors.Is(err, application.ErrOperationIdentityMismatch) {
+				t.Fatalf("competing admission after the restore's: %v", err)
+			}
+		case <-time.After(30 * time.Second):
+			t.Fatal("competing admission still waits after the reservation ended")
+		}
+		var history string
+		if err := pool.QueryRow(ctx, `SELECT COALESCE(string_agg(operation || ':' || result, ',' ORDER BY created_at), '') FROM operator_recovery_journal WHERE operation_id = $1`, reservedID).Scan(&history); err != nil || history != "restore_latest:started" {
+			t.Fatalf("journal of the reserved operation ID: %q %v", history, err)
+		}
+	})
+
 	lease, err := AcquireTargetServingAdmission(ctx, pool, 5*time.Second, 5*time.Second)
 	if err != nil {
 		t.Fatal(err)

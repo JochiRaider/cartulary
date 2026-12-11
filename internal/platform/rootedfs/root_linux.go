@@ -740,7 +740,11 @@ func (root *Root) openDirectoryChain(reference Reference, create bool) (*directo
 		childFD, openErr := unix.Openat(parentFD, component, directoryOpenFlags, 0)
 		created := false
 		if errors.Is(openErr, unix.ENOENT) && create {
-			if err := unix.Mkdirat(parentFD, component, 0o700); err != nil {
+			made, err := makeDirectory(parentFD, component)
+			if err != nil {
+				if made {
+					_ = unix.Unlinkat(parentFD, component, unix.AT_REMOVEDIR)
+				}
 				chain.rollbackCreatedDirs()
 				chain.close()
 				return nil, err
@@ -830,6 +834,17 @@ func (root *Root) checkRootIdentity() error {
 	return nil
 }
 
+// makeDirectory creates name under parentFD and then syncs parentFD, so the
+// new entry survives a crash. It is the only place this package creates a
+// directory. made reports whether the entry exists because of this call,
+// which is true even when the sync then fails.
+func makeDirectory(parentFD int, name string) (made bool, err error) {
+	if err := unix.Mkdirat(parentFD, name, 0o700); err != nil {
+		return false, err
+	}
+	return true, unix.Fsync(parentFD)
+}
+
 func openRootPath(rootPath string, create bool) (int, int, string, error) {
 	current, err := unix.Open("/", directoryOpenFlags, 0)
 	if err != nil {
@@ -847,13 +862,14 @@ func openRootPath(rootPath string, create bool) (int, int, string, error) {
 	for index, component := range components {
 		next, openErr := unix.Openat(current, component, directoryOpenFlags, 0)
 		if errors.Is(openErr, unix.ENOENT) && create {
-			if mkdirErr := unix.Mkdirat(current, component, 0o700); mkdirErr != nil && !errors.Is(mkdirErr, unix.EEXIST) {
+			// Another creator may win the race; its entry is synced here too.
+			_, mkdirErr := makeDirectory(current, component)
+			if errors.Is(mkdirErr, unix.EEXIST) {
+				mkdirErr = unix.Fsync(current)
+			}
+			if mkdirErr != nil {
 				unix.Close(current)
 				return -1, -1, "", mkdirErr
-			}
-			if syncErr := unix.Fsync(current); syncErr != nil {
-				unix.Close(current)
-				return -1, -1, "", syncErr
 			}
 			next, openErr = unix.Openat(current, component, directoryOpenFlags, 0)
 		}

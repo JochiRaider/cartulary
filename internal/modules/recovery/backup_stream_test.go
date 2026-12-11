@@ -101,6 +101,10 @@ func TestCurrentCaptureRestoreUsesExactCatalogAndCodecs_Unit(t *testing.T) {
 		rows: map[string][]json.RawMessage{
 			stateCatalog.RequiredTableNames()[0]: {
 				json.RawMessage(`{"z":"last","a":"first"}`),
+				// A bigint above 2^53, a 30-digit numeric, a float8 with an
+				// exponent and negative zero keep PostgreSQL's lexical form, and
+				// strings follow the extension rules (Core 01 REQ-01-648).
+				json.RawMessage(`{"z":"\u003c&\u003e\u2028","n":9007199254740993,"d":123456789012345678901234567890.000001,"f":1.25e-7,"m":-0,"j":{"y":[1.50,2],"x":null}}`),
 			},
 			"network_flow_graph_views": currentGraphRows,
 		},
@@ -155,18 +159,18 @@ func TestCurrentCaptureRestoreUsesExactCatalogAndCodecs_Unit(t *testing.T) {
 		t.Fatalf("fresh backup catalog = %q; want current catalog %q", captured.IntegrityManifest.RecoveryStateCatalogSHA256, stateCatalog.DigestSHA256())
 	}
 
-	exerciseTransferClosure(t, byteStorage, key, stateCatalog, captured)
+	exerciseTransferClosure(t, rawStorage, key, stateCatalog, captured)
 	t.Run("transfer beyond the retired reference count", func(t *testing.T) {
 		exerciseTransferBeyondRetiredCount(t, key, stateCatalog, wantArtifactProofs)
 	})
 
 	algorithmIDs := recovery.RequiredRestoreAlgorithmIDs(stateCatalog)
-	restore, err := recovery.NewRestoreService(streamingStorage, stateCatalog, emptyExtensionBackupCatalog(t))
+	verified, err := recovery.NewBackupCatalog(nil, streamingStorage, emptyExtensionBackupCatalog(t), stateCatalog).VerifyBackupSet(ctx, transferBackupSet(captured))
 	if err != nil {
-		t.Fatalf("create restore: %v", err)
+		t.Fatalf("verify backup: %v", err)
 	}
 	target := &atomicRestoreTargetFake{}
-	if err := restore.Restore(ctx, target, captured.IntegrityProof); err != nil {
+	if err := verified.Restore(ctx, target, nil); err != nil {
 		t.Fatalf("restore backup: %v", err)
 	}
 	if target.commits != 1 || target.rollbacks != 0 {
@@ -181,6 +185,9 @@ func TestCurrentCaptureRestoreUsesExactCatalogAndCodecs_Unit(t *testing.T) {
 	firstTable := stateCatalog.RequiredTableNames()[0]
 	if got := string(target.rows[firstTable][0]); got != `{"a":"first","z":"last"}` {
 		t.Fatalf("canonical restored row = %s", got)
+	}
+	if got, want := string(target.rows[firstTable][1]), "{\"d\":123456789012345678901234567890.000001,\"f\":1.25e-7,\"j\":{\"x\":null,\"y\":[1.50,2]},\"m\":-0,\"n\":9007199254740993,\"z\":\"<&>\u2028\"}"; got != want {
+		t.Fatalf("exact restored row = %s, want %s", got, want)
 	}
 	for _, family := range stateCatalog.Document().ObjectFamilies {
 		if got := target.objects["owners/"+family.ObjectFamilyID+"/fixture-object"]; !bytes.Equal(got, body) {
@@ -205,7 +212,7 @@ func TestCurrentCaptureRestoreUsesExactCatalogAndCodecs_Unit(t *testing.T) {
 		{"object write failure", &atomicRestoreTargetFake{objectErr: errors.New("injected object write failure")}, true},
 		{"PostgreSQL row failure", &atomicRestoreTargetFake{rowErr: errors.New("injected row failure")}, false},
 	} {
-		err := restore.Restore(ctx, test.target, captured.IntegrityProof)
+		err := verified.Restore(ctx, test.target, nil)
 		var stage *recovery.RestoreStageError
 		staged := errors.As(err, &stage)
 		if err == nil || staged != test.objectStage || (staged && stage.Stage != recovery.RestoreStepObjectStoreRestore) || test.target.rollbacks != 1 {
@@ -232,12 +239,16 @@ type snapshotRepositoryFake struct {
 	transactions int
 }
 
-func (repository *snapshotRepositoryFake) WithinRepeatableReadReadOnly(
+func (repository *snapshotRepositoryFake) WithinCapture(
 	_ context.Context,
 	run func(recovery.Snapshot, recovery.TargetControl) error,
+	stored func() error,
 ) error {
 	repository.transactions++
-	return run(snapshotFake{rows: repository.rows}, recovery.TargetControl{SchemaID: recovery.TargetStateSchemaID, State: recovery.TargetInitialized, Revision: 1})
+	if err := run(snapshotFake{rows: repository.rows}, recovery.TargetControl{SchemaID: recovery.TargetStateSchemaID, State: recovery.TargetInitialized, Revision: 1}); err != nil {
+		return err
+	}
+	return stored()
 }
 
 type snapshotFake struct {

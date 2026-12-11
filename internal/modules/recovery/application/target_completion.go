@@ -42,9 +42,9 @@ func sameAttemptID(a, b *string) bool {
 	return *a == *b
 }
 
-func (service Service) finishAdmittedRestore(ctx context.Context, pool PostgresPool, request operationRequest, outcome Result, operationErr *error, fence *recovery.FencedRestore, identity recovery.RestoreTargetIdentity, generation recovery.RecoveryGenerationIdentity) {
-	record, written := service.finishJournalAndAudit(ctx, pool, request, outcome, operationErr)
-	if !written || operationErr == nil || *operationErr != nil {
+func (service Service) finishAdmittedRestore(ctx context.Context, journal journalRoute, request operationRequest, outcome Result, operationErr *error, fence *recovery.FencedRestore, identity recovery.RestoreTargetIdentity, generation recovery.RecoveryGenerationIdentity) {
+	record, written := service.finishJournalAndAudit(ctx, journal, request, outcome, operationErr)
+	if !written || *operationErr != nil {
 		return
 	}
 	proof, err := targetCompletionProof(record, identity, generation)
@@ -60,8 +60,16 @@ func (service Service) finishAdmittedRestore(ctx context.Context, pool PostgresP
 // including after a disposable reset has cleared the old control tuple.
 // An interrupted restore leaves only an admission; the target marker, not the
 // journal, decides whether it may run again.
-func (service Service) requireUnusedRestoreOperation(ctx context.Context, pool PostgresPool, request operationRequest) error {
-	prior, err := service.priorOperationEvidence(ctx, pool, request)
+//
+// This is the read-only check a restore makes before it touches its target. It
+// also refuses an operation ID that holds another operation's evidence. The
+// admission step decides again, atomically, under the same rule.
+func (service Service) requireUnusedRestoreOperation(ctx context.Context, journal journalRoute, request operationRequest) error {
+	repository, err := service.evidenceRepository(journal.records)
+	if err != nil {
+		return err
+	}
+	prior, err := repository.FindEvidence(ctx, request.OperationID, request.Operation, request.AttemptID)
 	if err != nil {
 		return err
 	}

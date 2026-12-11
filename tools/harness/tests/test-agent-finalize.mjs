@@ -91,7 +91,7 @@ try {
     return originalSpawn(command, args, options);
   };
   syncBuiltinESMExports();
-  const snapshot = snapshotTrackedWorkspace(fixture, { restrictedRoots: [restricted] });
+  const snapshot = snapshotTrackedWorkspace(fixture, { policy: { restricted_roots: [restricted], documentation_maintenance_roots: [], machine_evidence_roots: ["contracts"] } });
   assert.equal(checkedGitAdmission, true);
   assert.deepEqual([...snapshot.keys()], ["opaque-link", "source.mjs"]);
   assert.equal(snapshot.get("opaque-link").kind, "symlink");
@@ -106,7 +106,7 @@ try {
   assert.equal(fs.readlinkSync(path.join(fixture, "opaque-link")), `${restricted}/untrusted.sh`);
   assert.equal(restoreTrackedWorkspace(fixture, snapshot).status, "not_needed");
 
-  const ports = { snapshot: (root) => buildSourceSnapshot(root, { restrictedRoots: [restricted] }),
+  const ports = { snapshot: (root) => buildSourceSnapshot(root, { policy: { restricted_roots: [restricted], documentation_maintenance_roots: [], machine_evidence_roots: ["contracts"] } }),
     loadCatalog: () => { validations += 1; return { rows: [{ row_id: "fixture.row" }], rowByID: new Map([["fixture.row", { status: "active" }]]) }; } };
   let validations = 0;
   const context = createValidatedContext(fixture, ports);
@@ -135,13 +135,13 @@ try {
     fs.writeFileSync(path.join(fixture, "source.mjs"), "generated mutation");
     fs.writeFileSync(path.join(fixture, "untracked.mjs"), "preserve untracked output");
     throw primary;
-  }, { restrictedRoots: [restricted] });
+  }, { policy: { restricted_roots: [restricted], documentation_maintenance_roots: [], machine_evidence_roots: ["contracts"] } });
   assert.equal(transaction.error, primary, "rollback preserves primary failure identity and taxonomy");
   assert.equal(transaction.rollback.status, "restored");
   assert.deepEqual(transaction.updatedFiles, []);
   assert.equal(readFileSync(path.join(fixture, "source.mjs"), "utf8"), "pre-existing user edit");
   assert.equal(readFileSync(path.join(fixture, "untracked.mjs"), "utf8"), "preserve untracked output");
-  const beforeEdit = snapshotTrackedWorkspace(fixture, { restrictedRoots: [restricted] });
+  const beforeEdit = snapshotTrackedWorkspace(fixture, { policy: { restricted_roots: [restricted], documentation_maintenance_roots: [], machine_evidence_roots: ["contracts"] } });
   fs.writeFileSync(path.join(fixture, "source.mjs"), "second dirty edit");
   assert.deepEqual(changedTrackedWorkspace(fixture, beforeEdit), ["source.mjs"], "content changes are visible even when Git status remains modified");
 

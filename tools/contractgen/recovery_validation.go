@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	recoveryRegistrySchemaID           = "cartulary.recovery_contract_registry.v2"
+	recoveryRegistrySchemaID           = "cartulary.recovery_contract_registry.v3"
 	recoveryCatalogSchemaID            = "cartulary.recovery_state_catalog.v3"
 	recoveryGenerationRegistrySchemaID = "cartulary.recovery_generation_registry.v1"
 )
@@ -25,7 +25,6 @@ var (
 	recoveryRegistryKeys = stringSet(
 		"$schema",
 		"schema_id",
-		"canonicalization",
 		"current_schema_ids",
 		"codec_schemas",
 		"limits",
@@ -149,13 +148,6 @@ func validateRecoveryRegistry(value any) error {
 	}
 	if schemaID != recoveryRegistrySchemaID {
 		return fmt.Errorf("contracts/recovery/index.json.schema_id must be %s", recoveryRegistrySchemaID)
-	}
-	canonicalization, err := requiredString(object, "canonicalization", "contracts/recovery/index.json")
-	if err != nil {
-		return err
-	}
-	if canonicalization != "cartulary.recovery_canonical_json.v1" {
-		return fmt.Errorf("contracts/recovery/index.json.canonicalization is unsupported")
 	}
 	for _, field := range []string{
 		"current_schema_ids",

@@ -10,6 +10,8 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
 	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
+	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
+	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	"github.com/google/uuid"
 )
 
@@ -47,7 +49,7 @@ type PortableRestoreJournal interface {
 	AppendCompletion(context.Context, recovery.OperatorRecoveryJournalEnvelope, RecoveryCompletionRecord) error
 }
 
-type PortableRestoreJournalFactory func(PostgresPool) (PortableRestoreJournal, error)
+type PortableRestoreJournalFactory func(dbport.DB) (PortableRestoreJournal, error)
 
 type portableRestoreIntent struct {
 	BackupSetID        uuid.UUID                     `json:"backup_set_id"`
@@ -65,295 +67,426 @@ func (service Service) RestoreBundle(ctx context.Context, request RestoreBundleR
 	return result, operationFailure(ctx, OperationRestoreBundle, err)
 }
 
-func (service Service) restoreBundle(ctx context.Context, request RestoreBundleRequest, progress ProgressSink) (outcome Result, operationErr error) {
+// bundleInput is a portable transfer whose staged copy passed verification:
+// the copy, the backup its manifest selects, and the storage that reads it.
+// The copy and every plaintext read spool of it are unnamed files in the
+// target's temporary work. They have no path, so the process reclaims them
+// however it ends and no operation leaves any.
+type bundleInput struct {
+	source     recovery.TransferDirectory
+	work       recovery.TemporaryWork
+	captured   *recovery.CapturedTransfer
+	key        recovery.RecoveryEncryptionKey
+	backup     recovery.BackupSet
+	digest     string
+	stagedOpen bool
+}
+
+// closeStaged closes the staged copy once. A replay closes it before it
+// decides its result; after a restore has committed, a failed close is
+// ignored. Either way cleanup never changes an outcome that is already
+// decided, and a failure path keeps its own failure.
+func (input *bundleInput) closeStaged() error {
+	if !input.stagedOpen {
+		return nil
+	}
+	input.stagedOpen = false
+	return errors.Join(input.captured.Close(), input.work.Close())
+}
+
+func (input *bundleInput) close() {
+	_ = input.closeStaged()
+	_ = input.source.Close()
+}
+
+// bundleRestore is a portable restore once its target's services are open.
+type bundleRestore struct {
+	request    RestoreBundleRequest
+	deployment Deployment
+	input      *bundleInput
+	pool       PostgresPool
+	objects    objectstore.Store
+	journal    PortableRestoreJournal
+	failures   PortableRestoreJournal
+	lock       *operationLock
+	bindings   recovery.TargetBindingDigests
+	progress   ProgressSink
+}
+
+func (service Service) restoreBundle(ctx context.Context, request RestoreBundleRequest, progress ProgressSink) (Result, error) {
 	reportProgress(progress, "preflight", 0, nil)
+	deployment, err := service.bundleDeployment(request)
+	if err != nil {
+		return Result{}, err
+	}
+	input, err := service.captureBundle(ctx, request, deployment, progress)
+	if err != nil {
+		return Result{}, err
+	}
+	defer input.close()
+	stored := resultForStoredBackupSet(input.backup)
+	if input.backup.BackupSetID != request.ConfirmedBackupSet {
+		return stored, NewFailure(FailureConfirmationMismatch, errors.New("confirmed selection differs"))
+	}
+	if err := admitPortableAge(input.backup, request.AcknowledgedStaleBackup, service.now()); err != nil {
+		return stored, err
+	}
+	result, err := service.restoreCapturedBundle(ctx, request, deployment, input, progress)
+	if err != nil {
+		return stored, err
+	}
+	return result, nil
+}
+
+// bundleDeployment loads the target configuration of a portable restore and
+// checks its roots. The transfer input must not overlap a target writable
+// root, temporary work included, and the owner roots must never contain each
+// other.
+func (service Service) bundleDeployment(request RestoreBundleRequest) (Deployment, error) {
 	if request.OperationID == uuid.Nil || service.OpenTransferDirectory == nil || service.NewPortableJournal == nil || service.LoadRecoveryKey == nil || service.ReleaseIdentity == nil || service.ProjectFailureEvidence == nil {
-		return Result{}, NewFailure(FailureLocalConfigInvalid, errors.New("portable restore composition unavailable"))
+		return Deployment{}, NewFailure(FailureLocalConfigInvalid, errors.New("portable restore composition unavailable"))
 	}
 	deployment, err := service.loadDeployment(request.TargetConfigPath)
 	if err != nil {
-		return Result{}, NewFailure(FailureLocalConfigInvalid, err)
+		return Deployment{}, NewFailure(FailureLocalConfigInvalid, err)
 	}
 	if err := service.requireRestoreTargetOpeners(deployment); err != nil {
-		return Result{}, NewFailure(FailureLocalConfigInvalid, err)
+		return Deployment{}, NewFailure(FailureLocalConfigInvalid, err)
 	}
-	// The transfer input must not overlap a target writable root, temporary
-	// work included, and the owner roots must never contain each other.
 	roots := []recovery.RootBinding{deployment.BackupStorage, deployment.ReferencePackStorage, deployment.ExportOutputs, deployment.ObjectStorage}
 	inputRoot := recovery.RootBinding{BindingKind: "filesystem_root", Path: request.BundleDirectory}
 	if restoreRootsOverlap(recovery.RootBinding{BindingKind: "filesystem_root", Path: deployment.TemporaryWorkPath}, inputRoot) {
-		return Result{}, NewFailure(FailureSameObjectStoreBinding, recovery.ErrInvalidTransfer)
+		return Deployment{}, NewFailure(FailureSameObjectStoreBinding, recovery.ErrInvalidTransfer)
 	}
 	for i, root := range roots {
 		if restoreRootsOverlap(root, inputRoot) {
-			return Result{}, NewFailure(FailureSameObjectStoreBinding, recovery.ErrInvalidTransfer)
+			return Deployment{}, NewFailure(FailureSameObjectStoreBinding, recovery.ErrInvalidTransfer)
 		}
 		for _, other := range roots[i+1:] {
 			if restoreRootsOverlap(root, other) {
-				return Result{}, NewFailure(FailureSameObjectStoreBinding, recovery.ErrInvalidTransfer)
+				return Deployment{}, NewFailure(FailureSameObjectStoreBinding, recovery.ErrInvalidTransfer)
 			}
 		}
 	}
+	return deployment, nil
+}
+
+// captureBundle copies the transfer into the target's temporary work and
+// verifies the copy. No target service is open while it runs.
+func (service Service) captureBundle(ctx context.Context, request RestoreBundleRequest, deployment Deployment, progress ProgressSink) (_ *bundleInput, err error) {
 	key, err := service.LoadRecoveryKey()
 	if err != nil {
-		return Result{}, classifyConfigOrSecretFailure(err)
+		return nil, classifyConfigOrSecretFailure(err)
 	}
 	release, err := service.ReleaseIdentity()
 	if err != nil {
-		return Result{}, NewFailure(FailureTransferReleaseMismatch, err)
+		return nil, NewFailure(FailureTransferReleaseMismatch, err)
 	}
-	input, err := service.OpenTransferDirectory(request.BundleDirectory)
+	source, err := service.OpenTransferDirectory(request.BundleDirectory)
 	if err != nil {
-		return Result{}, NewFailure(FailureTransferInvalid, err)
+		return nil, NewFailure(FailureTransferInvalid, err)
 	}
-	defer input.Close()
-	// The verified copy of the input, and every plaintext read spool of it,
-	// are unnamed files in the target's temporary work. They have no path, so
-	// the process reclaims them however it ends and no operation leaves any.
-	work, err := service.OpenTemporaryWork(deployment.TemporaryWorkPath)
-	if err != nil {
-		return Result{}, NewFailure(FailureLocalConfigInvalid, err)
-	}
-	var captured *recovery.CapturedTransfer
-	// Each success path closes the staged copy before it decides its result,
-	// so a recorded outcome is never changed by cleanup. A failure path keeps
-	// its own failure.
-	stagedOpen := true
-	closeStaged := func() error {
-		if !stagedOpen {
-			return nil
+	input := &bundleInput{source: source, key: key}
+	defer func() {
+		if err != nil {
+			input.close()
 		}
-		stagedOpen = false
-		return errors.Join(captured.Close(), work.Close())
+	}()
+	if input.work, err = service.OpenTemporaryWork(deployment.TemporaryWorkPath); err != nil {
+		return nil, NewFailure(FailureLocalConfigInvalid, err)
 	}
-	defer func() { _ = closeStaged() }()
+	input.stagedOpen = true
 	reportProgress(progress, "artifact_validate", 0, nil)
 	catalog := recovery.NewBackupCatalog(nil, nil, service.ExtensionBackups, service.RecoveryStateCatalog)
-	captured, manifest, digest, err := catalog.CaptureTransfer(ctx, input, work, key, release)
+	captured, manifest, digest, err := catalog.CaptureTransfer(ctx, source, input.work, key, release)
+	input.captured = captured
 	if err != nil {
 		if errors.Is(err, recovery.ErrTransferReleaseMismatch) {
-			return Result{}, NewFailure(FailureTransferReleaseMismatch, err)
+			return nil, NewFailure(FailureTransferReleaseMismatch, err)
 		}
-		return Result{}, NewFailure(FailureTransferInvalid, err)
+		return nil, NewFailure(FailureTransferInvalid, err)
 	}
-	backup := manifest.Selection.BackupSet()
-	outcome = resultForStoredBackupSet(backup)
-	if backup.BackupSetID != request.ConfirmedBackupSet {
-		return outcome, NewFailure(FailureConfirmationMismatch, errors.New("confirmed selection differs"))
-	}
-	if err := admitPortableAge(backup, request.AcknowledgedStaleBackup, service.now()); err != nil {
-		return outcome, err
-	}
-	storage, err := recovery.NewEncryptedBackupStorage(captured, key)
-	if err != nil {
-		return outcome, NewFailure(FailureTransferInvalid, err)
-	}
-	// Only target services are opened, after the immutable encrypted input passes.
+	input.backup, input.digest = manifest.Selection.BackupSet(), digest
+	return input, nil
+}
+
+// restoreCapturedBundle opens the target's services, which happens only after
+// the immutable encrypted input has passed, takes the operation lock and the
+// serving lease, and then answers an exact retry or runs a new restore.
+func (service Service) restoreCapturedBundle(ctx context.Context, request RestoreBundleRequest, deployment Deployment, input *bundleInput, progress ProgressSink) (Result, error) {
 	pool, err := service.setupPostgres(ctx, deployment)
 	if err != nil {
-		return outcome, acquisitionFailure("target postgres", err)
+		return Result{}, acquisitionFailure("target postgres", err)
 	}
 	defer pool.Close()
 	if err := service.requireStoppedTarget(ctx, pool); err != nil {
-		return outcome, err
+		return Result{}, err
 	}
 	journal, err := service.NewPortableJournal(pool)
 	if err != nil {
-		return outcome, NewFailure(FailureRestoreJournalWrite, err)
+		return Result{}, NewFailure(FailureRestoreJournalWrite, err)
 	}
-	bindings := deployment.targetBindings()
-	intentBody, intentErr := readPortableRecord(ctx, journal, key, request.OperationID, PortableRecordIntent)
+	intentBody, intentErr := readPortableRecord(ctx, journal, input.key, request.OperationID, PortableRecordIntent)
 	if intentErr != nil && !errors.Is(intentErr, ErrPortableRecordNotFound) {
-		return outcome, NewFailure(FailureRestoreJournalWrite, intentErr)
+		return Result{}, NewFailure(FailureRestoreJournalWrite, intentErr)
 	}
 	objects, err := service.setupObjectStore(ctx, deployment)
 	if err != nil {
-		return outcome, acquisitionFailure("target object store", err)
+		return Result{}, acquisitionFailure("target object store", err)
 	}
 	defer objects.Close()
 	// A completed exact retry has its own authenticated completion proof. A
 	// new restore must pass full stopped/empty preflight before mutation leases.
-	if errors.Is(intentErr, ErrPortableRecordNotFound) {
+	if intentErr != nil {
 		if err := service.inspectPristineTarget(ctx, deployment, pool, objects); err != nil {
-			return outcome, err
+			return Result{}, err
 		}
 	}
 	lock, err := service.acquireOperationLock(ctx, pool)
 	if err != nil {
-		return outcome, err
+		return Result{}, err
 	}
 	defer lock.release()
+	// The intent, the succeeded record and every journal read from here on go
+	// through the lock. A failed record goes through the pool.
+	locked, err := service.NewPortableJournal(lock)
+	if err != nil {
+		return Result{}, NewFailure(FailureRestoreJournalWrite, err)
+	}
+	run := bundleRestore{request: request, deployment: deployment, input: input, pool: pool, objects: objects, journal: locked, failures: journal, lock: lock, bindings: deployment.targetBindings(), progress: progress}
+	admitted, err := service.leaseBundleTarget(ctx, run, intentBody, intentErr)
+	if err != nil {
+		return Result{}, err
+	}
+	defer admitted.close()
+	if intentErr == nil {
+		return service.replayBundle(ctx, run, admitted.admission, intentBody)
+	}
+	return service.restoreNewBundle(ctx, run, admitted)
+}
+
+// leaseBundleTarget takes the target's serving lease and confirms that the
+// intent record read before the lease is unchanged under it.
+func (service Service) leaseBundleTarget(ctx context.Context, run bundleRestore, intentBody []byte, intentErr error) (*admittedTarget, error) {
+	deployment := run.deployment
 	if service.NewTargetAdmission == nil {
-		return outcome, NewFailure(FailureTargetServingTraffic, errors.New("target admission unavailable"))
+		return nil, NewFailure(FailureTargetServingTraffic, errors.New("target admission unavailable"))
 	}
-	admission, err := service.NewTargetAdmission(ctx, pool, minPositiveDuration(deployment.ServingLeaseAcquireTimeout, restoreTargetServingLeaseAcquireMax), deployment.ServingLeaseLossDetection)
+	admission, err := service.NewTargetAdmission(ctx, run.pool, minPositiveDuration(deployment.ServingLeaseAcquireTimeout, restoreTargetServingLeaseAcquireMax), deployment.ServingLeaseLossDetection)
 	if err != nil {
-		return outcome, NewFailure(FailureTargetServingTraffic, err)
+		return nil, NewFailure(FailureTargetServingTraffic, err)
 	}
-	defer func() { releaseTargetAdmission(admission, deployment.ServingLeaseLossDetection) }()
-	currentIntent, currentErr := readPortableRecord(admission.Context(), journal, key, request.OperationID, PortableRecordIntent)
+	admitted := &admittedTarget{admission: admission, bindings: run.bindings, lossDetection: deployment.ServingLeaseLossDetection, observer: service.Observer}
+	currentIntent, currentErr := readPortableRecord(admission.Context(), run.journal, run.input.key, run.request.OperationID, PortableRecordIntent)
 	if !bytes.Equal(currentIntent, intentBody) || (currentErr == nil) != (intentErr == nil) || (currentErr != nil && !errors.Is(currentErr, ErrPortableRecordNotFound)) {
-		return outcome, NewFailure(FailureTargetMarkerInvalid, errors.New("portable admission changed during exclusion acquisition"))
+		admitted.close()
+		return nil, NewFailure(FailureTargetMarkerInvalid, errors.New("portable admission changed during exclusion acquisition"))
 	}
-	err = intentErr
+	return admitted, nil
+}
+
+// replayBundle answers an exact retry of a portable restore from its
+// authenticated records and reconciles the target's completion.
+func (service Service) replayBundle(ctx context.Context, run bundleRestore, admission TargetServingAdmission, intentBody []byte) (Result, error) {
+	request, backup, bindings := run.request, run.input.backup, run.bindings
+	intent, err := decodePortableIntent(intentBody)
+	if err != nil || intent.OperationID != request.OperationID || intent.TransferSHA256 != run.input.digest || intent.TargetBindings != bindings || intent.BackupSetID != backup.BackupSetID || !intent.ConsistencyPointAt.Equal(backup.ConsistencyPointAt) {
+		return Result{}, NewFailure(FailureTargetMarkerInvalid, recovery.ErrInvalidTransfer)
+	}
+	// A terminal retry checks the original admission instant; expiry cannot make
+	// the same completed target look pristine or create a new generation.
+	marker, err := recovery.ReadTargetMarker(admission.Context(), admission.TargetDatabase())
+	if err != nil {
+		return Result{}, NewFailure(FailureTargetMarkerInvalid, err)
+	}
+	generation, err := admitRestoreTargetMarker(marker, RestoreTargetPurpose, bindings, intent.StartedAt)
+	if err != nil || generation != intent.TargetGenerationID {
+		return Result{}, NewFailure(FailureTargetMarkerInvalid, recovery.ErrInvalidTransfer)
+	}
+	record, err := service.readBundleCompletion(ctx, run, admission, intent)
+	if err != nil {
+		return Result{}, err
+	}
+	generationIdentity := run.input.captured.Backup().GenerationIdentity()
+	completion := record.RestoreGeneration
+	if completion == nil || completion.TargetGenerationID != generation || !generationIdentity.AdmitsRestoreGeneration(*completion) {
+		return Result{}, NewFailure(FailureRestoreJournalWrite, recovery.ErrInvalidTransfer)
+	}
+	if err := run.input.closeStaged(); err != nil {
+		return Result{}, NewFailure(FailureTransferInvalid, err)
+	}
+	if err := admission.AssertHeld(); err != nil {
+		return Result{}, NewFailure(FailureTargetServingTraffic, err)
+	}
+	identity := restoreControlIdentity(operationRequest{OperationID: request.OperationID, Operation: OperationRestoreBundle}, backup, generationIdentity, run.deployment, generation, RestoreTargetPurpose)
+	proof, err := targetCompletionProof(record, identity, generationIdentity)
 	if err == nil {
-		intent, err := decodePortableIntent(intentBody)
-		if err != nil || intent.OperationID != request.OperationID || intent.TransferSHA256 != digest || intent.TargetBindings != bindings || intent.BackupSetID != backup.BackupSetID || !intent.ConsistencyPointAt.Equal(backup.ConsistencyPointAt) {
-			return outcome, NewFailure(FailureTargetMarkerInvalid, recovery.ErrInvalidTransfer)
-		}
-		// A terminal retry checks the original admission instant; expiry cannot make
-		// the same completed target look pristine or create a new generation.
-		marker, err := recovery.ReadTargetMarker(admission.Context(), admission.TargetDatabase())
-		if err != nil {
-			return outcome, NewFailure(FailureTargetMarkerInvalid, err)
-		}
-		generation, err := admitRestoreTargetMarker(marker, RestoreTargetPurpose, bindings, intent.StartedAt)
-		if err != nil || generation != intent.TargetGenerationID {
-			return outcome, NewFailure(FailureTargetMarkerInvalid, recovery.ErrInvalidTransfer)
-		}
-		// A missing or unauthenticated completion leaves the restore
-		// indeterminate. A failed read says nothing about the target.
-		body, err := readPortableRecord(admission.Context(), journal, key, request.OperationID, PortableRecordCompletion)
-		if err != nil && !errors.Is(err, ErrPortableRecordNotFound) && !errors.Is(err, recovery.ErrInvalidTransfer) {
-			return outcome, journalLookupFailure(ctx, FailureRestoreJournalWrite, err)
-		}
-		if err != nil {
-			return outcome, NewFailure(FailureTargetDatabaseNotFresh, fmt.Errorf("indeterminate portable restore requires a fresh target: %w", err))
-		}
-		record, err := DecodeRecoveryCompletion(body)
-		if err != nil || record.OperationID != intent.OperationID || record.Operation != OperationRestoreBundle || !record.StartedAt.Equal(intent.StartedAt) || record.BackupSetID == nil || *record.BackupSetID != backup.BackupSetID || record.TargetBindings == nil || *record.TargetBindings != bindings {
-			return outcome, NewFailure(FailureRestoreJournalWrite, recovery.ErrInvalidTransfer)
-		}
-		if record.Result != ResultSucceeded {
-			return outcome, NewFailure(FailureTargetDatabaseNotFresh, errors.New("failed portable restore requires a fresh target"))
-		}
-		completion := record.RestoreGeneration
-		generationIdentity, err := catalogForCaptured(service, storage).RecoveryGenerationIdentity(ctx, backup)
-		if err != nil {
-			return outcome, classifyAdmissionFailure(err)
-		}
-		if completion == nil || completion.TargetGenerationID != generation || !generationIdentity.AdmitsRestoreGeneration(*completion) {
-			return outcome, NewFailure(FailureRestoreJournalWrite, recovery.ErrInvalidTransfer)
-		}
-		if err := closeStaged(); err != nil {
-			return outcome, NewFailure(FailureTransferInvalid, err)
-		}
-		if err := admission.AssertHeld(); err != nil {
-			return outcome, NewFailure(FailureTargetServingTraffic, err)
-		}
-		identity := restoreControlIdentity(operationRequest{OperationID: request.OperationID, Operation: OperationRestoreBundle}, backup, generationIdentity, deployment, generation, RestoreTargetPurpose)
-		proof, err := targetCompletionProof(record, identity, generationIdentity)
-		if err == nil {
-			err = recovery.CheckTargetCompletion(admission.Context(), admission, proof)
-		}
-		if err != nil {
-			return outcome, NewFailure(FailureRestoreJournalWrite, err)
-		}
-		if err := lock.assertHeld(admission.Context()); err != nil {
-			return outcome, err
-		}
-		// The terminal record committed with its audit summary; only the
-		// target state may still have to reach complete.
-		if err := recovery.ReconcileTargetCompletion(admission.Context(), admission, proof); err != nil {
-			return outcome, NewFailure(FailureRestoreJournalWrite, err)
-		}
-		reportProgress(progress, "journal_write", 1, intPtr(1))
-		reportProgress(progress, "finalize", 1, intPtr(1))
-		return portableResult(backup, record), nil
+		err = recovery.CheckTargetCompletion(admission.Context(), admission, proof)
 	}
-	if !errors.Is(err, ErrPortableRecordNotFound) {
-		return outcome, NewFailure(FailureRestoreJournalWrite, err)
-	}
-	admission, err = service.prepareAdmittedTarget(deployment, RestoreTargetPurpose, objects, admission)
 	if err != nil {
-		return outcome, err
+		return Result{}, NewFailure(FailureRestoreJournalWrite, err)
 	}
-	generation, ok := admittedTargetGenerationID(admission)
+	// The terminal record committed with its audit summary; only the
+	// target state may still have to reach complete.
+	if err := recovery.ReconcileTargetCompletion(admission.Context(), admission, proof); err != nil {
+		return Result{}, NewFailure(FailureRestoreJournalWrite, err)
+	}
+	reportProgress(run.progress, "journal_write", 1, intPtr(1))
+	reportProgress(run.progress, "finalize", 1, intPtr(1))
+	return portableResult(backup, record), nil
+}
+
+// readBundleCompletion returns the succeeded terminal record of the restore
+// that intent admitted. A missing or unauthenticated completion leaves the
+// restore indeterminate. A failed read says nothing about the target.
+func (service Service) readBundleCompletion(ctx context.Context, run bundleRestore, admission TargetServingAdmission, intent portableRestoreIntent) (RecoveryCompletionRecord, error) {
+	backup := run.input.backup
+	body, err := readPortableRecord(admission.Context(), run.journal, run.input.key, run.request.OperationID, PortableRecordCompletion)
+	if err != nil && !errors.Is(err, ErrPortableRecordNotFound) && !errors.Is(err, recovery.ErrInvalidTransfer) {
+		return RecoveryCompletionRecord{}, journalLookupFailure(ctx, FailureRestoreJournalWrite, err)
+	}
+	if err != nil {
+		return RecoveryCompletionRecord{}, NewFailure(FailureTargetDatabaseNotFresh, fmt.Errorf("indeterminate portable restore requires a fresh target: %w", err))
+	}
+	record, err := DecodeRecoveryCompletion(body)
+	if err != nil || record.OperationID != intent.OperationID || record.Operation != OperationRestoreBundle || !record.StartedAt.Equal(intent.StartedAt) || record.BackupSetID == nil || *record.BackupSetID != backup.BackupSetID || record.TargetBindings == nil || *record.TargetBindings != run.bindings {
+		return RecoveryCompletionRecord{}, NewFailure(FailureRestoreJournalWrite, recovery.ErrInvalidTransfer)
+	}
+	if record.Result != ResultSucceeded {
+		return RecoveryCompletionRecord{}, NewFailure(FailureTargetDatabaseNotFresh, errors.New("failed portable restore requires a fresh target"))
+	}
+	return record, nil
+}
+
+// restoreNewBundle runs a portable restore that has no intent record yet.
+func (service Service) restoreNewBundle(ctx context.Context, run bundleRestore, admitted *admittedTarget) (Result, error) {
+	request, deployment, backup := run.request, run.deployment, run.input.backup
+	prepared, err := service.prepareAdmittedTarget(deployment, RestoreTargetPurpose, run.objects, admitted.admission)
+	admitted.admission = prepared
+	if err != nil {
+		return Result{}, err
+	}
+	generation, ok := admittedTargetGenerationID(prepared)
 	if !ok {
-		return outcome, NewFailure(FailureTargetMarkerInvalid, recovery.ErrInvalidTransfer)
+		return Result{}, NewFailure(FailureTargetMarkerInvalid, recovery.ErrInvalidTransfer)
 	}
-	target, err := service.restoreTarget(deployment, admission.TargetDatabase(), objects, request.OperationID, generation)
+	target, err := service.restoreVerificationTarget(deployment, prepared.TargetDatabase(), run.objects, request.OperationID, generation)
 	if err != nil {
-		return outcome, NewFailure(FailureRestoreProjectionRebuild, err)
+		return Result{}, NewFailure(FailureRestoreProjectionRebuild, err)
 	}
-	defer target.ReferencePacks.Close()
-	defer target.ExportOutputs.Close()
-	defer target.ProofScratch.Close()
+	admitted.generationID, admitted.target, admitted.opened = generation, target, true
 	// A still-valid proof is not evidence that target data remained empty.
-	if err := recovery.InspectPristineRestoreTarget(admission.Context(), target, service.ExtensionBackups, service.RecoveryStateCatalog); err != nil {
-		return outcome, NewFailure(FailureTargetDatabaseNotFresh, err)
+	if err := recovery.InspectPristineRestoreTarget(prepared.Context(), target.RestoreTarget, service.ExtensionBackups, service.RecoveryStateCatalog); err != nil {
+		return Result{}, NewFailure(FailureTargetDatabaseNotFresh, err)
 	}
-	intent := portableRestoreIntent{BackupSetID: backup.BackupSetID, ConsistencyPointAt: backup.ConsistencyPointAt, SchemaID: portableRestoreIntentSchemaID, OperationID: request.OperationID, TransferSHA256: digest, TargetGenerationID: generation, TargetBindings: bindings, StartedAt: service.now()}
+	intent := portableRestoreIntent{BackupSetID: backup.BackupSetID, ConsistencyPointAt: backup.ConsistencyPointAt, SchemaID: portableRestoreIntentSchemaID, OperationID: request.OperationID, TransferSHA256: run.input.digest, TargetGenerationID: generation, TargetBindings: run.bindings, StartedAt: service.now()}
 	body, err := canonicaljson.Marshal(intent)
 	if err != nil {
-		return outcome, NewFailure(FailureRestoreJournalWrite, err)
+		return Result{}, NewFailure(FailureRestoreJournalWrite, err)
 	}
-	generationIdentity, err := catalogForCaptured(service, storage).RecoveryGenerationIdentity(admission.Context(), backup)
-	if err != nil {
-		return outcome, classifyAdmissionFailure(err)
-	}
+	// The capture verified the backup in the staged copy. Admission and
+	// restore use that read; the runner writes nothing to backup storage.
+	verified := run.input.captured.Backup()
+	generationIdentity := verified.GenerationIdentity()
 	identity := restoreControlIdentity(operationRequest{OperationID: request.OperationID, Operation: OperationRestoreBundle}, backup, generationIdentity, deployment, generation, RestoreTargetPurpose)
-	runner := recovery.NewRestoreRunner(storage, service.ExtensionBackups, service.RecoveryStateCatalog)
-	fence, err := runner.AdmitRestore(admission.Context(), admission, target, backup, identity, func(work context.Context) error {
-		return writePortableIntent(work, journal, key, request.OperationID, body)
+	runner := recovery.NewRestoreRunner(service.ExtensionBackups, service.RecoveryStateCatalog)
+	runner.ReportPhases(phaseProgress(run.progress))
+	settlement := bundleSettlement{run: run, admitted: admitted, startedAt: intent.StartedAt, identity: identity, generation: generationIdentity}
+	return service.runAdmittedRestore(admitted, runner, verified, identity, restoreSteps{
+		admit: func(work context.Context) error {
+			return writePortableIntent(work, run.journal, run.input.key, request.OperationID, body)
+		},
+		refused: func(err error) error { return classifyRestoreFailure(err, false) },
+		run: func(work context.Context, target recovery.RestoreVerificationTarget, _ *recovery.FencedRestore) (Result, error) {
+			result, err := runner.RestoreBackupSet(work, target.RestoreTarget, backup)
+			if err != nil {
+				return resultForStoredBackupSet(backup), classifyRestoreFailure(err, false)
+			}
+			// The restore is committed. The staged copy is unnamed scratch that
+			// the process reclaims however it ends, so a failed close does not
+			// turn the restored target into a failed one.
+			_ = run.input.closeStaged()
+			completed := resultForBackupSet(result.BackupSet, "restore_operation", "cartulary.restore_operation.v1")
+			completed.restoreGeneration = result.RestoreGeneration
+			return completed, nil
+		},
+		settle: func(outcome *Result, failure *error, fence *recovery.FencedRestore) {
+			service.settleBundle(ctx, settlement, outcome, failure, fence)
+		},
 	})
-	if err != nil {
-		return outcome, classifyRestoreFailure(err, false)
-	}
-	defer fence.Close()
-	target = fence.Target()
-	var terminal *RecoveryCompletionRecord
-	defer func() {
-		if operationErr == nil || terminal != nil {
-			return
-		}
-		record, decided := service.failedBundleCompletion(ctx, operationErr, RecoveryCompletionRecord{OperationID: request.OperationID, Operation: OperationRestoreBundle, StartedAt: intent.StartedAt, CompletedAt: service.now(), BackupSetID: outcome.BackupSetID, ConsistencyPointAt: outcome.ConsistencyPointAt, ArtifactCounts: artifactCountsFor(outcome.ArtifactRefs), TargetBindings: &bindings})
-		operationErr = decided
-		// The terminal record and its audit summary share target tables that
-		// an open restore transaction still locks, so roll it back first. A
-		// rollback that fails leaves only the write below to decide.
-		_ = fence.Close()
-		terminalCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), terminalEvidenceTimeout)
-		defer cancel()
-		if writeErr := writePortableCompletion(terminalCtx, journal, key, record); writeErr != nil {
-			replaceWithJournalFailure(&operationErr, OperationRestoreBundle, writeErr)
-			return
-		}
-		operationErr = recordedFailure(operationErr)
-	}()
+}
 
-	for _, phase := range []string{"postgres_restore", "object_restore", "projection_rebuild", "invariant_check"} {
-		reportProgress(progress, phase, 0, nil)
+// bundleSettlement is what the terminal record of a portable restore needs.
+type bundleSettlement struct {
+	run        bundleRestore
+	admitted   *admittedTarget
+	startedAt  time.Time
+	identity   recovery.RestoreTargetIdentity
+	generation recovery.RecoveryGenerationIdentity
+}
+
+func (settlement bundleSettlement) record(service Service, outcome Result) RecoveryCompletionRecord {
+	bindings := settlement.run.bindings
+	return RecoveryCompletionRecord{
+		OperationID: settlement.run.request.OperationID, Operation: OperationRestoreBundle, StartedAt: settlement.startedAt, CompletedAt: service.now(),
+		BackupSetID: outcome.BackupSetID, ConsistencyPointAt: outcome.ConsistencyPointAt, ArtifactCounts: artifactCountsFor(outcome.ArtifactRefs), TargetBindings: &bindings,
 	}
-	result, err := runner.RestoreBackupSet(admission.Context(), target, backup)
-	if err != nil {
-		return outcome, classifyRestoreFailure(err, false)
+}
+
+// settleBundle writes the terminal record of a portable restore. A restore
+// that succeeded gets its succeeded record and the target's completion. Any
+// failure before a succeeded record is durable gets a failed record instead.
+func (service Service) settleBundle(ctx context.Context, settlement bundleSettlement, outcome *Result, failure *error, fence *recovery.FencedRestore) {
+	backup := settlement.run.input.backup
+	reportProgress(settlement.run.progress, "journal_write", 0, nil)
+	if *failure == nil {
+		record, written, err := service.completeBundle(settlement, *outcome, fence)
+		if err == nil {
+			*outcome = portableResult(backup, record)
+			return
+		}
+		*outcome, *failure = resultForStoredBackupSet(backup), err
+		if written {
+			return
+		}
 	}
-	if err := closeStaged(); err != nil {
-		return outcome, NewFailure(FailureTransferInvalid, err)
+	record, decided := service.failedBundleCompletion(ctx, *failure, settlement.record(service, *outcome))
+	*failure = decided
+	// The terminal record and its audit summary share target tables that an
+	// open restore transaction still locks, so roll it back first. A rollback
+	// that fails leaves only the write below to decide.
+	_ = fence.Close()
+	terminalCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), terminalEvidenceTimeout)
+	defer cancel()
+	if writeErr := writePortableCompletion(terminalCtx, settlement.run.failures, settlement.run.input.key, record); writeErr != nil {
+		replaceWithJournalFailure(failure, OperationRestoreBundle, writeErr)
+		return
 	}
-	completed := resultForBackupSet(result.BackupSet, "restore_operation", "cartulary.restore_operation.v1")
-	record := RecoveryCompletionRecord{OperationID: request.OperationID, Operation: OperationRestoreBundle, StartedAt: intent.StartedAt, CompletedAt: service.now(), Result: ResultSucceeded, BackupSetID: completed.BackupSetID, ConsistencyPointAt: completed.ConsistencyPointAt, ArtifactCounts: artifactCountsFor(completed.ArtifactRefs), RestoreGeneration: result.RestoreGeneration, TargetBindings: &bindings}
-	if err := lock.assertHeld(admission.Context()); err != nil {
-		return outcome, err
+	*failure = recordedFailure(*failure)
+}
+
+// completeBundle writes the succeeded terminal record and completes the
+// target under its proof. written reports that the record is durable, after
+// which no failed record may replace it.
+func (service Service) completeBundle(settlement bundleSettlement, completed Result, fence *recovery.FencedRestore) (record RecoveryCompletionRecord, written bool, err error) {
+	run, admission := settlement.run, settlement.admitted.admission
+	record = settlement.record(service, completed)
+	record.Result, record.RestoreGeneration = ResultSucceeded, completed.restoreGeneration
+	if err := writePortableCompletion(admission.Context(), run.journal, run.input.key, record); err != nil {
+		return record, false, NewFailure(FailureRestoreJournalWrite, err)
 	}
-	if err := writePortableCompletion(admission.Context(), journal, key, record); err != nil {
-		return outcome, NewFailure(FailureRestoreJournalWrite, err)
-	}
-	terminal = &record
 	if err := admission.AssertHeld(); err != nil {
-		return outcome, NewFailure(FailureTargetServingTraffic, err)
+		return record, true, NewFailure(FailureTargetServingTraffic, err)
 	}
-	reportProgress(progress, "journal_write", 0, nil)
-	proof, err := targetCompletionProof(*terminal, identity, generationIdentity)
+	proof, err := targetCompletionProof(record, settlement.identity, settlement.generation)
 	if err == nil {
 		err = fence.Complete(admission.Context(), proof)
 	}
 	if err != nil {
-		return outcome, NewFailure(FailureRestoreJournalWrite, err)
+		return record, true, NewFailure(FailureRestoreJournalWrite, err)
 	}
-	reportProgress(progress, "finalize", 1, intPtr(1))
-	return portableResult(backup, *terminal), nil
+	reportProgress(run.progress, "finalize", 1, intPtr(1))
+	return record, true, nil
 }
 
 // failedBundleCompletion decides the failure a restore bundle reports and
@@ -367,9 +500,6 @@ func (service Service) failedBundleCompletion(ctx context.Context, operationErr 
 	return base, operationErr
 }
 
-func catalogForCaptured(service Service, storage recovery.BackupStorage) *recovery.BackupCatalog {
-	return recovery.NewBackupCatalog(nil, storage, service.ExtensionBackups, service.RecoveryStateCatalog)
-}
 func portableResult(backup recovery.BackupSet, record RecoveryCompletionRecord) Result {
 	result := resultForBackupSet(backup, "restore_operation", "cartulary.restore_operation.v1")
 	result.restoreGeneration, result.targetBindings = record.RestoreGeneration, record.TargetBindings

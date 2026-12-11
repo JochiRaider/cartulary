@@ -4,7 +4,7 @@ import { closeSync, constants, createReadStream, fstatSync, openSync, readSync }
 import { createInterface } from "node:readline";
 import path from "node:path";
 
-import { assertMachineEvidencePath } from "../contract/artifact-reader.mjs";
+import { assertEvidenceFileName } from "../contract/documentation-paths.mjs";
 import { maximumPhasesPerUnit } from "../contract/generated/instrumentation-definitions.mjs";
 import { openDirectory } from "../contract/secure-directory.mjs";
 import validateHarnessUnitEvent from "../contract/generated/schema-validators/validateCartularyHarnessUnitEvent.cjs";
@@ -55,7 +55,7 @@ export async function* readCanonicalUnitEvents(file, options = {}) {
   }
   const prefix = options.prefix;
   if (prefix !== undefined) assertSchema(validateHarnessUnitEventPrefix, prefix);
-  assertMachineEvidencePath(file);
+  assertEvidenceFileName(file);
   let descriptor;
   let parent;
   try {

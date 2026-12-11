@@ -19,6 +19,7 @@ const (
 	ReferencePackOperationDurationMetricName   = "cartulary.reference_pack.operation.duration"
 	ReferencePackCollectionAgeMetricName       = "cartulary.reference_pack.collection.last_success.age"
 	ReferencePackIntegrityScanAgeMetricName    = "cartulary.reference_pack.integrity_scan.last_success.age"
+	RecoveryOperationDurationMetricName        = "cartulary.recovery.operation.duration"
 )
 
 type SpanRegistryRow struct {
@@ -214,6 +215,32 @@ func SpanRegistry() []SpanRegistryRow {
 			ForbiddenAttributes: []string{"pack_key", "pack_version", "pack_set_id", "payload", "lookup_value", "storage_ref", "source_url", "signature", "key", "raw_error"},
 		},
 		{
+			Family:              "recovery_operation",
+			Name:                "recovery.<operation>",
+			Kind:                "internal",
+			Scope:               ScopeRecovery,
+			LifecycleBoundary:   "single_operator_invocation",
+			StatusRule:          "error_when_result_not_success_or_canceled",
+			ParentRule:          "current_context",
+			LinkRule:            "none",
+			RequiredAttributes:  []string{"cartulary.operation", "cartulary.result"},
+			OptionalAttributes:  []string{"cartulary.error_code", "cartulary.error_class", "error.type"},
+			ForbiddenAttributes: []string{"operation_id", "backup_set_id", "attempt_id", "target", "incident", "path", "endpoint", "key", "reason_code", "message", "raw_error"},
+		},
+		{
+			Family:              "recovery_phase",
+			Name:                "recovery.phase",
+			Kind:                "internal",
+			Scope:               ScopeRecovery,
+			LifecycleBoundary:   "single_progress_phase",
+			StatusRule:          "error_when_result_not_success_or_canceled",
+			ParentRule:          "recovery_operation_span",
+			LinkRule:            "none",
+			RequiredAttributes:  []string{"cartulary.operation", "cartulary.phase", "cartulary.result"},
+			OptionalAttributes:  []string{"cartulary.error_code", "cartulary.error_class", "error.type"},
+			ForbiddenAttributes: []string{"operation_id", "backup_set_id", "attempt_id", "target", "incident", "path", "endpoint", "key", "reason_code", "message", "raw_error"},
+		},
+		{
 			Family:             "postgres_dependency",
 			Name:               "cartulary.postgres.operation",
 			Kind:               "client",
@@ -280,6 +307,7 @@ func MetricRegistry() []MetricRegistryRow {
 		{Name: ReferencePackOperationDurationMetricName, InstrumentKind: "Histogram", Unit: "s", Description: "Reference Pack owner operation duration.", Aggregation: "explicit_bucket_histogram", Temporality: "cumulative", Buckets: durationBuckets, AllowedAttributes: []string{"cartulary.operation", "cartulary.result"}, OverflowBehavior: "drop_metric_overflow"},
 		{Name: ReferencePackCollectionAgeMetricName, InstrumentKind: "ObservableGauge", Unit: "s", Description: "Elapsed seconds since the last successful Reference Pack collection sweep.", Aggregation: "last_value", Temporality: "cumulative_equivalent_current_observation", AllowedAttributes: nil, OverflowBehavior: "drop_metric_overflow"},
 		{Name: ReferencePackIntegrityScanAgeMetricName, InstrumentKind: "ObservableGauge", Unit: "s", Description: "Elapsed seconds since the last successful Reference Pack integrity-scan pass.", Aggregation: "last_value", Temporality: "cumulative_equivalent_current_observation", AllowedAttributes: nil, OverflowBehavior: "drop_metric_overflow"},
+		{Name: RecoveryOperationDurationMetricName, InstrumentKind: "Histogram", Unit: "s", Description: "Recovery operator operation duration by closed outcome.", Aggregation: "explicit_bucket_histogram", Temporality: "cumulative", Buckets: durationBuckets, AllowedAttributes: []string{"cartulary.operation", "cartulary.result"}, OverflowBehavior: "drop_metric_overflow"},
 		{Name: "cartulary.postgres.operation.duration", InstrumentKind: "Histogram", Unit: "s", Description: "Postgres dependency operation duration.", Aggregation: "explicit_bucket_histogram", Temporality: "cumulative", Buckets: durationBuckets, AllowedAttributes: []string{"db.system.name", "cartulary.operation", "cartulary.result"}, OptionalAttributes: []string{"cartulary.error_class"}, OverflowBehavior: "drop_metric_overflow"},
 		{Name: "cartulary.objectstore.operation.duration", InstrumentKind: "Histogram", Unit: "s", Description: "Object-store dependency operation duration.", Aggregation: "explicit_bucket_histogram", Temporality: "cumulative", Buckets: durationBuckets, AllowedAttributes: []string{"cartulary.operation", "cartulary.result"}, OptionalAttributes: []string{"cartulary.error_class"}, OverflowBehavior: "drop_metric_overflow"},
 		{Name: "cartulary.objectstore.transfer.bytes", InstrumentKind: "Histogram", Unit: "By", Description: "Safe object-store transfer size.", Aggregation: "explicit_bucket_histogram", Temporality: "cumulative", Buckets: byteBuckets, AllowedAttributes: []string{"cartulary.operation", "cartulary.result"}, OverflowBehavior: "drop_metric_overflow"},

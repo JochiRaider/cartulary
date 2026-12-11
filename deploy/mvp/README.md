@@ -169,7 +169,31 @@ Use the installed entrypoint for lifecycle and maintenance:
 
 Object initialization waits at most 120 seconds for exhausted transient metadata
 attempts; configuration and cryptographic rejection remain immediate. Failed
-startup reports its gate and cleanup outcome and leaves serving stopped.
+startup leaves serving stopped.
+
+Every operation ends by writing one result line to standard error, a
+`cartulary.package_operation_result.v2` JSON object. It names the operation;
+the gate, which is the step that was running when the operation ended; that
+step's reason; the operation's own exit code and the final exit code; and the
+restart and cleanup outcomes. A successful operation reports gate `complete`
+and reason `null`. Each operation's gates:
+
+| Operation | Gates, in order |
+| --- | --- |
+| `start` | `admitted`, `quiesce`, `dependencies`, `migration`, `object_initialization`, `private_bootstrap`, `backup_freshness`, `verification_target`, `verification_object_initialization`, `verification`, `serving`, `public_readiness`, `complete` |
+| `restore-bundle` | `admitted`, `dependencies`, `target_inspection`, `migration`, `object_initialization`, `restore`, `complete` |
+| `backup-create` | `admitted`, `quiesce`, `capture`, `complete` |
+| `backup-export` | `admitted`, `export`, `complete` |
+| `restore-verify-due` | `admitted`, `verification_target`, `verification_object_initialization`, `verification`, `complete` |
+| `stop` | `admitted`, `quiesce`, `complete` |
+
+`admitted` covers arguments, settings, release identity, the deployment lock and
+preflight. A failed step's reason is the code its child reports: the code line
+of the migrate command or of object-store initialization, a migration
+remediation report's reason code, or the `error.reason_code` of a Recovery
+result. Any other failure reads
+`unclassified`; the step's own messages above the result line say more. The
+result line never carries a secret, path, host or configuration value.
 
 Startup acquires deployment-scoped exclusion, admits configuration and release
 identity, provisions dependencies, and privately initializes/bootstrap-checks the

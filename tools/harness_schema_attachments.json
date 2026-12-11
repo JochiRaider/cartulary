@@ -186,8 +186,8 @@
       "validation": "harness.json_shape_check"
     },
     {
-      "schema_id": "cartulary.executable_input_policy.v1",
-      "path": "tools/schemas/cartulary.executable_input_policy.v1.schema.json",
+      "schema_id": "cartulary.executable_input_policy.v2",
+      "path": "tools/schemas/cartulary.executable_input_policy.v2.schema.json",
       "classification": "owner_input",
       "producer": "executable input policy owner",
       "validation": "harness.json_shape_check",
@@ -1273,6 +1273,13 @@
       "path": "tools/schemas/cartulary.otel_signal_registry.v2.schema.json",
       "classification": "owner_input",
       "producer": "OpenTelemetry instrumentation owner",
+      "validation": "harness.json_shape_check"
+    },
+    {
+      "schema_id": "cartulary.package_operation_result.v2",
+      "path": "tools/schemas/cartulary.package_operation_result.v2.schema.json",
+      "classification": "public_contract",
+      "producer": "local package operation",
       "validation": "harness.json_shape_check"
     },
     {

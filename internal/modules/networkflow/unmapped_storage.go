@@ -37,6 +37,8 @@ type unmappedColumn struct {
 	// the complete member for an empty value.
 	prefix []byte
 	empty  []byte
+	// storedName is the stored form's member name and colon.
+	storedName []byte
 }
 
 var emptySHA256Hex = sha256Hex(nil)
@@ -95,6 +97,7 @@ func newUnmappedColumns(headers map[int]string) unmappedColumns {
 	result := unmappedColumns{columns: make([]unmappedColumn, 0, len(ordinals))}
 	for _, ordinal := range ordinals {
 		column := unmappedColumn{ordinal: ordinal, key: strconv.Itoa(ordinal), header: headers[ordinal]}
+		column.storedName = []byte(`"` + column.key + `":`)
 		var b bytes.Buffer
 		b.WriteString(`"` + column.key + `":{"source_column_ordinal":` + column.key + `,"raw_header_text":`)
 		if err := appendCanonicalString(&b, column.header); err != nil && result.err == nil {
@@ -129,68 +132,62 @@ func (c unmappedColumns) storedJSON() (json.RawMessage, error) {
 	return b.Bytes(), nil
 }
 
-// appendStoredValues writes a row's stored form, its non-empty values keyed by
-// ordinal, from the record's decoded fields.
-func (c unmappedColumns) appendStoredValues(out *bytes.Buffer, fields []string) error {
-	if c.err != nil {
-		return c.err
-	}
-	out.WriteByte('{')
-	first := true
-	for _, column := range c.columns {
-		value := fields[column.ordinal-1]
-		if value == "" {
-			continue
-		}
-		if !first {
-			out.WriteByte(',')
-		}
-		first = false
-		out.WriteString(`"` + column.key + `":`)
-		if err := appendCanonicalString(out, value); err != nil {
-			return err
-		}
-	}
-	out.WriteByte('}')
-	return nil
+// appendRecord writes one decoded record's canonical public unmapped_raw
+// object to public and, unless stored is nil, the row's stored form to stored.
+func (c unmappedColumns) appendRecord(public, stored *bytes.Buffer, fields []string) error {
+	return c.appendForms(public, stored, func(i int) string { return fields[c.columns[i].ordinal-1] })
 }
 
-// appendCanonical writes the canonical public unmapped_raw object, the bytes
-// writeCanonical produces for the equivalent retainedRawValues. value returns
-// the decoded value of the column at index i.
-func (c unmappedColumns) appendCanonical(out *bytes.Buffer, value func(i int) string) error {
+// appendForms writes one row's unmapped values in both forms; value returns
+// the decoded value of the column at index i. public receives the canonical
+// public unmapped_raw object, the bytes writeCanonical produces for the
+// equivalent retainedRawValues. stored, unless nil, receives the stored form:
+// the non-empty values keyed by ordinal. Both hold a value as the same
+// canonical string, so each value is read and encoded once. Each form is built
+// in its buffer's spare capacity and written when complete, so the two buffers
+// must differ and a failure writes nothing.
+func (c unmappedColumns) appendForms(public, stored *bytes.Buffer, value func(i int) string) error {
 	if c.err != nil {
 		return c.err
 	}
-	var digest [sha256.Size]byte
-	var digestHex [2 * sha256.Size]byte
-	out.WriteByte('{')
-	for i, column := range c.columns {
+	object := append(public.AvailableBuffer(), '{')
+	var values []byte
+	if stored != nil {
+		values = append(stored.AvailableBuffer(), '{')
+	}
+	for i := range c.columns {
+		column := &c.columns[i]
 		if i > 0 {
-			out.WriteByte(',')
+			object = append(object, ',')
 		}
 		decoded := value(i)
 		if decoded == "" {
-			out.Write(column.empty)
+			object = append(object, column.empty...)
 			continue
 		}
-		out.Write(column.prefix)
-		if err := appendCanonicalString(out, decoded); err != nil {
+		object = append(object, column.prefix...)
+		encodedAt := len(object)
+		var err error
+		if object, err = appendCanonicalStringBytes(object, decoded); err != nil {
 			return err
 		}
-		digest = sha256.Sum256([]byte(decoded))
-		hex.Encode(digestHex[:], digest[:])
-		out.WriteString(`,"decoded_value_sha256":"`)
-		out.Write(digestHex[:])
-		out.WriteString(`"}`)
+		if stored != nil {
+			if len(values) > 1 {
+				values = append(values, ',')
+			}
+			values = append(values, column.storedName...)
+			values = append(values, object[encodedAt:]...)
+		}
+		digest := sha256.Sum256([]byte(decoded))
+		object = append(object, `,"decoded_value_sha256":"`...)
+		object = hex.AppendEncode(object, digest[:])
+		object = append(object, `"}`...)
 	}
-	out.WriteByte('}')
+	public.Write(append(object, '}'))
+	if stored != nil {
+		stored.Write(append(values, '}'))
+	}
 	return nil
-}
-
-// appendRecordCanonical writes the public object for one decoded record.
-func (c unmappedColumns) appendRecordCanonical(out *bytes.Buffer, fields []string) error {
-	return c.appendCanonical(out, func(i int) string { return fields[c.columns[i].ordinal-1] })
 }
 
 // storedValues decodes a stored row's values. They must name retained columns
@@ -222,7 +219,7 @@ func (c unmappedColumns) public(stored json.RawMessage) (json.RawMessage, error)
 		return nil, err
 	}
 	var b bytes.Buffer
-	if err := c.appendCanonical(&b, func(i int) string { return values[c.columns[i].key] }); err != nil {
+	if err := c.appendForms(&b, nil, func(i int) string { return values[c.columns[i].key] }); err != nil {
 		return nil, err
 	}
 	return b.Bytes(), nil

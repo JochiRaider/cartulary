@@ -54,7 +54,10 @@ func safeAttribute(attr attribute.KeyValue) bool {
 	case "cartulary.operation":
 		return safeString(attr, safeOperation)
 	case "cartulary.phase":
-		return safeStringIn(attr, "source_validation", "source_scan", "projection", "publication", "cleanup_sweep")
+		return safeStringIn(attr, "source_validation", "source_scan", "projection", "publication", "cleanup_sweep",
+			"preflight", "catalog_select", "artifact_validate", "artifact_sweep", "backup_disposal", "postgres_backup", "object_backup",
+			"attestation_write", "transfer_copy", "postgres_restore", "object_restore", "projection_rebuild", "invariant_check",
+			"workbook_probe", "attestation_update", "journal_write", "finalize")
 	case "cartulary.graph_mode":
 		return safeStringIn(attr, "default_flow_edge_v1", "time_bucket_v1")
 	case "cartulary.graph_object_kind":
@@ -62,6 +65,9 @@ func safeAttribute(attr attribute.KeyValue) bool {
 	case "cartulary.result":
 		return safeStringIn(attr, "success", "rejected", "conflict", "canceled", "failed", "timeout", "dropped")
 	case "cartulary.error_class":
+		return safeStringIn(attr, safeErrorClasses...)
+	case "error.type":
+		// OTEL-REQ-052: error.type is the span's cartulary.error_class.
 		return safeStringIn(attr, safeErrorClasses...)
 	case "cartulary.websocket.event_type":
 		return safeStringIn(attr, "record_changed", "extension_resource_changed", "job_progress", "presence_delta", "presence_snapshot", "hello_ack", "resume_ack", "ping", "session_revoked", "error", "other")
@@ -178,7 +184,8 @@ func safeOperation(value string) bool {
 		"create_upload_target", "complete_upload_target", "put_object", "get_object", "get_object_range",
 		"head_object", "list_prefix", "delete_object", "ensure_bucket_for_dev_test", "rebuild", "cleanup_sweep",
 		"graph_materialization", "unknown",
-		"reference_pack.import", "reference_pack.verify", "reference_pack.reverify", "reference_pack.activate", "reference_pack.disable", "reference_pack.refresh", "reference_pack.reconcile", "reference_pack.remove", "reference_pack.invalidate", "reference_pack.collection", "reference_pack.lookup", "reference_pack.integrity_scan":
+		"reference_pack.import", "reference_pack.verify", "reference_pack.reverify", "reference_pack.activate", "reference_pack.disable", "reference_pack.refresh", "reference_pack.reconcile", "reference_pack.remove", "reference_pack.invalidate", "reference_pack.collection", "reference_pack.lookup", "reference_pack.integrity_scan",
+		"backup_inspect_latest", "backup_create", "backup_prune", "backup_export_latest", "restore_latest", "restore_bundle", "restore_verify_latest", "restore_verify_due":
 		return true
 	default:
 		return false
@@ -238,5 +245,6 @@ var safeErrorClasses = []string{
 	"queue_full",
 	"shutdown_timeout",
 	"recursion_guard",
+	"target_release_failed",
 	"internal_error",
 }

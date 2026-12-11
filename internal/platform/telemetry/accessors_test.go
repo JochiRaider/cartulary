@@ -19,6 +19,7 @@ func TestAccessorsNoSDKRegisteredScopes(t *testing.T) {
 		"cartulary.jobs",
 		"cartulary.network_flow",
 		"cartulary.reference_pack",
+		"cartulary.recovery",
 		"cartulary.postgres",
 		"cartulary.objectstore",
 		"cartulary.telemetry",

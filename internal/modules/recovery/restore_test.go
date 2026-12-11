@@ -13,8 +13,7 @@ import (
 
 func TestRestoreCandidatePrefersLatestPointThenCreationThenID_Integration(t *testing.T) {
 	db := pgtest.Start(t).BeginRollbackDBT(t, "backup_restore-u-10-02-latest-tiebreaker")
-	store := recovery.NewStore(db)
-	capture := newCurrentMetadataCapture(t, store)
+	capture := newCurrentMetadataCapture(t, db)
 	ctx := context.Background()
 
 	asOf := time.Date(2026, 5, 22, 12, 0, 0, 0, time.UTC)
@@ -35,7 +34,7 @@ func TestRestoreCandidatePrefersLatestPointThenCreationThenID_Integration(t *tes
 	}
 
 	catalog := capture.Catalog(t)
-	selected, err := catalog.RestoreCandidateBackup(ctx, asOf)
+	selected, err := selectedBackupSet(catalog.RestoreCandidateBackup(ctx, asOf))
 	if err != nil {
 		t.Fatalf("select restore candidate: %v", err)
 	}
@@ -63,7 +62,7 @@ func TestRestoreCandidatePrefersLatestPointThenCreationThenID_Integration(t *tes
 		}); err != nil {
 			t.Fatalf("capture %s backup set: %v", step.reason, err)
 		}
-		selected, err := catalog.RestoreCandidateBackup(ctx, asOf)
+		selected, err := selectedBackupSet(catalog.RestoreCandidateBackup(ctx, asOf))
 		if err != nil {
 			t.Fatalf("select restore candidate after %s: %v", step.reason, err)
 		}

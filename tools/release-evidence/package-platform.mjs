@@ -13,14 +13,13 @@ import {assertPackagedRendererLayout} from "../report-renderer/stage-installatio
 import { publicExitCodeForFailure } from "../harness/contract/failure-taxonomy.mjs";
 import {CommandFailure, reportCommandFailure} from "../harness/runtime/command-failure.mjs";
 import {beginStage} from "../harness/runtime/unit-execution-record.mjs";
+import {commandOutcome} from "./package-operation-result.mjs";
 
 function command(binary,args,options={}) {
   const r=spawnSync(binary,args,{encoding:"utf8",timeout:180000,maxBuffer:16*1024*1024,...options});
   if(r.error || r.status!==0) {
     const diagnostic = /^Package client probe failed: [a-zA-Z0-9 :_-]+$/.test(r.stderr?.trim() || "") ? `: ${r.stderr.trim()}` : "";
-    const reasons = [...`${r.stdout || ""}\n${r.stderr || ""}`.matchAll(/(?:"reason_code"\s*:\s*"|reason_code=)([a-z0-9_]+)/g)].map(match => match[1]);
-    const gate=[...`${r.stderr || ""}`.matchAll(/"gate":"([a-z_]+)"/g)].at(-1)?.[1] || "unspecified";
-    throw new CommandFailure(`package platform command failed: ${path.basename(binary)} ${args[0] || ""} (status ${r.status}; gate ${gate}; reasons ${[...new Set(reasons)].join(",")})${diagnostic}`,
+    throw new CommandFailure(`package platform command failed: ${path.basename(binary)} ${args[0] || ""} (status ${r.status}; ${commandOutcome(r)})${diagnostic}`,
       {failure_class:"harness",failure_reason:"child_target_failure"},{cause:r.error});
   }
   return r.stdout.trim();

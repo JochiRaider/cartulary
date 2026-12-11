@@ -47,10 +47,17 @@ test("canonical evidence rejects path aliases, documentation and concurrent muta
     await assert.rejects(consume(path.join(directory, "alias", "events.ndjson")), /ELOOP|ENOTDIR/u);
     const linked = path.join(admitted, "linked.ndjson"); linkSync(file, linked);
     await assert.rejects(consume(file), /unaliased/u); rmSync(linked);
-    const forbiddenDirectory = "docs";
-    for (const forbidden of [path.join(directory, forbiddenDirectory, "events.ndjson"), path.join(directory, "events.md")]) {
+    for (const forbidden of [path.join(directory, "events.md"), path.join(directory, "README")]) {
       await assert.rejects(consume(forbidden), /documentation/u);
     }
+    // Only the file name is classified (TH-HARNESS-REQ-607): a directory
+    // named like documentation is an ordinary ancestor.
+    const forbiddenDirectory = "docs";
+    const nested = path.join(directory, forbiddenDirectory); mkdirSync(nested);
+    await consume(writeEvents(nested, "events.ndjson", [
+      event(1, 0, "run_started", "run", "running"),
+      event(2, 1, "run_completed", "run", "passed"),
+    ]));
     await assert.rejects(async () => {
       for await (const current of readCanonicalUnitEvents(file)) {
         if (current.seq === 1) appendFileSync(file, "\n");

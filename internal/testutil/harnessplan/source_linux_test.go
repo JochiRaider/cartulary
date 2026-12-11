@@ -5,7 +5,10 @@ package harnessplan
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
+	"github.com/JochiRaider/cartulary/internal/testutil/executableinput"
 	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/executableinputpolicy"
 	"os"
 	"os/exec"
@@ -45,13 +48,15 @@ func TestSourceSnapshot(t *testing.T) {
 		}
 	}
 	run("init", "-q")
-	write(executableInputPolicyPath, `{"schema_id":"`+executableinputpolicy.ID+`","restricted_roots":["notes"],"documentation_only_sources":[],"machine_evidence_roots":[]}`, 0o644)
+	write(executableinput.PolicyPath, `{"schema_id":"`+executableinputpolicy.ID+`","restricted_roots":["notes"],"documentation_maintenance_roots":["tools/notes"],"machine_evidence_roots":["evidence"]}`, 0o644)
 	write("main.go", "package main\n", 0o644)
 	write("tools/run.sh", "#!/bin/sh\n", 0o755)
 	write("notes/guide.go", "package notes\n", 0o644)
 	write("guide.md", "# guide\n", 0o644)
 	write("pkg/README", "read me\n", 0o644)
 	write("pkg/Readme.txt", "read me\n", 0o644)
+	write("pkg/guide.mkd", "# guide\n", 0o644)
+	write("tools/notes/trace.mjs", "export {};\n", 0o644)
 	write(".gitignore", "ignored.go\n", 0o644)
 	write("ignored.go", "package ignored\n", 0o644)
 	write("removed.go", "package removed\n", 0o644)
@@ -200,6 +205,33 @@ func TestSourceSnapshot(t *testing.T) {
 		}
 		if _, err := CaptureSource(root); !errors.Is(err, ErrPlan) {
 			t.Fatalf("CaptureSource = %v, want ErrPlan", err)
+		}
+	})
+
+	// The JavaScript and Go classifiers agree on one shared corpus
+	// (TH-HARNESS-REQ-607); the JavaScript half is checked by the catalog
+	// metadata tests.
+	t.Run("the classifier matches the shared corpus", func(t *testing.T) {
+		//cartulary:reads tools/harness/tests/fixtures/documentation-path-corpus.json
+		data, err := os.ReadFile(checkout.Path(t, "tools/harness/tests/fixtures/documentation-path-corpus.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var corpus struct {
+			Policy   executableinput.Policy `json:"policy"`
+			Paths    [][2]string            `json:"paths"`
+			Pathspec []string               `json:"pathspec"`
+		}
+		if err := json.Unmarshal(data, &corpus); err != nil || len(corpus.Paths) == 0 {
+			t.Fatalf("corpus: %v", err)
+		}
+		for _, entry := range corpus.Paths {
+			if got := corpus.Policy.Classify(entry[0]); string(got) != entry[1] {
+				t.Errorf("Classify(%q) = %s, want %s", entry[0], got, entry[1])
+			}
+		}
+		if got := corpus.Policy.Pathspec(); !slices.Equal(got, corpus.Pathspec) {
+			t.Errorf("Pathspec() = %q, want %q", got, corpus.Pathspec)
 		}
 	})
 }

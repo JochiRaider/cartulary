@@ -97,11 +97,14 @@ type stagedSnapshotRepository struct {
 	control  recovery.TargetControl
 }
 
-func (repository stagedSnapshotRepository) WithinRepeatableReadReadOnly(ctx context.Context, run func(recovery.Snapshot, recovery.TargetControl) error) error {
+func (repository stagedSnapshotRepository) WithinCapture(ctx context.Context, run func(recovery.Snapshot, recovery.TargetControl) error, stored func() error) error {
 	if repository.beginErr != nil {
 		return repository.beginErr
 	}
-	return run(emptyMetadataSnapshot{}, repository.control)
+	if err := run(emptyMetadataSnapshot{}, repository.control); err != nil {
+		return err
+	}
+	return stored()
 }
 
 // failingStreamStorage fails each artifact write whose logical ref contains

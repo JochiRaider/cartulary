@@ -83,14 +83,32 @@ test("task guides name the explicit commands whose plans bind the owner's explic
 });
 
 test("planning excludes documentation before filesystem access", () => {
+  // Only the requested inputs are guarded; the policy itself is read.
+  const directory = "docs";
+  const restricted = path.join(root, directory);
+  // Directories are opened one segment at a time below /proc/self/fd, so
+  // the guard matches segments as well as absolute paths.
+  const guarded = (file) => {
+    const token = String(file), segments = token.split("/");
+    return segments.includes("unavailable") || token === restricted || token.startsWith(restricted + path.sep) ||
+      (token.startsWith("/proc/self/fd/") && segments.at(-1) === directory);
+  };
   const methods = new Map(["readFileSync", "openSync", "statSync", "lstatSync"].map((name) => [name, fs[name]]));
-  for (const name of methods.keys()) fs[name] = () => { throw new Error("unexpected filesystem access"); };
+  for (const [name, method] of methods) {
+    fs[name] = (file, ...args) => {
+      if (guarded(file)) throw new Error("unexpected filesystem access");
+      return method(file, ...args);
+    };
+  }
   syncBuiltinESMExports();
   try {
-    const directory = "docs";
-    for (const file of [path.join("/unavailable", directory, "plan.json"), "/unavailable/README.json", "/unavailable/plan.md"]) {
+    // The file name is judged first; a checkout path is then classified
+    // repository-relative; the directories above a path outside the checkout
+    // are never classified (TH-HARNESS-REQ-607).
+    for (const file of [`${directory}/plan.json`, "/unavailable/README.json", "/unavailable/plan.md"]) {
       assert.throws(() => readPlanInputs(root, file), /documentation|JSON file/u);
     }
+    assert.throws(() => readPlanInputs(root, path.join("/unavailable", directory, "plan.json")), /unexpected filesystem access/u);
   } finally {
     for (const [name, method] of methods) fs[name] = method;
     syncBuiltinESMExports();

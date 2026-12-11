@@ -11,6 +11,7 @@ import (
 	pathpkg "path"
 	"sort"
 	"strings"
+	"syscall"
 
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
@@ -28,11 +29,16 @@ type FilesystemStorage struct {
 type storedArtifactWriter struct {
 	writer io.Writer
 	size   int64
+	// failed records that the destination refused a write.
+	failed bool
 }
 
 func (writer *storedArtifactWriter) Write(body []byte) (int, error) {
 	written, err := writer.writer.Write(body)
 	writer.size += int64(written)
+	if err != nil {
+		writer.failed = true
+	}
 	return written, err
 }
 
@@ -291,9 +297,10 @@ func (storage *FilesystemStorage) ListArtifactChildren(ctx context.Context, pare
 	return names, nil
 }
 
-// DeleteArtifactTree removes the regular files under parent, then each emptied
-// directory, parent included. It follows no link: a link or other non-regular
-// entry stops the deletion before that entry.
+// DeleteArtifactTree removes parent when it is a regular file. When it is a
+// directory, it removes the regular files under it, then each emptied
+// directory, parent included. It follows no link: a link or other
+// non-regular entry stops the deletion before that entry.
 func (storage *FilesystemStorage) DeleteArtifactTree(ctx context.Context, parent string) error {
 	if storage == nil || storage.root == nil {
 		return fmt.Errorf("delete backup artifacts: storage is unavailable")
@@ -305,10 +312,21 @@ func (storage *FilesystemStorage) DeleteArtifactTree(ctx context.Context, parent
 	if err != nil {
 		return fmt.Errorf("delete backup artifacts: invalid logical reference: %w", err)
 	}
-	if err := storage.deleteTree(ctx, reference); err != nil {
+	if err := storage.deleteEntry(ctx, reference); err != nil {
 		return fmt.Errorf("delete backup artifacts: %w", err)
 	}
 	return nil
+}
+
+// deleteEntry removes the entry at reference: a directory tree, or a regular
+// file alone when reference is not a directory. RemoveRegular refuses a link
+// or any other non-regular entry, as the tree walk does.
+func (storage *FilesystemStorage) deleteEntry(ctx context.Context, reference rootedfs.Reference) error {
+	err := storage.deleteTree(ctx, reference)
+	if errors.Is(err, syscall.ENOTDIR) {
+		return storage.root.RemoveRegular(reference)
+	}
+	return err
 }
 
 func (storage *FilesystemStorage) deleteTree(ctx context.Context, reference rootedfs.Reference) error {

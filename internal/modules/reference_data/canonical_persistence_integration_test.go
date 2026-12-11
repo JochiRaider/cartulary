@@ -318,6 +318,9 @@ func TestCanonicalBasePersistencePinsAndImmutableProvenance_Integration(t *testi
 		if err != nil {
 			t.Fatal(err)
 		}
+		if err := recovery.RecordBackupCandidate(ctx, pool, captured.BackupSetID, uuid.New(), at); err != nil {
+			t.Fatal(err)
+		}
 		backupStore := recovery.NewStore(pool)
 		saved, err := backupStore.PublishCapturedBackup(ctx, captured)
 		if err != nil {
@@ -355,7 +358,7 @@ func TestCanonicalBasePersistencePinsAndImmutableProvenance_Integration(t *testi
 		}
 		_, err = appsupport.RestoreCurrentBackup(ctx, appsupport.CurrentRestoreParams{
 			Source: pool, Backup: saved, Key: key,
-			Runner:   recovery.NewRestoreRunner(backup, extensionCatalog, catalog),
+			Runner:   recovery.NewRestoreRunner(extensionCatalog, catalog),
 			Catalog:  recovery.NewBackupCatalog(backupStore, backup, extensionCatalog, catalog),
 			Target:   recovery.RestoreTarget{ProofScratch: recoverytest.ProofScratch(t), Postgres: targetPool, ObjectStore: targetObjects, ReferencePacks: targetPacks, ExportOutputs: targetExports, EvidenceObjects: evidence.NewRecoveryProvider(targetPool), Projections: projections},
 			Bindings: recovery.TargetBindingDigests{DatabaseSHA256: strings.Repeat("1", 64), ObjectStoreSHA256: strings.Repeat("2", 64), ReferencePackStorageSHA256: strings.Repeat("3", 64), ExportOutputsSHA256: strings.Repeat("4", 64)},

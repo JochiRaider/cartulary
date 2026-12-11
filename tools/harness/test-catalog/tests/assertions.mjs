@@ -8,6 +8,15 @@ import path from "node:path";
 import { createRowSelectorResolver, discoverRunnerSources, loadSelectedTestRows, playwrightSelection, validatePostgresFixturePolicy } from "../../test-support/owner-fixtures.mjs";
 import { buildSourceSnapshot, loadTestCatalog } from "../index.mjs";
 import { HarnessConfigError } from "../../contract/harness-contract.mjs";
+
+// A synthetic checkout carries the executable-input policy: every catalog read
+// is classified by it (TH-HARNESS-REQ-607).
+const checkoutPolicy = path.resolve(import.meta.dirname, "../../../../tools/executable_input_policy.json");
+function writeCheckoutPolicy(root) {
+  mkdirSync(path.join(root, "tools"), { recursive: true });
+  copyFileSync(checkoutPolicy, path.join(root, "tools/executable_input_policy.json"));
+}
+
 export function assertSourceSnapshotIdentity() {
   const root = mkdtempSync(path.join(tmpdir(), "cartulary-source-identity."));
   const hash = (bytes) => `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
@@ -25,7 +34,7 @@ export function assertSourceSnapshotIdentity() {
       ...[...contents].map(([name, bytes]) => ({ byte_digest: hash(bytes), kind: "file", mode: "0600", path: name })),
       { byte_digest: hash(Buffer.from(link)), kind: "symlink", mode: "0777", path: "link" },
     ].sort((left, right) => left.path < right.path ? -1 : 1);
-    const result = buildSourceSnapshot(root, { restrictedRoots: [] });
+    const result = buildSourceSnapshot(root, { policy: { restricted_roots: [], documentation_maintenance_roots: [], machine_evidence_roots: ["contracts"] } });
     assert.deepEqual(result.entries, entries);
     // Keys are authored in canonical order, independently of the production
     // serializer. Binary, empty, multi-chunk and link bytes retain v2 identity.
@@ -57,7 +66,7 @@ export function assertSourceSnapshotIdentity() {
     fs.openSync = (file, ...args) => { assertAdmitted(file); return originalOpen(file, ...args); };
     syncBuiltinESMExports();
     try {
-      assert.deepEqual(buildSourceSnapshot(root, { restrictedRoots: [excludedRoot] }), result);
+      assert.deepEqual(buildSourceSnapshot(root, { policy: { restricted_roots: [excludedRoot], documentation_maintenance_roots: [], machine_evidence_roots: ["contracts"] } }), result);
       assert.equal(checkedEnumeration, true);
     }
     finally {
@@ -80,11 +89,11 @@ export function assertSourceSnapshotIdentity() {
     const originalExclude = readFileSync(exclude, "utf8");
     try {
       assert.throws(
-        () => buildSourceSnapshot(root, { restrictedRoots: [] }),
+        () => buildSourceSnapshot(root, { policy: { restricted_roots: [], documentation_maintenance_roots: [], machine_evidence_roots: ["contracts"] } }),
         /nested Git repository inside the checkout: agent\/worktree\/; move it outside the checkout or add it to \.gitignore/u,
       );
       writeFileSync(exclude, `${originalExclude}/agent/worktree/\n`);
-      assert.deepEqual(buildSourceSnapshot(root, { restrictedRoots: [] }), result);
+      assert.deepEqual(buildSourceSnapshot(root, { policy: { restricted_roots: [], documentation_maintenance_roots: [], machine_evidence_roots: ["contracts"] } }), result);
     }
     finally {
       writeFileSync(exclude, originalExclude);
@@ -109,7 +118,7 @@ export function assertSourceSnapshotIdentity() {
       };
       syncBuiltinESMExports();
       try {
-        assert.throws(() => buildSourceSnapshot(root, { restrictedRoots: [] }), /source snapshot file|injected source read/u);
+        assert.throws(() => buildSourceSnapshot(root, { policy: { restricted_roots: [], documentation_maintenance_roots: [], machine_evidence_roots: ["contracts"] } }), /source snapshot file|injected source read/u);
         assert.equal(injected, true);
         assert.throws(() => fs.fstatSync(observedDescriptor), { code: "EBADF" });
       }
@@ -135,7 +144,7 @@ export function assertSourceSnapshotIdentity() {
     };
     syncBuiltinESMExports();
     try {
-      assert.throws(() => buildSourceSnapshot(root, { restrictedRoots: [] }), /ancestor.*symbolic links/u);
+      assert.throws(() => buildSourceSnapshot(root, { policy: { restricted_roots: [], documentation_maintenance_roots: [], machine_evidence_roots: ["contracts"] } }), /ancestor.*symbolic links/u);
     }
     finally {
       fs.lstatSync = ancestorOriginalStat;
@@ -170,7 +179,7 @@ export function assertSelectedRowResolution(context) {
       "tools/task_surface_owner.json",
       "tools/harness_work_graph_owner.json", "tools/test_catalog_row_migrations.json",
       "tools/postgres_fixture_policy_registry.json", "tools/toolchain_pins.json",
-      "tools/generated_artifact_policy.json", "tools/go_modules.json",
+      "tools/executable_input_policy.json", "tools/generated_artifact_policy.json", "tools/go_modules.json",
       ...catalog.registry.owners.map((owner) => owner.manifest_path),
       ...catalog.verification.registry.owners.map((owner) => owner.contract_path),
       ...catalog.runners.runners.map((runner) => runner.adapter_path),
@@ -280,6 +289,7 @@ export function assertSelectorResolutionScope() {
     mkdirSync(webDirectory, { recursive: true });
     const tools = path.join(directory, "tools"), packageRoot = path.join(directory, "internal/fixture");
     mkdirSync(tools);
+    writeCheckoutPolicy(directory);
     mkdirSync(packageRoot, { recursive: true });
     const pins = path.join(tools, "toolchain_pins.json");
     writeFileSync(pins, fixtureGoPins("1.27.2"));
@@ -339,7 +349,7 @@ function assertShellCoverage() {
   const root = mkdtempSync(path.join(tmpdir(), "cartulary-shell-coverage."));
   const operation = (...command) => ({ execution: { type: "step_command", command } });
   const owner = (operations) => {
-    mkdirSync(path.join(root, "tools"), { recursive: true });
+    writeCheckoutPolicy(root);
     writeFileSync(path.join(root, "tools/harness_work_graph_owner.json"), JSON.stringify({ operations }));
   };
   const shell = new Map([["shell", { runner: "shell", approved_roots: ["tools"] }]]);
@@ -388,6 +398,7 @@ function assertSourceDiscoveryBoundary() {
   try {
     write("tools/generated_artifact_policy.json", JSON.stringify({ generated_roots: [{ path: "internal/projected" }], generated_files: [{ path: "internal/fixture/generated_test.go" }] }));
     write("tools/toolchain_pins.json", fixtureGoPins("1.27.2"));
+    writeCheckoutPolicy(root);
     write("internal/fixture/new_test.go", "package fixture\nfunc TestNew() {}\nfunc TestMain() {}\n");
     symlinkSync("/unreachable-discovery-sentinel", path.join(root, "internal/fixture/generated_test.go"));
     write("internal/fixture/excluded_windows_test.go", "package fixture\nfunc TestWindows() {}\n");
@@ -529,6 +540,7 @@ export function assertPostgresPolicyFixtures(context) {
   };
   try {
     mkdirSync(path.dirname(policyPath), { recursive: true });
+    writeCheckoutPolicy(directory);
     assert.deepEqual(validate(rows).counts, {
       postgres_dedicated: 1, postgres_migration: 1, postgres_transaction: 1,
     });

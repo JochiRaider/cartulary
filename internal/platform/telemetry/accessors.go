@@ -26,6 +26,7 @@ const (
 	ScopeJobs          Scope = "cartulary.jobs"
 	ScopeNetworkFlow   Scope = "cartulary.network_flow"
 	ScopeReferencePack Scope = "cartulary.reference_pack"
+	ScopeRecovery      Scope = "cartulary.recovery"
 	ScopePostgres      Scope = "cartulary.postgres"
 	ScopeObjectStore   Scope = "cartulary.objectstore"
 	ScopeTelemetry     Scope = "cartulary.telemetry"
@@ -39,6 +40,7 @@ var registeredScopes = map[Scope]struct{}{
 	ScopeJobs:          {},
 	ScopeNetworkFlow:   {},
 	ScopeReferencePack: {},
+	ScopeRecovery:      {},
 	ScopePostgres:      {},
 	ScopeObjectStore:   {},
 	ScopeTelemetry:     {},

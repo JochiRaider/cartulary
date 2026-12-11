@@ -819,7 +819,9 @@
       "owner_id": "module.imports",
       "family_id": "module.imports.integration",
       "collaborator_ids": [
+        "module.jobapi",
         "module.networkflow",
+        "module.timeline",
         "platform.postgres"
       ],
       "verification_ids": [
@@ -1365,37 +1367,6 @@
       "aggregate_placement": "standard",
       "service_dependencies": [
         "object_store",
-        "postgres"
-      ],
-      "postgres_isolation": "exclusive"
-    },
-    {
-      "row_id": "module.imports.integration.unit_commit_crash_recovery_108cd054a6",
-      "owner_id": "module.imports",
-      "family_id": "module.imports.integration",
-      "collaborator_ids": [
-        "module.jobapi",
-        "module.timeline"
-      ],
-      "verification_ids": [
-        "module.imports.verification.behavior_contract"
-      ],
-      "runner": "go",
-      "selector": {
-        "package": "./internal/modules/imports",
-        "tests": [
-          "TestUnitCommitCrashRecoveryDoesNotReplayOwnerEffects_Integration"
-        ]
-      },
-      "evidence_class": "integration",
-      "estimated_work_ms": 20000,
-      "runtime_profile_id": "default",
-      "resource_profile_id": "standard",
-      "claim_posture": "implementation",
-      "status": "active",
-      "fixture_capability": "postgres_dedicated",
-      "aggregate_placement": "standard",
-      "service_dependencies": [
         "postgres"
       ],
       "postgres_isolation": "exclusive"

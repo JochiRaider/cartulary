@@ -81,15 +81,23 @@ func TestNetworkFlowImportFaultAndAuditControls(t *testing.T) {
 				path := "/api/v1/import-sessions/" + session + "/apply"
 				accepted := httptestx.RequireSuccessEnvelope(t, doImportJSON(t, h.Server.HTTP.URL, login, http.MethodPost, path, applyBody), http.StatusAccepted)["data"].(map[string]any)
 				jobID := accepted["job_id"].(string)
+				// The server's clock stands still, so a retry could never fall
+				// due. A failure that escaped to Jobs therefore leaves the job
+				// waiting with a consumed failure, and a closed attempt leaves it
+				// terminal with none. Both states are final, and one row read
+				// tells them apart.
 				failures := 0
 				observedStatus := ""
-				deadline := time.Now().Add(4 * time.Second)
-				for time.Now().Before(deadline) {
+				deadline := time.Now().Add(settleWait)
+				for {
 					if err := h.Pool.QueryRow(context.Background(), `SELECT status,handler_failure_count FROM jobs WHERE job_id=$1`, jobID).Scan(&observedStatus, &failures); err != nil {
 						t.Fatal(err)
 					}
 					if failures > 0 || observedStatus == "failed" || observedStatus == "succeeded" {
 						break
+					}
+					if time.Now().After(deadline) {
+						t.Fatalf("apply job did not settle: status=%s", observedStatus)
 					}
 					time.Sleep(10 * time.Millisecond)
 				}

@@ -3,14 +3,14 @@ import { redactionMarker, resolveCommandInputs } from "../contract/harness-contr
 import { parseStrictJSON } from "../contract/strict-json.mjs";
 import { loadExecutionTopology } from "../generated-artifacts/execution-topology.mjs";
 import { planCommand, planInvocation } from "../runtime/harness-binary.mjs";
-import { loadTestCatalog } from "../test-catalog/index.mjs";
+import { assertLocalInputPath, loadTestCatalog } from "../test-catalog/index.mjs";
 import { readImmutableLocalFile } from "../runtime/secure-local-files.mjs";
 import validateHarnessTargetPlan from "../contract/generated/schema-validators/validateCartularyHarnessTargetPlan.cjs";
 
 export function readPlanInputs(root, filename) {
   if (!filename) return {};
   if (path.extname(filename).toLowerCase() !== ".json") throw new Error("INPUTS must name a JSON file");
-  const value = parseStrictJSON(readImmutableLocalFile(path.resolve(root, filename), { privateFile: false }).toString("utf8"), "target-plan INPUTS");
+  const value = parseStrictJSON(readImmutableLocalFile(assertLocalInputPath(root, filename), { privateFile: false }).toString("utf8"), "target-plan INPUTS");
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("INPUTS must contain an object of declared command inputs");
   return value;
 }

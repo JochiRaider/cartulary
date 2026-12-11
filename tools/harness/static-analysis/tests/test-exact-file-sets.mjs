@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { tmpdir } from "node:os";
 import test from "node:test";
 import { normalizeExactFileSets, resolveExactFileSets } from "../exact-file-sets.mjs";
+import { policyPath, repository } from "./fixtures.mjs";
 function assertExactFileSetContract() {
   const fixtureRoot = mkdtempSync(path.join(tmpdir(), "cartulary-exact-file-set."));
+  mkdirSync(path.join(fixtureRoot, "tools"));
+  writeFileSync(path.join(fixtureRoot, policyPath), readFileSync(path.join(repository, policyPath)));
   const importsRoot = path.join(fixtureRoot, "internal/modules/imports");
   const handlerPath = path.join(importsRoot, "http_handlers.go");
   const definition = (paths = ["internal/modules/imports/http_handlers.go"]) => [{

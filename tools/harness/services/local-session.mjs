@@ -16,7 +16,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
-import { assertMachineEvidencePath } from "../contract/artifact-reader.mjs";
+import { assertEvidenceFileName } from "../contract/documentation-paths.mjs";
 import { validateSchemaSync } from "../contract/schema-registry.mjs";
 import { semanticJSONDigest } from "../contract/semantic-json.mjs";
 import { acquireHostAdmission, processIdentity, processIdentityAlive, hostClaims, hostAdmissionRoot, inheritedHostLease, transactAdmission } from "../runtime/host-admission.mjs";
@@ -86,7 +86,7 @@ function contained(parent, child) {
 }
 
 function assertNoSymlinkComponents(candidate) {
-  assertMachineEvidencePath(candidate);
+  assertEvidenceFileName(candidate);
   const resolved = path.resolve(candidate);
   const parsed = path.parse(resolved);
   let current = parsed.root;
@@ -470,7 +470,7 @@ function withLifecycleLock(sessionFile, operation) {
 }
 
 export function localSessionStatus({ root, binary, sessionFile, dependencies = {} }) {
-  assertMachineEvidencePath(sessionFile);
+  assertEvidenceFileName(sessionFile);
   if (!existsSync(sessionFile)) {
     return statusValue(
       { state: "absent", compatible: false, reason: "descriptor_missing", services: [] },

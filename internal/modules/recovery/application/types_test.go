@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
+	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
 
 func TestFailureKindsAreClosedUniqueAndRoundTrip_Unit(t *testing.T) {
@@ -63,7 +64,7 @@ func TestEnsureFailurePreservesTypedFailureAndClassifiesDeadline_Unit(t *testing
 
 func TestTerminalEvidenceFailureOverridesPriorOperationFailureKind_Unit(t *testing.T) {
 	service := Service{
-		NewEvidenceRepository: func(PostgresPool) (RecoveryEvidenceRepository, error) {
+		NewEvidenceRepository: func(dbport.DB) (RecoveryEvidenceRepository, error) {
 			return failingCompletionRepository{}, nil
 		},
 		ProjectFailureEvidence: func(FailureKind) (string, string) {
@@ -73,7 +74,7 @@ func TestTerminalEvidenceFailureOverridesPriorOperationFailureKind_Unit(t *testi
 	operationErr := NewFailure(FailureRestoreInvariantCheck, errors.New("restore invariant failed"))
 	service.finishJournalAndAudit(
 		context.Background(),
-		nil,
+		journalRoute{},
 		operationRequest{
 			OperationID: uuid.MustParse("00000000-0000-0000-0000-000000004286"),
 			Operation:   OperationRestoreLatest,
@@ -97,11 +98,11 @@ func TestTerminalEvidenceFailureOverridesPriorOperationFailureKind_Unit(t *testi
 			BindingDigests: recovery.TargetBindingDigests{DatabaseSHA256: strings.Repeat("1", 64), ObjectStoreSHA256: strings.Repeat("2", 64), ReferencePackStorageSHA256: strings.Repeat("3", 64), ExportOutputsSHA256: strings.Repeat("4", 64)},
 		}
 		repository := &appendingCompletionRepository{}
-		service := Service{NewEvidenceRepository: func(PostgresPool) (RecoveryEvidenceRepository, error) { return repository, nil }}
+		service := Service{NewEvidenceRepository: func(dbport.DB) (RecoveryEvidenceRepository, error) { return repository, nil }}
 		outcome := resultForAdmittedRestore(resultForStoredBackupSet(backup), identity, backup)
 		var operationErr error
 		// The fence never committed a payload, so Complete refuses it.
-		service.finishAdmittedRestore(context.Background(), nil, request, outcome, &operationErr, &recovery.FencedRestore{}, identity, generation)
+		service.finishAdmittedRestore(context.Background(), journalRoute{}, request, outcome, &operationErr, &recovery.FencedRestore{}, identity, generation)
 		if len(repository.appended) != 1 || repository.appended[0].Result != ResultSucceeded {
 			t.Fatalf("terminal records %#v; want one success", repository.appended)
 		}
@@ -116,8 +117,8 @@ func TestTerminalEvidenceFailureOverridesPriorOperationFailureKind_Unit(t *testi
 
 type appendingCompletionRepository struct{ appended []RecoveryCompletionRecord }
 
-func (*appendingCompletionRepository) AppendAdmission(context.Context, RecoveryAdmissionRecord) error {
-	return nil
+func (*appendingCompletionRepository) AppendAdmission(context.Context, RecoveryAdmissionRecord, AdmissionRule) (RecoveryOperationEvidence, error) {
+	return RecoveryOperationEvidence{}, nil
 }
 
 func (repository *appendingCompletionRepository) AppendCompletion(_ context.Context, record RecoveryCompletionRecord) error {
@@ -131,8 +132,8 @@ func (*appendingCompletionRepository) FindEvidence(context.Context, uuid.UUID, O
 
 type failingCompletionRepository struct{}
 
-func (failingCompletionRepository) AppendAdmission(context.Context, RecoveryAdmissionRecord) error {
-	return nil
+func (failingCompletionRepository) AppendAdmission(context.Context, RecoveryAdmissionRecord, AdmissionRule) (RecoveryOperationEvidence, error) {
+	return RecoveryOperationEvidence{}, nil
 }
 
 func (failingCompletionRepository) AppendCompletion(context.Context, RecoveryCompletionRecord) error {

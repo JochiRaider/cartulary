@@ -24,7 +24,11 @@ try {
     const args = name === "migrate" ? ["up"] : name === "operator" ? ["object-store", "init"] : [];
     const child = spawnSync(binary, args, { env: { ...env, CARTULARY_CONFIG_FILE: configFIFO, GODEBUG: `fips140=${mode}` }, encoding: "utf8", timeout: 10000 });
     const expected = name === "server" ? 2 : 1;
-    if (child.error || child.status !== expected || !`${child.stdout}${child.stderr}`.includes("cryptographic execution policy rejected")) {
+    // Migrate reports the closed Core 04 REQ-04-176 code as its only line.
+    const rejected = name === "migrate"
+      ? child.stderr === "cryptographic_execution_rejected\n"
+      : `${child.stdout}${child.stderr}`.includes("cryptographic execution policy rejected");
+    if (child.error || child.status !== expected || !rejected) {
       throw new Error(`application rejected at wrong boundary: ${name}/${scenario}`);
     }
     applicationRejections.push({ application: name, scenario, exit_code: child.status, configuration_unread: true });

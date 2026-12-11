@@ -4,16 +4,19 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"github.com/JochiRaider/cartulary/internal/modules/recovery"
 	"io"
 	"sort"
 	"strings"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/modules/recovery"
+
 	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
+	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
 
 const (
@@ -52,11 +55,58 @@ type RecoveryCompletionRecord struct {
 	TargetBindings     *recovery.TargetBindingDigests
 }
 
+// ErrOperationIdentityUsed reports journal evidence that an operation identity
+// already holds and that the write at hand may not add to: an admission the
+// rule refuses, or a second terminal record.
+var ErrOperationIdentityUsed = errors.New("recovery operation identity already holds journal evidence")
+
+// ErrOperationIdentityMismatch reports an operation ID whose journal evidence
+// belongs to another operation. A supplied ID never authorizes a different
+// operation (Core 01 REQ-01-593).
+var ErrOperationIdentityMismatch = errors.New("recovery operation ID holds journal evidence of another operation")
+
+// AdmissionRule names the prior journal evidence that refuses an admission.
+type AdmissionRule int
+
+const (
+	// AdmitUnused admits an identity that holds no journal evidence.
+	AdmitUnused AdmissionRule = iota + 1
+	// AdmitUncompleted also admits an identity that holds an admission and no
+	// terminal record. An interrupted restore leaves exactly that, and its
+	// target marker, not the journal, decides whether it may run again.
+	AdmitUncompleted
+)
+
+// Refuses reports whether the rule refuses an identity that holds prior. An
+// unknown rule refuses everything.
+func (rule AdmissionRule) Refuses(prior RecoveryOperationEvidence) bool {
+	switch rule {
+	case AdmitUnused:
+		return prior.Exists()
+	case AdmitUncompleted:
+		return prior.Completion != nil
+	default:
+		return true
+	}
+}
+
+// RecoveryEvidenceRepository is the operator recovery journal. Every write for
+// one operation ID is serialized, whether or not the operation holds the
+// recovery-operation exclusion, so the journal itself decides what an identity
+// may record.
 type RecoveryEvidenceRepository interface {
-	AppendAdmission(context.Context, RecoveryAdmissionRecord) error
+	// AppendAdmission is the admission step. In one serialized step it reads
+	// the evidence the identity holds, applies the rule and appends the
+	// admission record. It returns the evidence held before the append. A
+	// refusal writes nothing and returns that evidence with an error that
+	// wraps ErrOperationIdentityUsed or ErrOperationIdentityMismatch.
+	AppendAdmission(context.Context, RecoveryAdmissionRecord, AdmissionRule) (RecoveryOperationEvidence, error)
+	// AppendCompletion appends the terminal record of one operation identity
+	// and attempt. It refuses a second one with ErrOperationIdentityUsed.
 	AppendCompletion(context.Context, RecoveryCompletionRecord) error
 	// FindEvidence returns the admission and terminal evidence recorded for one
-	// operation identity and attempt.
+	// operation identity and attempt. An operation ID that holds evidence of
+	// another operation fails with ErrOperationIdentityMismatch.
 	FindEvidence(context.Context, uuid.UUID, Operation, *string) (RecoveryOperationEvidence, error)
 }
 
@@ -74,7 +124,7 @@ func (evidence RecoveryOperationEvidence) Exists() bool {
 	return evidence.Admitted || evidence.Completion != nil
 }
 
-type RecoveryEvidenceRepositoryFactory func(PostgresPool) (RecoveryEvidenceRepository, error)
+type RecoveryEvidenceRepositoryFactory func(dbport.DB) (RecoveryEvidenceRepository, error)
 
 func NormalizeAdmissionRecord(record RecoveryAdmissionRecord) (RecoveryAdmissionRecord, error) {
 	if err := validateEvidenceIdentity(record.OperationID, record.Operation, record.AttemptID); err != nil {

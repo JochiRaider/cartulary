@@ -42,6 +42,14 @@ func (executor recoveryExecutor) runCLI(ctx context.Context, args []string) (boo
 		executor.transport.logger().Error("recovery state catalog is invalid", "error", err)
 		return true, 1
 	}
+	telemetryBoundary := recoveryassembly.NewOperatorTelemetry(func(path string) (recoveryassembly.OperatorTelemetrySettings, error) {
+		loaded, err := executor.loadConfig(path)
+		if err != nil {
+			return recoveryassembly.OperatorTelemetrySettings{}, err
+		}
+		cfg := loaded.Deployment()
+		return recoveryassembly.OperatorTelemetrySettings{Telemetry: cfg.Telemetry, DeploymentProfile: cfg.DeploymentProfile, RequestedProfileIDs: loaded.RequestedClaims().ProfileIDs()}, nil
+	})
 	return recoverycli.Run(
 		ctx,
 		args,
@@ -51,7 +59,7 @@ func (executor recoveryExecutor) runCLI(ctx context.Context, args []string) (boo
 		application.Service{
 			NewTransferDirectory:  recoveryassembly.NewTransferDirectory,
 			OpenTransferDirectory: recoveryassembly.OpenTransferDirectory,
-			NewPortableJournal: func(pool application.PostgresPool) (application.PortableRestoreJournal, error) {
+			NewPortableJournal: func(pool dbport.DB) (application.PortableRestoreJournal, error) {
 				return recoveryassembly.NewPortableRestoreJournal(pool, func() (recovery.RecoveryEncryptionKey, error) {
 					return recovery.LoadRecoveryEncryptionKey(nil)
 				})
@@ -66,13 +74,14 @@ func (executor recoveryExecutor) runCLI(ctx context.Context, args []string) (boo
 			NewEvidenceProvider: func(db dbport.DB) recovery.EvidenceRecoveryProvider {
 				return evidence.NewRecoveryProvider(db)
 			},
-			NewEvidenceRepository: func(pool application.PostgresPool) (application.RecoveryEvidenceRepository, error) {
+			NewEvidenceRepository: func(pool dbport.DB) (application.RecoveryEvidenceRepository, error) {
 				return recoveryassembly.NewRecoveryEvidenceRepository(pool, func() (recovery.RecoveryEncryptionKey, error) {
 					return recovery.LoadRecoveryEncryptionKey(nil)
 				})
 			},
 			NewTargetAdmission:     recoveryassembly.AcquireTargetServingAdmission,
 			InspectStoppedTarget:   recoveryassembly.InspectStoppedTarget,
+			OpenLockSession:        recoveryassembly.OpenLockSession,
 			ProjectFailureEvidence: recoverycli.FailureEvidenceFields,
 			ExtensionBackups:       extensionBackups,
 			RecoveryStateCatalog:   recoveryStateCatalog,
@@ -107,8 +116,10 @@ func (executor recoveryExecutor) runCLI(ctx context.Context, args []string) (boo
 					proofScratch,
 				)
 			},
-			Now: executor.now,
+			Now:      executor.now,
+			Observer: telemetryBoundary,
 		},
+		telemetryBoundary,
 	)
 }
 

@@ -76,6 +76,8 @@ func (p *extensionSourcePort) OpenSourceStream(ctx context.Context, sourceStream
 
 // OpenSourceStreamTx borrows the caller's transaction and protects the source
 // until that transaction ends. Reader cleanup never ends a borrowed transaction.
+// Inside an analytical unit transaction, a read that reaches the source's
+// certified end is recorded for that unit's publication.
 func (p *extensionSourcePort) OpenSourceStreamTx(ctx context.Context, tx pgx.Tx, sourceStreamRef string) (ImportSourceStream, error) {
 	if p == nil || nilInterface(tx) {
 		return ImportSourceStream{}, errors.New("imports source transaction unavailable")
@@ -84,7 +86,11 @@ func (p *extensionSourcePort) OpenSourceStreamTx(ctx context.Context, tx pgx.Tx,
 	if err != nil {
 		return ImportSourceStream{}, err
 	}
-	stream.Reader = newSourceReader(ctx, tx, stream.ImportSourceCapability, false)
+	reader := newSourceReader(ctx, tx, stream.ImportSourceCapability, false)
+	reader.mu.Lock()
+	reader.unitRead = unitSourceReadFrom(ctx)
+	reader.mu.Unlock()
+	stream.Reader = reader
 	return stream, nil
 }
 

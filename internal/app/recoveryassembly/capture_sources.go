@@ -24,11 +24,17 @@ func NewSnapshotRepository(db dbport.DB) *SnapshotRepository {
 	return &SnapshotRepository{db: db}
 }
 
-func (repository *SnapshotRepository) WithinRepeatableReadReadOnly(
+// WithinCapture runs read inside one repeatable-read, read-only transaction
+// and, once that transaction has committed, runs stored. The Reference Data
+// byte-retention lease is taken before the transaction begins and held until
+// stored returns, so the object bytes the snapshot listed stay in place while
+// stored streams them.
+func (repository *SnapshotRepository) WithinCapture(
 	ctx context.Context,
-	run func(recovery.Snapshot, recovery.TargetControl) error,
+	read func(recovery.Snapshot, recovery.TargetControl) error,
+	stored func() error,
 ) error {
-	if repository == nil || repository.db == nil || run == nil {
+	if repository == nil || repository.db == nil || read == nil || stored == nil {
 		return fmt.Errorf("%w: snapshot repository dependencies are required", recovery.ErrInvalidBackup)
 	}
 	lease, err := reference_data.AcquireBackupRetention(ctx, repository.db)
@@ -36,6 +42,16 @@ func (repository *SnapshotRepository) WithinRepeatableReadReadOnly(
 		return err
 	}
 	defer lease.Close()
+	if err := repository.readSnapshot(ctx, read); err != nil {
+		return err
+	}
+	return stored()
+}
+
+func (repository *SnapshotRepository) readSnapshot(
+	ctx context.Context,
+	run func(recovery.Snapshot, recovery.TargetControl) error,
+) error {
 	tx, err := repository.db.BeginTx(ctx, pgx.TxOptions{
 		IsoLevel:   pgx.RepeatableRead,
 		AccessMode: pgx.ReadOnly,

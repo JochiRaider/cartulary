@@ -34,6 +34,33 @@ func TestSafeAttributesPreservesAdoptedLowCardinalityAttributes(t *testing.T) {
 	if len(attrs) != 20 {
 		t.Fatalf("expected all adopted attributes to be preserved, got %#v", attrs)
 	}
+
+	// Recovery operator spans (OTEL-REQ-060): the eight operation tokens and the
+	// Core 01 REQ-01-594 progress phases are closed values, and
+	// target_release_failed is a closed error class.
+	recovery := []attribute.KeyValue{attribute.String("cartulary.error_class", "target_release_failed")}
+	for _, operation := range []string{"backup_inspect_latest", "backup_create", "backup_prune", "backup_export_latest", "restore_latest", "restore_bundle", "restore_verify_latest", "restore_verify_due"} {
+		recovery = append(recovery, attribute.String("cartulary.operation", operation))
+	}
+	for _, phase := range []string{"preflight", "catalog_select", "artifact_validate", "artifact_sweep", "backup_disposal", "postgres_backup", "object_backup", "attestation_write", "transfer_copy", "postgres_restore", "object_restore", "projection_rebuild", "invariant_check", "workbook_probe", "attestation_update", "journal_write", "finalize"} {
+		recovery = append(recovery, attribute.String("cartulary.phase", phase))
+	}
+	if got := SafeAttributes(recovery...); len(got) != 26 {
+		t.Fatalf("expected every Recovery token to be preserved, got %#v", got)
+	}
+	if got := SafeAttributes(attribute.String("cartulary.operation", "restore_verify"), attribute.String("cartulary.phase", "copy")); len(got) != 0 {
+		t.Fatalf("unregistered Recovery tokens were preserved: %#v", got)
+	}
+
+	// error.type carries only a registered error class (OTEL-REQ-052); free
+	// text, an error code and a non-string value are dropped.
+	errorTypes := []attribute.KeyValue{attribute.String("error.type", "internal_error"), attribute.String("error.type", "policy_rejected"), attribute.String("error.type", "timeout")}
+	if got := SafeAttributes(errorTypes...); len(got) != len(errorTypes) {
+		t.Fatalf("expected registered error classes in error.type to be preserved, got %#v", got)
+	}
+	if got := SafeAttributes(attribute.String("error.type", "*net.OpError"), attribute.String("error.type", "restore_failed"), attribute.Int("error.type", 1)); len(got) != 0 {
+		t.Fatalf("error.type outside the class registry was preserved: %#v", got)
+	}
 }
 
 func TestSafeAttributesOmitsForbiddenValueFamiliesBeforeRecording(t *testing.T) {

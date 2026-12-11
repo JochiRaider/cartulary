@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
+	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
 
 // A due attempt whose backup prune disposed of after selection fails before
@@ -77,7 +78,7 @@ func TestDueAttemptPastRetentionIsJournaledAndContinues_Unit(t *testing.T) {
 			journal := test.journal
 			service := Service{
 				Now: func() time.Time { return now },
-				NewEvidenceRepository: func(PostgresPool) (RecoveryEvidenceRepository, error) {
+				NewEvidenceRepository: func(dbport.DB) (RecoveryEvidenceRepository, error) {
 					return &journal, nil
 				},
 				ProjectFailureEvidence: func(kind FailureKind) (string, string) {
@@ -85,7 +86,7 @@ func TestDueAttemptPastRetentionIsJournaledAndContinues_Unit(t *testing.T) {
 				},
 			}
 			catalog := recovery.NewBackupCatalog(retainedLookup{}, nil, nil, nil)
-			_, ended := service.checkDueBackupBeforeAdmission(context.Background(), nil, request, catalog, nil, backupSet, recovery.RestoreVerificationBasis{}, attemptID)
+			_, ended := service.checkDueBackupBeforeAdmission(context.Background(), journalRoute{}, request, catalog, nil, backupSet, recovery.RestoreVerificationBasis{}, attemptID)
 			if ended == nil {
 				t.Fatal("disposed backup went on to target admission")
 			}
@@ -123,12 +124,16 @@ type recordingDueJournal struct {
 	completions   []RecoveryCompletionRecord
 }
 
-func (journal *recordingDueJournal) AppendAdmission(_ context.Context, record RecoveryAdmissionRecord) error {
+func (journal *recordingDueJournal) AppendAdmission(_ context.Context, record RecoveryAdmissionRecord, rule AdmissionRule) (RecoveryOperationEvidence, error) {
 	if journal.admissionErr != nil {
-		return journal.admissionErr
+		return RecoveryOperationEvidence{}, journal.admissionErr
+	}
+	prior := journal.evidence()
+	if rule.Refuses(prior) {
+		return prior, ErrOperationIdentityUsed
 	}
 	journal.admissions = append(journal.admissions, record)
-	return nil
+	return prior, nil
 }
 
 func (journal *recordingDueJournal) AppendCompletion(_ context.Context, record RecoveryCompletionRecord) error {
@@ -140,10 +145,15 @@ func (journal *recordingDueJournal) AppendCompletion(_ context.Context, record R
 }
 
 func (journal *recordingDueJournal) FindEvidence(context.Context, uuid.UUID, Operation, *string) (RecoveryOperationEvidence, error) {
+	return journal.evidence(), nil
+}
+
+// evidence is what the attempt's identity held before this test.
+func (journal *recordingDueJournal) evidence() RecoveryOperationEvidence {
 	if journal.completed {
-		return RecoveryOperationEvidence{Admitted: true, Completion: &RecoveryCompletionRecord{}}, nil
+		return RecoveryOperationEvidence{Admitted: true, Completion: &RecoveryCompletionRecord{}}
 	}
-	return RecoveryOperationEvidence{}, nil
+	return RecoveryOperationEvidence{}
 }
 
 // retainedLookup is a backup repository that answers only whether a selected

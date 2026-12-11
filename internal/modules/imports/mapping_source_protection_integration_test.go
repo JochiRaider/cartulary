@@ -30,7 +30,7 @@ func TestMappingApprovalProtectsPreparedSource_Integration(t *testing.T) {
 					mapping = networkFlowMappingPayload(token)
 				}
 				session, unit := startCSVImportSession(t, h.Server.HTTP.URL, login, incident, "upload-"+token, content, token+".csv")
-				ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+				ctx, cancel := context.WithTimeout(t.Context(), settleWait)
 				defer cancel()
 				snapshot := func() string {
 					t.Helper()
@@ -139,7 +139,7 @@ func TestMappingApprovalProtectsPreparedSource_Integration(t *testing.T) {
 					close(done)
 				}()
 				blocking := `SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND $1::integer=ANY(pg_blocking_pids(pid))`
-				if got := waitForSQLCount(t, h.DB, 10*time.Second, 1, blocking, pid); got != 1 {
+				if got := waitForSQLCount(t, h.DB, settleWait, 1, blocking, pid); got != 1 {
 					t.Fatal("approval did not reach controlled lock boundary")
 				}
 				switch scenario {
@@ -150,7 +150,7 @@ func TestMappingApprovalProtectsPreparedSource_Integration(t *testing.T) {
 					}
 				case "canceled":
 					requestCancel()
-					if got := waitForSQLCount(t, h.DB, 10*time.Second, 0, blocking, pid); got != 0 {
+					if got := waitForSQLCount(t, h.DB, settleWait, 0, blocking, pid); got != 0 {
 						t.Fatal("canceled approval retained its blocked transaction")
 					}
 				case "held_through_persistence":

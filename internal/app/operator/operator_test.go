@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 	"testing"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/app/configassembly"
 	"github.com/JochiRaider/cartulary/internal/modules/collaboration"
+	database_migrations "github.com/JochiRaider/cartulary/internal/modules/database_migrations"
 	"github.com/JochiRaider/cartulary/internal/platform/config"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
@@ -355,8 +357,8 @@ func TestOperatorObjectStoreInitCommand_U_RedactsFailure(t *testing.T) {
 			t.Fatalf("object-store init failure leaked forbidden value %q in stderr %q", value, stderr.String())
 		}
 	}
-	if !strings.Contains(stderr.String(), "object-store init failed: reason_code=dependency_unavailable") {
-		t.Fatalf("stderr did not include redacted failure reason: %s", stderr.String())
+	if stderr.String() != "dependency_unavailable\n" {
+		t.Fatalf("stderr = %q, want only the reason code line", stderr.String())
 	}
 }
 
@@ -398,18 +400,43 @@ func TestOperatorObjectStoreInitCommand_U_UsesOnlyTypedFailureClassification(t *
 			},
 			wantReason: "dependency_unavailable",
 		},
+		{
+			name:       "wrapped incompatible cryptographic state",
+			err:        fmt.Errorf("forbidden setup detail: %w", database_migrations.ErrIncompatibleCryptoState),
+			wantReason: "cryptographic_state_incompatible",
+		},
+		{
+			name:       "untyped text naming the state sentinel",
+			err:        errors.New(database_migrations.ErrIncompatibleCryptoState.Error()),
+			wantReason: "dependency_unavailable",
+		},
+		{
+			name: "wrapped retry exhaustion",
+			err: fmt.Errorf("forbidden ensure detail: %w", &objectstore.AdapterError{
+				Code:   objectstore.ErrorCodeRetryExhausted,
+				Reason: objectstore.ReasonRetryExhausted,
+			}),
+			wantReason: string(objectstore.ReasonRetryExhausted),
+		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			got := sanitizeObjectStoreInitError(test.err)
-			want := "object-store init failed: reason_code=" + test.wantReason
-			if got == nil || got.Error() != want {
-				t.Fatalf("typed classification = %v want %q", got, want)
+			if got := objectStoreInitFailureReason(test.err); got != test.wantReason {
+				t.Fatalf("typed classification = %q want %q", got, test.wantReason)
 			}
-			for _, forbidden := range []string{"unsafe-secret-marker", "forbidden", "service_ref", "CARTULARY_S3_SECRET"} {
-				if strings.Contains(got.Error(), forbidden) {
-					t.Fatalf("classification leaked %q in %q", forbidden, got.Error())
-				}
+			// The command writes the reason as its only standard-error line.
+			var stdout, stderr bytes.Buffer
+			runner := operatorRunner{objectStore: objectStoreExecutor{
+				transport: operatorTransport{stdout: &stdout, stderr: &stderr},
+				loadConfig: func(string) (configassembly.Loaded, error) {
+					return configassembly.Loaded{}, test.err
+				},
+			}}
+			if exitCode := runner.runCLI(context.Background(), []string{"object-store", "init"}); exitCode != 1 {
+				t.Fatalf("exit = %d, want 1", exitCode)
+			}
+			if stdout.Len() != 0 || stderr.String() != test.wantReason+"\n" {
+				t.Fatalf("stdout = %q stderr = %q, want only %q", stdout.String(), stderr.String(), test.wantReason)
 			}
 		})
 	}

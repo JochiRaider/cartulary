@@ -85,7 +85,7 @@ func TestRestoredNetworkFlowClaimBoundary_Process(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			runner := recovery.NewRestoreRunner(fixture.BackupStorage, recoveryExtensionCatalog(t), catalog)
+			runner := recovery.NewRestoreRunner(recoveryExtensionCatalog(t), catalog)
 			admitted := admitProcessRestore(t, fixture, target, runner, recovery.RestoreTarget{ProofScratch: recoverytest.ProofScratch(t), Postgres: target.RecoveryPool, ObjectStore: target.ObjectStore, ReferencePacks: openRecoveryPackStorage(t, target.Env), ExportOutputs: openRecoveryExportStorage(t, target.Env), EvidenceObjects: evidencemodule.NewRecoveryProvider(target.Postgres), Projections: core.RecoveryPorts().Rebuilder}, application.OperationRestoreLatest)
 			result, err := runner.RestoreBackupSet(t.Context(), admitted.Fence.Target(), admitted.BackupSet)
 			if err != nil {

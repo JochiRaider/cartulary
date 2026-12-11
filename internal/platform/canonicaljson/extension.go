@@ -47,16 +47,31 @@ func DecodeExtension(document []byte) (any, error) {
 	return value, nil
 }
 
-func encodeExtension(value any) ([]byte, error) {
+// EncodeExtensionExactNumbers writes a value DecodeStrict produced under the
+// member-order, string and whitespace rules of
+// extension_registry_canonical_json_v1, with its final LF, and keeps every
+// number in the lexical form it was decoded with. A Recovery snapshot row line
+// uses it, because PostgreSQL row values include fractions and exponents that
+// the extension algorithm rejects and RFC 8785 would round.
+func EncodeExtensionExactNumbers(value any) ([]byte, error) {
 	var output bytes.Buffer
-	if err := appendExtension(&output, value); err != nil {
+	if err := appendExtension(&output, value, true); err != nil {
 		return nil, err
 	}
 	output.WriteByte('\n')
 	return output.Bytes(), nil
 }
 
-func appendExtension(output *bytes.Buffer, value any) error {
+func encodeExtension(value any) ([]byte, error) {
+	var output bytes.Buffer
+	if err := appendExtension(&output, value, false); err != nil {
+		return nil, err
+	}
+	output.WriteByte('\n')
+	return output.Bytes(), nil
+}
+
+func appendExtension(output *bytes.Buffer, value any, exactNumbers bool) error {
 	switch typed := value.(type) {
 	case nil:
 		output.WriteString("null")
@@ -69,6 +84,14 @@ func appendExtension(output *bytes.Buffer, value any) error {
 	case string:
 		return appendString(output, typed)
 	case json.Number:
+		if exactNumbers {
+			last := len(typed) - 1
+			if last < 0 || (typed[0] != '-' && (typed[0] < '0' || typed[0] > '9')) || typed[last] < '0' || typed[last] > '9' || !json.Valid([]byte(typed)) {
+				return ErrUnsupportedValue
+			}
+			output.WriteString(string(typed))
+			return nil
+		}
 		digits := strings.TrimPrefix(string(typed), "-")
 		if digits == "" || typed == "-0" || (len(digits) > 1 && digits[0] == '0') {
 			return ErrUnsupportedValue
@@ -85,7 +108,7 @@ func appendExtension(output *bytes.Buffer, value any) error {
 			if i > 0 {
 				output.WriteByte(',')
 			}
-			if err := appendExtension(output, member); err != nil {
+			if err := appendExtension(output, member, exactNumbers); err != nil {
 				return err
 			}
 		}
@@ -105,7 +128,7 @@ func appendExtension(output *bytes.Buffer, value any) error {
 				return err
 			}
 			output.WriteByte(':')
-			if err := appendExtension(output, typed[key]); err != nil {
+			if err := appendExtension(output, typed[key], exactNumbers); err != nil {
 				return err
 			}
 		}

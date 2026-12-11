@@ -1,5 +1,5 @@
 import path from "node:path";
-import { executableRepositoryPaths, inspectExecutableRepositoryPath, restrictedExecutableInputRoots } from "./restricted-input-boundary.mjs";
+import { executableInputPolicy, executableRepositoryPaths, inspectExecutableRepositoryPath } from "./restricted-input-boundary.mjs";
 import { generatedArtifactPolicy } from "./source-discovery.mjs";
 
 // Internal file admission shared by static-analysis consumers. Read the policy
@@ -13,7 +13,7 @@ const [root, ...includes] = authored ? args.slice(1) : args;
 if (!root || includes.length === 0) throw new Error("repository root and include pathspec required");
 const generated = authored ? generatedArtifactPolicy(policyRoot) : () => false;
 const files = executableRepositoryPaths(root, {
-  restrictedRoots: restrictedExecutableInputRoots(policyRoot),
+  policy: executableInputPolicy(policyRoot),
   untracked: true,
   includes,
 }).filter((relative) => {

@@ -1352,6 +1352,17 @@ test('SQL forwarding is exact declaration transport authority, never constructio
     assert.deepEqual(inspect([file(grant.sql)],policy,{completeSourceSet:true}),[]);
     for(const sql of ['SET ROLE cartulary_schema_owner','SET ROLE cartulary_runtime;SET LOCAL row_security = off']) assert.ok(inspect([file(sql)],policy,{completeSourceSet:true}).some(v=>v.code==='sql_control_access'));
     assert.ok(inspect([{...file(grant.sql),relative:'internal/platform/session/child/read.go'}],policy,{completeSourceSet:true}).some(v=>v.code==='sql_control_access'));
+    // A session that is idle by design may switch off its own idle timeout,
+    // under the same exact grant. No other value, scope or setting is a session
+    // command.
+    const idle={...grant,sql:'SET idle_session_timeout = 0'};
+    const idlePolicy=prepareBoundaryPolicy(emptyPolicy({sql_control_capabilities:[idle]}));
+    assert.deepEqual(inspect([file(idle.sql)],idlePolicy,{completeSourceSet:true}),[]);
+    assert.ok(inspect([file(idle.sql)],policy,{completeSourceSet:true}).some(v=>v.code==='sql_control_access'));
+    for(const sql of ['SET idle_session_timeout = 5','SET LOCAL idle_session_timeout = 0','SET LOCAL idle_in_transaction_session_timeout = 0','SET statement_timeout = 0']) {
+      assert.ok(inspect([file(sql)],idlePolicy,{completeSourceSet:true}).some(v=>v.code==='sql_construction_unresolved'),sql);
+      assert.throws(()=>prepareBoundaryPolicy(emptyPolicy({sql_control_capabilities:[{...grant,sql}]})),/unsupported SQL session command/u,sql);
+    }
   });
 
 }

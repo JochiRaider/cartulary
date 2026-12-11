@@ -1,10 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { classifyRepositoryPath } from "../contract/documentation-paths.mjs";
 import {
+  executableInputPolicy,
   inspectExecutableRepositoryPath,
-  isDocumentationOnlyPath,
-  restrictedExecutableInputRoots,
 } from "../test-catalog/index.mjs";
 
 function normalized(relative) {
@@ -19,20 +19,24 @@ function sameFile(left, right) {
   return ["dev", "ino", "mode", "size", "mtimeMs", "ctimeMs"].every(key => left[key] === right[key]);
 }
 
-export function copyGenerationInputs(root, destination, requested, restrictedRoots = restrictedExecutableInputRoots(root)) {
+export function copyGenerationInputs(root, destination, requested, policy = executableInputPolicy(root)) {
   const sourceRoot = path.resolve(root), outputRoot = path.resolve(destination);
   if (sourceRoot === outputRoot || outputRoot.startsWith(`${sourceRoot}/`) || sourceRoot.startsWith(`${outputRoot}/`)) {
     throw new Error("generation scratch and source roots must be disjoint");
   }
   if (!Array.isArray(requested) || requested.length === 0) throw new Error("generation input selection is empty");
+  // A documentation-maintenance root, such as the backing script of the
+  // documentation lint, may be named but is never generation input: it is
+  // left uncopied. Every other non-admitted request is refused.
   for (const relative of requested) {
     normalized(relative);
-    if (isDocumentationOnlyPath(relative, restrictedRoots)) throw new Error("generation input is outside executable scope");
+    const kind = classifyRepositoryPath(relative, policy);
+    if (kind !== "admitted" && kind !== "documentation_maintenance") throw new Error("generation input is outside executable scope");
   }
   const copied = new Set();
   const copy = relative => {
     // Skip before lstat/open/readdir. Never copy prose and filter it afterward.
-    if (isDocumentationOnlyPath(relative, restrictedRoots) || copied.has(relative)) return;
+    if (classifyRepositoryPath(relative, policy) !== "admitted" || copied.has(relative)) return;
     const admitted = inspectExecutableRepositoryPath(sourceRoot, relative);
     if (!admitted) throw new Error(`required generate-drift input missing: ${relative}`);
     const { absolute, stat } = admitted;

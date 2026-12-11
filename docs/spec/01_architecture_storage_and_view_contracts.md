@@ -8950,6 +8950,11 @@ each `backup_set_id` this database allocated. Rows are only appended. Backup
 capture excludes it, and restore and restore-verification reset never read or
 write it, so a restored database holds no other database's candidates.
 
+The operator recovery journal is Recovery-owned recovery metadata of the same
+kind. Rows are only appended. Backup capture excludes it, and restore and
+restore-verification reset never read or write it, so a restored database
+holds no other database's journal.
+
 Step 9 is the only success-publication point. A timeout or failure before step 9
 MUST leave latest-successful-retained backup selection unchanged, MUST expose no
 candidate as a successful retained `backup_set`, MUST emit a failed operator
@@ -8976,9 +8981,10 @@ Disposal uses only `operator backup prune`. An admitted `backup_prune` operation
    selection order, regardless of age; if no set is intact, delete nothing
    and fail with `code='backup_set_not_found'` and
    `reason_code='no_successful_retained_backup'`;
-3. remove only leftovers that this deployment proves it allocated: artifacts
-   under a `backup_set_id` that this database's backup candidate register
-   holds and no published `backup_set` names;
+3. remove only leftovers under a `backup_set_id` that this database's backup
+   candidate register holds: every artifact when no published `backup_set`
+   names it, and otherwise every restore-verification artifact that is not
+   restore-verification evidence under REQ-01-578;
 4. in one transaction, delete every published `backup_set` whose
    `retained_until` has passed and that sorts before the newest intact set,
    together with its restore-verification runs;
@@ -8986,7 +8992,10 @@ Disposal uses only `operator backup prune`. An admitted `backup_prune` operation
 6. release the deployment recovery-operation exclusion boundary.
 
 A crash between steps 4 and 5 leaves leftovers that the next prune removes
-under step 3. `result='succeeded'` means something was removed and
+under step 3. A leftover that cannot be listed or removed MUST NOT prevent
+steps 4 and 5. The operation completes them and then fails with
+`code='backup_prune_failed'` and `reason_code='artifact_sweep_failed'`.
+`result='succeeded'` means something was removed and
 `result='no_op'` means nothing was; both exit `0` and identify the newest
 intact set in `backup_set_id` and `consistency_point_at`.
 Profiles: base
@@ -9008,6 +9017,20 @@ The current logical-artifact realization MUST emit
 canonical NDJSON units in catalog order and object bytes MUST be streamed;
 neither complete table contents nor complete object contents nor a complete
 backup may be required in memory.
+
+Canonical bytes are defined per document family. A document stored in a backup
+set, and the preimage of any digest over it, uses
+`extension_registry_canonical_json_v1` (Extensions EXT-REQ-042), including its
+final LF: the integrity manifest, the PostgreSQL snapshot artifact, the
+object-store manifest and summary, the header and trailer lines of a snapshot
+unit, the restore-verification artifact, the verification basis and the
+recovery-state catalog. A row line of a `cartulary.postgres_snapshot_unit.v1`
+unit follows the same member-order, string and whitespace rules and keeps each
+number in the exact lexical form PostgreSQL produced, because row values
+include fractions and exponents that the algorithm rejects. A deployment-local
+Recovery record uses RFC 8785: journal payloads, the target marker, target
+binding identities, the portable transfer manifest and portable journal
+records.
 
 Recovery consumes Extensions' physical-binding contribution and shared
 structural validators. It MUST NOT resolve or invoke a profile backup
@@ -9397,6 +9420,19 @@ after an earlier restore failure. `reason='no_incidents'` remains valid only
 after successful restore, rebuild, and invariant checks establish that the
 restored backup contains no incidents.
 
+A stored `cartulary.restore_verification.v5` artifact is restore-verification
+evidence only while the deployment's restore-verification state records a run
+with the artifact's `verification_attempt_id` and result for the same
+`backup_set`. An artifact with no such run is a leftover of an attempt whose
+result was not recorded. A leftover MUST NOT be reported in `artifact_refs`.
+An admitted attempt MAY replace a leftover that carries its own
+`verification_attempt_id`, and `operator backup prune` removes leftovers under
+REQ-01-573.
+
+The storage key of a `cartulary.restore_verification.v5` artifact names its
+`verification_attempt_id` and its result, so evidence is told from a leftover
+without reading the artifact.
+
 For a current SeaweedFS S3 object-store realization, a
 `cartulary.restore_verification.v5` artifact is sufficient
 restore-verification evidence only when it selects exactly one retained
@@ -9419,7 +9455,7 @@ The Base Profile recovery operator interface is a deployment-local logical CLI. 
 | --- | --- | --- |
 | `operator backup inspect latest` | `backup_inspect_latest` | Inspect and validate the latest successful retained backup. |
 | `operator backup create` | `backup_create` | Create and publish one successful retained `backup_set` through §12.1. |
-| `operator backup prune` | `backup_prune` | Dispose of backup sets that retention no longer requires, and of unpublished leftovers. |
+| `operator backup prune` | `backup_prune` | Dispose of backup sets that retention no longer requires, and of unpublished or unrecorded leftovers. |
 | `operator backup export latest` | `backup_export_latest` | Export the newest intact successful retained backup as a complete encrypted portable set. |
 | `operator restore bundle` | `restore_bundle` | Restore an explicitly confirmed authenticated portable set without the original deployment. |
 | `operator restore latest` | `restore_latest` | Restore the latest successful retained backup into a fresh target. |
@@ -9498,6 +9534,8 @@ Verified by: AC-428
 **REQ-01-595**
 Latest-backup selection for `backup_inspect_latest`, `restore_latest`, and `restore_verify_latest` MUST verify retained metadata, required artifacts, and integrity proofs before admission. `restore_latest` MUST compare `--confirm-backup-set-id` to the selected latest successful retained `backup_set_id` after that selection; mismatch fails with `code='invalid_operator_request'` and `reason_code='confirmation_mismatch'`.
 
+`restore_latest` and `restore_verify_latest` MUST acquire the deployment recovery-operation exclusion boundary before that selection and hold it for the rest of the operation, so no `backup_set` is published or disposed of between selection and the operation's end. `restore_latest` compares `--confirm-backup-set-id` under the same hold. `backup_inspect_latest` selects without the boundary, as Core 04 REQ-04-113 requires.
+
 `restore_verify_due` MUST select retained backups due by verification age or verification-basis change, order selected backups by `consistency_point_at ASC, backup_set_id ASC`, and apply the resolved `--timeout-seconds` independently to each selected verification. If no backup is due, the command MUST return `result='no_op'` with `backup_set_id=null`, `consistency_point_at=null`, and exit code `0`.
 
 The due set and its order MUST be snapshotted before the first attempt. Each
@@ -9511,7 +9549,9 @@ reset failure, or inability to prove a fresh target MUST stop the batch. The
 final result reports the first failure in due order while `artifact_refs`
 retains the safe refs for every attempted backup in deterministic order. A
 no-due invocation retains safe no-op journal and audit evidence proving the
-scheduler invocation, but acquires no mutating-operation lock.
+scheduler invocation, but acquires no mutating-operation lock. The no-due
+evidence is identified by the operation ID alone, and each selected
+verification by its attempt ID under that operation ID.
 
 Timeout returns `code='operation_timed_out'`, `reason_code='timeout_elapsed'`, `result='failed'`, and exit code `4`. The current profile defines these exit codes:
 
@@ -9711,7 +9751,10 @@ or otherwise unrecognized error maps to the exact generic reason
 lowercase, pattern-match, or perform substring matching on error message text
 to select a reason code. No endpoint, host, bucket, key, storage reference,
 credential, raw DSN, path, constraint, payload, or upstream error string may
-appear in stdout or stderr.
+appear in stdout or stderr. On a failure after its arguments are accepted, the
+command writes exactly one standard-error line, the selected reason code, and
+nothing else; incompatible application cryptographic state writes
+`cryptographic_state_incompatible`. Exit statuses are unchanged.
 Profiles: base
 Verified by: AC-536, AC-599
 
@@ -12836,12 +12879,13 @@ commit proven absent by timeout or by database conflict, the unit outcome uses
 `error_code='service_unavailable'` with `reason_code='extension_transaction_timeout'`,
 or `error_code='transaction_conflict'` with `deadlock_detected` or
 `serialization_failure`, and `retryable=true` (Extensions EXT-REQ-219). The
-owner-translation fallback MUST NOT be used for these outcomes. A crash
-after unit commit recovers the committed outcome without repeating owner mutation. Earlier
+owner-translation fallback MUST NOT be used for these outcomes. A later
+attempt of the same apply job that finds a unit committed, whatever ended the earlier attempt,
+MUST recover the committed outcome without repeating owner mutation. Earlier
 committed units remain applied when a later unit fails or is canceled, and finalization derives
 `partially_applied` when applicable.
 Profiles: import, network_flow_activity
-Verified by: AC-464..AC-466, AC-467A
+Verified by: AC-464..AC-467A
 
 **REQ-01-620d**
 `network_flow_table` is the only analytical extension target kind admitted by this revision. It MUST remain unavailable while `network_flow_activity` is unclaimed. A successful Network Flow import apply MUST publish one `network_flow_table` resource for each applied import unit whose Network Flow owner admits at least one accepted row. A Network Flow owner result that admits no accepted rows MUST fail through the owner-declared route error and MUST NOT publish a `network_flow_table` ref. The resulting common job summary MUST still include the canonical `import_session` ref and MUST include each published `network_flow_table` ref using the canonical same-origin route under `/api/v1/incidents/{incident_id}/network-flow/tables/{network_flow_table_id}`.

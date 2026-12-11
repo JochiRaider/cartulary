@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessplan"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/executableinputpolicy"
 	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesscacherecord"
 	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessrowresult"
 	"os"
@@ -426,7 +427,7 @@ func TestRuntimeCacheFreshness(t *testing.T) {
 			}
 		}
 		git("init", "-q")
-		writeFixtureFile(t, filepath.Join(c.root, "tools/executable_input_policy.json"), []byte(`{"restricted_roots":["notes"]}`), 0644)
+		writeFixtureFile(t, filepath.Join(c.root, "tools/executable_input_policy.json"), []byte(`{"schema_id":"`+executableinputpolicy.ID+`","restricted_roots":["notes"],"documentation_maintenance_roots":[],"machine_evidence_roots":["evidence"]}`), 0644)
 		writeFixtureFile(t, filepath.Join(c.root, "later.txt"), []byte("present before the run\n"), 0644)
 		git("add", "input.txt", "tools/executable_input_policy.json")
 		index, err := harnessplan.IndexDigest(c.root)

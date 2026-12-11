@@ -12,6 +12,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/app/recoveryassembly"
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
+	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
 	"github.com/JochiRaider/cartulary/internal/testutil/recoverytest"
 	"github.com/google/uuid"
@@ -24,9 +25,10 @@ func TestObjectStoreBackupManifestIsCanonicalAndSummaryRedacted_Unit(t *testing.
 	}
 	fixture, captured := captureCurrentObjects(t, members)
 	body := readCurrentArtifact(t, fixture.storage, captured.ObjectManifestProof)
-	var compact bytes.Buffer
-	if err := json.Compact(&compact, body); err != nil || !bytes.Equal(body, compact.Bytes()) {
-		t.Fatal("current object manifest is not compact JSON")
+	// A document stored in a backup set is extension_registry_canonical_json_v1
+	// with its final LF (Core 01 REQ-01-648).
+	if _, err := canonicaljson.DecodeExtension(body); err != nil {
+		t.Fatalf("current object manifest is not canonical: %v", err)
 	}
 	var manifest recovery.ObjectStoreBackupManifest
 	if err := json.Unmarshal(body, &manifest); err != nil {
@@ -79,7 +81,15 @@ func TestObjectStoreBackupRestoreRejectsDuplicateJSONMembers_Unit(t *testing.T) 
 		t.Fatal(err)
 	}
 	target := &atomicRestoreTargetFake{}
-	if err := fixture.restore.Restore(t.Context(), target, proof); !errors.Is(err, recovery.ErrInvalidBackup) || !strings.Contains(err.Error(), "duplicate object member") {
+	// Backup metadata selects the malformed manifest. Verification refuses it,
+	// so the restore that would follow never reaches the target.
+	malformed := transferBackupSet(captured)
+	malformed.IntegrityManifestKey, malformed.IntegrityManifestSizeBytes, malformed.IntegrityManifestSHA256 = proof.LogicalRef, proof.PlaintextBytes, proof.PlaintextSHA256
+	verified, err := fixture.catalog.VerifyBackupSet(t.Context(), malformed)
+	if err == nil {
+		err = verified.Restore(t.Context(), target, nil)
+	}
+	if !errors.Is(err, recovery.ErrInvalidBackup) || !strings.Contains(err.Error(), "duplicate object member") {
 		t.Fatalf("duplicate current artifact key error = %v", err)
 	}
 	if target.commits != 0 || target.rollbacks != 0 {
@@ -106,8 +116,12 @@ func assertCurrentObjectRoundTrip(t *testing.T, payload []byte) {
 		return recoveryassembly.NewObjectSource(source).OpenRecoveryObject(ctx, member.StorageKey)
 	}
 	fixture, captured := captureCurrentObjects(t, []recovery.ObjectMember{member})
+	verified, err := fixture.catalog.VerifyBackupSet(t.Context(), transferBackupSet(captured))
+	if err != nil {
+		t.Fatal(err)
+	}
 	target := &atomicRestoreTargetFake{}
-	if err := fixture.restore.Restore(t.Context(), target, captured.IntegrityProof); err != nil {
+	if err := verified.Restore(t.Context(), target, nil); err != nil {
 		t.Fatal(err)
 	}
 	if target.commits != 1 || target.rollbacks != 0 || !bytes.Equal(target.objects[member.StorageKey], payload) {
@@ -124,7 +138,7 @@ func currentObjectMember(id, key string, body []byte) recovery.ObjectMember {
 
 type currentObjectCodecFixture struct {
 	storage recovery.StreamingBackupStorage
-	restore *recovery.RestoreService
+	catalog *recovery.BackupCatalog
 }
 
 func captureCurrentObjects(t *testing.T, members []recovery.ObjectMember) (currentObjectCodecFixture, recovery.CapturedBackup) {
@@ -159,11 +173,7 @@ func captureCurrentObjects(t *testing.T, members []recovery.ObjectMember) (curre
 	if err != nil {
 		t.Fatal(err)
 	}
-	restore, err := recovery.NewRestoreService(storage, state, extensions)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return currentObjectCodecFixture{storage, restore}, captured
+	return currentObjectCodecFixture{storage, recovery.NewBackupCatalog(nil, storage, extensions, state)}, captured
 }
 
 func readCurrentArtifact(t testing.TB, storage recovery.StreamingBackupStorage, proof recovery.BackupArtifactStreamProof) []byte {

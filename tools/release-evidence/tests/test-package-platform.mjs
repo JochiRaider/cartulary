@@ -6,6 +6,7 @@ import childProcess from "node:child_process";
 import { syncBuiltinESMExports } from "node:module";
 import { createScratch } from "../../harness/test-support/scratch.mjs";
 import { rendererProbe } from "../package-platform.mjs";
+import { packageOperationResult } from "../../harness/test-support/documents.mjs";
 
 test("renderer platform probe preserves confinement observations and exact owned cleanup", t => {
  const root = createScratch(t, "cartulary-package-platform-");
@@ -107,9 +108,16 @@ test("package platform CLI keeps private errors behind fixed typed diagnostics",
   assert.ifError(result.error); assert.equal(result.status, status);
   assert.equal(result.stdout, ""); assert.equal(result.stderr, `Package platform failed: ${diagnostic}\n`);
  }
- // A failed Docker command reports its closed command summary, never its output.
- fs.writeFileSync(path.join(bin, "docker"), "#!/bin/sh\necho private-docker-output >&2\necho '{\"gate\":\"serving\",\"reason_code\":\"copy_denied\"}' >&2\nexit 3\n", { mode: 0o700 });
- const result = childProcess.spawnSync(process.execPath, [path.resolve(import.meta.dirname, "../package-platform.mjs"), "layout", scratch, scratch, "cartulary-pq-11111111-2222-4333-8444-555555555555-source", "a".repeat(64)], { env, encoding: "utf8", timeout: 10000 });
- assert.ifError(result.error); assert.equal(result.stdout, "");
- assert.equal(result.stderr, "Package platform failed: harness/child_target_failure\npackage platform command failed: docker cp (status 3; gate serving; reasons copy_denied)\n");
+ // A failed command reports its closed command summary, never its output: a
+ // gate and reason come only from a valid package result line.
+ const packageResult = JSON.stringify(packageOperationResult({ operation: "start", gate: "serving", reason: "unclassified", operation_exit_code: 3, exit_code: 3, restart: "not_required", cleanup: "succeeded" }));
+ for (const [lines, outcome] of [
+  [["private-docker-output", '{"gate":"serving","reason_code":"copy_denied"}', "object-store init failed: reason_code=retry_exhausted"], "no structured outcome"],
+  [["private-docker-output", packageResult.replace('"unclassified"', '"private docker output"'), packageResult], "gate serving; reason unclassified"],
+ ]) {
+  fs.writeFileSync(path.join(bin, "docker"), `#!/bin/sh\ncat >&2 <<'EOF'\n${lines.join("\n")}\nEOF\nexit 3\n`, { mode: 0o700 });
+  const result = childProcess.spawnSync(process.execPath, [path.resolve(import.meta.dirname, "../package-platform.mjs"), "layout", scratch, scratch, "cartulary-pq-11111111-2222-4333-8444-555555555555-source", "a".repeat(64)], { env, encoding: "utf8", timeout: 10000 });
+  assert.ifError(result.error); assert.equal(result.stdout, "");
+  assert.equal(result.stderr, `Package platform failed: harness/child_target_failure\npackage platform command failed: docker cp (status 3; ${outcome})\n`);
+ }
 });

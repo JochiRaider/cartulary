@@ -71,9 +71,15 @@ func restoreStageFailure(stage RestoreStep, cause error) error {
 }
 
 type RestoreRunner struct {
-	storage          BackupStorage
 	extensionBackups *ExtensionBackupCatalog
 	stateCatalog     *recoverystate.Catalog
+	phases           PhaseReporter
+}
+
+// ReportPhases makes the runner tell report when each restore and
+// verification phase starts.
+func (runner *RestoreRunner) ReportPhases(report PhaseReporter) {
+	runner.phases = report
 }
 
 type RestoreTarget struct {
@@ -126,7 +132,6 @@ func (target RestoreTarget) requireRestoreParticipants() error {
 
 type RestoreResult struct {
 	BackupSet                  BackupSet
-	ConsistencyReport          RestoreConsistencyReport
 	ProjectionRebuildResult    restorecontract.ProjectionRebuildResult
 	RestoreGeneration          *RestoreGenerationEvidence
 	SelectedIncidentID         *string
@@ -137,18 +142,8 @@ type RestoreResult struct {
 	CodecRegistrySHA256        string
 }
 
-// RestoreConsistencyReport counts what a restore left in the target: the rows
-// of every table that the frozen catalog requires, and the restored Evidence
-// blobs with a digest over their hashes.
-type RestoreConsistencyReport struct {
-	AuthoritativeRowCount int
-	BlobHashesSHA256      string
-	BlobCount             int
-}
-
-func NewRestoreRunner(storage BackupStorage, extensionBackups *ExtensionBackupCatalog, stateCatalog *recoverystate.Catalog) *RestoreRunner {
+func NewRestoreRunner(extensionBackups *ExtensionBackupCatalog, stateCatalog *recoverystate.Catalog) *RestoreRunner {
 	return &RestoreRunner{
-		storage:          storage,
 		extensionBackups: extensionBackups,
 		stateCatalog:     stateCatalog,
 	}
@@ -194,11 +189,14 @@ func (runner *RestoreRunner) restoreBackupSet(
 	target RestoreTarget,
 	backupSet BackupSet,
 ) (RestoreResult, error) {
-	restore, integrityProof, verificationEvidence := target.fence.service, target.fence.proof, target.fence.evidence
+	verified := target.fence.verified
+	verificationEvidence := verified.evidence()
 
-	if err := restore.Restore(ctx, &atomicRestoreTarget{target: target}, integrityProof); err != nil {
+	runner.phases.start(PhasePostgresRestore)
+	if err := verified.Restore(ctx, &atomicRestoreTarget{target: target}, runner.phases); err != nil {
 		return RestoreResult{BackupSet: backupSet}, restoreStageFailure(RestoreStepPostgresRestore, err)
 	}
+	runner.phases.start(PhaseProjectionRebuild)
 	if err := target.ReferencePacks.ValidateHistoricalState(ctx, target.Postgres); err != nil {
 		return RestoreResult{BackupSet: backupSet}, restoreStageFailure(RestoreStepProjectionRebuild, err)
 	}
@@ -207,12 +205,12 @@ func (runner *RestoreRunner) restoreBackupSet(
 		return RestoreResult{BackupSet: backupSet, ProjectionRebuildResult: projectionResult}, restoreStageFailure(RestoreStepProjectionRebuild, err)
 	}
 
-	report, err := restoredConsistencyReport(ctx, target, verificationEvidence.stateCatalog)
-	if err != nil {
+	runner.phases.start(PhaseInvariantCheck)
+	if err := verifyRestoredEvidenceObjects(ctx, target.EvidenceObjects, target.ObjectStore); err != nil {
 		return RestoreResult{BackupSet: backupSet}, restoreStageFailure(RestoreStepConsistencyCheck, err)
 	}
 	result := RestoreResult{
-		BackupSet: backupSet, ConsistencyReport: report,
+		BackupSet:                  backupSet,
 		ProjectionRebuildResult:    projectionResult,
 		RestoreGeneration:          &RestoreGenerationEvidence{TargetGenerationID: target.TargetGenerationID, RecoveryStateCatalogSHA256: verificationEvidence.GraphRestoreArtifacts.RecoveryStateCatalogSHA256, CodecRegistrySHA256: verificationEvidence.codecRegistrySHA256},
 		IntegrityManifestSHA256:    verificationEvidence.ManifestSHA256,
@@ -502,39 +500,6 @@ func (mutation *restoreMutation) RunCatalogAlgorithm(ctx context.Context, algori
 	return err
 }
 
-func restoredConsistencyReport(
-	ctx context.Context,
-	target RestoreTarget,
-	stateCatalog *recoverystate.Catalog,
-) (RestoreConsistencyReport, error) {
-	var authoritativeCount int
-	for _, tableName := range stateCatalog.RequiredTableNames() {
-		var count int
-		from, fromErr := maintenancequery.From(tableName)
-		if fromErr != nil {
-			return RestoreConsistencyReport{}, fromErr
-		}
-		query := sqlshape.Format("SELECT COUNT(*) %s", from)
-		if err := target.Postgres.QueryRow(ctx, sqlshape.Text(query)).Scan(&count); err != nil {
-			return RestoreConsistencyReport{}, fmt.Errorf("count restored table %s: %w", tableName, err)
-		}
-		authoritativeCount += count
-	}
-	blobDigest, blobCount, err := verifyRestoredBlobRowsDetailed(
-		ctx,
-		target.EvidenceObjects,
-		target.ObjectStore,
-	)
-	if err != nil {
-		return RestoreConsistencyReport{}, err
-	}
-	return RestoreConsistencyReport{
-		AuthoritativeRowCount: authoritativeCount,
-		BlobHashesSHA256:      blobDigest,
-		BlobCount:             blobCount,
-	}, nil
-}
-
 func restoreProjectionRebuildRequest(target RestoreTarget, backupSet BackupSet) restorecontract.ProjectionRebuildRequest {
 	return restorecontract.ProjectionRebuildRequest{
 		RestoreOperationID:     target.RestoreOperationID,
@@ -793,35 +758,35 @@ func digestRestoredObject(reader io.Reader, byteSize int64) (string, int64, erro
 	return hex.EncodeToString(hash.Sum(nil)), size, nil
 }
 
-func verifyRestoredBlobRowsDetailed(ctx context.Context, provider EvidenceRecoveryProvider, store objectstore.Store) (string, int, error) {
+// verifyRestoredEvidenceObjects is the restore consistency check: every
+// Evidence object the restored database requires is read back from the target
+// object store and compared with its recorded size and hashes.
+func verifyRestoredEvidenceObjects(ctx context.Context, provider EvidenceRecoveryProvider, store objectstore.Store) error {
 	if provider == nil {
-		return "", 0, fmt.Errorf("%w: Evidence recovery provider is required", ErrInvalidBackupArtifact)
+		return fmt.Errorf("%w: Evidence recovery provider is required", ErrInvalidBackupArtifact)
 	}
 	objects, err := provider.ListRequiredRecoveryObjects(ctx)
 	if err != nil {
-		return "", 0, fmt.Errorf("list restored Evidence objects: %w", err)
+		return fmt.Errorf("list restored Evidence objects: %w", err)
 	}
-
-	digest := sha256.New()
-	count := 0
 	for _, object := range objects {
 		reader, _, err := store.ReadObject(ctx, object.StorageKey, objectstore.ReadOptions{})
 		if err != nil {
-			return "", count, fmt.Errorf("read restored Evidence object %s: %w", object.StorageKey, err)
+			return fmt.Errorf("read restored Evidence object %s: %w", object.StorageKey, err)
 		}
 		sha, size, readErr := digestRestoredObject(reader, object.ByteSize)
 		closeErr := reader.Close()
 		if readErr != nil {
-			return "", count, fmt.Errorf("read restored Evidence object body %s: %w", object.StorageKey, readErr)
+			return fmt.Errorf("read restored Evidence object body %s: %w", object.StorageKey, readErr)
 		}
 		if closeErr != nil {
-			return "", count, fmt.Errorf("close restored Evidence object %s: %w", object.StorageKey, closeErr)
+			return fmt.Errorf("close restored Evidence object %s: %w", object.StorageKey, closeErr)
 		}
 		if size != object.ByteSize {
-			return "", count, fmt.Errorf("%w: restored Evidence object byte_size mismatch for %s", ErrInvalidBackupArtifact, object.StorageKey)
+			return fmt.Errorf("%w: restored Evidence object byte_size mismatch for %s", ErrInvalidBackupArtifact, object.StorageKey)
 		}
 		if object.ObservedSize != nil && *object.ObservedSize != size {
-			return "", count, fmt.Errorf("%w: restored Evidence object observed_size mismatch for %s", ErrInvalidBackupArtifact, object.StorageKey)
+			return fmt.Errorf("%w: restored Evidence object observed_size mismatch for %s", ErrInvalidBackupArtifact, object.StorageKey)
 		}
 		for label, value := range map[string]*string{
 			"expected_sha256_hex": object.ExpectedSHA256Hex,
@@ -832,13 +797,11 @@ func verifyRestoredBlobRowsDetailed(ctx context.Context, provider EvidenceRecove
 				continue
 			}
 			if !blobHashMatches(*value, sha) {
-				return "", count, fmt.Errorf("%w: restored Evidence object %s mismatch for %s", ErrInvalidBackupArtifact, label, object.StorageKey)
+				return fmt.Errorf("%w: restored Evidence object %s mismatch for %s", ErrInvalidBackupArtifact, label, object.StorageKey)
 			}
 		}
-		_, _ = digest.Write([]byte(object.StorageKey + ":" + sha + "\n"))
-		count++
 	}
-	return hex.EncodeToString(digest.Sum(nil)), count, nil
+	return nil
 }
 
 func blobHashMatches(value string, sha string) bool {

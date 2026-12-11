@@ -5687,7 +5687,7 @@ claim publication.
 | `cartulary.task_guide_summary.v7`               | `tools/schemas/cartulary.task_guide_summary.v7.schema.json`               | present           | Task guidance            | Before target-local JSON output. |
 | `cartulary.test_catalog_check_summary.v2`       | `tools/schemas/cartulary.test_catalog_check_summary.v2.schema.json`       | present           | Catalog validator        | Before private catalog-check success. |
 | `cartulary.test_catalog_routes.v1`              | `tools/schemas/cartulary.test_catalog_routes.v1.schema.json`              | present           | Test catalog owner       | Before the catalog check holds routes and route claims. |
-| `cartulary.executable_input_policy.v1`          | `tools/schemas/cartulary.executable_input_policy.v1.schema.json`          | present           | Executable input boundary owner | Before executable-input policy validation. |
+| `cartulary.executable_input_policy.v2`          | `tools/schemas/cartulary.executable_input_policy.v2.schema.json`          | present           | Executable input boundary owner | Before executable-input policy validation. |
 | `cartulary.govulncheck_findings.v1`             | `tools/schemas/cartulary.govulncheck_findings.v1.schema.json`             | present           | Govulncheck wrapper      | Before failure classification or target-summary security rollup consumes findings. |
 | `cartulary.test_services.lease.v3`              | `tools/schemas/cartulary.test_services.lease.v3.schema.json`              | present           | Service suite            | Before attach or cleanup relies on lease. |
 | `cartulary.test_services.lifecycle.v3`          | `tools/schemas/cartulary.test_services.lifecycle.v3.schema.json`          | present           | Service suite            | During service lifecycle JSONL validation. |
@@ -6074,7 +6074,8 @@ schema and CLI mode are retired; coverage is selected through task-guide DETAIL.
 Verified by: TH-HARNESS-AC-064, TH-HARNESS-AC-071
 
 **TH-HARNESS-REQ-275**
-`cartulary.executable_input_policy.v1` is a required current schema attachment.
+`cartulary.executable_input_policy.v2` is a required current schema attachment.
+The v1 policy is retired under TH-HARNESS-AC-070 with no reader kept.
 It uses Draft 2020-12, a constant `schema_id`, closed keys, required fields, and
 `additionalProperties=false`; its policy validator rejects unknown fields,
 unsorted inputs, or unsafe restricted-root declarations before scanning
@@ -13061,17 +13062,27 @@ Workbook visual regression tests that capture an outer grid shell while driving 
 
 **TH-HARNESS-REQ-606**
 `tools/executable_input_policy.json` validates as
-`cartulary.executable_input_policy.v1`. It declares closed restricted roots,
-standalone documentation-maintenance sources, and machine evidence roots.
-Product, catalog, security, release, conformance, and generation commands have
-no documentation-read exception mechanism.
+`cartulary.executable_input_policy.v2`. It declares closed restricted roots,
+documentation-maintenance roots, and machine evidence roots. A
+documentation-maintenance root is a repository-relative directory or file
+whose whole subtree is documentation tooling; it is excluded from executable
+scans and is never executable evidence input. Product, catalog, security,
+release, conformance, and generation commands have no documentation-read
+exception mechanism.
 Verified by: TH-HARNESS-AC-067
 
 **TH-HARNESS-REQ-607**
 The executable-input boundary scans executable and validation sources plus
 machine evidence configuration without opening, statting, resolving, hashing,
 or enumerating a restricted documentation root. Direct and joined restricted
-paths fail the gate. Verification contracts, test-family manifests, generated
+paths fail the gate. Documentation classification is a function of a
+repository-relative path alone: a restricted root or a path below it, a
+documentation-maintenance root or a path below it, and a Markdown or README
+file at any depth. One classifier, read from the policy, serves discovery, the
+boundary scan, release evidence and repository reads. A retained-artifact
+reader classifies only the path relative to its run root, by documentation
+file type. The directories that contain a checkout or a run root are never
+classified. Verification contracts, test-family manifests, generated
 artifacts, and production fixtures do not accept documentation references.
 Verified by: TH-HARNESS-AC-067
 
@@ -13775,7 +13786,7 @@ closure. Every historical failure remains visible in the accumulated ledger.
 | TH-HARNESS-AC-064 | Sections 4, 5, 7 | Owner command inputs and output | Missing/valid owners; omitted/blank/duplicate/cross-owner rows; worker `0`, `1`, `16`, `17`; JSON omitted, empty, `1`, invalid; retired inputs | Public command contract fixtures for all five owner commands | Exact Section 5 success or exit `2` before setup | Human output or exact command JSON plus LF | Bounded usage diagnostic | Plan, explanation, guide, or audit artifacts exactly where required | Default-check narrows omitted rows, JSON and machine combine, or old input is ignored | no setup for rejected inputs |
 | TH-HARNESS-AC-065 | Sections 9, 10 | Terminal row accounting | Pass, assertion, setup, dependency, cancellation, authorized/expired skip, duplicate/missing record, concurrent failure, and cleanup fixtures | Owner-slice scheduler matrix | Success only for passed or authorized-skipped rows; exact Section 9 exits otherwise | Bounded scheduler summary | Bounded primary diagnostic | One terminal record per resolved row, all attempts, finalizer evidence | Unauthorized skip passes, cleanup masks primary, retry hides failure, or selected row lacks record | finalizers always run |
 | TH-HARNESS-AC-066 | Sections 6, 8, 16 | Evidence compatibility and freshness | Matching and mismatched source/catalog/verification/profile digests; missing, duplicate, extra, mixed, old, dirty, and unsafe roots | `test-evidence-audit` fixtures | `0` only for one compatible complete owner evidence set | Bounded audit result | Bounded usage or artifact diagnostic | `cartulary.harness_evidence_root_manifest.v1` plus canonical row, unit, run, and target closure with used/unused/rejected roots | TTL, newest fallback, mixed snapshot, duplicate candidate, or broad-check inference passes | retained inputs unchanged |
-| TH-HARNESS-AC-067 | Sections 3, 6, 15 | Executable-input and semantic boundaries | Neutral direct/joined restricted-root fixtures plus product-phase, execution-step, delivery-phase, and ambiguous fixtures | Executable-input policy and semantic identity scan | `0` only when executable sources and machine evidence contain no restricted input | Bounded policy summary | Bounded boundary or configuration diagnostic | Closed policy validation summary | Validator consumes a restricted root, machine evidence contains a documentation path, or a live selector retains delivery identity | no document inspection or mutation |
+| TH-HARNESS-AC-067 | Sections 3, 6, 15 | Executable-input and semantic boundaries | Neutral direct/joined restricted-root fixtures plus product-phase, execution-step, delivery-phase, and ambiguous fixtures, and a checkout and a run root below directories named like documentation | Executable-input policy and semantic identity scan | `0` only when executable sources and machine evidence contain no restricted input | Bounded policy summary | Bounded boundary or configuration diagnostic | Closed policy validation summary | Validator consumes a restricted root, machine evidence contains a documentation path, a live selector retains delivery identity, or a machine evidence read is refused because of a directory that contains its root | no document inspection or mutation |
 | TH-HARNESS-AC-068 | Sections 3, 4, 16 | Migration reconciliation | Frozen 456 backend, 87 frontend, and 5 Graph identities plus duplicate, missing, consolidation, deletion, and new-row fixtures | Baseline/crosswalk validator and final totals report | `0` only when all 548 identities have one terminal disposition and every new row has authorization | Bounded totals by source, disposition, and owner | Bounded reconciliation diagnostic | Baseline digest, crosswalk digest, assertion-preservation and owner-review evidence | Graph row omitted, old identity repeated, unauthorized row added, or deletion lacks owner proof | temporary crosswalk removed only after report retention |
 | TH-HARNESS-AC-069 | Sections 3, 16 | Evidence-to-gate applicability | Owners with each evidence class, zero-row classes, informative measurement, claim measurement, and unknown target fixtures | Generated applicability matrix and owner audit | `0` only when every active row maps to exact required gates | Bounded applicability summary | Bounded routing diagnostic | Generated owner/evidence/gate matrix | Human applicability skip, informative evidence closes release, or private target satisfies gate | none |
 | TH-HARNESS-AC-070 | Sections 1, 4, 15, 16 | Atomic predecessor retirement | Current tree plus old target, variable, schema, artifact, reader, alias, dual-write, and delivery-identity fixtures | Task-surface parity, semantic scan, schema attachment validation, and repository reference scan | `0` only when no superseded live surface remains | Bounded retirement summary | Bounded compatibility diagnostic | Removed-identity report and current registry parity | Any predecessor public command, reader, fallback, phase catalog, or ledger remains live | generated outputs regenerated through Make |

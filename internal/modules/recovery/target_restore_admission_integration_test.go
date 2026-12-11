@@ -42,10 +42,11 @@ func TestRestoreControlFencesAdmissionCompletionAndReset_Integration(t *testing.
 				defer cancel()
 				_ = admission.Release(settle)
 			})
-			generation, err := recovery.NewBackupCatalog(fixture.Store, fixture.BackupStorage, testExtensionBackupCatalog(t), fixture.state).RecoveryGenerationIdentity(ctx, fixture.BackupSet)
+			verified, err := recovery.NewBackupCatalog(fixture.Store, fixture.BackupStorage, testExtensionBackupCatalog(t), fixture.state).VerifyBackupSet(ctx, fixture.BackupSet)
 			if err != nil {
 				t.Fatal(err)
 			}
+			generation := verified.GenerationIdentity()
 			identity := recovery.RestoreTargetIdentity{TargetGenerationID: uuid.New(), Purpose: "restore_target", Operation: "restore_latest", OperationID: uuid.New(), BackupSetID: fixture.BackupSet.BackupSetID, RecoveryStateCatalogSHA256: generation.RecoveryStateCatalogSHA256, CodecRegistrySHA256: generation.CodecRegistrySHA256, BindingDigests: recovery.TargetBindingDigests{DatabaseSHA256: strings.Repeat("1", 64), ObjectStoreSHA256: strings.Repeat("2", 64), ReferencePackStorageSHA256: strings.Repeat("3", 64), ExportOutputsSHA256: strings.Repeat("4", 64)}}
 			if mode == "verification_reset" {
 				identity.Purpose = "restore_verification_target"
@@ -70,7 +71,7 @@ func TestRestoreControlFencesAdmissionCompletionAndReset_Integration(t *testing.
 					t.Fatal(err)
 				}
 				called := false
-				fence, err := fixture.Runner.AdmitRestore(ctx, admission, fixture.Target, fixture.BackupSet, identity, func(context.Context) error { called = true; return nil })
+				fence, err := fixture.Runner.AdmitRestore(ctx, admission, fixture.Target, verified, identity, func(context.Context) error { called = true; return nil })
 				if !errors.Is(err, recovery.ErrTargetControlConflict) || fence != nil || called {
 					t.Fatal("exhausted revision admitted mutation", err)
 				}
@@ -89,7 +90,7 @@ func TestRestoreControlFencesAdmissionCompletionAndReset_Integration(t *testing.
 			}
 			started := time.Now().UTC()
 			journalFailure := errors.New("injected admission journal failure")
-			fence, err := fixture.Runner.AdmitRestore(ctx, admission, fixture.Target, fixture.BackupSet, identity, func(work context.Context) error {
+			fence, err := fixture.Runner.AdmitRestore(ctx, admission, fixture.Target, verified, identity, func(work context.Context) error {
 				control := read()
 				if control.State != recovery.TargetRestoring || control.Revision != 2 || *control.OperationID != identity.OperationID.String() {
 					t.Fatal("journal ran before durable restoring admission")
@@ -110,7 +111,8 @@ func TestRestoreControlFencesAdmissionCompletionAndReset_Integration(t *testing.
 					}
 					return journalFailure
 				}
-				return repository.AppendAdmission(work, application.RecoveryAdmissionRecord{OperationID: identity.OperationID, Operation: application.Operation(identity.Operation), StartedAt: started, BackupSetID: &identity.BackupSetID, ArtifactKinds: []string{}})
+				_, err := repository.AppendAdmission(work, application.RecoveryAdmissionRecord{OperationID: identity.OperationID, Operation: application.Operation(identity.Operation), StartedAt: started, BackupSetID: &identity.BackupSetID, ArtifactKinds: []string{}}, application.AdmitUncompleted)
+				return err
 			})
 			if mode == "journal_failure" {
 				if !errors.Is(err, journalFailure) || fence != nil {
@@ -124,7 +126,7 @@ func TestRestoreControlFencesAdmissionCompletionAndReset_Integration(t *testing.
 					t.Fatalf("failed admission changed payload: %d %v", users, err)
 				}
 				called := false
-				if _, err := fixture.Runner.AdmitRestore(ctx, admission, fixture.Target, fixture.BackupSet, identity, func(context.Context) error { called = true; return nil }); !errors.Is(err, recovery.ErrTargetIncomplete) || called {
+				if _, err := fixture.Runner.AdmitRestore(ctx, admission, fixture.Target, verified, identity, func(context.Context) error { called = true; return nil }); !errors.Is(err, recovery.ErrTargetIncomplete) || called {
 					t.Fatalf("quarantined target was reused: %v", err)
 				}
 				return

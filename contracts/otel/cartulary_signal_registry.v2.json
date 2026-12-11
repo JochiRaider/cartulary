@@ -149,6 +149,20 @@
           "attributes": []
         }
       ]
+    },
+    {
+      "scope_name": "cartulary.recovery",
+      "metrics": [
+        {
+          "metric_name": "cartulary.recovery.operation.duration",
+          "instrument_kind": "histogram",
+          "unit": "s",
+          "attributes": [
+            "operation",
+            "result"
+          ]
+        }
+      ]
     }
   ],
   "closed_values": {
@@ -166,14 +180,39 @@
       "reference_pack.remove",
       "reference_pack.invalidate",
       "reference_pack.lookup",
-      "reference_pack.integrity_scan"
+      "reference_pack.integrity_scan",
+      "backup_inspect_latest",
+      "backup_create",
+      "backup_prune",
+      "backup_export_latest",
+      "restore_latest",
+      "restore_bundle",
+      "restore_verify_latest",
+      "restore_verify_due"
     ],
     "phase": [
       "source_validation",
       "source_scan",
       "projection",
       "publication",
-      "cleanup_sweep"
+      "cleanup_sweep",
+      "preflight",
+      "catalog_select",
+      "artifact_validate",
+      "artifact_sweep",
+      "backup_disposal",
+      "postgres_backup",
+      "object_backup",
+      "attestation_write",
+      "transfer_copy",
+      "postgres_restore",
+      "object_restore",
+      "projection_rebuild",
+      "invariant_check",
+      "workbook_probe",
+      "attestation_update",
+      "journal_write",
+      "finalize"
     ],
     "graph_mode": [
       "default_flow_edge_v1",
@@ -220,6 +259,7 @@
       "timeout",
       "serialization_conflict",
       "constraint_violation",
+      "target_release_failed",
       "internal_error"
     ]
   },

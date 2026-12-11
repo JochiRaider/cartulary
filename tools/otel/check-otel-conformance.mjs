@@ -36,6 +36,7 @@ const corpusManifestPath = "internal/testutil/golden/otel/corpus_manifest.json";
 const dependencyClassificationPath = "internal/testutil/golden/otel/dependency_update_classification.json";
 const verificationContractPath = "contracts/verification/owners/platform.telemetry.json";
 const publicErrorRegistryPath = "contracts/errors/index.json";
+const recoveryOperatorCodeOwnerPath = "contracts/recovery/common.v2.schema.json";
 const generatedArtifactPolicyPath = "tools/generated_artifact_policy.json";
 const expectedDigest = "3f8f80a2ed04521dfe29e50fcddd7f7de70145a6aee01959f985a65fbb4c8632";
 const otelCommit = "d4a91bddb53b4c308df3e40171a60059183efd88";
@@ -474,7 +475,16 @@ function validateCartularySignalRegistry(registry, checks) {
     "cartulary.reference_pack.operation.duration",
     "cartulary.reference_pack.collection.last_success.age",
     "cartulary.reference_pack.integrity_scan.last_success.age",
+    "cartulary.recovery.operation.duration",
   ];
+  // The schema holds the registry's structure; the checks below hold its
+  // exact vocabulary, scopes and metric order.
+  assert(
+    validateOtelSignalRegistry(registry),
+    `Cartulary signal registry matches its schema${validateOtelSignalRegistry.errors?.length ? `; ${validateOtelSignalRegistry.errors.map((error) => `${error.instancePath || "/"} ${error.message}`).join("; ")}` : ""}`,
+    checks,
+    "signals.registry_schema",
+  );
   assert(
     registry.schema_id === validateOtelSignalRegistry.schemaID &&
       JSON.stringify(registry.attribute_vocabulary) === JSON.stringify(expectedAttributes),
@@ -485,9 +495,13 @@ function validateCartularySignalRegistry(registry, checks) {
   const scopes = new Map((registry.scopes ?? []).map((scope) => [scope.scope_name, scope]));
   const metricNames = [...scopes.values()].flatMap((scope) => (scope.metrics ?? []).map((metric) => metric.metric_name));
   assert(
-    scopes.size === 3 && scopes.has("cartulary.jobs") && scopes.has("cartulary.network_flow") && scopes.has("cartulary.reference_pack") &&
+    scopes.size === 4 &&
+      scopes.has("cartulary.jobs") &&
+      scopes.has("cartulary.network_flow") &&
+      scopes.has("cartulary.reference_pack") &&
+      scopes.has("cartulary.recovery") &&
       JSON.stringify(metricNames) === JSON.stringify(expectedMetrics),
-    "Jobs, Network Flow and Reference Pack expose the complete ordered metric registry",
+    "Jobs, Network Flow, Reference Pack and Recovery expose the complete ordered metric registry",
     checks,
     "signals.metric_registry",
   );
@@ -2037,6 +2051,40 @@ function validateErrorClassRegistry(registry, checks) {
   assert(duplicated.length === 0, `error-class registry maps every public error code once${duplicated.length ? `; duplicated ${duplicated.join(", ")}` : ""}`, checks, "errors.registry_mapping_unique");
   assert(unknown.length === 0, `error-class registry contains no unknown public error code${unknown.length ? `; unknown ${unknown.join(", ")}` : ""}`, checks, "errors.registry_mapping_known");
   assert(classNames.has("internal_error") && classNames.has("timeout") && classNames.has("dependency_unavailable"), "error-class registry includes required runtime/dependency classes", checks, "errors.registry_runtime_classes");
+  validateRecoveryOperatorErrorClasses(registry, classNames, checks);
+}
+
+// Every Recovery operator code maps to exactly one registered class
+// (OpenTelemetry NLSpec OTEL-REQ-153), and the classes of the two codes with
+// their own result are the ones the OTEL-REQ-052 status table requires.
+function recoveryOperatorCodes() {
+  const branches = readJSON(recoveryOperatorCodeOwnerPath).$defs?.error_code?.oneOf ?? [];
+  return new Set(branches.find((branch) => Array.isArray(branch.enum))?.enum ?? []);
+}
+
+function validateRecoveryOperatorErrorClasses(registry, classNames, checks) {
+  assert(registry.recovery_operator_code_owner === recoveryOperatorCodeOwnerPath, "error-class registry names the Recovery operator code owner", checks, "errors.recovery_code_owner");
+  const codes = recoveryOperatorCodes();
+  const classByCode = new Map();
+  const mappedCounts = new Map();
+  const unknownClasses = [];
+  for (const row of registry.recovery_operator_error_classes ?? []) {
+    if (!classNames.has(row.error_class)) {
+      unknownClasses.push(row.error_class);
+    }
+    for (const code of row.error_codes ?? []) {
+      mappedCounts.set(code, (mappedCounts.get(code) ?? 0) + 1);
+      classByCode.set(code, row.error_class);
+    }
+  }
+  const missing = [...codes].filter((code) => !mappedCounts.has(code));
+  const duplicated = [...mappedCounts.entries()].filter(([, count]) => count !== 1).map(([code]) => code);
+  const unknown = [...mappedCounts.keys()].filter((code) => !codes.has(code));
+  assert(codes.size > 0 && missing.length === 0, `error-class registry maps every Recovery operator code${missing.length ? `; missing ${missing.join(", ")}` : ""}`, checks, "errors.recovery_mapping_complete");
+  assert(duplicated.length === 0, `error-class registry maps every Recovery operator code once${duplicated.length ? `; duplicated ${duplicated.join(", ")}` : ""}`, checks, "errors.recovery_mapping_unique");
+  assert(unknown.length === 0, `Recovery mapping contains no unknown operator code${unknown.length ? `; unknown ${unknown.join(", ")}` : ""}`, checks, "errors.recovery_mapping_known");
+  assert(unknownClasses.length === 0, `Recovery mapping uses only registered error classes${unknownClasses.length ? `; unknown ${unknownClasses.join(", ")}` : ""}`, checks, "errors.recovery_mapping_classes");
+  assert(classByCode.get("recovery_operation_in_progress") === "concurrency_conflict" && classByCode.get("operation_timed_out") === "timeout", "Recovery conflict and timeout codes carry the classes their results require", checks, "errors.recovery_mapping_result_classes");
 }
 
 function targetDir() {

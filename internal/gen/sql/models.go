@@ -2180,9 +2180,6 @@ type RestoreVerificationRun struct {
 	VerificationBasisSha256  string             `json:"verification_basis_sha256"`
 	FailureReason            pgtype.Text        `json:"failure_reason"`
 	FailureMessage           pgtype.Text        `json:"failure_message"`
-	AuthoritativeRowCount    pgtype.Int4        `json:"authoritative_row_count"`
-	BlobHashesSha256         pgtype.Text        `json:"blob_hashes_sha256"`
-	BlobCount                pgtype.Int4        `json:"blob_count"`
 }
 
 type RevisionHistoryOrder struct {

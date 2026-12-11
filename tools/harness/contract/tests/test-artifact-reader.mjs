@@ -22,6 +22,19 @@ function artifactFiles(t) {
 test("retained artifacts reject unsafe paths and aliases", (t) => {
     const { artifactReaderRoot, admitted, read } = artifactFiles(t);
     assert.equal(read(), "original");
+    // Only the path below the run root is classified (TH-HARNESS-REQ-607): a
+    // run root under directories named like documentation reads normally, and
+    // so does a directory below it named like a restricted root.
+    // These are hostile path tokens, not references to repository documents.
+    const restrictedName = "docs";
+    for (const ancestor of [restrictedName, "README", "notes.md"]) {
+        const runRoot = path.join(artifactReaderRoot, ancestor, "run");
+        const nested = path.join(restrictedName, "evidence.json");
+        mkdirSync(path.join(runRoot, restrictedName), { recursive: true });
+        writeFileSync(path.join(runRoot, nested), "nested");
+        assert.equal(readRetainedArtifactBytes(runRoot, nested, 8).toString(), "nested");
+        assertRetainedArtifactFile(runRoot, nested);
+    }
     assertRetainedArtifactFile(artifactReaderRoot, "admitted/evidence.json");
     assert.throws(() => readRetainedArtifactBytes(artifactReaderRoot, "admitted/evidence.json", 7), /bounded/u);
     assert.throws(() => readRetainedArtifactBytes(artifactReaderRoot, "admitted", 8), /regular file/u);
@@ -52,12 +65,10 @@ test("descriptor-relative reads reject concurrent mutation and close descriptors
         fs.openSync = () => { throw new Error("unexpected filesystem traversal"); };
         syncBuiltinESMExports();
         // These are hostile path tokens, not references to repository documents.
-        const forbiddenDirectory = "docs";
-        for (const relative of [`${forbiddenDirectory}/evidence.json`, "evidence.md", "nested/README", "nested/readme.txt"]) {
+        for (const relative of ["evidence.md", "nested/README", "nested/readme.txt", "nested/guide.mkd"]) {
             assert.throws(() => readRetainedArtifactBytes(artifactReaderRoot, relative, 8), /documentation/u);
             assert.throws(() => assertRetainedArtifactFile(artifactReaderRoot, relative), /documentation/u);
         }
-        assert.throws(() => readRetainedArtifactBytes(path.join(artifactReaderRoot, forbiddenDirectory), "evidence.json", 8), /documentation/u);
         fs.openSync = (file, flags) => {
             if (file.endsWith("/evidence.json")) {
                 renameSync(admitted, displaced);

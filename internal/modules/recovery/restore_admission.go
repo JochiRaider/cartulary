@@ -27,37 +27,16 @@ type FencedRestore struct {
 	backupSet                          BackupSet
 	tx                                 pgx.Tx
 	admitted                           TargetControl
-	service                            *RestoreService
-	proof                              BackupArtifactStreamProof
-	evidence                           restoreVerificationEvidence
+	verified                           *VerifiedBackup
 	used, committed, validated, closed bool
 }
 
-func (runner *RestoreRunner) prepareRestore(ctx context.Context, backupSet BackupSet) (*RestoreService, BackupArtifactStreamProof, restoreVerificationEvidence, error) {
-	if runner == nil || runner.storage == nil || runner.extensionBackups == nil || runner.stateCatalog == nil {
-		return nil, BackupArtifactStreamProof{}, restoreVerificationEvidence{}, ErrInvalidBackupMetadata
-	}
-	streaming, err := RequireStreamingBackupStorage(runner.storage)
-	if err != nil {
-		return nil, BackupArtifactStreamProof{}, restoreVerificationEvidence{}, err
-	}
-	service, err := NewRestoreService(streaming, runner.stateCatalog, runner.extensionBackups)
-	if err != nil {
-		return nil, BackupArtifactStreamProof{}, restoreVerificationEvidence{}, err
-	}
-	proof, err := ProofFromMetadata(ctx, streaming, backupSet.IntegrityManifestKey, backupSet.IntegrityManifestSizeBytes, backupSet.IntegrityManifestSHA256)
-	if err != nil {
-		return nil, BackupArtifactStreamProof{}, restoreVerificationEvidence{}, err
-	}
-	evidence, err := service.readVerificationEvidence(ctx, proof)
-	return service, proof, evidence, err
-}
-
-// AdmitRestore authenticates the selected current artifacts, fences the actual
-// target tables, and rechecks emptiness and mappings before publishing restoring.
+// AdmitRestore takes a backup that one verification pass already read, fences
+// the actual target tables, and rechecks emptiness and mappings before
+// publishing restoring. It reads nothing from backup storage.
 // The mandatory journal callback runs after that durable publication and before
 // this method permits any payload mutation. Its failure leaves quarantine intact.
-func (runner *RestoreRunner) AdmitRestore(ctx context.Context, capability TargetControlCapability, target RestoreTarget, backupSet BackupSet, identity RestoreTargetIdentity, writeAdmission func(context.Context) error) (_ *FencedRestore, resultErr error) {
+func (runner *RestoreRunner) AdmitRestore(ctx context.Context, capability TargetControlCapability, target RestoreTarget, verified *VerifiedBackup, identity RestoreTargetIdentity, writeAdmission func(context.Context) error) (_ *FencedRestore, resultErr error) {
 	if capability == nil || capability.TargetDatabase() == nil || writeAdmission == nil || target.fence != nil {
 		return nil, ErrTargetIncomplete
 	}
@@ -70,6 +49,10 @@ func (runner *RestoreRunner) AdmitRestore(ctx context.Context, capability Target
 	if err := identity.validate(); err != nil {
 		return nil, err
 	}
+	if runner == nil || runner.extensionBackups == nil || runner.stateCatalog == nil || verified == nil || verified.objectProofs == nil {
+		return nil, ErrInvalidBackupMetadata
+	}
+	backupSet := verified.BackupSet()
 	if identity.BackupSetID != backupSet.BackupSetID {
 		return nil, ErrInvalidBackupArtifact
 	}
@@ -88,18 +71,11 @@ func (runner *RestoreRunner) AdmitRestore(ctx context.Context, capability Target
 	target.fence = fence
 	fence.target = target
 	fence.backupSet = backupSet
-	if backupSet.LastVerifiedRestoreAt != nil {
-		copied := *backupSet.LastVerifiedRestoreAt
-		fence.backupSet.LastVerifiedRestoreAt = &copied
-	}
-	var err error
-	fence.service, fence.proof, fence.evidence, err = runner.prepareRestore(work, backupSet)
-	if err != nil {
-		return nil, err
-	}
-	if fence.evidence.GraphRestoreArtifacts.RecoveryStateCatalogSHA256 != identity.RecoveryStateCatalogSHA256 || fence.evidence.codecRegistrySHA256 != identity.CodecRegistrySHA256 {
+	fence.verified = verified
+	if generation := verified.GenerationIdentity(); generation.RecoveryStateCatalogSHA256 != identity.RecoveryStateCatalogSHA256 || generation.CodecRegistrySHA256 != identity.CodecRegistrySHA256 {
 		return nil, ErrInvalidBackupArtifact
 	}
+	var err error
 	// This first inspection is read only. The same checks run again under the
 	// pending transaction's locks; neither source history nor a marker replaces it.
 	if err := requireEmptyRestoreTarget(work, target, runner.extensionBackups, runner.stateCatalog); err != nil {

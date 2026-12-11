@@ -14,6 +14,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
 	"github.com/JochiRaider/cartulary/internal/modules/recovery/application"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
+	"github.com/JochiRaider/cartulary/internal/platform/recoverystate"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 )
 
@@ -24,6 +25,7 @@ type currentRestoreAdmissionFixture struct {
 	Repository          application.RecoveryEvidenceRepository
 	AdmissionRepository application.RecoveryEvidenceRepository
 	StartedAt           time.Time
+	state               *recoverystate.Catalog
 }
 
 func openCurrentRestorePool(t testing.TB, database *pgtest.TestDatabase) postgres.AdmittedPool {
@@ -44,17 +46,19 @@ func openCurrentRestorePool(t testing.TB, database *pgtest.TestDatabase) postgre
 // snapshot bytes, replace restore algorithms, or publish a healthy control row.
 func admitCurrentRestore(t testing.TB, source capturedBackupContractFixture, runner *recovery.RestoreRunner, target recovery.RestoreTarget) currentRestoreAdmissionFixture {
 	t.Helper()
-	fixture, err := tryAdmitCurrentRestore(t, source, runner, target, source.BackupSet)
+	fixture, err := tryAdmitCurrentRestore(t, source, source.BackupStorage, runner, target, source.BackupSet)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return fixture
 }
 
-func tryAdmitCurrentRestore(t testing.TB, source capturedBackupContractFixture, runner *recovery.RestoreRunner, target recovery.RestoreTarget, selected recovery.BackupSet) (currentRestoreAdmissionFixture, error) {
+// tryAdmitCurrentRestore verifies selected once on storage and admits the
+// verified backup, as an operator restore does.
+func tryAdmitCurrentRestore(t testing.TB, source capturedBackupContractFixture, storage recovery.BackupStorage, runner *recovery.RestoreRunner, target recovery.RestoreTarget, selected recovery.BackupSet) (currentRestoreAdmissionFixture, error) {
 	t.Helper()
 	fixture := prepareCurrentRestoreAdmission(t, source, target)
-	err := fixture.admit(t, runner, target, selected)
+	err := fixture.admit(t, storage, runner, target, selected)
 	return fixture, err
 }
 
@@ -76,11 +80,8 @@ func prepareCurrentRestoreAdmission(t testing.TB, source capturedBackupContractF
 			t.Error(err)
 		}
 	})
-	generation, err := recovery.NewBackupCatalog(source.Store, source.BackupStorage, testExtensionBackupCatalog(t), source.state).RecoveryGenerationIdentity(ctx, source.BackupSet)
-	if err != nil {
-		t.Fatal(err)
-	}
-	identity := recovery.RestoreTargetIdentity{TargetGenerationID: uuid.New(), Purpose: "restore_target", Operation: "restore_latest", OperationID: uuid.New(), BackupSetID: source.BackupSet.BackupSetID, RecoveryStateCatalogSHA256: generation.RecoveryStateCatalogSHA256, CodecRegistrySHA256: generation.CodecRegistrySHA256, BindingDigests: recovery.TargetBindingDigests{DatabaseSHA256: strings.Repeat("1", 64), ObjectStoreSHA256: strings.Repeat("2", 64), ReferencePackStorageSHA256: strings.Repeat("3", 64), ExportOutputsSHA256: strings.Repeat("4", 64)}}
+	// The identity takes its generation from the verified backup, in admit.
+	identity := recovery.RestoreTargetIdentity{TargetGenerationID: uuid.New(), Purpose: "restore_target", Operation: "restore_latest", OperationID: uuid.New(), BackupSetID: source.BackupSet.BackupSetID, BindingDigests: recovery.TargetBindingDigests{DatabaseSHA256: strings.Repeat("1", 64), ObjectStoreSHA256: strings.Repeat("2", 64), ReferencePackStorageSHA256: strings.Repeat("3", 64), ExportOutputsSHA256: strings.Repeat("4", 64)}}
 	key, err := recovery.ParseRecoveryEncryptionKey("MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=")
 	if err != nil {
 		t.Fatal(err)
@@ -93,14 +94,24 @@ func prepareCurrentRestoreAdmission(t testing.TB, source capturedBackupContractF
 	if err != nil {
 		t.Fatal(err)
 	}
-	return currentRestoreAdmissionFixture{Admission: admission, Identity: identity, Repository: targetRepository, AdmissionRepository: repository, StartedAt: time.Now().UTC()}
+	return currentRestoreAdmissionFixture{Admission: admission, Identity: identity, Repository: targetRepository, AdmissionRepository: repository, StartedAt: time.Now().UTC(), state: source.state}
 }
 
-func (fixture *currentRestoreAdmissionFixture) admit(t testing.TB, runner *recovery.RestoreRunner, target recovery.RestoreTarget, selected recovery.BackupSet) error {
+// admit verifies selected once on storage and admits the verified backup under
+// that backup's generation. A backup that fails verification is refused before
+// the target is read.
+func (fixture *currentRestoreAdmissionFixture) admit(t testing.TB, storage recovery.BackupStorage, runner *recovery.RestoreRunner, target recovery.RestoreTarget, selected recovery.BackupSet) error {
 	t.Helper()
+	verified, err := recovery.NewBackupCatalog(nil, storage, testExtensionBackupCatalog(t), fixture.state).VerifyBackupSet(t.Context(), selected)
+	if err != nil {
+		return err
+	}
+	generation := verified.GenerationIdentity()
+	fixture.Identity.RecoveryStateCatalogSHA256, fixture.Identity.CodecRegistrySHA256 = generation.RecoveryStateCatalogSHA256, generation.CodecRegistrySHA256
 	identity := fixture.Identity
-	fence, err := runner.AdmitRestore(t.Context(), fixture.Admission, target, selected, identity, func(work context.Context) error {
-		return fixture.AdmissionRepository.AppendAdmission(work, application.RecoveryAdmissionRecord{OperationID: identity.OperationID, Operation: application.Operation(identity.Operation), StartedAt: fixture.StartedAt, BackupSetID: &identity.BackupSetID, ArtifactKinds: []string{}})
+	fence, err := runner.AdmitRestore(t.Context(), fixture.Admission, target, verified, identity, func(work context.Context) error {
+		_, err := fixture.AdmissionRepository.AppendAdmission(work, application.RecoveryAdmissionRecord{OperationID: identity.OperationID, Operation: application.Operation(identity.Operation), StartedAt: fixture.StartedAt, BackupSetID: &identity.BackupSetID, ArtifactKinds: []string{}}, application.AdmitUncompleted)
+		return err
 	})
 	if err != nil {
 		return err

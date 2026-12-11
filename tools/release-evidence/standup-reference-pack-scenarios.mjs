@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {assertPackageQualificationSource, packageDestinationProject} from "./package-qualification-project.mjs";
 import {clientProbe} from "./package-platform.mjs";
 import {recordStage} from "../harness/runtime/unit-execution-record.mjs";
+import {commandOutcome} from "./package-operation-result.mjs";
 import { createHash, createHmac, randomUUID } from "node:crypto";
 import { chmodSync, copyFileSync, mkdirSync, readFileSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -29,11 +30,7 @@ function completed(name) {
 function command(binary, args, options = {}) {
   const result = spawnSync(binary, args, { encoding: "utf8", timeout: 180000, maxBuffer: 16 * 1024 * 1024, ...options });
   if (result.status !== 0) {
-    let reason = "";
-    try { const value = JSON.parse(result.stdout); reason = `${value.error?.code ?? ""}/${value.error?.details?.reason_code ?? value.error?.reason_code ?? ""}`; } catch { /* never retain raw command output */ }
-    const gates=[...`${result.stderr || ""}`.matchAll(/"gate":"([a-z_]+)"/g)].map(x=>x[1]);
-    const reasons=[...`${result.stdout || ""}\n${result.stderr || ""}`.matchAll(/(?:"reason_code"\s*:\s*"|reason_code=)([a-z0-9_]+)/g)].map(x=>x[1]);
-    throw new Error(`package command failed: ${path.basename(binary)} ${args[0] ?? ""} (status ${result.status}; ${reason}; gates=${gates.join(",")}; reasons=${[...new Set(reasons)].join(",")})`);
+    throw new Error(`package command failed: ${path.basename(binary)} ${args[0] ?? ""} (status ${result.status}; ${commandOutcome(result)})`);
   }
   return result.stdout.trim();
 }

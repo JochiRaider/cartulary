@@ -110,7 +110,7 @@ func (root *Root) VisitDirectory(ctx context.Context, reference Reference, visit
 	if visit == nil {
 		return operationError("visit-directory", reference, "visitor required", nil)
 	}
-	return root.visitChildren(ctx, "visit-directory", reference, func(name string, stat unix.Stat_t) error {
+	return root.visitChildren(ctx, "visit-directory", reference, false, func(name string, stat unix.Stat_t) error {
 		child, err := ParseReference(reference.String() + "/" + name)
 		if err != nil {
 			return err
@@ -128,13 +128,14 @@ func (root *Root) VisitDirectory(ctx context.Context, reference Reference, visit
 // VisitRootDirectories streams the root's immediate child directories in
 // bounded batches, in unspecified order. It follows no link and skips every
 // other entry, including a name that is not a valid Reference, so a root can
-// be a directory its owner shares with files of any kind. The visitor may use
-// other Root operations, as with VisitDirectory.
+// be a directory its owner shares with files of any kind. For the same reason
+// it skips a name that another process removed after it was read. The visitor
+// may use other Root operations, as with VisitDirectory.
 func (root *Root) VisitRootDirectories(ctx context.Context, visit func(Reference) error) error {
 	if visit == nil {
 		return operationError("visit-root-directories", Reference{}, "visitor required", nil)
 	}
-	return root.visitChildren(ctx, "visit-root-directories", Reference{}, func(name string, stat unix.Stat_t) error {
+	return root.visitChildren(ctx, "visit-root-directories", Reference{}, true, func(name string, stat unix.Stat_t) error {
 		if stat.Mode&unix.S_IFMT != unix.S_IFDIR {
 			return nil
 		}
@@ -149,7 +150,9 @@ func (root *Root) VisitRootDirectories(ctx context.Context, visit func(Reference
 // visitChildren reads one directory in bounded batches. It checks the root and
 // the directory chain before each batch and before each callback, and holds no
 // Root mutex during a callback. The zero Reference names the root itself.
-func (root *Root) visitChildren(ctx context.Context, operation string, reference Reference, visit func(string, unix.Stat_t) error) (resultErr error) {
+// With skipVanished, a name that no longer exists when it is examined is
+// skipped; otherwise it fails the visit.
+func (root *Root) visitChildren(ctx context.Context, operation string, reference Reference, skipVanished bool, visit func(string, unix.Stat_t) error) (resultErr error) {
 	root.mu.RLock()
 	if err := root.checkReady(operation); err != nil {
 		root.mu.RUnlock()
@@ -192,6 +195,9 @@ func (root *Root) visitChildren(ctx context.Context, operation string, reference
 			}
 			var stat unix.Stat_t
 			if err := unix.Fstatat(chain.lastFD(), entry.Name(), &stat, unix.AT_SYMLINK_NOFOLLOW); err != nil {
+				if skipVanished && errors.Is(err, unix.ENOENT) {
+					continue
+				}
 				return err
 			}
 			if err := check(); err != nil {

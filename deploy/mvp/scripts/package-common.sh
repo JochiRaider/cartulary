@@ -113,13 +113,79 @@ package_initialize_objects() {
       printf '%s\n' "$output"
       return 0
     else status=$?; fi
-    if [[ "$status" == 124 || "$output" != *'object-store init failed: reason_code=retry_exhausted'* ]] || ((SECONDS + 2 >= deadline)); then
+    # Only the command's own closed reason (REQ-01-656) selects a retry.
+    if [[ "$status" == 124 || "$(package_last_line <<<"$output")" != retry_exhausted ]] || ((SECONDS + 2 >= deadline)); then
       printf '%s\n' "$output" >&2
       return "$status"
     fi
     echo 'waiting for admitted object metadata service during provisioning' >&2
     sleep 2
   done
+}
+
+# Every child of an admitted operation runs as one step:
+#   package_step [--publish] <gate> <reason source> <command…>
+# The gate names the step while its child runs. The command runs in this
+# shell, so errexit still ends the operation and its assignments persist.
+# Standard error passes through live; standard output stays private unless
+# --publish makes it the operation's own output. A failed step's reason comes
+# only from its declared source: `migrate` (the last error line is a code or a
+# remediation report), `objects` (the last error line is a code), `recovery`
+# (the last output line is a Recovery result) or `none`. Nothing else a child
+# writes reaches the result line.
+# shellcheck disable=SC2034 # package.sh writes gate into its result line.
+package_step() {
+  local publish=false
+  if [[ "$1" == --publish ]]; then publish=true; shift; fi
+  gate="$1"
+  package_step_source="$2"
+  shift 2
+  if [[ "$publish" == true ]]; then
+    exec {package_step_out}> >(tee -- "${PACKAGE_STEP_DIR}/stdout")
+    package_step_out_pid=$!
+  else
+    exec {package_step_out}>"${PACKAGE_STEP_DIR}/stdout"
+    package_step_out_pid=
+  fi
+  exec {package_step_err}> >(tee -- "${PACKAGE_STEP_DIR}/stderr" >&2)
+  package_step_err_pid=$!
+  "$@" 1>&"$package_step_out" 2>&"$package_step_err"
+  package_step_settle
+}
+
+# Closes the step's streams and waits for their copies, so the captured
+# output is complete before anyone reads it.
+package_step_settle() {
+  if [[ -n "${package_step_err:-}" ]]; then
+    exec {package_step_out}>&- {package_step_err}>&-
+    package_step_out='' package_step_err=''
+    if [[ -n "$package_step_out_pid" ]]; then wait "$package_step_out_pid" || true; fi
+    wait "$package_step_err_pid" || true
+  fi
+}
+
+package_step_stdout() { cat -- "${PACKAGE_STEP_DIR}/stdout"; }
+
+# The last non-empty line of standard input, or nothing.
+package_last_line() { { grep -v '^[[:space:]]*$' || true; } | tail -n 1; }
+
+# shellcheck disable=SC2034 # package.sh writes gate into its result line.
+package_complete() { gate=complete; package_step_source=none; }
+
+package_step_reason() {
+  local line="" code=""
+  case "$package_step_source" in
+    migrate | objects) line="$(package_last_line <"${PACKAGE_STEP_DIR}/stderr")";;
+    recovery) line="$(package_last_line <"${PACKAGE_STEP_DIR}/stdout")";;
+  esac
+  if [[ "$package_step_source" == migrate && "$line" == '{'* ]]; then
+    code="$(jq -er 'select(.schema_id == "cartulary.migration_remediation_report.v1") | [.findings[].reason_code] | unique | select(length == 1) | .[0]' <<<"$line" 2>/dev/null)" || code=""
+  elif [[ "$package_step_source" == migrate || "$package_step_source" == objects ]]; then
+    code="$line"
+  elif [[ "$package_step_source" == recovery ]]; then
+    code="$(jq -er 'select(.schema_id == "cartulary.operator_recovery_result.v2") | .error.reason_code' <<<"$line" 2>/dev/null)" || code=""
+  fi
+  if [[ ${#code} -le 80 && "$code" =~ ^[a-z][a-z0-9]*(_[a-z0-9]+)+$ ]]; then printf '%s' "$code"; else printf unclassified; fi
 }
 
 package_preflight() {

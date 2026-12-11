@@ -9,7 +9,7 @@ import { loadBenchmarkProfile, validateBenchmarkManifest } from "../check-benchm
 import { resolveHarnessConfig } from "../../harness/contract/harness-contract.mjs";
 import { loadPerformanceFixtureSnapshotRegistry, postgresMigrationDigest, snapshotKey } from "../../harness/performance-fixture/index.mjs";
 import { fixtureDigest } from "../../harness/performance-fixture/profile-adapters/large-grid.mjs";
-import { loadTestCatalog } from "../../harness/test-catalog/index.mjs";
+import { executableInputPolicy, loadTestCatalog } from "../../harness/test-catalog/index.mjs";
 import validateBenchmarkEvidenceBundle from "../../harness/contract/generated/schema-validators/validateCartularyBenchmarkEvidenceBundle.cjs";
 import validateBenchmarkManifestSchema from "../../harness/contract/generated/schema-validators/validateCartularyBenchmarkManifest.cjs";
 import validateBrowserExecutionEnvironment from "../../harness/contract/generated/schema-validators/validateCartularyBrowserExecutionEnvironment.cjs";
@@ -201,20 +201,28 @@ try {
   const linked = packet(); fs.renameSync(path.join(linked.directory, "bundle.json"), path.join(linked.directory, "real.json")); fs.symlinkSync("real.json", path.join(linked.directory, "bundle.json")); assert.match(errors(linked).join(), /ELOOP/u);
   const hardlinked = packet(); fs.linkSync(path.join(hardlinked.directory, "bundle.json"), path.join(hardlinked.directory, "alias.json")); assert.match(errors(hardlinked).join(), /unaliased/u);
   const parent = packet(); fs.renameSync(parent.runRoot, path.join(parent.directory, "actual")); fs.symlinkSync("actual", parent.runRoot); assert.match(errors(parent).join(), /ENOTDIR|ELOOP/u);
+  // Below a run root only a documentation file type is documentation, refused
+  // before any open; a folder named like a restricted repository root is not
+  // (TH-HARNESS-REQ-607).
+  const [restricted] = executableInputPolicy(root).restricted_roots;
   const originalOpen = fs.openSync;
   let forbiddenOpens = 0;
   try {
-    const forbiddenDirectory = "docs";
     fs.openSync = (file, ...args) => {
-      if (String(file).split(path.sep).includes(forbiddenDirectory) || /\.(?:md|markdown)$/iu.test(String(file))) { forbiddenOpens++; throw new Error("unexpected forbidden open"); }
+      if (/(?:^|[\\/])readme(?:\.[^\\/]*)?$|\.(?:md|markdown)$/iu.test(String(file))) { forbiddenOpens++; throw new Error("unexpected forbidden open"); }
       return originalOpen(file, ...args);
     };
     syncBuiltinESMExports();
-    for (const name of [`${forbiddenDirectory}/bundle.json`, "README", "nested/source.MD", "nested/source.markdown"]) rejected({ manifest: m => { m.bundle.path = name; } }, /documentation/u);
+    for (const name of ["README", "nested/readme.json", "nested/source.MD", "nested/source.markdown"]) rejected({ manifest: m => { m.bundle.path = name; } }, /documentation/u);
     assert.equal(forbiddenOpens, 0);
   } finally { fs.openSync = originalOpen; syncBuiltinESMExports(); }
-  const forbiddenDirectory = "docs";
-  assert.match(cli(path.join(temporary, forbiddenDirectory, "manifest.json")).stderr, /documentation/u);
+  const folderErrors = errors(packet({ mutate: { manifest: m => { m.bundle.path = `${restricted}/bundle.json`; } } })).join("; ");
+  assert.ok(folderErrors && !/documentation/u.test(folderErrors), folderErrors);
+  // A named manifest: the checkout's restricted root and a documentation file
+  // name are refused; the folders above a path outside the checkout are not.
+  assert.match(cli(path.join(root, restricted, "manifest.json")).stderr, /documentation/u);
+  assert.match(cli(path.join(temporary, "README.json")).stderr, /documentation/u);
+  assert.match(cli(path.join(temporary, restricted, "manifest.json")).stderr, /benchmark manifest missing/u);
   assert.match(cli(path.join(temporary, "absent.json")).stderr, /benchmark manifest missing/u);
   const duplicate = path.join(temporary, "duplicate.json"); fs.writeFileSync(duplicate, '{"schema_id":"one","schema_id":"two"}'); assert.notEqual(cli(duplicate).status, 0);
   if (!fs.existsSync(path.join(root, ".cartulary/benchmark/benchmark_manifest.json"))) assert.match(cli().stdout, /no claim-bearing/u);

@@ -70,13 +70,19 @@ test("machine evidence rejects documentation paths before any filesystem access"
     for (const name of original.keys()) fs[name] = () => { throw new Error("unexpected filesystem access"); };
     syncBuiltinESMExports();
     // Hostile tokens only; no documentation fixture is created or inspected.
-    const forbiddenDirectory = "docs";
-    for (const file of [path.join("/unavailable", forbiddenDirectory, "evidence.json"), "/unavailable/README", "/unavailable/evidence.md", "/unavailable/evidence.markdown"]) {
+    for (const file of ["/unavailable/README", "/unavailable/evidence.md", "/unavailable/evidence.markdown", "/unavailable/evidence.mkd"]) {
       assert.throws(() => readImmutableLocalFile(file), /documentation/u);
-      assert.throws(() => resolveExactRunDir(file), /documentation/u);
       assert.throws(() => headersFromFile(file), /documentation/u);
       assert.throws(() => [...readImmutableLocalChunks(file, { maximum: 8 })], /documentation/u);
-      await assert.rejects(validateCanonicalRun(file), /documentation/u);
+    }
+    // Only a file's own name is classified, and a run root never is
+    // (TH-HARNESS-REQ-607): these reach the filesystem instead.
+    const forbiddenDirectory = "docs";
+    const unclassified = (error) => !/documentation/u.test(error.message);
+    assert.throws(() => readImmutableLocalFile(path.join("/unavailable", forbiddenDirectory, "evidence.json")), /unexpected filesystem access/u);
+    for (const runRoot of ["/unavailable/README", path.join("/unavailable", forbiddenDirectory)]) {
+      assert.throws(() => resolveExactRunDir(runRoot), unclassified);
+      await assert.rejects(validateCanonicalRun(runRoot), unclassified);
     }
   } finally {
     for (const [name, originalMethod] of original) fs[name] = originalMethod;
@@ -267,8 +273,9 @@ test("retained validation reconstructs path and target fields and rejects tamper
     run_id: manifest.run_id, source_digest: digest, graph_digest: digest, policy_digest: digest, status: "complete", omitted_records: 0,
     omitted_refs: [], records, records_digest: executionRecordsDigest(records) })));
   await validateCanonicalRun(dir);
-  const forbiddenDirectory = "docs";
-  for (const reference of ["../escaped.json", path.join(forbiddenDirectory, "evidence.json"), "README", "notes.md"]) {
+  // Below a run root only documentation file types are refused
+  // (TH-HARNESS-REQ-607), so a Markdown-named directory stands in for one.
+  for (const reference of ["../escaped.json", path.join("notes.md", "evidence.json"), "README", "notes.md"]) {
     const poisoned = { ...summary, artifact_refs: [...summary.artifact_refs, reference] };
     atomicLocalFile(path.join(dir, "run-summary.json"), JSON.stringify(poisoned), { replace: true });
     await assert.rejects(validateCanonicalRun(dir), /normalized and relative|documentation/u);

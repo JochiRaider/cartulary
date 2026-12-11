@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
+	"github.com/JochiRaider/cartulary/internal/testutil/executableinput"
 	"github.com/JochiRaider/cartulary/internal/testutil/gopackages"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
 	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnesscapacityoverride"
@@ -159,15 +160,12 @@ func TestPlanPreparation(t *testing.T) {
 		if plan.HostProfile.Platform != "linux" || len(plan.HostProfile.CPUModels) == 0 || plan.Manifest.SourceCommit == "" {
 			t.Fatalf("host %+v, commit %q", plan.HostProfile, plan.Manifest.SourceCommit)
 		}
-		var policy struct {
-			RestrictedRoots []string `json:"restricted_roots"`
-		}
-		data, err = os.ReadFile(filepath.Join(root, executableInputPolicyPath))
-		if err != nil || json.Unmarshal(data, &policy) != nil {
+		policy, err := executableinput.Load(root)
+		if err != nil {
 			t.Fatal("cannot read the executable input policy")
 		}
 		for _, input := range plan.SourceInputs {
-			if documentation(input.Path, policy.RestrictedRoots) {
+			if policy.Classify(input.Path) != executableinput.Admitted {
 				t.Fatalf("documentation %s is in the source snapshot", input.Path)
 			}
 		}

@@ -20,6 +20,8 @@ func TestSpanRegistryClosed(t *testing.T) {
 		"network_flow_graph_phase",
 		"network_flow_cleanup",
 		"reference_pack_operation",
+		"recovery_operation",
+		"recovery_phase",
 		"postgres_dependency",
 		"objectstore_dependency",
 	}
@@ -49,6 +51,21 @@ func TestSpanRegistryClosed(t *testing.T) {
 			if strings.Contains(attr, "id") && attr != "cartulary.view_schema_id" {
 				t.Fatalf("span required attribute contains forbidden identity shape: %#v", row)
 			}
+		}
+	}
+	// The Recovery family carries only closed tokens (OpenTelemetry NLSpec
+	// OTEL-REQ-060): a span that ends with an error result adds its code, the
+	// code's class and error.type, and each phase span is a child of its
+	// operation span.
+	for _, want := range []SpanRegistryRow{
+		{Family: "recovery_operation", Name: "recovery.<operation>", RequiredAttributes: []string{"cartulary.operation", "cartulary.result"}, OptionalAttributes: []string{"cartulary.error_code", "cartulary.error_class", "error.type"}, ParentRule: "current_context"},
+		{Family: "recovery_phase", Name: "recovery.phase", RequiredAttributes: []string{"cartulary.operation", "cartulary.phase", "cartulary.result"}, OptionalAttributes: []string{"cartulary.error_code", "cartulary.error_class", "error.type"}, ParentRule: "recovery_operation_span"},
+	} {
+		index := slices.IndexFunc(rows, func(row SpanRegistryRow) bool { return row.Family == want.Family })
+		row := rows[index]
+		if row.Name != want.Name || row.Kind != "internal" || row.Scope != ScopeRecovery || row.ParentRule != want.ParentRule ||
+			!slices.Equal(row.RequiredAttributes, want.RequiredAttributes) || !slices.Equal(row.OptionalAttributes, want.OptionalAttributes) {
+			t.Fatalf("Recovery span row mismatch: %#v", row)
 		}
 	}
 }
@@ -85,6 +102,7 @@ func TestMetricRegistryClosed(t *testing.T) {
 		ReferencePackOperationDurationMetricName,
 		ReferencePackCollectionAgeMetricName,
 		ReferencePackIntegrityScanAgeMetricName,
+		RecoveryOperationDurationMetricName,
 		"cartulary.postgres.operation.duration",
 		"cartulary.objectstore.operation.duration",
 		"cartulary.objectstore.transfer.bytes",
@@ -122,6 +140,11 @@ func TestMetricRegistryClosed(t *testing.T) {
 	}
 	if !slices.Equal(MetricRegistry()[3].Buckets, []float64{0, 1, 5, 10, 25, 50, 100, 250, 500}) {
 		t.Fatalf("workbook rows histogram buckets mismatch: %#v", MetricRegistry()[3].Buckets)
+	}
+	if row := seen[RecoveryOperationDurationMetricName]; row.InstrumentKind != "Histogram" || row.Unit != "s" || row.Aggregation != "explicit_bucket_histogram" ||
+		!slices.Equal(row.AllowedAttributes, []string{"cartulary.operation", "cartulary.result"}) || len(row.OptionalAttributes) != 0 ||
+		!slices.Equal(row.Buckets, seen[ReferencePackOperationDurationMetricName].Buckets) {
+		t.Fatalf("Recovery operation duration metric row mismatch: %#v", row)
 	}
 	if row := seen["cartulary.jobs.active"]; row.InstrumentKind != "ObservableGauge" || row.Unit != "{job}" || !slices.Equal(row.AllowedAttributes, []string{"cartulary.job_kind"}) {
 		t.Fatalf("jobs active metric row mismatch: %#v", row)

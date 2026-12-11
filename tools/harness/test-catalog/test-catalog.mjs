@@ -1,7 +1,6 @@
 import { readdirSync } from "node:fs";
 import path from "node:path";
 
-import { assertMachineEvidencePath } from "../contract/artifact-reader.mjs";
 import { HarnessConfigError } from "../contract/harness-contract.mjs";
 import { canonicalJSONString, semanticJSONDigest } from "../contract/semantic-json.mjs";
 import { normalizeRuntimeBinaryEntries } from "../contract/runtime-binary-registry.mjs";
@@ -10,7 +9,7 @@ import { loadVerificationContracts } from "./verification-contracts.mjs";
 import { assertSortedUnique, createRowSelectorResolver } from "./selector-resolution.mjs";
 import { assertFixtureServiceDependencies } from "./service-dependencies.mjs";
 import { validatePostgresFixturePolicy } from "./postgres-fixture-policy.mjs";
-import { inspectExecutableRepositoryPath, readExecutableRepositoryJSON } from "./restricted-input-boundary.mjs";
+import { assertRepositoryEvidencePath, inspectExecutableRepositoryPath, readExecutableRepositoryJSON } from "./restricted-input-boundary.mjs";
 import validateExecutionTopology from "../contract/generated/schema-validators/validateCartularyExecutionTopology.cjs";
 import validateTestCatalogCheckSummary from "../contract/generated/schema-validators/validateCartularyTestCatalogCheckSummary.cjs";
 import validateTestCatalogRowMigration from "../contract/generated/schema-validators/validateCartularyTestCatalogRowMigration.cjs";
@@ -97,8 +96,8 @@ function assertContainedRegularFile(root, relativeFile, expectedRoot, label) {
   if (!relativeFile.startsWith(`${expectedRoot}/`)) {
     throw new Error(`${label} escapes ${expectedRoot}`);
   }
+  assertRepositoryEvidencePath(root, relativeFile);
   const candidate = path.resolve(root, relativeFile);
-  assertMachineEvidencePath(candidate);
   const admitted = inspectExecutableRepositoryPath(root, relativeFile);
   if (!admitted) throw new Error(`${label} does not exist: ${relativeFile}`);
   if (!admitted.stat.isFile()) {

@@ -64,12 +64,28 @@ type BackupArtifactStreamProof struct {
 	EnvelopeBytes   int64  `json:"-"`
 }
 
-// StreamingBackupStorage and BackupStorage share the sole current v3 codec. ReadArtifactStream performs a
-// complete authentication preflight before writing to destination. The
-// destination remains staging material until the method succeeds.
+// BackupArtifactIdentity names a stored artifact by what it decrypts to. No
+// manifest records the envelope digest of the integrity manifest or of an
+// object member, so a verification pass names every artifact this way.
+type BackupArtifactIdentity struct {
+	LogicalRef      string
+	ContentType     string
+	PlaintextBytes  int64
+	PlaintextSHA256 string
+}
+
+// StreamingBackupStorage and BackupStorage share the sole current v3 codec.
+// Both reads authenticate the whole artifact before writing to destination,
+// which remains staging material until the method succeeds.
+//
+// ResolveArtifactStream reads the artifact an identity names and returns the
+// proof of the envelope it read. ReadArtifactStream reads the artifact a proof
+// names and fails unless the stored envelope is the one that proof describes,
+// so a read under a resolved proof cannot return bytes that changed since.
 type StreamingBackupStorage interface {
 	BackupStorage
 	WriteArtifactStream(context.Context, BackupArtifactStreamWriteRequest) (BackupArtifactStreamProof, error)
+	ResolveArtifactStream(context.Context, BackupArtifactIdentity, io.Writer) (BackupArtifactStreamProof, error)
 	ReadArtifactStream(context.Context, BackupArtifactStreamProof, io.Writer) error
 }
 
@@ -154,7 +170,7 @@ func (storage encryptedBackupStorage) ReadArtifactStream(
 	ctx context.Context,
 	proof BackupArtifactStreamProof,
 	destination io.Writer,
-) (resultErr error) {
+) error {
 	if destination == nil {
 		return fmt.Errorf("%w: streaming artifact destination is required", ErrInvalidBackupArtifact)
 	}
@@ -162,9 +178,67 @@ func (storage encryptedBackupStorage) ReadArtifactStream(
 	if err != nil {
 		return err
 	}
-	stage, err := storage.backend.StageArtifact(ctx, max(1, normalized.PlaintextBytes), func(writer io.Writer) error {
-		return storage.processBackupArtifactEnvelope(ctx, normalized, writer)
+	identity := BackupArtifactIdentity{
+		LogicalRef: normalized.LogicalRef, ContentType: normalized.ContentType,
+		PlaintextBytes: normalized.PlaintextBytes, PlaintextSHA256: normalized.PlaintextSHA256,
+	}
+	return storage.stageArtifact(ctx, identity.PlaintextBytes, destination, func(stage io.Writer) error {
+		read, err := storage.authenticateEnvelope(ctx, identity, normalized.EnvelopeRef, normalized.EnvelopeBytes, stage)
+		if err != nil {
+			return err
+		}
+		if read.sha256 != normalized.EnvelopeSHA256 {
+			return fmt.Errorf("%w: streaming envelope digest mismatch", ErrInvalidBackupArtifact)
+		}
+		return nil
 	})
+}
+
+func (storage encryptedBackupStorage) ResolveArtifactStream(
+	ctx context.Context,
+	identity BackupArtifactIdentity,
+	destination io.Writer,
+) (BackupArtifactStreamProof, error) {
+	if destination == nil {
+		return BackupArtifactStreamProof{}, fmt.Errorf("%w: streaming artifact destination is required", ErrInvalidBackupArtifact)
+	}
+	identity, err := validateBackupArtifactIdentity(identity)
+	if err != nil {
+		return BackupArtifactStreamProof{}, err
+	}
+	envelopeRef := BackupArtifactEnvelopeRef(identity.LogicalRef)
+	var read envelopeRead
+	err = storage.stageArtifact(ctx, identity.PlaintextBytes, destination, func(stage io.Writer) error {
+		var err error
+		read, err = storage.authenticateEnvelope(ctx, identity, envelopeRef, 0, stage)
+		return err
+	})
+	if err != nil {
+		return BackupArtifactStreamProof{}, err
+	}
+	return BackupArtifactStreamProof{
+		LogicalRef: identity.LogicalRef, ContentType: identity.ContentType,
+		PlaintextBytes: identity.PlaintextBytes, PlaintextSHA256: identity.PlaintextSHA256,
+		EnvelopeRef: envelopeRef, EnvelopeSHA256: read.sha256, EnvelopeBytes: read.bytes,
+	}, nil
+}
+
+// BackupArtifactEnvelopeRef is the storage key of the envelope that holds the
+// artifact a logical reference names.
+func BackupArtifactEnvelopeRef(logicalRef string) string {
+	return logicalRef + ".envelope.json"
+}
+
+// stageArtifact runs authenticate into a private stage and copies the stage to
+// destination only when it succeeded, so destination receives no byte of an
+// artifact that failed authentication.
+func (storage encryptedBackupStorage) stageArtifact(
+	ctx context.Context,
+	plaintextBytes int64,
+	destination io.Writer,
+	authenticate func(io.Writer) error,
+) (resultErr error) {
+	stage, err := storage.backend.StageArtifact(ctx, max(1, plaintextBytes), authenticate)
 	if err != nil {
 		return err
 	}
@@ -185,53 +259,28 @@ func (writer contextStreamWriter) Write(body []byte) (int, error) {
 	return writer.writer.Write(body)
 }
 
-func (storage encryptedBackupStorage) ResolveObjectProof(
-	ctx context.Context,
-	object ObjectManifestEntry,
-) (result BackupArtifactStreamProof, resultErr error) {
-	envelopeRef := object.ArtifactRef + ".envelope.json"
-	reader, storedBytes, err := storage.backend.OpenStoredArtifact(ctx, envelopeRef)
-	if err != nil {
-		return BackupArtifactStreamProof{}, fmt.Errorf("resolve object envelope proof: %w", err)
-	}
-	defer func() {
-		if closeErr := reader.Close(); resultErr == nil && closeErr != nil {
-			resultErr = fmt.Errorf("close object envelope proof: %w", closeErr)
-		}
-	}()
-	hasher := sha256.New()
-	copied, err := io.Copy(hasher, reader)
-	if err != nil {
-		return BackupArtifactStreamProof{}, fmt.Errorf("digest object envelope proof: %w", err)
-	}
-	if copied != storedBytes || storedBytes <= 0 {
-		return BackupArtifactStreamProof{}, fmt.Errorf(
-			"%w: object envelope size changed while resolving proof",
-			ErrInvalidBackupArtifact,
-		)
-	}
-	return BackupArtifactStreamProof{
-		LogicalRef:      object.ArtifactRef,
-		ContentType:     object.ContentType,
-		PlaintextBytes:  object.PlaintextBytes,
-		PlaintextSHA256: object.PlaintextSHA256,
-		EnvelopeRef:     envelopeRef,
-		EnvelopeSHA256:  hex.EncodeToString(hasher.Sum(nil)),
-		EnvelopeBytes:   storedBytes,
-	}, nil
+// envelopeRead is the stored envelope one authenticated pass read.
+type envelopeRead struct {
+	sha256 string
+	bytes  int64
 }
 
-func (storage encryptedBackupStorage) processBackupArtifactEnvelope(
+// authenticateEnvelope decrypts the envelope stored at envelopeRef into
+// destination and requires the plaintext the identity names. expectedBytes is
+// the envelope size when the caller knows it, and zero otherwise.
+func (storage encryptedBackupStorage) authenticateEnvelope(
 	ctx context.Context,
-	proof BackupArtifactStreamProof,
+	identity BackupArtifactIdentity,
+	envelopeRef string,
+	expectedBytes int64,
 	destination io.Writer,
-) (resultErr error) {
+) (_ envelopeRead, resultErr error) {
 	if err := ctx.Err(); err != nil {
-		return err
+		return envelopeRead{}, err
 	}
-	reader, storedBytes, err := storage.backend.OpenStoredArtifact(ctx, proof.EnvelopeRef)
+	reader, storedBytes, err := storage.backend.OpenStoredArtifact(ctx, envelopeRef)
 	if err != nil {
-		return fmt.Errorf("open streaming backup artifact envelope: %w", err)
+		return envelopeRead{}, fmt.Errorf("open streaming backup artifact envelope: %w", err)
 	}
 	defer func() {
 		if closeErr := reader.Close(); resultErr == nil && closeErr != nil {
@@ -239,37 +288,33 @@ func (storage encryptedBackupStorage) processBackupArtifactEnvelope(
 		}
 	}()
 	if storedBytes <= 0 {
-		return fmt.Errorf("%w: streaming envelope is empty", ErrInvalidBackupArtifact)
+		return envelopeRead{}, fmt.Errorf("%w: streaming envelope is empty", ErrInvalidBackupArtifact)
 	}
-	if proof.EnvelopeBytes > 0 && storedBytes != proof.EnvelopeBytes {
-		return fmt.Errorf("%w: streaming envelope size mismatch", ErrInvalidBackupArtifact)
+	if expectedBytes > 0 && storedBytes != expectedBytes {
+		return envelopeRead{}, fmt.Errorf("%w: streaming envelope size mismatch", ErrInvalidBackupArtifact)
 	}
-	maxEnvelopeBytes, err := maximumBackupArtifactEnvelopeBytes(proof.PlaintextBytes)
+	maxEnvelopeBytes, err := maximumBackupArtifactEnvelopeBytes(identity.PlaintextBytes)
 	if err != nil {
-		return err
+		return envelopeRead{}, err
 	}
 	if uint64(storedBytes) > maxEnvelopeBytes {
-		return fmt.Errorf("%w: streaming envelope exceeds its plaintext-derived bound", ErrInvalidBackupArtifact)
+		return envelopeRead{}, fmt.Errorf("%w: streaming envelope exceeds its plaintext-derived bound", ErrInvalidBackupArtifact)
 	}
 
 	hasher := sha256.New()
 	counted := &countedReader{reader: reader}
 	envelopeReader := io.TeeReader(counted, hasher)
-	plaintext, err := decryptBackupArtifactEnvelope(ctx, envelopeReader, storage.key, proof.LogicalRef, proof.ContentType, proof.PlaintextBytes, destination)
+	plaintext, err := decryptBackupArtifactEnvelope(ctx, envelopeReader, storage.key, identity.LogicalRef, identity.ContentType, identity.PlaintextBytes, destination)
 	if err != nil {
-		return err
+		return envelopeRead{}, err
 	}
-	if plaintext.SizeBytes != proof.PlaintextBytes || plaintext.SHA256 != proof.PlaintextSHA256 {
-		return fmt.Errorf("%w: streaming plaintext proof mismatch", ErrInvalidBackupArtifact)
+	if plaintext.SizeBytes != identity.PlaintextBytes || plaintext.SHA256 != identity.PlaintextSHA256 {
+		return envelopeRead{}, fmt.Errorf("%w: streaming plaintext proof mismatch", ErrInvalidBackupArtifact)
 	}
-
 	if counted.count != storedBytes {
-		return fmt.Errorf("%w: streaming envelope size changed during read", ErrInvalidBackupArtifact)
+		return envelopeRead{}, fmt.Errorf("%w: streaming envelope size changed during read", ErrInvalidBackupArtifact)
 	}
-	if hex.EncodeToString(hasher.Sum(nil)) != proof.EnvelopeSHA256 {
-		return fmt.Errorf("%w: streaming envelope digest mismatch", ErrInvalidBackupArtifact)
-	}
-	return nil
+	return envelopeRead{sha256: hex.EncodeToString(hasher.Sum(nil)), bytes: storedBytes}, nil
 }
 
 func validateBackupArtifactStreamWriteRequest(
@@ -296,31 +341,44 @@ func validateBackupArtifactStreamWriteRequest(
 func validateBackupArtifactStreamProof(
 	proof BackupArtifactStreamProof,
 ) (BackupArtifactStreamProof, error) {
-	logicalRef, err := validateBackupLogicalRef(proof.LogicalRef)
-	if err != nil {
-		return BackupArtifactStreamProof{}, err
-	}
 	envelopeRef, err := validateBackupLogicalRef(proof.EnvelopeRef)
 	if err != nil {
 		return BackupArtifactStreamProof{}, err
 	}
-	contentType, err := validateBackupContentType(proof.ContentType)
+	identity, err := validateBackupArtifactIdentity(BackupArtifactIdentity{
+		LogicalRef: proof.LogicalRef, ContentType: proof.ContentType,
+		PlaintextBytes: proof.PlaintextBytes, PlaintextSHA256: proof.PlaintextSHA256,
+	})
 	if err != nil {
 		return BackupArtifactStreamProof{}, err
 	}
-	if proof.PlaintextBytes < 0 ||
-		!validSHA256Hex(proof.PlaintextSHA256) ||
-		!validSHA256Hex(proof.EnvelopeSHA256) ||
-		proof.EnvelopeBytes < 0 {
+	if !validSHA256Hex(proof.EnvelopeSHA256) || proof.EnvelopeBytes < 0 {
 		return BackupArtifactStreamProof{}, fmt.Errorf("%w: streaming artifact proof is invalid", ErrInvalidBackupArtifact)
 	}
-	if _, err := expectedBackupArtifactEnvelopeChunks(proof.PlaintextBytes); err != nil {
-		return BackupArtifactStreamProof{}, err
-	}
-	proof.LogicalRef = logicalRef
+	proof.LogicalRef = identity.LogicalRef
 	proof.EnvelopeRef = envelopeRef
-	proof.ContentType = contentType
+	proof.ContentType = identity.ContentType
 	return proof, nil
+}
+
+func validateBackupArtifactIdentity(identity BackupArtifactIdentity) (BackupArtifactIdentity, error) {
+	logicalRef, err := validateBackupLogicalRef(identity.LogicalRef)
+	if err != nil {
+		return BackupArtifactIdentity{}, err
+	}
+	contentType, err := validateBackupContentType(identity.ContentType)
+	if err != nil {
+		return BackupArtifactIdentity{}, err
+	}
+	if identity.PlaintextBytes < 0 || !validSHA256Hex(identity.PlaintextSHA256) {
+		return BackupArtifactIdentity{}, fmt.Errorf("%w: streaming artifact proof is invalid", ErrInvalidBackupArtifact)
+	}
+	if _, err := expectedBackupArtifactEnvelopeChunks(identity.PlaintextBytes); err != nil {
+		return BackupArtifactIdentity{}, err
+	}
+	identity.LogicalRef = logicalRef
+	identity.ContentType = contentType
+	return identity, nil
 }
 
 func validateBackupLogicalRef(value string) (string, error) {

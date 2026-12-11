@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 import { readRetainedArtifactBytes, readRetainedTextBytes } from "../harness/contract/artifact-reader.mjs";
 import { parseStrictJSON } from "../harness/contract/strict-json.mjs";
-import { executableRepositoryPaths, inspectExecutableRepositoryPath, isDocumentationOnlyPath, restrictedExecutableInputRoots } from "../harness/test-catalog/index.mjs";
+import { executableInputPolicy, executableRepositoryPaths, inspectExecutableRepositoryPath, isDocumentationOnlyPath } from "../harness/test-catalog/index.mjs";
 
 import { buildSeaweedfsSummary, publishSeaweedfsSummary, readCurrentSeaweedfsCompatibility, readCurrentSeaweedfsRecovery,
   readSeaweedfsInventories, scanSeaweedfsPrivacy, seaweedfsRunContext } from "./seaweedfs-artifacts.mjs";
@@ -38,7 +38,7 @@ const allowedClassifications = new Set([
   "invalid",
   "unclassified",
 ]);
-const restrictedInputRoots = restrictedExecutableInputRoots(repoRoot);
+const inputPolicy = executableInputPolicy(repoRoot);
 const alwaysExcludedPrefixes = Object.freeze([
   ".git/",
   ".cartulary/",
@@ -102,10 +102,11 @@ function readJSON(rel) {
   return parseStrictJSON(new TextDecoder("utf-8", { fatal: true }).decode(readRepositorySource(rel)));
 }
 
-export function repositorySourceFiles(root = repoRoot, restrictedRoots = restrictedInputRoots) {
-  return executableRepositoryPaths(root, { restrictedRoots, untracked: true })
-    .filter(rel => !isDocumentationOnlyPath(rel, restrictedRoots) &&
-      !alwaysExcludedPrefixes.some(prefix => rel.startsWith(prefix)))
+// Release source is what the executable-input classifier admits; the
+// enumeration already applies it.
+export function repositorySourceFiles(root = repoRoot, policy = inputPolicy) {
+  return executableRepositoryPaths(root, { policy, untracked: true })
+    .filter(rel => !alwaysExcludedPrefixes.some(prefix => rel.startsWith(prefix)))
     .filter(rel => {
       const admitted = inspectExecutableRepositoryPath(root, rel);
       if (!admitted) return false; // A tracked deletion is absent from current source.
@@ -116,15 +117,15 @@ export function repositorySourceFiles(root = repoRoot, restrictedRoots = restric
 
 const sourceByteBound = 64 * 1024 * 1024;
 
-export function readRepositorySource(relative, root = repoRoot, restrictedRoots = restrictedInputRoots) {
-  if (isDocumentationOnlyPath(relative, restrictedRoots)) throw new Error("release source is outside executable scope");
+export function readRepositorySource(relative, root = repoRoot, policy = inputPolicy) {
+  if (isDocumentationOnlyPath(relative, policy)) throw new Error("release source is outside executable scope");
   return readRetainedArtifactBytes(root, relative, sourceByteBound);
 }
 
 // Binary sources (any NUL byte) leave the occurrence scan whatever their size,
 // such as tracked reference-pack containers; text sources must fit the bound.
 function readRepositoryText(relative) {
-  if (isDocumentationOnlyPath(relative, restrictedInputRoots)) throw new Error("release source is outside executable scope");
+  if (isDocumentationOnlyPath(relative, inputPolicy)) throw new Error("release source is outside executable scope");
   return readRetainedTextBytes(repoRoot, relative, sourceByteBound);
 }
 
@@ -150,7 +151,7 @@ function isPolicyGenerated(rel, policy) {
 
 function isDefaultExcluded(rel, policy) {
   const normalized = normalizePath(rel);
-  if (isDocumentationOnlyPath(normalized, restrictedInputRoots)) return true;
+  if (isDocumentationOnlyPath(normalized, inputPolicy)) return true;
   if (alwaysExcludedPrefixes.some((prefix) => normalized.startsWith(prefix))) {
     return true;
   }

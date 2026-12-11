@@ -59,6 +59,49 @@ type sourceReader struct {
 	offset     int64
 	digest     hash.Hash
 	readChunk  func(int64, int64) ([]byte, error)
+	unitRead   *unitSourceRead
+}
+
+// unitSourceRead is one analytical unit transaction's record that its
+// protected source was read to the end with the declared size and digest.
+// Publication retains a source's bytes only after such a read. The owner's
+// single pass over the stream it borrows is one, so publication reads the
+// source itself only when no complete read is recorded.
+type unitSourceRead struct {
+	mu       sync.Mutex
+	source   ImportSourceCapability
+	complete bool
+}
+
+func (u *unitSourceRead) record(source ImportSourceCapability) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	u.source, u.complete = source, true
+}
+
+// covers reports whether a complete read of exactly this source is recorded.
+// A nil record covers nothing.
+func (u *unitSourceRead) covers(source ImportSourceCapability) bool {
+	if u == nil {
+		return false
+	}
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return u.complete && u.source == source
+}
+
+type unitSourceReadKey struct{}
+
+// withUnitSourceRead binds the unit's read record to the context of its
+// transaction. The owner opens the source through ExtensionSourcePort with
+// that context, which is the only Imports-owned value that reaches the call.
+func withUnitSourceRead(ctx context.Context, unitRead *unitSourceRead) context.Context {
+	return context.WithValue(ctx, unitSourceReadKey{}, unitRead)
+}
+
+func unitSourceReadFrom(ctx context.Context) *unitSourceRead {
+	unitRead, _ := ctx.Value(unitSourceReadKey{}).(*unitSourceRead)
+	return unitRead
 }
 
 func newSourceReader(ctx context.Context, tx pgx.Tx, capability ImportSourceCapability, owned bool) *sourceReader {
@@ -137,7 +180,8 @@ func (r *sourceReader) Close() error {
 }
 
 // finish is called with the mutex held. EOF is only recorded after integrity
-// checks; explicit close and cancellation cannot certify the source.
+// checks; explicit close and cancellation cannot certify the source. A
+// certified end is also recorded for the unit transaction that lent the source.
 func (r *sourceReader) finish(err error) error {
 	if r.terminal != nil {
 		return r.terminal
@@ -154,6 +198,9 @@ func (r *sourceReader) finish(err error) error {
 				err = errors.Join(err, closeErr)
 			}
 		}
+	}
+	if err == io.EOF && r.unitRead != nil {
+		r.unitRead.record(r.capability)
 	}
 	r.terminal = err
 	return err

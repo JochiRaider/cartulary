@@ -60,7 +60,7 @@ func startImportJSON(t testing.TB, base string, login authcookietest.AuthCookies
 				t.Fatalf("concurrent import HTTP request failed: %v", requestErr)
 			}
 			return response
-		case <-time.After(10 * time.Second):
+		case <-time.After(settleWait):
 			t.Fatal("concurrent import HTTP response exceeded observation bound")
 			return nil
 		}

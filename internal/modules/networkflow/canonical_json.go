@@ -349,44 +349,50 @@ func canonicalInteger(text string) bool {
 }
 
 func appendCanonicalString(out *bytes.Buffer, value string) error {
-	if !utf8.ValidString(value) {
-		return errCanonicalValue
+	encoded, err := appendCanonicalStringBytes(out.AvailableBuffer(), value)
+	if err != nil {
+		return err
 	}
-	out.WriteByte('"')
+	out.Write(encoded)
+	return nil
+}
+
+// appendCanonicalStringBytes appends value's canonical JSON string to dst. An
+// invalid value leaves dst as it was.
+func appendCanonicalStringBytes(dst []byte, value string) ([]byte, error) {
+	if !utf8.ValidString(value) {
+		return dst, errCanonicalValue
+	}
+	dst = append(dst, '"')
 	// A valid string with no quote, backslash or control byte encodes as its
 	// own bytes; the rune loop below would write exactly the same bytes.
 	if !canonicalStringNeedsEscape(value) {
-		out.WriteString(value)
-		out.WriteByte('"')
-		return nil
+		dst = append(dst, value...)
+		return append(dst, '"'), nil
 	}
 	for _, r := range value {
 		switch r {
 		case '"', '\\':
-			out.WriteByte('\\')
-			out.WriteRune(r)
+			dst = append(dst, '\\', byte(r))
 		case '\b':
-			out.WriteString(`\b`)
+			dst = append(dst, `\b`...)
 		case '\t':
-			out.WriteString(`\t`)
+			dst = append(dst, `\t`...)
 		case '\n':
-			out.WriteString(`\n`)
+			dst = append(dst, `\n`...)
 		case '\f':
-			out.WriteString(`\f`)
+			dst = append(dst, `\f`...)
 		case '\r':
-			out.WriteString(`\r`)
+			dst = append(dst, `\r`...)
 		default:
 			if r < 0x20 {
-				out.WriteString(`\u00`)
-				out.WriteByte("0123456789abcdef"[r>>4])
-				out.WriteByte("0123456789abcdef"[r&15])
+				dst = append(dst, '\\', 'u', '0', '0', "0123456789abcdef"[r>>4], "0123456789abcdef"[r&15])
 			} else {
-				out.WriteRune(r)
+				dst = utf8.AppendRune(dst, r)
 			}
 		}
 	}
-	out.WriteByte('"')
-	return nil
+	return append(dst, '"'), nil
 }
 
 func canonicalStringNeedsEscape(value string) bool {

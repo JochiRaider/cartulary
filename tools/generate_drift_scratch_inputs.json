@@ -186,6 +186,7 @@
     "tools/browser_e2e_batch_manifest.json",
     "tools/contractgen",
     "tools/database-migrations",
+    "tools/executable_input_policy.json",
     "tools/execution_topology_manifest.json",
     "tools/execution_topology_render_index.json",
     "tools/frontend_visual_renderer_profile.json",

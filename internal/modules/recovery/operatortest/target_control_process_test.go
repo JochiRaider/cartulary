@@ -5,12 +5,16 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"os"
 	"os/exec"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/JochiRaider/cartulary/internal/app/recoveryassembly"
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
@@ -139,7 +143,36 @@ CREATE TRIGGER block_control_admission BEFORE INSERT ON operator_recovery_journa
 				if err := targetPool.QueryRow(ctx, `SELECT count(*) FROM users`).Scan(&users); err != nil || users != 0 {
 					t.Fatal("interrupted admission mutated payload", users, err)
 				}
+				// The killed operator's admission is still in flight on the server.
+				// Its session is inside that statement and still holds the
+				// operation lock, so no other operation starts beside it.
 				out, diagnostic, status := runOperatorBinary(t, bin, operatorRecoveryEnv(), args...)
+				requireOperatorRecoveryFailure(t, out, diagnostic, status, "restore_latest", 3, "recovery_operation_in_progress", "operation_lock_unavailable")
+				// Once the statement can finish, the server finds its client gone,
+				// rolls the admission back and ends the session. The lock ends
+				// with the session, and nothing was journaled.
+				if _, err := blocker.Exec(ctx, `SELECT pg_advisory_unlock(784193)`); err != nil {
+					t.Fatal(err)
+				}
+				for {
+					var held bool
+					if err := sourcePool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND classid = 0 AND objid = 401010 AND objsubid = 1)`).Scan(&held); err != nil {
+						t.Fatal(err)
+					}
+					if !held {
+						break
+					}
+					select {
+					case <-tick.C:
+					case <-deadline.C:
+						t.Fatal("the killed operator's session kept the operation lock")
+					}
+				}
+				var journaled int
+				if err := sourcePool.QueryRow(ctx, `SELECT count(*) FROM operator_recovery_journal WHERE operation_id = $1`, operationID).Scan(&journaled); err != nil || journaled != 0 {
+					t.Fatal("interrupted admission was journaled", journaled, err)
+				}
+				out, diagnostic, status = runOperatorBinary(t, bin, operatorRecoveryEnv(), args...)
 				requireOperatorRecoveryFailure(t, out, diagnostic, status, "restore_latest", 3, "unsafe_restore_target", "target_database_not_fresh")
 				after, err := recovery.ReadTargetControl(ctx, targetPool)
 				if err != nil || after.State != recovery.TargetRestoring || after.Revision != control.Revision {
@@ -202,5 +235,130 @@ CREATE TRIGGER reject_payload_replay BEFORE INSERT OR UPDATE OR DELETE ON users 
 				t.Fatal("exact retry changed completed control", after, err)
 			}
 		})
+	}
+	t.Run("progress names the phase that is running", func(t *testing.T) {
+		target := harness.PrepareIsolatedDatabaseT(t, "blocked-payload-phase")
+		targetConfig := operatorExplicitConfig(t, target.DSN, postgres.PurposeRecovery)
+		requireProgressNamesRunningPhase(t, bin, mustOpenOperatorPool(t, target.DSN), "postgres_restore",
+			"restore", "latest", "--source-config-file", sourceConfig.path, "--target-config-file", targetConfig.path,
+			"--confirm-backup-set-id", backupID.String(), "--operation-id", uuid.NewString(), "--progress", "jsonl")
+	})
+}
+
+// lockedBuffer collects a running process's output for a concurrent reader.
+type lockedBuffer struct {
+	mu   sync.Mutex
+	data bytes.Buffer
+}
+
+func (buffer *lockedBuffer) Write(p []byte) (int, error) {
+	buffer.mu.Lock()
+	defer buffer.mu.Unlock()
+	return buffer.data.Write(p)
+}
+
+func (buffer *lockedBuffer) String() string {
+	buffer.mu.Lock()
+	defer buffer.mu.Unlock()
+	return buffer.data.String()
+}
+
+// requireProgressNamesRunningPhase holds a restore inside its PostgreSQL
+// payload and requires the last progress line at that moment to name
+// wantPhase. The hold is a trigger on the target's users table that waits on
+// an advisory lock this test owns. The trigger fires always, because restore
+// writes its payload with replication-role triggers only. No production fault
+// hook is installed.
+func requireProgressNamesRunningPhase(t *testing.T, bin string, targetPool *pgxpool.Pool, wantPhase string, args ...string) {
+	t.Helper()
+	ctx := t.Context()
+	const holdKey = 784194
+	blocker, err := targetPool.Acquire(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer blocker.Release()
+	if _, err := blocker.Exec(ctx, `SELECT pg_advisory_lock($1)`, int64(holdKey)); err != nil {
+		t.Fatal(err)
+	}
+	held := true
+	release := func() {
+		if !held {
+			return
+		}
+		held = false
+		settle, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if _, err := blocker.Exec(settle, `SELECT pg_advisory_unlock($1)`, int64(holdKey)); err != nil {
+			t.Error(err)
+		}
+	}
+	defer release()
+	if _, err := targetPool.Exec(ctx, `CREATE FUNCTION hold_restore_payload() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_advisory_xact_lock(784194); RETURN NEW; END $$;
+CREATE TRIGGER hold_restore_payload BEFORE INSERT ON users FOR EACH ROW EXECUTE FUNCTION hold_restore_payload();
+ALTER TABLE users ENABLE ALWAYS TRIGGER hold_restore_payload`); err != nil {
+		t.Fatal(err)
+	}
+	commandCtx, cancel := context.WithTimeout(ctx, operatorProcessBound(t))
+	defer cancel()
+	cmd := exec.CommandContext(commandCtx, bin, args...)
+	cmd.Dir, cmd.Env = checkout.Root(t), append(os.Environ(), envPairs(operatorRecoveryEnv())...)
+	var stdout bytes.Buffer
+	progress := &lockedBuffer{}
+	cmd.Stdout, cmd.Stderr = &stdout, progress
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	waited := false
+	defer func() {
+		if !waited {
+			_ = cmd.Process.Kill()
+			_ = cmd.Wait()
+		}
+	}()
+	var holder int32
+	if err := blocker.QueryRow(ctx, `SELECT pg_backend_pid()`).Scan(&holder); err != nil {
+		t.Fatal(err)
+	}
+	tick := time.NewTicker(25 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		var waiting bool
+		if err := targetPool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_locks l WHERE l.locktype = 'advisory' AND l.objid = $2 AND NOT l.granted AND $1::integer = ANY(pg_blocking_pids(l.pid)))`, holder, int64(holdKey)).Scan(&waiting); err != nil {
+			t.Fatal(err)
+		}
+		if waiting {
+			break
+		}
+		select {
+		case <-tick.C:
+		case <-commandCtx.Done():
+			t.Fatalf("operator never reached the held payload: %v stdout=%s stderr=%s", commandCtx.Err(), stdout.String(), progress.String())
+		}
+	}
+	// The operator is inside the held insert, so every line it will write
+	// before the hold ends is already written.
+	lines := strings.Split(strings.TrimSpace(progress.String()), "\n")
+	var last struct {
+		Phase string `json:"phase"`
+	}
+	if err := json.Unmarshal([]byte(lines[len(lines)-1]), &last); err != nil {
+		t.Fatalf("decode last progress line: %v stderr=%s", err, progress.String())
+	}
+	if last.Phase != wantPhase {
+		t.Fatalf("last progress phase while the payload is held got %q want %q; stderr=%s", last.Phase, wantPhase, progress.String())
+	}
+	release()
+	err = cmd.Wait()
+	waited = true
+	if err != nil {
+		t.Fatalf("held restore did not finish: %v stdout=%s stderr=%s", err, stdout.String(), progress.String())
+	}
+	var final struct {
+		Phase string `json:"phase"`
+	}
+	all := strings.Split(strings.TrimSpace(progress.String()), "\n")
+	if err := json.Unmarshal([]byte(all[len(all)-1]), &final); err != nil || final.Phase != "finalize" {
+		t.Fatalf("final progress line got %q err=%v; stderr=%s", final.Phase, err, progress.String())
 	}
 }

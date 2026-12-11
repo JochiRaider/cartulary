@@ -14,9 +14,11 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
+	"github.com/JochiRaider/cartulary/internal/testutil/executableinput"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessadmission"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
+	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/executableinputpolicy"
 	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/uireviewreceipt"
 	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/uireviewsession"
 	"golang.org/x/sys/unix"
@@ -102,6 +104,30 @@ func TestReviewPublication(t *testing.T) {
 	}
 	testPublicationTransactions(t)
 	testPublicationCrashRecovery(t)
+
+	// A checkout path is classified repository-relative by the policy; a path
+	// outside the checkout by its own file name only (TH-HARNESS-REQ-607).
+	t.Run("input_paths_follow_the_executable_input_policy", func(t *testing.T) {
+		repository, outside := t.TempDir(), t.TempDir()
+		if err := os.MkdirAll(filepath.Join(repository, "tools"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		policy := `{"schema_id":"` + executableinputpolicy.ID + `","restricted_roots":["manuals"],"documentation_maintenance_roots":["tools/notes"],"machine_evidence_roots":["evidence"]}`
+		if err := os.WriteFile(filepath.Join(repository, executableinput.PolicyPath), []byte(policy), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		for _, refused := range []string{"manuals/session.json", "tools/notes/session.json", "run/notes.md/session.json", "run/README.json", filepath.Join(outside, "session.md")} {
+			var classified *ReviewError
+			if _, err := inputPath(repository, refused); !errors.As(err, &classified) || classified.Record.Code != "input_boundary" {
+				t.Errorf("inputPath(%q) = %v, want input_boundary", refused, err)
+			}
+		}
+		for _, admitted := range []string{"evidence/session.json", "tools/manuals/session.json", filepath.Join(outside, "manuals", "notes.md.d", "session.json")} {
+			if _, err := inputPath(repository, admitted); err != nil {
+				t.Errorf("inputPath(%q) = %v, want admitted", admitted, err)
+			}
+		}
+	})
 
 	t.Run("existing_terminal_is_never_overwritten", func(t *testing.T) {
 		p, l := publicationFixture(t)

@@ -85,7 +85,7 @@ func testPublicationCollectionAndBackupGuards(t *testing.T, db dbport.DB, storag
 	}
 	_ = reader.Close()
 	snapshotDB := &backupSnapshotOrder{DB: db}
-	if err := recoveryassembly.NewSnapshotRepository(snapshotDB).WithinRepeatableReadReadOnly(ctx, func(snapshot recovery.Snapshot, control recovery.TargetControl) error {
+	if err := recoveryassembly.NewSnapshotRepository(snapshotDB).WithinCapture(ctx, func(snapshot recovery.Snapshot, control recovery.TargetControl) error {
 		if len(snapshotDB.levels) != 2 || snapshotDB.levels[0] != pgx.ReadCommitted || snapshotDB.levels[1] != pgx.RepeatableRead {
 			t.Fatal("backup snapshot preceded retention guard", snapshotDB.levels)
 		}
@@ -94,6 +94,10 @@ func testPublicationCollectionAndBackupGuards(t *testing.T, db dbport.DB, storag
 			return err
 		}
 		rows.Close()
+		return nil
+	}, func() error {
+		// Capture streams stored objects here, after the snapshot has closed.
+		// The retention guard is still held.
 		blocked, cancel := context.WithTimeout(ctx, 50*time.Millisecond)
 		defer cancel()
 		if err := reference_data.CollectUnreferencedObjects(blocked, db, storage); !errors.Is(err, context.DeadlineExceeded) {

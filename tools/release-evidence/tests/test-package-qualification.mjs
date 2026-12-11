@@ -11,7 +11,8 @@ import { workspaceLayout } from "../../workspace_layout.generated.mjs";
 import { createDeploymentFixture, borrowedDeploymentID } from "./package-deployment-fixture.mjs";
 import { assertPackageQualificationSource, packageDestinationProject, packageSourceProjectPattern } from "../package-qualification-project.mjs";
 import { qualifyPackage, retainedFailureLines } from "../package-qualification.mjs";
-import { localReleaseReceipt } from "../../harness/test-support/documents.mjs";
+import { commandOutcome } from "../package-operation-result.mjs";
+import { localReleaseReceipt, packageOperationResult } from "../../harness/test-support/documents.mjs";
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
 const source = "cartulary-pq-11111111-2222-4333-8444-555555555555-source";
 
@@ -33,29 +34,74 @@ test("qualification project grammar has one source and one derived destination, 
 });
 
 test("a failed scenario retains only authored progress and failure lines", () => {
+ const packageResult = (fields) => JSON.stringify(packageOperationResult(fields));
+ const migrationResult = packageResult({ operation: "start", gate: "migration", reason: "postgres_admission_failed", operation_exit_code: 1, exit_code: 1, restart: "not_required", cleanup: "succeeded" });
  const retained = [
   "package scenario passed: snapshot pins exact activated set",
-  '{"schema_id":"cartulary.package_operation_result.v1","operation":"start","gate":"public_readiness","operation_exit_code":1,"exit_code":1,"restart":"not_required","cleanup":"succeeded"}',
+  packageResult({ operation: "start", gate: "public_readiness", reason: "unclassified", operation_exit_code: 124, exit_code: 124, restart: "not_required", cleanup: "succeeded" }),
+  migrationResult,
+  packageResult({ operation: "backup-create", gate: "complete", reason: null, operation_exit_code: 0, exit_code: 1, restart: "failed", cleanup: "succeeded" }),
   "last status for /healthz: 000",
   "Package platform failed: harness/child_target_failure",
-  "package platform command failed: client-probe  (status 1; gate unspecified; reasons ): Package client probe failed: handshake timeout",
+  "package platform command failed: client-probe  (status 1; no structured outcome): Package client probe failed: handshake timeout",
   "Error: package readiness did not reach 200",
-  "Error: portable package command failed: package.sh restore status=1 reasons=checksum_mismatch",
+  "Error: portable package command failed: package.sh restore-bundle (status 1; gate restore; reason checksum_mismatch)",
   "AssertionError [ERR_ASSERTION]: snapshot: not_found/",
   "standup-reference-pack-smoke failed: package initialization failed",
  ];
+ const result = JSON.parse(migrationResult);
  const discarded = [
   "postgres-1  | FATAL: password authentication failed for user cartulary",
   "Error: Command failed: docker compose exec postgres psql",
   "    at file:///private/run/standup-reference-pack-scenarios.mjs:27:11",
   "CARTULARY_AUTH_MASTER_KEY=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
-  '{"schema_id":"cartulary.package_operation_result.v1","operation":"start","gate":"public_readiness","detail":"private"}',
+  // The migrate command's own code line is child output, kept only inside the result.
+  "postgres_admission_failed",
+  " Container cartulary-pq-source-postgres-1  Healthy",
+  // Result lines that are not valid by the v2 schema.
+  JSON.stringify({ ...result, detail: "private" }),
+  JSON.stringify({ ...result, reason: "password authentication failed" }),
+  JSON.stringify({ ...result, reason: "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlh" }),
+  JSON.stringify({ ...result, reason: null }),
+  JSON.stringify({ ...result, gate: "capture" }),
+  JSON.stringify({ ...result, schema_id: "cartulary.package_operation_result.v1" }),
+  `${migrationResult} private`,
   "last status for /readyz: 503 private",
   "standup-package-smoke failed: \u001b[31mcolour\u001b[0m",
  ];
  assert.deepEqual(retainedFailureLines([...discarded, ...retained].join("\n")), retained);
+ // The migrate command's code line just before its own result is still child
+ // output: the result already carries the reason, and nothing is inferred.
+ for (const code of ["postgres_admission_failed", "migration_operation_failed"]) {
+  assert.deepEqual(retainedFailureLines([" Container cartulary-pq-source-migrate-run Creating", code, migrationResult].join("\n")), [migrationResult]);
+ }
+ // A retained result is the validated value, so a duplicate member's earlier
+ // text never survives.
+ const duplicated = migrationResult.replace('"reason":"postgres_admission_failed"', '"reason":"CARTULARY_AUTH_MASTER_KEY=MDEy","reason":"postgres_admission_failed"');
+ assert.deepEqual(retainedFailureLines(duplicated), [migrationResult]);
  const many = Array.from({ length: 30 }, (_, index) => `package scenario passed: step ${index}`);
  assert.deepEqual(retainedFailureLines(many.join("\n")), many.slice(-24));
+});
+
+test("package command diagnostics read only structured outcomes", () => {
+ const result = packageOperationResult({ operation: "restore-bundle", gate: "restore", reason: "checksum_mismatch", operation_exit_code: 1, exit_code: 1, restart: "not_required", cleanup: "succeeded" });
+ const line = value => JSON.stringify(value);
+ const recovery = (code, reason) => line({ schema_id: "cartulary.operator_recovery_result.v2", result: "failed", error: { code, reason_code: reason, message: "private message" } });
+ for (const [output, outcome] of [
+  // Raw reason tokens in a child's output are never read.
+  [{ stderr: 'object-store init failed: reason_code=retry_exhausted\n{"gate":"serving","reason_code":"copy_denied"}\npostgres_admission_failed' }, "no structured outcome"],
+  [{ stderr: `private\n${line(result)}\n` }, "gate restore; reason checksum_mismatch"],
+  [{ stderr: `${line(result)}\n${line({ ...result, gate: "complete", reason: null, operation_exit_code: 0, exit_code: 1, restart: "failed" })}` }, "gate complete; reason none"],
+  [{ stderr: `${line(result)}\n${line({ ...result, reason: "private text" })}\n${line({ ...result, extra: 1 })}` }, "gate restore; reason checksum_mismatch"],
+  // The package result wins over a published Recovery result.
+  [{ stdout: recovery("restore_rejected", "stale_backup_unacknowledged"), stderr: line({ ...result, reason: "stale_backup_unacknowledged" }) }, "gate restore; reason stale_backup_unacknowledged"],
+  [{ stdout: recovery("recovery_operation_in_progress", "operation_lock_unavailable") }, "error recovery_operation_in_progress; reason operation_lock_unavailable"],
+  [{ stdout: line({ error: { code: "invalid_request", details: { reason_code: "pack_set_conflict" }, reason_code: "other_reason" } }) }, "error invalid_request; reason pack_set_conflict"],
+  [{ stdout: recovery("restore_rejected", "Private Text") }, "error restore_rejected; reason none"],
+  [{ stdout: recovery("Private Text", "stale_backup_unacknowledged") }, "no structured outcome"],
+  [{ stdout: `${recovery("restore_rejected", "checksum_mismatch")}\n${recovery("restore_rejected", "checksum_mismatch")}` }, "no structured outcome"],
+  [{}, "no structured outcome"],
+ ]) assert.equal(commandOutcome(output), outcome, JSON.stringify(output));
 });
 
 const worker = `

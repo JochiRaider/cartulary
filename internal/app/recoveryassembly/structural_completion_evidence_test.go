@@ -2,10 +2,12 @@ package recoveryassembly
 
 import (
 	"context"
+	"errors"
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
 	"github.com/JochiRaider/cartulary/internal/modules/recovery/application"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"strings"
 	"testing"
 	"time"
@@ -50,7 +52,27 @@ func TestRecoveryStructuralGenerationEvidenceAndConflictingTerminal_Integration(
 	conflicting.Result = application.ResultFailed
 	code, reason := "restore_failed", "invariant_check_failed"
 	conflicting.ErrorCode, conflicting.ErrorReason = &code, &reason
-	if err := repository.AppendCompletion(ctx, conflicting); err != nil {
+	// The repository appends one terminal record per identity.
+	if err := repository.AppendCompletion(ctx, conflicting); !errors.Is(err, application.ErrOperationIdentityUsed) {
+		t.Fatalf("second terminal record: %v", err)
+	}
+	if evidence, err := repository.FindEvidence(ctx, operationID, application.OperationRestoreLatest, nil); err != nil || evidence.Completion == nil || evidence.Completion.Result != application.ResultSucceeded {
+		t.Fatalf("lookup after the refused record: %#v %v", evidence, err)
+	}
+	// A journal that holds conflicting terminal records all the same, as only
+	// a restored one can, authorizes no replay.
+	prepared, err := repository.(*recoveryEvidenceRepository).prepareCompletion(conflicting)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := db.BeginTx(ctx, pgx.TxOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := prepared.append(ctx, tx); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := repository.FindEvidence(ctx, operationID, application.OperationRestoreLatest, nil); err == nil {

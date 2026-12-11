@@ -23,6 +23,8 @@ function assertGoSelectorBuildContextContract() {
     mkdirSync(path.join(sourceRoot, "tools"));
     copyFileSync(path.join(root, "tools/toolchain_pins.json"), path.join(sourceRoot, "tools/toolchain_pins.json"));
     copyFileSync(path.join(root, "tools/generated_artifact_policy.json"), path.join(sourceRoot, "tools/generated_artifact_policy.json"));
+    // Every catalog read is classified by the checkout's own policy.
+    copyFileSync(path.join(root, "tools/executable_input_policy.json"), path.join(sourceRoot, "tools/executable_input_policy.json"));
     writeFileSync(path.join(fixtureRoot, "ordinary_test.go"), "package fixture\nfunc TestOrdinary() {}\n");
     writeFileSync(path.join(fixtureRoot, "applicable_linux_amd64_test.go"), "//go:build linux && amd64\n\npackage fixture\nfunc TestApplicablePlatform() {}\n");
     writeFileSync(path.join(fixtureRoot, "private_test.go"), "//go:build cartulary_harness\n\npackage fixture\nfunc TestPrivateProfile() {}\n");

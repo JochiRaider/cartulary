@@ -43,7 +43,7 @@ SELECT sources.import_session_id::text, sessions.source_media_type, sources.sour
 					ContentType:     contentType,
 					PlaintextBytes:  size,
 					PlaintextSHA256: digest,
-					Open: func(readCtx context.Context) (io.ReadCloser, error) {
+					OpenInSnapshot: func(readCtx context.Context, snapshot recovery.Snapshot) (io.ReadCloser, error) {
 						reader := newSourceReader(readCtx, nil, ImportSourceCapability{SourceStreamRef: logicalID, SourceContentSHA256: digest, SourceByteSize: size}, false)
 						reader.readChunk = func(offset, length int64) ([]byte, error) {
 							return snapshotChunk(readCtx, snapshot, sqlshape.Literal(sessionSourceChunkQuery), logicalID, offset, length)
@@ -103,7 +103,7 @@ func CommittedSourceInventory() recovery.ObjectInventoryProvider {
 				}
 				members = append(members, recovery.ObjectMember{LogicalObjectID: digest, StorageKey: "database-inline/import_committed_source_blobs/" + digest,
 					ContentType: mediaTypeOctetStream, PlaintextBytes: size, PlaintextSHA256: digest,
-					Open: func(readCtx context.Context) (io.ReadCloser, error) {
+					OpenInSnapshot: func(readCtx context.Context, snapshot recovery.Snapshot) (io.ReadCloser, error) {
 						reader := newSourceReader(readCtx, nil, ImportSourceCapability{SourceStreamRef: digest, SourceContentSHA256: digest, SourceByteSize: size}, false)
 						reader.readChunk = func(offset, length int64) ([]byte, error) {
 							return snapshotChunk(readCtx, snapshot, sqlshape.Literal(committedBlobChunkQuery), digest, offset, length)

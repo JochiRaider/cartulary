@@ -4,12 +4,20 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"go/types"
+	"os"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // TestCaptureAndVerificationCausesMapToRegistryReasons_Unit checks the typed
@@ -106,21 +114,56 @@ func TestCaptureAndVerificationCausesMapToRegistryReasons_Unit(t *testing.T) {
 		t.Fatalf("unauthenticated portable record: %v", err)
 	}
 	t.Run("lost operation lock", func(t *testing.T) {
-		// A held lock lets publication proceed. A lost one fails closed with
-		// operation_lock_unavailable, also inside the verification attestation
-		// stage, and the verification store is never reached (it is nil here).
-		if err := (&operationLock{tx: lockTx{}}).assertHeld(context.Background()); err != nil {
+		requireRecoveryStateGoesThroughTheLock(t)
+		// A held lock lets a storage step proceed. A lost one fails closed
+		// with operation_lock_unavailable. So does every statement on the
+		// lock's session, whatever kind the step that ran it reports: here the
+		// verification attestation stage, which never reaches the database.
+		if err := (&operationLock{session: &lockSessionFake{}}).assertHeld(context.Background()); err != nil {
 			t.Fatalf("held lock: %v", err)
 		}
-		lost := &operationLock{tx: lockTx{err: errors.New("conn closed")}}
+		lost := &operationLock{session: &lockSessionFake{err: errors.New("conn closed"), ended: true}}
 		err := lost.assertHeld(context.Background())
 		if kind, _ := FailureKindOf(err); kind != FailureOperationLockUnavailable {
 			t.Fatalf("lost lock: %v", err)
 		}
-		_, err = lockedVerifications{lock: lost}.RecordRestoreVerificationCompletion(context.Background(), recovery.CreateRestoreVerificationRunParams{})
+		_, err = lost.store().ListRetainedBackupSetMetadata(context.Background())
+		if !errors.Is(err, errOperationLockLost) {
+			t.Fatalf("store statement on a lost lock's session: %v", err)
+		}
 		staged := classifyRestoreFailure(&recovery.RestoreStageError{Stage: recovery.RestoreStepAttestationUpdate, Cause: err}, true)
 		if kind, _ := FailureKindOf(staged); kind != FailureOperationLockUnavailable {
 			t.Fatalf("verification publication under a lost lock: %v", staged)
+		}
+		// A statement that fails on a live session is not a lost lock, and
+		// neither is one that a cancelled context ended.
+		live := &operationLock{session: &lockSessionFake{err: errors.New("constraint violated")}}
+		if _, err := live.Exec(context.Background(), "SELECT 1"); err == nil || errors.Is(err, errOperationLockLost) {
+			t.Fatalf("statement failure on a live session: %v", err)
+		}
+		cancelled, cancel := context.WithCancel(context.Background())
+		cancel()
+		if _, err := lost.Exec(cancelled, "SELECT 1"); err == nil || errors.Is(err, errOperationLockLost) {
+			t.Fatalf("statement under a cancelled context: %v", err)
+		}
+		// The session runs one transaction at a time: a second one would join
+		// the first on the server and commit with it.
+		held := &operationLock{session: &lockSessionFake{}}
+		tx, err := held.BeginTx(context.Background(), pgx.TxOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := held.BeginTx(context.Background(), pgx.TxOptions{}); !errors.Is(err, errLockSessionInTransaction) {
+			t.Fatalf("second transaction on the lock session: %v", err)
+		}
+		if _, err := held.Exec(context.Background(), "SELECT 1"); !errors.Is(err, errLockSessionInTransaction) {
+			t.Fatalf("statement beside an open transaction: %v", err)
+		}
+		if err := tx.Rollback(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := held.Exec(context.Background(), "SELECT 1"); err != nil {
+			t.Fatalf("statement after the transaction ended: %v", err)
 		}
 	})
 }
@@ -151,21 +194,103 @@ func (journal *portableJournalFake) AppendCompletion(_ context.Context, sealed r
 	return nil
 }
 
-// lockTx answers the lock assertion's query. Any other use panics on the nil
-// embedded transaction.
-type lockTx struct {
-	pgx.Tx
-	err error
+// lockSessionFake is a lock session whose every statement returns err.
+type lockSessionFake struct {
+	err   error
+	ended bool
 }
 
-func (tx lockTx) QueryRow(context.Context, string, ...any) pgx.Row { return lockRow(tx) }
+func (session *lockSessionFake) Exec(context.Context, string, ...any) (pgconn.CommandTag, error) {
+	return pgconn.CommandTag{}, session.err
+}
 
-type lockRow lockTx
+func (session *lockSessionFake) Query(context.Context, string, ...any) (pgx.Rows, error) {
+	return nil, errors.Join(errors.New("unexpected Query"), session.err)
+}
 
-func (row lockRow) Scan(destination ...any) error {
+func (session *lockSessionFake) QueryRow(context.Context, string, ...any) pgx.Row {
+	return lockRowFake{err: session.err}
+}
+
+func (session *lockSessionFake) BeginTx(context.Context, pgx.TxOptions) (pgx.Tx, error) {
+	if session.err != nil {
+		return nil, session.err
+	}
+	return lockTxFake{}, nil
+}
+
+func (session *lockSessionFake) Ended() bool                                   { return session.ended }
+func (session *lockSessionFake) HoldIdentity(context.Context, uuid.UUID) error { return session.err }
+func (*lockSessionFake) ReleaseIdentity(context.Context, uuid.UUID) error      { return nil }
+func (*lockSessionFake) End()                                                  {}
+
+// lockTxFake ends cleanly. Any other use panics on the nil embedded
+// transaction.
+type lockTxFake struct{ pgx.Tx }
+
+func (lockTxFake) Commit(context.Context) error   { return nil }
+func (lockTxFake) Rollback(context.Context) error { return nil }
+
+type lockRowFake struct{ err error }
+
+func (row lockRowFake) Scan(destination ...any) error {
 	if row.err != nil {
 		return row.err
 	}
 	*destination[0].(*int) = 1
 	return nil
+}
+
+// requireRecoveryStateGoesThroughTheLock pins the only places that build a
+// Recovery store, and the only callers that read or journal without an
+// operation lock. Every other use of Recovery state in this package has an
+// operation lock to get its store and journal route from.
+func requireRecoveryStateGoesThroughTheLock(t *testing.T) {
+	t.Helper()
+	allowed := map[string][]string{
+		"recovery.NewStore": {"operationLock.store", "unlockedStore"},
+		"unlockedStore":     {"Service.backupInspectLatest", "Service.runRestoreVerifyDue"},
+		"unlockedJournal":   {"Service.runRestoreVerifyDue"},
+	}
+	found := map[string][]string{}
+	entries, err := os.ReadDir(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		if !strings.HasSuffix(entry.Name(), ".go") || strings.HasSuffix(entry.Name(), "_test.go") {
+			continue
+		}
+		file, err := parser.ParseFile(token.NewFileSet(), entry.Name(), nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, declaration := range file.Decls {
+			function, ok := declaration.(*ast.FuncDecl)
+			if !ok || function.Body == nil {
+				continue
+			}
+			name := function.Name.Name
+			if function.Recv != nil && len(function.Recv.List) == 1 {
+				name = strings.TrimPrefix(types.ExprString(function.Recv.List[0].Type), "*") + "." + name
+			}
+			ast.Inspect(function.Body, func(node ast.Node) bool {
+				if call, ok := node.(*ast.CallExpr); ok {
+					callee := types.ExprString(call.Fun)
+					if _, tracked := allowed[callee]; tracked && !slices.Contains(found[callee], name) {
+						found[callee] = append(found[callee], name)
+					}
+				}
+				return true
+			})
+		}
+	}
+	for callee, want := range allowed {
+		got := found[callee]
+		slices.Sort(got)
+		slices.Sort(want)
+		if !slices.Equal(got, want) {
+			t.Errorf("%s is called from %q; want only %q", callee, got, want)
+		}
+	}
 }

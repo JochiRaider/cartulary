@@ -196,7 +196,7 @@ func TestLiveRestoreOperationsReleaseRuntimeOnceAfterUse_Unit(t *testing.T) {
 		t.Fatal(err)
 	}
 	service.ExtensionBackups = extensions
-	service.NewEvidenceRepository = func(pool application.PostgresPool) (application.RecoveryEvidenceRepository, error) {
+	service.NewEvidenceRepository = func(pool dbport.DB) (application.RecoveryEvidenceRepository, error) {
 		return lifetimeJournal{fixture: fixture, pool: pool}, nil
 	}
 	fixture.queryableSource = true
@@ -210,11 +210,41 @@ func TestLiveRestoreOperationsReleaseRuntimeOnceAfterUse_Unit(t *testing.T) {
 	want := append(acquired(liveRestoreAcquisitions),
 		"use source-postgres",
 		"query source-postgres",
-		"journal-lookup source-postgres",
 		"journal-admission source-postgres",
 		"journal-completion source-postgres no_op",
 	)
 	fixture.assertEvents("no-due verification", append(want, release...))
+
+	// Restore latest and restore-verify latest choose their backup under the
+	// operation lock (Core 01 REQ-01-595): the lock is taken before the first
+	// source read, and a source that refuses the lock is never read. This
+	// source holds no backup, so a selection that runs finds none.
+	for _, operation := range liveRestoreOperations()[:2] {
+		for _, lockable := range []bool{true, false} {
+			fixture := newLifetimeFixture(t, nil)
+			fixture.lockableSource, fixture.queryableSource = lockable, true
+			service := fixture.service()
+			service.RecoveryStateCatalog, service.ExtensionBackups = catalog, extensions
+			service.ValidateStateCoverage = func(_ context.Context, db dbport.DB, _ *recoverystate.Catalog) error {
+				fixture.use(db, "use")
+				return nil
+			}
+			_, err := operation.run(context.Background(), service)
+			want := append(acquired(liveRestoreAcquisitions), "use source-postgres")
+			wantKind := operation.invariantKind
+			if lockable {
+				want = append(want, "lock source-postgres", "query source-postgres")
+				wantKind = application.FailureNoSuccessfulRetainedBackup
+			}
+			label := fmt.Sprintf("%s selection with a lockable source %t", operation.name, lockable)
+			if kind, _ := application.FailureKindOf(err); kind != wantKind {
+				t.Errorf("%s: failure kind %q (%v); want %q", label, kind, err, wantKind)
+			}
+			if want = append(want, release...); !reflect.DeepEqual(fixture.events, want) {
+				t.Errorf("%s: events\n got %q\nwant %q", label, fixture.events, want)
+			}
+		}
+	}
 
 	t.Run("a reused operation identity", func(t *testing.T) {
 		exerciseOperationIdentityReuse(t, catalog, extensions)
@@ -247,7 +277,7 @@ func exerciseOperationIdentityReuse(t *testing.T, catalog *recoverystate.Catalog
 	for _, operation := range []struct {
 		name string
 		run  func(context.Context, application.Service) (application.Result, error)
-		// fresh is what a fresh identity records after the lookup, and
+		// fresh is what a fresh identity records from its admission on, and
 		// freshKind its failure in this fixture.
 		fresh     []string
 		freshKind application.FailureKind
@@ -270,17 +300,19 @@ func exerciseOperationIdentityReuse(t *testing.T, catalog *recoverystate.Catalog
 				return errInjectedCoverage
 			}
 			service.ProjectFailureEvidence = func(kind application.FailureKind) (string, string) { return "recovery_failed", string(kind) }
-			service.NewEvidenceRepository = func(pool application.PostgresPool) (application.RecoveryEvidenceRepository, error) {
+			service.NewEvidenceRepository = func(pool dbport.DB) (application.RecoveryEvidenceRepository, error) {
 				return lifetimeJournal{fixture: fixture, pool: pool, prior: prior.prior}, nil
 			}
 			_, err := operation.run(context.Background(), service)
-			want := append(acquired(sourceOnlyAcquisitions), "lock source-postgres", "journal-lookup source-postgres")
+			want := append(acquired(sourceOnlyAcquisitions), "lock source-postgres")
 			wantKind := operation.journal
 			switch {
 			case prior.name == "fresh":
 				want, wantKind = append(want, operation.fresh...), operation.freshKind
 			case prior.name == "succeeded" && operation.name == "backup create":
-				want = append(want, "query source-postgres")
+				want = append(want, "journal-refusal source-postgres", "query source-postgres")
+			default:
+				want = append(want, "journal-refusal source-postgres")
 			}
 			if kind, _ := application.FailureKindOf(err); kind != wantKind {
 				t.Errorf("%s after %s: failure kind %q (%v); want %q", operation.name, prior.name, kind, err, wantKind)
@@ -297,14 +329,14 @@ func exerciseOperationIdentityReuse(t *testing.T, catalog *recoverystate.Catalog
 			fixture.use(db, "use")
 			return nil
 		}
-		service.NewEvidenceRepository = func(pool application.PostgresPool) (application.RecoveryEvidenceRepository, error) {
+		service.NewEvidenceRepository = func(pool dbport.DB) (application.RecoveryEvidenceRepository, error) {
 			return lifetimeJournal{fixture: fixture, pool: pool, prior: prior.prior}, nil
 		}
 		_, err := liveRestoreOperations()[2].run(context.Background(), service)
 		if kind, _ := application.FailureKindOf(err); kind != application.FailureVerificationJournalWrite {
 			t.Errorf("no-due verification after %s: failure kind %q (%v)", prior.name, kind, err)
 		}
-		want := append(acquired(liveRestoreAcquisitions), "use source-postgres", "query source-postgres", "journal-lookup source-postgres")
+		want := append(acquired(liveRestoreAcquisitions), "use source-postgres", "query source-postgres", "journal-refusal source-postgres")
 		fixture.assertEvents("no-due verification after "+prior.name, append(want,
 			"release source-backups", "release target-objects", "release target-postgres", "release source-postgres"))
 	}
@@ -449,6 +481,8 @@ const (
 )
 
 type lifetimeFixture struct {
+	// locked is the lock session of the operation in flight.
+	locked          *lifetimeLockSession
 	t               *testing.T
 	failures        map[string]error
 	events          []string
@@ -484,6 +518,15 @@ func (fixture *lifetimeFixture) service() application.Service {
 		OpenTemporaryWork: func(string) (recovery.TemporaryWork, error) {
 			return nil, fixture.unexpected("temporary-work")
 		},
+		OpenLockSession: func(_ context.Context, opened application.PostgresPool) (application.LockSession, error) {
+			pool := opened.(*lifetimePool)
+			if !pool.lockable {
+				return nil, errors.New("unexpected lock session")
+			}
+			fixture.use(pool, "lock")
+			fixture.locked = &lifetimeLockSession{pool: pool}
+			return fixture.locked, nil
+		},
 	}
 }
 
@@ -494,7 +537,7 @@ func (fixture *lifetimeFixture) portableService() application.Service {
 	service.OpenTransferDirectory = func(string) (recovery.TransferDirectory, error) {
 		return nil, fixture.unexpected("transfer-input")
 	}
-	service.NewPortableJournal = func(application.PostgresPool) (application.PortableRestoreJournal, error) {
+	service.NewPortableJournal = func(dbport.DB) (application.PortableRestoreJournal, error) {
 		return nil, fixture.unexpected("portable-journal")
 	}
 	service.LoadRecoveryKey = func() (recovery.RecoveryEncryptionKey, error) {
@@ -532,10 +575,19 @@ func (fixture *lifetimeFixture) release(resource string) {
 
 // use records a use of a live handle and fails the test if it was already
 // released.
+//
+// A handle that is not a pool is an operation lock, which runs on the session
+// the fixture opened for it; the use is recorded under that session's pool.
 func (fixture *lifetimeFixture) use(db dbport.DB, verb string) {
 	pool, ok := db.(*lifetimePool)
 	if !ok {
-		fixture.t.Fatalf("%s received %T; want a recorded pool", verb, db)
+		if db == nil || fixture.locked == nil {
+			fixture.t.Fatalf("%s received %T; want a recorded pool or an operation lock", verb, db)
+		}
+		if fixture.locked.ended {
+			fixture.t.Fatalf("%s on the lock session after its end", verb)
+		}
+		pool = fixture.locked.pool
 	}
 	if fixture.released[pool.name] != 0 {
 		fixture.t.Fatalf("%s %s after release", verb, pool.name)
@@ -624,21 +676,40 @@ func (*lifetimePool) QueryRow(context.Context, string, ...any) pgx.Row {
 	return lifetimeRow{}
 }
 
-func (pool *lifetimePool) BeginTx(context.Context, pgx.TxOptions) (pgx.Tx, error) {
-	if !pool.lockable {
-		return nil, errors.New("unexpected BeginTx")
-	}
-	pool.fixture.use(pool, "lock")
-	return lifetimeLockTx{}, nil
+func (*lifetimePool) BeginTx(context.Context, pgx.TxOptions) (pgx.Tx, error) {
+	return nil, errors.New("unexpected BeginTx")
 }
 
-// lifetimeLockTx grants the operation lock; any other use panics on the nil
-// embedded transaction.
-type lifetimeLockTx struct{ pgx.Tx }
+// lifetimeLockSession grants the operation lock and accepts its session
+// statements. A query is answered by its pool, which records the use.
+type lifetimeLockSession struct {
+	pool  *lifetimePool
+	ended bool
+}
 
-func (lifetimeLockTx) QueryRow(context.Context, string, ...any) pgx.Row { return grantedLockRow{} }
+func (*lifetimeLockSession) Exec(context.Context, string, ...any) (pgconn.CommandTag, error) {
+	return pgconn.CommandTag{}, nil
+}
 
-func (lifetimeLockTx) Rollback(context.Context) error { return nil }
+func (session *lifetimeLockSession) Query(ctx context.Context, sql string, arguments ...any) (pgx.Rows, error) {
+	return session.pool.Query(ctx, sql, arguments...)
+}
+
+func (session *lifetimeLockSession) QueryRow(ctx context.Context, sql string, arguments ...any) pgx.Row {
+	if strings.Contains(sql, "pg_try_advisory_lock") {
+		return grantedLockRow{}
+	}
+	return session.pool.QueryRow(ctx, sql, arguments...)
+}
+
+func (*lifetimeLockSession) BeginTx(context.Context, pgx.TxOptions) (pgx.Tx, error) {
+	return nil, errors.New("unexpected BeginTx")
+}
+
+func (session *lifetimeLockSession) Ended() bool                              { return session.ended }
+func (*lifetimeLockSession) HoldIdentity(context.Context, uuid.UUID) error    { return nil }
+func (*lifetimeLockSession) ReleaseIdentity(context.Context, uuid.UUID) error { return nil }
+func (session *lifetimeLockSession) End()                                     { session.ended = true }
 
 type grantedLockRow struct{}
 
@@ -724,14 +795,20 @@ func (storage *lifetimeBackupStorage) Close() error {
 
 type lifetimeJournal struct {
 	fixture *lifetimeFixture
-	pool    application.PostgresPool
-	// prior is the evidence the lookup returns.
+	pool    dbport.DB
+	// prior is the evidence the operation identity already holds.
 	prior application.RecoveryOperationEvidence
 }
 
-func (journal lifetimeJournal) AppendAdmission(context.Context, application.RecoveryAdmissionRecord) error {
+// AppendAdmission decides against the prior evidence as the journal does: it
+// records an admission, or a refusal that writes nothing.
+func (journal lifetimeJournal) AppendAdmission(_ context.Context, _ application.RecoveryAdmissionRecord, rule application.AdmissionRule) (application.RecoveryOperationEvidence, error) {
+	if rule.Refuses(journal.prior) {
+		journal.fixture.use(journal.pool, "journal-refusal")
+		return journal.prior, application.ErrOperationIdentityUsed
+	}
 	journal.fixture.use(journal.pool, "journal-admission")
-	return nil
+	return journal.prior, nil
 }
 
 func (journal lifetimeJournal) AppendCompletion(_ context.Context, record application.RecoveryCompletionRecord) error {

@@ -15,15 +15,17 @@ const (
 	TargetMarkerTableName       = "recovery_target_marker"
 	PortableRestoreJournalTable = "recovery_portable_journal"
 	BackupCandidateTable        = "recovery_backup_candidates"
+	OperatorJournalTable        = "operator_recovery_journal"
 )
 
 // ControlTableNames lists Recovery's control tables: the target state, the
-// target-admission marker, the portable restore journal and the backup
-// candidate register. They are excluded recovery metadata that capture,
-// restore and verification reset never read or write, so they are never among
-// the mutable restore tables, and a restored database never inherits them.
+// target-admission marker, the portable restore journal, the backup candidate
+// register and the operator recovery journal. They are excluded recovery
+// metadata that capture, restore and verification reset never read or write,
+// so they are never among the mutable restore tables, and a restored database
+// never inherits them (Core 01 REQ-01-596).
 func ControlTableNames() []string {
-	return []string{TargetStateTableName, TargetMarkerTableName, PortableRestoreJournalTable, BackupCandidateTable}
+	return []string{TargetStateTableName, TargetMarkerTableName, PortableRestoreJournalTable, BackupCandidateTable, OperatorJournalTable}
 }
 
 func isControlTable(name string) bool {

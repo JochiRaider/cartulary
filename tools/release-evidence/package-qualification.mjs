@@ -8,6 +8,7 @@ import { createLaunchContext } from "../harness/runtime/launch-context.mjs";
 import { borrowRuntime } from "../harness/runtime/session-client.mjs";
 import { runPrivateCapturedProcess } from "../harness/runtime/private-child-process.mjs";
 import { atomicLocalFile } from "../harness/runtime/secure-local-files.mjs";
+import { packageOperationResult } from "./package-operation-result.mjs";
 import { beginStage, stageAsync } from "../harness/runtime/unit-execution-record.mjs";
 import { packageReceiptRoot, packageRunContext, readPackageReceipt } from "./package-identity.mjs";
 import { reservePackageDeployment } from "./package-qualification-allocation.mjs";
@@ -21,18 +22,27 @@ const qualifications = Object.freeze({
 });
 // A failed scenario's capture stays private: it can hold service logs and
 // fixture credentials. Only these authored, fixed-shape progress and failure
-// lines are retained, which name the failed step without its command output.
+// lines are retained, which name the failed step without its command output,
+// and the package's own result lines, admitted by their schema: a result names
+// its operation, gate and closed reason, never a child's output.
 const retainedLines = [
  /^standup-(?:package|reference-pack|operational-recovery)-smoke failed: [ -~]{1,240}$/u,
  /^last status for \/[a-z]*: [0-9]{3}$/u,
  /^package scenario passed: [ -~]{1,160}$/u,
- /^\{"schema_id":"cartulary\.package_operation_result\.v1","operation":"[a-z-]+","gate":"[a-z_]+","operation_exit_code":[0-9]{1,3},"exit_code":[0-9]{1,3},"restart":"[a-z_]+","cleanup":"[a-z_]+"\}$/u,
  /^Package platform (?:cleanup )?failed: [ -~]{1,120}$/u,
  /^package platform command failed: [ -~]{1,480}$/u,
  /^(?:Error: (?:portable )?package |Error: assessment command failed: |AssertionError \[ERR_ASSERTION\]: )[ -~]{1,240}$/u,
 ];
+// A retained result is the validated value written again, so nothing in the
+// raw line outside that value (a duplicate member, say) is kept.
 export function retainedFailureLines(output) {
- return output.split("\n").filter(line => retainedLines.some(pattern => pattern.test(line))).slice(-24);
+ const retained = [];
+ for (const line of output.split("\n")) {
+  const result = packageOperationResult(line);
+  if (result) retained.push(JSON.stringify(result));
+  else if (retainedLines.some(pattern => pattern.test(line))) retained.push(line);
+ }
+ return retained.slice(-24);
 }
 function cleanupFailure(cause) {
  return new CommandFailure("package qualification cleanup failed", { failure_class: "harness", failure_reason: "cleanup_error" }, { cause });

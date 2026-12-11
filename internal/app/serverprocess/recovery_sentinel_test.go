@@ -54,13 +54,13 @@ func TestFreshEnvironmentRestoreWorkbookConsistency_Integration(t *testing.T) {
 		t.Fatal(err)
 	}
 	packs := openRecoveryPackStorage(t, target.Env)
-	runner := recovery.NewRestoreRunner(fixture.BackupStorage, recoveryExtensionCatalog(t), stateCatalog)
+	runner := recovery.NewRestoreRunner(recoveryExtensionCatalog(t), stateCatalog)
 	admitted := admitProcessRestore(t, fixture, target, runner, recovery.RestoreTarget{ProofScratch: recoverytest.ProofScratch(t), Postgres: target.RecoveryPool, ObjectStore: target.ObjectStore, ReferencePacks: packs, ExportOutputs: openRecoveryExportStorage(t, target.Env), EvidenceObjects: evidencemodule.NewRecoveryProvider(target.Postgres), Projections: projectionRuntime.RecoveryPorts().Rebuilder}, application.OperationRestoreLatest)
 	restored, err := runner.RestoreBackupSet(ctx, admitted.Fence.Target(), admitted.BackupSet)
 	if err != nil {
 		t.Fatalf("restore current process fixture: %v", err)
 	}
-	if restored.BackupSet.BackupSetID != fixture.LatestBackupSetID || restored.ConsistencyReport.BlobCount != 1 || restored.RestoredObjectCount != fixture.ObjectCount || restored.RestoreGeneration == nil {
+	if restored.BackupSet.BackupSetID != fixture.LatestBackupSetID || restored.RestoredObjectCount != fixture.ObjectCount || restored.RestoreGeneration == nil {
 		t.Fatalf("incomplete current restore: %#v", restored)
 	}
 	admitted.Complete(t, restored.BackupSet)
@@ -90,7 +90,7 @@ func TestFreshEnvironmentRestoreWorkbookConsistency_Integration(t *testing.T) {
 	}
 	verificationPacks := openRecoveryPackStorage(t, verificationTarget.Env)
 	verificationAdmission := admitProcessRestore(t, fixture, verificationTarget, runner, recovery.RestoreTarget{ProofScratch: recoverytest.ProofScratch(t), Postgres: verificationTarget.RecoveryPool, ObjectStore: verificationTarget.ObjectStore, ReferencePacks: verificationPacks, ExportOutputs: openRecoveryExportStorage(t, verificationTarget.Env), EvidenceObjects: evidencemodule.NewRecoveryProvider(verificationTarget.Postgres), Projections: verificationRebuilder}, application.OperationRestoreVerifyLatest)
-	verification, err := recovery.NewRestoreVerificationService(fixture.SourceStore, runner).VerifyBackupSetAttempt(ctx, recovery.RestoreVerificationTarget{RestoreTarget: verificationAdmission.Fence.Target(), Probe: recovery.RestoreVerificationWorkbookProbe{Executor: verificationQuery}}, verificationAdmission.BackupSet, basis, verificationAdmission.Identity.OperationID)
+	verification, err := recovery.NewRestoreVerificationService(fixture.SourceStore, runner, fixture.BackupStorage).VerifyBackupSetAttempt(ctx, recovery.RestoreVerificationTarget{RestoreTarget: verificationAdmission.Fence.Target(), Probe: recovery.RestoreVerificationWorkbookProbe{Executor: verificationQuery}}, verificationAdmission.BackupSet, basis, verificationAdmission.Identity.OperationID)
 	if err != nil {
 		t.Fatalf("verify restored process fixture: %v", err)
 	}
@@ -290,6 +290,9 @@ func captureRestoreSourceWithNetworkFlow(t testing.TB, prefix string, prepare fu
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := recovery.RecordBackupCandidate(ctx, sourcePool, latestBackupSetID, uuid.New(), asOf); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := sourceRecoveryStore.PublishCapturedBackup(ctx, captured); err != nil {
 		t.Fatal(err)
 	}
@@ -475,14 +478,11 @@ func admitProcessRestore(t testing.TB, source sourceBackupFixture, target proces
 		t.Fatal(err)
 	}
 	backups := recovery.NewBackupCatalog(source.SourceStore, source.BackupStorage, recoveryExtensionCatalog(t), catalog)
-	backup, err := backups.RestoreCandidateBackup(ctx, source.AsOf)
+	verified, err := backups.RestoreCandidateBackup(ctx, source.AsOf)
 	if err != nil {
 		t.Fatal(err)
 	}
-	generation, err := backups.RecoveryGenerationIdentity(ctx, backup)
-	if err != nil {
-		t.Fatal(err)
-	}
+	backup, generation := verified.BackupSet(), verified.GenerationIdentity()
 	cfg := configtest.LoadFixture(t, []string{"config", "valid.toml"}, target.Env).Deployment()
 	bindings, err := configassembly.RecoveryTargetBindings(cfg, target.Env)
 	if err != nil {
@@ -519,8 +519,9 @@ func admitProcessRestore(t testing.TB, source sourceBackupFixture, target proces
 	}
 	t.Cleanup(exports.Close)
 	resources.ExportOutputs = exports
-	fence, err := runner.AdmitRestore(ctx, admission, resources, backup, identity, func(work context.Context) error {
-		return repository.AppendAdmission(work, application.RecoveryAdmissionRecord{OperationID: identity.OperationID, Operation: operation, StartedAt: started, BackupSetID: &identity.BackupSetID, ArtifactKinds: []string{}})
+	fence, err := runner.AdmitRestore(ctx, admission, resources, verified, identity, func(work context.Context) error {
+		_, err := repository.AppendAdmission(work, application.RecoveryAdmissionRecord{OperationID: identity.OperationID, Operation: operation, StartedAt: started, BackupSetID: &identity.BackupSetID, ArtifactKinds: []string{}}, application.AdmitUncompleted)
+		return err
 	})
 	if err != nil {
 		t.Fatal(err)

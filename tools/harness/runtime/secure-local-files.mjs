@@ -2,13 +2,12 @@ import { randomBytes } from "node:crypto";
 import { chmodSync, closeSync, constants, fstatSync, fsyncSync, linkSync, lstatSync, openSync, readSync, renameSync, readdirSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { assertMachineEvidencePath } from "../contract/artifact-reader.mjs";
+import { assertEvidenceFileName } from "../contract/documentation-paths.mjs";
 import { openDirectory } from "../contract/secure-directory.mjs";
 export { openDirectory };
 
 // Enumerate an exact retained directory through an anchored, no-link descriptor.
 export function listLocalDirectory(directory, { optional = false } = {}) {
-  assertMachineEvidencePath(directory);
   let descriptor;
   try {
     descriptor = openDirectory(directory);
@@ -85,7 +84,7 @@ export function removePrivateTree(directory) {
 //              read leaves the opened one intact.
 //   appended:  append-only. A read covers the bytes present when it opened.
 function readWholeLocalFile(file, { maximum = 65536, privateFile = true } = {}, allowReplacement) {
-  assertMachineEvidencePath(file);
+  assertEvidenceFileName(file);
   const parent = openDirectory(path.dirname(file));
   let descriptor;
   try {
@@ -119,7 +118,7 @@ export function readReplacedLocalFile(file, options) { return readWholeLocalFile
 // the bytes present then, which another process's later appends do not
 // change. Truncation, replacement and identity or permission changes fail.
 export function readAppendedLocalFile(file, { maximum, privateFile = true }) {
-  assertMachineEvidencePath(file);
+  assertEvidenceFileName(file);
   const parent = openDirectory(path.dirname(file));
   let descriptor;
   try {
@@ -140,7 +139,7 @@ export function readAppendedLocalFile(file, { maximum, privateFile = true }) {
 }
 /** Stream an immutable artifact; any change during the read fails. */
 export function* readImmutableLocalChunks(file, { maximum, privateFile = true, chunkBytes = 65536 }) {
-  assertMachineEvidencePath(file);
+  assertEvidenceFileName(file);
   const parent = openDirectory(path.dirname(file)); let descriptor;
   try {
     descriptor = openSync(`/proc/self/fd/${parent}/${path.basename(file)}`, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);

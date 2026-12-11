@@ -11,7 +11,13 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
 
-const byteRetentionNamespace = "cartulary/reference-data/byte-retention/v1"
+// The byte-retention guard is one advisory lock, keyed by the hash of its
+// namespace. The statements carry the namespace themselves and take no
+// parameters.
+const (
+	byteRetentionSharedLock    = `SELECT pg_advisory_xact_lock_shared(hashtextextended('cartulary/reference-data/byte-retention/v1',0))`
+	byteRetentionExclusiveLock = `SELECT pg_advisory_xact_lock(hashtextextended('cartulary/reference-data/byte-retention/v1',0))`
+)
 
 // AcquireBackupRetention must precede creation of the repeatable-read backup
 // snapshot, and remain held through object streaming. Acquiring inside that
@@ -56,11 +62,16 @@ func acquireByteRetention(ctx context.Context, db dbport.DB, exclusive bool) (io
 // reference. If commit acknowledgement is lost, PostgreSQL retains this guard
 // until the mutation actually commits or aborts, even after the storage lease
 // closes. Collection therefore never guesses whether that reference exists.
+//
+// The statement goes over the simple protocol, which leaves no portal behind.
+// The extended protocol keeps the statement's portal, and with it a snapshot,
+// until the transaction's next statement. A lease has no next statement: it
+// would hold back vacuum for as long as a backup streams objects.
 func lockByteRetentionTx(ctx context.Context, tx pgx.Tx, exclusive bool) error {
-	query := `SELECT pg_advisory_xact_lock_shared(hashtextextended($1,0))`
+	query := byteRetentionSharedLock
 	if exclusive {
-		query = `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`
+		query = byteRetentionExclusiveLock
 	}
-	_, err := tx.Exec(ctx, query, byteRetentionNamespace)
+	_, err := tx.Exec(ctx, query, pgx.QueryExecModeSimpleProtocol)
 	return err
 }

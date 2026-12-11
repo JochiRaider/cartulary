@@ -597,6 +597,72 @@ published backup sets are not, so under journal ownership a restored deployment
 that kept its source's backup root would have removed every source backup. No
 requirement or acceptance-criterion identifier, or document version changes.
 
+The maintainer's 2026-12-10 answer "Yes, SA-11" adopts unit SA-11 of
+`docs/handoffs/recovery-module-refactor-tracker.md`, as inserted. Core 04
+REQ-04-113 now requires admission to be atomic per operation ID: Recovery
+decides whether the ID already holds journal evidence and appends the admission
+record in one serialized step, whether or not the operation acquires the
+exclusion boundary, and appends at most one terminal record per operation ID,
+operation and attempt. That serialization covers only a journal write and is
+not the exclusion boundary. Core 01 REQ-01-595 now states that the no-due
+evidence of `restore_verify_due` is identified by the operation ID alone, and
+each selected verification by its attempt ID under that operation ID. No
+adopted text had said how concurrent reuse of one operation ID behaves, and the
+no-due invocation, which acquires no mutating-operation lock, could have been
+read as forbidding any serialization of its admission. Both parts are additive
+and replace no adopted sentence. No requirement or acceptance-criterion
+identifier, or document version changes.
+
+The maintainer's 2026-12-10 answer "Yes, SA-12" adopts unit SA-12 of
+`docs/handoffs/recovery-module-refactor-tracker.md`, as inserted. Core 01
+REQ-01-578 now states that a stored `cartulary.restore_verification.v5`
+artifact is restore-verification evidence only while the deployment's
+restore-verification state records a run with the artifact's
+`verification_attempt_id` and result for the same `backup_set`. An artifact
+with no such run is a leftover: it is not reported in `artifact_refs`, an
+admitted attempt may replace one that carries its own
+`verification_attempt_id`, and prune removes it. Step 3 of the Core 01
+REQ-01-573 prune algorithm now removes, under a `backup_set_id` that the backup
+candidate register holds, every artifact when no published `backup_set` names
+it and otherwise each restore-verification artifact whose attempt no
+restore-verification run records, and the `operator backup prune` row of the
+REQ-01-593 command table follows. The artifact and the run are written to two
+stores that cannot commit together, and no adopted text had said which of them
+decides, so the artifact of an attempt whose result was never recorded could be
+read as evidence. Core 04 AC-428 is unchanged: prune still removes only
+leftovers under a set that its own register records. No requirement or
+acceptance-criterion identifier, or document version changes.
+
+The maintainer's 2026-12-10 answer "Adopt both" adopts units IMP-1 and IMP-2,
+as inserted after Core 01 REQ-01-620c. Under IMP-1 the REQ-01-620c trailer
+gains Core 04 AC-467, written in the trailer's range form as
+`AC-464..AC-467A`, and Appendix F follows in its REQ-01-620c and AC-467 rows.
+AC-467 already stated that requirement's atomic unit commit, its
+failure-before-commit clause and its recovery-after-commit clause, and no
+trailer or matrix row had joined the two. Under IMP-2 REQ-01-620c now requires
+that a later attempt of the same apply job that finds a unit committed,
+whatever ended the earlier attempt, recovers the committed outcome without
+repeating owner mutation, in place of the sentence that named a crash. The
+last clause of AC-467 follows: an idempotent session/job finalizer completes
+such an attempt, repeats no owner mutation and creates no owner resource. Core
+01 REQ-01-453 owns why an attempt ends and when the next is eligible, so the
+guarantee no longer names one cause. No requirement or acceptance-criterion
+identifier, or document version changes.
+
+The maintainer's 2026-12-10 answer "Yes, SA-13" adopts unit SA-13 of
+`docs/handoffs/recovery-module-refactor-tracker.md`, as inserted. Core 01
+REQ-01-595 now requires `restore_latest` and `restore_verify_latest` to acquire
+the deployment recovery-operation exclusion boundary before latest-backup
+selection and to hold it for the rest of the operation, so no `backup_set` is
+published or disposed of between selection and the operation's end.
+`restore_latest` compares `--confirm-backup-set-id` under the same hold, and
+`backup_inspect_latest` still selects without the boundary. Core 04 REQ-04-113
+requires the boundary before target mutation, which permitted selection outside
+it, so a backup published after selection could leave either command working on
+a set that was no longer the latest. Core 04 REQ-04-113 is unchanged. The part
+is additive and replaces no adopted sentence. No requirement or
+acceptance-criterion identifier, or document version changes.
+
 The maintainer's 2026-12-10 answer "Adopt all three" adopts units PG-1, PG-2
 and PG-3 of `docs/handoffs/postgres-glibc-image-tracker.md`, as drafted. Under
 PG-1 Core 04 REQ-04-153 requires provisioning to create the cluster with a
@@ -616,6 +682,142 @@ DDL. Two C libraries can order one collation name differently, and the catalog
 does not record which library created a data directory; the builtin locale
 does not depend on the library. No requirement or acceptance-criterion
 identifier, or document version changes.
+
+The maintainer's 2026-12-10 answer "Adopt SA-14 (Recommended)" adopts unit
+SA-14 of `docs/handoffs/recovery-module-refactor-tracker.md`, as inserted. Step
+3 of the Core 01 REQ-01-573 prune algorithm now removes, under a
+`backup_set_id` that the backup candidate register holds and that a published
+`backup_set` names, every restore-verification artifact that is not
+restore-verification evidence under REQ-01-578, in place of each artifact whose
+attempt no restore-verification run records. A leftover that cannot be listed
+or removed no longer prevents steps 4 and 5: the operation completes them and
+then fails with `code='backup_prune_failed'` and
+`reason_code='artifact_sweep_failed'`. Core 01 REQ-01-578 now states that the
+storage key of a `cartulary.restore_verification.v5` artifact names its
+`verification_attempt_id` and its result, so evidence is told from a leftover
+without reading the artifact. Evidence is defined by attempt and result, and
+the adopted sweep removed by attempt alone, so an artifact whose result
+disagreed with its recorded run was never removed, and one entry that could
+not be listed stopped disposal. The step 3 change replaces words that the
+"Recovery verification evidence" record adopted; the other parts are additive.
+No requirement or acceptance-criterion identifier, or document version
+changes.
+
+The maintainer's 2026-12-10 answer "Adopt SA-15 (Recommended)" adopts unit
+SA-15 of `docs/handoffs/recovery-module-refactor-tracker.md`, as inserted. Core
+01 REQ-01-596 now defines the operator recovery journal as Recovery-owned
+recovery metadata of the same kind as the backup candidate register: rows are
+only appended, backup capture excludes it, and restore and restore-verification
+reset never read or write it. Core 04 REQ-04-113 now states that the journal is
+deployment-local: a restored deployment starts with no journal rows, an
+operation ID that only its source deployment journaled is unused there, and the
+Recovery role holds `SELECT` and `INSERT` on the journal and nothing else
+(`table_append_only`, REQ-04-153). Journal records were already append-only
+under REQ-04-113, but restore truncated and refilled the journal, so the
+Recovery role held the rights to rewrite and erase it. Both parts are additive,
+and the owner catalog under `contracts/recovery` follows: the journal leaves
+the authoritative set. No requirement or acceptance-criterion identifier, or
+document version changes.
+
+The maintainer's 2026-12-10 answer "Adopt SA-16 (Recommended)" adopts unit
+SA-16 of `docs/handoffs/recovery-module-refactor-tracker.md`, as inserted. Core
+01 REQ-01-648 now defines canonical bytes per Recovery document family. A
+document stored in a backup set, and the preimage of any digest over it, uses
+`extension_registry_canonical_json_v1` with its final LF. A row line of a
+`cartulary.postgres_snapshot_unit.v1` unit follows the same member-order,
+string and whitespace rules and keeps each number in the exact lexical form
+PostgreSQL produced. A deployment-local Recovery record uses RFC 8785. Adopted
+text fixed a form only for the snapshot artifact, and Recovery encoded its
+other documents in a form no specification defined, so a change of field order
+or encoder could invalidate stored digests. The part is additive. Bytes and
+digests of the listed documents change once; schema identifiers do not. No
+requirement or acceptance-criterion identifier, or document version changes.
+
+The maintainer's 2026-12-10 answer "Adopt OT-1 (Recommended)" adopts unit OT-1
+of `docs/handoffs/recovery-module-refactor-tracker.md` (its §21.10), as
+drafted, into `docs/opentelemetry-instrumentation-nlspec.md`. The SDK term of
+OTEL-REQ-010 and the telemetry bootstrap row of OTEL-REQ-019 now name the
+operator process while it runs a Recovery command beside the server.
+OTEL-REQ-019 gains a Recovery operator commands row, OTEL-REQ-020 the scope
+`cartulary.recovery`, and OTEL-REQ-042 the seventeen Core 01 REQ-01-594
+progress phases (bound 22), the eight Recovery operation tokens and the Core 01
+REQ-01-595 operator codes as a `cartulary.error_code` source. OTEL-REQ-143
+gains the error class `target_release_failed`, OTEL-REQ-060 the
+`recovery.<operation>` and `recovery.phase` span family with its result
+mapping, OTEL-REQ-078 the histogram `cartulary.recovery.operation.duration`,
+§12.7 the operator telemetry lifecycle after OTEL-REQ-111, and §15.5
+OTEL-AC-026D. Adopted text set up the SDK only in the server and forbade an
+unregistered scope, so Recovery commands could emit no telemetry. The term and
+the bootstrap row replace adopted words; the rest is additive. No requirement
+identifier changes, and OTEL-AC-026D is new.
+
+The maintainer's 2026-12-10 answer "Adopt OT-3 (Recommended)" adopts unit OT-3
+of `docs/handoffs/recovery-module-refactor-tracker.md` (its §21.13), as
+drafted, into `docs/opentelemetry-instrumentation-nlspec.md`. It follows the
+same day's answer "Map codes to classes", which declined unit OT-2.
+OTEL-REQ-141 gains a third source of `cartulary.error_code`: a Core 01
+REQ-01-595 Recovery operator code, only on a Recovery span. The new
+OTEL-REQ-153 maps each of the twelve REQ-01-595 codes to one existing
+`cartulary.error_class` and adds no class. The Recovery span paragraph of
+OTEL-REQ-060 is replaced: a span whose result is `rejected`, `conflict`,
+`timeout` or `failed` carries the code, its class and `error.type` equal to the
+class; a `success` or `canceled` span carries none of them; and the last phase
+span ends with the operation's result. The OTEL-REQ-143 scope of
+`target_release_failed` limits that class to a `success` or `canceled`
+operation span. OTEL-AC-026D admits `error.type` under the same rules. The OT-1
+text gave failed Recovery spans no class and carried a code that OTEL-REQ-141
+did not admit, against the OTEL-REQ-052 status table. The paragraph, the scope
+cell and OTEL-AC-026D replace words that "Recovery operator telemetry" adopted;
+OTEL-REQ-141's third item and OTEL-REQ-153 are additive. OTEL-REQ-153 is new;
+no other requirement or acceptance-criterion identifier, or document version
+changes.
+
+The maintainer's 2026-12-11 answer "Adopt all three" adopts units RG-1, RG-2
+and RG-3 of `docs/handoffs/recovery-residual-gaps-tracker.md`, as drafted.
+Under RG-1 the Testing Harness executable-input policy becomes
+`cartulary.executable_input_policy.v2`: TH-HARNESS-REQ-606 replaces standalone
+documentation-maintenance sources with documentation-maintenance roots, whose
+whole subtree is documentation tooling, and TH-HARNESS-REQ-607 classifies
+documentation from a repository-relative path alone, through one classifier
+read from the policy, so the directories that contain a checkout or a run
+root are never classified. TH-HARNESS-REQ-275 and the schema attachment table
+name v2 and retire v1 with no reader, and TH-HARNESS-AC-067 adds the nested
+checkout and run-root fixture and failure. Under RG-2 the new Core 04
+REQ-04-176 requires `cmd/migrate` to write exactly one standard-error line on
+failure: the `cartulary.migration_remediation_report.v1` document, or one code
+from a closed set that adds `cryptographic_execution_rejected`,
+`cryptographic_state_incompatible` and `migrate_invocation_invalid`, with no
+cause text and unchanged exit statuses; AC-666 follows AC-542 with a Base
+claim. Under RG-3 Core 04 REQ-04-167 gains the
+`cartulary.package_operation_result.v2` result line with a closed reason and
+a closed gate set for each package operation; the paragraph after AC-602 now
+requires every failed operation, not only startup, to identify its gate and
+reason; and AC-667 follows that paragraph with a Base claim, cited in the
+REQ-04-167 trailer. The Base manifest selects both criteria through
+`claim:base`, and Appendix F navigation is regenerated from the trailers. The
+evidence reader matched documentation names anywhere in an absolute path, and
+the policy named two of the eight documentation tooling files; the migrate
+command wrote English sentences that no contract defined, and the package
+result line had no schema, no reason, and gates that named another step. The
+TH-HARNESS-REQ-606 and TH-HARNESS-REQ-607 parts, the TH-HARNESS-REQ-275 and
+table schema names and the AC-602 paragraph sentence replace adopted words; the
+rest is additive. REQ-04-176, AC-666 and AC-667 are new; no
+other requirement or acceptance-criterion identifier, or document version
+changes. The implementation is downstream, separate from this adoption.
+
+On 2026-12-11 the maintainer adopted the residual-gap unit RG-4 as drafted
+("Adopt as drafted"). Core 01 REQ-01-656 now requires `operator object-store
+init`, on a failure after its arguments are accepted, to write exactly one
+standard-error line, the selected reason code, with
+`cryptographic_state_incompatible` for incompatible application cryptographic
+state and unchanged exit statuses; Core 04 AC-536 gains the matching clause;
+and the reason sentence of Core 04 REQ-04-167 adds that code line as a reason
+source of a package step. Object initialization had reported its typed reason
+inside a free-form log line, so a failed package step read `unclassified` and
+the package chose retries by searching that text. Every change is additive to
+adopted sentences; no requirement or acceptance-criterion identifier, or
+document version changes. The implementation is downstream, separate from this
+adoption.
 
 ### Adoption ledger
 
@@ -696,13 +898,24 @@ read, stat, hash, or otherwise consume this ledger or any other Markdown.
 | Network Flow 400,000-row exports | 2026-12-08 | Network Flow 11.1.0 and the Core 04 CSV source-byte default adopted | Network Flow 11.1.0: the status paragraph, the Table 1-A change class, the Table 20-A defaults of `network_flow.max_rows_per_csv`, `network_flow.max_accepted_rows_per_table` and `network_flow.max_contributing_rows_per_graph`, NF-REQ-171a and NF-REQ-181. Core 04 REQ-04-079 (`limits.imports.max_csv_source_bytes`) and AC-323. The §4.2 profile table and Extensions EXT-REQ-170 name 11.1.0; Extensions stays at 0.14.11. No contract major, state, requirement or acceptance-criterion identifier changes. The record is the "Rows, bytes, streaming" paragraph of §1 above this ledger. | None |
 | Network Flow unmapped storage | 2026-12-08 | Network Flow 11.2.0 adopted | Network Flow 11.2.0: the status paragraph, the Table 1-A storage-only change class, NF-REQ-106a, Table 25-A (`tables.unmapped_source_columns`; `rows.unmapped_values` replaces `rows.unmapped_raw`), NF-REQ-184 (`postgres_rows.v4`) and NF-REQ-181. The §4.2 profile table and Extensions EXT-REQ-170 name 11.2.0; Extensions stays at 0.14.11. Backups written under `postgres_rows.v3` are not restorable. No contract major, state, row object, digest, requirement or acceptance-criterion identifier changes. The record is the "Optimize, then remeasure" paragraph of §1 above this ledger. | None |
 | Recovery transfer reference count | 2026-12-09 | Unit SA-4 adopted as drafted | Core 01 REQ-01-678: the portable transfer manifest is bounded to 16 MiB, without the 4096 artifact-reference count. AC-538 is unchanged. No requirement identifier, acceptance criterion, trailer, transfer format or document version changes. The record is the "Adopt SA-4" paragraph of §1 above this ledger. | None |
-| Recovery backup disposal | 2026-12-09 | Unit SA-5 adopted as inserted | Core 01 REQ-01-573 (`retained_until` is the earliest disposal time; the `operator backup prune` algorithm; trailer gains AC-428), REQ-01-593 (eighth command and its timeout), REQ-01-594 (operation token and phases), REQ-01-595 (`backup_prune_failed`; `selected_backup_not_retained` reports a disposed set), REQ-01-596 (candidate ID in the admission record; retention leaves the fallback rule; prune SHOULD follow create) and REQ-01-678 (retention leaves export selection). Core 04 REQ-04-113 (both operation lists; disposal under the exclusion boundary) and AC-428 (eight commands; prune clauses). Appendix F rows for REQ-01-573 and AC-428. No requirement or acceptance-criterion identifier or document version changes. The record is the "Adopt all three" paragraph of §1 above this ledger. | Recovery operation scratch, for REQ-01-573 step 3; Recovery backup candidate register, for REQ-01-596 step 2, REQ-01-573 step 3 and AC-428 |
+| Recovery backup disposal | 2026-12-09 | Unit SA-5 adopted as inserted | Core 01 REQ-01-573 (`retained_until` is the earliest disposal time; the `operator backup prune` algorithm; trailer gains AC-428), REQ-01-593 (eighth command and its timeout), REQ-01-594 (operation token and phases), REQ-01-595 (`backup_prune_failed`; `selected_backup_not_retained` reports a disposed set), REQ-01-596 (candidate ID in the admission record; retention leaves the fallback rule; prune SHOULD follow create) and REQ-01-678 (retention leaves export selection). Core 04 REQ-04-113 (both operation lists; disposal under the exclusion boundary) and AC-428 (eight commands; prune clauses). Appendix F rows for REQ-01-573 and AC-428. No requirement or acceptance-criterion identifier or document version changes. The record is the "Adopt all three" paragraph of §1 above this ledger. | Recovery operation scratch, for REQ-01-573 step 3; Recovery backup candidate register, for REQ-01-596 step 2, REQ-01-573 step 3 and AC-428; Recovery verification evidence, for REQ-01-573 step 3 and the REQ-01-593 command table |
 | Managed backup storage | 2026-12-09 | Unit SA-6 adopted as inserted | Core 04 REQ-04-108: envelope encryption for every backup-storage realization; the `managed_service` binding resolves `CARTULARY_S3_<REF>_*` in Recovery commands only, differs from `roots.object_storage` by reference, endpoint and bucket, and access key ID, holds only artifacts and extracts, and fails a capture over its per-object bound before publication. No requirement or acceptance-criterion identifier or document version changes. The record is the "Adopt all three" paragraph of §1 above this ledger. | None |
 | Recovery target-local state | 2026-12-09 | Unit SA-7 adopted as inserted | Core 01 REQ-01-679 (portable journal in Recovery-owned recovery metadata of the target database; completion and audit derivative in one transaction) and REQ-01-647 (marker table and portable journal catalogued like `recovery_target_state`). Core 04 REQ-04-113 (marker in the target database; scratch under `roots.temporary_work`; portable publication in one transaction) and REQ-04-168. No requirement or acceptance-criterion identifier or document version changes. The record is the "Adopt all three" paragraph of §1 above this ledger. | Recovery operation scratch, for the REQ-04-113 scratch sentence |
 | Recovery access classes | 2026-12-09 | Unit SA-8 adopted as inserted | Core 04 REQ-04-153: the Recovery access classes `table_read_update` (`SELECT`, `UPDATE`; a seeded Recovery-owned `recovery_metadata` singleton that capture and restore exclude) and `table_append_only` (`SELECT`, `INSERT`; a Recovery-owned `recovery_metadata` journal that capture and restore exclude). No runtime class, requirement or acceptance-criterion identifier, or document version changes. The record is the "Adopt SA-8" paragraph of §1 above this ledger. | None |
 | Recovery operation scratch | 2026-12-09 | Unit SA-9 adopted as inserted | Core 04 REQ-04-113 (operation scratch, including captured portable input and plaintext read spools, uses unnamed private files on the operation's deployment `roots.temporary_work`; no operation leaves scratch for another to remove) and Core 01 REQ-01-573 (prune step 3 no longer removes Recovery scratch directories). No requirement or acceptance-criterion identifier, or document version changes. The record is the "Adopt SA-9" paragraph of §1 above this ledger. | None |
-| Recovery backup candidate register | 2026-12-09 | Unit SA-10 adopted as inserted | Core 01 REQ-01-596 (step 2 records the candidate in the admission record and the backup candidate register in one transaction; the register is Recovery-owned recovery metadata, rows only appended, that capture excludes and restore and restore-verification reset never read or write) and REQ-01-573 (step 3 proves ownership of a leftover by that register). Core 04 AC-428 (prune removes only leftovers its own register records). No requirement or acceptance-criterion identifier, or document version changes. The record is the "Adopt SA-10" paragraph of §1 above this ledger. | None |
+| Recovery backup candidate register | 2026-12-09 | Unit SA-10 adopted as inserted | Core 01 REQ-01-596 (step 2 records the candidate in the admission record and the backup candidate register in one transaction; the register is Recovery-owned recovery metadata, rows only appended, that capture excludes and restore and restore-verification reset never read or write) and REQ-01-573 (step 3 proves ownership of a leftover by that register). Core 04 AC-428 (prune removes only leftovers its own register records). No requirement or acceptance-criterion identifier, or document version changes. The record is the "Adopt SA-10" paragraph of §1 above this ledger. | Recovery verification evidence, for REQ-01-573 step 3 |
+| Recovery atomic admission | 2026-12-10 | Unit SA-11 adopted as inserted | Core 04 REQ-04-113 (admission is atomic per operation ID: the decision on prior journal evidence and the admission record are one serialized step, with or without the exclusion boundary; at most one terminal record per operation ID, operation and attempt; the serialization is not the exclusion boundary) and Core 01 REQ-01-595 (the no-due evidence is identified by the operation ID alone, and each selected verification by its attempt ID under that operation ID). Both parts are additive. No requirement or acceptance-criterion identifier, or document version changes. The record is the "Yes, SA-11" paragraph of §1 above this ledger. | None |
+| Recovery verification evidence | 2026-12-10 | Unit SA-12 adopted as inserted | Core 01 REQ-01-578 (a stored `cartulary.restore_verification.v5` artifact is evidence only while the deployment's restore-verification state records a run with its `verification_attempt_id` and result for the same `backup_set`; an artifact with no such run is a leftover that is not reported in `artifact_refs`, that an admitted attempt may replace when it carries the attempt's own ID, and that prune removes), REQ-01-573 (step 3 removes leftovers only under a `backup_set_id` the backup candidate register holds: every artifact when no published set names it, and otherwise each restore-verification artifact whose attempt no run records) and REQ-01-593 (the `operator backup prune` row names unrecorded leftovers). The REQ-01-578 part is additive. No requirement or acceptance-criterion identifier, or document version changes. The record is the "Yes, SA-12" paragraph of §1 above this ledger. | Recovery prune leftovers and verification key, for REQ-01-573 step 3 |
+| Import unit-commit recovery on a later attempt | 2026-12-10 | Units IMP-1 and IMP-2 adopted as inserted | Core 01 REQ-01-620c: the trailer gains AC-467, and the recovery sentence names a later attempt of the same apply job, whatever ended the earlier one, in place of a crash. Core 04 AC-467: its last clause follows, and adds that the finalizer repeats no owner mutation. Appendix F: the REQ-01-620c and AC-467 rows. No requirement or acceptance-criterion identifier, or document version changes. The record is the 2026-12-10 "Adopt both" paragraph of §1 above this ledger. | None |
+| Recovery latest selection | 2026-12-10 | Unit SA-13 adopted as inserted | Core 01 REQ-01-595 (`restore_latest` and `restore_verify_latest` acquire the deployment recovery-operation exclusion boundary before latest-backup selection and hold it for the rest of the operation; `restore_latest` compares `--confirm-backup-set-id` under the same hold; `backup_inspect_latest` selects without the boundary). The part is additive. No requirement or acceptance-criterion identifier, or document version changes. The record is the "Yes, SA-13" paragraph of §1 above this ledger. | None |
 | PostgreSQL database default collation | 2026-12-10 | Units PG-1, PG-2 and PG-3 adopted as drafted | Core 04 REQ-04-153: cluster creation requires the builtin `C.UTF-8` database default collation, and a PostgreSQL 18.6 data directory with another database default collation is unsupported; the closed resolver failure list gains `postgres_database_collation_mismatch` as item 11, with `postgres_admission_failed` as item 12; every newly created or recycled physical connection verifies the collation. Testing Harness §2.1 (the disposable PostgreSQL migration capability), §4.3 (the `postgres-baseline-reset` row), §13.2.1 and TH-HARNESS-AC-095. No requirement or acceptance-criterion identifier, or document version changes. The record is the 2026-12-10 "Adopt all three" paragraph of §1 above this ledger. | None |
+| Recovery prune leftovers and verification key | 2026-12-10 | Unit SA-14 adopted as inserted | Core 01 REQ-01-573 (step 3 removes, under a published set that the backup candidate register holds, every restore-verification artifact that is not restore-verification evidence under REQ-01-578; a leftover that cannot be listed or removed does not prevent steps 4 and 5, and the operation then fails with `backup_prune_failed` and `artifact_sweep_failed`) and REQ-01-578 (the artifact's storage key names its `verification_attempt_id` and its result). The step 3 part replaces words that "Recovery verification evidence" adopted; the rest is additive. No requirement or acceptance-criterion identifier, or document version changes. The record is the "Adopt SA-14 (Recommended)" paragraph of §1 above this ledger. | None |
+| Recovery deployment-local journal | 2026-12-10 | Unit SA-15 adopted as inserted | Core 01 REQ-01-596 (the operator recovery journal is Recovery-owned recovery metadata, rows only appended, that capture excludes and restore and restore-verification reset never read or write) and Core 04 REQ-04-113 (the journal is deployment-local; a restored deployment starts with no journal rows; the Recovery role holds only `SELECT` and `INSERT` on it, `table_append_only`). Both parts are additive. No requirement or acceptance-criterion identifier, or document version changes. The record is the "Adopt SA-15 (Recommended)" paragraph of §1 above this ledger. | None |
+| Recovery canonical bytes | 2026-12-10 | Unit SA-16 adopted as inserted | Core 01 REQ-01-648 (backup-set documents and digest preimages use `extension_registry_canonical_json_v1` with its final LF; snapshot unit row lines follow its member-order, string and whitespace rules with exact PostgreSQL numbers; deployment-local Recovery records use RFC 8785). The part is additive. No requirement or acceptance-criterion identifier, or document version changes. The record is the "Adopt SA-16 (Recommended)" paragraph of §1 above this ledger. | None |
+| Recovery operator telemetry | 2026-12-10 | Unit OT-1 adopted as drafted | OpenTelemetry Instrumentation NLSpec: the OTEL-REQ-010 SDK term and the OTEL-REQ-019 telemetry bootstrap row (the operator process for Recovery commands), the OTEL-REQ-019 Recovery operator commands row, the OTEL-REQ-020 scope `cartulary.recovery`, the OTEL-REQ-042 phase, operation and error-code rows, the OTEL-REQ-143 class `target_release_failed`, the Recovery paragraphs of OTEL-REQ-060, the OTEL-REQ-078 row `cartulary.recovery.operation.duration`, the §12.7 operator lifecycle paragraph and OTEL-AC-026D. No requirement identifier changes. The record is the "Adopt OT-1 (Recommended)" paragraph of §1 above this ledger. | Recovery operator error classes, for the Recovery span paragraph of OTEL-REQ-060, the OTEL-REQ-143 `target_release_failed` scope and OTEL-AC-026D |
+| Recovery operator error classes | 2026-12-10 | Unit OT-3 adopted as drafted | OpenTelemetry Instrumentation NLSpec: OTEL-REQ-141 (a Core 01 REQ-01-595 Recovery operator code as a third `cartulary.error_code` source, only on a Recovery span), OTEL-REQ-153 (new: each REQ-01-595 code maps to exactly one existing `cartulary.error_class`), the Recovery span paragraph of OTEL-REQ-060 (a `rejected`, `conflict`, `timeout` or `failed` span carries the code, its class and `error.type`; a `success` or `canceled` span carries none of them; the last phase span ends with the operation's result; `target_release_failed` only on a `success` or `canceled` operation span), the OTEL-REQ-143 `target_release_failed` scope and OTEL-AC-026D. The paragraph, the scope cell and OTEL-AC-026D replace words that "Recovery operator telemetry" adopted; the rest is additive. OTEL-REQ-153 is new. The record is the "Adopt OT-3 (Recommended)" paragraph of §1 above this ledger. | None |
+| Residual gap contracts | 2026-12-11 | Units RG-1, RG-2 and RG-3 adopted as drafted | Testing Harness TH-HARNESS-REQ-606 (policy v2 with documentation-maintenance roots), TH-HARNESS-REQ-607 (one repository-relative documentation classifier; containing directories never classified), TH-HARNESS-REQ-275 and the schema attachment table (v2; v1 retired with no reader) and TH-HARNESS-AC-067. Core 04 REQ-04-176 (new: one closed standard-error line from `cmd/migrate` on failure) and AC-666; REQ-04-167 (the `cartulary.package_operation_result.v2` line, its closed reason and per-operation gate sets), the paragraph after AC-602 (every failed operation identifies its gate and reason) and AC-667. Appendix F navigation. REQ-04-176, AC-666 and AC-667 are new; no other requirement or acceptance-criterion identifier, or document version changes. The record is the 2026-12-11 "Adopt all three" paragraph of §1 above this ledger. | None |
+| Object-store initialization failure line | 2026-12-11 | Unit RG-4 adopted as drafted | Core 01 REQ-01-656 (one standard-error line, the reason code, on a failure after the arguments are accepted); Core 04 AC-536 (matching clause) and the reason sentence of REQ-04-167 (that line is a package step's reason source). No requirement or acceptance-criterion identifier, or document version changes. The record is the 2026-12-11 RG-4 paragraph of §1 above this ledger. | None |
 
 ## 2. Precedence
 

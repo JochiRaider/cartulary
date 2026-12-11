@@ -110,7 +110,12 @@ import { pathToFileURL } from "node:url";
 const [repo, fixture] = process.argv.slice(2);
 const { copyGenerationInputs } = await import(pathToFileURL(path.join(repo, "tools/harness/generated-artifacts/copy-generation-inputs.mjs")));
 const source = path.join(fixture, "copy-source"), output = path.join(fixture, "copy-output");
+// Neutral synthetic roots (TH-HARNESS-REQ-608): human-material is restricted,
+// notes is documentation maintenance.
+const policy = { restricted_roots: ["contracts/human-material"], documentation_maintenance_roots: ["contracts/notes"], machine_evidence_roots: [] };
+const open = { restricted_roots: [], documentation_maintenance_roots: [], machine_evidence_roots: [] };
 fs.mkdirSync(path.join(source, "contracts/human-material"), { recursive: true });
+fs.mkdirSync(path.join(source, "contracts/notes"));
 fs.mkdirSync(path.join(source, "contracts/README.bundle"));
 fs.mkdirSync(path.join(source, "empty"));
 const payload = Buffer.from(Array.from({ length: 2 * 65536 + 7 }, (_, index) => index % 251));
@@ -118,10 +123,10 @@ const input = path.join(source, "contracts/allowed.bin");
 fs.writeFileSync(input, payload);
 fs.writeFileSync(path.join(source, "contracts/tool.sh"), "#!/bin/sh\nexit 0\n");
 fs.chmodSync(path.join(source, "contracts/tool.sh"), 0o751);
-for (const name of ["README.md", "readme", "owner.MaRkDoWn", "human-material/hidden.ts", "README.bundle/hidden.ts"])
+for (const name of ["README.md", "readme", "owner.MaRkDoWn", "human-material/hidden.ts", "README.bundle/hidden.ts", "notes/trace.mjs"])
   fs.writeFileSync(path.join(source, "contracts", name), "excluded fixture input");
 const prohibited = file => typeof file === "string" && file.startsWith(`${source}/`) &&
-  /\/(?:human-material(?:\/|$)|readme(?:\.|\/|$)|owner\.markdown$)/iu.test(file);
+  /\/(?:human-material(?:\/|$)|notes(?:\/|$)|readme(?:\.|\/|$)|owner\.markdown$)/iu.test(file);
 const originals = Object.fromEntries(["lstatSync", "openSync", "readFileSync", "readdirSync", "copyFileSync"].map(name => [name, fs[name]]));
 const opened = [];
 try {
@@ -133,7 +138,7 @@ try {
     };
   }
   syncBuiltinESMExports();
-  copyGenerationInputs(source, output, ["contracts", "contracts/allowed.bin", "empty"], ["contracts/human-material"]);
+  copyGenerationInputs(source, output, ["contracts", "contracts/allowed.bin", "contracts/notes", "empty"], policy);
   assert.deepEqual(fs.readdirSync(path.join(output, "contracts")).sort(), ["allowed.bin", "tool.sh"]);
   assert.deepEqual(fs.readFileSync(path.join(output, "contracts/allowed.bin")), payload);
   assert.equal(fs.readFileSync(path.join(output, "contracts/tool.sh"), "utf8"), "#!/bin/sh\nexit 0\n");
@@ -142,19 +147,19 @@ try {
   assert.deepEqual(opened.sort(), [input, path.join(source, "contracts/tool.sh")].sort(), "overlapping selections copy each input once");
   const beforeRejected = opened.length;
   for (const request of ["contracts/README.md", "contracts/README.bundle/hidden.ts", "contracts/human-material/hidden.ts"]) {
-    assert.throws(() => copyGenerationInputs(source, output, [request], ["contracts/human-material"]), /outside executable scope/);
+    assert.throws(() => copyGenerationInputs(source, output, [request], policy), /outside executable scope/);
   }
   for (const request of ["..", "/outside", "contracts/../allowed.bin", "contracts\\allowed.bin", "", "."]) {
-    assert.throws(() => copyGenerationInputs(source, output, [request], []), /normalized repository-relative/);
+    assert.throws(() => copyGenerationInputs(source, output, [request], open), /normalized repository-relative/);
   }
   assert.equal(opened.length, beforeRejected);
-  assert.throws(() => copyGenerationInputs(source, output, [], []), /selection is empty/);
-  assert.throws(() => copyGenerationInputs(source, path.join(source, "scratch"), ["contracts"], []), /must be disjoint/);
-  assert.throws(() => copyGenerationInputs(source, output, ["absent"], []), /required generate-drift input missing: absent/);
+  assert.throws(() => copyGenerationInputs(source, output, [], open), /selection is empty/);
+  assert.throws(() => copyGenerationInputs(source, path.join(source, "scratch"), ["contracts"], open), /must be disjoint/);
+  assert.throws(() => copyGenerationInputs(source, output, ["absent"], open), /required generate-drift input missing: absent/);
   fs.symlinkSync("README.md", path.join(source, "contracts/link"));
-  assert.throws(() => copyGenerationInputs(source, output, ["contracts/link"], []), /must be a regular file/);
+  assert.throws(() => copyGenerationInputs(source, output, ["contracts/link"], open), /must be a regular file/);
   fs.symlinkSync("contracts", path.join(source, "alias"));
-  assert.throws(() => copyGenerationInputs(source, output, ["alias/allowed.bin"], []), /ancestor.*symbolic links/);
+  assert.throws(() => copyGenerationInputs(source, output, ["alias/allowed.bin"], open), /ancestor.*symbolic links/);
   let copiedDescriptor;
   fs.copyFileSync = (from, to, ...args) => {
     copiedDescriptor = Number(from.slice("/proc/self/fd/".length));
@@ -162,7 +167,7 @@ try {
     fs.appendFileSync(input, "changed");
     return result;
   };
-  assert.throws(() => copyGenerationInputs(source, path.join(fixture, "changed-copy"), ["contracts/allowed.bin"], []), /changed while copying/);
+  assert.throws(() => copyGenerationInputs(source, path.join(fixture, "changed-copy"), ["contracts/allowed.bin"], open), /changed while copying/);
   assert.ok(Number.isInteger(copiedDescriptor));
   assert.throws(() => fs.fstatSync(copiedDescriptor), { code: "EBADF" });
 } finally {

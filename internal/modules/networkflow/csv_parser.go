@@ -260,9 +260,9 @@ func validateRecordWith(record csvRecord, mapping approvedMapping, mappingFinger
 	if err != nil {
 		return normalizedRow{}, nil, err
 	}
-	scratch := recordScratch.Get().(*bytes.Buffer)
+	scratch := recordScratch.Get().(*recordBuffers)
 	defer putRecordScratch(scratch)
-	sourceRowDigest := sourceRowDigest(scratch, mapping.ParserProfileID, record.SourceRowNumber, record.Fields)
+	sourceRowDigest := sourceRowDigest(&scratch.digest, mapping.ParserProfileID, record.SourceRowNumber, record.Fields)
 	normalizedValues := map[string]any{
 		fieldFlowStartUTC:     formatTimestamp(values[fieldFlowStartUTC].(time.Time)),
 		fieldFlowEndUTC:       formatTimestamp(values[fieldFlowEndUTC].(time.Time)),
@@ -284,20 +284,22 @@ func validateRecordWith(record csvRecord, mapping approvedMapping, mappingFinger
 		}),
 		fieldObservationSourceRef: nil,
 	}
-	normalizedDigest, err := normalizedRowDigest(scratch, mappingFingerprint, normalizedValues, func(b *bytes.Buffer) error {
-		return plan.unmapped.appendRecordCanonical(b, record.Fields)
+	// The pass over the record's unmapped cells that frames their public
+	// object in the digest also writes the row's stored values.
+	var stored *bytes.Buffer
+	if materialize {
+		stored = &scratch.stored
+		stored.Reset()
+	}
+	normalizedDigest, err := normalizedRowDigest(&scratch.digest, mappingFingerprint, normalizedValues, func(b *bytes.Buffer) error {
+		return plan.unmapped.appendRecord(b, stored, record.Fields)
 	})
 	if err != nil {
 		return normalizedRow{}, nil, err
 	}
 	var storedUnmapped []byte
 	if materialize {
-		scratch.Reset()
-		err := plan.unmapped.appendStoredValues(scratch, record.Fields)
-		storedUnmapped = bytes.Clone(scratch.Bytes())
-		if err != nil {
-			return normalizedRow{}, nil, err
-		}
+		storedUnmapped = bytes.Clone(stored.Bytes())
 	}
 	return normalizedRow{
 		Direction: endpoints.Direction, Evidence: evidence,
@@ -320,15 +322,21 @@ func validateRecordWith(record csvRecord, mapping approvedMapping, mappingFinger
 	}, nil, nil
 }
 
-// recordScratch reuses, across records, the buffer a record's digests and
-// stored values are framed in; an export-width record frames about 30 KiB. A
-// buffer grown past maxPooledRecordScratch is left to the collector.
-var recordScratch = sync.Pool{New: func() any { return new(bytes.Buffer) }}
+// recordBuffers are the buffers one record's digests are framed in and its
+// stored values are written to.
+type recordBuffers struct {
+	digest, stored bytes.Buffer
+}
+
+// recordScratch reuses a record's buffers across records; an export-width
+// record frames about 30 KiB. Buffers grown past maxPooledRecordScratch are
+// left to the collector.
+var recordScratch = sync.Pool{New: func() any { return new(recordBuffers) }}
 
 const maxPooledRecordScratch = 1 << 20
 
-func putRecordScratch(b *bytes.Buffer) {
-	if b.Cap() <= maxPooledRecordScratch {
+func putRecordScratch(b *recordBuffers) {
+	if b.digest.Cap()+b.stored.Cap() <= maxPooledRecordScratch {
 		recordScratch.Put(b)
 	}
 }

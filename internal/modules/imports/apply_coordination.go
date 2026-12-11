@@ -79,7 +79,7 @@ WHERE import_session_id=$1 AND import_unit_id=$2 AND apply_job_id=$3`, start.Imp
 	if err != nil {
 		return unitApplyOutcome{}, err
 	}
-	outcome, err = s.publishUnitTx(ctx, tx, execution, actor, start, unit, target, commit, stopObservation)
+	outcome, err = s.publishUnitTx(ctx, tx, execution, actor, start, unit, target, commit, nil, stopObservation)
 	if err != nil {
 		return unitApplyOutcome{}, err
 	}
@@ -135,7 +135,7 @@ func (s *service) validateUnitTx(ctx context.Context, tx pgx.Tx, actor authn.Use
 	return unit, target, currentActor, nil
 }
 
-func (s *service) publishUnitTx(ctx context.Context, tx pgx.Tx, execution jobs.Execution, actor authn.UserRecord, start applyStartResult, unit applyUnitData, target importTarget, commit appliedUnitCommit, stopObservation func()) (unitApplyOutcome, error) {
+func (s *service) publishUnitTx(ctx context.Context, tx pgx.Tx, execution jobs.Execution, actor authn.UserRecord, start applyStartResult, unit applyUnitData, target importTarget, commit appliedUnitCommit, sourceRead *unitSourceRead, stopObservation func()) (unitApplyOutcome, error) {
 	stopObservation()
 	if cause := context.Cause(ctx); cause != nil {
 		return unitApplyOutcome{}, cause
@@ -149,7 +149,7 @@ func (s *service) publishUnitTx(ctx context.Context, tx pgx.Tx, execution jobs.E
 		return unitApplyOutcome{}, errImportActorUnauthorized
 	}
 	now := s.now().UTC()
-	if err := commitSourceTx(ctx, tx, start, unit, currentActor.ID, now); err != nil {
+	if err := commitSourceTx(ctx, tx, start, unit, currentActor.ID, now, sourceRead); err != nil {
 		return unitApplyOutcome{}, err
 	}
 	return s.store.insertAppliedUnitOutcomeTx(ctx, tx, start, unit, target, currentActor.ID, commit, now)

@@ -29,8 +29,9 @@ type BackupArtifactInventory interface {
 	// that directly follow parent in stored keys. A parent with no stored
 	// artifacts lists nothing.
 	ListArtifactChildren(ctx context.Context, parent string) ([]string, error)
-	// DeleteArtifactTree deletes every stored artifact whose key lies under
-	// parent. A parent with no stored artifacts is not an error.
+	// DeleteArtifactTree deletes the stored artifact whose key is parent, if
+	// there is one, and every stored artifact whose key lies under parent. A
+	// parent with no stored artifacts is not an error.
 	DeleteArtifactTree(ctx context.Context, parent string) error
 }
 

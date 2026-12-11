@@ -81,6 +81,9 @@ func assertReportingPrivateBackupRestore(t *testing.T, runtime *appsupport.Runti
 	if err != nil {
 		t.Fatal("capture Reporting history", err)
 	}
+	if err := recovery.RecordBackupCandidate(ctx, sourcePool, captured.BackupSetID, uuid.New(), at); err != nil {
+		t.Fatal("register Reporting history backup", err)
+	}
 	store := recovery.NewStore(sourcePool)
 	saved, err := store.PublishCapturedBackup(ctx, captured)
 	if err != nil {
@@ -119,7 +122,7 @@ func assertReportingPrivateBackupRestore(t *testing.T, runtime *appsupport.Runti
 	}
 	_, err = appsupport.RestoreCurrentBackup(ctx, appsupport.CurrentRestoreParams{
 		Source: sourceConnection, Backup: saved, Key: key,
-		Runner:   recovery.NewRestoreRunner(backup, extensions, catalog),
+		Runner:   recovery.NewRestoreRunner(extensions, catalog),
 		Catalog:  recovery.NewBackupCatalog(store, backup, extensions, catalog),
 		Target:   recovery.RestoreTarget{ProofScratch: recoverytest.ProofScratch(t), Postgres: targetConnection, ObjectStore: targetObjects, ReferencePacks: targetPacks, ExportOutputs: targetExports, EvidenceObjects: evidence.NewRecoveryProvider(targetPool), Projections: projections},
 		Bindings: recovery.TargetBindingDigests{DatabaseSHA256: strings.Repeat("1", 64), ObjectStoreSHA256: strings.Repeat("2", 64), ReferencePackStorageSHA256: strings.Repeat("3", 64), ExportOutputsSHA256: strings.Repeat("4", 64)},

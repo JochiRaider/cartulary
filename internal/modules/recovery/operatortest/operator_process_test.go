@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -321,6 +322,20 @@ func TestCanonicalOperatorBackupInspectLatest_Process(t *testing.T) {
 	noProgressPayload := decodeOperatorRecoveryResult(t, noProgressStdout)
 	requireOperatorRecoverySuccess(t, noProgressPayload, "backup_inspect_latest", backupSetID.String())
 
+	// Progress goes to standard error. A reader that goes away must not end
+	// the operation: the result is still written and the exit code still
+	// reports it.
+	closedStdout, closedState, closedExit := runOperatorBinaryWithClosedProgressReader(t, operatorBin, operatorRecoveryEnv(),
+		"backup", "inspect", "latest",
+		"--source-config-file", sourceConfig.path,
+		"--progress", "jsonl",
+	)
+	if closedExit != 0 {
+		t.Fatalf("backup inspect with a closed progress reader failed: exit=%d state=%q stdout=%s", closedExit, closedState, closedStdout)
+	}
+	closedPayload := decodeOperatorRecoveryResult(t, closedStdout)
+	requireOperatorRecoverySuccess(t, closedPayload, "backup_inspect_latest", backupSetID.String())
+
 	invalidStdout, invalidStderr, invalidExit := runOperatorBinary(t, operatorBin, operatorRecoveryEnv(),
 		"backup", "inspect", "latest",
 		"--source-config-file", sourceConfig.path,
@@ -461,10 +476,33 @@ func TestCanonicalOperatorBackupCreate_Process(t *testing.T) {
 		t.Fatal(err)
 	}
 	foreign := uuid.New()
+	// Under the published set, every restore-verification entry is a leftover
+	// except the artifact a recorded run names: its run ID and its result
+	// (Core 01 REQ-01-573 step 3 and REQ-01-578). The recorded run here
+	// failed, so its pass artifact and an artifact under today's earlier key
+	// go, as do an unrecorded run and a child that is no run ID. A set the
+	// register does not hold keeps even an unrecorded run prefix.
+	unrecordedRun, recordedRun, foreignRun := uuid.New(), uuid.New(), uuid.New()
+	if _, err := mustOpenOperatorPool(t, sourceDB.DSN).Exec(ctx, `INSERT INTO restore_verification_runs
+    (restore_verification_run_id, backup_set_id, started_at, completed_at, verification_state, verification_basis_sha256, failure_reason, failure_message)
+VALUES ($1, $2::uuid, now() - interval '1 minute', now(), 'failed', repeat('a', 64), 'restore_verification_failed', 'restore verification failed')`, recordedRun, *payload.BackupSetID); err != nil {
+		t.Fatal(err)
+	}
+	// verificationPart is a run's artifact under result, which is empty for
+	// an artifact stored directly under the run prefix.
+	verificationPart := func(backupSetID string, run string, result string) string {
+		return filepath.Join("backup_sets", backupSetID, "restore_verifications", run, result, "restore_verification.json")
+	}
 	for _, part := range []string{
 		filepath.Join("backup_sets", crashed.String(), "postgres", "part.ndjson"),
 		filepath.Join("backup_sets", foreign.String(), "integrity_manifest.json"),
 		filepath.Join("backup_sets", "not-a-backup-set", "part"),
+		verificationPart(*payload.BackupSetID, unrecordedRun.String(), "fail"),
+		verificationPart(*payload.BackupSetID, recordedRun.String(), "fail"),
+		verificationPart(*payload.BackupSetID, recordedRun.String(), "pass"),
+		verificationPart(*payload.BackupSetID, recordedRun.String(), ""),
+		verificationPart(*payload.BackupSetID, "not-a-run", ""),
+		verificationPart(foreign.String(), foreignRun.String(), "pass"),
 	} {
 		if err := os.MkdirAll(filepath.Join(sourceConfig.backupRoot, filepath.Dir(part)), 0o700); err != nil {
 			t.Fatal(err)
@@ -490,23 +528,47 @@ func TestCanonicalOperatorBackupCreate_Process(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(sourceConfig.backupRoot, "backup_sets", crashed.String(), "postgres", "part.ndjson")); err != nil {
 		t.Fatal("a prune without the operation lock removed a candidate", err)
 	}
+	if _, err := os.Stat(filepath.Join(sourceConfig.backupRoot, verificationPart(*payload.BackupSetID, unrecordedRun.String(), "fail"))); err != nil {
+		t.Fatal("a prune without the operation lock removed a verification leftover", err)
+	}
 	prunedStdout, prunedStderr, prunedExit := runOperatorBinary(t, operatorBin, env, "backup", "prune", "--source-config-file", sourceConfig.path, "--progress", "jsonl")
 	if prunedExit != 0 {
 		t.Fatalf("backup prune failed: %d %s %s", prunedExit, prunedStdout, prunedStderr)
 	}
 	pruned := decodeOperatorRecoveryResult(t, prunedStdout)
 	requireOperatorRecoverySuccess(t, pruned, "backup_prune", *payload.BackupSetID)
-	requireOperatorRecoveryProgress(t, prunedStderr, pruned.OperationID, []string{"preflight", "catalog_select", "artifact_validate", "artifact_sweep", "artifact_sweep", "backup_disposal", "journal_write", "finalize"})
 	requireOperatorRecoveryJournalAndAudit(t, sourceDB.DSN, pruned, "backup_prune", "succeeded", sourceDB.DSN, sourceConfig.path, operatorRecoveryMasterKey)
 	requireOperatorRecoverySafeOutput(t, prunedStdout, prunedStderr, sourceDB.DSN, sourceConfig.path, sourceConfig.backupRoot, operatorRecoveryMasterKey)
 	if _, err := os.Stat(filepath.Join(sourceConfig.backupRoot, "backup_sets", crashed.String())); !errors.Is(err, os.ErrNotExist) {
 		t.Fatal("prune kept an unpublished candidate of this database", err)
+	}
+	for name, gone := range map[string]string{
+		"an unrecorded verification run":               filepath.Join("backup_sets", *payload.BackupSetID, "restore_verifications", unrecordedRun.String()),
+		"a result the recorded run does not name":      filepath.Dir(verificationPart(*payload.BackupSetID, recordedRun.String(), "pass")),
+		"an artifact stored under today's earlier key": verificationPart(*payload.BackupSetID, recordedRun.String(), ""),
+		"a verification child that is not a run ID":    filepath.Join("backup_sets", *payload.BackupSetID, "restore_verifications", "not-a-run"),
+	} {
+		if _, err := os.Lstat(filepath.Join(sourceConfig.backupRoot, gone)); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("prune kept %s of a set this database published: %v", name, err)
+		}
+	}
+	for name, kept := range map[string]string{
+		"the recorded run's evidence":                    verificationPart(*payload.BackupSetID, recordedRun.String(), "fail"),
+		"a verification run of a set the register lacks": verificationPart(foreign.String(), foreignRun.String(), "pass"),
+	} {
+		if _, err := os.Stat(filepath.Join(sourceConfig.backupRoot, kept)); err != nil {
+			t.Errorf("prune removed %s: %v", name, err)
+		}
 	}
 	for _, kept := range []string{*payload.BackupSetID, foreign.String(), "not-a-backup-set"} {
 		if _, err := os.Stat(filepath.Join(sourceConfig.backupRoot, "backup_sets", kept)); err != nil {
 			t.Fatal("prune removed a prefix it does not own", kept, err)
 		}
 	}
+	// One sweep removes five leftovers: the unpublished candidate's tree, the
+	// unrecorded run's prefix, the recorded run's two artifacts that are not
+	// its evidence, and the child that is no run ID.
+	requireOperatorRecoveryProgress(t, prunedStderr, pruned.OperationID, []string{"preflight", "catalog_select", "artifact_validate", "artifact_sweep", "artifact_sweep", "artifact_sweep", "artifact_sweep", "artifact_sweep", "artifact_sweep", "backup_disposal", "journal_write", "finalize"})
 	// With nothing left to remove, prune is a no-op naming the same set.
 	againStdout, againStderr, againExit := runOperatorBinary(t, operatorBin, env, "backup", "prune", "--source-config-file", sourceConfig.path, "--progress", "jsonl")
 	if againExit != 0 {
@@ -525,7 +587,7 @@ func TestCanonicalOperatorBackupCreate_Process(t *testing.T) {
 	if err != nil {
 		t.Fatalf("build recovery state catalog: %v", err)
 	}
-	reloaded, err := recovery.NewBackupCatalog(
+	selected, err := recovery.NewBackupCatalog(
 		recovery.NewStore(mustOpenOperatorPool(t, sourceDB.DSN)),
 		backupStorage,
 		operatorExtensionBackupCatalog(t),
@@ -534,6 +596,7 @@ func TestCanonicalOperatorBackupCreate_Process(t *testing.T) {
 	if err != nil {
 		t.Fatalf("created backup did not remain selectable and durable: %v", err)
 	}
+	reloaded := selected.BackupSet()
 	if reloaded.BackupSetID.String() != *payload.BackupSetID || reloaded.VerificationState != recovery.VerificationUnverified {
 		t.Fatalf("reloaded backup changed identity or verification state: %#v payload=%#v", reloaded, payload)
 	}
@@ -578,6 +641,51 @@ func TestCanonicalOperatorBackupCreate_Process(t *testing.T) {
 		t.Fatal("prune removed the newest intact set", err)
 	}
 
+	// A leftover that cannot be removed stops neither the rest of the sweep
+	// nor steps 4 and 5; the operation completes them and then fails (Core 01
+	// REQ-01-573). Run prefixes are planned in ID order, so the removable
+	// leftover comes after the one whose directory refuses deletion.
+	sweptExpiredID := createExpiredOperatorBackup(t, operatorBin, env, sourceConfig.path, prunePool, 42*24*time.Hour)
+	stuckRun, removableRun := "00000000-0000-4000-8000-000000000001", "ffffffff-ffff-4fff-bfff-ffffffffffff"
+	for _, run := range []string{stuckRun, removableRun} {
+		part := filepath.Join(sourceConfig.backupRoot, verificationPart(*payload.BackupSetID, run, "pass"))
+		if err := os.MkdirAll(filepath.Dir(part), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(part, []byte("encrypted"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stuckPart := filepath.Join(sourceConfig.backupRoot, verificationPart(*payload.BackupSetID, stuckRun, "pass"))
+	if err := os.Chmod(filepath.Dir(stuckPart), 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(filepath.Dir(stuckPart), 0o700) })
+	stdout, stderr, exitCode = runOperatorBinary(t, operatorBin, env, "backup", "prune", "--source-config-file", sourceConfig.path)
+	if err := os.Chmod(filepath.Dir(stuckPart), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	requireOperatorRecoveryFailure(t, stdout, stderr, exitCode, "backup_prune", 4, "backup_prune_failed", "artifact_sweep_failed")
+	sweepFailed := decodeOperatorRecoveryResult(t, stdout)
+	if sweepFailed.BackupSetID == nil || *sweepFailed.BackupSetID != *payload.BackupSetID {
+		t.Errorf("failed prune did not name the newest intact set: %#v", sweepFailed)
+	}
+	requireOperatorRecoveryJournalAndAudit(t, sourceDB.DSN, sweepFailed, "backup_prune", "failed", sourceDB.DSN, sourceConfig.path, operatorRecoveryMasterKey)
+	if err := prunePool.QueryRow(ctx, `SELECT count(*) FROM backup_sets WHERE backup_set_id = $1`, sweptExpiredID).Scan(&disposedRows); err != nil || disposedRows != 0 {
+		t.Errorf("a prune whose sweep failed kept the row of an expired set: %d %v", disposedRows, err)
+	}
+	for name, gone := range map[string]string{
+		"the expired set's artifacts":                  filepath.Join("backup_sets", sweptExpiredID.String()),
+		"a leftover planned after the unremovable one": filepath.Join("backup_sets", *payload.BackupSetID, "restore_verifications", removableRun),
+	} {
+		if _, err := os.Lstat(filepath.Join(sourceConfig.backupRoot, gone)); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("a prune whose sweep failed kept %s: %v", name, err)
+		}
+	}
+	if _, err := os.Stat(stuckPart); err != nil {
+		t.Errorf("the leftover that could not be removed is gone: %v", err)
+	}
+
 	missingKeyEnv := mergeOperatorEnv(env)
 	delete(missingKeyEnv, recovery.RecoveryMasterKeyEnv)
 	missingStdout, missingStderr, missingExit := runOperatorBinary(t, operatorBin, missingKeyEnv,
@@ -605,6 +713,14 @@ func TestCanonicalOperatorBackupCreate_Process(t *testing.T) {
 	requireOperatorJournalHistory(t, sourceDB.DSN, decodeOperatorRecoveryResult(t, stdout).OperationID, "backup_export_latest", []string{"started", "failed"})
 	if _, err := os.Stat(filepath.Join(lostDirectory, recovery.TransferManifestName)); !os.IsNotExist(err) {
 		t.Fatal("export published a transfer after losing its lock", err)
+	}
+	// The publication itself is in flight when the lock's session ends. It
+	// runs on that session, so it ends with it and nothing is published.
+	stdout, stderr, exitCode = runWithLockLostInPublication(t, operatorBin, env, sourceDB.DSN, "backup_sets", "backup", "create", "--source-config-file", sourceConfig.path)
+	requireOperatorRecoveryFailure(t, stdout, stderr, exitCode, "backup_create", 3, "recovery_operation_in_progress", "operation_lock_unavailable")
+	requireOperatorJournalHistory(t, sourceDB.DSN, decodeOperatorRecoveryResult(t, stdout).OperationID, "backup_create", []string{"started", "failed"})
+	if after := countOperatorBackupSets(t, sourceDB.DSN); after != published {
+		t.Fatalf("backup create published %d backup sets on a session that had ended", after-published)
 	}
 
 	// With no intact set, prune disposes of nothing and fails with its own
@@ -705,18 +821,54 @@ func countOperatorBackupSets(t *testing.T, dsn string) int {
 // without its lock.
 func runWithLostOperationLock(t *testing.T, operatorBin string, env map[string]string, dsn string, blockTable string, args ...string) (string, string, int) {
 	t.Helper()
+	return runWithOperationLockLostAt(t, operatorBin, env, dsn, "ACCESS EXCLUSIVE", blockTable, args...)
+}
+
+// runWithLockLostInPublication is runWithLostOperationLock with a SHARE lock,
+// which lets every read of publishTable through and stops the first write to
+// it. The command's publication is then in flight when the test terminates
+// the session that holds the operation lock.
+func runWithLockLostInPublication(t *testing.T, operatorBin string, env map[string]string, dsn string, publishTable string, args ...string) (string, string, int) {
+	t.Helper()
+	return runWithOperationLockLostAt(t, operatorBin, env, dsn, "SHARE", publishTable, args...)
+}
+
+func runWithOperationLockLostAt(t *testing.T, operatorBin string, env map[string]string, dsn string, lockMode string, blockTable string, args ...string) (string, string, int) {
+	t.Helper()
+	return runBlockedUnderOperationLock(t, operatorBin, env, dsn, dsn, lockMode, blockTable, func(db *sql.DB, holder int) {
+		var terminated bool
+		if err := db.QueryRowContext(context.Background(), `SELECT pg_terminate_backend($1)`, holder).Scan(&terminated); err != nil || !terminated {
+			t.Fatal("terminate the operation lock session", terminated, err)
+		}
+	}, args...)
+}
+
+// runBlockedUnderOperationLock runs one operator command while the test holds
+// a table lock in the database blockDSN names. Once the command holds the
+// Recovery operation lock in the database lockDSN names and waits on that
+// table, the test calls blocked with a connection to the lock's database and
+// the lock holder's backend, and then releases the table. A command that
+// reaches the table before it takes the operation lock never satisfies the
+// wait, and the run fails at its process bound.
+func runBlockedUnderOperationLock(t *testing.T, operatorBin string, env map[string]string, lockDSN string, blockDSN string, lockMode string, blockTable string, blocked func(lockDB *sql.DB, holder int), args ...string) (string, string, int) {
+	t.Helper()
 	ctx := context.Background()
-	db, err := sql.Open("pgx", dsn)
+	lockDB, err := sql.Open("pgx", lockDSN)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
-	blocker, err := db.BeginTx(ctx, nil)
+	defer lockDB.Close()
+	blockDB, err := sql.Open("pgx", blockDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer blockDB.Close()
+	blocker, err := blockDB.BeginTx(ctx, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = blocker.Rollback() }()
-	if _, err := blocker.ExecContext(ctx, `LOCK TABLE `+blockTable+` IN ACCESS EXCLUSIVE MODE`); err != nil {
+	if _, err := blocker.ExecContext(ctx, `LOCK TABLE `+blockTable+` IN `+lockMode+` MODE`); err != nil {
 		t.Fatal(err)
 	}
 	runCtx, cancel := context.WithTimeout(ctx, operatorProcessBound(t))
@@ -731,28 +883,31 @@ func runWithLostOperationLock(t *testing.T, operatorBin string, env map[string]s
 	}
 	done := make(chan error, 1)
 	go func() { done <- cmd.Wait() }()
-	// The operation lock is pg_try_advisory_xact_lock(401010): class 0,
-	// object 401010.
+	// The operation lock is pg_try_advisory_lock(401010): class 0, object
+	// 401010.
 	var holder int
-	for holder == 0 {
+	for waiting := false; holder == 0 || !waiting; {
 		select {
 		case err := <-done:
-			t.Fatalf("command ended before it lost its lock: %v stdout=%s stderr=%s", err, stdout.String(), stderr.String())
+			t.Fatalf("command ended before it waited on %s under its lock: %v stdout=%s stderr=%s", blockTable, err, stdout.String(), stderr.String())
 		case <-time.After(10 * time.Millisecond):
 		}
-		err := db.QueryRowContext(ctx, `
+		err := lockDB.QueryRowContext(ctx, `
 SELECT holder.pid FROM pg_locks holder
 WHERE holder.locktype = 'advisory' AND holder.granted AND holder.classid = 0 AND holder.objid = 401010 AND holder.objsubid = 1
-  AND holder.database = (SELECT oid FROM pg_database WHERE datname = current_database())
-  AND EXISTS (SELECT 1 FROM pg_locks waiter WHERE waiter.relation = $1::regclass AND NOT waiter.granted)`, blockTable).Scan(&holder)
+  AND holder.database = (SELECT oid FROM pg_database WHERE datname = current_database())`).Scan(&holder)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			t.Fatal(err)
 		}
+		if err := blockDB.QueryRowContext(ctx, `
+SELECT EXISTS (
+  SELECT 1 FROM pg_locks waiter
+  WHERE waiter.relation = $1::regclass AND NOT waiter.granted
+    AND waiter.database = (SELECT oid FROM pg_database WHERE datname = current_database()))`, blockTable).Scan(&waiting); err != nil {
+			t.Fatal(err)
+		}
 	}
-	var terminated bool
-	if err := db.QueryRowContext(ctx, `SELECT pg_terminate_backend($1)`, holder).Scan(&terminated); err != nil || !terminated {
-		t.Fatal("terminate the operation lock session", terminated, err)
-	}
+	blocked(lockDB, holder)
 	if err := blocker.Commit(); err != nil {
 		t.Fatal(err)
 	}
@@ -822,6 +977,20 @@ func TestCanonicalOperatorRestoreLatest_Process(t *testing.T) {
 	requireOperatorRecoveryFailure(t, mismatchStdout, mismatchStderr, mismatchExit, "restore_latest", 2, "invalid_operator_request", "confirmation_mismatch")
 	requireOperatorRestoreTargetUnmutated(t, targetDB.DSN)
 
+	// The command selects under the operation lock. While another operation
+	// holds it, the same invocation is refused before it selects, so it
+	// reports the lock and not the mismatch.
+	releaseOperationLock := holdOperatorOperationLock(t, mustOpenOperatorPool(t, sourceDB.DSN))
+	lockedStdout, lockedStderr, lockedExit := runOperatorBinary(t, operatorBin, operatorRecoveryEnv(),
+		"restore", "latest",
+		"--source-config-file", sourceConfig.path,
+		"--target-config-file", targetConfig.path,
+		"--confirm-backup-set-id", uuid.MustParse("00000000-0000-0000-0000-000000102699").String(),
+	)
+	releaseOperationLock()
+	requireOperatorRecoveryFailure(t, lockedStdout, lockedStderr, lockedExit, "restore_latest", 3, "recovery_operation_in_progress", "operation_lock_unavailable")
+	requireOperatorRestoreTargetUnmutated(t, targetDB.DSN)
+
 	targetServingPool := mustOpenOperatorPool(t, targetDB.DSN)
 	targetServingLease, err := processlease.Acquire(
 		ctx,
@@ -854,7 +1023,18 @@ func TestCanonicalOperatorRestoreLatest_Process(t *testing.T) {
 		t.Fatalf("release active-server fixture: %v", err)
 	}
 
-	stdout, stderr, exitCode := runOperatorBinary(t, operatorBin, operatorRecoveryEnv(),
+	// A backup published between this command's selection and its restore
+	// would make its "latest" stale. The command takes the operation lock
+	// before it selects and keeps it, so while it is stopped at its first
+	// read of the target a backup create is refused and publishes nothing.
+	// The restore then completes with the backup it selected.
+	stdout, stderr, exitCode := runBlockedUnderOperationLock(t, operatorBin, operatorRecoveryEnv(), sourceDB.DSN, targetDB.DSN, "ACCESS EXCLUSIVE", "recovery_target_state", func(*sql.DB, int) {
+		raceStdout, raceStderr, raceExit := runOperatorBinary(t, operatorBin, operatorRecoveryEnv(), "backup", "create", "--source-config-file", sourceConfig.path)
+		requireOperatorRecoveryFailure(t, raceStdout, raceStderr, raceExit, "backup_create", 3, "recovery_operation_in_progress", "operation_lock_unavailable")
+		if published := countOperatorBackupSets(t, sourceDB.DSN); published != 1 {
+			t.Fatalf("%d backup sets are published while restore latest holds its selection; want the 1 it selected", published)
+		}
+	},
 		"restore", "latest",
 		"--source-config-file", sourceConfig.path,
 		"--target-config-file", targetConfig.path,
@@ -905,18 +1085,19 @@ func TestCanonicalOperatorRestoreLatest_Process(t *testing.T) {
 	if restoredAdminCount != 1 {
 		t.Fatalf("operator restore did not copy authoritative source rows, restored admin count=%d", restoredAdminCount)
 	}
-	// The restored journal holds the source's backup_create admission and its
-	// candidate, but the candidate register is never restored. So the
-	// restored deployment's prune can never claim the source's backups, even
-	// in a shared backup root (Core 01 REQ-01-573 step 3).
-	var inheritedAdmissions, inheritedCandidates int
+	// The operator journal and the candidate register are deployment-local:
+	// restore never writes either, and this restore journals in the source
+	// (Core 01 REQ-01-596). So the restored deployment holds no record of the
+	// source's operations, and its prune can never claim the source's
+	// backups, even in a shared backup root (Core 01 REQ-01-573 step 3).
+	var inheritedJournal, inheritedCandidates int
 	if err := targetSQL.QueryRowContext(ctx, `SELECT
-    (SELECT count(*) FROM operator_recovery_journal WHERE operation = 'backup_create' AND result = 'started' AND backup_set_id = $1::uuid),
-    (SELECT count(*) FROM recovery_backup_candidates)`, backupSetID.String()).Scan(&inheritedAdmissions, &inheritedCandidates); err != nil {
+    (SELECT count(*) FROM operator_recovery_journal),
+    (SELECT count(*) FROM recovery_backup_candidates)`).Scan(&inheritedJournal, &inheritedCandidates); err != nil {
 		t.Fatal(err)
 	}
-	if inheritedAdmissions != 1 || inheritedCandidates != 0 {
-		t.Fatalf("restored target journal admissions=%d candidate register rows=%d, want 1 and 0", inheritedAdmissions, inheritedCandidates)
+	if inheritedJournal != 0 || inheritedCandidates != 0 {
+		t.Fatalf("restored target journal rows=%d candidate register rows=%d, want 0 and 0", inheritedJournal, inheritedCandidates)
 	}
 	targetDeployment := loadOperatorConfig(t, targetConfig.path)
 	restoredPacks, err := referenceassembly.NewRootStorage(targetDeployment.Roots.TemporaryWork.Path, targetDeployment.Roots.ReferencePackStorage.Path)
@@ -1021,7 +1202,7 @@ func requireManagedBackupOperatorFlow(t *testing.T, operatorBin string, postgres
 		t.Fatalf("managed restore-verify latest: %d %s %s", exitCode, stdout, stderr)
 	}
 	requireOperatorRecoverySuccess(t, decodeOperatorRecoveryResult(t, stdout), "restore_verify_latest", backupSetID)
-	if !slices.ContainsFunc(managedBackupKeys(t, env, setPrefix), func(key string) bool { return strings.Contains(key, "restore-verification-") }) {
+	if !slices.ContainsFunc(managedBackupKeys(t, env, setPrefix), func(key string) bool { return strings.Contains(key, "/restore_verifications/") }) {
 		t.Fatal("managed verification stored no extract in the backup set")
 	}
 
@@ -1054,10 +1235,32 @@ func requireManagedBackupOperatorFlow(t *testing.T, operatorBin string, postgres
 			t.Fatal(err)
 		}
 	}
+	// Under the published set, the sweep removes an unrecorded verification
+	// run's object and, of the run recorded above, every object but its
+	// evidence: one object is a whole entry, the other lies under a result
+	// the run does not name.
+	verificationsPrefix := setPrefix + "restore_verifications/"
+	recordedVerificationKeys := managedBackupKeys(t, env, verificationsPrefix)
+	if len(recordedVerificationKeys) != 1 {
+		t.Fatalf("managed verification objects before the sweep: %v", recordedVerificationKeys)
+	}
+	recordedRun, _, _ := strings.Cut(strings.TrimPrefix(recordedVerificationKeys[0], verificationsPrefix), "/")
+	for _, leftover := range []string{
+		verificationsPrefix + uuid.NewString() + "/pass/restore_verification.json",
+		verificationsPrefix + recordedRun + "/restore_verification.json",
+		verificationsPrefix + recordedRun + "/fail/restore_verification.json",
+	} {
+		if _, err := s3Harness.RoundTrip(ctx, bucket, leftover, []byte("leftover")); err != nil {
+			t.Fatal(err)
+		}
+	}
 	expired := createExpiredOperatorBackup(t, operatorBin, env, sourceConfig.path, pool, 40*24*time.Hour)
 	stdout, stderr, exitCode = runOperatorBinary(t, operatorBin, env, "backup", "prune", "--source-config-file", sourceConfig.path)
 	if exitCode != 0 {
 		t.Fatalf("managed backup prune: %d %s %s", exitCode, stdout, stderr)
+	}
+	if got := managedBackupKeys(t, env, verificationsPrefix); !slices.Equal(got, recordedVerificationKeys) {
+		t.Fatalf("managed verification objects after the sweep got %v want %v", got, recordedVerificationKeys)
 	}
 	pruned := decodeOperatorRecoveryResult(t, stdout)
 	if pruned.Result != "succeeded" {
@@ -1137,9 +1340,22 @@ func TestCanonicalOperatorRestoreVerifyLatest_Process(t *testing.T) {
 	sourcePool := mustOpenOperatorPool(t, sourceDB.DSN)
 	backupStorage := newOperatorEncryptedBackupStorage(t, sourceConfig.backupRoot)
 	backupSetID := uuid.MustParse("00000000-0000-0000-0000-000000102701")
-	seedOperatorRecoveryBackupSet(t, ctx, sourcePool, sourceConfig, backupStorage, backupSetID, time.Now().UTC().Add(-time.Minute), "backup_restore-canonical-verify-latest")
-
 	operatorBin := injectedOperatorBinary(t)
+
+	// The command selects under the operation lock. No backup is published
+	// yet, and another operation holds the lock: the invocation is refused
+	// before it selects, so it reports the lock and not the missing backup.
+	releaseOperationLock := holdOperatorOperationLock(t, sourcePool)
+	lockedStdout, lockedStderr, lockedExit := runOperatorBinary(t, operatorBin, operatorRecoveryEnv(),
+		"restore-verify", "latest",
+		"--source-config-file", sourceConfig.path,
+		"--target-config-file", targetConfig.path,
+	)
+	releaseOperationLock()
+	requireOperatorRecoveryFailure(t, lockedStdout, lockedStderr, lockedExit, "restore_verify_latest", 3, "recovery_operation_in_progress", "operation_lock_unavailable")
+	requireOperatorRestoreTargetUnmutated(t, targetDB.DSN)
+
+	seedOperatorRecoveryBackupSet(t, ctx, sourcePool, sourceConfig, backupStorage, backupSetID, time.Now().UTC().Add(-time.Minute), "backup_restore-canonical-verify-latest")
 	writeInvalidRestoreVerificationTargetMarker(t, loadOperatorConfig(t, targetConfig.path), targetDB.DSN)
 	invalidMarkerStdout, invalidMarkerStderr, invalidMarkerExit := runOperatorBinary(t, operatorBin, operatorRecoveryEnv(),
 		"restore-verify", "latest",
@@ -1168,14 +1384,19 @@ func TestCanonicalOperatorRestoreVerifyLatest_Process(t *testing.T) {
 	requireOperatorRecoverySafeOutput(t, stdout, stderr, sourceDB.DSN, targetDB.DSN, sourceConfig.path, targetConfig.path, sourceConfig.objectRoot, targetConfig.objectRoot, operatorRecoveryMasterKey)
 	requireOperatorRecoveryJournalAndAudit(t, sourceDB.DSN, payload, "restore_verify_latest", "succeeded", sourceDB.DSN, targetDB.DSN, sourceConfig.path, targetConfig.path, sourceConfig.objectRoot, targetConfig.objectRoot, operatorRecoveryMasterKey)
 	requireOperatorBackupVerificationState(t, sourceDB.DSN, backupSetID, recovery.VerificationVerified)
+	// The artifact's key names its run, which is the operation, and its
+	// result (Core 01 REQ-01-578).
 	matches, err := filepath.Glob(filepath.Join(
 		sourceConfig.backupRoot,
 		"backup_sets",
 		backupSetID.String(),
-		"restore-verification-*.json",
+		"restore_verifications",
+		"*",
+		"*",
+		"restore_verification.json",
 	))
-	if err != nil || len(matches) != 1 {
-		t.Fatalf("restore verification artifact paths got %v err=%v", matches, err)
+	if err != nil || len(matches) != 1 || filepath.Base(filepath.Dir(matches[0])) != "pass" || filepath.Base(filepath.Dir(filepath.Dir(matches[0]))) != payload.OperationID {
+		t.Fatalf("restore verification artifact paths got %v err=%v; want one under %s/pass", matches, err, payload.OperationID)
 	}
 	logicalKey, err := filepath.Rel(sourceConfig.backupRoot, matches[0])
 	if err != nil {
@@ -1194,6 +1415,90 @@ func TestCanonicalOperatorRestoreVerifyLatest_Process(t *testing.T) {
 		artifact.WorkbookProbe.RegistrationID != "timeline.base_restore_probe.v1" ||
 		artifact.WorkbookProbe.ViewSchemaID != "cartulary.view.timeline.v2" {
 		t.Fatalf("restore verification artifact did not bind executed owner probe: %#v", artifact)
+	}
+
+	// A verification that restores and stores its artifact but cannot record
+	// its run fails at the attestation update. No run row exists, the result
+	// names no artifact and the backup's recorded state stays as it was. What
+	// it stored is the leftover of an unrecorded run.
+	runsRoot := filepath.Join(sourceConfig.backupRoot, "backup_sets", backupSetID.String(), "restore_verifications")
+	recordTargetDB := postgresHarness.PrepareIsolatedDatabaseT(t, "backup_restore-e-10-01-canonical-verify-latest-record-fault")
+	recordTargetConfig := operatorExplicitConfig(t, recordTargetDB.DSN, postgres.PurposeRecovery)
+	recordRunID := uuid.New()
+	if _, err := sourcePool.Exec(ctx, `CREATE FUNCTION reject_verification_run() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected run record failure'; END $$;
+CREATE TRIGGER reject_verification_run BEFORE INSERT ON restore_verification_runs FOR EACH ROW EXECUTE FUNCTION reject_verification_run()`); err != nil {
+		t.Fatal(err)
+	}
+	recordStdout, recordStderr, recordExit := runOperatorBinary(t, operatorBin, operatorRecoveryEnv(),
+		"restore-verify", "latest",
+		"--source-config-file", sourceConfig.path,
+		"--target-config-file", recordTargetConfig.path,
+		"--operation-id", recordRunID.String(),
+	)
+	if _, err := sourcePool.Exec(ctx, `DROP TRIGGER reject_verification_run ON restore_verification_runs; DROP FUNCTION reject_verification_run()`); err != nil {
+		t.Fatal(err)
+	}
+	requireOperatorRecoveryFailure(t, recordStdout, recordStderr, recordExit, "restore_verify_latest", 4, "verification_failed", "attestation_update_failed")
+	requireOperatorRecoveryArtifactKind(t, decodeOperatorRecoveryResult(t, recordStdout), "restore_verification", recovery.RestoreVerificationArtifactSchemaID, 0)
+	requireOperatorJournalHistory(t, sourceDB.DSN, recordRunID.String(), "restore_verify_latest", []string{"started", "failed"})
+	requireOperatorBackupVerificationState(t, sourceDB.DSN, backupSetID, recovery.VerificationVerified)
+	if _, err := os.Stat(filepath.Join(runsRoot, recordRunID.String(), "pass", "restore_verification.json")); err != nil {
+		t.Fatalf("an unrecorded run kept no stored artifact under its result: %v", err)
+	}
+	var unrecordedRuns int
+	if err := sourcePool.QueryRow(ctx, `SELECT count(*) FROM restore_verification_runs WHERE restore_verification_run_id = $1`, recordRunID).Scan(&unrecordedRuns); err != nil || unrecordedRuns != 0 {
+		t.Fatalf("a run whose record failed has %d rows: %v", unrecordedRuns, err)
+	}
+
+	// A verification that cannot store its artifact fails at the attestation
+	// update and records a failed run. Nothing is left under the run's key and
+	// the result names no artifact.
+	storeTargetDB := postgresHarness.PrepareIsolatedDatabaseT(t, "backup_restore-e-10-01-canonical-verify-latest-store-fault")
+	storeTargetConfig := operatorExplicitConfig(t, storeTargetDB.DSN, postgres.PurposeRecovery)
+	storeRunID := uuid.New()
+	if err := os.Chmod(runsRoot, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(runsRoot, 0o700) })
+	storeStdout, storeStderr, storeExit := runOperatorBinary(t, operatorBin, operatorRecoveryEnv(),
+		"restore-verify", "latest",
+		"--source-config-file", sourceConfig.path,
+		"--target-config-file", storeTargetConfig.path,
+		"--operation-id", storeRunID.String(),
+	)
+	if err := os.Chmod(runsRoot, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	requireOperatorRecoveryFailure(t, storeStdout, storeStderr, storeExit, "restore_verify_latest", 4, "verification_failed", "attestation_update_failed")
+	requireOperatorRecoveryArtifactKind(t, decodeOperatorRecoveryResult(t, storeStdout), "restore_verification", recovery.RestoreVerificationArtifactSchemaID, 0)
+	requireOperatorJournalHistory(t, sourceDB.DSN, storeRunID.String(), "restore_verify_latest", []string{"started", "failed"})
+	if _, err := os.Stat(filepath.Join(runsRoot, storeRunID.String())); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("a run whose artifact could not be stored left an entry under its key: %v", err)
+	}
+	var storeFaultState string
+	if err := sourcePool.QueryRow(ctx, `SELECT verification_state FROM restore_verification_runs WHERE restore_verification_run_id = $1`, storeRunID).Scan(&storeFaultState); err != nil || storeFaultState != string(recovery.VerificationFailed) {
+		t.Fatalf("a run whose artifact could not be stored is recorded as %q: %v", storeFaultState, err)
+	}
+
+	// A verification whose result is in flight when the lock's session ends
+	// records no run: the run row is written on that session. It runs last
+	// here because it leaves its artifact behind for prune to sweep.
+	var recordedRuns int
+	if err := sourcePool.QueryRow(ctx, `SELECT count(*) FROM restore_verification_runs`).Scan(&recordedRuns); err != nil {
+		t.Fatal(err)
+	}
+	lostTargetDB := postgresHarness.PrepareIsolatedDatabaseT(t, "backup_restore-e-10-01-canonical-verify-latest-lost-lock")
+	lostTargetConfig := operatorExplicitConfig(t, lostTargetDB.DSN, postgres.PurposeRecovery)
+	lostStdout, lostStderr, lostExit := runWithLockLostInPublication(t, operatorBin, operatorRecoveryEnv(), sourceDB.DSN, "restore_verification_runs",
+		"restore-verify", "latest",
+		"--source-config-file", sourceConfig.path,
+		"--target-config-file", lostTargetConfig.path,
+	)
+	requireOperatorRecoveryFailure(t, lostStdout, lostStderr, lostExit, "restore_verify_latest", 3, "recovery_operation_in_progress", "operation_lock_unavailable")
+	requireOperatorJournalHistory(t, sourceDB.DSN, decodeOperatorRecoveryResult(t, lostStdout).OperationID, "restore_verify_latest", []string{"started", "failed"})
+	var runsAfter int
+	if err := sourcePool.QueryRow(ctx, `SELECT count(*) FROM restore_verification_runs`).Scan(&runsAfter); err != nil || runsAfter != recordedRuns {
+		t.Fatalf("a verification that lost its lock recorded %d runs: %v", runsAfter-recordedRuns, err)
 	}
 }
 
@@ -1288,6 +1593,145 @@ func TestCanonicalOperatorRestoreVerifyDue_Process(t *testing.T) {
 		t.Fatalf("unexpected restore-verify due no-op result: %#v", noOpPayload)
 	}
 	requireOperatorRecoveryJournalAndAudit(t, sourceDB.DSN, noOpPayload, "restore_verify_due", "no_op", sourceDB.DSN, targetDB.DSN, sourceConfig.path, targetConfig.path, sourceConfig.objectRoot, targetConfig.objectRoot, operatorRecoveryMasterKey)
+
+	// A no-due run takes no operation lock, so the journal alone decides its
+	// admission. Nothing is due from here on.
+	noDueArgs := func(operationID uuid.UUID) []string {
+		return []string{"restore-verify", "due", "--source-config-file", sourceConfig.path, "--target-config-file", targetConfig.path, "--operation-id", operationID.String()}
+	}
+	t.Run("two no-due runs under one operation ID", func(t *testing.T) {
+		operationID := uuid.New()
+		first, second := runTwoSerializedByJournalIdentity(t, operatorBin, operatorRecoveryEnv(), sourceDB.DSN, noDueArgs(operationID))
+		admitted, refused := first, second
+		if admitted.exitCode != 0 {
+			admitted, refused = second, first
+		}
+		if admitted.exitCode != 0 {
+			t.Fatalf("neither run was admitted: %#v %#v", first, second)
+		}
+		if result := decodeOperatorRecoveryResult(t, admitted.stdout); result.Operation != "restore_verify_due" || result.Result != "no_op" || result.OperationID != operationID.String() || result.Error != nil {
+			t.Fatalf("admitted no-due run: %#v", result)
+		}
+		requireOperatorRecoveryFailure(t, refused.stdout, refused.stderr, refused.exitCode, "restore_verify_due", 4, "verification_failed", "journal_write_failed")
+		requireOperatorJournalHistory(t, sourceDB.DSN, operationID.String(), "restore_verify_due", []string{"started", "no_op"})
+
+		// A later run under the same ID is refused and writes nothing.
+		stdout, stderr, exitCode := runOperatorBinary(t, operatorBin, operatorRecoveryEnv(), noDueArgs(operationID)...)
+		requireOperatorRecoveryFailure(t, stdout, stderr, exitCode, "restore_verify_due", 4, "verification_failed", "journal_write_failed")
+		requireOperatorJournalHistory(t, sourceDB.DSN, operationID.String(), "restore_verify_due", []string{"started", "no_op"})
+	})
+	t.Run("a no-due run under another operation's ID", func(t *testing.T) {
+		key, err := recovery.ParseRecoveryEncryptionKey(operatorRecoveryMasterKey)
+		if err != nil {
+			t.Fatal(err)
+		}
+		repository, err := recoveryassembly.NewRecoveryEvidenceRepository(sourcePool, func() (recovery.RecoveryEncryptionKey, error) { return key, nil })
+		if err != nil {
+			t.Fatal(err)
+		}
+		operationID := uuid.New()
+		if _, err := repository.AppendAdmission(ctx, application.RecoveryAdmissionRecord{OperationID: operationID, Operation: application.OperationBackupPrune, StartedAt: time.Now().UTC()}, application.AdmitUnused); err != nil {
+			t.Fatal(err)
+		}
+		stdout, stderr, exitCode := runOperatorBinary(t, operatorBin, operatorRecoveryEnv(), noDueArgs(operationID)...)
+		requireOperatorRecoveryFailure(t, stdout, stderr, exitCode, "restore_verify_due", 4, "verification_failed", "journal_write_failed")
+		requireOperatorJournalHistory(t, sourceDB.DSN, operationID.String(), "backup_prune", []string{"started"})
+		var records int
+		if err := sourcePool.QueryRow(ctx, `SELECT count(*) FROM operator_recovery_journal WHERE operation_id = $1`, operationID).Scan(&records); err != nil || records != 1 {
+			t.Fatalf("refused run left %d journal records under the ID: %v", records, err)
+		}
+	})
+}
+
+// operatorRun is the outcome of one operator process.
+type operatorRun struct {
+	stdout, stderr string
+	exitCode       int
+}
+
+// runTwoSerializedByJournalIdentity starts the same operator command twice
+// while the test blocks inserts into the operator recovery journal. It
+// releases them once one process holds the journal's identity lock and waits
+// to insert, and the other waits for that lock: the second decides only after
+// the first has committed. The identity lock is the two-key advisory lock of
+// class 0x52434a4c.
+func runTwoSerializedByJournalIdentity(t *testing.T, operatorBin string, env map[string]string, dsn string, args []string) (operatorRun, operatorRun) {
+	t.Helper()
+	ctx := context.Background()
+	db, err := sql.Open("pgx", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	blocker, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = blocker.Rollback() }()
+	// EXCLUSIVE mode blocks inserts and lets reads through.
+	if _, err := blocker.ExecContext(ctx, `LOCK TABLE operator_recovery_journal IN EXCLUSIVE MODE`); err != nil {
+		t.Fatal(err)
+	}
+	runCtx, cancel := context.WithTimeout(ctx, operatorProcessBound(t))
+	defer cancel()
+	type process struct {
+		stdout, stderr bytes.Buffer
+		done           chan error
+	}
+	processes := [2]*process{}
+	for index := range processes {
+		started := &process{done: make(chan error, 1)}
+		cmd := exec.CommandContext(runCtx, operatorBin, args...)
+		cmd.Dir = checkout.Root(t)
+		cmd.Env = append(os.Environ(), envPairs(env)...)
+		cmd.Stdout, cmd.Stderr = &started.stdout, &started.stderr
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		go func() { started.done <- cmd.Wait() }()
+		processes[index] = started
+	}
+	for serialized := false; !serialized; {
+		for _, running := range processes {
+			select {
+			case err := <-running.done:
+				t.Fatalf("a run ended before both waited on the journal identity: %v stdout=%s stderr=%s", err, running.stdout.String(), running.stderr.String())
+			default:
+			}
+		}
+		select {
+		case <-runCtx.Done():
+			t.Fatal("the two runs never waited on the journal identity")
+		case <-time.After(10 * time.Millisecond):
+		}
+		if err := db.QueryRowContext(ctx, `
+SELECT EXISTS (
+    SELECT 1 FROM pg_locks holder
+    JOIN pg_locks waiter ON waiter.locktype = 'advisory' AND NOT waiter.granted AND waiter.database = holder.database
+        AND waiter.classid = holder.classid AND waiter.objid = holder.objid AND waiter.objsubid = holder.objsubid
+    WHERE holder.locktype = 'advisory' AND holder.granted AND holder.classid::bigint = $1 AND holder.objsubid = 2
+      AND holder.database = (SELECT oid FROM pg_database WHERE datname = current_database())
+      AND EXISTS (SELECT 1 FROM pg_locks blocked WHERE blocked.pid = holder.pid AND blocked.relation = 'operator_recovery_journal'::regclass AND NOT blocked.granted))`, int64(0x52434a4c)).Scan(&serialized); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := blocker.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	runs := [2]operatorRun{}
+	for index, finished := range processes {
+		err := <-finished.done
+		runs[index] = operatorRun{stdout: finished.stdout.String(), stderr: finished.stderr.String()}
+		var exitErr *exec.ExitError
+		switch {
+		case err == nil:
+		case errors.As(err, &exitErr):
+			runs[index].exitCode = exitErr.ExitCode()
+		default:
+			t.Fatalf("run operator binary: %v\nstdout=%s\nstderr=%s", err, runs[index].stdout, runs[index].stderr)
+		}
+	}
+	return runs[0], runs[1]
 }
 
 func TestOperatorRestoreVerifyDueContinuesAfterDeterminateFailure_Process(t *testing.T) {
@@ -1496,6 +1940,11 @@ func seedOperatorRecoveryBackupSet(t testing.TB, ctx context.Context, pool *pgxp
 	})
 	if err != nil {
 		t.Fatalf("capture recovery backup set %s: %v", backupSetID, err)
+	}
+	// Backup create registers each candidate at admission; a set is published
+	// only under a registered backup_set_id.
+	if err := recovery.RecordBackupCandidate(ctx, pool, backupSetID, uuid.New(), createdAt); err != nil {
+		t.Fatalf("register recovery backup set %s: %v", backupSetID, err)
 	}
 	backupSet, err := recovery.NewStore(pool).PublishCapturedBackup(ctx, captured)
 	if err != nil {
@@ -2026,6 +2475,40 @@ func runOperatorBinary(t testing.TB, bin string, env map[string]string, args ...
 	return "", "", 1
 }
 
+// runOperatorBinaryWithClosedProgressReader runs the operator with a standard
+// error pipe whose read end is already closed, so every progress write fails.
+// It returns standard output, the process state text and the exit code, which
+// is -1 when a signal ended the process.
+func runOperatorBinaryWithClosedProgressReader(t testing.TB, bin string, env map[string]string, args ...string) (string, string, int) {
+	t.Helper()
+
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := reader.Close(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = writer.Close() }()
+	ctx, cancel := context.WithTimeout(context.Background(), operatorProcessBound(t))
+	defer cancel()
+	cmd := exec.CommandContext(ctx, bin, args...)
+	cmd.Dir = checkout.Root(t)
+	cmd.Env = append(os.Environ(), envPairs(env)...)
+	var stdout bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = writer
+	err = cmd.Run()
+	if err == nil {
+		return stdout.String(), cmd.ProcessState.String(), 0
+	}
+	if exitErr, ok := err.(*exec.ExitError); ok {
+		return stdout.String(), exitErr.ProcessState.String(), exitErr.ExitCode()
+	}
+	t.Fatalf("run operator binary with a closed progress reader: %v\nstdout=%s", err, stdout.String())
+	return "", "", 1
+}
+
 func operatorExplicitConfig(t testing.TB, dsn string, purpose postgres.Purpose) operatorExplicitConfigFixture {
 	t.Helper()
 
@@ -2137,6 +2620,27 @@ func mustOpenOperatorPool(t testing.TB, dsn string) *pgxpool.Pool {
 	}
 	t.Cleanup(pool.Close)
 	return pool
+}
+
+// holdOperatorOperationLock takes the recovery-operation lock in its own
+// transaction, as another running operation would, and returns its release.
+func holdOperatorOperationLock(t testing.TB, pool *pgxpool.Pool) func() {
+	t.Helper()
+	ctx := context.Background()
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin operation lock holder: %v", err)
+	}
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, int64(401010)); err != nil {
+		_ = tx.Rollback(ctx)
+		t.Fatalf("hold the recovery-operation lock: %v", err)
+	}
+	return func() {
+		t.Helper()
+		if err := tx.Rollback(ctx); err != nil {
+			t.Fatalf("release the recovery-operation lock: %v", err)
+		}
+	}
 }
 
 func loadOperatorConfig(t testing.TB, path string) configassembly.Deployment {
@@ -2366,7 +2870,7 @@ func requireOperationIdentityReuse(t *testing.T, operatorBin string, env map[str
 				candidate := uuid.New()
 				admission.BackupSetID = &candidate
 			}
-			if err := repository.AppendAdmission(context.Background(), admission); err != nil {
+			if _, err := repository.AppendAdmission(context.Background(), admission, application.AdmitUnused); err != nil {
 				t.Fatal(err)
 			}
 			want := []string{"started"}

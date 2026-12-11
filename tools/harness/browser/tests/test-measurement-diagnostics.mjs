@@ -89,7 +89,9 @@ test("measurement CLI admits current artifacts and rejects historical generation
     assert.equal(readFileSync(aggregateFile, "utf8"), duplicate);
     const forbidden = structuredClone(aggregate);
     // A hostile path token under a synthetic run; the child guard forbids I/O.
-    const forbiddenDirectory = "docs";
+    // Below a run root only documentation file types are refused
+    // (TH-HARNESS-REQ-607), so the token is a Markdown-named segment.
+    const forbiddenDirectory = "notes.md";
     forbidden.profile_groups[0].summary_artifacts[0].path = `${forbiddenDirectory}/evidence.json`;
     writeFileSync(aggregateFile, JSON.stringify(forbidden));
     const guardedSource = `

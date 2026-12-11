@@ -139,6 +139,11 @@ func intPtr(value int) *int {
 	return &value
 }
 
+// phaseProgress reports each payload phase to sink as that phase starts.
+func phaseProgress(sink ProgressSink) recovery.PhaseReporter {
+	return func(phase string) { reportProgress(sink, phase, 0, nil) }
+}
+
 type FailureKind string
 
 const (
@@ -282,6 +287,11 @@ func NewFailure(kind FailureKind, cause error) error {
 	}
 	if cause == nil {
 		cause = errors.New(string(kind))
+	}
+	// A failure that the loss of the recovery-operation lock caused is that
+	// failure, whichever step met it.
+	if errors.Is(cause, errOperationLockLost) {
+		kind = FailureOperationLockUnavailable
 	}
 	return &failure{Kind: kind, Cause: cause}
 }

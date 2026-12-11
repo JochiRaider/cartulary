@@ -1,5 +1,5 @@
 import path from "node:path";
-import { assertMachineEvidencePath, assertRetainedArtifactFile } from "../contract/artifact-reader.mjs";
+import { assertRetainedArtifactFile } from "../contract/artifact-reader.mjs";
 import { repoRoot } from "../contract/harness-contract.mjs";
 import { compareRunMetadata } from "./run-comparison.mjs";
 import { readImmutableLocalFile } from "../runtime/secure-local-files.mjs";
@@ -24,7 +24,6 @@ function isCanonicalRun(dir) {
 
 export function resolveExactRunDir(resultsDir, runID = "") {
   const selected = path.resolve(repoRoot, resultsDir);
-  assertMachineEvidencePath(selected);
   if (runID && !/^[A-Za-z0-9][A-Za-z0-9_.-]*$/u.test(runID)) throw new Error("invalid RUN_ID");
   if (runID) {
     const candidate = path.basename(selected) === runID ? selected : path.join(selected, runID);

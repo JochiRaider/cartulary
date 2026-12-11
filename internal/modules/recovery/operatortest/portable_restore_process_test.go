@@ -66,7 +66,11 @@ func TestCanonicalOperatorRestoreBundle_Process(t *testing.T) {
 			// Simulate a completed historical export. Its original retention deadline is
 			// already past when the real current-time operator is invoked below.
 			catalog := recovery.NewBackupCatalog(recovery.NewStore(pool), storage, operatorExtensionBackupCatalog(t), state)
-			if err := catalog.ExportTransfer(ctx, backup, hex.EncodeToString(digest[:]), point.Add(time.Second), destination); err != nil {
+			verified, err := catalog.VerifyBackupSet(ctx, backup)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := catalog.ExportTransfer(ctx, verified, hex.EncodeToString(digest[:]), point.Add(time.Second), destination); err != nil {
 				t.Fatal(err)
 			}
 			if err := destination.Publish(ctx); err != nil {

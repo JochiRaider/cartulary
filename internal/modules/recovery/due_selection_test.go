@@ -3,6 +3,7 @@ package recovery_test
 import (
 	"context"
 	"errors"
+	"io"
 	"testing"
 	"time"
 
@@ -40,7 +41,7 @@ func TestDueSelectionListsUnreadableBackupAsDue_Unit(t *testing.T) {
 	}
 
 	catalog := recovery.NewBackupCatalog(fixture.Store, unreadable, testExtensionBackupCatalog(t), currentStateCatalog(t))
-	if _, err := catalog.RecoveryGenerationIdentity(ctx, middle); err == nil {
+	if _, err := catalog.VerifyBackupSet(ctx, middle); err == nil {
 		t.Fatal("tampered middle backup generation remained readable")
 	}
 	due, err := catalog.ListBackupsDueForRestoreVerification(ctx, asOf, basis)
@@ -94,6 +95,9 @@ func publishDueSelectionBackup(t *testing.T, ctx context.Context, fixture captur
 	if err != nil {
 		t.Fatalf("capture due-selection backup %s: %v", backupSetID, err)
 	}
+	if err := recovery.RecordBackupCandidate(ctx, fixture.sourcePool, backupSetID, uuid.New(), createdAt); err != nil {
+		t.Fatalf("register due-selection backup %s: %v", backupSetID, err)
+	}
 	backupSet, err := fixture.Store.PublishCapturedBackup(ctx, captured)
 	if err != nil {
 		t.Fatalf("publish due-selection backup %s: %v", backupSetID, err)
@@ -109,10 +113,10 @@ type cancellingBackupStorage struct {
 	cancel context.CancelFunc
 }
 
-func (storage cancellingBackupStorage) ResolveObjectProof(ctx context.Context, entry recovery.ObjectManifestEntry) (recovery.BackupArtifactStreamProof, error) {
-	if entry.StorageKey == storage.key {
+func (storage cancellingBackupStorage) ResolveArtifactStream(ctx context.Context, identity recovery.BackupArtifactIdentity, destination io.Writer) (recovery.BackupArtifactStreamProof, error) {
+	if identity.LogicalRef == storage.key {
 		storage.cancel()
 		return recovery.BackupArtifactStreamProof{}, ctx.Err()
 	}
-	return storage.tamperedBackupStorage.ResolveObjectProof(ctx, entry)
+	return storage.tamperedBackupStorage.ResolveArtifactStream(ctx, identity, destination)
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
 	"github.com/JochiRaider/cartulary/internal/modules/recovery/application"
 	"github.com/JochiRaider/cartulary/internal/platform/administrativeaudit"
+	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
 
@@ -62,10 +63,37 @@ func NewRecoveryEvidenceRepository(
 	return &recoveryEvidenceRepository{db: db, loadKey: loadKey}, nil
 }
 
-func (repository *recoveryEvidenceRepository) AppendAdmission(ctx context.Context, record application.RecoveryAdmissionRecord) error {
+// recoveryIdentityLockClass is the first key of the advisory lock that
+// serializes journal writes for one operation ID. The two-integer form shares
+// no key with the single-integer recovery-operation exclusion lock. The lock
+// covers one journal transaction and excludes no operation.
+const recoveryIdentityLockClass int32 = 0x52434a4c
+
+// beginIdentityTx opens the transaction that a journal write for one operation
+// ID runs in. The transaction is READ COMMITTED and takes the identity lock in
+// a statement of its own, so the read that follows sees every record a
+// competing writer committed while this one waited. A restore that reserved
+// the ID on its lock session (lockSession.HoldIdentity) holds the same lock,
+// so a competing writer waits for that restore's admission too.
+func (repository *recoveryEvidenceRepository) beginIdentityTx(ctx context.Context, operationID uuid.UUID) (pgx.Tx, error) {
+	tx, err := repository.db.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
+	if err != nil {
+		return nil, fmt.Errorf("begin recovery journal transaction: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1, $2)`, recoveryIdentityLockClass, recoveryIdentityLockKey(operationID)); err != nil {
+		_ = tx.Rollback(ctx)
+		return nil, fmt.Errorf("serialize recovery journal writes for the operation ID: %w", err)
+	}
+	return tx, nil
+}
+
+func (repository *recoveryEvidenceRepository) AppendAdmission(ctx context.Context, record application.RecoveryAdmissionRecord, rule application.AdmissionRule) (application.RecoveryOperationEvidence, error) {
 	record, err := application.NormalizeAdmissionRecord(record)
 	if err != nil {
-		return err
+		return application.RecoveryOperationEvidence{}, err
+	}
+	if rule != application.AdmitUnused && rule != application.AdmitUncompleted {
+		return application.RecoveryOperationEvidence{}, fmt.Errorf("recovery admission rule is invalid")
 	}
 	payload := recoveryJournalAdmissionPayload{
 		SchemaID:           application.RecoveryJournalPayloadSchemaID,
@@ -80,13 +108,20 @@ func (repository *recoveryEvidenceRepository) AppendAdmission(ctx context.Contex
 	}
 	envelope, err := repository.encryptPayload(record.OperationID, record.Operation, "admission", payload)
 	if err != nil {
-		return err
+		return application.RecoveryOperationEvidence{}, err
 	}
-	tx, err := repository.db.BeginTx(ctx, pgx.TxOptions{})
+	tx, err := repository.beginIdentityTx(ctx, record.OperationID)
 	if err != nil {
-		return fmt.Errorf("begin recovery admission evidence transaction: %w", err)
+		return application.RecoveryOperationEvidence{}, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	prior, err := repository.identityEvidence(ctx, tx, record.OperationID, record.Operation, record.AttemptID)
+	if err != nil {
+		return application.RecoveryOperationEvidence{}, err
+	}
+	if rule.Refuses(prior) {
+		return prior, application.ErrOperationIdentityUsed
+	}
 	if err := appendRecoveryJournalEnvelope(ctx, tx, recoveryJournalEnvelopeRecord{
 		OperationID: record.OperationID,
 		Operation:   record.Operation,
@@ -95,20 +130,20 @@ func (repository *recoveryEvidenceRepository) AppendAdmission(ctx context.Contex
 		Envelope:    envelope,
 		RecordedAt:  record.StartedAt,
 	}); err != nil {
-		return err
+		return application.RecoveryOperationEvidence{}, err
 	}
 	// A backup_create admission and its candidate commit together, so the
 	// register never holds a candidate the journal did not admit, nor the
 	// reverse.
 	if record.Operation == application.OperationBackupCreate {
 		if err := recovery.RecordBackupCandidate(ctx, tx, *record.BackupSetID, record.OperationID, record.StartedAt); err != nil {
-			return err
+			return application.RecoveryOperationEvidence{}, err
 		}
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("commit recovery admission evidence transaction: %w", err)
+		return application.RecoveryOperationEvidence{}, fmt.Errorf("commit recovery admission evidence transaction: %w", err)
 	}
-	return nil
+	return prior, nil
 }
 
 func (repository *recoveryEvidenceRepository) AppendCompletion(ctx context.Context, record application.RecoveryCompletionRecord) error {
@@ -116,18 +151,33 @@ func (repository *recoveryEvidenceRepository) AppendCompletion(ctx context.Conte
 	if err != nil {
 		return err
 	}
-	tx, err := repository.db.BeginTx(ctx, pgx.TxOptions{})
+	tx, err := repository.beginIdentityTx(ctx, completion.record.OperationID)
 	if err != nil {
-		return fmt.Errorf("begin recovery terminal evidence transaction: %w", err)
+		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if err := completion.append(ctx, tx); err != nil {
+	if err := repository.appendTerminal(ctx, tx, completion); err != nil {
 		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit recovery terminal evidence transaction: %w", err)
 	}
 	return nil
+}
+
+// appendTerminal appends a prepared terminal record and its audit summary in
+// tx, which beginIdentityTx opened for the record's operation ID. An identity
+// and attempt hold at most one terminal record, so a second one is refused.
+func (repository *recoveryEvidenceRepository) appendTerminal(ctx context.Context, tx pgx.Tx, completion preparedCompletion) error {
+	record := completion.record
+	prior, err := repository.identityEvidence(ctx, tx, record.OperationID, record.Operation, record.AttemptID)
+	if err != nil {
+		return err
+	}
+	if prior.Completion != nil {
+		return fmt.Errorf("%w: a terminal record is already recorded", application.ErrOperationIdentityUsed)
+	}
+	return completion.append(ctx, tx)
 }
 
 // preparedCompletion is a sealed operator-journal terminal record with its
@@ -185,12 +235,30 @@ func (completion preparedCompletion) append(ctx context.Context, tx pgx.Tx) erro
 }
 
 func (repository *recoveryEvidenceRepository) FindEvidence(ctx context.Context, operationID uuid.UUID, operation application.Operation, attemptID *string) (application.RecoveryOperationEvidence, error) {
-	if repository == nil || repository.db == nil || operationID == uuid.Nil {
+	if repository == nil || repository.db == nil {
 		return application.RecoveryOperationEvidence{}, fmt.Errorf("recovery evidence lookup requires exact identities")
 	}
-	rows, err := repository.db.Query(ctx, `SELECT result,envelope_schema_id,encryption_mode,key_fingerprint_sha256,payload_sha256,operator_recovery_journal_id::text,sealed_payload
- FROM operator_recovery_journal WHERE operation_id=$1 AND operation=$2
- ORDER BY created_at,operator_recovery_journal_id`, operationID, operation)
+	return repository.identityEvidence(ctx, repository.db, operationID, operation, attemptID)
+}
+
+// journalReader is the query surface identityEvidence needs: the database for
+// a lookup, the identity transaction for a write.
+type journalReader interface {
+	Query(context.Context, string, ...any) (pgx.Rows, error)
+}
+
+// identityEvidence is the one read of the journal evidence held for an
+// operation identity and attempt. Lookups and both writes use it. It reads
+// every record of the operation ID. A record of another operation refuses the
+// ID from the plaintext operation column, before anything is opened (Core 01
+// REQ-01-593). Records of this operation are opened to match the attempt.
+func (repository *recoveryEvidenceRepository) identityEvidence(ctx context.Context, db journalReader, operationID uuid.UUID, operation application.Operation, attemptID *string) (application.RecoveryOperationEvidence, error) {
+	if operationID == uuid.Nil {
+		return application.RecoveryOperationEvidence{}, fmt.Errorf("recovery evidence lookup requires exact identities")
+	}
+	rows, err := db.Query(ctx, `SELECT operation,result,envelope_schema_id,encryption_mode,key_fingerprint_sha256,payload_sha256,operator_recovery_journal_id::text,sealed_payload
+ FROM operator_recovery_journal WHERE operation_id=$1
+ ORDER BY created_at,operator_recovery_journal_id`, operationID)
 	if err != nil {
 		return application.RecoveryOperationEvidence{}, fmt.Errorf("query Recovery evidence: %w", err)
 	}
@@ -202,10 +270,13 @@ func (repository *recoveryEvidenceRepository) FindEvidence(ctx context.Context, 
 	var evidence application.RecoveryOperationEvidence
 	var selectedBody []byte
 	for rows.Next() {
-		var result string
+		var recorded, result string
 		var envelope recovery.OperatorRecoveryJournalEnvelope
-		if err := rows.Scan(&result, &envelope.SchemaID, &envelope.EncryptionMode, &envelope.KeyFingerprintSHA256, &envelope.PayloadSHA256, &envelope.RecordID, &envelope.SealedPayload); err != nil {
+		if err := rows.Scan(&recorded, &result, &envelope.SchemaID, &envelope.EncryptionMode, &envelope.KeyFingerprintSHA256, &envelope.PayloadSHA256, &envelope.RecordID, &envelope.SealedPayload); err != nil {
 			return application.RecoveryOperationEvidence{}, err
+		}
+		if recorded != string(operation) {
+			return application.RecoveryOperationEvidence{}, fmt.Errorf("%w: %s", application.ErrOperationIdentityMismatch, recorded)
 		}
 		if result == "started" {
 			body, err := recovery.DecryptOperatorRecoveryJournalPayload(key, recoveryEvidenceAAD(operationID, operation, "admission"), envelope)
@@ -264,6 +335,14 @@ func decodeRecoveryAdmission(body []byte) (recoveryJournalAdmissionPayload, erro
 	if payload.SchemaID != application.RecoveryJournalPayloadSchemaID || payload.RecordKind != "admission" {
 		return recoveryJournalAdmissionPayload{}, fmt.Errorf("unsupported Recovery journal payload schema or record kind")
 	}
+	// A journal payload is a deployment-local record, whose bytes are its
+	// RFC 8785 encoding (Core 01 REQ-01-648). The payload digest covers the
+	// stored bytes, so only the exact encoding the writer produces is admitted,
+	// as for the completion payload.
+	canonical, err := canonicaljson.Marshal(payload)
+	if err != nil || !bytes.Equal(body, canonical) {
+		return recoveryJournalAdmissionPayload{}, fmt.Errorf("admission payload is not the exact current canonical encoding")
+	}
 	return payload, nil
 }
 
@@ -280,7 +359,7 @@ func (repository *recoveryEvidenceRepository) encryptPayload(
 	recordKind string,
 	payload any,
 ) (recovery.OperatorRecoveryJournalEnvelope, error) {
-	body, err := json.Marshal(payload)
+	body, err := canonicaljson.Marshal(payload)
 	if err != nil {
 		return recovery.OperatorRecoveryJournalEnvelope{}, fmt.Errorf("encode operator recovery journal payload: %w", err)
 	}

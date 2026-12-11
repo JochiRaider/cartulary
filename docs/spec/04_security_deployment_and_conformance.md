@@ -748,8 +748,31 @@ port; capture-sensitive activity stops before the first backup. Only after
 recovery checks pass may the package publish normal serving. Failed startup
 leaves the application stopped. Guest timers remain explicitly operator-started;
 Windows startup automation and automatic historical-state reset remain excluded.
+
+Every package operation ends by writing one result line to standard error,
+`cartulary.package_operation_result.v2`. It names the operation; the gate,
+which is the step that was running when the operation ended; that step's
+reason or `null`; the primary and final exit codes; and the restart and
+cleanup outcomes. Every child command runs under the gate of its step, and
+each operation's gates are a closed set: `start` (`admitted`, `quiesce`,
+`dependencies`, `migration`, `object_initialization`, `private_bootstrap`,
+`backup_freshness`, `verification_target`,
+`verification_object_initialization`, `verification`, `serving`,
+`public_readiness`, `complete`); `restore-bundle` (`admitted`,
+`dependencies`, `target_inspection`, `migration`, `object_initialization`,
+`restore`, `complete`); `backup-create` (`admitted`, `quiesce`, `capture`,
+`complete`); `backup-export` (`admitted`, `export`, `complete`);
+`restore-verify-due` (`admitted`, `verification_target`,
+`verification_object_initialization`, `verification`, `complete`); and
+`stop` (`admitted`, `quiesce`, `complete`). A failed step's reason is the
+closed reason its child reports: the code line of `cmd/migrate`
+(REQ-04-176) or of `operator object-store init` (REQ-01-656), the
+`reason_code` of a migration remediation report, or the `error.reason_code` of
+a Recovery operator result (REQ-04-106). Any other
+child output yields `unclassified`, and no other child output is copied.
+The line carries no secret, path, host or configuration value.
 Profiles: base
-Verified by: AC-602
+Verified by: AC-602, AC-667
 
 **REQ-04-168**
 Portable recovery uses Core 01 §12.2.1.1 with the current cryptographic policy.
@@ -925,6 +948,18 @@ inside `restore_verify_due` are mutating recovery operations.
 append safe admission and terminal evidence for the scheduler invocation but
 need not acquire a mutating-operation lock. Journal records are append-only;
 terminal state is a new row rather than an overwrite.
+
+The journal is deployment-local. A restored deployment starts with no journal
+rows, and an operation ID that only its source deployment journaled is unused
+there. The Recovery role holds `SELECT` and `INSERT` on the journal and nothing
+else (`table_append_only`, REQ-04-153).
+
+Admission is atomic per operation ID. Recovery MUST decide whether the ID
+already holds journal evidence and append the admission record in one
+serialized step, whether or not the operation acquires the exclusion boundary,
+and MUST append at most one terminal record per operation ID, operation and
+attempt. This serialization covers only a journal write and is not the
+exclusion boundary.
 
 Structural restore MUST retain its admitted operation, attempt, backup,
 consistency point, target generation and target bindings without invoking an
@@ -2611,6 +2646,14 @@ These criteria provide direct runtime-family verification for substantive base-p
   even when catalog constraints remain marked valid.
   - Claim: `base`
 
+- **AC-666**: Migrate failure-output evidence proves, for each resolver
+  reason, each listed migration reason, a database that is not a
+  current-line upgrade source, both cryptographic refusals, an invalid
+  invocation and an unclassified failure, exactly one standard-error line:
+  the remediation report v1 or the listed code, with no cause text, and an
+  unchanged exit status.
+  - Claim: `base`
+
 - **AC-545**: Timeline policy evidence proves that direct writable field
   membership, the 32-change patch limit, the 64-action collection limit, the
   32,768-rune visible-text limit, the 500-target owner-batch limit, and allowed
@@ -3237,7 +3280,7 @@ guarantees.
   - Claim: `import`
 - **AC-466**: File-based import of Hosts, Identities, Evidence, Task Requests, Decisions, and coordination-artifact units creates or reuses records through the target owner facade, blocks unknown-column retention where the target cannot retain unmapped values, and keeps generated row refreshes bound to `view_row_v1`.
   - Claim: `import`
-- **AC-467**: Replaying apply after a unit commit does not duplicate rows, resources, change sets, revisions, mentions, aliases, indicator observations, links, audit/outbox effects, or imported owner provenance. A successful unit commits its owner effects, apply journal, immutable owner result and resource refs, source/mapping fingerprints, idempotency success, durable unit outcome, recovery fact, and required participants atomically. Failure injection before commit leaves none; a crash after commit is recovered by an idempotent session/job finalizer that creates no owner resource.
+- **AC-467**: Replaying apply after a unit commit does not duplicate rows, resources, change sets, revisions, mentions, aliases, indicator observations, links, audit/outbox effects, or imported owner provenance. A successful unit commits its owner effects, apply journal, immutable owner result and resource refs, source/mapping fingerprints, idempotency success, durable unit outcome, recovery fact, and required participants atomically. Failure injection before commit leaves none; a later attempt after commit, whatever ended the earlier one, is completed by an idempotent session/job finalizer that repeats no owner mutation and creates no owner resource.
   - Claim: `import`
 - **AC-467A**: Immediately before each unit mutation, apply rederives the current actor, incident membership and role, incident lifecycle, target visibility/importability, extension claim, facade binding, source digest, mapping fingerprint, and target-specific capability state inside the serialized unit transaction. Role revocation, membership removal, incident close, claim removal, target deletion, source change, and mapping change committed first prevent owner mutation; a valid unit commit that wins the same serialization race remains committed and is observed by the later administrative change.
   - Claim: `import`
@@ -4514,9 +4557,18 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
 Package provisioning may repeat the idempotent object initialization operation within a
 120-second wall-clock bound only after its owner reports exhausted transient metadata
 attempts. Configuration and cryptographic failures are terminal. This readiness wait
-MUST NOT repeat Recovery capture, verification, or restore operations. Failed startup
-MUST identify its gate separately from restart and cleanup outcomes and leave serving
-stopped; an unresolved live child remains owned and blocks another operation.
+MUST NOT repeat Recovery capture, verification, or restore operations. A failed
+operation MUST identify its gate and reason separately from restart and cleanup
+outcomes, and failed startup leaves serving stopped; an unresolved live child remains
+owned and blocks another operation.
+
+- **AC-667**: Package result evidence injects a failure at every step of
+  every package operation and proves one schema-valid
+  `cartulary.package_operation_result.v2` line that names that step's gate
+  and the child's closed reason, a remediation report's reason code, or
+  `unclassified` for any other output; that no later step ran; and that no
+  child output beyond the reason reaches the line or retained evidence.
+  - Claim: `base`
 
 - **AC-398**: `operator backup create` can create one successful retained `backup_set` with one `backup_set_id`, one `consistency_point_at`, default `verification_state='unverified'`, `last_verified_restore_at=null`, `retained_until >= created_at + 30 days`, readable Postgres and object-store restore artifacts or anchors, and matching persisted integrity proofs; a deployment-local operator can determine structured metadata for the most recent successful retained `backup_set`, including `backup_set_id`, `consistency_point_at`, `created_at`, `retained_until`, `verification_state`, `last_verified_restore_at`, `postgres_restore_anchor`, and `object_store_restore_anchor`; `verification_state` uses only `unverified`, `verified`, or `failed`; `last_verified_restore_at` is `null` only while `verification_state='unverified'`; the latest successful retained `backup_set` has `consistency_point_at` no older than 24 hours; each successful retained `backup_set` shows `retained_until >= created_at + 30 days`; a metadata row is not represented as successful unless the required Postgres artifact, object-store artifact, and integrity proof are still readable from backup storage and match the persisted proofs; and a failed new backup candidate is not published as successful, does not change latest-successful-retained selection, and cannot replace, invalidate, or sort ahead of the prior successful retained backup while that prior backup still satisfies freshness, retention, artifact, and proof checks.
   - Claim: `base`
@@ -4532,7 +4584,7 @@ stopped; an unresolved live child remains owned and blocks another operation.
   - Claim: `base`
 - **AC-535**: Collaboration requeue conformance maps exactly one implementation-owned command to `operator collaboration requeue`; proves the strict long-flag grammar, canonical non-zero UUID rule, literal absolute config path rule, config discovery precedence, timeout default/range, help-only exception, exact v2 member set/order/LF, closed code/reason/exit registry, caller-cancelled versus timeout behavior, and post-commit delivery exception; proves no v1 or parser alias remains; locks and validates the quarantined cursor and every pending intent; rejects an unrepaired payload without mutation; resets only the declared retry/quarantine fields; preserves payload/event/dispatch/sequencing identity; appends one safe raw non-public operator journal row atomically; rolls back all effects on journal or transaction failure; reports commit failure as outcome unknown; permits exactly one concurrent winner; makes a second invocation reject; closes all resources; and exposes no public route, browser, workbook, WebSocket, job, incident action, public audit projection, secret, raw DSN, endpoint, SQL, constraint, payload, record content, object key, storage path, or upstream error text.
   - Claim: `base`
-- **AC-536**: Object Store initialization conformance preserves the existing logical command and successful v1 schema, creates or confirms only the configured bucket, maps known typed configuration and adapter failures deterministically, maps every untyped failure to `dependency_unavailable`, contains no error-string classifier, closes acquired resources, and emits no endpoint, host, bucket, key, storage reference, credential, secret reference, raw DSN, path, constraint, or upstream error text.
+- **AC-536**: Object Store initialization conformance preserves the existing logical command and successful v1 schema, creates or confirms only the configured bucket, maps known typed configuration and adapter failures deterministically, maps every untyped failure to `dependency_unavailable`, contains no error-string classifier, closes acquired resources, writes exactly one standard-error line, the reason code, for each such failure, and emits no endpoint, host, bucket, key, storage reference, credential, secret reference, raw DSN, path, constraint, or upstream error text.
   - Claim: `base`
 - **AC-537**: Claimed Network Flow lifecycle fixtures prove the private cleanup dispatcher starts after readiness, executes one immediate sweep, follows the five-minute non-overlapping coalesced cadence, paces `has_more` continuation by five seconds, retries transient failure without changing product behavior, treats unexpected loop loss as fatal component loss, stops before borrowed dependencies in reverse shutdown, and exposes no public route, common Job, or operator control; the unclaimed profile starts none.
   - Claim: `base`
@@ -5327,6 +5379,33 @@ SHA-256 checksum policy for every reachable operation, including multipart,
 unknown-length upload, presigning, probes, initialization and deletion. The
 system trust store supplies server trust; custom insecure transports and MD5
 fallbacks are unsupported. Unsupported server checksum behavior fails explicitly.
+
+**REQ-04-176**
+On failure, `cmd/migrate` writes exactly one line to standard error. Its exit
+statuses do not change, and REQ-04-153 keeps its configuration-failure exit
+families. The line is the `cartulary.migration_remediation_report.v1` document
+when the database is not a current-line upgrade source (Core 01 §2.1A), and
+otherwise one reason code from this closed set:
+
+- the resolver reasons of REQ-04-153;
+- the migration reasons `migration_context_invalid`,
+  `migration_source_invalid`, `migration_database_unavailable`,
+  `migration_lock_acquisition_failed`,
+  `schema_extension_prerequisite_invalid`,
+  `schema_migration_history_invalid`, `schema_migration_required`,
+  `schema_version_ahead`, `schema_migration_execution_failed`,
+  `schema_migration_cleanup_failed` and
+  `schema_migration_postcondition_failed`;
+- `cryptographic_execution_rejected`, when the cryptographic execution policy
+  refuses the process;
+- `cryptographic_state_incompatible`, when retained cryptographic state is
+  incompatible under REQ-04-164;
+- `migrate_invocation_invalid`, for any invocation other than `migrate up`;
+- `migration_operation_failed`, for any other failure.
+
+The line carries no cause text, path, DSN, host, credential or SQL.
+Profiles: base
+Verified by: AC-666
 
 #### 12.3.2 First-admin bootstrap binding
 

@@ -26,7 +26,7 @@ func TestCaptureTargetAdmissionUsesSnapshotAndRejectsBeforeArtifacts_Integration
 	}
 	defer controlDB.Close()
 	repository := recoveryassembly.NewSnapshotRepository(fixture.sourcePool)
-	err = repository.WithinRepeatableReadReadOnly(ctx, func(snapshot recovery.Snapshot, control recovery.TargetControl) error {
+	err = repository.WithinCapture(ctx, func(snapshot recovery.Snapshot, control recovery.TargetControl) error {
 		if control.State != recovery.TargetInitialized {
 			return errors.New("unexpected initial control state")
 		}
@@ -49,7 +49,7 @@ func TestCaptureTargetAdmissionUsesSnapshotAndRejectsBeforeArtifacts_Integration
 			return errors.New("control and inventory reads used different snapshots")
 		}
 		return rows.Err()
-	})
+	}, func() error { return nil })
 	if err != nil {
 		t.Fatal(err)
 	}

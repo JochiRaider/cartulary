@@ -235,6 +235,9 @@ VALUES ('network_flow_activity','network_flow_activity.state_v1',7,1,now(),now()
 		if err != nil {
 			t.Fatal(err)
 		}
+		if err := recovery.RecordBackupCandidate(ctx, recoveryPool, id, uuid.New(), created); err != nil {
+			t.Fatal(err)
+		}
 		published, err := store.PublishCapturedBackup(ctx, captured)
 		if err != nil {
 			t.Fatal(err)
@@ -334,7 +337,7 @@ VALUES ('network_flow_activity','network_flow_activity.state_v1',7,1,now(),now()
 	}
 	t.Cleanup(targetPacks.Close)
 
-	structural, err := recovery.NewRestoreService(streaming, stateCatalog, testExtensionBackupCatalog(t))
+	structural, err := recovery.NewBackupCatalog(reopenedStore, backupStorage, testExtensionBackupCatalog(t), stateCatalog).VerifyBackupSet(ctx, latestCreated)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -351,10 +354,10 @@ VALUES ('network_flow_activity','network_flow_activity.state_v1',7,1,now(),now()
 		t.Run("binding readback rejects "+defect, func(t *testing.T) {
 			failedDB := runtimeHarness.PrepareIsolatedDatabase(t, "binding-readback-"+defect)
 			failedPool := openCurrentRestorePool(t, failedDB)
-			runner := recovery.NewRestoreRunner(backupStorage, testExtensionBackupCatalog(t), stateCatalog)
+			runner := recovery.NewRestoreRunner(testExtensionBackupCatalog(t), stateCatalog)
 			admitted := admitCurrentRestore(t, restoreSource, runner, composeTarget(t, failedPool))
 			trace := &observedBindingRestore{AtomicRestoreTarget: recovery.AtomicRestoreTargetForTest(admitted.Fence), defect: defect}
-			if err := structural.Restore(ctx, trace, latestCaptured.IntegrityProof); !errors.Is(err, recovery.ErrExtensionBindingInvalid) {
+			if err := structural.Restore(ctx, trace, nil); !errors.Is(err, recovery.ErrExtensionBindingInvalid) {
 				t.Fatalf("corrupt logical binding admitted: %v", err)
 			}
 			var want []string
@@ -370,8 +373,8 @@ VALUES ('network_flow_activity','network_flow_activity.state_v1',7,1,now(),now()
 			}
 		})
 	}
-	runner := recovery.NewRestoreRunner(backupStorage, testExtensionBackupCatalog(t), stateCatalog)
-	selected, err := recovery.NewBackupCatalog(reopenedStore, backupStorage, testExtensionBackupCatalog(t), stateCatalog).RestoreCandidateBackup(ctx, asOf)
+	runner := recovery.NewRestoreRunner(testExtensionBackupCatalog(t), stateCatalog)
+	selected, err := selectedBackupSet(recovery.NewBackupCatalog(reopenedStore, backupStorage, testExtensionBackupCatalog(t), stateCatalog).RestoreCandidateBackup(ctx, asOf))
 	if err != nil || selected.BackupSetID != latestID {
 		t.Fatalf("latest successful retained selection against real backing Postgres = %s, want %s: %v", selected.BackupSetID, latestID, err)
 	}
@@ -459,8 +462,9 @@ VALUES ('network_flow_activity','network_flow_activity.state_v1',7,1,now(),now()
 		t.Fatalf("logical restored bytes: count=%d error=%v", retainedCount, err)
 	}
 	assertRestoredInactiveStateRejectedOnlyByClaim(t, targetPool)
-	if serviceBackedRestore.BackupSet.BackupSetID != latestID || serviceBackedRestore.ConsistencyReport.BlobCount != 1 {
-		t.Fatalf("service-backed restore selected wrong backup or missed blob lifecycle: %#v", serviceBackedRestore)
+	restoredEvidence, err := evidence.NewRecoveryProvider(targetPool).ListRequiredRecoveryObjects(ctx)
+	if err != nil || serviceBackedRestore.BackupSet.BackupSetID != latestID || len(restoredEvidence) != 1 {
+		t.Fatalf("service-backed restore selected wrong backup or missed blob lifecycle: %#v objects=%d error=%v", serviceBackedRestore, len(restoredEvidence), err)
 	}
 	var restoredVersion int64
 	if err := targetPool.QueryRow(ctx, `SELECT last_version FROM incident_membership_versions WHERE incident_id=$1 AND user_id=$2`, incidentID, historyUser.ID).Scan(&restoredVersion); err != nil || restoredVersion != 1 {
@@ -574,7 +578,7 @@ SELECT count(*)
 	if manifest.SchemaID != recovery.BackupIntegrityManifestV4SchemaID || manifest.BackupSetID != latestID.String() || reloaded.IntegrityManifestSHA256 != latestCaptured.IntegrityProof.PlaintextSHA256 {
 		t.Fatalf("persisted integrity manifest does not match reloaded metadata: %#v", manifest)
 	}
-	if err := recovery.NewBackupCatalog(reopenedStore, backupStorage, testExtensionBackupCatalog(t), stateCatalog).VerifyBackupSetDurability(ctx, reloaded); err != nil {
+	if _, err := recovery.NewBackupCatalog(reopenedStore, backupStorage, testExtensionBackupCatalog(t), stateCatalog).VerifyBackupSet(ctx, reloaded); err != nil {
 		t.Fatal(err)
 	}
 
@@ -707,11 +711,11 @@ type bindingSnapshotCut struct {
 	mutate               func(context.Context) error
 }
 
-func (r *bindingSnapshotCut) WithinRepeatableReadReadOnly(ctx context.Context, run func(recovery.Snapshot, recovery.TargetControl) error) error {
+func (r *bindingSnapshotCut) WithinCapture(ctx context.Context, run func(recovery.Snapshot, recovery.TargetControl) error, stored func() error) error {
 	r.snapshots++
-	return r.SnapshotRepository.WithinRepeatableReadReadOnly(ctx, func(snapshot recovery.Snapshot, control recovery.TargetControl) error {
+	return r.SnapshotRepository.WithinCapture(ctx, func(snapshot recovery.Snapshot, control recovery.TargetControl) error {
 		return run(bindingSnapshotView{Snapshot: snapshot, repository: r}, control)
-	})
+	}, stored)
 }
 
 type bindingSnapshotView struct {

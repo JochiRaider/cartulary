@@ -5,7 +5,8 @@ import { syncBuiltinESMExports } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
-import { goRunnerBuildContext, loadTestCatalog, playwrightSelection, restrictedExecutableInputRoots, validateExecutableInputPolicy } from "../test-catalog/index.mjs";
+import { executableInputPathspec, goRunnerBuildContext, isDocumentationOnlyPath, loadTestCatalog, playwrightSelection, restrictedExecutableInputRoots, validateExecutableInputPolicy } from "../test-catalog/index.mjs";
+import { classifyRepositoryPath } from "../contract/documentation-paths.mjs";
 import { createContractTestContext } from "./contract-test-context.mjs";
 import { readCatalogRoutes, validateCatalogRoutes } from "../test-catalog/catalog-routes.mjs";
 import { loadCatalogMetadata, sourceExclusionPolicy } from "../test-support/owner-fixtures.mjs";
@@ -175,12 +176,14 @@ test("restricted-root scan admits only literal paths under another top-level dir
     fs.mkdirSync(path.dirname(path.join(fixture, relative)), { recursive: true });
     fs.writeFileSync(path.join(fixture, relative), text);
   };
-  write("tools/executable_input_policy.json", `${JSON.stringify({
+  const policy = {
     schema_id: validateInputPolicy.schemaID,
     restricted_roots: ["manuals"],
-    documentation_only_sources: ["tools/notes/reader.mjs"],
+    documentation_maintenance_roots: ["tools/notes"],
     machine_evidence_roots: ["contracts"],
-  }, null, 2)}\n`);
+  };
+  const writePolicy = (value) => write("tools/executable_input_policy.json", `${JSON.stringify(value, null, 2)}\n`);
+  writePolicy(policy);
   fs.mkdirSync(path.join(fixture, "contracts"));
   write("manuals/guide.txt", "prose\n");
   write("tools/notes/reader.mjs", "read(\"manuals/guide.txt\");\n");
@@ -205,6 +208,35 @@ test("restricted-root scan admits only literal paths under another top-level dir
   });
   fs.rmSync(path.join(fixture, "tools/refused.sh"));
   assert.deepEqual(validateExecutableInputPolicy(fixture), []);
+
+  // A documentation-maintenance root lies outside the restricted roots, is no
+  // documentation file, and exists. A v1 policy has no reader.
+  for (const [roots, pattern] of [
+    [["tools/absent"], /tools\/absent does not exist/u],
+    [["manuals/tools"], /manuals\/tools is restricted or documentation/u],
+  ]) {
+    writePolicy({ ...policy, documentation_maintenance_roots: roots });
+    assert.throws(() => validateExecutableInputPolicy(fixture), pattern);
+  }
+  for (const evidence of [["manuals"], ["tools"], ["guide.md"]]) {
+    writePolicy({ ...policy, machine_evidence_roots: evidence });
+    assert.throws(() => validateExecutableInputPolicy(fixture), /machine-evidence root .* overlaps/u, evidence[0]);
+  }
+  writePolicy({ ...policy, documentation_maintenance_roots: ["tools/zeta", "tools/notes"] });
+  assert.throws(() => validateExecutableInputPolicy(fixture), /must be ASCII-sorted/u);
+  const { documentation_maintenance_roots: _omitted, ...version1 } = policy;
+  writePolicy({ ...version1, schema_id: "cartulary.executable_input_policy.v1", documentation_only_sources: ["tools/notes/reader.mjs"] });
+  assert.throws(() => validateExecutableInputPolicy(fixture), /executable_input_policy\.v2 validation failed/u);
+  writePolicy(policy);
+
+  // The JavaScript and Go classifiers agree on one shared corpus
+  // (TH-HARNESS-REQ-607); the Go half is checked by TestSourceSnapshot.
+  const corpus = JSON.parse(fs.readFileSync(path.join(root, "tools/harness/tests/fixtures/documentation-path-corpus.json"), "utf8"));
+  for (const [relative, expected] of corpus.paths) {
+    assert.equal(classifyRepositoryPath(relative, corpus.policy), expected, relative);
+    assert.equal(isDocumentationOnlyPath(relative, corpus.policy), expected !== "admitted", relative);
+  }
+  assert.deepEqual(executableInputPathspec(corpus.policy), corpus.pathspec);
 });
 
 test("renderer context rejects missing browser capacity and unrelated service fixtures before selection", () => {

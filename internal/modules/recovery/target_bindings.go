@@ -1,12 +1,12 @@
 package recovery
 
 import (
-	"encoding/json"
 	"path/filepath"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
 )
@@ -58,12 +58,12 @@ func TargetBindingDigestsFor(input TargetBindingInputs) TargetBindingDigests {
 		if err != nil {
 			database += ":invalid_database_binding"
 		} else {
-			physical, _ := json.Marshal([]any{database, strings.ToLower(config.Host), config.Port, config.Database})
+			physical, _ := canonicaljson.Marshal([]any{database, strings.ToLower(config.Host), config.Port, config.Database})
 			database = string(physical)
 		}
 	}
 	settings := input.ObjectSettings
-	object, _ := json.Marshal([]any{input.ObjectStorage.Identity(), strings.ToLower(settings.Endpoint), settings.Secure, settings.Bucket, filepath.Clean(settings.RootPath)})
+	object, _ := canonicaljson.Marshal([]any{input.ObjectStorage.Identity(), strings.ToLower(settings.Endpoint), settings.Secure, settings.Bucket, filepath.Clean(settings.RootPath)})
 	return TargetBindingDigests{
 		DatabaseSHA256:             SHA256String(database),
 		ObjectStoreSHA256:          SHA256String(string(object)),

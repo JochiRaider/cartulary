@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"database/sql/driver"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/app/configassembly"
 	database_migrations "github.com/JochiRaider/cartulary/internal/modules/database_migrations"
+	"github.com/JochiRaider/cartulary/internal/platform/cryptography"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
 	"github.com/JochiRaider/cartulary/internal/testutil/configtest"
 )
@@ -53,8 +55,8 @@ func TestMigrateRunnerRejectsUnsupportedGrammarBeforeConfiguration(t *testing.T)
 			if exitCode := runner.runCLI(context.Background(), args); exitCode != 2 {
 				t.Fatalf("exit code got %d want 2", exitCode)
 			}
-			if got := stderr.String(); got != "usage: migrate up\n" {
-				t.Fatalf("usage got %q", got)
+			if got := stderr.String(); got != "migrate_invocation_invalid\n" {
+				t.Fatalf("invalid invocation got %q", got)
 			}
 		})
 	}
@@ -193,6 +195,56 @@ func TestMigrateRunnerPrintsSafeMigrationReason(t *testing.T) {
 	}
 	if output := stderr.String(); output != "schema_migration_execution_failed\n" {
 		t.Fatalf("unexpected safe migration stderr: %q", output)
+	}
+
+	// Core 04 REQ-04-176 lists exactly these migration reasons as code lines.
+	adopted := []string{
+		"migration_context_invalid",
+		"migration_source_invalid",
+		"migration_database_unavailable",
+		"migration_lock_acquisition_failed",
+		"schema_extension_prerequisite_invalid",
+		"schema_migration_history_invalid",
+		"schema_migration_required",
+		"schema_version_ahead",
+		"schema_migration_execution_failed",
+		"schema_migration_cleanup_failed",
+		"schema_migration_postcondition_failed",
+	}
+	if got := database_migrations.FailureReasons(); !slices.Equal(got, adopted) {
+		t.Fatalf("migration code-line reasons\n got: %q\nwant: %q", got, adopted)
+	}
+	type failureCase struct {
+		name string
+		err  error
+		want string
+	}
+	cases := []failureCase{
+		// The lineage reason is reported only inside the remediation report.
+		{"lineage outside a report", fakeMigrationFailure{reason: "historical_migration_lineage"}, "migration_operation_failed"},
+		{"another module's reason", fakeMigrationFailure{reason: "network_flow_admission_rejected"}, "migration_operation_failed"},
+		{"cryptographic execution", fmt.Errorf("SECRET path=/private: %w", cryptography.ErrExecutionPolicy), "cryptographic_execution_rejected"},
+		{"cryptographic state", fmt.Errorf("SECRET dsn=postgres://secret@private-host: %w", database_migrations.ErrIncompatibleCryptoState), "cryptographic_state_incompatible"},
+		{"unclassified cause", errors.New("SECRET query=SELECT_sensitive"), "migration_operation_failed"},
+	}
+	for _, reason := range adopted {
+		cases = append(cases, failureCase{reason, fmt.Errorf("SECRET wrapper: %w", fakeMigrationFailure{reason: reason}), reason})
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			stderr := &bytes.Buffer{}
+			runner := newTestMigrateRunner(t)
+			runner.stderr = stderr
+			runner.apply = func(context.Context, *sql.DB, *sql.DB, *database_migrations.Source, func(context.Context) error) error {
+				return test.err
+			}
+			if exitCode := runner.runCLI(context.Background(), []string{"up"}); exitCode != 1 {
+				t.Fatalf("exit code got %d want 1", exitCode)
+			}
+			if got := stderr.String(); got != test.want+"\n" {
+				t.Fatalf("stderr got %q want exactly %q", got, test.want+"\n")
+			}
+		})
 	}
 }
 

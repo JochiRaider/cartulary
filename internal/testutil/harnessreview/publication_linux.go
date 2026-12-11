@@ -16,11 +16,11 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/JochiRaider/cartulary/internal/testutil/executableinput"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessadmission"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesslocal"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnessschema"
 	"github.com/JochiRaider/cartulary/internal/testutil/harnesssession"
-	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/executableinputpolicy"
 	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/harnessreviewregistry"
 	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/uireviewreceipt"
 	"github.com/JochiRaider/cartulary/internal/testutil/schemaids/uireviewsession"
@@ -171,27 +171,19 @@ func inputPath(repository, file string) (string, error) {
 		file = filepath.Join(repository, file)
 	}
 	file = filepath.Clean(file)
-	leaf := strings.ToLower(filepath.Base(file))
 	ext := strings.ToLower(filepath.Ext(file))
-	if leaf == "readme" || strings.HasPrefix(leaf, "readme.") || ext == ".md" || ext == ".markdown" || ext == ".mdown" {
+	if executableinput.IsDocumentationFileSegment(filepath.Base(file)) {
 		return "", failure("input_boundary")
 	}
-	// The restriction is an executable projection, never a Markdown dependency.
-	//cartulary:reads tools/executable_input_policy.json
-	data, err := os.ReadFile(filepath.Join(repository, "tools/executable_input_policy.json"))
+	// A checkout path is classified by the executable-input policy; a path
+	// outside the checkout by its own file name, above.
+	policy, err := executableinput.Load(repository)
 	if err != nil {
 		return "", err
 	}
-	value, err := harnessschema.Decode(data)
-	if err != nil || harnessschema.Validate(executableinputpolicy.ID, value) != nil {
-		return "", harnessschema.ErrInvalid
-	}
-	for _, root := range value.(map[string]any)["restricted_roots"].([]any) {
-		base := filepath.Join(repository, root.(string))
-		relative, _ := filepath.Rel(base, file)
-		if relative == "." || relative != ".." && !strings.HasPrefix(relative, "../") {
-			return "", failure("input_boundary")
-		}
+	if relative, err := filepath.Rel(repository, file); err == nil && relative != ".." && !strings.HasPrefix(relative, "../") &&
+		policy.Classify(filepath.ToSlash(relative)) != executableinput.Admitted {
+		return "", failure("input_boundary")
 	}
 	if ext != ".json" {
 		return "", failure("invalid_request")

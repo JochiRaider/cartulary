@@ -2,14 +2,16 @@ package recovery_test
 
 import (
 	"context"
-	"github.com/JochiRaider/cartulary/internal/testutil/recoverytest"
-	"github.com/JochiRaider/cartulary/internal/testutil/referencetest"
 	"strings"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/testutil/recoverytest"
+	"github.com/JochiRaider/cartulary/internal/testutil/referencetest"
 
 	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/app/projectionassembly"
+	"github.com/JochiRaider/cartulary/internal/app/recoveryassembly"
 	"github.com/JochiRaider/cartulary/internal/app/referenceassembly"
 	"github.com/JochiRaider/cartulary/internal/modules/evidence"
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
@@ -19,17 +21,70 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 )
 
+// requireRestoreReadCounts requires the reads of one verified restore: the one
+// verification pass reads every stored envelope of the backup once, and the
+// restore then reads each table unit and each object member once more to
+// consume it. Manifests and the object summary are never read a second time.
+func requireRestoreReadCounts(t *testing.T, reads map[string]int, backupSetID uuid.UUID) {
+	t.Helper()
+	prefix := "backup_sets/" + backupSetID.String() + "/"
+	var units, objects, manifests int
+	for key, count := range reads {
+		want := 1
+		switch {
+		case strings.HasPrefix(key, prefix+"postgres/"):
+			want = 2
+			units++
+		case strings.HasPrefix(key, prefix+"objects/"):
+			want = 2
+			objects++
+		case strings.HasPrefix(key, prefix):
+			manifests++
+		default:
+			t.Fatalf("restore read %s, which is outside the backup set", key)
+		}
+		if count != want {
+			t.Fatalf("restore read %s %d times, want %d", key, count, want)
+		}
+	}
+	// The integrity manifest, the postgres snapshot, the object manifest and
+	// summary, and the two Graph Projection restore artifacts.
+	if units == 0 || objects == 0 || manifests != 6 {
+		t.Fatalf("restore read %d table units, %d object members and %d manifests; want some, some and 6", units, objects, manifests)
+	}
+}
+
 func TestRestoreProjectionRebuildReceivesStructuredRequest(t *testing.T) {
 	ctx := context.Background()
 	fixture := newRestoreProjectionContractFixture(t, ctx, "backup_restore-restore-projection-request", uuid.MustParse("00000000-0000-0000-0000-000000104101"))
 	rebuilder := &recordingProjectionRebuilder{inner: fixture.Target.Projections}
 	fixture.Target.Projections = rebuilder
 
-	admitted := admitCurrentRestore(t, fixture.capturedBackupContractFixture, fixture.Runner, fixture.Target)
+	// The backup is read through a backend that counts the reads of each
+	// stored envelope.
+	rawBackups, err := recoveryassembly.NewFilesystemStorage(fixture.backupRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = rawBackups.Close() })
+	counted := &countingStoredBackend{StoredStreamingBackupStorage: rawBackups, reads: map[string]int{}}
+	key, err := recovery.ParseRecoveryEncryptionKey(RecoveryMasterKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	countedStorage, err := recovery.NewEncryptedBackupStorage(counted, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	admitted, err := tryAdmitCurrentRestore(t, fixture.capturedBackupContractFixture, countedStorage, fixture.Runner, fixture.Target, fixture.BackupSet)
+	if err != nil {
+		t.Fatal(err)
+	}
 	result, err := fixture.Runner.RestoreBackupSet(ctx, admitted.Fence.Target(), fixture.BackupSet)
 	if err != nil {
 		t.Fatalf("restore backup set with structured projection request: %v", err)
 	}
+	requireRestoreReadCounts(t, counted.reads, fixture.BackupSet.BackupSetID)
 	if len(rebuilder.Requests) != 1 {
 		t.Fatalf("projection rebuilder request count got %d want 1", len(rebuilder.Requests))
 	}
@@ -151,7 +206,7 @@ func newRestoreTargetContractFixture(t *testing.T, ctx context.Context, postgres
 	return restoreProjectionContractFixture{
 		capturedBackupContractFixture: captured,
 		targetDatabase:                targetDB,
-		Runner:                        recovery.NewRestoreRunner(captured.BackupStorage, testExtensionBackupCatalog(t), captured.state),
+		Runner:                        recovery.NewRestoreRunner(testExtensionBackupCatalog(t), captured.state),
 		Target: recovery.RestoreTarget{ProofScratch: recoverytest.ProofScratch(t),
 			RestoreOperationID: uuid.New(), TargetGenerationID: uuid.New(),
 			ReferencePacks: targetPacks, ExportOutputs: testExportOutputs(t), Postgres: targetPool,

@@ -383,7 +383,6 @@
         "internal/app/jobassembly/**",
         "internal/app/recoveryassembly/extension_inventory_integration_test.go",
         "internal/app/recoveryassembly/state_catalog.go",
-        "internal/app/referenceassembly/operator_admission.go",
         "internal/app/server/**",
         "internal/modules/crossownertransaction/coordinator.go",
         "internal/modules/crossownertransaction/validation.go",
@@ -5032,6 +5031,36 @@
       "test_support": false
     },
     {
+      "package": "internal/modules/recovery/application",
+      "declaration": "operationLock.Exec",
+      "test_support": false
+    },
+    {
+      "package": "internal/modules/recovery/application",
+      "declaration": "operationLock.Query",
+      "test_support": false
+    },
+    {
+      "package": "internal/modules/recovery/application",
+      "declaration": "operationLock.QueryRow",
+      "test_support": false
+    },
+    {
+      "package": "internal/modules/recovery/application",
+      "declaration": "sessionTx.Exec",
+      "test_support": false
+    },
+    {
+      "package": "internal/modules/recovery/application",
+      "declaration": "sessionTx.Query",
+      "test_support": false
+    },
+    {
+      "package": "internal/modules/recovery/application",
+      "declaration": "sessionTx.QueryRow",
+      "test_support": false
+    },
+    {
       "package": "internal/platform/extensionstore",
       "declaration": "Tx.Exec",
       "test_support": false
@@ -5152,6 +5181,11 @@
       "package": "internal/modules/recovery",
       "declaration": "atomicRestoreTarget.WithAtomicRestore",
       "sql": "SET LOCAL session_replication_role = origin"
+    },
+    {
+      "package": "internal/modules/recovery/application",
+      "declaration": "Service.acquireOperationLock",
+      "sql": "SET idle_session_timeout = 0"
     },
     {
       "package": "internal/modules/collaboration/internal/stream",

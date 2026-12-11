@@ -2,7 +2,7 @@
   "schema_id": "cartulary.execution_topology_render_index.v1",
   "generator": "tools/harness/generated-artifacts/render-execution-topology-artifacts.mjs",
   "generator_version": 3,
-  "input_digest": "sha256:fc7abefa27a38585d57430eac4833e920b8edb0b38d59cd3871450a4fdc2bc7b",
+  "input_digest": "sha256:e9c216555c2ef78d0a3c358a9e2d6553417f88240cae80014b1b706d54683234",
   "inputs": [
     {
       "path": "contracts/performance/ac003.v2.json",
@@ -742,7 +742,7 @@
     {
       "path": "tools/harness/browser/ui-review/input-files.mjs",
       "role": "renderer_source",
-      "hash": "sha256:c0002d0a1922c1bd44483f2ee132ff584ef8a42839855357a97f6042883f5972"
+      "hash": "sha256:9a6c4f3dfe677acebfdaecbf29ae4ffd408db6d392150bf451eebad2488d7215"
     },
     {
       "path": "tools/harness/browser/ui-review/inputs.mjs",
@@ -827,7 +827,7 @@
     {
       "path": "tools/harness/contract/artifact-reader.mjs",
       "role": "renderer_source",
-      "hash": "sha256:09cd3506c7248f4131a08edc1f91f7dc3854c77abd01eb2f6b82e77ce90842bb"
+      "hash": "sha256:16579c6e164e0640cac0f0b3cb8a704411cb883b0a6ade82c30529fff40f6610"
     },
     {
       "path": "tools/harness/contract/artifact-writer.mjs",
@@ -838,6 +838,11 @@
       "path": "tools/harness/contract/browser-fixture-diagnostic.mjs",
       "role": "renderer_source",
       "hash": "sha256:d0de971ef39f15a85b6e62c968111841865abcd21e3601592ed5977621167514"
+    },
+    {
+      "path": "tools/harness/contract/documentation-paths.mjs",
+      "role": "renderer_source",
+      "hash": "sha256:05e49dc756b3c1666a43be7eb7013eec94cc1c8be28c1dfe875f671b6bf5d5c0"
     },
     {
       "path": "tools/harness/contract/failure-taxonomy.mjs",
@@ -977,7 +982,7 @@
     {
       "path": "tools/harness/execution/runners/row-results.mjs",
       "role": "renderer_source",
-      "hash": "sha256:3f2dee912340beba72b03a430483ece0a01088ca10aebaa96bc90a88bb52b9f5"
+      "hash": "sha256:ed5392cc54a10dc2a0d4c44576044f78237a714d4bf22bd8ed66d2f51bc13365"
     },
     {
       "path": "tools/harness/execution/runners/row-runner-cli.mjs",
@@ -987,12 +992,12 @@
     {
       "path": "tools/harness/execution/runners/shell.mjs",
       "role": "renderer_source",
-      "hash": "sha256:3532d3251108fce18a5f1823e37f32db062be5fa730c7a71090253514207d34c"
+      "hash": "sha256:2e31d99dc7d9be9ba6e12bec2b46ad50bdd87f2643cd7b79e4199ec77b296c4a"
     },
     {
       "path": "tools/harness/execution/runners/vitest.mjs",
       "role": "renderer_source",
-      "hash": "sha256:5948e6e9397c10c907dc46fda3efdeb1c975802b8a3e7af521cc24b6294be7ba"
+      "hash": "sha256:dce816df0ffad3a04231cfee8d8973a44898547a903027aa51b3c1fb5900d519"
     },
     {
       "path": "tools/harness/execution/summary-topology.mjs",
@@ -1052,7 +1057,7 @@
     {
       "path": "tools/harness/generated-artifacts/copy-generation-inputs.mjs",
       "role": "renderer_source",
-      "hash": "sha256:9fafec35780168e3796394d4af9ca9898435b7ef01efb84f42512c783b9d8dd1"
+      "hash": "sha256:f943148695d9105c72b60353be8cb438d999228b7d186efbc135d93ec75cf855"
     },
     {
       "path": "tools/harness/generated-artifacts/database-contract-drift/index.mjs",
@@ -1117,7 +1122,7 @@
     {
       "path": "tools/harness/generated-artifacts/generate-maintenance-sql.mjs",
       "role": "renderer_source",
-      "hash": "sha256:c7665451a2eced17139c7b67db28f2da826cdcfcdc0eebf2780d54512fd9a6c0"
+      "hash": "sha256:4db74626b0cbf147c41f00c4db0a58f3195220288882a8401716952e175a8f44"
     },
     {
       "path": "tools/harness/generated-artifacts/generated-transaction.mjs",
@@ -1212,7 +1217,12 @@
     {
       "path": "tools/harness/generated-artifacts/task-surface-report-cli.mjs",
       "role": "renderer_source",
-      "hash": "sha256:6316873d530acb521872fe462d9e8554ee1e29096f0f3d8ca951a6c419b17037"
+      "hash": "sha256:3e715cd71706f8b3bb68cd28e0e379f8eef5cb88750a5a82d4261b966014881b"
+    },
+    {
+      "path": "tools/harness/generated-artifacts/task-surface/backing-scripts.mjs",
+      "role": "renderer_source",
+      "hash": "sha256:8089f655500ec3f5b86168de77a544550d3982a5b44234edbd2d963801ab555c"
     },
     {
       "path": "tools/harness/generated-artifacts/task-surface/index.mjs",
@@ -1247,7 +1257,7 @@
     {
       "path": "tools/harness/generated-artifacts/task-surface/validation.mjs",
       "role": "renderer_source",
-      "hash": "sha256:f643649c4393d36ff1d671136bc1ab596a1dbc287976a79d02aef817552c8237"
+      "hash": "sha256:4c43ecc4dc79a8dddd1c5bc139b527815ea3934942621a06bd150c2541938fb7"
     },
     {
       "path": "tools/harness/scheduler/scheduler-manifest.mjs",
@@ -1267,7 +1277,7 @@
     {
       "path": "tools/harness/test-catalog/executable-files-cli.mjs",
       "role": "renderer_source",
-      "hash": "sha256:325401fcc2bbdd9782ed06917b7dab9ec232c1cea78c463d34d8d32157780371"
+      "hash": "sha256:6a9799102f671595ac070b5ba62aacf4872a8203afcefea9f178dc818e020e41"
     },
     {
       "path": "tools/harness/test-catalog/go-build-context.mjs",
@@ -1287,7 +1297,7 @@
     {
       "path": "tools/harness/test-catalog/index.mjs",
       "role": "renderer_source",
-      "hash": "sha256:6816f880be3e518aa3a83f01f73f98ecbb4d087d4586b2758cbe7eef5487717f"
+      "hash": "sha256:1be870c44978a75331fb0f5bd9d6380ab4bc74c8fc2b47631964c62537df7b9d"
     },
     {
       "path": "tools/harness/test-catalog/playwright-titles.mjs",
@@ -1302,7 +1312,7 @@
     {
       "path": "tools/harness/test-catalog/restricted-input-boundary.mjs",
       "role": "renderer_source",
-      "hash": "sha256:712da85398367f71d0d69bb8cf768089f37176af5b4ea61f18b736db787b4074"
+      "hash": "sha256:a1be7d5b66469c9d76b023b8dc29167d3695e7f1efe937b3433c4168f8d1d6de"
     },
     {
       "path": "tools/harness/test-catalog/row-id-authoring-cli.mjs",
@@ -1337,7 +1347,7 @@
     {
       "path": "tools/harness/test-catalog/source-snapshot.mjs",
       "role": "renderer_source",
-      "hash": "sha256:cbdf711b45fc2b4f3c91d4b5bd8305283f001863a005261a1b236881a092e99d"
+      "hash": "sha256:af37262344e6344eb4de376a290f99447cf0ce1591d4aef3baf2d4105422c08c"
     },
     {
       "path": "tools/harness/test-catalog/target-routing.mjs",
@@ -1347,7 +1357,7 @@
     {
       "path": "tools/harness/test-catalog/test-catalog.mjs",
       "role": "renderer_source",
-      "hash": "sha256:34148d7701bc58d1eb21c903aa7fcfff455a3daf344ba207e74ff4b4b03cd723"
+      "hash": "sha256:ba4d30ac91e371fcb12f870b9e8e5583c906309fbe5ee3d9d8697df26cb766e5"
     },
     {
       "path": "tools/harness/test-catalog/validated-context.mjs",
@@ -1357,7 +1367,7 @@
     {
       "path": "tools/harness/test-catalog/verification-contracts.mjs",
       "role": "renderer_source",
-      "hash": "sha256:73bef1c669b2fc2646cdeb84dc97b3db3465b1d7077be4ba1c5b9d423b684bb6"
+      "hash": "sha256:ca6202335ab29ef62d3717385c5b6d5df1a843d0a8879a441cd7af52acb1ec69"
     },
     {
       "path": "tools/performance_fixture_builder_policy.json",
@@ -1487,7 +1497,7 @@
     {
       "path": "tools/test_families/module.imports.json",
       "role": "test_family_manifest",
-      "hash": "sha256:9a701641c46b6dd28bc1013b8ef0cb5e05967ee4e07a2b28c697dacbfcb80b43"
+      "hash": "sha256:d6501db08e77e19d156e48fe7f2748f83d84c1139b41b15bea3794d54037a2a9"
     },
     {
       "path": "tools/test_families/module.incidentbundles.json",
@@ -1732,7 +1742,7 @@
     {
       "path": "tools/toolchain_pins.json",
       "role": "toolchain_pins",
-      "hash": "sha256:2bd19ddd1f1ad9711651fde9f0a9781cb96f4a3621849a72806f3c9ddfa211e4"
+      "hash": "sha256:8810ce76c9418127c034e51c29d2692e71f96142d7f80fd6f0822f991bb93ef4"
     },
     {
       "path": "tools/workspace_layout.json",

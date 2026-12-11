@@ -1,12 +1,10 @@
 {
-  "schema_id": "cartulary.executable_input_policy.v1",
+  "schema_id": "cartulary.executable_input_policy.v2",
   "restricted_roots": [
     "docs"
   ],
-  "documentation_only_sources": [
-    "biome.markdown.json",
-    "tools/docs/spec-trace.mjs",
-    "tools/docs/tests/spec-trace-fixtures.mjs"
+  "documentation_maintenance_roots": [
+    "tools/docs"
   ],
   "machine_evidence_roots": [
     "contracts",

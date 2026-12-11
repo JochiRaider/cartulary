@@ -1,7 +1,7 @@
-import { existsSync } from "node:fs";
-import path from "node:path";
 import { collectExplicitSummaryProjectionErrors, loadSummaryTopologyContext } from "../../execution/summary-topology.mjs";
+import { backingScriptMissing } from "./backing-scripts.mjs";
 import { makeRecipeEntries, repoRoot, requiredRecipeBackingScripts, taskSurfaceSchemaID } from "./model.mjs";
+import { executableInputPolicy } from "../../test-catalog/index.mjs";
 import {
   validateCompactHelp,
   validateHarnessTiers,
@@ -162,6 +162,12 @@ const commandIDPattern = /^cartulary\.harness\.command\.[a-z][a-z0-9_]*\.v[1-9][
 const ownerSectionPattern = /^Section (?:[1-9]|1[0-9])(?:\.[0-9]+)?$/;
 
 
+let cachedInputPolicy;
+function inputPolicy() {
+  cachedInputPolicy ??= executableInputPolicy(repoRoot);
+  return cachedInputPolicy;
+}
+
 export function validateTaskSurfaceManifest(manifest, manifestPath) {
   const errors = collectTaskSurfaceManifestErrors(manifest);
   if (errors.length > 0) {
@@ -273,7 +279,7 @@ export function collectTaskSurfaceManifestErrors(manifest, options = {}) {
             errors.push(`${entry.name} declares an invalid backing script`);
           } else if (!validateRootScriptPathPolicy(errors, script, `${entry.name}.backing_scripts`)) {
             continue;
-          } else if (!existsSync(path.join(repoRoot, script))) {
+          } else if (backingScriptMissing(repoRoot, script, inputPolicy())) {
             errors.push(`${entry.name} backing script missing: ${script}`);
           }
         }
@@ -434,7 +440,7 @@ export function collectTaskSurfaceManifestErrors(manifest, options = {}) {
             errors.push(`${entry.name} declares an invalid backing script`);
           } else if (!validateRootScriptPathPolicy(errors, script, `${entry.name}.backing_scripts`)) {
             continue;
-          } else if (!existsSync(path.join(repoRoot, script))) {
+          } else if (backingScriptMissing(repoRoot, script, inputPolicy())) {
             errors.push(`${entry.name} backing script missing: ${script}`);
           }
         }

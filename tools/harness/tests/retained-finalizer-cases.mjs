@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { syncBuiltinESMExports } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { semanticJSONDigest } from "../contract/semantic-json.mjs";
@@ -77,16 +76,12 @@ export async function assertRetainedFinalizerPreflight() {
       assert.equal(result.ok, false, name);
       assert.equal(result.failure.failure_reason, reason, `${name}: ${result.failure.headline}`);
     }
-    const originalOpen = fs.openSync;
-    try {
-      fs.openSync = () => assert.fail("prohibited evidence must reject before filesystem traversal");
-      syncBuiltinESMExports();
-      for (const component of ["docs", "README", "human.Md"]) {
-        const result = await good.preflight().validate(path.join(parent, component, "run"), "scheduler_drift_validation");
-        assert.equal(result.ok, false);
-        assert.match(result.failure.headline, /documentation/u);
-      }
-    } finally { fs.openSync = originalOpen; syncBuiltinESMExports(); }
+    // Only the path below a run root is classified (TH-HARNESS-REQ-607): a
+    // run under directories named like documentation validates normally.
+    for (const component of ["docs", "README", "human.Md"]) {
+      const nested = fixture(path.join(parent, component), "run");
+      assert.equal((await nested.preflight().validate(nested.root, "scheduler_drift_validation")).ok, true, component);
+    }
     const newer = fixture(parent, "newer", 1);
     const old = await good.preflight().validate(good.root, "scheduler_drift_validation");
     assert.equal(old.selection.status, "older_rejected");

@@ -1,8 +1,7 @@
 import path from "node:path";
 
-import { assertMachineEvidencePath } from "../contract/artifact-reader.mjs";
 import { semanticJSONDigest } from "../contract/semantic-json.mjs";
-import { inspectExecutableRepositoryPath, readExecutableRepositoryJSON } from "./restricted-input-boundary.mjs";
+import { assertRepositoryEvidencePath, inspectExecutableRepositoryPath, readExecutableRepositoryJSON } from "./restricted-input-boundary.mjs";
 import validateVerificationContract from "../contract/generated/schema-validators/validateCartularyVerificationContract.cjs";
 import validateVerificationRegistry from "../contract/generated/schema-validators/validateCartularyVerificationRegistry.cjs";
 import { assertSchema } from "../contract/schema-validation.mjs";
@@ -25,8 +24,8 @@ function assertContainedRegularFile(root, relativeFile, expectedRoot, label) {
     throw new Error(`${label} must be normalized and repository-relative`);
   }
   if (!relativeFile.startsWith(`${expectedRoot}/`)) throw new Error(`${label} escapes ${expectedRoot}`);
+  assertRepositoryEvidencePath(root, relativeFile);
   const candidate = path.resolve(root, relativeFile);
-  assertMachineEvidencePath(candidate);
   const admitted = inspectExecutableRepositoryPath(root, relativeFile);
   if (!admitted?.stat.isFile()) throw new Error(`${label} must reference a non-symlink regular file`);
   return candidate;

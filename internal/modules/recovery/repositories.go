@@ -17,4 +17,7 @@ type backupRepository interface {
 // attempts and backup attestation state.
 type verificationRepository interface {
 	RecordRestoreVerificationCompletion(context.Context, CreateRestoreVerificationRunParams) (BackupSet, error)
+	// RecordedRestoreVerificationRuns returns, in ascending order, each ID
+	// among runIDs that a restore-verification run of the backup set records.
+	RecordedRestoreVerificationRuns(ctx context.Context, backupSetID uuid.UUID, runIDs []uuid.UUID) ([]uuid.UUID, error)
 }

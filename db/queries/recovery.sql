@@ -104,12 +104,9 @@ INSERT INTO restore_verification_runs (
     verification_state,
     verification_basis_sha256,
     failure_reason,
-    failure_message,
-    authoritative_row_count,
-    blob_hashes_sha256,
-    blob_count
+    failure_message
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 RETURNING
     restore_verification_run_id,
     backup_set_id,
@@ -118,7 +115,4 @@ RETURNING
     verification_state,
     verification_basis_sha256,
     failure_reason,
-    failure_message,
-    authoritative_row_count,
-    blob_hashes_sha256,
-    blob_count;
+    failure_message;

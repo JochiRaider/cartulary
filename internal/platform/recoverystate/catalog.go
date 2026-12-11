@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/JochiRaider/cartulary/internal/gen/contractrecovery"
+	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 )
 
 const (
@@ -711,8 +712,10 @@ func compareStrings(expected []string, actual []string, label string) error {
 	return nil
 }
 
+// Catalog digests hash extension_registry_canonical_json_v1 bytes, final LF
+// included (Core 01 REQ-01-648).
 func digestJSON(value any) (string, error) {
-	body, err := json.Marshal(value)
+	body, err := canonicaljson.MarshalExtension(value)
 	if err != nil {
 		return "", err
 	}
@@ -732,7 +735,7 @@ func calculateDocumentDigest(document Document) (string, error) {
 		Tables:              document.Tables,
 		ObjectFamilies:      document.ObjectFamilies,
 	}
-	canonical, err := json.Marshal(digestPreimage)
+	canonical, err := canonicaljson.MarshalExtension(digestPreimage)
 	if err != nil {
 		return "", fmt.Errorf("%w: encode catalog digest preimage: %v", ErrInvalidCatalog, err)
 	}

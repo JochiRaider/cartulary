@@ -1,0 +1,243 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cartulary.package_operation_result.v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_id",
+    "operation",
+    "gate",
+    "reason",
+    "operation_exit_code",
+    "exit_code",
+    "restart",
+    "cleanup"
+  ],
+  "properties": {
+    "schema_id": {
+      "const": "cartulary.package_operation_result.v2"
+    },
+    "operation": {
+      "enum": [
+        "start",
+        "restore-bundle",
+        "backup-create",
+        "backup-export",
+        "restore-verify-due",
+        "stop"
+      ]
+    },
+    "gate": {
+      "type": "string"
+    },
+    "reason": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "const": "unclassified"
+        },
+        {
+          "type": "string",
+          "maxLength": 80,
+          "pattern": "^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$"
+        }
+      ]
+    },
+    "operation_exit_code": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+    },
+    "exit_code": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+    },
+    "restart": {
+      "enum": [
+        "not_required",
+        "succeeded",
+        "failed",
+        "blocked"
+      ]
+    },
+    "cleanup": {
+      "enum": [
+        "succeeded",
+        "failed"
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "start"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "gate": {
+            "enum": [
+              "admitted",
+              "quiesce",
+              "dependencies",
+              "migration",
+              "object_initialization",
+              "private_bootstrap",
+              "backup_freshness",
+              "verification_target",
+              "verification_object_initialization",
+              "verification",
+              "serving",
+              "public_readiness",
+              "complete"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "restore-bundle"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "gate": {
+            "enum": [
+              "admitted",
+              "dependencies",
+              "target_inspection",
+              "migration",
+              "object_initialization",
+              "restore",
+              "complete"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "backup-create"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "gate": {
+            "enum": [
+              "admitted",
+              "quiesce",
+              "capture",
+              "complete"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "backup-export"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "gate": {
+            "enum": [
+              "admitted",
+              "export",
+              "complete"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "restore-verify-due"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "gate": {
+            "enum": [
+              "admitted",
+              "verification_target",
+              "verification_object_initialization",
+              "verification",
+              "complete"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "stop"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "gate": {
+            "enum": [
+              "admitted",
+              "quiesce",
+              "complete"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation_exit_code": {
+            "const": 0
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "gate": {
+            "const": "complete"
+          },
+          "reason": {
+            "const": null
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "gate": {
+            "not": {
+              "const": "complete"
+            }
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  ]
+}

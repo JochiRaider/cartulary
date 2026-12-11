@@ -170,6 +170,8 @@ for binary in server migrate operator; do
   case "$binary" in migrate) args=(up) ;; operator) args=(object-store init) ;; esac
   expected_exit=1
   rejection='cryptographic execution policy rejected'
+  # Migrate reports the closed Core 04 REQ-04-176 code as its only line.
+  if [[ "$binary" == migrate ]]; then rejection=cryptographic_execution_rejected; fi
   if [[ "$binary" == server ]]; then
     expected_exit=2
   fi
@@ -181,7 +183,11 @@ for binary in server migrate operator; do
     disabled_exit=$?
   fi
   [[ "$disabled_exit" -eq "$expected_exit" ]] || fail "$binary disabled mode returned unexpected exit $disabled_exit"
-  grep -Fq "$rejection" "$artifact_dir/${binary}-disabled.log" || fail "$binary disabled mode rejected at wrong boundary"
+  if [[ "$binary" == migrate ]]; then
+    [[ "$(cat "$artifact_dir/${binary}-disabled.log")" == "$rejection" ]] || fail "$binary disabled mode rejected at wrong boundary"
+  else
+    grep -Fq "$rejection" "$artifact_dir/${binary}-disabled.log" || fail "$binary disabled mode rejected at wrong boundary"
+  fi
 done
 
 next_stage "start package"
@@ -416,7 +422,13 @@ for state_case in incompatible missing; do
       rejected_exit=$?
     fi
     [[ "$rejected_exit" -eq "$expected_exit" ]] || fail "$service state rejection returned unexpected exit $rejected_exit"
-    grep -Fq 'application cryptographic state incompatible' "$artifact_dir/${service}-${state_case}.log" || fail "$service state rejection occurred at wrong boundary"
+    if [[ "$service" == app ]]; then
+      grep -Fq 'application cryptographic state incompatible' "$artifact_dir/${service}-${state_case}.log" || fail "$service state rejection occurred at wrong boundary"
+    else
+      # The closed code of REQ-04-176 (migrate) or REQ-01-656 (object-store
+      # init) is the command's only line, after Compose's own.
+      [[ "$(grep -v '^[[:space:]]*$' "$artifact_dir/${service}-${state_case}.log" | tail -n 1)" == cryptographic_state_incompatible ]] || fail "$service state rejection occurred at wrong boundary"
+    fi
   done
   [[ "$(state_counts)" == "$before_counts" ]] || fail "$state_case rejection changed application rows"
   [[ "$(root_digest)" == "$before_roots" ]] || fail "$state_case rejection changed filesystem state"

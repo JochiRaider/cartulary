@@ -205,7 +205,7 @@ function classify(source) {
     if (is(i,'set') || is(i,'listen') || is(i,'unlisten')) {
       let stop=i; while(stop<end && value(stop)!==';') stop++;
       const shape=tokens.slice(i,stop).map(token=>token.value).join(' ');
-      if(!/^(?:set (?:role [a-z_][a-z_0-9]*|local (?:row_security = (?:off|on)|session_replication_role = (?:replica|origin)))|(?:listen|unlisten) [a-z_][a-z_0-9]*)$/.test(shape)) throw new Error('unsupported SQL session command');
+      if(!/^(?:set (?:role [a-z_][a-z_0-9]*|idle_session_timeout = 0|local (?:row_security = (?:off|on)|session_replication_role = (?:replica|origin)))|(?:listen|unlisten) [a-z_][a-z_0-9]*)$/.test(shape)) throw new Error('unsupported SQL session command');
       controls.push(shape);
       if(stop<end) query(stop+1,end,inherited);
       return;

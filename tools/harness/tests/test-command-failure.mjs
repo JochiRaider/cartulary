@@ -8,6 +8,9 @@ import path from "node:path";
 import { createRuntime } from "../runtime/session-client.mjs";
 import { createCommandFailureContext, publishCommandFailure, readCommandFailure } from "../runtime/command-failure.mjs";
 import { adaptShellInvocation } from "../execution/runners/shell.mjs";
+import { assertSchema } from "../contract/schema-validation.mjs";
+import validateHarnessRowResult from "../contract/generated/schema-validators/validateCartularyHarnessRowResult.cjs";
+import { harnessRowResult } from "../test-support/documents.mjs";
 
 const root = path.resolve(import.meta.dirname, "../../..");
 const fixture = path.join(root, "tools/harness/tests/command-failure-fixture.mjs");
@@ -98,6 +101,21 @@ export function registerCommandFailureTests() {
     assert.equal(adaptShellInvocation(invocation, { status: 2, commandFailure: artifactFailure })[0].failure_reason, "artifact_error");
     assert.equal(adaptShellInvocation(invocation, { status: 0, commandFailure: artifactFailure })[0].failure_reason, "scheduler_accounting_error");
     assert.equal(adaptShellInvocation(invocation, { status: 1 })[0].failure_reason, "test_assertion_failure");
+    // A child ended by a signal has no exit status: its row is interrupted,
+    // unless the operation reported its own failure, and every row the
+    // runner adapts is publishable.
+    for (const [result, expected] of [
+      [{ status: null, signal: "SIGTERM" }, ["cancelled", "interrupted", "cancelled_or_interrupted", 143]],
+      [{ status: null, signal: "SIGKILL" }, ["cancelled", "interrupted", "cancelled_or_interrupted", 130]],
+      [{ status: null, signal: "SIGTERM", commandFailure: { failure_class: "interrupted", failure_reason: "cancelled_or_interrupted" } }, ["cancelled", "interrupted", "cancelled_or_interrupted", 143]],
+      [{ status: null, signal: "SIGKILL", commandFailure: artifactFailure }, ["failed", "artifact", "artifact_error", 11]],
+      [{ status: 1 }, ["failed", "product", "test_assertion_failure", 1]],
+      [{ status: 0 }, ["passed", null, null, 0]],
+    ]) {
+      const [row] = adaptShellInvocation({ rows: [{ row_id: "harness.command_surface.behavior.example" }] }, result);
+      assert.deepEqual([row.terminal_state, row.failure_class, row.failure_reason, row.exit_code], expected, JSON.stringify(result));
+      assertSchema(validateHarnessRowResult, harnessRowResult({ ...row, runner: "shell", started_at: "2026-12-11T00:00:00.000Z", finished_at: "2026-12-11T00:00:00.000Z", wall_duration_ms: 0 }));
+    }
 
   });
   test("Govulncheck producer preserves scanner causes through its private diagnostic channel", { timeout: 60000 }, async (t) => {

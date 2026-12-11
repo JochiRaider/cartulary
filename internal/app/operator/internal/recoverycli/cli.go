@@ -9,10 +9,12 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/app/recoveryassembly"
 	"github.com/JochiRaider/cartulary/internal/modules/recovery/application"
 )
 
@@ -73,10 +75,22 @@ type command struct {
 }
 
 type runner struct {
-	stdout io.Writer
-	stderr io.Writer
-	nowFn  func() time.Time
-	facade application.Facade
+	stdout    io.Writer
+	stderr    io.Writer
+	nowFn     func() time.Time
+	facade    application.Facade
+	telemetry telemetryBoundary
+}
+
+// telemetryBoundary is the operator process's telemetry boundary for a Recovery
+// command. Begin runs once the command line is valid: it loads the
+// configuration at configPath, starts telemetry and the operation span at
+// startedAt, and returns nil when telemetry does not run. Shutdown runs once,
+// after the result is written. Neither changes a result, exit code, journal
+// record or progress record.
+type telemetryBoundary interface {
+	Begin(ctx context.Context, operation string, configPath string, startedAt time.Time) *recoveryassembly.OperationInvocation
+	Shutdown()
 }
 
 func Run(
@@ -86,11 +100,15 @@ func Run(
 	stderr io.Writer,
 	now func() time.Time,
 	facade application.Facade,
+	telemetry telemetryBoundary,
 ) (bool, int) {
-	return (runner{stdout: stdout, stderr: stderr, nowFn: now, facade: facade}).run(ctx, args)
+	return (runner{stdout: stdout, stderr: stderr, nowFn: now, facade: facade, telemetry: telemetry}).run(ctx, args)
 }
 
 func (runner runner) run(ctx context.Context, args []string) (bool, int) {
+	// The operation span starts at argument validation; this reading carries
+	// the monotonic clock its duration is measured on.
+	began := time.Now()
 	parsed := parseCommand(args)
 	if !parsed.Handled {
 		return false, 0
@@ -120,6 +138,27 @@ func (runner runner) run(ctx context.Context, args []string) (bool, int) {
 		}, 2)
 	}
 
+	// Telemetry starts only for a valid command line, after its configuration
+	// loads; an invalid one above emits no signal.
+	var invocation *recoveryassembly.OperationInvocation
+	if runner.telemetry != nil {
+		defer runner.telemetry.Shutdown()
+		configPath := parsed.SourceConfigPath
+		if configPath == "" {
+			configPath = parsed.TargetConfigPath
+		}
+		invocation = runner.telemetry.Begin(ctx, parsed.Operation, configPath, began)
+	}
+	finish := func(payload result, exitCode int) (bool, int) {
+		code := ""
+		if payload.Error != nil {
+			code = payload.Error.Code
+		}
+		exitCode = runner.emitResult(payload, exitCode)
+		invocation.End(recoveryassembly.OperationOutcome{Result: payload.Result, ErrorCode: code, ExitCode: exitCode, Canceled: ctx.Err() != nil})
+		return true, exitCode
+	}
+
 	runCtx := ctx
 	cancel := func() {}
 	if parsed.TimeoutSeconds > 0 && parsed.Operation != "restore_verify_due" {
@@ -127,11 +166,12 @@ func (runner runner) run(ctx context.Context, args []string) (bool, int) {
 	}
 	defer cancel()
 
-	emitter := progressEmitter{
+	emitter := &progressEmitter{
 		enabled:     parsed.Progress == "jsonl",
 		writer:      normalizeWriter(runner.stderr),
 		operationID: operationID.String(),
 		now:         now,
+		invocation:  invocation,
 	}
 	outcome, err := runner.runOperation(
 		runCtx,
@@ -147,7 +187,7 @@ func (runner runner) run(ctx context.Context, args []string) (bool, int) {
 		}
 		errPayload, exitCode := mapFailureKind(kind)
 		backupSetID, consistencyPointAt, artifactRefs := wireResultFields(outcome)
-		return true, runner.emitResult(result{
+		return finish(result{
 			SchemaID:           resultSchemaID,
 			OperationID:        operationID.String(),
 			Operation:          parsed.Operation,
@@ -169,7 +209,7 @@ func (runner runner) run(ctx context.Context, args []string) (bool, int) {
 		resultCode = "succeeded"
 	}
 	backupSetID, consistencyPointAt, artifactRefs := wireResultFields(outcome)
-	return true, runner.emitResult(result{
+	return finish(result{
 		SchemaID:           resultSchemaID,
 		OperationID:        operationID.String(),
 		Operation:          parsed.Operation,
@@ -380,25 +420,34 @@ func newErrorPayload(code string, reasonCode string, message string) *errorPaylo
 	return &errorPayload{Code: code, ReasonCode: reasonCode, Message: message}
 }
 
+// progressEmitter writes progress records. Progress is advisory: when its
+// reader goes away the emitter stops writing and the operation carries on to
+// its recorded result.
 type progressEmitter struct {
 	enabled     bool
 	writer      io.Writer
 	operationID string
 	now         func() time.Time
+	stopped     atomic.Bool
+	// invocation receives every phase, whether or not records are written.
+	invocation *recoveryassembly.OperationInvocation
 }
 
-func (emitter progressEmitter) reportProgress(progress application.Progress) {
-	if !emitter.enabled {
+func (emitter *progressEmitter) reportProgress(progress application.Progress) {
+	emitter.invocation.ReportProgress(progress.Phase)
+	if !emitter.enabled || emitter.stopped.Load() {
 		return
 	}
-	_ = json.NewEncoder(emitter.writer).Encode(progressRecord{
+	if err := json.NewEncoder(emitter.writer).Encode(progressRecord{
 		SchemaID:    progressSchemaID,
 		OperationID: emitter.operationID,
 		Phase:       progress.Phase,
 		Completed:   progress.Completed,
 		Total:       progress.Total,
 		EmittedAt:   emitter.now().UTC(),
-	})
+	}); err != nil {
+		emitter.stopped.Store(true)
+	}
 }
 
 func (runner runner) runOperation(ctx context.Context, operationID uuid.UUID, parsed command, progress application.ProgressSink) (application.Result, error) {

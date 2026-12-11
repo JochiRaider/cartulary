@@ -98,7 +98,6 @@ func TestValidateRecoveryRegistryRejectsUnsortedSchemaIDs(t *testing.T) {
 	registry := map[string]any{
 		"$schema":            contractDraft202012Schema,
 		"schema_id":          recoveryRegistrySchemaID,
-		"canonicalization":   "cartulary.recovery_canonical_json.v1",
 		"current_schema_ids": []any{"cartulary.z.v1", "cartulary.a.v1"},
 		"limits":             map[string]any{"maximum_tables": json.Number("4096")},
 		"schemas":            []any{"schema.v1.schema.json"},
@@ -109,6 +108,11 @@ func TestValidateRecoveryRegistryRejectsUnsortedSchemaIDs(t *testing.T) {
 		validateRecoveryRegistry(registry),
 		"current_schema_ids must be unique and sorted",
 	)
+
+	// Core 01 REQ-01-648 defines canonical bytes per Recovery document family,
+	// so the registry names no single canonicalization of its own.
+	registry["canonicalization"] = "cartulary.recovery_canonical_json.v1"
+	requireErrorContains(t, validateRecoveryRegistry(registry), "unknown key canonicalization")
 }
 
 func TestValidateExtensionDependencyDeclarationsRejectsOmittedAndNullArrays(t *testing.T) {

@@ -1477,6 +1477,26 @@
       "approval": null
     },
     {
+      "object_id": "constraint.public.backup-sets.backup-sets-backup-set-id-candidate-fkey",
+      "object_kind": "constraint",
+      "qualified_name": "public.backup_sets.backup_sets_backup_set_id_candidate_fkey",
+      "management_class": "cartulary_authored",
+      "source_owner": "deployment_admin",
+      "migration_version": 43,
+      "migration_file": "00043_backup_set_candidate_key.sql",
+      "dependency_object_ids": [
+        "table.public.backup-sets",
+        "table.public.recovery-backup-candidates"
+      ],
+      "runtime_access_class": "not_applicable",
+      "recovery_access_class": "not_applicable",
+      "extension_profile_id": null,
+      "recovery_classification": "not_applicable",
+      "sqlc_input": false,
+      "foreign_key_index_status": "covered",
+      "approval": null
+    },
+    {
       "object_id": "constraint.public.backup-sets.backup-sets-integrity-manifest-key-non-empty",
       "object_kind": "constraint",
       "qualified_name": "public.backup_sets.backup_sets_integrity_manifest_key_non_empty",
@@ -38064,9 +38084,9 @@
       "migration_file": "00004_recovery.sql",
       "dependency_object_ids": [],
       "runtime_access_class": "table_no_access",
-      "recovery_access_class": "table_restore",
+      "recovery_access_class": "table_append_only",
       "extension_profile_id": null,
-      "recovery_classification": "authoritative_required",
+      "recovery_classification": "excluded_recovery_metadata",
       "sqlc_input": false,
       "foreign_key_index_status": "not_applicable",
       "approval": null

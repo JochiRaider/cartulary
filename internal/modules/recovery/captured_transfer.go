@@ -49,6 +49,13 @@ type CapturedTransfer struct {
 	body    StagedFile
 	members map[string]transferExtent
 	names   []string
+	backup  *VerifiedBackup
+}
+
+// Backup returns the backup the capture verified in the staged copy. A restore
+// takes it as it is and reads the copy only to consume it.
+func (captured *CapturedTransfer) Backup() *VerifiedBackup {
+	return captured.backup
 }
 
 type transferExtent struct {
@@ -56,18 +63,16 @@ type transferExtent struct {
 	size   int64
 }
 
-// CaptureTransfer authenticates the external input, copies its exact encrypted
-// bytes into one staged file, and validates the copy again. Restore reads only
-// the copy, so a later change to the input cannot reach it.
+// CaptureTransfer authenticates the external input's manifest, copies each
+// member's exact encrypted bytes once into one staged file while requiring the
+// size and digest the manifest records, and then verifies the backup in the
+// copy. Restore reads only the copy, so a later change to the input cannot
+// reach it, and the input is read once.
 func (catalog *BackupCatalog) CaptureTransfer(ctx context.Context, input TransferSource, staging PrivateStaging, key RecoveryEncryptionKey, release string) (*CapturedTransfer, TransferManifest, string, error) {
 	if input == nil || staging == nil {
 		return nil, TransferManifest{}, "", ErrInvalidTransfer
 	}
-	manifest, err := authenticateTransferMembers(ctx, input, key, release)
-	if err != nil {
-		return nil, TransferManifest{}, "", err
-	}
-	sealed, err := input.ReadArtifact(ctx, TransferManifestName, TransferManifestMaximumBytes+65536)
+	manifest, sealed, err := readTransferManifest(ctx, input, key, release)
 	if err != nil {
 		return nil, TransferManifest{}, "", err
 	}
@@ -111,10 +116,10 @@ func (catalog *BackupCatalog) CaptureTransfer(ctx context.Context, input Transfe
 	}
 	slices.Sort(names)
 	captured := &CapturedTransfer{staging: staging, body: body, members: members, names: names}
-	verified, err := catalog.ValidateTransfer(ctx, captured, key, release)
+	copied, backup, err := catalog.validateTransfer(ctx, captured, key, release)
 	if err == nil {
 		first, firstErr := canonicaljson.Marshal(manifest)
-		second, secondErr := canonicaljson.Marshal(verified)
+		second, secondErr := canonicaljson.Marshal(copied)
 		if firstErr != nil || secondErr != nil || !bytes.Equal(first, second) {
 			err = ErrInvalidTransfer
 		}
@@ -122,8 +127,9 @@ func (catalog *BackupCatalog) CaptureTransfer(ctx context.Context, input Transfe
 	if err != nil {
 		return nil, TransferManifest{}, "", errors.Join(err, captured.Close())
 	}
+	captured.backup = backup
 	digest := sha256.Sum256(sealed)
-	return captured, verified, hex.EncodeToString(digest[:]), nil
+	return captured, copied, hex.EncodeToString(digest[:]), nil
 }
 
 func (captured *CapturedTransfer) member(ctx context.Context, key string) (transferExtent, error) {

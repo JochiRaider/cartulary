@@ -41,7 +41,9 @@ func (executor objectStoreExecutor) runCommand(ctx context.Context, args []strin
 		return exitCode
 	}
 	if err := executor.initialize(ctx, parsed); err != nil {
-		executor.transport.logger().Error("operator command failed", "error", err)
+		// REQ-01-656: a failure writes exactly one standard-error line, its
+		// reason code, and nothing of the cause.
+		_, _ = fmt.Fprintln(normalizeOperatorWriter(executor.transport.stderr), objectStoreInitFailureReason(err))
 		return 1
 	}
 	return 0
@@ -50,30 +52,30 @@ func (executor objectStoreExecutor) runCommand(ctx context.Context, args []strin
 func (executor objectStoreExecutor) initialize(ctx context.Context, parsed objectStoreInitArgs) error {
 	loaded, err := executor.loadConfig(parsed.sourceConfigPath)
 	if err != nil {
-		return sanitizeObjectStoreInitError(err)
+		return err
 	}
 	cfg := loaded.Deployment()
 	settings, err := objectstore.ResolveSettings(configassembly.ObjectStoreBinding(cfg), nil)
 	if err != nil {
-		return sanitizeObjectStoreInitError(err)
+		return err
 	}
 	dbSettings, err := postgres.ResolveSettings(configassembly.PostgresBinding(cfg), postgres.PurposeRecovery, nil)
 	if err != nil {
-		return sanitizeObjectStoreInitError(err)
+		return err
 	}
 	if executor.setupPostgres == nil {
 		return database_migrations.ErrIncompatibleCryptoState
 	}
 	pool, err := executor.setupPostgres(ctx, dbSettings)
 	if err != nil {
-		return sanitizeObjectStoreInitError(err)
+		return err
 	}
 	if pool != nil {
 		defer pool.Close()
 	}
 	result, err := executor.ensureObjectStoreBucket(ctx, settings)
 	if err != nil {
-		return sanitizeObjectStoreInitError(err)
+		return err
 	}
 	payload := operatorObjectStoreInitResult{
 		SchemaID:      operatorObjectStoreInitResultSchemaID,
@@ -106,21 +108,22 @@ func operatorObjectStoreInitResultCode(result objectstore.EnsureBucketResult) st
 	return "already_exists"
 }
 
-func sanitizeObjectStoreInitError(err error) error {
-	if err == nil {
-		return nil
-	}
+// objectStoreInitFailureReason selects a failure's reason code from typed
+// errors only: the incompatible cryptographic state sentinel, a deployment
+// configuration diagnostic or a known Object Store adapter reason. Every other
+// error is dependency_unavailable; error text is never inspected.
+func objectStoreInitFailureReason(err error) string {
 	if errors.Is(err, database_migrations.ErrIncompatibleCryptoState) {
-		return database_migrations.ErrIncompatibleCryptoState
+		return "cryptographic_state_incompatible"
 	}
-	reasonCode := "dependency_unavailable"
 	var diagnosticsErr *config.DiagnosticsError
 	if errors.As(err, &diagnosticsErr) && diagnosticsErr.Code == config.InvalidDeploymentConfigCode {
-		reasonCode = config.InvalidDeploymentConfigCode
-	} else if adapterErr, ok := objectstore.AsAdapterError(err); ok && knownObjectStoreReason(adapterErr.Reason) {
-		reasonCode = string(adapterErr.Reason)
+		return config.InvalidDeploymentConfigCode
 	}
-	return fmt.Errorf("object-store init failed: reason_code=%s", reasonCode)
+	if adapterErr, ok := objectstore.AsAdapterError(err); ok && knownObjectStoreReason(adapterErr.Reason) {
+		return string(adapterErr.Reason)
+	}
+	return "dependency_unavailable"
 }
 
 func knownObjectStoreReason(reason objectstore.ReasonCode) bool {

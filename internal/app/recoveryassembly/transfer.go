@@ -104,16 +104,26 @@ func removeOwnedStages(ctx context.Context, parent *rootedfs.Root, current uuid.
 }
 
 // removeStageTree removes a stage and everything in it. A stage holds only
-// regular files and directories, so any other entry fails the removal.
+// regular files and directories, so any other entry fails the removal. It
+// reads each directory whole before it removes anything from it.
 func removeStageTree(ctx context.Context, parent *rootedfs.Root, stage rootedfs.Reference) error {
+	entries := []rootedfs.DirectoryEntry{}
 	err := parent.VisitDirectory(ctx, stage, func(entry rootedfs.DirectoryEntry) error {
-		if entry.Directory {
-			return removeStageTree(ctx, parent, entry.Reference)
-		}
-		return parent.RemoveRegular(entry.Reference)
+		entries = append(entries, entry)
+		return nil
 	})
 	if err != nil {
 		return err
+	}
+	for _, entry := range entries {
+		if entry.Directory {
+			err = removeStageTree(ctx, parent, entry.Reference)
+		} else {
+			err = parent.RemoveRegular(entry.Reference)
+		}
+		if err != nil {
+			return err
+		}
 	}
 	return parent.RemoveEmptyDir(stage)
 }

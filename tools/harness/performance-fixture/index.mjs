@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
-import { assertMachineEvidencePath, readRetainedArtifactBytes } from "../contract/artifact-reader.mjs";
+import { readRetainedArtifactBytes } from "../contract/artifact-reader.mjs";
+import { assertEvidenceRelativePath } from "../contract/documentation-paths.mjs";
 import { validateSchemaSync } from "../contract/schema-registry.mjs";
 import { canonicalJSONString, semanticJSONSHA256 } from "../contract/semantic-json.mjs";
 import { parseStrictJSON } from "../contract/strict-json.mjs";
@@ -86,8 +87,11 @@ function resolveContractFile(root, relativePath, label) {
   if (!relativePath.startsWith("contracts/")) {
     throw new Error(label + " must remain under contracts");
   }
+  // contracts is a machine-evidence root, which the policy validator keeps
+  // free of restricted and maintenance roots, so only the file-type rule
+  // applies below it.
+  assertEvidenceRelativePath(relativePath);
   const candidate = path.resolve(root, relativePath);
-  assertMachineEvidencePath(candidate);
   // The subsequent read pins every directory and rejects aliases before access.
   // Never stat or resolve an inadmissible document path to test containment.
 

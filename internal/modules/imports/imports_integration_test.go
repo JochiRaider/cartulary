@@ -21,7 +21,6 @@ import (
 	importtest "github.com/JochiRaider/cartulary/internal/modules/imports/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
-	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
@@ -105,17 +104,22 @@ func TestExtensionImportUploadExactReplayAndReadResources(t *testing.T) {
 	if replayJob["job_id"] != firstJobID {
 		t.Fatalf("exact replay returned different job: first=%q replay=%q", firstJobID, replayJob["job_id"])
 	}
-	// The source is stored once with the session; units appear when the
-	// discovery job completes.
-	requireImportCounts(t, harness.DB, importCounts{Sessions: 1, SessionSources: 1, Jobs: 1, RouteIdempotency: 1})
+	// The accepted upload stored the session, its one source copy, the
+	// discovery job and the idempotency row, and the replay added none. The
+	// discovery job may be queued, running or finished by now, and it writes
+	// the unit and its source stream when it completes, so those are counted
+	// once it is terminal.
+	admitted := importAdmissionCounts{Sessions: 1, SessionSources: 1, Jobs: 1, RouteIdempotency: 1}
+	requireImportAdmissionCounts(t, harness.DB, admitted)
 	if job := waitImportJobTerminal(t, harness.Server.HTTP.URL, adminLogin, firstJobID); job["status"] != "succeeded" {
 		t.Fatalf("unexpected discovery job: %#v", job)
 	}
-	requireImportCounts(t, harness.DB, importCounts{Sessions: 1, SessionSources: 1, Units: 1, SourceStreams: 1, Jobs: 1, RouteIdempotency: 1})
+	discovered := importCounts{importAdmissionCounts: admitted, Units: 1, SourceStreams: 1}
+	requireImportCounts(t, harness.DB, discovered)
 
 	divergentResp := postImportUpload(t, harness.Server.HTTP.URL, adminLogin, metadata, "host,summary\nhost-3,gamma\n", "first.csv", false)
 	httptestx.RequireErrorEnvelope(t, divergentResp, http.StatusConflict, "client_txn_conflict")
-	requireImportCounts(t, harness.DB, importCounts{Sessions: 1, SessionSources: 1, Units: 1, SourceStreams: 1, Jobs: 1, RouteIdempotency: 1})
+	requireImportCounts(t, harness.DB, discovered)
 
 	job := waitImportJobTerminal(t, harness.Server.HTTP.URL, adminLogin, firstJobID)
 	if job["status"] != "succeeded" {
@@ -1382,7 +1386,7 @@ EXECUTE FUNCTION public.block_import_apply_start_rs06()
 				map[string]any{"client_txn_id": "txn-imports-current-apply-" + strings.ReplaceAll(testCase.name, " ", "-")}, nil)
 
 			var applyJobID string
-			deadline := time.Now().Add(5 * time.Second)
+			deadline := time.Now().Add(settleWait)
 			for time.Now().Before(deadline) {
 				err = harness.DB.QueryRowContext(context.Background(), `
 SELECT apply_job_id::text
@@ -1432,20 +1436,16 @@ SELECT apply_job_id::text
 
 			httptestx.RequireSuccessEnvelope(t, applyResponse(), http.StatusAccepted)
 
+			// The mutation may have ended the actor's access, so the job is
+			// observed in the database, not through the public job route.
+			waitCurrentJob(t, harness.DB, applyJobID)
 			var jobStatus string
-			terminalDeadline := time.Now().Add(5 * time.Second)
-			for {
-				if err := harness.DB.QueryRowContext(
-					context.Background(),
-					"SELECT status FROM jobs WHERE job_id::text = $1",
-					applyJobID,
-				).Scan(&jobStatus); err != nil {
-					t.Fatalf("read terminal apply job after %s: %v", testCase.name, err)
-				}
-				if jobStatus == "failed" || time.Now().After(terminalDeadline) {
-					break
-				}
-				time.Sleep(10 * time.Millisecond)
+			if err := harness.DB.QueryRowContext(
+				context.Background(),
+				"SELECT status FROM jobs WHERE job_id::text = $1",
+				applyJobID,
+			).Scan(&jobStatus); err != nil {
+				t.Fatalf("read terminal apply job after %s: %v", testCase.name, err)
 			}
 			if jobStatus != "failed" {
 				t.Fatalf("expected failed apply after %s, got %q", testCase.name, jobStatus)
@@ -1474,236 +1474,6 @@ SELECT COUNT(*)
 			}
 		})
 	}
-}
-
-func TestUnitCommitCrashRecoveryDoesNotReplayOwnerEffects_Integration(t *testing.T) {
-	testCases := []struct {
-		name                  string
-		triggerTable          string
-		triggerFunctionBody   string
-		preRecoveryOwnerCount int
-		preRecoveryOutcome    int
-		preRecoveryUnitStatus string
-	}{
-		{
-			name:         "crash before unit commit",
-			triggerTable: "import_unit_apply_outcomes",
-			triggerFunctionBody: `
-BEGIN
-    RAISE EXCEPTION 'injected unit-outcome commit failure';
-END;
-`,
-			preRecoveryOwnerCount: 0,
-			preRecoveryOutcome:    0,
-			preRecoveryUnitStatus: "applying",
-		},
-		{
-			name:         "crash after unit commit",
-			triggerTable: "jobs",
-			triggerFunctionBody: `
-BEGIN
-    IF NEW.status IN ('succeeded', 'failed', 'canceled') THEN
-        RAISE EXCEPTION 'injected finalizer commit failure';
-    END IF;
-    RETURN NEW;
-END;
-`,
-			preRecoveryOwnerCount: 1,
-			preRecoveryOutcome:    1,
-			preRecoveryUnitStatus: "applied",
-		},
-	}
-
-	for _, testCase := range testCases {
-		t.Run(testCase.name, func(t *testing.T) {
-			slug := strings.ReplaceAll(testCase.name, " ", "-")
-			runtime := appsupport.StartRuntime(t)
-			database := runtime.PrepareIsolatedDatabase(t, "imports-recovery-"+slug)
-			durableObjects, err := objectstore.NewFilesystemStore(t.TempDir())
-			if err != nil {
-				t.Fatalf("create durable import recovery object store: %v", err)
-			}
-			first := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "imports-recovery-first-" + slug, Database: database, ObjectStore: durableObjects, TestRouteMode: appserver.TestRouteModeDisabled})
-			adminLogin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, first.Server.HTTP.URL)
-			incident := scenariotest.CreateIncident(t, first.Server, adminLogin, map[string]any{
-				"client_txn_id": "txn-imports-recovery-incident-" + slug,
-				"incident_key":  "IR-IMPORT-RECOVERY-" + strings.ToUpper(slug),
-				"title":         "Import recovery " + testCase.name,
-			})
-			incidentID := incident["incident_id"].(string)
-			sessionID, unitID := prepareReadyTimelineImport(
-				t,
-				first,
-				adminLogin,
-				incidentID,
-				"imports-recovery-"+slug,
-			)
-
-			if _, err := first.DB.ExecContext(context.Background(), `
-CREATE FUNCTION public.fail_import_apply_boundary_rs06()
-RETURNS trigger
-LANGUAGE plpgsql
-AS $$
-`+testCase.triggerFunctionBody+`
-$$
-`); err != nil {
-				t.Fatalf("create import recovery failure function: %v", err)
-			}
-			if _, err := first.DB.ExecContext(
-				context.Background(),
-				`
-CREATE TRIGGER fail_import_apply_boundary_rs06
-BEFORE INSERT OR UPDATE ON `+testCase.triggerTable+`
-FOR EACH ROW
-EXECUTE FUNCTION public.fail_import_apply_boundary_rs06()
-`,
-			); err != nil {
-				t.Fatalf("create import recovery failure trigger: %v", err)
-			}
-
-			applyResp := doImportJSON(
-				t,
-				first.Server.HTTP.URL,
-				adminLogin,
-				http.MethodPost,
-				"/api/v1/import-sessions/"+sessionID+"/apply",
-				map[string]any{"client_txn_id": "txn-imports-recovery-apply-" + slug},
-			)
-			applyJob := httptestx.RequireSuccessEnvelope(t, applyResp, http.StatusAccepted)["data"].(map[string]any)
-			applyJobID := applyJob["job_id"].(string)
-			var nextAttemptAt *time.Time
-			failureDeadline := time.Now().Add(5 * time.Second)
-			for {
-				var failureCount int
-				var attemptID *string
-				err := first.DB.QueryRowContext(context.Background(), `
-SELECT handler_failure_count, handler_attempt_id::text, handler_next_attempt_at
-  FROM jobs
- WHERE job_id::text = $1
-`, applyJobID).Scan(&failureCount, &attemptID, &nextAttemptAt)
-				if err != nil {
-					t.Fatalf("read interrupted apply attempt: %v", err)
-				}
-				if failureCount == 1 && attemptID == nil && nextAttemptAt != nil {
-					break
-				}
-				if time.Now().After(failureDeadline) {
-					t.Fatalf("timed out waiting for interrupted attempt: failure_count=%d attempt_id=%v", failureCount, attemptID)
-				}
-				time.Sleep(10 * time.Millisecond)
-			}
-			if got := dbassert.CountSQL(t, first.DB, `
-SELECT COUNT(*)
-  FROM timeline_events
- WHERE incident_id::text = $1
-`, incidentID); got != testCase.preRecoveryOwnerCount {
-				t.Fatalf("pre-recovery owner count = %d, want %d", got, testCase.preRecoveryOwnerCount)
-			}
-			if got := dbassert.CountSQL(t, first.DB, `
-SELECT COUNT(*)
-  FROM import_unit_apply_outcomes
- WHERE import_session_id::text = $1
-   AND import_unit_id::text = $2
-`, sessionID, unitID); got != testCase.preRecoveryOutcome {
-				t.Fatalf("pre-recovery outcome count = %d, want %d", got, testCase.preRecoveryOutcome)
-			}
-			var interruptedSessionStatus string
-			var interruptedUnitStatus string
-			var interruptedJobStatus string
-			if err := first.DB.QueryRowContext(context.Background(), `
-SELECT s.session_status, u.unit_status, j.status
-  FROM import_sessions s
-  JOIN import_units u USING (import_session_id)
-  JOIN jobs j ON j.job_id = s.apply_job_id
- WHERE s.import_session_id::text = $1
-   AND u.import_unit_id::text = $2
-`, sessionID, unitID).Scan(
-				&interruptedSessionStatus,
-				&interruptedUnitStatus,
-				&interruptedJobStatus,
-			); err != nil {
-				t.Fatalf("read interrupted apply state: %v", err)
-			}
-			if interruptedSessionStatus != "applying" ||
-				interruptedUnitStatus != testCase.preRecoveryUnitStatus ||
-				interruptedJobStatus != "running" {
-				t.Fatalf(
-					"unexpected interrupted state: session=%q unit=%q job=%q",
-					interruptedSessionStatus,
-					interruptedUnitStatus,
-					interruptedJobStatus,
-				)
-			}
-
-			if _, err := first.DB.ExecContext(
-				context.Background(),
-				"DROP TRIGGER fail_import_apply_boundary_rs06 ON "+testCase.triggerTable,
-			); err != nil {
-				t.Fatalf("drop import recovery failure trigger: %v", err)
-			}
-			if _, err := first.DB.ExecContext(
-				context.Background(),
-				"DROP FUNCTION public.fail_import_apply_boundary_rs06()",
-			); err != nil {
-				t.Fatalf("drop import recovery failure function: %v", err)
-			}
-			first.Server.Close()
-			if delay := time.Until(*nextAttemptAt); delay > 0 {
-				time.Sleep(delay)
-			}
-
-			second := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "imports-recovery-second-" + slug, Database: database, ObjectStore: durableObjects, TestRouteMode: appserver.TestRouteModeDisabled, ConfigureRuntime: appsupport.ShortJobRecoveryScan})
-			deadline := time.Now().Add(10 * time.Second)
-			var recoveredJobStatus string
-			for time.Now().Before(deadline) {
-				err := second.DB.QueryRowContext(
-					context.Background(),
-					"SELECT status FROM jobs WHERE job_id::text = $1",
-					applyJobID,
-				).Scan(&recoveredJobStatus)
-				if err != nil {
-					t.Fatalf("read recovered apply job: %v", err)
-				}
-				if recoveredJobStatus == "succeeded" {
-					break
-				}
-				time.Sleep(10 * time.Millisecond)
-			}
-			if recoveredJobStatus != "succeeded" {
-				t.Fatalf("recovered apply job status = %q, want succeeded", recoveredJobStatus)
-			}
-			if got := dbassert.CountSQL(t, second.DB, `
-SELECT COUNT(*)
-  FROM timeline_events
- WHERE incident_id::text = $1
-`, incidentID); got != 1 {
-				t.Fatalf("recovery created %d Timeline owner effects, want exactly one", got)
-			}
-			if got := dbassert.CountSQL(t, second.DB, `
-SELECT COUNT(*)
-  FROM import_unit_apply_outcomes
- WHERE import_session_id::text = $1
-   AND import_unit_id::text = $2
-   AND apply_job_id::text = $3
-   AND outcome_status = 'applied'
-`, sessionID, unitID, applyJobID); got != 1 {
-				t.Fatalf("recovery created %d applied unit outcomes, want exactly one", got)
-			}
-			if got := dbassert.CountSQL(t, second.DB, `
-SELECT COUNT(*)
-  FROM import_sessions s
-  JOIN import_units u USING (import_session_id)
- WHERE s.import_session_id::text = $1
-   AND s.session_status = 'applied'
-   AND u.import_unit_id::text = $2
-   AND u.unit_status = 'applied'
-`, sessionID, unitID); got != 1 {
-				t.Fatalf("recovery did not derive applied session/unit state")
-			}
-			requireImportProof(t, second.DB, applyJobID, "import.apply")
-		})
-	}
-	t.Run("attempt cancellation while the unit commit is issued", assertIssuedUnitCommitSurvivesAttemptCancellation)
 }
 
 func TestTargetRegistryAndEntityOwnerFacade_Integration(t *testing.T) {
@@ -2357,7 +2127,7 @@ EXECUTE FUNCTION public.block_first_import_outcome_rs06()
 
 	var applyJobID string
 	var applyBackendPID int32
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(settleWait)
 	outcomeBlocked := false
 	for time.Now().Before(deadline) {
 		err = harness.DB.QueryRowContext(context.Background(), `
@@ -2401,7 +2171,7 @@ SELECT
 		"/api/v1/jobs/"+applyJobID+"/cancel",
 		map[string]any{"client_txn_id": "txn-imports-partial-cancel-request"}, nil)
 
-	deadline = time.Now().Add(5 * time.Second)
+	deadline = time.Now().Add(settleWait)
 	cancelWaiting := false
 	var cancelBackendPID int32
 	for time.Now().Before(deadline) {
@@ -2444,7 +2214,7 @@ SELECT COALESCE((
 	httptestx.RequireSuccessEnvelope(t, cancelResponse(), http.StatusOK)
 	httptestx.RequireSuccessEnvelope(t, applyResponse(), http.StatusAccepted)
 
-	if got := waitForSQLCount(t, harness.DB, 60*time.Second, 1, `
+	if got := waitForSQLCount(t, harness.DB, settleWait, 1, `
 SELECT COUNT(*)
   FROM import_sessions s
   JOIN jobs j ON j.job_id = s.apply_job_id
@@ -2970,13 +2740,20 @@ SELECT source_metadata, source_header_json, raw_value, cell_kind,
 	}
 }
 
-type importCounts struct {
+// importAdmissionCounts are the rows an accepted upload writes in its own
+// transaction. The discovery job changes none of these counts.
+type importAdmissionCounts struct {
 	Sessions         int
 	SessionSources   int
-	Units            int
-	SourceStreams    int
 	Jobs             int
 	RouteIdempotency int
+}
+
+// importCounts adds the rows the discovery job writes when it completes.
+type importCounts struct {
+	importAdmissionCounts
+	Units         int
+	SourceStreams int
 }
 
 func networkFlowMappingPayload(clientTxnID string) map[string]any {
@@ -3128,20 +2905,46 @@ SELECT owner_profile_id, operation_kind, final_commit_id
 	}
 }
 
+func readImportAdmissionCounts(t testing.TB, db *sql.DB) importAdmissionCounts {
+	t.Helper()
+	return importAdmissionCounts{
+		Sessions:         dbassert.CountSQL(t, db, `SELECT COUNT(*) FROM import_sessions`),
+		SessionSources:   dbassert.CountSQL(t, db, `SELECT COUNT(*) FROM import_session_sources`),
+		Jobs:             dbassert.CountSQL(t, db, `SELECT COUNT(*) FROM jobs`),
+		RouteIdempotency: dbassert.CountSQL(t, db, `SELECT COUNT(*) FROM route_idempotency WHERE route_key LIKE 'imports.%'`),
+	}
+}
+
+// requireImportAdmissionCounts checks only what an accepted upload stores. It
+// reads no unit or source stream, so it holds whether or not the discovery job
+// has run.
+func requireImportAdmissionCounts(t testing.TB, db *sql.DB, want importAdmissionCounts) {
+	t.Helper()
+	if got := readImportAdmissionCounts(t, db); got != want {
+		t.Fatalf("unexpected import admission counts: got %+v want %+v", got, want)
+	}
+}
+
+// requireImportCounts also counts the units and source streams a discovery job
+// writes. Call it when no discovery job can be running: before an upload is
+// accepted, or after its job is terminal.
 func requireImportCounts(t testing.TB, db *sql.DB, want importCounts) {
 	t.Helper()
 	got := importCounts{
-		Sessions:         dbassert.CountSQL(t, db, `SELECT COUNT(*) FROM import_sessions`),
-		SessionSources:   dbassert.CountSQL(t, db, `SELECT COUNT(*) FROM import_session_sources`),
-		Units:            dbassert.CountSQL(t, db, `SELECT COUNT(*) FROM import_units`),
-		SourceStreams:    dbassert.CountSQL(t, db, `SELECT COUNT(*) FROM import_source_streams`),
-		Jobs:             dbassert.CountSQL(t, db, `SELECT COUNT(*) FROM jobs`),
-		RouteIdempotency: dbassert.CountSQL(t, db, `SELECT COUNT(*) FROM route_idempotency WHERE route_key LIKE 'imports.%'`),
+		importAdmissionCounts: readImportAdmissionCounts(t, db),
+		Units:                 dbassert.CountSQL(t, db, `SELECT COUNT(*) FROM import_units`),
+		SourceStreams:         dbassert.CountSQL(t, db, `SELECT COUNT(*) FROM import_source_streams`),
 	}
 	if got != want {
 		t.Fatalf("unexpected import durable counts: got %+v want %+v", got, want)
 	}
 }
+
+// settleWait bounds a wait for durable or lock state to arrive, or for a
+// request that must not be blocked to return. Every such wait ends as soon as
+// the state settles, so the bound only limits how long a broken run takes to
+// fail; it is generous because these tests run beside other suites.
+const settleWait = 2 * time.Minute
 
 func waitForSQLCount(t testing.TB, db *sql.DB, timeout time.Duration, want int, query string, args ...any) int {
 	t.Helper()

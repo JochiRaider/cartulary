@@ -15,13 +15,13 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
+	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 )
 
 func TestExtensionBackupManifestRecordsCanonicalBindingProofs_Integration(t *testing.T) {
 	db := pgtest.Start(t).BeginRollbackDBT(t, "backup_restore-i-10-04-extension-manifest")
-	store := recovery.NewStore(db)
-	capture := newCurrentMetadataCapture(t, store)
+	capture := newCurrentMetadataCapture(t, db)
 	catalog := testExtensionBackupCatalog(t)
 	now := time.Date(2026, 7, 24, 15, 0, 0, 0, time.UTC)
 	backupSet, err := capture.CaptureAndPublish(context.Background(), recovery.CaptureParams{
@@ -32,12 +32,11 @@ func TestExtensionBackupManifestRecordsCanonicalBindingProofs_Integration(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	proof, err := recovery.ProofFromMetadata(context.Background(), capture.Storage, backupSet.PostgresArtifactKey, backupSet.PostgresArtifactSizeBytes, backupSet.PostgresArtifactSHA256)
-	if err != nil {
-		t.Fatal(err)
-	}
 	var body bytes.Buffer
-	if err := capture.Storage.ReadArtifactStream(context.Background(), proof, &body); err != nil {
+	if _, err := capture.Storage.ResolveArtifactStream(context.Background(), recovery.BackupArtifactIdentity{
+		LogicalRef: backupSet.PostgresArtifactKey, ContentType: "application/json",
+		PlaintextBytes: backupSet.PostgresArtifactSizeBytes, PlaintextSHA256: backupSet.PostgresArtifactSHA256,
+	}, &body); err != nil {
 		t.Fatal(err)
 	}
 	var snapshot recovery.PostgresSnapshotArtifact
@@ -125,12 +124,12 @@ INSERT INTO extension_state_metadata (
 			fixture.Target.Projections = &recordingProjectionRebuilder{}
 			tc.mutate(t, &fixture.Target)
 			storage := &countingBackupStorage{Inner: fixture.BackupStorage}
-			runner := recovery.NewRestoreRunner(storage, testExtensionBackupCatalog(t), currentStateCatalog(t))
+			runner := recovery.NewRestoreRunner(testExtensionBackupCatalog(t), currentStateCatalog(t))
 			before, err := recovery.ReadTargetControl(ctx, fixture.Target.Postgres)
 			if err != nil {
 				t.Fatal(err)
 			}
-			admitted, err := tryAdmitCurrentRestore(t, fixture.capturedBackupContractFixture, runner, fixture.Target, fixture.BackupSet)
+			admitted, err := tryAdmitCurrentRestore(t, fixture.capturedBackupContractFixture, storage, runner, fixture.Target, fixture.BackupSet)
 			if !errors.Is(err, tc.wantErr) {
 				t.Fatalf("restore error got %v want %v", err, tc.wantErr)
 			}
@@ -165,15 +164,15 @@ func TestRestoreRejectsMalformedKeyOrInvalidExtensionBindingEvidenceBeforeMutati
 		malformed := fixture.BackupSet
 		malformed.IntegrityManifestKey = key
 		unread := &countingBackupStorage{Inner: fixture.BackupStorage}
-		malformedRunner := recovery.NewRestoreRunner(unread, testExtensionBackupCatalog(t), currentStateCatalog(t))
-		malformedAdmission, malformedErr := tryAdmitCurrentRestore(t, fixture.capturedBackupContractFixture, malformedRunner, fixture.Target, malformed)
+		malformedRunner := recovery.NewRestoreRunner(testExtensionBackupCatalog(t), currentStateCatalog(t))
+		malformedAdmission, malformedErr := tryAdmitCurrentRestore(t, fixture.capturedBackupContractFixture, unread, malformedRunner, fixture.Target, malformed)
 		if err := malformedAdmission.Admission.Release(ctx); err != nil {
 			t.Fatal(err)
 		}
 		if err := malformedErr; !errors.Is(err, recovery.ErrInvalidBackupArtifact) {
 			t.Fatalf("restore admitted malformed key %q: %v", key, err)
 		}
-		if err := recovery.NewBackupCatalog(fixture.Store, unread, testExtensionBackupCatalog(t), currentStateCatalog(t)).VerifyBackupSetDurability(ctx, malformed); !errors.Is(err, recovery.ErrInvalidBackupArtifact) {
+		if _, err := recovery.NewBackupCatalog(fixture.Store, unread, testExtensionBackupCatalog(t), currentStateCatalog(t)).VerifyBackupSet(ctx, malformed); !errors.Is(err, recovery.ErrInvalidBackupArtifact) {
 			t.Fatalf("catalog accepted malformed key %q: %v", key, err)
 		}
 		if unread.Reads != 0 {
@@ -184,12 +183,11 @@ func TestRestoreRejectsMalformedKeyOrInvalidExtensionBindingEvidenceBeforeMutati
 	if err != nil {
 		t.Fatal(err)
 	}
-	proof, err := recovery.ProofFromMetadata(ctx, streaming, fixture.BackupSet.IntegrityManifestKey, fixture.BackupSet.IntegrityManifestSizeBytes, fixture.BackupSet.IntegrityManifestSHA256)
-	if err != nil {
-		t.Fatal(err)
-	}
 	var original bytes.Buffer
-	if err := streaming.ReadArtifactStream(ctx, proof, &original); err != nil {
+	if _, err := streaming.ResolveArtifactStream(ctx, recovery.BackupArtifactIdentity{
+		LogicalRef: fixture.BackupSet.IntegrityManifestKey, ContentType: "application/json",
+		PlaintextBytes: fixture.BackupSet.IntegrityManifestSizeBytes, PlaintextSHA256: fixture.BackupSet.IntegrityManifestSHA256,
+	}, &original); err != nil {
 		t.Fatal(err)
 	}
 	var base recovery.BackupIntegrityManifest
@@ -199,6 +197,8 @@ func TestRestoreRejectsMalformedKeyOrInvalidExtensionBindingEvidenceBeforeMutati
 	tests := []struct {
 		name   string
 		mutate func(*recovery.BackupIntegrityManifest)
+		// encode writes the re-signed manifest; nil means its canonical bytes.
+		encode func(any) ([]byte, error)
 		// admit marks the control: the same rewrite without a mutation must be
 		// admitted, so each rejection is caused by its mutation.
 		admit bool
@@ -239,6 +239,14 @@ func TestRestoreRejectsMalformedKeyOrInvalidExtensionBindingEvidenceBeforeMutati
 			want: "Graph Projection restore artifact binding mismatch",
 		},
 		{
+			// The self digest is valid, so the rejection is the reader's
+			// canonical form check (Core 01 REQ-01-648).
+			name:   "re-signed manifest in Go struct order",
+			mutate: func(*recovery.BackupIntegrityManifest) {},
+			encode: json.Marshal,
+			want:   "document is not canonical",
+		},
+		{
 			// Runs last: admission advances target control, which the rejection
 			// cases require to stay initialized.
 			name:   "unmodified re-signed manifest",
@@ -252,12 +260,16 @@ func TestRestoreRejectsMalformedKeyOrInvalidExtensionBindingEvidenceBeforeMutati
 			manifest.Artifacts = append([]recovery.ArtifactProof(nil), base.Artifacts...)
 			tc.mutate(&manifest)
 			manifest.ManifestSHA256 = ""
-			preimage, err := json.Marshal(manifest)
+			preimage, err := canonicaljson.MarshalExtension(manifest)
 			if err != nil {
 				t.Fatal(err)
 			}
 			manifest.ManifestSHA256 = digestHex(append([]byte("CARTULARY-BACKUP-INTEGRITY-MANIFEST-V4\n"), preimage...))
-			body, err := json.Marshal(manifest)
+			encode := canonicaljson.MarshalExtension
+			if tc.encode != nil {
+				encode = tc.encode
+			}
+			body, err := encode(manifest)
 			if err != nil {
 				t.Fatalf("encode rewritten manifest: %v", err)
 			}
@@ -273,8 +285,8 @@ func TestRestoreRejectsMalformedKeyOrInvalidExtensionBindingEvidenceBeforeMutati
 			backupSet.IntegrityManifestSHA256 = changed.PlaintextSHA256
 			backupSet.IntegrityManifestSizeBytes = changed.PlaintextBytes
 			target := fixture.Target
-			runner := recovery.NewRestoreRunner(fixture.BackupStorage, testExtensionBackupCatalog(t), currentStateCatalog(t))
-			admitted, err := tryAdmitCurrentRestore(t, fixture.capturedBackupContractFixture, runner, target, backupSet)
+			runner := recovery.NewRestoreRunner(testExtensionBackupCatalog(t), currentStateCatalog(t))
+			admitted, err := tryAdmitCurrentRestore(t, fixture.capturedBackupContractFixture, fixture.BackupStorage, runner, target, backupSet)
 			if tc.admit {
 				if err != nil || admitted.Fence == nil {
 					t.Fatalf("unmodified re-signed manifest was not admitted: %v", err)
@@ -332,11 +344,11 @@ func (storage *countingBackupStorage) ReadArtifactStream(ctx context.Context, pr
 	return inner.ReadArtifactStream(ctx, proof, destination)
 }
 
-func (storage *countingBackupStorage) ResolveObjectProof(ctx context.Context, entry recovery.ObjectManifestEntry) (recovery.BackupArtifactStreamProof, error) {
+func (storage *countingBackupStorage) ResolveArtifactStream(ctx context.Context, identity recovery.BackupArtifactIdentity, destination io.Writer) (recovery.BackupArtifactStreamProof, error) {
 	storage.Reads++
-	resolver, ok := storage.Inner.(recovery.ObjectProofResolver)
-	if !ok {
-		return recovery.BackupArtifactStreamProof{}, recovery.ErrInvalidBackupArtifact
+	inner, err := recovery.RequireStreamingBackupStorage(storage.Inner)
+	if err != nil {
+		return recovery.BackupArtifactStreamProof{}, err
 	}
-	return resolver.ResolveObjectProof(ctx, entry)
+	return inner.ResolveArtifactStream(ctx, identity, destination)
 }

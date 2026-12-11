@@ -4,12 +4,12 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"regexp"
 	"strings"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 	"github.com/google/uuid"
 )
 
@@ -36,7 +36,7 @@ func (basis RestoreVerificationBasis) SHA256() (string, error) {
 	if err := basis.Validate(); err != nil {
 		return "", err
 	}
-	body, err := json.Marshal(basis)
+	body, err := canonicaljson.MarshalExtension(basis)
 	if err != nil {
 		return "", fmt.Errorf("encode restore verification basis: %w", err)
 	}
@@ -160,7 +160,7 @@ func validateRestoreVerificationArtifact(artifact RestoreVerificationArtifact) e
 		if artifact.WorkbookProbe.Reason == "no_incidents" && artifact.SelectedIncidentID != nil {
 			return fmt.Errorf("%w: no-incident workbook probe has a selected incident", ErrInvalidBackupArtifact)
 		}
-		if artifact.WorkbookProbe.Reason == "verification_failed_before_probe" && artifact.Result != "fail" {
+		if artifact.WorkbookProbe.Reason == "verification_failed_before_probe" && artifact.Result != restoreVerificationFail {
 			return fmt.Errorf("%w: prior-failure workbook skip requires failed verification", ErrInvalidBackupArtifact)
 		}
 		if artifact.WorkbookProbe.RegistrationID != "" ||
@@ -181,7 +181,7 @@ func validateRestoreVerificationArtifact(artifact RestoreVerificationArtifact) e
 			return fmt.Errorf("%w: executed workbook probe evidence is incomplete", ErrInvalidBackupArtifact)
 		}
 	}
-	if artifact.Result != "pass" && artifact.Result != "fail" {
+	if artifact.Result != restoreVerificationPass && artifact.Result != restoreVerificationFail {
 		return fmt.Errorf("%w: restore verification result is outside the closed vocabulary", ErrInvalidBackupArtifact)
 	}
 	return nil
@@ -198,7 +198,7 @@ func canonicalRestoreVerificationArtifactBytes(artifact RestoreVerificationArtif
 		workbookProbe["view_schema_id"] = artifact.WorkbookProbe.ViewSchemaID
 		workbookProbe["row_count"] = *artifact.WorkbookProbe.RowCount
 	}
-	body, err := json.Marshal(map[string]any{
+	body, err := canonicaljson.MarshalExtension(map[string]any{
 		"schema_id":               artifact.SchemaID,
 		"verification_attempt_id": artifact.VerificationAttemptID,
 		"backup_set_id":           artifact.BackupSetID,
@@ -227,7 +227,7 @@ func canonicalRestoreVerificationArtifactBytes(artifact RestoreVerificationArtif
 	if err != nil {
 		return nil, fmt.Errorf("encode restore verification v5: %w", err)
 	}
-	return append(body, '\n'), nil
+	return body, nil
 }
 
 func SHA256String(value string) string {

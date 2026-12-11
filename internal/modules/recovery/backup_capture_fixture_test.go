@@ -91,6 +91,9 @@ func newCapturedBackupContractFixture(t *testing.T, ctx context.Context, postgre
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := recovery.RecordBackupCandidate(ctx, sourcePool, captured.BackupSetID, uuid.New(), asOf); err != nil {
+		t.Fatalf("register backup candidate: %v", err)
+	}
 	backupSet, err := sourceStore.PublishCapturedBackup(ctx, captured)
 	if err != nil {
 		t.Fatalf("capture backup set fixture: %v", err)

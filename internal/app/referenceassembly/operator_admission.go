@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/app/jobassembly"
-	"github.com/JochiRaider/cartulary/internal/modules/extensions"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
 	"github.com/google/uuid"
@@ -23,16 +22,14 @@ var ErrImportNotAdmitted = errors.New("reference pack: operator import profile i
 // claims.
 type OperatorImport struct{ jobs jobassembly.Runtime }
 
-// ResolveOperatorImport resolves the deployment's claims. It reads contracts
-// and the claims and opens nothing, so the command calls it before it reaches
-// the database, takes a lease or touches storage. A deployment that does not
-// claim the profile returns ErrImportNotAdmitted.
+// ResolveOperatorImport resolves the deployment's claims through the shared
+// operator resolution, so it admits Jobs from the catalog the server builds
+// from the same claims. It reads contracts and the claims and opens nothing, so
+// the command calls it before it reaches the database, takes a lease or
+// touches storage. A deployment that does not claim the profile returns
+// ErrImportNotAdmitted.
 func ResolveOperatorImport(requestedClaims []string) (*OperatorImport, error) {
-	coordinator, err := extensions.NewGeneratedCoordinator()
-	if err != nil {
-		return nil, err
-	}
-	deployment, err := jobassembly.ResolveDeployment(coordinator, requestedClaims, nil)
+	deployment, err := jobassembly.ResolveGeneratedDeployment(requestedClaims)
 	if err != nil {
 		return nil, err
 	}

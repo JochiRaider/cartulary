@@ -3,7 +3,9 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { assertMachineEvidencePath, readRetainedArtifactBytes } from "../harness/contract/artifact-reader.mjs";
+import { readRetainedArtifactBytes } from "../harness/contract/artifact-reader.mjs";
+import { assertEvidenceRelativePath } from "../harness/contract/documentation-paths.mjs";
+import { assertLocalInputPath } from "../harness/test-catalog/index.mjs";
 import { validateSchemaSync } from "../harness/contract/schema-registry.mjs";
 import { canonicalJSONString } from "../harness/contract/semantic-json.mjs";
 import { parseStrictJSON } from "../harness/contract/strict-json.mjs";
@@ -43,9 +45,8 @@ function admittedPath(root, relative) {
       relative.includes("\0") || relative.split("/").some(part => !part || part === "." || part === "..")) {
     throw new Error("benchmark artifact path must be normalized and relative");
   }
-  const file = path.join(root, relative);
-  assertMachineEvidencePath(file);
-  return file;
+  assertEvidenceRelativePath(relative);
+  return path.join(root, relative);
 }
 
 // Machine evidence of a schema this checker knows: `validate` is the schema's
@@ -237,7 +238,7 @@ export function validateBenchmarkManifest(manifest, manifestDir, { root = repoRo
 
 function main() {
   const file = path.resolve(repoRoot, process.argv[2] ?? process.env.BENCHMARK_MANIFEST ?? defaultManifest);
-  assertMachineEvidencePath(file);
+  assertLocalInputPath(repoRoot, file);
   let manifest;
   try {
     manifest = readJSON(path.dirname(file), path.basename(file), validateBenchmarkManifestSchema, envelopeLimit).value;

@@ -241,7 +241,7 @@ Cartulary MUST use the component meanings in this table:
 | Term | Required Cartulary meaning |
 | --- | --- |
 | `OpenTelemetry API` | The only OTel package family that ordinary Cartulary instrumentation code may call directly. |
-| `OpenTelemetry SDK` | Installed, configured, and shut down only by the server-side telemetry bootstrap boundary. |
+| `OpenTelemetry SDK` | Installed, configured, and shut down only by the telemetry bootstrap boundary of the process: the server, or the operator process while it runs a Recovery command. |
 | `OpenTelemetry Core package` | An upstream OpenTelemetry specification-defined package or plugin family across API, SDK, exporter, propagator, or related package categories. This term MUST NOT mean Cartulary Core 00, Core 01, Core 02, Core 03, Core 04, or Core 05, and MUST NOT justify ordinary instrumentation units importing SDK, exporter, processor, sampler, propagator, metric-reader, log-processor, autoconfiguration, resource-detector, or plugin-provider packages. |
 | `Instrumentation unit` | Cartulary code that records telemetry for one internal module or platform concern through the OTel API. |
 | `Instrumentation scope` | The OTel `(name, version, schema_url, attributes)` identity used when obtaining tracers, meters, or loggers for a Cartulary instrumentation unit. |
@@ -315,9 +315,10 @@ Instrumentation ownership MUST follow this table:
 | Object storage | Platform/object-store instrumentation | Cartulary object-store dependency spans and byte/duration metrics without bucket names, keys, hashes, filenames, upload IDs, copy sources, or handles. | Object-store implementation details MUST NOT leak into evidence telemetry. |
 | Evidence cleanup | Evidence-owned cleanup observer bound by application assembly | Sweep result/duration, overdue count, oldest eligible age, and bounded static logs. | Incident, record, blob, object-key, filename, hash, capability, and raw-error values MUST NOT enter telemetry. |
 | Network Flow graph materialization and cleanup | Network Flow-owned observer bound by application assembly | Phase duration, bounded volume, cleanup outcome/deletions/progress, and bounded static logs. | Incident, table, declaration, result, selector, digest, label, row, property, SQL, and raw-error values MUST NOT enter telemetry. |
+| Recovery operator commands | Recovery-owned observer bound by operator assembly | One span per operation and one per phase, and operation duration by closed outcome. | Operation, backup-set, attempt, target, incident and object identifiers, storage paths, endpoints, bucket names, object keys, DSNs, recovery-key material, journal payloads, operator message text and raw errors MUST NOT enter telemetry. |
 | Workbook query and mutation | Workbook/projection instrumentation | Query, create, patch, conflict, projection-maintenance, and refresh spans. | Projection table names and visible row positions MUST NOT become telemetry identity. |
 | Browser UI | Browser controller instrumentation | Local performance marks MAY exist. | Browser direct OTLP, vendor-native, or third-party telemetry export is forbidden. |
-| Telemetry bootstrap | Server-side telemetry boundary | SDK provider setup, processors, exporters, metric readers, samplers, shutdown, and self-diagnostics. | Ordinary instrumentation units MUST NOT configure SDK, exporter, processor, reader, sampler, propagator, or Collector behavior. |
+| Telemetry bootstrap | Process telemetry boundary: the server, and the operator for Recovery commands | SDK provider setup, processors, exporters, metric readers, samplers, shutdown, and self-diagnostics. | Ordinary instrumentation units MUST NOT configure SDK, exporter, processor, reader, sampler, propagator, or Collector behavior. |
 
 ### 5.2 Instrumentation scopes
 
@@ -333,6 +334,7 @@ Each tracer, meter, or logger MUST be created with one of the following instrume
 | `cartulary.jobs` | Background-job enqueue and execution | traces, metrics, logs |
 | `cartulary.network_flow` | Network Flow graph materialization and result cleanup | traces, metrics, logs |
 | `cartulary.reference_pack` | Reference Pack admission, verification, lifecycle, reconciliation and exact-set consumption | traces, metrics |
+| `cartulary.recovery` | Recovery operator operations and their phases | traces, metrics |
 | `cartulary.postgres` | Postgres dependency spans and pool/dependency metrics | traces, metrics |
 | `cartulary.objectstore` | S3-compatible object storage abstraction | traces, metrics |
 | `cartulary.telemetry` | Telemetry self-metrics and bounded diagnostics | metrics, logs |
@@ -727,12 +729,12 @@ The current profile permits only the custom attributes in this registry:
 | `cartulary.route_family` | string | Closed route-family token, not a route path | Route-family registry count | spans, metrics, logs |
 | `cartulary.view_schema_id` | string | Standardized `view_schema_id` token only | Current profile view-schema count | spans, metrics |
 | `cartulary.record_type` | string | Closed record-type vocabulary | Current profile record-type count | spans, metrics |
-| `cartulary.operation` | string | Closed operation token owned by signal registry | Operation registry count | spans, metrics, logs |
-| `cartulary.phase` | string | `source_validation`, `source_scan`, `projection`, `publication`, `cleanup_sweep` | 5 | spans, metrics, logs |
+| `cartulary.operation` | string | Closed operation token owned by signal registry; the registry includes the eight Recovery operation tokens of Core 01 REQ-01-594: `backup_inspect_latest`, `backup_create`, `backup_prune`, `backup_export_latest`, `restore_latest`, `restore_bundle`, `restore_verify_latest` and `restore_verify_due` | Operation registry count | spans, metrics, logs |
+| `cartulary.phase` | string | `source_validation`, `source_scan`, `projection`, `publication`, `cleanup_sweep`, and the Core 01 REQ-01-594 progress phase tokens `preflight`, `catalog_select`, `artifact_validate`, `artifact_sweep`, `backup_disposal`, `postgres_backup`, `object_backup`, `attestation_write`, `transfer_copy`, `postgres_restore`, `object_restore`, `projection_rebuild`, `invariant_check`, `workbook_probe`, `attestation_update`, `journal_write`, `finalize` | 22 | spans, metrics, logs |
 | `cartulary.graph_mode` | string | `default_flow_edge_v1`, `time_bucket_v1` | 2 | spans, metrics |
 | `cartulary.graph_object_kind` | string | `vertex`, `edge`, `time_bucket`, `contributing_row`, `projection_result` | 5 | metrics |
 | `cartulary.result` | string | `success`, `rejected`, `conflict`, `canceled`, `failed`, `timeout`, `dropped` | 7 | spans, metrics, logs |
-| `cartulary.error_code` | string | Public error-code token or `internal_error` | Public error-code registry count | spans, logs |
+| `cartulary.error_code` | string | Public error-code token or `internal_error`, or a Recovery operator `code` of Core 01 REQ-01-595 | Public error-code registry count | spans, logs |
 | `cartulary.error_class` | string | Closed low-cardinality implementation or dependency class | Error-class registry count | spans, metrics, logs |
 | `cartulary.websocket.event_type` | string | Public WebSocket event type, not payload content | WebSocket event vocabulary count | spans, metrics |
 | `cartulary.job_kind` | string | Exact active catalog-backed background-job kind, not scope, job ID, or progress-unit ID | Job-kind vocabulary count | spans, metrics |
@@ -779,8 +781,9 @@ telemetry.
 **OTEL-REQ-141**
 `cartulary.error_code` MUST be either:
 
-- one public `error.code` token from Core 01 §3.3.6.1, or
-- `internal_error` only when no public API error code exists because the product did not expose a public error.
+- one public `error.code` token from Core 01 §3.3.6.1,
+- `internal_error` only when no public API error code exists because the product did not expose a public error, or
+- a Recovery operator `code` of Core 01 REQ-01-595, only on a span of the Recovery family of OTEL-REQ-060.
 
 Core 01 §3.3.6.1 remains the canonical public error-code registry. This NLSpec consumes that registry only for low-cardinality telemetry classification. Runtime inference from prefixes, transport status, retry hints, route family, or string matching is forbidden.
 
@@ -805,6 +808,19 @@ Every Core 01 §3.3.6.1 public `error.code` token MUST map to exactly one `cartu
 
 Authentication-capacity overload is a bounded service-admission outcome, independent of account existence or credential validity. It MUST use `capacity_exhausted`; it MUST NOT be classified as failed authentication or telemetry processor overflow. The public empty-details and retry contract remains owned by Core 01.
 
+**OTEL-REQ-153**
+Every Core 01 REQ-01-595 operator recovery `code` MUST map to exactly one `cartulary.error_class` using this table. The classes are those of OTEL-REQ-142 and OTEL-REQ-143; this table adds no class and is not a second error-class registry. Adding, removing, or renaming a REQ-01-595 `code` without updating this table is conformance drift.
+
+| `cartulary.error_class` | REQ-01-595 `code` values |
+| --- | --- |
+| `request_invalid` | `invalid_operator_request` |
+| `dependency_unavailable` | `recovery_key_unavailable` |
+| `not_found` | `backup_set_not_found` |
+| `policy_rejected` | `backup_integrity_failed`, `unsafe_restore_target` |
+| `concurrency_conflict` | `recovery_operation_in_progress` |
+| `timeout` | `operation_timed_out` |
+| `internal_error` | `backup_create_failed`, `backup_prune_failed`, `backup_export_failed`, `restore_failed`, `verification_failed` |
+
 **OTEL-REQ-143**
 The complete `cartulary.error_class` registry additionally includes the following dependency and runtime classes.
 
@@ -820,6 +836,7 @@ The complete `cartulary.error_class` registry additionally includes the followin
 | `queue_full` | Telemetry processor overflow class when class is needed rather than `cartulary.drop_reason`. |
 | `shutdown_timeout` | Telemetry flush exceeded shutdown budget. |
 | `recursion_guard` | Telemetry-about-telemetry recursion prevented. |
+| `target_release_failed` | Releasing a Recovery target serving lease failed after the operation's result was decided. A non-error diagnostic class (the OTEL-REQ-052 `success` row), used only on a Recovery operation span whose result is `success` or `canceled` (OTEL-REQ-060). |
 | `internal_error` | Safe non-detail class for internal failures. |
 
 Adding, removing, or renaming a Core 01 public `error.code` token without updating this mapping is conformance drift. Adding a second independent `cartulary.error_class` registry anywhere in this NLSpec is forbidden.
@@ -991,6 +1008,40 @@ an observer or exporter failure changes no maintenance outcome.
 `cartulary.reference_pack.integrity_scan.last_success.age` has the same shape
 and semantics for integrity-scan passes.
 
+Recovery instrumentation uses exactly `recovery.<operation>` as the operation
+span name, where `<operation>` is one of the eight tokens above, and
+`recovery.phase` as the phase span name. One operation span covers one
+operator invocation, from argument validation to the terminal result. One
+phase span covers each progress phase the operation enters, as a child of the
+operation span; `restore_verify_due` repeats its phases for each selected
+verification. Each phase span but the last ends with `success`, and the last
+ends with the operation's result. Each span is internal and has no links or
+events. The operation span emits `cartulary.operation` and `cartulary.result`.
+A phase span emits `cartulary.operation`, `cartulary.phase` and
+`cartulary.result`. Results map from the Core 01 REQ-01-594 result as follows:
+`succeeded` and `no_op` are `success`; `recovery_operation_in_progress` is
+`conflict`; `operation_timed_out` is `timeout`; a cancelled invocation is
+`canceled`; any other failure with exit code 2 or 3 is `rejected`; any other
+failure is `failed`. A span whose result is `rejected`, `conflict`, `timeout`
+or `failed` sets status `Error` with an empty description and also emits the
+result's `code` as `cartulary.error_code`, the OTEL-REQ-153 class of that code
+as `cartulary.error_class`, and `error.type` equal to that class. A `success`
+or `canceled` span leaves status unset and emits none of the three: an
+operator's cancellation of its own command is the requested cancellation of
+OTEL-REQ-052. An unparsable invocation, whose operation is `unknown`, emits no
+signal. When releasing the target serving lease fails after the result is
+decided and the result is `success` or `canceled`, the operation span also
+carries `cartulary.error_class='target_release_failed'`, with no `error.type`
+and no status change; on any other result the code's class stands. The result
+attribute never changes.
+
+The same boundary emits `cartulary.recovery.operation.duration`, a cumulative
+explicit-bucket histogram in seconds using the standard duration buckets and
+only `cartulary.operation` and `cartulary.result`. Duration uses monotonic
+elapsed time. Telemetry is execution observation. The operator recovery
+journal, the result object and the administrative audit remain the evidence
+of a Recovery operation.
+
 ### 9.4 HTTP server standard attribute allowlist
 
 **OTEL-REQ-061**
@@ -1143,6 +1194,7 @@ When metrics are enabled, the implementation MUST emit only the metric instrumen
 | `cartulary.reference_pack.operation.duration` | Histogram | `s` | Reference Pack operation duration by closed outcome. | `cartulary.operation`, `cartulary.result`. |
 | `cartulary.reference_pack.collection.last_success.age` | ObservableGauge | `s` | Elapsed time since the last successful collection sweep, without database reads. | No attributes. |
 | `cartulary.reference_pack.integrity_scan.last_success.age` | ObservableGauge | `s` | Elapsed time since the last successful integrity-scan pass, without database reads. | No attributes. |
+| `cartulary.recovery.operation.duration` | Histogram | `s` | Recovery operator operation duration by closed outcome. | `cartulary.operation`, `cartulary.result`. |
 | `cartulary.postgres.operation.duration` | Histogram | `s` | Postgres dependency operation duration. | `db.system.name`, `cartulary.operation`, `cartulary.result`, optional `cartulary.error_class`. |
 | `cartulary.objectstore.operation.duration` | Histogram | `s` | Object-store dependency operation duration. | `cartulary.operation`, `cartulary.result`, optional `cartulary.error_class`. |
 | `cartulary.objectstore.transfer.bytes` | Histogram | `By` | Safe object-store transfer size. | `cartulary.operation`, `cartulary.result`; no object labels. |
@@ -1448,6 +1500,16 @@ On graceful shutdown, the application MUST attempt to flush enabled telemetry fo
 **OTEL-REQ-111**
 Shutdown MUST call provider, processor, metric-reader, and exporter shutdown exactly once per active SDK provider instance. Repeated shutdown calls MUST be idempotent from the application perspective.
 
+The operator process bootstraps telemetry only for a Recovery command, after
+configuration load and before the operation starts, from the same
+`telemetry.*` configuration as the server and with the resource identity that
+configuration resolves. It shuts telemetry down exactly once, after the
+terminal result is written, and flushes for at most
+`telemetry.shutdown.flush_timeout_ms`. A bootstrap, instrument, export or flush
+failure MUST NOT change a Recovery result, exit code, journal record or
+progress record. With `telemetry.exporter.kind='none'` the operator opens no
+telemetry network connection.
+
 ### 12.8 Telemetry-about-telemetry recursion guard
 
 **OTEL-REQ-112**
@@ -1644,6 +1706,7 @@ selection; removing or deactivating a declared dependency fails validation.
 - **OTEL-AC-026A:** Metric `Bind` or pre-bound attribute paths are absent from Cartulary instrumentation or are proven unable to bypass §8 and §10.4 validation.
 - **OTEL-AC-026B:** `OTEL-CORPUS-019` proves exact Jobs queued and queue-wait measurements plus Network Flow phase, volume, cleanup progress, continuation, and last-success age semantics; disabled export, observer failure, exporter failure, cancellation, and timeout leave product state and responses unchanged, and privacy sentinels never enter signals.
 - **OTEL-AC-026C:** Reference Pack maintenance freshness gauges are absent before the first success, age through failures and reset on success, carry no attributes, and read no database or storage state when observed; observer or exporter failure changes no maintenance outcome. `reference_pack.integrity_scan` emits only `cartulary.operation` and `cartulary.result`.
+- **OTEL-AC-026D:** a Recovery operator command emits one `recovery.<operation>` span, one `recovery.phase` child span per phase entered and one `cartulary.recovery.operation.duration` point, carrying only `cartulary.operation`, `cartulary.phase`, `cartulary.result`, `cartulary.error_code`, `cartulary.error_class` and `error.type`; on a span whose result is `rejected`, `conflict`, `timeout` or `failed`, `cartulary.error_class` is the OTEL-REQ-153 class of the result's `code` and `error.type` equals it; a `success` or `canceled` span carries no `cartulary.error_code` or `error.type`, and carries `cartulary.error_class` only as `target_release_failed` on the operation span; the duration point carries only `cartulary.operation` and `cartulary.result`; no identifier, path, endpoint, key or message text appears; a failed bootstrap or export changes no result, exit code, journal record or progress record; with exporter kind `none` no connection is opened.
 
 ### 15.6 Logs criteria
 

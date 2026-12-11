@@ -3,12 +3,16 @@ import path from "node:path";
 import { createRunnerContext } from "../../contract/runner-context.mjs";
 
 export const repository = path.resolve(import.meta.dirname, "../../../..");
+export const policyPath = "tools/executable_input_policy.json";
 
 export function createFixture(t) {
   const scratch = createRunnerContext({ repoRoot: repository }).scratchRoot;
   mkdirSync(scratch, { recursive: true });
   const root = mkdtempSync(path.join(scratch, "static-analysis-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
+  // A fixture repository classifies its inputs with the repository's policy.
+  mkdirSync(path.join(root, "tools"));
+  writeFileSync(path.join(root, policyPath), readFileSync(path.join(repository, policyPath)));
   return {
     root,
     write(file, contents) {

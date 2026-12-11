@@ -74,10 +74,19 @@ test("release source admission prunes human inputs before probes and rejects uns
   writeFileSync(path.join(root, "source/accepted.go"), "package accepted\n");
   fs.symlinkSync("accepted.go", path.join(root, "source/alias.go"));
   fs.symlinkSync("source", path.join(root, "alias"));
-  const forbidden = ["human/private.go", "README", "nested/Readme.txt", "guide.MD", "nested/notes.MarkDown"];
+  // One classifier serves the lister and the reader (TH-HARNESS-REQ-607). A
+  // documentation-maintenance file exists, so only lexical admission keeps
+  // both from probing it; a directory below tools named like the restricted
+  // root is ordinary source to both.
+  const policy = { restricted_roots: ["human"], documentation_maintenance_roots: ["tools/notes"], machine_evidence_roots: ["contracts"] };
+  fs.mkdirSync(path.join(root, "tools/notes"), { recursive: true });
+  writeFileSync(path.join(root, "tools/notes/trace.mjs"), "export {};\n");
+  fs.mkdirSync(path.join(root, "tools/human"), { recursive: true });
+  writeFileSync(path.join(root, "tools/human/check.mjs"), "export {};\n");
+  const forbidden = ["human/private.go", "README", "nested/Readme.txt", "guide.MD", "nested/notes.MarkDown", "nested/guide.mkd", "tools/notes/trace.mjs"];
   const originals = { spawnSync: childProcess.spawnSync, lstatSync: fs.lstatSync, openSync: fs.openSync };
   let enumerations = 0;
-  let listed = ["source/accepted.go", "source/deleted.go", ...forbidden];
+  let listed = ["source/accepted.go", "source/deleted.go", "tools/human/check.mjs", ...forbidden];
   let gitStatus = 0;
   try {
     childProcess.spawnSync = (command, args, options) => {
@@ -85,7 +94,8 @@ test("release source admission prunes human inputs before probes and rejects uns
       assert.equal(command, "git");
       assert.equal(options.cwd, root);
       assert.deepEqual(args, ["ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", ".",
-        ":(top,exclude,literal)human", ":(exclude,icase)*.md", ":(exclude,icase)*.markdown",
+        ":(top,exclude,literal)human", ":(top,exclude,literal)tools/notes",
+        ...["markdown", "md", "mdown", "mdwn", "mkd", "mkdn", "mkdown"].map(extension => `:(exclude,icase)*.${extension}`),
         ":(exclude,icase)README", ":(exclude,icase)README.*", ":(exclude,icase)**/README", ":(exclude,icase)**/README.*"]);
       // Deliberately return excluded entries too: defensive lexical admission
       // must protect probes even if enumeration supplies surplus paths.
@@ -97,29 +107,30 @@ test("release source admission prunes human inputs before probes and rejects uns
       return originals[name](file, ...args);
     };
     syncBuiltinESMExports();
-    assert.deepEqual(repositorySourceFiles(root, ["human"]), ["source/accepted.go"]);
+    assert.deepEqual(repositorySourceFiles(root, policy), ["source/accepted.go", "tools/human/check.mjs"]);
     assert.equal(enumerations, 1);
-    for (const relative of forbidden) assert.throws(() => readRepositorySource(relative, root, ["human"]), /outside executable scope/u);
-    assert.equal(readRepositorySource("source/accepted.go", root, ["human"]).toString(), "package accepted\n");
+    for (const relative of forbidden) assert.throws(() => readRepositorySource(relative, root, policy), /outside executable scope/u);
+    assert.equal(readRepositorySource("source/accepted.go", root, policy).toString(), "package accepted\n");
+    assert.equal(readRepositorySource("tools/human/check.mjs", root, policy).toString(), "export {};\n");
     listed = ["source/alias.go"];
-    assert.throws(() => repositorySourceFiles(root, ["human"]), /must be a regular file/u);
+    assert.throws(() => repositorySourceFiles(root, policy), /must be a regular file/u);
     listed = ["alias/accepted.go"];
-    assert.throws(() => repositorySourceFiles(root, ["human"]), /ancestor is not a directory/u);
+    assert.throws(() => repositorySourceFiles(root, policy), /ancestor is not a directory/u);
     gitStatus = 1;
-    assert.throws(() => repositorySourceFiles(root, ["human"]), /cannot enumerate/u);
+    assert.throws(() => repositorySourceFiles(root, policy), /cannot enumerate/u);
   } finally {
     childProcess.spawnSync = originals.spawnSync;
     fs.lstatSync = originals.lstatSync; fs.openSync = originals.openSync;
     syncBuiltinESMExports();
   }
   for (const relative of ["source/alias.go", "alias/accepted.go", "source", "../outside", "/absolute", "source/../accepted.go"]) {
-    assert.throws(() => readRepositorySource(relative, root, ["human"]), undefined, relative);
+    assert.throws(() => readRepositorySource(relative, root, policy), undefined, relative);
   }
   const bounded = path.join(root, "bounded.bin");
   writeFileSync(bounded, ""); fs.truncateSync(bounded, 64 * 1024 * 1024);
-  assert.equal(readRepositorySource("bounded.bin", root, ["human"]).length, 64 * 1024 * 1024);
+  assert.equal(readRepositorySource("bounded.bin", root, policy).length, 64 * 1024 * 1024);
   fs.truncateSync(bounded, 64 * 1024 * 1024 + 1);
-  assert.throws(() => readRepositorySource("bounded.bin", root, ["human"]), /byte limit/u);
+  assert.throws(() => readRepositorySource("bounded.bin", root, policy), /byte limit/u);
 });
 
 const legacyStem = "min" + "io";

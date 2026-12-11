@@ -154,17 +154,18 @@ func (storage *ManagedStorage) WriteStoredArtifact(
 	// cause.
 	_ = input.CloseWithError(errUploadStopped)
 	writeErr := <-written
-	if writeErr != nil && !errors.Is(writeErr, errUploadStopped) {
+	// The upload's failure is the cause when the callback succeeded or when
+	// the upload refused one of its writes, whatever error the callback then
+	// returned. Otherwise the callback failed on its own. An object that a
+	// failed write published is removed.
+	if putErr != nil && (writeErr == nil || counted.failed || errors.Is(writeErr, errUploadStopped)) {
+		return recovery.BackupArtifactProof{}, fmt.Errorf("write stored backup artifact: %w", putErr)
+	}
+	if writeErr != nil {
 		if putErr == nil {
 			storage.discard(ctx, reference)
 		}
 		return recovery.BackupArtifactProof{}, fmt.Errorf("write stored backup artifact: %w", writeErr)
-	}
-	if putErr == nil && writeErr != nil {
-		putErr = writeErr
-	}
-	if putErr != nil {
-		return recovery.BackupArtifactProof{}, fmt.Errorf("write stored backup artifact: %w", putErr)
 	}
 	if result.SizeBytes != counted.size {
 		storage.discard(ctx, reference)
@@ -216,13 +217,14 @@ func (storage *ManagedStorage) ListArtifactChildren(ctx context.Context, parent 
 	return names, nil
 }
 
-// DeleteArtifactTree deletes every object whose key lies under parent.
+// DeleteArtifactTree deletes the object whose key is parent, if any, and
+// every object whose key lies under parent.
 func (storage *ManagedStorage) DeleteArtifactTree(ctx context.Context, parent string) error {
-	keys, _, err := storage.listTree(ctx, parent)
+	keys, prefix, err := storage.listTree(ctx, parent)
 	if err != nil {
 		return fmt.Errorf("delete backup artifacts: %w", err)
 	}
-	for _, key := range keys {
+	for _, key := range append(keys, strings.TrimSuffix(prefix, "/")) {
 		if err := ctx.Err(); err != nil {
 			return err
 		}

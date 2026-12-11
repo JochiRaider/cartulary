@@ -3,7 +3,7 @@ import "../../harness/test-support/standalone-environment.mjs";
 import assert from "node:assert/strict";
 import "./test-license-inputs.mjs";
 import { spawnSync } from "node:child_process";
-import fs, { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import fs, { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import path from "node:path";
 import test from "node:test";
@@ -220,6 +220,9 @@ function moduleFixture(t) {
     writeFileSync(path.join(root, directory, "go.sum"), "");
   }
   mkdirSync(path.join(root, "tools"));
+  // A synthetic checkout carries its own executable-input policy: every
+  // catalog read is classified by it (TH-HARNESS-REQ-607).
+  copyFileSync(path.join(repoRoot, "tools/executable_input_policy.json"), path.join(root, "tools/executable_input_policy.json"));
   writeFileSync(path.join(root, "tools/go_modules.json"), JSON.stringify({
     schema_id: validateGoModules.schemaID,
     modules: selections.slice(1).map(directory => ({ root: directory, module_path: `${modulePath}/${directory}`, version: "v0.1.0", kind: "reference_pack_producer" })),

@@ -23,9 +23,16 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/recoverytest"
 )
 
-func exerciseTransferClosure(t *testing.T, storage recovery.BackupStorage, key recovery.RecoveryEncryptionKey, state *recoverystate.Catalog, captured recovery.CapturedBackup) {
+func exerciseTransferClosure(t *testing.T, raw recovery.BackupStorage, key recovery.RecoveryEncryptionKey, state *recoverystate.Catalog, captured recovery.CapturedBackup) {
 	t.Helper()
 	ctx := context.Background()
+	// The source is read through a backend that counts the reads of each
+	// stored envelope.
+	source := &countingStoredBackend{StoredStreamingBackupStorage: raw.(recovery.StoredStreamingBackupStorage), reads: map[string]int{}}
+	storage, err := recovery.NewEncryptedBackupStorage(source, key)
+	if err != nil {
+		t.Fatal(err)
+	}
 	catalog := recovery.NewBackupCatalog(nil, storage, emptyExtensionBackupCatalog(t), state)
 	at := captured.IntegrityManifest.ConsistencyPointAt
 	backup := recovery.BackupSet{BackupSetID: captured.BackupSetID, ConsistencyPointAt: at, CreatedAt: captured.IntegrityManifest.CreatedAt, RetainedUntil: captured.IntegrityManifest.RetainedUntil,
@@ -39,7 +46,12 @@ func exerciseTransferClosure(t *testing.T, storage recovery.BackupStorage, key r
 	}
 	defer destination.Close()
 	release := strings.Repeat("a", 64)
-	if err := catalog.ExportTransfer(ctx, backup, release, at.Add(25*time.Hour), destination); err != nil {
+	verified, err := catalog.VerifyBackupSet(ctx, backup)
+	if err != nil {
+		t.Fatal("verify", err)
+	}
+	staged := &faultingTransferDirectory{TransferDirectory: destination, reads: map[string]int{}}
+	if err := catalog.ExportTransfer(ctx, verified, release, at.Add(25*time.Hour), staged); err != nil {
 		t.Fatal("export", err)
 	}
 	if _, err := os.Stat(output); !errors.Is(err, os.ErrNotExist) {
@@ -74,17 +86,24 @@ func exerciseTransferClosure(t *testing.T, storage recovery.BackupStorage, key r
 	if len(admitted.Artifacts) != len(captured.IntegrityManifest.Artifacts)+1+len(state.Document().ObjectFamilies) {
 		t.Fatal("incomplete closure")
 	}
-	// The last read of the integrity envelope resolves its proof. A storage
-	// failure there keeps its cause.
-	integrityEnvelope := captured.IntegrityProof.LogicalRef + ".envelope.json"
-	counting := &faultingTransferDirectory{TransferDirectory: reader, reference: integrityEnvelope}
-	if _, err := catalog.ValidateTransfer(ctx, counting, key, release); err != nil || counting.opens == 0 {
-		t.Fatal("counted readback", counting.opens, err)
+	// Export read each source envelope twice, once to verify the backup and
+	// once to copy it, and nothing else from the source. Its readback read the
+	// staged manifest and each staged member once.
+	requireReadCounts(t, "export source", source.reads, admitted.Artifacts, 2, "")
+	requireReadCounts(t, "export readback", staged.reads, admitted.Artifacts, 1, recovery.TransferManifestName)
+	// Validation reads the manifest and each member of a transfer once.
+	counting := &faultingTransferDirectory{TransferDirectory: reader, reads: map[string]int{}}
+	if _, err := catalog.ValidateTransfer(ctx, counting, key, release); err != nil {
+		t.Fatal("counted readback", err)
 	}
+	requireReadCounts(t, "transfer validation", counting.reads, admitted.Artifacts, 1, recovery.TransferManifestName)
+	// A storage failure in the read of the integrity envelope keeps its cause
+	// and makes the transfer invalid.
+	integrityEnvelope := captured.IntegrityProof.LogicalRef + ".envelope.json"
 	injected := errors.New("injected integrity read failure")
-	faulting := &faultingTransferDirectory{TransferDirectory: reader, reference: integrityEnvelope, failAt: counting.opens, err: injected}
-	if _, err := catalog.ValidateTransfer(ctx, faulting, key, release); !errors.Is(err, injected) || !errors.Is(err, recovery.ErrInvalidTransfer) || !strings.Contains(err.Error(), "integrity proof") {
-		t.Fatal("integrity proof read failure lost its cause", err)
+	faulting := &faultingTransferDirectory{TransferDirectory: reader, reference: integrityEnvelope, failAt: 1, err: injected}
+	if _, err := catalog.ValidateTransfer(ctx, faulting, key, release); !errors.Is(err, injected) || !errors.Is(err, recovery.ErrInvalidTransfer) || faulting.opens != 1 {
+		t.Fatal("integrity envelope read failure lost its cause", faulting.opens, err)
 	}
 	if _, err := catalog.ValidateTransfer(ctx, reader, key, strings.Repeat("b", 64)); !errors.Is(err, recovery.ErrTransferReleaseMismatch) {
 		t.Fatal("wrong release admitted", err)
@@ -164,12 +183,12 @@ func exerciseTransferClosure(t *testing.T, storage recovery.BackupStorage, key r
 	if err != nil {
 		t.Fatal(err)
 	}
-	restorer, err := recovery.NewRestoreService(capturedStreaming, state, emptyExtensionBackupCatalog(t))
+	capturedVerified, err := recovery.NewBackupCatalog(nil, capturedStreaming, emptyExtensionBackupCatalog(t), state).VerifyBackupSet(ctx, backup)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatal("captured closure verification", err)
 	}
 	target := &atomicRestoreTargetFake{}
-	if err := restorer.Restore(ctx, target, captured.IntegrityProof); err != nil {
+	if err := capturedVerified.Restore(ctx, target, nil); err != nil {
 		t.Fatal("captured closure restore", err)
 	}
 	if len(target.objects) != len(state.Document().ObjectFamilies) {
@@ -376,6 +395,44 @@ func exerciseEarlierTransferStages(t *testing.T) {
 	}
 }
 
+// requireReadCounts requires that reads holds exactly want reads of each
+// transfer member, one read of manifest when it is named, and no other read.
+func requireReadCounts(t *testing.T, what string, reads map[string]int, members []recovery.TransferArtifact, want int, manifest string) {
+	t.Helper()
+	expected := len(members)
+	if manifest != "" {
+		expected++
+		if reads[manifest] != 1 {
+			t.Fatalf("%s read %s %d times, want 1", what, manifest, reads[manifest])
+		}
+	}
+	for _, member := range members {
+		if reads[member.Reference] != want {
+			t.Fatalf("%s read %s %d times, want %d", what, member.Reference, reads[member.Reference], want)
+		}
+	}
+	if len(members) == 0 || len(reads) != expected {
+		t.Fatalf("%s read %d stored artifacts, want %d: %v", what, len(reads), expected, reads)
+	}
+}
+
+// countingStoredBackend counts the reads of each stored artifact of a backup
+// storage backend.
+type countingStoredBackend struct {
+	recovery.StoredStreamingBackupStorage
+	reads map[string]int
+}
+
+func (backend *countingStoredBackend) OpenStoredArtifact(ctx context.Context, key string) (io.ReadCloser, int64, error) {
+	backend.reads[key]++
+	return backend.StoredStreamingBackupStorage.OpenStoredArtifact(ctx, key)
+}
+
+func (backend *countingStoredBackend) ReadArtifact(ctx context.Context, key string, maxBytes int64) ([]byte, error) {
+	backend.reads[key]++
+	return backend.StoredStreamingBackupStorage.ReadArtifact(ctx, key, maxBytes)
+}
+
 // faultingTransferDirectory counts opens of one stored artifact and fails the
 // failAt-th open when failAt is set.
 type faultingTransferDirectory struct {
@@ -384,9 +441,21 @@ type faultingTransferDirectory struct {
 	opens     int
 	failAt    int
 	err       error
+	// reads, when set, counts the reads of every stored artifact.
+	reads map[string]int
+}
+
+func (directory *faultingTransferDirectory) ReadArtifact(ctx context.Context, reference string, maxBytes int64) ([]byte, error) {
+	if directory.reads != nil {
+		directory.reads[reference]++
+	}
+	return directory.TransferDirectory.ReadArtifact(ctx, reference, maxBytes)
 }
 
 func (directory *faultingTransferDirectory) OpenStoredArtifact(ctx context.Context, reference string) (io.ReadCloser, int64, error) {
+	if directory.reads != nil {
+		directory.reads[reference]++
+	}
 	if reference == directory.reference {
 		directory.opens++
 		if directory.opens == directory.failAt {
@@ -467,7 +536,11 @@ func exerciseTransferBeyondRetiredCount(t *testing.T, key recovery.RecoveryEncry
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { _ = destination.Close() })
-		return destination, catalog.ExportTransfer(ctx, transferBackupSet(captured), release, at.Add(time.Hour), destination)
+		verified, err := catalog.VerifyBackupSet(ctx, transferBackupSet(captured))
+		if err != nil {
+			return destination, err
+		}
+		return destination, catalog.ExportTransfer(ctx, verified, release, at.Add(time.Hour), destination)
 	}
 	// The closure is the integrity envelope, every integrity artifact and every object.
 	destination, err := export(capture(uuid.MustParse("10000000-0000-4000-8000-000000000041"), references-1-integrityArtifacts))

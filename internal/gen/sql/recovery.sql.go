@@ -130,12 +130,9 @@ INSERT INTO restore_verification_runs (
     verification_state,
     verification_basis_sha256,
     failure_reason,
-    failure_message,
-    authoritative_row_count,
-    blob_hashes_sha256,
-    blob_count
+    failure_message
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 RETURNING
     restore_verification_run_id,
     backup_set_id,
@@ -144,10 +141,7 @@ RETURNING
     verification_state,
     verification_basis_sha256,
     failure_reason,
-    failure_message,
-    authoritative_row_count,
-    blob_hashes_sha256,
-    blob_count
+    failure_message
 `
 
 type CreateRestoreVerificationRunParams struct {
@@ -159,9 +153,6 @@ type CreateRestoreVerificationRunParams struct {
 	VerificationBasisSha256  string             `json:"verification_basis_sha256"`
 	FailureReason            pgtype.Text        `json:"failure_reason"`
 	FailureMessage           pgtype.Text        `json:"failure_message"`
-	AuthoritativeRowCount    pgtype.Int4        `json:"authoritative_row_count"`
-	BlobHashesSha256         pgtype.Text        `json:"blob_hashes_sha256"`
-	BlobCount                pgtype.Int4        `json:"blob_count"`
 }
 
 func (q *Queries) CreateRestoreVerificationRun(ctx context.Context, arg CreateRestoreVerificationRunParams) (RestoreVerificationRun, error) {
@@ -174,9 +165,6 @@ func (q *Queries) CreateRestoreVerificationRun(ctx context.Context, arg CreateRe
 		arg.VerificationBasisSha256,
 		arg.FailureReason,
 		arg.FailureMessage,
-		arg.AuthoritativeRowCount,
-		arg.BlobHashesSha256,
-		arg.BlobCount,
 	)
 	var i RestoreVerificationRun
 	err := row.Scan(
@@ -188,9 +176,6 @@ func (q *Queries) CreateRestoreVerificationRun(ctx context.Context, arg CreateRe
 		&i.VerificationBasisSha256,
 		&i.FailureReason,
 		&i.FailureMessage,
-		&i.AuthoritativeRowCount,
-		&i.BlobHashesSha256,
-		&i.BlobCount,
 	)
 	return i, err
 }

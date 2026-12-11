@@ -1,13 +1,7 @@
 import { closeSync, constants, fstatSync, openSync, readSync } from "node:fs";
 import path from "node:path";
+import { assertEvidenceRelativePath } from "./documentation-paths.mjs";
 import { openDirectory } from "./secure-directory.mjs";
-
-export function assertMachineEvidencePath(file) {
-  const segments = path.resolve(file).split(path.sep).filter(Boolean);
-  if (segments.some((part) => /^(?:docs|readme(?:\..*)?)$/iu.test(part) || /\.(?:md|markdown)$/iu.test(part))) {
-    throw new Error("documentation is not an executable evidence input");
-  }
-}
 
 // Linux descriptor-relative traversal pins each admitted directory before
 // opening the next component. Renaming an ancestor cannot redirect the read.
@@ -18,9 +12,8 @@ function withRetainedArtifact(root, relative, consume) {
       relative.split("/").some((part) => !part || part === "." || part === "..")) {
     throw new Error("retained artifact path must be normalized and relative");
   }
-  const absoluteRoot = path.resolve(root);
-  const file = path.join(absoluteRoot, relative);
-  assertMachineEvidencePath(file);
+  assertEvidenceRelativePath(relative);
+  const file = path.join(path.resolve(root), relative);
   const descriptors = [];
   const noFollow = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
   let primaryFailure;

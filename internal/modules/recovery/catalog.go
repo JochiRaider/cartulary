@@ -31,26 +31,29 @@ func NewBackupCatalog(
 	}
 }
 
-func (catalog *BackupCatalog) RestoreCandidateBackup(ctx context.Context, asOf time.Time) (BackupSet, error) {
-	backupSet, err := catalog.IntactRetainedBackup(ctx, asOf)
+// RestoreCandidateBackup returns the newest intact retained backup, verified,
+// and refuses one older than the operating freshness bound.
+func (catalog *BackupCatalog) RestoreCandidateBackup(ctx context.Context, asOf time.Time) (*VerifiedBackup, error) {
+	verified, err := catalog.IntactRetainedBackup(ctx, asOf)
 	if err != nil {
-		return BackupSet{}, err
+		return nil, err
 	}
-	if backupSet.ConsistencyPointAt.Before(normalizeAsOf(asOf).Add(-latestSuccessfulBackupMaxAge)) {
-		return BackupSet{}, ErrLatestSuccessfulBackupStale
+	if verified.backupSet.ConsistencyPointAt.Before(normalizeAsOf(asOf).Add(-latestSuccessfulBackupMaxAge)) {
+		return nil, ErrLatestSuccessfulBackupStale
 	}
-	return backupSet, nil
+	return verified, nil
 }
 
-// IntactRetainedBackup separates recoverability from operating freshness.
-func (catalog *BackupCatalog) IntactRetainedBackup(ctx context.Context, asOf time.Time) (BackupSet, error) {
+// IntactRetainedBackup separates recoverability from operating freshness. It
+// returns the newest retained backup that one verification pass read in full.
+func (catalog *BackupCatalog) IntactRetainedBackup(ctx context.Context, asOf time.Time) (*VerifiedBackup, error) {
 	if catalog == nil || catalog.store == nil || catalog.storage == nil || catalog.extensionBackups == nil {
-		return BackupSet{}, fmt.Errorf("%w: backup catalog requires store and backup storage", ErrInvalidBackupMetadata)
+		return nil, fmt.Errorf("%w: backup catalog requires store and backup storage", ErrInvalidBackupMetadata)
 	}
 	asOf = normalizeAsOf(asOf)
 	backupSets, err := catalog.store.ListRetainedBackupSetMetadata(ctx)
 	if err != nil {
-		return BackupSet{}, err
+		return nil, err
 	}
 	sort.Slice(backupSets, func(i, j int) bool {
 		if !backupSets[i].ConsistencyPointAt.Equal(backupSets[j].ConsistencyPointAt) {
@@ -66,25 +69,26 @@ func (catalog *BackupCatalog) IntactRetainedBackup(ctx context.Context, asOf tim
 		if candidate.ConsistencyPointAt.After(asOf) {
 			continue
 		}
-		if err := catalog.VerifyBackupSetDurability(ctx, candidate); err != nil {
+		verified, err := catalog.VerifyBackupSet(ctx, candidate)
+		if err != nil {
 			// Interruption is not damage: a cancelled or timed-out read ends
 			// the selection instead of skipping the candidate.
 			if ctxErr := ctx.Err(); ctxErr != nil {
-				return BackupSet{}, ctxErr
+				return nil, ctxErr
 			}
 			if skipped == nil {
 				skipped = err
 			}
 			continue
 		}
-		return candidate, nil
+		return verified, nil
 	}
 	if skipped != nil {
 		// No candidate is intact. A key or storage error fails every candidate
 		// the same way, so the first failure stays in the message.
-		return BackupSet{}, fmt.Errorf("%w: %v", ErrNoSuccessfulRetainedBackup, skipped)
+		return nil, fmt.Errorf("%w: %v", ErrNoSuccessfulRetainedBackup, skipped)
 	}
-	return BackupSet{}, ErrNoSuccessfulRetainedBackup
+	return nil, ErrNoSuccessfulRetainedBackup
 }
 
 // BackupSetRetained reports whether a selected backup set is still published,
@@ -96,25 +100,12 @@ func (catalog *BackupCatalog) BackupSetRetained(ctx context.Context, backupSetID
 	return catalog.store.BackupSetRetained(ctx, backupSetID)
 }
 
-func (catalog *BackupCatalog) VerifyBackupSetDurability(ctx context.Context, backupSet BackupSet) error {
+// VerifyBackupSet reads one backup set in full, once, and returns it verified.
+func (catalog *BackupCatalog) VerifyBackupSet(ctx context.Context, backupSet BackupSet) (*VerifiedBackup, error) {
 	if catalog == nil || catalog.storage == nil || catalog.extensionBackups == nil {
-		return fmt.Errorf("%w: backup catalog requires backup storage", ErrInvalidBackupMetadata)
+		return nil, fmt.Errorf("%w: backup catalog requires backup storage", ErrInvalidBackupMetadata)
 	}
-	return verifyBackupSetDurability(ctx, catalog.storage, catalog.stateCatalog, catalog.extensionBackups, backupSet)
-}
-
-func (catalog *BackupCatalog) RecoveryGenerationIdentity(
-	ctx context.Context,
-	backupSet BackupSet,
-) (RecoveryGenerationIdentity, error) {
-	if catalog == nil || catalog.storage == nil || catalog.stateCatalog == nil {
-		return RecoveryGenerationIdentity{}, fmt.Errorf("%w: backup catalog requires backup storage and current recovery-state catalog", ErrInvalidBackupMetadata)
-	}
-	selection, err := readBackupSetGeneration(ctx, catalog.storage, catalog.stateCatalog, catalog.extensionBackups, backupSet)
-	if err != nil {
-		return RecoveryGenerationIdentity{}, err
-	}
-	return selection.generation.identity(), nil
+	return verifyBackup(ctx, catalog.storage, catalog.stateCatalog, catalog.extensionBackups, backupSet)
 }
 
 func (catalog *BackupCatalog) ListBackupsDueForRestoreVerification(
@@ -137,7 +128,9 @@ func (catalog *BackupCatalog) ListBackupsDueForRestoreVerification(
 	readable := 0
 	var unreadable error
 	for _, backupSet := range backupSets {
-		identity, err := catalog.RecoveryGenerationIdentity(ctx, backupSet)
+		// Only the integrity manifest is read here. The attempt on a due
+		// backup verifies the rest and records what it finds.
+		identity, err := readBackupGeneration(ctx, catalog.storage, catalog.stateCatalog, catalog.extensionBackups, backupSet)
 		if err != nil {
 			if ctxErr := ctx.Err(); ctxErr != nil {
 				return nil, ctxErr

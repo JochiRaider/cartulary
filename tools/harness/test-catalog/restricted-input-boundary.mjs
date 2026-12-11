@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
-import { assertMachineEvidencePath } from "../contract/artifact-reader.mjs";
+import { classifyRepositoryPath, documentationPathspecExcludes, isDocumentationFileSegment } from "../contract/documentation-paths.mjs";
 import { assertSchema } from "../contract/schema-validation.mjs";
 import validateInputPolicy from "../contract/generated/schema-validators/validateCartularyExecutableInputPolicy.cjs";
 import { parseStrictJSON } from "../contract/strict-json.mjs";
@@ -22,12 +22,14 @@ function normalize(value) {
   return value.replaceAll("\\", "/").replace(/^\.\//u, "");
 }
 
+// The policy file's own path is fixed, so it is read without the classifier
+// the policy defines.
 function readPolicy(root) {
-  const policy = readExecutableRepositoryJSON(root, policyPath);
+  const policy = readAdmittedJSON(root, policyPath);
   assertSchema(validateInputPolicy, policy);
   for (const key of [
     "restricted_roots",
-    "documentation_only_sources",
+    "documentation_maintenance_roots",
     "machine_evidence_roots",
   ]) {
     const sorted = [...policy[key]].sort();
@@ -38,26 +40,29 @@ function readPolicy(root) {
   return policy;
 }
 
+export function executableInputPolicy(root) {
+  const policy = readPolicy(root);
+  return Object.freeze({
+    restricted_roots: Object.freeze([...policy.restricted_roots]),
+    documentation_maintenance_roots: Object.freeze([...policy.documentation_maintenance_roots]),
+    machine_evidence_roots: Object.freeze([...policy.machine_evidence_roots]),
+  });
+}
+
 export function restrictedExecutableInputRoots(root) {
   return [...readPolicy(root).restricted_roots];
 }
 
 // Lexical admission must precede every filesystem probe, including ancestors of
 // an explicitly requested file. Directory enumeration alone does not admit it.
-export function isDocumentationOnlyPath(relativePath, restrictedRoots) {
-  return restrictedRoots.some(root => relativePath === root || relativePath.startsWith(`${root}/`)) ||
-    relativePath.split("/").some(part => /\.(?:md|markdown)$/iu.test(part) || /^readme(?:\.|$)/iu.test(part));
+export function isDocumentationOnlyPath(relativePath, policy) {
+  return classifyRepositoryPath(relativePath, policy) !== "admitted";
 }
 
 // Git must prune human material before inspecting untracked directories. A
 // filter applied only to Git's output is too late to enforce this boundary.
-export function executableInputPathspec(restrictedRoots, includes = ["."]) {
-  return [
-    ...includes,
-    ...restrictedRoots.map((entry) => `:(top,exclude,literal)${entry}`),
-    ...["*.md", "*.markdown", "README", "README.*", "**/README", "**/README.*"]
-      .map((pattern) => `:(exclude,icase)${pattern}`),
-  ];
+export function executableInputPathspec(policy, includes = ["."]) {
+  return [...includes, ...documentationPathspecExcludes(policy)];
 }
 
 // The single Git enumeration of repository inputs. Git reports an untracked
@@ -65,13 +70,13 @@ export function executableInputPathspec(restrictedRoots, includes = ["."]) {
 // entry ending in "/"; its files belong to another repository, so it is neither
 // admitted nor silently omitted.
 export function executableRepositoryPaths(root, {
-  restrictedRoots = restrictedExecutableInputRoots(root),
+  policy = executableInputPolicy(root),
   untracked = false,
   includes = ["."],
 } = {}) {
   const result = spawnSync("git", [
     "ls-files", "--cached", ...(untracked ? ["--others", "--exclude-standard"] : []),
-    "-z", "--", ...executableInputPathspec(restrictedRoots, includes),
+    "-z", "--", ...executableInputPathspec(policy, includes),
   ], { cwd: root, encoding: "utf8", maxBuffer: 128 * 1024 * 1024 });
   if (result.status !== 0 || typeof result.stdout !== "string") throw new Error("cannot enumerate admitted repository inputs");
   const paths = [...new Set(result.stdout.split("\0").filter(Boolean))].sort();
@@ -81,7 +86,7 @@ export function executableRepositoryPaths(root, {
       `nested Git repository inside the checkout: ${nested.join(", ")}; move it outside the checkout or add it to .gitignore`,
     );
   }
-  return paths;
+  return paths.filter((relative) => classifyRepositoryPath(relative, policy) === "admitted");
 }
 
 // Git can retain descendants of a directory replaced by a link. Inspect every
@@ -104,14 +109,47 @@ export function inspectExecutableRepositoryPath(root, relative) {
   }
 }
 
-// Catalog metadata is executable input too. Apply the same component admission
-// before reading it, rather than trusting the realpath of a movable owner root.
+// Catalog metadata is executable input too. Classify it with the policy and
+// apply the same component admission before reading it, rather than trusting
+// the realpath of a movable owner root.
 export function readExecutableRepositoryJSON(root, relative) {
-  const file = path.resolve(root, relative);
-  assertMachineEvidencePath(file);
+  assertRepositoryEvidencePath(root, relative);
+  return readAdmittedJSON(root, relative);
+}
+
+// A repository read admits only what the policy's classifier admits, judged
+// on the repository-relative path before any filesystem probe of it.
+export function assertRepositoryEvidencePath(root, relative, policy = readPolicy(root)) {
+  if (classifyRepositoryPath(relative, policy) !== "admitted") {
+    throw new Error("documentation is not an executable evidence input");
+  }
+}
+
+// A local file a command names (INPUTS, an OTLP headers file, a benchmark
+// manifest, a capacity override, a review input) is judged before it is
+// opened (TH-HARNESS-REQ-607). Its own file name is checked first, with no
+// filesystem access; inside the checkout it is then classified
+// repository-relative by the policy. The directories above a path outside the
+// checkout are never classified.
+export function localInputClass(root, file, policy) {
+  const absolute = path.resolve(root, file);
+  if (isDocumentationFileSegment(path.basename(absolute))) return "documentation_file";
+  const relative = path.relative(path.resolve(root), absolute);
+  if (relative === "" || relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) return "admitted";
+  return classifyRepositoryPath(normalize(relative), policy ?? readPolicy(root));
+}
+
+export function assertLocalInputPath(root, file, policy) {
+  if (localInputClass(root, file, policy) !== "admitted") {
+    throw new Error("documentation is not an executable evidence input");
+  }
+  return path.resolve(root, file);
+}
+
+function readAdmittedJSON(root, relative) {
   const admitted = inspectExecutableRepositoryPath(root, relative);
   if (!admitted?.stat.isFile()) throw new Error("executable metadata must reference a non-symlink regular file");
-  return parseStrictJSON(readFileSync(file, "utf8"), file);
+  return parseStrictJSON(readFileSync(admitted.absolute, "utf8"), admitted.absolute);
 }
 
 function readExecutableSource(root, relative) {
@@ -127,8 +165,8 @@ function readExecutableSource(root, relative) {
   } finally { closeSync(descriptor); }
 }
 
-function trackedExecutableSources(root, restrictedRoots) {
-  return executableRepositoryPaths(root, { restrictedRoots, untracked: true })
+function trackedExecutableSources(root, policy) {
+  return executableRepositoryPaths(root, { policy, untracked: true })
     .filter((file) => {
       const normalized = normalize(file);
       const basename = path.posix.basename(normalized);
@@ -211,7 +249,27 @@ function walkJSONFiles(root, relativeRoot) {
 
 export function validateExecutableInputPolicy(root) {
   const policy = readPolicy(root);
-  const documentationOnly = new Set(policy.documentation_only_sources);
+  // A documentation-maintenance root lies outside every restricted root, is no
+  // documentation file itself, and exists; its whole subtree then leaves
+  // enumeration, so it needs no per-file exception in the scan below.
+  for (const entry of policy.documentation_maintenance_roots) {
+    if (classifyRepositoryPath(entry, { ...policy, documentation_maintenance_roots: [] }) !== "admitted") {
+      throw new Error(`${policyPath} documentation-maintenance root ${entry} is restricted or documentation`);
+    }
+    if (!inspectExecutableRepositoryPath(root, entry)) {
+      throw new Error(`${policyPath} documentation-maintenance root ${entry} does not exist`);
+    }
+  }
+  // A machine-evidence root and its whole subtree are admitted: it is no
+  // restricted, maintenance or documentation path and holds none, so a reader
+  // pinned below it needs only the documentation file-type rule.
+  for (const entry of policy.machine_evidence_roots) {
+    const nested = [...policy.restricted_roots, ...policy.documentation_maintenance_roots]
+      .some((other) => other.startsWith(`${entry}/`));
+    if (nested || classifyRepositoryPath(entry, policy) !== "admitted") {
+      throw new Error(`${policyPath} machine-evidence root ${entry} overlaps a restricted, maintenance or documentation path`);
+    }
+  }
   const topLevelDirectories = new Map();
   const isTopLevelDirectory = (segment) => {
     if (!topLevelDirectories.has(segment)) {
@@ -220,10 +278,7 @@ export function validateExecutableInputPolicy(root) {
     return topLevelDirectories.get(segment);
   };
   const findings = [];
-  for (const file of trackedExecutableSources(root, policy.restricted_roots)) {
-    if (documentationOnly.has(file)) {
-      continue;
-    }
+  for (const file of trackedExecutableSources(root, policy)) {
     const source = readExecutableSource(root, file);
     if (source === null) continue;
     findings.push(

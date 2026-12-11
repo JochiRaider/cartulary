@@ -12,7 +12,7 @@ import (
 )
 
 // TestRestoredEvidenceDigestReadIsBounded_Unit checks that the restored Evidence
-// digest streams each object and reads at most one byte past its recorded
+// check streams each object and reads at most one byte past its recorded
 // size. An object far longer than its record fails after that one byte.
 func TestRestoredEvidenceDigestReadIsBounded_Unit(t *testing.T) {
 	body := []byte("restored evidence body")
@@ -38,7 +38,7 @@ func TestRestoredEvidenceDigestReadIsBounded_Unit(t *testing.T) {
 			if test.hash != "" {
 				object.ExpectedSHA256Hex = &test.hash
 			}
-			digest, count, err := verifyRestoredBlobRowsDetailed(
+			err := verifyRestoredEvidenceObjects(
 				context.Background(),
 				restoredObjectsProvider{objects: []EvidenceObjectState{object}},
 				restoredObjectStore{reader: reader},
@@ -55,9 +55,8 @@ func TestRestoredEvidenceDigestReadIsBounded_Unit(t *testing.T) {
 				}
 				return
 			}
-			want := sha256.Sum256([]byte(object.StorageKey + ":" + sha + "\n"))
-			if err != nil || count != 1 || digest != hex.EncodeToString(want[:]) {
-				t.Fatalf("restored object digest got (%q, %d, %v) want (%q, 1, nil)", digest, count, err, hex.EncodeToString(want[:]))
+			if err != nil {
+				t.Fatalf("restored object check: %v", err)
 			}
 		})
 	}
@@ -70,10 +69,10 @@ func TestRestoredEvidenceDigestReadIsBounded_Unit(t *testing.T) {
 		if err := requireObjectManifestSize(maxObjectManifestBytes + 1); !errors.Is(err, ErrInvalidBackup) {
 			t.Fatalf("manifest over the bound: %v", err)
 		}
-		// The reader rejects an oversized manifest from its proof, before it
-		// touches storage; this service has none.
-		service := &RestoreService{}
-		_, err := service.readObjectManifest(context.Background(), BackupIntegrityManifest{}, nil, ArtifactProof{PlaintextBytes: maxObjectManifestBytes + 1})
+		// The verification pass rejects an oversized manifest from its proof,
+		// before it touches storage; this service has none.
+		verified := &VerifiedBackup{service: &restoreService{}}
+		_, err := verified.resolveListedJSON(context.Background(), ArtifactProof{PlaintextBytes: maxObjectManifestBytes + 1}, maxObjectManifestBytes)
 		if !errors.Is(err, ErrInvalidBackup) {
 			t.Fatalf("oversized manifest read: %v", err)
 		}

@@ -19,7 +19,11 @@ func CommittedSourceID(unitID uuid.UUID) uuid.UUID {
 
 // commitSourceTx joins the existing successful unit publication transaction.
 // Copying between Imports-owned relations avoids buffering source bytes in Go.
-func commitSourceTx(ctx context.Context, tx pgx.Tx, start applyStartResult, unit applyUnitData, actorID uuid.UUID, now time.Time) error {
+// The bytes are retained only after a read certified their size and digest. An
+// analytical owner's pass over the protected stream is that read; the session
+// source cannot change while the stream is held, so the pass is not repeated.
+// Without a recorded complete read, this function reads the source itself.
+func commitSourceTx(ctx context.Context, tx pgx.Tx, start applyStartResult, unit applyUnitData, actorID uuid.UUID, now time.Time, sourceRead *unitSourceRead) error {
 	stream, err := loadSourceMetadata(ctx, tx, unit.SourceStreamRef, true)
 	if err != nil {
 		return err
@@ -27,10 +31,12 @@ func commitSourceTx(ctx context.Context, tx pgx.Tx, start applyStartResult, unit
 	if stream.ImportSessionID != start.ImportSessionID || stream.ImportUnitID != unit.UnitID || stream.SourceContentSHA256 != unit.SourceContentSHA256 {
 		return importApplyBlockedError("source_changed")
 	}
-	reader := newSourceReader(ctx, tx, stream.ImportSourceCapability, false)
-	defer reader.Close()
-	if _, err := io.Copy(io.Discard, reader); err != nil {
-		return err
+	if !sourceRead.covers(stream.ImportSourceCapability) {
+		reader := newSourceReader(ctx, tx, stream.ImportSourceCapability, false)
+		defer reader.Close()
+		if _, err := io.Copy(io.Discard, reader); err != nil {
+			return err
+		}
 	}
 	mapping, err := json.Marshal(unit.approvedMapping)
 	if err != nil {

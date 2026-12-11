@@ -24,7 +24,6 @@ type (
 	untouchedProjections    struct {
 		restorecontract.ProjectionRebuilder
 	}
-	untouchedStorage      struct{ BackupStorage }
 	untouchedProofScratch struct{ TemporaryWork }
 )
 
@@ -78,7 +77,7 @@ func TestRestoreTargetEntryPointsRequireEveryParticipant_Unit(t *testing.T) {
 		{"proof scratch", func(target *RestoreTarget) { target.ProofScratch = nil }},
 	}...)
 	ctx := context.Background()
-	runner := &RestoreRunner{storage: untouchedStorage{}, extensionBackups: extensions}
+	runner := &RestoreRunner{extensionBackups: extensions}
 	entryPoints := []struct {
 		name         string
 		participants int
@@ -94,7 +93,7 @@ func TestRestoreTargetEntryPointsRequireEveryParticipant_Unit(t *testing.T) {
 			return ResetRestoreVerificationTarget(ctx, capability, target, uuid.New(), bindings, extensions, nil)
 		}},
 		{"restore admission", len(restore), func(target RestoreTarget) error {
-			_, err := runner.AdmitRestore(ctx, capability, target, BackupSet{}, RestoreTargetIdentity{}, func(context.Context) error {
+			_, err := runner.AdmitRestore(ctx, capability, target, nil, RestoreTargetIdentity{}, func(context.Context) error {
 				t.Fatal("restore admission journal written for an incomplete target")
 				return nil
 			})

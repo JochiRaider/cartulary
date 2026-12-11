@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -15,11 +15,14 @@ import {
   taskSurfaceMakeDensity,
   taskSurfaceSchemaID,
 } from "./task-surface/index.mjs";
-import { loadTestCatalog, targetForCatalogRow } from "../test-catalog/index.mjs";
+import { executableInputPolicy, loadTestCatalog, targetForCatalogRow } from "../test-catalog/index.mjs";
+import { backingScriptMissing } from "./task-surface/backing-scripts.mjs";
 
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(scriptDir, "../../..");
+
+const inputPolicy = executableInputPolicy(repoRoot);
 const checkMode = process.argv.includes("--check");
 const jsonMode = process.argv.includes("--json");
 const allMode = process.argv.includes("--all");
@@ -321,8 +324,7 @@ function validateTaskSurface({
       if (!validateRootScriptPathPolicy(errors, script, `${entry.name}.backing_scripts`)) {
         continue;
       }
-      const scriptPath = path.join(repoRoot, script);
-      if (!existsSync(scriptPath) || !statSync(scriptPath).isFile()) {
+      if (backingScriptMissing(repoRoot, script, inputPolicy)) {
         errors.push(`${entry.name} backing script missing: ${script}`);
       }
     }
@@ -381,8 +383,7 @@ function validateTaskSurface({
       if (!validateRootScriptPathPolicy(errors, script, `${target}.backing_scripts`)) {
         continue;
       }
-      const scriptPath = path.join(repoRoot, script);
-      if (!existsSync(scriptPath) || !statSync(scriptPath).isFile()) {
+      if (backingScriptMissing(repoRoot, script, inputPolicy)) {
         errors.push(`${target} backing script missing: ${script}`);
       }
     }

@@ -8,10 +8,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/app/server"
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/imports"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
@@ -22,11 +24,6 @@ import (
 )
 
 type currentImportIDs struct{ actor, incident, session, unit, job, txn string }
-
-// currentWorkflowWait bounds waits for durable state. Every wait returns as soon
-// as the state settles, so the bound only limits how long a broken run takes to
-// fail; it is generous because the scenarios run beside other suites.
-const currentWorkflowWait = 2 * time.Minute
 
 // currentDatabaseLocks restricts pg_locks to this test's database: the cluster
 // may hold other databases whose advisory keys coincide.
@@ -60,8 +57,10 @@ func currentExec(t testing.TB, db *sql.DB, query string, args ...any) {
 }
 
 // currentImportOptions shortens only the Jobs recovery scan
-// (appsupport.ShortJobRecoveryScan); production retry delays and leases stay,
-// which the commit-fault scenarios rely on to stop after one failure.
+// (appsupport.ShortJobRecoveryScan); production retry delays and leases stay.
+// The scenarios whose first attempt consumes a failure, interrupted and the two
+// commit faults, do not wait the retry delay out: they own their servers' clock
+// (useCurrentClock).
 func currentImportOptions() appsupport.ServerOptions {
 	return appsupport.ServerOptions{Prefix: "current-import", TestRouteMode: appserver.TestRouteModeDisabled, Env: map[string]string{
 		"CARTULARY__NETWORK_FLOW_ACTIVITY__CLAIMED":                "true",
@@ -113,7 +112,7 @@ func admitCurrentWorkflow(t *testing.T, runtime *appsupport.Runtime, family stri
 	currentExec(t, first.DB, `CREATE FUNCTION current_claim_gate() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF OLD.status='queued' AND NEW.status='running' AND NEW.job_kind='import.apply_v1' THEN PERFORM pg_advisory_xact_lock(181,303); END IF; RETURN NEW; END $$; CREATE TRIGGER current_claim_gate BEFORE UPDATE ON jobs FOR EACH ROW EXECUTE FUNCTION current_claim_gate()`)
 	response := doImportJSON(t, first.Server.HTTP.URL, login, http.MethodPost, "/api/v1/import-sessions/"+ids.session+"/apply", map[string]any{"client_txn_id": ids.txn})
 	ids.job = httptestx.RequireSuccessEnvelope(t, response, http.StatusAccepted)["data"].(map[string]any)["job_id"].(string)
-	if got := waitForSQLCount(t, first.DB, currentWorkflowWait, 1, `SELECT count(*) FROM pg_locks WHERE locktype='advisory' AND classid=181 AND objid=303 AND NOT granted AND `+currentDatabaseLocks); got != 1 {
+	if got := waitForSQLCount(t, first.DB, settleWait, 1, `SELECT count(*) FROM pg_locks WHERE locktype='advisory' AND classid=181 AND objid=303 AND NOT granted AND `+currentDatabaseLocks); got != 1 {
 		t.Fatal("current worker did not reach claim boundary")
 	}
 	first.Server.Close()
@@ -124,6 +123,42 @@ func admitCurrentWorkflow(t *testing.T, runtime *appsupport.Runtime, family stri
 		t.Fatal("paused admission wrote owner effects")
 	}
 	return first, options, ids, login
+}
+
+// useCurrentClock gives every server started from options one clock that the
+// test owns, and stops it at the present. A consumed failure's retry is
+// scheduled from that clock and falls due only when the test moves it, so no
+// server retries before the test has looked, however long that takes.
+func useCurrentClock(options *appsupport.ServerOptions) *httpapi.TestClock {
+	clock := httpapi.NewTestClock()
+	// Stored times keep microseconds, and the scheduled retry is compared exactly.
+	clock.SetFixed(time.Now().UTC().Truncate(time.Microsecond))
+	configure := options.ConfigureRuntime
+	options.ConfigureRuntime = func(serverOptions *server.Options) {
+		if configure != nil {
+			configure(serverOptions)
+		}
+		serverOptions.Now = clock.Now
+	}
+	return clock
+}
+
+type currentApplyStatuses struct{ session, unit, job string }
+
+func currentApplyState(t testing.TB, db *sql.DB, ids currentImportIDs) currentApplyStatuses {
+	t.Helper()
+	var state currentApplyStatuses
+	if err := db.QueryRowContext(t.Context(), `
+SELECT s.session_status, u.unit_status, j.status
+  FROM import_sessions s
+  JOIN import_units u USING (import_session_id)
+  JOIN jobs j ON j.job_id = s.apply_job_id
+ WHERE s.import_session_id::text = $1
+   AND u.import_unit_id::text = $2
+   AND j.job_id::text = $3`, ids.session, ids.unit, ids.job).Scan(&state.session, &state.unit, &state.job); err != nil {
+		t.Fatal(err)
+	}
+	return state
 }
 
 func currentEffectCount(t testing.TB, db *sql.DB, family, incident string) int {
@@ -164,8 +199,13 @@ func assertCurrentGenericPreview(t testing.TB, h *appsupport.ServerHarness, logi
 func TestCurrentImportWorkflows_Integration(t *testing.T) {
 	runCurrentWorkflows(t, []string{"queued", "interrupted", "cancel_requested", "source_changed", "mapping_changed", "mapping_content_changed", "binding_changed", "unknown_registry", "rows_changed", "generic_access_denied", "before_commit_fault", "after_commit_fault"})
 }
+
+// Cancellation on both sides of the unit commit: a request before the commit
+// leaves no owner effect, and an attempt cancelled once the commit is issued
+// keeps the committed unit.
 func TestCurrentImportCancellation_Integration(t *testing.T) {
 	runCurrentWorkflows(t, []string{"precommit_cancel"})
+	t.Run("issued_commit", assertIssuedUnitCommitSurvivesAttemptCancellation)
 }
 
 func runCurrentWorkflows(t *testing.T, scenarios []string) {
@@ -182,9 +222,16 @@ func runCurrentWorkflows(t *testing.T, scenarios []string) {
 				if bindingAdmission {
 					assertCurrentAnalyticalAdmission(t, first, false)
 				}
+				commitFault := scenario == "before_commit_fault" || scenario == "after_commit_fault"
+				var clock *httpapi.TestClock
+				if scenario == "interrupted" || commitFault {
+					clock = useCurrentClock(&options)
+				}
 				switch scenario {
 				case "interrupted":
-					currentExec(t, db, `UPDATE jobs SET status='running',started_at=now()-interval '1 hour',handler_attempt_id=gen_random_uuid(),handler_lease_expires_at=now()-interval '1 minute' WHERE job_id=$1`, ids.job)
+					// A process that died left this attempt. Its lease ran out a
+					// minute before the clock of the server that will find it.
+					currentExec(t, db, `UPDATE jobs SET status='running',started_at=$2::timestamptz-interval '1 hour',handler_attempt_id=gen_random_uuid(),handler_lease_expires_at=$2::timestamptz-interval '1 minute' WHERE job_id=$1`, ids.job, clock.Now())
 				case "cancel_requested":
 					currentExec(t, db, `UPDATE jobs SET status='cancel_requested',cancelable=false WHERE job_id=$1`, ids.job)
 				case "source_changed":
@@ -231,12 +278,15 @@ func runCurrentWorkflows(t *testing.T, scenarios []string) {
 				}
 				release := installCurrentWriteWitness(t, db, family, scenario)
 				defer release()
-				if scenario == "before_commit_fault" || scenario == "after_commit_fault" {
+				if commitFault {
 					installCurrentCommitFault(t, db, scenario)
 				}
 				first = runtime.StartServer(t, options)
-				if scenario == "before_commit_fault" || scenario == "after_commit_fault" {
-					first = recoverCurrentCommitFault(t, db, runtime, first, options, ids, family, scenario)
+				switch {
+				case commitFault:
+					first = recoverCurrentCommitFault(t, db, runtime, first, options, clock, ids, family, scenario)
+				case scenario == "interrupted":
+					resumeCurrentInterrupted(t, db, clock, ids, family)
 				}
 				if scenario == "precommit_cancel" {
 					cancelCurrentBlockedUnit(t, db, first, ids, login)
@@ -255,6 +305,14 @@ func runCurrentWorkflows(t *testing.T, scenarios []string) {
 				}
 				assertCurrentOutcome(t, db, ids, family, effects)
 				assertCurrentWriteAttempts(t, db, scenario, effects)
+				if want == "succeeded" {
+					// The finalizer derived the session and unit state from the
+					// committed outcome and recorded the job's commit proof.
+					if state := currentApplyState(t, db, ids); state != (currentApplyStatuses{session: "applied", unit: "applied", job: "succeeded"}) {
+						t.Fatalf("settled apply state = %+v", state)
+					}
+					requireImportProof(t, db, ids.job, "import.apply")
+				}
 				settled := currentOutcomeBytes(t, db, ids.unit)
 				if want == "failed" {
 					reason := "source_changed"
@@ -351,7 +409,7 @@ func assertCurrentOutcome(t testing.TB, db *sql.DB, ids currentImportIDs, family
 // controlled retry cases. This does not change runner or product deadlines.
 func waitCurrentJob(t testing.TB, db *sql.DB, job string) {
 	t.Helper()
-	deadline := time.Now().Add(currentWorkflowWait)
+	deadline := time.Now().Add(settleWait)
 	for {
 		var status string
 		var attempts int
@@ -364,7 +422,7 @@ func waitCurrentJob(t testing.TB, db *sql.DB, job string) {
 		}
 		if time.Now().After(deadline) {
 			t.Log(databaseLockGraph(db))
-			t.Fatalf("current recovery did not settle: status=%s failures=%d last=%s", status, attempts, last.String)
+			t.Fatalf("job %s did not settle: status=%s failures=%d last=%s", job, status, attempts, last.String)
 		}
 		time.Sleep(10 * time.Millisecond)
 	}

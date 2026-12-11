@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
 	"strings"
 	"time"
 
@@ -64,6 +63,15 @@ type BackupSet struct {
 	LastVerificationBasisSHA256           string
 }
 
+// clone copies the metadata, including the time its pointer field refers to.
+func (backupSet BackupSet) clone() BackupSet {
+	if backupSet.LastVerifiedRestoreAt != nil {
+		verifiedAt := *backupSet.LastVerifiedRestoreAt
+		backupSet.LastVerifiedRestoreAt = &verifiedAt
+	}
+	return backupSet
+}
+
 type CreateRestoreVerificationRunParams struct {
 	RestoreVerificationRunID uuid.UUID
 	BackupSetID              uuid.UUID
@@ -73,7 +81,6 @@ type CreateRestoreVerificationRunParams struct {
 	VerificationBasisSHA256  string
 	FailureReason            string
 	FailureMessage           string
-	ConsistencyReport        RestoreConsistencyReport
 }
 
 type createBackupSetParams struct {
@@ -225,9 +232,6 @@ func (s *Store) RecordRestoreVerificationCompletion(ctx context.Context, params 
 		VerificationBasisSha256:  normalized.VerificationBasisSHA256,
 		FailureReason:            pgOptionalText(normalized.FailureReason),
 		FailureMessage:           pgOptionalText(normalized.FailureMessage),
-		AuthoritativeRowCount:    pgOptionalInt4(normalized.ConsistencyReport.AuthoritativeRowCount),
-		BlobHashesSha256:         pgOptionalText(normalized.ConsistencyReport.BlobHashesSHA256),
-		BlobCount:                pgOptionalInt4(normalized.ConsistencyReport.BlobCount),
 	}); err != nil {
 		return BackupSet{}, fmt.Errorf("create restore verification run: %w", err)
 	}
@@ -241,6 +245,63 @@ func (s *Store) RecordRestoreVerificationCompletion(ctx context.Context, params 
 		return BackupSet{}, fmt.Errorf("commit restore verification completion: %w", err)
 	}
 	return backupSet, nil
+}
+
+// RecordedRestoreVerificationRuns returns, in ascending order, each ID among
+// runIDs that a restore-verification run of the backup set records. Only such
+// a run's stored artifact is verification evidence (Core 01 REQ-01-578).
+func (s *Store) RecordedRestoreVerificationRuns(ctx context.Context, backupSetID uuid.UUID, runIDs []uuid.UUID) ([]uuid.UUID, error) {
+	runs, err := s.RecordedRestoreVerificationStates(ctx, backupSetID, runIDs)
+	if err != nil {
+		return nil, err
+	}
+	recorded := make([]uuid.UUID, 0, len(runs))
+	for _, run := range runs {
+		recorded = append(recorded, run.RunID)
+	}
+	return recorded, nil
+}
+
+// RecordedRestoreVerificationRun is one restore-verification run row: the
+// run and the state it recorded.
+type RecordedRestoreVerificationRun struct {
+	RunID uuid.UUID
+	State VerificationState
+}
+
+// RecordedRestoreVerificationStates returns, in ascending run ID order, each
+// run among runIDs that a restore-verification run of the backup set
+// records, with the state it recorded.
+func (s *Store) RecordedRestoreVerificationStates(ctx context.Context, backupSetID uuid.UUID, runIDs []uuid.UUID) ([]RecordedRestoreVerificationRun, error) {
+	if s == nil || s.pool == nil {
+		return nil, fmt.Errorf("list recorded restore verification runs: store is unavailable")
+	}
+	if len(runIDs) == 0 {
+		return []RecordedRestoreVerificationRun{}, nil
+	}
+	rows, err := s.pool.Query(ctx, `SELECT run.restore_verification_run_id, run.verification_state
+ FROM public.restore_verification_runs AS run
+ WHERE run.backup_set_id = $1
+   AND run.restore_verification_run_id = ANY($2::uuid[])
+ ORDER BY run.restore_verification_run_id`, backupSetID, runIDs)
+	if err != nil {
+		return nil, fmt.Errorf("list recorded restore verification runs: %w", err)
+	}
+	defer rows.Close()
+	recorded := []RecordedRestoreVerificationRun{}
+	for rows.Next() {
+		var run RecordedRestoreVerificationRun
+		var state string
+		if err := rows.Scan(&run.RunID, &state); err != nil {
+			return nil, fmt.Errorf("list recorded restore verification runs: %w", err)
+		}
+		run.State = VerificationState(state)
+		recorded = append(recorded, run)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list recorded restore verification runs: %w", err)
+	}
+	return recorded, nil
 }
 
 func normalizeCreateBackupSetParams(params createBackupSetParams) (createBackupSetParams, error) {
@@ -318,8 +379,9 @@ func normalizeCreateBackupSetParams(params createBackupSetParams) (createBackupS
 }
 
 func normalizeRestoreVerificationRunParams(params CreateRestoreVerificationRunParams) (CreateRestoreVerificationRunParams, error) {
+	// The run ID is the attempt ID that names the run's stored artifact.
 	if params.RestoreVerificationRunID == uuid.Nil {
-		params.RestoreVerificationRunID = uuid.New()
+		return CreateRestoreVerificationRunParams{}, fmt.Errorf("%w: restore_verification_run_id is required", ErrInvalidBackupMetadata)
 	}
 	if params.BackupSetID == uuid.Nil {
 		return CreateRestoreVerificationRunParams{}, fmt.Errorf("%w: backup_set_id is required", ErrInvalidBackupMetadata)
@@ -341,13 +403,6 @@ func normalizeRestoreVerificationRunParams(params CreateRestoreVerificationRunPa
 	if !validSHA256Hex(params.VerificationBasisSHA256) {
 		return CreateRestoreVerificationRunParams{}, errInvalidVerificationBasis
 	}
-	// The run columns are PostgreSQL integer. A count outside that range is
-	// rejected rather than truncated into wrong evidence.
-	for _, count := range []int{params.ConsistencyReport.AuthoritativeRowCount, params.ConsistencyReport.BlobCount} {
-		if count < 0 || count > math.MaxInt32 {
-			return CreateRestoreVerificationRunParams{}, fmt.Errorf("%w: consistency count %d is outside the recorded range", ErrInvalidBackupMetadata, count)
-		}
-	}
 	if params.VerificationState == VerificationFailed {
 		if strings.TrimSpace(params.FailureReason) == "" || strings.TrimSpace(params.FailureMessage) == "" {
 			return CreateRestoreVerificationRunParams{}, fmt.Errorf("%w: failed restore verification requires redacted failure details", ErrInvalidBackupMetadata)
@@ -358,9 +413,6 @@ func normalizeRestoreVerificationRunParams(params CreateRestoreVerificationRunPa
 	}
 	if strings.TrimSpace(params.FailureReason) != "" || strings.TrimSpace(params.FailureMessage) != "" {
 		return CreateRestoreVerificationRunParams{}, fmt.Errorf("%w: successful restore verification cannot include failure details", ErrInvalidBackupMetadata)
-	}
-	if params.ConsistencyReport.BlobHashesSHA256 == "" {
-		return CreateRestoreVerificationRunParams{}, fmt.Errorf("%w: successful restore verification requires the restored blob digest", ErrInvalidBackupMetadata)
 	}
 	return params, nil
 }
@@ -467,15 +519,6 @@ func pgOptionalText(value string) pgtype.Text {
 		return pgtype.Text{}
 	}
 	return pgtype.Text{String: value, Valid: true}
-}
-
-// pgOptionalInt4 takes a count that normalizeRestoreVerificationRunParams
-// already bounded to 0..math.MaxInt32.
-func pgOptionalInt4(value int) pgtype.Int4 {
-	if value == 0 {
-		return pgtype.Int4{}
-	}
-	return pgtype.Int4{Int32: int32(value), Valid: true}
 }
 
 func timeFromPG(value pgtype.Timestamptz) (time.Time, error) {

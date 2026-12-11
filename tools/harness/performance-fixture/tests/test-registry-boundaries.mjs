@@ -18,7 +18,11 @@ test("fixture registry rejects forbidden inputs before probing and rejects physi
             writeFileSync(registryPath, JSON.stringify(value));
         }
         const forbiddenDirectory = "docs";
-        const forbidden = [`${forbiddenDirectory}/source.json`, `contracts/${forbiddenDirectory}/source.json`, "contracts/source.MD", "contracts/README"];
+        const forbidden = [`${forbiddenDirectory}/source.json`, "contracts/notes.md/source.json", "contracts/source.MD", "contracts/README"];
+        // The restricted root is top-level only; below contracts a directory of
+        // that name is ordinary machine evidence (TH-HARNESS-REQ-607).
+        const restrictedRoot = path.join(root, forbiddenDirectory);
+        const documentationSegment = /(?:\.(?:markdown|md|mdown|mdwn|mkd|mkdn|mkdown)$|^readme(?:\.|$))/iu;
         const probes = ["openSync", "statSync", "lstatSync", "realpathSync", "readdirSync"];
         const originals = new Map(probes.map(name => [name, fs[name]]));
         let forbiddenProbes = 0;
@@ -26,7 +30,7 @@ test("fixture registry rejects forbidden inputs before probing and rejects physi
             for (const name of probes)
                 fs[name] = (file, ...args) => {
                     const token = String(file);
-                    if (token.split(path.sep).includes(forbiddenDirectory) || /(?:\.(?:md|markdown)$|(?:^|\/)readme(?:\.|$))/iu.test(token)) {
+                    if (token === restrictedRoot || token.startsWith(restrictedRoot + path.sep) || token.split(path.sep).some(segment => documentationSegment.test(segment))) {
                         forbiddenProbes++;
                         throw new Error("unexpected forbidden filesystem probe");
                     }
@@ -37,6 +41,9 @@ test("fixture registry rejects forbidden inputs before probing and rejects physi
                 selectSource(relative);
                 assert.throws(() => loadPerformanceFixtureSnapshotRegistry(root, { registryPath }), /under contracts|documentation/u);
             }
+            assert.equal(forbiddenProbes, 0);
+            selectSource(`contracts/${forbiddenDirectory}/source.json`);
+            assert.throws(() => loadPerformanceFixtureSnapshotRegistry(root, { registryPath }), (error) => /ENOENT/u.test(error.message));
             assert.equal(forbiddenProbes, 0);
         }
         finally {

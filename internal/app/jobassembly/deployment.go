@@ -50,6 +50,21 @@ func ResolveDeployment(coordinator *extensions.Coordinator, requestedProfileIDs 
 	return Deployment{Claims: claims, Plan: plan, Publication: publication, Recognized: recognized, harness: harness}, nil
 }
 
+// ResolveGeneratedDeployment resolves the requested profile claims against the
+// generated coordinator, without harness contributions. Every operator-side
+// composition (Reference Pack import admission, Recovery telemetry) resolves
+// the deployment the server would build from the same claims here; only the
+// server, which holds its coordinator and passes harness contributions, calls
+// ResolveDeployment directly. The extensions import boundary keeps operator
+// assemblies from building a coordinator of their own.
+func ResolveGeneratedDeployment(requestedProfileIDs []string) (Deployment, error) {
+	coordinator, err := extensions.NewGeneratedCoordinator()
+	if err != nil {
+		return Deployment{}, fmt.Errorf("load extension coordinator: %w", err)
+	}
+	return ResolveDeployment(coordinator, requestedProfileIDs, nil)
+}
+
 // Runtime is the durable Jobs catalog, its runtime selection and the
 // transaction service bound to them.
 type Runtime struct {

@@ -8,6 +8,7 @@ import {
   readVitestEvidence, reconcileVitestReport, selectedVitestObservations, validateVitestRequest, vitestFileKey, vitestObservationKey,
 } from "../../diagnostics/vitest-failure-details.mjs";
 import validateVitestInvocation from "../../contract/generated/schema-validators/validateCartularyVitestInvocation.cjs";
+import { interruptedRowResult } from "./row-results.mjs";
 
 // The rows are a unit's Vitest row bindings: each names its project, its
 // file and the exact full titles it selects. Planning formed the cohort; the
@@ -56,8 +57,7 @@ function rowResult(rowID, observations, failure = null) {
 
 export function adaptVitestInvocation(invocation, result) {
   const interrupted = Boolean(result.signal || [130, 143].includes(result.status) || result.details?.run_status === "interrupted");
-  const cancelled = (row) => ({ ...rowResult(row.row_id, [], { failure_class: "interrupted", failure_reason: "cancelled_or_interrupted" }),
-    exit_code: result.signal === "SIGTERM" || result.status === 143 ? 143 : 130 });
+  const cancelled = (row) => interruptedRowResult(row.row_id, result);
   try {
     if (result.commandFailure && result.commandFailure.failure_class !== "interrupted") throw Object.assign(new Error("Vitest invocation failed"), result.commandFailure);
     if (!result.details && interrupted) return invocation.rows.map(cancelled);

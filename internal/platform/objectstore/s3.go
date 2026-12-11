@@ -268,22 +268,27 @@ func (s *S3Store) ListPrefix(ctx context.Context, request ListPrefixRequest) (Li
 	if err := validateListPrefixRequest(request); err != nil {
 		return ListPrefixResult{}, err
 	}
-	objects, err := runWithRetry(ctx, OperationListPrefix, objectMutationTimeout, true, func(ctx context.Context) ([]ObjectInfo, error) {
-		objects := make([]ObjectInfo, 0)
-		pages := s3.NewListObjectsV2Paginator(s.client, &s3.ListObjectsV2Input{Bucket: aws.String(s.bucket), Prefix: aws.String(request.Prefix)}, func(o *s3.ListObjectsV2PaginatorOptions) { o.StopOnDuplicateToken = true })
-		for pages.HasMorePages() {
-			page, err := pages.NextPage(ctx)
-			if err != nil {
-				return nil, err
-			}
-			for _, item := range page.Contents {
-				objects = append(objects, ObjectInfo{Key: aws.ToString(item.Key), Size: aws.ToInt64(item.Size)})
-			}
+	// Each page is its own attempt. A listing takes as long as its prefix is
+	// large, so the fixed bound applies to one page and never to the whole
+	// listing.
+	objects := make([]ObjectInfo, 0)
+	var token *string
+	for {
+		page, err := runWithRetry(ctx, OperationListPrefix, objectMutationTimeout, true, func(ctx context.Context) (*s3.ListObjectsV2Output, error) {
+			return s.client.ListObjectsV2(ctx, &s3.ListObjectsV2Input{Bucket: aws.String(s.bucket), Prefix: aws.String(request.Prefix), ContinuationToken: token})
+		})
+		if err != nil {
+			return ListPrefixResult{}, err
 		}
-		return objects, nil
-	})
-	if err != nil {
-		return ListPrefixResult{}, err
+		for _, item := range page.Contents {
+			objects = append(objects, ObjectInfo{Key: aws.ToString(item.Key), Size: aws.ToInt64(item.Size)})
+		}
+		next := page.NextContinuationToken
+		// A repeated token would list the same page forever.
+		if !aws.ToBool(page.IsTruncated) || aws.ToString(next) == "" || (token != nil && *next == *token) {
+			break
+		}
+		token = next
 	}
 	sort.Slice(objects, func(i, j int) bool { return objects[i].Key < objects[j].Key })
 	return ListPrefixResult{Objects: objects}, nil

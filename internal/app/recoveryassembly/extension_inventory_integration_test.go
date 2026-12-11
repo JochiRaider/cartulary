@@ -7,12 +7,13 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"github.com/JochiRaider/cartulary/internal/app/extensionassembly"
 	"io"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/JochiRaider/cartulary/internal/app/extensionassembly"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -52,7 +53,7 @@ func TestExtensionRecoveryInventorySnapshot_Integration(t *testing.T) {
 	}}
 	provider := extensionsrecovery.RecoveryObjectInventory(source)
 	repository := NewSnapshotRepository(recoveryDB)
-	err := repository.WithinRepeatableReadReadOnly(ctx, func(snapshot recovery.Snapshot, control recovery.TargetControl) error {
+	err := repository.WithinCapture(ctx, func(snapshot recovery.Snapshot, control recovery.TargetControl) error {
 		for _, setting := range []struct {
 			query sqlshape.Fragment
 			want  string
@@ -110,18 +111,18 @@ WHERE staging_id='a_ready'`); err != nil {
 		}
 		assertExtensionInventoryMembers(t, second, []string{"a_ready", "z_published"})
 		return nil
-	})
+	}, func() error { return nil })
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := repository.WithinRepeatableReadReadOnly(ctx, func(snapshot recovery.Snapshot, control recovery.TargetControl) error {
+	if err := repository.WithinCapture(ctx, func(snapshot recovery.Snapshot, control recovery.TargetControl) error {
 		members, err := provider.Inventory(ctx, snapshot)
 		if err != nil {
 			return err
 		}
 		assertExtensionInventoryMembers(t, members, []string{"m_new", "z_published"})
 		return nil
-	}); err != nil {
+	}, func() error { return nil }); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -129,6 +130,46 @@ WHERE staging_id='a_ready'`); err != nil {
 func TestExtensionRecoveryCaptureRejectsInvalidBytes_Integration(t *testing.T) {
 	runtimeDB, recoveryDB := extensionInventoryDatabase(t)
 	insertExtensionInventoryRow(t, runtimeDB, "capture", "published", "not_applicable")
+	// A committed import source is held in database rows, so capture reads it
+	// through its snapshot. This one spans two chunks.
+	committedBody := bytes.Repeat([]byte("committed-source\n"), 4200)
+	committedSum := sha256.Sum256(committedBody)
+	committedDigest := hex.EncodeToString(committedSum[:])
+	if _, err := runtimeDB.Exec(t.Context(), `INSERT INTO import_committed_source_blobs (content_sha256, byte_size) VALUES ($1, $2)`, committedDigest, len(committedBody)); err != nil {
+		t.Fatal(err)
+	}
+	for ordinal, start := 0, 0; start < len(committedBody); ordinal, start = ordinal+1, start+65536 {
+		chunk := committedBody[start:min(start+65536, len(committedBody))]
+		if _, err := runtimeDB.Exec(t.Context(), `INSERT INTO import_committed_source_chunks (content_sha256, chunk_ordinal, source_bytes) VALUES ($1, $2, $3)`, committedDigest, ordinal, chunk); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// A session source is held in database rows under its import session, so
+	// capture streams it through the same snapshot. This one spans two chunks.
+	sessionBody := bytes.Repeat([]byte("session-source\n"), 5000)
+	sessionSum := sha256.Sum256(sessionBody)
+	sessionDigest := hex.EncodeToString(sessionSum[:])
+	sessionUser, sessionIncident, sessionID := uuid.New(), uuid.New(), uuid.New()
+	for _, seed := range []struct {
+		sql  string
+		args []any
+	}{
+		{`INSERT INTO users (id, email, display_name, password_hash) VALUES ($1, 'capture@example.test', 'Capture', 'unused')`, []any{sessionUser}},
+		{`INSERT INTO incidents (id, incident_key, incident_key_canonical, title, status, created_by_user_id, updated_by_user_id) VALUES ($1, 'CAPTURE', 'capture', 'Capture', 'active', $2, $2)`, []any{sessionIncident, sessionUser}},
+		{`INSERT INTO import_sessions (import_session_id, incident_id, created_by_user_id, client_txn_id, assistant_profile, source_file_kind, original_filename, source_content_sha256, source_media_type, source_byte_size, parser_profile_id, parser_version, session_status)
+VALUES ($1, $2, $3, 'capture', 'generic', 'csv', 'capture.csv', $4, 'text/csv', $5, 'csv', '1', 'created')`, []any{sessionID, sessionIncident, sessionUser, sessionDigest, len(sessionBody)}},
+		{`INSERT INTO import_session_sources (import_session_id, source_content_sha256, source_byte_size) VALUES ($1, $2, $3)`, []any{sessionID, sessionDigest, len(sessionBody)}},
+	} {
+		if _, err := runtimeDB.Exec(t.Context(), seed.sql, seed.args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for ordinal, start := 0, 0; start < len(sessionBody); ordinal, start = ordinal+1, start+65536 {
+		chunk := sessionBody[start:min(start+65536, len(sessionBody))]
+		if _, err := runtimeDB.Exec(t.Context(), `INSERT INTO import_session_source_chunks (import_session_id, chunk_ordinal, source_bytes) VALUES ($1, $2, $3)`, sessionID, ordinal, chunk); err != nil {
+			t.Fatal(err)
+		}
+	}
 	state, err := CurrentRecoveryStateCatalog()
 	if err != nil {
 		t.Fatal(err)
@@ -183,12 +224,30 @@ func TestExtensionRecoveryCaptureRejectsInvalidBytes_Integration(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			// While capture reads a stored object, none of its sessions holds a
+			// snapshot or a transaction ID, so a backup does not hold back
+			// vacuum for as long as its objects stream. The retention lease is
+			// still open then, and holds only its lock. The Recovery role may
+			// not read another session's state or type, so sessions are told
+			// from background workers by their user.
+			holders := -1
+			source.onOpen = func() {
+				if err := recoveryDB.QueryRow(t.Context(), `
+SELECT count(*) FROM pg_stat_activity
+WHERE datname = current_database() AND pid <> pg_backend_pid() AND usename IS NOT NULL
+  AND (backend_xmin IS NOT NULL OR backend_xid IS NOT NULL)`).Scan(&holders); err != nil {
+					t.Error(err)
+				}
+			}
 			at := time.Date(2026, 10, 31, 12, 0, 0, 0, time.UTC)
 			captured, err := capture.Capture(t.Context(), recovery.CaptureParams{
 				BackupSetID: uuid.New(), ConsistencyPointAt: at, CreatedAt: at, RetainedUntil: at.Add(24 * time.Hour),
 			})
 			if source.opens != 1 {
 				t.Fatalf("capture did not reach the real staged inventory: opens=%d, error=%v", source.opens, err)
+			}
+			if holders != 0 {
+				t.Fatalf("%d sessions held a snapshot or a transaction ID while capture read a stored object; want 0", holders)
 			}
 			if name != "valid" {
 				wantErr := recovery.ErrInvalidBackup
@@ -219,8 +278,20 @@ func TestExtensionRecoveryCaptureRejectsInvalidBytes_Integration(t *testing.T) {
 			if err := json.Unmarshal(output.Bytes(), &manifest); err != nil {
 				t.Fatal(err)
 			}
-			if len(manifest.Objects) != 1 {
-				t.Fatalf("captured objects = %d, want 1", len(manifest.Objects))
+			if len(manifest.Objects) != 3 {
+				t.Fatalf("captured objects = %d, want the staged object, the committed source and the session source", len(manifest.Objects))
+			}
+			session := manifest.Objects[2]
+			if session.OwnerID != "module.imports" || session.ObjectFamilyID != "imports.source_streams" || session.LogicalObjectID != sessionID.String() ||
+				session.StorageKey != "database-inline/import_session_sources/"+sessionID.String() || session.ContentType != "text/csv" ||
+				session.PlaintextBytes != int64(len(sessionBody)) || session.PlaintextSHA256 != sessionDigest {
+				t.Fatalf("capture lost the session source held in the database: %#v", session)
+			}
+			committed := manifest.Objects[1]
+			if committed.OwnerID != "module.imports" || committed.ObjectFamilyID != "imports.committed_sources" || committed.LogicalObjectID != committedDigest ||
+				committed.StorageKey != "database-inline/import_committed_source_blobs/"+committedDigest ||
+				committed.PlaintextBytes != int64(len(committedBody)) || committed.PlaintextSHA256 != committedDigest {
+				t.Fatalf("capture lost the committed source held in the database: %#v", committed)
 			}
 			member := manifest.Objects[0]
 			if member.OwnerID != "module.extensions" || member.ObjectFamilyID != "extensions.staged_objects" || member.LogicalObjectID != "capture" || member.StorageKey != "staged/capture" || member.PlaintextBytes != int64(len(wantBody)) || member.PlaintextSHA256 != extensionInventoryDigest(wantBody) {
@@ -316,10 +387,15 @@ type extensionInventoryBytes struct {
 	bodies  map[string][]byte
 	openErr error
 	opens   int
+	// onOpen, when set, runs as each object is opened.
+	onOpen func()
 }
 
 func (s *extensionInventoryBytes) OpenRecoveryObject(_ context.Context, key string) (io.ReadCloser, error) {
 	s.opens++
+	if s.onOpen != nil {
+		s.onOpen()
+	}
 	if s.openErr != nil {
 		return nil, s.openErr
 	}

@@ -23,6 +23,7 @@ import validateHarnessUnitResult from "../contract/generated/schema-validators/v
 import validateHarnessWorkGraph from "../contract/generated/schema-validators/validateCartularyHarnessWorkGraph.cjs";
 import validateLocalReleaseInspection from "../contract/generated/schema-validators/validateCartularyLocalReleaseInspection.cjs";
 import validateLocalReleaseReceipt from "../contract/generated/schema-validators/validateCartularyLocalReleaseReceipt.cjs";
+import validatePackageOperationResult from "../contract/generated/schema-validators/validateCartularyPackageOperationResult.cjs";
 import validatePerformanceFixtureSnapshot from "../contract/generated/schema-validators/validateCartularyPerformanceFixtureSnapshot.cjs";
 import validatePerformanceFixtureSnapshotLease from "../contract/generated/schema-validators/validateCartularyPerformanceFixtureSnapshotLease.cjs";
 import validatePresenceMeasurementProof from "../contract/generated/schema-validators/validateCartularyPresenceMeasurementProof.cjs";
@@ -106,6 +107,8 @@ export const harnessWorkGraph = document(validateHarnessWorkGraph);
 export const localReleaseInspection = document(validateLocalReleaseInspection);
 /** A LocalReleaseReceipt document. */
 export const localReleaseReceipt = document(validateLocalReleaseReceipt);
+/** A PackageOperationResult document. */
+export const packageOperationResult = document(validatePackageOperationResult);
 /** A PerformanceFixtureSnapshot document. */
 export const performanceFixtureSnapshot = document(validatePerformanceFixtureSnapshot);
 /** A PerformanceFixtureSnapshotLease document. */
