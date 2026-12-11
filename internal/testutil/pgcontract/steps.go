@@ -131,7 +131,7 @@ var (
 
 var seedAdopt = declare("seed_adopt", `ALTER DATABASE %s RENAME TO %s`)
 
-var serverFacts = declare("server_facts", `SELECT current_setting('server_version_num')::integer, current_setting('data_checksums')::text, COALESCE((SELECT 'lz4' = ANY(enumvals) FROM pg_catalog.pg_settings WHERE name = 'default_toast_compression'), false)`)
+var serverFacts = declare("server_facts", `SELECT current_setting('server_version_num')::integer, current_setting('data_checksums')::text, COALESCE((SELECT 'lz4' = ANY(enumvals) FROM pg_catalog.pg_settings WHERE name = 'default_toast_compression'), false), COALESCE((SELECT datlocprovider = 'b' AND datlocale = 'C.UTF-8' FROM pg_catalog.pg_database WHERE datname = current_database()), false)`)
 
 // quoteIdentifier quotes a database name as the PostgreSQL driver's
 // identifier sanitizer does: NUL bytes dropped, double quotes doubled.
@@ -222,17 +222,19 @@ var (
 	ErrServerVersionMismatch     = errors.New("postgres server version differs from the required version")
 	ErrDataChecksumsDisabled     = errors.New("postgres data checksums are disabled")
 	ErrLZ4CompressionUnsupported = errors.New("postgres lz4 compression is unsupported")
+	ErrDatabaseCollationMismatch = errors.New("postgres database collation is not builtin C.UTF-8")
 )
 
 // VerifyServer admits a server only when it runs the required version with
-// data checksums on and lz4 compression available, as production admission
-// requires. The required version is the caller's because the production
-// package that states it is not a standard-library import.
+// data checksums on, lz4 compression available and the connected database
+// collated by the builtin C.UTF-8 locale, as production admission requires.
+// The required version is the caller's because the production package that
+// states it is not a standard-library import.
 func VerifyServer(ctx context.Context, q Queryer, requiredVersionNum int) error {
 	var version int
 	var checksums string
-	var lz4 bool
-	if err := q.QueryRowContext(ctx, serverFacts.text).Scan(&version, &checksums, &lz4); err != nil {
+	var lz4, codePointCollation bool
+	if err := q.QueryRowContext(ctx, serverFacts.text).Scan(&version, &checksums, &lz4, &codePointCollation); err != nil {
 		return ErrServerFactsUnreadable
 	}
 	if version != requiredVersionNum {
@@ -243,6 +245,9 @@ func VerifyServer(ctx context.Context, q Queryer, requiredVersionNum int) error 
 	}
 	if !lz4 {
 		return ErrLZ4CompressionUnsupported
+	}
+	if !codePointCollation {
+		return ErrDatabaseCollationMismatch
 	}
 	return nil
 }

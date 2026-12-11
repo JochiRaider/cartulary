@@ -186,8 +186,9 @@ func TestStepsRunDeclaredStatements(t *testing.T) {
 	})
 }
 
-// A server is admitted only with the required version, data checksums and
-// lz4, and a refusal names the first fact that failed.
+// A server is admitted only with the required version, data checksums, lz4
+// and the builtin C.UTF-8 database collation, and a refusal names the first
+// fact that failed.
 func TestVerifyServerNamesTheFailedFact(t *testing.T) {
 	const required = 180006
 	for name, c := range map[string]struct {
@@ -195,12 +196,13 @@ func TestVerifyServerNamesTheFailedFact(t *testing.T) {
 		fail error
 		want error
 	}{
-		"admitted":           {row: []driver.Value{int64(required), "on", true}},
-		"older_version":      {row: []driver.Value{int64(required - 1), "on", true}, want: ErrServerVersionMismatch},
-		"newer_version":      {row: []driver.Value{int64(required + 1), "off", false}, want: ErrServerVersionMismatch},
-		"checksums_disabled": {row: []driver.Value{int64(required), "off", false}, want: ErrDataChecksumsDisabled},
-		"lz4_unsupported":    {row: []driver.Value{int64(required), "on", false}, want: ErrLZ4CompressionUnsupported},
-		"unreadable_row":     {row: []driver.Value{"not a version", "on", true}, want: ErrServerFactsUnreadable},
+		"admitted":           {row: []driver.Value{int64(required), "on", true, true}},
+		"older_version":      {row: []driver.Value{int64(required - 1), "on", true, true}, want: ErrServerVersionMismatch},
+		"newer_version":      {row: []driver.Value{int64(required + 1), "off", false, false}, want: ErrServerVersionMismatch},
+		"checksums_disabled": {row: []driver.Value{int64(required), "off", false, false}, want: ErrDataChecksumsDisabled},
+		"lz4_unsupported":    {row: []driver.Value{int64(required), "on", false, false}, want: ErrLZ4CompressionUnsupported},
+		"other_collation":    {row: []driver.Value{int64(required), "on", true, false}, want: ErrDatabaseCollationMismatch},
+		"unreadable_row":     {row: []driver.Value{"not a version", "on", true, true}, want: ErrServerFactsUnreadable},
 		"failed_query":       {fail: errors.New("injected query failure"), want: ErrServerFactsUnreadable},
 	} {
 		t.Run(name, func(t *testing.T) {

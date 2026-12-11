@@ -117,7 +117,7 @@ func TestPostgresSeedResolution(t *testing.T) {
 		if source.seeded || req.Image != pgcontract.Image() || req.Name != "cartulary-postgres-seed-build-test" || req.ConfigModifier != nil {
 			t.Fatalf("builder request = %#v", req)
 		}
-		if req.Env["PGDATA"] != pgcontract.SeedDataDirectory() || req.Env["POSTGRES_INITDB_ARGS"] != "--data-checksums --auth-host=reject" || req.Env["POSTGRES_USER"] != "cartulary" {
+		if req.Env["PGDATA"] != pgcontract.SeedDataDirectory() || req.Env["POSTGRES_INITDB_ARGS"] != "--data-checksums --auth-host=reject --locale-provider=builtin --locale=C.UTF-8" || req.Env["POSTGRES_USER"] != "cartulary" {
 			t.Fatalf("builder initdb environment = %#v", req.Env)
 		}
 		withTLS, directory, err := preparePostgresTLS(req, "12345", true)

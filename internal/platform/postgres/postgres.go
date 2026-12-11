@@ -41,6 +41,7 @@ const (
 	ReasonServerVersionMismatch              = "postgres_server_version_mismatch"
 	ReasonDataChecksumsDisabled              = "postgres_data_checksums_disabled"
 	ReasonLZ4CompressionUnsupported          = "postgres_lz4_compression_unsupported"
+	ReasonDatabaseCollationMismatch          = "postgres_database_collation_mismatch"
 	ReasonAdmissionFailed                    = "postgres_admission_failed"
 
 	RequiredServerVersionNum = 180006
@@ -406,8 +407,10 @@ SELECT session_user::text,
        current_setting('server_version_num')::integer,
        current_setting('data_checksums')::text,
        COALESCE((SELECT 'lz4' = ANY(enumvals) FROM pg_catalog.pg_settings
-                  WHERE name = 'default_toast_compression'), false)
-`).Scan(&facts.sessionUser, &facts.currentUser, &facts.serverVersionNum, &facts.dataChecksums, &facts.lz4); err != nil {
+                  WHERE name = 'default_toast_compression'), false),
+       COALESCE((SELECT datlocprovider = 'b' AND datlocale = 'C.UTF-8' FROM pg_catalog.pg_database
+                  WHERE datname = current_database()), false)
+`).Scan(&facts.sessionUser, &facts.currentUser, &facts.serverVersionNum, &facts.dataChecksums, &facts.lz4, &facts.codePointCollation); err != nil {
 			return configurationError(ReasonAdmissionFailed)
 		}
 		return validateAdmissionFacts(facts, expectedSessionUser, contract.role)
@@ -415,11 +418,12 @@ SELECT session_user::text,
 }
 
 type admissionFacts struct {
-	sessionUser      string
-	currentUser      string
-	serverVersionNum int
-	dataChecksums    string
-	lz4              bool
+	sessionUser        string
+	currentUser        string
+	serverVersionNum   int
+	dataChecksums      string
+	lz4                bool
+	codePointCollation bool
 }
 
 func validateAdmissionFacts(facts admissionFacts, expectedSessionUser string, expectedRole string) error {
@@ -436,6 +440,13 @@ func validateAdmissionFacts(facts admissionFacts, expectedSessionUser string, ex
 	// so a server built without it fails admission rather than migration.
 	if !facts.lz4 {
 		return configurationError(ReasonLZ4CompressionUnsupported)
+	}
+	// Text keys, unique indexes and default-collation sorts rely on code-point
+	// order. Only the builtin C.UTF-8 locale gives it independently of the
+	// server's C library, and a data directory created under a libc locale
+	// keeps indexes in that library's order, so any other collation is refused.
+	if !facts.codePointCollation {
+		return configurationError(ReasonDatabaseCollationMismatch)
 	}
 	return nil
 }

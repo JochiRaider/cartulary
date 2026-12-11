@@ -9,7 +9,11 @@ import (
 // it, the command that starts it, the files that command reads, and the
 // logins a client presents certificates for.
 
-var image = declare("image", "docker.io/library/postgres:18.6-alpine@sha256:d3e1620b530c944afa6e887d22eb899824da68e19c52024bf98f5220c88a65b2")
+// The image is the Debian build, whose C library is glibc. PostgreSQL frees
+// its per-row memory after every row; musl's allocator returns each freed
+// block to the kernel, so on the Alpine build a wide COPY maps and faults
+// fresh pages for every row.
+var image = declare("image", "docker.io/library/postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42")
 
 // Image is the PostgreSQL image a cluster is created from.
 func Image() string { return image.text }
@@ -51,7 +55,11 @@ func Logins() []string {
 	return []string{adminLogin.text, runtimeLogin.text, migrationLogin.text, recoveryLogin.text}
 }
 
-var initdbArguments = declare("initdb_arguments", "--data-checksums --auth-host=reject")
+// The database collation is PostgreSQL's own C.UTF-8: text orders by code
+// point whatever C library the image carries, and the catalog records which
+// provider ordered it. A libc locale of the same name orders by bytes under
+// musl and linguistically under glibc.
+var initdbArguments = declare("initdb_arguments", "--data-checksums --auth-host=reject --locale-provider=builtin --locale=C.UTF-8")
 
 // The image's entrypoint reads this environment when it creates a cluster.
 // The password exists only until the init script clears it.

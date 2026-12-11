@@ -227,7 +227,7 @@ func readInternalPostgresListener(ctx context.Context, c testcontainers.Containe
 		return "unavailable"
 	}
 	defer cli.Close()
-	process, err := cli.ExecCreate(ctx, c.GetContainerID(), client.ExecCreateOptions{Cmd: []string{"/bin/busybox", "timeout", "1", "/bin/cat", "/proc/net/tcp", "/proc/net/tcp6"}, AttachStdout: true})
+	process, err := cli.ExecCreate(ctx, c.GetContainerID(), client.ExecCreateOptions{Cmd: []string{"timeout", "1", "cat", "/proc/net/tcp", "/proc/net/tcp6"}, AttachStdout: true})
 	if err != nil {
 		return "unavailable"
 	}

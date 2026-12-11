@@ -120,6 +120,8 @@ func readinessAdmissionError(err error) error {
 		return errors.New(postgres.ReasonDataChecksumsDisabled)
 	case errors.Is(err, pgcontract.ErrLZ4CompressionUnsupported):
 		return errors.New(postgres.ReasonLZ4CompressionUnsupported)
+	case errors.Is(err, pgcontract.ErrDatabaseCollationMismatch):
+		return errors.New(postgres.ReasonDatabaseCollationMismatch)
 	default:
 		return errors.New(postgres.ReasonAdmissionFailed)
 	}
