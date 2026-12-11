@@ -19,6 +19,7 @@ import (
 	incidentadmission "github.com/JochiRaider/cartulary/internal/modules/incidents/admission"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
+	conflicttokens "github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
@@ -67,8 +68,9 @@ func (assessmentIdempotencyAdapter) StoreCreateTx(ctx context.Context, tx pgx.Tx
 }
 
 type assessmentRevisionAdapter struct {
-	appender     *revisions.Appender
-	publications collaboration.RecordChangedAppender
+	appender       *revisions.Appender
+	publications   collaboration.RecordChangedAppender
+	conflictFields conflicttokens.FieldResolver
 }
 
 func (a assessmentRevisionAdapter) AppendAssessmentCreateRevisionTx(ctx context.Context, tx pgx.Tx, create assessments.CreateRevision) (uuid.UUID, error) {
@@ -115,12 +117,16 @@ func (a assessmentRevisionAdapter) AppendAssessmentCreateRevisionTx(ctx context.
 		}
 	}
 	fieldKeys := assessmentRowFieldKeys(create.CanonicalRow)
+	fields, err := a.conflictFields.ResolveViewSchema(assessments.AssessmentsViewSchemaID)
+	if err != nil {
+		return uuid.UUID{}, fmt.Errorf("resolve assessment conflict fields: %w", err)
+	}
 	if err := a.appender.AppendLiveRevisionTx(ctx, tx, revisions.LiveRevisionInput{
 		ChangeSetID:   changeSetID,
 		RecordID:      create.RecordID,
 		RowVersion:    create.RowVersion,
 		AfterSnapshot: &afterSnapshot,
-		ConflictFacts: assessmentRevisionFacts(create.CanonicalRow, fieldKeys),
+		ConflictFacts: revisions.WritableValueFacts(fields, nil, create.CanonicalRow),
 	}); err != nil {
 		return uuid.UUID{}, err
 	}
@@ -147,12 +153,16 @@ func NewAssessmentMutationContribution(
 	entitySourceFacts *hostidentity.SourceFacts,
 	appender *revisions.Appender,
 	publications collaboration.RecordChangedAppender,
+	conflictFields conflicttokens.FieldResolver,
 ) (*assessments.Facade, error) {
 	if isNilDependency(appender) {
 		return nil, errors.New("compose assessment facade: revision appender is required")
 	}
 	if isNilDependency(publications) {
 		return nil, errors.New("compose assessment facade: collaboration publication appender is required")
+	}
+	if isNilDependency(conflictFields) {
+		return nil, errors.New("compose assessment facade: conflict fields are required")
 	}
 	references, err := assessmentassembly.NewReferenceAdmission(pool, entitySourceFacts)
 	if err != nil {
@@ -181,7 +191,7 @@ func NewAssessmentMutationContribution(
 		Assessors:    assessors,
 		Records:      recordEnvelopes,
 		SupportLinks: supportLinks,
-		Revisions:    assessmentRevisionAdapter{appender: appender, publications: publications},
+		Revisions:    assessmentRevisionAdapter{appender: appender, publications: publications, conflictFields: conflictFields},
 		Projections:  projections,
 	})
 }
@@ -194,14 +204,4 @@ func assessmentRowFieldKeys(row map[string]any) []string {
 	}
 	slices.Sort(keys)
 	return keys
-}
-
-func assessmentRevisionFacts(row map[string]any, fieldKeys []string) []revisions.RevisionConflictFact {
-	cells, _ := row["cells"].(map[string]any)
-	facts := make([]revisions.RevisionConflictFact, 0, len(fieldKeys))
-	for _, key := range fieldKeys {
-		value, present := cells[key]
-		facts = append(facts, revisions.RevisionConflictFact{FieldKey: key, AfterPresent: present, AfterValue: value})
-	}
-	return facts
 }

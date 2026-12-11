@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -38,6 +39,7 @@ type Runtime struct {
 	deleteRestore   *revisions.DeleteRestoreSourceCatalog
 	fieldResolver   *conflicts.FieldResolverCatalog
 	incidentBundles sourceport.Port
+	recordViews     []string
 }
 
 func CurrentProviderContributions(assignments reference_data.RegistryAssignments) ([]revisions.ProviderContribution, error) {
@@ -68,8 +70,8 @@ func NewRecordEnvelopeReader(db dbport.DB) revisions.RecordEnvelopeReader {
 
 func Build(contributions ...revisions.ProviderContribution) (*Runtime, error) {
 	copied := cloneProviderContributions(contributions)
-	if _, err := buildRecordViewCatalog(copied); err != nil {
-		return nil, fmt.Errorf("revision assembly: build record/view catalog: %w", err)
+	if err := validateRecordViewRoutes(copied); err != nil {
+		return nil, fmt.Errorf("revision assembly: admit record/view routes: %w", err)
 	}
 	fieldResolver, err := buildConflictFieldResolver(copied)
 	if err != nil {
@@ -109,6 +111,7 @@ func Build(contributions ...revisions.ProviderContribution) (*Runtime, error) {
 		deleteRestore:   deleteRestore,
 		fieldResolver:   fieldResolver,
 		incidentBundles: incidentBundles,
+		recordViews:     admittedRecordViews(copied),
 	}, nil
 }
 
@@ -142,10 +145,10 @@ func (r *Runtime) NewCommandService(
 	clock func() time.Time,
 	publications collaboration.RecordChangedAppender,
 ) (*revisions.CommandService, error) {
-	if r == nil || r.appender == nil || r.deleteRestore == nil || r.targetSemantics == nil {
+	if r == nil || r.appender == nil || r.deleteRestore == nil || r.targetSemantics == nil || r.fieldResolver == nil {
 		return nil, errors.New("revision assembly: runtime is required")
 	}
-	return revisions.NewCommandService(revisions.CommandServiceDependencies{
+	service, err := revisions.NewCommandService(revisions.CommandServiceDependencies{
 		Transactions:                transactions,
 		Authorization:               commandAuthorizerAdapter{access: admission.NewChecker(db)},
 		Idempotency:                 commandIdempotencyAdapter{store: authn.NewStore(db)},
@@ -153,6 +156,7 @@ func (r *Runtime) NewCommandService(
 		Projections:                 projections,
 		ProjectionDependencies:      []revisions.ProjectionDependencyReader{links.NewCoordinatorStore(), entities.ProjectionDependencies{}},
 		LiveRecords:                 liveRecords,
+		ConflictFields:              r.fieldResolver,
 		DeleteRestoreSources:        r.deleteRestore,
 		TargetSemantics:             r.targetSemantics,
 		Appender:                    r.appender,
@@ -160,6 +164,18 @@ func (r *Runtime) NewCommandService(
 		RecordPublications:          recordPublicationAdapter{appender: publications},
 		Clock:                       clock,
 	})
+	if err != nil {
+		return nil, err
+	}
+	// Destructive outputs are derived from served rows, so every admitted
+	// record view must have a served row. A view without one would silently
+	// report no change.
+	for _, viewSchemaID := range r.recordViews {
+		if !liveRecords.Supports(viewSchemaID) {
+			return nil, fmt.Errorf("revision assembly: live record reader does not serve admitted record view %q", viewSchemaID)
+		}
+	}
+	return service, nil
 }
 
 type recordPublicationAdapter struct {
@@ -216,7 +232,10 @@ func buildTargetSemanticsCatalog(contributions []revisions.ProviderContribution)
 	return revisions.NewTargetSemanticsCatalog(contributions)
 }
 
-func buildRecordViewCatalog(contributions []revisions.ProviderContribution) (*revisions.RecordViewCatalog, error) {
+// validateRecordViewRoutes admits the declared record/view routes against the
+// public view resources. Runtime view selection stays with each source owner's
+// DeleteRestoreSource.ViewSchemaID.
+func validateRecordViewRoutes(contributions []revisions.ProviderContribution) error {
 	publicResources := viewschema.ListPublicResources()
 	viewSchemaIDs := make([]string, 0, len(publicResources))
 	recordViewSurfaces := make([]revisions.RecordViewSurface, 0, len(publicResources))
@@ -227,7 +246,22 @@ func buildRecordViewCatalog(contributions []revisions.ProviderContribution) (*re
 			ViewSchemaID:      resource.ViewSchemaID,
 		})
 	}
-	return revisions.NewRecordViewCatalog(contributions, recordViewSurfaces, viewSchemaIDs)
+	return revisions.ValidateRecordViewRoutes(contributions, recordViewSurfaces, viewSchemaIDs)
+}
+
+// admittedRecordViews returns, sorted and unique, every view that a record/view
+// route admits.
+func admittedRecordViews(contributions []revisions.ProviderContribution) []string {
+	views := make([]string, 0)
+	for _, contribution := range contributions {
+		for _, record := range contribution.Records {
+			for _, route := range record.RecordViewRoutes {
+				views = append(views, route.ViewSchemaIDs...)
+			}
+		}
+	}
+	slices.Sort(views)
+	return slices.Compact(views)
 }
 
 func buildConflictFieldResolver(contributions []revisions.ProviderContribution) (*conflicts.FieldResolverCatalog, error) {

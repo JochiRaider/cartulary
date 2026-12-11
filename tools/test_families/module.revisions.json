@@ -1858,7 +1858,8 @@
       "selector": {
         "package": "./internal/modules/revisions",
         "tests": [
-          "TestRollbackChangedFieldKeysIncludeEveryPublicCellDelta"
+          "TestPublicCellDeltaKeysNameEveryServedCellChange",
+          "TestWritableValueFactsKeepOnlyWritableValueChanges"
         ]
       },
       "evidence_class": "unit",
@@ -2357,8 +2358,8 @@
       "selector": {
         "package": "./internal/app/revisionassembly",
         "tests": [
-          "TestCurrentProviderContributionsBuildExactImmutableRecordViewCatalog",
           "TestCurrentProviderContributionsCloseSnapshotAndTargetSets",
+          "TestCurrentProviderContributionsDeclareExactAdmittedRecordViewRoutes",
           "TestRevisionsRuntimeBuildsOwnerComposedConflictFieldResolver",
           "TestRevisionsRuntimeRejectsIncompleteOrAmbiguousRecordViewCatalogs",
           "TestRevisionsRuntimeReusesAppenderForCommandService"

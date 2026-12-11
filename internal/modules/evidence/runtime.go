@@ -105,6 +105,7 @@ func NewOwnerRuntime(dependencies OwnerRuntimeDependencies) (*OwnerRuntime, erro
 		IncidentState:   dependencies.Mutation.IncidentState,
 		RecordEnvelopes: dependencies.Mutation.RecordEnvelopes,
 		Idempotency:     dependencies.Mutation.LifecycleIdempotency,
+		ConflictFields:  dependencies.Mutation.ConflictFields,
 	})
 	if err != nil {
 		return nil, err

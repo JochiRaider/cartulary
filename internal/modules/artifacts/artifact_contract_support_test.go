@@ -308,13 +308,15 @@ func (artifactImportActiveUserLookup) IsActiveUserTx(ctx context.Context, tx pgx
 	return active, err
 }
 
-func artifactImportDependencies(database dbport.DB, appender *revisions.Appender) artifacts.ImportDependencies {
+func artifactImportDependencies(t testing.TB, database dbport.DB, appender *revisions.Appender) artifacts.ImportDependencies {
+	t.Helper()
 	return artifacts.ImportDependencies{
 		RecordEnvelopes: records.NewStore(),
 		ActiveUsers:     artifactImportActiveUserLookup{},
 		Projections:     workbooksupport.ArtifactProjectionRows(database),
 		Revisions:       appender,
 		Collaboration:   collaborationsupport.NewRecordChangedAppender(),
+		ConflictFields:  mustConflictFieldResolver(t),
 	}
 }
 

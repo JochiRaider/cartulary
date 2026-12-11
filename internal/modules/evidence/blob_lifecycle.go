@@ -9,6 +9,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/collaboration"
 	evidenceblob "github.com/JochiRaider/cartulary/internal/modules/evidence/internal/blob"
 	evidenceprojection "github.com/JochiRaider/cartulary/internal/modules/evidence/projectionports"
+	conflicttokens "github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
 
@@ -67,6 +68,7 @@ type blobLifecycleService struct {
 	evidenceRows   evidenceRecordRepository
 	blobLifecycle  blobLifecycleRepository
 	uploadLeases   uploadLeaseRepository
+	conflictFields conflicttokens.FieldResolver
 }
 
 type blobLifecycleDependencies struct {
@@ -78,6 +80,7 @@ type blobLifecycleDependencies struct {
 	IncidentState   evidenceIncidentAdmissionPort
 	RecordEnvelopes evidenceRecordEnvelopePort
 	Idempotency     LifecycleIdempotencyCapability
+	ConflictFields  conflicttokens.FieldResolver
 }
 
 type blobSlotParams struct {
@@ -214,6 +217,9 @@ func newBlobLifecycleService(dependencies blobLifecycleDependencies) (*blobLifec
 	if isNilCapability(dependencies.Idempotency) {
 		return nil, errors.New("compose Evidence blob lifecycle: lifecycle idempotency is required")
 	}
+	if isNilCapability(dependencies.ConflictFields) {
+		return nil, errors.New("compose Evidence blob lifecycle: conflict fields are required")
+	}
 	return &blobLifecycleService{
 		pool:           dependencies.Postgres,
 		idempotency:    dependencies.Idempotency,
@@ -228,5 +234,6 @@ func newBlobLifecycleService(dependencies blobLifecycleDependencies) (*blobLifec
 		evidenceRows:   evidenceRecordRepository{},
 		blobLifecycle:  blobLifecycleRepository{db: dependencies.Postgres},
 		uploadLeases:   uploadLeaseRepository{db: dependencies.Postgres},
+		conflictFields: dependencies.ConflictFields,
 	}, nil
 }

@@ -93,8 +93,7 @@ func (a rollbackTransactionalApplier) applyChangeSetRollbackPlanTx(ctx context.C
 		}
 		switch dispatch {
 		case rollbackcontract.DispatchRow:
-			_, _, err := a.applyRowBackedRollbackMutationTx(ctx, tx, actor, target, changeSetID, sequenceNo, now, nextVersions)
-			if err != nil {
+			if err := a.applyRowBackedRollbackMutationTx(ctx, tx, actor, target, changeSetID, sequenceNo, now, nextVersions); err != nil {
 				return nil, err
 			}
 		case rollbackcontract.DispatchNonRow:

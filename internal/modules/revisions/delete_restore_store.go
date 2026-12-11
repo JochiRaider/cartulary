@@ -256,10 +256,6 @@ func (s *commandStore) applyDeleteRestore(ctx context.Context, command DeleteRes
 	if err != nil {
 		return DeleteRestoreResult{}, err
 	}
-	beforeLiveRecord, err := s.loadLiveRecordTx(ctx, tx, viewSchemaID, record.RecordID, sourceAdapter)
-	if err != nil {
-		return DeleteRestoreResult{}, err
-	}
 	dependents, err := s.captureDependentsTx(ctx, tx, projectionRecords, record.RecordID)
 	if err != nil {
 		return DeleteRestoreResult{}, err
@@ -275,10 +271,6 @@ func (s *commandStore) applyDeleteRestore(ctx context.Context, command DeleteRes
 		return DeleteRestoreResult{}, err
 	}
 	afterSnapshot, err := s.appender.CaptureRecordSnapshotTx(ctx, tx, record.RecordID)
-	if err != nil {
-		return DeleteRestoreResult{}, err
-	}
-	afterLiveRecord, err := s.loadLiveRecordTx(ctx, tx, viewSchemaID, record.RecordID, sourceAdapter)
 	if err != nil {
 		return DeleteRestoreResult{}, err
 	}
@@ -320,22 +312,20 @@ func (s *commandStore) applyDeleteRestore(ctx context.Context, command DeleteRes
 	}); err != nil {
 		return DeleteRestoreResult{}, err
 	}
-	changedFieldKeys := rollbackChangedFieldKeys(beforeLiveRecord, afterLiveRecord)
-	conflictFacts, err := revisionFactsForFields(beforeLiveRecord, afterLiveRecord, changedFieldKeys)
-	if err != nil {
-		return DeleteRestoreResult{}, err
-	}
+	// A tombstone transition changes no writable value, so it records no
+	// conflict facts, and its public effect names no changed cell: Core 04
+	// AC-181/AC-182 publish changed_field_keys present and empty, with change
+	// kind remove for delete and invalidate for restore.
 	if err := s.appender.AppendLiveRevisionTx(ctx, tx, LiveRevisionInput{
 		ChangeSetID:    changeSetID,
 		RecordID:       record.RecordID,
 		RowVersion:     nextRowVersion,
 		BeforeSnapshot: &beforeSnapshot,
 		AfterSnapshot:  &afterSnapshot,
-		ConflictFacts:  conflictFacts,
 	}); err != nil {
 		return DeleteRestoreResult{}, err
 	}
-	publication, err := s.recordPublicationEffectTx(ctx, tx, changeSetID, record.RecordID, nextRowVersion, viewSchemaID, changeKind, changedFieldKeys)
+	publication, err := s.recordPublicationEffectTx(ctx, tx, changeSetID, record.RecordID, nextRowVersion, viewSchemaID, changeKind, nil)
 	if err != nil {
 		return DeleteRestoreResult{}, err
 	}

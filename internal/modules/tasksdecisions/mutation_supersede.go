@@ -241,13 +241,17 @@ func (f *MutationFacade) SupersedeDecision(ctx context.Context, command Supersed
 		return SupersedeMutationResult{}, err
 	}
 	sourceFields := changedFieldKeys(beforeSourceRow, afterSourceRow)
+	decisionFields, err := f.conflictFields.ResolveViewSchema(DecisionsViewSchemaID)
+	if err != nil {
+		return SupersedeMutationResult{}, fmt.Errorf("resolve decision conflict fields: %w", err)
+	}
 	if err := f.revisions.AppendLiveRevisionTx(ctx, tx, revisions.LiveRevisionInput{
 		ChangeSetID:    changeSetID,
 		RecordID:       sourceRecordID,
 		RowVersion:     sourceVersion,
 		BeforeSnapshot: &beforeSourceSnapshot,
 		AfterSnapshot:  &afterSourceSnapshot,
-		ConflictFacts:  taskDecisionRevisionFacts(beforeSourceRow, afterSourceRow, sourceFields),
+		ConflictFacts:  revisions.WritableValueFacts(decisionFields, beforeSourceRow, afterSourceRow),
 	}); err != nil {
 		return SupersedeMutationResult{}, err
 	}
@@ -258,7 +262,7 @@ func (f *MutationFacade) SupersedeDecision(ctx context.Context, command Supersed
 		RowVersion:     targetVersion,
 		BeforeSnapshot: &beforeTargetSnapshot,
 		AfterSnapshot:  &afterTargetSnapshot,
-		ConflictFacts:  taskDecisionRevisionFacts(beforeTargetRow, afterTargetRow, targetFields),
+		ConflictFacts:  revisions.WritableValueFacts(decisionFields, beforeTargetRow, afterTargetRow),
 	}); err != nil {
 		return SupersedeMutationResult{}, err
 	}

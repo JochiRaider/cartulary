@@ -62,7 +62,7 @@ func TestHistoryProjectionDependencies_Integration(t *testing.T) {
 	// dependent live, naming exactly the served fields that changed. The
 	// fixture's Evidence has no available upload, so evidence_count and
 	// has_evidence stay unchanged; only the attached chips change.
-	requireDependentInvalidate := func(response *http.Response, want ...string) {
+	requireDependentInvalidate := func(response *http.Response, want ...string) string {
 		t.Helper()
 		data := httptestx.RequireSuccessEnvelope(t, response, http.StatusOK)["data"].(map[string]any)
 		changeSetID, _ := data["change_set_id"].(string) // delete and restore
@@ -87,6 +87,34 @@ func TestHistoryProjectionDependencies_Integration(t *testing.T) {
 		if !slices.Equal(payload.ChangedFieldKeys, want) {
 			t.Fatalf("dependent changed fields = %v, want %v", payload.ChangedFieldKeys, want)
 		}
+		return changeSetID
+	}
+	// Core 04 AC-181/AC-182: a tombstone transition publishes its own
+	// record_changed with changed_field_keys present and empty, and changes no
+	// writable value, so it stores no Revisions-private conflict facts.
+	requirePrimaryTombstoneEffect := func(changeSetID, changeKind string) {
+		t.Helper()
+		selector := collaborationsupport.IntentSelector{EventFamily: "record_changed", SourceChangeSetID: changeSetID, SourceRecordID: evidenceID.String()}
+		collaborationsupport.RequireIntentCount(t, harness.DB, selector, 1)
+		var payload struct {
+			ChangedFieldKeys []string `json:"changed_field_keys"`
+			AffectedViews    []struct {
+				ViewSchemaID string `json:"view_schema_id"`
+				ChangeKind   string `json:"change_kind"`
+			} `json:"affected_views"`
+		}
+		if err := json.Unmarshal(collaborationsupport.LoadLatestIntent(t, harness.DB, selector).CanonicalPayload, &payload); err != nil {
+			t.Fatalf("decode %s record_changed: %v", changeKind, err)
+		}
+		if len(payload.AffectedViews) != 1 || payload.AffectedViews[0].ViewSchemaID != "cartulary.view.evidence.v1" || payload.AffectedViews[0].ChangeKind != changeKind {
+			t.Errorf("%s affected views = %#v, want one Evidence %s", changeKind, payload.AffectedViews, changeKind)
+		}
+		if payload.ChangedFieldKeys == nil || len(payload.ChangedFieldKeys) != 0 {
+			t.Errorf("%s changed_field_keys = %#v, want present and empty", changeKind, payload.ChangedFieldKeys)
+		}
+		if facts := countRows(t, harness.DB, `SELECT COUNT(*) FROM record_revision_conflict_facts f JOIN record_revisions r ON r.revision_id = f.revision_id WHERE r.change_set_id::text = $1 AND r.record_id = $2`, changeSetID, evidenceID); facts != 0 {
+			t.Errorf("%s stored %d private conflict facts, want none", changeKind, facts)
+		}
 	}
 	response := rollbackRecord(t, harness, login, evidenceID, map[string]any{"base_row_version": version, "client_txn_id": "dependent-rollback", "target": target})
 	requireDependentInvalidate(response, "timeline.attached_evidence_ids")
@@ -94,13 +122,15 @@ func TestHistoryProjectionDependencies_Integration(t *testing.T) {
 	if got := stringScalar(t, harness.DB, `SELECT attached_evidence_refs->0->>'display_text' FROM timeline_grid_projection WHERE record_id=$1`, timelineID); got != "Evidence projection-scope" {
 		t.Fatalf("dependent title after rollback = %q", got)
 	}
-	requireDependentInvalidate(deleteRecord(t, harness, login, evidenceID, map[string]any{"base_row_version": version, "client_txn_id": "dependent-delete"}), "timeline.attached_evidence_ids")
+	deleteChangeSet := requireDependentInvalidate(deleteRecord(t, harness, login, evidenceID, map[string]any{"base_row_version": version, "client_txn_id": "dependent-delete"}), "timeline.attached_evidence_ids")
+	requirePrimaryTombstoneEffect(deleteChangeSet, "remove")
 	version++
 	if got := countRows(t, harness.DB, `SELECT jsonb_array_length(attached_evidence_refs) FROM timeline_grid_projection WHERE record_id=$1`, timelineID); got != 0 {
 		t.Fatalf("deleted evidence remains in dependent projection: %d", got)
 	}
 	// Discovery must use the retained relation, even with a deleted endpoint.
-	requireDependentInvalidate(restoreRecord(t, harness, login, evidenceID, map[string]any{"base_row_version": version, "client_txn_id": "dependent-restore"}), "timeline.attached_evidence_ids")
+	restoreChangeSet := requireDependentInvalidate(restoreRecord(t, harness, login, evidenceID, map[string]any{"base_row_version": version, "client_txn_id": "dependent-restore"}), "timeline.attached_evidence_ids")
+	requirePrimaryTombstoneEffect(restoreChangeSet, "invalidate")
 	if got := stringScalar(t, harness.DB, `SELECT attached_evidence_refs->0->>'display_text' FROM timeline_grid_projection WHERE record_id=$1`, timelineID); got != "Evidence projection-scope" {
 		t.Fatalf("dependent title after restore = %q", got)
 	}

@@ -258,6 +258,10 @@ func (f *MutationFacade) executeCreateTx(
 		}
 	}
 	changedFields := changedFieldKeys(nil, row)
+	fields, err := f.conflictFields.ResolveViewSchema(request.ViewSchemaID)
+	if err != nil {
+		return artifactCreateTxResult{}, fmt.Errorf("resolve artifact conflict fields: %w", err)
+	}
 	if err := f.revisions.AppendLiveRevisionTx(
 		ctx,
 		tx,
@@ -266,7 +270,7 @@ func (f *MutationFacade) executeCreateTx(
 			RecordID:      recordID,
 			RowVersion:    1,
 			AfterSnapshot: &afterSnapshot,
-			ConflictFacts: artifactRevisionFacts(nil, row, changedFields),
+			ConflictFacts: revisions.WritableValueFacts(fields, nil, row),
 		},
 	); err != nil {
 		return artifactCreateTxResult{}, err

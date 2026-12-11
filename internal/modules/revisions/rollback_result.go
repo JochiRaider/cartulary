@@ -105,37 +105,3 @@ func rollbackResultFromPayload(payload map[string]any, clientTxnID string) Rollb
 	}
 	return result
 }
-
-func objectMap(parent map[string]any, key string) (map[string]any, bool) {
-	if parent == nil {
-		return nil, false
-	}
-	value, ok := parent[key].(map[string]any)
-	return value, ok
-}
-
-func rollbackChangedFieldKeys(before map[string]any, after map[string]any) []string {
-	beforeCells, _ := objectMap(before, "cells")
-	afterCells, _ := objectMap(after, "cells")
-	keys := make([]string, 0)
-	seen := map[string]struct{}{}
-	for key := range beforeCells {
-		seen[key] = struct{}{}
-	}
-	for key := range afterCells {
-		seen[key] = struct{}{}
-	}
-	for key := range seen {
-		if !jsonishEqual(beforeCells[key], afterCells[key]) {
-			keys = append(keys, key)
-		}
-	}
-	sort.Strings(keys)
-	return keys
-}
-
-func jsonishEqual(left any, right any) bool {
-	leftRaw, _ := json.Marshal(left)
-	rightRaw, _ := json.Marshal(right)
-	return bytes.Equal(leftRaw, rightRaw)
-}

@@ -41,11 +41,10 @@ func (p rollbackPlanner) finalize(plan rollbackPlan, envelopes map[uuid.UUID]rol
 			return rollbackPlan{}, err
 		}
 		plan.ApplyOrder = append(plan.ApplyOrder, rollbackPlanStep{
-			Order:            index + 1,
-			TargetIdentity:   fmt.Sprintf("%s:%s:%s:%d", target.TargetKind, target.TargetID, target.ChangeSetID, target.SequenceNo),
-			ProviderID:       providerID,
-			Target:           target,
-			ChangedFieldKeys: rollbackChangedFieldKeys(target.AfterValue, target.BeforeValue),
+			Order:          index + 1,
+			TargetIdentity: fmt.Sprintf("%s:%s:%s:%d", target.TargetKind, target.TargetID, target.ChangeSetID, target.SequenceNo),
+			ProviderID:     providerID,
+			Target:         target,
 		})
 	}
 	if err := p.validateFinalizedPlan(plan); err != nil {

@@ -10,6 +10,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/entities/hostidentity"
 	"github.com/JochiRaider/cartulary/internal/modules/imports/ownerfacade"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
+	"github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
 
@@ -20,6 +21,7 @@ func newAssessmentImportCreateFacade(
 	projectionRows assessmentprojection.Rows,
 	appender *revisions.Appender,
 	publications collaboration.RecordChangedAppender,
+	conflictFields conflicts.FieldResolver,
 ) (ownerfacade.ImportOwnerCreateFacade, error) {
 	references, err := assessmentassembly.NewReferenceAdmission(pool, hostidentity.NewSourceFacts())
 	if err != nil {
@@ -41,12 +43,13 @@ func newAssessmentImportCreateFacade(
 		targetViewSchemaID,
 		facadeID,
 		assessments.ImportCreateDependencies{
-			References:    references,
-			Assessors:     assessors,
-			Records:       records,
-			Revisions:     appender,
-			Projections:   projections,
-			Collaboration: publications,
+			References:     references,
+			Assessors:      assessors,
+			Records:        records,
+			Revisions:      appender,
+			Projections:    projections,
+			Collaboration:  publications,
+			ConflictFields: conflictFields,
 		},
 	)
 }

@@ -21,6 +21,27 @@ there is no successful missing-detail result. Source projectors allow public
 fields explicitly. Storage snapshots, mutation identifiers, object content,
 credentials, upload tokens, and access handles must never be serialized.
 
+## Destructive outputs
+
+Core 00 REQ-00-075 and Core 04 AC-564 give each destructive history operation
+two outputs per changed record, derived independently. Revisions-private
+conflict facts record each writable field of the record's view whose stored
+conflict value changed, with exact presence; a referenced record's label is not
+a stored value. The public `record_changed` effect names every served cell that
+changed. Both come from the record's served row before and after the write,
+and neither is computed from the other. Delete and restore change no writable
+value: they store no facts and publish `changed_field_keys` present and empty
+(AC-181, AC-182).
+
+Served rows come from the one `LiveRecordReader` that application composition
+supplies. Projections serves its query surfaces and Entities serves Hosts and
+Identities. Command-service composition fails when an admitted record view has
+no reader. A record that its view does not serve, such as a merged-away record,
+reads as no row, so a rollback that returns it lists every served cell. There
+is no fallback to the canonical snapshot, which is retained history, not a
+served row. Facts stored by earlier releases stay as retained data; no
+migration rewrites them.
+
 ## Deployment and rollback
 
 History requests use a typed limit and ordering position at the application

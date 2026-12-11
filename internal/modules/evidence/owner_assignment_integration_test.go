@@ -13,6 +13,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 )
 
@@ -97,6 +98,7 @@ func TestEvidenceAccountableOwner_Integration(t *testing.T) {
 	clearBody := patch(1, "clear-owner", "evidence.owner_user_id", nil)
 	cleared := httptestx.RequireSuccessData(t, call(http.MethodPatch, recordURL, clearBody), http.StatusOK)
 	checkRow(cleared["row"].(map[string]any), nil, 2)
+	revisionsupport.RequireRecordConflictFacts(t, harness.DB, cleared["change_set_id"].(string), recordID, []string{"evidence.owner_user_id"})
 	before = snapshotEvidenceContractState(t, harness, incidentID)
 	replay = httptestx.RequireSuccessData(t, call(http.MethodPatch, recordURL, clearBody), http.StatusOK)
 	if !reflect.DeepEqual(cleared, replay) || snapshotEvidenceContractState(t, harness, incidentID) != before {
@@ -126,6 +128,7 @@ func TestEvidenceAccountableOwner_Integration(t *testing.T) {
 	}
 	received := httptestx.RequireSuccessData(t, call(http.MethodPatch, recordURL, patch(3, "owner-received", "evidence.lifecycle_state", "received")), http.StatusOK)
 	checkRow(received["row"].(map[string]any), owner.ID.String(), 4)
+	revisionsupport.RequireRecordConflictFacts(t, harness.DB, received["change_set_id"].(string), recordID, []string{"evidence.lifecycle_state"})
 	// A stale replacement must conflict using the owner field's retained values.
 	changed := httptestx.RequireSuccessData(t, call(http.MethodPatch, recordURL, patch(4, "owner-reassigned", "evidence.owner_user_id", adminID.String())), http.StatusOK)
 	checkRow(changed["row"].(map[string]any), adminID.String(), 5)

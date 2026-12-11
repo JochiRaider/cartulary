@@ -12,6 +12,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/collaboration"
 	collabprotocol "github.com/JochiRaider/cartulary/internal/modules/collaboration/protocol"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
+	conflicttokens "github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 )
 
 // partyOperation is the revision operation kind of one Party mutation.
@@ -89,8 +90,9 @@ type partyMutationBefore struct {
 // mutationRecorder writes the effects of every committed Party mutation, from
 // Workbook and from Imports, in one order.
 type mutationRecorder struct {
-	revisions    MutationRevisionRecorder
-	publications collaboration.RecordChangedAppender
+	revisions      MutationRevisionRecorder
+	publications   collaboration.RecordChangedAppender
+	conflictFields conflicttokens.FieldResolver
 }
 
 // recordTx captures the after snapshot and appends the change-set mutation.
@@ -137,13 +139,17 @@ func (r mutationRecorder) recordTx(ctx context.Context, tx pgx.Tx, mutation part
 		return []string{}, nil
 	}
 	changed := mutation.changedCells()
+	fields, err := r.conflictFields.ResolveViewSchema(ViewSchemaID)
+	if err != nil {
+		return nil, fmt.Errorf("resolve party conflict fields: %w", err)
+	}
 	if err := r.revisions.AppendLiveRevisionTx(ctx, tx, revisions.LiveRevisionInput{
 		ChangeSetID:    mutation.changeSetID,
 		RecordID:       mutation.recordID,
 		RowVersion:     mutation.afterVersion,
 		BeforeSnapshot: beforeSnapshot,
 		AfterSnapshot:  &afterSnapshot,
-		ConflictFacts:  partyRevisionFacts(beforeRow, mutation.afterRow, changed),
+		ConflictFacts:  revisions.WritableValueFacts(fields, beforeRow, mutation.afterRow),
 	}); err != nil {
 		return nil, fmt.Errorf("append party %s live revision: %w", mutation.operation, err)
 	}
@@ -213,18 +219,6 @@ func clockCellMoved(before, after map[string]any) bool {
 func hasRowCells(row map[string]any) bool {
 	_, ok := row["cells"].(map[string]any)
 	return ok
-}
-
-func partyRevisionFacts(beforeRow map[string]any, afterRow map[string]any, fieldKeys []string) []revisions.RevisionConflictFact {
-	before, _ := beforeRow["cells"].(map[string]any)
-	after, _ := afterRow["cells"].(map[string]any)
-	facts := make([]revisions.RevisionConflictFact, 0, len(fieldKeys))
-	for _, key := range fieldKeys {
-		beforeValue, beforePresent := before[key]
-		afterValue, afterPresent := after[key]
-		facts = append(facts, revisions.RevisionConflictFact{FieldKey: key, BeforePresent: beforePresent, BeforeValue: beforeValue, AfterPresent: afterPresent, AfterValue: afterValue})
-	}
-	return facts
 }
 
 func recordVersionID(recordID uuid.UUID, rowVersion int64) string {

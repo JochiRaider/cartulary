@@ -79,10 +79,14 @@ func TestMutationContributionSharesOneFacade_Unit(t *testing.T) {
 
 func TestImportContributionRejectsIncompleteDependencies_Unit(t *testing.T) {
 	operations := compositionOperations{}
+	fieldResolver, err := conflicttokens.NewFieldResolverCatalog(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 	completeImport := func() ImportDependencies {
 		return ImportDependencies{
 			RecordEnvelopes: records.NewStore(), ReferenceTargets: operations, Links: links.NewStore(hostidentity.NewSourceFacts()),
-			Projections: operations, Revisions: compositionImportRevisions{}, Collaboration: operations,
+			Projections: operations, Revisions: compositionImportRevisions{}, Collaboration: operations, ConflictFields: fieldResolver,
 		}
 	}
 	if _, err := NewImportContribution(TaskRequestsViewSchemaID, "tasksdecisions.task_request.import_create", completeImport()); err != nil {
@@ -98,6 +102,7 @@ func TestImportContributionRejectsIncompleteDependencies_Unit(t *testing.T) {
 		{"Projection refresh/load is required", func(d *ImportDependencies) { d.Projections = nil }},
 		{"Revision finalization is required", func(d *ImportDependencies) { d.Revisions = nil }},
 		{"Collaboration publication is required", func(d *ImportDependencies) { d.Collaboration = nil }},
+		{"Conflict fields are required", func(d *ImportDependencies) { d.ConflictFields = nil }},
 	} {
 		dependencies := completeImport()
 		tc.remove(&dependencies)

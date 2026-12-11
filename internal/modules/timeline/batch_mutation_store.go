@@ -213,7 +213,7 @@ func (s *store) applyOwnerBatchAttempt(ctx context.Context, actor authn.UserReco
 			RecordID:      row.After.RecordID,
 			RowVersion:    row.After.RowVersion,
 			AfterSnapshot: &row.AfterSnapshot,
-			ConflictFacts: timelineRevisionFacts(row.BeforeRow, row.AfterRow, row.ChangedFieldKeys),
+			ConflictFacts: revisions.WritableValueFacts(s.conflictFields, row.BeforeRow, row.AfterRow),
 		}
 		if row.Before != nil {
 			revision.BeforeSnapshot = row.BeforeSnapshot

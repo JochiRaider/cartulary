@@ -28,7 +28,13 @@ func (s *Store) QueryHostRowsPage(ctx context.Context, incidentID uuid.UUID, que
 }
 
 func (s *Store) queryHostRowsPageTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, query viewschema.QueryMeta, window querypage.Window) (querypage.Result, error) {
-	projections, err := s.projectionReader.SelectHostQueryProjectionsTx(ctx, tx, incidentID, query, window)
+	return queryHostRowsPageTx(ctx, tx, s.projectionReader, incidentID, query, window)
+}
+
+// queryHostRowsPageTx reads one page of served Hosts rows inside tx: the
+// projection query page hydrated with source rows.
+func queryHostRowsPageTx(ctx context.Context, tx pgx.Tx, reader projectionports.QueryReader, incidentID uuid.UUID, query viewschema.QueryMeta, window querypage.Window) (querypage.Result, error) {
+	projections, err := reader.SelectHostQueryProjectionsTx(ctx, tx, incidentID, query, window)
 	if err != nil {
 		return querypage.Result{}, err
 	}
@@ -172,7 +178,13 @@ func (s *Store) QueryIdentityRowsPage(ctx context.Context, incidentID uuid.UUID,
 }
 
 func (s *Store) queryIdentityRowsPageTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, query viewschema.QueryMeta, window querypage.Window) (querypage.Result, error) {
-	projections, err := s.projectionReader.SelectIdentityQueryProjectionsTx(ctx, tx, incidentID, query, window)
+	return queryIdentityRowsPageTx(ctx, tx, s.projectionReader, incidentID, query, window)
+}
+
+// queryIdentityRowsPageTx reads one page of served Identities rows inside tx:
+// the projection query page hydrated with source rows.
+func queryIdentityRowsPageTx(ctx context.Context, tx pgx.Tx, reader projectionports.QueryReader, incidentID uuid.UUID, query viewschema.QueryMeta, window querypage.Window) (querypage.Result, error) {
+	projections, err := reader.SelectIdentityQueryProjectionsTx(ctx, tx, incidentID, query, window)
 	if err != nil {
 		return querypage.Result{}, err
 	}

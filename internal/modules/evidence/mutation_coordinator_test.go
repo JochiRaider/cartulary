@@ -13,6 +13,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/collaboration"
 	"github.com/JochiRaider/cartulary/internal/modules/records"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
+	"github.com/JochiRaider/cartulary/internal/testutil/conflicttest"
 )
 
 func TestEvidenceMutationCoordinatorEffectOrderAndFaultBoundary(t *testing.T) {
@@ -28,8 +29,9 @@ func TestEvidenceMutationCoordinatorEffectOrderAndFaultBoundary(t *testing.T) {
 			rows:        rows,
 			projections: coordinatorProjectionRows{events: &events, recordID: recordID},
 		},
-		revisions:     coordinatorRevisions{events: &events, changeSetID: changeSetID},
-		collaboration: coordinatorCollaboration{events: &events},
+		revisions:      coordinatorRevisions{events: &events, changeSetID: changeSetID},
+		collaboration:  coordinatorCollaboration{events: &events},
+		conflictFields: conflicttest.NewViewFieldResolver(ViewSchemaID),
 	}
 	command := coordinatorCreateCommand()
 

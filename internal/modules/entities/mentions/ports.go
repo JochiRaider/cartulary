@@ -19,6 +19,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/records"
 	"github.com/JochiRaider/cartulary/internal/modules/records/enveloperead"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
+	"github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 	mentioneffects "github.com/JochiRaider/cartulary/internal/modules/timeline/mentioneffects"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
@@ -30,15 +31,17 @@ type Store struct {
 	authStore      *authn.Store
 	incidentAccess *admission.Checker
 	ports          storePorts
+	conflictFields conflicts.FieldResolver
 }
 
 type StoreDependencies struct {
-	Postgres      dbport.DB
-	Revisions     *revisions.Appender
-	Links         LinkOperationsPort
-	Projections   projectionports.MutationRows
-	Timeline      TimelineEffectsPort
-	Collaboration collaboration.RecordChangedAppender
+	Postgres       dbport.DB
+	Revisions      *revisions.Appender
+	Links          LinkOperationsPort
+	Projections    projectionports.MutationRows
+	Timeline       TimelineEffectsPort
+	Collaboration  collaboration.RecordChangedAppender
+	ConflictFields conflicts.FieldResolver
 }
 
 func NewStore(dependencies StoreDependencies) (*Store, error) {
@@ -52,6 +55,7 @@ func NewStore(dependencies StoreDependencies) (*Store, error) {
 		{name: "Projections", value: dependencies.Projections},
 		{name: "Timeline", value: dependencies.Timeline},
 		{name: "Collaboration", value: dependencies.Collaboration},
+		{name: "ConflictFields", value: dependencies.ConflictFields},
 	} {
 		if isNilStoreDependency(dependency.value) {
 			return nil, fmt.Errorf("compose Mention store: %s is required", dependency.name)
@@ -68,6 +72,7 @@ func NewStore(dependencies StoreDependencies) (*Store, error) {
 		authStore:      authn.NewStore(dependencies.Postgres),
 		incidentAccess: admission.NewChecker(dependencies.Postgres),
 		ports:          ports,
+		conflictFields: dependencies.ConflictFields,
 	}, nil
 }
 

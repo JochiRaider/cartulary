@@ -167,6 +167,7 @@ func TestNotesAndIndicatorsQueryThroughWorkbookProjections_Integration(t *testin
 		RecordEnvelopes: records.NewStore(harness.DB),
 		Projections:     projections.IndicatorPorts().Rows,
 		SourceText:      indicatorassembly.NewSourceTextPort(projections.SourceTextRows()),
+		ConflictFields:  revisionComposition.Runtime.ConflictFieldResolver(),
 		Clock:           func() time.Time { return time.Date(2026, 5, 17, 16, 5, 0, 0, time.UTC) },
 	})
 	if err != nil {
@@ -623,6 +624,7 @@ func newCatalogBackedWorkbookCatalog(
 		Projections:     projections.IndicatorPorts().Rows,
 		SourceText:      indicatorassembly.NewSourceTextPort(projections.SourceTextRows()),
 		Collaboration:   intents,
+		ConflictFields:  conflictFields,
 		Clock:           func() time.Time { return time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC) },
 	})
 	if err != nil {

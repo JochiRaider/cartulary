@@ -153,13 +153,17 @@ func (s *Application) CreateIndicatorRow(ctx context.Context, actorUserID uuid.U
 	}
 	if beforeRow == nil || !jsonEqual(beforeRow, afterRow) {
 		changedFieldKeys := indicatorChangedFieldKeys(beforeRow, afterRow)
+		fields, err := s.conflictFields.ResolveViewSchema(ViewSchemaID)
+		if err != nil {
+			return CreateResult{}, fmt.Errorf("resolve indicator conflict fields: %w", err)
+		}
 		if err := s.revisions.AppendLiveRevisionTx(ctx, tx, revisions.LiveRevisionInput{
 			ChangeSetID:    changeSetID,
 			RecordID:       record.RecordID,
 			RowVersion:     record.RowVersion,
 			BeforeSnapshot: beforeSnapshot,
 			AfterSnapshot:  &afterSnapshot,
-			ConflictFacts:  indicatorRevisionFacts(beforeRow, afterRow, changedFieldKeys),
+			ConflictFacts:  revisions.WritableValueFacts(fields, beforeRow, afterRow),
 		}); err != nil {
 			return CreateResult{}, err
 		}

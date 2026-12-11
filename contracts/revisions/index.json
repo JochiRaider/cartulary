@@ -22,8 +22,7 @@
     "schema_less_snapshot_reader": false,
     "history_backfill": false,
     "dual_read_or_write": false,
-    "preproduction_database_reset_required": true,
-    "incident_bundle_versions": [3]
+    "preproduction_database_reset_required": true
   },
   "closure_policy": {
     "objects_closed_by_default": true,

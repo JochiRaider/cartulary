@@ -12,6 +12,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/collaboration"
 	"github.com/JochiRaider/cartulary/internal/modules/imports/ownerfacade"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
+	"github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 )
 
 type activeUserLookup interface {
@@ -30,6 +31,7 @@ type ImportDependencies struct {
 	Projections     artifactProjectionRows
 	Revisions       artifactImportRevisionAppender
 	Collaboration   collaboration.RecordChangedAppender
+	ConflictFields  conflicts.FieldResolver
 }
 
 func (d ImportDependencies) validate() error {
@@ -42,6 +44,7 @@ func (d ImportDependencies) validate() error {
 		{name: "Projection refresh/load", value: d.Projections},
 		{name: "Revision and intent appender", value: d.Revisions},
 		{name: "Collaboration publication appender", value: d.Collaboration},
+		{name: "Conflict fields", value: d.ConflictFields},
 	}
 	for _, dependency := range required {
 		if isNilCapability(dependency.value) {
@@ -56,6 +59,7 @@ type artifactImportCreateAdapter struct {
 	activeUsers      activeUserLookup
 	revisionAppender artifactImportRevisionAppender
 	publications     collaboration.RecordChangedAppender
+	conflictFields   conflicts.FieldResolver
 }
 
 func NewImportContribution(
@@ -82,6 +86,7 @@ func NewImportContribution(
 		activeUsers:      dependencies.ActiveUsers,
 		revisionAppender: dependencies.Revisions,
 		publications:     dependencies.Collaboration,
+		conflictFields:   dependencies.ConflictFields,
 	}
 	return ownerfacade.NewImportOwnerCreateFacade(
 		ownerfacade.ImportOwnerCreateBinding{
@@ -165,12 +170,16 @@ func (a *artifactImportCreateAdapter) finalizeImportCreateTx(
 		return ownerfacade.ImportOwnerCreateResponse{}, err
 	}
 	changedFields := changedFieldKeys(nil, row)
+	fields, err := a.conflictFields.ResolveViewSchema(command.Request.TargetViewSchemaID)
+	if err != nil {
+		return ownerfacade.ImportOwnerCreateResponse{}, fmt.Errorf("resolve artifact conflict fields: %w", err)
+	}
 	if err := a.revisionAppender.AppendLiveRevisionTx(ctx, tx, revisions.LiveRevisionInput{
 		ChangeSetID:   command.ChangeSetID,
 		RecordID:      recordID,
 		RowVersion:    rowVersion,
 		AfterSnapshot: &afterSnapshot,
-		ConflictFacts: artifactRevisionFacts(nil, row, changedFields),
+		ConflictFacts: revisions.WritableValueFacts(fields, nil, row),
 	}); err != nil {
 		return ownerfacade.ImportOwnerCreateResponse{}, err
 	}

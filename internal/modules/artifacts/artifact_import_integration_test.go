@@ -75,7 +75,7 @@ func TestArtifactImportCreateFacadeContract(t *testing.T) {
 		facade, err := artifacts.NewImportContribution(
 			tc.viewSchemaID,
 			*target.FacadeID,
-			artifactImportDependencies(harness.DB, appender),
+			artifactImportDependencies(t, harness.DB, appender),
 		)
 		if err != nil {
 			t.Fatalf("construct %s import facade: %v", tc.viewSchemaID, err)
@@ -147,7 +147,7 @@ func TestArtifactImportCreateFacadeContract(t *testing.T) {
 		facade, err := artifacts.NewImportContribution(
 			artifacts.HandoffViewSchemaID,
 			*target.FacadeID,
-			artifactImportDependencies(harness.DB, appender),
+			artifactImportDependencies(t, harness.DB, appender),
 		)
 		if err != nil {
 			t.Fatalf("construct inactive-user import facade: %v", err)
@@ -185,7 +185,7 @@ func TestArtifactImportCreateFacadeContract(t *testing.T) {
 
 	t.Run("injected finalization failure rolls back all source effects", func(t *testing.T) {
 		target := artifactTargets[artifacts.NotesViewSchemaID]
-		dependencies := artifactImportDependencies(harness.DB, appender)
+		dependencies := artifactImportDependencies(t, harness.DB, appender)
 		dependencies.Revisions = failingArtifactImportAppender{Appender: appender}
 		facade, err := artifacts.NewImportContribution(artifacts.NotesViewSchemaID, *target.FacadeID, dependencies)
 		if err != nil {
@@ -238,7 +238,7 @@ func TestArtifactImportCreateFacadeContract(t *testing.T) {
 	facade, err := artifacts.NewImportContribution(
 		artifacts.NotesViewSchemaID,
 		*target.FacadeID,
-		artifactImportDependencies(harness.DB, appender),
+		artifactImportDependencies(t, harness.DB, appender),
 	)
 	if err != nil {
 		t.Fatalf("construct rollback import facade: %v", err)

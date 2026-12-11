@@ -85,7 +85,7 @@ func TestMentionCommandEffectsTransaction_Integration(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			store, err := mentions.NewStore(mentions.StoreDependencies{Postgres: harness.DB, Revisions: composition.Runtime.Appender(), Links: mentionUnusedLinks{}, Projections: projection.EntityMutationRows(), Timeline: witness, Collaboration: composition.RecordChanges})
+			store, err := mentions.NewStore(mentions.StoreDependencies{Postgres: harness.DB, Revisions: composition.Runtime.Appender(), Links: mentionUnusedLinks{}, Projections: projection.EntityMutationRows(), Timeline: witness, Collaboration: composition.RecordChanges, ConflictFields: composition.Runtime.ConflictFieldResolver()})
 			if err != nil {
 				t.Fatal(err)
 			}

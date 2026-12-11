@@ -139,7 +139,7 @@ func (s *store) addAnchoredEvidenceTx(ctx context.Context, tx pgx.Tx, addition A
 		RowVersion:     next.RowVersion,
 		BeforeSnapshot: &beforeSnapshot,
 		AfterSnapshot:  &afterSnapshot,
-		ConflictFacts:  timelineRevisionFacts(beforeRow, afterRow, changedFieldKeys),
+		ConflictFacts:  revisions.WritableValueFacts(s.conflictFields, beforeRow, afterRow),
 	}); err != nil {
 		return 0, err
 	}

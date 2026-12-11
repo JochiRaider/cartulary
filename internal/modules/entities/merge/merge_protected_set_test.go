@@ -13,6 +13,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/entities/mentions"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/projectionports"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
+	"github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
 
@@ -27,14 +28,22 @@ type mergeCollaborationStub struct {
 }
 type mergeAssessmentEffectsStub struct{ AssessmentEffectsPort }
 type mergeReferenceScopeStub struct{ ReferenceScopePort }
+type mergeConflictFieldsStub struct{ conflicts.FieldResolver }
 
 func TestMergeStoreCompositionRequiresCompleteDependencies_Unit(t *testing.T) {
 	mentionStore := &noopMentionStore{}
+	mergeCapability, err := hostidentity.NewMergeCapability(mergeConflictFieldsStub{})
+	if err != nil {
+		t.Fatalf("NewMergeCapability: %v", err)
+	}
+	if _, err := hostidentity.NewMergeCapability(nil); err == nil {
+		t.Fatal("NewMergeCapability accepted missing conflict fields")
+	}
 	valid := func() StoreDependencies {
 		return StoreDependencies{
 			Postgres:       mergeStorePostgresStub{},
 			Revisions:      &revisions.Appender{},
-			HostIdentity:   hostidentity.NewMergeCapability(),
+			HostIdentity:   mergeCapability,
 			Assessments:    mergeAssessmentEffectsStub{},
 			Mentions:       mentionStore,
 			Links:          noopLinkEffects{},

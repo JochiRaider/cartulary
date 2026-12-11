@@ -13,6 +13,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/imports/ownerfacade"
 	"github.com/JochiRaider/cartulary/internal/modules/parties/internal/policy"
 	partyprojection "github.com/JochiRaider/cartulary/internal/modules/parties/workbookprojection"
+	conflicttokens "github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 )
 
 // ImportDependencies are the peer capabilities NewImportContribution
@@ -22,6 +23,7 @@ type ImportDependencies struct {
 	Projections     partyprojection.Rows
 	Revisions       MutationRevisionRecorder
 	Collaboration   collaboration.RecordChangedAppender
+	ConflictFields  conflicttokens.FieldResolver
 }
 
 func (d ImportDependencies) validate() error {
@@ -30,6 +32,7 @@ func (d ImportDependencies) validate() error {
 		{name: "Projection refresh/load", value: d.Projections},
 		{name: "Revision finalization", value: d.Revisions},
 		{name: "Collaboration publication", value: d.Collaboration},
+		{name: "Conflict fields", value: d.ConflictFields},
 	})
 }
 
@@ -54,7 +57,7 @@ func NewImportContribution(
 	}
 	owner := &importOwner{
 		dependencies: dependencies,
-		recorder:     mutationRecorder{revisions: dependencies.Revisions, publications: dependencies.Collaboration},
+		recorder:     mutationRecorder{revisions: dependencies.Revisions, publications: dependencies.Collaboration, conflictFields: dependencies.ConflictFields},
 	}
 	return ownerfacade.NewImportOwnerCreateFacade(
 		ownerfacade.ImportOwnerCreateBinding{

@@ -142,6 +142,7 @@ func TestEvidenceServiceConstructionRejectsIncompleteDependencies(t *testing.T) 
 		IncidentState:   constructionIncidentState{},
 		RecordEnvelopes: constructionRecordEnvelopes{},
 		Idempotency:     constructionLifecycleIdempotency{},
+		ConflictFields:  constructionConflictFields{},
 	}
 	tests := []struct {
 		name   string
@@ -155,6 +156,7 @@ func TestEvidenceServiceConstructionRejectsIncompleteDependencies(t *testing.T) 
 		{name: "incident state", mutate: func(dependencies *blobLifecycleDependencies) { dependencies.IncidentState = nil }},
 		{name: "record envelopes", mutate: func(dependencies *blobLifecycleDependencies) { dependencies.RecordEnvelopes = nil }},
 		{name: "idempotency", mutate: func(dependencies *blobLifecycleDependencies) { dependencies.Idempotency = nil }},
+		{name: "conflict fields", mutate: func(dependencies *blobLifecycleDependencies) { dependencies.ConflictFields = nil }},
 		{name: "typed-nil postgres", mutate: func(d *blobLifecycleDependencies) { d.Postgres = (*constructionDB)(nil) }},
 		{name: "typed-nil projections", mutate: func(d *blobLifecycleDependencies) { d.Projections = (*constructionProjectionRows)(nil) }},
 		{name: "typed-nil support effects", mutate: func(d *blobLifecycleDependencies) { d.SupportEffects = (*constructionSupportEffects)(nil) }},
@@ -199,30 +201,33 @@ func TestEvidenceServiceConstructionRejectsIncompleteDependencies(t *testing.T) 
 	if _, err := newRouteOperations(blobs, nil); err == nil {
 		t.Fatal("newRouteOperations() accepted a missing access-handle capability")
 	}
-	if _, err := newSourceMutationService(constructionDB{}, nil, appender, valid.Collaboration, constructionIncidentState{}, constructionRecordEnvelopes{}); err == nil {
+	if _, err := newSourceMutationService(constructionDB{}, nil, appender, valid.Collaboration, constructionIncidentState{}, constructionRecordEnvelopes{}, constructionConflictFields{}); err == nil {
 		t.Fatal("newSourceMutationService() accepted a missing Projections dependency")
 	}
-	if _, err := newSourceMutationService(constructionDB{}, valid.Projections, nil, valid.Collaboration, constructionIncidentState{}, constructionRecordEnvelopes{}); err == nil {
+	if _, err := newSourceMutationService(constructionDB{}, valid.Projections, nil, valid.Collaboration, constructionIncidentState{}, constructionRecordEnvelopes{}, constructionConflictFields{}); err == nil {
 		t.Fatal("newSourceMutationService() accepted a missing Revisions dependency")
 	}
-	if _, err := newSourceMutationService(nil, valid.Projections, appender, valid.Collaboration, constructionIncidentState{}, constructionRecordEnvelopes{}); err == nil {
+	if _, err := newSourceMutationService(nil, valid.Projections, appender, valid.Collaboration, constructionIncidentState{}, constructionRecordEnvelopes{}, constructionConflictFields{}); err == nil {
 		t.Fatal("newSourceMutationService() accepted a missing Postgres dependency")
 	}
-	if _, err := newSourceMutationService(constructionDB{}, valid.Projections, appender, nil, constructionIncidentState{}, constructionRecordEnvelopes{}); err == nil {
+	if _, err := newSourceMutationService(constructionDB{}, valid.Projections, appender, nil, constructionIncidentState{}, constructionRecordEnvelopes{}, constructionConflictFields{}); err == nil {
 		t.Fatal("newSourceMutationService() accepted a missing Collaboration dependency")
 	}
-	if _, err := newSourceMutationService(constructionDB{}, valid.Projections, appender, valid.Collaboration, nil, constructionRecordEnvelopes{}); err == nil {
+	if _, err := newSourceMutationService(constructionDB{}, valid.Projections, appender, valid.Collaboration, nil, constructionRecordEnvelopes{}, constructionConflictFields{}); err == nil {
 		t.Fatal("newSourceMutationService() accepted a missing incident-state dependency")
 	}
-	if _, err := newSourceMutationService(constructionDB{}, valid.Projections, appender, valid.Collaboration, constructionIncidentState{}, nil); err == nil {
+	if _, err := newSourceMutationService(constructionDB{}, valid.Projections, appender, valid.Collaboration, constructionIncidentState{}, nil, constructionConflictFields{}); err == nil {
 		t.Fatal("newSourceMutationService() accepted missing record envelopes")
+	}
+	if _, err := newSourceMutationService(constructionDB{}, valid.Projections, appender, valid.Collaboration, constructionIncidentState{}, constructionRecordEnvelopes{}, nil); err == nil {
+		t.Fatal("newSourceMutationService() accepted missing conflict fields")
 	}
 	for _, sourceDeps := range []blobLifecycleDependencies{
 		{Postgres: (*constructionDB)(nil), Projections: valid.Projections, Collaboration: valid.Collaboration},
 		{Postgres: valid.Postgres, Projections: (*constructionProjectionRows)(nil), Collaboration: valid.Collaboration},
 		{Postgres: valid.Postgres, Projections: valid.Projections, Collaboration: (*coordinatorCollaboration)(nil)},
 	} {
-		if value, err := newSourceMutationService(sourceDeps.Postgres, sourceDeps.Projections, appender, sourceDeps.Collaboration, constructionIncidentState{}, constructionRecordEnvelopes{}); err == nil || value != nil {
+		if value, err := newSourceMutationService(sourceDeps.Postgres, sourceDeps.Projections, appender, sourceDeps.Collaboration, constructionIncidentState{}, constructionRecordEnvelopes{}, constructionConflictFields{}); err == nil || value != nil {
 			t.Fatal("source mutation accepted a typed-nil capability")
 		}
 	}

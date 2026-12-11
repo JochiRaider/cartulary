@@ -208,7 +208,11 @@ func (o *NoteAssociations) Apply(ctx context.Context, command NoteAssociationCom
 			}
 			sequence++
 			fields := changedFieldKeys(beforeRows[recordID], after)
-			if err := f.revisions.AppendLiveRevisionTx(ctx, tx, revisions.LiveRevisionInput{ChangeSetID: id, RecordID: recordID, RowVersion: version, BeforeSnapshot: &beforeSnapshot, AfterSnapshot: &afterSnapshot, ConflictFacts: artifactRevisionFacts(beforeRows[recordID], after, fields)}); err != nil {
+			conflictFields, err := f.conflictFields.ResolveViewSchema(associationView(envelope.RecordType))
+			if err != nil {
+				return MutationResult{}, fmt.Errorf("resolve artifact conflict fields: %w", err)
+			}
+			if err := f.revisions.AppendLiveRevisionTx(ctx, tx, revisions.LiveRevisionInput{ChangeSetID: id, RecordID: recordID, RowVersion: version, BeforeSnapshot: &beforeSnapshot, AfterSnapshot: &afterSnapshot, ConflictFacts: revisions.WritableValueFacts(conflictFields, beforeRows[recordID], after)}); err != nil {
 				return MutationResult{}, err
 			}
 			if err := f.appendRecordChangedTx(ctx, tx, note.IncidentID, command.ActorUserID, a.clientTxnID, id, recordID, version, sequence-2, command.Now, associationView(envelope.RecordType), after, fields); err != nil {

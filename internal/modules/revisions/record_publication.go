@@ -2,7 +2,6 @@ package revisions
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"slices"
 	"time"
@@ -30,51 +29,6 @@ type RecordPublicationEffect struct {
 
 type RecordPublicationPort interface {
 	AppendRecordChangedTx(context.Context, pgx.Tx, RecordPublicationEffect) error
-}
-
-func revisionFactsForFields(beforeRow map[string]any, afterRow map[string]any, fieldKeys []string) ([]RevisionConflictFact, error) {
-	beforeCells, err := conflictCells(beforeRow)
-	if err != nil {
-		return nil, err
-	}
-	afterCells, err := conflictCells(afterRow)
-	if err != nil {
-		return nil, err
-	}
-	keys := append([]string(nil), fieldKeys...)
-	slices.Sort(keys)
-	keys = slices.Compact(keys)
-	facts := make([]RevisionConflictFact, 0, len(keys))
-	for _, key := range keys {
-		beforeValue, beforePresent := beforeCells[key]
-		afterValue, afterPresent := afterCells[key]
-		facts = append(facts, RevisionConflictFact{
-			FieldKey: key, BeforePresent: beforePresent, BeforeValue: beforeValue,
-			AfterPresent: afterPresent, AfterValue: afterValue,
-		})
-	}
-	return facts, nil
-}
-
-func conflictCells(row map[string]any) (map[string]any, error) {
-	if row == nil || row["cells"] == nil {
-		return map[string]any{}, nil
-	}
-	if cells, ok := row["cells"].(map[string]any); ok {
-		return cells, nil
-	}
-	encoded, err := json.Marshal(row["cells"])
-	if err != nil {
-		return nil, err
-	}
-	var cells map[string]any
-	if err := json.Unmarshal(encoded, &cells); err != nil {
-		return nil, err
-	}
-	if cells == nil {
-		cells = map[string]any{}
-	}
-	return cells, nil
 }
 
 func (s *commandStore) recordPublicationEffectTx(

@@ -23,7 +23,8 @@ import (
 // Concrete runtime, catalog, storage, and query-engine values never cross this
 // boundary.
 type Runtime struct {
-	ports projectionadapters.Ports
+	ports       projectionadapters.Ports
+	liveRecords revisionLiveRecords
 }
 
 func (runtime *Runtime) DescriptorSet() providercontract.DescriptorSet {
@@ -68,11 +69,13 @@ func (runtime *Runtime) RevisionRows() revisions.ProjectionRefresher {
 	return runtime.ports.RevisionRows()
 }
 
+// RevisionLiveRecords serves Revisions the current row of a record in every
+// queryable record view, including the Entities-hydrated Hosts and Identities.
 func (runtime *Runtime) RevisionLiveRecords() revisions.LiveRecordReader {
 	if runtime == nil {
 		return nil
 	}
-	return runtime.ports.RevisionLiveRecords()
+	return runtime.liveRecords
 }
 
 func (runtime *Runtime) SourceTextRows() projectionadapters.SourceTextRows {

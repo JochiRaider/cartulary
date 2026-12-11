@@ -1153,8 +1153,10 @@
         "internal/modules/entities/hostidentity/create_mutation.go",
         "internal/modules/entities/hostidentity/field_registry.go",
         "internal/modules/entities/hostidentity/import_create.go",
+        "internal/modules/entities/hostidentity/live_rows.go",
         "internal/modules/entities/hostidentity/patch_api.go",
         "internal/modules/entities/hostidentity/patch_store.go",
+        "internal/modules/entities/hostidentity/publication.go",
         "internal/modules/entities/hostidentity/scalar_conflict.go",
         "internal/modules/entities/mentions/mention_lifecycle.go",
         "internal/modules/entities/merge/collaboration_intents.go",
@@ -4972,6 +4974,20 @@
         "internal/testutil/testcontainersx/**"
       ],
       "production_only": false,
+      "match_kind": "source_text"
+    },
+    {
+      "id": "revisions-conflict-facts-have-one-derivation",
+      "tokens": [
+        "RevisionConflictFact{"
+      ],
+      "scan_paths": [
+        "internal/**"
+      ],
+      "allowed_paths": [
+        "internal/modules/revisions/conflict_facts.go"
+      ],
+      "production_only": true,
       "match_kind": "source_text"
     }
   ],

@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/historycontract"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/rollbackcontract"
 )
@@ -147,6 +148,10 @@ func TestCommandServiceRequiresEveryExplicitDependency(t *testing.T) {
 			value.ProjectionDependencies = []ProjectionDependencyReader{nil}
 		}},
 		{name: "live records", mutate: func(value *CommandServiceDependencies) { value.LiveRecords = nil }},
+		{name: "conflict fields", mutate: func(value *CommandServiceDependencies) { value.ConflictFields = nil }},
+		{name: "typed-nil conflict fields", mutate: func(value *CommandServiceDependencies) {
+			value.ConflictFields = (*conflicts.FieldResolverCatalog)(nil)
+		}},
 		{name: "delete restore sources", mutate: func(value *CommandServiceDependencies) { value.DeleteRestoreSources = nil }},
 		{name: "target semantics", mutate: func(value *CommandServiceDependencies) { value.TargetSemantics = nil }},
 		{name: "appender", mutate: func(value *CommandServiceDependencies) { value.Appender = nil }},
@@ -176,6 +181,10 @@ func validCommandServiceDependencies(t testing.TB) CommandServiceDependencies {
 		t.Fatalf("build delete/restore sources: %v", err)
 	}
 	targetSemantics := validTargetSemanticsCatalog(t, contributions)
+	conflictFields, err := conflicts.NewFieldResolverCatalog(nil)
+	if err != nil {
+		t.Fatalf("build conflict field resolver: %v", err)
+	}
 	return CommandServiceDependencies{
 		Transactions:                database,
 		Authorization:               commandServiceTestAuthorizer{},
@@ -184,6 +193,7 @@ func validCommandServiceDependencies(t testing.TB) CommandServiceDependencies {
 		Projections:                 commandServiceTestProjection{},
 		ProjectionDependencies:      []ProjectionDependencyReader{commandServiceTestProjection{}},
 		LiveRecords:                 commandServiceTestProjection{},
+		ConflictFields:              conflictFields,
 		DeleteRestoreSources:        deleteRestoreSources,
 		TargetSemantics:             targetSemantics,
 		Appender:                    &Appender{},

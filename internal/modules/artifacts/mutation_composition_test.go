@@ -52,6 +52,7 @@ func completeArtifactImportDependencies() ImportDependencies {
 		Projections:     artifactImportProjectionStub{},
 		Revisions:       artifactImportRevisionStub{},
 		Collaboration:   artifactCollaborationStub{},
+		ConflictFields:  artifactConflictFieldsStub{},
 	}
 }
 
@@ -133,6 +134,7 @@ func TestArtifactImportContributionRejectsMissingDependencies(t *testing.T) {
 		{name: "projection refresh/load", want: "Projection refresh/load", drop: func(d *ImportDependencies) { d.Projections = nil }},
 		{name: "collaboration publication", want: "Collaboration publication appender", drop: func(d *ImportDependencies) { d.Collaboration = nil }},
 		{name: "revision and intent appender", want: "Revision and intent appender", drop: func(d *ImportDependencies) { d.Revisions = nil }},
+		{name: "conflict fields", want: "Conflict fields", drop: func(d *ImportDependencies) { d.ConflictFields = nil }},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -153,6 +155,7 @@ func TestArtifactImportContributionRejectsMissingDependencies(t *testing.T) {
 		{name: "projection refresh/load", want: "Projection refresh/load", drop: func(d *ImportDependencies) { d.Projections = (*artifactImportProjectionStub)(nil) }},
 		{name: "collaboration publication", want: "Collaboration publication appender", drop: func(d *ImportDependencies) { d.Collaboration = (*artifactCollaborationStub)(nil) }},
 		{name: "revision and intent appender", want: "Revision and intent appender", drop: func(d *ImportDependencies) { d.Revisions = (*artifactImportRevisionStub)(nil) }},
+		{name: "conflict fields", want: "Conflict fields", drop: func(d *ImportDependencies) { d.ConflictFields = (*artifactConflictFieldsStub)(nil) }},
 	}
 	for _, tc := range typedNilTests {
 		t.Run("typed nil "+tc.name, func(t *testing.T) {

@@ -78,6 +78,41 @@ func TestArtifactSurfaceContractMatrix(t *testing.T) {
 	if _, ok := catalog.SurfaceByArtifactType("future_unregistered_artifact"); ok {
 		t.Fatal("unregistered artifact type was admitted")
 	}
+	t.Run("revision record/view routes follow source subtype routing", func(t *testing.T) {
+		// Revisions admits these declarations at startup but never resolves a
+		// view from them; the delete/restore source answers ViewSchemaID through
+		// SurfaceByArtifactType for live and tombstoned records alike.
+		contribution, err := NewRevisionContribution()
+		if err != nil {
+			t.Fatalf("NewRevisionContribution() error = %v", err)
+		}
+		if len(contribution.Records) != 1 || contribution.Records[0].RecordType != "artifact" {
+			t.Fatalf("artifact revision contribution records = %#v", contribution.Records)
+		}
+		routes := contribution.Records[0].RecordViewRoutes
+		if len(routes) != len(surfaces) {
+			t.Fatalf("record/view routes = %d, want one per surface (%d)", len(routes), len(surfaces))
+		}
+		routed := make(map[string]string, len(routes))
+		for _, route := range routes {
+			if route.Variant == nil || route.Variant.Kind != "artifact_type" || len(route.ViewSchemaIDs) != 1 {
+				t.Fatalf("artifact route is not one subtype-selected view: %#v", route)
+			}
+			surface, ok := catalog.SurfaceByArtifactType(route.Variant.Value)
+			if !ok || surface.ViewSchemaID != route.ViewSchemaIDs[0] {
+				t.Fatalf("route %q declares %q, source routing gives %#v, %v", route.Variant.Value, route.ViewSchemaIDs[0], surface, ok)
+			}
+			if _, duplicate := routed[route.Variant.Value]; duplicate {
+				t.Fatalf("artifact subtype %q is routed twice", route.Variant.Value)
+			}
+			routed[route.Variant.Value] = route.ViewSchemaIDs[0]
+		}
+		for _, surface := range surfaces {
+			if routed[surface.ArtifactType] != surface.ViewSchemaID {
+				t.Fatalf("surface %#v has no matching record/view route", surface)
+			}
+		}
+	})
 
 	for viewSchemaID, artifactType := range want {
 		viewSchemaID, artifactType := viewSchemaID, artifactType

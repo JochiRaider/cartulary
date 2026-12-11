@@ -13,6 +13,7 @@ import (
 	collabprotocol "github.com/JochiRaider/cartulary/internal/modules/collaboration/protocol"
 	"github.com/JochiRaider/cartulary/internal/modules/imports/ownerfacade"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
+	"github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 )
 
 type assessmentImportRevisionAppender interface {
@@ -22,18 +23,20 @@ type assessmentImportRevisionAppender interface {
 }
 
 type ImportCreateDependencies struct {
-	References    ReferenceAdmission
-	Assessors     AssessorValidator
-	Records       RecordEnvelopeCreator
-	Revisions     assessmentImportRevisionAppender
-	Projections   AssessmentProjectionPort
-	Collaboration collaboration.RecordChangedAppender
+	References     ReferenceAdmission
+	Assessors      AssessorValidator
+	Records        RecordEnvelopeCreator
+	Revisions      assessmentImportRevisionAppender
+	Projections    AssessmentProjectionPort
+	Collaboration  collaboration.RecordChangedAppender
+	ConflictFields conflicts.FieldResolver
 }
 
 type importCreateFacade struct {
-	revisions    assessmentImportRevisionAppender
-	publications collaboration.RecordChangedAppender
-	creator      assessmentCreateService
+	revisions      assessmentImportRevisionAppender
+	publications   collaboration.RecordChangedAppender
+	conflictFields conflicts.FieldResolver
+	creator        assessmentCreateService
 }
 
 func NewImportCreateFacade(
@@ -57,10 +60,13 @@ func NewImportCreateFacade(
 		return nil, errors.New("construct assessment import facade: projection port is required")
 	case isNilDependency(dependencies.Collaboration):
 		return nil, errors.New("construct assessment import facade: collaboration publication appender is required")
+	case isNilDependency(dependencies.ConflictFields):
+		return nil, errors.New("construct assessment import facade: conflict fields are required")
 	}
 	owner := &importCreateFacade{
-		revisions:    dependencies.Revisions,
-		publications: dependencies.Collaboration,
+		revisions:      dependencies.Revisions,
+		publications:   dependencies.Collaboration,
+		conflictFields: dependencies.ConflictFields,
 		creator: newAssessmentCreateService(
 			dependencies.References,
 			dependencies.Assessors,
@@ -153,13 +159,16 @@ func (f *importCreateFacade) finalizeImportCreateTx(
 	}); err != nil {
 		return ownerfacade.ImportOwnerCreateResponse{}, err
 	}
-	privateFieldKeys := assessmentCreateRevisionFieldKeys()
+	fields, err := f.conflictFields.ResolveViewSchema(AssessmentsViewSchemaID)
+	if err != nil {
+		return ownerfacade.ImportOwnerCreateResponse{}, fmt.Errorf("resolve assessment conflict fields: %w", err)
+	}
 	if err := f.revisions.AppendLiveRevisionTx(ctx, tx, revisions.LiveRevisionInput{
 		ChangeSetID:   command.ChangeSetID,
 		RecordID:      recordID,
 		RowVersion:    rowVersion,
 		AfterSnapshot: &afterSnapshot,
-		ConflictFacts: assessmentCreateRevisionFacts(row, privateFieldKeys),
+		ConflictFacts: revisions.WritableValueFacts(fields, nil, row),
 	}); err != nil {
 		return ownerfacade.ImportOwnerCreateResponse{}, err
 	}
@@ -291,24 +300,8 @@ var assessmentCreateFields = [...]string{
 	"assessment.support_refs",
 }
 
-func assessmentCreateRevisionFieldKeys() []string {
-	return append([]string(nil), assessmentCreateFields[:]...)
-}
-
 func assessmentCreatePublicationFieldKeys() []string {
 	return append([]string(nil), assessmentCreateFields[:]...)
-}
-
-func assessmentCreateRevisionFacts(row map[string]any, fieldKeys []string) []revisions.RevisionConflictFact {
-	cells, _ := row["cells"].(map[string]any)
-	facts := make([]revisions.RevisionConflictFact, 0, len(fieldKeys))
-	for _, key := range fieldKeys {
-		value, present := cells[key]
-		facts = append(facts, revisions.RevisionConflictFact{
-			FieldKey: key, AfterPresent: present, AfterValue: value,
-		})
-	}
-	return facts
 }
 
 func appendAssessmentCreatePublicationTx(

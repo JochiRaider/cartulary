@@ -198,10 +198,14 @@ UPDATE evidence
 			return quarantineBlobResult{}, err
 		}
 		changedFieldKeys := sortedChangedKeys(beforeRows[recordID], afterRow)
+		fields, err := s.conflictFields.ResolveViewSchema(ViewSchemaID)
+		if err != nil {
+			return quarantineBlobResult{}, fmt.Errorf("resolve evidence conflict fields: %w", err)
+		}
 		if err := s.revisionStore.AppendLiveRevisionTx(ctx, tx, revisions.LiveRevisionInput{
 			ChangeSetID: changeSetID, RecordID: recordID, RowVersion: rowVersion,
 			BeforeSnapshot: &beforeSnapshot, AfterSnapshot: &afterSnapshot,
-			ConflictFacts: evidenceRevisionFacts(beforeRows[recordID], afterRow, changedFieldKeys),
+			ConflictFacts: revisions.WritableValueFacts(fields, beforeRows[recordID], afterRow),
 		}); err != nil {
 			return quarantineBlobResult{}, err
 		}

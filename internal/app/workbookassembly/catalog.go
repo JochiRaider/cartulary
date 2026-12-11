@@ -215,6 +215,7 @@ func buildContributionCatalog(input contributionAssemblyInput) (*workbook.Workbo
 		hostidentity.NewSourceFacts(),
 		appender,
 		input.collaborationIntents,
+		conflictFields,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("compose workbook contribution catalog: %w", err)

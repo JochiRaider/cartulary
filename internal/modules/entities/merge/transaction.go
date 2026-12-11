@@ -603,14 +603,22 @@ func (s *Store) MergeEntity(ctx context.Context, actor authn.UserRecord, survivo
 			return MergeResult{}, err
 		}
 		sequenceNo++
+		survivorFacts, err := s.hostIdentity.HostRevisionConflictFacts(beforeSurvivorHost, survivorHost)
+		if err != nil {
+			return MergeResult{}, err
+		}
 		if err := s.ports.revisions.AppendLiveRevisionTx(ctx, tx, revisions.LiveRevisionInput{
 			ChangeSetID:    changeSetID,
 			RecordID:       survivorHost.RecordID,
 			RowVersion:     survivorHost.RowVersion,
 			BeforeSnapshot: &survivorBeforeSnapshot,
 			AfterSnapshot:  &survivorAfterSnapshot,
-			ConflictFacts:  s.hostIdentity.HostRevisionConflictFacts(beforeSurvivorHost, survivorHost, mergePublicFieldKeys("host", true)),
+			ConflictFacts:  survivorFacts,
 		}); err != nil {
+			return MergeResult{}, err
+		}
+		loserFacts, err := s.hostIdentity.HostRevisionConflictFacts(beforeLoserHost, loserHost)
+		if err != nil {
 			return MergeResult{}, err
 		}
 		if err := s.ports.revisions.AppendLiveRevisionTx(ctx, tx, revisions.LiveRevisionInput{
@@ -619,7 +627,7 @@ func (s *Store) MergeEntity(ctx context.Context, actor authn.UserRecord, survivo
 			RowVersion:     loserHost.RowVersion,
 			BeforeSnapshot: &loserBeforeSnapshot,
 			AfterSnapshot:  &loserAfterSnapshot,
-			ConflictFacts:  s.hostIdentity.HostRevisionConflictFacts(beforeLoserHost, loserHost, mergePublicFieldKeys("host", false)),
+			ConflictFacts:  loserFacts,
 		}); err != nil {
 			return MergeResult{}, err
 		}
@@ -656,14 +664,22 @@ func (s *Store) MergeEntity(ctx context.Context, actor authn.UserRecord, survivo
 			return MergeResult{}, err
 		}
 		sequenceNo++
+		survivorFacts, err := s.hostIdentity.IdentityRevisionConflictFacts(beforeSurvivorIdentity, survivorIdentity)
+		if err != nil {
+			return MergeResult{}, err
+		}
 		if err := s.ports.revisions.AppendLiveRevisionTx(ctx, tx, revisions.LiveRevisionInput{
 			ChangeSetID:    changeSetID,
 			RecordID:       survivorIdentity.RecordID,
 			RowVersion:     survivorIdentity.RowVersion,
 			BeforeSnapshot: &survivorBeforeSnapshot,
 			AfterSnapshot:  &survivorAfterSnapshot,
-			ConflictFacts:  s.hostIdentity.IdentityRevisionConflictFacts(beforeSurvivorIdentity, survivorIdentity, mergePublicFieldKeys("identity", true)),
+			ConflictFacts:  survivorFacts,
 		}); err != nil {
+			return MergeResult{}, err
+		}
+		loserFacts, err := s.hostIdentity.IdentityRevisionConflictFacts(beforeLoserIdentity, loserIdentity)
+		if err != nil {
 			return MergeResult{}, err
 		}
 		if err := s.ports.revisions.AppendLiveRevisionTx(ctx, tx, revisions.LiveRevisionInput{
@@ -672,7 +688,7 @@ func (s *Store) MergeEntity(ctx context.Context, actor authn.UserRecord, survivo
 			RowVersion:     loserIdentity.RowVersion,
 			BeforeSnapshot: &loserBeforeSnapshot,
 			AfterSnapshot:  &loserAfterSnapshot,
-			ConflictFacts:  s.hostIdentity.IdentityRevisionConflictFacts(beforeLoserIdentity, loserIdentity, mergePublicFieldKeys("identity", false)),
+			ConflictFacts:  loserFacts,
 		}); err != nil {
 			return MergeResult{}, err
 		}

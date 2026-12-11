@@ -359,10 +359,14 @@ func (s *blobLifecycleService) AttachBlob(ctx context.Context, actor authn.UserR
 		return attachBlobResult{}, err
 	}
 	changedFieldKeys := sortedChangedKeys(beforeRow, afterRow)
+	fields, err := s.conflictFields.ResolveViewSchema(ViewSchemaID)
+	if err != nil {
+		return attachBlobResult{}, fmt.Errorf("resolve evidence conflict fields: %w", err)
+	}
 	if err := s.revisionStore.AppendLiveRevisionTx(ctx, tx, revisions.LiveRevisionInput{
 		ChangeSetID: changeSetID, RecordID: recordID, RowVersion: rowVersion,
 		BeforeSnapshot: &beforeSnapshot, AfterSnapshot: &afterSnapshot,
-		ConflictFacts: evidenceRevisionFacts(beforeRow, afterRow, changedFieldKeys),
+		ConflictFacts: revisions.WritableValueFacts(fields, beforeRow, afterRow),
 	}); err != nil {
 		return attachBlobResult{}, err
 	}

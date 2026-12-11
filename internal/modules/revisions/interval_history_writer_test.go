@@ -71,6 +71,7 @@ func TestCompleteIndicatorIntervalHistory_Integration(t *testing.T) {
 		RecordEnvelopes: records.NewStore(harness.Pool),
 		Projections:     harness.Projections.IndicatorProjectionPort(),
 		SourceText:      harness.IndicatorSourceText,
+		ConflictFields:  harness.Revisions.ConflictFieldResolver(),
 		Clock:           func() time.Time { return clockBase },
 	})
 	if err != nil {

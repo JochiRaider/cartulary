@@ -247,7 +247,7 @@ RETURNING recorded_at
 		RowVersion:     next.RowVersion,
 		BeforeSnapshot: &beforeSnapshot,
 		AfterSnapshot:  &afterSnapshot,
-		ConflictFacts:  timelineRevisionFacts(beforeRow, afterRow, changedFieldKeys),
+		ConflictFacts:  revisions.WritableValueFacts(s.conflictFields, beforeRow, afterRow),
 	}); err != nil {
 		return MutationResult{}, err
 	}

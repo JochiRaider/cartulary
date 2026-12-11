@@ -22,6 +22,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/conflicttest"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 )
 
@@ -52,6 +53,7 @@ func TestIndicatorWorkflowRollsBackRepositoryWritesOnRevisionFailure_Integration
 		Projections:     newTransactionTestProjectionPort(t, db),
 		SourceText:      transactionTestSourceTextPort{},
 		Collaboration:   collaborationsupport.NewRecordChangedAppender(),
+		ConflictFields:  conflicttest.NewViewFieldResolver(ViewSchemaID),
 		Clock:           func() time.Time { return now },
 	})
 	if err != nil {

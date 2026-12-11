@@ -62,6 +62,7 @@ func newTestNetworkFlowStore(
 		Projections:     projection.IndicatorPorts().Rows,
 		SourceText:      indicatorassembly.NewSourceTextPort(projection.SourceTextRows()),
 		Collaboration:   collaborationsupport.NewRecordChangedAppender(),
+		ConflictFields:  revisionsupport.MustConflictFieldResolver(t),
 		Clock:           func() time.Time { return time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC) },
 	})
 	if err != nil {

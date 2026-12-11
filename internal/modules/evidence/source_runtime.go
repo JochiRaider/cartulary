@@ -34,7 +34,7 @@ func NewSourceRuntime(dependencies SourceRuntimeDependencies) (*SourceRuntime, e
 	if err := dependencies.Mutation.validate(); err != nil {
 		return nil, err
 	}
-	mutations, err := newSourceMutationService(dependencies.Postgres, dependencies.Mutation.ProjectionRows, dependencies.Revisions, dependencies.Collaboration, dependencies.Mutation.IncidentState, dependencies.Mutation.RecordEnvelopes)
+	mutations, err := newSourceMutationService(dependencies.Postgres, dependencies.Mutation.ProjectionRows, dependencies.Revisions, dependencies.Collaboration, dependencies.Mutation.IncidentState, dependencies.Mutation.RecordEnvelopes, dependencies.Mutation.ConflictFields)
 	if err != nil {
 		return nil, err
 	}

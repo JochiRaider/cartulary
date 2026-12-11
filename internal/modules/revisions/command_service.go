@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"reflect"
 	"time"
+
+	"github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 )
 
 var errInvalidCommandServiceDependency = errors.New("revisions: invalid command service dependency")
@@ -18,6 +20,7 @@ type CommandServiceDependencies struct {
 	Projections                 ProjectionRefresher
 	ProjectionDependencies      []ProjectionDependencyReader
 	LiveRecords                 LiveRecordReader
+	ConflictFields              conflicts.FieldResolver
 	DeleteRestoreSources        *DeleteRestoreSourceCatalog
 	TargetSemantics             *TargetSemanticsCatalog
 	Appender                    *Appender
@@ -43,6 +46,7 @@ func NewCommandService(dependencies CommandServiceDependencies) (*CommandService
 		{name: "imported attribution resolver", value: dependencies.ImportedAttributionResolver},
 		{name: "projection services", value: dependencies.Projections},
 		{name: "live record reader", value: dependencies.LiveRecords},
+		{name: "conflict fields", value: dependencies.ConflictFields},
 		{name: "delete/restore sources", value: dependencies.DeleteRestoreSources},
 		{name: "target semantics", value: dependencies.TargetSemantics},
 		{name: "appender", value: dependencies.Appender},
@@ -72,6 +76,7 @@ func NewCommandService(dependencies CommandServiceDependencies) (*CommandService
 		idempotency:            dependencies.Idempotency,
 		projections:            dependencies.Projections,
 		liveRecords:            dependencies.LiveRecords,
+		conflictFields:         dependencies.ConflictFields,
 		deleteRestoreSources:   dependencies.DeleteRestoreSources,
 		targetSemantics:        dependencies.TargetSemantics,
 		recordPublications:     dependencies.RecordPublications,

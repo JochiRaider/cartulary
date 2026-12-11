@@ -19,6 +19,7 @@ import (
 	partyprojection "github.com/JochiRaider/cartulary/internal/modules/parties/workbookprojection"
 	"github.com/JochiRaider/cartulary/internal/modules/records"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
+	"github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions"
 	taskdecisionprojection "github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/projectionports"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline"
@@ -37,6 +38,7 @@ type OwnerRegistryDependencies struct {
 	PartyProjections        partyprojection.Rows
 	TaskDecisionProjections taskdecisionprojection.MutationRows
 	Indicators              *indicators.Application
+	ConflictFields          conflicts.FieldResolver
 }
 
 func NewOwnerCreateRegistry(
@@ -95,6 +97,11 @@ func NewOwnerCreateRegistry(
 			"compose import owner-create registry: Indicators owner is required",
 		)
 	}
+	if isNilDependency(dependencies.ConflictFields) {
+		return nil, fmt.Errorf(
+			"compose import owner-create registry: conflict fields are required",
+		)
+	}
 
 	taskDecisionImportDependencies := tasksdecisions.ImportDependencies{
 		ReferenceTargets: tasksdecisionassembly.NewReferenceTargetCapability(),
@@ -103,6 +110,7 @@ func NewOwnerCreateRegistry(
 		Projections:      dependencies.TaskDecisionProjections,
 		Revisions:        dependencies.RevisionAppender,
 		Collaboration:    dependencies.Collaboration,
+		ConflictFields:   dependencies.ConflictFields,
 	}
 	artifactImportDependencies := artifacts.ImportDependencies{
 		RecordEnvelopes: artifactRecordInserter{store: records.NewStore()},
@@ -110,6 +118,7 @@ func NewOwnerCreateRegistry(
 		Projections:     artifactProjectionAdapter{rows: dependencies.ArtifactProjections},
 		Revisions:       dependencies.RevisionAppender,
 		Collaboration:   dependencies.Collaboration,
+		ConflictFields:  dependencies.ConflictFields,
 	}
 
 	facades := make([]ownerfacade.ImportOwnerCreateFacade, 0)
@@ -171,6 +180,7 @@ func newOwnerCreateFacade(
 			dependencies.AssessmentProjections,
 			dependencies.RevisionAppender,
 			dependencies.Collaboration,
+			dependencies.ConflictFields,
 		)
 	case "module.entities@1":
 		return hostidentity.NewImportCreateFacade(
@@ -180,6 +190,7 @@ func newOwnerCreateFacade(
 				Revisions:              dependencies.RevisionAppender,
 				ProjectionMutationRows: dependencies.EntityProjections,
 				Collaboration:          dependencies.Collaboration,
+				ConflictFields:         dependencies.ConflictFields,
 			},
 		)
 	case "module.evidence@1":
@@ -219,6 +230,7 @@ func newOwnerCreateFacade(
 				Projections:     dependencies.PartyProjections,
 				Revisions:       dependencies.RevisionAppender,
 				Collaboration:   dependencies.Collaboration,
+				ConflictFields:  dependencies.ConflictFields,
 			},
 		)
 	case "module.tasksdecisions@1":

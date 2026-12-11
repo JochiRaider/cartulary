@@ -12,6 +12,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	"github.com/JochiRaider/cartulary/internal/modules/records"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
+	conflicttokens "github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/policy"
 	tasksource "github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/source"
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/sourcecatalog"
@@ -45,6 +46,7 @@ type ImportDependencies struct {
 	Projections      taskdecisionprojection.MutationRows
 	Revisions        ImportRevisionCapability
 	Collaboration    collaboration.RecordChangedAppender
+	ConflictFields   conflicttokens.FieldResolver
 }
 
 func (d ImportDependencies) validate() error {
@@ -65,6 +67,9 @@ func (d ImportDependencies) validate() error {
 	}
 	if d.Collaboration == nil {
 		return fmt.Errorf("tasks/decisions import dependencies: Collaboration publication is required")
+	}
+	if d.ConflictFields == nil {
+		return fmt.Errorf("tasks/decisions import dependencies: Conflict fields are required")
 	}
 	return nil
 }
@@ -215,12 +220,16 @@ func (o *importOwner) finalizeImportRowTx(ctx context.Context, tx pgx.Tx, comman
 		return ownerfacade.ImportOwnerCreateResponse{}, err
 	}
 	changedFields := changedFieldKeys(nil, row)
+	fields, err := o.dependencies.ConflictFields.ResolveViewSchema(command.Request.TargetViewSchemaID)
+	if err != nil {
+		return ownerfacade.ImportOwnerCreateResponse{}, fmt.Errorf("resolve task/decision conflict fields: %w", err)
+	}
 	if err := o.dependencies.Revisions.AppendLiveRevisionTx(ctx, tx, revisions.LiveRevisionInput{
 		ChangeSetID:   command.ChangeSetID,
 		RecordID:      recordID,
 		RowVersion:    rowVersion,
 		AfterSnapshot: &afterSnapshot,
-		ConflictFacts: taskDecisionRevisionFacts(nil, row, changedFields),
+		ConflictFacts: revisions.WritableValueFacts(fields, nil, row),
 	}); err != nil {
 		return ownerfacade.ImportOwnerCreateResponse{}, err
 	}

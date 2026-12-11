@@ -144,12 +144,13 @@ func compose(dependencies Dependencies) (composition, error) {
 	mentionEffects := mentioneffects.NewProvider(recordsPort, collectionFacts, timelineWriter)
 	linkStore := links.NewStore(hostidentity.NewSourceFacts())
 	entityMentionStore, err := mentions.NewStore(mentions.StoreDependencies{
-		Postgres:      dependencies.Postgres,
-		Revisions:     dependencies.Revisions,
-		Links:         mentionLinkAdapter{store: linkStore},
-		Projections:   entityProjectionWriter,
-		Timeline:      mentionEffects,
-		Collaboration: dependencies.Collaboration,
+		Postgres:       dependencies.Postgres,
+		Revisions:      dependencies.Revisions,
+		Links:          mentionLinkAdapter{store: linkStore},
+		Projections:    entityProjectionWriter,
+		Timeline:       mentionEffects,
+		Collaboration:  dependencies.Collaboration,
+		ConflictFields: dependencies.ConflictFields,
 	})
 	if err != nil {
 		return composition{}, fmt.Errorf("compose Timeline bundle: %w", err)
@@ -186,10 +187,14 @@ func compose(dependencies Dependencies) (composition, error) {
 	if err != nil {
 		return composition{}, fmt.Errorf("compose Timeline bundle: %w", err)
 	}
+	mergeCapability, err := hostidentity.NewMergeCapability(dependencies.ConflictFields)
+	if err != nil {
+		return composition{}, fmt.Errorf("compose Timeline bundle: %w", err)
+	}
 	entityMergeStore, err := merge.NewStore(merge.StoreDependencies{
 		Postgres:       dependencies.Postgres,
 		Revisions:      dependencies.Revisions,
-		HostIdentity:   hostidentity.NewMergeCapability(),
+		HostIdentity:   mergeCapability,
 		Assessments:    entityAssessmentEffects,
 		Mentions:       entityMentionStore,
 		Links:          entitymergeassembly.NewLinkEffects(),

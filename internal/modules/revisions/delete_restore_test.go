@@ -267,18 +267,55 @@ func TestDeleteRestoreConcreteSourceAdapterMatrix_Integration(t *testing.T) {
 		if err != nil || viewSchemaID != wantView {
 			t.Fatalf("%s view consequence = %q, %v; want %q", recordType, viewSchemaID, err, wantView)
 		}
-		if liveRecords.Supports(viewSchemaID) {
-			projectionRow, err := liveRecords.LoadRowTx(ctx, tx, viewSchemaID, recordID)
+		if recordType == "artifact" {
+			// The source owner keeps the subtype view for a tombstoned record;
+			// Revisions has no second, row-shaped view resolver to fall back on.
+			tombstoned, err := tx.Begin(ctx)
 			if err != nil {
-				t.Fatalf("%s live projection row: %v", recordType, err)
+				t.Fatalf("begin tombstone savepoint: %v", err)
 			}
-			liveRows++
-			if projectionRow["record_id"] != recordID.String() {
-				t.Fatalf("%s projection record identity = %#v", recordType, projectionRow["record_id"])
+			if _, err := tombstoned.Exec(ctx, `UPDATE records SET deleted_at = $2, deleted_by_user_id = $3 WHERE record_id = $1`, recordID, now, actorID); err != nil {
+				t.Fatalf("tombstone artifact: %v", err)
 			}
-			if reflect.DeepEqual(projectionRow, snapshot) || projectionRow["record"] != nil || projectionRow["source"] != nil {
-				t.Fatalf("%s live projection row unexpectedly matches the authoritative {record, source} snapshot: %#v", recordType, projectionRow)
+			tombstonedView, err := contribution.DeleteRestoreSource.ViewSchemaID(ctx, tombstoned, recordID)
+			if err != nil || tombstonedView != wantView {
+				t.Fatalf("tombstoned artifact view consequence = %q, %v; want %q", tombstonedView, err, wantView)
 			}
+			if err := tombstoned.Rollback(ctx); err != nil {
+				t.Fatalf("roll back tombstone savepoint: %v", err)
+			}
+		}
+		// Destructive outputs come from served rows, so the composed reader
+		// serves every record view, Entities' Hosts and Identities included.
+		if !liveRecords.Supports(viewSchemaID) {
+			t.Fatalf("%s view %s has no live row reader", recordType, viewSchemaID)
+		}
+		projectionRow, err := liveRecords.LoadRowTx(ctx, tx, viewSchemaID, recordID)
+		if err != nil {
+			t.Fatalf("%s live projection row: %v", recordType, err)
+		}
+		liveRows++
+		if projectionRow["record_id"] != recordID.String() {
+			t.Fatalf("%s projection record identity = %#v", recordType, projectionRow["record_id"])
+		}
+		if _, ok := projectionRow["cells"].(map[string]any); !ok {
+			t.Fatalf("%s live row has no served cells: %#v", recordType, projectionRow)
+		}
+		if reflect.DeepEqual(projectionRow, snapshot) || projectionRow["record"] != nil || projectionRow["source"] != nil {
+			t.Fatalf("%s live projection row unexpectedly matches the authoritative {record, source} snapshot: %#v", recordType, projectionRow)
+		}
+		unserved, err := tx.Begin(ctx)
+		if err != nil {
+			t.Fatalf("begin unserved savepoint: %v", err)
+		}
+		if _, err := unserved.Exec(ctx, `UPDATE records SET deleted_at = $2, deleted_by_user_id = $3 WHERE record_id = $1`, recordID, now, actorID); err != nil {
+			t.Fatalf("tombstone %s: %v", recordType, err)
+		}
+		if row, err := liveRecords.LoadRowTx(ctx, unserved, viewSchemaID, recordID); !errors.Is(err, pgx.ErrNoRows) {
+			t.Fatalf("tombstoned %s live row = %#v, %v; want pgx.ErrNoRows", recordType, row, err)
+		}
+		if err := unserved.Rollback(ctx); err != nil {
+			t.Fatalf("roll back unserved savepoint: %v", err)
 		}
 		if recordType == "host" || recordType == "identity" {
 			// The source adapter mirrors independently advanced envelope facts,
@@ -340,8 +377,8 @@ func TestDeleteRestoreConcreteSourceAdapterMatrix_Integration(t *testing.T) {
 			t.Fatalf("%s source delete: %v", recordType, err)
 		}
 	}
-	if liveRows == 0 {
-		t.Fatal("characterization did not exercise a live projection row")
+	if liveRows != len(wantViews) {
+		t.Fatalf("characterization read %d live rows, want one per record type (%d)", liveRows, len(wantViews))
 	}
 	for _, recordType := range []string{"assessment"} {
 		recordID := recordIDs[recordType]

@@ -19,6 +19,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/records"
 	recordenvelope "github.com/JochiRaider/cartulary/internal/modules/records/enveloperead"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
+	"github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 )
 
@@ -235,6 +236,7 @@ func appendAffectedRecordRevisionsTx(
 	tx pgx.Tx,
 	appender RevisionPort,
 	publications collaboration.RecordChangedAppender,
+	conflictFields conflicts.FieldResolver,
 	incidentID uuid.UUID,
 	actorUserID uuid.UUID,
 	clientTxnID string,
@@ -250,13 +252,20 @@ func appendAffectedRecordRevisionsTx(
 		beforeSnapshot := beforeSnapshots[version.RecordID]
 		afterSnapshot := afterSnapshots[version.RecordID]
 		changedFieldKeys := indicatorChangedFieldKeys(beforeRows[version.RecordID], afterRows[version.RecordID])
+		// An affected record is an Indicator or an observation's source record;
+		// each derives its facts against its own view's writable fields.
+		viewSchemaID := indicatorViewSchemaID(afterRows[version.RecordID])
+		fields, err := conflictFields.ResolveViewSchema(viewSchemaID)
+		if err != nil {
+			return fmt.Errorf("resolve %s conflict fields: %w", viewSchemaID, err)
+		}
 		if err := appender.AppendLiveRevisionTx(ctx, tx, revisions.LiveRevisionInput{
 			ChangeSetID:    changeSetID,
 			RecordID:       version.RecordID,
 			RowVersion:     version.RowVersion,
 			BeforeSnapshot: &beforeSnapshot,
 			AfterSnapshot:  &afterSnapshot,
-			ConflictFacts:  indicatorRevisionFacts(beforeRows[version.RecordID], afterRows[version.RecordID], changedFieldKeys),
+			ConflictFacts:  revisions.WritableValueFacts(fields, beforeRows[version.RecordID], afterRows[version.RecordID]),
 		}); err != nil {
 			return err
 		}
@@ -300,21 +309,6 @@ func indicatorCanonicalCells(row map[string]any) map[string]json.RawMessage {
 		cells = map[string]json.RawMessage{}
 	}
 	return cells
-}
-
-func indicatorRevisionFacts(beforeRow map[string]any, afterRow map[string]any, fieldKeys []string) []revisions.RevisionConflictFact {
-	before, _ := beforeRow["cells"].(map[string]any)
-	after, _ := afterRow["cells"].(map[string]any)
-	facts := make([]revisions.RevisionConflictFact, 0, len(fieldKeys))
-	for _, key := range fieldKeys {
-		beforeValue, beforePresent := before[key]
-		afterValue, afterPresent := after[key]
-		facts = append(facts, revisions.RevisionConflictFact{
-			FieldKey: key, BeforePresent: beforePresent, BeforeValue: beforeValue,
-			AfterPresent: afterPresent, AfterValue: afterValue,
-		})
-	}
-	return facts
 }
 
 func appendIndicatorPublicationTx(

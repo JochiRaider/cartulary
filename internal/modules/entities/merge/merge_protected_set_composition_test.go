@@ -109,10 +109,14 @@ func TestMergeProtectedRecordIDsIncludesAssessmentSubjects(t *testing.T) {
 			t.Fatal("assessment mutation snapshots alias")
 		}
 	})
+	mergeCapability, err := hostidentity.NewMergeCapability(composition.Runtime.ConflictFieldResolver())
+	if err != nil {
+		t.Fatalf("NewMergeCapability: %v", err)
+	}
 	dependencies := entitymerge.StoreDependencies{
 		Postgres:       db,
 		Revisions:      appender,
-		HostIdentity:   hostidentity.NewMergeCapability(),
+		HostIdentity:   mergeCapability,
 		Assessments:    entityAssessmentEffects,
 		Mentions:       composedMentionStore{},
 		Links:          composedMergeLinkEffects{},

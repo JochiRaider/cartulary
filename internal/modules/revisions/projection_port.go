@@ -3,36 +3,36 @@ package revisions
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-
-	"github.com/JochiRaider/cartulary/internal/modules/revisions/deleterestorecontract"
 )
 
 type ProjectionRefresher interface {
 	RefreshRowTx(ctx context.Context, tx pgx.Tx, viewSchemaID string, recordID uuid.UUID) error
 }
 
-// LiveRecordReader supplies disposable projection material for Collaboration
-// consequences. Values returned here never become retained revision history.
+// LiveRecordReader serves the current row of a record in a record view: the
+// row the Workbook query returns, as disposable material for destructive
+// outputs. Values returned here never become retained revision history.
+// Application composition admits one reader that serves every admitted record
+// view. LoadRowTx reports a record that its view does not serve, such as a
+// tombstoned or merged-away record, with pgx.ErrNoRows.
 type LiveRecordReader interface {
 	Supports(viewSchemaID string) bool
 	LoadRowTx(ctx context.Context, tx pgx.Tx, viewSchemaID string, recordID uuid.UUID) (map[string]any, error)
 }
 
-func (s *commandStore) loadLiveRecordTx(ctx context.Context, tx pgx.Tx, viewSchemaID string, recordID uuid.UUID, source deleterestorecontract.DeleteRestoreSource) (map[string]any, error) {
-	if s.liveRecords.Supports(viewSchemaID) {
-		row, err := s.liveRecords.LoadRowTx(ctx, tx, viewSchemaID, recordID)
-		if err == nil {
-			return row, nil
-		}
-		if !errors.Is(err, pgx.ErrNoRows) {
-			return nil, err
-		}
+// loadServedRowTx returns the record's current served row in the view, or nil
+// when the view does not serve the record.
+func (s *commandStore) loadServedRowTx(ctx context.Context, tx pgx.Tx, viewSchemaID string, recordID uuid.UUID) (map[string]any, error) {
+	row, err := s.liveRecords.LoadRowTx(ctx, tx, viewSchemaID, recordID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
 	}
-	// Some public event surfaces intentionally have no queryable projection.
-	// Their source owner supplies live event material explicitly here. This
-	// value is never passed to retained history persistence.
-	return source.SnapshotTx(ctx, tx, recordID)
+	if err != nil {
+		return nil, fmt.Errorf("load served %s row %s: %w", viewSchemaID, recordID, err)
+	}
+	return row, nil
 }

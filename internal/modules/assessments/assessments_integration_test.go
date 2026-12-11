@@ -127,6 +127,8 @@ SELECT COUNT(*)
 		t.Fatalf("assessment create publication intents = %d, want %d", got, intentsBeforeCreate+1)
 	}
 	revisionsupport.RequireOneRecordChangeIntentPerRevisionSQL(t, harness.DB, data["change_set_id"].(string))
+	// No Assessment field is patchable, so a create stores no conflict facts.
+	revisionsupport.RequireRecordConflictFacts(t, harness.DB, data["change_set_id"].(string), recordID.String(), []string{})
 	var committedAt time.Time
 	if err := harness.DB.QueryRowContext(t.Context(), `SELECT created_at FROM assessments WHERE record_id = $1`, recordID).Scan(&committedAt); err != nil {
 		t.Fatal(err)

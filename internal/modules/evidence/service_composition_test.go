@@ -24,6 +24,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/conflicttest"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 )
 
@@ -75,6 +76,7 @@ func newTestBlobLifecycleService(t testing.TB, database dbport.DB) *blobLifecycl
 		IncidentState:   admission.NewChecker(database),
 		RecordEnvelopes: records.NewStore(database),
 		Idempotency:     testLifecycleIdempotency{store: authn.NewStore(database)},
+		ConflictFields:  conflicttest.NewViewFieldResolver(ViewSchemaID),
 	})
 	if err != nil {
 		t.Fatalf("compose Evidence lifecycle service: %v", err)

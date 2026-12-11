@@ -7,17 +7,23 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/modules/entities/hostidentity/preservedhistory"
+	"github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
 // MergeCapability is the immutable Host/Identity source boundary used by the
 // Entities merge consumer. It owns no transaction and carries no mutable
-// dependency state.
-type MergeCapability struct{}
+// dependency state; its conflict-field resolver is the startup-built catalog.
+type MergeCapability struct {
+	conflictFields conflicts.FieldResolver
+}
 
-func NewMergeCapability() *MergeCapability {
-	return &MergeCapability{}
+func NewMergeCapability(conflictFields conflicts.FieldResolver) (*MergeCapability, error) {
+	if isNilStoreDependency(conflictFields) {
+		return nil, fmt.Errorf("compose Host/Identity merge capability: ConflictFields is required")
+	}
+	return &MergeCapability{conflictFields: conflictFields}, nil
 }
 
 func (*MergeCapability) HostExactMatchPrecedence() []string {

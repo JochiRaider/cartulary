@@ -112,6 +112,16 @@ func TestEntityRelationshipContracts_Integration(t *testing.T) {
 			if kind == "resolve" {
 				requireRelationshipSocket(t, changes[host], changeID, viewtest.HostsViewSchemaID, []string{"host.linked_event_count"})
 			}
+			// Each live revision stores conflict facts only for the writable
+			// fields whose stored value moved: the resolved host reference on
+			// the event, the survivor's absorbed aliases, and nothing on the
+			// retired loser.
+			if kind == "resolve" {
+				revisionsupport.RequireRecordConflictFacts(t, harness.DB, changeID, event.String(), []string{timelinetest.FieldHostRefs})
+			} else {
+				revisionsupport.RequireRecordConflictFacts(t, harness.DB, changeID, host.String(), []string{"host.aliases"})
+				revisionsupport.RequireRecordConflictFacts(t, harness.DB, changeID, loser.String(), []string{})
+			}
 
 			incidentwstest.ExpectNoSocketMessage(t, socket)
 			sourceIDs := []uuid.UUID{event, host}

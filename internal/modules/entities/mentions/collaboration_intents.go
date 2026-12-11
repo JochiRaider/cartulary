@@ -13,7 +13,6 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/collaboration"
 	collabprotocol "github.com/JochiRaider/cartulary/internal/modules/collaboration/protocol"
-	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline/mentioneffects"
 )
 
@@ -113,16 +112,4 @@ func mentionCanonicalCells(row map[string]any) map[string]json.RawMessage {
 		cells = map[string]json.RawMessage{}
 	}
 	return cells
-}
-
-func mentionRevisionFacts(beforeRow map[string]any, afterRow map[string]any, fieldKeys []string) []revisions.RevisionConflictFact {
-	before, _ := beforeRow["cells"].(map[string]any)
-	after, _ := afterRow["cells"].(map[string]any)
-	facts := make([]revisions.RevisionConflictFact, 0, len(fieldKeys))
-	for _, key := range fieldKeys {
-		beforeValue, beforePresent := before[key]
-		afterValue, afterPresent := after[key]
-		facts = append(facts, revisions.RevisionConflictFact{FieldKey: key, BeforePresent: beforePresent, BeforeValue: beforeValue, AfterPresent: afterPresent, AfterValue: afterValue})
-	}
-	return facts
 }

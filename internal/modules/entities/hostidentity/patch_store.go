@@ -310,13 +310,17 @@ func (s *Store) finishEntityPatchTx(ctx context.Context, tx pgx.Tx, actor authn.
 		return PatchMutationResult{}, err
 	}
 
+	facts, err := s.revisionFacts(request.ViewSchemaID, beforeRow, afterRow)
+	if err != nil {
+		return PatchMutationResult{}, err
+	}
 	if err := s.ports.revisions.AppendLiveRevisionTx(ctx, tx, revisions.LiveRevisionInput{
 		ChangeSetID:    changeSetID,
 		RecordID:       recordID,
 		RowVersion:     rowVersion,
 		BeforeSnapshot: beforeSnapshot,
 		AfterSnapshot:  &afterSnapshot,
-		ConflictFacts:  entityRevisionFacts(beforeRow, afterRow, changedFields),
+		ConflictFacts:  facts,
 	}); err != nil {
 		return PatchMutationResult{}, err
 	}

@@ -225,6 +225,7 @@ func newTasksDecisionsImportHarness(t testing.TB, suffix string) tasksDecisionsI
 		Projections:     projections.IndicatorPorts().Rows,
 		SourceText:      indicatorassembly.NewSourceTextPort(projections.SourceTextRows()),
 		Collaboration:   intents,
+		ConflictFields:  revisionComposition.Runtime.ConflictFieldResolver(),
 		Clock:           func() time.Time { return time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC) },
 	})
 	if err != nil {
@@ -242,6 +243,7 @@ func newTasksDecisionsImportHarness(t testing.TB, suffix string) tasksDecisionsI
 		PartyProjections:        projections.PartyPorts().Rows,
 		TaskDecisionProjections: projections.TaskDecisionMutationRows(),
 		Indicators:              indicatorOwner,
+		ConflictFields:          revisionComposition.Runtime.ConflictFieldResolver(),
 	})
 	if err != nil {
 		t.Fatalf("compose application import owner registry: %v", err)

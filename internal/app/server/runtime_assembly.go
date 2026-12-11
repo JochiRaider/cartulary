@@ -1096,6 +1096,7 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 		Projections:     projectionRuntime.IndicatorPorts().Rows,
 		SourceText:      indicatorassembly.NewSourceTextPort(projectionRuntime.SourceTextRows()),
 		Collaboration:   recordChanges,
+		ConflictFields:  revisionRuntime.ConflictFieldResolver(),
 		Clock:           now,
 	})
 	if err != nil {
@@ -1337,6 +1338,7 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 			PartyProjections:        projectionRuntime.PartyPorts().Rows,
 			TaskDecisionProjections: projectionRuntime.TaskDecisionMutationRows(),
 			Indicators:              indicatorOwner,
+			ConflictFields:          revisionRuntime.ConflictFieldResolver(),
 		},
 	)
 	if err != nil {

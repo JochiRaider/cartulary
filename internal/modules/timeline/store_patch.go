@@ -374,7 +374,7 @@ func (s *store) applyPatchAttempt(ctx context.Context, actor authn.UserRecord, r
 		RowVersion:     next.RowVersion,
 		BeforeSnapshot: &beforeSnapshot,
 		AfterSnapshot:  &afterSnapshot,
-		ConflictFacts:  timelineRevisionFacts(beforeRow, afterRow, changedFieldKeys),
+		ConflictFacts:  revisions.WritableValueFacts(s.conflictFields, beforeRow, afterRow),
 	}); err != nil {
 		return MutationResult{}, err
 	}

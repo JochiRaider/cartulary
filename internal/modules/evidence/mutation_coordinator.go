@@ -2,6 +2,7 @@ package evidence
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/collaboration"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
+	conflicttokens "github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 )
 
 type evidenceCreateTxResult struct {
@@ -47,10 +49,11 @@ type createAnchor struct {
 // a supplied transaction. Transaction begin, idempotency replay, commit, and
 // HTTP response handling remain application/route concerns.
 type evidenceSourceMutationKernel struct {
-	incidents     evidenceIncidentAdmissionPort
-	source        evidenceSourceKernel
-	revisions     revisionAppendPort
-	collaboration collaboration.RecordChangedAppender
+	incidents      evidenceIncidentAdmissionPort
+	source         evidenceSourceKernel
+	revisions      revisionAppendPort
+	collaboration  collaboration.RecordChangedAppender
+	conflictFields conflicttokens.FieldResolver
 }
 
 func (coordinator evidenceSourceMutationKernel) createTx(
@@ -153,12 +156,16 @@ func (coordinator evidenceSourceMutationKernel) createTx(
 		return evidenceCreateTxResult{}, err
 	}
 	changedFieldKeys := changedFieldKeys(nil, row)
+	fields, err := coordinator.conflictFields.ResolveViewSchema(ViewSchemaID)
+	if err != nil {
+		return evidenceCreateTxResult{}, fmt.Errorf("resolve evidence conflict fields: %w", err)
+	}
 	if err := coordinator.revisions.AppendLiveRevisionTx(ctx, tx, revisions.LiveRevisionInput{
 		ChangeSetID:   changeSetID,
 		RecordID:      recordID,
 		RowVersion:    1,
 		AfterSnapshot: &afterSnapshot,
-		ConflictFacts: evidenceRevisionFacts(nil, row, changedFieldKeys),
+		ConflictFacts: revisions.WritableValueFacts(fields, nil, row),
 	}); err != nil {
 		return evidenceCreateTxResult{}, err
 	}

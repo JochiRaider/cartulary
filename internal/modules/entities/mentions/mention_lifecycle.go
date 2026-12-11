@@ -312,14 +312,17 @@ func (s *Store) applyMentionActionAttempt(ctx context.Context, actor authn.UserR
 		}
 		sequenceNo++
 	}
-	timelineChangedFieldKeys := mentionRowChangedFieldKeys(timelineResult.BeforeRow, timelineResult.AfterRow)
+	timelineFields, err := s.conflictFields.ResolveViewSchema(timelineViewSchemaID)
+	if err != nil {
+		return MentionActionResult{}, fmt.Errorf("resolve timeline conflict fields: %w", err)
+	}
 	if err := s.ports.revisions.AppendLiveRevisionTx(ctx, tx, revisions.LiveRevisionInput{
 		ChangeSetID:    changeSetID,
 		RecordID:       timelineResult.SourceRecordID,
 		RowVersion:     timelineResult.RowVersion,
 		BeforeSnapshot: &beforeSnapshot,
 		AfterSnapshot:  &afterSnapshot,
-		ConflictFacts:  mentionRevisionFacts(timelineResult.BeforeRow, timelineResult.AfterRow, timelineChangedFieldKeys),
+		ConflictFacts:  revisions.WritableValueFacts(timelineFields, timelineResult.BeforeRow, timelineResult.AfterRow),
 	}); err != nil {
 		return MentionActionResult{}, err
 	}

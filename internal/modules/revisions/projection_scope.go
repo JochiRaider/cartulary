@@ -7,8 +7,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-
-	"github.com/JochiRaider/cartulary/internal/modules/revisions/deleterestorecontract"
 )
 
 // ProjectionDependencyReader belongs to an authoritative relationship owner.
@@ -91,7 +89,6 @@ type dependentRefresh struct {
 type dependentRow struct {
 	recordID     uuid.UUID
 	viewSchemaID string
-	source       deleterestorecontract.DeleteRestoreSource
 	before       map[string]any
 }
 
@@ -120,11 +117,11 @@ func (s *commandStore) captureDependentsTx(ctx context.Context, tx pgx.Tx, scope
 		if err != nil {
 			return dependentRefresh{}, err
 		}
-		before, err := s.loadLiveRecordTx(ctx, tx, view, id, source)
+		before, err := s.loadServedRowTx(ctx, tx, view, id)
 		if err != nil {
 			return dependentRefresh{}, err
 		}
-		refresh.rows = append(refresh.rows, dependentRow{recordID: id, viewSchemaID: view, source: source, before: before})
+		refresh.rows = append(refresh.rows, dependentRow{recordID: id, viewSchemaID: view, before: before})
 	}
 	return refresh, nil
 }
@@ -146,11 +143,11 @@ SELECT COALESCE(max(sequence_no), 0)
 		return fmt.Errorf("load dependent publication ordinal: %w", err)
 	}
 	for _, dependent := range refresh.rows {
-		after, err := s.loadLiveRecordTx(ctx, tx, dependent.viewSchemaID, dependent.recordID, dependent.source)
+		after, err := s.loadServedRowTx(ctx, tx, dependent.viewSchemaID, dependent.recordID)
 		if err != nil {
 			return err
 		}
-		changedFieldKeys := rollbackChangedFieldKeys(dependent.before, after)
+		changedFieldKeys := publicCellDeltaKeys(dependent.before, after)
 		if len(changedFieldKeys) == 0 {
 			continue
 		}

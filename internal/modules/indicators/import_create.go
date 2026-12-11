@@ -121,13 +121,17 @@ func (s *Application) createImportRowTx(ctx context.Context, tx pgx.Tx, command 
 	}
 	if beforeRow == nil || !jsonEqual(beforeRow, row) {
 		changedFieldKeys := indicatorChangedFieldKeys(beforeRow, row)
+		fields, err := s.conflictFields.ResolveViewSchema(ViewSchemaID)
+		if err != nil {
+			return ownerfacade.ImportOwnerCreateResponse{}, fmt.Errorf("resolve indicator conflict fields: %w", err)
+		}
 		if err := s.revisions.AppendLiveRevisionTx(ctx, tx, revisions.LiveRevisionInput{
 			ChangeSetID:    command.ChangeSetID,
 			RecordID:       record.RecordID,
 			RowVersion:     record.RowVersion,
 			BeforeSnapshot: beforeSnapshot,
 			AfterSnapshot:  &afterSnapshot,
-			ConflictFacts:  indicatorRevisionFacts(beforeRow, row, changedFieldKeys),
+			ConflictFacts:  revisions.WritableValueFacts(fields, beforeRow, row),
 		}); err != nil {
 			return ownerfacade.ImportOwnerCreateResponse{}, err
 		}

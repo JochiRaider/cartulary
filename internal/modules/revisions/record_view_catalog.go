@@ -16,14 +16,6 @@ var (
 	ErrAmbiguousRecordViewRoute  = errors.New("revisions: ambiguous record/view route")
 )
 
-type recordViewDescriptor struct {
-	ContributionID string
-	SourceOwner    SourceOwnerModule
-	RecordType     string
-	Variant        *RecordVariant
-	ViewSchemaIDs  []string
-}
-
 // RecordViewSurface is the owner-neutral public view fact consumed by the
 // Revisions catalog. Projection runtime capabilities are intentionally absent.
 type RecordViewSurface struct {
@@ -32,20 +24,22 @@ type RecordViewSurface struct {
 }
 
 type recordViewRoute struct {
-	recordViewDescriptor
+	contributionID string
+	recordType     string
+	selector       string
+	viewSchemaID   string
 }
 
-// RecordViewCatalog is the immutable, composition-scoped resolver compiled
-// from source-owner contributions and validated against public view surfaces.
-type RecordViewCatalog struct {
-	byRecord map[string][]recordViewRoute
-}
-
-func NewRecordViewCatalog(
+// ValidateRecordViewRoutes admits the complete record/view route declarations
+// of the source-owner contributions against the public view surfaces before
+// runtime construction. It retains nothing: each source owner's
+// DeleteRestoreSource.ViewSchemaID remains the only runtime view consequence
+// (Core 01 REQ-01-650), so Revisions never infers a view from row shape.
+func ValidateRecordViewRoutes(
 	contributions []ProviderContribution,
 	surfaces []RecordViewSurface,
 	knownViewSchemaIDs []string,
-) (*RecordViewCatalog, error) {
+) error {
 	knownViews := make(map[string]struct{}, len(knownViewSchemaIDs))
 	for _, viewSchemaID := range knownViewSchemaIDs {
 		if viewSchemaID != "" {
@@ -54,50 +48,45 @@ func NewRecordViewCatalog(
 	}
 	expected, err := expectedRecordViews(surfaces, knownViews)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	seenContributionIDs := map[string]struct{}{}
 	seenViews := map[string]string{}
 	seenSelectors := map[string]string{}
-	routes := make([]recordViewRoute, 0)
 
 	for _, contribution := range contributions {
 		for _, record := range contribution.Records {
 			if len(record.RecordViewRoutes) == 0 {
-				return nil, fmt.Errorf("%w: record type %q has no live record/view route", ErrMissingRecordViewRoute, record.RecordType)
+				return fmt.Errorf("%w: record type %q has no live record/view route", ErrMissingRecordViewRoute, record.RecordType)
 			}
 			for _, contributed := range record.RecordViewRoutes {
 				route, err := normalizeRecordViewRoute(contribution.SourceOwnerModule, record.RecordType, contributed)
 				if err != nil {
-					return nil, err
+					return err
 				}
-				if _, exists := seenContributionIDs[route.ContributionID]; exists {
-					return nil, fmt.Errorf("%w: contribution id %q", ErrDuplicateRecordViewRoute, route.ContributionID)
+				if _, exists := seenContributionIDs[route.contributionID]; exists {
+					return fmt.Errorf("%w: contribution id %q", ErrDuplicateRecordViewRoute, route.contributionID)
 				}
-				seenContributionIDs[route.ContributionID] = struct{}{}
-				selector := recordViewSelectorKey(route.RecordType, route.Variant)
-				if existing, exists := seenSelectors[selector]; exists {
-					return nil, fmt.Errorf("%w: selector %q is declared by %q and %q", ErrAmbiguousRecordViewRoute, selector, existing, route.ContributionID)
+				seenContributionIDs[route.contributionID] = struct{}{}
+				if existing, exists := seenSelectors[route.selector]; exists {
+					return fmt.Errorf("%w: selector %q is declared by %q and %q", ErrAmbiguousRecordViewRoute, route.selector, existing, route.contributionID)
 				}
-				seenSelectors[selector] = route.ContributionID
+				seenSelectors[route.selector] = route.contributionID
 
-				for _, viewSchemaID := range route.ViewSchemaIDs {
-					if _, exists := knownViews[viewSchemaID]; !exists {
-						return nil, fmt.Errorf("%w: %q", ErrUnknownRecordViewSchema, viewSchemaID)
-					}
-					expectedForRecord, expectedRecord := expected[route.RecordType]
-					if !expectedRecord {
-						return nil, fmt.Errorf("%w: record type %q", ErrUnexpectedRecordViewRoute, route.RecordType)
-					}
-					if _, exists := expectedForRecord[viewSchemaID]; !exists {
-						return nil, fmt.Errorf("%w: record type %q view %q", ErrUnexpectedRecordViewRoute, route.RecordType, viewSchemaID)
-					}
-					if existing, exists := seenViews[viewSchemaID]; exists {
-						return nil, fmt.Errorf("%w: view %q is declared by %q and %q", ErrDuplicateRecordViewRoute, viewSchemaID, existing, route.ContributionID)
-					}
-					seenViews[viewSchemaID] = route.ContributionID
+				if _, exists := knownViews[route.viewSchemaID]; !exists {
+					return fmt.Errorf("%w: %q", ErrUnknownRecordViewSchema, route.viewSchemaID)
 				}
-				routes = append(routes, recordViewRoute{recordViewDescriptor: route})
+				expectedForRecord, expectedRecord := expected[route.recordType]
+				if !expectedRecord {
+					return fmt.Errorf("%w: record type %q", ErrUnexpectedRecordViewRoute, route.recordType)
+				}
+				if _, exists := expectedForRecord[route.viewSchemaID]; !exists {
+					return fmt.Errorf("%w: record type %q view %q", ErrUnexpectedRecordViewRoute, route.recordType, route.viewSchemaID)
+				}
+				if existing, exists := seenViews[route.viewSchemaID]; exists {
+					return fmt.Errorf("%w: view %q is declared by %q and %q", ErrDuplicateRecordViewRoute, route.viewSchemaID, existing, route.contributionID)
+				}
+				seenViews[route.viewSchemaID] = route.contributionID
 			}
 		}
 	}
@@ -112,84 +101,37 @@ func NewRecordViewCatalog(
 	}
 	if len(missing) != 0 {
 		sort.Strings(missing)
-		return nil, fmt.Errorf("%w: %v", ErrMissingRecordViewRoute, missing)
+		return fmt.Errorf("%w: %v", ErrMissingRecordViewRoute, missing)
 	}
-
-	sort.Slice(routes, func(left, right int) bool {
-		a, b := routes[left], routes[right]
-		if a.RecordType != b.RecordType {
-			return a.RecordType < b.RecordType
-		}
-		aKind, aValue := recordVariantParts(a.Variant)
-		bKind, bValue := recordVariantParts(b.Variant)
-		if aKind != bKind {
-			return aKind < bKind
-		}
-		if aValue != bValue {
-			return aValue < bValue
-		}
-		return a.ContributionID < b.ContributionID
-	})
-	byRecord := make(map[string][]recordViewRoute)
-	for _, route := range routes {
-		byRecord[route.RecordType] = append(byRecord[route.RecordType], cloneRecordViewRoute(route))
-	}
-	return &RecordViewCatalog{byRecord: byRecord}, nil
-}
-
-func (c *RecordViewCatalog) Resolve(recordType string, row map[string]any) (string, error) {
-	if c == nil {
-		return "", errors.New("revisions: record/view catalog is required")
-	}
-	routes := c.byRecord[recordType]
-	if len(routes) == 0 {
-		return "", fmt.Errorf("%w: record type %q", ErrUnexpectedRecordViewRoute, recordType)
-	}
-	if len(routes) == 1 && routes[0].Variant == nil {
-		return routes[0].ViewSchemaIDs[0], nil
-	}
-	variantValue := firstCellPrefix(row)
-	if variantValue == "" {
-		variantValue = artifactTypeFromSourceSnapshot(row)
-	}
-	for _, route := range routes {
-		if route.Variant != nil &&
-			route.Variant.Kind == "artifact_type" &&
-			route.Variant.Value == variantValue {
-			return route.ViewSchemaIDs[0], nil
-		}
-	}
-	return "", fmt.Errorf("%w: record type %q variant %q", ErrUnsupportedRecordVariant, recordType, variantValue)
+	return nil
 }
 
 func normalizeRecordViewRoute(
 	owner SourceOwnerModule,
 	recordType string,
 	contributed RecordViewRouteContribution,
-) (recordViewDescriptor, error) {
+) (recordViewRoute, error) {
 	contributionID := strings.TrimSpace(contributed.ContributionID)
 	if contributionID == "" || strings.TrimSpace(recordType) == "" || owner == "" {
-		return recordViewDescriptor{}, fmt.Errorf("%w: incomplete route contribution", ErrUnexpectedRecordViewRoute)
+		return recordViewRoute{}, fmt.Errorf("%w: incomplete route contribution", ErrUnexpectedRecordViewRoute)
 	}
 	if len(contributed.ViewSchemaIDs) != 1 || strings.TrimSpace(contributed.ViewSchemaIDs[0]) == "" {
-		return recordViewDescriptor{}, fmt.Errorf("%w: contribution %q must identify exactly one view", ErrAmbiguousRecordViewRoute, contributionID)
+		return recordViewRoute{}, fmt.Errorf("%w: contribution %q must identify exactly one view", ErrAmbiguousRecordViewRoute, contributionID)
 	}
-	var variant *RecordVariant
+	variantKind, variantValue := "", ""
 	if contributed.Variant != nil {
 		if contributed.Variant.Kind != "artifact_type" ||
 			strings.TrimSpace(contributed.Variant.Value) == "" ||
 			recordType != "artifact" {
-			return recordViewDescriptor{}, fmt.Errorf("%w: contribution %q variant %#v", ErrUnsupportedRecordVariant, contributionID, contributed.Variant)
+			return recordViewRoute{}, fmt.Errorf("%w: contribution %q variant %#v", ErrUnsupportedRecordVariant, contributionID, contributed.Variant)
 		}
-		copyVariant := *contributed.Variant
-		variant = &copyVariant
+		variantKind, variantValue = contributed.Variant.Kind, contributed.Variant.Value
 	}
-	return recordViewDescriptor{
-		ContributionID: contributionID,
-		SourceOwner:    owner,
-		RecordType:     recordType,
-		Variant:        variant,
-		ViewSchemaIDs:  append([]string(nil), contributed.ViewSchemaIDs...),
+	return recordViewRoute{
+		contributionID: contributionID,
+		recordType:     recordType,
+		selector:       recordType + "\x00" + variantKind + "\x00" + variantValue,
+		viewSchemaID:   contributed.ViewSchemaIDs[0],
 	}, nil
 }
 
@@ -221,54 +163,4 @@ func expectedRecordViews(
 		}
 	}
 	return expected, nil
-}
-
-func recordViewSelectorKey(recordType string, variant *RecordVariant) string {
-	kind, value := recordVariantParts(variant)
-	return recordType + "\x00" + kind + "\x00" + value
-}
-
-func recordVariantParts(variant *RecordVariant) (string, string) {
-	if variant == nil {
-		return "", ""
-	}
-	return variant.Kind, variant.Value
-}
-
-func cloneRecordViewRoute(route recordViewRoute) recordViewRoute {
-	return recordViewRoute{recordViewDescriptor: cloneRecordViewDescriptor(route.recordViewDescriptor)}
-}
-
-func cloneRecordViewDescriptor(descriptor recordViewDescriptor) recordViewDescriptor {
-	descriptor.ViewSchemaIDs = append([]string(nil), descriptor.ViewSchemaIDs...)
-	if descriptor.Variant != nil {
-		copyVariant := *descriptor.Variant
-		descriptor.Variant = &copyVariant
-	}
-	return descriptor
-}
-
-func artifactTypeFromSourceSnapshot(row map[string]any) string {
-	source, ok := row["source"].(map[string]any)
-	if !ok {
-		return ""
-	}
-	artifactType, _ := source["artifact_type"].(string)
-	return artifactType
-}
-
-func firstCellPrefix(row map[string]any) string {
-	cells, ok := row["cells"].(map[string]any)
-	if !ok {
-		return ""
-	}
-	keys := make([]string, 0, len(cells))
-	for key := range cells {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	if len(keys) == 0 {
-		return ""
-	}
-	return strings.SplitN(keys[0], ".", 2)[0]
 }

@@ -227,6 +227,14 @@ func TestWorkbookPatchSurfaceContracts_Integration(t *testing.T) {
 			if tc.field != "" && !reflect.DeepEqual(patched["cells"].(map[string]any)[tc.field].(map[string]any)["value"], tc.value) {
 				t.Fatalf("patch field %s: %#v", tc.field, patched)
 			}
+			// The live revision stores a private conflict fact for the one
+			// writable field whose stored value changed, and none for the
+			// read-only clock or derived cells the patch also moved.
+			factField := tc.field
+			if tc.surface == "timeline" {
+				factField = timelinetest.FieldHostRefs
+			}
+			RequireMutationChangedFields(t, harness, first["change_set_id"].(string), []string{factField})
 
 			before := workbookscenariotest.SnapshotIncidentMutationEffects(t, harness.DB, incidentID.String())
 			sourceBefore := revisionsupport.SnapshotRecords(t, harness.Pool, harness.Revisions.Appender(), id)

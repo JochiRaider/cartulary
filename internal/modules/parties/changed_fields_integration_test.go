@@ -21,7 +21,8 @@ import (
 // reports every cell on its row. A patch or conflict resolution reports the
 // source fields whose stored value changed, plus party.updated_at when the
 // envelope clock moved; an equality-equivalent change and an unmoved clock
-// report nothing.
+// report nothing. The live revision's private facts are the same keys less the
+// read-only party.updated_at system cell.
 func TestPartyChangedFieldsAgreeAcrossEffects_Integration(t *testing.T) {
 	ctx := context.Background()
 	harness := storesupport.StartStore(t, "parties-changed-fields")
@@ -57,8 +58,9 @@ SELECT fact.field_key
 		if err := rows.Err(); err != nil {
 			t.Fatalf("%s: read revision conflict facts: %v", operation, err)
 		}
-		if !slices.Equal(facts, want) {
-			t.Fatalf("%s revision conflict facts = %v, want %v", operation, facts, want)
+		wantFacts := slices.DeleteFunc(slices.Clone(want), func(fieldKey string) bool { return fieldKey == "party.updated_at" })
+		if !slices.Equal(facts, wantFacts) {
+			t.Fatalf("%s revision conflict facts = %v, want %v", operation, facts, wantFacts)
 		}
 		selector := collaborationsupport.IntentSelector{
 			EventFamily: "record_changed", SourceChangeSetID: result.ChangeSetID.String(), SourceRecordID: result.RecordID.String(),

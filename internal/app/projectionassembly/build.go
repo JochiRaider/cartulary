@@ -10,6 +10,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/app/assessmentassembly"
 	"github.com/JochiRaider/cartulary/internal/app/timelinefactassembly"
 	"github.com/JochiRaider/cartulary/internal/modules/artifacts"
+	"github.com/JochiRaider/cartulary/internal/modules/entities/hostidentity"
 	entityprovider "github.com/JochiRaider/cartulary/internal/modules/entities/hostidentity/projectionprovider"
 	entitycontract "github.com/JochiRaider/cartulary/internal/modules/entities/projectioncontract"
 	"github.com/JochiRaider/cartulary/internal/modules/evidence"
@@ -82,7 +83,15 @@ func Build(db dbport.DB) (*Runtime, error) {
 	if err != nil {
 		return nil, fmt.Errorf("assemble Projections runtime: %w", err)
 	}
-	return &Runtime{ports: ports}, nil
+	entityLiveRows, err := hostidentity.NewLiveRowReader(ports.EntityQueryReader())
+	if err != nil {
+		return nil, fmt.Errorf("assemble Revisions live rows: %w", err)
+	}
+	liveRecords, err := newRevisionLiveRecords(ports.RevisionLiveRecords(), entityLiveRows)
+	if err != nil {
+		return nil, fmt.Errorf("assemble Revisions live rows: %w", err)
+	}
+	return &Runtime{ports: ports, liveRecords: liveRecords}, nil
 }
 
 func NewRecoveryServices(db dbport.DB) (

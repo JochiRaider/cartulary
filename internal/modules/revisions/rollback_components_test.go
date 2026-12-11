@@ -37,7 +37,7 @@ func TestRollbackPlannerBuildsExplicitDeterministicPlan_Unit(t *testing.T) {
 		t.Fatalf("reverse mutation apply order = %#v", finalized.ApplyOrder)
 	}
 	for index, step := range finalized.ApplyOrder {
-		if step.Order != index+1 || step.ProviderID != "row/host" || step.TargetIdentity == "" || !reflect.DeepEqual(step.ChangedFieldKeys, []string{"host.name"}) {
+		if step.Order != index+1 || step.ProviderID != "row/host" || step.TargetIdentity == "" {
 			t.Fatalf("explicit plan step %d = %#v", index, step)
 		}
 	}

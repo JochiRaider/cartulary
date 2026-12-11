@@ -33,6 +33,7 @@ func TestOwnerCreateRegistryComposesEveryCurrentViewTarget(t *testing.T) {
 	t.Parallel()
 
 	registry, err := NewOwnerCreateRegistry(OwnerRegistryDependencies{
+		ConflictFields:          inertConflictFields{},
 		Postgres:                inertOwnerRegistryDB{},
 		RevisionAppender:        &revisions.Appender{},
 		Collaboration:           inertIntentAppender{},
@@ -132,6 +133,7 @@ func TestOwnerCreateRegistryRequiresCompositionDependencies(t *testing.T) {
 		{
 			name: "postgres",
 			deps: OwnerRegistryDependencies{
+				ConflictFields:          inertConflictFields{},
 				RevisionAppender:        &revisions.Appender{},
 				Collaboration:           inertIntentAppender{},
 				Timeline:                inertTimelineFacade(),
@@ -147,6 +149,7 @@ func TestOwnerCreateRegistryRequiresCompositionDependencies(t *testing.T) {
 		{
 			name: "revisions",
 			deps: OwnerRegistryDependencies{
+				ConflictFields:          inertConflictFields{},
 				Postgres:                inertOwnerRegistryDB{},
 				Collaboration:           inertIntentAppender{},
 				Timeline:                inertTimelineFacade(),
@@ -162,6 +165,7 @@ func TestOwnerCreateRegistryRequiresCompositionDependencies(t *testing.T) {
 		{
 			name: "intents",
 			deps: OwnerRegistryDependencies{
+				ConflictFields:          inertConflictFields{},
 				Postgres:                inertOwnerRegistryDB{},
 				RevisionAppender:        &revisions.Appender{},
 				Timeline:                inertTimelineFacade(),
@@ -177,6 +181,7 @@ func TestOwnerCreateRegistryRequiresCompositionDependencies(t *testing.T) {
 		{
 			name: "timeline",
 			deps: OwnerRegistryDependencies{
+				ConflictFields:          inertConflictFields{},
 				Postgres:                inertOwnerRegistryDB{},
 				RevisionAppender:        &revisions.Appender{},
 				Collaboration:           inertIntentAppender{},
@@ -192,6 +197,7 @@ func TestOwnerCreateRegistryRequiresCompositionDependencies(t *testing.T) {
 		{
 			name: "entity projections",
 			deps: OwnerRegistryDependencies{
+				ConflictFields:          inertConflictFields{},
 				Postgres:                inertOwnerRegistryDB{},
 				RevisionAppender:        &revisions.Appender{},
 				Collaboration:           inertIntentAppender{},
@@ -207,6 +213,7 @@ func TestOwnerCreateRegistryRequiresCompositionDependencies(t *testing.T) {
 		{
 			name: "assessment projections",
 			deps: OwnerRegistryDependencies{
+				ConflictFields:          inertConflictFields{},
 				Postgres:                inertOwnerRegistryDB{},
 				RevisionAppender:        &revisions.Appender{},
 				Collaboration:           inertIntentAppender{},
@@ -222,6 +229,7 @@ func TestOwnerCreateRegistryRequiresCompositionDependencies(t *testing.T) {
 		{
 			name: "artifact projections",
 			deps: OwnerRegistryDependencies{
+				ConflictFields:          inertConflictFields{},
 				Postgres:                inertOwnerRegistryDB{},
 				RevisionAppender:        &revisions.Appender{},
 				Collaboration:           inertIntentAppender{},
@@ -237,6 +245,7 @@ func TestOwnerCreateRegistryRequiresCompositionDependencies(t *testing.T) {
 		{
 			name: "evidence owner facade",
 			deps: OwnerRegistryDependencies{
+				ConflictFields:          inertConflictFields{},
 				Postgres:                inertOwnerRegistryDB{},
 				RevisionAppender:        &revisions.Appender{},
 				Collaboration:           inertIntentAppender{},
@@ -252,6 +261,7 @@ func TestOwnerCreateRegistryRequiresCompositionDependencies(t *testing.T) {
 		{
 			name: "party projections",
 			deps: OwnerRegistryDependencies{
+				ConflictFields:          inertConflictFields{},
 				Postgres:                inertOwnerRegistryDB{},
 				RevisionAppender:        &revisions.Appender{},
 				Collaboration:           inertIntentAppender{},
@@ -267,6 +277,7 @@ func TestOwnerCreateRegistryRequiresCompositionDependencies(t *testing.T) {
 		{
 			name: "task/decision projections",
 			deps: OwnerRegistryDependencies{
+				ConflictFields:        inertConflictFields{},
 				Postgres:              inertOwnerRegistryDB{},
 				RevisionAppender:      &revisions.Appender{},
 				Collaboration:         inertIntentAppender{},
@@ -282,6 +293,7 @@ func TestOwnerCreateRegistryRequiresCompositionDependencies(t *testing.T) {
 		{
 			name: "indicators",
 			deps: OwnerRegistryDependencies{
+				ConflictFields:          inertConflictFields{},
 				Postgres:                inertOwnerRegistryDB{},
 				RevisionAppender:        &revisions.Appender{},
 				Collaboration:           inertIntentAppender{},
@@ -295,6 +307,25 @@ func TestOwnerCreateRegistryRequiresCompositionDependencies(t *testing.T) {
 			},
 		},
 	}
+	tests = append(tests, struct {
+		name string
+		deps OwnerRegistryDependencies
+	}{
+		name: "conflict fields",
+		deps: OwnerRegistryDependencies{
+			Postgres:                inertOwnerRegistryDB{},
+			RevisionAppender:        &revisions.Appender{},
+			Collaboration:           inertIntentAppender{},
+			Timeline:                inertTimelineFacade(),
+			EntityProjections:       inertEntityProjectionWriter{},
+			AssessmentProjections:   inertAssessmentProjectionRows{},
+			ArtifactProjections:     inertArtifactProjectionRows{},
+			Evidence:                inertEvidenceOwnerFacade(t),
+			PartyProjections:        inertPartyProjectionRows{},
+			TaskDecisionProjections: inertTaskDecisionProjectionRows{},
+			Indicators:              inertIndicatorOwner(),
+		},
+	})
 	for _, test := range tests {
 		test := test
 		t.Run(test.name, func(t *testing.T) {
@@ -304,6 +335,10 @@ func TestOwnerCreateRegistryRequiresCompositionDependencies(t *testing.T) {
 			}
 		})
 	}
+}
+
+type inertConflictFields struct {
+	conflicttokens.FieldResolver
 }
 
 type inertEntityProjectionWriter struct {
@@ -349,6 +384,7 @@ func inertIndicatorOwner() *indicators.Application {
 		RecordEnvelopes: inertIndicatorRecordEnvelopes{},
 		Projections:     inertIndicatorProjectionRows{},
 		SourceText:      inertIndicatorSourceText{},
+		ConflictFields:  inertConflictFields{},
 		Clock:           func() time.Time { return time.Unix(0, 0).UTC() },
 	})
 	if err != nil {

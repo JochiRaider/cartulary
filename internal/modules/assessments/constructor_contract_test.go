@@ -7,6 +7,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/assessments/workbookprojection"
 	"github.com/JochiRaider/cartulary/internal/modules/collaboration"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
+	"github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
 
@@ -211,6 +212,17 @@ func TestAssessmentImportFacadeConstructionRejectsNilAndTypedNilDependencies(t *
 				}
 			},
 		},
+		{
+			name: "conflict fields", wantError: "construct assessment import facade: conflict fields are required",
+			clear: func(dependencies *assessments.ImportCreateDependencies, typed bool) {
+				if typed {
+					var value *typedNilConflictFields
+					dependencies.ConflictFields = value
+				} else {
+					dependencies.ConflictFields = nil
+				}
+			},
+		},
 	} {
 		dependency := dependency
 		for _, typed := range []bool{false, true} {
@@ -303,14 +315,18 @@ func validAssessmentFacadeDependencies() assessments.FacadeDependencies {
 func validAssessmentImportDependencies() assessments.ImportCreateDependencies {
 	ports := &assessmentFacadePorts{}
 	return assessments.ImportCreateDependencies{
-		References:    ports,
-		Assessors:     ports,
-		Records:       ports,
-		Revisions:     assessmentConstructorLiveRevisions{},
-		Projections:   ports,
-		Collaboration: assessmentConstructorPublications{},
+		References:     ports,
+		Assessors:      ports,
+		Records:        ports,
+		Revisions:      assessmentConstructorLiveRevisions{},
+		Projections:    ports,
+		Collaboration:  assessmentConstructorPublications{},
+		ConflictFields: assessmentConstructorConflictFields{},
 	}
 }
+
+type assessmentConstructorConflictFields struct{ conflicts.FieldResolver }
+type typedNilConflictFields struct{ conflicts.FieldResolver }
 
 type assessmentConstructorDB struct{ dbport.DB }
 type assessmentConstructorLiveRevisions struct {

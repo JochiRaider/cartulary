@@ -11,34 +11,26 @@ import (
 )
 
 func (a rollbackTransactionalApplier) insertRollbackRecordRevisionSnapshotTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID, changeSetID uuid.UUID, beforeSnapshot rollbackAffectedRecordSnapshot, rowVersion int64) (RollbackRecordChange, error) {
-	record, err := a.repository.loadRollbackRecordEnvelopeTx(ctx, tx, recordID, false)
+	conflictFields, err := a.conflictFieldSet(beforeSnapshot.viewSchemaID)
 	if err != nil {
 		return RollbackRecordChange{}, err
-	}
-	provider, ok := a.deleteRestoreSources.Source(record.RecordType)
-	if !ok {
-		return RollbackRecordChange{}, &RollbackPreconditionError{ReasonCode: "target_not_reversible"}
 	}
 	afterSnapshot, err := a.publication.captureRecordSnapshotTx(ctx, tx, recordID)
 	if err != nil {
 		return RollbackRecordChange{}, err
 	}
-	afterLiveRecord, err := a.loadLiveRecordTx(ctx, tx, beforeSnapshot.viewSchemaID, recordID, provider)
+	afterServed, err := a.loadServedRowTx(ctx, tx, beforeSnapshot.viewSchemaID, recordID)
 	if err != nil {
 		return RollbackRecordChange{}, err
 	}
-	changedFieldKeys := rollbackChangedFieldKeys(beforeSnapshot.live, afterLiveRecord)
-	conflictFacts, err := revisionFactsForFields(beforeSnapshot.live, afterLiveRecord, changedFieldKeys)
-	if err != nil {
-		return RollbackRecordChange{}, err
-	}
+	changedFieldKeys := publicCellDeltaKeys(beforeSnapshot.served, afterServed)
 	if err := a.publication.appendLiveRevisionTx(ctx, tx, LiveRevisionInput{
 		ChangeSetID:    changeSetID,
 		RecordID:       recordID,
 		RowVersion:     rowVersion,
 		BeforeSnapshot: &beforeSnapshot.captured,
 		AfterSnapshot:  &afterSnapshot,
-		ConflictFacts:  conflictFacts,
+		ConflictFacts:  WritableValueFacts(conflictFields, beforeSnapshot.served, afterServed),
 	}); err != nil {
 		return RollbackRecordChange{}, err
 	}
@@ -74,9 +66,11 @@ func (a rollbackTransactionalApplier) insertRollbackMutationTx(ctx context.Conte
 	return nil
 }
 
+// rollbackAffectedRecordSnapshot holds an affected record's state before the
+// rollback: its retained snapshot and its served row (nil when not served).
 type rollbackAffectedRecordSnapshot struct {
 	captured     RecordSnapshot
-	live         map[string]any
+	served       map[string]any
 	viewSchemaID string
 }
 
@@ -99,13 +93,13 @@ func (a rollbackTransactionalApplier) snapshotRollbackAffectedRecordsTx(ctx cont
 		if err != nil {
 			return nil, err
 		}
-		live, err := a.loadLiveRecordTx(ctx, tx, viewSchemaID, recordID, provider)
+		served, err := a.loadServedRowTx(ctx, tx, viewSchemaID, recordID)
 		if err != nil {
 			return nil, err
 		}
 		snapshots[recordID] = rollbackAffectedRecordSnapshot{
 			captured:     captured,
-			live:         live,
+			served:       served,
 			viewSchemaID: viewSchemaID,
 		}
 	}

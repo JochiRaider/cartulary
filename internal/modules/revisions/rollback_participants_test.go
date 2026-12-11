@@ -2,8 +2,10 @@ package revisions_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -15,6 +17,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/collaboration"
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
+	"github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
@@ -77,6 +80,7 @@ type rollbackPublicationWitness struct {
 	runner                    *rollbackTransactionWitness
 	recordID, incident, actor uuid.UUID
 	calls                     int
+	publicFieldKeys           []string
 	fail                      error
 }
 
@@ -85,10 +89,70 @@ func (w *rollbackPublicationWitness) AppendRecordChangedTx(ctx context.Context, 
 	if tx != w.runner.tx || input.RecordID != w.recordID || input.IncidentID != w.incident || input.ActorUserID != w.actor || input.RowVersion != 3 {
 		w.t.Fatalf("publication participant boundary: tx=%v input=%#v", tx == w.runner.tx, input)
 	}
+	w.publicFieldKeys = slices.Clone(input.PublicFieldKeys)
 	if err := w.RecordChangedAppender.AppendRecordChangedTx(ctx, tx, input); err != nil {
 		return err
 	}
 	return w.fail
+}
+
+type destructiveConflictFactExpectation struct {
+	FieldKey      string
+	BeforePresent bool
+	BeforeValue   any
+	AfterPresent  bool
+	AfterValue    any
+}
+
+// requireIndependentDestructiveOutputs pins Core 04 AC-564 for the row-restore
+// writer. The rollback restores the writable host.display_name and moves the
+// read-only host.edited_at (the record's updated_at). The Revisions-private
+// conflict facts cover only the writable value, with exact presence and stored
+// values, and the conflict window reads them back; the public effect lists
+// every changed served cell, including the read-only one.
+func requireIndependentDestructiveOutputs(t *testing.T, ctx context.Context, db dbport.DB, recordID uuid.UUID, rowVersion int64, publicFieldKeys []string) {
+	t.Helper()
+	tx, err := db.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	window, err := conflicts.NewRevisionWindowReader().LoadRevisionWindowTx(ctx, tx, recordID, rowVersion, rowVersion)
+	if err != nil || len(window) != 1 {
+		t.Fatalf("rollback revision window = %#v, %v", window, err)
+	}
+	decode := func(present bool, raw []byte) any {
+		if !present {
+			if raw != nil {
+				t.Fatalf("absent conflict value carries bytes %s", raw)
+			}
+			return nil
+		}
+		var value any
+		if err := json.Unmarshal(raw, &value); err != nil {
+			t.Fatalf("decode stored conflict value %s: %v", raw, err)
+		}
+		return value
+	}
+	gotFacts := make([]destructiveConflictFactExpectation, 0, len(window[0].ConflictFacts))
+	for _, fact := range window[0].ConflictFacts {
+		gotFacts = append(gotFacts, destructiveConflictFactExpectation{
+			FieldKey:      fact.FieldKey,
+			BeforePresent: fact.BeforePresent, BeforeValue: decode(fact.BeforePresent, fact.BeforeValue),
+			AfterPresent: fact.AfterPresent, AfterValue: decode(fact.AfterPresent, fact.AfterValue),
+		})
+	}
+	wantFacts := []destructiveConflictFactExpectation{{
+		FieldKey:      "host.display_name",
+		BeforePresent: true, BeforeValue: map[string]any{"value": "after"},
+		AfterPresent: true, AfterValue: map[string]any{"value": "before"},
+	}}
+	if !reflect.DeepEqual(gotFacts, wantFacts) {
+		t.Errorf("private conflict facts = %#v, want only the writable display-name change %#v", gotFacts, wantFacts)
+	}
+	if wantPublic := []string{"host.display_name", "host.edited_at"}; !slices.Equal(publicFieldKeys, wantPublic) {
+		t.Errorf("public field keys = %v, want every changed served cell %v", publicFieldKeys, wantPublic)
+	}
 }
 
 type rollbackNoImportedAttribution struct{}
@@ -204,6 +268,7 @@ func TestRollbackParticipantsAndHistoricalAppend_Integration(t *testing.T) {
 				if name != "before" || version != 3 {
 					t.Fatalf("restored source=%s v%d result=%#v", name, version, result)
 				}
+				requireIndependentDestructiveOutputs(t, ctx, harness.DB, id, version, publication.publicFieldKeys)
 				for _, table := range []string{"records", "host_grid_projection", "change_sets", "change_set_mutations", "record_revisions", "route_idempotency"} {
 					if state()[table] == initial[table] {
 						t.Fatalf("missing committed effect in %s", table)

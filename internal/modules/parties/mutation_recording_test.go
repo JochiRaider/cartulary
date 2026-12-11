@@ -13,6 +13,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/collaboration"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
+	conflicttokens "github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 )
 
 // TestPartyMutationRecordingOrder_Unit pins the one recording sequence every
@@ -20,9 +21,22 @@ import (
 // and patch the live revision and record_changed. Version IDs, the mutation
 // ordinal and the changed cells derive from the input alone: a create changes
 // every cell, and a patch changes the reported fields plus the clock cell when
-// the clock moved.
+// the clock moved. The live revision's private facts name only writable cells
+// whose stored value changed, so the read-only clock cell and an unchanged
+// writable cell carry none.
 func TestPartyMutationRecordingOrder_Unit(t *testing.T) {
 	t.Parallel()
+	conflictFields, err := conflicttokens.NewFieldResolverCatalog([]string{ViewSchemaID}, conflicttokens.FieldResolverContribution{
+		ProviderID: "parties.recording-test", SourceOwnerID: "module.parties@1", ViewSchemaID: ViewSchemaID,
+		Fields: []conflicttokens.FieldDescriptor{
+			{FieldKey: "party.display_name", ValueKind: "text", Writable: true, ConflictResolutionClass: "scalar"},
+			{FieldKey: "party.notes", ValueKind: "text", Writable: true, ConflictResolutionClass: "scalar"},
+			{FieldKey: partyClockCell, ValueKind: "read_only"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("compose Party conflict fields: %v", err)
+	}
 	recordID := uuid.MustParse("33333333-3333-4333-8333-333333333333")
 	changeSetID := uuid.MustParse("44444444-4444-4444-8444-444444444444")
 	row := func(displayName, clock string) map[string]any {
@@ -59,7 +73,7 @@ func TestPartyMutationRecordingOrder_Unit(t *testing.T) {
 			calls: []string{
 				"capture",
 				"mutation seq=1 target=record op=create before=<nil> after=" + versionID(1) + " snapshots=false/true",
-				"live version=1 before_snapshot=false facts=party.display_name,party.notes,party.updated_at",
+				"live version=1 before_snapshot=false facts=party.display_name,party.notes",
 				"publish ordinal=0 version=1 client=txn-1 fields=party.display_name,party.notes,party.updated_at",
 			},
 		},
@@ -83,7 +97,7 @@ func TestPartyMutationRecordingOrder_Unit(t *testing.T) {
 			calls: []string{
 				"capture",
 				"mutation seq=3 target=record op=patch before=" + versionID(5) + " after=" + versionID(6) + " snapshots=true/true",
-				"live version=6 before_snapshot=true facts=party.display_name,party.updated_at",
+				"live version=6 before_snapshot=true facts=party.display_name",
 				"publish ordinal=2 version=6 client=txn-1 fields=party.display_name,party.updated_at",
 			},
 		},
@@ -109,7 +123,7 @@ func TestPartyMutationRecordingOrder_Unit(t *testing.T) {
 			mutation := base
 			test.mutate(&mutation)
 			effects := &recordingEffects{}
-			changed, err := mutationRecorder{revisions: effects, publications: effects}.recordTx(context.Background(), nil, mutation)
+			changed, err := mutationRecorder{revisions: effects, publications: effects, conflictFields: conflictFields}.recordTx(context.Background(), nil, mutation)
 			if err != nil {
 				t.Fatalf("record mutation: %v", err)
 			}
@@ -129,7 +143,7 @@ func TestPartyMutationRecordingOrder_Unit(t *testing.T) {
 			{operation: partyOperationCreate, recordID: recordID, changeSetID: changeSetID},
 		} {
 			effects := &recordingEffects{}
-			if _, err := (mutationRecorder{revisions: effects, publications: effects}).recordTx(context.Background(), nil, mutation); err == nil || len(effects.calls) != 0 {
+			if _, err := (mutationRecorder{revisions: effects, publications: effects, conflictFields: conflictFields}).recordTx(context.Background(), nil, mutation); err == nil || len(effects.calls) != 0 {
 				t.Fatalf("mutation without membership recorded %v, err %v", effects.calls, err)
 			}
 		}
@@ -144,7 +158,7 @@ func TestPartyMutationRecordingOrder_Unit(t *testing.T) {
 		patch.before = &partyMutationBefore{version: 1, row: map[string]any{}}
 		for _, mutation := range []partyMutation{create, patch} {
 			effects := &recordingEffects{}
-			if _, err := (mutationRecorder{revisions: effects, publications: effects}).recordTx(context.Background(), nil, mutation); err == nil || len(effects.calls) != 0 {
+			if _, err := (mutationRecorder{revisions: effects, publications: effects, conflictFields: conflictFields}).recordTx(context.Background(), nil, mutation); err == nil || len(effects.calls) != 0 {
 				t.Fatalf("%s without cells recorded %v, err %v", mutation.operation, effects.calls, err)
 			}
 		}

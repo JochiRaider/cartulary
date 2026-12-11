@@ -50,6 +50,7 @@ func TestIndicatorChildHistoryRollback_Integration(t *testing.T) {
 		RecordEnvelopes: records.NewStore(harness.Pool),
 		Projections:     harness.Projections.IndicatorProjectionPort(),
 		SourceText:      harness.IndicatorSourceText,
+		ConflictFields:  harness.Revisions.ConflictFieldResolver(),
 		Clock:           func() time.Time { return applicationNow },
 	})
 	if err != nil {

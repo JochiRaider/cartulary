@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"slices"
 	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -43,7 +44,10 @@ func (revisionsCompositionTestAttribution) ResolveImportedSourceActorsTx(context
 	return map[string]string{}, nil
 }
 
-type revisionsCompositionTestProjection struct{}
+// revisionsCompositionTestProjection serves every view except unserved.
+type revisionsCompositionTestProjection struct {
+	unserved string
+}
 
 type revisionsCompositionTestPublications struct{}
 
@@ -55,20 +59,19 @@ func (revisionsCompositionTestProjection) RefreshRowTx(context.Context, pgx.Tx, 
 	return nil
 }
 
-func (revisionsCompositionTestProjection) Supports(string) bool {
-	return false
+func (projection revisionsCompositionTestProjection) Supports(viewSchemaID string) bool {
+	return viewSchemaID != projection.unserved
 }
 
 func (revisionsCompositionTestProjection) LoadRowTx(context.Context, pgx.Tx, string, uuid.UUID) (map[string]any, error) {
 	return nil, pgx.ErrNoRows
 }
 
-func TestCurrentProviderContributionsBuildExactImmutableRecordViewCatalog(t *testing.T) {
+func TestCurrentProviderContributionsDeclareExactAdmittedRecordViewRoutes(t *testing.T) {
 	t.Parallel()
 	contributions := mustCurrentProviderContributions(t)
-	catalog, err := buildRecordViewCatalog(contributions)
-	if err != nil {
-		t.Fatalf("build record/view catalog: %v", err)
+	if err := validateRecordViewRoutes(contributions); err != nil {
+		t.Fatalf("admit record/view routes: %v", err)
 	}
 
 	type route struct {
@@ -125,22 +128,6 @@ func TestCurrentProviderContributionsBuildExactImmutableRecordViewCatalog(t *tes
 	})
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("record/view routes = %#v, want %#v", got, want)
-	}
-
-	contributions[0].Records[0].RecordViewRoutes[0].ViewSchemaIDs[0] = "mutated.input"
-	if got, err := catalog.Resolve("artifact", map[string]any{
-		"cells": map[string]any{
-			"note.title":    map[string]any{"value": "later"},
-			"comm_log.time": map[string]any{"value": "earlier"},
-		},
-		"source": map[string]any{"artifact_type": "note"},
-	}); err != nil || got != "cartulary.view.comm_log.v1" {
-		t.Fatalf("resolve sorted artifact prefix = %q, %v", got, err)
-	}
-	if got, err := catalog.Resolve("artifact", map[string]any{
-		"source": map[string]any{"artifact_type": "note"},
-	}); err != nil || got != "cartulary.view.notes.v1" {
-		t.Fatalf("resolve deleted artifact source type = %q, %v", got, err)
 	}
 }
 
@@ -316,6 +303,20 @@ func TestRevisionsRuntimeReusesAppenderForCommandService(t *testing.T) {
 	}
 	if service == nil || runtime.Appender() == nil || runtime.IncidentBundleSourcePort() == nil {
 		t.Fatal("composition returned a nil service, appender, or Incident Bundle source port")
+	}
+	// Destructive outputs come from served rows, so an admitted record view
+	// without a live reader fails composition instead of reporting no change.
+	unserved, err := runtime.NewCommandService(
+		revisionsCompositionTestDB{},
+		revisionsCompositionTestDB{},
+		revisionsCompositionTestAttribution{},
+		revisionsCompositionTestProjection{},
+		revisionsCompositionTestProjection{unserved: "cartulary.view.hosts.v1"},
+		func() time.Time { return time.Date(2026, 5, 10, 12, 0, 0, 0, time.UTC) },
+		revisionsCompositionTestPublications{},
+	)
+	if unserved != nil || err == nil || !strings.Contains(err.Error(), `does not serve admitted record view "cartulary.view.hosts.v1"`) {
+		t.Fatalf("unserved admitted record view = %v, %v; want a composition error", unserved, err)
 	}
 	var nilRuntime *Runtime
 	if nilRuntime.IncidentBundleSourcePort() != nil {

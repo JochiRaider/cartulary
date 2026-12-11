@@ -9,12 +9,15 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/collaboration"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
+	"github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
 
 type mentionStorePostgresStub struct{ dbport.DB }
 type mentionLinkOperationsStub struct{ LinkOperationsPort }
 type mentionTimelineEffectsStub struct{ TimelineEffectsPort }
+type mentionConflictFieldsStub struct{ conflicts.FieldResolver }
+
 type mentionCollaborationStub struct {
 	collaboration.RecordChangedAppender
 }
@@ -22,12 +25,13 @@ type mentionCollaborationStub struct {
 func TestMentionStoreCompositionRequiresCompleteDependencies_Unit(t *testing.T) {
 	valid := func() StoreDependencies {
 		return StoreDependencies{
-			Postgres:      mentionStorePostgresStub{},
-			Revisions:     &revisions.Appender{},
-			Links:         mentionLinkOperationsStub{},
-			Projections:   noopProjectionWriter{},
-			Timeline:      mentionTimelineEffectsStub{},
-			Collaboration: mentionCollaborationStub{},
+			Postgres:       mentionStorePostgresStub{},
+			Revisions:      &revisions.Appender{},
+			Links:          mentionLinkOperationsStub{},
+			Projections:    noopProjectionWriter{},
+			Timeline:       mentionTimelineEffectsStub{},
+			Collaboration:  mentionCollaborationStub{},
+			ConflictFields: mentionConflictFieldsStub{},
 		}
 	}
 	tests := []struct {
@@ -47,6 +51,8 @@ func TestMentionStoreCompositionRequiresCompleteDependencies_Unit(t *testing.T) 
 		{name: "typed-nil Timeline", dependency: "Timeline", mutate: func(dependencies *StoreDependencies) { dependencies.Timeline = (*mentionTimelineEffectsStub)(nil) }},
 		{name: "missing Collaboration", dependency: "Collaboration", mutate: func(dependencies *StoreDependencies) { dependencies.Collaboration = nil }},
 		{name: "typed-nil Collaboration", dependency: "Collaboration", mutate: func(dependencies *StoreDependencies) { dependencies.Collaboration = (*mentionCollaborationStub)(nil) }},
+		{name: "missing ConflictFields", dependency: "ConflictFields", mutate: func(dependencies *StoreDependencies) { dependencies.ConflictFields = nil }},
+		{name: "typed-nil ConflictFields", dependency: "ConflictFields", mutate: func(dependencies *StoreDependencies) { dependencies.ConflictFields = (*mentionConflictFieldsStub)(nil) }},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

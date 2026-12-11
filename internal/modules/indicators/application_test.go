@@ -16,6 +16,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 	referencefixture "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
+	"github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
@@ -36,6 +37,7 @@ func TestIndicatorApplicationCompositionAndRepositoryBoundaries(t *testing.T) {
 		Projections:     inertIndicatorProjectionPort{},
 		SourceText:      inertIndicatorSourceTextPort{},
 		Collaboration:   &inertIndicatorPublicationPort{},
+		ConflictFields:  inertIndicatorConflictFields{},
 		Clock:           func() time.Time { return fixedTime },
 	}
 	var (
@@ -47,6 +49,7 @@ func TestIndicatorApplicationCompositionAndRepositoryBoundaries(t *testing.T) {
 		typedNilProjection    *inertIndicatorProjectionPort
 		typedNilSourceText    *inertIndicatorSourceTextPort
 		typedNilCollaboration *inertIndicatorPublicationPort
+		typedNilConflicts     *inertIndicatorConflictFields
 	)
 	without := func(name string, value any) ApplicationDependencies {
 		deps := complete
@@ -69,6 +72,8 @@ func TestIndicatorApplicationCompositionAndRepositoryBoundaries(t *testing.T) {
 			deps.SourceText, _ = value.(SourceTextPort)
 		case "Collaboration":
 			deps.Collaboration, _ = value.(collaboration.RecordChangedAppender)
+		case "ConflictFields":
+			deps.ConflictFields, _ = value.(conflicts.FieldResolver)
 		case "Clock":
 			deps.Clock, _ = value.(func() time.Time)
 		}
@@ -97,6 +102,8 @@ func TestIndicatorApplicationCompositionAndRepositoryBoundaries(t *testing.T) {
 		{name: "typed nil SourceText", deps: without("SourceText", typedNilSourceText), want: "SourceText is required"},
 		{name: "nil Collaboration", deps: without("Collaboration", nil), want: "Collaboration is required"},
 		{name: "typed nil Collaboration", deps: without("Collaboration", typedNilCollaboration), want: "Collaboration is required"},
+		{name: "nil ConflictFields", deps: without("ConflictFields", nil), want: "ConflictFields is required"},
+		{name: "typed nil ConflictFields", deps: without("ConflictFields", typedNilConflicts), want: "ConflictFields is required"},
 		{name: "nil Clock", deps: without("Clock", nil), want: "Clock is required"},
 	}
 	for _, test := range tests {
@@ -218,3 +225,5 @@ func (inertIndicatorDB) BeginTx(context.Context, pgx.TxOptions) (pgx.Tx, error) 
 func (*inertIndicatorIdempotencyPort) GetRouteIdempotencyTx(context.Context, pgx.Tx, authn.RouteIdempotencyKey) (authn.RouteIdempotencyRecord, error) {
 	panic("unexpected GetRouteIdempotencyTx")
 }
+
+type inertIndicatorConflictFields struct{ conflicts.FieldResolver }

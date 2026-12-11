@@ -19,6 +19,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
 )
 
 // indicatorTestClock anchors the injected command clock after the test
@@ -54,6 +55,7 @@ func newIndicatorTestApplicationAt(t testing.TB, db dbport.DB, appender *revisio
 		Projections:     projection.IndicatorPorts().Rows,
 		SourceText:      indicatorassembly.NewSourceTextPort(projection.SourceTextRows()),
 		Collaboration:   collaborationsupport.NewRecordChangedAppender(),
+		ConflictFields:  revisionsupport.MustConflictFieldResolver(t),
 		Clock:           func() time.Time { return now },
 	})
 	if err != nil {

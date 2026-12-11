@@ -2,6 +2,7 @@ package hostidentity
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -9,34 +10,31 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/collaboration"
 	collabprotocol "github.com/JochiRaider/cartulary/internal/modules/collaboration/protocol"
+	"github.com/JochiRaider/cartulary/internal/modules/entities/entitycontract"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
+	"github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 )
 
-func entityRevisionFacts(beforeRow map[string]any, afterRow map[string]any, fieldKeys []string) []revisions.RevisionConflictFact {
-	beforeCells, _ := beforeRow["cells"].(map[string]any)
-	afterCells, _ := afterRow["cells"].(map[string]any)
-	facts := make([]revisions.RevisionConflictFact, 0, len(fieldKeys))
-	for _, fieldKey := range fieldKeys {
-		beforeValue, beforePresent := beforeCells[fieldKey]
-		afterValue, afterPresent := afterCells[fieldKey]
-		facts = append(facts, revisions.RevisionConflictFact{
-			FieldKey: fieldKey, BeforePresent: beforePresent, BeforeValue: beforeValue,
-			AfterPresent: afterPresent, AfterValue: afterValue,
-		})
-	}
-	return facts
-}
-
-// HostRevisionConflictFacts derives Revisions-private facts from the Entities
-// owner's canonical host projection for the merge transaction.
-func (*MergeCapability) HostRevisionConflictFacts(before HostRecord, after HostRecord, fieldKeys []string) []revisions.RevisionConflictFact {
-	return entityRevisionFacts(buildHostRow(before), buildHostRow(after), fieldKeys)
+// HostRevisionConflictFacts derives the merge transaction's Revisions-private
+// facts for one host from the Entities owner's canonical host rows.
+func (c *MergeCapability) HostRevisionConflictFacts(before HostRecord, after HostRecord) ([]revisions.RevisionConflictFact, error) {
+	return entityWritableValueFacts(c.conflictFields, entitycontract.HostsViewSchemaID, buildHostRow(before), buildHostRow(after))
 }
 
 // IdentityRevisionConflictFacts is the identity counterpart of
 // HostRevisionConflictFacts.
-func (*MergeCapability) IdentityRevisionConflictFacts(before IdentityRecord, after IdentityRecord, fieldKeys []string) []revisions.RevisionConflictFact {
-	return entityRevisionFacts(buildIdentityRow(before), buildIdentityRow(after), fieldKeys)
+func (c *MergeCapability) IdentityRevisionConflictFacts(before IdentityRecord, after IdentityRecord) ([]revisions.RevisionConflictFact, error) {
+	return entityWritableValueFacts(c.conflictFields, entitycontract.IdentitiesViewSchemaID, buildIdentityRow(before), buildIdentityRow(after))
+}
+
+// entityWritableValueFacts derives the Revisions-private conflict facts of one Host
+// or Identity write from the record's served rows (revisions.WritableValueFacts).
+func entityWritableValueFacts(conflictFields conflicts.FieldResolver, viewSchemaID string, before, after map[string]any) ([]revisions.RevisionConflictFact, error) {
+	fields, err := conflictFields.ResolveViewSchema(viewSchemaID)
+	if err != nil {
+		return nil, fmt.Errorf("resolve %s conflict fields: %w", viewSchemaID, err)
+	}
+	return revisions.WritableValueFacts(fields, before, after), nil
 }
 
 func (core *mutationCore) appendRecordChangedTx(

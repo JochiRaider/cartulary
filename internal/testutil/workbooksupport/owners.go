@@ -229,6 +229,7 @@ func NewWorkbookCatalog(pool dbport.DB, conflictTokens conflicttokens.ConflictTo
 		Projections:     projectionRuntime.IndicatorPorts().Rows,
 		SourceText:      indicatorassembly.NewSourceTextPort(projectionRuntime.SourceTextRows()),
 		Collaboration:   intents,
+		ConflictFields:  conflictFields,
 		Clock:           func() time.Time { return time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC) },
 	})
 	if err != nil {
@@ -305,6 +306,7 @@ func NewAssessmentOwner(pool dbport.DB) *assessments.Facade {
 		hostidentity.NewSourceFacts(),
 		revisionRuntime.Appender(),
 		intents,
+		revisionRuntime.ConflictFieldResolver(),
 	)
 	if err != nil {
 		panic(err)

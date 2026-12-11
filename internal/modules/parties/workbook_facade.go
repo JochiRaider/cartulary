@@ -63,7 +63,7 @@ func NewMutationContribution(
 		conflictFields:    dependencies.ConflictFields,
 		conflictSnapshots: conflictSnapshots,
 		keepSavedReceipts: dependencies.KeepSavedReceipts,
-		recorder:          mutationRecorder{revisions: dependencies.Revisions, publications: dependencies.Collaboration},
+		recorder:          mutationRecorder{revisions: dependencies.Revisions, publications: dependencies.Collaboration, conflictFields: dependencies.ConflictFields},
 	}, nil
 }
 

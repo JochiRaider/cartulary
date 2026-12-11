@@ -659,9 +659,6 @@ SELECT fact.field_key
 		if err := rows.Scan(&fieldKey); err != nil {
 			t.Fatalf("scan change-set conflict fact %s: %v", changeSetID, err)
 		}
-		if fieldKey == "note.updated_at" {
-			continue
-		}
 		got = append(got, fieldKey)
 	}
 	if err := rows.Err(); err != nil {

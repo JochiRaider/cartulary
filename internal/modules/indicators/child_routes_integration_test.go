@@ -22,6 +22,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/JochiRaider/cartulary/internal/testutil/lifecyclecontract"
+	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/storesupport"
 	workbookscenariotest "github.com/JochiRaider/cartulary/internal/testutil/workbookscenariotest"
 )
@@ -73,6 +74,10 @@ func TestIndicatorProductionChildRoutes_Integration(t *testing.T) {
 	}
 	requireSortedAffectedVersions(t, created["affected_records"].([]any), sourceID, indicatorID)
 	requireObservationSourceHistory(t, harness.DB, created["change_set_id"].(string), "create", observation["observation_id"].(string))
+	// An observation moves only derived cells of the Indicator and its source
+	// record, so neither revision stores a conflict fact.
+	revisionsupport.RequireRecordConflictFacts(t, harness.DB, created["change_set_id"].(string), indicatorID.String(), []string{})
+	revisionsupport.RequireRecordConflictFacts(t, harness.DB, created["change_set_id"].(string), sourceID.String(), []string{})
 
 	replayed := httptestx.RequireSuccessEnvelope(t, childRouteJSON(t, harness, login, http.MethodPost, observationPath, createBody), http.StatusOK)["data"].(map[string]any)
 	if replayed["replayed"] != true || replayed["change_set_id"] != created["change_set_id"] {

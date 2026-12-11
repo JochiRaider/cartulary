@@ -14,6 +14,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/records"
 	recordenvelope "github.com/JochiRaider/cartulary/internal/modules/records/enveloperead"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
+	"github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
@@ -28,6 +29,7 @@ type Application struct {
 	publications    collaboration.RecordChangedAppender
 	projections     indicatorprojection.Rows
 	sourceText      SourceTextPort
+	conflictFields  conflicts.FieldResolver
 	now             func() time.Time
 }
 
@@ -57,6 +59,7 @@ type ApplicationDependencies struct {
 	RecordEnvelopes RecordEnvelopePort
 	Projections     indicatorprojection.Rows
 	SourceText      SourceTextPort
+	ConflictFields  conflicts.FieldResolver
 	Clock           func() time.Time
 }
 
@@ -74,6 +77,7 @@ func NewApplication(dependencies ApplicationDependencies) (*Application, error) 
 		{name: "RecordEnvelopes", value: dependencies.RecordEnvelopes},
 		{name: "Projections", value: dependencies.Projections},
 		{name: "SourceText", value: dependencies.SourceText},
+		{name: "ConflictFields", value: dependencies.ConflictFields},
 		{name: "Clock", value: dependencies.Clock},
 	}
 	for _, check := range checks {
@@ -91,6 +95,7 @@ func NewApplication(dependencies ApplicationDependencies) (*Application, error) 
 		publications:    dependencies.Collaboration,
 		projections:     dependencies.Projections,
 		sourceText:      dependencies.SourceText,
+		conflictFields:  dependencies.ConflictFields,
 		now:             dependencies.Clock,
 	}, nil
 }

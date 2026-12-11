@@ -13,6 +13,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/entities/projectionports"
 	"github.com/JochiRaider/cartulary/internal/modules/imports/ownerfacade"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
+	"github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 )
 
@@ -20,6 +21,7 @@ type ImportDependencies struct {
 	Revisions              *revisions.Appender
 	ProjectionMutationRows projectionports.MutationRows
 	Collaboration          collaboration.RecordChangedAppender
+	ConflictFields         conflicts.FieldResolver
 }
 
 type importOwner struct {
@@ -41,12 +43,13 @@ func NewImportCreateFacade(
 		{name: "Revisions", value: dependencies.Revisions},
 		{name: "ProjectionMutationRows", value: dependencies.ProjectionMutationRows},
 		{name: "Collaboration", value: dependencies.Collaboration},
+		{name: "ConflictFields", value: dependencies.ConflictFields},
 	} {
 		if isNilStoreDependency(dependency.value) {
 			return nil, fmt.Errorf("compose Host/Identity import create facade: %s is required", dependency.name)
 		}
 	}
-	owner := &importOwner{mutationCore: newMutationCore(dependencies.Revisions, dependencies.ProjectionMutationRows, dependencies.Collaboration)}
+	owner := &importOwner{mutationCore: newMutationCore(dependencies.Revisions, dependencies.ProjectionMutationRows, dependencies.Collaboration, dependencies.ConflictFields)}
 	return ownerfacade.NewImportOwnerCreateFacade(
 		ownerfacade.ImportOwnerCreateBinding{
 			TargetViewSchemaID: targetViewSchemaID,
@@ -145,13 +148,17 @@ func (s *importOwner) finalizeHostImportRowTx(
 	}
 	if beforeRow == nil || !reflect.DeepEqual(beforeRow, afterRow) {
 		changedFields := entityChangedFieldKeys(beforeRow, afterRow)
+		facts, err := s.revisionFacts(entitycontract.HostsViewSchemaID, beforeRow, afterRow)
+		if err != nil {
+			return ownerfacade.ImportOwnerCreateResponse{}, err
+		}
 		if err := s.revisionAppender.AppendLiveRevisionTx(ctx, tx, revisions.LiveRevisionInput{
 			ChangeSetID:    command.ChangeSetID,
 			RecordID:       recordID,
 			RowVersion:     rowVersion,
 			BeforeSnapshot: beforeSnapshot,
 			AfterSnapshot:  &afterSnapshot,
-			ConflictFacts:  entityRevisionFacts(beforeRow, afterRow, changedFields),
+			ConflictFacts:  facts,
 		}); err != nil {
 			return ownerfacade.ImportOwnerCreateResponse{}, err
 		}
@@ -228,13 +235,17 @@ func (s *importOwner) finalizeIdentityImportRowTx(
 	}
 	if beforeRow == nil || !reflect.DeepEqual(beforeRow, afterRow) {
 		changedFields := entityChangedFieldKeys(beforeRow, afterRow)
+		facts, err := s.revisionFacts(entitycontract.IdentitiesViewSchemaID, beforeRow, afterRow)
+		if err != nil {
+			return ownerfacade.ImportOwnerCreateResponse{}, err
+		}
 		if err := s.revisionAppender.AppendLiveRevisionTx(ctx, tx, revisions.LiveRevisionInput{
 			ChangeSetID:    command.ChangeSetID,
 			RecordID:       recordID,
 			RowVersion:     rowVersion,
 			BeforeSnapshot: beforeSnapshot,
 			AfterSnapshot:  &afterSnapshot,
-			ConflictFacts:  entityRevisionFacts(beforeRow, afterRow, changedFields),
+			ConflictFacts:  facts,
 		}); err != nil {
 			return ownerfacade.ImportOwnerCreateResponse{}, err
 		}

@@ -73,11 +73,10 @@ type rollbackPlan struct {
 }
 
 type rollbackPlanStep struct {
-	Order            int
-	TargetIdentity   string
-	ProviderID       string
-	Target           rollbackMutationTarget
-	ChangedFieldKeys []string
+	Order          int
+	TargetIdentity string
+	ProviderID     string
+	Target         rollbackMutationTarget
 }
 
 type rollbackApplyResult struct {

@@ -23,11 +23,15 @@ func (a rollbackTransactionalApplier) applyRowRestorePlanTx(ctx context.Context,
 	if err != nil {
 		return rollbackApplyResult{}, err
 	}
+	conflictFields, err := a.conflictFieldSet(viewSchemaID)
+	if err != nil {
+		return rollbackApplyResult{}, err
+	}
 	beforeSnapshot, err := a.publication.captureRecordSnapshotTx(ctx, tx, record.RecordID)
 	if err != nil {
 		return rollbackApplyResult{}, err
 	}
-	beforeLiveRecord, err := a.loadLiveRecordTx(ctx, tx, viewSchemaID, record.RecordID, provider)
+	beforeServed, err := a.loadServedRowTx(ctx, tx, viewSchemaID, record.RecordID)
 	if err != nil {
 		return rollbackApplyResult{}, err
 	}
@@ -53,7 +57,7 @@ func (a rollbackTransactionalApplier) applyRowRestorePlanTx(ctx context.Context,
 	if err != nil {
 		return rollbackApplyResult{}, err
 	}
-	afterLiveRecord, err := a.loadLiveRecordTx(ctx, tx, viewSchemaID, record.RecordID, provider)
+	afterServed, err := a.loadServedRowTx(ctx, tx, viewSchemaID, record.RecordID)
 	if err != nil {
 		return rollbackApplyResult{}, err
 	}
@@ -84,18 +88,14 @@ func (a rollbackTransactionalApplier) applyRowRestorePlanTx(ctx context.Context,
 	}); err != nil {
 		return rollbackApplyResult{}, err
 	}
-	changedFieldKeys := rollbackChangedFieldKeys(beforeLiveRecord, afterLiveRecord)
-	conflictFacts, err := revisionFactsForFields(beforeLiveRecord, afterLiveRecord, changedFieldKeys)
-	if err != nil {
-		return rollbackApplyResult{}, err
-	}
+	changedFieldKeys := publicCellDeltaKeys(beforeServed, afterServed)
 	if err := a.publication.appendLiveRevisionTx(ctx, tx, LiveRevisionInput{
 		ChangeSetID:    changeSetID,
 		RecordID:       record.RecordID,
 		RowVersion:     nextRowVersion,
 		BeforeSnapshot: &beforeSnapshot,
 		AfterSnapshot:  &afterSnapshot,
-		ConflictFacts:  conflictFacts,
+		ConflictFacts:  WritableValueFacts(conflictFields, beforeServed, afterServed),
 	}); err != nil {
 		return rollbackApplyResult{}, err
 	}
@@ -119,36 +119,36 @@ func (a rollbackTransactionalApplier) applyRowRestorePlanTx(ctx context.Context,
 	return rollbackApplyResult{ChangeSetID: changeSetID, Changes: []RollbackRecordChange{change}}, nil
 }
 
-func (a rollbackTransactionalApplier) applyRowBackedRollbackMutationTx(ctx context.Context, tx pgx.Tx, actor ActorID, target rollbackMutationTarget, changeSetID uuid.UUID, sequenceNo *int, now time.Time, nextVersions map[uuid.UUID]int64) (uuid.UUID, []string, error) {
+func (a rollbackTransactionalApplier) applyRowBackedRollbackMutationTx(ctx context.Context, tx pgx.Tx, actor ActorID, target rollbackMutationTarget, changeSetID uuid.UUID, sequenceNo *int, now time.Time, nextVersions map[uuid.UUID]int64) error {
 	targetRecordID, err := uuid.Parse(target.TargetID)
 	if err != nil {
-		return uuid.UUID{}, nil, ErrRollbackTargetNotFound
+		return ErrRollbackTargetNotFound
 	}
 	targetRecord, err := a.repository.loadRollbackRecordEnvelopeTx(ctx, tx, targetRecordID, false)
 	if err != nil {
-		return uuid.UUID{}, nil, err
+		return err
 	}
 	if _, err := a.targetSemantics.rowProvider(target.TargetKind, targetRecord.RecordType); err != nil {
-		return uuid.UUID{}, nil, err
+		return err
 	}
 	recordType := targetRecord.RecordType
 	if _, ok := a.deleteRestoreSources.Source(recordType); !ok {
-		return uuid.UUID{}, nil, &RollbackPreconditionError{ReasonCode: "target_not_reversible"}
+		return &RollbackPreconditionError{ReasonCode: "target_not_reversible"}
 	}
 	beforeSnapshot, err := a.publication.captureRecordSnapshotTx(ctx, tx, targetRecordID)
 	if err != nil {
-		return uuid.UUID{}, nil, err
+		return err
 	}
 	nextRowVersion, ok := nextVersions[targetRecordID]
 	if !ok {
-		return uuid.UUID{}, nil, &RollbackPreconditionError{ReasonCode: "target_not_reversible"}
+		return &RollbackPreconditionError{ReasonCode: "target_not_reversible"}
 	}
 	if err := a.restoreRollbackSourceTx(ctx, tx, target.TargetKind, recordType, targetRecordID, targetRecord.IncidentID, target.ChangeSetID, actor.UUID(), now, nextRowVersion, target.BeforeValue); err != nil {
-		return uuid.UUID{}, nil, err
+		return err
 	}
 	afterSnapshot, err := a.publication.captureRecordSnapshotTx(ctx, tx, targetRecordID)
 	if err != nil {
-		return uuid.UUID{}, nil, err
+		return err
 	}
 	beforeVersionID := fmt.Sprintf("%s:%s:%d", target.TargetKind, targetRecordID, targetRecord.RowVersion)
 	afterVersionID := fmt.Sprintf("%s:%s:%d", target.TargetKind, targetRecordID, nextRowVersion)
@@ -163,10 +163,10 @@ func (a rollbackTransactionalApplier) applyRowBackedRollbackMutationTx(ctx conte
 		BeforeSnapshot:  &beforeSnapshot,
 		AfterSnapshot:   &afterSnapshot,
 	}); err != nil {
-		return uuid.UUID{}, nil, err
+		return err
 	}
 	(*sequenceNo)++
-	return targetRecordID, rollbackChangedFieldKeys(target.BeforeValue, target.AfterValue), nil
+	return nil
 }
 
 func (a rollbackTransactionalApplier) applyRowBackedRollbackTx(ctx context.Context, tx pgx.Tx, actor ActorID, plan rollbackPlan, changeSetID uuid.UUID, sequenceNo *int, now time.Time) (RollbackRecordChange, error) {
@@ -191,11 +191,15 @@ func (a rollbackTransactionalApplier) applyRowBackedRollbackTx(ctx context.Conte
 	if err != nil {
 		return RollbackRecordChange{}, err
 	}
+	conflictFields, err := a.conflictFieldSet(viewSchemaID)
+	if err != nil {
+		return RollbackRecordChange{}, err
+	}
 	beforeSnapshot, err := a.publication.captureRecordSnapshotTx(ctx, tx, targetRecordID)
 	if err != nil {
 		return RollbackRecordChange{}, err
 	}
-	beforeLiveRecord, err := a.loadLiveRecordTx(ctx, tx, viewSchemaID, targetRecordID, provider)
+	beforeServed, err := a.loadServedRowTx(ctx, tx, viewSchemaID, targetRecordID)
 	if err != nil {
 		return RollbackRecordChange{}, err
 	}
@@ -217,7 +221,7 @@ func (a rollbackTransactionalApplier) applyRowBackedRollbackTx(ctx context.Conte
 	if err != nil {
 		return RollbackRecordChange{}, err
 	}
-	afterLiveRecord, err := a.loadLiveRecordTx(ctx, tx, viewSchemaID, targetRecordID, provider)
+	afterServed, err := a.loadServedRowTx(ctx, tx, viewSchemaID, targetRecordID)
 	if err != nil {
 		return RollbackRecordChange{}, err
 	}
@@ -237,18 +241,14 @@ func (a rollbackTransactionalApplier) applyRowBackedRollbackTx(ctx context.Conte
 		return RollbackRecordChange{}, err
 	}
 	(*sequenceNo)++
-	changedFieldKeys := rollbackChangedFieldKeys(beforeLiveRecord, afterLiveRecord)
-	conflictFacts, err := revisionFactsForFields(beforeLiveRecord, afterLiveRecord, changedFieldKeys)
-	if err != nil {
-		return RollbackRecordChange{}, err
-	}
+	changedFieldKeys := publicCellDeltaKeys(beforeServed, afterServed)
 	if err := a.publication.appendLiveRevisionTx(ctx, tx, LiveRevisionInput{
 		ChangeSetID:    changeSetID,
 		RecordID:       targetRecordID,
 		RowVersion:     nextRowVersion,
 		BeforeSnapshot: &beforeSnapshot,
 		AfterSnapshot:  &afterSnapshot,
-		ConflictFacts:  conflictFacts,
+		ConflictFacts:  WritableValueFacts(conflictFields, beforeServed, afterServed),
 	}); err != nil {
 		return RollbackRecordChange{}, err
 	}

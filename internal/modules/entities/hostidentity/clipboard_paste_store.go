@@ -242,10 +242,14 @@ func (s *Store) applyClipboardPaste(ctx context.Context, actor authn.UserRecord,
 	for _, recordID := range effectOrder {
 		effect := effects[recordID]
 		changedFields := entityChangedFieldKeys(effect.beforeRow, effect.afterRow)
+		facts, err := s.revisionFacts(viewSchemaID, effect.beforeRow, effect.afterRow)
+		if err != nil {
+			return ClipboardPasteResult{}, err
+		}
 		if err := s.ports.revisions.AppendLiveRevisionTx(ctx, tx, revisions.LiveRevisionInput{
 			ChangeSetID: changeSetID, RecordID: recordID, RowVersion: effect.rowVersion,
 			BeforeSnapshot: effect.beforeSnapshot, AfterSnapshot: &effect.afterSnapshot,
-			ConflictFacts: entityRevisionFacts(effect.beforeRow, effect.afterRow, changedFields),
+			ConflictFacts: facts,
 		}); err != nil {
 			return ClipboardPasteResult{}, err
 		}

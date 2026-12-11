@@ -96,6 +96,7 @@ func TestHostIdentityStoreCompositionRequiresCompleteDependencies_Unit(t *testin
 				Revisions:              &revisions.Appender{},
 				ProjectionMutationRows: storeProjectionMutationRowsStub{},
 				Collaboration:          storePublicationStub{},
+				ConflictFields:         storeConflictFieldsStub{},
 			}
 		}
 		importTests := []struct {
@@ -112,6 +113,10 @@ func TestHostIdentityStoreCompositionRequiresCompleteDependencies_Unit(t *testin
 			{name: "missing Collaboration", dependency: "Collaboration", mutate: func(dependencies *ImportDependencies) { dependencies.Collaboration = nil }},
 			{name: "typed-nil Collaboration", dependency: "Collaboration", mutate: func(dependencies *ImportDependencies) {
 				dependencies.Collaboration = (*storePublicationStub)(nil)
+			}},
+			{name: "missing ConflictFields", dependency: "ConflictFields", mutate: func(dependencies *ImportDependencies) { dependencies.ConflictFields = nil }},
+			{name: "typed-nil ConflictFields", dependency: "ConflictFields", mutate: func(dependencies *ImportDependencies) {
+				dependencies.ConflictFields = (*storeConflictFieldsStub)(nil)
 			}},
 		}
 		for _, test := range importTests {

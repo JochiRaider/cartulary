@@ -1,12 +1,18 @@
 package projectionassembly
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"reflect"
 	"sort"
+	"strings"
 	"testing"
 
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/JochiRaider/cartulary/internal/modules/entities/hostidentity"
 	"github.com/JochiRaider/cartulary/internal/modules/projections/providercontract"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
@@ -143,6 +149,23 @@ func TestProjectionAssemblyPortsAreCompleteAndDescriptorsImmutable(t *testing.T)
 		bundle.RestoreProbeQuery() == nil || bundle.RevisionRows() == nil || bundle.RevisionLiveRecords() == nil || bundle.SourceTextRows() == nil {
 		t.Fatalf("projection assembly consumer ports are incomplete")
 	}
+	// Revisions reads the served row of every queryable view, Entities' Hosts
+	// and Identities included, through one reader; no view has two readers.
+	live := bundle.RevisionLiveRecords()
+	for _, descriptor := range bundle.DescriptorSet().All() {
+		for _, viewSchemaID := range descriptor.ViewSchemaIDs {
+			if descriptor.Capabilities.Query && !live.Supports(viewSchemaID) {
+				t.Fatalf("Revisions live rows do not serve queryable view %q", viewSchemaID)
+			}
+		}
+	}
+	entityRows, err := hostidentity.NewLiveRowReader(bundle.EntityQueryReader())
+	if err != nil {
+		t.Fatalf("compose Host/Identity live rows: %v", err)
+	}
+	if _, err := newRevisionLiveRecords(servesEveryView{}, entityRows); err == nil || !strings.Contains(err.Error(), "served by both Projections and Entities") {
+		t.Fatalf("doubly served view error = %v", err)
+	}
 	for _, descriptor := range bundle.DescriptorSet().All() {
 		if descriptor.Capabilities.Query {
 			for _, viewSchemaID := range descriptor.ViewSchemaIDs {
@@ -166,6 +189,14 @@ func TestProjectionAssemblyPortsAreCompleteAndDescriptorsImmutable(t *testing.T)
 	if again.SchemaVersion != providercontract.DescriptorSchemaVersion || reflect.DeepEqual(again.ViewSchemaIDs, descriptors[0].ViewSchemaIDs) {
 		t.Fatalf("projection assembly exposed mutable descriptors: %#v", again)
 	}
+}
+
+type servesEveryView struct{}
+
+func (servesEveryView) Supports(string) bool { return true }
+
+func (servesEveryView) LoadRowTx(context.Context, pgx.Tx, string, uuid.UUID) (map[string]any, error) {
+	return nil, pgx.ErrNoRows
 }
 
 func manifestSortedStrings(values []string) []string {

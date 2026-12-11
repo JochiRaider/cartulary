@@ -117,13 +117,17 @@ func (s *Store) CreateHostRow(ctx context.Context, actor authn.UserRecord, incid
 	}
 	if beforeRow == nil || !reflect.DeepEqual(beforeRow, afterRow) {
 		changedFields := entityChangedFieldKeys(beforeRow, afterRow)
+		facts, err := s.revisionFacts(entitycontract.HostsViewSchemaID, beforeRow, afterRow)
+		if err != nil {
+			return MutationResult{}, err
+		}
 		if err := s.ports.revisions.AppendLiveRevisionTx(ctx, tx, revisions.LiveRevisionInput{
 			ChangeSetID:    changeSetID,
 			RecordID:       record.RecordID,
 			RowVersion:     record.RowVersion,
 			BeforeSnapshot: beforeSnapshot,
 			AfterSnapshot:  &afterSnapshot,
-			ConflictFacts:  entityRevisionFacts(beforeRow, afterRow, changedFields),
+			ConflictFacts:  facts,
 		}); err != nil {
 			return MutationResult{}, err
 		}
@@ -249,13 +253,17 @@ func (s *Store) CreateIdentityRow(ctx context.Context, actor authn.UserRecord, i
 	}
 	if beforeRow == nil || !reflect.DeepEqual(beforeRow, afterRow) {
 		changedFields := entityChangedFieldKeys(beforeRow, afterRow)
+		facts, err := s.revisionFacts(entitycontract.IdentitiesViewSchemaID, beforeRow, afterRow)
+		if err != nil {
+			return MutationResult{}, err
+		}
 		if err := s.ports.revisions.AppendLiveRevisionTx(ctx, tx, revisions.LiveRevisionInput{
 			ChangeSetID:    changeSetID,
 			RecordID:       record.RecordID,
 			RowVersion:     record.RowVersion,
 			BeforeSnapshot: beforeSnapshot,
 			AfterSnapshot:  &afterSnapshot,
-			ConflictFacts:  entityRevisionFacts(beforeRow, afterRow, changedFields),
+			ConflictFacts:  facts,
 		}); err != nil {
 			return MutationResult{}, err
 		}

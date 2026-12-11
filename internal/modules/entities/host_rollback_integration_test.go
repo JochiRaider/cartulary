@@ -90,6 +90,11 @@ SELECT h.location, h.os_platform, h.business_owner, h.criticality, h.containment
 					"view_schema_id": viewtest.HostsViewSchemaID, "base_row_version": 1, "client_txn_id": "host-rollback-patch", "changes": changes,
 				})
 				assertState(2, after)
+				wantFacts := make([]string, 0, len(fields))
+				for _, key := range fields {
+					wantFacts = append(wantFacts, "host."+key)
+				}
+				revisionsupport.RequireRecordConflictFacts(t, h.DB, patched["change_set_id"].(string), recordID, wantFacts)
 				target := map[string]any{"kind": kind}
 				if kind == "change_set" {
 					target["change_set_id"] = patched["change_set_id"]

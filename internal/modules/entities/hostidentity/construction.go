@@ -25,7 +25,6 @@ type Store struct {
 	authStore         *authn.Store
 	incidentAccess    *admission.Checker
 	conflictTokens    conflicts.ConflictTokenCodec
-	conflictFields    conflicts.FieldResolver
 	conflictSnapshots map[string]conflicts.RevisionSnapshotProjector
 	keepSaved         conflicts.IdempotencyPort
 	projectionReader  projectionports.QueryReader
@@ -35,6 +34,7 @@ type mutationCore struct {
 	revisionAppender *revisions.Appender
 	ports            entityStorePorts
 	publications     collaboration.RecordChangedAppender
+	conflictFields   conflicts.FieldResolver
 }
 
 type StoreDependencies struct {
@@ -73,8 +73,8 @@ func NewStore(dependencies StoreDependencies) (*Store, error) {
 		return nil, err
 	}
 	return &Store{
-		conflictTokens: dependencies.ConflictTokens, conflictFields: dependencies.ConflictFields, conflictSnapshots: snapshots,
-		mutationCore:     newMutationCore(dependencies.Revisions, dependencies.ProjectionMutationRows, dependencies.Collaboration),
+		conflictTokens: dependencies.ConflictTokens, conflictSnapshots: snapshots,
+		mutationCore:     newMutationCore(dependencies.Revisions, dependencies.ProjectionMutationRows, dependencies.Collaboration, dependencies.ConflictFields),
 		pool:             dependencies.Postgres,
 		authStore:        authn.NewStore(dependencies.Postgres),
 		incidentAccess:   admission.NewChecker(dependencies.Postgres),
@@ -83,12 +83,17 @@ func NewStore(dependencies StoreDependencies) (*Store, error) {
 	}, nil
 }
 
-func newMutationCore(appender *revisions.Appender, projectionRows projectionports.MutationRows, publications collaboration.RecordChangedAppender) *mutationCore {
+func newMutationCore(appender *revisions.Appender, projectionRows projectionports.MutationRows, publications collaboration.RecordChangedAppender, conflictFields conflicts.FieldResolver) *mutationCore {
 	return &mutationCore{
 		revisionAppender: appender,
 		ports:            newEntityStorePorts(appender, projectionRows),
 		publications:     publications,
+		conflictFields:   conflictFields,
 	}
+}
+
+func (core *mutationCore) revisionFacts(viewSchemaID string, before, after map[string]any) ([]revisions.RevisionConflictFact, error) {
+	return entityWritableValueFacts(core.conflictFields, viewSchemaID, before, after)
 }
 
 func isNilStoreDependency(dependency any) bool {

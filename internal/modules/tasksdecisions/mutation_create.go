@@ -135,12 +135,16 @@ func (f *MutationFacade) Create(ctx context.Context, command CreateCommand) (Mut
 		return MutationResult{}, err
 	}
 	changedFields := changedFieldKeys(nil, row)
+	fields, err := f.conflictFields.ResolveViewSchema(request.ViewSchemaID)
+	if err != nil {
+		return MutationResult{}, fmt.Errorf("resolve task/decision conflict fields: %w", err)
+	}
 	if err := f.revisions.AppendLiveRevisionTx(ctx, tx, revisions.LiveRevisionInput{
 		ChangeSetID:   changeSetID,
 		RecordID:      recordID,
 		RowVersion:    1,
 		AfterSnapshot: &afterSnapshot,
-		ConflictFacts: taskDecisionRevisionFacts(nil, row, changedFields),
+		ConflictFacts: revisions.WritableValueFacts(fields, nil, row),
 	}); err != nil {
 		return MutationResult{}, err
 	}

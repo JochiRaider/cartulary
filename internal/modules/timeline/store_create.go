@@ -233,7 +233,7 @@ VALUES ($1, $2, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, 'rou
 		RecordID:      current.RecordID,
 		RowVersion:    projected.RowVersion,
 		AfterSnapshot: &afterSnapshot,
-		ConflictFacts: timelineRevisionFacts(nil, afterRow, changedFieldKeys),
+		ConflictFacts: revisions.WritableValueFacts(s.conflictFields, nil, afterRow),
 	}); err != nil {
 		return MutationResult{}, 0, err
 	}

@@ -147,6 +147,7 @@ func TestImportContributionRejectsIncompleteDependencies_Unit(t *testing.T) {
 		{name: "projections", want: "Projection refresh/load", drop: func(d *ImportDependencies) { d.Projections = nil }},
 		{name: "revisions", want: "Revision finalization", drop: func(d *ImportDependencies) { d.Revisions = nil }},
 		{name: "collaboration", want: "Collaboration publication", drop: func(d *ImportDependencies) { d.Collaboration = nil }},
+		{name: "conflict fields", want: "Conflict fields", drop: func(d *ImportDependencies) { d.ConflictFields = nil }},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -194,7 +195,11 @@ func completeMutationDependencies() MutationDependencies {
 
 func completeImportDependencies() ImportDependencies {
 	operations := compositionOperations{}
-	return ImportDependencies{RecordEnvelopes: operations, Projections: operations, Revisions: operations, Collaboration: operations}
+	resolver, err := conflicttokens.NewFieldResolverCatalog(nil)
+	if err != nil {
+		panic(err)
+	}
+	return ImportDependencies{RecordEnvelopes: operations, Projections: operations, Revisions: operations, Collaboration: operations, ConflictFields: resolver}
 }
 
 type compositionDB struct{}
