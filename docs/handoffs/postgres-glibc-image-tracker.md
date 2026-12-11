@@ -1,7 +1,8 @@
 # PostgreSQL glibc image and builtin collation
 
-Status: implemented on 2026-12-10. Section 6 holds the validation record. The
-specification units in section 4 are proposed and not adopted.
+Status: implemented on 2026-12-10 (commit `c062e106e`). Section 6 holds the
+validation record. The specification units in section 4 were adopted on
+2026-12-10.
 
 ## 1. Decision
 
@@ -74,15 +75,17 @@ Not changed: the schema, `PGDATA`, the parent mount, the fixed roles, the
 `pgcrypto` and `citext` prerequisites, and the claim benchmark profile, which
 already names a glibc host.
 
-## 4. Proposed specification units
+## 4. Specification units
 
-Proposed and not adopted. The adopted text is unchanged; these blocks say what
-would be adopted. PG-1 and PG-2 hold together: the admission reason refers to
-the creation rule. PG-3 depends on both.
+Adopted on 2026-12-10 by the maintainer's answer "Adopt all three". Core 04
+REQ-04-153 and the Testing Harness NLSpec hold the adopted text, and Core 00
+section 1 holds the record. The blocks below are kept as drafted. PG-1 and
+PG-2 hold together: the admission reason refers to the creation rule. PG-3
+depends on both.
 
 ### PG-1. Core 04 REQ-04-153: cluster creation
 
-> **Proposed, not adopted: unit PG-1.** In the paragraph that begins "Every
+> **Adopted 2026-12-10: unit PG-1.** In the paragraph that begins "Every
 > environment's administrator or harness provisioning MUST create a fresh
 > exact PostgreSQL 18.6 cluster", after the `lz4` clause, add: "a database
 > default collation of PostgreSQL's builtin `C.UTF-8` locale (locale provider
@@ -98,7 +101,7 @@ the creation rule. PG-3 depends on both.
 
 ### PG-2. Core 04 REQ-04-153: admission
 
-> **Proposed, not adopted: unit PG-2.** In the closed resolver failure
+> **Adopted 2026-12-10: unit PG-2.** In the closed resolver failure
 > precedence list, insert after item 10: "11. the connected database's default
 > collation is not PostgreSQL's builtin `C.UTF-8` locale:
 > `postgres_database_collation_mismatch`;" and renumber
@@ -111,7 +114,7 @@ the creation rule. PG-3 depends on both.
 
 ### PG-3. Testing Harness NLSpec
 
-> **Proposed, not adopted: unit PG-3.** In the paragraph that begins "The
+> **Adopted 2026-12-10: unit PG-3.** In the paragraph that begins "The
 > disposable PostgreSQL migration capability MUST use", after "with data
 > checksums enabled", add: ", the builtin `C.UTF-8` database default
 > collation".
@@ -192,7 +195,29 @@ capacity row's source pass took 17.8 to 17.9 s and the whole row 28.2 to
 28.5 s (`pg-image-trial-glibc-cutf8-20261210a`, `b`). Inside `make check`,
 beside the rest of the suite, the pass took 21.4 s.
 
-**Existing data.** Not moved when this record was written:
-`cartulary_postgres-data-v18` is untouched. `make postgres-baseline-reset`
-with the `dev` profile now removes that volume, as the preview above shows, so
-the dump has to be taken before any reset.
+**Existing data.** Moved on 2026-12-10, after the commit. The old volume was
+copied and the copy started with the Alpine image, `pg_dump` wrote the
+`cartulary` database in custom format, and `pg_restore` loaded it in one
+transaction into the development stack's own `postgres` service on the new
+image. The new volume is `cartulary_postgres-data-v18-cutf8`.
+
+- All 165 tables (126 rows) have the same per-table content digest as the
+  source.
+- Roles, memberships, grants, default privileges, sequence values and the
+  definitions of indexes, triggers, functions and columns are identical.
+- One of 2,449 constraints deparses differently and means the same:
+  `extension_staged_objects_operation_ck` was written as `(a AND b) AND c` and
+  reads `a AND b AND c` after the restore.
+- `bt_index_check` with the heap check passed on all 624 B-tree indexes.
+- The developer runtime and migration certificates log in over TLS.
+
+`cartulary_postgres-data-v18` is left in place and was never opened by the new
+image. `make postgres-baseline-reset` with the `dev` profile removes it, as the
+preview above shows.
+
+**Locale-dependent SQL.** Text classes and case mapping come from the database
+locale, so they were compared over every code point between the old cluster
+(musl `en_US.utf8`) and the new one (builtin `C.UTF-8`). `[[:cntrl:]]`, which
+27 CHECK constraints use, is identical. `[[:space:]]` gains U+00A0, U+1680,
+U+2007 and U+202F; no current migration uses it. `lower()` differs on 96 code
+points and `upper()` on 97, none of them ASCII: `upper('ß')` now stays `ß`.

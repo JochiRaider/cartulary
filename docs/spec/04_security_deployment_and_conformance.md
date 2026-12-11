@@ -5166,7 +5166,8 @@ The resolver failure precedence and reason codes are closed:
 8. server version differs from exact integer `180006`: `postgres_server_version_mismatch`;
 9. data checksums are not `on`: `postgres_data_checksums_disabled`;
 10. the server build does not support `lz4` TOAST compression, which Network Flow row storage requires (REQ-04-153): `postgres_lz4_compression_unsupported`;
-11. engine admission cannot read or validate safe server facts: `postgres_admission_failed`.
+11. the connected database's default collation is not PostgreSQL's builtin `C.UTF-8` locale: `postgres_database_collation_mismatch`;
+12. engine admission cannot read or validate safe server facts: `postgres_admission_failed`.
 
 The repeated `postgres_binding_invalid` reason intentionally hides whether the
 failure arose from deployment structure or secret content. If multiple
@@ -5207,8 +5208,9 @@ and Goose metadata; extension-managed objects are the only ownership
 exception. Runtime and Recovery MUST own no object. Every newly created or
 recycled physical connection MUST execute `SET ROLE` for its required fixed
 role and verify its deployment login as `session_user`, its fixed role as
-`current_user`, exact `server_version_num=180006`, `data_checksums=on`, and
-`lz4` TOAST compression support before entering a pool or becoming
+`current_user`, exact `server_version_num=180006`, `data_checksums=on`,
+`lz4` TOAST compression support, and the builtin `C.UTF-8` database default
+collation before entering a pool or becoming
 caller-usable. A failing
 connection MUST be closed. One-time pool initialization is insufficient, and
 pgx pool and `database/sql` construction MUST share one identity-establishment
@@ -5286,15 +5288,19 @@ manifest-matching grants. Existing ACLs are not inferred from defaults.
 Every environment's administrator or harness provisioning MUST create a fresh
 exact PostgreSQL 18.6 cluster with `server_version_num=180006`, data checksums
 enabled, a server build that supports `lz4` TOAST compression (Network Flow
-row storage uses it, and migration fails closed without it), application host
+row storage uses it, and migration fails closed without it), a database
+default collation of PostgreSQL's builtin `C.UTF-8` locale (locale provider
+`builtin`), so that text orders by Unicode code point independently of the
+server's C library, application host
 authentication restricted to verified TLS client
 certificates under this section, and a parent volume
 mounted at `/var/lib/postgresql` with
 `PGDATA=/var/lib/postgresql/18/docker`. It MUST create the roles and login
 memberships, database grants, `public` ownership, and exact prerequisites
 `pgcrypto` 1.3 and `citext` 1.6 in `public`. Existing PostgreSQL 16 data
-directories are unsupported and MUST NOT be attached, translated, or retained
-as rollback state. After
+directories, and PostgreSQL 18.6 data directories whose database default
+collation is not the builtin `C.UTF-8` locale, are unsupported and MUST NOT be
+attached, translated, or retained as rollback state. After
 extension installation it MUST revoke extension-object `PUBLIC` privileges and
 grant only manifest-declared extension routine/type access. Cartulary
 application DDL MUST create no role, login, credential, schema, or extension.

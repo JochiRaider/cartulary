@@ -597,6 +597,26 @@ published backup sets are not, so under journal ownership a restored deployment
 that kept its source's backup root would have removed every source backup. No
 requirement or acceptance-criterion identifier, or document version changes.
 
+The maintainer's 2026-12-10 answer "Adopt all three" adopts units PG-1, PG-2
+and PG-3 of `docs/handoffs/postgres-glibc-image-tracker.md`, as drafted. Under
+PG-1 Core 04 REQ-04-153 requires provisioning to create the cluster with a
+database default collation of PostgreSQL's builtin `C.UTF-8` locale, so that
+text orders by Unicode code point independently of the server's C library, and
+a PostgreSQL 18.6 data directory with any other database default collation
+joins PostgreSQL 16 data directories as unsupported. Under PG-2 the closed
+resolver failure list of the same requirement gains
+`postgres_database_collation_mismatch` as item 11, `postgres_admission_failed`
+becomes item 12, and every newly created or recycled physical connection
+verifies the collation with the other engine facts. Under PG-3 the Testing
+Harness disposable PostgreSQL migration capability uses the same collation,
+`make postgres-baseline-reset` in §13.2.1 and its §4.3 registry row name
+retired and current volume labels in place of legacy and current ones, and
+TH-HARNESS-AC-095 adds the other-collation state to those that fail before v5
+DDL. Two C libraries can order one collation name differently, and the catalog
+does not record which library created a data directory; the builtin locale
+does not depend on the library. No requirement or acceptance-criterion
+identifier, or document version changes.
+
 ### Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -682,6 +702,7 @@ read, stat, hash, or otherwise consume this ledger or any other Markdown.
 | Recovery access classes | 2026-12-09 | Unit SA-8 adopted as inserted | Core 04 REQ-04-153: the Recovery access classes `table_read_update` (`SELECT`, `UPDATE`; a seeded Recovery-owned `recovery_metadata` singleton that capture and restore exclude) and `table_append_only` (`SELECT`, `INSERT`; a Recovery-owned `recovery_metadata` journal that capture and restore exclude). No runtime class, requirement or acceptance-criterion identifier, or document version changes. The record is the "Adopt SA-8" paragraph of §1 above this ledger. | None |
 | Recovery operation scratch | 2026-12-09 | Unit SA-9 adopted as inserted | Core 04 REQ-04-113 (operation scratch, including captured portable input and plaintext read spools, uses unnamed private files on the operation's deployment `roots.temporary_work`; no operation leaves scratch for another to remove) and Core 01 REQ-01-573 (prune step 3 no longer removes Recovery scratch directories). No requirement or acceptance-criterion identifier, or document version changes. The record is the "Adopt SA-9" paragraph of §1 above this ledger. | None |
 | Recovery backup candidate register | 2026-12-09 | Unit SA-10 adopted as inserted | Core 01 REQ-01-596 (step 2 records the candidate in the admission record and the backup candidate register in one transaction; the register is Recovery-owned recovery metadata, rows only appended, that capture excludes and restore and restore-verification reset never read or write) and REQ-01-573 (step 3 proves ownership of a leftover by that register). Core 04 AC-428 (prune removes only leftovers its own register records). No requirement or acceptance-criterion identifier, or document version changes. The record is the "Adopt SA-10" paragraph of §1 above this ledger. | None |
+| PostgreSQL database default collation | 2026-12-10 | Units PG-1, PG-2 and PG-3 adopted as drafted | Core 04 REQ-04-153: cluster creation requires the builtin `C.UTF-8` database default collation, and a PostgreSQL 18.6 data directory with another database default collation is unsupported; the closed resolver failure list gains `postgres_database_collation_mismatch` as item 11, with `postgres_admission_failed` as item 12; every newly created or recycled physical connection verifies the collation. Testing Harness §2.1 (the disposable PostgreSQL migration capability), §4.3 (the `postgres-baseline-reset` row), §13.2.1 and TH-HARNESS-AC-095. No requirement or acceptance-criterion identifier, or document version changes. The record is the 2026-12-10 "Adopt all three" paragraph of §1 above this ledger. | None |
 
 ## 2. Precedence
 
