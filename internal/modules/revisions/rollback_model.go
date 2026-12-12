@@ -8,9 +8,8 @@ import (
 )
 
 var (
-	ErrRollbackTargetNotFound      = errors.New("revisions: rollback target not found")
-	ErrRollbackPreconditionFailed  = errors.New("revisions: rollback precondition failed")
-	ErrUnsupportedRollbackMutation = errors.New("revisions: unsupported rollback mutation")
+	ErrRollbackTargetNotFound     = errors.New("revisions: rollback target not found")
+	ErrRollbackPreconditionFailed = errors.New("revisions: rollback precondition failed")
 )
 
 type RollbackPreconditionError struct {
@@ -25,15 +24,7 @@ func (e *RollbackPreconditionError) Unwrap() error {
 	return ErrRollbackPreconditionFailed
 }
 
-type RollbackResult struct {
-	Payload     map[string]any
-	IncidentID  uuid.UUID
-	ClientTxnID string
-	Changes     []RollbackRecordChange
-	Replayed    bool
-}
-
-type RollbackRecordChange struct {
+type rollbackRecordChange struct {
 	RecordID         uuid.UUID
 	RowVersion       int64
 	ChangeSetID      uuid.UUID
@@ -81,7 +72,7 @@ type rollbackPlanStep struct {
 
 type rollbackApplyResult struct {
 	ChangeSetID uuid.UUID
-	Changes     []RollbackRecordChange
+	Changes     []rollbackRecordChange
 }
 
 type rollbackProtectedSet struct {

@@ -22,7 +22,7 @@ func exerciseAppenderRevisionVersions(t *testing.T) {
 	record := uuid.New()
 	entitytest.SeedHostRecord(t, h.DB, incident.ID, actor.ID, record, "Version one", "version-host", "", "")
 	appender := revisionsupport.MustComposition(t).Runtime.Appender()
-	for _, method := range []string{"live", "historical"} {
+	for _, method := range []string{"live", "live without facts"} {
 		for _, tc := range []struct {
 			name          string
 			version       int64
@@ -76,7 +76,7 @@ func exerciseAppenderRevisionVersions(t *testing.T) {
 					}
 					err = appender.AppendLiveRevisionTx(t.Context(), tx, revisions.LiveRevisionInput{ChangeSetID: changed, RecordID: record, RowVersion: tc.version, BeforeSnapshot: before, AfterSnapshot: snapshots[tc.after], ConflictFacts: []revisions.RevisionConflictFact{fact}})
 				} else {
-					err = appender.AppendHistoricalRevisionTx(t.Context(), tx, revisions.HistoricalRevisionInput{ChangeSetID: changed, RecordID: record, RowVersion: tc.version, BeforeSnapshot: before, AfterSnapshot: snapshots[tc.after]})
+					err = appender.AppendLiveRevisionTx(t.Context(), tx, revisions.LiveRevisionInput{ChangeSetID: changed, RecordID: record, RowVersion: tc.version, BeforeSnapshot: before, AfterSnapshot: snapshots[tc.after]})
 				}
 				if tc.valid {
 					if err != nil {

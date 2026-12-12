@@ -71,7 +71,7 @@ func (r rollbackQueryRepository) describeRollbackTargetTx(
 	}
 	switch dispatch {
 	case rollbackcontract.DispatchRow:
-		history, err := r.store.targetSemantics.DescribeMutation(StoredMutation{
+		history, err := r.store.targetSemantics.describeMutation(StoredMutation{
 			TargetKind:    target.TargetKind,
 			TargetID:      target.TargetID,
 			OperationKind: target.OperationKind,
@@ -83,7 +83,7 @@ func (r rollbackQueryRepository) describeRollbackTargetTx(
 		}
 		return rollbackcontract.TargetDescriptor{AffectedRecordIDs: history.HistoryRecordIDs}, nil
 	case rollbackcontract.DispatchNonRow:
-		if _, err := r.store.targetSemantics.DescribeMutation(StoredMutation{
+		if _, err := r.store.targetSemantics.describeMutation(StoredMutation{
 			TargetKind:    target.TargetKind,
 			TargetID:      target.TargetID,
 			OperationKind: target.OperationKind,

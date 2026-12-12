@@ -1,8 +1,6 @@
 package revisions
 
 import (
-	"bytes"
-	"encoding/json"
 	"slices"
 
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
@@ -62,10 +60,4 @@ func WritableValueFacts(fields conflicts.FieldDescriptorSet, before, after map[s
 func servedCells(row map[string]any) map[string]any {
 	cells, _ := row["cells"].(map[string]any)
 	return cells
-}
-
-func sameJSON(left, right any) bool {
-	leftRaw, leftErr := json.Marshal(left)
-	rightRaw, rightErr := json.Marshal(right)
-	return leftErr == nil && rightErr == nil && bytes.Equal(leftRaw, rightRaw)
 }

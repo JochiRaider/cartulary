@@ -1,9 +1,7 @@
 package revisions
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"time"
@@ -302,9 +300,7 @@ func decodeDatabaseJSON(raw []byte) (any, error) {
 		return nil, nil
 	}
 	var value any
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	decoder.UseNumber()
-	if err := decoder.Decode(&value); err != nil {
+	if err := decodeSingleJSON(raw, &value); err != nil {
 		return nil, err
 	}
 	return value, nil

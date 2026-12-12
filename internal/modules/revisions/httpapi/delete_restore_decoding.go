@@ -12,7 +12,7 @@ import (
 )
 
 func decodeDeleteRestoreRequest(reader io.Reader) (revisions.DeleteRestoreRequest, *platformhttpapi.APIError) {
-	raw, apiErr := decodeObject(reader)
+	raw, apiErr := decodeRequestObject(reader, invalidMutationPayload)
 	if apiErr != nil {
 		return revisions.DeleteRestoreRequest{}, apiErr
 	}
@@ -46,14 +46,16 @@ func decodeDeleteRestoreRequest(reader io.Reader) (revisions.DeleteRestoreReques
 	return request, nil
 }
 
-func decodeObject(reader io.Reader) (map[string]json.RawMessage, *platformhttpapi.APIError) {
+// decodeRequestObject reads a request body that must be exactly one JSON
+// object. invalid builds the route's request error.
+func decodeRequestObject(reader io.Reader, invalid func(field string, reasonCode string) *platformhttpapi.APIError) (map[string]json.RawMessage, *platformhttpapi.APIError) {
 	var raw map[string]json.RawMessage
 	decoder := json.NewDecoder(reader)
 	if err := decoder.Decode(&raw); err != nil || raw == nil {
-		return nil, invalidMutationPayload("", "request_not_object")
+		return nil, invalid("", "request_not_object")
 	}
 	if decoder.Decode(&struct{}{}) != io.EOF {
-		return nil, invalidMutationPayload("", "request_not_object")
+		return nil, invalid("", "request_not_object")
 	}
 	return raw, nil
 }
@@ -163,7 +165,7 @@ func rollbackTargetNotFoundError(target revisions.RollbackTarget) *platformhttpa
 		Status:  http.StatusNotFound,
 		Code:    "rollback_target_not_found",
 		Message: "rollback target not found",
-		Details: map[string]any{"target": target.Normalized()},
+		Details: map[string]any{"target": target},
 	}
 }
 

@@ -17,11 +17,14 @@ type DeleteRestoreRequest struct {
 	Reason         *string
 }
 
+// RollbackTarget is one RecordRollbackTarget variant. Its encoding holds the
+// variant's members in name order; the request hash, the target-not-found
+// details and the rollback receipt all use it.
 type RollbackTarget struct {
-	Kind                string
-	HistoryEntryRef     string
-	ChangeSetID         string
-	RestoreToRevisionNo int64
+	ChangeSetID         string `json:"change_set_id,omitempty"`
+	HistoryEntryRef     string `json:"history_entry_ref,omitempty"`
+	Kind                string `json:"kind"`
+	RestoreToRevisionNo int64  `json:"restore_to_revision_no,omitempty"`
 }
 
 type RollbackRequest struct {
@@ -43,21 +46,8 @@ func RollbackRequestHash(request RollbackRequest) []byte {
 	return hashCommandPayload(map[string]any{
 		"base_row_version": request.BaseRowVersion,
 		"reason":           optionalStringValue(request.Reason),
-		"target":           request.Target.Normalized(),
+		"target":           request.Target,
 	})
-}
-
-func (target RollbackTarget) Normalized() map[string]any {
-	switch target.Kind {
-	case "history_entry":
-		return map[string]any{"kind": "history_entry", "history_entry_ref": target.HistoryEntryRef}
-	case "change_set":
-		return map[string]any{"kind": "change_set", "change_set_id": target.ChangeSetID}
-	case "row_restore":
-		return map[string]any{"kind": "row_restore", "restore_to_revision_no": target.RestoreToRevisionNo}
-	default:
-		return map[string]any{"kind": target.Kind}
-	}
 }
 
 func hashCommandPayload(payload map[string]any) []byte {

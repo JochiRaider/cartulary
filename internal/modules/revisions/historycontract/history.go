@@ -18,7 +18,7 @@ import (
 	"github.com/google/uuid"
 )
 
-const SchemaID = "cartulary.history_diff.v1"
+const schemaID = "cartulary.history_diff.v1"
 
 const RepresentationGeneration = "cartulary.history.1"
 
@@ -89,7 +89,7 @@ func Source(snapshot map[string]any) map[string]any {
 	return value
 }
 
-func Record(snapshot map[string]any) map[string]any {
+func snapshotRecord(snapshot map[string]any) map[string]any {
 	if snapshot == nil {
 		return nil
 	}
@@ -97,7 +97,7 @@ func Record(snapshot map[string]any) map[string]any {
 	return value
 }
 
-func Changes(before, after map[string]any, fields []Field, includeUnchanged bool) ([]Change, error) {
+func fieldChanges(before, after map[string]any, fields []Field, includeUnchanged bool) ([]Change, error) {
 	changes := []Change{}
 	seen := map[string]bool{}
 	for _, field := range fields {
@@ -202,9 +202,10 @@ func fieldValue(object map[string]any, field Field) (Value, error) {
 	return Value{State: "present", Value: raw}, nil
 }
 
-// Operation describes the observed transition, independent of storage command
-// spelling (including reversal commands). It never controls action admission.
-func Operation(before, after map[string]any) string {
+// observedOperation describes the observed transition, independent of storage
+// command spelling (including reversal commands). It never controls action
+// admission.
+func observedOperation(before, after map[string]any) string {
 	if before == nil {
 		return "create"
 	}
@@ -220,7 +221,7 @@ func Operation(before, after map[string]any) string {
 	return "update"
 }
 
-func NewUnit(kind, operation, identity string, recordIDs []string, changes []Change) Unit {
+func newUnit(kind, operation, identity string, recordIDs []string, changes []Change) Unit {
 	digest := sha256.Sum256([]byte(kind + ":" + identity))
 	ids := append([]string{}, recordIDs...)
 	sort.Strings(ids)
@@ -253,7 +254,7 @@ func Row(facts Facts, fields []Field) ([]Unit, error) {
 			}
 		}
 	}
-	changes, err := Changes(before, after, fields, false)
+	changes, err := fieldChanges(before, after, fields, false)
 	if err != nil {
 		return nil, err
 	}
@@ -261,7 +262,7 @@ func Row(facts Facts, fields []Field) ([]Unit, error) {
 	for _, field := range fields {
 		kinds[field.Key] = field.Kind
 	}
-	operation := Operation(Record(facts.Before), Record(facts.After))
+	operation := observedOperation(snapshotRecord(facts.Before), snapshotRecord(facts.After))
 	units := []Unit{}
 	for _, change := range changes {
 		kind := kinds[change.FieldKey]
@@ -272,14 +273,14 @@ func Row(facts Facts, fields []Field) ([]Unit, error) {
 		if kind == "record" && strings.HasSuffix(change.FieldKey, ".merged_into_record_id") && change.After.State == "present" {
 			unitOperation = "merge"
 		}
-		units = append(units, NewUnit(kind, unitOperation, facts.RecordID+":"+change.FieldKey, []string{facts.RecordID}, []Change{change}))
+		units = append(units, newUnit(kind, unitOperation, facts.RecordID+":"+change.FieldKey, []string{facts.RecordID}, []Change{change}))
 	}
-	lifecycle, err := Changes(Record(facts.Before), Record(facts.After), Fields("record", "text", "deleted_at deleted_by_user_id"), false)
+	lifecycle, err := fieldChanges(snapshotRecord(facts.Before), snapshotRecord(facts.After), Fields("record", "text", "deleted_at deleted_by_user_id"), false)
 	if err != nil {
 		return nil, err
 	}
 	if operation != "update" || len(lifecycle) > 0 || len(units) == 0 {
-		units = append(units, NewUnit("record", operation, facts.RecordID, []string{facts.RecordID}, lifecycle))
+		units = append(units, newUnit("record", operation, facts.RecordID, []string{facts.RecordID}, lifecycle))
 	}
 	return units, nil
 }
@@ -290,7 +291,7 @@ func Collection(facts Facts, kind string, fields []Field, identityMembers, recor
 	if facts.Before == nil && facts.After == nil {
 		return nil, ErrInvalidFacts
 	}
-	changes, err := Changes(facts.Before, facts.After, fields, true)
+	changes, err := fieldChanges(facts.Before, facts.After, fields, true)
 	if err != nil {
 		return nil, err
 	}
@@ -319,14 +320,14 @@ func Collection(facts Facts, kind string, fields []Field, identityMembers, recor
 			ids = append(ids, value.Value.(string))
 		}
 	}
-	operation := Operation(facts.Before, facts.After)
+	operation := observedOperation(facts.Before, facts.After)
 	if operation == "create" {
 		operation = "add"
 	}
 	if operation == "delete" {
 		operation = "remove"
 	}
-	return []Unit{NewUnit(kind, operation, strings.Join(parts, ":"), ids, changes)}, nil
+	return []Unit{newUnit(kind, operation, strings.Join(parts, ":"), ids, changes)}, nil
 }
 
 func Summarize(units []Unit) (Summary, error) {
@@ -379,7 +380,7 @@ func Summarize(units []Unit) (Summary, error) {
 	if len(units) > 1 {
 		label = fmt.Sprintf("%d changes", len(units))
 	}
-	return Summary{SchemaID: SchemaID, Summary: label, Units: units}, nil
+	return Summary{SchemaID: schemaID, Summary: label, Units: units}, nil
 }
 
 func validPublicValue(value Value) bool {

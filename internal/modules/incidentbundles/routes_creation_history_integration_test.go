@@ -49,7 +49,7 @@ func seedPortableCreationHistory(t testing.TB, h *appsupport.ServerHarness, ids 
 		if err := appender.AppendRecordMutationTx(context.Background(), tx, revisions.AppendRecordMutationParams{ChangeSetID: changeSetID, SequenceNo: 1, TargetKind: "record", RecordID: id, OperationKind: "create", AfterVersionID: &afterVersion, AfterSnapshot: &snapshot}); err != nil {
 			t.Fatal(err)
 		}
-		if err := appender.AppendHistoricalRevisionTx(context.Background(), tx, revisions.HistoricalRevisionInput{ChangeSetID: changeSetID, RecordID: id, RowVersion: 1, AfterSnapshot: &snapshot}); err != nil {
+		if err := appender.AppendLiveRevisionTx(context.Background(), tx, revisions.LiveRevisionInput{ChangeSetID: changeSetID, RecordID: id, RowVersion: 1, AfterSnapshot: &snapshot}); err != nil {
 			t.Fatal(err)
 		}
 		// Complete the authored historical fixture inside its uncommitted setup.
@@ -142,7 +142,7 @@ func seedPortableEvidenceQuarantine(t testing.TB, h *appsupport.ServerHarness, i
 	if err := appender.AppendRecordMutationTx(ctx, tx, revisions.AppendRecordMutationParams{ChangeSetID: changed, SequenceNo: 1, TargetKind: "evidence", RecordID: recordID, OperationKind: "patch", BeforeVersionID: &beforeVersion, AfterVersionID: &afterVersion, BeforeSnapshot: &before, AfterSnapshot: &after}); err != nil {
 		t.Fatal(err)
 	}
-	if err := appender.AppendHistoricalRevisionTx(ctx, tx, revisions.HistoricalRevisionInput{ChangeSetID: changed, RecordID: recordID, RowVersion: version, BeforeSnapshot: &before, AfterSnapshot: &after}); err != nil {
+	if err := appender.AppendLiveRevisionTx(ctx, tx, revisions.LiveRevisionInput{ChangeSetID: changed, RecordID: recordID, RowVersion: version, BeforeSnapshot: &before, AfterSnapshot: &after}); err != nil {
 		t.Fatal(err)
 	}
 	if err := tx.Commit(ctx); err != nil {

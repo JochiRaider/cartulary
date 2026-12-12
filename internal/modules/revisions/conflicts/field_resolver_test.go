@@ -32,9 +32,9 @@ func TestFieldResolverCatalogRejectsDuplicateMissingAndInvalidProviders(t *testi
 		want          error
 	}{
 		{name: "missing", required: []string{valid.ViewSchemaID}, want: ErrMissingFieldResolver},
-		{name: "duplicate provider", required: []string{valid.ViewSchemaID}, contributions: []FieldResolverContribution{valid, valid}, want: ErrDuplicateFieldResolver},
-		{name: "unexpected", contributions: []FieldResolverContribution{valid}, want: ErrUnexpectedFieldResolver},
-		{name: "invalid field", required: []string{valid.ViewSchemaID}, contributions: []FieldResolverContribution{{ProviderID: valid.ProviderID, SourceOwnerID: valid.SourceOwnerID, ViewSchemaID: valid.ViewSchemaID, Fields: []FieldDescriptor{{FieldKey: field.FieldKey, Writable: true}}}}, want: ErrInvalidFieldContract},
+		{name: "duplicate provider", required: []string{valid.ViewSchemaID}, contributions: []FieldResolverContribution{valid, valid}, want: errDuplicateFieldResolver},
+		{name: "unexpected", contributions: []FieldResolverContribution{valid}, want: errUnexpectedFieldResolver},
+		{name: "invalid field", required: []string{valid.ViewSchemaID}, contributions: []FieldResolverContribution{{ProviderID: valid.ProviderID, SourceOwnerID: valid.SourceOwnerID, ViewSchemaID: valid.ViewSchemaID, Fields: []FieldDescriptor{{FieldKey: field.FieldKey, Writable: true}}}}, want: errInvalidFieldContract},
 	}
 	for _, test := range tests {
 		test := test
@@ -76,7 +76,7 @@ func TestFieldResolverCatalogIsImmutableAndFailClosed(t *testing.T) {
 	if descriptor.ConflictResolutionClass != "text_compare_merge" {
 		t.Fatalf("catalog changed through contribution slice: %#v", descriptor)
 	}
-	if _, err := catalog.ResolveWritableField("cartulary.view.notes.v1", "missing"); !errors.Is(err, ErrFieldNotFound) {
+	if _, err := catalog.ResolveWritableField("cartulary.view.notes.v1", "missing"); !errors.Is(err, errFieldNotFound) {
 		t.Fatalf("missing field error = %v", err)
 	}
 	if _, err := catalog.ResolveViewSchema("cartulary.view.unknown.v1"); !errors.Is(err, ErrMissingFieldResolver) {

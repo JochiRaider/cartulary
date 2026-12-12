@@ -502,7 +502,7 @@ func readCurrentRowsTx(ctx context.Context, tx pgx.Tx, validation *incidentBundl
 			recordIDs[position] = page[index].recordID
 		}
 		rows, err := validation.currentSourceRowsTx(ctx, tx, recordIDs, recordType)
-		if errors.Is(err, ErrUnexpectedHistoryTargetProvider) {
+		if errors.Is(err, errUnexpectedHistoryTargetProvider) {
 			continue
 		}
 		if err != nil {

@@ -2,19 +2,61 @@ package revisions_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/app/projectionassembly"
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	entitytest "github.com/JochiRaider/cartulary/internal/modules/entities/testsupport"
+	"github.com/JochiRaider/cartulary/internal/modules/revisions"
+	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/revisionsupport"
 )
+
+// rollbackLockBoundaryRunner runs a concurrent commit just before a rollback
+// takes its first fail-fast record lock, after the pre-lock plan was made.
+type rollbackLockBoundaryRunner struct {
+	dbport.DB
+	beforeFirstLock func()
+	fired           int
+	committed       int
+}
+
+type rollbackLockBoundaryTx struct {
+	pgx.Tx
+	owner *rollbackLockBoundaryRunner
+}
+
+func (r *rollbackLockBoundaryRunner) BeginTx(ctx context.Context, options pgx.TxOptions) (pgx.Tx, error) {
+	tx, err := r.DB.BeginTx(ctx, options)
+	if err != nil {
+		return nil, err
+	}
+	return &rollbackLockBoundaryTx{Tx: tx, owner: r}, nil
+}
+
+func (tx *rollbackLockBoundaryTx) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
+	if tx.owner.fired == 0 && strings.Contains(sql, "FOR UPDATE NOWAIT") {
+		tx.owner.fired++
+		tx.owner.beforeFirstLock()
+	}
+	return tx.Tx.QueryRow(ctx, sql, args...)
+}
+
+func (tx *rollbackLockBoundaryTx) Commit(ctx context.Context) error {
+	tx.owner.committed++
+	return tx.Tx.Commit(ctx)
+}
 
 func TestRollbackTransactionalFailureInjection_Integration(t *testing.T) {
 	harness := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "revisions-rollback-failure-injection", TestRouteMode: appserver.TestRouteModeDisabled})
@@ -143,4 +185,96 @@ FOR EACH ROW EXECUTE FUNCTION %s()
 			}
 		})
 	}
+	// A provider failure that is neither a SQL error nor a rollback
+	// precondition is a server failure (AC-614), never a missing target. An
+	// imported-attribution sidecar whose source actors are absent makes actor
+	// resolution fail while the link target is described.
+	t.Run("provider_failure", func(t *testing.T) {
+		incidentID, _ := seedRecord(t, harness.DB, harness.Server, login, actorID, "IR-ROLLBACK-PROVIDER-FAILURE")
+		changeSetID := uuid.New()
+		src, dst, linkID := seedRollbackRecordLinkCreate(t, harness.DB, incidentID, actorID, changeSetID)
+		historyEntryRef := historyEntryRefForTarget(t, harness, login, src, "record_link", linkID.String())
+		before := []MutationState{StateCounts(t, harness.DB, src), StateCounts(t, harness.DB, dst)}
+		mustExec(t, harness.DB, `
+INSERT INTO incident_bundle_imported_attributions (
+    incident_id, source_table, source_row_id, source_column, source_actor_id, local_user_id
+)
+VALUES ($1, 'change_sets', $2, 'actor_user_id', 'unavailable-source-actor', $3)
+`, incidentID, changeSetID.String(), actorID)
+
+		clientTxnID := "txn-rollback-failure-provider"
+		httptestx.RequireErrorEnvelope(t, rollbackRecord(t, harness, login, src, map[string]any{
+			"base_row_version": 1,
+			"client_txn_id":    clientTxnID,
+			"target":           map[string]any{"kind": "history_entry", "history_entry_ref": historyEntryRef},
+		}), http.StatusInternalServerError, "internal_error")
+
+		for index, recordID := range []uuid.UUID{src, dst} {
+			if after := StateCounts(t, harness.DB, recordID); after != before[index] {
+				t.Fatalf("provider failure left partial state on %s: before=%+v after=%+v", recordID, before[index], after)
+			}
+		}
+		if got := countRows(t, harness.DB, `SELECT COUNT(*) FROM record_links WHERE record_link_id = $1 AND deleted_at IS NULL`, linkID); got != 1 {
+			t.Fatalf("provider failure changed the link: %d active rows", got)
+		}
+		if got := countRows(t, harness.DB, `SELECT COUNT(*) FROM change_sets WHERE source = 'rollback' AND client_txn_id = $1`, clientTxnID); got != 0 {
+			t.Fatalf("provider failure retained %d rollback change sets", got)
+		}
+	})
+	// Identifier claims are prepared before the record locks, from a plan made
+	// without them. Here that plan fails on a stale link, a concurrent commit
+	// restores the link before the first lock, and the locked plan then needs a
+	// Host claim restore that was never prepared. The rollback must fail as
+	// stale rather than commit without it.
+	t.Run("claims_prepared_before_locks_match_the_locked_plan", func(t *testing.T) {
+		ctx := context.Background()
+		incidentID, _ := seedRecord(t, harness.DB, harness.Server, login, actorID, "IR-ROLLBACK-CLAIM-RACE")
+		changeSetID := uuid.New()
+		src, dst, linkID := seedRollbackRecordLinkCreate(t, harness.DB, incidentID, actorID, changeSetID)
+		seedRollbackHostPatchEntry(t, harness.DB, incidentID, actorID, changeSetID, src, 2, time.Date(2026, 5, 10, 12, 0, 0, 0, time.UTC), "claim race before", "claim race after")
+		mustExec(t, harness.DB, `UPDATE record_links SET deleted_at = $2, deleted_by_user_id = $3 WHERE record_link_id = $1`, linkID, time.Date(2026, 5, 10, 12, 5, 0, 0, time.UTC), actorID)
+		before := []MutationState{StateCounts(t, harness.DB, src), StateCounts(t, harness.DB, dst)}
+
+		composition := revisionsupport.MustComposition(t)
+		projections, err := projectionassembly.Build(harness.Pool)
+		if err != nil {
+			t.Fatal(err)
+		}
+		runner := &rollbackLockBoundaryRunner{DB: harness.Pool, beforeFirstLock: func() {
+			mustExec(t, harness.DB, `UPDATE record_links SET deleted_at = NULL, deleted_by_user_id = NULL WHERE record_link_id = $1`, linkID)
+		}}
+		service, err := composition.Runtime.NewCommandService(harness.Pool, runner, rollbackNoImportedAttribution{}, projections.RevisionRows(), projections.RevisionLiveRecords(), time.Now, composition.RecordChanges)
+		if err != nil {
+			t.Fatal(err)
+		}
+		clientTxnID := "txn-rollback-claim-race"
+		_, err = service.RollbackRecord(ctx, revisions.RollbackCommand{
+			Actor:       revisions.NewActorID(actorID),
+			RecordID:    src,
+			RequestHash: []byte("rollback-claim-race-hash"),
+			Request: revisions.RollbackRequest{
+				BaseRowVersion: 2,
+				ClientTxnID:    clientTxnID,
+				Target:         revisions.RollbackTarget{Kind: "change_set", ChangeSetID: changeSetID.String()},
+			},
+		})
+		var precondition *revisions.RollbackPreconditionError
+		if !errors.As(err, &precondition) || precondition.ReasonCode != "stale_target" {
+			t.Fatalf("rollback after a changed pre-lock plan = %v, want stale_target", err)
+		}
+		if runner.fired != 1 || runner.committed != 0 {
+			t.Fatalf("lock boundary fired %d times; rollback committed %d times", runner.fired, runner.committed)
+		}
+		for index, recordID := range []uuid.UUID{src, dst} {
+			if after := StateCounts(t, harness.DB, recordID); after != before[index] {
+				t.Fatalf("stale claim plan left partial state on %s: before=%+v after=%+v", recordID, before[index], after)
+			}
+		}
+		if got := hostDisplayName(t, harness.DB, src); got != "claim race after" {
+			t.Fatalf("stale claim plan changed the Host to %q", got)
+		}
+		if got := countRows(t, harness.DB, `SELECT COUNT(*) FROM change_sets WHERE source = 'rollback' AND client_txn_id = $1`, clientTxnID); got != 0 {
+			t.Fatalf("stale claim plan retained %d rollback change sets", got)
+		}
+	})
 }

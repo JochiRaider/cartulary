@@ -2,7 +2,6 @@ package revisions
 
 import (
 	"context"
-	"errors"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -24,39 +23,39 @@ func (r rollbackQueryRepository) loadRollbackRecordEnvelopesTx(ctx context.Conte
 	return envelopes, nil
 }
 
+// loadRollbackProtectedSetTx resolves the records to lock before the target is
+// evaluated. A missing target or a rollback precondition is reported only after
+// the destructive-operation locks (REQ-01-104), so until then the addressed
+// record alone is protected. Every other failure is a server failure.
 func (r rollbackQueryRepository) loadRollbackProtectedSetTx(ctx context.Context, tx pgx.Tx, record rollbackRecordEnvelope, target RollbackTarget) (rollbackProtectedSet, error) {
-	fallback := rollbackProtectedSet{Affected: []uuid.UUID{record.RecordID}}
+	affected, err := r.protectedRecordsTx(ctx, tx, record, target)
+	if err == nil {
+		return rollbackProtectedSet{Affected: affected}, nil
+	}
+	if !deferableRollbackProviderError(err) {
+		return rollbackProtectedSet{}, err
+	}
+	return rollbackProtectedSet{Affected: []uuid.UUID{record.RecordID}, DeferredErr: err}, nil
+}
+
+func (r rollbackQueryRepository) protectedRecordsTx(ctx context.Context, tx pgx.Tx, record rollbackRecordEnvelope, target RollbackTarget) ([]uuid.UUID, error) {
 	switch target.Kind {
 	case "history_entry":
 		mutation, err := loadHistoryEntryRollbackTargetTx(ctx, tx, record, target.HistoryEntryRef)
-		if errors.Is(err, ErrRollbackTargetNotFound) {
-			fallback.DeferredErr = ErrRollbackTargetNotFound
-			return fallback, nil
-		}
 		if err != nil {
-			return rollbackProtectedSet{}, err
+			return nil, err
 		}
-		affected, err := r.affectedRecordsForRollbackTargetTx(ctx, tx, record.IncidentID, mutation, record.RecordID)
-		if err != nil {
-			fallback.DeferredErr = ErrRollbackTargetNotFound
-			return fallback, nil
-		}
-		return rollbackProtectedSet{Affected: affected}, nil
+		return r.affectedRecordsForRollbackTargetTx(ctx, tx, record.IncidentID, mutation, record.RecordID)
 	case "change_set":
 		plan, err := r.loadChangeSetRollbackPlanTx(ctx, tx, record, target.ChangeSetID)
-		if errors.Is(err, ErrRollbackTargetNotFound) {
-			fallback.DeferredErr = ErrRollbackTargetNotFound
-			return fallback, nil
-		}
 		if err != nil {
-			return rollbackProtectedSet{}, err
+			return nil, err
 		}
-		return rollbackProtectedSet{Affected: plan.Affected}, nil
+		return plan.Affected, nil
 	case "row_restore":
-		return fallback, nil
+		return []uuid.UUID{record.RecordID}, nil
 	default:
-		fallback.DeferredErr = &RollbackPreconditionError{ReasonCode: "target_not_reversible"}
-		return fallback, nil
+		return nil, &RollbackPreconditionError{ReasonCode: "target_not_reversible"}
 	}
 }
 

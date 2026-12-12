@@ -105,7 +105,7 @@ func decodeRevisionActorContexts(raw []byte) ([]revisionActorImportContext, erro
 	if err != nil {
 		return nil, err
 	}
-	if result == nil || !sameCanonicalJSON(value, revisionActorContextValues(result)) || !uniqueRevisionActorContexts(result, uuid.Nil) {
+	if result == nil || !sameJSON(value, revisionActorContextValues(result)) || !uniqueRevisionActorContexts(result, uuid.Nil) {
 		return nil, errors.New("revisions: invalid stored actor import contexts")
 	}
 	for _, step := range result {
@@ -129,7 +129,7 @@ func revisionSnapshotsContinue(previous, before map[string]any, priorPath, nextP
 		return false
 	}
 	if len(priorPath) == len(nextPath) {
-		return sameCanonicalJSON(previous, before)
+		return sameJSON(previous, before)
 	}
 	actor := priorPath[len(priorPath)-len(nextPath)-1].ActorID.String()
 	mapping := map[string]string{}
@@ -139,5 +139,5 @@ func revisionSnapshotsContinue(previous, before map[string]any, priorPath, nextP
 	}) {
 		return false
 	}
-	return sameCanonicalJSON(runtimeHistoryActorValue(previous, mapping), before)
+	return sameJSON(runtimeHistoryActorValue(previous, mapping), before)
 }

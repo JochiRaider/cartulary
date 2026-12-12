@@ -1,9 +1,7 @@
 package revisions
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"sort"
 	"strings"
@@ -134,12 +132,6 @@ func validateIncidentHistoryCoverageTx(ctx context.Context, tx pgx.Tx, validatio
 
 func revisionsFailure(invariantID string) error {
 	return revisionsIncidentBundleDescriptor().DeclaredFailure(invariantID)
-}
-
-func sameCanonicalJSON(left, right any) bool {
-	leftJSON, leftErr := json.Marshal(left)
-	rightJSON, rightErr := json.Marshal(right)
-	return leftErr == nil && rightErr == nil && bytes.Equal(leftJSON, rightJSON)
 }
 
 func snapshotActorsAdmitted(snapshot any, actors sourceport.ActorCatalog) bool {

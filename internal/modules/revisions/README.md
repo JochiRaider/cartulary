@@ -1,97 +1,192 @@
-# Revisions History projection
+# Revisions
 
-Core 01 REQ-01-049/052A owns the public History representation. Core 02
-REQ-02-218/265 owns source contributions and canonical retained snapshots.
-These documents are human owner references; runtime and verification inputs
-remain authored contracts and source code.
+Revisions is the generic history substrate for incident records. It stores
+immutable change sets, record revisions and mutations. It reads history back
+as public items. It coordinates delete, restore and rollback across the
+modules that own the records. It knows no source record type: every
+type-specific behavior comes from a provider that the record's owner
+contributes at startup.
 
-The existing application-composed provider catalog requires a pure
-`HistoryProjector` for every record and non-row target contribution. Source
-owners select public fields and interpret their retained facts. Revisions
-loads canonical snapshots and collection mutations, validates their admission,
-combines row detail with collection events when necessary, preserves logical
-item identities, decorates imported attribution, and applies current rollback
-eligibility. Generic History never switches on source record types.
+The owner text is authoritative. This guide names the clauses it relies on
+and does not restate them. Core 02 REQ-02-218 sets the division of
+responsibility below.
 
-`historycontract` supplies closed public value types and pure projection
-mechanics. Absent, explicit null, false, zero, empty text, and string collections
-remain distinct. Required canonical members must exist. Unsupported versions,
-missing projectors, malformed values, and unsafe public shapes fail the read;
-there is no successful missing-detail result. Source projectors allow public
-fields explicitly. Storage snapshots, mutation identifiers, object content,
-credentials, upload tokens, and access handles must never be serialized.
+## What Revisions owns
 
-## Destructive outputs
+- Change sets, record revisions, row and non-row mutations, and the canonical
+  record snapshots they retain. Source owners write them through the
+  `Appender` in their own transactions.
+- The record history read, `GET /api/v1/records/{record_id}/history`: paging,
+  logical item identity, attribution and current rollback eligibility. Field
+  meaning comes from each owner's projector.
+- Delete and restore coordination, including the `DeleteRestoreSource` port and
+  the admitted-record-type catalog (Core 01 REQ-01-650).
+- Rollback planning and transaction coordination for the `history_entry`,
+  `change_set` and `row_restore` targets.
+- Revisions-private conflict facts, revision-window reads and conflict tokens
+  ([`conflicts`](conflicts)).
+- The history participant in Incident Bundle export and import, and the
+  source boundary that Reporting exports pin ([`sourceboundary`](sourceboundary)).
 
-Core 00 REQ-00-075 and Core 04 AC-564 give each destructive history operation
-two outputs per changed record, derived independently. Revisions-private
-conflict facts record each writable field of the record's view whose stored
-conflict value changed, with exact presence; a referenced record's label is not
-a stored value. The public `record_changed` effect names every served cell that
-changed. Both come from the record's served row before and after the write,
-and neither is computed from the other. Delete and restore change no writable
-value: they store no facts and publish `changed_field_keys` present and empty
-(AC-181, AC-182).
+## What it does not own
 
-Served rows come from the one `LiveRecordReader` that application composition
-supplies. Projections serves its query surfaces and Entities serves Hosts and
-Identities. Command-service composition fails when an admitted record view has
-no reader. A record that its view does not serve, such as a merged-away record,
-reads as no row, so a rollback that returns it lists every served cell. There
-is no fallback to the canonical snapshot, which is retained history, not a
-served row. Facts stored by earlier releases stay as retained data; no
-migration rewrites them.
+- Field and collection vocabulary, current state, target legality,
+  revalidation, inverse application and source persistence. Each source owner
+  keeps these (Core 02 REQ-02-218).
+- The record envelope: row version, incident and delete state. The `records`
+  refinement owns it; Revisions reads and advances it through
+  `RecordEnvelopePort`.
+- Served rows. One `LiveRecordReader` serves every admitted record view:
+  Projections serves its query surfaces and Entities serves Hosts and
+  Identities ([`revision_live_records.go`](../../app/projectionassembly/revision_live_records.go)).
+- Views and their fields. They are declared in `contracts/view-schemas` and read
+  through [`internal/platform/viewschema`](../../platform/viewschema).
+- Incident authorization, idempotency storage and `record_changed` delivery.
+  Application assembly adapts these to `CommandAuthorizer`, `IdempotencyPort`
+  and `RecordPublicationPort`.
+- The registries in `contracts/revisions`. They are authored contracts; Go
+  reads them through the generated `internal/gen/contractrevisions` package.
 
-## Deployment and rollback
+## Packages
 
-History requests use a typed limit and ordering position at the application
-boundary. HTTP validates the protected cursor after record/incident admission and
-before invoking History. The repository selects at most `limit + 1` logical event
-descriptors; the extra descriptor determines continuation and is never projected.
-Only selected mutation/revision snapshots are loaded. Complete association metadata
-determines whether the first mutation in a change set also contains supplemental
-row detail, including when a row mutation lies outside the page. Revision-only
-events remain addressable. Ambiguous selected mutation/revision associations fail
-the read instead of emitting duplicate logical identities.
+| Package | Role |
+| --- | --- |
+| `revisions` | `Appender`, `CommandService`, the startup catalogs, history reads, delete and restore, rollback, and the Incident Bundle participant. |
+| [`httpapi`](httpapi) | The four routes: `getRecordHistory`, `deleteRecord`, `restoreRecord` and `rollbackRecord`. |
+| [`historycontract`](historycontract) | Closed public history types, the `Projector` function type, and the `Row`, `Collection` and `Fields` helpers that projectors build on. |
+| [`deleterestorecontract`](deleterestorecontract) | The `DeleteRestoreSource` port and the optional `EnvelopeMirrorSource`. |
+| [`rollbackcontract`](rollbackcontract) | The row and non-row rollback provider interfaces and their optional identifier-claim extensions. |
+| [`conflicts`](conflicts) | The conflict-token codec and key ring, revision-window reads, the field resolver catalog and merge suggestions. |
+| [`sourceboundary`](sourceboundary) | Resolves and validates the incident source boundary that Reporting exports retain. |
 
-Current reversal eligibility can require all mutations of a selected change set
-and their source dependencies. This cost is distinct from projecting unrelated
-retained history. The bounded paging regression records database row counts,
-projector calls, allocation observations and query plans as history grows. Existing
-indexes remain sufficient unless measured plans justify an additive index.
+## How the module is assembled
 
-This change belongs to the pending OpenAPI 2.0.0 release boundary. The historical
-1.0.0 baseline is immutable. Deploy the server and its bundled browser from the
-same release; retain that coherent previous bundle for rollback. `/api/v1`,
-mutation bodies, idempotency, History item identities, and opaque reversal
-selectors retain their existing contracts. There is no legacy response adapter.
+[`internal/app/revisionassembly`](../../app/revisionassembly) is the one join
+point. `CurrentProviderContributions` returns one `ProviderContribution` per
+source owner. `Build` admits them, and startup fails when the set does not
+match the registries:
 
-`history.position.v1` versions the ordering position inside the unchanged
-`pagination.cursor.v2` protected envelope. Old History anchor cursors restart via
-`invalid_pagination_request`; there is no legacy decoder. Rolling back the coherent
-application bundle also restarts newer disposable cursors without clearing local
-drafts, captured requests or receipts. Paging changes alone do not alter semantic
-representation generation, retained content or selectors.
+- `contracts/revisions/snapshot-schema-registry.v1.json` lists each record type
+  with its source owner and snapshot schema.
+- `contracts/revisions/target-semantics-registry.v1.json` lists each mutation
+  target kind with its owner, dispatch class (`row` or `non_row`), admitted
+  record types, history record-ID fields and addressability.
 
-`data.representation_generation` identifies the semantic projection, including
-empty pages. Change its value whenever a released projection changes committed
-item content. Browsing and action lookup compare generations before comparing
-items. A continuation from another generation requires a fresh first-page read.
-That restart affects disposable reads only: it must preserve drafts, captured
-request bytes, unresolved operations, and acknowledged receipts. Never require
-a page reload as recovery from this condition.
+A missing, duplicate or unexpected contribution is an error, as is an owner
+that contributes a record type it does not own. `Build` also admits every
+record-view route against the public view surfaces. It then derives the
+conflict field resolver from the fields of each routed view.
+`NewCommandService` refuses a `LiveRecordReader` that does not serve every
+admitted view.
 
-Supported retained data consists of canonical snapshots and conformant imports.
-This change requires no SQL migration or history rewrite. Schema-less legacy
-databases remain subject to the existing operator-controlled reset boundary;
-no application path infers historical shapes, backfills history, or resets a
-database automatically. Imported source attribution comes from the portability
-owner; obtaining an account-directory name is not a History dependency.
+## What a source owner provides
 
-Use the current public task guide for `module.revisions` and affected source
-owners. Semantic source fixtures cover all seventeen current record
-configurations and seven non-row targets; catalog tests require the ten record
-snapshot types and fourteen mutation target kinds. Browser validation includes
-generation transitions, paging, current action eligibility, and retained
-operation recovery. The controlling inspector handoff records exact execution
-evidence and release gates.
+A source owner returns one `ProviderContribution` that names its
+`SourceOwnerModule`. Each record type it owns is a `RecordProviderContribution`:
+
+| Field | Type | Contract |
+| --- | --- | --- |
+| `SnapshotSchemaID`, `ValidateSnapshotSource` | `SnapshotSourceValidator` | Admits the owner's `source` member of a canonical snapshot. Pure. |
+| `HistoryProjector` | `historycontract.Projector` | Turns validated retained before and after facts into public history units. Pure: it never reads current state (Core 02 REQ-02-218). |
+| `HistoryTargetKinds` | `[]string` | Row target kinds that resolve to this record type. Empty means the record type itself; the generic `record` target belongs to Revisions. |
+| `DeleteRestoreSource` | `deleterestorecontract.DeleteRestoreSource` | Snapshots, delete-state persistence, the record's view and state-transition checks, with fixed SQL owned by the source. |
+| `RowRollbackProvider` | `rollbackcontract.RowSourceProvider` | Validates a retained value and restores it. A provider whose restore changes active exact identifiers also implements `IdentifierClaimRestoreProvider`. |
+| `RecordViewRoutes` | `[]RecordViewRouteContribution` | One route for each public view that lists the record type, each naming exactly one view. Only `artifact` routes carry a `Variant` (kind `artifact_type`), so every other record type has one view. The conflict-field descriptors come from the routed views' schemas, so the owner writes none. |
+
+Each non-row target kind it owns is a `NonRowProviderContribution`:
+
+| Field | Type | Contract |
+| --- | --- | --- |
+| `HistoryFacet` | `HistoryFacet` | How a mutation names its records and whether it is individually addressable. Build it with `NewFieldAssociationHistoryFacet`. |
+| `HistoryValidator` | `HistoryValidator` | Admits retained mutation values. Pure. |
+| `HistoryReferences` | `HistoryReferenceProjector` | The complete retained record references of a mutation. |
+| `HistoryProjector` | `historycontract.Projector` | As for records. |
+| `RollbackProvider` | `rollbackcontract.NonRowTargetProvider` | Describes the current target and applies the inverse. A provider whose inverse changes one record's active exact identifiers also implements `IdentifierClaimNonRowProvider`. |
+
+On its own writes, a source owner calls the `Appender` in the same
+transaction:
+
+1. `AppendChangeSetTx` opens the change set.
+2. `CaptureRecordSnapshotTx` captures the record before and after the write.
+3. `AppendLiveRevisionTx` stores the revision. Its `ConflictFacts` come from
+   `WritableValueFacts`, applied to the record's served row before and after
+   the write.
+4. `AppendRecordMutationTx` or `AppendNonRowMutationTx` stores each mutation.
+
+## Invariants
+
+| Invariant | Owner clause | Where |
+| --- | --- | --- |
+| Revisions has no source-type switch and no projection fallback. Providers come from immutable catalogs composed at startup. | Core 02 REQ-02-218 | [`provider_contributions.go`](provider_contributions.go), [`target_semantics_catalog.go`](target_semantics_catalog.go) |
+| Every row mutation and revision retains a complete after snapshot. | Core 02 REQ-02-265 | [`canonical_snapshot.go`](canonical_snapshot.go) |
+| History items, `diff_summary` and stable item identity. | Core 01 REQ-01-049, REQ-01-052A, REQ-01-053 | [`historycontract`](historycontract), [`history_projection.go`](history_projection.go) |
+| Rollback actions on history items, and `history_entry_ref` only for an item with exactly one eligible target. | Core 01 REQ-01-053A, REQ-01-054, Core 02 REQ-02-216 | [`history_rollback_actions.go`](history_rollback_actions.go) |
+| Delete and restore go through the `DeleteRestoreSource` catalog; the owner's port names the record's view. | Core 01 REQ-01-650 | [`delete_restore_source_catalog.go`](delete_restore_source_catalog.go), [`record_view_catalog.go`](record_view_catalog.go) |
+| Delete and restore request bodies and their normalization. | Core 01 REQ-01-072, REQ-01-488 | [`httpapi/delete_restore_decoding.go`](httpapi/delete_restore_decoding.go) |
+| Delete and restore publish `record_changed` with empty `changed_field_keys` and store no conflict facts. | Core 01 REQ-01-081, Core 04 AC-181, AC-182 | [`delete_restore_store.go`](delete_restore_store.go), [`projection_scope.go`](projection_scope.go) |
+| Conflict facts and the public `record_changed` effect are derived independently from served rows. | Core 00 REQ-00-075, Core 04 AC-564 | [`conflict_facts.go`](conflict_facts.go), [`destructive_outputs.go`](destructive_outputs.go) |
+| Projection rows change in the same transaction as the source write. | Core 01 REQ-01-351 | [`projection_scope.go`](projection_scope.go) |
+| Restore and rollback take the destructive-operation locks; delete does not. | Core 01 REQ-01-104 | [`delete_restore_store.go`](delete_restore_store.go), [`rollback_locker.go`](rollback_locker.go) |
+| A server failure is never reported as a conflict or a missing record, and internal causes never reach the response. | Core 04 AC-614, Core 01 REQ-01-229 | [`rollback_failure_injection_test.go`](rollback_failure_injection_test.go), [`httpapi/routes.go`](httpapi/routes.go) |
+| Routes are admitted centrally before a handler runs. | Core 01 REQ-01-707 | [`httpapi/routes.go`](httpapi/routes.go) |
+| Startup requires the conflict-token key-ring manifest. | Core 04 AC-526 | [`conflicts/key_ring.go`](conflicts/key_ring.go) |
+| Incident Bundle import validates and applies in the owner's order. | Core 01 REQ-01-641 | [`incident_bundle_validation.go`](incident_bundle_validation.go), [`incident_bundle_prepared_rows.go`](incident_bundle_prepared_rows.go) |
+
+## Extending the module
+
+### Add a record type
+
+1. Add the record type, its source owner and its snapshot schema to
+   `contracts/revisions/snapshot-schema-registry.v1.json`. Add or extend the
+   row target kinds that admit it in
+   `contracts/revisions/target-semantics-registry.v1.json`.
+2. Run `make generate`, then `make source-check CHECK=schema`.
+3. In the owning module, add a `RecordProviderContribution` with every field
+   in the record table above. A new owner also needs a `SourceOwnerModule`
+   constant in [`provider_contributions.go`](provider_contributions.go) and an
+   entry in `revisionassembly.CurrentProviderContributions`.
+4. Write history through the `Appender` on every write.
+5. Make sure the `LiveRecordReader` serves each view the record routes to.
+   Startup fails otherwise.
+
+### Add a non-row target kind
+
+1. Add the target kind to `contracts/revisions/target-semantics-registry.v1.json`
+   with `dispatch_class` `non_row`, its record-ID fields, whether a history
+   validator is required, and its addressability. Regenerate as above.
+2. Add a `NonRowProviderContribution` to the owner's contribution. The facet's
+   record-ID fields and addressability must equal the registry entry.
+3. Append its mutations with `AppendNonRowMutationTx`.
+
+### Add a view for a record type
+
+1. Declare the view in `contracts/view-schemas` with the record type among its
+   `source_record_types`, and regenerate. Startup then requires a route to it.
+2. Add a `RecordViewRouteContribution` with a new `ContributionID` and the one
+   view schema ID. A second view for a record type needs its own selector, and
+   only `artifact` routes have one: a `Variant` of kind `artifact_type`.
+3. Serve its rows through Projections or Entities so that the
+   `LiveRecordReader` supports it. The view's fields supply the conflict-field
+   descriptors.
+
+## Tests
+
+List the rows with `make task-guide OWNER=module.revisions`. The rows are
+defined in `tools/test_families/module.revisions.json`.
+
+| Capability | Tests |
+| --- | --- |
+| Catalog admission and assembly | `catalog_admission_test.go`, `target_semantics_*_catalog_test.go`, `delete_restore_source_catalog_test.go`, `generic_dispatch_test.go`, `application_boundary_test.go`; [`internal/app/revisionassembly`](../../app/revisionassembly) |
+| Appender | `appender_*_test.go`, `*_history_writer_test.go` |
+| History reads | `history_*_test.go`, `httpapi/history_pagination_test.go`, `imported_attribution_boundary_test.go` |
+| Delete and restore | `delete_restore_test.go`, `decision_*_test.go`, `task_restore_references_test.go`, `destructive_outputs_test.go`, `httpapi/reason_decoding_test.go` |
+| Rollback | `rollback_*_test.go`, `*_currentness_test.go`, `locks_test.go`, `mention_rollback_history_test.go` |
+| Commands, receipts and routes | `command_*_test.go`, `routes_admission_integration_test.go`, `http_security_precedence_test.go`, `integration_test.go` |
+| Conflicts | `conflicts/*_test.go`, `revision_window_reader_test.go` |
+| Incident Bundle | `incident_bundle_*_test.go` |
+| Source boundary | `sourceboundary/*_test.go` |
+
+Shared fixtures live in
+[`internal/testutil/revisionsupport`](../../testutil/revisionsupport) and
+[`internal/testutil/conflicttest`](../../testutil/conflicttest). Each source
+owner tests its own contribution in its module.

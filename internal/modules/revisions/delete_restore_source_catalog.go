@@ -3,16 +3,15 @@ package revisions
 import (
 	"errors"
 	"fmt"
-	"reflect"
 	"sort"
 
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/deleterestorecontract"
 )
 
 var (
-	ErrDuplicateDeleteRestoreSource  = errors.New("revisions: duplicate delete/restore source")
-	ErrMissingDeleteRestoreSource    = errors.New("revisions: missing delete/restore source")
-	ErrUnexpectedDeleteRestoreSource = errors.New("revisions: unexpected delete/restore source")
+	errDuplicateDeleteRestoreSource  = errors.New("revisions: duplicate delete/restore source")
+	errMissingDeleteRestoreSource    = errors.New("revisions: missing delete/restore source")
+	errUnexpectedDeleteRestoreSource = errors.New("revisions: unexpected delete/restore source")
 )
 
 type deleteRestoreSourceRegistration struct {
@@ -28,20 +27,20 @@ func newDeleteRestoreSourceCatalog(requiredRecordTypes []string, registrations .
 	required := make(map[string]struct{}, len(requiredRecordTypes))
 	for _, recordType := range requiredRecordTypes {
 		if recordType == "" {
-			return nil, fmt.Errorf("%w: empty record type", ErrMissingDeleteRestoreSource)
+			return nil, fmt.Errorf("%w: empty record type", errMissingDeleteRestoreSource)
 		}
 		required[recordType] = struct{}{}
 	}
 	catalog := &DeleteRestoreSourceCatalog{sources: make(map[string]deleterestorecontract.DeleteRestoreSource, len(registrations))}
 	for _, registration := range registrations {
-		if registration.RecordType == "" || nilDeleteRestoreSource(registration.Source) {
-			return nil, fmt.Errorf("%w: %q", ErrMissingDeleteRestoreSource, registration.RecordType)
+		if registration.RecordType == "" || nilDependency(registration.Source) {
+			return nil, fmt.Errorf("%w: %q", errMissingDeleteRestoreSource, registration.RecordType)
 		}
 		if _, allowed := required[registration.RecordType]; !allowed {
-			return nil, fmt.Errorf("%w: %s", ErrUnexpectedDeleteRestoreSource, registration.RecordType)
+			return nil, fmt.Errorf("%w: %s", errUnexpectedDeleteRestoreSource, registration.RecordType)
 		}
 		if _, exists := catalog.sources[registration.RecordType]; exists {
-			return nil, fmt.Errorf("%w: %s", ErrDuplicateDeleteRestoreSource, registration.RecordType)
+			return nil, fmt.Errorf("%w: %s", errDuplicateDeleteRestoreSource, registration.RecordType)
 		}
 		catalog.sources[registration.RecordType] = registration.Source
 	}
@@ -53,7 +52,7 @@ func newDeleteRestoreSourceCatalog(requiredRecordTypes []string, registrations .
 	}
 	if len(missing) > 0 {
 		sort.Strings(missing)
-		return nil, fmt.Errorf("%w: %v", ErrMissingDeleteRestoreSource, missing)
+		return nil, fmt.Errorf("%w: %v", errMissingDeleteRestoreSource, missing)
 	}
 	return catalog, nil
 }
@@ -64,12 +63,4 @@ func (c *DeleteRestoreSourceCatalog) Source(recordType string) (deleterestorecon
 	}
 	source, ok := c.sources[recordType]
 	return source, ok
-}
-
-func nilDeleteRestoreSource(source deleterestorecontract.DeleteRestoreSource) bool {
-	if source == nil {
-		return true
-	}
-	value := reflect.ValueOf(source)
-	return value.Kind() == reflect.Pointer && value.IsNil()
 }

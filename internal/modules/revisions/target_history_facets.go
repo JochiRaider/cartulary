@@ -39,7 +39,7 @@ type HistoryFacet struct {
 	contract historySemanticsContract
 }
 
-func NewDirectRecordHistoryFacet(addressability HistoryAddressability) HistoryFacet {
+func newDirectRecordHistoryFacet(addressability HistoryAddressability) HistoryFacet {
 	return HistoryFacet{contract: historySemanticsContract{directTargetID: true, addressability: addressability}}
 }
 

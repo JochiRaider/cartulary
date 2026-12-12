@@ -65,7 +65,7 @@ func parseTargetSemanticsRequirements(data []byte) ([]targetSemanticsRequirement
 func currentTargetSemanticsRequirements() ([]targetSemanticsRequirement, error) {
 	artifact, ok := contractrevisions.Index["contracts/revisions/target-semantics-registry.v1.json"]
 	if !ok {
-		return nil, ErrMissingTargetSemantics
+		return nil, errMissingTargetSemantics
 	}
 	return parseTargetSemanticsRequirements([]byte(artifact.JSON))
 }

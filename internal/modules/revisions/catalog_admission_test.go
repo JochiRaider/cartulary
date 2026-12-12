@@ -142,8 +142,8 @@ func TestCatalogAdmissionSnapshotCaptureBuildsCanonicalOpaqueEnvelope(t *testing
 	if err != nil {
 		t.Fatalf("capture canonical snapshot: %v", err)
 	}
-	if snapshot.RecordID() != recordID || snapshot.SnapshotSchemaID() != "cartulary.revisions.snapshot.catalog_admission.v1" {
-		t.Fatalf("catalog-admission snapshot identity = %s/%q", snapshot.RecordID(), snapshot.SnapshotSchemaID())
+	if snapshot.recordID != recordID || snapshot.snapshotSchemaID != "cartulary.revisions.snapshot.catalog_admission.v1" {
+		t.Fatalf("catalog-admission snapshot identity = %s/%q", snapshot.recordID, snapshot.snapshotSchemaID)
 	}
 	value, err := recordSnapshotValue(&snapshot, recordID)
 	if err != nil {
@@ -156,10 +156,10 @@ func TestCatalogAdmissionSnapshotCaptureBuildsCanonicalOpaqueEnvelope(t *testing
 		t.Fatalf("capture and persisted validation: calls %d, err %v", validationCalls, err)
 	}
 	validationError = errors.New("owner rejects envelope")
-	if _, err := catalog.captureTx(t.Context(), nil, RecordEnvelope{IncidentID: incidentID, RecordID: recordID, RecordType: "catalog_admission"}); !errors.Is(err, validationError) || !errors.Is(err, ErrInvalidRecordSnapshot) {
+	if _, err := catalog.captureTx(t.Context(), nil, RecordEnvelope{IncidentID: incidentID, RecordID: recordID, RecordType: "catalog_admission"}); !errors.Is(err, validationError) || !errors.Is(err, errInvalidRecordSnapshot) {
 		t.Fatalf("capture lost owner rejection: %v", err)
 	}
-	if err := catalog.validatePersisted(incidentID, recordID, "catalog_admission", value); !errors.Is(err, validationError) || !errors.Is(err, ErrInvalidRecordSnapshot) {
+	if err := catalog.validatePersisted(incidentID, recordID, "catalog_admission", value); !errors.Is(err, validationError) || !errors.Is(err, errInvalidRecordSnapshot) {
 		t.Fatalf("persisted value lost owner rejection: %v", err)
 	}
 	if validationCalls != 4 {
@@ -170,10 +170,10 @@ func TestCatalogAdmissionSnapshotCaptureBuildsCanonicalOpaqueEnvelope(t *testing
 	}
 	validationError = nil
 	sourceError = errors.New("owner rejects source")
-	if _, err := catalog.captureTx(t.Context(), nil, RecordEnvelope{IncidentID: incidentID, RecordID: recordID, RecordType: "catalog_admission"}); !errors.Is(err, sourceError) || !errors.Is(err, ErrInvalidRecordSnapshot) {
+	if _, err := catalog.captureTx(t.Context(), nil, RecordEnvelope{IncidentID: incidentID, RecordID: recordID, RecordType: "catalog_admission"}); !errors.Is(err, sourceError) || !errors.Is(err, errInvalidRecordSnapshot) {
 		t.Fatalf("capture lost source rejection: %v", err)
 	}
-	if err := catalog.validatePersisted(incidentID, recordID, "catalog_admission", value); !errors.Is(err, sourceError) || !errors.Is(err, ErrInvalidRecordSnapshot) {
+	if err := catalog.validatePersisted(incidentID, recordID, "catalog_admission", value); !errors.Is(err, sourceError) || !errors.Is(err, errInvalidRecordSnapshot) {
 		t.Fatalf("persisted value lost source rejection: %v", err)
 	}
 	if sourceCalls != 4 {
@@ -229,16 +229,16 @@ func TestCatalogAdmissionSnapshotCaptureRejectsInvalidShapeAndMissingRegistratio
 	recordID := uuid.New()
 	missingValidator := validProviderContributions()
 	missingValidator[0].Records[0].ValidateSnapshotSource = nil
-	if _, err := NewRecordSnapshotCaptureCatalog(missingValidator, catalogAdmissionEnvelopeValidator); !errors.Is(err, ErrMissingSnapshotCapture) {
+	if _, err := NewRecordSnapshotCaptureCatalog(missingValidator, catalogAdmissionEnvelopeValidator); !errors.Is(err, errMissingSnapshotCapture) {
 		t.Fatalf("missing source validator admitted: %v", err)
 	}
-	if _, err := NewRecordSnapshotCaptureCatalog(validProviderContributions(), nil); !errors.Is(err, ErrMissingSnapshotCapture) {
+	if _, err := NewRecordSnapshotCaptureCatalog(validProviderContributions(), nil); !errors.Is(err, errMissingSnapshotCapture) {
 		t.Fatalf("missing Records validator admitted: %v", err)
 	}
-	if _, err := NewRecordSnapshotCaptureCatalog(nil, catalogAdmissionEnvelopeValidator); !errors.Is(err, ErrMissingSnapshotCapture) {
+	if _, err := NewRecordSnapshotCaptureCatalog(nil, catalogAdmissionEnvelopeValidator); !errors.Is(err, errMissingSnapshotCapture) {
 		t.Fatalf("incomplete catalog error = %v", err)
 	}
-	if _, err := parseSnapshotSchemaRequirements([]byte(`{"schema_id":"wrong","registry_version":1,"schemas":[{}]}`)); !errors.Is(err, ErrInvalidRecordSnapshot) {
+	if _, err := parseSnapshotSchemaRequirements([]byte(`{"schema_id":"wrong","registry_version":1,"schemas":[{}]}`)); !errors.Is(err, errInvalidRecordSnapshot) {
 		t.Fatalf("invalid snapshot registry identity error = %v", err)
 	}
 
@@ -260,7 +260,7 @@ func TestCatalogAdmissionSnapshotCaptureRejectsInvalidShapeAndMissingRegistratio
 	if err != nil {
 		t.Fatalf("build invalid-shape source catalog: %v", err)
 	}
-	if _, err := invalid.captureTx(context.Background(), nil, RecordEnvelope{RecordID: recordID, RecordType: "catalog_admission"}); !errors.Is(err, ErrInvalidRecordSnapshot) {
+	if _, err := invalid.captureTx(context.Background(), nil, RecordEnvelope{RecordID: recordID, RecordType: "catalog_admission"}); !errors.Is(err, errInvalidRecordSnapshot) {
 		t.Fatalf("invalid capture error = %v", err)
 	}
 	duplicate := catalogAdmissionSnapshotContribution(map[string]any{
@@ -276,7 +276,7 @@ func TestCatalogAdmissionSnapshotCaptureRejectsInvalidShapeAndMissingRegistratio
 			SnapshotSchemaID: "cartulary.revisions.snapshot.catalog_admission.v1",
 		}},
 		catalogAdmissionEnvelopeValidator,
-	); !errors.Is(err, ErrDuplicateSnapshotCapture) {
+	); !errors.Is(err, errDuplicateSnapshotCapture) {
 		t.Fatalf("duplicate snapshot provider error = %v", err)
 	}
 }
@@ -321,7 +321,7 @@ func TestTargetSemanticsCatalogCompilesGenericRowAndOwnerNonRowEntries(t *testin
 
 	first := uuid.MustParse("11111111-1111-4111-8111-111111111111")
 	second := uuid.MustParse("22222222-2222-4222-8222-222222222222")
-	description, err := catalog.DescribeMutation(StoredMutation{
+	description, err := catalog.describeMutation(StoredMutation{
 		TargetKind:    "child",
 		TargetID:      "child-1",
 		OperationKind: "patch",
@@ -343,7 +343,7 @@ func TestTargetSemanticsCatalogCompilesGenericRowAndOwnerNonRowEntries(t *testin
 		t.Fatalf("owner validator did not receive stored mutation: %#v", validator.mutation)
 	}
 	validator.err = errors.New("owner detail must not escape")
-	if _, err := catalog.DescribeMutation(StoredMutation{TargetKind: "child", TargetID: "child-2", OperationKind: "create"}); !errors.Is(err, ErrInvalidTargetSemantics) || errors.Is(err, validator.err) {
+	if _, err := catalog.describeMutation(StoredMutation{TargetKind: "child", TargetID: "child-2", OperationKind: "create"}); !errors.Is(err, ErrInvalidTargetSemantics) || errors.Is(err, validator.err) {
 		t.Fatalf("owner validation error was not normalized: %v", err)
 	}
 }
@@ -360,9 +360,9 @@ func TestTargetSemanticsCatalogFailsClosed(t *testing.T) {
 		contributions []ProviderContribution
 		want          error
 	}{
-		{name: "missing", requirements: append(catalogAdmissionTargetRequirements(), targetSemanticsRequirement{TargetKind: "absent", SourceOwnerID: "catalog_admission_owner", DispatchClass: rollbackcontract.DispatchNonRow, Addressability: HistorySingleEntry}), contributions: catalogAdmissionTargetContributions(provider), want: ErrMissingTargetSemantics},
-		{name: "duplicate requirement", requirements: append(catalogAdmissionTargetRequirements(), catalogAdmissionTargetRequirements()[0]), contributions: catalogAdmissionTargetContributions(provider), want: ErrDuplicateTargetSemantics},
-		{name: "unknown contribution", requirements: catalogAdmissionTargetRequirements()[1:], contributions: catalogAdmissionTargetContributions(provider), want: ErrUnexpectedTargetSemantics},
+		{name: "missing", requirements: append(catalogAdmissionTargetRequirements(), targetSemanticsRequirement{TargetKind: "absent", SourceOwnerID: "catalog_admission_owner", DispatchClass: rollbackcontract.DispatchNonRow, Addressability: HistorySingleEntry}), contributions: catalogAdmissionTargetContributions(provider), want: errMissingTargetSemantics},
+		{name: "duplicate requirement", requirements: append(catalogAdmissionTargetRequirements(), catalogAdmissionTargetRequirements()[0]), contributions: catalogAdmissionTargetContributions(provider), want: errDuplicateTargetSemantics},
+		{name: "unknown contribution", requirements: catalogAdmissionTargetRequirements()[1:], contributions: catalogAdmissionTargetContributions(provider), want: errUnexpectedTargetSemantics},
 		{name: "missing history", requirements: catalogAdmissionTargetRequirements(), contributions: catalogAdmissionTargetContributionsWithoutHistory(provider), want: ErrInvalidTargetSemantics},
 		{name: "typed nil provider", requirements: catalogAdmissionTargetRequirements(), contributions: catalogAdmissionTargetContributions((*catalogAdmissionNonRowProvider)(nil)), want: ErrInvalidTargetSemantics},
 		{name: "field mismatch", requirements: catalogAdmissionTargetRequirementsWithFields([]string{"other_record_id"}), contributions: catalogAdmissionTargetContributions(provider), want: ErrInvalidTargetSemantics},

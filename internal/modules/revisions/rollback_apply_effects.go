@@ -10,18 +10,18 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/deleterestorecontract"
 )
 
-func (a rollbackTransactionalApplier) insertRollbackRecordRevisionSnapshotTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID, changeSetID uuid.UUID, beforeSnapshot rollbackAffectedRecordSnapshot, rowVersion int64) (RollbackRecordChange, error) {
+func (a rollbackTransactionalApplier) insertRollbackRecordRevisionSnapshotTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID, changeSetID uuid.UUID, beforeSnapshot rollbackAffectedRecordSnapshot, rowVersion int64) (rollbackRecordChange, error) {
 	conflictFields, err := a.conflictFieldSet(beforeSnapshot.viewSchemaID)
 	if err != nil {
-		return RollbackRecordChange{}, err
+		return rollbackRecordChange{}, err
 	}
 	afterSnapshot, err := a.publication.captureRecordSnapshotTx(ctx, tx, recordID)
 	if err != nil {
-		return RollbackRecordChange{}, err
+		return rollbackRecordChange{}, err
 	}
 	afterServed, err := a.loadServedRowTx(ctx, tx, beforeSnapshot.viewSchemaID, recordID)
 	if err != nil {
-		return RollbackRecordChange{}, err
+		return rollbackRecordChange{}, err
 	}
 	changedFieldKeys := publicCellDeltaKeys(beforeSnapshot.served, afterServed)
 	if err := a.publication.appendLiveRevisionTx(ctx, tx, LiveRevisionInput{
@@ -32,16 +32,16 @@ func (a rollbackTransactionalApplier) insertRollbackRecordRevisionSnapshotTx(ctx
 		AfterSnapshot:  &afterSnapshot,
 		ConflictFacts:  WritableValueFacts(conflictFields, beforeSnapshot.served, afterServed),
 	}); err != nil {
-		return RollbackRecordChange{}, err
+		return rollbackRecordChange{}, err
 	}
 	publication, err := a.publication.recordPublicationEffectTx(ctx, tx, changeSetID, recordID, rowVersion, beforeSnapshot.viewSchemaID, "invalidate", changedFieldKeys)
 	if err != nil {
-		return RollbackRecordChange{}, err
+		return rollbackRecordChange{}, err
 	}
 	if err := a.publication.appendRecordChangedTx(ctx, tx, publication); err != nil {
-		return RollbackRecordChange{}, err
+		return rollbackRecordChange{}, err
 	}
-	return RollbackRecordChange{
+	return rollbackRecordChange{
 		RecordID:         recordID,
 		RowVersion:       rowVersion,
 		ChangeSetID:      changeSetID,

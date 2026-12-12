@@ -39,24 +39,24 @@ func TestDeleteRestoreSourceCatalogFailsClosed(t *testing.T) {
 	source := testDeleteRestoreSource{}
 	if _, err := newDeleteRestoreSourceCatalog([]string{"host", "party"},
 		deleteRestoreSourceRegistration{RecordType: "host", Source: source},
-	); !errors.Is(err, ErrMissingDeleteRestoreSource) {
+	); !errors.Is(err, errMissingDeleteRestoreSource) {
 		t.Fatalf("missing source error = %v", err)
 	}
 	if _, err := newDeleteRestoreSourceCatalog([]string{"host"},
 		deleteRestoreSourceRegistration{RecordType: "host", Source: source},
 		deleteRestoreSourceRegistration{RecordType: "host", Source: source},
-	); !errors.Is(err, ErrDuplicateDeleteRestoreSource) {
+	); !errors.Is(err, errDuplicateDeleteRestoreSource) {
 		t.Fatalf("duplicate source error = %v", err)
 	}
 	if _, err := newDeleteRestoreSourceCatalog([]string{"host"},
 		deleteRestoreSourceRegistration{RecordType: "party", Source: source},
-	); !errors.Is(err, ErrUnexpectedDeleteRestoreSource) {
+	); !errors.Is(err, errUnexpectedDeleteRestoreSource) {
 		t.Fatalf("unexpected source error = %v", err)
 	}
 	var typedNil *testDeleteRestoreSource
 	if _, err := newDeleteRestoreSourceCatalog([]string{"host"},
 		deleteRestoreSourceRegistration{RecordType: "host", Source: typedNil},
-	); !errors.Is(err, ErrMissingDeleteRestoreSource) {
+	); !errors.Is(err, errMissingDeleteRestoreSource) {
 		t.Fatalf("typed nil source error = %v", err)
 	}
 }

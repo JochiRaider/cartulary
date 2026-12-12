@@ -22,7 +22,7 @@ func (a rollbackTransactionalApplier) applyNonRowRollbackMutationTx(ctx context.
 }
 
 func (a rollbackTransactionalApplier) executeNonRowInverseTx(ctx context.Context, tx pgx.Tx, actor ActorID, incidentID uuid.UUID, target rollbackMutationTarget, now time.Time) (rollbackcontract.ApplyInverseResult, error) {
-	if _, err := a.targetSemantics.DescribeMutation(StoredMutation{
+	if _, err := a.targetSemantics.describeMutation(StoredMutation{
 		TargetKind:    target.TargetKind,
 		TargetID:      target.TargetID,
 		OperationKind: target.OperationKind,
@@ -59,7 +59,7 @@ func (a rollbackTransactionalApplier) executeNonRowInverseTx(ctx context.Context
 	return result, nil
 }
 
-func (a rollbackTransactionalApplier) applyNonRowRollbackTx(ctx context.Context, tx pgx.Tx, actor ActorID, incidentID uuid.UUID, plan rollbackPlan, changeSetID uuid.UUID, sequenceNo *int, now time.Time) ([]RollbackRecordChange, error) {
+func (a rollbackTransactionalApplier) applyNonRowRollbackTx(ctx context.Context, tx pgx.Tx, actor ActorID, incidentID uuid.UUID, plan rollbackPlan, changeSetID uuid.UUID, sequenceNo *int, now time.Time) ([]rollbackRecordChange, error) {
 	beforeSnapshots, err := a.snapshotRollbackAffectedRecordsTx(ctx, tx, plan.Affected)
 	if err != nil {
 		return nil, err
@@ -95,7 +95,7 @@ func (a rollbackTransactionalApplier) applyNonRowRollbackTx(ctx context.Context,
 			return nil, err
 		}
 	}
-	changes := make([]RollbackRecordChange, 0, len(plan.Affected))
+	changes := make([]rollbackRecordChange, 0, len(plan.Affected))
 	for _, recordID := range plan.Affected {
 		change, err := a.insertRollbackRecordRevisionSnapshotTx(ctx, tx, recordID, changeSetID, beforeSnapshots[recordID], nextVersions[recordID])
 		if err != nil {

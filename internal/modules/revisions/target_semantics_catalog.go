@@ -8,9 +8,9 @@ import (
 )
 
 var (
-	ErrDuplicateTargetSemantics  = errors.New("revisions: duplicate target semantics")
-	ErrMissingTargetSemantics    = errors.New("revisions: missing target semantics")
-	ErrUnexpectedTargetSemantics = errors.New("revisions: unexpected target semantics")
+	errDuplicateTargetSemantics  = errors.New("revisions: duplicate target semantics")
+	errMissingTargetSemantics    = errors.New("revisions: missing target semantics")
+	errUnexpectedTargetSemantics = errors.New("revisions: unexpected target semantics")
 	ErrInvalidTargetSemantics    = errors.New("revisions: invalid target semantics")
 )
 

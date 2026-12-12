@@ -56,21 +56,6 @@ VALUES ($1, $2, $3, $4, $5, $6)
 	return nil
 }
 
-func (*Appender) AppendHistoricalRevisionTx(ctx context.Context, tx pgx.Tx, params HistoricalRevisionInput) error {
-	beforeValue, afterValue, err := recordSnapshotPair(params.RecordID, params.BeforeSnapshot, params.AfterSnapshot)
-	if err != nil {
-		return err
-	}
-	_, err = appendRecordRevisionValuesTx(ctx, tx, appendRecordRevisionValuesParams{
-		ChangeSetID: params.ChangeSetID,
-		RecordID:    params.RecordID,
-		RowVersion:  params.RowVersion,
-		BeforeValue: beforeValue,
-		AfterValue:  afterValue,
-	})
-	return err
-}
-
 type appendRecordRevisionValuesParams struct {
 	ChangeSetID uuid.UUID
 	RecordID    uuid.UUID
@@ -81,7 +66,7 @@ type appendRecordRevisionValuesParams struct {
 
 func appendRecordRevisionValuesTx(ctx context.Context, tx pgx.Tx, params appendRecordRevisionValuesParams) (int64, error) {
 	if !revisionSnapshotPairMatches(params.BeforeValue, params.AfterValue, params.RowVersion) {
-		return 0, fmt.Errorf("%w: record %s revision version %d disagrees with captured pair", ErrInvalidRecordSnapshot, params.RecordID, params.RowVersion)
+		return 0, fmt.Errorf("%w: record %s revision version %d disagrees with captured pair", errInvalidRecordSnapshot, params.RecordID, params.RowVersion)
 	}
 	var revisionID int64
 	if err := tx.QueryRow(ctx, `

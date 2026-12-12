@@ -23,7 +23,7 @@ const (
 	conflictTokenKeyStateActive        = "active"
 	conflictTokenKeyStateDecryptOnly   = "decrypt_only"
 	conflictTokenSecretPurpose         = "revisions_conflict_token"
-	ConflictTokenFixtureSecretRefName  = "revisions-conflict-token-fixture-v1"
+	conflictTokenFixtureSecretRefName  = "revisions-conflict-token-fixture-v1"
 	ConflictTokenFixtureRuntimeMarker  = "harness-owned"
 	ConflictTokenFixtureRuntimeEnvName = "CARTULARY_REVISIONS_CONFLICT_TOKEN_FIXTURE_RUNTIME_MARKER"
 )
@@ -72,12 +72,10 @@ type KeyRingParseOptions struct {
 	AllowFixtureKey bool
 }
 
-func ParseConflictTokenKeyRing(raw []byte, env map[string]string, now time.Time, options KeyRingParseOptions) (*ConflictTokenKeyRing, error) {
-	registry := secretpurpose.NewRegistry()
-	return ParseConflictTokenKeyRingWithRegistry(raw, env, now, registry, options)
-}
-
-func ParseConflictTokenKeyRingWithRegistry(raw []byte, env map[string]string, now time.Time, registry *secretpurpose.Registry, options KeyRingParseOptions) (*ConflictTokenKeyRing, error) {
+// ParseConflictTokenKeyRing admits a key-ring manifest against the startup
+// secret-purpose registry, which detects key material reused across purposes
+// (AC-526). The registry is required.
+func ParseConflictTokenKeyRing(raw []byte, env map[string]string, now time.Time, registry *secretpurpose.Registry, options KeyRingParseOptions) (*ConflictTokenKeyRing, error) {
 	if env == nil {
 		return nil, conflictTokenConfigError(conflictTokenKeyRingConfigPath, "revisions_conflict_token_secret_missing", "explicit Revisions conflict-token environment is required")
 	}

@@ -650,8 +650,18 @@ func TestSoftDeleteRoutePreconditions_Unit(t *testing.T) {
 	httptestx.RequireErrorEnvelope(t, tagDelete, http.StatusNotFound, "incident_not_found")
 
 	replay := httptestx.RequireSuccessEnvelope(t, deleteRecord(t, harness, login, recordID, map[string]any{"base_row_version": 1, "client_txn_id": "txn-u-7-03-delete"}), http.StatusOK)["data"].(map[string]any)
-	if replay["change_set_id"] != success["change_set_id"] || countRecordMutations(t, harness.DB, recordID, "soft_delete") != 1 {
+	if !reflect.DeepEqual(replay, success) || countRecordMutations(t, harness.DB, recordID, "soft_delete") != 1 {
 		t.Fatalf("idempotent delete replay created a second mutation or changed payload: replay=%#v success=%#v", replay, success)
+	}
+	// Revisions writes its own receipts, so one that does not decode is a
+	// server failure, and the replay commits nothing.
+	if _, err := harness.DB.ExecContext(context.Background(), `UPDATE route_idempotency SET response_json = jsonb_set(response_json, '{change_set_id}', '"not-a-uuid"') WHERE route_key = 'records.delete' AND client_txn_id = 'txn-u-7-03-delete'`); err != nil {
+		t.Fatal(err)
+	}
+	corrupt := deleteRecord(t, harness, login, recordID, map[string]any{"base_row_version": 1, "client_txn_id": "txn-u-7-03-delete"})
+	httptestx.RequireErrorEnvelope(t, corrupt, http.StatusInternalServerError, "internal_error")
+	if countRecordMutations(t, harness.DB, recordID, "soft_delete") != 1 || countRows(t, harness.DB, `SELECT COUNT(*) FROM records WHERE record_id = $1 AND row_version = 2`, recordID) != 1 {
+		t.Fatal("a corrupt delete receipt changed the record or its history")
 	}
 
 	divergent := deleteRecord(t, harness, login, recordID, map[string]any{"base_row_version": 1, "client_txn_id": "txn-u-7-03-delete", "reason": "different"})
@@ -883,7 +893,7 @@ func TestRestoreTombstonePreconditions_Unit(t *testing.T) {
 	requireSingleRecordChangeIntent(t, harness.DB, success["change_set_id"].(string), recordID, "invalidate")
 
 	replay := httptestx.RequireSuccessEnvelope(t, restoreRecord(t, harness, login, recordID, map[string]any{"base_row_version": tombstoneVersion, "client_txn_id": "txn-u-7-04-restore"}), http.StatusOK)["data"].(map[string]any)
-	if replay["change_set_id"] != success["change_set_id"] || countRecordMutations(t, harness.DB, recordID, "restore") != 1 {
+	if !reflect.DeepEqual(replay, success) || countRecordMutations(t, harness.DB, recordID, "restore") != 1 {
 		t.Fatalf("idempotent restore replay created a second mutation or changed payload: replay=%#v success=%#v", replay, success)
 	}
 

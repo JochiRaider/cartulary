@@ -120,7 +120,7 @@ SELECT cs.source, cs.history_order IS NULL OR selected.history_order IS NULL AS 
 		return err
 	}
 	if unordered {
-		return ErrHistoryOrderMissing
+		return errHistoryOrderMissing
 	}
 	if source == "rollback" {
 		return &RollbackPreconditionError{ReasonCode: "stale_target"}

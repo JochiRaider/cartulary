@@ -72,14 +72,14 @@ func (adapter commandIdempotencyAdapter) PutSuccessTx(
 	tx pgx.Tx,
 	key revisions.IdempotencyKey,
 	requestHash []byte,
-	payload map[string]any,
+	responseJSON []byte,
 ) error {
-	err := authn.InsertRouteIdempotencyPayload(ctx, tx, authn.RouteIdempotencyKey{
+	err := authn.InsertRouteIdempotency(ctx, tx, authn.RouteIdempotencyKey{
 		RouteKey:    key.RouteKey,
 		ActorUserID: key.ActorID.UUID(),
 		ScopeKey:    key.ScopeKey,
 		ClientTxnID: key.ClientTxnID,
-	}, nil, requestHash, http.StatusOK, payload)
+	}, nil, requestHash, http.StatusOK, responseJSON)
 	if authn.IsUniqueViolation(err) {
 		return revisions.ErrClientTxnConflict
 	}

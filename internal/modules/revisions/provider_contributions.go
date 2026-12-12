@@ -27,9 +27,9 @@ const (
 )
 
 var (
-	ErrDuplicateProviderContribution  = errors.New("revisions: duplicate provider contribution")
+	errDuplicateProviderContribution  = errors.New("revisions: duplicate provider contribution")
 	ErrMissingProviderContribution    = errors.New("revisions: missing provider contribution")
-	ErrUnexpectedProviderContribution = errors.New("revisions: unexpected provider contribution")
+	errUnexpectedProviderContribution = errors.New("revisions: unexpected provider contribution")
 )
 
 type ProviderContribution struct {
@@ -112,10 +112,10 @@ func buildDeleteRestoreSourceCatalogForRequirements(
 	requiredOwners := map[SourceOwnerModule]struct{}{}
 	for _, requirement := range snapshotRequirements {
 		if requirement.RecordType == "" || requirement.SourceOwner == "" || requirement.SnapshotSchemaID == "" {
-			return nil, fmt.Errorf("%w: invalid snapshot requirement", ErrUnexpectedProviderContribution)
+			return nil, fmt.Errorf("%w: invalid snapshot requirement", errUnexpectedProviderContribution)
 		}
 		if _, duplicate := requiredRecords[requirement.RecordType]; duplicate {
-			return nil, fmt.Errorf("%w: record type %q", ErrDuplicateProviderContribution, requirement.RecordType)
+			return nil, fmt.Errorf("%w: record type %q", errDuplicateProviderContribution, requirement.RecordType)
 		}
 		requiredRecords[requirement.RecordType] = requirement
 		requiredOwners[requirement.SourceOwner] = struct{}{}
@@ -126,10 +126,10 @@ func buildDeleteRestoreSourceCatalogForRequirements(
 		}
 		owner := SourceOwnerModule(requirement.SourceOwnerID)
 		if requirement.TargetKind == "" || owner == "" {
-			return nil, fmt.Errorf("%w: invalid non-row target requirement", ErrUnexpectedProviderContribution)
+			return nil, fmt.Errorf("%w: invalid non-row target requirement", errUnexpectedProviderContribution)
 		}
 		if _, duplicate := requiredNonRows[requirement.TargetKind]; duplicate {
-			return nil, fmt.Errorf("%w: target kind %q", ErrDuplicateProviderContribution, requirement.TargetKind)
+			return nil, fmt.Errorf("%w: target kind %q", errDuplicateProviderContribution, requirement.TargetKind)
 		}
 		requiredNonRows[requirement.TargetKind] = requirement
 		requiredOwners[owner] = struct{}{}
@@ -142,32 +142,32 @@ func buildDeleteRestoreSourceCatalogForRequirements(
 	for _, contribution := range contributions {
 		owner := contribution.SourceOwnerModule
 		if _, required := requiredOwners[owner]; !required || owner == "" {
-			return nil, fmt.Errorf("%w: source owner %q", ErrUnexpectedProviderContribution, owner)
+			return nil, fmt.Errorf("%w: source owner %q", errUnexpectedProviderContribution, owner)
 		}
 		if _, exists := seenOwners[owner]; exists {
-			return nil, fmt.Errorf("%w: source owner %q", ErrDuplicateProviderContribution, owner)
+			return nil, fmt.Errorf("%w: source owner %q", errDuplicateProviderContribution, owner)
 		}
 		seenOwners[owner] = struct{}{}
 
 		for _, record := range contribution.Records {
 			if record.SourceOwnerModule != owner {
-				return nil, fmt.Errorf("%w: record type %q declares owner %q in module contribution %q", ErrUnexpectedProviderContribution, record.RecordType, record.SourceOwnerModule, owner)
+				return nil, fmt.Errorf("%w: record type %q declares owner %q in module contribution %q", errUnexpectedProviderContribution, record.RecordType, record.SourceOwnerModule, owner)
 			}
 			requirement, required := requiredRecords[record.RecordType]
 			if !required || requirement.SourceOwner != owner || requirement.SnapshotSchemaID != record.SnapshotSchemaID {
-				return nil, fmt.Errorf("%w: record type %q owned by %q", ErrUnexpectedProviderContribution, record.RecordType, owner)
+				return nil, fmt.Errorf("%w: record type %q owned by %q", errUnexpectedProviderContribution, record.RecordType, owner)
 			}
 			if _, duplicate := seenRecords[record.RecordType]; duplicate {
-				return nil, fmt.Errorf("%w: record type %q", ErrDuplicateProviderContribution, record.RecordType)
+				return nil, fmt.Errorf("%w: record type %q", errDuplicateProviderContribution, record.RecordType)
 			}
 			seenRecords[record.RecordType] = struct{}{}
 			seenTargetKinds := map[string]struct{}{}
 			for _, targetKind := range record.HistoryTargetKinds {
 				if targetKind == "" {
-					return nil, fmt.Errorf("%w: record type %q has an empty history target kind", ErrUnexpectedProviderContribution, record.RecordType)
+					return nil, fmt.Errorf("%w: record type %q has an empty history target kind", errUnexpectedProviderContribution, record.RecordType)
 				}
 				if _, duplicate := seenTargetKinds[targetKind]; duplicate {
-					return nil, fmt.Errorf("%w: record type %q repeats history target kind %q", ErrDuplicateProviderContribution, record.RecordType, targetKind)
+					return nil, fmt.Errorf("%w: record type %q repeats history target kind %q", errDuplicateProviderContribution, record.RecordType, targetKind)
 				}
 				seenTargetKinds[targetKind] = struct{}{}
 			}
@@ -175,14 +175,14 @@ func buildDeleteRestoreSourceCatalogForRequirements(
 		}
 		for _, target := range contribution.NonRowTargets {
 			if target.SourceOwnerModule != owner {
-				return nil, fmt.Errorf("%w: target kind %q declares owner %q in module contribution %q", ErrUnexpectedProviderContribution, target.TargetKind, target.SourceOwnerModule, owner)
+				return nil, fmt.Errorf("%w: target kind %q declares owner %q in module contribution %q", errUnexpectedProviderContribution, target.TargetKind, target.SourceOwnerModule, owner)
 			}
 			requirement, required := requiredNonRows[target.TargetKind]
 			if !required || SourceOwnerModule(requirement.SourceOwnerID) != owner {
-				return nil, fmt.Errorf("%w: target kind %q owned by %q", ErrUnexpectedProviderContribution, target.TargetKind, owner)
+				return nil, fmt.Errorf("%w: target kind %q owned by %q", errUnexpectedProviderContribution, target.TargetKind, owner)
 			}
 			if _, duplicate := seenNonRows[target.TargetKind]; duplicate {
-				return nil, fmt.Errorf("%w: target kind %q", ErrDuplicateProviderContribution, target.TargetKind)
+				return nil, fmt.Errorf("%w: target kind %q", errDuplicateProviderContribution, target.TargetKind)
 			}
 			seenNonRows[target.TargetKind] = struct{}{}
 		}

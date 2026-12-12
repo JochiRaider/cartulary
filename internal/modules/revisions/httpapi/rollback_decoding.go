@@ -12,7 +12,7 @@ import (
 )
 
 func decodeRollbackRequest(reader io.Reader) (revisions.RollbackRequest, *platformhttpapi.APIError) {
-	raw, apiErr := decodeObjectRollback(reader)
+	raw, apiErr := decodeRequestObject(reader, invalidRollbackRequest)
 	if apiErr != nil {
 		return revisions.RollbackRequest{}, apiErr
 	}
@@ -55,18 +55,6 @@ func decodeRollbackRequest(reader io.Reader) (revisions.RollbackRequest, *platfo
 	}
 	request.Target = target
 	return request, nil
-}
-
-func decodeObjectRollback(reader io.Reader) (map[string]json.RawMessage, *platformhttpapi.APIError) {
-	var raw map[string]json.RawMessage
-	decoder := json.NewDecoder(reader)
-	if err := decoder.Decode(&raw); err != nil || raw == nil {
-		return nil, invalidRollbackRequest("", "request_not_object")
-	}
-	if decoder.Decode(&struct{}{}) != io.EOF {
-		return nil, invalidRollbackRequest("", "request_not_object")
-	}
-	return raw, nil
 }
 
 func decodeRollbackTarget(value json.RawMessage) (revisions.RollbackTarget, *platformhttpapi.APIError) {

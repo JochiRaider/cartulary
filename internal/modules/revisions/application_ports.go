@@ -16,7 +16,7 @@ var (
 	ErrCommandTargetNotFound = errors.New("revisions: command target not found")
 	ErrCommandRoleDenied     = errors.New("revisions: command role denied")
 	ErrEnvelopeNotFound      = errors.New("revisions: record envelope not found")
-	ErrEnvelopeLockContended = errors.New("revisions: record envelope lock contended")
+	errEnvelopeLockContended = errors.New("revisions: record envelope lock contended")
 )
 
 type ActorID uuid.UUID
@@ -55,7 +55,7 @@ type IdempotencyRecord struct {
 
 type IdempotencyPort interface {
 	Get(context.Context, IdempotencyKey) (IdempotencyRecord, error)
-	PutSuccessTx(context.Context, pgx.Tx, IdempotencyKey, []byte, map[string]any) error
+	PutSuccessTx(ctx context.Context, tx pgx.Tx, key IdempotencyKey, requestHash []byte, responseJSON []byte) error
 }
 
 type RecordEnvelope struct {
@@ -75,9 +75,9 @@ type EnvelopeLockError struct {
 	RecordID uuid.UUID
 }
 
-func (err *EnvelopeLockError) Error() string { return ErrEnvelopeLockContended.Error() }
+func (err *EnvelopeLockError) Error() string { return errEnvelopeLockContended.Error() }
 
-func (err *EnvelopeLockError) Unwrap() error { return ErrEnvelopeLockContended }
+func (err *EnvelopeLockError) Unwrap() error { return errEnvelopeLockContended }
 
 type RecordEnvelopePort interface {
 	LoadEnvelope(context.Context, uuid.UUID) (RecordEnvelope, error)

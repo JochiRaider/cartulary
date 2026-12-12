@@ -69,7 +69,7 @@ func (commandServiceTestIdempotency) Get(context.Context, IdempotencyKey) (Idemp
 	return IdempotencyRecord{}, ErrIdempotencyNotFound
 }
 
-func (commandServiceTestIdempotency) PutSuccessTx(context.Context, pgx.Tx, IdempotencyKey, []byte, map[string]any) error {
+func (commandServiceTestIdempotency) PutSuccessTx(context.Context, pgx.Tx, IdempotencyKey, []byte, []byte) error {
 	return nil
 }
 
@@ -300,27 +300,27 @@ func TestCommandServiceRejectsInvalidProviderContributionSets(t *testing.T) {
 		want   error
 	}{
 		{name: "missing owner", mutate: func(values []ProviderContribution) []ProviderContribution { return values[1:] }, want: ErrMissingProviderContribution},
-		{name: "duplicate owner", mutate: func(values []ProviderContribution) []ProviderContribution { return append(values, values[0]) }, want: ErrDuplicateProviderContribution},
+		{name: "duplicate owner", mutate: func(values []ProviderContribution) []ProviderContribution { return append(values, values[0]) }, want: errDuplicateProviderContribution},
 		{name: "unexpected owner", mutate: func(values []ProviderContribution) []ProviderContribution {
 			values[0].SourceOwnerModule = "unknown"
 			return values
-		}, want: ErrUnexpectedProviderContribution},
+		}, want: errUnexpectedProviderContribution},
 		{name: "wrong owner", mutate: func(values []ProviderContribution) []ProviderContribution {
 			values[0].Records[0].RecordType = "party"
 			return values
-		}, want: ErrUnexpectedProviderContribution},
+		}, want: errUnexpectedProviderContribution},
 		{name: "mismatched record owner declaration", mutate: func(values []ProviderContribution) []ProviderContribution {
 			values[0].Records[0].SourceOwnerModule = SourceOwnerParties
 			return values
-		}, want: ErrUnexpectedProviderContribution},
+		}, want: errUnexpectedProviderContribution},
 		{name: "mismatched non-row owner declaration", mutate: func(values []ProviderContribution) []ProviderContribution {
 			values[2].NonRowTargets[0].SourceOwnerModule = SourceOwnerLinks
 			return values
-		}, want: ErrUnexpectedProviderContribution},
+		}, want: errUnexpectedProviderContribution},
 		{name: "nil delete restore", mutate: func(values []ProviderContribution) []ProviderContribution {
 			values[0].Records[0].DeleteRestoreSource = nil
 			return values
-		}, want: ErrMissingDeleteRestoreSource},
+		}, want: errMissingDeleteRestoreSource},
 		{name: "nil row rollback", mutate: func(values []ProviderContribution) []ProviderContribution {
 			values[0].Records[0].RowRollbackProvider = nil
 			return values
@@ -359,7 +359,7 @@ func TestIncidentBundleSourcePortFailsClosed(t *testing.T) {
 				}
 			}
 		}
-		if _, err := NewRecordSnapshotCaptureCatalog(retired, catalogAdmissionEnvelopeValidator); !errors.Is(err, ErrInvalidRecordSnapshot) {
+		if _, err := NewRecordSnapshotCaptureCatalog(retired, catalogAdmissionEnvelopeValidator); !errors.Is(err, errInvalidRecordSnapshot) {
 			t.Fatal("retired owner-less Evidence schema admitted", err)
 		}
 	})
@@ -372,7 +372,7 @@ func TestIncidentBundleSourcePortFailsClosed(t *testing.T) {
 				}
 			}
 		}
-		if _, err := NewRecordSnapshotCaptureCatalog(retired, catalogAdmissionEnvelopeValidator); !errors.Is(err, ErrInvalidRecordSnapshot) {
+		if _, err := NewRecordSnapshotCaptureCatalog(retired, catalogAdmissionEnvelopeValidator); !errors.Is(err, errInvalidRecordSnapshot) {
 			t.Fatal("retired flattened Artifact schema admitted", err)
 		}
 	})
@@ -385,7 +385,7 @@ func TestIncidentBundleSourcePortFailsClosed(t *testing.T) {
 				}
 			}
 		}
-		if _, err := NewRecordSnapshotCaptureCatalog(retired, catalogAdmissionEnvelopeValidator); !errors.Is(err, ErrInvalidRecordSnapshot) {
+		if _, err := NewRecordSnapshotCaptureCatalog(retired, catalogAdmissionEnvelopeValidator); !errors.Is(err, errInvalidRecordSnapshot) {
 			t.Fatal("retired Party clock schema admitted", err)
 		}
 	})
@@ -403,10 +403,10 @@ func TestIncidentBundleSourcePortFailsClosed(t *testing.T) {
 	if err != nil || port == nil {
 		t.Fatalf("build valid incident-bundle source port: port %v, error %v", port, err)
 	}
-	if !catalog.resolvesTargetKind("record") ||
-		!catalog.resolvesTargetKind("host") ||
-		!catalog.resolvesTargetKind("record_link") {
-		t.Fatalf("validation target catalog is incomplete: %#v", catalog.targetKinds())
+	for _, requirement := range validTargetSemanticsRequirements() {
+		if !catalog.resolvesTargetKind(requirement.TargetKind) {
+			t.Fatalf("validation target catalog does not resolve required target kind %q", requirement.TargetKind)
+		}
 	}
 	contributions[0].Records[0].RecordType = "mutated-after-build"
 	if catalog.resolvesTargetKind("mutated-after-build") {
@@ -427,7 +427,7 @@ func TestIncidentBundleSourcePortFailsClosed(t *testing.T) {
 			return err
 		},
 	} {
-		if err := build(); !errors.Is(err, ErrMissingHistoryTargetProvider) {
+		if err := build(); !errors.Is(err, errMissingHistoryTargetProvider) {
 			t.Fatalf("missing %s error = %v", name, err)
 		}
 	}

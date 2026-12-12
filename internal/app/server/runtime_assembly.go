@@ -1785,7 +1785,7 @@ func loadRevisionsConflictTokenKeyRing(
 	options := conflicttokens.KeyRingParseOptions{
 		AllowFixtureKey: runtimeEnvironmentValue(env, conflicttokens.ConflictTokenFixtureRuntimeEnvName) == conflicttokens.ConflictTokenFixtureRuntimeMarker,
 	}
-	ring, err := conflicttokens.ParseConflictTokenKeyRingWithRegistry(document.Bytes(), env, now, registry, options)
+	ring, err := conflicttokens.ParseConflictTokenKeyRing(document.Bytes(), env, now, registry, options)
 	if err != nil {
 		return nil, deploymentRevisionsConflictTokenError(err)
 	}

@@ -2301,7 +2301,7 @@
       "selector": {
         "package": "./internal/modules/revisions",
         "tests": [
-          "TestRollbackParticipantsAndHistoricalAppend_Integration"
+          "TestRollbackParticipantsAndRevisionAppend_Integration"
         ]
       },
       "evidence_class": "integration",
@@ -2586,6 +2586,31 @@
         ]
       },
       "evidence_class": "static",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.revisions.unit.command_receipts",
+      "owner_id": "module.revisions",
+      "family_id": "module.revisions.unit",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.revisions.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/revisions",
+        "tests": [
+          "TestCommandReceiptsMatchTheContract_Unit"
+        ]
+      },
+      "evidence_class": "unit",
       "runtime_profile_id": "none",
       "resource_profile_id": "standard",
       "claim_posture": "implementation",

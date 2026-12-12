@@ -10,13 +10,13 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/rollbackcontract"
 )
 
-func (catalog *TargetSemanticsCatalog) DescribeMutation(mutation StoredMutation) (HistoryTargetDescription, error) {
+func (catalog *TargetSemanticsCatalog) describeMutation(mutation StoredMutation) (HistoryTargetDescription, error) {
 	if catalog == nil {
-		return HistoryTargetDescription{}, fmt.Errorf("%w: target kind %q", ErrMissingTargetSemantics, mutation.TargetKind)
+		return HistoryTargetDescription{}, fmt.Errorf("%w: target kind %q", errMissingTargetSemantics, mutation.TargetKind)
 	}
 	entry, ok := catalog.byTargetKind[mutation.TargetKind]
 	if !ok {
-		return HistoryTargetDescription{}, fmt.Errorf("%w: target kind %q", ErrMissingTargetSemantics, mutation.TargetKind)
+		return HistoryTargetDescription{}, fmt.Errorf("%w: target kind %q", errMissingTargetSemantics, mutation.TargetKind)
 	}
 	if entry.historyValidator != nil {
 		if err := entry.historyValidator.ValidateHistoryMutation(mutation); err != nil {
@@ -35,7 +35,7 @@ func (catalog *TargetSemanticsCatalog) DescribeValues(targetKind string, targetI
 	if err != nil {
 		return HistoryTargetDescription{}, err
 	}
-	return catalog.DescribeMutation(StoredMutation{
+	return catalog.describeMutation(StoredMutation{
 		TargetKind:    targetKind,
 		TargetID:      targetID,
 		OperationKind: operationKind,
@@ -47,10 +47,10 @@ func (catalog *TargetSemanticsCatalog) DescribeValues(targetKind string, targetI
 func (catalog *TargetSemanticsCatalog) historyRecordReferences(mutation portableChangeSetMutation, incidentID uuid.UUID) ([]HistoryRecordReference, error) {
 	entry, ok := catalog.targetEntry(mutation.TargetKind)
 	if !ok {
-		return nil, ErrMissingTargetSemantics
+		return nil, errMissingTargetSemantics
 	}
 	if entry.historyReferences == nil {
-		return nil, ErrMissingTargetSemantics
+		return nil, errMissingTargetSemantics
 	}
 	// Non-object sides still fail full history admission. Valid object references
 	// must be resolved before lower-priority shape or transition checks.
@@ -126,7 +126,7 @@ func (catalog *TargetSemanticsCatalog) rowTargetKinds(recordType string) []strin
 func (catalog *TargetSemanticsCatalog) dispatchClass(targetKind string) (rollbackcontract.DispatchClass, error) {
 	entry, ok := catalog.targetEntry(targetKind)
 	if !ok {
-		return "", fmt.Errorf("%w: target kind %q", ErrMissingTargetSemantics, targetKind)
+		return "", fmt.Errorf("%w: target kind %q", errMissingTargetSemantics, targetKind)
 	}
 	return entry.dispatchClass, nil
 }
@@ -137,7 +137,7 @@ func (catalog *TargetSemanticsCatalog) rowProvider(targetKind string, recordType
 		return nil, fmt.Errorf("%w: row target kind %q", ErrInvalidTargetSemantics, targetKind)
 	}
 	provider, ok := entry.rowProviders[recordType]
-	if !ok || nilRowSourceProvider(provider) {
+	if !ok || nilDependency(provider) {
 		return nil, fmt.Errorf("%w: target kind %q record type %q", ErrInvalidTargetSemantics, targetKind, recordType)
 	}
 	return provider, nil
@@ -145,7 +145,7 @@ func (catalog *TargetSemanticsCatalog) rowProvider(targetKind string, recordType
 
 func (catalog *TargetSemanticsCatalog) nonRowProvider(targetKind string) (rollbackcontract.NonRowTargetProvider, error) {
 	entry, ok := catalog.targetEntry(targetKind)
-	if !ok || entry.dispatchClass != rollbackcontract.DispatchNonRow || nilNonRowTargetProvider(entry.nonRowProvider) {
+	if !ok || entry.dispatchClass != rollbackcontract.DispatchNonRow || nilDependency(entry.nonRowProvider) {
 		return nil, fmt.Errorf("%w: non-row target kind %q", ErrInvalidTargetSemantics, targetKind)
 	}
 	return entry.nonRowProvider, nil
@@ -153,11 +153,11 @@ func (catalog *TargetSemanticsCatalog) nonRowProvider(targetKind string) (rollba
 
 func (catalog *TargetSemanticsCatalog) defaultRowTargetKind(recordType string) (string, error) {
 	if catalog == nil {
-		return "", fmt.Errorf("%w: record type %q", ErrMissingTargetSemantics, recordType)
+		return "", fmt.Errorf("%w: record type %q", errMissingTargetSemantics, recordType)
 	}
 	targetKind, ok := catalog.defaultRowTargetByRecordType[recordType]
 	if !ok {
-		return "", fmt.Errorf("%w: record type %q", ErrMissingTargetSemantics, recordType)
+		return "", fmt.Errorf("%w: record type %q", errMissingTargetSemantics, recordType)
 	}
 	return targetKind, nil
 }

@@ -111,13 +111,13 @@ func TestConflictTokenV3ExpiryRotationAndClockSkew(t *testing.T) {
 func TestConflictTokenKeyRingValidationAndSecretIsolation(t *testing.T) {
 	now := time.Date(2026, 8, 3, 12, 0, 0, 0, time.UTC)
 	valid := []manifestKey{{id: "active", ref: "active", state: "active"}}
-	if _, err := conflicts.ParseConflictTokenKeyRing([]byte(`{"schema_id":"cartulary.revisions_conflict_token_key_ring.v2","algorithm":"hkdf_sha256_aes_256_gcm_v2","keys":[]}`), nil, now, conflicts.KeyRingParseOptions{}); err == nil {
+	if _, err := conflicts.ParseConflictTokenKeyRing([]byte(`{"schema_id":"cartulary.revisions_conflict_token_key_ring.v2","algorithm":"hkdf_sha256_aes_256_gcm_v2","keys":[]}`), nil, now, secretpurpose.NewRegistry(), conflicts.KeyRingParseOptions{}); err == nil {
 		t.Fatal("empty key ring was admitted")
 	}
-	if _, err := conflicts.ParseConflictTokenKeyRing([]byte(`{"schema_id":"cartulary.revisions_conflict_token_key_ring.v2","algorithm":"hkdf_sha256_aes_256_gcm_v2","keys":[],"unknown":true}`), nil, now, conflicts.KeyRingParseOptions{}); err == nil {
+	if _, err := conflicts.ParseConflictTokenKeyRing([]byte(`{"schema_id":"cartulary.revisions_conflict_token_key_ring.v2","algorithm":"hkdf_sha256_aes_256_gcm_v2","keys":[],"unknown":true}`), nil, now, secretpurpose.NewRegistry(), conflicts.KeyRingParseOptions{}); err == nil {
 		t.Fatal("unknown manifest member was admitted")
 	}
-	if _, err := conflicts.ParseConflictTokenKeyRing([]byte(`{"schema_id":"cartulary.revisions_conflict_token_key_ring.v2","schema_id":"cartulary.revisions_conflict_token_key_ring.v2","algorithm":"hkdf_sha256_aes_256_gcm_v2","keys":[]}`), nil, now, conflicts.KeyRingParseOptions{}); err == nil {
+	if _, err := conflicts.ParseConflictTokenKeyRing([]byte(`{"schema_id":"cartulary.revisions_conflict_token_key_ring.v2","schema_id":"cartulary.revisions_conflict_token_key_ring.v2","algorithm":"hkdf_sha256_aes_256_gcm_v2","keys":[]}`), nil, now, secretpurpose.NewRegistry(), conflicts.KeyRingParseOptions{}); err == nil {
 		t.Fatal("duplicate manifest member was admitted")
 	}
 	for name, keys := range map[string][]manifestKey{
@@ -159,17 +159,17 @@ func TestConflictTokenKeyRingRequiresExplicitEnvironment(t *testing.T) {
 	manifest := []byte(`{"schema_id":"cartulary.revisions_conflict_token_key_ring.v2","algorithm":"hkdf_sha256_aes_256_gcm_v2","keys":[{"conflict_token_key_id":"active","state":"active","secret_ref":{"kind":"env","name":"explicit"}}]}`)
 
 	legacy := strings.Replace(strings.Replace(string(manifest), "cartulary.revisions_conflict_token_key_ring.v2", "cartulary.revisions_conflict_token_key_ring.v1", 1), "hkdf_sha256_aes_256_gcm_v2", "aes_256_gcm_v1", 1)
-	if _, err := conflicts.ParseConflictTokenKeyRing([]byte(legacy), map[string]string{environmentName: encoded}, now, conflicts.KeyRingParseOptions{}); err == nil {
+	if _, err := conflicts.ParseConflictTokenKeyRing([]byte(legacy), map[string]string{environmentName: encoded}, now, secretpurpose.NewRegistry(), conflicts.KeyRingParseOptions{}); err == nil {
 		t.Fatal("legacy key ring admitted")
 	}
 
-	if _, err := conflicts.ParseConflictTokenKeyRing(manifest, nil, now, conflicts.KeyRingParseOptions{}); err == nil || !strings.Contains(err.Error(), "secret_missing") {
+	if _, err := conflicts.ParseConflictTokenKeyRing(manifest, nil, now, secretpurpose.NewRegistry(), conflicts.KeyRingParseOptions{}); err == nil || !strings.Contains(err.Error(), "secret_missing") {
 		t.Fatalf("nil environment error = %v", err)
 	}
-	if _, err := conflicts.ParseConflictTokenKeyRing(manifest, map[string]string{}, now, conflicts.KeyRingParseOptions{}); err == nil || !strings.Contains(err.Error(), "secret_missing") {
+	if _, err := conflicts.ParseConflictTokenKeyRing(manifest, map[string]string{}, now, secretpurpose.NewRegistry(), conflicts.KeyRingParseOptions{}); err == nil || !strings.Contains(err.Error(), "secret_missing") {
 		t.Fatalf("empty environment unexpectedly used host state: %v", err)
 	}
-	if _, err := conflicts.ParseConflictTokenKeyRing(manifest, map[string]string{environmentName: encoded}, now, conflicts.KeyRingParseOptions{}); err != nil {
+	if _, err := conflicts.ParseConflictTokenKeyRing(manifest, map[string]string{environmentName: encoded}, now, secretpurpose.NewRegistry(), conflicts.KeyRingParseOptions{}); err != nil {
 		t.Fatalf("explicit environment rejected: %v", err)
 	}
 }
@@ -251,9 +251,9 @@ func testRingError(now time.Time, keys []manifestKey, registry *secretpurpose.Re
 	}
 	manifest := []byte(fmt.Sprintf(`{"schema_id":"cartulary.revisions_conflict_token_key_ring.v2","algorithm":"hkdf_sha256_aes_256_gcm_v2","keys":[%s]}`, strings.Join(entries, ",")))
 	if registry == nil {
-		return conflicts.ParseConflictTokenKeyRing(manifest, env, now, options)
+		registry = secretpurpose.NewRegistry()
 	}
-	return conflicts.ParseConflictTokenKeyRingWithRegistry(manifest, env, now, registry, options)
+	return conflicts.ParseConflictTokenKeyRing(manifest, env, now, registry, options)
 }
 
 func validClaims() conflicts.ConflictTokenClaims {

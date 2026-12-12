@@ -53,6 +53,8 @@ func TestEntityRelationshipContracts_Integration(t *testing.T) {
 				loser = uuid.New()
 				expectedVersion = 1
 				entitytest.SeedHostRecord(t, harness.DB, incidentID, actor.ID, loser, "WS-024", "WS-024", "ws-024.corp.example.test", "")
+				// The merge moves this suggestion-only alias to the survivor.
+				entitytest.SeedEntityAlias(t, harness.DB, incidentID, actor.ID, loser, "host", "WS-024-LEGACY")
 				entitytest.SeedResolvedMention(t, harness.DB, actor.ID, mention, event, loser, timelinetest.FieldHostRefs, "host", "WS-024")
 				linktest.SeedRecordLink(t, harness.DB, incidentID, actor.ID, uuid.New(), event, loser, "observed_on_host", "manual", nil)
 				linktest.SeedRecordTag(t, harness.DB, incidentID, actor.ID, uuid.New(), host, "critical-host")
@@ -114,8 +116,8 @@ func TestEntityRelationshipContracts_Integration(t *testing.T) {
 			}
 			// Each live revision stores conflict facts only for the writable
 			// fields whose stored value moved: the resolved host reference on
-			// the event, the survivor's absorbed aliases, and nothing on the
-			// retired loser.
+			// the event, and the survivor's absorbed alias. The merge's other
+			// effects on both hosts touch only fields that are not writable.
 			if kind == "resolve" {
 				revisionsupport.RequireRecordConflictFacts(t, harness.DB, changeID, event.String(), []string{timelinetest.FieldHostRefs})
 			} else {

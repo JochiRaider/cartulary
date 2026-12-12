@@ -95,14 +95,6 @@ type LiveRevisionInput struct {
 	ConflictFacts  []RevisionConflictFact
 }
 
-type HistoricalRevisionInput struct {
-	ChangeSetID    uuid.UUID
-	RecordID       uuid.UUID
-	RowVersion     int64
-	BeforeSnapshot *RecordSnapshot
-	AfterSnapshot  *RecordSnapshot
-}
-
 func (a *Appender) CaptureRecordSnapshotTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID) (RecordSnapshot, error) {
 	envelope, err := a.recordEnvelopes.LoadEnvelopeTx(ctx, tx, recordID, true)
 	if err != nil {
@@ -113,7 +105,7 @@ func (a *Appender) CaptureRecordSnapshotTx(ctx context.Context, tx pgx.Tx, recor
 
 func recordSnapshotPair(recordID uuid.UUID, before *RecordSnapshot, after *RecordSnapshot) (map[string]any, map[string]any, error) {
 	if after == nil {
-		return nil, nil, fmt.Errorf("%w: record %s has no after snapshot", ErrInvalidRecordSnapshot, recordID)
+		return nil, nil, fmt.Errorf("%w: record %s has no after snapshot", errInvalidRecordSnapshot, recordID)
 	}
 	beforeValue, err := recordSnapshotValue(before, recordID)
 	if err != nil {
@@ -124,7 +116,7 @@ func recordSnapshotPair(recordID uuid.UUID, before *RecordSnapshot, after *Recor
 		return nil, nil, err
 	}
 	if before != nil && after != nil && (before.recordType != after.recordType || before.snapshotSchemaID != after.snapshotSchemaID) {
-		return nil, nil, fmt.Errorf("%w: record %s before/after schema mismatch", ErrInvalidRecordSnapshot, recordID)
+		return nil, nil, fmt.Errorf("%w: record %s before/after schema mismatch", errInvalidRecordSnapshot, recordID)
 	}
 	return beforeValue, afterValue, nil
 }

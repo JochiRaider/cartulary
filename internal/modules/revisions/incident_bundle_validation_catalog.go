@@ -10,8 +10,8 @@ import (
 )
 
 var (
-	ErrMissingHistoryTargetProvider    = errors.New("revisions: missing history target provider")
-	ErrUnexpectedHistoryTargetProvider = errors.New("revisions: unexpected history target provider")
+	errMissingHistoryTargetProvider    = errors.New("revisions: missing history target provider")
+	errUnexpectedHistoryTargetProvider = errors.New("revisions: unexpected history target provider")
 )
 
 // incidentBundleValidationCatalog reuses the immutable catalogs built for the
@@ -36,7 +36,7 @@ func newIncidentBundleValidationCatalog(
 	targets *TargetSemanticsCatalog,
 ) (*incidentBundleValidationCatalog, error) {
 	if envelopes == nil || snapshots == nil || targets == nil {
-		return nil, ErrMissingHistoryTargetProvider
+		return nil, errMissingHistoryTargetProvider
 	}
 	return &incidentBundleValidationCatalog{
 		envelopes: envelopes,
@@ -48,7 +48,7 @@ func newIncidentBundleValidationCatalog(
 func (c *incidentBundleValidationCatalog) validateContract() error {
 	if c == nil || c.envelopes == nil || c.snapshots == nil || c.targets == nil ||
 		len(c.snapshots.byRecordType) == 0 || len(c.targets.byTargetKind) == 0 {
-		return ErrMissingHistoryTargetProvider
+		return errMissingHistoryTargetProvider
 	}
 	return nil
 }
@@ -62,23 +62,16 @@ func (c *incidentBundleValidationCatalog) resolvesTargetKind(targetKind string) 
 
 func (c *incidentBundleValidationCatalog) validateSnapshot(incidentID, recordID uuid.UUID, recordType string, value any) error {
 	if c == nil {
-		return ErrMissingHistoryTargetProvider
+		return errMissingHistoryTargetProvider
 	}
 	if value == nil {
 		return nil
 	}
 	snapshot, ok := value.(map[string]any)
 	if !ok {
-		return ErrInvalidRecordSnapshot
+		return errInvalidRecordSnapshot
 	}
 	return c.snapshots.validatePersisted(incidentID, recordID, recordType, snapshot)
-}
-
-func (c *incidentBundleValidationCatalog) targetKinds() []string {
-	if c == nil {
-		return nil
-	}
-	return c.targets.targetKinds()
 }
 
 // currentSourceRowsTx reads the current rows of records of one type with one
@@ -91,7 +84,7 @@ func (c *incidentBundleValidationCatalog) currentSourceRowsTx(
 ) (map[uuid.UUID]map[string]any, error) {
 	capture, ok := c.snapshots.byRecordType[recordType]
 	if !ok {
-		return nil, fmt.Errorf("%w: current row provider", ErrUnexpectedHistoryTargetProvider)
+		return nil, fmt.Errorf("%w: current row provider", errUnexpectedHistoryTargetProvider)
 	}
 	return capture.source.SnapshotsTx(ctx, tx, recordIDs)
 }
@@ -112,6 +105,6 @@ func canonicalHistoryRowMatchesSnapshot(
 	nestedSource, sourcePresent := historyRow["source"].(map[string]any)
 	return recordPresent && sourcePresent &&
 		nestedRecord["record_id"] == recordID.String() &&
-		sameCanonicalJSON(nestedRecord, currentRecord) &&
-		sameCanonicalJSON(nestedSource, currentSource)
+		sameJSON(nestedRecord, currentRecord) &&
+		sameJSON(nestedSource, currentSource)
 }

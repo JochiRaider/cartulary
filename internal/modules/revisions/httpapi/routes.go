@@ -20,12 +20,12 @@ import (
 
 type commandApplication interface {
 	GetHistory(context.Context, revisions.HistoryQuery) (revisions.HistoryResult, error)
-	RollbackRecord(context.Context, revisions.RollbackCommand) (revisions.RollbackResult, error)
-	SoftDeleteRecord(context.Context, revisions.DeleteRestoreCommand) (revisions.DeleteRestoreResult, error)
-	RestoreRecord(context.Context, revisions.DeleteRestoreCommand) (revisions.DeleteRestoreResult, error)
+	RollbackRecord(context.Context, revisions.RollbackCommand) (revisions.RollbackReceipt, error)
+	SoftDeleteRecord(context.Context, revisions.DeleteRestoreCommand) (revisions.DeleteRestoreReceipt, error)
+	RestoreRecord(context.Context, revisions.DeleteRestoreCommand) (revisions.DeleteRestoreReceipt, error)
 }
 
-type Service struct {
+type service struct {
 	commands       commandApplication
 	incidentAccess *admission.Checker
 	records        revisions.RecordEnvelopeReader
@@ -40,20 +40,20 @@ type Service struct {
 // runs.
 func RegisterRoutes(commands commandApplication, records revisions.RecordEnvelopeReader) platformhttpapi.RouteRegistrar {
 	return func(mux *http.ServeMux, deps platformhttpapi.DependencySet) error {
-		service, err := newService(deps, commands, records)
+		handlers, err := newService(deps, commands, records)
 		if err != nil {
 			return err
 		}
 		return platformhttpapi.BindAdmittedOwnerRoutes(mux, deps, "module.revisions", map[string]http.HandlerFunc{
-			"deleteRecord":     service.handleRecordDelete,
-			"getRecordHistory": service.handleRecordHistory,
-			"restoreRecord":    service.handleRecordRestore,
-			"rollbackRecord":   service.handleRecordRollback,
+			"deleteRecord":     handlers.handleRecordDelete,
+			"getRecordHistory": handlers.handleRecordHistory,
+			"restoreRecord":    handlers.handleRecordRestore,
+			"rollbackRecord":   handlers.handleRecordRollback,
 		})
 	}
 }
 
-func newService(deps platformhttpapi.DependencySet, commands commandApplication, records revisions.RecordEnvelopeReader) (*Service, error) {
+func newService(deps platformhttpapi.DependencySet, commands commandApplication, records revisions.RecordEnvelopeReader) (*service, error) {
 	if commands == nil {
 		return nil, errors.New("revisions routes: command service is required")
 	}
@@ -76,7 +76,7 @@ func newService(deps platformhttpapi.DependencySet, commands commandApplication,
 		}
 		cursorCodec = pagination.NewCodec(cursorKey)
 	}
-	return &Service{
+	return &service{
 		commands:       commands,
 		incidentAccess: admission.NewChecker(deps.PostgresHandle()),
 		records:        records,
@@ -97,7 +97,7 @@ func admittedRecord(r *http.Request) (httpauth.Principal, uuid.UUID, *platformht
 	return principal, recordID, nil
 }
 
-func (s *Service) handleRecordHistory(w http.ResponseWriter, r *http.Request) {
+func (s *service) handleRecordHistory(w http.ResponseWriter, r *http.Request) {
 	principal, recordID, apiErr := admittedRecord(r)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
@@ -110,7 +110,7 @@ func (s *Service) handleRecordHistory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		writeAPIError(w, r, internalAPIError(err))
+		writeAPIError(w, r, platformhttpapi.InternalAPIError(err))
 		return
 	}
 	if _, apiErr := s.requireIncidentMembership(r.Context(), envelope.IncidentID, principal.User.ID); apiErr != nil {
@@ -137,7 +137,7 @@ func (s *Service) handleRecordHistory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		writeAPIError(w, r, internalAPIError(err))
+		writeAPIError(w, r, platformhttpapi.InternalAPIError(err))
 		return
 	}
 	record := history.Record
@@ -145,14 +145,14 @@ func (s *Service) handleRecordHistory(w http.ResponseWriter, r *http.Request) {
 	nextCursor := historyCursor(binding, history.Next)
 
 	if err := s.slideSessionIfNeeded(r.Context(), &principal); err != nil {
-		writeAPIError(w, r, internalAPIError(err))
+		writeAPIError(w, r, platformhttpapi.InternalAPIError(err))
 		return
 	}
 	var nextToken *string
 	if nextCursor != nil {
 		token, err := s.cursorCodec.Encode(*nextCursor)
 		if err != nil {
-			writeAPIError(w, r, internalAPIError(err))
+			writeAPIError(w, r, platformhttpapi.InternalAPIError(err))
 			return
 		}
 		nextToken = &token
@@ -171,15 +171,15 @@ func (s *Service) handleRecordHistory(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (s *Service) handleRecordDelete(w http.ResponseWriter, r *http.Request) {
+func (s *service) handleRecordDelete(w http.ResponseWriter, r *http.Request) {
 	s.handleDeleteRestore(w, r, true)
 }
 
-func (s *Service) handleRecordRestore(w http.ResponseWriter, r *http.Request) {
+func (s *service) handleRecordRestore(w http.ResponseWriter, r *http.Request) {
 	s.handleDeleteRestore(w, r, false)
 }
 
-func (s *Service) handleRecordRollback(w http.ResponseWriter, r *http.Request) {
+func (s *service) handleRecordRollback(w http.ResponseWriter, r *http.Request) {
 	principal, recordID, apiErr := admittedRecord(r)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
@@ -191,7 +191,7 @@ func (s *Service) handleRecordRollback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		writeAPIError(w, r, internalAPIError(err))
+		writeAPIError(w, r, platformhttpapi.InternalAPIError(err))
 		return
 	}
 	membership, apiErr := s.requireIncidentMembership(r.Context(), record.IncidentID, principal.User.ID)
@@ -264,17 +264,17 @@ func (s *Service) handleRecordRollback(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, rollbackPreconditionFailedError("target_not_reversible"))
 		return
 	case err != nil:
-		writeAPIError(w, r, internalAPIError(err))
+		writeAPIError(w, r, platformhttpapi.InternalAPIError(err))
 		return
 	}
 	if err := s.slideSessionIfNeeded(r.Context(), &principal); err != nil {
-		writeAPIError(w, r, internalAPIError(err))
+		writeAPIError(w, r, platformhttpapi.InternalAPIError(err))
 		return
 	}
-	_ = platformhttpapi.WriteSuccess(w, r, http.StatusOK, result.Payload)
+	_ = platformhttpapi.WriteSuccess(w, r, http.StatusOK, result)
 }
 
-func (s *Service) handleDeleteRestore(w http.ResponseWriter, r *http.Request, deleting bool) {
+func (s *service) handleDeleteRestore(w http.ResponseWriter, r *http.Request, deleting bool) {
 	principal, recordID, apiErr := admittedRecord(r)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
@@ -286,7 +286,7 @@ func (s *Service) handleDeleteRestore(w http.ResponseWriter, r *http.Request, de
 		return
 	}
 	if err != nil {
-		writeAPIError(w, r, internalAPIError(err))
+		writeAPIError(w, r, platformhttpapi.InternalAPIError(err))
 		return
 	}
 	membership, apiErr := s.requireIncidentMembership(r.Context(), record.IncidentID, principal.User.ID)
@@ -320,7 +320,7 @@ func (s *Service) handleDeleteRestore(w http.ResponseWriter, r *http.Request, de
 		RequestHash: revisions.DeleteRestoreRequestHash(request),
 		RequestID:   platformhttpapi.RequestIDFromContext(r.Context()),
 	}
-	var result revisions.DeleteRestoreResult
+	var result revisions.DeleteRestoreReceipt
 	if deleting {
 		result, err = s.commands.SoftDeleteRecord(r.Context(), command)
 	} else {
@@ -382,17 +382,17 @@ func (s *Service) handleDeleteRestore(w http.ResponseWriter, r *http.Request, de
 		writeAPIError(w, r, recordLockedError(recordIDText))
 		return
 	case err != nil:
-		writeAPIError(w, r, internalAPIError(err))
+		writeAPIError(w, r, platformhttpapi.InternalAPIError(err))
 		return
 	}
 	if err := s.slideSessionIfNeeded(r.Context(), &principal); err != nil {
-		writeAPIError(w, r, internalAPIError(err))
+		writeAPIError(w, r, platformhttpapi.InternalAPIError(err))
 		return
 	}
-	_ = platformhttpapi.WriteSuccess(w, r, http.StatusOK, result.Payload)
+	_ = platformhttpapi.WriteSuccess(w, r, http.StatusOK, result)
 }
 
-func (s *Service) requireIncidentMembership(ctx context.Context, incidentID uuid.UUID, userID uuid.UUID) (admission.Grant, *platformhttpapi.APIError) {
+func (s *service) requireIncidentMembership(ctx context.Context, incidentID uuid.UUID, userID uuid.UUID) (admission.Grant, *platformhttpapi.APIError) {
 	grant, err := s.incidentAccess.Check(ctx, incidentID, userID, admission.Requirement{
 		AllowedRoles: admission.RolesMember,
 		Lifecycle:    admission.LifecycleAny,
@@ -401,7 +401,7 @@ func (s *Service) requireIncidentMembership(ctx context.Context, incidentID uuid
 	case admission.IsDenied(err, admission.DenialNotVisible):
 		return admission.Grant{}, platformhttpapi.NotFound("incident_not_found")
 	case err != nil:
-		return admission.Grant{}, internalAPIError(err)
+		return admission.Grant{}, platformhttpapi.InternalAPIError(err)
 	default:
 		return grant, nil
 	}
@@ -424,7 +424,7 @@ func requireJSONContentType(r *http.Request, failure func(string, string) *platf
 	return nil
 }
 
-func (s *Service) slideSessionIfNeeded(ctx context.Context, principal *httpauth.Principal) error {
+func (s *service) slideSessionIfNeeded(ctx context.Context, principal *httpauth.Principal) error {
 	return httpauth.SlideSessionIfNeeded(ctx, s.authStore, principal, s.now)
 }
 
@@ -449,13 +449,4 @@ func invalidPaginationRequest(reasonCode string) *platformhttpapi.APIError {
 
 func incidentClosedError() *platformhttpapi.APIError {
 	return &platformhttpapi.APIError{Status: http.StatusConflict, Code: "incident_closed", Message: "incident closed", Details: map[string]any{}}
-}
-
-func internalAPIError(err error) *platformhttpapi.APIError {
-	return &platformhttpapi.APIError{
-		Status:  http.StatusInternalServerError,
-		Code:    "internal_error",
-		Message: err.Error(),
-		Details: map[string]any{},
-	}
 }

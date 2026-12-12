@@ -161,7 +161,7 @@ func (rollbackNoImportedAttribution) ResolveImportedSourceActorsTx(context.Conte
 	return map[string]string{}, nil
 }
 
-func TestRollbackParticipantsAndHistoricalAppend_Integration(t *testing.T) {
+func TestRollbackParticipantsAndRevisionAppend_Integration(t *testing.T) {
 	t.Run("typed append requires complete after state", exerciseAppendAfterState)
 	t.Run("append target ownership", exerciseAppenderTargetBoundaries)
 	t.Run("revision versions match captured state", exerciseAppenderRevisionVersions)
@@ -277,7 +277,8 @@ func TestRollbackParticipantsAndHistoricalAppend_Integration(t *testing.T) {
 				if reflect.DeepEqual(initialPublication, collaborationsupport.SnapshotPublicationState(t, harness.DB, incident.ID)) {
 					t.Fatal("no committed publication")
 				}
-				// Historical append retains history without touching live state or publishing.
+				// A revision append with no facts retains history without touching
+				// live state, conflict facts or publication.
 				live := state()
 				published := collaborationsupport.SnapshotPublicationState(t, harness.DB, incident.ID)
 				historical, err := harness.DB.BeginTx(ctx, pgx.TxOptions{})
@@ -289,7 +290,7 @@ func TestRollbackParticipantsAndHistoricalAppend_Integration(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if err := appender.AppendHistoricalRevisionTx(ctx, historical, revisions.HistoricalRevisionInput{ChangeSetID: change, RecordID: id, RowVersion: 1, AfterSnapshot: &before}); err != nil {
+				if err := appender.AppendLiveRevisionTx(ctx, historical, revisions.LiveRevisionInput{ChangeSetID: change, RecordID: id, RowVersion: 1, AfterSnapshot: &before}); err != nil {
 					t.Fatal(err)
 				}
 				if err := historical.Commit(ctx); err != nil {
@@ -298,11 +299,11 @@ func TestRollbackParticipantsAndHistoricalAppend_Integration(t *testing.T) {
 				current := state()
 				for _, table := range []string{"records", "hosts", "host_grid_projection", "record_revision_conflict_facts", "route_idempotency"} {
 					if live[table] != current[table] {
-						t.Fatalf("historical append changed %s", table)
+						t.Fatalf("revision append without facts changed %s", table)
 					}
 				}
 				if live["record_revisions"] == current["record_revisions"] || !reflect.DeepEqual(published, collaborationsupport.SnapshotPublicationState(t, harness.DB, incident.ID)) {
-					t.Fatal("historical append history/publication isolation failed")
+					t.Fatal("revision append without facts: history/publication isolation failed")
 				}
 			}
 			expectedPublications := 1

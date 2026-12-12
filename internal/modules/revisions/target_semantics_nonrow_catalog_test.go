@@ -58,19 +58,19 @@ func TestTargetSemanticsCatalogRejectsInvalidNonRowProviders(t *testing.T) {
 	if _, err := compileTargetSemanticsCatalog(
 		[]targetSemanticsRequirement{requirement("record_link"), requirement("record_tag")},
 		contribution("record_link"),
-	); !errors.Is(err, ErrMissingTargetSemantics) {
+	); !errors.Is(err, errMissingTargetSemantics) {
 		t.Fatalf("missing non-row provider error = %v", err)
 	}
 	if _, err := compileTargetSemanticsCatalog(
 		[]targetSemanticsRequirement{requirement("record_link")},
 		contribution("record_link", "record_link"),
-	); !errors.Is(err, ErrDuplicateTargetSemantics) {
+	); !errors.Is(err, errDuplicateTargetSemantics) {
 		t.Fatalf("duplicate non-row provider error = %v", err)
 	}
 	if _, err := compileTargetSemanticsCatalog(
 		[]targetSemanticsRequirement{requirement("record_link")},
 		contribution("record_tag"),
-	); !errors.Is(err, ErrUnexpectedTargetSemantics) {
+	); !errors.Is(err, errUnexpectedTargetSemantics) {
 		t.Fatalf("unexpected non-row provider error = %v", err)
 	}
 	values := contribution("record_link")

@@ -39,7 +39,7 @@ func TestTargetSemanticsCatalogRejectsDuplicateAndMissingRowProviders(t *testing
 	if _, err := compileTargetSemanticsCatalog(requirement, []ProviderContribution{{
 		SourceOwnerModule: SourceOwnerEntities,
 		Records:           []RecordProviderContribution{record("host", catalogRowProvider{}), record("host", catalogRowProvider{})},
-	}}); !errors.Is(err, ErrDuplicateTargetSemantics) {
+	}}); !errors.Is(err, errDuplicateTargetSemantics) {
 		t.Fatalf("duplicate row provider error = %v", err)
 	}
 

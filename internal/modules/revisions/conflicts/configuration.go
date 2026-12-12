@@ -22,7 +22,7 @@ type ConfigurationFinding struct {
 	Message    string
 }
 
-type ConfigurationError struct {
+type configurationError struct {
 	Finding ConfigurationFinding
 }
 
@@ -36,16 +36,16 @@ func ApplyConfigurationOverlay(configuration Configuration, path []string, raw s
 	return configuration, nil
 }
 
-func (err *ConfigurationError) Error() string {
+func (err *configurationError) Error() string {
 	return fmt.Sprintf("%s: %s: %s", err.Finding.Path, err.Finding.ReasonCode, err.Finding.Message)
 }
 
 func ConfigurationFindingFromError(err error) (ConfigurationFinding, bool) {
-	var configurationError *ConfigurationError
-	if !errors.As(err, &configurationError) {
+	var failure *configurationError
+	if !errors.As(err, &failure) {
 		return ConfigurationFinding{}, false
 	}
-	return configurationError.Finding, true
+	return failure.Finding, true
 }
 
 func NormalizeAndValidateConfiguration(configuration Configuration) (Configuration, []ConfigurationFinding) {
@@ -103,5 +103,5 @@ func ConflictTokenKeyRingManifestReadError(failure ManifestReadFailure) error {
 }
 
 func conflictTokenConfigError(path string, reasonCode string, message string) error {
-	return &ConfigurationError{Finding: ConfigurationFinding{Path: path, ReasonCode: reasonCode, Message: message}}
+	return &configurationError{Finding: ConfigurationFinding{Path: path, ReasonCode: reasonCode, Message: message}}
 }

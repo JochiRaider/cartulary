@@ -22,7 +22,7 @@ func exerciseAppendAfterState(t *testing.T) {
 	record := uuid.New()
 	entitytest.SeedHostRecord(t, h.DB, incident.ID, actor.ID, record, "Before", "append-after", "", "")
 	appender := revisionsupport.MustComposition(t).Runtime.Appender()
-	for _, kind := range []string{"mutation", "live", "historical"} {
+	for _, kind := range []string{"mutation", "live"} {
 		t.Run(kind, func(t *testing.T) {
 			tx, err := h.DB.BeginTx(t.Context(), pgx.TxOptions{})
 			if err != nil {
@@ -42,8 +42,6 @@ func exerciseAppendAfterState(t *testing.T) {
 				err = appender.AppendRecordMutationTx(t.Context(), tx, revisions.AppendRecordMutationParams{ChangeSetID: changed, SequenceNo: 1, TargetKind: "host", RecordID: record, OperationKind: "patch", BeforeSnapshot: &before})
 			case "live":
 				err = appender.AppendLiveRevisionTx(t.Context(), tx, revisions.LiveRevisionInput{ChangeSetID: changed, RecordID: record, RowVersion: 2, BeforeSnapshot: &before})
-			case "historical":
-				err = appender.AppendHistoricalRevisionTx(t.Context(), tx, revisions.HistoricalRevisionInput{ChangeSetID: changed, RecordID: record, RowVersion: 2, BeforeSnapshot: &before})
 			}
 			if !errors.Is(err, revisions.ErrInvalidRecordSnapshot) {
 				t.Errorf("missing after-state error=%v; want invalid snapshot", err)

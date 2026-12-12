@@ -8,12 +8,12 @@ import (
 )
 
 var (
-	ErrDuplicateFieldResolver  = errors.New("revisions conflicts: duplicate field resolver")
+	errDuplicateFieldResolver  = errors.New("revisions conflicts: duplicate field resolver")
 	ErrMissingFieldResolver    = errors.New("revisions conflicts: missing field resolver")
-	ErrUnexpectedFieldResolver = errors.New("revisions conflicts: unexpected field resolver")
-	ErrInvalidFieldContract    = errors.New("revisions conflicts: invalid field contract")
-	ErrFieldNotFound           = errors.New("revisions conflicts: field not found")
-	ErrFieldNotWritable        = errors.New("revisions conflicts: field is not writable")
+	errUnexpectedFieldResolver = errors.New("revisions conflicts: unexpected field resolver")
+	errInvalidFieldContract    = errors.New("revisions conflicts: invalid field contract")
+	errFieldNotFound           = errors.New("revisions conflicts: field not found")
+	errFieldNotWritable        = errors.New("revisions conflicts: field is not writable")
 )
 
 type FieldDescriptor struct {
@@ -49,10 +49,10 @@ func NewFieldResolverCatalog(requiredViewSchemaIDs []string, contributions ...Fi
 	required := make(map[string]struct{}, len(requiredViewSchemaIDs))
 	for _, viewSchemaID := range requiredViewSchemaIDs {
 		if strings.TrimSpace(viewSchemaID) == "" {
-			return nil, fmt.Errorf("%w: required view schema id is blank", ErrInvalidFieldContract)
+			return nil, fmt.Errorf("%w: required view schema id is blank", errInvalidFieldContract)
 		}
 		if _, duplicate := required[viewSchemaID]; duplicate {
-			return nil, fmt.Errorf("%w: required view schema %q", ErrDuplicateFieldResolver, viewSchemaID)
+			return nil, fmt.Errorf("%w: required view schema %q", errDuplicateFieldResolver, viewSchemaID)
 		}
 		required[viewSchemaID] = struct{}{}
 	}
@@ -63,16 +63,16 @@ func NewFieldResolverCatalog(requiredViewSchemaIDs []string, contributions ...Fi
 		if strings.TrimSpace(contribution.ProviderID) == "" ||
 			strings.TrimSpace(contribution.SourceOwnerID) == "" ||
 			strings.TrimSpace(contribution.ViewSchemaID) == "" {
-			return nil, fmt.Errorf("%w: provider, source owner, and view schema are required", ErrInvalidFieldContract)
+			return nil, fmt.Errorf("%w: provider, source owner, and view schema are required", errInvalidFieldContract)
 		}
 		if _, expected := required[contribution.ViewSchemaID]; !expected {
-			return nil, fmt.Errorf("%w: view schema %q", ErrUnexpectedFieldResolver, contribution.ViewSchemaID)
+			return nil, fmt.Errorf("%w: view schema %q", errUnexpectedFieldResolver, contribution.ViewSchemaID)
 		}
 		if _, duplicate := providerIDs[contribution.ProviderID]; duplicate {
-			return nil, fmt.Errorf("%w: provider %q", ErrDuplicateFieldResolver, contribution.ProviderID)
+			return nil, fmt.Errorf("%w: provider %q", errDuplicateFieldResolver, contribution.ProviderID)
 		}
 		if _, duplicate := byViewSchema[contribution.ViewSchemaID]; duplicate {
-			return nil, fmt.Errorf("%w: view schema %q", ErrDuplicateFieldResolver, contribution.ViewSchemaID)
+			return nil, fmt.Errorf("%w: view schema %q", errDuplicateFieldResolver, contribution.ViewSchemaID)
 		}
 		providerIDs[contribution.ProviderID] = struct{}{}
 		set, err := newValidatedFieldDescriptorSet(contribution.ViewSchemaID, contribution.Fields)
@@ -99,13 +99,13 @@ func newValidatedFieldDescriptorSet(viewSchemaID string, fields []FieldDescripto
 	result := FieldDescriptorSet{fields: make(map[string]FieldDescriptor, len(fields))}
 	for _, field := range fields {
 		if strings.TrimSpace(field.FieldKey) == "" || strings.TrimSpace(field.ValueKind) == "" {
-			return FieldDescriptorSet{}, fmt.Errorf("%w: view schema %q has an incomplete field", ErrInvalidFieldContract, viewSchemaID)
+			return FieldDescriptorSet{}, fmt.Errorf("%w: view schema %q has an incomplete field", errInvalidFieldContract, viewSchemaID)
 		}
 		if field.Writable && strings.TrimSpace(field.ConflictResolutionClass) == "" {
-			return FieldDescriptorSet{}, fmt.Errorf("%w: writable field %q in view schema %q has no conflict class", ErrInvalidFieldContract, field.FieldKey, viewSchemaID)
+			return FieldDescriptorSet{}, fmt.Errorf("%w: writable field %q in view schema %q has no conflict class", errInvalidFieldContract, field.FieldKey, viewSchemaID)
 		}
 		if _, duplicate := result.fields[field.FieldKey]; duplicate {
-			return FieldDescriptorSet{}, fmt.Errorf("%w: field %q in view schema %q", ErrDuplicateFieldResolver, field.FieldKey, viewSchemaID)
+			return FieldDescriptorSet{}, fmt.Errorf("%w: field %q in view schema %q", errDuplicateFieldResolver, field.FieldKey, viewSchemaID)
 		}
 		result.fields[field.FieldKey] = field
 	}
@@ -130,10 +130,10 @@ func (c *FieldResolverCatalog) ResolveWritableField(viewSchemaID string, fieldKe
 	}
 	field, ok := set.fields[fieldKey]
 	if !ok {
-		return FieldDescriptor{}, fmt.Errorf("%w: field %q in view schema %q", ErrFieldNotFound, fieldKey, viewSchemaID)
+		return FieldDescriptor{}, fmt.Errorf("%w: field %q in view schema %q", errFieldNotFound, fieldKey, viewSchemaID)
 	}
 	if !field.Writable || isReadOnlySystemField(fieldKey) {
-		return FieldDescriptor{}, fmt.Errorf("%w: field %q in view schema %q", ErrFieldNotWritable, fieldKey, viewSchemaID)
+		return FieldDescriptor{}, fmt.Errorf("%w: field %q in view schema %q", errFieldNotWritable, fieldKey, viewSchemaID)
 	}
 	return field, nil
 }

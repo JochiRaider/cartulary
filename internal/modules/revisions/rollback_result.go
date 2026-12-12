@@ -2,35 +2,32 @@ package revisions
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
-	"io"
-	"sort"
+	"slices"
 
 	"github.com/google/uuid"
 )
 
-type rollbackResultCoordinator struct{}
-
-func (rollbackResultCoordinator) payload(record rollbackRecordEnvelope, target RollbackTarget, plan rollbackPlan, applied rollbackApplyResult) map[string]any {
-	rowVersion := rollbackPayloadRowVersion(record.RecordID, record.RowVersion, applied.Changes)
-	return buildRollbackPayload(record.IncidentID, record.RecordID, rowVersion, target, plan.Target.ChangeSetID, applied.ChangeSetID, plan.Affected)
-}
-
-func (rollbackResultCoordinator) replayed(payload map[string]any, clientTxnID string) RollbackResult {
-	return rollbackResultFromPayload(payload, clientTxnID)
-}
-
-func (rollbackResultCoordinator) committed(payload map[string]any, incidentID uuid.UUID, clientTxnID string, changes []RollbackRecordChange) RollbackResult {
-	return RollbackResult{
-		Payload:     payload,
-		IncidentID:  incidentID,
-		ClientTxnID: clientTxnID,
-		Changes:     changes,
+// newRollbackReceipt reports the addressed record at the version the rollback
+// left it, with the affected records in canonical order.
+func newRollbackReceipt(record rollbackRecordEnvelope, target RollbackTarget, plan rollbackPlan, applied rollbackApplyResult) RollbackReceipt {
+	affected := slices.Clone(plan.Affected)
+	if affected == nil {
+		affected = []uuid.UUID{}
+	}
+	slices.SortFunc(affected, func(left, right uuid.UUID) int { return bytes.Compare(left[:], right[:]) })
+	return RollbackReceipt{
+		AffectedRecordIDs:   affected,
+		IncidentID:          record.IncidentID,
+		RecordID:            record.RecordID,
+		RollbackChangeSetID: applied.ChangeSetID,
+		RowVersion:          rollbackReceiptRowVersion(record.RecordID, record.RowVersion, applied.Changes),
+		Target:              target,
+		TargetChangeSetID:   plan.Target.ChangeSetID,
 	}
 }
 
-func rollbackPayloadRowVersion(recordID uuid.UUID, fallback int64, changes []RollbackRecordChange) int64 {
+func rollbackReceiptRowVersion(recordID uuid.UUID, fallback int64, changes []rollbackRecordChange) int64 {
 	for _, change := range changes {
 		if change.RecordID == recordID {
 			return change.RowVersion
@@ -39,69 +36,15 @@ func rollbackPayloadRowVersion(recordID uuid.UUID, fallback int64, changes []Rol
 	return fallback
 }
 
-func buildRollbackPayload(incidentID uuid.UUID, recordID uuid.UUID, rowVersion int64, target RollbackTarget, targetChangeSetID uuid.UUID, rollbackChangeSetID uuid.UUID, affected []uuid.UUID) map[string]any {
-	affectedText := make([]string, 0, len(affected))
-	for _, id := range affected {
-		affectedText = append(affectedText, id.String())
-	}
-	sort.Strings(affectedText)
-	return map[string]any{
-		"incident_id":            incidentID.String(),
-		"record_id":              recordID.String(),
-		"row_version":            rowVersion,
-		"target":                 target.Normalized(),
-		"target_change_set_id":   targetChangeSetID.String(),
-		"rollback_change_set_id": rollbackChangeSetID.String(),
-		"affected_record_ids":    affectedText,
-	}
-}
-
+// decodeRollbackValue reads a stored history snapshot. An absent snapshot is
+// nil.
 func decodeRollbackValue(data []byte) (map[string]any, error) {
 	if len(data) == 0 {
 		return nil, nil
 	}
 	var value map[string]any
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.UseNumber()
-	if err := decoder.Decode(&value); err != nil {
-		return nil, fmt.Errorf("decode rollback value: %w", err)
-	}
-	if err := decoder.Decode(new(any)); err != io.EOF {
-		if err == nil {
-			return nil, fmt.Errorf("decode rollback value: multiple JSON values")
-		}
+	if err := decodeSingleJSON(data, &value); err != nil {
 		return nil, fmt.Errorf("decode rollback value: %w", err)
 	}
 	return value, nil
-}
-
-func decodeStoredRollbackPayload(data []byte) (map[string]any, error) {
-	if len(data) == 0 {
-		return nil, fmt.Errorf("decode rollback idempotency payload: empty document")
-	}
-	payload, err := decodeRollbackValue(data)
-	if err != nil {
-		return nil, fmt.Errorf("decode rollback idempotency payload: %w", err)
-	}
-	return payload, nil
-}
-
-func rollbackResultFromPayload(payload map[string]any, clientTxnID string) RollbackResult {
-	result := RollbackResult{Payload: payload, ClientTxnID: clientTxnID, Replayed: true}
-	if raw, ok := payload["incident_id"].(string); ok {
-		result.IncidentID, _ = uuid.Parse(raw)
-	}
-	if raw, ok := payload["record_id"].(string); ok {
-		recordID, _ := uuid.Parse(raw)
-		changeSetID := uuid.UUID{}
-		if changeSetRaw, ok := payload["rollback_change_set_id"].(string); ok {
-			changeSetID, _ = uuid.Parse(changeSetRaw)
-		}
-		var rowVersion int64
-		if value, ok := payload["row_version"].(json.Number); ok {
-			rowVersion, _ = value.Int64()
-		}
-		result.Changes = []RollbackRecordChange{{RecordID: recordID, RowVersion: rowVersion, ChangeSetID: changeSetID}}
-	}
-	return result
 }

@@ -64,7 +64,7 @@ func (s *commandStore) refreshProjectionsTx(ctx context.Context, tx pgx.Tx, inci
 		}
 		source, ok := s.deleteRestoreSources.Source(envelope.RecordType)
 		if !ok {
-			return ErrUnsupportedRecordType
+			return errUnsupportedRecordType
 		}
 		view, err := source.ViewSchemaID(ctx, tx, id)
 		if err != nil {
@@ -111,7 +111,7 @@ func (s *commandStore) captureDependentsTx(ctx context.Context, tx pgx.Tx, scope
 		}
 		source, ok := s.deleteRestoreSources.Source(envelope.RecordType)
 		if !ok {
-			return dependentRefresh{}, ErrUnsupportedRecordType
+			return dependentRefresh{}, errUnsupportedRecordType
 		}
 		view, err := source.ViewSchemaID(ctx, tx, id)
 		if err != nil {

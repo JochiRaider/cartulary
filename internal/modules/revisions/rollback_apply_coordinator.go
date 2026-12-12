@@ -33,7 +33,7 @@ func (a rollbackTransactionalApplier) applyRollbackPlanTx(ctx context.Context, t
 		return rollbackApplyResult{}, err
 	}
 	sequenceNo := 1
-	var changes []RollbackRecordChange
+	var changes []rollbackRecordChange
 	if plan.WholeSet {
 		changes, err = a.applyChangeSetRollbackPlanTx(ctx, tx, actor, record.IncidentID, plan, changeSetID, &sequenceNo, now)
 		if err != nil {
@@ -64,7 +64,7 @@ func (a rollbackTransactionalApplier) applyRollbackPlanTx(ctx context.Context, t
 	return rollbackApplyResult{ChangeSetID: changeSetID, Changes: changes}, nil
 }
 
-func (a rollbackTransactionalApplier) applyChangeSetRollbackPlanTx(ctx context.Context, tx pgx.Tx, actor ActorID, incidentID uuid.UUID, plan rollbackPlan, changeSetID uuid.UUID, sequenceNo *int, now time.Time) ([]RollbackRecordChange, error) {
+func (a rollbackTransactionalApplier) applyChangeSetRollbackPlanTx(ctx context.Context, tx pgx.Tx, actor ActorID, incidentID uuid.UUID, plan rollbackPlan, changeSetID uuid.UUID, sequenceNo *int, now time.Time) ([]rollbackRecordChange, error) {
 	beforeSnapshots, err := a.snapshotRollbackAffectedRecordsTx(ctx, tx, plan.Affected)
 	if err != nil {
 		return nil, err
@@ -109,7 +109,7 @@ func (a rollbackTransactionalApplier) applyChangeSetRollbackPlanTx(ctx context.C
 		return nil, err
 	}
 
-	changes := make([]RollbackRecordChange, 0, len(plan.Affected))
+	changes := make([]rollbackRecordChange, 0, len(plan.Affected))
 	for _, recordID := range plan.Affected {
 		change, err := a.insertRollbackRecordRevisionSnapshotTx(ctx, tx, recordID, changeSetID, beforeSnapshots[recordID], nextVersions[recordID])
 		if err != nil {

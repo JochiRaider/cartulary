@@ -31,7 +31,7 @@ func compileTargetSemanticsCatalog(requirements []targetSemanticsRequirement, co
 			return nil, err
 		}
 		if _, duplicate := required[normalized.TargetKind]; duplicate {
-			return nil, fmt.Errorf("%w: target kind %q", ErrDuplicateTargetSemantics, normalized.TargetKind)
+			return nil, fmt.Errorf("%w: target kind %q", errDuplicateTargetSemantics, normalized.TargetKind)
 		}
 		required[normalized.TargetKind] = normalized
 	}
@@ -45,7 +45,7 @@ func compileTargetSemanticsCatalog(requirements []targetSemanticsRequirement, co
 				recordType:       record.RecordType,
 				historyProjector: record.HistoryProjector,
 				snapshotSchemaID: record.SnapshotSchemaID,
-				history:          NewDirectRecordHistoryFacet(HistorySingleEntry),
+				history:          newDirectRecordHistoryFacet(HistorySingleEntry),
 				rowProvider:      record.RowRollbackProvider,
 			})
 			for _, targetKind := range record.HistoryTargetKinds {
@@ -55,7 +55,7 @@ func compileTargetSemanticsCatalog(requirements []targetSemanticsRequirement, co
 					recordType:       record.RecordType,
 					historyProjector: record.HistoryProjector,
 					snapshotSchemaID: record.SnapshotSchemaID,
-					history:          NewDirectRecordHistoryFacet(HistorySingleEntry),
+					history:          newDirectRecordHistoryFacet(HistorySingleEntry),
 					rowProvider:      record.RowRollbackProvider,
 				})
 			}
@@ -80,7 +80,7 @@ func compileTargetSemanticsCatalog(requirements []targetSemanticsRequirement, co
 	for targetKind, values := range admissions {
 		requirement, expected := required[targetKind]
 		if !expected {
-			return nil, fmt.Errorf("%w: target kind %q", ErrUnexpectedTargetSemantics, targetKind)
+			return nil, fmt.Errorf("%w: target kind %q", errUnexpectedTargetSemantics, targetKind)
 		}
 		compiled, err := compileTargetSemantics(requirement, values)
 		if err != nil {
@@ -96,7 +96,7 @@ func compileTargetSemanticsCatalog(requirements []targetSemanticsRequirement, co
 	}
 	if len(missing) != 0 {
 		sort.Strings(missing)
-		return nil, fmt.Errorf("%w: target kinds %v", ErrMissingTargetSemantics, missing)
+		return nil, fmt.Errorf("%w: target kinds %v", errMissingTargetSemantics, missing)
 	}
 	for targetKind, entry := range catalog.byTargetKind {
 		if entry.dispatchClass != rollbackcontract.DispatchRow {
@@ -109,7 +109,7 @@ func compileTargetSemanticsCatalog(requirements []targetSemanticsRequirement, co
 				continue
 			}
 			if targetKind != "record" && current != targetKind {
-				return nil, fmt.Errorf("%w: record type %q has row targets %q and %q", ErrDuplicateTargetSemantics, recordType, current, targetKind)
+				return nil, fmt.Errorf("%w: record type %q has row targets %q and %q", errDuplicateTargetSemantics, recordType, current, targetKind)
 			}
 		}
 	}
@@ -132,7 +132,7 @@ func normalizeTargetRequirement(requirement targetSemanticsRequirement) (targetS
 
 func compileTargetSemantics(requirement targetSemanticsRequirement, values []targetAdmission) (compiledTargetSemantics, error) {
 	if len(values) == 0 {
-		return compiledTargetSemantics{}, fmt.Errorf("%w: target kind %q", ErrMissingTargetSemantics, requirement.TargetKind)
+		return compiledTargetSemantics{}, fmt.Errorf("%w: target kind %q", errMissingTargetSemantics, requirement.TargetKind)
 	}
 	compiled := compiledTargetSemantics{
 		dispatchClass: requirement.DispatchClass,
@@ -140,7 +140,7 @@ func compileTargetSemantics(requirement targetSemanticsRequirement, values []tar
 		rowHistory:    map[string]rowHistoryProjection{},
 	}
 	if requirement.DispatchClass == rollbackcontract.DispatchNonRow && len(values) > 1 {
-		return compiledTargetSemantics{}, fmt.Errorf("%w: target kind %q", ErrDuplicateTargetSemantics, requirement.TargetKind)
+		return compiledTargetSemantics{}, fmt.Errorf("%w: target kind %q", errDuplicateTargetSemantics, requirement.TargetKind)
 	}
 	for _, admission := range values {
 		if admission.historyProjector == nil {
@@ -160,25 +160,25 @@ func compileTargetSemantics(requirement targetSemanticsRequirement, values []tar
 		}
 		switch requirement.DispatchClass {
 		case rollbackcontract.DispatchRow:
-			if admission.recordType == "" || nilRowSourceProvider(admission.rowProvider) {
+			if admission.recordType == "" || nilDependency(admission.rowProvider) {
 				return compiledTargetSemantics{}, fmt.Errorf("%w: target kind %q row provider", ErrInvalidTargetSemantics, requirement.TargetKind)
 			}
 			if _, duplicate := compiled.rowProviders[admission.recordType]; duplicate {
-				return compiledTargetSemantics{}, fmt.Errorf("%w: target kind %q record type %q", ErrDuplicateTargetSemantics, requirement.TargetKind, admission.recordType)
+				return compiledTargetSemantics{}, fmt.Errorf("%w: target kind %q record type %q", errDuplicateTargetSemantics, requirement.TargetKind, admission.recordType)
 			}
 			compiled.rowProviders[admission.recordType] = admission.rowProvider
 			if admission.snapshotSchemaID == "" {
-				return compiledTargetSemantics{}, ErrInvalidRecordSnapshot
+				return compiledTargetSemantics{}, errInvalidRecordSnapshot
 			}
 			compiled.rowHistory[admission.recordType] = rowHistoryProjection{schemaID: admission.snapshotSchemaID, project: admission.historyProjector}
 		case rollbackcontract.DispatchNonRow:
 			if admission.historyReferences == nil {
 				return compiledTargetSemantics{}, fmt.Errorf("%w: target kind %q history references", ErrInvalidTargetSemantics, requirement.TargetKind)
 			}
-			if nilNonRowTargetProvider(admission.nonRowProvider) {
+			if nilDependency(admission.nonRowProvider) {
 				return compiledTargetSemantics{}, fmt.Errorf("%w: target kind %q non-row provider", ErrInvalidTargetSemantics, requirement.TargetKind)
 			}
-			if (requirement.HistoryValidatorRequired || admission.historyValidator != nil) && nilHistoryValidator(admission.historyValidator) {
+			if (requirement.HistoryValidatorRequired || admission.historyValidator != nil) && nilDependency(admission.historyValidator) {
 				return compiledTargetSemantics{}, fmt.Errorf("%w: target kind %q history validator", ErrInvalidTargetSemantics, requirement.TargetKind)
 			}
 			compiled.historyValidator = admission.historyValidator
@@ -197,35 +197,6 @@ func compileTargetSemantics(requirement targetSemanticsRequirement, values []tar
 	}
 	compiled.admittedRecordTypes = admitted
 	return compiled, nil
-}
-
-func nilRowSourceProvider(provider rollbackcontract.RowSourceProvider) bool {
-	if provider == nil {
-		return true
-	}
-	value := reflect.ValueOf(provider)
-	return value.Kind() == reflect.Pointer && value.IsNil()
-}
-
-func nilNonRowTargetProvider(provider rollbackcontract.NonRowTargetProvider) bool {
-	if provider == nil {
-		return true
-	}
-	value := reflect.ValueOf(provider)
-	return value.Kind() == reflect.Pointer && value.IsNil()
-}
-
-func nilHistoryValidator(validator HistoryValidator) bool {
-	if validator == nil {
-		return true
-	}
-	value := reflect.ValueOf(validator)
-	switch value.Kind() {
-	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice:
-		return value.IsNil()
-	default:
-		return false
-	}
 }
 
 func sortedUniqueStrings(values []string) []string {

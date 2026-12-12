@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"net/http"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -737,8 +738,16 @@ SELECT COUNT(*)
 	}
 
 	replayData := httptestx.RequireSuccessEnvelope(t, rollbackRecord(t, harness, login, survivor, rollbackBody), http.StatusOK)["data"].(map[string]any)
-	if replayData["rollback_change_set_id"] != rollbackChangeSetID || countRows(t, harness.DB, `SELECT COUNT(*) FROM change_sets WHERE source = 'rollback' AND client_txn_id = 'txn-history_revision-i-7-05-rollback-merge'`) != 1 {
+	if !reflect.DeepEqual(replayData, rollbackData) || countRows(t, harness.DB, `SELECT COUNT(*) FROM change_sets WHERE source = 'rollback' AND client_txn_id = 'txn-history_revision-i-7-05-rollback-merge'`) != 1 {
 		t.Fatalf("merge rollback replay was not idempotent: first=%#v replay=%#v", rollbackData, replayData)
+	}
+	survivorVersion := stringScalar(t, harness.DB, `SELECT row_version::text FROM records WHERE record_id = $1`, survivor)
+	if _, err := harness.DB.ExecContext(context.Background(), `UPDATE route_idempotency SET response_json = jsonb_set(response_json, '{rollback_change_set_id}', '"not-a-uuid"') WHERE route_key = 'records.rollback' AND client_txn_id = 'txn-history_revision-i-7-05-rollback-merge'`); err != nil {
+		t.Fatal(err)
+	}
+	httptestx.RequireErrorEnvelope(t, rollbackRecord(t, harness, login, survivor, rollbackBody), http.StatusInternalServerError, "internal_error")
+	if countRows(t, harness.DB, `SELECT COUNT(*) FROM change_sets WHERE source = 'rollback' AND client_txn_id = 'txn-history_revision-i-7-05-rollback-merge'`) != 1 || stringScalar(t, harness.DB, `SELECT row_version::text FROM records WHERE record_id = $1`, survivor) != survivorVersion {
+		t.Fatal("a corrupt rollback receipt changed the record or its history")
 	}
 
 	staleSurvivor := uuid.New()

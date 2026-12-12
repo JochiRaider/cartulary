@@ -100,21 +100,24 @@ func (s *CommandService) GetHistory(ctx context.Context, query HistoryQuery) (Hi
 	return s.history.ListRecordHistory(ctx, record, query)
 }
 
-func (s *CommandService) RollbackRecord(ctx context.Context, command RollbackCommand) (RollbackResult, error) {
+func (s *CommandService) RollbackRecord(ctx context.Context, command RollbackCommand) (RollbackReceipt, error) {
 	command.effectiveAt = s.now().UTC()
 	return s.commands.RollbackRecord(ctx, command)
 }
 
-func (s *CommandService) SoftDeleteRecord(ctx context.Context, command DeleteRestoreCommand) (DeleteRestoreResult, error) {
+func (s *CommandService) SoftDeleteRecord(ctx context.Context, command DeleteRestoreCommand) (DeleteRestoreReceipt, error) {
 	command.effectiveAt = s.now().UTC()
 	return s.commands.SoftDeleteRecord(ctx, command)
 }
 
-func (s *CommandService) RestoreRecord(ctx context.Context, command DeleteRestoreCommand) (DeleteRestoreResult, error) {
+func (s *CommandService) RestoreRecord(ctx context.Context, command DeleteRestoreCommand) (DeleteRestoreReceipt, error) {
 	command.effectiveAt = s.now().UTC()
 	return s.commands.RestoreRecord(ctx, command)
 }
 
+// nilDependency is the module's one nil-dependency check: a nil interface or a
+// typed nil of any nillable kind. Constructors and provider catalogs reject
+// both.
 func nilDependency(value any) bool {
 	if value == nil {
 		return true

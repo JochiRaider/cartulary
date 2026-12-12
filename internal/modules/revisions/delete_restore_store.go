@@ -3,11 +3,9 @@ package revisions
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -23,7 +21,7 @@ var (
 	ErrRecordRestoreBlocked    = errors.New("revisions: record restore blocked")
 	ErrRecordNotDeleted        = errors.New("revisions: record not deleted")
 	ErrRecordLocked            = errors.New("revisions: record locked")
-	ErrUnsupportedRecordType   = errors.New("revisions: unsupported record type")
+	errUnsupportedRecordType   = errors.New("revisions: unsupported record type")
 )
 
 type RowVersionConflictError struct {
@@ -110,29 +108,17 @@ func (e *RecordDeleteBlockedError) Details() map[string]any {
 	}
 }
 
-type DeleteRestoreResult struct {
-	Payload      map[string]any
-	IncidentID   uuid.UUID
-	RecordID     uuid.UUID
-	RowVersion   int64
-	ChangeSetID  uuid.UUID
-	ClientTxnID  string
-	ViewSchemaID string
-	ChangeKind   string
-	Replayed     bool
-}
-
 type deleteRestoreRecord = RecordEnvelope
 
-func (s *commandStore) SoftDeleteRecord(ctx context.Context, command DeleteRestoreCommand) (DeleteRestoreResult, error) {
+func (s *commandStore) SoftDeleteRecord(ctx context.Context, command DeleteRestoreCommand) (DeleteRestoreReceipt, error) {
 	return s.applyDeleteRestore(ctx, command, deleteRouteKey, true)
 }
 
-func (s *commandStore) RestoreRecord(ctx context.Context, command DeleteRestoreCommand) (DeleteRestoreResult, error) {
+func (s *commandStore) RestoreRecord(ctx context.Context, command DeleteRestoreCommand) (DeleteRestoreReceipt, error) {
 	return s.applyDeleteRestore(ctx, command, restoreRouteKey, false)
 }
 
-func (s *commandStore) applyDeleteRestore(ctx context.Context, command DeleteRestoreCommand, routeKey string, deleting bool) (DeleteRestoreResult, error) {
+func (s *commandStore) applyDeleteRestore(ctx context.Context, command DeleteRestoreCommand, routeKey string, deleting bool) (DeleteRestoreReceipt, error) {
 	actorID := command.Actor.UUID()
 	recordID := command.RecordID
 	request := command.Request
@@ -147,41 +133,34 @@ func (s *commandStore) applyDeleteRestore(ctx context.Context, command DeleteRes
 	}
 	if existing, err := s.idempotency.Get(ctx, idempotencyKey); err == nil {
 		if !bytes.Equal(existing.RequestHash, requestHash) {
-			return DeleteRestoreResult{}, ErrClientTxnConflict
+			return DeleteRestoreReceipt{}, ErrClientTxnConflict
 		}
-		payload, err := decodeStoredDeleteRestorePayload(existing.ResponseJSON)
-		if err != nil {
-			return DeleteRestoreResult{}, err
-		}
-		result := deleteRestoreResultFromPayload(payload)
-		result.ClientTxnID = request.ClientTxnID
-		result.Replayed = true
-		return result, nil
+		return decodeCommandReceipt[DeleteRestoreReceipt](existing.ResponseJSON)
 	} else if !errors.Is(err, ErrIdempotencyNotFound) {
-		return DeleteRestoreResult{}, fmt.Errorf("query delete restore idempotency: %w", err)
+		return DeleteRestoreReceipt{}, fmt.Errorf("query delete restore idempotency: %w", err)
 	}
 
 	tx, err := s.transactions.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
-		return DeleteRestoreResult{}, fmt.Errorf("begin delete restore transaction: %w", err)
+		return DeleteRestoreReceipt{}, fmt.Errorf("begin delete restore transaction: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	record, err := s.loadDeleteRestoreRecordTx(ctx, tx, recordID, false)
 	if err != nil {
-		return DeleteRestoreResult{}, err
+		return DeleteRestoreReceipt{}, err
 	}
 	projectionRecords, err := s.projectionScopeTx(ctx, tx, record.IncidentID, []uuid.UUID{recordID})
 	if err != nil {
-		return DeleteRestoreResult{}, err
+		return DeleteRestoreReceipt{}, err
 	}
 	if !deleting {
 		if err := s.lockDestructiveOperationRecordsNowaitTx(ctx, tx, projectionRecords); err != nil {
-			return DeleteRestoreResult{}, err
+			return DeleteRestoreReceipt{}, err
 		}
 		record, err = s.loadDeleteRestoreRecordTx(ctx, tx, recordID, true)
 		if err != nil {
-			return DeleteRestoreResult{}, err
+			return DeleteRestoreReceipt{}, err
 		}
 	}
 	commandKind := CommandSoftDelete
@@ -189,90 +168,90 @@ func (s *commandStore) applyDeleteRestore(ctx context.Context, command DeleteRes
 		commandKind = CommandRestore
 	}
 	if err := s.authorization.AuthorizeCommandTx(ctx, tx, record.IncidentID, command.Actor, commandKind); err != nil {
-		return DeleteRestoreResult{}, err
+		return DeleteRestoreReceipt{}, err
 	}
 	sourceAdapter, ok := s.deleteRestoreSources.Source(record.RecordType)
 	if !ok {
-		return DeleteRestoreResult{}, ErrUnsupportedRecordType
+		return DeleteRestoreReceipt{}, errUnsupportedRecordType
 	}
 	viewSchemaID, err := sourceAdapter.ViewSchemaID(ctx, tx, record.RecordID)
 	if err != nil {
-		return DeleteRestoreResult{}, err
+		return DeleteRestoreReceipt{}, err
 	}
 	if record.RowVersion != request.BaseRowVersion {
-		return DeleteRestoreResult{}, &RowVersionConflictError{RecordID: recordID, BaseRowVersion: request.BaseRowVersion, CurrentRowVersion: record.RowVersion}
+		return DeleteRestoreReceipt{}, &RowVersionConflictError{RecordID: recordID, BaseRowVersion: request.BaseRowVersion, CurrentRowVersion: record.RowVersion}
 	}
 	if deleting && record.DeletedAt != nil {
-		return DeleteRestoreResult{}, ErrRecordAlreadyDeleted
+		return DeleteRestoreReceipt{}, ErrRecordAlreadyDeleted
 	}
 	if !deleting && record.DeletedAt == nil {
-		return DeleteRestoreResult{}, ErrRecordNotDeleted
+		return DeleteRestoreReceipt{}, ErrRecordNotDeleted
 	}
 	transitionKind := deleterestorecontract.StateTransitionDelete
 	if !deleting {
 		transitionKind = deleterestorecontract.StateTransitionRestore
 	}
 	if err := runStateTransitionPhaseTx(ctx, tx, sourceAdapter.PrepareStateTransitionTx, record, transitionKind); err != nil {
-		return DeleteRestoreResult{}, err
+		return DeleteRestoreReceipt{}, err
 	}
 	if deleting {
 		// Ordinary soft-delete retains ordinary transaction locking; it does not
 		// acquire the destructive-operation NOWAIT capability.
 		for _, id := range projectionRecords {
 			if _, err := s.envelopes.LoadEnvelopeTx(ctx, tx, id, true); err != nil {
-				return DeleteRestoreResult{}, adaptEnvelopeError(err)
+				return DeleteRestoreReceipt{}, adaptEnvelopeError(err)
 			}
 		}
 		protected, err := s.loadDeleteRestoreRecordTx(ctx, tx, recordID, true)
 		if err != nil {
-			return DeleteRestoreResult{}, err
+			return DeleteRestoreReceipt{}, err
 		}
 		if protected.IncidentID != record.IncidentID ||
 			protected.RecordType != record.RecordType ||
 			protected.RowVersion != request.BaseRowVersion {
-			return DeleteRestoreResult{}, &RowVersionConflictError{
+			return DeleteRestoreReceipt{}, &RowVersionConflictError{
 				RecordID:          recordID,
 				BaseRowVersion:    request.BaseRowVersion,
 				CurrentRowVersion: protected.RowVersion,
 			}
 		}
 		if protected.DeletedAt != nil {
-			return DeleteRestoreResult{}, ErrRecordAlreadyDeleted
+			return DeleteRestoreReceipt{}, ErrRecordAlreadyDeleted
 		}
 		record = protected
 	}
 	if err := runStateTransitionPhaseTx(ctx, tx, sourceAdapter.ValidateStateTransitionTx, record, transitionKind); err != nil {
-		return DeleteRestoreResult{}, err
+		return DeleteRestoreReceipt{}, err
 	}
 
 	currentProjectionRecords, err := s.projectionScopeTx(ctx, tx, record.IncidentID, []uuid.UUID{recordID})
 	if err != nil {
-		return DeleteRestoreResult{}, err
+		return DeleteRestoreReceipt{}, err
 	}
 	if !slices.Equal(projectionRecords, currentProjectionRecords) {
-		return DeleteRestoreResult{}, fmt.Errorf("projection dependency scope changed during mutation admission")
+		return DeleteRestoreReceipt{}, fmt.Errorf("projection dependency scope changed during mutation admission")
 	}
 	beforeSnapshot, err := s.appender.CaptureRecordSnapshotTx(ctx, tx, record.RecordID)
 	if err != nil {
-		return DeleteRestoreResult{}, err
+		return DeleteRestoreReceipt{}, err
 	}
 	dependents, err := s.captureDependentsTx(ctx, tx, projectionRecords, record.RecordID)
 	if err != nil {
-		return DeleteRestoreResult{}, err
+		return DeleteRestoreReceipt{}, err
 	}
 	nextRowVersion, err := s.envelopes.SetDeleteStateTx(ctx, tx, record.RecordID, actorID, now, deleting)
 	if err != nil {
-		return DeleteRestoreResult{}, adaptEnvelopeError(err)
+		return DeleteRestoreReceipt{}, adaptEnvelopeError(err)
 	}
 	if err := sourceAdapter.UpdateSourceDeleteStateTx(ctx, tx, record.RecordID, actorID, now, deleting); err != nil {
-		return DeleteRestoreResult{}, err
+		return DeleteRestoreReceipt{}, err
 	}
 	if err := s.refreshProjectionsTx(ctx, tx, record.IncidentID, projectionRecords); err != nil {
-		return DeleteRestoreResult{}, err
+		return DeleteRestoreReceipt{}, err
 	}
 	afterSnapshot, err := s.appender.CaptureRecordSnapshotTx(ctx, tx, record.RecordID)
 	if err != nil {
-		return DeleteRestoreResult{}, err
+		return DeleteRestoreReceipt{}, err
 	}
 
 	source := deleteRouteKey
@@ -295,7 +274,7 @@ func (s *commandStore) applyDeleteRestore(ctx context.Context, command DeleteRes
 		CreatedAt:   now,
 	})
 	if err != nil {
-		return DeleteRestoreResult{}, err
+		return DeleteRestoreReceipt{}, err
 	}
 	beforeVersionID := fmt.Sprintf("record:%s:%d", record.RecordID, record.RowVersion)
 	afterVersionID := fmt.Sprintf("record:%s:%d", record.RecordID, nextRowVersion)
@@ -310,7 +289,7 @@ func (s *commandStore) applyDeleteRestore(ctx context.Context, command DeleteRes
 		BeforeSnapshot:  &beforeSnapshot,
 		AfterSnapshot:   &afterSnapshot,
 	}); err != nil {
-		return DeleteRestoreResult{}, err
+		return DeleteRestoreReceipt{}, err
 	}
 	// A tombstone transition changes no writable value, so it records no
 	// conflict facts, and its public effect names no changed cell: Core 04
@@ -323,39 +302,34 @@ func (s *commandStore) applyDeleteRestore(ctx context.Context, command DeleteRes
 		BeforeSnapshot: &beforeSnapshot,
 		AfterSnapshot:  &afterSnapshot,
 	}); err != nil {
-		return DeleteRestoreResult{}, err
+		return DeleteRestoreReceipt{}, err
 	}
 	publication, err := s.recordPublicationEffectTx(ctx, tx, changeSetID, record.RecordID, nextRowVersion, viewSchemaID, changeKind, nil)
 	if err != nil {
-		return DeleteRestoreResult{}, err
+		return DeleteRestoreReceipt{}, err
 	}
 	if err := s.recordPublications.AppendRecordChangedTx(ctx, tx, publication); err != nil {
-		return DeleteRestoreResult{}, err
+		return DeleteRestoreReceipt{}, err
 	}
 	if err := s.publishDependentChangesTx(ctx, tx, changeSetID, dependents); err != nil {
-		return DeleteRestoreResult{}, err
+		return DeleteRestoreReceipt{}, err
 	}
 	current, err := s.loadDeleteRestoreRecordTx(ctx, tx, recordID, true)
 	if err != nil {
-		return DeleteRestoreResult{}, err
+		return DeleteRestoreReceipt{}, err
 	}
-	payload := buildDeleteRestorePayload(current, changeSetID, deleted)
-	if err := s.idempotency.PutSuccessTx(ctx, tx, idempotencyKey, requestHash, payload); err != nil {
-		return DeleteRestoreResult{}, err
+	receipt := newDeleteRestoreReceipt(current, changeSetID, deleted)
+	responseJSON, err := encodeCommandReceipt(receipt)
+	if err != nil {
+		return DeleteRestoreReceipt{}, err
+	}
+	if err := s.idempotency.PutSuccessTx(ctx, tx, idempotencyKey, requestHash, responseJSON); err != nil {
+		return DeleteRestoreReceipt{}, err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return DeleteRestoreResult{}, fmt.Errorf("commit delete restore transaction: %w", err)
+		return DeleteRestoreReceipt{}, fmt.Errorf("commit delete restore transaction: %w", err)
 	}
-	return DeleteRestoreResult{
-		Payload:      payload,
-		IncidentID:   record.IncidentID,
-		RecordID:     record.RecordID,
-		RowVersion:   nextRowVersion,
-		ChangeSetID:  changeSetID,
-		ClientTxnID:  request.ClientTxnID,
-		ViewSchemaID: viewSchemaID,
-		ChangeKind:   changeKind,
-	}, nil
+	return receipt, nil
 }
 
 func (s *commandStore) loadDeleteRestoreRecordTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID, lock bool) (deleteRestoreRecord, error) {
@@ -411,56 +385,23 @@ func adaptEnvelopeError(err error) error {
 	return err
 }
 
-func buildDeleteRestorePayload(record deleteRestoreRecord, changeSetID uuid.UUID, deleted bool) map[string]any {
-	return map[string]any{
-		"record_id":          record.RecordID.String(),
-		"incident_id":        record.IncidentID.String(),
-		"row_version":        record.RowVersion,
-		"deleted":            deleted,
-		"deleted_at":         formatTimePointer(record.DeletedAt),
-		"deleted_by_user_id": formatUUIDPointer(record.DeletedByUserID),
-		"change_set_id":      changeSetID.String(),
+// newDeleteRestoreReceipt reports the record as the command left it. The
+// tombstone time is reported in UTC.
+func newDeleteRestoreReceipt(record deleteRestoreRecord, changeSetID uuid.UUID, deleted bool) DeleteRestoreReceipt {
+	receipt := DeleteRestoreReceipt{
+		ChangeSetID: changeSetID,
+		Deleted:     deleted,
+		IncidentID:  record.IncidentID,
+		RecordID:    record.RecordID,
+		RowVersion:  record.RowVersion,
 	}
-}
-
-func decodeStoredDeleteRestorePayload(data []byte) (map[string]any, error) {
-	var payload map[string]any
-	if err := json.Unmarshal(data, &payload); err != nil {
-		return nil, fmt.Errorf("decode delete restore idempotency payload: %w", err)
+	if record.DeletedAt != nil {
+		deletedAt := record.DeletedAt.UTC()
+		receipt.DeletedAt = &deletedAt
 	}
-	return payload, nil
-}
-
-func deleteRestoreResultFromPayload(payload map[string]any) DeleteRestoreResult {
-	result := DeleteRestoreResult{Payload: payload}
-	if raw, ok := payload["incident_id"].(string); ok {
-		result.IncidentID, _ = uuid.Parse(raw)
+	if record.DeletedByUserID != nil {
+		deletedBy := *record.DeletedByUserID
+		receipt.DeletedByUserID = &deletedBy
 	}
-	if raw, ok := payload["record_id"].(string); ok {
-		result.RecordID, _ = uuid.Parse(raw)
-	}
-	if raw, ok := payload["change_set_id"].(string); ok {
-		result.ChangeSetID, _ = uuid.Parse(raw)
-	}
-	switch raw := payload["row_version"].(type) {
-	case float64:
-		result.RowVersion = int64(raw)
-	case int64:
-		result.RowVersion = raw
-	}
-	return result
-}
-
-func formatTimePointer(value *time.Time) any {
-	if value == nil {
-		return nil
-	}
-	return value.UTC().Format(time.RFC3339Nano)
-}
-
-func formatUUIDPointer(value *uuid.UUID) any {
-	if value == nil {
-		return nil
-	}
-	return value.String()
+	return receipt
 }

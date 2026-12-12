@@ -15,10 +15,10 @@ import (
 )
 
 var (
-	ErrMissingSnapshotCapture     = errors.New("revisions: missing snapshot capture")
-	ErrDuplicateSnapshotCapture   = errors.New("revisions: duplicate snapshot capture")
-	ErrInvalidRecordSnapshot      = errors.New("revisions: invalid record snapshot")
-	ErrSnapshotRecordTypeMismatch = errors.New("revisions: snapshot record type mismatch")
+	errMissingSnapshotCapture     = errors.New("revisions: missing snapshot capture")
+	errDuplicateSnapshotCapture   = errors.New("revisions: duplicate snapshot capture")
+	errInvalidRecordSnapshot      = errors.New("revisions: invalid record snapshot")
+	errSnapshotRecordTypeMismatch = errors.New("revisions: snapshot record type mismatch")
 )
 
 const snapshotSchemaRegistrySchemaID = "cartulary.revisions_snapshot_schema_registry.v1"
@@ -44,10 +44,10 @@ type snapshotSchemaRegistryEntry struct {
 func parseSnapshotSchemaRequirements(data []byte) ([]snapshotSchemaRequirement, error) {
 	var registry snapshotSchemaRegistry
 	if err := json.Unmarshal(data, &registry); err != nil {
-		return nil, fmt.Errorf("%w: decode snapshot registry: %v", ErrInvalidRecordSnapshot, err)
+		return nil, fmt.Errorf("%w: decode snapshot registry: %v", errInvalidRecordSnapshot, err)
 	}
 	if registry.SchemaID != snapshotSchemaRegistrySchemaID || registry.RegistryVersion != 1 || len(registry.Schemas) == 0 {
-		return nil, fmt.Errorf("%w: snapshot registry identity", ErrInvalidRecordSnapshot)
+		return nil, fmt.Errorf("%w: snapshot registry identity", errInvalidRecordSnapshot)
 	}
 	requirements := make([]snapshotSchemaRequirement, 0, len(registry.Schemas))
 	for _, entry := range registry.Schemas {
@@ -59,7 +59,7 @@ func parseSnapshotSchemaRequirements(data []byte) ([]snapshotSchemaRequirement, 
 func currentSnapshotSchemaRequirements() ([]snapshotSchemaRequirement, error) {
 	artifact, ok := contractrevisions.Index["contracts/revisions/snapshot-schema-registry.v1.json"]
 	if !ok {
-		return nil, ErrMissingSnapshotCapture
+		return nil, errMissingSnapshotCapture
 	}
 	return parseSnapshotSchemaRequirements([]byte(artifact.JSON))
 }
@@ -71,14 +71,6 @@ type RecordSnapshot struct {
 	recordType       string
 	snapshotSchemaID string
 	value            map[string]any
-}
-
-func (snapshot RecordSnapshot) SnapshotSchemaID() string {
-	return snapshot.snapshotSchemaID
-}
-
-func (snapshot RecordSnapshot) RecordID() uuid.UUID {
-	return snapshot.recordID
 }
 
 type recordSnapshotCapture struct {
@@ -113,7 +105,7 @@ func NewRecordSnapshotCaptureCatalog(contributions []ProviderContribution, valid
 
 func compileRecordSnapshotCaptureCatalog(contributions []ProviderContribution, requirements []snapshotSchemaRequirement, validateEnvelope SnapshotEnvelopeValidator) (*RecordSnapshotCaptureCatalog, error) {
 	if validateEnvelope == nil {
-		return nil, fmt.Errorf("%w: Records envelope validator", ErrMissingSnapshotCapture)
+		return nil, fmt.Errorf("%w: Records envelope validator", errMissingSnapshotCapture)
 	}
 	required := make(map[string]snapshotSchemaRequirement, len(requirements))
 	for _, requirement := range requirements {
@@ -121,10 +113,10 @@ func compileRecordSnapshotCaptureCatalog(contributions []ProviderContribution, r
 		requirement.SnapshotSchemaID = strings.TrimSpace(requirement.SnapshotSchemaID)
 		if requirement.RecordType == "" || requirement.SourceOwner == "" || requirement.SnapshotSchemaID == "" ||
 			!strings.HasPrefix(requirement.SnapshotSchemaID, "cartulary.revisions.snapshot.") {
-			return nil, fmt.Errorf("%w: invalid snapshot requirement for record type %q", ErrInvalidRecordSnapshot, requirement.RecordType)
+			return nil, fmt.Errorf("%w: invalid snapshot requirement for record type %q", errInvalidRecordSnapshot, requirement.RecordType)
 		}
 		if _, duplicate := required[requirement.RecordType]; duplicate {
-			return nil, fmt.Errorf("%w: record type %q", ErrDuplicateSnapshotCapture, requirement.RecordType)
+			return nil, fmt.Errorf("%w: record type %q", errDuplicateSnapshotCapture, requirement.RecordType)
 		}
 		required[requirement.RecordType] = requirement
 	}
@@ -134,20 +126,20 @@ func compileRecordSnapshotCaptureCatalog(contributions []ProviderContribution, r
 			schemaID := strings.TrimSpace(record.SnapshotSchemaID)
 			requirement, admitted := required[record.RecordType]
 			if !admitted || schemaID == "" {
-				return nil, fmt.Errorf("%w: record type %q snapshot schema", ErrMissingSnapshotCapture, record.RecordType)
+				return nil, fmt.Errorf("%w: record type %q snapshot schema", errMissingSnapshotCapture, record.RecordType)
 			}
 			if record.ValidateSnapshotSource == nil {
-				return nil, fmt.Errorf("%w: record type %q source validator", ErrMissingSnapshotCapture, record.RecordType)
+				return nil, fmt.Errorf("%w: record type %q source validator", errMissingSnapshotCapture, record.RecordType)
 			}
 			if record.SourceOwnerModule != contribution.SourceOwnerModule ||
 				record.SourceOwnerModule != requirement.SourceOwner ||
 				strings.TrimSpace(record.RecordType) == "" ||
-				nilDeleteRestoreSource(record.DeleteRestoreSource) ||
+				nilDependency(record.DeleteRestoreSource) ||
 				schemaID != requirement.SnapshotSchemaID {
-				return nil, fmt.Errorf("%w: record type %q schema %q", ErrInvalidRecordSnapshot, record.RecordType, schemaID)
+				return nil, fmt.Errorf("%w: record type %q schema %q", errInvalidRecordSnapshot, record.RecordType, schemaID)
 			}
 			if _, duplicate := catalog.byRecordType[record.RecordType]; duplicate {
-				return nil, fmt.Errorf("%w: record type %q", ErrDuplicateSnapshotCapture, record.RecordType)
+				return nil, fmt.Errorf("%w: record type %q", errDuplicateSnapshotCapture, record.RecordType)
 			}
 			catalog.byRecordType[record.RecordType] = recordSnapshotCapture{
 				sourceOwner:      contribution.SourceOwnerModule,
@@ -160,11 +152,11 @@ func compileRecordSnapshotCaptureCatalog(contributions []ProviderContribution, r
 	}
 	for recordType := range required {
 		if _, ok := catalog.byRecordType[recordType]; !ok {
-			return nil, fmt.Errorf("%w: record type %q", ErrMissingSnapshotCapture, recordType)
+			return nil, fmt.Errorf("%w: record type %q", errMissingSnapshotCapture, recordType)
 		}
 	}
 	if len(catalog.byRecordType) != len(required) {
-		return nil, fmt.Errorf("%w: unexpected record snapshot capture", ErrInvalidRecordSnapshot)
+		return nil, fmt.Errorf("%w: unexpected record snapshot capture", errInvalidRecordSnapshot)
 	}
 	return catalog, nil
 }
@@ -175,11 +167,11 @@ func (catalog *RecordSnapshotCaptureCatalog) captureTx(
 	envelope RecordEnvelope,
 ) (RecordSnapshot, error) {
 	if catalog == nil {
-		return RecordSnapshot{}, fmt.Errorf("%w: record type %q", ErrMissingSnapshotCapture, envelope.RecordType)
+		return RecordSnapshot{}, fmt.Errorf("%w: record type %q", errMissingSnapshotCapture, envelope.RecordType)
 	}
 	capture, ok := catalog.byRecordType[envelope.RecordType]
 	if !ok {
-		return RecordSnapshot{}, fmt.Errorf("%w: record type %q", ErrMissingSnapshotCapture, envelope.RecordType)
+		return RecordSnapshot{}, fmt.Errorf("%w: record type %q", errMissingSnapshotCapture, envelope.RecordType)
 	}
 	raw, err := capture.source.SnapshotTx(ctx, tx, envelope.RecordID)
 	if err != nil {
@@ -190,10 +182,10 @@ func (catalog *RecordSnapshotCaptureCatalog) captureTx(
 		return RecordSnapshot{}, err
 	}
 	if err := catalog.validateEnvelope(envelope.IncidentID, envelope.RecordID, envelope.RecordType, value["record"].(map[string]any)); err != nil {
-		return RecordSnapshot{}, fmt.Errorf("%w: Records envelope: %w", ErrInvalidRecordSnapshot, err)
+		return RecordSnapshot{}, fmt.Errorf("%w: Records envelope: %w", errInvalidRecordSnapshot, err)
 	}
 	if err := capture.validateSource(value["record"].(map[string]any), value["source"].(map[string]any)); err != nil {
-		return RecordSnapshot{}, fmt.Errorf("%w: source: %w", ErrInvalidRecordSnapshot, err)
+		return RecordSnapshot{}, fmt.Errorf("%w: source: %w", errInvalidRecordSnapshot, err)
 	}
 	return RecordSnapshot{
 		recordID:         envelope.RecordID,
@@ -205,35 +197,24 @@ func (catalog *RecordSnapshotCaptureCatalog) captureTx(
 
 func validateCanonicalSnapshotValue(schemaID string, envelope RecordEnvelope, raw map[string]any) (map[string]any, error) {
 	if len(raw) != 2 {
-		return nil, fmt.Errorf("%w: record type %q source snapshot must contain exactly record and source", ErrInvalidRecordSnapshot, envelope.RecordType)
+		return nil, fmt.Errorf("%w: record type %q source snapshot must contain exactly record and source", errInvalidRecordSnapshot, envelope.RecordType)
 	}
 	record, recordOK := raw["record"].(map[string]any)
 	source, sourceOK := raw["source"].(map[string]any)
 	if !recordOK || !sourceOK || record == nil || source == nil {
-		return nil, fmt.Errorf("%w: record type %q source snapshot members", ErrInvalidRecordSnapshot, envelope.RecordType)
+		return nil, fmt.Errorf("%w: record type %q source snapshot members", errInvalidRecordSnapshot, envelope.RecordType)
 	}
 	if got, ok := record["record_id"].(string); !ok || got != envelope.RecordID.String() {
-		return nil, fmt.Errorf("%w: record id", ErrInvalidRecordSnapshot)
+		return nil, fmt.Errorf("%w: record id", errInvalidRecordSnapshot)
 	}
 	if got, ok := record["record_type"].(string); !ok || got != envelope.RecordType {
-		return nil, fmt.Errorf("%w: got %v want %q", ErrSnapshotRecordTypeMismatch, record["record_type"], envelope.RecordType)
+		return nil, fmt.Errorf("%w: got %v want %q", errSnapshotRecordTypeMismatch, record["record_type"], envelope.RecordType)
 	}
-	value := map[string]any{
+	return cloneJSONMap(map[string]any{
 		"snapshot_schema_id": schemaID,
 		"record":             record,
 		"source":             source,
-	}
-	encoded, err := json.Marshal(value)
-	if err != nil {
-		return nil, fmt.Errorf("%w: encode: %v", ErrInvalidRecordSnapshot, err)
-	}
-	var cloned map[string]any
-	decoder := json.NewDecoder(strings.NewReader(string(encoded)))
-	decoder.UseNumber()
-	if err := decoder.Decode(&cloned); err != nil {
-		return nil, fmt.Errorf("%w: clone: %v", ErrInvalidRecordSnapshot, err)
-	}
-	return cloned, nil
+	})
 }
 
 func recordSnapshotValue(snapshot *RecordSnapshot, recordID uuid.UUID) (map[string]any, error) {
@@ -242,7 +223,7 @@ func recordSnapshotValue(snapshot *RecordSnapshot, recordID uuid.UUID) (map[stri
 	}
 	if snapshot.recordID != recordID || snapshot.recordID == uuid.Nil ||
 		strings.TrimSpace(snapshot.snapshotSchemaID) == "" || len(snapshot.value) != 3 {
-		return nil, fmt.Errorf("%w: record %s", ErrInvalidRecordSnapshot, recordID)
+		return nil, fmt.Errorf("%w: record %s", errInvalidRecordSnapshot, recordID)
 	}
 	copyValue, err := cloneJSONMap(snapshot.value)
 	if err != nil {
@@ -256,32 +237,32 @@ func validatePersistedSnapshotValue(expectedSchemaID string, recordID uuid.UUID,
 		return nil
 	}
 	if len(value) != 3 || expectedSchemaID == "" {
-		return fmt.Errorf("%w: record %s canonical envelope", ErrInvalidRecordSnapshot, recordID)
+		return fmt.Errorf("%w: record %s canonical envelope", errInvalidRecordSnapshot, recordID)
 	}
 	if schemaID, ok := value["snapshot_schema_id"].(string); !ok || schemaID != expectedSchemaID {
-		return fmt.Errorf("%w: record %s snapshot schema", ErrInvalidRecordSnapshot, recordID)
+		return fmt.Errorf("%w: record %s snapshot schema", errInvalidRecordSnapshot, recordID)
 	}
 	record, recordOK := value["record"].(map[string]any)
 	source, sourceOK := value["source"].(map[string]any)
 	if !recordOK || !sourceOK || record == nil || source == nil {
-		return fmt.Errorf("%w: record %s canonical members", ErrInvalidRecordSnapshot, recordID)
+		return fmt.Errorf("%w: record %s canonical members", errInvalidRecordSnapshot, recordID)
 	}
 	if got, ok := record["record_id"].(string); !ok || got != recordID.String() {
-		return fmt.Errorf("%w: record %s identity", ErrInvalidRecordSnapshot, recordID)
+		return fmt.Errorf("%w: record %s identity", errInvalidRecordSnapshot, recordID)
 	}
 	if got, ok := record["record_type"].(string); !ok || got != recordType {
-		return fmt.Errorf("%w: record %s type", ErrInvalidRecordSnapshot, recordID)
+		return fmt.Errorf("%w: record %s type", errInvalidRecordSnapshot, recordID)
 	}
 	return nil
 }
 
 func (catalog *RecordSnapshotCaptureCatalog) validatePersisted(incidentID, recordID uuid.UUID, recordType string, value map[string]any) error {
 	if catalog == nil {
-		return fmt.Errorf("%w: record type %q", ErrMissingSnapshotCapture, recordType)
+		return fmt.Errorf("%w: record type %q", errMissingSnapshotCapture, recordType)
 	}
 	capture, ok := catalog.byRecordType[recordType]
 	if !ok {
-		return fmt.Errorf("%w: record type %q", ErrMissingSnapshotCapture, recordType)
+		return fmt.Errorf("%w: record type %q", errMissingSnapshotCapture, recordType)
 	}
 	if err := validatePersistedSnapshotValue(capture.snapshotSchemaID, recordID, recordType, value); err != nil {
 		return err
@@ -290,27 +271,26 @@ func (catalog *RecordSnapshotCaptureCatalog) validatePersisted(incidentID, recor
 		return nil
 	}
 	if err := catalog.validateEnvelope(incidentID, recordID, recordType, value["record"].(map[string]any)); err != nil {
-		return fmt.Errorf("%w: Records envelope: %w", ErrInvalidRecordSnapshot, err)
+		return fmt.Errorf("%w: Records envelope: %w", errInvalidRecordSnapshot, err)
 	}
 	if err := capture.validateSource(value["record"].(map[string]any), value["source"].(map[string]any)); err != nil {
-		return fmt.Errorf("%w: source: %w", ErrInvalidRecordSnapshot, err)
+		return fmt.Errorf("%w: source: %w", errInvalidRecordSnapshot, err)
 	}
 	return nil
 }
 
+// cloneJSONMap returns a deep copy of a JSON object with exact numbers.
 func cloneJSONMap(value map[string]any) (map[string]any, error) {
 	if value == nil {
 		return nil, nil
 	}
 	encoded, err := json.Marshal(value)
 	if err != nil {
-		return nil, fmt.Errorf("%w: encode JSON value: %v", ErrInvalidRecordSnapshot, err)
+		return nil, fmt.Errorf("%w: encode JSON value: %v", errInvalidRecordSnapshot, err)
 	}
 	var cloned map[string]any
-	decoder := json.NewDecoder(strings.NewReader(string(encoded)))
-	decoder.UseNumber()
-	if err := decoder.Decode(&cloned); err != nil {
-		return nil, fmt.Errorf("%w: decode JSON value: %v", ErrInvalidRecordSnapshot, err)
+	if err := decodeSingleJSON(encoded, &cloned); err != nil {
+		return nil, fmt.Errorf("%w: decode JSON value: %v", errInvalidRecordSnapshot, err)
 	}
 	return cloned, nil
 }

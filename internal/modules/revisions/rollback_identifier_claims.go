@@ -2,6 +2,8 @@ package revisions
 
 import (
 	"context"
+	"reflect"
+	"slices"
 	"sort"
 
 	"github.com/google/uuid"
@@ -10,9 +12,12 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/rollbackcontract"
 )
 
-type preparedIdentifierClaimRestore struct {
-	recordIDs []uuid.UUID
-	provider  rollbackcontract.IdentifierClaimRestoreProvider
+// identifierClaimRestore is one claim provider's restore input for a finalized
+// plan. Deriving it has no side effects; preparing it locks claim tuples.
+type identifierClaimRestore struct {
+	providerID string
+	provider   rollbackcontract.IdentifierClaimRestoreProvider
+	request    rollbackcontract.IdentifierClaimRestoreRequest
 }
 
 type identifierClaimPreparation struct {
@@ -21,12 +26,12 @@ type identifierClaimPreparation struct {
 	records    map[uuid.UUID]map[string]any
 }
 
-func (a rollbackTransactionalApplier) prepareIdentifierClaimRestoresTx(
+func (a rollbackTransactionalApplier) identifierClaimRestoresTx(
 	ctx context.Context,
 	tx pgx.Tx,
 	record rollbackRecordEnvelope,
 	plan rollbackPlan,
-) ([]preparedIdentifierClaimRestore, error) {
+) ([]identifierClaimRestore, error) {
 	preparations := make(map[string]identifierClaimPreparation)
 	add := func(targetKind string, recordID uuid.UUID, retainedValue map[string]any) error {
 		if recordID == uuid.Nil {
@@ -105,7 +110,7 @@ func (a rollbackTransactionalApplier) prepareIdentifierClaimRestoresTx(
 	sort.Slice(ordered, func(i, j int) bool {
 		return ordered[i].providerID < ordered[j].providerID
 	})
-	prepared := make([]preparedIdentifierClaimRestore, 0, len(ordered))
+	restores := make([]identifierClaimRestore, 0, len(ordered))
 	affected := canonicalRecordIDs(plan.Affected)
 	for _, preparation := range ordered {
 		recordIDs := make([]uuid.UUID, 0, len(preparation.records))
@@ -120,33 +125,49 @@ func (a rollbackTransactionalApplier) prepareIdentifierClaimRestoresTx(
 				RetainedValue: preparation.records[recordID],
 			})
 		}
-		err := preparation.provider.PrepareIdentifierClaimRestoreTx(ctx, tx, rollbackcontract.IdentifierClaimRestoreRequest{
-			IncidentID:        record.IncidentID,
-			AffectedRecordIDs: affected,
-			Records:           records,
-		})
-		if err != nil {
-			return nil, adaptRowRollbackProviderError(err)
-		}
-		prepared = append(prepared, preparedIdentifierClaimRestore{
-			recordIDs: recordIDs,
-			provider:  preparation.provider,
+		restores = append(restores, identifierClaimRestore{
+			providerID: preparation.providerID,
+			provider:   preparation.provider,
+			request: rollbackcontract.IdentifierClaimRestoreRequest{
+				IncidentID:        record.IncidentID,
+				AffectedRecordIDs: affected,
+				Records:           records,
+			},
 		})
 	}
-	return prepared, nil
+	return restores, nil
 }
 
-func finalizeIdentifierClaimRestoresTx(ctx context.Context, tx pgx.Tx, prepared []preparedIdentifierClaimRestore) error {
-	if len(prepared) == 0 {
+func prepareIdentifierClaimRestoresTx(ctx context.Context, tx pgx.Tx, restores []identifierClaimRestore) error {
+	for _, restore := range restores {
+		if err := restore.provider.PrepareIdentifierClaimRestoreTx(ctx, tx, restore.request); err != nil {
+			return adaptRowRollbackProviderError(err)
+		}
+	}
+	return nil
+}
+
+func finalizeIdentifierClaimRestoresTx(ctx context.Context, tx pgx.Tx, restores []identifierClaimRestore) error {
+	if len(restores) == 0 {
 		return nil
 	}
 	if _, err := tx.Exec(ctx, `SELECT pg_catalog.set_config('cartulary.entities_defer_active_identifier_claims', 'off', true)`); err != nil {
 		return err
 	}
-	for _, preparation := range prepared {
-		if err := preparation.provider.FinalizeIdentifierClaimRestoreTx(ctx, tx, preparation.recordIDs); err != nil {
+	for _, restore := range restores {
+		recordIDs := make([]uuid.UUID, 0, len(restore.request.Records))
+		for _, record := range restore.request.Records {
+			recordIDs = append(recordIDs, record.RecordID)
+		}
+		if err := restore.provider.FinalizeIdentifierClaimRestoreTx(ctx, tx, recordIDs); err != nil {
 			return adaptRowRollbackProviderError(err)
 		}
 	}
 	return nil
+}
+
+func sameIdentifierClaimRestores(left, right []identifierClaimRestore) bool {
+	return slices.EqualFunc(left, right, func(left, right identifierClaimRestore) bool {
+		return left.providerID == right.providerID && reflect.DeepEqual(left.request, right.request)
+	})
 }

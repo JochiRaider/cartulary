@@ -50,29 +50,29 @@ const (
 	HistoryRevision HistoryEventKind = "revision"
 )
 
-var ErrInvalidHistoryQuery = errors.New("revisions: invalid history query")
+var errInvalidHistoryQuery = errors.New("revisions: invalid history query")
 
 func (position HistoryPosition) Validate() error {
 	if position.CommittedAt.IsZero() || position.ChangeSetID == uuid.Nil {
-		return ErrInvalidHistoryQuery
+		return errInvalidHistoryQuery
 	}
 	switch position.Kind {
 	case HistoryMutation:
 		if position.SequenceNo < 1 || position.SequenceNo > 1<<31-1 || position.RevisionNo != 0 {
-			return ErrInvalidHistoryQuery
+			return errInvalidHistoryQuery
 		}
 	case HistoryRevision:
 		if position.SequenceNo != 0 || position.RevisionNo < 1 {
-			return ErrInvalidHistoryQuery
+			return errInvalidHistoryQuery
 		}
 	default:
-		return ErrInvalidHistoryQuery
+		return errInvalidHistoryQuery
 	}
 	return nil
 }
 func (query HistoryQuery) validate() error {
 	if query.RecordID == uuid.Nil || query.Limit < 1 || query.Limit > 500 {
-		return ErrInvalidHistoryQuery
+		return errInvalidHistoryQuery
 	}
 	if query.After != nil {
 		return query.After.Validate()
