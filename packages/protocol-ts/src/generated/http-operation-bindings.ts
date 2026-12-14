@@ -42,6 +42,9 @@ export const httpOperationBindings = {
         "reference_pack_activation_rejected",
         "reference_pack_operation_rejected"
       ],
+      "413": [
+        "request_body_too_large"
+      ],
       "500": [
         "internal_error"
       ],
@@ -87,6 +90,9 @@ export const httpOperationBindings = {
         "incident_closed",
         "record_deleted_use_restore",
         "row_version_conflict"
+      ],
+      "413": [
+        "request_body_too_large"
       ],
       "500": [
         "internal_error"
@@ -134,6 +140,9 @@ export const httpOperationBindings = {
         "import_state_conflict",
         "incident_closed"
       ],
+      "413": [
+        "request_body_too_large"
+      ],
       "500": [
         "internal_error"
       ],
@@ -180,6 +189,9 @@ export const httpOperationBindings = {
         "reversible_change_set_limit_exceeded",
         "row_version_conflict"
       ],
+      "413": [
+        "request_body_too_large"
+      ],
       "500": [
         "internal_error"
       ],
@@ -225,6 +237,9 @@ export const httpOperationBindings = {
         "record_deleted_use_restore",
         "row_version_conflict"
       ],
+      "413": [
+        "request_body_too_large"
+      ],
       "500": [
         "internal_error"
       ],
@@ -256,6 +271,9 @@ export const httpOperationBindings = {
         "auth_provider_disabled",
         "auth_provider_not_found",
         "extension_profile_not_claimed"
+      ],
+      "413": [
+        "request_body_too_large"
       ],
       "500": [
         "internal_error"
@@ -293,6 +311,9 @@ export const httpOperationBindings = {
         "client_txn_conflict",
         "credential_bootstrap_rejected",
         "invalid_current_password"
+      ],
+      "413": [
+        "request_body_too_large"
       ],
       "500": [
         "internal_error"
@@ -336,6 +357,9 @@ export const httpOperationBindings = {
         "credential_bootstrap_rejected",
         "job_cancel_rejected"
       ],
+      "413": [
+        "request_body_too_large"
+      ],
       "500": [
         "internal_error"
       ],
@@ -372,6 +396,9 @@ export const httpOperationBindings = {
         "client_txn_conflict",
         "credential_bootstrap_rejected",
         "invalid_current_password"
+      ],
+      "413": [
+        "request_body_too_large"
       ],
       "500": [
         "internal_error"
@@ -456,6 +483,9 @@ export const httpOperationBindings = {
         "credential_bootstrap_rejected",
         "totp_setup_not_pending"
       ],
+      "413": [
+        "request_body_too_large"
+      ],
       "500": [
         "internal_error"
       ],
@@ -494,6 +524,9 @@ export const httpOperationBindings = {
         "client_txn_conflict",
         "credential_bootstrap_rejected",
         "user_email_conflict"
+      ],
+      "413": [
+        "request_body_too_large"
       ],
       "500": [
         "internal_error"
@@ -542,6 +575,9 @@ export const httpOperationBindings = {
         "client_txn_conflict",
         "credential_bootstrap_rejected",
         "user_version_conflict"
+      ],
+      "413": [
+        "request_body_too_large"
       ],
       "500": [
         "internal_error"
@@ -635,7 +671,8 @@ export const httpOperationBindings = {
         "incident_closed"
       ],
       "413": [
-        "import_source_rejected"
+        "import_source_rejected",
+        "request_body_too_large"
       ],
       "500": [
         "internal_error"
@@ -766,6 +803,9 @@ export const httpOperationBindings = {
       "409": [
         "credential_bootstrap_rejected"
       ],
+      "413": [
+        "request_body_too_large"
+      ],
       "500": [
         "internal_error"
       ],
@@ -813,6 +853,9 @@ export const httpOperationBindings = {
         "record_deleted_use_restore",
         "row_version_conflict"
       ],
+      "413": [
+        "request_body_too_large"
+      ],
       "500": [
         "internal_error"
       ],
@@ -856,7 +899,8 @@ export const httpOperationBindings = {
         "incident_closed"
       ],
       "413": [
-        "blob_create_rejected"
+        "blob_create_rejected",
+        "request_body_too_large"
       ],
       "500": [
         "internal_error",
@@ -904,6 +948,9 @@ export const httpOperationBindings = {
         "incident_closed",
         "record_deleted_use_restore"
       ],
+      "413": [
+        "request_body_too_large"
+      ],
       "500": [
         "internal_error"
       ],
@@ -944,6 +991,9 @@ export const httpOperationBindings = {
         "client_txn_conflict",
         "credential_bootstrap_rejected",
         "required_reference_pack_unavailable"
+      ],
+      "413": [
+        "request_body_too_large"
       ],
       "500": [
         "internal_error"
@@ -986,6 +1036,9 @@ export const httpOperationBindings = {
         "credential_bootstrap_rejected",
         "required_reference_pack_unavailable",
         "snapshot_source_boundary_conflict"
+      ],
+      "413": [
+        "request_body_too_large"
       ],
       "500": [
         "internal_error"
@@ -1035,6 +1088,9 @@ export const httpOperationBindings = {
         "illegal_transition",
         "incident_closed",
         "party_match_conflict"
+      ],
+      "413": [
+        "request_body_too_large"
       ],
       "500": [
         "internal_error"
@@ -1164,6 +1220,9 @@ export const httpOperationBindings = {
         "record_delete_blocked",
         "row_version_conflict"
       ],
+      "413": [
+        "request_body_too_large"
+      ],
       "500": [
         "internal_error"
       ],
@@ -1209,6 +1268,9 @@ export const httpOperationBindings = {
         "credential_bootstrap_rejected",
         "reference_pack_operation_rejected"
       ],
+      "413": [
+        "request_body_too_large"
+      ],
       "500": [
         "internal_error"
       ],
@@ -1252,6 +1314,9 @@ export const httpOperationBindings = {
         "illegal_transition",
         "incident_closed",
         "row_version_conflict"
+      ],
+      "413": [
+        "request_body_too_large"
       ],
       "500": [
         "internal_error"
@@ -2269,6 +2334,9 @@ export const httpOperationBindings = {
       "409": [
         "credential_bootstrap_rejected"
       ],
+      "413": [
+        "request_body_too_large"
+      ],
       "500": [
         "internal_error"
       ],
@@ -2308,6 +2376,9 @@ export const httpOperationBindings = {
       "409": [
         "credential_bootstrap_rejected",
         "evidence_access_unavailable"
+      ],
+      "413": [
+        "request_body_too_large"
       ],
       "500": [
         "internal_error",
@@ -2351,6 +2422,9 @@ export const httpOperationBindings = {
       "409": [
         "credential_bootstrap_rejected",
         "evidence_access_unavailable"
+      ],
+      "413": [
+        "request_body_too_large"
       ],
       "500": [
         "internal_error",
@@ -3106,6 +3180,9 @@ export const httpOperationBindings = {
       "409": [
         "credential_bootstrap_rejected"
       ],
+      "413": [
+        "request_body_too_large"
+      ],
       "500": [
         "internal_error"
       ],
@@ -3136,6 +3213,9 @@ export const httpOperationBindings = {
         "invalid_second_factor",
         "mfa_required",
         "mfa_setup_required"
+      ],
+      "413": [
+        "request_body_too_large"
       ],
       "500": [
         "internal_error"
@@ -3214,6 +3294,9 @@ export const httpOperationBindings = {
         "record_deleted_use_restore",
         "row_version_conflict"
       ],
+      "413": [
+        "request_body_too_large"
+      ],
       "500": [
         "internal_error"
       ],
@@ -3259,6 +3342,9 @@ export const httpOperationBindings = {
         "record_locked",
         "row_version_conflict"
       ],
+      "413": [
+        "request_body_too_large"
+      ],
       "500": [
         "internal_error"
       ],
@@ -3302,6 +3388,9 @@ export const httpOperationBindings = {
         "incident_closed",
         "record_deleted_use_restore",
         "row_version_conflict"
+      ],
+      "413": [
+        "request_body_too_large"
       ],
       "500": [
         "internal_error"
@@ -3350,6 +3439,9 @@ export const httpOperationBindings = {
         "reversible_change_set_limit_exceeded",
         "row_version_conflict"
       ],
+      "413": [
+        "request_body_too_large"
+      ],
       "500": [
         "internal_error"
       ],
@@ -3385,6 +3477,9 @@ export const httpOperationBindings = {
         "client_txn_conflict",
         "credential_bootstrap_rejected",
         "user_version_conflict"
+      ],
+      "413": [
+        "request_body_too_large"
       ],
       "500": [
         "internal_error"
@@ -3428,6 +3523,9 @@ export const httpOperationBindings = {
         "last_deployment_admin",
         "user_email_conflict",
         "user_version_conflict"
+      ],
+      "413": [
+        "request_body_too_large"
       ],
       "500": [
         "internal_error"
@@ -3563,6 +3661,9 @@ export const httpOperationBindings = {
         "credential_bootstrap_rejected",
         "saved_view_version_conflict"
       ],
+      "413": [
+        "request_body_too_large"
+      ],
       "500": [
         "internal_error"
       ],
@@ -3611,6 +3712,9 @@ export const httpOperationBindings = {
         "row_version_conflict",
         "same_field_conflict"
       ],
+      "413": [
+        "request_body_too_large"
+      ],
       "500": [
         "internal_error"
       ],
@@ -3654,6 +3758,9 @@ export const httpOperationBindings = {
       "409": [
         "credential_bootstrap_rejected"
       ],
+      "413": [
+        "request_body_too_large"
+      ],
       "500": [
         "internal_error"
       ],
@@ -3689,6 +3796,9 @@ export const httpOperationBindings = {
         "client_txn_conflict",
         "credential_bootstrap_rejected",
         "preferences_version_conflict"
+      ],
+      "413": [
+        "request_body_too_large"
       ],
       "500": [
         "internal_error"
@@ -3728,6 +3838,9 @@ export const httpOperationBindings = {
       ],
       "409": [
         "credential_bootstrap_rejected"
+      ],
+      "413": [
+        "request_body_too_large"
       ],
       "500": [
         "internal_error"
@@ -3777,6 +3890,9 @@ export const httpOperationBindings = {
         "import_source_unsupported",
         "import_state_conflict"
       ],
+      "413": [
+        "request_body_too_large"
+      ],
       "500": [
         "internal_error"
       ],
@@ -3816,6 +3932,9 @@ export const httpOperationBindings = {
       ],
       "409": [
         "credential_bootstrap_rejected"
+      ],
+      "413": [
+        "request_body_too_large"
       ],
       "500": [
         "internal_error"
@@ -3859,6 +3978,9 @@ export const httpOperationBindings = {
         "incident_closed",
         "row_version_conflict"
       ],
+      "413": [
+        "request_body_too_large"
+      ],
       "500": [
         "internal_error"
       ],
@@ -3899,6 +4021,9 @@ export const httpOperationBindings = {
       "409": [
         "credential_bootstrap_rejected"
       ],
+      "413": [
+        "request_body_too_large"
+      ],
       "500": [
         "internal_error"
       ],
@@ -3935,6 +4060,9 @@ export const httpOperationBindings = {
       ],
       "409": [
         "credential_bootstrap_rejected"
+      ],
+      "413": [
+        "request_body_too_large"
       ],
       "500": [
         "internal_error"
@@ -4017,6 +4145,9 @@ export const httpOperationBindings = {
         "credential_bootstrap_rejected",
         "reference_pack_operation_rejected"
       ],
+      "413": [
+        "request_body_too_large"
+      ],
       "500": [
         "internal_error"
       ],
@@ -4061,6 +4192,9 @@ export const httpOperationBindings = {
         "client_txn_conflict",
         "credential_bootstrap_rejected",
         "reference_pack_operation_rejected"
+      ],
+      "413": [
+        "request_body_too_large"
       ],
       "500": [
         "internal_error"
@@ -4150,6 +4284,9 @@ export const httpOperationBindings = {
         "credential_bootstrap_rejected",
         "user_version_conflict"
       ],
+      "413": [
+        "request_body_too_large"
+      ],
       "500": [
         "internal_error"
       ],
@@ -4192,6 +4329,9 @@ export const httpOperationBindings = {
         "client_txn_conflict",
         "credential_bootstrap_rejected",
         "user_version_conflict"
+      ],
+      "413": [
+        "request_body_too_large"
       ],
       "500": [
         "internal_error"
@@ -4239,6 +4379,9 @@ export const httpOperationBindings = {
         "record_deleted_use_restore",
         "row_version_conflict"
       ],
+      "413": [
+        "request_body_too_large"
+      ],
       "500": [
         "internal_error"
       ],
@@ -4283,6 +4426,9 @@ export const httpOperationBindings = {
         "illegal_transition",
         "incident_closed",
         "row_version_conflict"
+      ],
+      "413": [
+        "request_body_too_large"
       ],
       "500": [
         "internal_error"
@@ -4333,6 +4479,9 @@ export const httpOperationBindings = {
         "row_version_conflict",
         "same_field_conflict"
       ],
+      "413": [
+        "request_body_too_large"
+      ],
       "500": [
         "internal_error"
       ],
@@ -4376,6 +4525,9 @@ export const httpOperationBindings = {
         "illegal_transition",
         "incident_closed",
         "row_version_conflict"
+      ],
+      "413": [
+        "request_body_too_large"
       ],
       "500": [
         "internal_error"
@@ -4423,6 +4575,9 @@ export const httpOperationBindings = {
         "record_restore_blocked",
         "row_version_conflict"
       ],
+      "413": [
+        "request_body_too_large"
+      ],
       "500": [
         "internal_error"
       ],
@@ -4467,6 +4622,9 @@ export const httpOperationBindings = {
         "client_txn_conflict",
         "credential_bootstrap_rejected",
         "user_version_conflict"
+      ],
+      "413": [
+        "request_body_too_large"
       ],
       "500": [
         "internal_error"
@@ -4513,6 +4671,9 @@ export const httpOperationBindings = {
         "credential_bootstrap_rejected",
         "reference_pack_operation_rejected"
       ],
+      "413": [
+        "request_body_too_large"
+      ],
       "500": [
         "internal_error"
       ],
@@ -4553,6 +4714,9 @@ export const httpOperationBindings = {
       "409": [
         "client_txn_conflict",
         "credential_bootstrap_rejected"
+      ],
+      "413": [
+        "request_body_too_large"
       ],
       "500": [
         "internal_error"
@@ -4601,6 +4765,9 @@ export const httpOperationBindings = {
         "rollback_precondition_failed",
         "row_version_conflict"
       ],
+      "413": [
+        "request_body_too_large"
+      ],
       "500": [
         "internal_error"
       ],
@@ -4645,6 +4812,9 @@ export const httpOperationBindings = {
         "client_txn_conflict",
         "credential_bootstrap_rejected",
         "user_version_conflict"
+      ],
+      "413": [
+        "request_body_too_large"
       ],
       "500": [
         "internal_error"
@@ -4693,6 +4863,9 @@ export const httpOperationBindings = {
         "import_apply_blocked",
         "import_state_conflict"
       ],
+      "413": [
+        "request_body_too_large"
+      ],
       "500": [
         "internal_error"
       ],
@@ -4739,6 +4912,9 @@ export const httpOperationBindings = {
         "credential_bootstrap_rejected",
         "import_state_conflict"
       ],
+      "413": [
+        "request_body_too_large"
+      ],
       "500": [
         "internal_error"
       ],
@@ -4783,6 +4959,9 @@ export const httpOperationBindings = {
         "incident_closed",
         "record_deleted_use_restore",
         "row_version_conflict"
+      ],
+      "413": [
+        "request_body_too_large"
       ],
       "500": [
         "internal_error"
@@ -4874,6 +5053,9 @@ export const httpOperationBindings = {
         "credential_bootstrap_rejected",
         "evidence_attach_rejected",
         "incident_closed"
+      ],
+      "413": [
+        "request_body_too_large"
       ],
       "500": [
         "internal_error"

@@ -71,7 +71,7 @@
       "const": "reject"
     },
     "json_body": {
-      "description": "The family's JSON body declaration (Core 01 REQ-01-715), applied to every operation whose body is required. Each route adds its request schema as the expected_contract detail.",
+      "description": "The family's JSON body declaration (Core 01 REQ-01-715 and REQ-01-716), applied to every operation whose body is required. Each route adds its request schema as the expected_contract detail.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -79,6 +79,7 @@
         "malformed_reason_code",
         "class_reason_codes",
         "strict_unicode",
+        "max_bytes",
         "details"
       ],
       "properties": {
@@ -110,6 +111,10 @@
         },
         "strict_unicode": {
           "type": "boolean"
+        },
+        "max_bytes": {
+          "description": "The request body encoded byte bound of NLSpec Table 20-B, the Document class of Core 01 Table 3.3.6-C.",
+          "const": 8388608
         },
         "details": {
           "type": "object",

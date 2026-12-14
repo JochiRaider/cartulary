@@ -188,7 +188,7 @@ describe("@cartulary/protocol-ts family conformance", () => {
         httpOperationBindings.activateReferencePackVersion
           .error_codes_by_status,
       ),
-    ).toEqual(["400", "401", "403", "404", "409", "500", "503"]);
+    ).toEqual(["400", "401", "403", "404", "409", "413", "500", "503"]);
     expect(
       httpOperationBindings.activateReferencePackVersion.error_codes_by_status[
         "404"

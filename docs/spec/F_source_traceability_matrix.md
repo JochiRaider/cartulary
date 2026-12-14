@@ -53,7 +53,7 @@ evidence consumes this appendix or either guide as behavioral input.
 | `8. Auto-resolution policy for typed host/account strings` | Core 03 §12 | Appendix D, Appendix G | — | history only |
 | `9. Sorting / filtering / grouping` | Core 00 §5.1, Core 01 §3.3.4 and §7.4, Core 02 §16, Core 03 §14 | Appendix D, Appendix G | — | history only |
 | `9. How denormalized timeline views are composed` | Core 01 §7.4 and Core 03 §15 | Appendix D, Appendix G | — | illustration only |
-| `9. How denormalized entity/evidence views are composed` | Core 01 §7.4, §18, and §19, Core 02 §8.2, §18, and §19, Core 03 §20, Core 04 §9.1 | Appendix D, Appendix E, Appendix G | — | illustration only |
+| `9. How denormalized entity/evidence views are composed` | Core 01 §7.4 and §18, Core 02 §8.2, §18, and §19, Core 03 §20, Core 04 §9.1 | Appendix D, Appendix E, Appendix G | — | illustration only |
 | `11. Reference-pack and export trust boundaries` | Core 04 §4 | Appendix G | — | history only |
 | `11. Local users, incident roles, and admin surfaces` | Core 01 §3.3.2, §3.3.3, §3.3.5.1, and §18, Core 02 §3 and §14.1, Core 04 §1-§3 and §9.10, §9.12, and §12 | Appendix C, Appendix E, Appendix G | — | history only |
 | Current-account profile and density preference boundary | Core 00 §5.1, Core 01 §3.3.2.3, Core 02 §14.1, Core 03 §2.4, Core 04 §1.1.1, §2, §3, and §9.10 | Appendix C, Appendix D, Appendix E | `docs/domain.md`; `docs/design.md`; UI/UX guide | owner-level self-service account and density closure only |
@@ -75,23 +75,23 @@ evidence consumes this appendix or either guide as behavioral input.
 | `16. Open question on restricted evidence visibility` | Core 01 §10.5, Core 02 §10.5, §13, and §14.5, Core 04 §2, §4.2, and §9.3 | Appendix E | — | history only |
 | `16. Open question on clipboard paste versus XLSX adoption` | Core 01 §2, Core 03 §11, Core 04 §4.5 and §9.2 | Appendix E | — | history only |
 | `16. Open question on dedicated Notes tab and note-capture shape` | Core 01 §7.1, §7.3, and §7.4, Core 02 §10.1 and §12, Core 04 §9.1 and §9.3 | Appendix E | — | history only |
-| Artifact-backed note/coordination/finding tagged-variant registry | Core 02 §10.4.4A; Core 01 §7.4 and §19; Core 03 §2.1-§2.2; Core 04 §9.1 | Appendix E | — | history only |
+| Artifact-backed note/coordination/finding tagged-variant registry | Core 02 §10.4.4A; Core 01 §7.4; Core 03 §2.1-§2.2; Core 04 §9.1 | Appendix E | — | history only |
 | Cross-layer workbook-surface identity mapping table | Core 01 §7.4; Core 02 §10.4.4A-§10.4.6; Core 03 §2 | — | — | owner-level normalization only |
 | Workbook public-surface, source-record, projection/query, saved-view, revision/conflict, and collaboration-publisher owner vocabulary | Core 01 §7.4; Core 02 §10.4.4; Core 03 §2.2 and §3.3 | — | `docs/domain.md`; workbook refactor handoff | owner-boundary clarification only |
 | Projection authority, provider descriptors, query characterization, restore rebuild, and import guardrails | Core 00 §5.1; Core 01 §3.3.4, §8, and §12.2; Core 04 §9.1A | Appendix I | `docs/domain.md`; projections refactor tracker | owner-level projection authority and boundary closure; appendix evidence only |
 | `16. Open question on shared/private saved views and startup defaults` | Core 01 §3.3.3 and §3.3.5.2, Core 02 §11.1-§11.2 and §14.1, Core 03 §2.3-§2.4 and §14.3-§14.7, Core 04 §2, §9.1, and §9.10 | Appendix E | — | history only |
 | `Saved-view object grammar and public discovery-resource closure` | Core 01 §3.3.5.2, §6, and §7.4, Core 02 §4.3 and §11.1, Core 03 §2.3 and §14, Core 04 §9.1 and §9.10 | Appendix C, Appendix E | — | history only |
 | Incident lifecycle close/reopen and closed-incident source-state boundary | Core 00 §5.1, Core 01 §3.3.5.3.2 and §3.3.10, Core 02 §18, Core 03 §4.3.2 and §4.4, Core 04 §9.10 | Appendix C, Appendix D, Appendix E | `docs/domain.md`; UI/UX guide | route, migration, operation-boundary, race, and UI traceability only |
-| `16. Open question on incident-scoped party identity, dedupe, and coordination references` | Core 01 §7.2, §7.4, §18, and §19, Core 02 §2, §4.5, §8.2-§8.3, §10.4, §13, §14.1, §18, and §19, Core 03 §2.2, §16.2, §16.4, and §20, Core 04 §2, §9.0, and §9.1 | Appendix C, Appendix D, Appendix E | — | history only |
+| `16. Open question on incident-scoped party identity, dedupe, and coordination references` | Core 01 §7.2, §7.4, and §18, Core 02 §2, §4.5, §8.2-§8.3, §10.4, §13, §14.1, §18, and §19, Core 03 §2.2, §16.2, §16.4, and §20, Core 04 §2, §9.0, and §9.1 | Appendix C, Appendix D, Appendix E | — | history only |
 | `16. Open question on analyst-work tracking beyond tags and notes` | Core 00 §4.3 and §6, Core 01 §2, §7.2, §7.4, §8.1, §8.5, and §10.3, Core 02 §2, §3, §10.1, §10.4, §12-§14, Core 03 §2.2, §16.4, and §19, Core 04 §2, §4.2, §9.1, and §9.3 | Appendix E | Appendix H | history only |
 | `16. Open question on indicator storage promotion` | Core 01 §7.2, §7.4, §8.1, and §8.5, Core 02 §2, §7.4, §10.2, §12, and §14, Core 03 §2.2, §7, §9.1, §15, and §16.2, Core 04 §9.1 | Appendix B, Appendix C, Appendix D, Appendix E | — | history only |
 | `16. Open question on assessment vocabulary and confidence model` | Core 01 §7.2, §7.4, and §8.1-§8.5, Core 02 §10.3 and §14.1-§14.3, Core 03 §2.2 and §16.3, Core 04 §9.1 | Appendix C, Appendix E | — | history only |
 | `16. Open question on timeline grouping-key whitelist` | Core 03 §14.3, Core 04 §9.1 | Appendix E | — | history only |
-| `16. Open question on incident-specific custom metadata promotion` | Core 01 §7.2, §8.5, and §19, Core 02 §4.1-§4.5, §10.4, §13, §14.1, §18, and §19, Core 03 §2.2, §16.1-§16.4, and §20, Core 04 §9.1 and §9.8 | Appendix E | — | history only |
+| `16. Open question on incident-specific custom metadata promotion` | Core 01 §7.2, §7.4.10 to §7.4.17, and §8.5, Core 02 §4.1-§4.5, §10.4, §13, §14.1, §18, and §19, Core 03 §2.2, §16.1-§16.4, and §20, Core 04 §9.1 and §9.8 | Appendix E | — | history only |
 | `16. Open question on writable-string boundary completeness` | Core 01 §3.3.5, §7.4, and §18, Core 04 §9.1 and §9.10 | Appendix C, Appendix D, Appendix E | — | history only |
-| `16. Open question on direct-scalar timestamp boundary completeness` | Core 00 §5.1, Core 01 §3.3.5, §7.4, §18A, and §19, Core 03 §13.1, Core 04 §9.0 and §9.1 | Appendix C, Appendix D, Appendix E | — | history only |
-| `16. Open question on nullable direct-reference scalar boundary completeness` | Core 00 §5.1, Core 01 §3.3.5, §7.4, §18B, and §19, Core 02 §10.4.1 and §19, Core 03 §16.2, §16.4, and §20, Core 04 §9.0 and §9.1 | Appendix C, Appendix D, Appendix E | — | history only |
-| Define-once create-time defaults and initial-value ownership | Core 00 §2 and §5.1, Core 01 §7.4 and §19, Core 02 §10.4.1.1, §10.4.4, and §10.4.6 | Appendix E | — | history only |
+| `16. Open question on direct-scalar timestamp boundary completeness` | Core 00 §5.1, Core 01 §3.3.5, §7.4, and §18A, Core 03 §13.1, Core 04 §9.0 and §9.1 | Appendix C, Appendix D, Appendix E | — | history only |
+| `16. Open question on nullable direct-reference scalar boundary completeness` | Core 00 §5.1, Core 01 §3.3.5, §7.4, and §18B, Core 02 §10.4.1 and §19, Core 03 §16.2, §16.4, and §20, Core 04 §9.0 and §9.1 | Appendix C, Appendix D, Appendix E | — | history only |
+| Define-once create-time defaults and initial-value ownership | Core 00 §2 and §5.1, Core 01 §7.4, Core 02 §10.4.1.1, §10.4.4, and §10.4.6 | Appendix E | — | history only |
 | Manual-link confidence default and client-supplied relationship confidence | Core 01 §7.4, Core 02 §12.3, Core 03 §13.1, Core 04 §9.0.1 and §9.1 | Appendix D, Appendix E | — | history only |
 | Extension route-family public-contract parity | Core 00 §5.1, Core 01 §17 and §20, Core 04 §9.0, §9.2, §9.3, §9.4, §9.5, and §9.11 | Appendix E | — | owner-local route, resource, and error tables now carry the compact extension-family contract; appendices remain history and navigation only |
 | Enterprise-auth identity-binding lifecycle and deployment-admin binding surface | Core 00 §5.1, Core 01 §20, Core 02 §14.1, Core 04 §1.2, §2, §3, and §9.5 | Appendix C, Appendix E | — | Core 01 §20 now carries owner-local protocol and binding-management tables; appendices remain history and realization only |
@@ -126,6 +126,8 @@ written `A..B`.
 | REQ-00-062 | Core 00 §1 Status | base | AC-469 |
 | REQ-00-001 | Core 00 §3 Normative language | base | profile gate |
 | REQ-00-002 | Core 00 §3 Normative language | base | profile gate |
+| REQ-00-084 | Core 00 §3 Normative language | base | profile gate |
+| REQ-00-082 | Core 00 §3 Normative language | base | profile gate |
 | REQ-00-003 | Core 00 §4.1 Base profile | base | profile gate |
 | REQ-00-064 | Core 00 §4.2 Extension profiles | base | profile gate |
 | REQ-00-065 | Core 00 §4.2 Extension profiles | base | EXT-AC-145..EXT-AC-146, EXT-AC-157 |
@@ -135,6 +137,8 @@ written `A..B`.
 | REQ-00-067 | Core 00 §5.1 Contract-owner matrix | base, incident_portability | AC-509..AC-512, AC-514 |
 | REQ-00-068 | Core 00 §5.1 Contract-owner matrix | base | AC-535 |
 | REQ-00-069 | Core 00 §5.1 Contract-owner matrix | base | AC-599 |
+| REQ-00-081 | Core 00 §5.1 Contract-owner matrix | base | profile gate |
+| REQ-00-083 | Core 00 §5.1 Contract-owner matrix | base | profile gate |
 | REQ-00-070 | Core 00 §5.1 Contract-owner matrix | base | AC-539 |
 | REQ-00-071 | Core 00 §5.1 Contract-owner matrix | base, incident_portability | AC-529 |
 | REQ-00-072 | Core 00 §5.1 Contract-owner matrix | base | AC-552 |
@@ -210,11 +214,11 @@ written `A..B`.
 | REQ-01-007 | Core 01 §2.1A Schema ownership and migration history policy | base, import | AC-027..AC-029, AC-046, AC-063..AC-067 |
 | REQ-01-008 | Core 01 §2.1A Schema ownership and migration history policy | base, import | AC-027..AC-029, AC-046, AC-063..AC-067 |
 | REQ-01-009 | Core 01 §2.1A Schema ownership and migration history policy | base, import | AC-027..AC-029, AC-046, AC-063..AC-067 |
-| REQ-01-010 | Core 01 §2.1 Phase 2 Workbook Import Assistant | import | AC-027..AC-029, AC-046, AC-063..AC-067, AC-393 |
-| REQ-01-011 | Core 01 §2.1 Phase 2 Workbook Import Assistant | import | AC-027..AC-029, AC-046, AC-063..AC-067, AC-393 |
-| REQ-01-012 | Core 01 §2.1 Phase 2 Workbook Import Assistant | import | AC-027..AC-029, AC-046, AC-063..AC-067, AC-393 |
-| REQ-01-013 | Core 01 §2.1 Phase 2 Workbook Import Assistant | import | AC-027..AC-029, AC-046, AC-063..AC-067, AC-393 |
-| REQ-01-014 | Core 01 §2.1 Phase 2 Workbook Import Assistant | import | AC-027..AC-029, AC-046, AC-063..AC-067, AC-393 |
+| REQ-01-010 | Core 01 §2.2 Phase 2 Workbook Import Assistant | import | AC-027..AC-029, AC-046, AC-063..AC-067, AC-393 |
+| REQ-01-011 | Core 01 §2.2 Phase 2 Workbook Import Assistant | import | AC-027..AC-029, AC-046, AC-063..AC-067, AC-393 |
+| REQ-01-012 | Core 01 §2.2 Phase 2 Workbook Import Assistant | import | AC-027..AC-029, AC-046, AC-063..AC-067, AC-393 |
+| REQ-01-013 | Core 01 §2.2 Phase 2 Workbook Import Assistant | import | AC-027..AC-029, AC-046, AC-063..AC-067, AC-393 |
+| REQ-01-014 | Core 01 §2.2 Phase 2 Workbook Import Assistant | import | AC-027..AC-029, AC-046, AC-063..AC-067, AC-393 |
 | REQ-01-015 | Core 01 §3.1 Browser client | base | AC-001, AC-003..AC-005, AC-043..AC-045, AC-047 |
 | REQ-01-016 | Core 01 §3.1 Browser client | base | AC-001, AC-003..AC-005, AC-043..AC-045, AC-047 |
 | REQ-01-017 | Core 01 §3.1 Browser client | base | AC-001, AC-003..AC-005, AC-043..AC-045, AC-047 |
@@ -295,9 +299,9 @@ written `A..B`.
 | REQ-01-682 | Core 01 §3.3.4.3 Bounded record locator | base | AC-577..AC-580 |
 | REQ-01-683 | Core 01 §3.3.4.3 Bounded record locator | base | AC-580..AC-581, AC-597 |
 | REQ-01-684 | Core 01 §3.3.4.3 Bounded record locator | base | AC-596 |
-| REQ-01-611 | Core 01 §3.3.5.0A Timeline time-conversion profile | base | AC-444, AC-449, AC-451 |
-| REQ-01-612 | Core 01 §3.3.5.0A Timeline time-conversion profile | base | AC-444, AC-449, AC-451 |
-| REQ-01-613 | Core 01 §3.3.5.0A Timeline time-conversion profile | base | AC-449, AC-451 |
+| REQ-01-611 | Core 01 §3.3.4A Timeline time-conversion profile | base | AC-444, AC-449, AC-451 |
+| REQ-01-612 | Core 01 §3.3.4A Timeline time-conversion profile | base | AC-444, AC-449, AC-451 |
+| REQ-01-613 | Core 01 §3.3.4A Timeline time-conversion profile | base | AC-449, AC-451 |
 | REQ-01-672 | Core 01 §3.3.5 Mutation contract | base | AC-545 |
 | REQ-01-652 | Core 01 §3.3.5 Mutation contract | base | AC-532 |
 | REQ-01-653 | Core 01 §3.3.5 Mutation contract | base, incident_portability | AC-531, AC-533, AC-563 |
@@ -451,7 +455,6 @@ written `A..B`.
 | REQ-01-177 | Core 01 §3.3.5.3.1 Incident list, retrieval, and metadata patch contract | base | AC-170..AC-174, AC-211..AC-214, AC-219..AC-220 |
 | REQ-01-178 | Core 01 §3.3.5.3.1 Incident list, retrieval, and metadata patch contract | base | AC-170..AC-174, AC-211..AC-214, AC-219..AC-220 |
 | REQ-01-179 | Core 01 §3.3.5.3.1 Incident list, retrieval, and metadata patch contract | base | AC-170..AC-174, AC-211..AC-214, AC-219..AC-220 |
-| REQ-01-180 | Core 01 §3.3.5.3.1 Incident list, retrieval, and metadata patch contract | base | AC-170..AC-174, AC-211..AC-214, AC-219..AC-220 |
 | REQ-01-585 | Core 01 §3.3.5.3.2 Incident lifecycle close/reopen contract | base | AC-418, AC-422, AC-424..AC-425 |
 | REQ-01-586 | Core 01 §3.3.5.3.2 Incident lifecycle close/reopen contract | base | AC-418, AC-421 |
 | REQ-01-587 | Core 01 §3.3.5.3.2 Incident lifecycle close/reopen contract | base | AC-419..AC-421 |
@@ -514,10 +517,13 @@ written `A..B`.
 | REQ-01-232 | Core 01 §3.3.6 Success and error envelopes | base | AC-126, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-219, AC-388..AC-391, AC-478..AC-479, AC-483 |
 | REQ-01-233 | Core 01 §3.3.6 Success and error envelopes | base | AC-126, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-219, AC-388..AC-391, AC-478..AC-479, AC-483 |
 | REQ-01-715 | Core 01 §3.3.6 Success and error envelopes | base | AC-671 |
+| REQ-01-716 | Core 01 §3.3.6 Success and error envelopes | base | AC-673 |
 | REQ-01-234 | Core 01 §3.3.6.1 Canonical public error-code registry | base | AC-126, AC-128, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-219, AC-239..AC-240, AC-245..AC-247, AC-249..AC-255, AC-260..AC-261, AC-293, AC-321, AC-323..AC-326, AC-328, AC-334..AC-342, AC-349, AC-351, AC-371, AC-388..AC-391, AC-415..AC-418, AC-421..AC-424, AC-426..AC-427, AC-429..AC-432, AC-438, AC-478..AC-479, AC-483 |
 | REQ-01-235 | Core 01 §3.3.6.1 Canonical public error-code registry | base | AC-126, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-219, AC-388..AC-391, AC-478..AC-479, AC-483 |
 | REQ-01-236 | Core 01 §3.3.6.1 Canonical public error-code registry | base | AC-126, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-219, AC-388..AC-391, AC-478..AC-479, AC-483 |
 | REQ-01-237 | Core 01 §3.3.6.1 Canonical public error-code registry | base | AC-126, AC-187, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-219, AC-388..AC-391, AC-478..AC-479, AC-483 |
+| REQ-01-717 | Core 01 §3.3.6.1 Canonical public error-code registry | base | AC-125, AC-128, AC-173, AC-176, AC-225, AC-260, AC-299, AC-305, AC-308, AC-330, AC-336, AC-349, AC-421, AC-430..AC-431, AC-483, AC-486 |
+| REQ-01-718 | Core 01 §3.3.6.1 Canonical public error-code registry | base | AC-065, AC-068, AC-125, AC-128, AC-145, AC-154, AC-173, AC-176, AC-181, AC-187, AC-199, AC-208, AC-216, AC-220, AC-225, AC-260, AC-262, AC-264B, AC-266, AC-275, AC-299, AC-305, AC-308, AC-330, AC-336, AC-348, AC-351, AC-369, AC-412, AC-419, AC-421, AC-430..AC-431, AC-467, AC-476..AC-477, AC-483, AC-523, AC-532, AC-569, AC-634 |
 | REQ-01-238 | Core 01 §3.3.6.2 Canonical public reason-code registries | base | AC-126, AC-128, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-219, AC-239..AC-240, AC-252, AC-255, AC-260, AC-293, AC-321..AC-328, AC-336..AC-337, AC-339, AC-341, AC-349, AC-351, AC-375, AC-388..AC-391, AC-415..AC-418, AC-421, AC-438, AC-478..AC-479, AC-483, AC-606, AC-664..AC-665, AC-669..AC-670 |
 | REQ-01-239 | Core 01 §3.3.6.2 Canonical public reason-code registries | base | AC-126, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-219, AC-388..AC-391, AC-478..AC-479, AC-483 |
 | REQ-01-240 | Core 01 §3.3.7 Pagination and cursor contract | base | AC-116, AC-127, AC-151, AC-171, AC-175, AC-178, AC-215, AC-238..AC-240, AC-415..AC-417, AC-438 |
@@ -616,13 +622,13 @@ written `A..B`.
 | REQ-01-616 | Core 01 §7.4 Authoritative base-profile view schema registry | base | AC-453..AC-455, AC-460..AC-462, AC-519, AC-532 |
 | REQ-01-617 | Core 01 §7.4 Authoritative base-profile view schema registry | base | AC-453..AC-455, AC-458, AC-460..AC-462, AC-519, AC-532, AC-630, AC-633, AC-636, AC-638 |
 | REQ-01-710 | Core 01 §7.4 Authoritative base-profile view schema registry | base | AC-619 |
-| REQ-01-711 | Core 01 §7.4.1A Inspector feature-group registry | base, import, network_flow_activity | AC-624..AC-626, AC-641..AC-647 |
-| REQ-01-674 | Core 01 §7.4.1A Inspector feature-group registry | base | AC-569, AC-637 |
-| REQ-01-713 | Core 01 §7.4.1A Inspector feature-group registry | base | AC-633..AC-634 |
-| REQ-01-309 | Core 01 §7.4.1A Inspector feature-group registry | base | AC-116..AC-122, AC-124..AC-125, AC-281..AC-287, AC-410 |
-| REQ-01-310 | Core 01 §7.4.1A Inspector feature-group registry | base, reference_pack | AC-116..AC-122, AC-124..AC-125, AC-184..AC-185, AC-281..AC-287, AC-300..AC-303, AC-359, AC-362..AC-363, AC-365..AC-368, AC-518 |
-| REQ-01-311 | Core 01 §7.4.1A Inspector feature-group registry | base | AC-116..AC-122, AC-124..AC-125, AC-196, AC-281..AC-284, AC-331..AC-332, AC-394..AC-395, AC-517, AC-569 |
-| REQ-01-569 | Core 01 §7.4.1A Inspector feature-group registry | base | AC-396 |
+| REQ-01-309 | Core 01 §7.4 Authoritative base-profile view schema registry | base | AC-116..AC-122, AC-124..AC-125, AC-281..AC-287, AC-410 |
+| REQ-01-310 | Core 01 §7.4 Authoritative base-profile view schema registry | base, reference_pack | AC-116..AC-122, AC-124..AC-125, AC-184..AC-185, AC-281..AC-287, AC-300..AC-303, AC-359, AC-362..AC-363, AC-365..AC-368, AC-518 |
+| REQ-01-311 | Core 01 §7.4 Authoritative base-profile view schema registry | base | AC-116..AC-122, AC-124..AC-125, AC-196, AC-281..AC-284, AC-331..AC-332, AC-394..AC-395, AC-517, AC-569 |
+| REQ-01-569 | Core 01 §7.4 Authoritative base-profile view schema registry | base | AC-396 |
+| REQ-01-711 | Core 01 §7.4.1B Record-context entry registry | base, import, network_flow_activity | AC-624..AC-626, AC-641..AC-647 |
+| REQ-01-674 | Core 01 §7.4.1C Coordination source context for contextual creation | base | AC-569, AC-637 |
+| REQ-01-713 | Core 01 §7.4.1D Evidence anchor for contextual creation | base | AC-633..AC-634 |
 | REQ-01-312 | Core 01 §7.4.1 `cartulary.view.timeline.v2` | base | AC-119, AC-124..AC-125, AC-184, AC-191..AC-198, AC-300..AC-301, AC-303, AC-331..AC-332, AC-362, AC-444..AC-449, AC-452, AC-594 |
 | REQ-01-313 | Core 01 §7.4.1 `cartulary.view.timeline.v2` | base | AC-119, AC-124..AC-125, AC-184, AC-191..AC-198 |
 | REQ-01-314 | Core 01 §7.4.1 `cartulary.view.timeline.v2` | base | AC-119, AC-124..AC-125, AC-184, AC-191..AC-198, AC-394 |
@@ -658,6 +664,19 @@ written `A..B`.
 | REQ-01-339 | Core 01 §7.4.9 `cartulary.view.decisions.v1` | base | AC-086, AC-118, AC-124, AC-141..AC-145, AC-300, AC-302..AC-303, AC-362, AC-395, AC-565 |
 | REQ-01-340 | Core 01 §7.4.9 `cartulary.view.decisions.v1` | base | AC-086, AC-118, AC-124, AC-141..AC-145, AC-395, AC-565 |
 | REQ-01-341 | Core 01 §7.4.9 `cartulary.view.decisions.v1` | base | AC-086, AC-118, AC-124, AC-141..AC-145, AC-565 |
+| REQ-01-499 | Core 01 §7.4.10 `cartulary.view.parties.v1` | base | AC-116..AC-118, AC-277, AC-279, AC-362 |
+| REQ-01-500 | Core 01 §7.4.10 `cartulary.view.parties.v1` | base | AC-117..AC-118, AC-277, AC-279 |
+| REQ-01-501 | Core 01 §7.4.10 `cartulary.view.parties.v1` | base | AC-118, AC-277, AC-279, AC-561..AC-562 |
+| REQ-01-668 | Core 01 §7.4.10 `cartulary.view.parties.v1` | base, import, incident_portability | AC-562..AC-563 |
+| REQ-01-669 | Core 01 §7.4.10 `cartulary.view.parties.v1` | base, import | AC-561..AC-562 |
+| REQ-01-502 | Core 01 §7.4.10 `cartulary.view.parties.v1` | base | AC-118, AC-278..AC-279, AC-318 |
+| REQ-01-503 | Core 01 §7.4.11 `cartulary.view.comm_log.v1` | base | AC-116..AC-118, AC-281, AC-300..AC-303, AC-362, AC-395, AC-569 |
+| REQ-01-504 | Core 01 §7.4.12 `cartulary.view.handoff.v1` | base | AC-116..AC-118, AC-282, AC-300..AC-303, AC-362, AC-395, AC-569 |
+| REQ-01-505 | Core 01 §7.4.13 `cartulary.view.status_review.v1` | base | AC-116..AC-118, AC-283, AC-300..AC-303, AC-362, AC-395, AC-569 |
+| REQ-01-506 | Core 01 §7.4.14 `cartulary.view.lesson.v1` | base | AC-116..AC-118, AC-284, AC-300, AC-302..AC-303, AC-362, AC-395, AC-569 |
+| REQ-01-507 | Core 01 §7.4.15 `cartulary.view.findings.v1` | base | AC-101, AC-116..AC-118, AC-285, AC-362 |
+| REQ-01-508 | Core 01 §7.4.16 `cartulary.view.investigative_queries.v1` | base | AC-116..AC-118, AC-286, AC-362 |
+| REQ-01-509 | Core 01 §7.4.17 `cartulary.view.forensic_keywords.v1` | base | AC-116..AC-118, AC-287, AC-362 |
 | REQ-01-342 | Core 01 §8.1 Projection tables | base | AC-032, AC-046, AC-210 |
 | REQ-01-343 | Core 01 §8.1 Projection tables | base | AC-032, AC-046, AC-210, AC-277 |
 | REQ-01-344 | Core 01 §8.1 Projection tables | base | AC-032, AC-046, AC-210 |
@@ -908,19 +927,6 @@ written `A..B`.
 | REQ-01-518 | Core 01 §18B Writable direct-reference-scalar contract registry | base | AC-317, AC-319 |
 | REQ-01-519 | Core 01 §18B Writable direct-reference-scalar contract registry | base | AC-315..AC-319 |
 | REQ-01-520 | Core 01 §18B Writable direct-reference-scalar contract registry | base | AC-315..AC-317, AC-319 |
-| REQ-01-499 | Core 01 §19 Parties system-view addendum | base | AC-116..AC-118, AC-277, AC-279, AC-362 |
-| REQ-01-500 | Core 01 §19 Parties system-view addendum | base | AC-117..AC-118, AC-277, AC-279 |
-| REQ-01-501 | Core 01 §19 Parties system-view addendum | base | AC-118, AC-277, AC-279, AC-561..AC-562 |
-| REQ-01-668 | Core 01 §19 Parties system-view addendum | base, import, incident_portability | AC-562..AC-563 |
-| REQ-01-669 | Core 01 §19 Parties system-view addendum | base, import | AC-561..AC-562 |
-| REQ-01-502 | Core 01 §19 Parties system-view addendum | base | AC-118, AC-278..AC-279, AC-318 |
-| REQ-01-503 | Core 01 §19 Parties system-view addendum | base | AC-116..AC-118, AC-281, AC-300..AC-303, AC-362, AC-395, AC-569 |
-| REQ-01-504 | Core 01 §19 Parties system-view addendum | base | AC-116..AC-118, AC-282, AC-300..AC-303, AC-362, AC-395, AC-569 |
-| REQ-01-505 | Core 01 §19 Parties system-view addendum | base | AC-116..AC-118, AC-283, AC-300..AC-303, AC-362, AC-395, AC-569 |
-| REQ-01-506 | Core 01 §19 Parties system-view addendum | base | AC-116..AC-118, AC-284, AC-300, AC-302..AC-303, AC-362, AC-395, AC-569 |
-| REQ-01-507 | Core 01 §19 Parties system-view addendum | base | AC-101, AC-116..AC-118, AC-285, AC-362 |
-| REQ-01-508 | Core 01 §19 Parties system-view addendum | base | AC-116..AC-118, AC-286, AC-362 |
-| REQ-01-509 | Core 01 §19 Parties system-view addendum | base | AC-116..AC-118, AC-287, AC-362 |
 | REQ-01-510 | Core 01 §20 Enterprise Authentication Extension Profile public contract | enterprise_authentication | AC-288..AC-291, AC-436 |
 | REQ-01-511 | Core 01 §20 Enterprise Authentication Extension Profile public contract | enterprise_authentication | AC-288..AC-289, AC-435..AC-436 |
 | REQ-01-512 | Core 01 §20 Enterprise Authentication Extension Profile public contract | enterprise_authentication | AC-290..AC-291 |
@@ -938,11 +944,11 @@ written `A..B`.
 | REQ-01-632 | Core 01 §21 Coordinated Extensions Subsystem companion contracts | base | AC-428, EXT-AC-155 |
 | REQ-01-633 | Core 01 §21 Coordinated Extensions Subsystem companion contracts | base | EXT-AC-158 |
 | REQ-01-634 | Core 01 §21 Coordinated Extensions Subsystem companion contracts | base, import, incident_portability, reference_pack, snapshot_reporting | EXT-AC-051..EXT-AC-053, EXT-AC-080, EXT-AC-088, EXT-AC-115, EXT-AC-158 |
-| REQ-01-685 | Core 01 §21 Complete incident portability and committed-source amendment | import, incident_portability | AC-506, AC-653, AC-655..AC-656 |
-| REQ-01-686 | Core 01 §21 Complete incident portability and committed-source amendment | incident_portability | AC-506, AC-654 |
-| REQ-01-687 | Core 01 §21 Complete incident portability and committed-source amendment | incident_portability | AC-655 |
-| REQ-01-688 | Core 01 §21 Complete incident portability and committed-source amendment | incident_portability | AC-656 |
-| REQ-01-689 | Core 01 §21 Complete incident portability and committed-source amendment | base | AC-657 |
+| REQ-01-685 | Core 01 §22 Committed sources and complete incident portability | import, incident_portability | AC-506, AC-653, AC-655..AC-656 |
+| REQ-01-686 | Core 01 §22 Committed sources and complete incident portability | incident_portability | AC-506, AC-654 |
+| REQ-01-687 | Core 01 §22 Committed sources and complete incident portability | incident_portability | AC-655 |
+| REQ-01-688 | Core 01 §22 Committed sources and complete incident portability | incident_portability | AC-656 |
+| REQ-01-689 | Core 01 §22 Committed sources and complete incident portability | base | AC-657 |
 | REQ-02-001 | Core 02 §1 Domain-model goals | base, reference_pack | profile gate |
 | REQ-02-002 | Core 02 §1 Domain-model goals | base | profile gate |
 | REQ-02-003 | Core 02 §2 Core record types | base, reference_pack | AC-277 |
@@ -950,7 +956,6 @@ written `A..B`.
 | REQ-02-272 | Core 02 §2 Core record types | base | AC-624 |
 | REQ-02-004 | Core 02 §3 Record envelope contract | base | profile gate |
 | REQ-02-005 | Core 02 §3 Record envelope contract | base | profile gate |
-| REQ-02-006 | Core 02 §3 Record envelope contract | base | AC-277 |
 | REQ-02-262 | Core 02 §3 Record envelope contract | base, incident_portability | AC-509..AC-510, AC-513..AC-514 |
 | REQ-02-007 | Core 02 §3 Record envelope contract | base | AC-343, AC-346 |
 | REQ-02-008 | Core 02 §3 Record envelope contract | base | AC-343, AC-346 |
@@ -1215,7 +1220,7 @@ written `A..B`.
 | REQ-02-242 | Core 02 §15.3.1 Retained history and rollback horizon | base | AC-474 |
 | REQ-02-275 | Core 02 §15.3.1 Retained history and rollback horizon | base | AC-668..AC-669 |
 | REQ-02-276 | Core 02 §15.3.1 Retained history and rollback horizon | base | AC-011, AC-668 |
-| REQ-02-277 | Core 02 §15.3.1 Retained history and rollback horizon | base, incident_portability | AC-669..AC-670 |
+| REQ-02-277 | Core 02 §15.3.1 Retained history and rollback horizon | base, incident_portability | AC-669..AC-670, AC-672 |
 | REQ-02-219 | Core 02 §15.4 Entity-merge history | base | AC-023, AC-186, AC-209, AC-412 |
 | REQ-02-220 | Core 02 §15.4 Entity-merge history | base | AC-023, AC-186, AC-209, AC-412 |
 | REQ-02-221 | Core 02 §17 Domain invariants | base, reference_pack | profile gate |
@@ -1227,14 +1232,12 @@ written `A..B`.
 | REQ-02-226 | Core 02 §19 Incident-scoped party model | base | AC-278, AC-280 |
 | REQ-02-227 | Core 02 §19 Incident-scoped party model | base | AC-278 |
 | REQ-02-228 | Core 02 §19 Incident-scoped party model | base | AC-278 |
+| REQ-02-229 | Core 02 §19 Incident-scoped party model | base | AC-279 |
+| REQ-02-230 | Core 02 §19 Incident-scoped party model | base | AC-279, AC-561 |
+| REQ-02-231 | Core 02 §19 Incident-scoped party model | base | AC-279..AC-280, AC-318 |
+| REQ-02-232 | Core 02 §19 Incident-scoped party model | base | AC-279..AC-280 |
 | REQ-02-261 | Core 02 §20 Coordinated extension-state ownership boundary | base, network_flow_activity | EXT-AC-142 |
-| REQ-02-229 | Core 02 §20 Coordinated extension-state ownership boundary | base | AC-279 |
-| REQ-02-230 | Core 02 §20 Coordinated extension-state ownership boundary | base | AC-279, AC-561 |
-| REQ-02-231 | Core 02 §20 Coordinated extension-state ownership boundary | base | AC-279..AC-280, AC-318 |
-| REQ-02-232 | Core 02 §20 Coordinated extension-state ownership boundary | base | AC-279..AC-280 |
-| REQ-03-001 | Core 03 §1 Interaction model | base | AC-001..AC-002, AC-005, AC-043 |
 | REQ-03-002 | Core 03 §1 Interaction model | base | AC-001..AC-002, AC-005, AC-043 |
-| REQ-03-003 | Core 03 §1 Interaction model | base | AC-001..AC-002, AC-005, AC-043 |
 | REQ-03-286 | Core 03 §1 Interaction model | base | AC-005, AC-043, AC-593 |
 | REQ-03-004 | Core 03 §2.1 Built-in tabs | base | AC-112, AC-116, AC-410 |
 | REQ-03-005 | Core 03 §2.2 System views | base | AC-078, AC-085..AC-090, AC-121..AC-122, AC-277 |
@@ -1359,6 +1362,7 @@ written `A..B`.
 | REQ-03-098A | Core 03 §4.3.1 Collaboration message application | base, network_flow_activity | AC-129, AC-131..AC-136 |
 | REQ-03-287 | Core 03 §4.3.2 Closed incident workbook mode | base, snapshot_reporting, incident_portability | AC-424 |
 | REQ-03-287a | Core 03 §4.3.2 Closed incident workbook mode | snapshot_reporting | AC-424 |
+| REQ-03-287b | Core 03 §4.3.2 Closed incident workbook mode | snapshot_reporting | AC-030, AC-046 |
 | REQ-03-288 | Core 03 §4.3.2 Closed incident workbook mode | base | AC-424, AC-426 |
 | REQ-03-275 | Core 03 §4.3.2 Closed incident workbook mode | base | profile gate |
 | REQ-03-307 | Core 03 §4.3.3 Deployment-local stream-quarantine requeue transition | base | AC-535 |
@@ -1409,8 +1413,8 @@ written `A..B`.
 | REQ-03-306 | Core 03 §9.1 Source-bound indicator workflow | base | AC-532 |
 | REQ-03-138 | Core 03 §10.1 Reviewer lens | base | AC-007, AC-474 |
 | REQ-03-285 | Core 03 §10.1 Reviewer lens | base | AC-007, AC-215 |
-| REQ-03-139 | Core 03 §10.2 Minimum history presentation | base | AC-007, AC-215, AC-474 |
-| REQ-03-140 | Core 03 §10.2 Minimum history presentation | base | AC-007, AC-215, AC-474 |
+| REQ-03-139 | Core 03 §10.2.1 Explicit Timeline batch review | base | AC-007, AC-215, AC-474 |
+| REQ-03-140 | Core 03 §10.2.1 Explicit Timeline batch review | base | AC-007, AC-215, AC-474 |
 | REQ-03-141 | Core 03 §10.3 Rollback granularity | base | AC-010..AC-012, AC-215..AC-218, AC-412, AC-474 |
 | REQ-03-294 | Core 03 §10.3 Rollback granularity | base | AC-474 |
 | REQ-03-142 | Core 03 §10.3 Rollback granularity | base | AC-010..AC-012, AC-215..AC-218, AC-412, AC-474 |
@@ -1555,7 +1559,6 @@ written `A..B`.
 | REQ-03-326 | Core 03 §16.4 Analyst-work coordination surfaces | base | AC-633..AC-634 |
 | REQ-03-259 | Core 03 §16.4 Analyst-work coordination surfaces | base | AC-085..AC-090, AC-137..AC-145, AC-279, AC-281..AC-287 |
 | REQ-03-260 | Core 03 §16.4 Analyst-work coordination surfaces | base | AC-085..AC-090, AC-137..AC-145 |
-| REQ-03-261 | Core 03 §17 Authorship and attribution in the UI | base | AC-007 |
 | REQ-03-262 | Core 03 §17 Authorship and attribution in the UI | base | AC-007 |
 | REQ-03-263 | Core 03 §18.1 Excel-like behaviors | base | AC-005, AC-043 |
 | REQ-03-264 | Core 03 §18.2 Intentional differences | base | AC-090 |
@@ -1679,28 +1682,12 @@ written `A..B`.
 | REQ-04-159 | Core 04 §9 Conformance criteria | base | AC-043..AC-045 |
 | REQ-04-160 | Core 04 §9 Conformance criteria | base | AC-545..AC-549, AC-551 |
 | REQ-04-161 | Core 04 §9 Conformance criteria | base | AC-567 |
-| REQ-04-065 | Core 04 §11 Operational posture | base | AC-164..AC-169 |
 | REQ-04-066 | Core 04 §12.1 Scope and owner | base | AC-294, AC-298, AC-320 |
 | REQ-04-111 | Core 04 §12.1 Scope and owner | base | AC-294, AC-298, AC-320, AC-526 |
 | REQ-04-067 | Core 04 §12.2 Canonical artifact and discovery | base | AC-294, AC-297 |
 | REQ-04-068 | Core 04 §12.2 Canonical artifact and discovery | base | AC-294 |
 | REQ-04-069 | Core 04 §12.2 Canonical artifact and discovery | base | AC-294..AC-295, AC-297, AC-526 |
 | REQ-04-070 | Core 04 §12.2 Canonical artifact and discovery | base | AC-294 |
-| REQ-04-110 | Core 04 §12.3 Key registry and binding model | base | AC-131, AC-294, AC-298 |
-| REQ-04-147 | Core 04 §12.3 Key registry and binding model | base | AC-298, AC-526 |
-| REQ-04-148 | Core 04 §12.3 Key registry and binding model | base | AC-526 |
-| REQ-04-149 | Core 04 §12.3 Key registry and binding model | base | AC-298, AC-526 |
-| REQ-04-128 | Core 04 §12.3 Key registry and binding model | network_flow_activity | AC-298, AC-375 |
-| REQ-04-129 | Core 04 §12.3 Key registry and binding model | network_flow_activity | AC-298, AC-375 |
-| REQ-04-130 | Core 04 §12.3 Key registry and binding model | network_flow_activity | AC-298, AC-375 |
-| REQ-04-131 | Core 04 §12.3 Key registry and binding model | network_flow_activity | AC-298, AC-475 |
-| REQ-04-132 | Core 04 §12.3 Key registry and binding model | network_flow_activity | AC-298, AC-475 |
-| REQ-04-133 | Core 04 §12.3 Key registry and binding model | network_flow_activity | AC-298, AC-475 |
-| REQ-04-134 | Core 04 §12.3 Key registry and binding model | network_flow_activity | AC-298, AC-475 |
-| REQ-04-139 | Core 04 §12.3 Key registry and binding model | network_flow_activity | AC-477 |
-| REQ-04-140 | Core 04 §12.3 Key registry and binding model | network_flow_activity | AC-477 |
-| REQ-04-141 | Core 04 §12.3 Key registry and binding model | network_flow_activity | AC-477 |
-| REQ-04-142 | Core 04 §12.3 Key registry and binding model | network_flow_activity | AC-477 |
 | REQ-04-079 | Core 04 §12.3.1 Resource-limit registry | base | AC-320..AC-328, AC-615, AC-664..AC-665 |
 | REQ-04-080 | Core 04 §12.3.1 Resource-limit registry | base | AC-320..AC-328 |
 | REQ-04-081 | Core 04 §12.3.1 Resource-limit registry | base | AC-320, AC-323, AC-615 |
@@ -1726,6 +1713,21 @@ written `A..B`.
 | REQ-04-120 | Core 04 §12.3.4 Enterprise-auth provider manifest binding | enterprise_authentication | AC-298, AC-434..AC-436 |
 | REQ-04-121 | Core 04 §12.3.4 Enterprise-auth provider manifest binding | enterprise_authentication | AC-288, AC-298, AC-348, AC-435..AC-436 |
 | REQ-04-122 | Core 04 §12.3.4 Enterprise-auth provider manifest binding | enterprise_authentication | AC-298, AC-352, AC-427, AC-435..AC-436 |
+| REQ-04-110 | Core 04 §12.3.5 Application public origin | base | AC-131, AC-294, AC-298 |
+| REQ-04-147 | Core 04 §12.3.6 Revisions conflict-token key ring | base | AC-298, AC-526 |
+| REQ-04-148 | Core 04 §12.3.6 Revisions conflict-token key ring | base | AC-526 |
+| REQ-04-149 | Core 04 §12.3.6 Revisions conflict-token key ring | base | AC-298, AC-526 |
+| REQ-04-128 | Core 04 §12.3.7 Network Flow cursor key ring | network_flow_activity | AC-298, AC-375 |
+| REQ-04-129 | Core 04 §12.3.7 Network Flow cursor key ring | network_flow_activity | AC-298, AC-375 |
+| REQ-04-130 | Core 04 §12.3.7 Network Flow cursor key ring | network_flow_activity | AC-298, AC-375 |
+| REQ-04-131 | Core 04 §12.3.8 Network Flow safe-digest key ring | network_flow_activity | AC-298, AC-475 |
+| REQ-04-132 | Core 04 §12.3.8 Network Flow safe-digest key ring | network_flow_activity | AC-298, AC-475 |
+| REQ-04-133 | Core 04 §12.3.8 Network Flow safe-digest key ring | network_flow_activity | AC-298, AC-475 |
+| REQ-04-134 | Core 04 §12.3.8 Network Flow safe-digest key ring | network_flow_activity | AC-298, AC-475 |
+| REQ-04-139 | Core 04 §12.3.9 Network Flow retention and import-source hooks | network_flow_activity | AC-477 |
+| REQ-04-140 | Core 04 §12.3.9 Network Flow retention and import-source hooks | network_flow_activity | AC-477 |
+| REQ-04-141 | Core 04 §12.3.9 Network Flow retention and import-source hooks | network_flow_activity | AC-477 |
+| REQ-04-142 | Core 04 §12.3.9 Network Flow retention and import-source hooks | network_flow_activity | AC-477 |
 | REQ-04-074 | Core 04 §12.4 Filesystem-root path contract | base, reference_pack | AC-296..AC-297 |
 | REQ-04-075 | Core 04 §12.4 Filesystem-root path contract | base, reference_pack | AC-296..AC-297 |
 | REQ-04-076 | Core 04 §12.5 Canonical disconnected-layout defaults | base, reference_pack | AC-297, AC-403 |
@@ -1759,13 +1761,13 @@ written `A..B`.
 <!-- spec-trace:F.5 begin -->
 | Acceptance criterion | Requirements |
 | --- | --- |
-| AC-001 | REQ-01-015..REQ-01-017, REQ-03-001..REQ-03-003, REQ-03-111..REQ-03-115 |
-| AC-002 | REQ-03-001..REQ-03-003, REQ-03-111..REQ-03-115 |
+| AC-001 | REQ-01-015..REQ-01-017, REQ-03-002, REQ-03-111..REQ-03-115 |
+| AC-002 | REQ-03-002, REQ-03-111..REQ-03-115 |
 | AC-003 | REQ-01-015..REQ-01-017, REQ-01-699, REQ-03-145..REQ-03-152, REQ-03-221..REQ-03-222, REQ-04-158 |
 | AC-004 | REQ-01-015..REQ-01-017, REQ-03-116..REQ-03-119 |
-| AC-005 | REQ-01-015..REQ-01-017, REQ-03-001..REQ-03-003, REQ-03-217..REQ-03-220, REQ-03-263, REQ-03-283, REQ-03-286 |
+| AC-005 | REQ-01-015..REQ-01-017, REQ-03-002, REQ-03-217..REQ-03-220, REQ-03-263, REQ-03-283, REQ-03-286 |
 | AC-006 | REQ-03-129..REQ-03-134, REQ-03-209..REQ-03-216, REQ-03-247..REQ-03-249, REQ-03-283..REQ-03-284 |
-| AC-007 | REQ-01-052A, REQ-03-138..REQ-03-140, REQ-03-261..REQ-03-262, REQ-03-285 |
+| AC-007 | REQ-01-052A, REQ-03-138..REQ-03-140, REQ-03-262, REQ-03-285 |
 | AC-008 | REQ-03-090..REQ-03-091, REQ-04-158 |
 | AC-009 | REQ-03-033..REQ-03-040 |
 | AC-010 | REQ-03-141..REQ-03-142 |
@@ -1788,7 +1790,7 @@ written `A..B`.
 | AC-027 | REQ-01-004..REQ-01-014, REQ-02-045..REQ-02-053, REQ-03-153..REQ-03-186, REQ-04-158 |
 | AC-028 | REQ-01-004..REQ-01-014, REQ-02-030..REQ-02-038, REQ-02-045..REQ-02-053, REQ-02-058..REQ-02-063, REQ-02-270, REQ-03-153..REQ-03-161, REQ-03-169..REQ-03-178 |
 | AC-029 | REQ-01-004..REQ-01-014, REQ-02-030..REQ-02-038, REQ-02-045..REQ-02-053, REQ-02-062..REQ-02-063, REQ-02-270, REQ-03-153..REQ-03-161, REQ-03-169..REQ-03-178 |
-| AC-030 | REQ-01-369..REQ-01-373, REQ-01-452..REQ-01-454, REQ-02-139..REQ-02-146, REQ-04-158 |
+| AC-030 | REQ-01-369..REQ-01-373, REQ-01-452..REQ-01-454, REQ-02-139..REQ-02-146, REQ-03-287b, REQ-04-158 |
 | AC-031 | REQ-01-370..REQ-01-373, REQ-01-394..REQ-01-398, REQ-02-139..REQ-02-146, REQ-04-044..REQ-04-047 |
 | AC-032 | REQ-01-342..REQ-01-348, REQ-01-351..REQ-01-353, REQ-01-367..REQ-01-368, REQ-01-370..REQ-01-373, REQ-02-139..REQ-02-146 |
 | AC-033 | REQ-01-399, REQ-01-407..REQ-01-413, REQ-01-452..REQ-01-454, REQ-04-040..REQ-04-043, REQ-04-158 |
@@ -1801,10 +1803,10 @@ written `A..B`.
 | AC-040 | REQ-03-048..REQ-03-051, REQ-03-083..REQ-03-085, REQ-03-221..REQ-03-222 |
 | AC-041 | REQ-03-048..REQ-03-051, REQ-03-077..REQ-03-082 |
 | AC-042 | REQ-03-041..REQ-03-051 |
-| AC-043 | REQ-00-013, REQ-01-015..REQ-01-017, REQ-03-001..REQ-03-003, REQ-03-087..REQ-03-089, REQ-03-217..REQ-03-219, REQ-03-224, REQ-03-263, REQ-03-282, REQ-03-286, REQ-04-157..REQ-04-159 |
+| AC-043 | REQ-00-013, REQ-01-015..REQ-01-017, REQ-03-002, REQ-03-087..REQ-03-089, REQ-03-217..REQ-03-219, REQ-03-224, REQ-03-263, REQ-03-282, REQ-03-286, REQ-04-157..REQ-04-159 |
 | AC-044 | REQ-00-013, REQ-01-015..REQ-01-017, REQ-03-223..REQ-03-224, REQ-04-157..REQ-04-159 |
 | AC-045 | REQ-00-013, REQ-01-015..REQ-01-017, REQ-01-328a, REQ-01-355..REQ-01-366, REQ-03-242..REQ-03-246, REQ-03-248a, REQ-04-157..REQ-04-159 |
-| AC-046 | REQ-00-013, REQ-01-004..REQ-01-014, REQ-01-018, REQ-01-248..REQ-01-249, REQ-01-342..REQ-01-348, REQ-01-351..REQ-01-353, REQ-01-369, REQ-01-452..REQ-01-454, REQ-04-158 |
+| AC-046 | REQ-00-013, REQ-01-004..REQ-01-014, REQ-01-018, REQ-01-248..REQ-01-249, REQ-01-342..REQ-01-348, REQ-01-351..REQ-01-353, REQ-01-369, REQ-01-452..REQ-01-454, REQ-03-287b, REQ-04-158 |
 | AC-047 | REQ-01-015..REQ-01-017, REQ-03-033..REQ-03-035, REQ-03-086, REQ-03-223..REQ-03-224, REQ-03-233..REQ-03-235, REQ-04-157..REQ-04-158 |
 | AC-048 | REQ-04-049..REQ-04-051 |
 | AC-049 | REQ-04-052..REQ-04-053 |
@@ -1823,10 +1825,10 @@ written `A..B`.
 | AC-062 | REQ-01-377..REQ-01-380, REQ-01-394..REQ-01-397, REQ-02-139..REQ-02-146, REQ-02-211, REQ-04-044..REQ-04-047 |
 | AC-063 | REQ-01-004..REQ-01-014, REQ-02-045..REQ-02-053, REQ-03-153..REQ-03-178, REQ-03-193..REQ-03-204 |
 | AC-064 | REQ-01-004..REQ-01-014, REQ-02-045..REQ-02-053, REQ-03-162..REQ-03-186 |
-| AC-065 | REQ-01-004..REQ-01-014, REQ-01-699, REQ-02-045..REQ-02-053, REQ-03-169..REQ-03-192 |
+| AC-065 | REQ-01-004..REQ-01-014, REQ-01-699, REQ-01-718, REQ-02-045..REQ-02-053, REQ-03-169..REQ-03-192 |
 | AC-066 | REQ-01-004..REQ-01-014, REQ-02-045..REQ-02-053, REQ-03-169..REQ-03-186 |
 | AC-067 | REQ-01-004..REQ-01-014, REQ-02-045..REQ-02-053, REQ-03-153..REQ-03-161, REQ-03-193..REQ-03-204 |
-| AC-068 | REQ-01-303..REQ-01-306, REQ-01-329..REQ-01-330, REQ-01-487..REQ-01-491, REQ-01-675, REQ-02-067..REQ-02-071 |
+| AC-068 | REQ-01-303..REQ-01-306, REQ-01-329..REQ-01-330, REQ-01-487..REQ-01-491, REQ-01-675, REQ-01-718, REQ-02-067..REQ-02-071 |
 | AC-069 | REQ-01-303..REQ-01-306, REQ-01-329..REQ-01-330, REQ-01-675 |
 | AC-070 | REQ-01-303..REQ-01-306, REQ-01-329..REQ-01-330, REQ-01-675, REQ-02-067..REQ-02-071 |
 | AC-071 | REQ-01-377..REQ-01-380, REQ-02-139..REQ-02-146 |
@@ -1883,10 +1885,10 @@ written `A..B`.
 | AC-122 | REQ-01-296..REQ-01-302, REQ-01-307..REQ-01-311, REQ-01-331, REQ-02-056..REQ-02-057, REQ-02-072..REQ-02-082, REQ-02-222..REQ-02-223, REQ-03-005..REQ-03-011A |
 | AC-123 | REQ-00-014, REQ-01-023..REQ-01-031, REQ-04-001..REQ-04-017 |
 | AC-124 | REQ-00-014, REQ-01-019..REQ-01-022, REQ-01-034..REQ-01-056, REQ-01-285..REQ-01-290, REQ-01-307..REQ-01-341, REQ-01-349, REQ-01-675, REQ-03-223..REQ-03-224, REQ-03-236..REQ-03-241 |
-| AC-125 | REQ-00-014, REQ-01-019..REQ-01-022, REQ-01-057..REQ-01-088, REQ-01-285..REQ-01-290, REQ-01-307..REQ-01-330, REQ-01-349..REQ-01-350, REQ-01-675, REQ-02-208..REQ-02-209, REQ-03-086, REQ-03-111..REQ-03-115, REQ-03-236..REQ-03-241, REQ-03-282 |
+| AC-125 | REQ-00-014, REQ-01-019..REQ-01-022, REQ-01-057..REQ-01-088, REQ-01-285..REQ-01-290, REQ-01-307..REQ-01-330, REQ-01-349..REQ-01-350, REQ-01-675, REQ-01-717..REQ-01-718, REQ-02-208..REQ-02-209, REQ-03-086, REQ-03-111..REQ-03-115, REQ-03-236..REQ-03-241, REQ-03-282 |
 | AC-126 | REQ-01-019, REQ-01-057..REQ-01-088, REQ-01-228..REQ-01-239, REQ-03-036..REQ-03-040, REQ-03-063..REQ-03-076, REQ-03-282 |
 | AC-127 | REQ-00-014, REQ-01-019..REQ-01-022, REQ-01-034..REQ-01-056, REQ-01-117..REQ-01-118, REQ-01-129, REQ-01-144, REQ-01-168, REQ-01-240..REQ-01-242, REQ-01-288, REQ-01-584 |
-| AC-128 | REQ-00-014, REQ-01-019, REQ-01-234, REQ-01-238, REQ-01-243..REQ-01-247, REQ-01-328, REQ-01-355..REQ-01-366, REQ-02-186..REQ-02-204, REQ-03-116..REQ-03-119, REQ-03-121..REQ-03-128, REQ-04-048 |
+| AC-128 | REQ-00-014, REQ-01-019, REQ-01-234, REQ-01-238, REQ-01-243..REQ-01-247, REQ-01-328, REQ-01-355..REQ-01-366, REQ-01-717..REQ-01-718, REQ-02-186..REQ-02-204, REQ-03-116..REQ-03-119, REQ-03-121..REQ-03-128, REQ-04-048 |
 | AC-129 | REQ-00-014, REQ-01-018..REQ-01-019, REQ-01-248..REQ-01-277, REQ-01-452..REQ-01-454, REQ-03-092..REQ-03-098A |
 | AC-130 | REQ-01-023..REQ-01-031, REQ-01-154, REQ-04-001..REQ-04-004, REQ-04-052..REQ-04-053 |
 | AC-131 | REQ-01-019..REQ-01-022, REQ-01-250..REQ-01-277A, REQ-01-708, REQ-03-092..REQ-03-098A, REQ-04-005..REQ-04-017, REQ-04-052..REQ-04-053, REQ-04-110 |
@@ -1903,7 +1905,7 @@ written `A..B`.
 | AC-142 | REQ-01-339..REQ-01-341, REQ-02-094, REQ-02-110..REQ-02-119, REQ-02-222..REQ-02-223, REQ-03-102..REQ-03-110, REQ-03-255..REQ-03-260 |
 | AC-143 | REQ-01-339..REQ-01-341, REQ-02-094, REQ-02-110..REQ-02-119, REQ-02-222..REQ-02-223, REQ-03-102..REQ-03-110, REQ-03-255..REQ-03-260 |
 | AC-144 | REQ-01-339..REQ-01-341, REQ-02-094, REQ-02-110..REQ-02-119, REQ-02-222..REQ-02-223, REQ-03-102..REQ-03-110, REQ-03-255..REQ-03-260 |
-| AC-145 | REQ-01-336..REQ-01-341, REQ-02-094..REQ-02-119, REQ-02-222..REQ-02-223, REQ-03-102..REQ-03-110, REQ-03-255..REQ-03-260 |
+| AC-145 | REQ-01-336..REQ-01-341, REQ-01-718, REQ-02-094..REQ-02-119, REQ-02-222..REQ-02-223, REQ-03-102..REQ-03-110, REQ-03-255..REQ-03-260 |
 | AC-146 | REQ-01-138..REQ-01-151, REQ-02-147..REQ-02-157, REQ-03-012..REQ-03-021 |
 | AC-147 | REQ-01-138..REQ-01-151, REQ-02-147..REQ-02-157, REQ-03-012..REQ-03-021 |
 | AC-148 | REQ-01-138..REQ-01-151, REQ-02-147..REQ-02-157, REQ-03-012..REQ-03-021 |
@@ -1913,7 +1915,7 @@ written `A..B`.
 | AC-151A | REQ-01-144A..REQ-01-144B, REQ-03-018..REQ-03-022A, REQ-04-025..REQ-04-026 |
 | AC-152 | REQ-01-138..REQ-01-151, REQ-01-487..REQ-01-489, REQ-02-147..REQ-02-157, REQ-03-012..REQ-03-016, REQ-03-022..REQ-03-026 |
 | AC-153 | REQ-01-138..REQ-01-151.1, REQ-02-147..REQ-02-151, REQ-02-158..REQ-02-162, REQ-03-027..REQ-03-032 |
-| AC-154 | REQ-01-243..REQ-01-247, REQ-02-186..REQ-02-204, REQ-03-116..REQ-03-126 |
+| AC-154 | REQ-01-243..REQ-01-247, REQ-01-718, REQ-02-186..REQ-02-204, REQ-03-116..REQ-03-126 |
 | AC-155 | REQ-01-243..REQ-01-247, REQ-02-186..REQ-02-204, REQ-03-116..REQ-03-126 |
 | AC-156 | REQ-01-023..REQ-01-031, REQ-01-250..REQ-01-277, REQ-03-099..REQ-03-100, REQ-04-001..REQ-04-017 |
 | AC-157 | REQ-01-023..REQ-01-031, REQ-01-250..REQ-01-277, REQ-03-099..REQ-03-100, REQ-04-001..REQ-04-017 |
@@ -1923,30 +1925,30 @@ written `A..B`.
 | AC-161 | REQ-01-023..REQ-01-031, REQ-01-250..REQ-01-277, REQ-03-099..REQ-03-100, REQ-04-001..REQ-04-017 |
 | AC-162 | REQ-01-023..REQ-01-031, REQ-01-250..REQ-01-277, REQ-03-099..REQ-03-100, REQ-04-001..REQ-04-017 |
 | AC-163 | REQ-01-250..REQ-01-277, REQ-03-077..REQ-03-082, REQ-03-099..REQ-03-100, REQ-04-005..REQ-04-017 |
-| AC-164 | REQ-01-425..REQ-01-442, REQ-04-044..REQ-04-047, REQ-04-065 |
-| AC-165 | REQ-01-425..REQ-01-426, REQ-01-439..REQ-01-442, REQ-01-447..REQ-01-450, REQ-04-044..REQ-04-047, REQ-04-065 |
-| AC-166 | REQ-01-425..REQ-01-430, REQ-01-433..REQ-01-438, REQ-01-447..REQ-01-451, REQ-04-044..REQ-04-047, REQ-04-065 |
-| AC-167 | REQ-01-425..REQ-01-426, REQ-01-431..REQ-01-432, REQ-01-443..REQ-01-450, REQ-04-044..REQ-04-047, REQ-04-065 |
-| AC-168 | REQ-01-425..REQ-01-426, REQ-01-443..REQ-01-446, REQ-04-044..REQ-04-047, REQ-04-065 |
-| AC-169 | REQ-01-425..REQ-01-430, REQ-01-447..REQ-01-450, REQ-01-452..REQ-01-456, REQ-04-044..REQ-04-047, REQ-04-054..REQ-04-055, REQ-04-058..REQ-04-059, REQ-04-065 |
-| AC-170 | REQ-01-152..REQ-01-180, REQ-01-491..REQ-01-491.1, REQ-02-203, REQ-02-222..REQ-02-223, REQ-02-243 |
-| AC-171 | REQ-01-152..REQ-01-180, REQ-01-240..REQ-01-242 |
-| AC-172 | REQ-01-152..REQ-01-180 |
-| AC-173 | REQ-01-152..REQ-01-180 |
-| AC-174 | REQ-01-152..REQ-01-180, REQ-02-243 |
+| AC-164 | REQ-01-425..REQ-01-442, REQ-04-044..REQ-04-047 |
+| AC-165 | REQ-01-425..REQ-01-426, REQ-01-439..REQ-01-442, REQ-01-447..REQ-01-450, REQ-04-044..REQ-04-047 |
+| AC-166 | REQ-01-425..REQ-01-430, REQ-01-433..REQ-01-438, REQ-01-447..REQ-01-451, REQ-04-044..REQ-04-047 |
+| AC-167 | REQ-01-425..REQ-01-426, REQ-01-431..REQ-01-432, REQ-01-443..REQ-01-450, REQ-04-044..REQ-04-047 |
+| AC-168 | REQ-01-425..REQ-01-426, REQ-01-443..REQ-01-446, REQ-04-044..REQ-04-047 |
+| AC-169 | REQ-01-425..REQ-01-430, REQ-01-447..REQ-01-450, REQ-01-452..REQ-01-456, REQ-04-044..REQ-04-047, REQ-04-054..REQ-04-055, REQ-04-058..REQ-04-059 |
+| AC-170 | REQ-01-152..REQ-01-179, REQ-01-491..REQ-01-491.1, REQ-02-203, REQ-02-222..REQ-02-223, REQ-02-243 |
+| AC-171 | REQ-01-152..REQ-01-179, REQ-01-240..REQ-01-242 |
+| AC-172 | REQ-01-152..REQ-01-179 |
+| AC-173 | REQ-01-152..REQ-01-179, REQ-01-717..REQ-01-718 |
+| AC-174 | REQ-01-152..REQ-01-179, REQ-02-243 |
 | AC-175 | REQ-01-032..REQ-01-033, REQ-01-112..REQ-01-137, REQ-01-166a..REQ-01-166b, REQ-01-240..REQ-01-242, REQ-01-487..REQ-01-489, REQ-01-497, REQ-01-521, REQ-01-554a, REQ-02-237, REQ-02-244..REQ-02-245, REQ-04-038 |
-| AC-176 | REQ-01-032..REQ-01-033, REQ-01-112..REQ-01-137, REQ-01-487..REQ-01-489, REQ-01-497, REQ-01-521, REQ-02-244 |
+| AC-176 | REQ-01-032..REQ-01-033, REQ-01-112..REQ-01-137, REQ-01-487..REQ-01-489, REQ-01-497, REQ-01-521, REQ-01-717..REQ-01-718, REQ-02-244 |
 | AC-177 | REQ-01-032..REQ-01-033, REQ-01-112..REQ-01-137, REQ-02-245 |
 | AC-178 | REQ-01-032..REQ-01-033, REQ-01-112..REQ-01-137, REQ-01-166a..REQ-01-166b, REQ-01-240..REQ-01-242, REQ-01-497, REQ-01-554a, REQ-02-244, REQ-04-021..REQ-04-030 |
 | AC-179 | REQ-01-032..REQ-01-033, REQ-01-112..REQ-01-137, REQ-04-021..REQ-04-030 |
 | AC-180 | REQ-01-032..REQ-01-033, REQ-01-112..REQ-01-137, REQ-04-021..REQ-04-030 |
-| AC-181 | REQ-01-057..REQ-01-088, REQ-01-487..REQ-01-488, REQ-01-496, REQ-01-665, REQ-02-210, REQ-03-282 |
+| AC-181 | REQ-01-057..REQ-01-088, REQ-01-487..REQ-01-488, REQ-01-496, REQ-01-665, REQ-01-718, REQ-02-210, REQ-03-282 |
 | AC-182 | REQ-01-057..REQ-01-088, REQ-01-104, REQ-01-487..REQ-01-488, REQ-01-496, REQ-01-665, REQ-02-210, REQ-03-101 |
 | AC-183 | REQ-01-057..REQ-01-088, REQ-02-210, REQ-03-282 |
 | AC-184 | REQ-01-034..REQ-01-056, REQ-01-310, REQ-01-312..REQ-01-322, REQ-01-488, REQ-03-223..REQ-03-224 |
 | AC-185 | REQ-01-034..REQ-01-056, REQ-01-303..REQ-01-306, REQ-01-310, REQ-01-329..REQ-01-330, REQ-01-488, REQ-01-675, REQ-02-067..REQ-02-071, REQ-03-223..REQ-03-224 |
 | AC-186 | REQ-01-032..REQ-01-033, REQ-01-181..REQ-01-195, REQ-01-487..REQ-01-488, REQ-01-496, REQ-02-054..REQ-02-055, REQ-02-060..REQ-02-061, REQ-02-064..REQ-02-066, REQ-02-219..REQ-02-220, REQ-03-247..REQ-03-249 |
-| AC-187 | REQ-01-032..REQ-01-033, REQ-01-104, REQ-01-181..REQ-01-195, REQ-01-237, REQ-02-060..REQ-02-061, REQ-02-064..REQ-02-066, REQ-03-101, REQ-03-247..REQ-03-249 |
+| AC-187 | REQ-01-032..REQ-01-033, REQ-01-104, REQ-01-181..REQ-01-195, REQ-01-237, REQ-01-718, REQ-02-060..REQ-02-061, REQ-02-064..REQ-02-066, REQ-03-101, REQ-03-247..REQ-03-249 |
 | AC-188 | REQ-01-057..REQ-01-088, REQ-01-196..REQ-01-227, REQ-02-026..REQ-02-036, REQ-02-039..REQ-02-044, REQ-02-058..REQ-02-059, REQ-02-202..REQ-02-204, REQ-03-129..REQ-03-134, REQ-03-209..REQ-03-216, REQ-03-236..REQ-03-241, REQ-03-283..REQ-03-284 |
 | AC-189 | REQ-01-057..REQ-01-088, REQ-01-196..REQ-01-227, REQ-02-026..REQ-02-036, REQ-02-039..REQ-02-044, REQ-02-202..REQ-02-204, REQ-03-129..REQ-03-134, REQ-03-209..REQ-03-216, REQ-03-236..REQ-03-241 |
 | AC-190 | REQ-01-057..REQ-01-088, REQ-01-196..REQ-01-227, REQ-02-026..REQ-02-036, REQ-02-039..REQ-02-044, REQ-02-202..REQ-02-204, REQ-03-129..REQ-03-134, REQ-03-209..REQ-03-216, REQ-03-236..REQ-03-241, REQ-03-283..REQ-03-284 |
@@ -1958,7 +1960,7 @@ written `A..B`.
 | AC-196 | REQ-01-086, REQ-01-311..REQ-01-322, REQ-01-487..REQ-01-488, REQ-01-496, REQ-02-169, REQ-02-175, REQ-02-181, REQ-03-102..REQ-03-109, REQ-03-110 |
 | AC-197 | REQ-01-312..REQ-01-322, REQ-03-102..REQ-03-110 |
 | AC-198 | REQ-01-312..REQ-01-322, REQ-03-102..REQ-03-110 |
-| AC-199 | REQ-01-087..REQ-01-087A, REQ-03-102..REQ-03-110 |
+| AC-199 | REQ-01-087..REQ-01-087A, REQ-01-718, REQ-03-102..REQ-03-110 |
 | AC-200 | REQ-01-057..REQ-01-088, REQ-01-487..REQ-01-488, REQ-01-494, REQ-02-202..REQ-02-204, REQ-02-208..REQ-02-209, REQ-03-282 |
 | AC-201 | REQ-01-057..REQ-01-088, REQ-01-199, REQ-02-030..REQ-02-036, REQ-02-202..REQ-02-204, REQ-02-208..REQ-02-209 |
 | AC-202 | REQ-01-057..REQ-01-088, REQ-01-487..REQ-01-488, REQ-01-495, REQ-02-202..REQ-02-204, REQ-02-208..REQ-02-209 |
@@ -1967,32 +1969,32 @@ written `A..B`.
 | AC-205 | REQ-01-057..REQ-01-088, REQ-01-228..REQ-01-239, REQ-01-315..REQ-01-316, REQ-01-568, REQ-02-163..REQ-02-185, REQ-02-208..REQ-02-209, REQ-03-205..REQ-03-216, REQ-03-276..REQ-03-279, REQ-03-283..REQ-03-284 |
 | AC-206 | REQ-01-057..REQ-01-088, REQ-01-228..REQ-01-239, REQ-02-163..REQ-02-185, REQ-02-208..REQ-02-209 |
 | AC-207 | REQ-01-057..REQ-01-088, REQ-01-228..REQ-01-239, REQ-02-163..REQ-02-185, REQ-02-208..REQ-02-209 |
-| AC-208 | REQ-01-057..REQ-01-088, REQ-01-228..REQ-01-239, REQ-02-163..REQ-02-185, REQ-02-208..REQ-02-209 |
+| AC-208 | REQ-01-057..REQ-01-088, REQ-01-228..REQ-01-239, REQ-01-718, REQ-02-163..REQ-02-185, REQ-02-208..REQ-02-209 |
 | AC-209 | REQ-01-057..REQ-01-088, REQ-01-181..REQ-01-195, REQ-02-054..REQ-02-055, REQ-02-064..REQ-02-066, REQ-02-163..REQ-02-185, REQ-02-219..REQ-02-220, REQ-03-247..REQ-03-249 |
 | AC-210 | REQ-01-057..REQ-01-088, REQ-01-342..REQ-01-348, REQ-01-351..REQ-01-353, REQ-01-355..REQ-01-366, REQ-02-163..REQ-02-185, REQ-03-247..REQ-03-249 |
-| AC-211 | REQ-01-057..REQ-01-088, REQ-01-152..REQ-01-180, REQ-01-228..REQ-01-239, REQ-02-014..REQ-02-023 |
-| AC-212 | REQ-01-057..REQ-01-088, REQ-01-152..REQ-01-180, REQ-01-491..REQ-01-491.1, REQ-02-014..REQ-02-023, REQ-02-222..REQ-02-223 |
-| AC-213 | REQ-01-057..REQ-01-088, REQ-01-152..REQ-01-180, REQ-01-228..REQ-01-239, REQ-02-014..REQ-02-023 |
-| AC-214 | REQ-01-057..REQ-01-088, REQ-01-152..REQ-01-180, REQ-01-228..REQ-01-239, REQ-01-491..REQ-01-491.1, REQ-02-014..REQ-02-023, REQ-02-222..REQ-02-223 |
+| AC-211 | REQ-01-057..REQ-01-088, REQ-01-152..REQ-01-179, REQ-01-228..REQ-01-239, REQ-02-014..REQ-02-023 |
+| AC-212 | REQ-01-057..REQ-01-088, REQ-01-152..REQ-01-179, REQ-01-491..REQ-01-491.1, REQ-02-014..REQ-02-023, REQ-02-222..REQ-02-223 |
+| AC-213 | REQ-01-057..REQ-01-088, REQ-01-152..REQ-01-179, REQ-01-228..REQ-01-239, REQ-02-014..REQ-02-023 |
+| AC-214 | REQ-01-057..REQ-01-088, REQ-01-152..REQ-01-179, REQ-01-228..REQ-01-239, REQ-01-491..REQ-01-491.1, REQ-02-014..REQ-02-023, REQ-02-222..REQ-02-223 |
 | AC-215 | REQ-01-052A, REQ-01-056..REQ-01-111, REQ-01-240..REQ-01-242, REQ-02-205..REQ-02-207, REQ-02-212..REQ-02-218, REQ-02-265, REQ-03-139..REQ-03-142, REQ-03-285 |
-| AC-216 | REQ-01-057..REQ-01-111, REQ-01-487..REQ-01-488, REQ-01-491, REQ-01-496, REQ-02-205..REQ-02-207, REQ-02-212..REQ-02-216, REQ-03-141..REQ-03-144 |
+| AC-216 | REQ-01-057..REQ-01-111, REQ-01-487..REQ-01-488, REQ-01-491, REQ-01-496, REQ-01-718, REQ-02-205..REQ-02-207, REQ-02-212..REQ-02-216, REQ-03-141..REQ-03-144 |
 | AC-217 | REQ-01-057..REQ-01-111, REQ-02-205..REQ-02-207, REQ-02-212..REQ-02-218, REQ-02-265, REQ-03-141..REQ-03-144 |
 | AC-218 | REQ-01-057..REQ-01-111, REQ-01-228..REQ-01-239, REQ-01-665, REQ-02-205..REQ-02-207, REQ-03-101, REQ-03-141..REQ-03-144 |
-| AC-219 | REQ-01-021, REQ-01-152..REQ-01-180, REQ-01-228..REQ-01-239, REQ-01-491..REQ-01-491.1, REQ-02-222..REQ-02-223 |
-| AC-220 | REQ-01-021, REQ-01-152..REQ-01-180, REQ-01-491..REQ-01-491.1, REQ-02-222..REQ-02-223 |
+| AC-219 | REQ-01-021, REQ-01-152..REQ-01-179, REQ-01-228..REQ-01-239, REQ-01-491..REQ-01-491.1, REQ-02-222..REQ-02-223 |
+| AC-220 | REQ-01-021, REQ-01-152..REQ-01-179, REQ-01-491..REQ-01-491.1, REQ-01-718, REQ-02-222..REQ-02-223 |
 | AC-221 | REQ-01-057..REQ-01-088, REQ-01-196..REQ-01-227, REQ-01-487..REQ-01-488, REQ-01-496, REQ-02-026..REQ-02-036, REQ-02-039..REQ-02-044, REQ-03-129..REQ-03-134 |
 | AC-222 | REQ-01-057..REQ-01-088, REQ-01-196..REQ-01-227, REQ-02-026..REQ-02-036, REQ-02-039..REQ-02-044, REQ-03-129..REQ-03-134 |
 | AC-223 | REQ-01-057..REQ-01-088, REQ-01-196..REQ-01-227, REQ-02-026..REQ-02-036, REQ-02-039..REQ-02-044, REQ-03-129..REQ-03-134 |
 | AC-224 | REQ-01-057..REQ-01-088, REQ-01-196..REQ-01-227, REQ-02-030..REQ-02-036, REQ-02-039..REQ-02-041, REQ-03-129..REQ-03-134 |
-| AC-225 | REQ-01-057..REQ-01-088, REQ-01-196..REQ-01-227, REQ-01-487..REQ-01-488, REQ-01-496, REQ-02-030..REQ-02-036, REQ-02-039..REQ-02-041, REQ-03-129..REQ-03-134 |
+| AC-225 | REQ-01-057..REQ-01-088, REQ-01-196..REQ-01-227, REQ-01-487..REQ-01-488, REQ-01-496, REQ-01-717..REQ-01-718, REQ-02-030..REQ-02-036, REQ-02-039..REQ-02-041, REQ-03-129..REQ-03-134 |
 | AC-226 | REQ-03-048..REQ-03-076 |
 | AC-227 | REQ-03-048..REQ-03-076 |
 | AC-228 | REQ-03-048..REQ-03-076 |
 | AC-229 | REQ-03-048..REQ-03-076 |
 | AC-230 | REQ-03-048..REQ-03-076 |
-| AC-231 | REQ-00-001..REQ-00-003, REQ-00-005..REQ-00-020, REQ-00-022..REQ-00-027, REQ-00-029..REQ-00-042, REQ-00-044..REQ-00-046, REQ-00-049..REQ-00-054, REQ-00-056..REQ-00-057, REQ-00-060..REQ-00-065, REQ-00-067..REQ-00-080, REQ-01-001..REQ-01-009, REQ-01-015..REQ-01-368, REQ-01-423..REQ-01-424, REQ-01-451..REQ-01-465, REQ-01-487..REQ-01-509, REQ-01-516..REQ-01-536, REQ-01-542..REQ-01-548, REQ-01-554..REQ-01-559, REQ-01-560..REQ-01-563, REQ-01-565..REQ-01-608, REQ-01-611..REQ-01-617, REQ-01-621..REQ-01-630, REQ-01-632..REQ-01-634, REQ-01-647..REQ-01-650, REQ-01-652..REQ-01-658, REQ-01-660..REQ-01-662, REQ-01-665, REQ-01-667..REQ-01-669, REQ-01-671..REQ-01-672, REQ-01-674..REQ-01-684, REQ-01-689..REQ-01-690, REQ-01-699, REQ-01-702..REQ-01-713, REQ-01-715, REQ-02-001..REQ-02-044, REQ-02-054..REQ-02-138, REQ-02-147..REQ-02-210, REQ-02-212..REQ-02-233, REQ-02-238..REQ-02-246, REQ-02-248, REQ-02-250..REQ-02-255, REQ-02-257..REQ-02-258, REQ-02-260..REQ-02-277, REQ-03-001..REQ-03-152, REQ-03-205..REQ-03-287, REQ-03-288..REQ-03-292, REQ-03-294..REQ-03-308, REQ-03-310..REQ-03-323, REQ-03-325..REQ-03-327, REQ-04-001..REQ-04-017, REQ-04-021..REQ-04-030, REQ-04-036..REQ-04-039, REQ-04-048..REQ-04-092, REQ-04-105, REQ-04-106..REQ-04-114, REQ-04-123..REQ-04-127a, REQ-04-143..REQ-04-174, REQ-04-176 |
+| AC-231 | REQ-00-001..REQ-00-003, REQ-00-005..REQ-00-020, REQ-00-022..REQ-00-027, REQ-00-029..REQ-00-042, REQ-00-044..REQ-00-046, REQ-00-049..REQ-00-054, REQ-00-056..REQ-00-057, REQ-00-060..REQ-00-065, REQ-00-067..REQ-00-084, REQ-01-001..REQ-01-009, REQ-01-015..REQ-01-368, REQ-01-423..REQ-01-424, REQ-01-451..REQ-01-465, REQ-01-487..REQ-01-509, REQ-01-516..REQ-01-536, REQ-01-542..REQ-01-548, REQ-01-554..REQ-01-559, REQ-01-560..REQ-01-563, REQ-01-565..REQ-01-608, REQ-01-611..REQ-01-617, REQ-01-621..REQ-01-630, REQ-01-632..REQ-01-634, REQ-01-647..REQ-01-650, REQ-01-652..REQ-01-658, REQ-01-660..REQ-01-662, REQ-01-665, REQ-01-667..REQ-01-669, REQ-01-671..REQ-01-672, REQ-01-674..REQ-01-684, REQ-01-689..REQ-01-690, REQ-01-699, REQ-01-702..REQ-01-713, REQ-01-715..REQ-01-718, REQ-02-001..REQ-02-044, REQ-02-054..REQ-02-138, REQ-02-147..REQ-02-210, REQ-02-212..REQ-02-233, REQ-02-238..REQ-02-246, REQ-02-248, REQ-02-250..REQ-02-255, REQ-02-257..REQ-02-258, REQ-02-260..REQ-02-277, REQ-03-002..REQ-03-152, REQ-03-205..REQ-03-287, REQ-03-288..REQ-03-292, REQ-03-294..REQ-03-308, REQ-03-310..REQ-03-323, REQ-03-325..REQ-03-327, REQ-04-001..REQ-04-017, REQ-04-021..REQ-04-030, REQ-04-036..REQ-04-039, REQ-04-048..REQ-04-092, REQ-04-105, REQ-04-106..REQ-04-114, REQ-04-123..REQ-04-127a, REQ-04-143..REQ-04-174, REQ-04-176 |
 | AC-232 | REQ-00-004, REQ-00-047, REQ-00-066, REQ-00-079, REQ-01-006..REQ-01-014, REQ-01-033, REQ-01-457, REQ-01-466..REQ-01-475, REQ-01-549..REQ-01-553, REQ-01-590..REQ-01-591, REQ-01-618..REQ-01-620e, REQ-01-634, REQ-01-660..REQ-01-661, REQ-01-668..REQ-01-669, REQ-01-685, REQ-01-699, REQ-01-711, REQ-02-032, REQ-02-045..REQ-02-053, REQ-02-202, REQ-02-259, REQ-02-270..REQ-02-271, REQ-03-146..REQ-03-147, REQ-03-153..REQ-03-204, REQ-03-208, REQ-03-293, REQ-03-309, REQ-03-321, REQ-03-324, REQ-04-053, REQ-04-153, REQ-04-171, REQ-04-175 |
-| AC-233 | REQ-00-004, REQ-00-015, REQ-00-047, REQ-00-076, REQ-01-004, REQ-01-018, REQ-01-033, REQ-01-068, REQ-01-078, REQ-01-098, REQ-01-251, REQ-01-263, REQ-01-265, REQ-01-270, REQ-01-273..REQ-01-274, REQ-01-278..REQ-01-279, REQ-01-327a, REQ-01-368..REQ-01-398, REQ-01-452, REQ-01-457, REQ-01-466..REQ-01-471, REQ-01-476..REQ-01-479a, REQ-01-590, REQ-01-634, REQ-01-660, REQ-01-664, REQ-01-690, REQ-02-009, REQ-02-112, REQ-02-139..REQ-02-146, REQ-02-200, REQ-02-202, REQ-02-206..REQ-02-207, REQ-02-211, REQ-02-217, REQ-03-021, REQ-03-078, REQ-03-094, REQ-03-287..REQ-03-287a, REQ-04-027, REQ-04-031..REQ-04-035, REQ-04-044..REQ-04-047 |
+| AC-233 | REQ-00-004, REQ-00-015, REQ-00-047, REQ-00-076, REQ-01-004, REQ-01-018, REQ-01-033, REQ-01-068, REQ-01-078, REQ-01-098, REQ-01-251, REQ-01-263, REQ-01-265, REQ-01-270, REQ-01-273..REQ-01-274, REQ-01-278..REQ-01-279, REQ-01-327a, REQ-01-368..REQ-01-398, REQ-01-452, REQ-01-457, REQ-01-466..REQ-01-471, REQ-01-476..REQ-01-479a, REQ-01-590, REQ-01-634, REQ-01-660, REQ-01-664, REQ-01-690, REQ-02-009, REQ-02-112, REQ-02-139..REQ-02-146, REQ-02-200, REQ-02-202, REQ-02-206..REQ-02-207, REQ-02-211, REQ-02-217, REQ-03-021, REQ-03-078, REQ-03-094, REQ-03-287..REQ-03-287b, REQ-04-027, REQ-04-031..REQ-04-035, REQ-04-044..REQ-04-047 |
 | AC-234 | REQ-00-004, REQ-00-013, REQ-00-015, REQ-00-043, REQ-00-047, REQ-00-059, REQ-01-018, REQ-01-033, REQ-01-278, REQ-01-282..REQ-01-284, REQ-01-286, REQ-01-308, REQ-01-310, REQ-01-399..REQ-01-422, REQ-01-452, REQ-01-455, REQ-01-466..REQ-01-471, REQ-01-480..REQ-01-482, REQ-01-549..REQ-01-553, REQ-01-579, REQ-01-610..REQ-01-610A, REQ-01-634, REQ-01-714, REQ-02-001, REQ-02-003, REQ-02-009, REQ-02-202, REQ-02-221, REQ-02-247, REQ-04-040..REQ-04-043, REQ-04-053, REQ-04-055, REQ-04-058, REQ-04-071, REQ-04-073..REQ-04-076 |
 | AC-235 | REQ-00-004, REQ-00-021, REQ-00-048, REQ-00-055, REQ-01-031, REQ-01-033, REQ-01-510..REQ-01-515, REQ-01-537..REQ-01-541, REQ-01-606, REQ-01-661, REQ-02-234..REQ-02-237, REQ-02-256, REQ-04-018..REQ-04-020, REQ-04-093..REQ-04-096, REQ-04-115..REQ-04-122, REQ-04-124, REQ-04-153, REQ-04-163 |
 | AC-236 | REQ-00-004, REQ-00-047, REQ-00-058, REQ-00-067, REQ-00-071, REQ-00-075, REQ-01-033, REQ-01-052A, REQ-01-425..REQ-01-450, REQ-01-457, REQ-01-466..REQ-01-471, REQ-01-483..REQ-01-486, REQ-01-549..REQ-01-553, REQ-01-564, REQ-01-590, REQ-01-609, REQ-01-631, REQ-01-634..REQ-01-646, REQ-01-649, REQ-01-651, REQ-01-653, REQ-01-659..REQ-01-661, REQ-01-663, REQ-01-666..REQ-01-668, REQ-01-670, REQ-01-673, REQ-01-685..REQ-01-688, REQ-01-690..REQ-01-701, REQ-02-204, REQ-02-222, REQ-02-249, REQ-02-260, REQ-02-262..REQ-02-263, REQ-02-265..REQ-02-271, REQ-02-277, REQ-03-287, REQ-03-290, REQ-04-038, REQ-04-044..REQ-04-046, REQ-04-047, REQ-04-153 |
@@ -2018,16 +2020,16 @@ written `A..B`.
 | AC-257 | REQ-01-248..REQ-01-249, REQ-01-268, REQ-04-023 |
 | AC-258 | REQ-01-249, REQ-01-268, REQ-01-453 |
 | AC-259 | REQ-01-249, REQ-01-268 |
-| AC-260 | REQ-01-234, REQ-01-238, REQ-01-249, REQ-01-453, REQ-04-023 |
+| AC-260 | REQ-01-234, REQ-01-238, REQ-01-249, REQ-01-453, REQ-01-717..REQ-01-718, REQ-04-023 |
 | AC-261 | REQ-01-234, REQ-01-249, REQ-04-023, REQ-04-029 |
-| AC-262 | REQ-01-033, REQ-01-466..REQ-01-473, REQ-01-549..REQ-01-553, REQ-03-309 |
+| AC-262 | REQ-01-033, REQ-01-466..REQ-01-473, REQ-01-549..REQ-01-553, REQ-01-718, REQ-03-309 |
 | AC-263 | REQ-01-466..REQ-01-469, REQ-01-472, REQ-01-474 |
 | AC-264 | REQ-01-466..REQ-01-467, REQ-01-469..REQ-01-470, REQ-01-472, REQ-01-474 |
 | AC-264A | REQ-00-066, REQ-01-467..REQ-01-470, REQ-01-472, REQ-01-474 |
-| AC-264B | REQ-01-472, REQ-01-474, REQ-01-620e, REQ-03-181a |
+| AC-264B | REQ-01-472, REQ-01-474, REQ-01-620e, REQ-01-718, REQ-03-181a |
 | AC-264C | REQ-01-474, REQ-03-156, REQ-03-188..REQ-03-190 |
 | AC-265 | REQ-01-466, REQ-01-471, REQ-01-475, REQ-01-553 |
-| AC-266 | REQ-01-033, REQ-01-466..REQ-01-477, REQ-02-143b |
+| AC-266 | REQ-01-033, REQ-01-466..REQ-01-477, REQ-01-718, REQ-02-143b |
 | AC-267 | REQ-01-466..REQ-01-470, REQ-01-476..REQ-01-477 |
 | AC-268 | REQ-01-374..REQ-01-376, REQ-01-466..REQ-01-470, REQ-01-476, REQ-01-478, REQ-04-031..REQ-04-035 |
 | AC-269 | REQ-01-466, REQ-01-471, REQ-01-479 |
@@ -2036,9 +2038,9 @@ written `A..B`.
 | AC-272 | REQ-01-466, REQ-01-471, REQ-01-482, REQ-01-553 |
 | AC-273 | REQ-01-033, REQ-01-466..REQ-01-470, REQ-01-483..REQ-01-484 |
 | AC-274 | REQ-01-466..REQ-01-469, REQ-01-483..REQ-01-484 |
-| AC-275 | REQ-01-466..REQ-01-470, REQ-01-483, REQ-01-485, REQ-01-549..REQ-01-553 |
+| AC-275 | REQ-01-466..REQ-01-470, REQ-01-483, REQ-01-485, REQ-01-549..REQ-01-553, REQ-01-718 |
 | AC-276 | REQ-01-466, REQ-01-471, REQ-01-486, REQ-01-553 |
-| AC-277 | REQ-01-296, REQ-01-343, REQ-01-497..REQ-01-501, REQ-02-003, REQ-02-006, REQ-02-009, REQ-02-022, REQ-02-202, REQ-02-222..REQ-02-225, REQ-03-005, REQ-03-266 |
+| AC-277 | REQ-01-296, REQ-01-343, REQ-01-497..REQ-01-501, REQ-02-003, REQ-02-009, REQ-02-022, REQ-02-202, REQ-02-222..REQ-02-225, REQ-03-005, REQ-03-266 |
 | AC-278 | REQ-01-328, REQ-01-336, REQ-01-502, REQ-02-017, REQ-02-021..REQ-02-022, REQ-02-120, REQ-02-124..REQ-02-125, REQ-02-197..REQ-02-199, REQ-02-202, REQ-02-226..REQ-02-228, REQ-03-247, REQ-03-256, REQ-03-268..REQ-03-271 |
 | AC-279 | REQ-01-296, REQ-01-328, REQ-01-336, REQ-01-497, REQ-01-499..REQ-01-502, REQ-02-022, REQ-02-060..REQ-02-063, REQ-02-229..REQ-02-232, REQ-03-247, REQ-03-256, REQ-03-259, REQ-03-267..REQ-03-271 |
 | AC-280 | REQ-01-328, REQ-01-336, REQ-02-021..REQ-02-022, REQ-02-063, REQ-02-197..REQ-02-198, REQ-02-202, REQ-02-226, REQ-02-231..REQ-02-232, REQ-04-022..REQ-04-024 |
@@ -2060,16 +2062,16 @@ written `A..B`.
 | AC-296 | REQ-01-456, REQ-04-059, REQ-04-074..REQ-04-075, REQ-04-077 |
 | AC-297 | REQ-01-455, REQ-04-058, REQ-04-067, REQ-04-069, REQ-04-071..REQ-04-076 |
 | AC-298 | REQ-04-066, REQ-04-077..REQ-04-078, REQ-04-110..REQ-04-111, REQ-04-115..REQ-04-122, REQ-04-128..REQ-04-134, REQ-04-147, REQ-04-149 |
-| AC-299 | REQ-01-058, REQ-01-063, REQ-01-069..REQ-01-070 |
+| AC-299 | REQ-01-058, REQ-01-063, REQ-01-069..REQ-01-070, REQ-01-717..REQ-01-718 |
 | AC-300 | REQ-01-310, REQ-01-312, REQ-01-328, REQ-01-332, REQ-01-336, REQ-01-339, REQ-01-487..REQ-01-488, REQ-01-503..REQ-01-506 |
 | AC-301 | REQ-01-310, REQ-01-312, REQ-01-328, REQ-01-336, REQ-01-487..REQ-01-488, REQ-01-503..REQ-01-505 |
 | AC-302 | REQ-01-310, REQ-01-332, REQ-01-339, REQ-01-487..REQ-01-488, REQ-01-503..REQ-01-506 |
 | AC-303 | REQ-01-310, REQ-01-312, REQ-01-328, REQ-01-332, REQ-01-336, REQ-01-339, REQ-01-487..REQ-01-488, REQ-01-503..REQ-01-506 |
 | AC-304 | REQ-01-336, REQ-01-338 |
-| AC-305 | REQ-01-469..REQ-01-470, REQ-01-478, REQ-01-496 |
+| AC-305 | REQ-01-469..REQ-01-470, REQ-01-478, REQ-01-496, REQ-01-717..REQ-01-718 |
 | AC-306 | REQ-01-478, REQ-04-034 |
 | AC-307 | REQ-01-471, REQ-01-479 |
-| AC-308 | REQ-01-469..REQ-01-470, REQ-01-481, REQ-01-496 |
+| AC-308 | REQ-01-469..REQ-01-470, REQ-01-481, REQ-01-496, REQ-01-717..REQ-01-718 |
 | AC-309 | REQ-01-467, REQ-01-481 |
 | AC-310 | REQ-01-471, REQ-01-482 |
 | AC-311 | REQ-01-025, REQ-01-497 |
@@ -2091,13 +2093,13 @@ written `A..B`.
 | AC-327 | REQ-01-238, REQ-01-448..REQ-01-449, REQ-01-486, REQ-04-079..REQ-04-080 |
 | AC-328 | REQ-01-234, REQ-01-238, REQ-01-448..REQ-01-449, REQ-01-486, REQ-04-079..REQ-04-080 |
 | AC-329 | REQ-01-086..REQ-01-087A, REQ-02-168, REQ-03-106 |
-| AC-330 | REQ-01-087..REQ-01-087A |
+| AC-330 | REQ-01-087..REQ-01-087A, REQ-01-717..REQ-01-718 |
 | AC-331 | REQ-01-086, REQ-01-311..REQ-01-312, REQ-02-181, REQ-03-106..REQ-03-107 |
 | AC-332 | REQ-01-311..REQ-01-312, REQ-01-448..REQ-01-449, REQ-01-486, REQ-02-169, REQ-02-175, REQ-02-181 |
 | AC-333 | REQ-01-377..REQ-01-380, REQ-02-139, REQ-02-143, REQ-02-211, REQ-04-045 |
 | AC-334 | REQ-01-024..REQ-01-025, REQ-01-032, REQ-01-234, REQ-01-522, REQ-04-001, REQ-04-083..REQ-04-084 |
 | AC-335 | REQ-01-024..REQ-01-025, REQ-01-032, REQ-01-234, REQ-01-522..REQ-01-523, REQ-02-222, REQ-02-245, REQ-04-083..REQ-04-084 |
-| AC-336 | REQ-01-024..REQ-01-025, REQ-01-032, REQ-01-234, REQ-01-238, REQ-01-522, REQ-01-525, REQ-02-245, REQ-04-001, REQ-04-083..REQ-04-084, REQ-04-086 |
+| AC-336 | REQ-01-024..REQ-01-025, REQ-01-032, REQ-01-234, REQ-01-238, REQ-01-522, REQ-01-525, REQ-01-717..REQ-01-718, REQ-02-245, REQ-04-001, REQ-04-083..REQ-04-084, REQ-04-086 |
 | AC-337 | REQ-01-024..REQ-01-025, REQ-01-032, REQ-01-234, REQ-01-238, REQ-01-522, REQ-01-526, REQ-02-245, REQ-04-001, REQ-04-083..REQ-04-084, REQ-04-086 |
 | AC-338 | REQ-01-024..REQ-01-025, REQ-01-032, REQ-01-234, REQ-01-522, REQ-01-524, REQ-02-245, REQ-04-005, REQ-04-016, REQ-04-083..REQ-04-084, REQ-04-086 |
 | AC-339 | REQ-01-024..REQ-01-025, REQ-01-032, REQ-01-234, REQ-01-238, REQ-01-522..REQ-01-526, REQ-02-245, REQ-04-083..REQ-04-084 |
@@ -2109,10 +2111,10 @@ written `A..B`.
 | AC-345 | REQ-01-121, REQ-01-530, REQ-01-533, REQ-01-535, REQ-04-028, REQ-04-087, REQ-04-089..REQ-04-091 |
 | AC-346 | REQ-01-121, REQ-01-530, REQ-01-533..REQ-01-535, REQ-02-007..REQ-02-008, REQ-02-202, REQ-02-246, REQ-04-028, REQ-04-038, REQ-04-087, REQ-04-090, REQ-04-092 |
 | AC-347 | REQ-01-121, REQ-01-536, REQ-04-084 |
-| AC-348 | REQ-01-033, REQ-01-116, REQ-01-537..REQ-01-538, REQ-02-234, REQ-02-236..REQ-02-237, REQ-04-093, REQ-04-121 |
-| AC-349 | REQ-01-234, REQ-01-238, REQ-01-538, REQ-01-541, REQ-02-234..REQ-02-235 |
+| AC-348 | REQ-01-033, REQ-01-116, REQ-01-537..REQ-01-538, REQ-01-718, REQ-02-234, REQ-02-236..REQ-02-237, REQ-04-093, REQ-04-121 |
+| AC-349 | REQ-01-234, REQ-01-238, REQ-01-538, REQ-01-541, REQ-01-717, REQ-02-234..REQ-02-235 |
 | AC-350 | REQ-01-513..REQ-01-514, REQ-01-539..REQ-01-541, REQ-02-234..REQ-02-235, REQ-04-020, REQ-04-095 |
-| AC-351 | REQ-01-116, REQ-01-234, REQ-01-238, REQ-01-540..REQ-01-541, REQ-02-234..REQ-02-237, REQ-04-095 |
+| AC-351 | REQ-01-116, REQ-01-234, REQ-01-238, REQ-01-540..REQ-01-541, REQ-01-718, REQ-02-234..REQ-02-237, REQ-04-095 |
 | AC-352 | REQ-01-537..REQ-01-541, REQ-02-236, REQ-04-093..REQ-04-096, REQ-04-122 |
 | AC-353 | REQ-01-104, REQ-01-665, REQ-03-101 |
 | AC-354 | REQ-03-281 |
@@ -2126,7 +2128,7 @@ written `A..B`.
 | AC-366 | REQ-01-034, REQ-01-036, REQ-01-310, REQ-01-328, REQ-01-336, REQ-03-247 |
 | AC-367 | REQ-01-034, REQ-01-036, REQ-01-070, REQ-01-310, REQ-01-328, REQ-01-336 |
 | AC-368 | REQ-01-034, REQ-01-267, REQ-01-310, REQ-03-097 |
-| AC-369 | REQ-01-467, REQ-01-469..REQ-01-470, REQ-01-481 |
+| AC-369 | REQ-01-467, REQ-01-469..REQ-01-470, REQ-01-481, REQ-01-718 |
 | AC-370 | REQ-00-022, REQ-01-032..REQ-01-033, REQ-01-542..REQ-01-546, REQ-04-105..REQ-04-105A |
 | AC-371 | REQ-00-022, REQ-01-032, REQ-01-033, REQ-01-234, REQ-01-544, REQ-01-546..REQ-01-548, REQ-04-105..REQ-04-105A |
 | AC-372 | REQ-01-035..REQ-01-036, REQ-01-554..REQ-01-556, REQ-01-560 |
@@ -2169,26 +2171,26 @@ written `A..B`.
 | AC-409 | REQ-02-204, REQ-02-249, REQ-04-038 |
 | AC-410 | REQ-01-309, REQ-02-134, REQ-02-250..REQ-02-253, REQ-03-004, REQ-03-011 |
 | AC-411 | REQ-01-579, REQ-03-011 |
-| AC-412 | REQ-01-057..REQ-01-111, REQ-02-205..REQ-02-207, REQ-02-212..REQ-02-220, REQ-02-265, REQ-03-141..REQ-03-144 |
+| AC-412 | REQ-01-057..REQ-01-111, REQ-01-718, REQ-02-205..REQ-02-207, REQ-02-212..REQ-02-220, REQ-02-265, REQ-03-141..REQ-03-144 |
 | AC-413 | REQ-04-109 |
 | AC-414 | REQ-00-053, REQ-00-057, REQ-01-025, REQ-01-168, REQ-01-580, REQ-01-608, REQ-03-030..REQ-03-031, REQ-04-028..REQ-04-029 |
 | AC-415 | REQ-01-234, REQ-01-238, REQ-01-240, REQ-01-581..REQ-01-583 |
 | AC-416 | REQ-01-168, REQ-01-234, REQ-01-238, REQ-01-240..REQ-01-242, REQ-01-581..REQ-01-584, REQ-02-222..REQ-02-223 |
 | AC-417 | REQ-01-117, REQ-01-234, REQ-01-238, REQ-01-240..REQ-01-242, REQ-01-581..REQ-01-584, REQ-04-038 |
 | AC-418 | REQ-00-035, REQ-01-032, REQ-01-166a..REQ-01-166b, REQ-01-234, REQ-01-238, REQ-01-496, REQ-01-585..REQ-01-586 |
-| AC-419 | REQ-00-035, REQ-01-587..REQ-01-589, REQ-01-592 |
+| AC-419 | REQ-00-035, REQ-01-587..REQ-01-589, REQ-01-592, REQ-01-718 |
 | AC-420 | REQ-00-035, REQ-01-587..REQ-01-589 |
-| AC-421 | REQ-00-035, REQ-01-166a..REQ-01-166b, REQ-01-234, REQ-01-238, REQ-01-586..REQ-01-589, REQ-01-591 |
+| AC-421 | REQ-00-035, REQ-01-166a..REQ-01-166b, REQ-01-234, REQ-01-238, REQ-01-586..REQ-01-589, REQ-01-591, REQ-01-717..REQ-01-718 |
 | AC-422 | REQ-00-035, REQ-01-234, REQ-01-585, REQ-01-590..REQ-01-591 |
 | AC-423 | REQ-00-035, REQ-01-234, REQ-01-591 |
-| AC-424 | REQ-00-035, REQ-01-168, REQ-01-234, REQ-01-585, REQ-01-590, REQ-03-287..REQ-03-288 |
+| AC-424 | REQ-00-035, REQ-01-168, REQ-01-234, REQ-01-585, REQ-01-590, REQ-03-287..REQ-03-287a, REQ-03-288 |
 | AC-425 | REQ-00-035, REQ-01-585, REQ-01-588, REQ-02-222..REQ-02-223, REQ-02-254 |
 | AC-426 | REQ-00-035, REQ-01-234, REQ-01-590..REQ-01-592, REQ-03-288 |
 | AC-427 | REQ-00-057, REQ-01-032..REQ-01-033, REQ-01-234, REQ-01-471, REQ-01-480..REQ-01-481, REQ-01-542..REQ-01-548, REQ-01-559A, REQ-01-608, REQ-04-023, REQ-04-028..REQ-04-030, REQ-04-085, REQ-04-094, REQ-04-105..REQ-04-106, REQ-04-114, REQ-04-122, REQ-04-126 |
 | AC-428 | REQ-01-573, REQ-01-593..REQ-01-596, REQ-01-632, REQ-04-106, REQ-04-113 |
 | AC-429 | REQ-00-054, REQ-01-032, REQ-01-234, REQ-01-597..REQ-01-599, REQ-02-255, REQ-04-114 |
-| AC-430 | REQ-00-054, REQ-01-032, REQ-01-234, REQ-01-597, REQ-01-599, REQ-04-016, REQ-04-038, REQ-04-114 |
-| AC-431 | REQ-00-054, REQ-01-032, REQ-01-234, REQ-01-597, REQ-01-600..REQ-01-601, REQ-02-255, REQ-03-289, REQ-04-016, REQ-04-114 |
+| AC-430 | REQ-00-054, REQ-01-032, REQ-01-234, REQ-01-597, REQ-01-599, REQ-01-717..REQ-01-718, REQ-04-016, REQ-04-038, REQ-04-114 |
+| AC-431 | REQ-00-054, REQ-01-032, REQ-01-234, REQ-01-597, REQ-01-600..REQ-01-601, REQ-01-717..REQ-01-718, REQ-02-255, REQ-03-289, REQ-04-016, REQ-04-114 |
 | AC-432 | REQ-00-054, REQ-01-032, REQ-01-234, REQ-01-597..REQ-01-602, REQ-02-204, REQ-02-249, REQ-02-255, REQ-03-289, REQ-04-028, REQ-04-038, REQ-04-114 |
 | AC-433 | REQ-00-055, REQ-04-020, REQ-04-077..REQ-04-078, REQ-04-115..REQ-04-116 |
 | AC-434 | REQ-00-055, REQ-04-020, REQ-04-077..REQ-04-078, REQ-04-116..REQ-04-120 |
@@ -2224,7 +2226,7 @@ written `A..B`.
 | AC-464 | REQ-00-066, REQ-01-618, REQ-01-620..REQ-01-620d, REQ-03-293 |
 | AC-465 | REQ-00-066, REQ-01-618..REQ-01-619, REQ-01-620a..REQ-01-620d, REQ-02-259 |
 | AC-466 | REQ-01-619..REQ-01-620d, REQ-03-293 |
-| AC-467 | REQ-01-618..REQ-01-619, REQ-01-620c, REQ-02-259, REQ-03-293 |
+| AC-467 | REQ-01-618..REQ-01-619, REQ-01-620c, REQ-01-718, REQ-02-259, REQ-03-293 |
 | AC-467A | REQ-01-620, REQ-01-620b..REQ-01-620c, REQ-03-293 |
 | AC-468 | REQ-01-618, REQ-01-620, REQ-03-190 |
 | AC-469 | REQ-00-062..REQ-00-063 |
@@ -2234,8 +2236,8 @@ written `A..B`.
 | AC-473 | REQ-00-063, REQ-01-626 |
 | AC-474 | REQ-01-089..REQ-01-111, REQ-02-080, REQ-02-205..REQ-02-218, REQ-02-238..REQ-02-242, REQ-02-260, REQ-03-138..REQ-03-144, REQ-03-294, REQ-04-036..REQ-04-037 |
 | AC-475 | REQ-04-131..REQ-04-134, REQ-04-137 |
-| AC-476 | REQ-04-135..REQ-04-138 |
-| AC-477 | REQ-04-139..REQ-04-142 |
+| AC-476 | REQ-01-718, REQ-04-135..REQ-04-138 |
+| AC-477 | REQ-01-718, REQ-04-139..REQ-04-142 |
 | AC-478 | REQ-01-138..REQ-01-151, REQ-01-228..REQ-01-239, REQ-02-147..REQ-02-151, REQ-02-158..REQ-02-162, REQ-03-027..REQ-03-032, REQ-03-092, REQ-03-094 |
 | AC-479 | REQ-01-019, REQ-01-057..REQ-01-088, REQ-01-186, REQ-01-228..REQ-01-239, REQ-03-063..REQ-03-076, REQ-04-021..REQ-04-030 |
 | AC-480 | REQ-01-627, REQ-03-026, REQ-03-295..REQ-03-296 |
@@ -2243,10 +2245,10 @@ written `A..B`.
 | AC-480B | REQ-01-143, REQ-03-026, REQ-03-295, REQ-04-025..REQ-04-026 |
 | AC-481 | REQ-01-628, REQ-03-297 |
 | AC-482 | REQ-01-627..REQ-01-628, REQ-03-298 |
-| AC-483 | REQ-01-019, REQ-01-057..REQ-01-088, REQ-01-228..REQ-01-239, REQ-03-063..REQ-03-076 |
+| AC-483 | REQ-01-019, REQ-01-057..REQ-01-088, REQ-01-228..REQ-01-239, REQ-01-717..REQ-01-718, REQ-03-063..REQ-03-076 |
 | AC-484 | REQ-03-299 |
 | AC-485 | REQ-03-220..REQ-03-222, REQ-03-300 |
-| AC-486 | REQ-01-070, REQ-03-301..REQ-03-302 |
+| AC-486 | REQ-01-070, REQ-01-717, REQ-03-301..REQ-03-302 |
 | AC-487 | REQ-01-428..REQ-01-442, REQ-01-635..REQ-01-636, REQ-01-645, REQ-01-697..REQ-01-699 |
 | AC-488 | REQ-01-425..REQ-01-426, REQ-01-448..REQ-01-450, REQ-01-609, REQ-01-636, REQ-01-640..REQ-01-641, REQ-01-646, REQ-01-700 |
 | AC-489 | REQ-01-635..REQ-01-636, REQ-01-640, REQ-01-697..REQ-01-700 |
@@ -2283,7 +2285,7 @@ written `A..B`.
 | AC-520 | REQ-01-332, REQ-01-334, REQ-03-304..REQ-03-305 |
 | AC-521 | REQ-01-057, REQ-01-061, REQ-01-069..REQ-01-070, REQ-01-245, REQ-01-288, REQ-01-328, REQ-03-116..REQ-03-117 |
 | AC-522 | REQ-01-328, REQ-02-190, REQ-03-116..REQ-03-126 |
-| AC-523 | REQ-01-070, REQ-01-245, REQ-01-328, REQ-02-190, REQ-04-053 |
+| AC-523 | REQ-01-070, REQ-01-245, REQ-01-328, REQ-01-718, REQ-02-190, REQ-04-053 |
 | AC-524 | REQ-01-328, REQ-03-116..REQ-03-126, REQ-04-021..REQ-04-030 |
 | AC-525 | REQ-01-639..REQ-01-642, REQ-01-700, REQ-02-204, REQ-02-217..REQ-02-218 |
 | AC-526 | REQ-03-066, REQ-03-075..REQ-03-078, REQ-04-069, REQ-04-077..REQ-04-078, REQ-04-111, REQ-04-147..REQ-04-149 |
@@ -2292,7 +2294,7 @@ written `A..B`.
 | AC-529 | REQ-00-071, REQ-01-052A, REQ-01-650, REQ-01-659, REQ-01-690, REQ-02-204, REQ-02-216..REQ-02-218, REQ-02-265, REQ-03-066 |
 | AC-530 | REQ-01-639..REQ-01-642, REQ-02-075..REQ-02-080, REQ-02-260 |
 | AC-531 | REQ-01-653 |
-| AC-532 | REQ-01-615..REQ-01-617, REQ-01-652, REQ-01-654, REQ-02-222, REQ-02-263..REQ-02-264, REQ-03-306, REQ-04-150 |
+| AC-532 | REQ-01-615..REQ-01-617, REQ-01-652, REQ-01-654, REQ-01-718, REQ-02-222, REQ-02-263..REQ-02-264, REQ-03-306, REQ-04-150 |
 | AC-533 | REQ-01-639..REQ-01-642, REQ-01-653, REQ-02-072..REQ-02-080, REQ-02-222, REQ-02-260, REQ-02-263, REQ-04-150 |
 | AC-534 | REQ-04-113, REQ-04-146 |
 | AC-535 | REQ-00-068, REQ-01-655, REQ-03-307, REQ-04-151 |
@@ -2329,7 +2331,7 @@ written `A..B`.
 | AC-566 | REQ-01-639..REQ-01-642, REQ-01-673 |
 | AC-567 | REQ-04-161 |
 | AC-568 | REQ-00-076, REQ-01-690 |
-| AC-569 | REQ-01-311, REQ-01-503..REQ-01-506, REQ-01-674, REQ-03-256, REQ-03-258, REQ-03-299..REQ-03-299a, REQ-03-300..REQ-03-302, REQ-04-022..REQ-04-023 |
+| AC-569 | REQ-01-311, REQ-01-503..REQ-01-506, REQ-01-674, REQ-01-718, REQ-03-256, REQ-03-258, REQ-03-299..REQ-03-299a, REQ-03-300..REQ-03-302, REQ-04-022..REQ-04-023 |
 | AC-570 | REQ-01-676, REQ-03-310, REQ-04-162 |
 | AC-571 | REQ-03-292 |
 | AC-572 | REQ-00-077, REQ-03-311, REQ-04-169 |
@@ -2394,7 +2396,7 @@ written `A..B`.
 | AC-631 | REQ-00-080, REQ-01-712, REQ-02-273, REQ-04-172 |
 | AC-632 | REQ-00-080, REQ-01-712, REQ-03-319, REQ-03-325 |
 | AC-633 | REQ-01-617, REQ-01-713, REQ-03-326 |
-| AC-634 | REQ-01-713, REQ-03-326 |
+| AC-634 | REQ-01-713, REQ-01-718, REQ-03-326 |
 | AC-635 | REQ-03-322 |
 | AC-636 | REQ-01-617, REQ-03-256 |
 | AC-637 | REQ-01-674, REQ-03-258 |
@@ -2432,6 +2434,8 @@ written `A..B`.
 | AC-669 | REQ-01-238, REQ-02-275, REQ-02-277 |
 | AC-670 | REQ-01-238, REQ-01-486, REQ-02-277 |
 | AC-671 | REQ-01-715 |
+| AC-672 | REQ-02-277 |
+| AC-673 | REQ-01-716 |
 | PC-001 | REQ-05-003, REQ-05-006, REQ-05-009 |
 | PC-002 | REQ-05-003, REQ-05-006..REQ-05-008, REQ-05-012..REQ-05-014 |
 | PC-003 | REQ-05-004..REQ-05-005, REQ-05-011..REQ-05-012 |
@@ -2455,12 +2459,12 @@ This navigation is review material, never an executable test input.
 <!-- spec-trace:F.6 begin -->
 | Profile or companion claim | Prerequisite claim | Required REQs | Required ACs |
 | --- | --- | --- | --- |
-| base | — | REQ-00-001..REQ-00-003, REQ-00-005..REQ-00-020, REQ-00-022..REQ-00-027, REQ-00-029..REQ-00-042, REQ-00-044..REQ-00-046, REQ-00-049..REQ-00-054, REQ-00-056..REQ-00-057, REQ-00-060..REQ-00-065, REQ-00-067..REQ-00-080, REQ-01-001..REQ-01-009, REQ-01-015..REQ-01-368, REQ-01-423..REQ-01-424, REQ-01-451..REQ-01-465, REQ-01-487..REQ-01-509, REQ-01-516..REQ-01-536, REQ-01-542..REQ-01-548, REQ-01-554..REQ-01-559, REQ-01-560..REQ-01-563, REQ-01-565..REQ-01-608, REQ-01-611..REQ-01-617, REQ-01-621..REQ-01-630, REQ-01-632..REQ-01-634, REQ-01-647..REQ-01-650, REQ-01-652..REQ-01-658, REQ-01-660..REQ-01-662, REQ-01-665, REQ-01-667..REQ-01-669, REQ-01-671..REQ-01-672, REQ-01-674..REQ-01-684, REQ-01-689..REQ-01-690, REQ-01-699, REQ-01-702..REQ-01-713, REQ-01-715, REQ-02-001..REQ-02-044, REQ-02-054..REQ-02-138, REQ-02-147..REQ-02-210, REQ-02-212..REQ-02-233, REQ-02-238..REQ-02-246, REQ-02-248, REQ-02-250..REQ-02-255, REQ-02-257..REQ-02-258, REQ-02-260..REQ-02-277, REQ-03-001..REQ-03-152, REQ-03-205..REQ-03-287, REQ-03-288..REQ-03-292, REQ-03-294..REQ-03-308, REQ-03-310..REQ-03-323, REQ-03-325..REQ-03-327, REQ-04-001..REQ-04-017, REQ-04-021..REQ-04-030, REQ-04-036..REQ-04-039, REQ-04-048..REQ-04-092, REQ-04-105, REQ-04-106..REQ-04-114, REQ-04-123..REQ-04-127a, REQ-04-143..REQ-04-174, REQ-04-176 | AC-001..AC-026, AC-037..AC-055, AC-068..AC-070, AC-072..AC-090, AC-097..AC-103, AC-107..AC-112, AC-116..AC-163, AC-170..AC-231, AC-238..AC-261, AC-277..AC-287, AC-294..AC-304, AC-311..AC-322, AC-329..AC-331, AC-334..AC-347, AC-353..AC-368, AC-370..AC-385, AC-387..AC-392, AC-394..AC-408, AC-410..AC-432, AC-437..AC-439, AC-441, AC-444..AC-462, AC-469..AC-474, AC-478..AC-486, AC-509..AC-512, AC-514..AC-524, AC-526, AC-528..AC-530, AC-532..AC-543, AC-545..AC-549, AC-551..AC-556, AC-558..AC-562, AC-564..AC-565, AC-567..AC-624, AC-627..AC-628, AC-630..AC-642, AC-648, AC-650..AC-652, AC-657..AC-658, AC-661..AC-663, AC-666..AC-669, AC-671 |
-| import | base | REQ-00-001..REQ-00-020, REQ-00-022..REQ-00-027, REQ-00-029..REQ-00-042, REQ-00-044..REQ-00-047, REQ-00-049..REQ-00-054, REQ-00-056..REQ-00-057, REQ-00-060..REQ-00-080, REQ-01-001..REQ-01-368, REQ-01-423..REQ-01-424, REQ-01-451..REQ-01-475, REQ-01-487..REQ-01-509, REQ-01-516..REQ-01-536, REQ-01-542..REQ-01-559, REQ-01-560..REQ-01-563, REQ-01-565..REQ-01-608, REQ-01-611..REQ-01-630, REQ-01-632..REQ-01-634, REQ-01-647..REQ-01-650, REQ-01-652..REQ-01-658, REQ-01-660..REQ-01-662, REQ-01-665, REQ-01-667..REQ-01-669, REQ-01-671..REQ-01-672, REQ-01-674..REQ-01-685, REQ-01-689..REQ-01-690, REQ-01-699, REQ-01-702..REQ-01-713, REQ-01-715, REQ-02-001..REQ-02-138, REQ-02-147..REQ-02-210, REQ-02-212..REQ-02-233, REQ-02-238..REQ-02-246, REQ-02-248, REQ-02-250..REQ-02-255, REQ-02-257..REQ-02-277, REQ-03-001..REQ-03-287, REQ-03-288..REQ-03-327, REQ-04-001..REQ-04-017, REQ-04-021..REQ-04-030, REQ-04-036..REQ-04-039, REQ-04-048..REQ-04-092, REQ-04-105, REQ-04-106..REQ-04-114, REQ-04-123..REQ-04-127a, REQ-04-143..REQ-04-176 | AC-001..AC-029, AC-037..AC-055, AC-063..AC-070, AC-072..AC-090, AC-097..AC-103, AC-107..AC-112, AC-116..AC-163, AC-170..AC-232, AC-238..AC-265, AC-277..AC-287, AC-294..AC-304, AC-311..AC-325, AC-329..AC-331, AC-334..AC-347, AC-353..AC-368, AC-370..AC-385, AC-387..AC-408, AC-410..AC-432, AC-437..AC-439, AC-441, AC-444..AC-474, AC-478..AC-486, AC-509..AC-512, AC-514..AC-524, AC-526, AC-528..AC-530, AC-532..AC-543, AC-545..AC-549, AC-551..AC-556, AC-558..AC-562, AC-564..AC-565, AC-567..AC-642, AC-648, AC-650..AC-653, AC-657..AC-658, AC-661..AC-669, AC-671 |
-| snapshot_reporting | base | REQ-00-001..REQ-00-020, REQ-00-022..REQ-00-027, REQ-00-029..REQ-00-042, REQ-00-044..REQ-00-047, REQ-00-049..REQ-00-054, REQ-00-056..REQ-00-057, REQ-00-060..REQ-00-065, REQ-00-067..REQ-00-080, REQ-01-001..REQ-01-009, REQ-01-015..REQ-01-398, REQ-01-423..REQ-01-424, REQ-01-451..REQ-01-471, REQ-01-476..REQ-01-479a, REQ-01-487..REQ-01-509, REQ-01-516..REQ-01-536, REQ-01-542..REQ-01-548, REQ-01-554..REQ-01-559, REQ-01-560..REQ-01-563, REQ-01-565..REQ-01-608, REQ-01-611..REQ-01-617, REQ-01-621..REQ-01-630, REQ-01-632..REQ-01-634, REQ-01-647..REQ-01-650, REQ-01-652..REQ-01-658, REQ-01-660..REQ-01-662, REQ-01-664..REQ-01-665, REQ-01-667..REQ-01-669, REQ-01-671..REQ-01-672, REQ-01-674..REQ-01-684, REQ-01-689..REQ-01-690, REQ-01-699, REQ-01-702..REQ-01-713, REQ-01-715, REQ-02-001..REQ-02-044, REQ-02-054..REQ-02-233, REQ-02-238..REQ-02-246, REQ-02-248, REQ-02-250..REQ-02-255, REQ-02-257..REQ-02-258, REQ-02-260..REQ-02-277, REQ-03-001..REQ-03-152, REQ-03-205..REQ-03-292, REQ-03-294..REQ-03-308, REQ-03-310..REQ-03-323, REQ-03-325..REQ-03-327, REQ-04-001..REQ-04-017, REQ-04-021..REQ-04-039, REQ-04-044..REQ-04-092, REQ-04-105, REQ-04-106..REQ-04-114, REQ-04-123..REQ-04-127a, REQ-04-143..REQ-04-174, REQ-04-176 | AC-001..AC-026, AC-030..AC-032, AC-037..AC-062, AC-068..AC-091, AC-097..AC-163, AC-170..AC-231, AC-233, AC-238..AC-261, AC-266..AC-269, AC-277..AC-287, AC-294..AC-307, AC-311..AC-322, AC-329..AC-331, AC-333..AC-347, AC-353..AC-368, AC-370..AC-385, AC-387..AC-392, AC-394..AC-408, AC-410..AC-432, AC-437..AC-439, AC-441, AC-444..AC-462, AC-469..AC-474, AC-478..AC-486, AC-509..AC-512, AC-514..AC-524, AC-526, AC-528..AC-530, AC-532..AC-543, AC-545..AC-549, AC-551..AC-556, AC-558..AC-562, AC-564..AC-565, AC-567..AC-624, AC-627..AC-628, AC-630..AC-642, AC-648, AC-650..AC-652, AC-657..AC-658, AC-661..AC-663, AC-666..AC-669, AC-671 |
-| reference_pack | base | REQ-00-001..REQ-00-020, REQ-00-022..REQ-00-027, REQ-00-029..REQ-00-047, REQ-00-049..REQ-00-054, REQ-00-056..REQ-00-057, REQ-00-059..REQ-00-065, REQ-00-067..REQ-00-080, REQ-01-001..REQ-01-009, REQ-01-015..REQ-01-368, REQ-01-399..REQ-01-424, REQ-01-451..REQ-01-471, REQ-01-480..REQ-01-482, REQ-01-487..REQ-01-509, REQ-01-516..REQ-01-536, REQ-01-542..REQ-01-559, REQ-01-560..REQ-01-563, REQ-01-565..REQ-01-608, REQ-01-610..REQ-01-617, REQ-01-621..REQ-01-630, REQ-01-632..REQ-01-634, REQ-01-647..REQ-01-650, REQ-01-652..REQ-01-658, REQ-01-660..REQ-01-662, REQ-01-665, REQ-01-667..REQ-01-669, REQ-01-671..REQ-01-672, REQ-01-674..REQ-01-684, REQ-01-689..REQ-01-690, REQ-01-699, REQ-01-702..REQ-01-715, REQ-02-001..REQ-02-044, REQ-02-054..REQ-02-138, REQ-02-147..REQ-02-210, REQ-02-212..REQ-02-233, REQ-02-238..REQ-02-248, REQ-02-250..REQ-02-255, REQ-02-257..REQ-02-258, REQ-02-260..REQ-02-277, REQ-03-001..REQ-03-152, REQ-03-205..REQ-03-287, REQ-03-288..REQ-03-292, REQ-03-294..REQ-03-308, REQ-03-310..REQ-03-323, REQ-03-325..REQ-03-327, REQ-04-001..REQ-04-017, REQ-04-021..REQ-04-030, REQ-04-036..REQ-04-043, REQ-04-048..REQ-04-092, REQ-04-105, REQ-04-106..REQ-04-114, REQ-04-123..REQ-04-127a, REQ-04-143..REQ-04-174, REQ-04-176 | AC-001..AC-026, AC-033..AC-035, AC-037..AC-055, AC-068..AC-070, AC-072..AC-090, AC-092..AC-103, AC-107..AC-112, AC-116..AC-163, AC-170..AC-231, AC-234, AC-238..AC-261, AC-270..AC-272, AC-277..AC-287, AC-294..AC-304, AC-308..AC-322, AC-326, AC-329..AC-331, AC-334..AC-347, AC-353..AC-385, AC-387..AC-392, AC-394..AC-408, AC-410..AC-432, AC-437..AC-439, AC-441, AC-443..AC-462, AC-469..AC-474, AC-478..AC-486, AC-509..AC-512, AC-514..AC-524, AC-526, AC-528..AC-530, AC-532..AC-543, AC-545..AC-549, AC-551..AC-556, AC-558..AC-562, AC-564..AC-565, AC-567..AC-624, AC-627..AC-628, AC-630..AC-642, AC-648, AC-650..AC-652, AC-657..AC-658, AC-660..AC-663, AC-666..AC-669, AC-671 |
-| enterprise_authentication | base | REQ-00-001..REQ-00-027, REQ-00-029..REQ-00-042, REQ-00-044..REQ-00-046, REQ-00-048..REQ-00-057, REQ-00-060..REQ-00-065, REQ-00-067..REQ-00-080, REQ-01-001..REQ-01-009, REQ-01-015..REQ-01-368, REQ-01-423..REQ-01-424, REQ-01-451..REQ-01-465, REQ-01-487..REQ-01-548, REQ-01-554..REQ-01-559, REQ-01-560..REQ-01-563, REQ-01-565..REQ-01-608, REQ-01-611..REQ-01-617, REQ-01-621..REQ-01-630, REQ-01-632..REQ-01-634, REQ-01-647..REQ-01-650, REQ-01-652..REQ-01-658, REQ-01-660..REQ-01-662, REQ-01-665, REQ-01-667..REQ-01-669, REQ-01-671..REQ-01-672, REQ-01-674..REQ-01-684, REQ-01-689..REQ-01-690, REQ-01-699, REQ-01-702..REQ-01-713, REQ-01-715, REQ-02-001..REQ-02-044, REQ-02-054..REQ-02-138, REQ-02-147..REQ-02-210, REQ-02-212..REQ-02-246, REQ-02-248, REQ-02-250..REQ-02-258, REQ-02-260..REQ-02-277, REQ-03-001..REQ-03-152, REQ-03-205..REQ-03-287, REQ-03-288..REQ-03-292, REQ-03-294..REQ-03-308, REQ-03-310..REQ-03-323, REQ-03-325..REQ-03-327, REQ-04-001..REQ-04-030, REQ-04-036..REQ-04-039, REQ-04-048..REQ-04-105, REQ-04-106..REQ-04-127a, REQ-04-143..REQ-04-174, REQ-04-176 | AC-001..AC-026, AC-036..AC-055, AC-068..AC-070, AC-072..AC-090, AC-097..AC-103, AC-107..AC-112, AC-116..AC-163, AC-170..AC-231, AC-235, AC-238..AC-261, AC-277..AC-304, AC-311..AC-322, AC-329..AC-331, AC-334..AC-368, AC-370..AC-385, AC-387..AC-392, AC-394..AC-408, AC-410..AC-439, AC-441, AC-444..AC-462, AC-469..AC-474, AC-478..AC-486, AC-509..AC-512, AC-514..AC-524, AC-526, AC-528..AC-530, AC-532..AC-543, AC-545..AC-549, AC-551..AC-556, AC-558..AC-562, AC-564..AC-565, AC-567..AC-624, AC-627..AC-628, AC-630..AC-642, AC-648, AC-650..AC-652, AC-657..AC-659, AC-661..AC-663, AC-666..AC-669, AC-671 |
-| incident_portability | base | REQ-00-001..REQ-00-020, REQ-00-022..REQ-00-027, REQ-00-029..REQ-00-042, REQ-00-044..REQ-00-047, REQ-00-049..REQ-00-054, REQ-00-056..REQ-00-058, REQ-00-060..REQ-00-065, REQ-00-067..REQ-00-080, REQ-01-001..REQ-01-009, REQ-01-015..REQ-01-368, REQ-01-423..REQ-01-471, REQ-01-483..REQ-01-509, REQ-01-516..REQ-01-536, REQ-01-542..REQ-01-559, REQ-01-560..REQ-01-609, REQ-01-611..REQ-01-617, REQ-01-621..REQ-01-663, REQ-01-665..REQ-01-713, REQ-01-715, REQ-02-001..REQ-02-044, REQ-02-054..REQ-02-138, REQ-02-147..REQ-02-210, REQ-02-212..REQ-02-233, REQ-02-238..REQ-02-246, REQ-02-248..REQ-02-255, REQ-02-257..REQ-02-258, REQ-02-260..REQ-02-277, REQ-03-001..REQ-03-152, REQ-03-205..REQ-03-287, REQ-03-288..REQ-03-292, REQ-03-294..REQ-03-308, REQ-03-310..REQ-03-323, REQ-03-325..REQ-03-327, REQ-04-001..REQ-04-017, REQ-04-021..REQ-04-030, REQ-04-036..REQ-04-039, REQ-04-044..REQ-04-046, REQ-04-047..REQ-04-092, REQ-04-105, REQ-04-106..REQ-04-114, REQ-04-123..REQ-04-127a, REQ-04-143..REQ-04-174, REQ-04-176 | AC-001..AC-026, AC-037..AC-055, AC-068..AC-070, AC-072..AC-090, AC-097..AC-103, AC-107..AC-112, AC-116..AC-231, AC-236..AC-261, AC-273..AC-287, AC-294..AC-304, AC-311..AC-322, AC-327..AC-332, AC-334..AC-347, AC-353..AC-368, AC-370..AC-392, AC-394..AC-432, AC-437..AC-442, AC-444..AC-462, AC-469..AC-474, AC-478..AC-624, AC-627..AC-628, AC-630..AC-642, AC-648, AC-650..AC-652, AC-654..AC-658, AC-661..AC-663, AC-666..AC-671 |
-| network_flow_activity | base, import | REQ-00-001..REQ-00-020, REQ-00-022..REQ-00-027, REQ-00-029..REQ-00-042, REQ-00-044..REQ-00-047, REQ-00-049..REQ-00-054, REQ-00-056..REQ-00-057, REQ-00-060..REQ-00-080, REQ-01-001..REQ-01-368, REQ-01-423..REQ-01-424, REQ-01-451..REQ-01-475, REQ-01-487..REQ-01-509, REQ-01-516..REQ-01-536, REQ-01-542..REQ-01-563, REQ-01-565..REQ-01-608, REQ-01-611..REQ-01-630, REQ-01-632..REQ-01-634, REQ-01-647..REQ-01-650, REQ-01-652..REQ-01-658, REQ-01-660..REQ-01-662, REQ-01-665, REQ-01-667..REQ-01-669, REQ-01-671..REQ-01-672, REQ-01-674..REQ-01-685, REQ-01-689..REQ-01-690, REQ-01-699, REQ-01-702..REQ-01-713, REQ-01-715, REQ-02-001..REQ-02-138, REQ-02-147..REQ-02-210, REQ-02-212..REQ-02-233, REQ-02-238..REQ-02-246, REQ-02-248, REQ-02-250..REQ-02-255, REQ-02-257..REQ-02-277, REQ-03-001..REQ-03-287, REQ-03-288..REQ-03-327, REQ-04-001..REQ-04-017, REQ-04-021..REQ-04-030, REQ-04-036..REQ-04-039, REQ-04-048..REQ-04-092, REQ-04-105..REQ-04-114, REQ-04-123..REQ-04-176 | AC-001..AC-029, AC-037..AC-055, AC-063..AC-070, AC-072..AC-090, AC-097..AC-103, AC-107..AC-112, AC-116..AC-163, AC-170..AC-232, AC-238..AC-265, AC-277..AC-287, AC-294..AC-304, AC-311..AC-325, AC-329..AC-331, AC-334..AC-347, AC-353..AC-368, AC-370..AC-385, AC-387..AC-408, AC-410..AC-432, AC-437..AC-439, AC-441, AC-444..AC-486, AC-509..AC-512, AC-514..AC-524, AC-526, AC-528..AC-530, AC-532..AC-543, AC-545..AC-549, AC-551..AC-556, AC-558..AC-562, AC-564..AC-565, AC-567..AC-653, AC-657..AC-658, AC-661..AC-669, AC-671 |
+| base | — | REQ-00-001..REQ-00-003, REQ-00-005..REQ-00-020, REQ-00-022..REQ-00-027, REQ-00-029..REQ-00-042, REQ-00-044..REQ-00-046, REQ-00-049..REQ-00-054, REQ-00-056..REQ-00-057, REQ-00-060..REQ-00-065, REQ-00-067..REQ-00-084, REQ-01-001..REQ-01-009, REQ-01-015..REQ-01-368, REQ-01-423..REQ-01-424, REQ-01-451..REQ-01-465, REQ-01-487..REQ-01-509, REQ-01-516..REQ-01-536, REQ-01-542..REQ-01-548, REQ-01-554..REQ-01-559, REQ-01-560..REQ-01-563, REQ-01-565..REQ-01-608, REQ-01-611..REQ-01-617, REQ-01-621..REQ-01-630, REQ-01-632..REQ-01-634, REQ-01-647..REQ-01-650, REQ-01-652..REQ-01-658, REQ-01-660..REQ-01-662, REQ-01-665, REQ-01-667..REQ-01-669, REQ-01-671..REQ-01-672, REQ-01-674..REQ-01-684, REQ-01-689..REQ-01-690, REQ-01-699, REQ-01-702..REQ-01-713, REQ-01-715..REQ-01-718, REQ-02-001..REQ-02-044, REQ-02-054..REQ-02-138, REQ-02-147..REQ-02-210, REQ-02-212..REQ-02-233, REQ-02-238..REQ-02-246, REQ-02-248, REQ-02-250..REQ-02-255, REQ-02-257..REQ-02-258, REQ-02-260..REQ-02-277, REQ-03-002..REQ-03-152, REQ-03-205..REQ-03-287, REQ-03-288..REQ-03-292, REQ-03-294..REQ-03-308, REQ-03-310..REQ-03-323, REQ-03-325..REQ-03-327, REQ-04-001..REQ-04-017, REQ-04-021..REQ-04-030, REQ-04-036..REQ-04-039, REQ-04-048..REQ-04-092, REQ-04-105, REQ-04-106..REQ-04-114, REQ-04-123..REQ-04-127a, REQ-04-143..REQ-04-174, REQ-04-176 | AC-001..AC-026, AC-037..AC-055, AC-068..AC-070, AC-072..AC-090, AC-097..AC-103, AC-107..AC-112, AC-116..AC-163, AC-170..AC-231, AC-238..AC-261, AC-277..AC-287, AC-294..AC-304, AC-311..AC-322, AC-329..AC-331, AC-334..AC-347, AC-353..AC-368, AC-370..AC-385, AC-387..AC-392, AC-394..AC-408, AC-410..AC-432, AC-437..AC-439, AC-441, AC-444..AC-462, AC-469..AC-474, AC-478..AC-486, AC-509..AC-512, AC-514..AC-524, AC-526, AC-528..AC-530, AC-532..AC-543, AC-545..AC-549, AC-551..AC-556, AC-558..AC-562, AC-564..AC-565, AC-567..AC-624, AC-627..AC-628, AC-630..AC-642, AC-648, AC-650..AC-652, AC-657..AC-658, AC-661..AC-663, AC-666..AC-669, AC-671..AC-673 |
+| import | base | REQ-00-001..REQ-00-020, REQ-00-022..REQ-00-027, REQ-00-029..REQ-00-042, REQ-00-044..REQ-00-047, REQ-00-049..REQ-00-054, REQ-00-056..REQ-00-057, REQ-00-060..REQ-00-084, REQ-01-001..REQ-01-368, REQ-01-423..REQ-01-424, REQ-01-451..REQ-01-475, REQ-01-487..REQ-01-509, REQ-01-516..REQ-01-536, REQ-01-542..REQ-01-559, REQ-01-560..REQ-01-563, REQ-01-565..REQ-01-608, REQ-01-611..REQ-01-630, REQ-01-632..REQ-01-634, REQ-01-647..REQ-01-650, REQ-01-652..REQ-01-658, REQ-01-660..REQ-01-662, REQ-01-665, REQ-01-667..REQ-01-669, REQ-01-671..REQ-01-672, REQ-01-674..REQ-01-685, REQ-01-689..REQ-01-690, REQ-01-699, REQ-01-702..REQ-01-713, REQ-01-715..REQ-01-718, REQ-02-001..REQ-02-138, REQ-02-147..REQ-02-210, REQ-02-212..REQ-02-233, REQ-02-238..REQ-02-246, REQ-02-248, REQ-02-250..REQ-02-255, REQ-02-257..REQ-02-277, REQ-03-002..REQ-03-287, REQ-03-288..REQ-03-327, REQ-04-001..REQ-04-017, REQ-04-021..REQ-04-030, REQ-04-036..REQ-04-039, REQ-04-048..REQ-04-092, REQ-04-105, REQ-04-106..REQ-04-114, REQ-04-123..REQ-04-127a, REQ-04-143..REQ-04-176 | AC-001..AC-029, AC-037..AC-055, AC-063..AC-070, AC-072..AC-090, AC-097..AC-103, AC-107..AC-112, AC-116..AC-163, AC-170..AC-232, AC-238..AC-265, AC-277..AC-287, AC-294..AC-304, AC-311..AC-325, AC-329..AC-331, AC-334..AC-347, AC-353..AC-368, AC-370..AC-385, AC-387..AC-408, AC-410..AC-432, AC-437..AC-439, AC-441, AC-444..AC-474, AC-478..AC-486, AC-509..AC-512, AC-514..AC-524, AC-526, AC-528..AC-530, AC-532..AC-543, AC-545..AC-549, AC-551..AC-556, AC-558..AC-562, AC-564..AC-565, AC-567..AC-642, AC-648, AC-650..AC-653, AC-657..AC-658, AC-661..AC-669, AC-671..AC-673 |
+| snapshot_reporting | base | REQ-00-001..REQ-00-020, REQ-00-022..REQ-00-027, REQ-00-029..REQ-00-042, REQ-00-044..REQ-00-047, REQ-00-049..REQ-00-054, REQ-00-056..REQ-00-057, REQ-00-060..REQ-00-065, REQ-00-067..REQ-00-084, REQ-01-001..REQ-01-009, REQ-01-015..REQ-01-398, REQ-01-423..REQ-01-424, REQ-01-451..REQ-01-471, REQ-01-476..REQ-01-479a, REQ-01-487..REQ-01-509, REQ-01-516..REQ-01-536, REQ-01-542..REQ-01-548, REQ-01-554..REQ-01-559, REQ-01-560..REQ-01-563, REQ-01-565..REQ-01-608, REQ-01-611..REQ-01-617, REQ-01-621..REQ-01-630, REQ-01-632..REQ-01-634, REQ-01-647..REQ-01-650, REQ-01-652..REQ-01-658, REQ-01-660..REQ-01-662, REQ-01-664..REQ-01-665, REQ-01-667..REQ-01-669, REQ-01-671..REQ-01-672, REQ-01-674..REQ-01-684, REQ-01-689..REQ-01-690, REQ-01-699, REQ-01-702..REQ-01-713, REQ-01-715..REQ-01-718, REQ-02-001..REQ-02-044, REQ-02-054..REQ-02-233, REQ-02-238..REQ-02-246, REQ-02-248, REQ-02-250..REQ-02-255, REQ-02-257..REQ-02-258, REQ-02-260..REQ-02-277, REQ-03-002..REQ-03-152, REQ-03-205..REQ-03-292, REQ-03-294..REQ-03-308, REQ-03-310..REQ-03-323, REQ-03-325..REQ-03-327, REQ-04-001..REQ-04-017, REQ-04-021..REQ-04-039, REQ-04-044..REQ-04-092, REQ-04-105, REQ-04-106..REQ-04-114, REQ-04-123..REQ-04-127a, REQ-04-143..REQ-04-174, REQ-04-176 | AC-001..AC-026, AC-030..AC-032, AC-037..AC-062, AC-068..AC-091, AC-097..AC-163, AC-170..AC-231, AC-233, AC-238..AC-261, AC-266..AC-269, AC-277..AC-287, AC-294..AC-307, AC-311..AC-322, AC-329..AC-331, AC-333..AC-347, AC-353..AC-368, AC-370..AC-385, AC-387..AC-392, AC-394..AC-408, AC-410..AC-432, AC-437..AC-439, AC-441, AC-444..AC-462, AC-469..AC-474, AC-478..AC-486, AC-509..AC-512, AC-514..AC-524, AC-526, AC-528..AC-530, AC-532..AC-543, AC-545..AC-549, AC-551..AC-556, AC-558..AC-562, AC-564..AC-565, AC-567..AC-624, AC-627..AC-628, AC-630..AC-642, AC-648, AC-650..AC-652, AC-657..AC-658, AC-661..AC-663, AC-666..AC-669, AC-671..AC-673 |
+| reference_pack | base | REQ-00-001..REQ-00-020, REQ-00-022..REQ-00-027, REQ-00-029..REQ-00-047, REQ-00-049..REQ-00-054, REQ-00-056..REQ-00-057, REQ-00-059..REQ-00-065, REQ-00-067..REQ-00-084, REQ-01-001..REQ-01-009, REQ-01-015..REQ-01-368, REQ-01-399..REQ-01-424, REQ-01-451..REQ-01-471, REQ-01-480..REQ-01-482, REQ-01-487..REQ-01-509, REQ-01-516..REQ-01-536, REQ-01-542..REQ-01-559, REQ-01-560..REQ-01-563, REQ-01-565..REQ-01-608, REQ-01-610..REQ-01-617, REQ-01-621..REQ-01-630, REQ-01-632..REQ-01-634, REQ-01-647..REQ-01-650, REQ-01-652..REQ-01-658, REQ-01-660..REQ-01-662, REQ-01-665, REQ-01-667..REQ-01-669, REQ-01-671..REQ-01-672, REQ-01-674..REQ-01-684, REQ-01-689..REQ-01-690, REQ-01-699, REQ-01-702..REQ-01-718, REQ-02-001..REQ-02-044, REQ-02-054..REQ-02-138, REQ-02-147..REQ-02-210, REQ-02-212..REQ-02-233, REQ-02-238..REQ-02-248, REQ-02-250..REQ-02-255, REQ-02-257..REQ-02-258, REQ-02-260..REQ-02-277, REQ-03-002..REQ-03-152, REQ-03-205..REQ-03-287, REQ-03-288..REQ-03-292, REQ-03-294..REQ-03-308, REQ-03-310..REQ-03-323, REQ-03-325..REQ-03-327, REQ-04-001..REQ-04-017, REQ-04-021..REQ-04-030, REQ-04-036..REQ-04-043, REQ-04-048..REQ-04-092, REQ-04-105, REQ-04-106..REQ-04-114, REQ-04-123..REQ-04-127a, REQ-04-143..REQ-04-174, REQ-04-176 | AC-001..AC-026, AC-033..AC-035, AC-037..AC-055, AC-068..AC-070, AC-072..AC-090, AC-092..AC-103, AC-107..AC-112, AC-116..AC-163, AC-170..AC-231, AC-234, AC-238..AC-261, AC-270..AC-272, AC-277..AC-287, AC-294..AC-304, AC-308..AC-322, AC-326, AC-329..AC-331, AC-334..AC-347, AC-353..AC-385, AC-387..AC-392, AC-394..AC-408, AC-410..AC-432, AC-437..AC-439, AC-441, AC-443..AC-462, AC-469..AC-474, AC-478..AC-486, AC-509..AC-512, AC-514..AC-524, AC-526, AC-528..AC-530, AC-532..AC-543, AC-545..AC-549, AC-551..AC-556, AC-558..AC-562, AC-564..AC-565, AC-567..AC-624, AC-627..AC-628, AC-630..AC-642, AC-648, AC-650..AC-652, AC-657..AC-658, AC-660..AC-663, AC-666..AC-669, AC-671..AC-673 |
+| enterprise_authentication | base | REQ-00-001..REQ-00-027, REQ-00-029..REQ-00-042, REQ-00-044..REQ-00-046, REQ-00-048..REQ-00-057, REQ-00-060..REQ-00-065, REQ-00-067..REQ-00-084, REQ-01-001..REQ-01-009, REQ-01-015..REQ-01-368, REQ-01-423..REQ-01-424, REQ-01-451..REQ-01-465, REQ-01-487..REQ-01-548, REQ-01-554..REQ-01-559, REQ-01-560..REQ-01-563, REQ-01-565..REQ-01-608, REQ-01-611..REQ-01-617, REQ-01-621..REQ-01-630, REQ-01-632..REQ-01-634, REQ-01-647..REQ-01-650, REQ-01-652..REQ-01-658, REQ-01-660..REQ-01-662, REQ-01-665, REQ-01-667..REQ-01-669, REQ-01-671..REQ-01-672, REQ-01-674..REQ-01-684, REQ-01-689..REQ-01-690, REQ-01-699, REQ-01-702..REQ-01-713, REQ-01-715..REQ-01-718, REQ-02-001..REQ-02-044, REQ-02-054..REQ-02-138, REQ-02-147..REQ-02-210, REQ-02-212..REQ-02-246, REQ-02-248, REQ-02-250..REQ-02-258, REQ-02-260..REQ-02-277, REQ-03-002..REQ-03-152, REQ-03-205..REQ-03-287, REQ-03-288..REQ-03-292, REQ-03-294..REQ-03-308, REQ-03-310..REQ-03-323, REQ-03-325..REQ-03-327, REQ-04-001..REQ-04-030, REQ-04-036..REQ-04-039, REQ-04-048..REQ-04-105, REQ-04-106..REQ-04-127a, REQ-04-143..REQ-04-174, REQ-04-176 | AC-001..AC-026, AC-036..AC-055, AC-068..AC-070, AC-072..AC-090, AC-097..AC-103, AC-107..AC-112, AC-116..AC-163, AC-170..AC-231, AC-235, AC-238..AC-261, AC-277..AC-304, AC-311..AC-322, AC-329..AC-331, AC-334..AC-368, AC-370..AC-385, AC-387..AC-392, AC-394..AC-408, AC-410..AC-439, AC-441, AC-444..AC-462, AC-469..AC-474, AC-478..AC-486, AC-509..AC-512, AC-514..AC-524, AC-526, AC-528..AC-530, AC-532..AC-543, AC-545..AC-549, AC-551..AC-556, AC-558..AC-562, AC-564..AC-565, AC-567..AC-624, AC-627..AC-628, AC-630..AC-642, AC-648, AC-650..AC-652, AC-657..AC-659, AC-661..AC-663, AC-666..AC-669, AC-671..AC-673 |
+| incident_portability | base | REQ-00-001..REQ-00-020, REQ-00-022..REQ-00-027, REQ-00-029..REQ-00-042, REQ-00-044..REQ-00-047, REQ-00-049..REQ-00-054, REQ-00-056..REQ-00-058, REQ-00-060..REQ-00-065, REQ-00-067..REQ-00-084, REQ-01-001..REQ-01-009, REQ-01-015..REQ-01-368, REQ-01-423..REQ-01-471, REQ-01-483..REQ-01-509, REQ-01-516..REQ-01-536, REQ-01-542..REQ-01-559, REQ-01-560..REQ-01-609, REQ-01-611..REQ-01-617, REQ-01-621..REQ-01-663, REQ-01-665..REQ-01-713, REQ-01-715..REQ-01-718, REQ-02-001..REQ-02-044, REQ-02-054..REQ-02-138, REQ-02-147..REQ-02-210, REQ-02-212..REQ-02-233, REQ-02-238..REQ-02-246, REQ-02-248..REQ-02-255, REQ-02-257..REQ-02-258, REQ-02-260..REQ-02-277, REQ-03-002..REQ-03-152, REQ-03-205..REQ-03-287, REQ-03-288..REQ-03-292, REQ-03-294..REQ-03-308, REQ-03-310..REQ-03-323, REQ-03-325..REQ-03-327, REQ-04-001..REQ-04-017, REQ-04-021..REQ-04-030, REQ-04-036..REQ-04-039, REQ-04-044..REQ-04-046, REQ-04-047..REQ-04-092, REQ-04-105, REQ-04-106..REQ-04-114, REQ-04-123..REQ-04-127a, REQ-04-143..REQ-04-174, REQ-04-176 | AC-001..AC-026, AC-037..AC-055, AC-068..AC-070, AC-072..AC-090, AC-097..AC-103, AC-107..AC-112, AC-116..AC-231, AC-236..AC-261, AC-273..AC-287, AC-294..AC-304, AC-311..AC-322, AC-327..AC-332, AC-334..AC-347, AC-353..AC-368, AC-370..AC-392, AC-394..AC-432, AC-437..AC-442, AC-444..AC-462, AC-469..AC-474, AC-478..AC-624, AC-627..AC-628, AC-630..AC-642, AC-648, AC-650..AC-652, AC-654..AC-658, AC-661..AC-663, AC-666..AC-673 |
+| network_flow_activity | base, import | REQ-00-001..REQ-00-020, REQ-00-022..REQ-00-027, REQ-00-029..REQ-00-042, REQ-00-044..REQ-00-047, REQ-00-049..REQ-00-054, REQ-00-056..REQ-00-057, REQ-00-060..REQ-00-084, REQ-01-001..REQ-01-368, REQ-01-423..REQ-01-424, REQ-01-451..REQ-01-475, REQ-01-487..REQ-01-509, REQ-01-516..REQ-01-536, REQ-01-542..REQ-01-563, REQ-01-565..REQ-01-608, REQ-01-611..REQ-01-630, REQ-01-632..REQ-01-634, REQ-01-647..REQ-01-650, REQ-01-652..REQ-01-658, REQ-01-660..REQ-01-662, REQ-01-665, REQ-01-667..REQ-01-669, REQ-01-671..REQ-01-672, REQ-01-674..REQ-01-685, REQ-01-689..REQ-01-690, REQ-01-699, REQ-01-702..REQ-01-713, REQ-01-715..REQ-01-718, REQ-02-001..REQ-02-138, REQ-02-147..REQ-02-210, REQ-02-212..REQ-02-233, REQ-02-238..REQ-02-246, REQ-02-248, REQ-02-250..REQ-02-255, REQ-02-257..REQ-02-277, REQ-03-002..REQ-03-287, REQ-03-288..REQ-03-327, REQ-04-001..REQ-04-017, REQ-04-021..REQ-04-030, REQ-04-036..REQ-04-039, REQ-04-048..REQ-04-092, REQ-04-105..REQ-04-114, REQ-04-123..REQ-04-176 | AC-001..AC-029, AC-037..AC-055, AC-063..AC-070, AC-072..AC-090, AC-097..AC-103, AC-107..AC-112, AC-116..AC-163, AC-170..AC-232, AC-238..AC-265, AC-277..AC-287, AC-294..AC-304, AC-311..AC-325, AC-329..AC-331, AC-334..AC-347, AC-353..AC-368, AC-370..AC-385, AC-387..AC-408, AC-410..AC-432, AC-437..AC-439, AC-441, AC-444..AC-486, AC-509..AC-512, AC-514..AC-524, AC-526, AC-528..AC-530, AC-532..AC-543, AC-545..AC-549, AC-551..AC-556, AC-558..AC-562, AC-564..AC-565, AC-567..AC-653, AC-657..AC-658, AC-661..AC-669, AC-671..AC-673 |
 | claim_publication | relevant implementation claim for each published timed or fixture-sensitive criterion | REQ-00-028, REQ-05-001..REQ-05-014 | PC-001..PC-006 |
 <!-- spec-trace:F.6 end -->

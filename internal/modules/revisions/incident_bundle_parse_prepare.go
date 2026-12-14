@@ -46,7 +46,6 @@ func prepareRevisionsImport(ctx context.Context, bundle incidentportability.Memb
 	}
 	previous := ""
 	var longest []revisionActorImportContext
-	rollbacks := map[uuid.UUID]struct{}{}
 	prepared.changeSets, err = incidentportability.StagePreparedRows(ctx, store, preparedChangeSetsPath, changeSetRowCodec{}, func(emit func(stagedChangeSet) error) error {
 		return walk(changeSetsBundlePath, func(raw map[string]any) error {
 			// Identity order is independent of lower-priority row admission.
@@ -66,9 +65,6 @@ func prepareRevisionsImport(ctx context.Context, bundle incidentportability.Memb
 			remember(failure)
 			if failure != nil {
 				return nil
-			}
-			if row.Source == "rollback" {
-				rollbacks[row.ChangeSetID] = struct{}{}
 			}
 			// Every change set's actor-context path is a suffix of the longest.
 			if !admitActorContextPath(&longest, row.ActorImportContexts) {
@@ -111,8 +107,7 @@ func prepareRevisionsImport(ctx context.Context, bundle incidentportability.Memb
 				previous = id
 				sequence = 0
 				measured()
-				_, rollback := rollbacks[row.ChangeSetID]
-				count = &changeSetCount{exempt: rollback, affected: make(map[uuid.UUID]struct{})}
+				count = &changeSetCount{affected: make(map[uuid.UUID]struct{})}
 			}
 			if row.SequenceNo != sequence+1 {
 				prepared.sequenceInvalid = true

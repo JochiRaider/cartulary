@@ -89,7 +89,7 @@ func TestOpenAPIAndErrorRegistriesExposeClosedReferencePackContract_Unit(t *test
 	requireReasonRegistry(t, errorsDoc, "invalid_reference_pack_request", []string{
 		"unsupported_upload_envelope", "missing_required_part", "duplicate_part", "unexpected_part", "invalid_part_content_type",
 		"invalid_metadata_encoding", "malformed_metadata_json", "request_not_object", "missing_required_field", "field_not_nullable",
-		"unknown_field", "invalid_activation_policy", "malformed_query", "unknown_query_member", "auto_activation_not_supported", "invalid_pack_keys", "empty_pack_keys", "invalid_reason", "reason_too_long", "request_too_large",
+		"unknown_field", "invalid_activation_policy", "malformed_query", "unknown_query_member", "auto_activation_not_supported", "invalid_pack_keys", "empty_pack_keys", "invalid_reason", "reason_too_long",
 	})
 	requireReasonRegistry(t, errorsDoc, "reference_pack_verification_failed", []string{
 		"archive_compression_ratio_exceeded",

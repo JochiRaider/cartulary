@@ -41,7 +41,7 @@ func networkFlowFixtureSources(t *testing.T, edit func(routes, policy, schemas, 
 	routes := decode(networkFlowFixtureRoutes)
 	policy := decode(`{"admission_stages": ["session_and_csrf", "incident_visibility_role_lifecycle", "resource_path", "query_body_framing"],
 	  "json_body": {"malformed_error_code": "fixture_invalid_request", "malformed_reason_code": "malformed_json",
-	    "class_reason_codes": {"not_object": "body_not_object"}, "strict_unicode": true,
+	    "class_reason_codes": {"not_object": "body_not_object"}, "strict_unicode": true, "max_bytes": 8388608,
 	    "details": {"retry_action": "correct_request", "field": null}},
 	  "operations": [{"route_id": "fx.tables.list", "csrf_required": false, "body": "forbidden"},
 	    {"route_id": "fx.tables.patch", "csrf_required": true, "body": "required"}]}`)
@@ -100,7 +100,7 @@ func TestNetworkFlowRouteProjection(t *testing.T) {
 			Security: [][]string{{"bearerSession"}, {"csrfCookie", "csrfHeader", "sessionCookie"}}, OwnerGate: true, ErrorRegistry: "contracts/fixture/errors.json",
 			PathParameters: []networkFlowPathParameter{incident, table},
 			RequestBody: &requestBody{ErrorCode: "fixture_invalid_request", ReasonCode: "malformed_json", ClassReasonCodes: map[string]string{"not_object": "body_not_object"},
-				Details: map[string]string{"expected_contract": "fixture.table_rename_request.v1", "retry_action": "correct_request"}, NullDetails: []string{"field"}, StrictUnicode: true}},
+				Details: map[string]string{"expected_contract": "fixture.table_rename_request.v1", "retry_action": "correct_request"}, NullDetails: []string{"field"}, StrictUnicode: true, MaxBytes: 8388608}},
 	}
 	if !reflect.DeepEqual(routes, want) {
 		t.Fatalf("projection = %#v\nwant %#v", routes, want)
@@ -114,7 +114,7 @@ func TestNetworkFlowRouteProjection(t *testing.T) {
 		`StateChanging: true, SuccessStatuses: []int{200}, Security: [][]string{[]string{"bearerSession"}, []string{"csrfCookie", "csrfHeader", "sessionCookie"}}, OwnerGate: true, ErrorRegistry: "contracts/fixture/errors.json"`,
 		`{Name: "incident_id", Format: "uuid", Pattern: "", AfterOwnerGate: false, NotFoundCode: "incident_not_found", NotFoundStatus: 404, NotFoundDetails: map[string]any{}}`,
 		`{Name: "table_id", Format: "", Pattern: "^fxt_[a-f0-9]{32}$", AfterOwnerGate: true, NotFoundCode: "fixture_table_not_found", NotFoundStatus: 404, NotFoundDetails: map[string]any{"allowed_states": []any{"active"}, "reason_code": "not_found", "table_id": nil}}`,
-		`RequestBody: &RequestBody{ErrorCode: "fixture_invalid_request", ReasonCode: "malformed_json", ClassReasonCodes: map[string]string{"not_object": "body_not_object"}, Details: map[string]string{"expected_contract": "fixture.table_rename_request.v1", "retry_action": "correct_request"}, NullDetails: []string{"field"}, StrictUnicode: true`,
+		`RequestBody: &RequestBody{ErrorCode: "fixture_invalid_request", ReasonCode: "malformed_json", ClassReasonCodes: map[string]string{"not_object": "body_not_object"}, Details: map[string]string{"expected_contract": "fixture.table_rename_request.v1", "retry_action": "correct_request"}, NullDetails: []string{"field"}, StrictUnicode: true, MaxBytes: 8388608, EmptyBodyObject: false}`,
 		"func cloneObject(object map[string]any) map[string]any",
 	} {
 		if !bytes.Contains(generated, []byte(fragment)) {
@@ -194,7 +194,8 @@ func TestNetworkFlowRouteProjection(t *testing.T) {
 		{"family names expected_contract", func(_, policy, _, _ map[string]any) {
 			policy["json_body"].(map[string]any)["details"] = map[string]any{"expected_contract": nil}
 		}, "must not name expected_contract"},
-		{"family declares a bound", func(_, policy, _, _ map[string]any) { policy["json_body"].(map[string]any)["max_bytes"] = 4096 }, "declares no byte bound"},
+		{"family declares no bound", func(_, policy, _, _ map[string]any) { delete(policy["json_body"].(map[string]any), "max_bytes") }, "requires max_bytes, one of the Core 01 Table 3.3.6-C bounds"},
+		{"family admits an empty body", func(_, policy, _, _ map[string]any) { policy["json_body"].(map[string]any)["empty_body_object"] = true }, "admits no empty body"},
 		{"required body without schema", func(routes, _, _, _ map[string]any) { route(routes, 0)["request_schema_id"] = nil }, "requires a body but declares no request schema"},
 		{"forbidden body with schema", func(routes, _, _, _ map[string]any) {
 			route(routes, 1)["request_schema_id"] = "fixture.list_request.v1"

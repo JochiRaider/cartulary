@@ -31,14 +31,19 @@ type rollbackApplyBatch struct {
 //     descriptions name a common record, since an owner may relate its kinds.
 //
 // Each step joins the round after the last round that holds a step it
-// conflicts with, so conflicting steps keep their apply order. Steps that do
-// not conflict commute: a non-row inverse reads and writes only its kind's
-// state and the rows of the records its description names, row steps on
-// distinct records are independent, and identifier claims are prepared before
-// and finalized after the whole sequence. The rounds are therefore one order
-// of the steps that reverses the change set exactly as the apply order does,
-// with as few owner calls as the conflicts allow, whatever order the change
-// set's producer appended its mutations in.
+// conflicts with, so conflicting steps keep their apply order. Non-row steps
+// of one kind whose descriptions name a common record do not conflict but may
+// contend for one of the kind's unique entries, which those records key: the
+// later step joins no round before the earlier one's, and within a round their
+// owner writes its batch in apply order (rollbackcontract.KeyDisjointRuns).
+// Every other pair of steps commutes: a non-row inverse reads and writes only
+// its kind's state and the rows of the records its description names, row
+// steps on distinct records are independent, and identifier claims are
+// prepared before and finalized after the whole sequence. The rounds are
+// therefore one order of the steps that reverses the change set exactly as
+// the apply order does, with as few owner calls as the conflicts and that
+// order allow, whatever order the change set's producer appended its
+// mutations in.
 func (p rollbackPlanner) scheduleRollbackRounds(steps []rollbackPlanStep) ([]rollbackApplyRound, error) {
 	type ownerRecord struct {
 		owner    string
@@ -77,6 +82,9 @@ func (p rollbackPlanner) scheduleRollbackRounds(steps []rollbackPlanStep) ([]rol
 				for otherKind, otherRound := range ownerKindRound[ownerRecord{owner: owner, recordID: recordID}] {
 					if otherKind != kind {
 						round = max(round, otherRound)
+					} else {
+						// The same kind shares a round but never moves ahead.
+						round = max(round, otherRound-1)
 					}
 				}
 			}

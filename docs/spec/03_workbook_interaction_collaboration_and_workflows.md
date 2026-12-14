@@ -3,30 +3,20 @@
 
 ## 1. Interaction model
 
-**REQ-03-001**
-Cartulary MUST be **grid first and forms second**.
-Profiles: base
-Verified by: AC-001..AC-002, AC-005, AC-043
-
 **REQ-03-002**
 The primary interaction surface MUST be a workbook-like grid with:
 
 - inline editing,
 - keyboard navigation,
 - paste,
-- low-friction row creation,
+- inline row creation,
 - saved or system views over projections,
 - a collapsible inspector for enrichment, relationships, history, and destructive actions.
 Profiles: base
 Verified by: AC-001..AC-002, AC-005, AC-043
 
-**REQ-03-003**
-The implementation MUST preserve the spreadsheet mental model at the view layer while keeping source data relational and auditable underneath.
-Profiles: base
-Verified by: AC-001..AC-002, AC-005, AC-043
-
 **REQ-03-286**
-Every workbook surface MUST render inside a shell-owned work area between the active surface view bar and the status strip. That work area MUST fill the available workbook shell block size. The primary grid and, when open, the inspector MUST fill that same work area while allowing grid content and inspector content to scroll independently. Workbook layout MUST NOT introduce document-level vertical scrolling. Work-area and inspector block geometry MUST be independent of rendered row count and MUST remain stable for zero, one, three, and many rendered rows, including empty, loading, error, and draft-row states. Implementations MUST NOT satisfy this requirement by inserting synthetic rows, calculating surface height from row count, applying fixed `100vh - Npx` offsets, or adding surface-specific minimum-height workarounds.
+Every workbook surface MUST render inside a shell-owned work area between the active surface view bar and the status strip. That work area MUST fill the available workbook shell block size. The primary grid and, when open, the inspector MUST fill that same work area while allowing grid content and inspector content to scroll independently. Workbook layout MUST NOT introduce document-level vertical scrolling. Work-area and inspector block geometry MUST be independent of rendered row count and MUST remain stable for zero, one, three, and many rendered rows, including empty, loading, error, and draft-row states. Implementations MUST NOT insert synthetic rows to satisfy this requirement. Calculating surface height from row count, applying fixed `100vh - Npx` offsets, and adding surface-specific minimum-height workarounds are examples of techniques that do not satisfy it.
 Profiles: base
 Verified by: AC-005, AC-043, AC-593
 
@@ -188,7 +178,7 @@ Algorithm: `execute_feature_group(feature_group_key, current_subject)`.
 
 Algorithm: `complete_mutating_action(result)`.
 
-1. If the result refreshes the same row and the caller still has access, preserve selected row, grid scroll, and focus where possible.
+1. If the result refreshes the same row and the caller still has access, preserve selected row, grid scroll, and focus as REQ-03-283 requires.
 2. If the result retargets to a survivor, replacement, or created record, select the server-returned target when it is visible under the current surface or pivot to the declared target surface when `success_result_behavior='surface_pivot'`.
 3. If the selected row is deleted, merged away, no longer visible, or no longer authorized, enter `no_row_selected`.
 4. Do not navigate away from the workbook shell unless the feature group is an explicit `surface_pivot`.
@@ -231,7 +221,7 @@ Algorithm: `open_related_record(binding, reference)`.
 
 1. Take the target record identifier and the target surface from the reference the analyst activated, as Core 01 REQ-01-615a defines. Selection, focus, and row order MUST NOT supply a substitute. The client MUST NOT guess a surface and MUST NOT ask the analyst to choose one.
 2. A reference that supplies no surface offers no open command.
-3. Invoke record-directed navigation under §2.5.4 with the target surface's ordinary query. Located, outside-query, unavailable, failure, and superseded outcomes follow REQ-03-314 unchanged.
+3. Invoke record-directed navigation under §2.5.4 with the target surface's ordinary query. Located, outside-query, unavailable, failure, and superseded outcomes follow REQ-03-314.
 4. Select a located target in navigation mode. Record opens only when the analyst chose an explicit Inspect destination.
 
 Ordinary inspector draft lifetime. Invalidating an ordinary existing-record
@@ -265,9 +255,9 @@ Newer authoring and detached presentation MUST survive older completion; such
 completion MUST NOT restore obsolete selection, steal focus from newer work, or
 reopen an inspector. Captured attempts and complete correlated receipts outlive
 form attachment, uncertain recovery reuses the same captured request, and
-acknowledged recovery performs reads only. Existing source-owner validation,
-conflict classes, specialized workflow policy, and REQ-03-299/100 security
-lifetimes continue to apply. Retained work grants no authorization and adds no
+acknowledged recovery performs reads only. Source-owner validation, conflict
+classes, specialized workflow policy, and REQ-03-299/100 security lifetimes
+apply. Retained work grants no authorization and adds no
 browser persistence, cross-account archive, or reload guarantee.
 
 Explicit ordinary Clear changes only local draft intent and MUST NOT dispatch,
@@ -322,8 +312,9 @@ mutation attempt begins, not inferred from selection when it completes. Field
 feedback remains revision-bound; region and action feedback stays local to its
 origin. Recording a complete correlated receipt is independent of displaying it:
 a changed presentation or the acknowledged row-version advance MUST NOT reject
-an otherwise valid receipt. Existing exact-replay and acknowledged read-recovery
-rules continue to apply. Presentation adds no retry permission or persistence.
+an otherwise valid receipt. The exact-replay and acknowledged read-recovery
+rules of this requirement apply. Presentation adds no retry permission or
+persistence.
 
 Notes association attempts under Core 01 REQ-01-675 MUST use a narrowly scoped
 operation owner independent of Note-creation drafts. Captured transaction identity,
@@ -490,8 +481,8 @@ Columns control and their configured identity. Local freeze changes are availabl
 to readable surfaces independently of permission to persist a shared saved view.
 They MUST NOT submit, discard or replace unrelated authoring. Selection, traversal,
 clipboard, fill, clear and Find retain logical visible field order and source-owned
-mutation eligibility across the boundary. Existing retained authoring, query
-admission, saved-view replacement and authority transitions remain in force.
+mutation eligibility across the boundary. Retained authoring, query admission,
+saved-view replacement and authority transitions apply as their owners state.
 
 Requested freezing and effective viewport placement MUST be separate. Adapter
 MUST suspend the entire data prefix when the design-owned work-area budget is
@@ -583,7 +574,7 @@ Profiles: base
 Verified by: AC-480A, AC-482, AC-598
 
 **REQ-03-299**
-Workbook grids MUST model query data state independently from interaction permission. The closed data-state vocabulary is `initial_loading`, `ready`, `refreshing`, `empty`, `filtered_empty`, `stale_error`, `unavailable`, and `permission_denied`; the interaction vocabulary is `editable` and `read_only`. Refreshing and stale-error states preserve prior authorized rows and dirty drafts; permission or incident-access loss clears protected rows and follows the existing access-loss path. Closed incidents retain readable rows and copy behavior, display the exact lifecycle text `Closed, read-only`, and prohibit editor, paste, fill, create, and bulk-command dispatch. These states are status or overlay presentation and MUST NOT be synthetic record rows.
+Workbook grids MUST model query data state independently from interaction permission. The closed data-state vocabulary is `initial_loading`, `ready`, `refreshing`, `empty`, `filtered_empty`, `stale_error`, `unavailable`, and `permission_denied`; the interaction vocabulary is `editable` and `read_only`. Refreshing and stale-error states preserve prior authorized rows and dirty drafts; permission or incident-access loss clears protected rows and follows this requirement's access-loss rules. Closed incidents retain readable rows and copy behavior, display the exact lifecycle text `Closed, read-only`, and prohibit editor, paste, fill, create, and bulk-command dispatch. These states are status or overlay presentation and MUST NOT be synthetic record rows.
 
 Retained inspector observations MUST remain bound to the record and authority
 under which their source accepted them. Cloning, converting, caching or rendering
@@ -601,8 +592,8 @@ return to the incident directory. The client MUST preserve the otherwise valid
 account session, refresh account authorization independently of the removed
 workbook, and require explicit incident reentry. A transient refresh failure MUST
 NOT restore protected content, reopen the incident or imply account-session loss.
-An authoritative session failure follows REQ-03-100 instead. Pending work follows
-its existing owner lifetime; leaving an incident does not reverse committed
+An authoritative session failure follows REQ-03-100 instead. Pending work
+follows its owner's lifetime; leaving an incident does not reverse committed
 operations or create a cross-incident archive.
 
 Terminal outcomes MUST be scoped to the current incident, socket generation and
@@ -756,11 +747,13 @@ MUST remain distinct. Ordinary Details still submits only through its declared
 Update action or shortcut. Independent reads/failures remain independent.
 
 Work MUST first open to Session working set and provide labeled navigation to
-Task Requests, Decisions, Handoffs and Status Reviews. This revision MUST NOT
+Task Requests, Decisions, Handoffs and Status Reviews. Work MUST NOT
 render inline coordination queue previews or fetch their counts on opening.
 Those links open canonical surfaces through §2.5.4 with return context.
-Coordination source models and legal transitions remain unchanged.
-Recovery retains its existing owner catalog, admission and ordering; Work items
+This requirement does not define Coordination source models or legal
+transitions.
+This requirement does not define Recovery's owner catalog, admission or
+ordering; Work items
 MUST NOT contribute to recovery counts.
 Profiles: base
 Verified by: AC-572, AC-591, AC-594, AC-595
@@ -1066,7 +1059,7 @@ Verified by: AC-005..AC-006, AC-188, AC-190, AC-205
 ### 3.2 Server-side conflict behavior
 
 **REQ-03-036**
-If the current row version matches the supplied `base_row_version`, the patch MUST apply normally.
+If the current row version matches the supplied `base_row_version`, the patch MUST apply.
 Profiles: base
 Verified by: AC-009, AC-126
 
@@ -1128,7 +1121,7 @@ The workbook save-state presentation MUST remain `Conflict` until every unresolv
 Profiles: base
 Verified by: AC-037..AC-039, AC-042
 
-When same-cell presence is available before the conflict occurs, the UI SHOULD show a hint equivalent to another analyst actively editing the field.
+When same-cell presence is available before the conflict occurs, the UI MUST show a hint that another analyst is editing the field.
 
 **REQ-03-046**
 The analyst MUST be able to continue editing other rows or cells while a same-field conflict on a different cell remains unresolved.
@@ -1154,7 +1147,7 @@ The resolver MUST display:
 Profiles: base
 Verified by: AC-037..AC-042, AC-203..AC-204, AC-226..AC-230
 
-The resolver SHOULD open with a message equivalent to: `This field changed before your edit was saved. Review the saved value and your unsaved value.`
+The resolver MUST open with a message that says the field changed before the analyst's edit was saved, for example: `This field changed before your edit was saved. Review the saved value and your unsaved value.` The wording is not prescribed.
 
 **REQ-03-049**
 The resolver MUST NOT default focus to a destructive action such as `Use my unsaved value`.
@@ -1191,7 +1184,7 @@ Unknown or omitted classes MUST behave as `atomic_replace`.
 Profiles: base
 Verified by: AC-118, AC-203..AC-204, AC-226..AC-230
 
-#### 3.3.3.1 Operational semantics for `text_compare_merge`
+##### 3.3.3.1 Operational semantics for `text_compare_merge`
 
 **REQ-03-054**
 `text_compare_merge` is a plain-text merge-capable conflict class. It MUST treat the field value as a scalar text value and MUST NOT parse or interpret Markdown structure, HTML structure, entity chips, links, or any other rendered representation.
@@ -1288,7 +1281,7 @@ class, base row version, current row version, request hash, `issued_at`, and
 issuance clock skew. Malformed, unsupported-version, unknown-key, retired-key,
 tampered, expired, or binding-invalid tokens MUST collapse to the same
 authorized invalid-token response. Conflict token v2 and every unsealed or
-authentication-master-derived format are unsupported after v3 adoption.
+authentication-master-derived format are unsupported.
 Profiles: base
 Verified by: AC-126, AC-203..AC-204, AC-226..AC-230, AC-479, AC-483, AC-526, AC-529, AC-564
 
@@ -1435,7 +1428,7 @@ Profiles: base
 Verified by: AC-041, AC-163
 
 **REQ-03-082**
-The implementation MAY record same-field conflict analytics, but it MUST NOT persist discarded field content solely for analytics. Conflict analytics SHOULD be limited to field identifier, timing, actors, and chosen outcome.
+The implementation MAY record same-field conflict analytics, but it MUST NOT persist discarded field content solely for analytics. Conflict analytics MUST be limited to field identifier, timing, actors, and chosen outcome.
 Profiles: base
 Verified by: AC-041, AC-163
 
@@ -1444,7 +1437,7 @@ Verified by: AC-041, AC-163
 **REQ-03-083**
 During multi-cell paste:
 
-- non-conflicting cells MUST commit normally,
+- non-conflicting cells MUST commit,
 - same-field conflicts MUST move into the same-field conflict queue,
 - conflict entries MUST be ordered by source row ordinal and then source column ordinal for the paste operation,
 - the UI MUST present one grouped same-surface conflict navigator for the paste operation rather than one blocking modal per conflicted cell. The implementation MAY realize this as a grouped conflict tray or another same-surface grouped navigator.
@@ -1529,7 +1522,7 @@ For the base profile, the label mapping is:
 - `Saved`: no workbook mutation is in flight, the local pending queue is empty, and the client has no unresolved same-field local drafts for that workbook state.
 - `Conflict`: at least one unresolved same-field conflict exists, or queue overflow has refused admission of a new replay unit, or replay is halted on a non-retryable failure that requires analyst action.
 
-When the save-state label is `Conflict` because unresolved same-field local drafts exist, the status strip MUST render exactly one primary label, `Conflict`, and MAY render one user-facing same-surface secondary message that summarizes the affected conflict count. That ordinary visible status-strip summary MUST NOT use `record_id`, `field_key`, `conflict_token`, route names, or raw public error text as its primary copy. The client MAY retain those anchors for resolver routing and MAY expose them as technical metadata in an appropriate secondary detail surface.
+When the save-state label is `Conflict` because unresolved same-field local drafts exist, the status strip MUST render exactly one primary label, `Conflict`, and MAY render one user-facing same-surface secondary message that summarizes the affected conflict count. That ordinary visible status-strip summary MUST NOT use `record_id`, `field_key`, `conflict_token`, route names, or raw public error text as its primary copy. The client MAY retain those anchors for resolver routing and MAY expose them as technical metadata in a secondary detail surface.
 
 Ambient collaboration state MUST NOT change this label mapping.
 
@@ -1654,15 +1647,15 @@ For the Snapshot and Reporting Extension Profile, Core 03 owns only workbook-sur
 Profiles: snapshot_reporting
 Verified by: AC-424
 
-**REQ-03-287b — proposed coordinated Reporting companion**
+**REQ-03-287b**
 When the Snapshot and Reporting Extension Profile is claimed and its exact contract
 major and snapshot/release route families are supported by the client, the workbook
 MUST expose `Snapshots and reports` in its nonmodal incident controls. Editors,
 reviewers and admins MAY create an immutable snapshot, then request a Slidev
 internal draft using the current built-in default template and admission-resolved
 internal redaction. The UI MUST identify the output as an internal draft; it MUST
-NOT imply approval, publication or a download endpoint. Existing server role,
-profile and incident authorization applies, including to closed incidents.
+NOT imply approval, publication or a download endpoint. Server role, profile and
+incident authorization applies, including to closed incidents.
 
 The presentation MUST show progress and cancellation for the exact admitted common
 Job while the grid remains usable. A successful snapshot result MUST bind the
@@ -1686,7 +1679,7 @@ Profiles: base
 Verified by: AC-424, AC-426
 
 **REQ-03-275**
-When the client continues a pageable workbook surface with `cursor_token`, it MUST treat every page obtained from that cursor chain as an ordered live-authorized continuation, not as an immutable content snapshot. The client MUST NOT parse, alter, or manufacture cursor tokens. On explicit refresh, or on `400` with `error.code='invalid_view_query'` and a pagination `reason_code`, the client MUST discard the old chain and restart from page 1 without `cursor_token`. Where practical, that restart SHOULD preserve the same workbook surface, focus target, and viewport anchor rather than forcing full-page navigation.
+When the client continues a pageable workbook surface with `cursor_token`, it MUST treat every page obtained from that cursor chain as an ordered live-authorized continuation, not as an immutable content snapshot. The client MUST NOT parse, alter, or manufacture cursor tokens. On explicit refresh, or on `400` with `error.code='invalid_view_query'` and a pagination `reason_code`, the client MUST discard the old chain and restart from page 1 without `cursor_token`. That restart MUST stay on the same workbook surface and MUST NOT force full-page navigation. Across the restart, focus, the semantic anchor and owned scrolling follow §14.9.
 Profiles: base
 Verified by: profile gate
 
@@ -1798,7 +1791,7 @@ When admitting a new replay unit would exceed capacity, the client MUST:
 
 On overflow the client MUST NOT silently evict oldest or newest queued units, and MUST NOT reorder queued units to make room.
 
-When the platform permits, the client SHOULD warn before unload while the local pending queue is non-empty or unresolved same-field local drafts exist.
+The client MUST request the browser's unload warning while the local pending queue is non-empty or unresolved same-field local drafts exist. Whether the warning appears is the browser's decision.
 Profiles: base
 Verified by: AC-156..AC-163, AC-376..AC-382
 
@@ -2347,9 +2340,9 @@ real state-interval collection route. It MUST expose
 `indicator.lifecycle.manage` to current incident editors and bind it to the
 state-interval append route. Timeline MUST bind
 `indicator.observations.manage` to the source-record observation collection
-and create route rather than to generic record patch. These changes are
-additive to `cartulary.view.indicators.v1` and
-`cartulary.view.timeline.v2`; they do not change either `view_schema_id`.
+and create route rather than to generic record patch. These bindings are part of
+`cartulary.view.indicators.v1` and `cartulary.view.timeline.v2` under those
+`view_schema_id` values.
 
 The client handler registry MUST resolve the complete
 `(feature_group_key, panel_id, route_binding.kind, route_binding.owner,
@@ -2384,7 +2377,7 @@ Verified by: AC-007, AC-215
 
 ### 10.2 Minimum history presentation
 
-#### Explicit Timeline batch review
+#### 10.2.1 Explicit Timeline batch review
 
 Timeline clear, clipboard table paste, fill-down and multi-row tag assignment
 MUST expose factual outcomes through the existing Recovery presentation. Requested
@@ -2423,7 +2416,7 @@ minimal locator, small presentation context and this browsing state may outlive
 receipt pruning. Completed receipts and affected-record inventories MUST NOT be
 copied or pinned for navigation. Newer completion MUST NOT replace an open review.
 Closing or detaching review releases disposable reads and review state; admitted
-History actions retain their existing independent owner lifetime. REQ-03-100/299
+History actions keep their independent owner lifetime. REQ-03-100/299
 govern concealment and retirement across authority changes.
 
 Review MUST submit no mutation until an existing History action is explicitly
@@ -2522,7 +2515,7 @@ Default interactive Ctrl+V tabular dispatch MUST require a tab, newline, carriag
 return, an explicit CSV/TSV representation, or a supported HTML table. A
 single-line `text/plain` payload, including commas or quotes, MUST be scalar by
 default. Multiline or tab-containing plain text MUST use TSV semantics; commas
-are literal. Explicit CSV remains supported. Empty plain text is a no-op.
+are literal. Explicit CSV is supported. Empty plain text is a no-op.
 
 Clipboard representation precedence is Cartulary-marked HTML, external HTML
 table, `text/tab-separated-values`, `text/csv`, then `text/plain`. An absent
@@ -2534,8 +2527,8 @@ precedence over grid text handling where its owner applies.
 
 The Timeline blank row MUST expose a recordless table-insertion cell distinct
 from its native editor. Escape in an empty blank-row scalar editor focuses that
-cell; Enter from the insertion cell returns to the native editor. A nonempty
-draft retains its existing Escape behavior. Table paste at the insertion cell
+cell; Enter from the insertion cell returns to the native editor. In a nonempty
+draft, Escape follows REQ-03-300. Table paste at the insertion cell
 creates one new record for each decoded row, using the current visible writable
 column order or the admitted header mapping. It MUST NOT overwrite existing
 records, fabricate a record identity, or join a committed-cell range. Scalar
@@ -2600,8 +2593,8 @@ identity-collision failure under Core01 REQ-01-699 MUST reject the complete
 request with400 `invalid_mutation_payload`, `details.field=clipboard_text` and
 `details.reason_code=invalid_value`. It MUST leave source, envelopes, provenance,
 projections, revisions, receipts and publication effects unchanged. Diagnostics
-MUST NOT expose raw source values, SQL errors or storage selectors. Existing
-exact receipt replay still precedes fresh provenance admission; infrastructure
+MUST NOT expose raw source values, SQL errors or storage selectors. Exact
+receipt replay precedes fresh provenance admission; infrastructure
 failures MUST NOT be mislabeled as invalid clipboard input.
 Profiles: base
 Verified by: AC-003
@@ -2674,7 +2667,7 @@ Import state. Clearing local state MUST NOT implicitly cancel a server job.
 Stale responses MUST NOT restore content, retire a newer lifetime, or initiate
 recovery. Retention is memory-local only and creates no cross-session archive,
 reload guarantee, or Core pending-queue membership. Profile-specific mapping,
-approval, preview, receipt and handoff requirements continue to apply.
+approval, preview, receipt and handoff requirements apply.
 Profiles: import, network_flow_activity
 Verified by: AC-262
 
@@ -2735,8 +2728,8 @@ leave analytical inspection and mapping available for the same source. The UI
 MUST show unavailable row/rectangle metadata honestly and MUST NOT fabricate
 counts. Browser source-identity comparisons use immutable source identity facts,
 not metadata that appears after generic interpretation. Superseded inspection or
-preview results MUST NOT replace newer mapping choices; existing authorization,
-claim, cancellation and uncertain-write recovery rules continue to apply.
+preview results MUST NOT replace newer mapping choices; the authorization,
+claim, cancellation and uncertain-write recovery rules apply.
 Profiles: import
 Verified by: AC-027..AC-029, AC-063, AC-067
 
@@ -2850,8 +2843,8 @@ For a source-only CSV unit, `source_rect_a1`, `header_row_ref`,
 be null. Once a generic Workbook projection is materialized, they MUST all be
 non-null. Existing projections remain usable; analytical approval/apply does
 not require or materialize one. Null means unavailable interpretation, never
-zero records. XLSX discovery retains non-null metadata. This adopted amendment follows
-Core 00 §1.4 and the exact Core 01 REQ-01-474 resource contract.
+zero records. XLSX discovery retains non-null metadata. Core 01 REQ-01-474 owns
+the exact resource contract.
 Profiles: import
 Verified by: AC-027..AC-029, AC-063..AC-066
 
@@ -2875,7 +2868,7 @@ Profiles: import
 Verified by: AC-027..AC-029, AC-063..AC-066
 
 **REQ-03-173**
-The semantic identity of an `import_unit` MUST be the tuple `source_content_sha256 + canonical_locator + parser_version`. If the implementation stores one derived key for that identity, it MUST compute that key as the SHA-256 of the canonical JSON serialization of `{source_content_sha256, locator, parser_version}`.
+An `import_unit` has the semantic identity and the derived key that Core 02 REQ-02-051 defines.
 Profiles: import
 Verified by: AC-027..AC-029, AC-063..AC-066
 
@@ -3351,16 +3344,16 @@ the same movement only after acceptance. Rejection MUST retain the exact draft
 and original focusable editor. Arrow keys in an editor retain caret ownership.
 With a valid completed multi-cell range, Timeline uses §13.4's cyclic traversal
 for grid navigation and accepted editor departure. Multiline `Shift+Enter` MUST
-insert a newline without committing or traversing. Existing correction-action
-access via `Alt+ArrowDown` MUST remain available from the primary editor,
+insert a newline without committing or traversing. Correction-action access via
+`Alt+ArrowDown` MUST be available from the primary editor,
 including a closed native select; an open native picker retains dismissal.
 Native select `Enter` MUST
 remain native; `Tab`/`Shift+Tab` or explicit Commit controls depart through the
 existing acceptance gate. Native option navigation and picker dismissal, nested
 reference/collection controls and IME composition retain local ownership. No
 grid command may interpret a composition event as entry, commit, cancellation
-or traversal. This Timeline decision does not change another surface's outer
-navigation policy.
+or traversal. This requirement's Timeline rules do not set another surface's
+outer navigation policy.
 Profiles: base
 Verified by: AC-005, AC-043
 
@@ -3465,7 +3458,7 @@ Each command MUST commit as one attributable batch when all accepted target muta
 
 The fill affordance MUST appear only for a selected writable non-collection committed cell in navigation mode and MUST expose the label `Drag to fill this value`. Pointer drag and `Ctrl+D` or `Cmd+D` MUST construct the same semantic `fill_down_v1` intent from stable record identifiers and current row versions. Keyboard fill uses the top cell of the selected range as source and every remaining committed row as an explicit target. Vendor-provided double-click fill-to-end behavior MUST be suppressed and MUST dispatch no mutation.
 
-#### Selected Timeline cell clearing
+#### 13.3.1 Selected Timeline cell clearing
 
 When Timeline grid navigation owns focus, unmodified Delete MUST invoke
 `clear_cells_v1` for the selected committed cell or completed contiguous rectangle.
@@ -3500,13 +3493,14 @@ Existing accepted-query and membership invalidation rules apply. Pending values
 MUST NOT be painted as authoritative nulls. Feedback MUST distinguish admission
 rejection, pending, uncertain, partial acceptance, conflicts-only, no-op,
 acknowledgement and refresh-required states. Every unresolved cell conflict and
-committed result remains available through existing recovery owners. Null and
+committed result remains available through its recovery owner. Null and
 empty text MUST be distinguishable in comparison and correction controls.
 
 After dispatch, retain exact request bytes, transaction identity, actor, incident
 and semantic targets independently of presentation attachment. Uncertain retry
-reuses that attempt unchanged; correction/new actions use existing new-request
-rules. Acknowledgement survives detachment and refresh failure; acknowledged
+reuses that attempt unchanged; correction/new actions are new logical actions
+under REQ-03-301. Acknowledgement survives detachment and refresh failure;
+acknowledged
 recovery performs reads only. Newer interaction cancels obsolete focus intentions,
 never authoritative settlement. REQ-03-100/299 govern concealment and retirement.
 
@@ -3576,7 +3570,7 @@ the still-accepted presentation. Ordinary replacement navigation, stationary
 selection or edit entry other than the eligible keyboard entry below replaces/clears the range; a canceled tentative gesture
 does not restore members that have become invalid or unauthorized.
 
-#### Retained range keyboard entry
+#### 13.4.1 Retained range keyboard entry
 
 When Timeline grid navigation owns focus and a valid completed range contains
 more than one cell, `Tab` MUST visit its members in row-major presentation order
@@ -3697,7 +3691,7 @@ Ctrl/Cmd+F or the Find entry reopens that search. Explicit Close or Escape withi
 Find clears it and restores the last admitted match, or the borrowed editor/origin
 when no movement succeeded, subject to design's fallback ladder. Outside
 dismissal and newer interactions collapse the panel without restoring focus.
-Editors and nested controls retain their existing keys; Enter/Shift+Enter inside
+Editors and nested controls keep their own keys; Enter/Shift+Enter inside
 Find request Next/Previous except during input composition.
 
 Computation and destinations MUST be fenced by incident/session authority,
@@ -3860,7 +3854,7 @@ Verified by: AC-026, AC-047, AC-364
 ### 14.7 Collaborative state boundary
 
 **REQ-03-234**
-Transient expand and collapse state SHOULD remain client-local and MUST NOT be broadcast as collaborative state.
+Transient expand and collapse state MUST remain client-local and MUST NOT be broadcast as collaborative state.
 Profiles: base
 Verified by: AC-047, AC-364
 
@@ -3942,8 +3936,9 @@ For a located window, §2.5.4 supplies its ordinary producing request.
 Live changes that can alter query placement MUST reconcile through the query
 owner by re-reading at most the current three-page window from its producing
 request. Reconciliation stages its result before publication and coalesces pending
-invalidations. It MUST NOT fetch an unbounded remainder. Where possible, preserve
-the semantic anchor and owned scrolling. Explicit browse controls retain focus
+invalidations. It MUST NOT fetch an unbounded remainder. Preserve the semantic
+anchor and owned scrolling while the anchor survives. Explicit browse controls
+retain focus
 during loading. A removed anchor falls back to the first surviving committed row
 in the same eligible field, then the existing empty-grid fallback; a late result
 MUST NOT steal focus from a newer interaction. Restoring a sheet or window does
@@ -4146,7 +4141,7 @@ registry's `minimum_incident_role`.
 
 Each party-pair key is one authoring flow that offers the five named actions of
 REQ-03-268 for its pair. A mode is offered only when the row's current pair
-values make it meaningful.
+values meet its Requires cell in the table below.
 
 | Mode | Requires | Change |
 | --- | --- | --- |
@@ -4410,9 +4405,9 @@ lifetime before dispatch. This interaction requirement adds no source version
 token to the target creation request and does not replace server-side validation.
 Unmounted views retain presentation refresh debt. An accepted creation receipt
 survives detachment and refresh failure; refresh recovery MUST issue reads only.
-Uncertain creation replay retains its existing immutable attempt and transaction
-identity under the ordinary create contract. REQ-03-100 and REQ-03-299 govern
-suspension, concealment and retirement; no persistent draft archive is introduced.
+Uncertain creation replay reuses its immutable attempt and transaction identity
+under the ordinary create contract. REQ-03-100 and REQ-03-299 govern
+suspension, concealment and retirement; no persistent draft archive exists.
 Profiles: base
 Verified by: AC-085..AC-090, AC-137..AC-145, AC-278..AC-279, AC-569, AC-636
 
@@ -4427,7 +4422,7 @@ Profiles: base
 Verified by: AC-085..AC-090, AC-137..AC-145
 
 **REQ-03-258**
-The 15 contextual coordination actions in Core 01 §7.4.1A MUST retain one editable
+The 15 contextual coordination actions in Core 01 §7.4.1C MUST retain one editable
 coordination draft per account/incident browser runtime independently of presentation
 attachment. Original origin, editable source, raw target values, readiness and
 dispatched attempts are distinct. Replacement authoring requires explicit discard.
@@ -4458,7 +4453,7 @@ analyst MAY clear it. The command is `New evidence`. The commit is labelled
 `Create evidence and link` when an anchor is present and `Create evidence`
 when it is cleared. The client issues exactly one write, and the originally
 selected record stays selected on success. Inline Evidence creation in the
-Evidence grid is unchanged and sends no anchor.
+Evidence grid sends no anchor.
 Profiles: base
 Verified by: AC-633, AC-634
 
@@ -4474,16 +4469,11 @@ Verified by: AC-085..AC-090, AC-137..AC-145
 
 ## 17. Authorship and attribution in the UI
 
-**REQ-03-261**
-The workbook MUST surface authorship with low friction.
-Profiles: base
-Verified by: AC-007
-
 **REQ-03-262**
-At minimum:
+The workbook surfaces authorship as follows:
 
-- the row must expose last editor and relative update time,
-- history must be reachable in one click or one shortcut,
+- the row MUST expose last editor and relative update time,
+- history MUST be reachable in one click or one shortcut,
 - the system MUST preserve end-to-end attribution across current records, change sets, revisions, links, tags, blob metadata, and evidence metadata.
 Profiles: base
 Verified by: AC-007
@@ -4523,7 +4513,7 @@ A conformant implementation MUST preserve all of the following:
 
 1. the primary capture path remains in the grid,
 2. same-field concurrent edits never silently overwrite,
-3. low-friction row creation survives incomplete information, but zero-field create is reserved to surfaces whose active `view_schema` explicitly allows it,
+3. row creation accepts incomplete information, but zero-field create is reserved to surfaces whose active `view_schema` explicitly allows it,
 4. non-Timeline surfaces commit only after their active `view_schema` minimum create signal is satisfied after create-time normalization,
 5. a rejected non-Timeline create leaves no partial record row, no misleading projection row, and no misleading live-update event,
 6. destructive operations stay explicit and attributed,
@@ -4575,8 +4565,6 @@ Profiles: base
 Verified by: AC-278..AC-279
 
 ## 21. Coordinated extension-availability lifecycle
-
-Companion adoption is recorded by human owner review. Executable Extensions inputs contain only typed operational facts and dependencies under Extensions §1.1, without an owner-document manifest.
 
 **REQ-03-303**
 For each `(client_instance_id, incident_id)`, the client MUST maintain a cryptographically random 256-bit `extension_availability_epoch_id` and an unsigned 64-bit generation. One linearizable local operation reserves each next generation before workbook startup, before an extension route request, and upon current-authorization invalidation; concurrent reservations return distinct strictly increasing generations. Only a response tagged with the exact current epoch/generation may affect extension state. On a reservation at maximum generation, that same atomic operation creates a new epoch, resets to `1`, and clears only incident-local extension state. Unknown or capability-bearing facts are never executed.

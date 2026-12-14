@@ -626,7 +626,7 @@ const value = {
     {
       "code": "request_body_too_large",
       "http_status": 413,
-      "summary": "A request body exceeds its byte ceiling: an incident mutation JSON body's encoded-byte ceiling, or an object upload's contracted byte_size."
+      "summary": "A request body exceeds its byte ceiling: a JSON request body's encoded-byte bound, or an object upload's contracted byte_size."
     },
     {
       "code": "committed_source_not_found",
@@ -1446,10 +1446,6 @@ const value = {
         {
           "code": "reason_too_long",
           "summary": "The normalized reason exceeds 4096 Unicode scalar values."
-        },
-        {
-          "code": "request_too_large",
-          "summary": "The administrative JSON request exceeds 65536 bytes."
         }
       ]
     },

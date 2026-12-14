@@ -63,7 +63,7 @@ func TestIncidentCreatePersistsBootstrapStateAndRollsBackAtomically_Integration(
 				if tc.authenticated {
 					options = append(options, httptestx.WithCookies(adminLogin.Session, adminLogin.CSRF), httptestx.WithHeader(authn.CSRFHeaderName, adminLogin.CSRF.Value))
 				}
-				response := httptestx.DoJSON(t, http.DefaultClient, tc.method, harness.Server.HTTP.URL+tc.path, map[string]any{"padding": strings.Repeat("x", 262144)}, options...)
+				response := httptestx.DoJSON(t, http.DefaultClient, tc.method, harness.Server.HTTP.URL+tc.path, map[string]any{"padding": strings.Repeat("x", 1048576)}, options...)
 				httptestx.RequireErrorEnvelope(t, response, tc.status, tc.code)
 			})
 		}

@@ -240,7 +240,7 @@ application-side connections and cryptographic operations remain in scope.
 | Recovery encryption | Fresh per-artifact derived key, module-generated nonce per bounded chunk, authenticated complete-stream framing | Recovery, Core 01 §12 |
 | Token fingerprints and authenticators | HMAC-SHA-256 with admitted purpose-specific keys; constant-time comparison | Auth, Evidence and existing token owners |
 | Content identities and integrity digests | SHA-256; never treat an unkeyed digest as authorization | Existing content/proof owners |
-| Reference Pack signatures | Ed25519 under the unchanged adopted pack method and trust rules | Reference Pack owner |
+| Reference Pack signatures | Ed25519 under the adopted pack method and trust rules | Reference Pack owner |
 | OIDC signatures | RS256 or PS256 with RSA keys of at least 2048 bits, or ES256 with P-256; reject every other method before signature dispatch | Enterprise Authentication |
 | SAML signatures | RSA-SHA256 with RSA keys of at least 2048 bits and SHA-256 reference digests; no encrypted-assertion or SHA-1 fallback | Enterprise Authentication |
 | S3 requests | SigV4 HMAC-SHA-256; explicit SHA-256 upload checksums; no MD5 checksum/security path or signature-v2 fallback | Object Store adapter |
@@ -253,33 +253,33 @@ nonce, time, subject and replay checks remain mandatory. SAML algorithm
 admission does not replace library-owned XML signature/canonicalization checks.
 OIDC exchange, discovery and JWKS requests use verified HTTPS with runtime
 system trust, bounded responses and no redirects. Discovered authorization,
-token and JWKS endpoints must match the configured endpoints. ID tokens may
+token and JWKS endpoints MUST match the configured endpoints. ID tokens may
 use only RS256, PS256 with exactly 32 salt bytes, or ES256, and verification keys are public RSA/P-256 JWKs
 from the configured JWKS endpoint, with signing/verification use only. RSA
-moduli must be odd with an even bit length of at least 2048; public exponents
-must be odd and within 65537..2147483647, matching the selected module. Certificate-bearing JWKs, certificate thumbprint fields and embedded
+moduli MUST be odd with an even bit length of at least 2048; public exponents
+MUST be odd and within 65537..2147483647, matching the selected module. Certificate-bearing JWKs, certificate thumbprint fields and embedded
 or remotely referenced token-header keys are unsupported; reject them before
 library decoding rather than executing the pinned decoder's SHA-1 certificate
 thumbprint path. JWTs, decoded SAML responses and provider HTTP response bodies
 are bounded to 1048576 bytes. These limits do not increase smaller HTTP owner
-request bounds. SAML signing certificates must be current and have admitted
+request bounds. SAML signing certificates MUST be current and have admitted
 RSA parameters and digital-signature usage; certificate rotation takes effect
 through the existing validated provider restart.
 
 SAML ACS admits one protocol Response and exactly one direct assertion. IDs and
-security-sensitive singleton elements must be unambiguous; assertion elements
-must use the SAML assertion namespace. Reject DTDs, encrypted assertions,
+security-sensitive singleton elements MUST be unambiguous; assertion elements
+MUST use the SAML assertion namespace. Reject DTDs, encrypted assertions,
 more than 50000 XML tokens or nesting deeper than 64 before DOM construction.
 The unchanged original bytes then pass the supported library's round-trip,
-canonicalization and signature validation. Trust must cover either the complete
+canonicalization and signature validation. Trust MUST cover either the complete
 Response or the sole assertion. Required issuer, subject, bearer confirmation,
-conditions, audience restriction and configured subject identity must be present.
-Response and confirmation request IDs must both equal the outstanding SP request;
-Destination and Recipient must equal the derived ACS URL. Both expiry bounds are
+conditions, audience restriction and configured subject identity MUST be present.
+Response and confirmation request IDs MUST both equal the outstanding SP request;
+Destination and Recipient MUST equal the derived ACS URL. Both expiry bounds are
 exclusive; assertion/response issue times cannot be in the future. All audience
-restrictions must admit the configured SP, with at least one restriction. Invalid
+restrictions MUST admit the configured SP, with at least one restriction. Invalid
 library time/audience warnings reject. Proxy restrictions are unsupported. An
-attribute-based subject must have exactly one nonempty value; ambiguity rejects.
+attribute-based subject MUST have exactly one nonempty value; ambiguity rejects.
 Transaction consumption remains the authentication owner's replay boundary.
 No raw assertion or library-private error is disclosed in public diagnostics.
 
@@ -289,7 +289,7 @@ correction or redirects MUST NOT switch endpoints or enable excluded hashes.
 The existing service-reference binding adds optional `_REGION` and
 `_ROOT_CERTIFICATE_PATH` members under its `CARTULARY_S3_<REF>` prefix. An explicit
 root is an immutable admitted PEM bundle; otherwise the admitted process system
-bundle applies. Static secret keys contain at least 16 bytes. `SECURE` must be
+bundle applies. Static secret keys contain at least 16 bytes. `SECURE` MUST be
 true; inherited SDK credential/provider discovery and ambient HTTP proxies are
 not supported. Every upload selects SHA-256. A direct presigned PUT requires
 its existing typed size and SHA-256 fields and binds the checksum in the signed
@@ -299,7 +299,7 @@ computes the S3 checksum while uploading. Downloaded server checksum metadata
 MUST NOT choose another local cryptographic algorithm; content owners retain
 their independent integrity/authorization checks.
 The S3 adapter bounds each streamed upload to 10,000 parts of 8 MiB (83,886,080,000
-bytes), with two concurrent part requests. Declared lengths must match the
+bytes), with two concurrent part requests. Declared lengths MUST match the
 complete source; unknown lengths are subject to the same total bound. Length
 hints cannot increase memory allocation. Reject a declared oversize before
 reading the body, and abort an interrupted, mismatched or oversized stream
@@ -358,8 +358,9 @@ never establish this identity.
 The operator may provision a new empty target; automatic reset is forbidden.
 
 Historical deployments, sealed records and backups require their matching
-releases. There is no password conversion, legacy reader, dual writer or
-automatic deployment upgrade. A module upgrade that preserves these formats
+releases. There is no password conversion, reader for another format, dual
+writer or automatic deployment upgrade. A module upgrade that preserves these
+formats
 does not change the application format identity; it still requires full module,
 service and environment qualification. Applied migration bytes remain immutable.
 Profiles: base
@@ -407,7 +408,8 @@ Canceled waiters release capacity; a running derivation retains its slot until
 it finishes even if its request is canceled. Queue overflow/timeout follows
 Core 01's `authentication_capacity_exhausted` response, with no credential,
 session or durable idempotency effect. Admission follows cheap payload and
-authorization checks; it MUST NOT create an unbounded goroutine queue.
+authorization checks; a request that finds the eight pending places full is
+rejected and is not held in any other queue.
 
 The only accepted password record is
 `pbkdf2-sha256$v=1$i=600000$<salt>$<result>`, with canonical unpadded standard
@@ -426,7 +428,7 @@ and the harness; the application limit is not a two-GiB whole-VM requirement.
 Record the exact CPU set, quota, effective memory/swap limits and guest/host load;
 allocated virtual CPUs MUST NOT be described as dedicated physical cores.
 20 bursts of ten valid verification requests, each burst submitted together,
-must all complete with p95 end-to-end latency at most 2000 ms. A 64-request
+MUST all complete with p95 end-to-end latency at most 2000 ms. A 64-request
 concurrent overload run MUST maintain the two/eight bounds, reject excess work
 within 250 ms, honor canceled waiters and recover capacity without a leak. Actual
 guest, kernel, CPU, Docker runtime, module and package identities accompany the
@@ -455,7 +457,7 @@ Profiles: base
 Verified by: AC-054, AC-149, AC-178..AC-180, AC-280, AC-450..AC-451, AC-459, AC-479, AC-524, AC-569
 
 **REQ-04-023**
-API routes, preview or download handle issuance and redemption, job polling, job cancellation, and WebSocket incident subscriptions MUST re-derive authorization from the caller's current scope membership and role at request time. Incident-scoped jobs MUST use current incident membership and role. If an incident-scoped job is admitted by a route that also requires `deployment_admin`, job polling MUST require both current `deployment_admin` and current incident membership, and job cancellation MUST require current `deployment_admin` plus either the submitter relationship or current incident role `admin`. Deployment-scoped jobs MUST use the owning route family's deployment-scoped authorization contract. Reference Pack deployment-scoped jobs are owned by the `/api/v1/reference-packs` route family and therefore require current `deployment_admin` for polling and cancellation; the submitting user relationship alone is not sufficient after demotion or any other loss of current `deployment_admin`. Unauthorized common job reads or cancel requests continue to use the common job visibility contract in Core 01 §3.3.9.1. Incident Bundle export jobs are incident-scoped jobs with the combined deployment-admin-and-incident-membership policy; Incident Bundle import jobs remain deployment-scoped `deployment_admin` jobs because no target incident exists before successful import.
+API routes, preview or download handle issuance and redemption, job polling, job cancellation, and WebSocket incident subscriptions MUST re-derive authorization from the caller's current scope membership and role at request time. Incident-scoped jobs MUST use current incident membership and role. If an incident-scoped job is admitted by a route that also requires `deployment_admin`, job polling MUST require both current `deployment_admin` and current incident membership, and job cancellation MUST require current `deployment_admin` plus either the submitter relationship or current incident role `admin`. Deployment-scoped jobs MUST use the owning route family's deployment-scoped authorization contract. Reference Pack deployment-scoped jobs are owned by the `/api/v1/reference-packs` route family and therefore require current `deployment_admin` for polling and cancellation; the submitting user relationship alone is not sufficient after demotion or any other loss of current `deployment_admin`. Unauthorized common job reads or cancel requests use the common job visibility contract in Core 01 §3.3.9.1. Incident Bundle export jobs are incident-scoped jobs with the combined deployment-admin-and-incident-membership policy; Incident Bundle import jobs remain deployment-scoped `deployment_admin` jobs because no target incident exists before successful import.
 Profiles: base
 Verified by: AC-054, AC-149, AC-178..AC-180, AC-254..AC-255, AC-257, AC-260..AC-261, AC-280, AC-427, AC-450..AC-451, AC-459, AC-479, AC-524, AC-569
 
@@ -609,7 +611,7 @@ For the current profile, `deployment_admin` authorization is exactly:
 
 This matrix is exhaustive for current-profile public route families and deployment-local operator families that reference `deployment_admin`. Future granular deployment capabilities require a later profile or an explicit versioned capability registry. A current v1 implementation MUST NOT silently narrow or widen `deployment_admin` by local policy. Holding `deployment_admin` MUST continue not to disclose incident content without ordinary incident membership.
 
-Deployment-admin route families MUST distinguish authentication failure from authorization denial. Missing, invalid, expired, revoked, or inactive sessions fail with `401` and `error.code='session_required'`. An authenticated caller whose current user lacks `deployment_admin` fails with `403` and `error.code='authorization_denied'`; the error details SHOULD identify `required_capability='deployment_admin'` when the route family is denied for that reason.
+Deployment-admin route families MUST distinguish authentication failure from authorization denial. Missing, invalid, expired, revoked, or inactive sessions fail with `401` and `error.code='session_required'`. An authenticated caller whose current user lacks `deployment_admin` fails with `403` and `error.code='authorization_denied'`; the error details MUST identify `required_capability='deployment_admin'` when the route family is denied for that reason.
 
 Common Job lookup and cancellation use the more specific concealed-resource rule
 in Core 01 §3.3.9.1: absent, expired or unauthorized job access returns `404` with
@@ -713,7 +715,7 @@ Profiles: base, import, network_flow_activity
 Verified by: AC-624, AC-625, AC-643, AC-646
 
 **REQ-04-126**
-Client-side visibility of the Deployment administration entry is not authorization. An authenticated non-administrator who navigates directly to `/deployment-administration` MUST receive no administrative data and MUST be returned to `/`. If the current session loses `deployment_admin` while `/deployment-administration` is open, the client MUST discard loaded administrative resources, terminate pending administrative requests where possible, and navigate to `/`. A cached page, browser history entry, previously loaded response, or hidden client state MUST NOT preserve administrative access after capability loss.
+Client-side visibility of the Deployment administration entry is not authorization. An authenticated non-administrator who navigates directly to `/deployment-administration` MUST receive no administrative data and MUST be returned to `/`. If the current session loses `deployment_admin` while `/deployment-administration` is open, the client MUST discard loaded administrative resources, abort pending administrative requests, discard the response of any that still completes, and navigate to `/`. A cached page, browser history entry, previously loaded response, or hidden client state MUST NOT preserve administrative access after capability loss.
 Profiles: base
 Verified by: AC-427, AC-441
 
@@ -728,8 +730,8 @@ Verified by: AC-402, AC-427, AC-428
 The supported local package MUST read package settings as literal data, reject
 unknown or duplicate keys and unresolved placeholders, and use one admitted
 configuration and overlay selection for all operations. Ambient environment
-values MUST NOT silently override package settings. Application configuration
-parsing and purpose credential interpretation remain with their existing owners.
+values MUST NOT silently override package settings. The package does not own
+application configuration parsing or purpose credential interpretation.
 Before provisioning, the package MUST prove source/target physical database and
 object namespace separation and canonical filesystem non-overlap; different
 service-reference names alone are insufficient proof.
@@ -747,7 +749,7 @@ same package exclusion. Initial bootstrap runs without a published application
 port; capture-sensitive activity stops before the first backup. Only after
 recovery checks pass may the package publish normal serving. Failed startup
 leaves the application stopped. Guest timers remain explicitly operator-started;
-Windows startup automation and automatic historical-state reset remain excluded.
+Windows startup automation and automatic historical-state reset are excluded.
 
 Every package operation ends by writing one result line to standard error,
 `cartulary.package_operation_result.v2`. It names the operation; the gate,
@@ -765,12 +767,12 @@ each operation's gates are a closed set: `start` (`admitted`, `quiesce`,
 `restore-verify-due` (`admitted`, `verification_target`,
 `verification_object_initialization`, `verification`, `complete`); and
 `stop` (`admitted`, `quiesce`, `complete`). A failed step's reason is the
-closed reason its child reports: the code line of `cmd/migrate`
+closed reason its child reports: the code line of the `migrate` command
 (REQ-04-176) or of `operator object-store init` (REQ-01-656), the
 `reason_code` of a migration remediation report, or the `error.reason_code` of
-a Recovery operator result (REQ-04-106). Any other
-child output yields `unclassified`, and no other child output is copied.
-The line carries no secret, path, host or configuration value.
+a Recovery operator result (REQ-04-106). Any other child output yields
+`unclassified`, and no other child output is copied. The line carries no
+secret, path, host or configuration value.
 Profiles: base
 Verified by: AC-602, AC-667
 
@@ -874,11 +876,11 @@ exit `2`. If an application process loses its shared serving lease while
 starting or serving, it MUST close readiness and every admission gate
 immediately, report fatal condition `recovery_serving_lease_lost`, run the
 idempotent fatal drain in REQ-04-146, and exit `70`. It MUST NOT reacquire the
-lease or return to serving in-process. Loss of Recovery's exclusive target
-lease remains an owner-specific indeterminate mutation outcome: it leaves
+lease or return to serving in-process. Loss of Recovery's exclusive target lease
+is an owner-specific indeterminate mutation outcome: it leaves
 readiness false, stops due-verification batching, requires target
 reinitialization unless exact terminal-completion reconciliation under REQ-01-648
-is available, and retains the existing Recovery error mapping.
+is available, and uses Recovery's error mapping.
 
 After acquiring the application side of the serving lease and before profile
 initialization, route/worker activation or listener publication, the server
@@ -973,7 +975,7 @@ required member `restore_generation`. Its value is null or a closed object
 containing exactly `target_generation_id`,
 `recovery_state_catalog_sha256` and `codec_registry_sha256`. The generation is
 a canonical nonzero UUID; the digests are lowercase 64-character SHA-256
-strings and must resolve to the selected current Recovery generation. Existing
+strings and MUST resolve to the selected current Recovery generation. Existing
 top-level operation, attempt, backup, consistency-point and
 `target_binding_digests` members retain their meanings.
 
@@ -983,7 +985,7 @@ digests, including a failed outcome. Successful per-target completion requires
 the matching backup and consistency point. Scheduler-only aggregate/no-op and
 non-restore records carry null generation and target bindings. A pre-admission
 failure cannot manufacture an admitted generation. Admission-record fields
-are otherwise unchanged. Unknown fields, removed Graph completion, malformed
+are otherwise unchanged. Unknown fields, any Graph completion field, malformed
 identities, noncanonical bytes and inconsistent tuples are invalid.
 
 Completion and exact retry MUST authenticate the canonical current terminal
@@ -992,15 +994,15 @@ operation/attempt/backup identity to the admitted control record. Failed,
 conflicting or absent terminal proof cannot authorize completion. Exact
 successful replay changes only the matching terminal/control metadata and
 MUST NOT repeat payload mutation or invoke Graph. Structural completion does
-not assert Graph availability. The safe administrative-audit summary remains
-unchanged and exposes none of these private digests or source values.
+not assert Graph availability. The safe administrative-audit summary exposes
+none of these private digests or source values.
 
 The selected Recovery generation's required codec registry MUST include the
 current `operator_recovery_journal_payload` role, resolved from the authored
 current schema registry. Omitted, retired or unresolved journal codecs are
-invalid. This format cutover changes the codec-registry digest; an older
-control/backup/verification pair does not become current merely because other
-physical storage formats are unchanged. There is no historical reader,
+invalid. A control/backup/verification pair bound to another codec-registry
+digest is not current, even when its other physical storage formats match. There
+is no historical reader,
 implicit conversion, automatic reset or data deletion.
 
 The typed admission record contains exactly schema ID, record kind, operation
@@ -1052,17 +1054,17 @@ The current Network Flow route-family authorization matrix is:
 
 | Operation family | Minimum incident role | Additional rule |
 | --- | --- | --- |
-| Source-profile discovery | `viewer` | Extension must be claimed. |
-| Effective-limit discovery | `viewer` | Extension must be claimed. |
-| Table list/read | `viewer` | Tables must be active unless a later owner defines a deleted-table inspection route. |
-| Accepted row query | `viewer` | Every table in scope must be active, visible, and in the addressed incident. |
+| Source-profile discovery | `viewer` | Extension MUST be claimed. |
+| Effective-limit discovery | `viewer` | Extension MUST be claimed. |
+| Table list/read | `viewer` | Tables MUST be active unless a later owner defines a deleted-table inspection route. |
+| Accepted row query | `viewer` | Every table in scope MUST be active, visible, and in the addressed incident. |
 | Rejected-row diagnostic query | `viewer` | Diagnostics are incident content and require current incident visibility. |
-| Graph query | `viewer` | Every table in scope must be active, visible, and in the addressed incident. |
-| Graph contributor query | `viewer` | The graph selector must be reauthorized and every table in scope must remain active, visible, and in the addressed incident. |
+| Graph query | `viewer` | Every table in scope MUST be active, visible, and in the addressed incident. |
+| Graph contributor query | `viewer` | The graph selector MUST be reauthorized and every table in scope MUST remain active, visible, and in the addressed incident. |
 | Import target apply through Core import | `editor` | Core import admission still governs upload/session/apply; Network Flow publication effects require current target-incident authorization at apply time. |
-| Table rename | `editor` | The table must be active, visible, in the addressed incident, and at the requested version. |
-| Table soft delete | `reviewer` | The table must be active, visible, in the addressed incident, and at the requested version. |
-| Indicator link to existing indicator | `editor` | The Core indicator target must be visible in the same incident at initial commit and on exact idempotency replay before target details are returned. |
+| Table rename | `editor` | The table MUST be active, visible, in the addressed incident, and at the requested version. |
+| Table soft delete | `reviewer` | The table MUST be active, visible, in the addressed incident, and at the requested version. |
+| Indicator link to existing indicator | `editor` | The Core indicator target MUST be visible in the same incident at initial commit and on exact idempotency replay before target details are returned. |
 | Indicator create from flow value | `editor` | Core indicator ownership governs canonical create/dedupe; no Network Flow route may bypass that owner. |
 
 Hidden or cross-incident Network Flow table, row, diagnostic, graph, contributor, cursor, and indicator-binding selectors MUST fail through Core hidden-resource behavior before disclosing Network Flow-local lifecycle, count, cursor, digest, or graph details. Network Flow v1 routes and background work admitted through those routes MUST NOT perform third-party enrichment, reputation lookup, geolocation, passive-DNS, WHOIS, vendor telemetry, LLM, external graph, or other external incident-data egress. A later external-enrichment route requires a new extension trust boundary, user-visible disclosure, route authorization rule, and audit behavior before implementation.
@@ -1293,7 +1295,7 @@ Profiles: base
 Verified by: AC-437, AC-439, AC-440
 
 **REQ-04-039**
-Security choices MUST NOT add friction to the primary capture path. MFA belongs at login and session establishment, not during routine row creation or evidence preview.
+Routine row creation and evidence preview MUST NOT require a second factor. An MFA requirement is enforced at login and session establishment.
 Profiles: base
 Verified by: profile gate
 
@@ -1357,9 +1359,9 @@ For the Snapshot and Reporting Extension Profile, Core 04 MUST provide the secur
 | `allow_authored_presentation_text` | `false` | External releases reject composition-authored presentation text unless the selected redaction profile explicitly enables it. |
 | Public Party display labels | Not permitted | A Party label is public only when Core source state marks it public-directory eligible and the selected redaction profile explicitly permits public Party labels. |
 | Superseded-record external release | Excluded | A superseded record appears in external release only when both template opt-in and redaction-profile permission are present. |
-| Recipient partition validation | Fail closed | `recipient_partition_refs[]` must resolve to snapshot Parties and exactly match the selected redaction profile's allowed `party:*` subset. |
+| Recipient partition validation | Fail closed | `recipient_partition_refs[]` MUST resolve to snapshot Parties and exactly match the selected redaction profile's allowed `party:*` subset. |
 | Reveal-map access and retention | Sensitive internal artifact | Release and preview reveal maps require separate sensitive-artifact authorization and parent retention controls. They remain outside ordinary workbook reads, bundle manifests, downloads and incident-portability inventories; full deployment recovery retains and validates them. |
-| Render sandbox | Non-egress | Rendering must run inside a boundary that blocks non-loopback network egress, remote package resolution, undeclared filesystem reads, arbitrary environment access, and remote runtime assets. |
+| Render sandbox | Non-egress | Rendering MUST run inside a boundary that blocks non-loopback network egress, remote package resolution, undeclared filesystem reads, arbitrary environment access, and remote runtime assets. |
 
 These controls are release-time and render-time security boundaries. They MUST NOT alter live workbook row visibility, field visibility, evidence visibility, search results, saved views, or incident membership authorization.
 
@@ -1381,7 +1383,7 @@ and `monospace`; their concrete font resolution MUST be bound by Reporting's
 or substitute a remotely acquired font. The profile uses a 1280 by 720 CSS-pixel
 browser viewport and page canvas with device scale factor 1; increasing the
 number of pages MUST NOT increase the viewport dimensions. Source serialization
-continues to follow Reporting's closed headmatter contract. These environment
+follows Reporting's closed headmatter contract. These environment
 controls MUST be applied before constructing the renderer's derived HTML and
 browser configuration, and the resulting configuration MUST be represented in
 the toolchain snapshot. Templates and release input MUST NOT override them.
@@ -1515,16 +1517,16 @@ Verified by: AC-048
 | Denial of service | oversized evidence, archive bombs, pathological imports, expensive report or preview jobs, object-store prefix listing abuse, storage exhaustion, repeated range reads, startup probe cleanup failures, exporter retry loops, processor queues, telemetry self-diagnostics | size and decompression limits, background-job isolation, cancellation, bounded hot-path retrieval, no user-facing object-store listing primitive, storage quotas or operational capacity controls, bounded range behavior, deterministic probe cleanup, bounded telemetry queues, retry cutoff, non-blocking hot path, recursion guard |
 | Elevation of privilege | user-controlled record or blob identifiers, destructive operations, job-worker storage access, wildcard object-store credentials, anonymous bucket access, exposed SeaweedFS admin APIs, wildcard CORS, default-service confusion, telemetry test hooks, browser telemetry configuration, environment autoconfiguration | server-side authorization derived from object ownership, role gates for destructive actions, least-privilege worker credentials, no anonymous default object-store access, no wildcard bucket credentials for product runtime, restrictive upload CORS, no admin API exposure in ordinary deployments, explicit service references, no runtime deterministic telemetry test hook, no browser telemetry config, environment containment |
 
-When an adopted OpenTelemetry subsystem is present, the telemetry portion of this threat model also uses these explicit verification hooks. These hooks are implementation-support evidence for the telemetry boundary; they do not by themselves create a Core 05 publication claim.
+When an adopted OpenTelemetry subsystem is present, the telemetry portion of this threat model also covers the surfaces below. Each row names the OpenTelemetry NLSpec acceptance criteria that verify its control. The rows do not by themselves create a Core 05 publication claim.
 
-| Telemetry threat surface | STRIDE coverage | Required control direction | Verification hook |
+| Telemetry threat surface | STRIDE coverage | Required control direction | Verifying criteria |
 | --- | --- | --- | --- |
-| Exporter endpoint configuration and no-default egress | Spoofing, elevation of privilege, denial of service | only explicit valid `telemetry.exporter.*` configuration may enable export; OTel environment variables and declarative config cannot create egress; retry is bounded and non-blocking | `contracts/otel/telemetry_config_schema.v2.json`, `contracts/otel/config_hazard_fixture_matrix.v2.json`, `internal/platform/config/config_otel_test.go`, `internal/platform/telemetry/exporter_test.go`, `make otel-conformance` |
-| Exporter headers and secret references | Information disclosure, tampering | exporter headers use Core 04 `secret_ref_v1`; raw values, protocol-owned overrides, oversized headers, and leaked diagnostics fail closed before readiness | `internal/platform/config/config_otel_test.go`, `contracts/otel/telemetry_config_schema.v2.json`, `make otel-conformance` |
-| Source snapshots, generated constants, normalized goldens, and retained raw captures | Tampering, repudiation, information disclosure | source and generated-constant provenance are pinned; normalized goldens remain committed; raw captures stay under the harness run root and outside committed golden directories | `contracts/otel/otel_source_snapshot.v1.json`, `contracts/otel/generated_constants_manifest.json`, `internal/testutil/golden/otel/corpus_manifest.json`, `make otel-conformance` |
-| Redaction-before-recording and attribute governance | Information disclosure, tampering | forbidden value families are omitted, replaced by closed classes, or dropped before OTel calls; SDK limits are not privacy controls | `internal/platform/telemetry/privacy_test.go`, `contracts/otel/error_class_registry.json`, `internal/testutil/golden/otel/cases/OTEL-CORPUS-013`, `internal/testutil/golden/otel/cases/OTEL-CORPUS-018`, `make otel-conformance` |
-| Browser telemetry boundary | Spoofing, elevation of privilege, information disclosure | browser packages and browser state cannot configure exporters, headers, endpoints, samplers, processors, metric readers, resource attributes, log bridges, or direct telemetry export | `contracts/otel/import_boundary.json`, `make build COMPONENT=web`, `make otel-conformance` |
-| Runtime failure invariance | Denial of service, repudiation | exporter failure, timeout, queue overflow, shutdown, redaction rejection, log mapping failure, and self-diagnostic failure must not change product responses or committed state | `internal/testutil/golden/otel/cases/OTEL-CORPUS-017`, `internal/platform/telemetry/exporter_test.go`, `make otel-conformance` |
+| Exporter endpoint configuration and no-default egress | Spoofing, elevation of privilege, denial of service | only explicit valid `telemetry.exporter.*` configuration may enable export; OTel environment variables and declarative config cannot create egress; retry is bounded and non-blocking | OTEL-AC-003, OTEL-AC-004, OTEL-AC-005, OTEL-AC-006, OTEL-AC-036 |
+| Exporter headers and secret references | Information disclosure, tampering | exporter headers use Core 04 `secret_ref_v1`; raw values, protocol-owned overrides, oversized headers, and leaked diagnostics fail closed before readiness | OTEL-AC-004A, OTEL-AC-034 |
+| Source snapshots, generated constants, normalized goldens, and retained raw captures | Tampering, repudiation, information disclosure | source and generated-constant provenance are pinned; normalized goldens remain committed; raw captures stay under the harness run root and outside committed golden directories | OTEL-AC-001, OTEL-AC-002, OTEL-AC-043, OTEL-AC-044 |
+| Redaction-before-recording and attribute governance | Information disclosure, tampering | forbidden value families are omitted, replaced by closed classes, or dropped before OTel calls; SDK limits are not privacy controls | OTEL-AC-012, OTEL-AC-013, OTEL-AC-014, OTEL-AC-014A |
+| Browser telemetry boundary | Spoofing, elevation of privilege, information disclosure | browser packages and browser state cannot configure exporters, headers, endpoints, samplers, processors, metric readers, resource attributes, log bridges, or direct telemetry export | OTEL-AC-040, OTEL-AC-041 |
+| Runtime failure invariance | Denial of service, repudiation | exporter failure, timeout, queue overflow, shutdown, redaction rejection, log mapping failure, and self-diagnostic failure MUST NOT change product responses or committed state | OTEL-AC-037, OTEL-AC-038, OTEL-AC-039, OTEL-AC-039A |
 
 ### 4.5 Focused MITRE CWE constraints
 
@@ -1542,6 +1544,8 @@ Verified by: AC-049..AC-055, AC-130..AC-131
   admission before parser allocation, idempotency lookup, or transaction work.
   This aggregate bound complements 500 destination rows, 64 columns, and
   source-field limits; it bounds giant scalars and HTML independently of shape.
+  The request body is bounded first under Core 01 REQ-01-716; the clipboard
+  text bound then applies to the decoded text of an admitted body.
   Oversize input MUST fail with local feedback or `invalid_mutation_payload`
   and no write. HTML clipboard metadata is untrusted and conveys no source,
   target, authorization, or relationship rights.
@@ -1706,13 +1710,8 @@ complete PNG bytes against the expected size and hash, and discard every handle.
 No raw access handle, URL, object key, credential or binary payload belongs in
 retained measurement evidence. The immutable build and clone proofs establish
 the complete physical population independently of this preview-access check.
-The prior `cartulary.perf.evidence_heavy.v1` fixture is retired; its ambiguous
-binary workload and optional stubbing cannot qualify v3. The
-`cartulary.perf.evidence_heavy.v2` fixture is also retired: its measured steps
-read only the 100 linked objects and one new upload, so its other 9,900 objects
-of 2,097,152 bytes (about 21 GB) added construction and restoration cost without
-exercising measured behaviour. v3 keeps every count, link and complete object;
-only the unread objects are smaller. These fixtures define
+`cartulary.perf.evidence_heavy.v1` and `cartulary.perf.evidence_heavy.v2` are
+not members of this closed set. These fixtures define
 product-supported shape and load independently of any Core 05 publication
 environment.
 Profiles: base
@@ -1764,6 +1763,43 @@ remains rendered, visible, and anchored on the second frame.
 | `perf.evidence_inspector.metadata_shell.v2` | `AC-045` | The inspector is closed on the selected 100-link target; the product accepts the ordinary inspector-open action. | The target summary, attached and linked counts of 100, and first five Evidence items satisfy the metadata-shell workload below on two consecutive frames in the clipped inspector viewport. | `cartulary.perf.evidence_heavy.v3`; p95 <=300 ms |
 | `perf.anchor_stability_under_live_updates.v2` | `AC-047` | The deterministic live-update trace begins while an analyst holds an edit anchored to one `record_id`. | The edit remains on that record throughout scrolling, sorting, filtering, grouping, and live updates, and viewport stabilization avoids a full-sheet rerender. | `cartulary.perf.large_grid.v1`; seeded pass/fail scenario |
 
+The two Reporting predicates above are independent single observations. Use the
+`cartulary.perf.large_grid.v1` population and seed, 1920×1080 CSS pixels,
+device scale factor 1, default Timeline view/density and inspector closed. Open
+`Snapshots and reports` in the ordinary nonmodal incident drawer. The foreground
+actor is an editor; all ordinary session, CSRF, profile and membership checks
+remain enabled. Twenty-four authenticated background analysts produce the
+prescribed traffic, with the complete first 100 default Timeline records excluded.
+Before acceptance, qualify all 25 sessions, traffic and target/control geometry.
+
+For snapshot generation, accept exactly one ordinary `Create snapshot` request
+for this incident, omitting the source watermark so admission resolves and freezes
+it once. For report generation, first create and finish one snapshot of the
+prepared fixture through that same ordinary UI before starting background traffic.
+Accept one `Render internal report` for that exact snapshot, built-in template
+`cartulary.report.default@4`, output kind `slidev`, `internal_draft`, and both
+redaction fields omitted so admission binds the current internal profile. Do not
+request graphs, composition, external recipients, PNG or PPTX. Preparation is
+outside the measured interval; the supporting snapshot read after accepting the
+render action remains inside it.
+
+The grid target is the first default Timeline record's initially empty
+`timeline.analyst_text` cell. After Enter accepts the Reporting action, one pointer
+click selects/opens that cell, End establishes its text-end caret and the literal
+`x` enters an uncommitted draft. Stop only when the exact fresh queued/running Job,
+nonempty progress text, enabled cancellation button, and focused editable target
+with `x`, stable record ID and positive integer row version are visibly present
+across two consecutive animation frames. Require one start, one fresh dispatch,
+one admission, and matching captured transaction/job identity. No action replay,
+scrolling, resizing, stale/reused job, hidden/covered control, changed row binding,
+or terminal Job substitutes for this predicate. Each elapsed interval MUST be
+<=1,000 ms; retain missing, contaminated and over-threshold observations as such.
+
+Discard the grid draft and request cancellation of still-active measured work
+through the ordinary UI after observation. Retain terminal outcomes and harness
+cleanup. This does not measure completion of rendering, publish a benchmark, or
+change the backend cancellation/commit rules.
+
 The Evidence verification contract carries the ordered criterion IDs
 `["AC-016", "AC-046"]`; its observation envelope uses `AC-016` as the canonical
 label. One qualifying observation supplies this shared timed obligation without
@@ -1794,15 +1830,15 @@ and the keyboard inserts ASCII `x` without committing it. Stop requires the
 exact queued or running Job, visible nonempty progress, enabled cancellation,
 and the focused target editor containing `x`, with its original stable record
 ID and integer row version, on two consecutive animation frames. One fresh
-observation must be at or below 1,000 ms. No warm-up, action replay, synthetic
+observation MUST be at or below 1,000 ms. No warm-up, action replay, synthetic
 worker delay, response hold, altered object size, post-start scroll or viewport
 change may qualify. Cleanup discards the draft and observes the Job's terminal
 state; a cancellation that loses to completed verification is recorded as such
 and does not retroactively invalidate a qualifying visible affordance.
 
-The three Reference Pack predicates replace the generic
-`perf.job_progress.visible_with_cancel.v1` identity; historical generic evidence
-does not qualify them. Each has one fresh observation, no warm-up and no action
+`perf.job_progress.visible_with_cancel.v1` is not one of the three Reference
+Pack predicates; evidence recorded under it does not qualify them. Each has one
+fresh observation, no warm-up and no action
 retry. They carry ordered criterion IDs `["AC-033", "AC-046"]`, with `AC-033`
 as the observation envelope's canonical label. This shared timed obligation does
 not replace independent checks of cancellation effects, authorization, trust,
@@ -1842,7 +1878,7 @@ defaults or production trust roots.
 Import starts with this operator version absent and uses `staged_only`.
 Reverify and refresh each start with that exact version already successfully
 imported, available, inactive, not disabled, and with no pending work. Their
-preparation import is outside timing and must succeed. Refresh selects exactly
+preparation import is outside timing and MUST succeed. Refresh selects exactly
 `["type_registry.host"]`; built-ins, other versions and empty cohorts cannot
 substitute for the operator version. Retain one exact fresh action/dispatch/Job
 binding for the measured operation; the preparation Job is not a matching Job.
@@ -1852,8 +1888,8 @@ place an uncommitted ASCII `x` in the prepared Timeline editor. Completion
 requires the exact queued or running cancelable Job's nonempty progress and
 enabled cancel control in administration, together with the focused, visible
 Timeline editor, original record ID and integer row version. Both documents
-must satisfy these conditions on two successive animation frames in each
-document. The observer may read the same-origin companion document, but must
+MUST satisfy these conditions on two successive animation frames in each
+document. The observer may read the same-origin companion document, but MUST
 await animation frames from both documents, preserve both document identities
 and scroll/viewport geometry, and measure from the administration page's
 product acceptance mark in its unchanged monotonic clock. A second page is not
@@ -1869,8 +1905,7 @@ The typed presence contract v2 carries the exact ordered `criterion_ids` array
 as the canonical label. One complete three-predicate set supplies the timed
 portion of either or both criteria without duplicate execution. This does not
 establish AC-132's other surface, saved-view identity or functional obligations.
-The workload and predicate identities are unchanged; the retired single-criterion
-contract shape is not a current reader input.
+The single-criterion contract shape is not a reader input.
 
 The CSV and XLSX discovery workloads each use one ordinary incident editor and
 the large-grid fixture's 24 authenticated background sessions and prescribed
@@ -1909,7 +1944,7 @@ one of two closed stop branches:
   text visibly states successful completion, and it exposes no enabled Cancel
   control. A status attribute or successful HTTP response alone is insufficient.
 
-The complete state must hold on two consecutive animation frames under the same
+The complete state MUST hold on two consecutive animation frames under the same
 branch, with stable Job, editor and presentation bindings. Changing branches
 restarts the frame count; queued-to-running remains within the progress branch.
 Elapsed time ends on the second qualifying frame and MUST be at or below 1,000 ms
@@ -1928,12 +1963,14 @@ branch of this same fresh observation; it is not retried or relabeled as cancela
 progress. Evidence binds the exact format, row/cell counts, fixture, selected Job,
 stop branch and target record/field without retaining raw file content, cell text,
 transaction IDs, credentials or transport payloads. The Imports discovery/apply
-performance contracts and proof schemas are v2. The four responsive.v2 predicates
-replace their visible_with_cancel.v1 predecessors without aliases or historical
-evidence conversion. A proof's `stop_kind`, `job_status` and `cancel_enabled` MUST
+performance contracts and proof schemas are v2. The visible_with_cancel.v1
+predicates are not current; the four responsive.v2 predicates carry no alias for
+them, and evidence recorded under them is not converted. A proof's `stop_kind`,
+`job_status` and `cancel_enabled` MUST
 agree with its branch. Common observation v4 and summary/aggregate v5 formats
-retain their shape and admit the current nested Imports proofs. Other owners'
-progress/cancellation predicates remain unchanged; projection maintenance follows
+retain their shape and admit the current nested Imports proofs. This contract
+does not define other owners' progress/cancellation predicates; projection
+maintenance follows
 REQ-01-353 and AC-472.
 
 The two apply workloads use the same exact files, geometry, target editor,
@@ -1943,7 +1980,7 @@ discovered unit, selects `cartulary.view.timeline.v2`, maps column ordinal 1
 (`Activity Synopsis`) to `timeline.activity_synopsis_text`, leaves column ordinal
 2 unmapped, approves that mapping and selects exactly that unit. Preparation
 verifies the 20,000 data rows, exact persisted selection and enabled Apply
-control. The apply control and Job progress area must fit in the prepared
+control. The apply control and Job progress area MUST fit in the prepared
 visible support surface; preparation may scroll before measurement.
 
 Timing starts when the Import owner accepts that Apply activation after its
@@ -1954,7 +1991,7 @@ Exactly one transaction identity binds acceptance, one fresh apply dispatch and
 the admitted Job. The stop predicate is the same two-branch, two-frame concurrent
 grid-edit predicate above, but requires the apply Job, not the prior discovery
 Job. The 1,000-ms interval includes current-session and selection preflight.
-Apply must execute through its ordinary source parsing, mapping, transaction,
+Apply MUST execute through its ordinary source parsing, mapping, transaction,
 authorization and projection path. No pre-applied data, response hold, synthetic
 worker delay, action replay, post-start scrolling or rendering modification may
 qualify the observation. Exactly one observation is required independently for
@@ -1979,7 +2016,7 @@ Analyst ascending, filters `timeline.has_evidence=false`, and groups
 by capture state. The driver scrolls back to the edited synopsis column before
 observing the commit; either an anchored retained editor or its display cell can
 show the synopsis. Query-control column revelation and editor presentation do
-not count as missing content. The ordinary mutation response must independently
+not count as missing content. The ordinary mutation response MUST independently
 confirm the target identity, new version and committed synopsis. All pending state remains bound to the original record.
 
 A separate ordinary row creation triggers a full query. The driver captures its
@@ -1994,7 +2031,7 @@ retains the ordered checkpoints `draft_open`, `scroll_away`, `scroll_return`,
 
 An animation-frame observer checks editor/record binding, draft preservation,
 and monotonically nondecreasing mounted record versions throughout the trace.
-The saved target must advance exactly one version for each of its two commits,
+The saved target MUST advance exactly one version for each of its two commits,
 retain the accepted synopsis, and expose the newer source. No frame may mount
 the full fixture population. Replacing a bounded virtualized viewport when
 changing grouping is permitted; the observer follows the current semantic grid
@@ -2002,8 +2039,8 @@ and records replacement counts without requiring one private DOM instance.
 These concrete
 checks establish the trace's virtualization and remount boundary; they do not
 claim to measure every internal React render. There is no elapsed-time threshold,
-warm-up, percentile or action retry. The former unspecialized v1 identity is
-retired; evidence for it does not establish this workload.
+warm-up, percentile or action retry. The unspecialized v1 identity is not
+current; evidence for it does not establish this workload.
 
 The three Timeline history workloads use the first committed record in the
 fixture's default Timeline order, with the first page excluded from background
@@ -2026,9 +2063,9 @@ reviewer confirmation, before coordination, revalidation or dispatch. It stops
 only when both target cells visibly show the prepared prior values, the same
 record has a new positive integer row version, and History visibly shows a new
 entry attributed to that reviewer with its committed timestamp and matching
-revision. Row cells must intersect the clipped grid viewport; the history
-entry's summary, actor and timestamp must intersect the clipped inspector
-viewport. The same nodes, identities, values and version must qualify on two
+revision. Row cells MUST intersect the clipped grid viewport; the history
+entry's summary, actor and timestamp MUST intersect the clipped inspector
+viewport. The same nodes, identities, values and version MUST qualify on two
 consecutive animation frames. Initial history references cannot satisfy the
 new-entry predicate. All preparation, including target visibility and action
 preview and focus on the confirmation control, completes before measurement.
@@ -2038,7 +2075,7 @@ scroll position and viewport geometry remain fixed. Normal product-managed
 inspector focus reveal and layout clamping are included in elapsed time, as
 required by design §7.3; they do not satisfy the predicate until all required
 history attribution is actually visible with the restored cells on both frames. Each predicate has one
-observation and no warm-up. Post-measurement ordinary history/query reads must
+observation and no warm-up. Post-measurement ordinary history/query reads MUST
 confirm the new change set, exact actor attribution and restored field values;
 request completion alone does not satisfy the visible stop predicate. These
 three v2 identities replace `perf.rollback_or_row_restore.rendered.v1` and the
@@ -2101,23 +2138,23 @@ presence clients. No 26th session is created. The first two target rows are the
 first two records in the fixture's default order; the first page is excluded
 from background updates. Inspector, authored query overrides, and active edits
 are absent during preparation. Each predicate is independent, with no warm-up,
-one accepted action and no retry. Header presence after a surface change must
+one accepted action and no retry. Header presence after a surface change MUST
 identify A individually; a total count or overflow badge alone is insufficient.
-Row and cell indicators must remain bound to the matching record and field.
-The target indicator must be absent before the action and visible and anchored
-on two consecutive animation frames after it. All 24 remote analysts must be
+Row and cell indicators MUST remain bound to the matching record and field.
+The target indicator MUST be absent before the action and visible and anchored
+on two consecutive animation frames after it. All 24 remote analysts MUST be
 present on the expected surface before preparation completes (23 on B's
 Timeline while A is on Hosts for the surface-change case).
 
 Cross-context timing uses the same browser execution's monotonic clock:
 `performance.timeOrigin + startTime` at A's product acceptance mark, and
 `performance.timeOrigin + performance.now()` at B's second qualifying frame.
-Both time origins must remain unchanged throughout the operation. Independent
+Both time origins MUST remain unchanged throughout the operation. Independent
 browser processes, `Date.now()`, driver clocks, WebSocket receipt, and network
 completion cannot substitute for these marks. Evidence retains only elapsed
 time, opaque actor/target bindings, and the bounded proof of two-frame visibility;
-it does not retain absolute clock values or display names. These exact
-predicates retire the ambiguous `perf.presence_delta.rendered.v1` identity;
+it does not retain absolute clock values or display names.
+`perf.presence_delta.rendered.v1` is not a current identity;
 other surfaces or editing families require their own applicability review.
 
 The AC-003 workload is UTF-8 `text/plain` TSV, with exactly 20 rows of five
@@ -2136,7 +2173,7 @@ intersect the clipped viewport on both consecutive frames. The action has one
 attempt and one observation; equality to 2,000 ms fails. Evidence records TSV
 format and whether delivery used a synthesized event or a platform clipboard;
 neither posture establishes interoperability with a named spreadsheet
-application. Retired `perf.timeline_paste_20x5.v1` evidence is not v2 evidence.
+application. `perf.timeline_paste_20x5.v1` evidence is not v2 evidence.
 
 The AC-045 v2 viewport is 1920 by 1080 CSS pixels at device scale factor 1,
 with default density, Timeline sort and grouping. Before timing, the analyst
@@ -2157,11 +2194,11 @@ object bodies cannot become retained diagnostics.
 
 The visible stop state requires the selected target's exact summary and stable
 record/version binding, attached and linked counts of 100, and exactly the first
-five linked Evidence records in canonical order. Each item must display its exact
+five linked Evidence records in canonical order. Each item MUST display its exact
 title, `available` lifecycle, associated available-file state and enabled preview
 affordance, bound to that Evidence record and its positive integer row version.
-The independently obtained expected bindings must match on both frames. All
-required content must intersect the clipped inspector viewport and remain
+The independently obtained expected bindings MUST match on both frames. All
+required content MUST intersect the clipped inspector viewport and remain
 anchored on the second frame. Grid-viewport intersection cannot substitute for
 inspector visibility. A single visible item, a count alone, a loading state,
 request completion or one animation frame does not satisfy this predicate.
@@ -2175,8 +2212,8 @@ change may manufacture completion during a measured interval. Closing between
 samples and waiting for the closed state are preparation. Evidence binds every
 operation to its accepted product mark, fresh metadata request, selected target,
 five item bindings, two-frame proof and viewport, with zero access-handle
-requests during the measured action. This revised action/stop contract retires
-`perf.evidence_inspector.metadata_shell.v1`; old observations cannot be relabeled.
+requests during the measured action. `perf.evidence_inspector.metadata_shell.v1`
+is not a current identity; observations recorded under it cannot be relabeled.
 
 One `measurement_predicate_id` MUST NOT denote interchangeable editor,
 field, or harness realizations. A changed anchor, editor family, action, or stop
@@ -2194,14 +2231,14 @@ density and the inspector closed. The three accepted actions are:
 - Sort `timeline.activity_synopsis_text` ascending, using its header control.
 - Apply `timeline.capture_state` equality to `rough`, retaining the default
   sort. This is a nonselective filter over the fixture's 20,000 persisted rows;
-  the accepted filter state must change even though the expected row set does
+  the accepted filter state MUST change even though the expected row set does
   not. This workload does not establish selective-filter or other-operator
   performance.
 - Group by `timeline.activity_time_pair_state`, retaining the default sort and
   filters. In this fixture all rows have the `disabled` value; its expanded
-  group header and the visible committed member rows must be rendered.
+  group header and the visible committed member rows MUST be rendered.
 
-Every visible committed row must match its expected record identity and a
+Every visible committed row MUST match its expected record identity and a
 positive integer row version. The expected order is derived independently from
 the sealed fixture: synopsis order for sort, and the default record-ID
 tie-break order for filter and group because all fixture activity timestamps
@@ -2212,16 +2249,16 @@ expected visible ordering, with no subsequent reorder before another accepted
 user action or server input. Traffic excludes the default and destination
 first-page target rows. The foreground page remains mounted after the discarded
 warm-up. Ordinary query controls restore the default state between samples,
-and the default committed viewport must be ready before the next operation.
+and the default committed viewport MUST be ready before the next operation.
 Resetting the query between samples is preparation;
 retrying the measured action or changing geometry/scroll during measurement is
 not permitted.
 
-These exact workload identities retire the ambiguous
 `perf.view_change.first_useful_viewport.v1` and
-`perf.view_change.stable_viewport.v1` identities. Historical observations cannot
-be relabeled. This workload establishes Timeline evidence only; other surfaces
-must retain independent applicability and assurance dispositions, and must not
+`perf.view_change.stable_viewport.v1` are not current identities. Observations
+recorded under them cannot be relabeled. This workload establishes Timeline
+evidence only; other surfaces
+MUST retain independent applicability and assurance dispositions, and MUST NOT
 inherit its measured results.
 Profiles: base
 Verified by: AC-003, AC-008, AC-011, AC-016, AC-027, AC-030, AC-033, AC-043, AC-044, AC-045, AC-046, AC-047, AC-132, AC-668
@@ -2454,7 +2491,7 @@ The timed or fixture-sensitive criteria below define observable implementation o
   - Claim: `base`
 - **AC-121**: The Assessments view accepts band-first creation using the canonical `NULL`, `25`, `55`, and `85` `confidence_score` mapping, commits a new assessment row only when `subject_ref`, `subject_type`, `assessment_state`, and non-empty `rationale` are present, and does not let preseeded subject fields alone commit an otherwise empty assessment. When omitted on create, `assessed_at`, `assessor`, and `confidence_score` default deterministically to commit timestamp, current actor, and `NULL`. The view rejects in-place mutation of an existing row's `subject_ref`, `subject_type`, `assessment_state`, `confidence_score`, `rationale`, `assessor`, or `assessed_at`.
   - Claim: `base`
-- **AC-122**: The Indicators view allows inline creation of a new canonical indicator row only when the create request supplies enough information to determine canonical identity. For `cartulary.view.indicators.v1`, `indicator.indicator_type`, `indicator.value_kind`, `indicator.display_value`, and `indicator.normalized_value` when required by type-specific normalization must be present or derivable deterministically; `indicator.hash_algorithm` and `indicator.hash_value` are pairwise; and if the canonical dedupe basis is not determinable, create fails with no partial indicator row. An existing indicator row exposes no writable fields. Grid-edit and API patch attempts against an existing row fail closed for every create-only field. The exact identity-defining immutable field set for that schema is always `indicator.indicator_type`, `indicator.value_kind`, `indicator.display_value`, and `indicator.normalized_value`, plus `indicator.hash_algorithm` and `indicator.hash_value` when populated and used by the canonical dedupe key. `indicator.stix_pattern` and `indicator.defanged_value` remain rejected under the create-only rule without being treated as identity-defining.
+- **AC-122**: The Indicators view allows inline creation of a new canonical indicator row only when the create request supplies enough information to determine canonical identity. For `cartulary.view.indicators.v1`, `indicator.indicator_type`, `indicator.value_kind`, `indicator.display_value`, and `indicator.normalized_value` when required by type-specific normalization MUST be present or derivable deterministically; `indicator.hash_algorithm` and `indicator.hash_value` are pairwise; and if the canonical dedupe basis is not determinable, create fails with no partial indicator row. An existing indicator row exposes no writable fields. Grid-edit and API patch attempts against an existing row fail closed for every create-only field. The exact identity-defining immutable field set for that schema is always `indicator.indicator_type`, `indicator.value_kind`, `indicator.display_value`, and `indicator.normalized_value`, plus `indicator.hash_algorithm` and `indicator.hash_value` when populated and used by the canonical dedupe key. `indicator.stix_pattern` and `indicator.defanged_value` remain rejected under the create-only rule without being treated as identity-defining.
   - Claim: `base`
 - **AC-146**: Analyst A can create a `private` saved view over one `view_schema_id`; `GET /api/v1/incidents/{incident_id}/saved-views` for analyst A returns it, the same call for analyst B on the same incident does not, and the same call for an incident admin does.
   - Claim: `base`
@@ -2464,7 +2501,7 @@ The timed or fixture-sensitive criteria below define observable implementation o
   - Claim: `base`
 - **AC-149**: Changing saved-view scope, updating saved-view `query_json` or `layout_json`, or deleting a saved view never changes underlying row visibility, field visibility, evidence visibility, search results, or export-redaction behavior for incident participants whose incident membership is unchanged.
   - Claim: `base`
-- **AC-150**: Workbook open resolves the starting surface in this order: explicit `sheet_ref`, caller `home_sheet_ref`, incident `default_sheet_ref`, then `cartulary.view.timeline.v2`; the startup route accepts explicit Base pointers only as `sheet_ref_kind=view_schema|saved_view&sheet_ref_id=<id>`, rejects every occurrence of the removed `view_schema_id` query field with `400 error.code='invalid_startup_request'`, `error.details.field='view_schema_id'`, and `error.details.reason_code='unknown_field'`, and accepts an omitted explicit selector as the ordinary persisted-pointer fallback request; direct selection of any pack-independent base-profile surface from `REQ-01-307`, including `cartulary.view.task_requests.v1`, `cartulary.view.decisions.v1`, `cartulary.view.comm_log.v1`, `cartulary.view.handoff.v1`, `cartulary.view.status_review.v1`, and `cartulary.view.lesson.v1`, succeeds when those pointers use `sheet_ref.kind='view_schema'` with the standardized `view_schema_id`, even if ordinary `GET /api/v1/incidents/{incident_id}/saved-views` returns no matching saved-view object; and if a persisted pointer is unusable, the exact invalid value is conditionally cleared and startup falls through deterministically. An effective clear advances `updated_at` once, an incident-default clear attributes `updated_by_user_id` to the authenticated repair-triggering caller, and a concurrent replacement, already-null pointer, or other no-op preserves the replacement, timestamp, and attribution and restarts selection from current state when needed.
+- **AC-150**: Workbook open resolves the starting surface in this order: explicit `sheet_ref`, caller `home_sheet_ref`, incident `default_sheet_ref`, then `cartulary.view.timeline.v2`; the startup route accepts explicit Base pointers only as `sheet_ref_kind=view_schema|saved_view&sheet_ref_id=<id>`, rejects every occurrence of a `view_schema_id` query field with `400 error.code='invalid_startup_request'`, `error.details.field='view_schema_id'`, and `error.details.reason_code='unknown_field'`, and accepts an omitted explicit selector as the ordinary persisted-pointer fallback request; direct selection of any pack-independent base-profile surface from `REQ-01-307`, including `cartulary.view.task_requests.v1`, `cartulary.view.decisions.v1`, `cartulary.view.comm_log.v1`, `cartulary.view.handoff.v1`, `cartulary.view.status_review.v1`, and `cartulary.view.lesson.v1`, succeeds when those pointers use `sheet_ref.kind='view_schema'` with the standardized `view_schema_id`, even if ordinary `GET /api/v1/incidents/{incident_id}/saved-views` returns no matching saved-view object; and if a persisted pointer is unusable, the exact invalid value is conditionally cleared and startup falls through deterministically. An effective clear advances `updated_at` once, an incident-default clear attributes `updated_by_user_id` to the authenticated repair-triggering caller, and a concurrent replacement, already-null pointer, or other no-op preserves the replacement, timestamp, and attribution and restarts selection from current state when needed.
   - Claim: `base`
 - **AC-478**: The workbook startup and preference contracts accept exactly the closed three-variant `sheet_ref` union defined by Core 01: `{kind='view_schema', id}`, `{kind='saved_view', id}`, or `{kind='extension_workspace', extension_profile_id, workspace_key}`. A claimed and caller-visible `network_flow_activity/network_analysis` extension pointer round-trips through home and default preferences and startup, including when the incident has zero Network Flow tables; startup returns that exact canonical reference with `selected_view_schema_id=null` and `selected_saved_view=null`; the canonical explicit query is `sheet_ref_kind=extension_workspace&sheet_ref_id=network_analysis&extension_profile_id=network_flow_activity`; and no `workspace_key` query alias is accepted. Missing, empty, unknown, extra, and mixed-variant members fail closed without changing preferences. Claim loss, an undeclared workspace, or authorization loss conditionally clears the exact persisted pointer using the exact Core 01 cleared-pointer reason and continues the ordinary fallback chain; a comparison miss preserves the concurrent replacement and restarts selection from current state. The matching explicit selector receives the exact explicit-selector reason without changing persisted pointers. Extension-workspace collaboration presence uses the same reference and omits `record_id` and `field_key`.
   - Claim: `base`
@@ -2504,7 +2541,7 @@ The timed or fixture-sensitive criteria below define observable implementation o
 - **AC-532**: The six Indicator observation and lifecycle route families, comprising eight HTTP operations, implement their exact read, create, resolve, dismiss, restore, and append contracts. Independent fixtures cover authenticated hidden-resource ordering, viewer denial, editor success, cookie CSRF, exact and divergent replay, stale base versions, every legal and illegal observation transition, source/view/field validation, ASCII and multibyte UTF-8 spans, mid-code-point and out-of-range spans, server-derived text/locator/manual origin, canonical candidate derivation, same-incident targets/support UUIDs, the four exact lifecycle tokens, canonical times, affected-record lock/version order, row-centric history, projection refresh, ordinary Collaboration publication, and failure atomicity. Source-record failures use `indicator_source_record_not_found`; requested resolution-target failures use `resolved_indicator_not_found`; addressed Indicator failures use `indicator_not_found`; unavailable prior observation dependencies remain concealed as `indicator_observation_not_found`; invalid support references remain invalid mutation input; and storage failures use the safe internal path without being rewritten as semantic 404 or 400 responses. Every such failure commits no source, envelope, history, projection, idempotency-success, or Collaboration effect and discloses no SQL, relation, constraint, driver value, or hidden identifier. Observation and interval pages are stable, actor/record-bound, tombstone-free, newest-first, OFFSET-free, and reject cursor replay under another actor, record, route, or limit. Discovery emits the four Core 01 Indicator feature keys exactly as their key-table rows state, and the client admits each by its complete semantic tuple. Indicator and Timeline Inspector handlers call the real routes, never generic record patch, preserve selection, expose accessible pending/empty/error/retry/paging states, and omit unsupported actions instead of rendering inert controls.
   - Claim: `base`
 
-- **AC-533**: A clean install and an upgrade with valid existing Indicator rows create and deterministically backfill exactly one `indicator_active_identities` claim per Records-authoritative active canonical identity. Concurrent create converges on one claim; delete releases it; restore fails atomically on conflict; rollback rekeys it; Incident Bundle import maintains it; recovery rebuild produces the same claims; and claims never appear in portable or backup-domain content. During expand compatibility, every writer maintains claims and mirrors atomically. After the old-writer drain gate, constraint validation and contract migration remove all Indicator envelope mirrors, legacy indexes, and mirror foreign keys; every source read obtains envelope state from Records. The schema enforces exact lifecycle tokens and unique canonical support-reference UUIDs for every writer. Empty install, valid upgrade, malformed legacy upgrade, Down/Up reconstruction, direct insert and update, delete/restore, rollback, recovery, and valid current-format Incident Bundle imports and round trips all pass. Unknown lifecycle state, duplicate support reference, envelope drift, malformed child tuple, incompatible idempotency payload, or duplicate Records-active identity blocks the applicable migration or write atomically without guessing, silent data repair, or partial schema change.
+- **AC-533**: After a clean install, and after an upgrade of a database that holds valid Indicator rows, exactly one `indicator_active_identities` claim exists per Records-authoritative active canonical identity. Concurrent create converges on one claim; delete releases it; restore fails atomically on conflict; rollback rekeys it; Incident Bundle import maintains it; recovery rebuild produces the same claims; and claims never appear in portable or backup-domain content. Indicator source persistence holds no envelope mirror and no mirror foreign key; every source read obtains envelope state from Records. The schema enforces exact lifecycle tokens and unique canonical support-reference UUIDs for every writer. Empty install, valid upgrade, upgrade of malformed rows, Down/Up reconstruction, direct insert and update, delete/restore, rollback, recovery, and valid current-format Incident Bundle imports and round trips all pass. Unknown lifecycle state, duplicate support reference, envelope drift, malformed child tuple, incompatible idempotency payload, or duplicate Records-active identity blocks the applicable migration or write atomically without guessing, silent data repair, or partial schema change.
   - Claim: `base`
 - **AC-016**: Evidence processing and any implemented background job start without blocking grid editing, and the UI shows progress and cancellation within 1 second of job start.
   - Claim: `base`
@@ -2582,6 +2619,8 @@ The timed or fixture-sensitive criteria below define observable implementation o
   - Claim: `base`
 - **AC-669**: A merge, a Timeline bulk mutation or paste, or a Host or Identity paste whose reversible change set would exceed the Core 02 REQ-02-277 safety ceiling fails with the code its producer states and leaves no committed effect. One above the REQ-02-276 envelope and within the ceiling commits, and its whole-change-set rollback succeeds.
   - Claim: `base`
+- **AC-672**: A whole-change-set rollback's change set holds one mutation for each mutation reversed and names no affected record outside the reversed change set's, in each shape AC-668 names, and rolling back a reversible change set at the Core 02 REQ-02-277 safety ceiling commits.
+  - Claim: `base`
 
 ### 9.1A Additional Base Profile criteria for direct runtime-family verification
 
@@ -2589,7 +2628,7 @@ These criteria provide direct runtime-family verification for substantive base-p
 
 - **AC-404**: Base-profile topology is conformant only when one application deployable unit owns the browser-facing UI, the authenticated `/api/v1/*` surface, the incident-scoped `GET /ws/v1/incidents/{incident_id}` WebSocket subscription surface, and background-job execution; infrastructure MAY provision multiple instances of that unit for stopped replacement or standby, but exactly one process holds the deployment-global exclusive application-process lease and is active, ready, or serving; reverse proxies, TLS terminators, managed ingress, and load balancers MAY front the deployable unit but MUST NOT satisfy application responsibilities or permit concurrent active processes; and any deployment that splits those responsibilities across distinct application deployable units or serves active-active is non-conformant under the current contract major.
   - Claim: `base`
-- **AC-534**: When Recovery holds the exclusive target serving lease, an application process starts no HTTP or WebSocket listener, reports `recovery_serving_lease_active`, and exits `2`; when an application process loses its shared recovery serving lease, readiness and all admission close immediately, fatal drain runs once, `recovery_serving_lease_lost` is reported, and the process exits `70`; Recovery's exclusive target-lease loss retains its existing Recovery error mapping and does not use either application failure token. Admitted failed or interrupted restores remain non-serving across operator exit, application restart and backup-root changes; exact completion/replay opens the gate only after durable proof. Disposable reset preserves the control identity, invalidates the earlier operation tuple before mutation, and cannot reopen a partially reset target with an old receipt.
+- **AC-534**: When Recovery holds the exclusive target serving lease, an application process starts no HTTP or WebSocket listener, reports `recovery_serving_lease_active`, and exits `2`; when an application process loses its shared recovery serving lease, readiness and all admission close immediately, fatal drain runs once, `recovery_serving_lease_lost` is reported, and the process exits `70`; Recovery's exclusive target-lease loss uses Recovery's error mapping and does not use either application failure token. Admitted failed or interrupted restores remain non-serving across operator exit, application restart and backup-root changes; exact completion/replay opens the gate only after durable proof. Disposable reset preserves the control identity, invalidates the earlier operation tuple before mutation, and cannot reopen a partially reset target with an old receipt.
   - Claim: `base`
 - **AC-604**: A server holding an open WebSocket, an in-flight request and an active job receives an operator stop request:
   - it closes the WebSocket with close code `1001` and no terminal event;
@@ -2609,7 +2648,7 @@ These criteria provide direct runtime-family verification for substantive base-p
   - Claim: `base`
 - **AC-469**: Projection-specific subsystem NLSpec authority is accepted only when the document is explicitly adopted and listed by the project taxonomy; `docs/graph_projection_nlspec.md` is adopted only for the graph-projection subsystem; R01 through R09 evidence remain informative while research-class; and adopting or substantively revising a projections-specific NLSpec triggers a re-audit of projection Core text, trackers, descriptors, rebuild behavior, query behavior, and boundary guard tests before further projection changes are accepted.
   - Claim: `base`
-- **AC-470**: Projection descriptor validation proves that projection stores are derived, deterministic, rebuildable state; that the code-backed provider registry remains the runtime authority; that any canonical manifest is validation-only; that materialized `source_record_types` remain distinct from `source_authority_modules`; that every source-authority set is unique, uses known owner keys, and contains its `source_owner_module`; and that active provider descriptors satisfy unique provider, table-owner, view-schema-owner, schema-version, restore-participation, status, and facade-package invariants without accepting descriptor v2 or the removed `source_authorities` member.
+- **AC-470**: Projection descriptor validation proves that projection stores are derived, deterministic, rebuildable state; that the code-backed provider registry remains the runtime authority; that any canonical manifest is validation-only; that materialized `source_record_types` remain distinct from `source_authority_modules`; that every source-authority set is unique, uses known owner keys, and contains its `source_owner_module`; and that active provider descriptors satisfy unique provider, table-owner, view-schema-owner, schema-version, restore-participation, status, and facade-package invariants without accepting descriptor v2 or a `source_authorities` member.
   - Claim: `base`
 - **AC-471**: Public workbook row/query behavior is characterized at the route/viewquery boundary, including validation, authorization, normalization, filtering, sorting, grouping, pagination, saved-view query validation, error mapping, and `view_row_v1` shape; any provider split preserves that characterized behavior unless a Core Document or adopted SPEC explicitly changes it.
   - Claim: `base`
@@ -2632,7 +2671,7 @@ These criteria provide direct runtime-family verification for substantive base-p
   keyset bounds, complete `view_row_v1` shape, Reporting facts, typed deletion,
   rollback, deterministic rebuild order, restore failure closure, and
   pre-commit claim suppression across the package migration. The root
-  `internal/modules/projections` package has no production API or production
+  Projections package has no production API or production
   importer after migration, and no runtime, generator, test-routing,
   conformance, or release-evidence path consumes architecture prose, tracker, Appendix I,
   or other Markdown.
@@ -2670,9 +2709,13 @@ These criteria provide direct runtime-family verification for substantive base-p
   boundary `prod_ddl_rebaseline_v5`, reason `historical_migration_lineage`, and
   the exact reset-only hint; and no previous-lineage SQL, data bridge,
   export/import transition, compatibility object, dual lineage, or downgrade
-  remains. Manifest and catalog evidence proves exact file, object, logical
-  owner, dependency, FK coverage, routine, Recovery, SQLC, and per-purpose
-  access allocation. Prerequisite matrices prove exact administrator-owned
+  remains. Manifest and catalog evidence proves that the applied catalog equals
+  the authored machine contracts in its migration filenames, bytes, hashes and
+  order, its physical object allocation and logical owners, its dependencies,
+  its foreign-key coverage and its routine classes; that every grantable object
+  has exactly one runtime and one Recovery access class; and that SQLC output
+  has no unexplained generated difference. Prerequisite matrices prove exact
+  administrator-owned
   `pgcrypto` 1.3 and `citext` 1.6 state, contamination rejection, qualified
   DDL, transactional Up sections, exact rollback-through-zero residue from the
   baseline head, and independently committed successful steps before a later
@@ -2737,10 +2780,14 @@ These criteria provide direct runtime-family verification for substantive base-p
   superseded encoding helper remains.
   - Claim: `base`
 - **AC-548**: Timeline collection-fact evidence exercises every mention,
-  link, and evidence success and failure position; proves exact source order,
-  duplicate and nil/empty behavior, identical caller transaction, no read
-  after failure, and byte-equivalent application facts, projection inputs,
-  and rows. Projection-provider and Timeline application composition construct
+  link, and evidence success and failure position; proves that the reader loads
+  mention, link and evidence facts in that order, returns each source's result
+  with its order and duplicates unchanged and with nil kept distinct from empty,
+  reads on the caller's transaction without beginning, committing, rolling back,
+  replacing or detaching it, and after a failed read returns that error
+  unchanged and performs no later read; and proves byte-equivalent application
+  facts, projection inputs, and rows. Projection-provider and Timeline
+  application composition construct
   independent reader values without exchanging runtime authority, and
   descriptor fields, registries, and boundary allowlists remain exact.
   - Claim: `base`
@@ -2772,13 +2819,13 @@ These criteria provide direct runtime-family verification for substantive base-p
   that one immutable, fail-closed catalog contains every active query, create,
   patch, conflict, clipboard, bulk, linked-note, and supersede capability; and
   that concrete source-owner adapters are constructed only by
-  `internal/app/workbookassembly`. Source owners retain admission,
+  application workbook assembly. Source owners retain admission,
   normalization, defaults, canonical hashes, source mutation, history and
   projection inputs, and Collaboration consequences. Generic Workbook
   production code contains no source-owner command, result, error, field, or
   collection policy and no opaque admission value. Closed public wire-shape and
   safe response-detail validation does not transfer source admission policy.
-  Workbook retains the application-composed NoteAssociationProvider List/Apply
+  Workbook retains the application-composed note-association list and apply
   route capability separately from the eight contribution families. Workbook
   maps only a closed safe failure vocabulary to public errors and imports no
   concrete source owner;
@@ -2800,9 +2847,9 @@ These criteria provide direct runtime-family verification for substantive base-p
   issues no SQL, performs no authorization or redaction, and returns no partial
   output on failure. Included link types, logical-target fallback, repeated
   targets, nulls, empty sets, deleted link and endpoint exclusion, paths,
-  values, tags, and ordering match Reporting §7.1.2, while public snapshot,
-  export-model, release, route, authorization, and generated contracts remain
-  unchanged.
+  values, tags, and ordering match Reporting §7.1.2, and the boundary changes no
+  public snapshot, export-model, release, route, authorization, or generated
+  contract.
   - Claim: `base`
 - **AC-554**: Links canonical record-link evidence proves that create, metadata
   patch, delete, merge, mention resolution and retargeting, supersession,
@@ -2848,8 +2895,8 @@ These criteria provide direct runtime-family verification for substantive base-p
   resolution policy and transaction ownership while Entities supplies typed
   source facts and write operations. Entities projection source contribution,
   mutation, query, and reporting use separate directional contracts;
-  Projections exposes `EntityMutationRows`, `EntityQueryReader`, and
-  `EntityReportingReader` interface views over one private implementation and
+  Projections exposes separate Entities mutation-row, query-read and
+  Reporting-read interface views over one private implementation and
   exposes no aggregate or public concrete runtime. Workbook receives
   separately named Host/Identity mutation and query dependencies; Timeline
   and Assessments receive stateless borrowed-transaction source facts; Imports
@@ -2873,9 +2920,9 @@ These criteria provide direct runtime-family verification for substantive base-p
   behavior, generated projections, affected frontend/browser surfaces, and the
   full repository gate remain owner-conformant.
   - Claim: `base`
-- **AC-559**: A clean install and valid upgrade create the adopted Entities
-  source constraints and deterministically backfill exactly the active Host
-  and Identity claims defined by Core 02. Concurrent same-tuple create and
+- **AC-559**: After a clean install, and after a valid upgrade, the adopted
+  Entities source constraints exist and the active Host and Identity claims are
+  exactly those defined by Core 02. Concurrent same-tuple create and
   upsert converge on one record; multi-class matches spanning records fail
   atomically; deleted and merged records hold no claims; delete releases,
   restore reacquires or returns the safe conflict, rollback rekeys, and merge
@@ -2888,9 +2935,9 @@ These criteria provide direct runtime-family verification for substantive base-p
   Invalid source rows or duplicate active claims block migration, import, or
   recovery before partial publication and without guessing or exposing SQL,
   relation, constraint, value, credential, or internal topology details.
-  Existing routes, operation IDs, request and success shapes, authorization
-  and concealment order, replay, history, projections, Collaboration events,
-  schema IDs, and field keys remain exact.
+  The claim contract changes no route, operation ID, request or success shape,
+  authorization or concealment order, replay, history, projection, Collaboration
+  event, schema ID, or field key.
   - Claim: `base`
 
 - **AC-560**: Indicators boundary evidence proves that the bounded source-owner
@@ -2909,8 +2956,8 @@ These criteria provide direct runtime-family verification for substantive base-p
   Root construction rejects nil and typed-nil Postgres, idempotency,
   incident-state, Revisions, Records, projections, source text, or clock
   dependencies; HTTP construction rejects nil and typed-nil owner, Records,
-  incident-admission, or Auth session dependencies and a nil
-  `DependencySet.Now`; neither boundary constructs a peer store or uses
+  incident-admission, or Auth session dependencies and a nil clock dependency;
+  neither boundary constructs a peer store or uses
   wall-clock fallback. Create, observation, transition, lifecycle, and list
   orchestration lives directly on Application, concern SQL uses
   named package functions, and self-referential services, empty repository
@@ -2942,8 +2989,8 @@ These criteria provide direct runtime-family verification for substantive base-p
   remain owner-conformant.
   - Claim: `base`
 
-- **AC-561**: A clean install and valid upgrade create and deterministically
-  backfill exactly the Parties active claims required by REQ-02-271; invalid
+- **AC-561**: After a clean install, and after a valid upgrade, the Parties
+  active claims are exactly those required by REQ-02-271; invalid
   or competing existing values block migration with bounded safe diagnostics
   and no selected winner or partial schema change. Concurrent same-key creates
   converge on one active Party. Every create, explicit create-from-text,
@@ -2979,11 +3026,10 @@ These criteria provide direct runtime-family verification for substantive base-p
   preserves admitted Links, rejects nonmembers and path-like values, and has
   no host-tzdb, locale, network, latest-version, or Network Flow dependency.
   RFC 8785 vectors and create, patch, and conflict-resolution goldens prove the
-  named Party hash, including NFC, email-case, notes-line-ending, and
-  external-reference-case consequences. The replay cutover removes exactly
-  deterministically identified Party rows, preserves every unrelated row
-  byte-for-byte, and leaves no caller-supplied hash, old hasher, fallback, or
-  dual comparison.
+  named Party hash: equivalent NFC, email-case and notes-line-ending inputs hash
+  equally, and external-reference case variants hash differently. No
+  caller-supplied hash, second hasher,
+  fallback, or dual comparison exists.
   - Claim: `base`
 
 - **AC-563**: Version `6` is the sole admitted Incident Bundle version;
@@ -3011,7 +3057,7 @@ These criteria provide direct runtime-family verification for substantive base-p
   route/hub orchestration, stream persistence, dispatcher process mechanics,
   and recovery persistence remain separate owner-private responsibilities.
   Every live source-owner and Revisions-owned destructive path supplies
-  explicit source-semantic `RevisionConflictFact` values and independently
+  explicit source-semantic Revisions conflict facts and independently
   derived catalog-admitted public record-change effects through separate
   consumer-owned ports in one borrowed transaction. Historical reconstruction
   supplies neither live facts nor public effects.
@@ -3073,9 +3119,9 @@ These criteria provide direct runtime-family verification for substantive base-p
   collection admission, conflict source keys, and revision routes derive from
   the validated catalog. Adding a surface or writable field through only one
   projection fails closed. Mutation, import, projection, revision, reporting,
-  recovery, portability, link, and Collaboration evidence proves unchanged
-  public shapes, lifecycle, authorization, transaction atomicity, persisted
-  data, and effect ordering across the catalog cutover.
+  recovery, portability, link, and Collaboration evidence proves that the
+  catalog changes no public shape, lifecycle, authorization, transaction
+  atomicity, persisted data, or effect ordering.
   - Claim: `base`
 
 - **AC-566**: Incident source-family evidence proves that the version-8 singleton
@@ -3117,10 +3163,10 @@ These criteria provide direct runtime-family verification for substantive base-p
   Deterministic contract evidence covers every valid and invalid v2
   projected-type/merge pair, null/default/wildcard branch, contributor
   permutation, signed-int64 boundary and overflow, finite-number failure,
-  UTF-8 byte ceiling, cancellation point, and failure-atomicity branch. Exact
-  current Network Flow default and temporal identities remain unchanged.
-  Network Flow state 7 retains the orientation-aware source contracts
-  and adds committed provenance and immutable selected-source bindings. Fresh
+  UTF-8 byte ceiling, cancellation point, and failure-atomicity branch. The
+  boundary changes no Network Flow default or temporal identity.
+  Network Flow state 7 holds the orientation-aware source contracts, committed
+  provenance and immutable selected-source bindings. Fresh
   state 7, state-1/2/3/4/5/6 rejection before mutation, invalid current-diagnostic
   rejection and atomic predecessor-declaration rejection are direct evidence.
   Historical ledger facts expose no executable migration into state 7. Final claim validation checks current
@@ -3323,7 +3369,7 @@ guarantees.
   - Claim: `import`
 - **AC-265**: Besides the Core-owned authentication, authorization, concealment, pagination, list-query and idempotency codes, import-family routes use only `invalid_import_request`, `import_session_not_found`, `import_unit_not_found`, `import_state_conflict`, `import_source_unsupported`, `import_source_rejected`, `import_apply_blocked`, and `incident_closed`, and the committed-source reads additionally use `committed_source_not_found`; `invalid_import_request` uses the exact REQ-01-475 registry, including analytical target/preview reasons and `invalid_source_rect`; multipart part-related failures populate the required safe part details; `import_state_conflict`, source-unsupported, and source-rejected failures use only their exact Core registries; blocked apply uses only `overlapping_units`, `duplicate_apply_blocked`, `unit_not_ready`, `target_view_schema_not_importable`, `target_kind_not_importable`, `owner_create_contract_unavailable`, `owner_apply_contract_unavailable`, `owner_create_validation_failed`, `owner_apply_validation_failed`, or `source_changed`; registered owner errors appear only as schema-validated safe nested detail; and unknown owner tokens, capabilities, paths, raw source values, package names, and stack text are never echoed.
   - Claim: `import`
-- **AC-463**: Import parser isolation is binary: no package outside `internal/modules/imports` imports XLSX/OpenXML parser packages, workbook-shape parser DTOs, or parser-specific source heuristics; owner modules may consume only stable tabular-ingest value types and owner facade requests.
+- **AC-463**: Import parser isolation is binary: no package outside the `imports` module imports XLSX/OpenXML parser packages, workbook-shape parser DTOs, or parser-specific source heuristics; owner modules may consume only stable tabular-ingest value types and owner facade requests.
   - Claim: `import`
 - **AC-464**: Dispatcher isolation is binary: `imports` owns the apply coordinator, import-owned state, apply journal, warnings, diagnostics, mapping/source integrity, durable unit outcomes, and finalization; it does not write owner source, analytical, projection, workbook, or grid state directly; every view target selects exactly one owner-create facade; every analytical target selects exactly one valid `cartulary.imports.analytical_facade_binding.v1`; and missing, duplicate, inactive, or unsupported targets fail closed without fallback.
   - Claim: `import`
@@ -3406,7 +3452,7 @@ guarantees.
   - Claim: `snapshot_reporting`
 - **AC-306**: A successful `approve` returns `200 OK` with the common success envelope and `data` equal to the same exact durable `release resource` shape returned by `GET /api/v1/releases/{release_id}`; a valid approval may leave the durable `release_state` at `pending_approval` when the full approval set is not yet satisfied.
   - Claim: `snapshot_reporting`
-- **AC-307**: A fresh `approve` against an already `approved` release fails with `409 error.code='release_state_conflict'` and `reason_code='already_approved'`; a fresh `approve` or `publish` against an already `published` release fails with `reason_code='already_published'`; a caller or artifact tuple that cannot contribute a valid approval while the release remains `pending_approval` fails with `409 error.code='release_approval_rejected'` using the registry-declared actor or approval-role reason; and invalidated-state failures continue to use the `release_state_conflict` family.
+- **AC-307**: A fresh `approve` against an already `approved` release fails with `409 error.code='release_state_conflict'` and `reason_code='already_approved'`; a fresh `approve` or `publish` against an already `published` release fails with `reason_code='already_published'`; a caller or artifact tuple that cannot contribute a valid approval while the release remains `pending_approval` fails with `409 error.code='release_approval_rejected'` using the registry-declared actor or approval-role reason; and invalidated-state failures use the `release_state_conflict` family.
   - Claim: `snapshot_reporting`
 
 ### 9.4 Reference Pack Extension Profile criteria
@@ -3433,7 +3479,7 @@ guarantees.
   - Claim: `reference_pack`
 - **AC-271**: `POST /api/v1/reference-packs/{pack_key}/{pack_version}/activate`, `disable`, and `reverify` require an exact path `pack_version`; the public surface offers no implicit latest-version action route; `active` is derived from the activation pointer rather than stored as an additional version-state token; import, reverify, and refresh use jobs while activate, disable, and remove complete synchronously and create no Job; and activate or disable preserve the durable version-state vocabulary `staged`, `verified_available`, `disabled`, `failed`, and `missing`.
   - Claim: `reference_pack`
-- **AC-272**: Reference Pack routes use exactly the family and reason registries in REQ-01-482 in addition to shared errors. Verify request and upload details, safe diagnostics, threshold failures, operation rejections and all three activation reasons against that owner. Retired `reference_pack_state_conflict` and Reference Pack `signature_mismatch` aliases are never emitted. Timeout remains an operational abort; early upload excess uses REQ-01-481's synchronous bounded-content rejection without durable mutation.
+- **AC-272**: Reference Pack routes use exactly the family and reason registries in REQ-01-482 in addition to shared errors. Verify request and upload details, safe diagnostics, threshold failures, operation rejections and all three activation reasons against that owner. The `reference_pack_state_conflict` and Reference Pack `signature_mismatch` aliases are never emitted. Timeout remains an operational abort; early upload excess uses REQ-01-481's synchronous bounded-content rejection without durable mutation.
   - Claim: `reference_pack`
 - **AC-308**: `POST /api/v1/reference-packs/{pack_key}/{pack_version}/activate`, `disable`, and `reverify` accept only a JSON object with required `client_txn_id` and optional `reason`; if present, `reason` accepts only JSON string or JSON `null` and normalizes under `reason_note_v1`; omission, explicit `null`, and normalized-empty input compare equal; unknown top-level members, non-object bodies, missing `client_txn_id`, or `null` for non-nullable members fail with `400 error.code='invalid_reference_pack_request'`; idempotency is route-scoped on `(actor_user_id, pack_key, pack_version, action_route, client_txn_id)`; exact replay returns the original committed success or accepted job before fresh state evaluation; and same-key different-request reuse fails with `409 error.code='client_txn_conflict'`.
   - Claim: `reference_pack`
@@ -3555,7 +3601,7 @@ guarantees.
 
 These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` are satisfied by the active claim are required. Within this subsection, `machine_id` values are a closed allowlist.
 
-##### Table 9.9-A. Failure and blocked-follow-on fixtures
+**Table 9.9-A. Failure and blocked-follow-on fixtures**
 
 | Fixture ID | `machine_id` | `profiles` | Starting condition | Action and expected signal | Expected committed state | Blocked follow-on action and expected signal |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -3570,7 +3616,7 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
 | `LF-06` | `release_state` | `snapshot_reporting` | A release row is visible and persisted with `release_state='published'`. | `POST /api/v1/releases/{release_id}/publish` fails with `409 error.code='release_state_conflict'` and `reason_code='already_published'`. | The row remains `release_state='published'`; no new release-state transition commits. | `POST /api/v1/releases/{release_id}/approve` fails with `409 error.code='release_state_conflict'` and `reason_code='already_published'`. |
 | `LF-07` | `reference_pack.version_condition` | `reference_pack` | The addressed operator version is visible, has failed health, has no pending work, and is inactive. | `POST /api/v1/reference-packs/{pack_key}/{pack_version}/activate` fails with `409 error.code='reference_pack_activation_rejected'` and `reason_code='not_verified_available'`. | Failed health and active selection remain unchanged. | `POST /api/v1/reference-packs/{pack_key}/{pack_version}/disable` fails with `409 error.code='reference_pack_operation_rejected'` and `reason_code='not_disableable'`. |
 
-##### Table 9.9-B. Replay and duplicate-delivery fixtures
+**Table 9.9-B. Replay and duplicate-delivery fixtures**
 
 | Fixture ID | `machine_id` | `profiles` | Starting condition | Action and replay condition | Expected committed state | Exact no-duplicate durable-side-effect rule |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -3650,7 +3696,7 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
   error.code='invalid_pagination_request'` and
   `error.details.reason_code='pagination_not_supported'`.
   - Claim: `base`
-- **AC-414**: After successful local authentication, default browser navigation to `/` remains on `/` and renders only the caller's current visible incident directory for zero, one, and multiple visible incidents. An empty directory exposes the ordinary create-incident affordance to an active authenticated account; failed discovery is an error, not an empty success. Directory search, filtering, refresh, pagination, and count changes MUST NOT select an incident or navigate. Explicit directory selection and successful creation open the selected incident without a launch `sheet_ref` and use Core 03 §2.4 startup selection. Explicit incident routes MUST open through current workbook authorization even when the incident is absent from the loaded directory page, and MUST NOT require a directory request. Incident-access loss before bootstrap or while open clears protected materialization and returns to the current directory at `/`. The fixtures MUST prove that recency, sort order, prior visit state, client cache, and `deployment_admin` status neither select nor widen incidents. A deployment administrator with exactly one visible incident remains in the directory and can reach `/deployment-administration` through the global entry; that entry is also reachable from an explicitly opened workbook. When the Enterprise Authentication Extension Profile is claimed, AC-289 through AC-291 additionally prove the same default-root outcome and access-loss handling for the same memberships, independently of provider claims, while preserving validated same-origin return targets. Browser account evidence additionally proves synchronous authentication admission, bounded observation and secret retention, obsolete-continuation exclusion, independent account drafts/replay, query-generation pagination, sparse administrator PATCH, one-draft departure review and confirmed-write/failed-refresh separation under the browser owner contracts. Safe observations must not be represented as receipts for uncertain writes.
+- **AC-414**: After successful local authentication, default browser navigation to `/` remains on `/` and renders only the caller's current visible incident directory for zero, one, and multiple visible incidents. An empty directory exposes the ordinary create-incident affordance to an active authenticated account; failed discovery is an error, not an empty success. Directory search, filtering, refresh, pagination, and count changes MUST NOT select an incident or navigate. Explicit directory selection and successful creation open the selected incident without a launch `sheet_ref` and use Core 03 §2.4 startup selection. Explicit incident routes MUST open through current workbook authorization even when the incident is absent from the loaded directory page, and MUST NOT require a directory request. Incident-access loss before bootstrap or while open clears protected materialization and returns to the current directory at `/`. The fixtures MUST prove that recency, sort order, prior visit state, client cache, and `deployment_admin` status neither select nor widen incidents. A deployment administrator with exactly one visible incident remains in the directory and can reach `/deployment-administration` through the global entry; that entry is also reachable from an explicitly opened workbook. When the Enterprise Authentication Extension Profile is claimed, AC-289 through AC-291 additionally prove the same default-root outcome and access-loss handling for the same memberships, independently of provider claims, while preserving validated same-origin return targets. Browser account evidence additionally proves that browser authentication synchronously admits at most one login, enterprise begin or enrollment operation per active flow; that every observation settles within 30 seconds; that form and flow secrets clear on closure, retirement, expiry or completion; that a continuation of an obsolete flow, operation or session lifetime publishes no state, callback or navigation; that the Profile and Appearance editors retain their drafts and dispatched attempts independently and an uncertain attempt is replayed only with its original transaction ID; that a replacement or page response is applied only when it matches the current actor and lifetime, query generation and request identity; that an administrator PATCH sends changed mutable fields only and never an empty edit; that the Users panel retains one reviewed draft and voluntary departure offers Stay, Discard and leave, and Save and leave; and that a confirmed write stays confirmed when its refresh fails, with recovery retrying the read only. Safe observations MUST NOT be represented as receipts for uncertain writes.
 
   Shell lifecycle coverage distinguishes unavailable session discovery from confirmed session loss, bounds observation to 30 seconds, rejects obsolete success and failure before publication, isolates preference/credential/extension failure, preserves queries only within the current session lifetime, preserves pending workbook work for same-account reauthentication, and clears previous-account pending work before exposing a different account. Incident recovery distinguishes cancellation, temporary failure, session loss, and confirmed membership loss.
   - Claim: `base`
@@ -3672,7 +3718,7 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
   - Claim: `base`
 - **AC-440**: Administrative audit retention and redaction conformance proves that neither stored nor returned administrative audit values contain current, new, initial, or reset passwords, password hashes, TOTP secrets or `otpauth_uri`, bootstrap or session tokens, provider assertions or provider tokens, raw SAML responses, ID tokens, access tokens, recovery keys, object-store credentials, raw DSNs, object keys, or storage secrets; redacted changed fields preserve field identity with `value_state='redacted'` and JSON `null` before/after values; public projections contain nonempty changes and exact current action/scope/target bindings; audit events are immutable; no current public delete or purge route exists; retention lasts for the deployment lifetime; operational backup includes raw and projected administrative audit state; whole-incident portability excludes deployment-local administrative audit state; and historical raw rows without an exact safe current projection remain recovery/forensic data rather than ambiguous public events.
   - Claim: `incident_portability`
-- **AC-441**: Deployment administration conformance proves that `/deployment-administration` is a distinct application context with canonical label `Deployment administration`, default panel `Users`, and a global shell entry reachable from both the visible-incident directory and an opened workbook; the entry is omitted for sessions without current `deployment_admin`; direct authenticated non-admin navigation returns no administrative data and navigates to `/`; losing `deployment_admin` while the context is open clears loaded administrative resources, rejects or cancels pending administrative requests where possible, and navigates to `/`; browser cache or history cannot preserve administrative access; allowed panels are limited to Users, Administrative audit, claimed Reference packs, claimed Incident import, and claimed Enterprise authentication bindings; and the UI exposes no all-incident catalog, incident metadata for incidents hidden by ordinary membership, generic General settings panel, provider-definition editor, browser recovery control, or incident membership controls authorized solely by `deployment_admin`.
+- **AC-441**: Deployment administration conformance proves that `/deployment-administration` is a distinct application context with canonical label `Deployment administration`, default panel `Users`, and a global shell entry reachable from both the visible-incident directory and an opened workbook; the entry is omitted for sessions without current `deployment_admin`; direct authenticated non-admin navigation returns no administrative data and navigates to `/`; losing `deployment_admin` while the context is open clears loaded administrative resources, aborts pending administrative requests and discards the response of any that still completes, and navigates to `/`; browser cache or history cannot preserve administrative access; allowed panels are limited to Users, Administrative audit, claimed Reference packs, claimed Incident import, and claimed Enterprise authentication bindings; and the UI exposes no all-incident catalog, incident metadata for incidents hidden by ordinary membership, generic General settings panel, provider-definition editor, browser recovery control, or incident membership controls authorized solely by `deployment_admin`.
   - Claim: `base`
 - **AC-244**: `POST /api/v1/auth/login` with valid email-form `username` and `password` for a non-MFA local account whose stored password includes non-ASCII characters and significant leading or trailing whitespace succeeds, returns the same session resource exposed by `GET /api/v1/auth/session`, and requires no `client_txn_id`.
   - Claim: `base`
@@ -3694,7 +3740,7 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
   - Claim: `base`
 - **AC-336**: `POST /api/v1/auth/mfa/totp/begin` accepts exactly one auth mode: either an authenticated current session or one valid `bootstrap_token`; when the caller already has one active TOTP factor and is using session auth, the route additionally requires `current_password` and a current TOTP assertion before issuing a replacement seed; a successful response returns `enrollment_id`, `expires_at`, and `totp_setup.secret_base32`, `totp_setup.otpauth_uri`, `totp_setup.algorithm='SHA256'`, `totp_setup.digits=6`, and `totp_setup.period_seconds=30`; the seed material appears only on this begin response; and replay with the same currently valid auth scope plus `client_txn_id` before expiry returns the original pending enrollment and same seed material without resubmitting or retaining creation-time password/TOTP proofs. Different pending keys or scopes fail `client_txn_conflict`. Matching concurrent requests produce one enrollment and one begin audit event; authority invalidated before admission cannot create or replay seed material, and fresh replacement rechecks current credential state.
   - Claim: `base`
-- **AC-337**: `POST /api/v1/auth/mfa/totp/complete` with one valid pending `enrollment_id`, the matching auth mode, and a correct six-digit TOTP `code` activates the pending factor, clears pending setup state, and consumes any bootstrap token used for the flow; when the flow is first-time bootstrap it does not auto-issue a session and the user must log in normally afterward; when the flow replaces an existing active factor it revokes all active sessions for that user. If the addressed enrollment is missing, expired, or already consumed, the route fails with `409 error.code='totp_setup_not_pending'` and the corresponding reason code.
+- **AC-337**: `POST /api/v1/auth/mfa/totp/complete` with one valid pending `enrollment_id`, the matching auth mode, and a correct six-digit TOTP `code` activates the pending factor, clears pending setup state, and consumes any bootstrap token used for the flow; when the flow is first-time bootstrap it does not auto-issue a session, and the user obtains a session only by a later login; when the flow replaces an existing active factor it revokes all active sessions for that user. If the addressed enrollment is missing, expired, or already consumed, the route fails with `409 error.code='totp_setup_not_pending'` and the corresponding reason code.
   - Claim: `base`
 - **AC-338**: `POST /api/v1/auth/password/change` is self-service and current-user scoped; it requires `client_txn_id`, `current_password`, and `new_password`; `new_password` follows `local_password_provision_v1`; when the current account has one active TOTP credential the route also requires a current TOTP assertion; a wrong current password fails with `409 error.code='invalid_current_password'`; and a successful change updates `password.changed_at`, revokes all active sessions including the current session, and forces ordinary re-login with the new password.
   - Claim: `base`
@@ -3726,7 +3772,7 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
   - Claim: `base`
 - **AC-480A**: The production saved-view browser publishes usable first-page results while later reads are delayed, retains accepted results on continuation failure, retries locally and bounds candidates/checkpoints through repeated forward/backward browsing. Startup-selected and write-confirmed resources survive discovery absence, eviction and refresh. Explicit activation resolves by ID and applies query/layout/identity only while current; browsing and late responses cannot change selection, overwrite working edits or resurrect confirmed deletion. All five actions, preference targets and recovery remain independent of unrelated discovery failure. Genuine unavailability follows existing base/startup/preference rules; role/session/incident/account replacement and disposal preserve concealment. Duplicate copies the saved source even when working layout differs. Keyboard browsing, focus return, compact scope labels, long names, density, narrow layouts, zoom/text spacing, announcements and existing Timeline editing/capture/clipboard behaviors pass.
   - Claim: `base`
-- **AC-152**: `POST /api/v1/incidents/{incident_id}/saved-views` accepts only a JSON object containing required `view_schema_id`, required non-null `display_name`, required non-null `query_json`, optional non-null `layout_json`, and optional `scope`; `display_name` is validated under `display_name_line_v1`, so it must remain non-empty after Unicode NFC normalization and trimming, reject C0/C1 control characters, and fail closed above 256 Unicode scalar values; omitting `scope` defaults it to `private`; omitting `layout_json` or supplying `{}` normalizes to the canonical schema-derived `cartulary.layout.v2` default object rather than returning `{}`; non-empty `layout_json` must satisfy the closed layout grammar and rejects unknown top-level or nested members; `query_json` is validated and normalized using the same sort, filter, and grouping rules as the public view-query route, omission of `query_json.sort` or `query_json.filters` normalizes to persisted `[]`, and explicit `query_json.group_by=null` fails with `400 error.code='invalid_mutation_payload'`; `scope='system'`, explicit `null` for `display_name`, `query_json`, `layout_json`, or `scope`, any `query_json` or `layout_json` field reference not declared by the addressed `view_schema_id`, any use of `record_id` or `row_version` inside those objects, and unknown top-level members fail with `400 error.code='invalid_mutation_payload'` plus `error.details.field` naming the offending path; `PATCH /api/v1/incidents/{incident_id}/saved-views/{saved_view_id}` accepts `base_saved_view_version` plus mutable fields only, treats omitted mutable fields as unchanged, rejects unknown top-level members and explicit `null` for `display_name`, `query_json`, or `layout_json`, applies the same query-json and layout-json validation and normalization rules, compares saved-view no-op semantics after normalized `display_name`, `query_json`, and `layout_json` structural equality rather than textual JSON equality, returns `200 OK` without advancing `saved_view_version` or `updated_at` for a structurally valid no-op, and a stale base version fails with an explicit conflict status rather than silently overwriting saved-view state. Changing shared-layout interpretation without changing `layout_schema_id` is non-conformant. `DELETE /api/v1/incidents/{incident_id}/saved-views/{saved_view_id}` deletes only the configuration object and never underlying incident records or links.
+- **AC-152**: `POST /api/v1/incidents/{incident_id}/saved-views` accepts only a JSON object containing required `view_schema_id`, required non-null `display_name`, required non-null `query_json`, optional non-null `layout_json`, and optional `scope`; `display_name` is validated under `display_name_line_v1`, so it MUST remain non-empty after Unicode NFC normalization and trimming, reject C0/C1 control characters, and fail closed above 256 Unicode scalar values; omitting `scope` defaults it to `private`; omitting `layout_json` or supplying `{}` normalizes to the canonical schema-derived `cartulary.layout.v2` default object rather than returning `{}`; non-empty `layout_json` MUST satisfy the closed layout grammar and rejects unknown top-level or nested members; `query_json` is validated and normalized using the same sort, filter, and grouping rules as the public view-query route, omission of `query_json.sort` or `query_json.filters` normalizes to persisted `[]`, and explicit `query_json.group_by=null` fails with `400 error.code='invalid_mutation_payload'`; `scope='system'`, explicit `null` for `display_name`, `query_json`, `layout_json`, or `scope`, any `query_json` or `layout_json` field reference not declared by the addressed `view_schema_id`, any use of `record_id` or `row_version` inside those objects, and unknown top-level members fail with `400 error.code='invalid_mutation_payload'` plus `error.details.field` naming the offending path; `PATCH /api/v1/incidents/{incident_id}/saved-views/{saved_view_id}` accepts `base_saved_view_version` plus mutable fields only, treats omitted mutable fields as unchanged, rejects unknown top-level members and explicit `null` for `display_name`, `query_json`, or `layout_json`, applies the same query-json and layout-json validation and normalization rules, compares saved-view no-op semantics after normalized `display_name`, `query_json`, and `layout_json` structural equality rather than textual JSON equality, returns `200 OK` without advancing `saved_view_version` or `updated_at` for a structurally valid no-op, and a stale base version fails with an explicit conflict status rather than silently overwriting saved-view state. Changing shared-layout interpretation without changing `layout_schema_id` is non-conformant. `DELETE /api/v1/incidents/{incident_id}/saved-views/{saved_view_id}` deletes only the configuration object and never underlying incident records or links.
   - Claim: `base`
 - **AC-153**: `GET` and `PUT /api/v1/incidents/{incident_id}/workbook-preferences/me` read or replace only the caller's nullable `home_sheet_ref`; the `PUT` route accepts only `{ "home_sheet_ref": <sheet_ref|null> }`, creates the preference object if absent, replaces only that pointer if present, rejects unknown top-level members with `400 error.code='invalid_mutation_payload'`, succeeds for any incident member including `viewer`, and a structurally valid no-op leaves `updated_at` unchanged; `GET` and `PUT /api/v1/incidents/{incident_id}/workbook-preferences/default` read or replace only the incident's nullable `default_sheet_ref`; the `PUT` route accepts only `{ "default_sheet_ref": <sheet_ref|null> }`, creates the preference object if absent, replaces only that pointer if present, rejects unknown top-level members with `400 error.code='invalid_mutation_payload'`, fails closed for non-admin incident roles, and a structurally valid no-op leaves `updated_at` and `updated_by_user_id` unchanged. Automatic startup repair conditionally clears only the exact pointer proven invalid; an effective clear advances `updated_at` once, an effective incident-default clear sets `updated_by_user_id` to the authenticated repair-triggering caller, and a comparison miss, already-null pointer, or other no-op preserves timestamp and attribution. Automatic repair grants no non-admin capability to set or replace the incident default. When the selected surface is any pack-independent base-profile surface from `REQ-01-307`, including `cartulary.view.task_requests.v1`, `cartulary.view.decisions.v1`, `cartulary.view.comm_log.v1`, `cartulary.view.handoff.v1`, `cartulary.view.status_review.v1`, and `cartulary.view.lesson.v1`, the persisted pointer uses only `sheet_ref.kind='view_schema'` with the standardized `view_schema_id` for the required base surface itself; a user-created saved view over the same schema persists distinctly as `sheet_ref.kind='saved_view'` with its own `saved_view_id`.
   - Claim: `base`
@@ -3746,13 +3792,15 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
   drafts or focus ownership. Both frozen and scrollable editors, range entry,
   Find and correction actions remain reachable under virtualization, grouping,
   density, text spacing, CSS zoom and panel changes. Layout actions issue no
-  record writes. Saved-view authority and revocation remain unchanged. Current v2
+  record writes. Saved-view authority and revocation apply as their owners
+  state. Current v2
   round trips preserve supported field evolution, required nullable freezing,
   semantic order, bounded widths and canonical no-ops. Browser, request, stored
   and portable boundaries reject v1, unknown versions and malformed layouts.
   Only declared request boundaries allow omitted-create or empty-object defaults;
-  stored empty/null/legacy/invalid layouts fail without data, timestamp, version
-  or preference writes, including startup, update and duplicate paths.
+  stored empty, null or invalid layouts and stored layouts in another
+  representation fail without data, timestamp, version or preference writes,
+  including startup, update and duplicate paths.
   - Claim: `base`
 - **AC-481**: Timeline command-gated bulk selection uses committed record IDs only, excludes group and draft rows, distinguishes active cell and inspector subject, supports pointer, keyboard, shift-range, and current-page select-all, prunes results or authorization losses, and dispatches one `multi_row_tag_assignment_v1` request with explicit current row versions. Non-adopting surfaces expose no selection control.
   - Claim: `base`
@@ -3972,7 +4020,7 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
   - Claim: `base`
 - **AC-374**: Using the same fixture shape as `AC-372` or `AC-373`, restart the same route without `cursor_token` after the intervening mutations. The fresh request reflects current live membership, current live ordering, and current live row values; continuation also re-derives authorization but remains positioned by the server-owned cursor state rather than by client-supplied offset fields.
   - Claim: `base`
-- **AC-375**: Using a non-null `meta.paging.next_cursor` returned by a successful page-1 response from `POST /api/v1/incidents/{incident_id}/views/{view_schema_id}/query`, tampering with the cursor payload, signature, actor binding, route binding, route scope, query contract, or effective limit fails closed with `400`, `error.code='invalid_view_query'`, and a pagination reason code such as `invalid_cursor_token` or `cursor_query_mismatch`. Reissuing the same route without `cursor_token` succeeds normally against current live state. When the Network Flow Activity Extension Profile is claimed, equivalent fixtures for pageable Network Flow routes prove the common `cursor_token` and `meta.paging.next_cursor` envelope, ASCII byte bound, opaque sealed payload, actor/session binding, route binding, incident binding, table-scope binding, normalized-query binding, full keyset continuation binding, 15-minute TTL, expiry-at-equality behavior, soft-delete and authorization-loss invalidation, rename survival, and key rotation. Malformed, tampered, too-long, expired, unknown-key, retired-key, actor-mismatched, session-mismatched, route-mismatched, incident-mismatched, table-scope-stale, query-mismatched, authorization-lost, or invalid-position Network Flow cursors fail with `400`, `error.code='network_flow_cursor_invalid'`, and safe details that do not disclose payload state, hidden table IDs, comparator values, cryptographic failure mode, raw source values, or secret material.
+- **AC-375**: Using a non-null `meta.paging.next_cursor` returned by a successful page-1 response from `POST /api/v1/incidents/{incident_id}/views/{view_schema_id}/query`, tampering with the cursor payload, signature, actor binding, route binding, route scope, query contract, or effective limit fails closed with `400`, `error.code='invalid_view_query'`, and a pagination reason code such as `invalid_cursor_token` or `cursor_query_mismatch`. Reissuing the same route without `cursor_token` succeeds against current live state. When the Network Flow Activity Extension Profile is claimed, equivalent fixtures for pageable Network Flow routes prove the common `cursor_token` and `meta.paging.next_cursor` envelope, ASCII byte bound, opaque sealed payload, actor/session binding, route binding, incident binding, table-scope binding, normalized-query binding, full keyset continuation binding, 15-minute TTL, expiry-at-equality behavior, soft-delete and authorization-loss invalidation, rename survival, and key rotation. Malformed, tampered, too-long, expired, unknown-key, retired-key, actor-mismatched, session-mismatched, route-mismatched, incident-mismatched, table-scope-stale, query-mismatched, authorization-lost, or invalid-position Network Flow cursors fail with `400`, `error.code='network_flow_cursor_invalid'`, and safe details that do not disclose payload state, hidden table IDs, comparator values, cryptographic failure mode, raw source values, or secret material.
   - Claim: `base`
 - **AC-128**: `POST /api/v1/object-blobs` accepts only a JSON object with required `incident_id`, `client_txn_id`, and `byte_size`, plus optional `filename_hint`, `content_type_hint`, and `sha256_hex`; rejects malformed or unknown-field input with `400 error.code='invalid_blob_create_request'`; rejects same-scope `client_txn_id` reuse with a different normalized request using `409 error.code='client_txn_conflict'`; returns `201 Created` on first success and `200 OK` on same-request replay; and returns `incident_id`, `object_blob_id`, `upload_state`, `target_expires_at`, `pending_expires_at`, `upload_target`, and `accepted_contract`, with omitted optional contract members serialized as explicit `null` inside `accepted_contract`. In the base profile `upload_target.method='PUT'`, `upload_target.href` is an opaque same-origin `/api/v1/object-uploads/{upload_token}` capability, `upload_target.headers` contains any required upload headers, and the public response does not expose raw bucket names, storage keys, presigned object-store query parameters, or object-store hostnames. `PUT /api/v1/object-uploads/{upload_token}` accepts the exact byte count bound to the pending slot, streams the body through the application to object storage, returns `204 No Content` on success, fails closed for malformed or unknown tokens, expired upload targets, byte-size mismatches, non-pending slots, or object-store dependency failures, and does not itself finalize evidence attachment. In the base profile the upload target expires 60 minutes after issuance, the pending slot expires 24 hours after creation, same-request replay after target expiry returns the same expired slot rather than refreshing it, and obtaining a fresh target requires a fresh blob slot. `POST /api/v1/evidence-records/{record_id}/attach-blob` accepts only a JSON object with exactly `object_blob_id`, `base_row_version`, and `client_txn_id`; rejects malformed input, supplied `null` for those required members, or unknown top-level members with `400 error.code='invalid_mutation_payload'`; returns `200 OK` on first success and same-request replay; rejects same-scope key reuse with a different normalized request using `409 error.code='client_txn_conflict'`; rejects stale `base_row_version` with `409 error.code='row_version_conflict'`; fails closed with `409 error.code='evidence_attach_rejected'` and a registered reason code when blob or evidence lifecycle state does not satisfy the attach bridge rules from Core 03 §8 and Core 02 §13; and on success returns `data.view_schema_id='cartulary.view.evidence.v1'`, `data.change_set_id`, `data.object_blob_id`, and `data.row=<view_row_v1>` rather than a bespoke evidence-refresh object.
   - Claim: `base`
@@ -3990,7 +4038,7 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
   - Claim: `base`
 - **AC-130**: A cookie-authenticated state-changing request with missing or invalid CSRF proof fails closed, and the same request succeeds when a valid CSRF proof accompanies an otherwise authorized session.
   - Claim: `base`
-- **AC-131**: On `GET /ws/v1/incidents/{incident_id}`, an authorized same-origin client that sends `hello` as its first application message receives `hello_ack` containing `connection_id`, `resume_token`, `server_time`, `heartbeat_interval_ms=15000`, `presence_ttl_ms=45000`, and `resume_window_ms>=300000`, followed by `presence_snapshot` whose `presences[]` member is always present, may be empty, excludes expired presence records, contains no duplicate `connection_id`, and serializes remaining entries in canonical ascending `connection_id` order; before the upgrade and before authentication, a request carrying an untrusted `Origin` receives the enveloped `403` `csrf_verification_failed`, a non-`GET` method on the route, including `HEAD`, receives `405` `method_not_allowed` with `Allow: GET`, and an unknown `/ws/v1/` path receives `404` `route_not_found`; before the upgrade, a request without a session receives `401` `session_required`, and a malformed `incident_id` receives the same enveloped `404` `incident_not_found` as an incident the caller cannot see; and an otherwise idle accepted connection receives application-level `ping` within 15 seconds and is closed after 45 seconds without any inbound frame or timely `pong`. Client application messages are text-frame-only UTF-8 JSON objects bounded to `32768` reassembled bytes, binary application messages close as `1003/binary_message_unsupported`, oversized messages close as `1009/message_too_large`, malformed JSON closes as `1007/invalid_json`, duplicate JSON members are rejected, invalid first semantic messages receive `invalid_websocket_handshake` before `1008/invalid_first_message`, invalid later semantic messages receive `invalid_websocket_message` before `1008/invalid_message`, and valid server messages use one text frame without an encoder-added trailing line feed. A Base claim is non-conformant if `GET /ws/v1/incidents/{incident_id}` is absent or if the implementation treats any different v1 public subscription route as equivalent to that canonical route.
+- **AC-131**: On `GET /ws/v1/incidents/{incident_id}`, an authorized same-origin client that sends `hello` as its first application message receives `hello_ack` containing `connection_id`, `resume_token`, `server_time`, `heartbeat_interval_ms=15000`, `presence_ttl_ms=45000`, and `resume_window_ms>=300000`, followed by `presence_snapshot` whose `presences[]` member is always present, may be empty, excludes expired presence records, contains no duplicate `connection_id`, and serializes remaining entries in canonical ascending `connection_id` order; before the upgrade and before authentication, a request carrying an untrusted `Origin` receives the enveloped `403` `csrf_verification_failed`, a non-`GET` method on the route, including `HEAD`, receives `405` `method_not_allowed` with `Allow: GET`, and an unknown `/ws/v1/` path receives `404` `route_not_found`; before the upgrade, a request without a session receives `401` `session_required`, and a malformed `incident_id` receives the same enveloped `404` `incident_not_found` as an incident the caller cannot see; and an otherwise idle accepted connection receives application-level `ping` within 15 seconds and is closed after 45 seconds without any inbound frame. Client application messages are text-frame-only UTF-8 JSON objects bounded to `32768` reassembled bytes, binary application messages close as `1003/binary_message_unsupported`, oversized messages close as `1009/message_too_large`, malformed JSON closes as `1007/invalid_json`, duplicate JSON members are rejected, invalid first semantic messages receive `invalid_websocket_handshake` before `1008/invalid_first_message`, invalid later semantic messages receive `invalid_websocket_message` before `1008/invalid_message`, and valid server messages use one text frame without an encoder-added trailing line feed. A Base claim is non-conformant if `GET /ws/v1/incidents/{incident_id}` is absent or if the implementation treats any different v1 public subscription route as equivalent to that canonical route.
   - Claim: `base`
 - **AC-132**: When analyst A changes workbook surface, focused row, or same-cell edit state on an incident, analyst B subscribed to the same incident receives the corresponding `presence_delta` within 1 second, and the UI renders workbook-header, row-gutter, and same-cell indicators from matching `sheet_ref`, `record_id`, and `field_key` rather than visible labels or row numbers. Presence for direct opening of any pack-independent base-profile surface from `REQ-01-307`, including `cartulary.view.task_requests.v1`, `cartulary.view.decisions.v1`, `cartulary.view.comm_log.v1`, `cartulary.view.handoff.v1`, `cartulary.view.status_review.v1`, and `cartulary.view.lesson.v1`, uses `sheet_ref.kind='view_schema'` with the standardized `view_schema_id`; presence for a distinct saved view over the same schema uses `sheet_ref.kind='saved_view'` with that saved view's `saved_view_id`.
   - Claim: `base`
@@ -3998,7 +4046,7 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
   - Claim: `base`
 - **AC-134**: If a client reconnects with an expired, unknown, malformed, or too-old `resume_token`, but the caller still has valid incident authorization, the server responds with `resume_ack.status='reset_required'`, sends a fresh `presence_snapshot` whose `presences[]` member is always present, may be empty, excludes expired presence records, contains no duplicate `connection_id`, and serializes remaining entries in canonical ascending `connection_id` order, and emits no guessed or partial replay for the missing range; the client recovers only by re-querying current workbook state through the existing HTTP view route.
   - Claim: `base`
-- **AC-135**: Replayable WebSocket messages on one incident carry monotonically increasing `stream_seq` values assigned only after the underlying record mutation or incident-scoped job-state change is committed; each participating committed live record revision contributes exactly one deterministic `record_changed` intent in its authoritative transaction, rollback contributes none, historical incident-bundle import contributes none for imported historical revisions, and that suppression does not leak into a later transaction; clients can de-duplicate duplicates by `(incident_id, stream_seq)`, reconcile row application by `record_id` plus `row_version`, must perform HTTP resynchronization rather than guessed incremental apply when a replayable sequence gap is observed, and observe identical canonical `changed_field_keys[]` and `affected_views[]` array order when a replayable `record_changed` with semantically identical array content is delivered live and via replay.
+- **AC-135**: Replayable WebSocket messages on one incident carry monotonically increasing `stream_seq` values assigned only after the underlying record mutation or incident-scoped job-state change is committed; each participating committed live record revision contributes exactly one deterministic `record_changed` intent in its authoritative transaction, rollback contributes none, historical incident-bundle import contributes none for imported historical revisions, and that suppression does not leak into a later transaction; clients can de-duplicate duplicates by `(incident_id, stream_seq)`, reconcile row application by `record_id` plus `row_version`, MUST perform HTTP resynchronization rather than guessed incremental apply when a replayable sequence gap is observed, and observe identical canonical `changed_field_keys[]` and `affected_views[]` array order when a replayable `record_changed` with semantically identical array content is delivered live and via replay.
   - Claim: `base`
 - **AC-136**: If the authenticated session expires or the caller's incident membership is revoked after connection establishment, the server sends `session_revoked`, closes the socket, and emits no further incident `presence`, `record_changed`, or `job_progress` messages to that client on that connection.
   - Claim: `base`
@@ -4057,7 +4105,7 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
   - Claim: `base`
 - **AC-214**: `PATCH /api/v1/incidents/{incident_id}` that attempts to mutate `incident_id`, `incident_key`, `title`, `status`, `created_by_user_id`, `created_at`, `updated_at`, `updated_by_user_id`, `incident_version`, `closed_at`, membership objects, saved-view objects, or workbook-preference objects, that sends unknown top-level members, that supplies a non-canonical or normalized-empty `tlp`, or that violates the bound string contract for `description`, `severity`, `current_phase`, or `primary_external_case_ref`, fails with `400` and `error.code='invalid_incident_patch'`, and leaves no partial incident state.
   - Claim: `base`
-- **AC-175**: A caller with `is_deployment_admin=true` can `POST /api/v1/users` with `client_txn_id`, `auth_kind='local'`, `email`, `display_name`, and `initial_password`; `email` is validated under `email_address_v1`; the resulting safe user resource shows `mfa_required=true`, `is_deployment_admin=false`, and `is_active=true` when those optional create fields are omitted, shows `email` as the only base-profile local login identifier, exposes no top-level `username`, and returns `auth_bindings[]` with exactly one local binding summary containing exactly `provider_type='local'`, `provider_key='local'`, `username` equal to that same authoritative `email`, and `created_at` equal to the safe user resource `created_at`, while omitting `auth_binding_id`, `provider_subject`, and `last_auth_at`; `display_name` is validated under `display_name_line_v1`, so it must remain non-empty after Unicode NFC normalization and trimming, reject C0/C1 control characters, and fail closed above 256 Unicode scalar values; `initial_password` is validated under `local_password_provision_v1`, so it must be a non-null JSON string, preserve exact post-decoding code points without Unicode NFC normalization, trimming, case-folding, or line-ending normalization, reject input composed entirely of Unicode whitespace code points, reject any C0/C1 control code point, and fail closed below 12 or above 1024 Unicode scalar values; explicit `mfa_required` or `is_deployment_admin` values override only those fields; explicit `null` for either optional boolean, any client-supplied `is_active`, any malformed `email`, `display_name`, or `initial_password`, and any unknown top-level member fail with `400 error.code='invalid_mutation_payload'`; when the failure is attributable to `initial_password`, `error.details.field='initial_password'`; the created user can be read through both `GET /api/v1/users/{user_id}` and `GET /api/v1/users`; `GET /api/v1/users` returns safe user resources in `data.users[]` ordered by `user_id asc`, uses `meta.paging.limit=100` when `limit` is omitted, uses `meta.paging.has_more=false` and `meta.paging.next_cursor=null` on terminal pages, fails closed with `400 error.code='invalid_pagination_request'` for invalid `limit` values or aliases such as `page`, `offset`, `page_size`, and `block_size`, rejects cursor replay against a different bound contract, and `GET /api/v1/users/{user_id}` rejects pagination members with `error.details.reason_code='pagination_not_supported'`; those route responses never include password hashes, TOTP secrets, WebAuthn credential material, opaque session tokens, or provider assertions; the server encodes the validated `initial_password` as UTF-8 without BOM for PBKDF2-HMAC-SHA-256 derivation, persists only `password_hash`, and neither the safe user resource nor the deployment-local administrative audit or idempotency state created by this operation contains cleartext `initial_password`.
+- **AC-175**: A caller with `is_deployment_admin=true` can `POST /api/v1/users` with `client_txn_id`, `auth_kind='local'`, `email`, `display_name`, and `initial_password`; `email` is validated under `email_address_v1`; the resulting safe user resource shows `mfa_required=true`, `is_deployment_admin=false`, and `is_active=true` when those optional create fields are omitted, shows `email` as the only base-profile local login identifier, exposes no top-level `username`, and returns `auth_bindings[]` with exactly one local binding summary containing exactly `provider_type='local'`, `provider_key='local'`, `username` equal to that same authoritative `email`, and `created_at` equal to the safe user resource `created_at`, while omitting `auth_binding_id`, `provider_subject`, and `last_auth_at`; `display_name` is validated under `display_name_line_v1`, so it MUST remain non-empty after Unicode NFC normalization and trimming, reject C0/C1 control characters, and fail closed above 256 Unicode scalar values; `initial_password` is validated under `local_password_provision_v1`, so it MUST be a non-null JSON string, preserve exact post-decoding code points without Unicode NFC normalization, trimming, case-folding, or line-ending normalization, reject input composed entirely of Unicode whitespace code points, reject any C0/C1 control code point, and fail closed below 12 or above 1024 Unicode scalar values; explicit `mfa_required` or `is_deployment_admin` values override only those fields; explicit `null` for either optional boolean, any client-supplied `is_active`, any malformed `email`, `display_name`, or `initial_password`, and any unknown top-level member fail with `400 error.code='invalid_mutation_payload'`; when the failure is attributable to `initial_password`, `error.details.field='initial_password'`; the created user can be read through both `GET /api/v1/users/{user_id}` and `GET /api/v1/users`; `GET /api/v1/users` returns safe user resources in `data.users[]` ordered by `user_id asc`, uses `meta.paging.limit=100` when `limit` is omitted, uses `meta.paging.has_more=false` and `meta.paging.next_cursor=null` on terminal pages, fails closed with `400 error.code='invalid_pagination_request'` for invalid `limit` values or aliases such as `page`, `offset`, `page_size`, and `block_size`, rejects cursor replay against a different bound contract, and `GET /api/v1/users/{user_id}` rejects pagination members with `error.details.reason_code='pagination_not_supported'`; those route responses never include password hashes, TOTP secrets, WebAuthn credential material, opaque session tokens, or provider assertions; the server encodes the validated `initial_password` as UTF-8 without BOM for PBKDF2-HMAC-SHA-256 derivation, persists only `password_hash`, and neither the safe user resource nor the deployment-local administrative audit or idempotency state created by this operation contains cleartext `initial_password`.
   - Claim: `base`
 - **AC-176**: Replaying `POST /api/v1/users` with the same `(actor_user_id, client_txn_id)` and the same normalized request returns `200 OK` and the originally created `user_id`; for this normalization, canonically equivalent `email` values compare after `email_address_v1` normalization, canonically equivalent `display_name` values compare after `display_name_line_v1` normalization, omitted `mfa_required` compares equal to explicit `true`, omitted `is_deployment_admin` compares equal to explicit `false`, and `initial_password` compares only after `local_password_provision_v1` validation using exact post-JSON-decoding code-point equality with no trimming, Unicode NFC normalization, case-folding, or line-ending normalization; reusing that key with a different normalized request, including an `initial_password` value that differs only by case, surrounding whitespace, or Unicode composition, fails with `409 error.code='client_txn_conflict'` and `error.details.client_txn_id`; an unauthenticated caller or an authenticated caller without `is_deployment_admin=true` cannot list, create, or patch users through the public route family; and the first deployment admin is not creatable through an unauthenticated public request.
   - Claim: `base`
@@ -4153,7 +4201,7 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
   - Claim: `base`
 - **AC-354**: Any writable field bound to `direct_scalar_contract_id=timestamp_instant_v1` preserves an invalid timestamp draft as client-local unsaved editor state: editing a clearable timestamp field with a timezone-less string causes no commit, no authoritative row refresh, and no misleading persisted-value update; the active editor retains the typed text until the analyst corrects it, discards it, or performs an explicit JSON `null` clear; explicit JSON `null` succeeds only on fields whose binding declares `clearable=true`; and attempting that clear on a non-clearable timestamp field fails closed while leaving the local state unsaved.
   - Claim: `base`
-- **AC-304**: `task.completed_at` remains governed by task lifecycle semantics after the timestamp contract binding is added: a successful transition away from `status='done'` clears `completed_at`; a write that would leave `status='done'` with `completed_at=null` fails closed; and a successful write that sets `status='done'` without an explicit `completed_at` value fills `completed_at` from the commit timestamp.
+- **AC-304**: `task.completed_at` is governed by task lifecycle semantics under the timestamp contract binding: a successful transition away from `status='done'` clears `completed_at`; a write that would leave `status='done'` with `completed_at=null` fails closed; and a successful write that sets `status='done'` without an explicit `completed_at` value fills `completed_at` from the commit timestamp.
   - Claim: `base`
 - **AC-315**: `PATCH /api/v1/records/{record_id}` clears `task.requester_party_id`, `evidence.collector_party_id`, `evidence.source_party_id`, and `task.decision_record_id` only when the client sends the corresponding direct-write `field_key` with `value=null`; omission leaves the persisted reference unchanged; and attempting the same clear through `action_payload` fails closed for these direct-write fields.
   - Claim: `base`
@@ -4173,12 +4221,14 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
   - Claim: `base`
 - **AC-671**: For each public operation with a JSON request body, a malformed body, a scalar, an array, a top-level `null`, a duplicate member at the top level or nested, and a trailing JSON value each fail with `400` and the operation's declared malformed-body error code and the reason code it declares for that failure class before any idempotency lookup, and leave no mutation, projection, history, idempotency, lock or collaboration effect; a retry of an earlier accepted request whose body held a duplicate member fails the same way instead of replaying its stored response.
   - Claim: `base`
+- **AC-673**: For each public operation with a JSON request body, a body one byte longer than the operation's Core 01 REQ-01-716 bound fails with `413`, `error.code = request_body_too_large` and `error.details.limit_bytes` equal to the bound, whether or not the request declares its length, and leaves no mutation, projection, history, idempotency, lock or collaboration effect; a valid body padded with whitespace to exactly the bound is not refused for its size.
+  - Claim: `base`
 
 ### 9.11 Incident Portability Extension Profile criteria
 
 - **AC-164**: Whole-incident export produces a bundle whose logical layout, manifest, checksum file, structured JSON or NDJSON files, and blob paths satisfy Core 01 §12.3, and the bundle excludes projections, search indexes, sessions, presigned URLs, locks, client-local drafts, login-capable local users, deployment-admin flags, auth-binding state, memberships, permissions, deployment-local administrative audit history including deployment and incident-membership administrative audit events, password hashes, MFA secrets, external-provider configuration, and object-store credentials.
   - Claim: `incident_portability`
-- **AC-165**: Exporting an incident and importing that bundle into an empty deployment preserves the exported `incident_id`, `record_id`, `row_version`, change-set count, revision count, record-link count, record-tag attachments, evidence custody events, entity-mention count, indicator-observation count, and blob hashes, and the imported incident opens normally after projection rebuild.
+- **AC-165**: Exporting an incident and importing that bundle into an empty deployment preserves the exported `incident_id`, `record_id`, `row_version`, change-set count, revision count, record-link count, record-tag attachments, evidence custody events, entity-mention count, indicator-observation count, and blob hashes, and the imported incident opens after projection rebuild.
   - Claim: `incident_portability`
 - **AC-166**: If one required structured file or one required blob is missing, if any required checksum is corrupted, if `incident_id` already exists, or if a required capability is unsupported, import fails closed before the incident becomes visible and leaves no partially visible incident state.
   - Claim: `incident_portability`
@@ -4229,7 +4279,7 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
   `archive_compression_ratio_exceeded`, `archive_member_count_exceeded`, or
   `initial_admin_unavailable`.
   - Claim: `incident_portability`
-- **AC-544**: Incident Bundle export re-evaluates every recognized `blocked_when_present` profile after acquiring the incident serialization boundary in the final publication transaction. Absence of blocking state proceeds; presence of a genuinely non-portable profile fails with `incident_bundle_export_rejected` and `reason_code='extension_state_not_portable'`; concurrent state committed before the final guard is observed; multiple blockers disclose only the UTF-8-smallest safe profile ID; and failure leaves no descriptor, public object reference, or residual published object. Network Flow is a participant, including its soft-deleted tables and retired declarations; its presence must not trigger this generic guard.
+- **AC-544**: Incident Bundle export re-evaluates every recognized `blocked_when_present` profile after acquiring the incident serialization boundary in the final publication transaction. Absence of blocking state proceeds; presence of a genuinely non-portable profile fails with `incident_bundle_export_rejected` and `reason_code='extension_state_not_portable'`; concurrent state committed before the final guard is observed; multiple blockers disclose only the UTF-8-smallest safe profile ID; and failure leaves no descriptor, public object reference, or residual published object. Network Flow is a participant, including its soft-deleted tables and retired declarations; its presence MUST NOT trigger this generic guard.
   - Claim: `incident_portability`
 - **AC-550**: Exporting, importing into an empty deployment, and re-exporting
   current Timeline history preserves each non-null version identifier as the
@@ -4237,8 +4287,8 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
   `timeline_record:<canonical-record-uuid>:<positive-row-version>` and
   preserves null as null. The embedded identifier and row version match the
   target and canonical snapshot, rollback succeeds or fails without prefix
-  parsing, and no retired `timeline:` fixture, import translation, alias,
-  backfill, dual reader, or dual writer is accepted.
+  parsing, and no `timeline:` fixture, import translation, alias, backfill, dual
+  reader, or dual writer is accepted.
   - Claim: `incident_portability`
 - **AC-557**: Exporting current canonical Links history, importing it into a
   reset empty deployment, and re-exporting preserves record-link values,
@@ -4248,8 +4298,9 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
   scalar, invalid enum or nullability, illegal operation/value pairing,
   `tag_id`, compact link shape, bare tag UUID target, inferred default, or
   retired target grammar is rejected through the Incident Bundle failure
-  surface. Pre-cutover databases and retained bundles are discarded and
-  regenerated; no migration, history rewrite, bundle-version translation,
+  surface. A database or retained Incident Bundle containing another Links
+  history shape or tag-target grammar is discarded and regenerated; no
+  migration, history rewrite, bundle-version translation,
   compatibility mode, alias, fallback, or dual reader/writer is present.
   - Claim: `incident_portability`
 - **AC-442**: Successful incident-bundle import persists the submitting internal `user_id` at job admission, creates exactly one target-local membership for the imported incident with that user as `role='admin'`, creates the incident-wide `default_sheet_ref=null` and importer `home_sheet_ref=null` workbook-preference objects, emits one attributed `membership_created` administrative audit event, and makes the incident visible only after those objects, imported source state, and projections commit atomically. Historical actors, actor match hints, provider-subject hints, email hints, saved-view owners, and source-system role information create no additional memberships. Exact replay of a successful import creates no duplicate membership, preference object, audit event, or visible incident. If the submitter is missing, inactive, or no longer a deployment administrator at final publication, the job fails terminally with `incident_bundle_import_rejected` and `reason_code='initial_admin_unavailable'`, leaves no visible incident, leaves no membership or workbook preference object, and emits no successful membership audit event.
@@ -4385,10 +4436,11 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
   preparation. Retired versions 1/2/3/4/5/6/7 and all other integers fail with the safe
   unsupported-version error and no fallback, target mutation or publication.
   Malformed/omitted/null versions use the malformed-manifest error. An already
-  admitted asynchronous legacy job terminates safely with no source preparation.
+  admitted asynchronous job for another bundle version terminates safely with no
+  source preparation.
   All source and special-consumer path/schema bindings admit only version 8.
-  Matched client/server cutover retires incompatible attempts and jobs; immutable
-  historical schemas, baselines, artifacts and receipts remain unchanged. The
+  Released schemas, historical baselines, artifacts and receipts are immutable.
+  The
   narrow REQ-01-021 exception does not weaken general API versioning.
   - Claim: `incident_portability`
 - **AC-507**: `incident.json`, `actors.ndjson`,
@@ -4521,7 +4573,7 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
   unreferenced or repeated source object, or a binding to a row before the
   data-start coordinate or to another incident fails before publication.
   - Claim: `incident_portability`
-- **AC-670**: Importing an Incident Bundle that holds a reversible retained change set above the Core 02 REQ-02-277 safety ceiling fails closed before publication with `incident_bundle_import_rejected` and `reason_code='reversible_change_set_limit_exceeded'`, and leaves no imported incident.
+- **AC-670**: Importing an Incident Bundle that holds a reversible retained change set above the Core 02 REQ-02-277 safety ceiling, whatever `source` the change set carries, fails closed before publication with `incident_bundle_import_rejected` and `reason_code='reversible_change_set_limit_exceeded'`, and leaves no imported incident.
   - Claim: `incident_portability`
 
 ### 9.12 Additional Base Profile criteria for deployment configuration contract
@@ -4627,7 +4679,7 @@ owned and blocks another operation.
 
 - **AC-398**: `operator backup create` can create one successful retained `backup_set` with one `backup_set_id`, one `consistency_point_at`, default `verification_state='unverified'`, `last_verified_restore_at=null`, `retained_until >= created_at + 30 days`, readable Postgres and object-store restore artifacts or anchors, and matching persisted integrity proofs; a deployment-local operator can determine structured metadata for the most recent successful retained `backup_set`, including `backup_set_id`, `consistency_point_at`, `created_at`, `retained_until`, `verification_state`, `last_verified_restore_at`, `postgres_restore_anchor`, and `object_store_restore_anchor`; `verification_state` uses only `unverified`, `verified`, or `failed`; `last_verified_restore_at` is `null` only while `verification_state='unverified'`; the latest successful retained `backup_set` has `consistency_point_at` no older than 24 hours; each successful retained `backup_set` shows `retained_until >= created_at + 30 days`; a metadata row is not represented as successful unless the required Postgres artifact, object-store artifact, and integrity proof are still readable from backup storage and match the persisted proofs; and a failed new backup candidate is not published as successful, does not change latest-successful-retained selection, and cannot replace, invalidate, or sort ahead of the prior successful retained backup while that prior backup still satisfies freshness, retention, artifact, and proof checks.
   - Claim: `base`
-- **AC-399**: Restoring the latest successful retained `backup_set` into a fresh environment restores Postgres and object-store contents from that same `backup_set`, rebuilds projections, opens at least one incident normally, executes at least one built-in workbook query when incident data is present, and preserves authoritative `incident_id`, `record_id`, `row_version`, change-set count, blob hashes, and evidence/blob lifecycle consistency.
+- **AC-399**: Restoring the latest successful retained `backup_set` into a fresh environment restores Postgres and object-store contents from that same `backup_set`, rebuilds projections, opens at least one incident, executes at least one built-in workbook query when incident data is present, and preserves authoritative `incident_id`, `record_id`, `row_version`, change-set count, blob hashes, and evidence/blob lifecycle consistency.
   - Claim: `base`
 - **AC-400**: If the selected `backup_set` is missing a required Postgres artifact, required object-store artifact, or required checksum or integrity proof for the chosen backup mechanism, restore fails before the target environment becomes visible or ready.
   - Claim: `base`
@@ -4635,9 +4687,9 @@ owned and blocks another operation.
   - Claim: `base`
 - **AC-402**: The public route inventory under `/api/v1/` and `/ws/v1/` exposes no backup, restore, restore-verification, or backup-inspection family; no browser, workbook, incident, common-job, HTTP, WebSocket, or session-authorized surface can create backups, inspect retained backup metadata, restore backups, or run restore verification; recovery CLI invocation is not classified as a runtime `deployment_admin` capability; and CSRF or browser-origin controls are inapplicable because the recovery CLI has no browser or HTTP surface.
   - Claim: `base`
-- **AC-428**: Operator recovery conformance evidence maps the implementation-owned executable or wrapper to exactly the eight logical commands `operator backup inspect latest`, `operator backup create`, `operator backup prune`, `operator restore latest`, `operator restore-verify latest`, `operator restore-verify due`, `operator backup export latest`, and `operator restore bundle`; proves `operator backup create` follows the Core 01 admission/publication algorithm, acquires the recovery-operation exclusion boundary, and maps Postgres artifact failure, object-store artifact failure, integrity-proof failure, artifact-readback failure, attestation-write failure, publication failure, journal-write failure, and timeout to the closed operator result and error vocabulary; proves failed `backup_create` results before candidate allocation emit `backup_set_id=null` and `consistency_point_at=null`; proves failed `backup_create` results after candidate allocation identify any allocated candidate only as diagnostic state and never make it selectable for restore, inspection, restore verification, or latest-successful-retained backup selection; proves `operator backup prune` deletes nothing when no set is intact, never disposes of the newest intact set or a newer one or a set before its `retained_until`, removes only leftovers its own backup candidate register records, and leaves a set past `retained_until` selectable until it is disposed of; proves `--output` omission defaults to `json` and any non-`json` value fails; proves stdout emits exactly one `cartulary.operator_recovery_result.v2` JSON object followed by LF with no extra stdout bytes; proves omitted `--progress` emits no progress records and `--progress=jsonl` emits only `cartulary.operator_recovery_progress.v2` JSONL records on stderr with operation-closed phase tokens; proves timeout defaults, allowed ranges, per-verification `restore_verify_due` behavior, `operation_timed_out`, and exit codes `0`, `2`, `3`, and `4`; proves required `--target-config-file` handling, absolute-path validation, and `restore_latest` `--confirm-backup-set-id` equality against the selected latest retained backup; proves invalid invocation, unknown flags, interactive confirmation, operator-supplied timestamp restore, unsupported backup selectors, and any operator-supplied backup scheduler flag fail closed with the required operator error codes and reason codes; proves `restore_verify_due` orders due backups by `consistency_point_at ASC, backup_set_id ASC` and returns deterministic `no_op` output when none are due; proves restore-target preflight rejects shared database bindings, shared object-store bindings, non-fresh target database or object namespace, target listeners serving traffic, invalid or unissuable target markers, missing recovery keys, missing artifacts, and failed integrity proofs before target mutation; proves timed-out restore targets remain not-ready and require reinitialization; proves admitted mutating recovery operations append encrypted operator recovery journal records; proves a writable database receives the safe administrative-audit summary; and proves outputs, progress, logs, journal records, and audit summaries omit credentials, secret references, raw DSNs, endpoint hosts, bucket names, object keys, raw storage paths, recovery keys, and incident content. Admitted failed or interrupted restores remain non-serving across operator exit, application restart and backup-root changes; exact completion/replay opens the gate only after durable proof. Disposable reset preserves the control identity, invalidates the earlier operation tuple before mutation, and cannot reopen a partially reset target with an old receipt.
+- **AC-428**: Operator recovery conformance evidence maps the implementation-owned executable or wrapper to exactly the eight logical commands `operator backup inspect latest`, `operator backup create`, `operator backup prune`, `operator restore latest`, `operator restore-verify latest`, `operator restore-verify due`, `operator backup export latest`, and `operator restore bundle`; proves `operator backup create` follows the Core 01 admission/publication algorithm, acquires the recovery-operation exclusion boundary, and maps Postgres artifact failure, object-store artifact failure, integrity-proof failure, artifact-readback failure, attestation-write failure, publication failure, journal-write failure, and timeout to the closed operator result and error vocabulary; proves failed `backup_create` results before candidate allocation emit `backup_set_id=null` and `consistency_point_at=null`; proves failed `backup_create` results after candidate allocation identify any allocated candidate only as diagnostic state and never make it selectable for restore, inspection, restore verification, or latest-successful-retained backup selection; proves `operator backup prune` deletes nothing when no set is intact, never disposes of the newest intact set or a newer one or a set before its `retained_until`, removes only leftovers its own backup candidate register records, and leaves a set past `retained_until` selectable until it is disposed of; proves `--output` omission defaults to `json` and any non-`json` value fails; proves stdout emits exactly one `cartulary.operator_recovery_result.v2` JSON object followed by LF with no extra stdout bytes; proves omitted `--progress` emits no progress records and `--progress=jsonl` emits only `cartulary.operator_recovery_progress.v2` JSONL records on stderr with operation-closed phase tokens; proves that an omitted `--timeout-seconds` resolves to the default Core 01 REQ-01-593 gives the operation and a supplied value outside the operation's allowed range is invalid, that `restore_verify_due` applies the resolved timeout independently to each selected verification, that a timeout returns `code='operation_timed_out'`, `reason_code='timeout_elapsed'`, `result='failed'` and exit code `4`, and that every result exits with the code Core 01 REQ-01-595 assigns it, one of `0`, `2`, `3` and `4`; proves required `--target-config-file` handling, absolute-path validation, and `restore_latest` `--confirm-backup-set-id` equality against the selected latest retained backup; proves invalid invocation, unknown flags, interactive confirmation, operator-supplied timestamp restore, unsupported backup selectors, and any operator-supplied backup scheduler flag fail closed with the required operator error codes and reason codes; proves `restore_verify_due` orders due backups by `consistency_point_at ASC, backup_set_id ASC` and returns deterministic `no_op` output when none are due; proves restore-target preflight rejects shared database bindings, shared object-store bindings, non-fresh target database or object namespace, target listeners serving traffic, invalid or unissuable target markers, missing recovery keys, missing artifacts, and failed integrity proofs before target mutation; proves timed-out restore targets remain not-ready and require reinitialization; proves admitted mutating recovery operations append encrypted operator recovery journal records; proves a writable database receives the safe administrative-audit summary; and proves outputs, progress, logs, journal records, and audit summaries omit credentials, secret references, raw DSNs, endpoint hosts, bucket names, object keys, raw storage paths, recovery keys, and incident content. Admitted failed or interrupted restores remain non-serving across operator exit, application restart and backup-root changes; exact completion/replay opens the gate only after durable proof. Disposable reset preserves the control identity, invalidates the earlier operation tuple before mutation, and cannot reopen a partially reset target with an old receipt.
   - Claim: `base`
-- **AC-535**: Collaboration requeue conformance maps exactly one implementation-owned command to `operator collaboration requeue`; proves the strict long-flag grammar, canonical non-zero UUID rule, literal absolute config path rule, config discovery precedence, timeout default/range, help-only exception, exact v2 member set/order/LF, closed code/reason/exit registry, caller-cancelled versus timeout behavior, and post-commit delivery exception; proves no v1 or parser alias remains; locks and validates the quarantined cursor and every pending intent; rejects an unrepaired payload without mutation; resets only the declared retry/quarantine fields; preserves payload/event/dispatch/sequencing identity; appends one safe raw non-public operator journal row atomically; rolls back all effects on journal or transaction failure; reports commit failure as outcome unknown; permits exactly one concurrent winner; makes a second invocation reject; closes all resources; and exposes no public route, browser, workbook, WebSocket, job, incident action, public audit projection, secret, raw DSN, endpoint, SQL, constraint, payload, record content, object key, storage path, or upstream error text.
+- **AC-535**: Collaboration requeue conformance maps exactly one implementation-owned command to `operator collaboration requeue`; proves that only double-dash long flags are accepted and each form Core 01 REQ-01-655 lists as invalid is rejected, that `--incident-id` is admitted only as a non-zero canonical UUID, that an explicit `--config` is admitted only as a literal absolute path, that omitted configuration is discovered from `CARTULARY_CONFIG_FILE` when nonempty and otherwise from `/etc/cartulary/config.toml`, that `--timeout-seconds` defaults to `30` and is rejected outside `1..300`, that `--help` is accepted only as the sole argument and then exits `0` and emits no result object, that every other matched invocation emits exactly one `cartulary.operator.collaboration_requeue_result.v2` object followed by LF with its nine members in the declared order, that every failure carries a `code`, `reason_code` and exit status of the closed registry, that caller cancellation reports `operation_cancelled` and deadline expiry reports `operation_timed_out`, and that a stdout write failure after commit exits `4` and claims no rollback; proves no v1 or parser alias remains; locks and validates the quarantined cursor and every pending intent; rejects an unrepaired payload without mutation; resets only the declared retry/quarantine fields; preserves payload/event/dispatch/sequencing identity; appends one safe raw non-public operator journal row atomically; rolls back all effects on journal or transaction failure; reports commit failure as outcome unknown; permits exactly one concurrent winner; makes a second invocation reject; closes all resources; and exposes no public route, browser, workbook, WebSocket, job, incident action, public audit projection, secret, raw DSN, endpoint, SQL, constraint, payload, record content, object key, storage path, or upstream error text.
   - Claim: `base`
 - **AC-536**: Object Store initialization conformance preserves the existing logical command and successful v1 schema, creates or confirms only the configured bucket, maps known typed configuration and adapter failures deterministically, maps every untyped failure to `dependency_unavailable`, contains no error-string classifier, closes acquired resources, writes exactly one standard-error line, the reason code, for each such failure, and emits no endpoint, host, bucket, key, storage reference, credential, secret reference, raw DSN, path, constraint, or upstream error text.
   - Claim: `base`
@@ -4653,7 +4705,7 @@ owned and blocks another operation.
 - **AC-403**: `roots.backup_storage` is present in the effective deployment configuration; the disconnected binding uses `binding_kind='filesystem_root'`; the on-prem or cloud binding uses only `filesystem_root` or `managed_service`; `/var/lib/cartulary/backups` is the canonical disconnected example path; `roots.export_outputs` and `roots.temporary_work` are not treated as authoritative backup roots; and backup artifacts or restore-verification extracts that carry incident data remain on encrypted storage, with the current filesystem-backed realization proving this through authenticated encrypted artifact envelopes and fail-closed missing-key behavior.
   - Claim: `base`
 - **AC-657**: Recovery writes and admits only the current generation named in
-  Core 04 "Generic Reference Pack coordinated amendment — 2026-11-08", which
+  Core 04 §16, which
   includes committed-source records and blobs and Network Flow source state. An
   older generation or state fails before any destructive or schema work. Fresh
   initialization and reopening current state succeed, and no conversion,
@@ -4663,8 +4715,8 @@ owned and blocks another operation.
 ### 9.15 Investigation workbench acceptance
 
 These criteria define required outcomes, not execution results. Typed projections,
-verification routing and implementation evidence remain downstream work. Existing
-capture, conflict, queue, saved-view and authorization criteria continue to apply.
+verification routing and implementation evidence remain downstream work. The
+capture, conflict, queue, saved-view and authorization criteria apply.
 
 - **AC-572**: Switch Record → Work → Recovery with an exact retained draft and an admitted write. Exactly one auxiliary destination is attached; draft, operation and receipt identities survive. Initial entry has the dock closed and honors configured startup.
   - Claim: `base`
@@ -4690,7 +4742,7 @@ capture, conflict, queue, saved-view and authorization criteria continue to appl
 - **AC-579**: Move the target, delete it or make it fail filters before reconciliation. Reconcile at most the current three pages using ordinary producing requests, with live-query anchor fallback. Do not re-locate or follow the target passively; retain separately owned drafts and receipts.
   - Claim: `base`
 
-- **AC-580**: Tamper with each cursor and replay it under another actor, incident, schema, normalized query or limit. Query-token validation rejects replay without protected rows. Inaccessible incident/view admission precedes target evaluation and retains its existing non-disclosing route error.
+- **AC-580**: Tamper with each cursor and replay it under another actor, incident, schema, normalized query or limit. Query-token validation rejects replay without protected rows. Inaccessible incident/view admission precedes target evaluation and returns the route's non-disclosing error.
   - Claim: `base`
 
 - **AC-581**: Locate absent, deleted, inaccessible and wrong-surface targets. All yield the same unavailable variant with no identifying payload or condition-specific UI. Source/deadline failures remain errors. The current authorized context survives.
@@ -4729,7 +4781,7 @@ capture, conflict, queue, saved-view and authorization criteria continue to appl
 - **AC-592**: Exercise session uncertainty, same-account recovery, account replacement, incident exit, logout, hard refresh and confirmed membership loss. Protected navigation is concealed, reauthorized or cleared at the correct boundary, independently from source-owner retained work. Confirmed incident loss exits without destroying the account session.
   - Claim: `base`
 
-- **AC-593**: At 319/320, 767/768, 1023/1024 and 1279/1280 CSS-pixel widths, with zoom, long labels, supported text spacing and 0/1/3/many rows, verify exact shell tiers, overlay versus adjacent focus, independent scrolling, resize clamps and persistent save status. Height-only changes do not change width tiers.
+- **AC-593**: At 319/320, 767/768, 1023/1024 and 1279/1280 CSS-pixel widths, with zoom, long labels, supported text spacing and 0/1/3/many rows, verify that the shell tier is the one Design §7.4 assigns to the width, with equality in the higher tier; that an overlay inspector contains focus and an adjacent dock does not trap it; that grid content and inspector content scroll independently; that pointer and keyboard resizing of the inspector clamp to the bounds of Design §7.3; and that the primary save label is not truncated, moved into a menu or replaced. Height-only changes do not change width tiers.
   - Claim: `base`
 
 - **AC-594**: Read/copy long RAW Activity containing HTML, formula-like text, URLs and whitespace; inspect null versus empty text, missing activity instant, mismatched dates and metadata-only Evidence. Preserve exact inert source, no fabricated timestamp or file count, and safe preview failure. Closed/read-only remains distinct from save state.
@@ -4738,7 +4790,7 @@ capture, conflict, queue, saved-view and authorization criteria continue to appl
 - **AC-595**: Open Record/Work/Commands, fail a query replacement, load a fourth page and use local Find. No all-surface/count/history/evidence prefetch occurs; old query labels remain with old rows and the request is Not applied with Retry/Revert. Three-page bounds, explicit continuation and honestly scoped local counts remain. Rough capture and related-task creation retain existing source requirements, association and failure identity.
   - Claim: `base`
 
-- **AC-596**: Review the adopted interfaces and exercise alternate entry paths to the same owner action. Workbook owns admission/token issuance, source owners membership/semantics, and Projections storage. Commands and navigation contain no generic source store, mutation retry engine or vendor-index identity. Source-write, record-family, extension and authorization boundaries remain unchanged.
+- **AC-596**: Review the adopted interfaces and exercise alternate entry paths to the same owner action. Workbook owns admission/token issuance, source owners membership/semantics, and Projections storage. Commands and navigation contain no generic source store, mutation retry engine or vendor-index identity. Commands and navigation change no source-write, record-family, extension or authorization boundary.
   - Claim: `base`
 
 - **AC-597**: For locator requests test malformed/non-object/duplicate/trailing JSON, unknown and pagination members, query-string members, missing/null/malformed IDs, raw array limits and invalid sort/filter/group shapes. Verify prescribed validation precedence and safe reason details. Reject malformed located payloads, identity mismatch and unknown outcomes before row admission. Unsupported endpoints are capability failures, never record-unavailable results.
@@ -4807,7 +4859,7 @@ capture, conflict, queue, saved-view and authorization criteria continue to appl
 
 ### 9.17 Additional Base Profile criteria for inspector workflow connections
 
-- **AC-619**: Every feature key emitted for every surface has exactly one row in the Core 01 §7.4.1A key table, and every emitted group equals that row, or its declared variant for that surface, in every member. Emitted group order follows the key table. No `panel_read` binding is emitted in the `workflow` panel, and each declared panel other than `workflow` has exactly one `<panel_id>.read` group. `details.update` is emitted on every surface that has an existing-row writable field and on no other surface. No removed key and no alias for one is emitted.
+- **AC-619**: Every feature key emitted for every surface has exactly one row in the Core 01 §7.4.1A key table, and every emitted group equals that row, or its declared variant for that surface, in every member. Emitted group order follows the key table. No `panel_read` binding is emitted in the `workflow` panel, and each declared panel other than `workflow` has exactly one `<panel_id>.read` group. `details.update` is emitted on every surface that has an existing-row writable field and on no other surface. No alias for a key is emitted.
   - Claim: `base`
 - **AC-620**: The seven related-record predicates are discoverable as filter-only synthetic predicates. A request with `values[]`, `null`, or a malformed identifier fails with `invalid_view_query`. An operand that is absent, deleted, merged away, or in another incident returns an empty page, and the response is identical across those four cases. A record related to the operand only through an Indicator observation, an unresolved or dismissed mention, or a tombstoned link does not match.
   - Claim: `base`
@@ -4852,27 +4904,60 @@ capture, conflict, queue, saved-view and authorization criteria continue to appl
 - **AC-648**: Record and Commands produce no third-party request and no anchor whose third-party URL contains a fixture value.
   - Claim: `base`
 
-## 10. Non-goals preserved from the source artifact
+### 9.18 Entity discovery and inspector acceptance
 
-The following remain explicit non-goals for current conformance:
+- **AC-570**: Entity discovery evidence proves that a search finds a candidate
+  through every declared name, alias and identifier source, including a
+  candidate beyond the first page of an unsearched read; that search applies the
+  `list_search_v1` normalization and bounds of Core 01 REQ-01-581 to REQ-01-583;
+  that concealed, deleted, merged and provenance-only sources are excluded; that
+  a cursor replayed under another actor, incident, entity type, canonical search
+  or effective limit is rejected; that every request, including a continuation,
+  is authorized again, so a page requested after the actor's authority is
+  replaced is admitted or refused under the new authority; that the server reads
+  its sources in bounded keyset batches and stops at limit + 1 matches or
+  exhaustion; that the browser retains one accepted page of at most 100
+  candidates and at most ten previous cursor checkpoints; that cancelling a
+  request ends its read; and that the read emits no record mutation, revision or
+  collaboration event and adds no raw search value to telemetry. Combobox
+  evidence proves that IME composition defers dispatch; that selection is manual
+  and never submits; that a stale or late result is not applied and never
+  authorizes resolution; that Previous refetches a retained checkpoint, Next
+  follows the accepted continuation, Retry repeats the captured failed read and
+  Restart begins a cursor-free chain; and that Escape dismisses the chooser
+  before outer inspector handling.
+  - Claim: `base`
+- **AC-571**: Inspector evidence proves that the header entry for one unfinished
+  item goes to that item's original controls without resuming, submitting or
+  retrying; that the entry for several items opens a summary ordered by admitted
+  section, owner local order, then stable identity; that an unsaved change keeps
+  the accepted value visible beside the draft and that Update, Close editor,
+  Discard draft and value-level Clear remain distinct commands; that section
+  navigation shows every admitted label complete, in one row when measured
+  capacity permits and otherwise in the Sections chooser, with no abbreviation,
+  shrinking, scrolling or wrapping; that a commands-only Workflow panel shows
+  its admitted commands, or the owner's explanation when none is admitted, and
+  no empty data region; that a single-unit History summary omits that unit's
+  inner heading by identity while multiple units keep theirs; that known scalar
+  pairs sit side by side only when both fit within two rendered lines; that at
+  320px reflow and at 200% text enlargement every value is available in full, by
+  wrapping or a full-value disclosure, and no editing control, error or required
+  recovery content is truncated; that focus remains visible below sticky chrome;
+  and that shared presentation owns no draft store and no request, draft or
+  mutation lifetime.
+  Functional, accessibility and reviewed production-renderer visual evidence
+  support Design §12.7; no measured usability claim is implied.
+  - Claim: `base`
 
-- generalized field-level ACLs,
-- generalized approval workflows outside the bounded artifact-release gate in the Snapshot and Reporting Extension Profile,
-- full spreadsheet formula engines,
-- merged cells,
-- character-by-character Google-Sheets-style cell CRDT behavior,
-- manual row-range grouping,
-- arbitrary field-picker rollback,
-- automatic entity merge based on fuzzy similarity alone.
+## 10. Non-goals
+
+Core 00 §6 lists what is out of scope for current conformance.
 
 ## 11. Operational posture
 
-**REQ-04-065**
-A conformant Cartulary deployment MUST prefer operational simplicity over distributed architectural purity.
-Profiles: base
-Verified by: AC-164..AC-169
+Core 01 REQ-01-001 to REQ-01-003 state the base deployment topology, and REQ-04-054 states the recommended disconnected deployment.
 
-The smallest useful deployment is intentionally not the absolute minimum number of containers. It is the minimum that keeps binary evidence handling sane and portable while preserving collaboration, authentication, and auditable source-of-truth behavior.
+Rationale: The smallest useful deployment is intentionally not the absolute minimum number of containers. It is the minimum that keeps binary evidence handling sane and portable while preserving collaboration, authentication, and auditable source-of-truth behavior.
 
 ## 12. Deployment configuration contract
 
@@ -4893,9 +4978,10 @@ Core 04 mechanics parse the artifact, apply overlays, reject unknown keys, order
 diagnostics, and admit an immutable snapshot. Each adopted namespace owner supplies its
 closed paths, wire decoder, overlay application, semantic validation, projection, and
 clone behavior through an explicit statically assembled contribution. Core 04 MUST NOT
-embed owner-specific wire DTOs or semantic switches. Package initialization, mutable
-global registration, runtime or source-tree scanning, reflection-based owner discovery,
-and dynamic plugin loading are forbidden.
+embed owner-specific wire DTOs or semantic switches. A contribution MUST NOT reach the
+kernel by any other route; package initialization, mutable global registration, runtime
+or source-tree scanning, reflection-based owner discovery and dynamic plugin loading are
+examples of such routes.
 
 For adopted subsystem namespaces that need deployment-local secret material, Core 04 owns the reusable `secret_ref_v1` deployment-configuration primitive. A `secret_ref_v1` value MUST be an object with exactly `kind` and `name`. `kind` MUST be exactly `env` in the current profile. `name` MUST match `[A-Za-z0-9][A-Za-z0-9_.-]{0,63}`. The normalized environment suffix MUST uppercase ASCII letters, retain digits, replace every non-alphanumeric run with one underscore, trim leading and trailing underscores, and reject an empty normalized result. For `kind='env'`, the normalized suffix `<REF>` selects exactly `CARTULARY_SECRET_<REF>`. `secret_ref_v1` values are deployment-local secret references, not secret values; they MUST NOT be accepted from browser state, incident records, workbook rows, public API requests, OTel SDK environment variables, declarative config, or generated test fixtures outside a harness-owned runtime. Resolution MUST occur after deployment-configuration parsing and before readiness for any subsystem that requires the secret. Missing, empty, syntactically invalid, or unresolved secret references MUST fail closed before readiness with `invalid_deployment_config`; diagnostics MAY include the safe reference `name` and config path, but MUST NOT include raw environment variable values, transformed secret values, endpoint credentials, header values, HMAC keys, or derived secret material.
 Profiles: base
@@ -4914,7 +5000,7 @@ Profiles: base
 Verified by: AC-294
 
 **REQ-04-069**
-The deployment configuration file MUST declare `config_schema_id = "cartulary.deployment_config.v3"`, required `deployment_profile` with one of `disconnected`, `on_prem`, or `cloud`, required `application.public_origin`, required application TLS bindings below, and required `revisions.conflict_token_key_ring_manifest_path`. Versions `1` and `2` are unsupported after this cutover and MUST NOT activate a compatibility default or authentication-master-derived conflict-token key. Keys other than those defined by the selected configuration schema version are invalid.
+The deployment configuration file MUST declare `config_schema_id = "cartulary.deployment_config.v3"`, required `deployment_profile` with one of `disconnected`, `on_prem`, or `cloud`, required `application.public_origin`, required application TLS bindings below, and required `revisions.conflict_token_key_ring_manifest_path`. Versions `1` and `2` are unsupported and MUST NOT activate a compatibility default or authentication-master-derived conflict-token key. Keys other than those defined by the selected configuration schema version are invalid.
 Profiles: base
 Verified by: AC-294, AC-295, AC-297, AC-526
 
@@ -4925,185 +5011,6 @@ Verified by: AC-294
 
 ### 12.3 Key registry and binding model
 
-
-#### Application public origin
-
-**REQ-04-110**
-The stable deployment-configuration key for the browser application origin MUST be `application.public_origin`. It MUST be an absolute `https` origin and MUST NOT include userinfo, path, query, or fragment. It MUST equal its ASCII serialization as a browser sends it in `Origin` (RFC 6454 §6.2): lowercase scheme and host, an internationalized host in its A-label form, no port when the port is the default `443`, and otherwise a decimal port without leading zeros. Configuration admission MUST reject any other spelling with `invalid_deployment_config` and `reason_code='invalid_origin'` at `application.public_origin`, and MUST NOT rewrite the value, so the WebSocket `Origin` comparison and the OIDC redirect URI and SAML ACS URL derived from it use the configured text. The public WebSocket implementation MUST validate cookie-authenticated browser `Origin` values against this configured origin before joining an incident-scoped stream.
-Profiles: base
-Verified by: AC-131, AC-294, AC-298
-
-Application network listeners, including inherited network listeners and the
-proxy-to-application hop, MUST use the TLS policy in REQ-04-163. External TLS
-termination alone does not authorize plaintext application traffic. The required
-keys `application.tls_certificate_path` and `application.tls_private_key_path`
-are absolute normalized POSIX strings with no default; omission, null or empty
-values fail configuration admission. Each resolves through one no-follow bounded
-open to a regular PEM file of at most 262144 bytes. The certificate chain and
-matching private key must be valid for server authentication under this policy.
-Only RSA keys of at least 2048 bits or P-256/P-384 ECDSA keys are accepted here.
-Private-key PEM is secret material and follows ordinary secret redaction.
-
-The Ubuntu guest and application image use the system PEM bundle at
-`/etc/ssl/certs/ca-certificates.crt`, or the process-local standard
-`SSL_CERT_FILE` binding. The bundle is one bounded no-follow regular-file read
-of at most 16777216 bytes and is immutable for the process lifetime. A nonempty
-`SSL_CERT_DIR`, missing/unsafe/malformed bundle or absence of permitted anchors
-rejects; there is no directory search or fallback trust store. Expired or
-unsupported system anchors are excluded before path construction; explicit
-per-connection CA files, including PostgreSQL bindings, reject unsupported
-anchors. RSA parameters follow the selected module's exact admission above.
-
-Clients bind the expected destination name explicitly before connection and
-admit every supplied peer certificate and trust anchor before signature
-verification. End-entity TLS certificates must be non-CA identities permitting
-digital signatures. They then use standard X.509 path, hostname, validity, constraints
-and server-authentication usage verification. Where the TLS library's callback
-runs after its default chain verifier, that default pass is replaced by the
-mandatory complete verifier after parameter admission. This internal ordering
-mechanism MUST NOT expose a deployment/test verification-bypass option, and
-positive execution evidence must still exercise complete certificate checks.
-
-Certificate and trust-store replacement requires a validated process restart.
-Operators provision the issuing CA, DNS identities, trust roots and distinct
-private keys; renewal must finish before expiry. Existing lease/readiness rules
-govern stopped replacement. A failed load, mismatched key, expired certificate,
-untrusted chain or name mismatch fails closed; there is no plaintext retry,
-skip-verification setting or self-issued fallback. Unrelated requests retain
-their normal authorization and failure handling.
-
-#### Revisions conflict-token key ring
-
-**REQ-04-147**
-The stable base-profile configuration key is
-`revisions.conflict_token_key_ring_manifest_path`. It is required and has no
-default. It MUST be an absolute normalized POSIX path to one deployment-local
-regular file of at most `65536` bytes. Every path component is opened without
-following symbolic links, and validation uses one bounded open. The file is
-UTF-8 JSON with exact top-level members `schema_id`, `algorithm`, and `keys`.
-`schema_id` is exactly
-`cartulary.revisions_conflict_token_key_ring.v2`; `algorithm` is exactly
-`hkdf_sha256_aes_256_gcm_v2`; and `keys` contains `1..8` exact key objects.
-
-Each key contains `conflict_token_key_id`, `state`, and `secret_ref`. The key ID
-matches `[A-Za-z0-9][A-Za-z0-9._-]{0,63}` and is unique. `secret_ref` is the
-Core 04 `secret_ref_v1` primitive and resolves to exactly `32` bytes of key
-material. Exactly one key has `state='active'` and omits rotation timestamps.
-Every other key has `state='decrypt_only'`, required canonical UTC
-`deactivated_at`, and required canonical UTC `retire_at` not earlier than
-`deactivated_at + 31 minutes` and later than startup time. Unknown or duplicate
-members, duplicate key IDs, duplicate secret references, zero or multiple
-active keys, invalid state/timestamps, expired decrypt-only keys, unsupported
-key material, or unresolved secrets fail deployment validation.
-Profiles: base
-Verified by: AC-298, AC-526
-
-**REQ-04-148**
-Conflict-token key material has secret purpose
-`revisions_conflict_token`. Raw or derived material MUST NOT be reused for the
-authentication master, Network Flow cursor or safe-digest keys, enterprise-auth
-provider secrets, telemetry headers, storage credentials, recovery keys,
-bootstrap material, or another purpose. New tokens use only the active key.
-A decrypt-only key may validate only a v4 token issued before that key's
-`deactivated_at`, before the token's own expiry, and before `retire_at`.
-Changing material in place, reusing a key ID, extending token TTL to retain an
-old key, accepting v2 or v3, falling back to a hard-coded key, or accepting fixture
-material outside a harness-owned runtime is forbidden.
-Profiles: base
-Verified by: AC-526
-
-**REQ-04-149**
-The v4 sealed payload uses REQ-04-165's fresh message derivation and AES-256-GCM
-with module-generated nonces. Its authenticated context binds
-`cartulary.conflict-token.v4` and `conflict_token_key_id`. Raw claims, raw or
-derived key material, secret-reference values, nonce-generation failures, and
-cryptographic failure details MUST NOT appear in public APIs, browser state,
-incident data, workbook rows, logs, diagnostics, readiness, telemetry,
-administrative audit, or operator output. Configuration, key resolution, and
-key-ring admission complete before HTTP/WebSocket listeners or background-job
-runners start. Any failure exits non-zero under `invalid_deployment_config`.
-Profiles: base
-Verified by: AC-298, AC-526
-
-#### Network Flow cursor key ring
-
-**REQ-04-128**
-When the Network Flow Activity Extension Profile is claimed, deployment configuration MUST provide a deployment-local Network Flow cursor key ring before readiness. The key ring MUST contain exactly one active key and MAY contain inactive decrypt-only keys retained only for bounded rotation. Each key MUST have a non-secret `cursor_key_id` that is stable for the lifetime of that key material and a `secret_ref_v1` binding for the cryptographic key material. `cursor_key_id` values MUST be ASCII, non-empty, no more than `64` bytes, and MUST match `[A-Za-z0-9][A-Za-z0-9_.-]{0,63}`. Duplicate key IDs, more than one active key, no active key, invalid key IDs, missing or unresolved key material, weak or unsupported key material, unsupported algorithms, or a decrypt-only key without a bounded retirement instant MUST fail before readiness with `invalid_deployment_config` and a Network Flow cursor key reason code from REQ-04-077. Raw key material and derived key material MUST NOT appear in public APIs, browser state, incident data, workbook rows, provider manifests, ordinary generated fixtures, logs, diagnostics, readiness output, telemetry attributes, audit events, or error details.
-Profiles: network_flow_activity
-Verified by: AC-298, AC-375
-
-**REQ-04-129**
-The current key-ring manifest is `cartulary.network_flow_key_rings.v2`;
-its cursor algorithm is `hkdf_sha256_aes_256_gcm_v2`, and its safe-digest
-algorithm remains `hmac_sha256_v1`. Cursor format `nfc3` uses the shared
-per-message sealing envelope, with `cartulary.network_flow.cursor.v3` as
-purpose and the key ID as a length-delimited binding component. Framing is
-authenticated. Previous key-ring and cursor formats reject without fallback.
-
-Network Flow cursor tokens MUST be sealed with an authenticated-encryption construction or an implementation-equivalent primitive that provides confidentiality and integrity for the full cursor payload. The token MUST carry the non-secret `cursor_key_id` and token-format version needed to select validation material, but all route contract, actor/session binding, timestamps, table scope, continuation position, and comparator state MUST be opaque to clients. Plaintext JSON, unsigned base64 payloads, client-readable JWT/JWS-style payloads, reversible encodings without authenticated encryption, and tokens whose unauthenticated prefix can influence authorization or continuation state are nonconformant. Unknown key ID, retired key ID, malformed token, failed authentication, failed decryption, unsupported version, payload-schema failure, binding mismatch, authorization loss, or continuation-state failure MUST collapse to the Network Flow cursor-validation error selected by Core 01 and the Network Flow owner, without exposing which cryptographic or payload check failed.
-Profiles: network_flow_activity
-Verified by: AC-298, AC-375
-
-**REQ-04-130**
-Network Flow cursor token TTL is fixed at `15` minutes from `issued_at` in the current profile. A token is valid only when `issued_at <= now < expires_at`; equality with `expires_at` is expired. New cursor tokens MUST always be sealed with the active key at issuance time. Rotation MUST introduce a new active key ID and move the previous active key to decrypt-only status; decrypt-only keys MAY validate only tokens issued before that key's deactivation and only until the token's own `expires_at`. No decrypt-only key MAY remain necessary after `deactivated_at + 15 minutes`, and removing such a key MUST NOT invalidate any conforming unexpired cursor. Reusing a `cursor_key_id` with different key material, changing key material in place, extending the TTL to preserve old tokens, or falling back to a default hard-coded key is forbidden. A running deployment MAY reject all outstanding cursors after a fail-closed key-ring repair, but it MUST do so through the same cursor-validation error and MUST NOT publish key state or secret diagnostics.
-Profiles: network_flow_activity
-Verified by: AC-298, AC-375
-
-Saved-graph lifecycle conformance additionally follows Network Flow
-NF-REQ-170a–f and NF-REQ-205–209. Saved-graph reads require current membership
-and an open incident; create, rename and refresh require editor/admin, and
-retirement requires reviewer/admin. Mutations revalidate incident lifecycle
-and role within the admission transaction. Materialization publication
-revalidates incident lifecycle, source scope, desired boundary, generation and
-job identity before exposing a selected binding. A resource-specific denial
-does not by itself establish loss of all incident access. Retirement and source
-invalidation remove ordinary exposure without deleting Reporting-leased results.
-Major-6 admission rejects incompatible retained state without modification;
-job expiry does not erase route-idempotency replay obligations.
-
-#### Network Flow safe-digest key ring
-
-**REQ-04-131**
-When the Network Flow Activity Extension Profile is claimed, deployment configuration MUST provide a deployment-local Network Flow safe-digest key ring before readiness. The safe-digest key ring is distinct from the Network Flow cursor key ring and from every other subsystem secret purpose. The same raw key material MUST NOT be reused for cursor tokens, enterprise-auth provider secrets, telemetry headers, storage credentials, recovery keys, bootstrap material, or any non-Network Flow purpose. The key ring MUST contain exactly one active key for new safe-digest emission and MAY contain inactive historical keys retained only for explicit same-key-ID correlation. Each key MUST have a non-secret `safe_digest_key_id` that is stable for the lifetime of that key material and a `secret_ref_v1` binding for the cryptographic key material. `safe_digest_key_id` values MUST be ASCII, non-empty, no more than `64` bytes, and MUST match `[A-Za-z0-9][A-Za-z0-9_.-]{0,63}`. Secret material MUST contain at least `256` bits of CSPRNG entropy after secret-reference resolution. Duplicate key IDs, more than one active key, no active key, invalid key IDs, missing or unresolved key material, weak or unsupported key material, unsupported algorithms, key-purpose reuse, or an inactive key without a bounded retirement or retention decision MUST fail before readiness with `invalid_deployment_config` and a Network Flow safe-digest reason code from REQ-04-077.
-Profiles: network_flow_activity
-Verified by: AC-298, AC-475
-
-**REQ-04-132**
-The adopted Core 04 name for the secret in Network Flow safe-digest computation is Network Flow safe-digest key material. Earlier draft aliases MUST NOT become public API members, deployment-configuration key names, log fields, telemetry attributes, diagnostic members, or generated fixture fields outside a harness-owned runtime. Network Flow safe digests MUST use HMAC-SHA-256 over a Network Flow owner-defined domain separator, `value_class`, and canonical value. Core 04 owns key lifecycle, key ID handling, and disclosure rules; the Network Flow owner owns the closed `value_class` set and canonical value construction. Safe digest outputs are non-secret correlation values, but they remain incident-adjacent metadata and MUST NOT be treated as authorization tokens, idempotency keys, dedupe keys, concurrency tokens, table identity, row identity, cursor state, or proof of raw-value possession.
-Profiles: network_flow_activity
-Verified by: AC-298, AC-475
-
-**REQ-04-133**
-Every Network Flow field that carries a safe digest in a route error detail, route response, log record, telemetry record, administrative audit summary, or domain audit payload MUST carry the producing `safe_digest_key_id` in the same enclosing object. Consumers and implementation code MUST compare safe digests only when the key IDs, digest algorithm version, and value class are equal; equality across different key IDs is undefined and MUST NOT be used for authorization, deduplication, correlation, grouping, or alerting. Safe-digest rotation establishes a new correlation epoch. Previously persisted safe digests MUST NOT be rewritten, backfilled, or re-keyed during rotation. Plain SHA-256 fields such as source-content hashes and incident-authorized rejected-row `raw_value_sha256` values are not safe digests, MUST NOT carry a safe-digest key ID, and MUST remain forbidden in logs, telemetry, administrative audit summaries, readiness output, and public error details except where an adopted owner route explicitly allows them to an incident-authorized caller.
-Profiles: network_flow_activity
-Verified by: AC-298, AC-475
-
-**REQ-04-134**
-New Network Flow safe digests MUST always be emitted with the active safe-digest key at emission time. Rotation MUST introduce a new active key ID and key material; the previous active key becomes inactive and MUST NOT be used for new log, telemetry, route, error-detail, or audit fields. Inactive keys MAY be retained only to recompute a same-key-ID digest for explicit authorized audit or fixture comparison, and MUST NOT be used to compare against records whose `safe_digest_key_id` differs. Reusing a `safe_digest_key_id` with different key material, changing key material in place, extending an old epoch by emitting new digests with an inactive key, or falling back to a default hard-coded key is forbidden. Harness-owned conformance runtimes MAY provide deterministic fixture-only safe-digest key material and key ID for immutable transcript generation; production and ordinary development deployments MUST fail before readiness if they attempt to use fixture-only key material, fixture-only key IDs, checked-in raw key values, generated fixture secrets, or inline raw safe-digest secrets instead of `secret_ref_v1`.
-Profiles: network_flow_activity
-Verified by: AC-298, AC-475
-
-#### Network Flow retention and import-source hooks
-
-**REQ-04-139**
-When the Network Flow Activity Extension Profile is claimed, the Core-visible `network_flow_table` lifecycle MUST contain only `active` and `soft_deleted` in the current profile. Soft delete is terminal in v1. The current profile defines no public, administrative, operator, import, recovery, or background route for Network Flow table restore, hard delete, compaction, deleted-table inspection, deleted-table listing, or deleted-table graph/query access. An `active` table is queryable, graphable, visible in default Network Analysis table lists, and eligible for `table_scope.mode='all_active_tables'`. A `soft_deleted` table remains retained only for provenance, binding traceability, exact committed replay, and Core-governed audit correlation; it MUST NOT be queryable, graphable, included in default lists, included in `all_active_tables`, or accepted by table, row, diagnostic, graph, contributor, or indicator-link routes. Direct references to a disclosed soft-deleted table MUST fail with the Network Flow `network_flow_table_not_active` route error; references that are not discloseable to the caller MUST use the applicable Core hidden-resource behavior instead.
-Profiles: network_flow_activity
-Verified by: AC-477
-
-**REQ-04-140**
-Network Flow soft delete MUST invalidate every active Network Flow workspace state, query cursor, diagnostic cursor, graph contributor cursor, and ephemeral graph result whose scope includes the deleted table. Cursor invalidation MUST use the Network Flow cursor-validation contract from Core 01 and REQ-04-128 through REQ-04-130 without disclosing whether the invalidated scope was hidden, deleted, or authorization-lost to a caller who cannot see that state. A table rename MUST NOT invalidate retained table identity, source snapshot identity, or exact committed replay, but a later soft delete of that same table MUST make all existing route scopes that require active state fail as non-active or hidden. Soft-deleted tables continue to count against `network_flow.max_retained_tables_per_incident` and no longer count against `network_flow.max_active_tables_per_incident`; preview state, import staging, failed imports, cancelled imports before final commit, and rolled-back commits count against neither limit.
-Profiles: network_flow_activity
-Verified by: AC-477
-
-**REQ-04-141**
-Opaque import source streams, upload capabilities, preview caches, mapping approvals, validated staging rows, temporary files, object-store keys, worker-local paths, and retry artifacts used by Network Flow import are Core import-job/source artifacts, not Network Flow incident resources. Network Flow MUST NOT expose those artifacts through Network Flow routes, workspace state, domain audit payloads, route errors, diagnostics, logs, telemetry attributes, safe digests, Graph Projection adapter inputs, or generated fixture transcripts except through harness-owned redacted evidence fields explicitly declared by an adopted owner. After final commit, the durable Network Flow incident data is limited to committed table metadata, immutable accepted rows, retained diagnostics, source snapshot identity, indicator bindings, idempotency state needed for exact replay, and Core-governed domain audit occurrences. Every successfully applied unit MUST retain exact source bytes and approved mapping in the Imports-owned committed-source record, under the same incident-retention contract for Core and Network Flow targets. Network Flow references that immutable record through the Imports owner boundary. Operational upload capabilities, previews, approvals, and staging artifacts follow the separate Import workflow cleanup contract; their cleanup MUST NOT remove committed provenance or its referenced bytes. Failed, cancelled, preview-only, and rolled-back imports MUST NOT leave a queryable table, a retained Network Flow diagnostic set, or a public Network Flow table reference.
-Profiles: network_flow_activity
-Verified by: AC-477
-
-**REQ-04-142**
-The current Network Flow Activity Extension Profile makes no whole-incident purge claim. Until a future adopted Core incident-removal or incident-purge owner exists, a conforming Network Flow implementation MUST NOT publish a route, operator command, configuration key, background job, migration promise, adoption claim, or conformance result that purges all Network Flow resources for an incident. Soft delete, import-source cleanup, cursor expiry, key rotation, and job-retention cleanup do not constitute an incident purge. If a future adopted Core incident-removal owner includes Network Flow, it MUST include Network Flow owner state, idempotency records containing Network Flow references, retained diagnostics, indicator bindings, cursor invalidation state, and import-source artifacts in one owner-approved atomic removal unit while preserving Core 04 audit-retention rules. Network Flow MUST NOT independently shorten, rewrite, compact, or purge Core-governed incident or administrative audit state.
-Profiles: network_flow_activity
-Verified by: AC-477
 
 #### 12.3.1 Resource-limit registry
 
@@ -5198,7 +5105,7 @@ Verified by: AC-295, AC-297, AC-403
 
 For `roots.database_storage`, the file and `CARTULARY__` overlay configuration remain backend-neutral. The only deployment-configuration keys for this root are the standardized root-binding keys above; the configuration schema MUST NOT add DSN, host, port, database, username, password, TLS, or vendor-specific database keys. When `roots.database_storage.binding_kind='filesystem_root'`, omitted `path`, explicit `path=null`, present `service_ref`, or explicit `service_ref=null` are invalid according to the root-binding contract. When `roots.database_storage.binding_kind='managed_service'`, omitted `service_ref`, explicit `service_ref=null`, present `path`, or explicit `path=null` are invalid according to the root-binding contract.
 
-For `roots.database_storage.binding_kind='managed_service'`, `service_ref` MUST contain at least one ASCII letter or digit after normalization. Normalization for managed Postgres service environment keys MUST uppercase letters, retain digits, replace every non-alphanumeric run with one underscore, trim leading and trailing underscores, and reject an empty normalized result. The normalized reference `<REF>` selects exactly one purpose-specific key: `CARTULARY_POSTGRES_<REF>_RUNTIME_DSN`, `CARTULARY_POSTGRES_<REF>_MIGRATION_DSN`, or `CARTULARY_POSTGRES_<REF>_RECOVERY_DSN`. These values are service binding material rather than deployment-configuration keys and MUST NOT be accepted through the `CARTULARY__` overlay grammar. The former `CARTULARY_POSTGRES_<REF>_DSN` input is retired and MUST NOT provide a fallback, alias, or warning-period value.
+For `roots.database_storage.binding_kind='managed_service'`, `service_ref` MUST contain at least one ASCII letter or digit after normalization. Normalization for managed Postgres service environment keys MUST uppercase letters, retain digits, replace every non-alphanumeric run with one underscore, trim leading and trailing underscores, and reject an empty normalized result. The normalized reference `<REF>` selects exactly one purpose-specific key: `CARTULARY_POSTGRES_<REF>_RUNTIME_DSN`, `CARTULARY_POSTGRES_<REF>_MIGRATION_DSN`, or `CARTULARY_POSTGRES_<REF>_RECOVERY_DSN`. These values are service binding material rather than deployment-configuration keys and MUST NOT be accepted through the `CARTULARY__` overlay grammar. `CARTULARY_POSTGRES_<REF>_DSN` is not an input and MUST NOT provide a fallback, alias, or warning-period value.
 
 Missing required Postgres service-binding environment variables or invalid normalized `service_ref` values MUST fail closed before readiness. Diagnostics MUST identify the config path or service binding field and a registered validation reason without exposing raw DSNs, endpoint hosts, database names, usernames, passwords, service refs as storage identity, or backend URLs.
 
@@ -5231,13 +5138,14 @@ permitted.
 Every purpose MUST use PostgreSQL client-certificate authentication over
 TLS 1.3 with full server-chain and server-name verification. Runtime, migration
 and recovery logins have separate certificate/private-key bindings; certificate
-identity must map explicitly to the selected login, independently of the
+identity MUST map explicitly to the selected login, independently of the
 existing effective-role checks. Login roles MUST have no usable password.
 The driver MUST reject cleartext-password, MD5, SCRAM, GSS/SSPI, OAuth and any
 other wire authentication mechanism before mechanism dispatch. A supported
 driver policy accepting only direct AuthenticationOk after verified TLS is
 required; clearing a password or checking the effective role after authentication
-does not meet this boundary. Do not implement a replacement wire-auth protocol.
+does not meet this boundary. The implementation MUST NOT provide a replacement
+wire-auth protocol.
 
 Production DSNs MUST require `sslmode=verify-full`, a nonempty server name,
 explicit `sslrootcert`, `sslcert` and `sslkey` bindings, and `require_auth=none`.
@@ -5280,7 +5188,7 @@ The repeated `postgres_binding_invalid` reason intentionally hides whether the
 failure arose from deployment structure or secret content. If multiple
 conditions exist, the first condition above controls. Server and Operator
 startup MUST map these failures through `invalid_deployment_config`;
-`cmd/migrate` and Recovery commands MUST retain their existing safe
+the `migrate` command and Recovery commands MUST retain their existing safe
 configuration-failure exit families.
 
 For a managed binding, the supplied environment map is the complete process
@@ -5320,8 +5228,8 @@ role and verify its deployment login as `session_user`, its fixed role as
 collation before entering a pool or becoming
 caller-usable. A failing
 connection MUST be closed. One-time pool initialization is insufficient, and
-pgx pool and `database/sql` construction MUST share one identity-establishment
-implementation.
+every path that constructs a database connection MUST share one
+identity-establishment implementation.
 
 Every grantable object MUST have exactly one runtime and one Recovery access
 class in the adopted object-ownership manifest. Runtime classes are:
@@ -5436,11 +5344,12 @@ system trust store supplies server trust; custom insecure transports and MD5
 fallbacks are unsupported. Unsupported server checksum behavior fails explicitly.
 
 **REQ-04-176**
-On failure, `cmd/migrate` writes exactly one line to standard error. Its exit
-statuses do not change, and REQ-04-153 keeps its configuration-failure exit
-families. The line is the `cartulary.migration_remediation_report.v1` document
-when the database is not a current-line upgrade source (Core 01 §2.1A), and
-otherwise one reason code from this closed set:
+On failure, the `migrate` command writes exactly one line to standard error.
+Its exit statuses do not change, and REQ-04-153 keeps its
+configuration-failure exit families. The line is the
+`cartulary.migration_remediation_report.v1` document when the database is not
+a current-line upgrade source (Core 01 §2.1A), and otherwise one reason code
+from this closed set:
 
 - the resolver reasons of REQ-04-153;
 - the migration reasons `migration_context_invalid`,
@@ -5592,6 +5501,185 @@ Provider-definition configuration MUST NOT create, delete, rotate, or retire any
 Profiles: enterprise_authentication
 Verified by: AC-298, AC-352, AC-427, AC-435..AC-436
 
+#### 12.3.5 Application public origin
+
+**REQ-04-110**
+The stable deployment-configuration key for the browser application origin MUST be `application.public_origin`. It MUST be an absolute `https` origin and MUST NOT include userinfo, path, query, or fragment. It MUST equal its ASCII serialization as a browser sends it in `Origin` (RFC 6454 §6.2): lowercase scheme and host, an internationalized host in its A-label form, no port when the port is the default `443`, and otherwise a decimal port without leading zeros. Configuration admission MUST reject any other spelling with `invalid_deployment_config` and `reason_code='invalid_origin'` at `application.public_origin`, and MUST NOT rewrite the value, so the WebSocket `Origin` comparison and the OIDC redirect URI and SAML ACS URL derived from it use the configured text. The public WebSocket implementation MUST validate cookie-authenticated browser `Origin` values against this configured origin before joining an incident-scoped stream.
+Profiles: base
+Verified by: AC-131, AC-294, AC-298
+
+Application network listeners, including inherited network listeners and the
+proxy-to-application hop, MUST use the TLS policy in REQ-04-163. External TLS
+termination alone does not authorize plaintext application traffic. The required
+keys `application.tls_certificate_path` and `application.tls_private_key_path`
+are absolute normalized POSIX strings with no default; omission, null or empty
+values fail configuration admission. Each resolves through one no-follow bounded
+open to a regular PEM file of at most 262144 bytes. The certificate chain and
+matching private key MUST be valid for server authentication under this policy.
+Only RSA keys of at least 2048 bits or P-256/P-384 ECDSA keys are accepted here.
+Private-key PEM is secret material and follows ordinary secret redaction.
+
+The Ubuntu guest and application image use the system PEM bundle at
+`/etc/ssl/certs/ca-certificates.crt`, or the process-local standard
+`SSL_CERT_FILE` binding. The bundle is one bounded no-follow regular-file read
+of at most 16777216 bytes and is immutable for the process lifetime. A nonempty
+`SSL_CERT_DIR`, missing/unsafe/malformed bundle or absence of permitted anchors
+rejects; there is no directory search or fallback trust store. Expired or
+unsupported system anchors are excluded before path construction; explicit
+per-connection CA files, including PostgreSQL bindings, reject unsupported
+anchors. RSA parameters follow the selected module's exact admission above.
+
+Clients bind the expected destination name explicitly before connection and
+admit every supplied peer certificate and trust anchor before signature
+verification. End-entity TLS certificates MUST be non-CA identities permitting
+digital signatures. They then use standard X.509 path, hostname, validity, constraints
+and server-authentication usage verification. Where the TLS library's callback
+runs after its default chain verifier, that default pass is replaced by the
+mandatory complete verifier after parameter admission. This internal ordering
+mechanism MUST NOT expose a deployment/test verification-bypass option, and
+positive execution evidence MUST still exercise complete certificate checks.
+
+Certificate and trust-store replacement requires a validated process restart.
+Operators MUST provision the issuing CA, DNS identities, trust roots and distinct
+private keys, and MUST finish renewal before expiry. Existing lease/readiness rules
+govern stopped replacement. A failed load, mismatched key, expired certificate,
+untrusted chain or name mismatch fails closed; there is no plaintext retry,
+skip-verification setting or self-issued fallback. Unrelated requests retain
+their normal authorization and failure handling.
+
+#### 12.3.6 Revisions conflict-token key ring
+
+**REQ-04-147**
+The stable base-profile configuration key is
+`revisions.conflict_token_key_ring_manifest_path`. It is required and has no
+default. It MUST be an absolute normalized POSIX path to one deployment-local
+regular file of at most `65536` bytes. Every path component is opened without
+following symbolic links, and validation uses one bounded open. The file is
+UTF-8 JSON with exact top-level members `schema_id`, `algorithm`, and `keys`.
+`schema_id` is exactly
+`cartulary.revisions_conflict_token_key_ring.v2`; `algorithm` is exactly
+`hkdf_sha256_aes_256_gcm_v2`; and `keys` contains `1..8` exact key objects.
+
+Each key contains `conflict_token_key_id`, `state`, and `secret_ref`. The key ID
+matches `[A-Za-z0-9][A-Za-z0-9._-]{0,63}` and is unique. `secret_ref` is the
+Core 04 `secret_ref_v1` primitive and resolves to exactly `32` bytes of key
+material. Exactly one key has `state='active'` and omits rotation timestamps.
+Every other key has `state='decrypt_only'`, required canonical UTC
+`deactivated_at`, and required canonical UTC `retire_at` not earlier than
+`deactivated_at + 31 minutes` and later than startup time. Unknown or duplicate
+members, duplicate key IDs, duplicate secret references, zero or multiple
+active keys, invalid state/timestamps, expired decrypt-only keys, unsupported
+key material, or unresolved secrets fail deployment validation.
+Profiles: base
+Verified by: AC-298, AC-526
+
+**REQ-04-148**
+Conflict-token key material has secret purpose
+`revisions_conflict_token`. Raw or derived material MUST NOT be reused for the
+authentication master, Network Flow cursor or safe-digest keys, enterprise-auth
+provider secrets, telemetry headers, storage credentials, recovery keys,
+bootstrap material, or another purpose. New tokens use only the active key.
+A decrypt-only key may validate only a v4 token issued before that key's
+`deactivated_at`, before the token's own expiry, and before `retire_at`.
+Changing material in place, reusing a key ID, extending token TTL to retain an
+old key, accepting v2 or v3, falling back to a hard-coded key, or accepting fixture
+material outside a harness-owned runtime is forbidden.
+Profiles: base
+Verified by: AC-526
+
+**REQ-04-149**
+The v4 sealed payload uses REQ-04-165's fresh message derivation and AES-256-GCM
+with module-generated nonces. Its authenticated context binds
+`cartulary.conflict-token.v4` and `conflict_token_key_id`. Raw claims, raw or
+derived key material, secret-reference values, nonce-generation failures, and
+cryptographic failure details MUST NOT appear in public APIs, browser state,
+incident data, workbook rows, logs, diagnostics, readiness, telemetry,
+administrative audit, or operator output. Configuration, key resolution, and
+key-ring admission complete before HTTP/WebSocket listeners or background-job
+runners start. Any failure exits non-zero under `invalid_deployment_config`.
+Profiles: base
+Verified by: AC-298, AC-526
+
+#### 12.3.7 Network Flow cursor key ring
+
+**REQ-04-128**
+When the Network Flow Activity Extension Profile is claimed, deployment configuration MUST provide a deployment-local Network Flow cursor key ring before readiness. The key ring MUST contain exactly one active key and MAY contain inactive decrypt-only keys retained only for bounded rotation. Each key MUST have a non-secret `cursor_key_id` that is stable for the lifetime of that key material and a `secret_ref_v1` binding for the cryptographic key material. `cursor_key_id` values MUST be ASCII, non-empty, no more than `64` bytes, and MUST match `[A-Za-z0-9][A-Za-z0-9_.-]{0,63}`. Duplicate key IDs, more than one active key, no active key, invalid key IDs, missing or unresolved key material, weak or unsupported key material, unsupported algorithms, or a decrypt-only key without a bounded retirement instant MUST fail before readiness with `invalid_deployment_config` and a Network Flow cursor key reason code from REQ-04-077. Raw key material and derived key material MUST NOT appear in public APIs, browser state, incident data, workbook rows, provider manifests, ordinary generated fixtures, logs, diagnostics, readiness output, telemetry attributes, audit events, or error details.
+Profiles: network_flow_activity
+Verified by: AC-298, AC-375
+
+**REQ-04-129**
+The current key-ring manifest is `cartulary.network_flow_key_rings.v2`;
+its cursor algorithm is `hkdf_sha256_aes_256_gcm_v2`, and its safe-digest
+algorithm remains `hmac_sha256_v1`. Cursor format `nfc3` uses the shared
+per-message sealing envelope, with `cartulary.network_flow.cursor.v3` as
+purpose and the key ID as a length-delimited binding component. Framing is
+authenticated. Previous key-ring and cursor formats reject without fallback.
+
+Network Flow cursor tokens MUST be sealed with an authenticated-encryption construction or an implementation-equivalent primitive that provides confidentiality and integrity for the full cursor payload. The token MUST carry the non-secret `cursor_key_id` and token-format version needed to select validation material, but all route contract, actor/session binding, timestamps, table scope, continuation position, and comparator state MUST be opaque to clients. Plaintext JSON, unsigned base64 payloads, client-readable JWT/JWS-style payloads, reversible encodings without authenticated encryption, and tokens whose unauthenticated prefix can influence authorization or continuation state are nonconformant. Unknown key ID, retired key ID, malformed token, failed authentication, failed decryption, unsupported version, payload-schema failure, binding mismatch, authorization loss, or continuation-state failure MUST collapse to the Network Flow cursor-validation error selected by Core 01 and the Network Flow owner, without exposing which cryptographic or payload check failed.
+Profiles: network_flow_activity
+Verified by: AC-298, AC-375
+
+**REQ-04-130**
+Network Flow cursor token TTL is fixed at `15` minutes from `issued_at` in the current profile. A token is valid only when `issued_at <= now < expires_at`; equality with `expires_at` is expired. New cursor tokens MUST always be sealed with the active key at issuance time. Rotation MUST introduce a new active key ID and move the previous active key to decrypt-only status; decrypt-only keys MAY validate only tokens issued before that key's deactivation and only until the token's own `expires_at`. No decrypt-only key MAY remain necessary after `deactivated_at + 15 minutes`, and removing such a key MUST NOT invalidate any conforming unexpired cursor. Reusing a `cursor_key_id` with different key material, changing key material in place, extending the TTL to preserve old tokens, or falling back to a default hard-coded key is forbidden. A running deployment MAY reject all outstanding cursors after a fail-closed key-ring repair, but it MUST do so through the same cursor-validation error and MUST NOT publish key state or secret diagnostics.
+Profiles: network_flow_activity
+Verified by: AC-298, AC-375
+
+Saved-graph lifecycle conformance additionally follows Network Flow
+NF-REQ-170a–f and NF-REQ-205–209. Saved-graph reads require current membership
+and an open incident; create, rename and refresh require editor/admin, and
+retirement requires reviewer/admin. Mutations revalidate incident lifecycle
+and role within the admission transaction. Materialization publication
+revalidates incident lifecycle, source scope, desired boundary, generation and
+job identity before exposing a selected binding. A resource-specific denial
+does not by itself establish loss of all incident access. Retirement and source
+invalidation remove ordinary exposure without deleting Reporting-leased results.
+Major-6 admission rejects incompatible retained state without modification;
+job expiry does not erase route-idempotency replay obligations.
+
+#### 12.3.8 Network Flow safe-digest key ring
+
+**REQ-04-131**
+When the Network Flow Activity Extension Profile is claimed, deployment configuration MUST provide a deployment-local Network Flow safe-digest key ring before readiness. The safe-digest key ring is distinct from the Network Flow cursor key ring and from every other subsystem secret purpose. The same raw key material MUST NOT be reused for cursor tokens, enterprise-auth provider secrets, telemetry headers, storage credentials, recovery keys, bootstrap material, or any non-Network Flow purpose. The key ring MUST contain exactly one active key for new safe-digest emission and MAY contain inactive historical keys retained only for explicit same-key-ID correlation. Each key MUST have a non-secret `safe_digest_key_id` that is stable for the lifetime of that key material and a `secret_ref_v1` binding for the cryptographic key material. `safe_digest_key_id` values MUST be ASCII, non-empty, no more than `64` bytes, and MUST match `[A-Za-z0-9][A-Za-z0-9_.-]{0,63}`. Secret material MUST contain at least `256` bits of CSPRNG entropy after secret-reference resolution. Duplicate key IDs, more than one active key, no active key, invalid key IDs, missing or unresolved key material, weak or unsupported key material, unsupported algorithms, key-purpose reuse, or an inactive key without a bounded retirement or retention decision MUST fail before readiness with `invalid_deployment_config` and a Network Flow safe-digest reason code from REQ-04-077.
+Profiles: network_flow_activity
+Verified by: AC-298, AC-475
+
+**REQ-04-132**
+The adopted Core 04 name for the secret in Network Flow safe-digest computation is Network Flow safe-digest key material. Earlier draft aliases MUST NOT become public API members, deployment-configuration key names, log fields, telemetry attributes, diagnostic members, or generated fixture fields outside a harness-owned runtime. Network Flow safe digests MUST use HMAC-SHA-256 over a Network Flow owner-defined domain separator, `value_class`, and canonical value. Core 04 owns key lifecycle, key ID handling, and disclosure rules; the Network Flow owner owns the closed `value_class` set and canonical value construction. Safe digest outputs are non-secret correlation values, but they remain incident-adjacent metadata and MUST NOT be treated as authorization tokens, idempotency keys, dedupe keys, concurrency tokens, table identity, row identity, cursor state, or proof of raw-value possession.
+Profiles: network_flow_activity
+Verified by: AC-298, AC-475
+
+**REQ-04-133**
+Every Network Flow field that carries a safe digest in a route error detail, route response, log record, telemetry record, administrative audit summary, or domain audit payload MUST carry the producing `safe_digest_key_id` in the same enclosing object. Consumers and implementation code MUST compare safe digests only when the key IDs, digest algorithm version, and value class are equal; equality across different key IDs is undefined and MUST NOT be used for authorization, deduplication, correlation, grouping, or alerting. Safe-digest rotation establishes a new correlation epoch. Previously persisted safe digests MUST NOT be rewritten, backfilled, or re-keyed during rotation. Plain SHA-256 fields such as source-content hashes and incident-authorized rejected-row `raw_value_sha256` values are not safe digests, MUST NOT carry a safe-digest key ID, and MUST remain forbidden in logs, telemetry, administrative audit summaries, readiness output, and public error details except where an adopted owner route explicitly allows them to an incident-authorized caller.
+Profiles: network_flow_activity
+Verified by: AC-298, AC-475
+
+**REQ-04-134**
+New Network Flow safe digests MUST always be emitted with the active safe-digest key at emission time. Rotation MUST introduce a new active key ID and key material; the previous active key becomes inactive and MUST NOT be used for new log, telemetry, route, error-detail, or audit fields. Inactive keys MAY be retained only to recompute a same-key-ID digest for explicit authorized audit or fixture comparison, and MUST NOT be used to compare against records whose `safe_digest_key_id` differs. Reusing a `safe_digest_key_id` with different key material, changing key material in place, extending an old epoch by emitting new digests with an inactive key, or falling back to a default hard-coded key is forbidden. Harness-owned conformance runtimes MAY provide deterministic fixture-only safe-digest key material and key ID for immutable transcript generation; production and ordinary development deployments MUST fail before readiness if they attempt to use fixture-only key material, fixture-only key IDs, checked-in raw key values, generated fixture secrets, or inline raw safe-digest secrets instead of `secret_ref_v1`.
+Profiles: network_flow_activity
+Verified by: AC-298, AC-475
+
+#### 12.3.9 Network Flow retention and import-source hooks
+
+**REQ-04-139**
+When the Network Flow Activity Extension Profile is claimed, the Core-visible `network_flow_table` lifecycle MUST contain only `active` and `soft_deleted` in the current profile. Soft delete is terminal in v1. The current profile defines no public, administrative, operator, import, recovery, or background route for Network Flow table restore, hard delete, compaction, deleted-table inspection, deleted-table listing, or deleted-table graph/query access. An `active` table is queryable, graphable, visible in default Network Analysis table lists, and eligible for `table_scope.mode='all_active_tables'`. A `soft_deleted` table remains retained only for provenance, binding traceability, exact committed replay, and Core-governed audit correlation; it MUST NOT be queryable, graphable, included in default lists, included in `all_active_tables`, or accepted by table, row, diagnostic, graph, contributor, or indicator-link routes. Direct references to a disclosed soft-deleted table MUST fail with the Network Flow `network_flow_table_not_active` route error; references that are not discloseable to the caller MUST use the applicable Core hidden-resource behavior instead.
+Profiles: network_flow_activity
+Verified by: AC-477
+
+**REQ-04-140**
+Network Flow soft delete MUST invalidate every active Network Flow workspace state, query cursor, diagnostic cursor, graph contributor cursor, and ephemeral graph result whose scope includes the deleted table. Cursor invalidation MUST use the Network Flow cursor-validation contract from Core 01 and REQ-04-128 through REQ-04-130 without disclosing whether the invalidated scope was hidden, deleted, or authorization-lost to a caller who cannot see that state. A table rename MUST NOT invalidate retained table identity, source snapshot identity, or exact committed replay, but a later soft delete of that same table MUST make all existing route scopes that require active state fail as non-active or hidden. Soft-deleted tables continue to count against `network_flow.max_retained_tables_per_incident` and no longer count against `network_flow.max_active_tables_per_incident`; preview state, import staging, failed imports, cancelled imports before final commit, and rolled-back commits count against neither limit.
+Profiles: network_flow_activity
+Verified by: AC-477
+
+**REQ-04-141**
+Opaque import source streams, upload capabilities, preview caches, mapping approvals, validated staging rows, temporary files, object-store keys, worker-local paths, and retry artifacts used by Network Flow import are Core import-job/source artifacts, not Network Flow incident resources. Network Flow MUST NOT expose those artifacts through Network Flow routes, workspace state, domain audit payloads, route errors, diagnostics, logs, telemetry attributes, safe digests, Graph Projection adapter inputs, or generated fixture transcripts except through harness-owned redacted evidence fields explicitly declared by an adopted owner. After final commit, the durable Network Flow incident data is limited to committed table metadata, immutable accepted rows, retained diagnostics, source snapshot identity, indicator bindings, idempotency state needed for exact replay, and Core-governed domain audit occurrences. Every successfully applied unit MUST retain exact source bytes and approved mapping in the Imports-owned committed-source record, under the same incident-retention contract for Core and Network Flow targets. Network Flow references that immutable record through the Imports owner boundary. Operational upload capabilities, previews, approvals, and staging artifacts follow the separate Import workflow cleanup contract; their cleanup MUST NOT remove committed provenance or its referenced bytes. Failed, cancelled, preview-only, and rolled-back imports MUST NOT leave a queryable table, a retained Network Flow diagnostic set, or a public Network Flow table reference.
+Profiles: network_flow_activity
+Verified by: AC-477
+
+**REQ-04-142**
+The current Network Flow Activity Extension Profile makes no whole-incident purge claim. Until a future adopted Core incident-removal or incident-purge owner exists, a conforming Network Flow implementation MUST NOT publish a route, operator command, configuration key, background job, migration promise, adoption claim, or conformance result that purges all Network Flow resources for an incident. Soft delete, import-source cleanup, cursor expiry, key rotation, and job-retention cleanup do not constitute an incident purge. If a future adopted Core incident-removal owner includes Network Flow, it MUST include Network Flow owner state, idempotency records containing Network Flow references, retained diagnostics, indicator bindings, cursor invalidation state, and import-source artifacts in one owner-approved atomic removal unit while preserving Core 04 audit-retention rules. Network Flow MUST NOT independently shorten, rewrite, compact, or purge Core-governed incident or administrative audit state.
+Profiles: network_flow_activity
+Verified by: AC-477
+
 ### 12.4 Filesystem-root path contract
 
 **REQ-04-074**
@@ -5706,9 +5794,7 @@ Verified by: AC-298, AC-433..AC-435, AC-526, AC-618
 
 ## 13. Coordinated Extensions Subsystem process contracts
 
-This section is active through the atomic adoption of the Extensions NLSpec and all companion owners. Core 04 remains the sole configuration-container, authorization, application-process lifecycle, readiness, and exit-code owner.
-
-Companion adoption is recorded by human owner review. Executable Extensions inputs contain only typed operational facts and dependencies under Extensions §1.1, without an owner-document manifest.
+Core 04 is the sole configuration-container, authorization, application-process lifecycle, readiness, and exit-code owner.
 
 **REQ-04-143**
 Every recognized profile uses the Boolean startup-only key `<profile_id>.claimed`, omitted as `false` and rejecting explicit `null` or non-Boolean values. Claim-key recognition MUST derive from the digest-validated current Extensions descriptor and configuration catalog; a separately maintained profile switch or path list is invalid. Each profile-local configuration row MUST declare `inactive_policy` and `inactive_value_schema_id`; the schema ID is non-null exactly for `syntax_only`. An unclaimed `syntax_only` value is checked only for the closed inert structural vocabulary in EXT-REQ-207. Core 04 applies no required/default omission policy, creates no configuration view, retains no accepted value, resolves no secret/file/trust/reference, performs no DNS or egress, and invokes no profile code. An omitted key is accepted without defaulting; an accepted explicit value is discarded before the next phase.
@@ -5750,7 +5836,7 @@ Profiles: base
 Verified by: EXT-AC-143, EXT-AC-147, EXT-AC-152
 
 **REQ-04-145**
-Each application-process, application recovery-serving and Recovery target lease MUST hold its lock on a dedicated database session outside the runtime pool, admitted with the same purpose binding, TLS and effective-role checks as pooled connections; a held lease MUST NOT reduce the capacity available to request or job work. The Collaboration replay listener, which holds its `LISTEN` for the process lifetime, MUST likewise use one dedicated session outside the runtime pool, admitted like pooled connections. Before extension claim resolution, the process MUST acquire one crash-released, deployment-global, exclusive application-process lease through exactly `unacquired -> acquiring -> held`; orderly shutdown may release from `held`. The lease permits exactly one active application process for the deployment even when infrastructure has provisioned multiple stopped, starting, or standby instances. Loss of ownership proof transitions immediately `held -> uncertain`, closes readiness and all admission (newly admitted HTTP work receives `503` `service_unavailable` with `reason_code='admission_paused'` and `retryable=true`), and permits `uncertain -> held` only when the original underlying session proves continuous ownership. Confirmed loss or detection-deadline expiry transitions to irreversible `lost`; in-process reacquisition is forbidden. Initial acquisition timeout mutates no profile state, starts no listener or dequeuer, emits `extension_application_process_active`, and exits `2`. Confirmed loss invokes fatal `application_process_lease_lost` and exits `70`. The storage mechanism is non-normative but must preserve session identity. This lease is distinct from the shared recovery serving lease in REQ-04-113; typed wrappers MAY share owner-neutral mechanics but MUST retain distinct lock identifiers, modes, owners, and failure vocabularies.
+Each application-process, application recovery-serving and Recovery target lease MUST hold its lock on a dedicated database session outside the runtime pool, admitted with the same purpose binding, TLS and effective-role checks as pooled connections; a held lease MUST NOT reduce the capacity available to request or job work. The Collaboration replay listener, which holds its `LISTEN` for the process lifetime, MUST likewise use one dedicated session outside the runtime pool, admitted like pooled connections. Before extension claim resolution, the process MUST acquire one crash-released, deployment-global, exclusive application-process lease through exactly `unacquired -> acquiring -> held`; orderly shutdown may release from `held`. The lease permits exactly one active application process for the deployment even when infrastructure has provisioned multiple stopped, starting, or standby instances. Loss of ownership proof transitions immediately `held -> uncertain`, closes readiness and all admission (newly admitted HTTP work receives `503` `service_unavailable` with `reason_code='admission_paused'` and `retryable=true`), and permits `uncertain -> held` only when the original underlying session proves continuous ownership. Confirmed loss or detection-deadline expiry transitions to irreversible `lost`; in-process reacquisition is forbidden. Initial acquisition timeout mutates no profile state, starts no listener or dequeuer, emits `extension_application_process_active`, and exits `2`. Confirmed loss invokes fatal `application_process_lease_lost` and exits `70`. The storage mechanism is non-normative but MUST preserve session identity. This lease is distinct from the shared recovery serving lease in REQ-04-113; typed wrappers MAY share owner-neutral mechanics but MUST retain distinct lock identifiers, modes, owners, and failure vocabularies.
 
 Stage 6 installs one immutable six-stage publication plan while admission remains closed and opens HTTP, WebSocket, job dequeue, readiness, discovery claim state, and workspace availability through one atomic gate only after every mandatory component acknowledges readiness. The gate also opens only while every lease above is `held`. If ownership proof is `uncertain` when the last acknowledgment arrives, publication still completes, admission stays paused under the uncertainty rule above, and the atomic gate opens at the original session's first proof of continuous ownership. Uncertainty alone is not a publication failure; confirmed loss before the gate opens is the fatal lease loss above and exits `70`.
 
@@ -5826,7 +5912,7 @@ Profiles: base
 Verified by: AC-661
 
 
-### Saved-graph cutover configuration boundary
+### 13.1 Extension profile configuration file references
 
 For Extensions admission, a normalized `regular_file_ref` in
 `cartulary.extension_profile_configuration_view.v1` is the closed object
@@ -5838,28 +5924,7 @@ has source `explicit`; its omitted resource-limits object has source `default`
 and value `{}`. An explicitly supplied limits object retains source `explicit`.
 This does not change deployment configuration syntax or file resolution.
 
-### Inspector remediation acceptance
-
-- **AC-570**: Entity discovery proves all declared name, alias and identifier
-  sources beyond the first unsearched page; exact list-search normalization and
-  bounds; exclusion of concealed, deleted, merged and provenance-only sources;
-  actor/incident/type/search/limit cursor isolation; per-page admission after
-  authority replacement; bounded batches and browser retention; cancellation;
-  no mutation/revision/collaboration side effects or raw-search telemetry.
-  Combobox evidence covers IME, manual selection, stale/late results, Previous,
-  Next, Retry, Restart and Escape without implicit resolution.
-  - Claim: `base`
-- **AC-571**: Inspector evidence proves navigation-only single attention, ordered
-  multiple attention, distinct saved/draft values and draft commands, quiet
-  complete section navigation, commands-only Workflow states, semantic History
-  heading suppression and measured scalar pairs, complete values at narrow and
-  enlarged text sizes, unobscured focus and retained source-owner lifetimes.
-  Functional, accessibility and reviewed production-renderer visual evidence
-  support Design §12.7; no measured usability claim is implied.
-  - Claim: `base`
-
-
-## Reference Pack configuration revision 2
+## 14. Reference Pack configuration revision 2
 
 Reference Pack configuration uses the closed `reference_packs` namespace; its claim remains `reference_pack.claimed`. Omitted `clock_trusted` is `false`. Explicit null, non-boolean values, unknown members, and namespace aliases are invalid. This value is an operator assertion and MUST NOT be inferred from network time services. False prevents fresh operator verification and activation without invalidating retained historical content. Base reconciliation and empty refresh cohorts remain usable.
 
@@ -5867,50 +5932,12 @@ A claimed profile requires `reference_packs.trust_bootstrap_path`, an absolute c
 
 Verification freshness uses one captured UTC verification-start instant, including an entire refresh cohort. Expiry equality is expired. The monotonic execution budget includes verification, indexing, publication-lock waiting and commit classification. Queue time is excluded. Proven commit is authoritative; proven absence classifies cancellation or timeout; indeterminate mutation follows Extensions' fatal integrity boundary. Process-local monotonic timestamps MUST NOT be persisted.
 
-### Reporting job-progress workload — proposed coordinated companion
 
-The two Reporting predicates above are independent single observations. Use the
-existing `cartulary.perf.large_grid.v1` population and seed, 1920×1080 CSS pixels,
-device scale factor 1, default Timeline view/density and inspector closed. Open
-`Snapshots and reports` in the ordinary nonmodal incident drawer. The foreground
-actor is an editor; all ordinary session, CSRF, profile and membership checks
-remain enabled. Twenty-four authenticated background analysts produce the
-prescribed traffic, with the complete first 100 default Timeline records excluded.
-Before acceptance, qualify all 25 sessions, traffic and target/control geometry.
+## 15. Complete incident transfer security
 
-For snapshot generation, accept exactly one ordinary `Create snapshot` request
-for this incident, omitting the source watermark so admission resolves and freezes
-it once. For report generation, first create and finish one snapshot of the
-prepared fixture through that same ordinary UI before starting background traffic.
-Accept one `Render internal report` for that exact snapshot, built-in template
-`cartulary.report.default@4`, output kind `slidev`, `internal_draft`, and both
-redaction fields omitted so admission binds the current internal profile. Do not
-request graphs, composition, external recipients, PNG or PPTX. Preparation is
-outside the measured interval; the supporting snapshot read after accepting the
-render action remains inside it.
-
-The grid target is the first default Timeline record's initially empty
-`timeline.analyst_text` cell. After Enter accepts the Reporting action, one pointer
-click selects/opens that cell, End establishes its text-end caret and the literal
-`x` enters an uncommitted draft. Stop only when the exact fresh queued/running Job,
-nonempty progress text, enabled cancellation button, and focused editable target
-with `x`, stable record ID and positive integer row version are visibly present
-across two consecutive animation frames. Require one start, one fresh dispatch,
-one admission, and matching captured transaction/job identity. No action replay,
-scrolling, resizing, stale/reused job, hidden/covered control, changed row binding,
-or terminal Job substitutes for this predicate. Each elapsed interval must be
-<=1,000 ms; retain missing, contaminated and over-threshold observations as such.
-
-Discard the grid draft and request cancellation of still-active measured work
-through the ordinary UI after observation. Retain terminal outcomes and harness
-cleanup. This does not measure completion of rendering, publish a benchmark, or
-change the backend cancellation/commit rules.
-
-
-## Complete incident portability security amendment (2026-11-05)
-
-Current complete-incident transfer requires bundle version 8 and compatible,
-enabled Network Flow major 11/state 7 whenever that state is present.
+Complete-incident transfer requires the bundle version that Core 01 REQ-01-635
+admits and compatible, enabled Network Flow major 11/state 7 whenever that state
+is present.
 Network Flow members exported at another major are incompatible and are
 rejected before publication. Transfer
 never grants source permissions, creates login accounts from historical actors,
@@ -5925,33 +5952,20 @@ Source and destination authorization are rechecked at their final publication
 boundaries. Uncertain commit acknowledgement is resolved from durable receipts
 before object cleanup; retry cannot duplicate effects.
 
-The successor deployment uses fresh-state initialization and current-state
-reopening only. Incompatible retained state and Recovery generations fail before
-mutation. No automatic reset, conversion, backfill, legacy reader or in-place
-downgrade is supplied. Recovery retains its separate authentication inventory,
+A deployment uses fresh-state initialization and current-state reopening only.
+Incompatible retained state and Recovery generations fail before
+mutation. No automatic reset, conversion, backfill, reader for another format or
+in-place downgrade is supplied. Recovery retains its separate authentication
+inventory,
 session invalidation and operator serving-admission policy. Qualification uses
-isolated harness-owned deployments and must not reset live environments.
+isolated harness-owned deployments and MUST NOT reset live environments.
 
-Predecessor schemas from before the incident-portability cutover belong to the
-v4 lineage, which the Core 01 §2.1A lineage gate rejects before any DDL or
-migration-ledger mutation. Provision an explicitly new target; keep the prior
-executable and its data together for historical access. Neither application
-startup nor test setup resets a live target.
+The Core 01 §2.1A lineage gate rejects a v4-lineage schema before any DDL or
+migration-ledger mutation. The operator MUST provision an explicitly new target
+and MUST keep the prior executable and its data together for historical access.
+Neither application startup nor test setup resets a live target.
 
 
-## Generic Reference Pack coordinated amendment — 2026-11-08
+## 16. Current Recovery generation
 
-Reference Pack 0.5.0 / profile major 4 governs the generic pack-contract v3
-cutover. Current immutable pack sets and reference catalogs are v3; incident-bundle
-outer version is 8. Manifest v2, consumer item/results v3, lookup request v2 and
-descriptor consumption are owned by Reference Pack RP-REQ-275–283. Incompatible
-packs, sets, pending operations, snapshots and recovery inputs fail before mutation
-or readiness. No reset, historical rewrite, automatic conversion or compatibility
-reader is authorized. Base registry content and algorithms remain unchanged under
-new release-bound manifests. Source-specific correctness belongs to independently
-buildable producers; runtime owns trust, generic structure, references, resource
-bounds and lookups. Authorization, offline TUF, exact-set provenance and the trusted
-wall-clock requirement remain unchanged. Optional data remains advisory and its
-absence never blocks core capture.
-
-Recovery current generation `recovery.revision_history_order.v5` binds the v3 Reference Data state catalog through its v4 inventory, validation and restore algorithms, together with Revisions committed chronology and its required `revision_history_orders` allocator state under Core02 REQ-02-213. The allocator MUST be restored exactly with retained change sets before readiness. A predecessor catalog digest is rejected during immutable transfer preflight, before restore-target mutation. The unchanged outer Recovery codecs do not authorize predecessor Reference Pack state.
+Recovery current generation `recovery.revision_history_order.v5` binds the v3 Reference Data state catalog through its v4 inventory, validation and restore algorithms, together with Revisions committed chronology and its required `revision_history_orders` allocator state under Core02 REQ-02-213. The allocator MUST be restored exactly with retained change sets before readiness. A catalog digest of another generation is rejected during immutable transfer preflight, before restore-target mutation. Matching outer Recovery codecs do not authorize Reference Pack state of another generation.

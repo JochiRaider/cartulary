@@ -90,10 +90,12 @@ func TestChangeSetRollbackReversesPastedMentions(t *testing.T) {
 	}
 
 	rollback := func(clientTxnID string) *http.Response {
-		return call(http.MethodPost, "/api/v1/records/"+sourceID+"/rollback", map[string]any{
+		resp := call(http.MethodPost, "/api/v1/records/"+sourceID+"/rollback", map[string]any{
 			"base_row_version": pasted["row_version"], "client_txn_id": clientTxnID,
 			"target": map[string]any{"kind": "change_set", "change_set_id": gesture["change_set_id"]},
 		})
+		requireRollbackWithinReversed(t, harness.DB, resp)
+		return resp
 	}
 	setSeed := func(seed string) {
 		t.Helper()

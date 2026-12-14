@@ -393,15 +393,7 @@
               "field": "request"
             },
             "strict_unicode": true,
-            "max_bytes": 65536,
-            "over_bound": {
-              "status": 400,
-              "error_code": "invalid_reference_pack_request",
-              "reason_code": "request_too_large",
-              "details": {
-                "field": "request"
-              }
-            }
+            "max_bytes": 65536
           }
         },
         "responses": {
@@ -464,6 +456,19 @@
               "reference_pack_activation_rejected",
               "reference_pack_operation_rejected"
             ]
+          },
+          "413": {
+            "description": "The encoded request body exceeds the operation's byte bound (Core 01 REQ-01-716); error.details.limit_bytes carries the bound.",
+            "x-cartulary-error-codes": [
+              "request_body_too_large"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/InternalServerErrorResponse"
@@ -534,15 +539,7 @@
               "field": "request"
             },
             "strict_unicode": true,
-            "max_bytes": 65536,
-            "over_bound": {
-              "status": 400,
-              "error_code": "invalid_reference_pack_request",
-              "reason_code": "request_too_large",
-              "details": {
-                "field": "request"
-              }
-            }
+            "max_bytes": 65536
           }
         },
         "responses": {
@@ -604,6 +601,19 @@
               "credential_bootstrap_rejected",
               "reference_pack_operation_rejected"
             ]
+          },
+          "413": {
+            "description": "The encoded request body exceeds the operation's byte bound (Core 01 REQ-01-716); error.details.limit_bytes carries the bound.",
+            "x-cartulary-error-codes": [
+              "request_body_too_large"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/InternalServerErrorResponse"
@@ -674,15 +684,7 @@
               "field": "request"
             },
             "strict_unicode": true,
-            "max_bytes": 65536,
-            "over_bound": {
-              "status": 400,
-              "error_code": "invalid_reference_pack_request",
-              "reason_code": "request_too_large",
-              "details": {
-                "field": "request"
-              }
-            }
+            "max_bytes": 65536
           }
         },
         "responses": {
@@ -745,6 +747,19 @@
               "reference_pack_operation_rejected"
             ]
           },
+          "413": {
+            "description": "The encoded request body exceeds the operation's byte bound (Core 01 REQ-01-716); error.details.limit_bytes carries the bound.",
+            "x-cartulary-error-codes": [
+              "request_body_too_large"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
           "500": {
             "$ref": "#/components/responses/InternalServerErrorResponse"
           },
@@ -790,15 +805,7 @@
               "field": "request"
             },
             "strict_unicode": true,
-            "max_bytes": 65536,
-            "over_bound": {
-              "status": 400,
-              "error_code": "invalid_reference_pack_request",
-              "reason_code": "request_too_large",
-              "details": {
-                "field": "request"
-              }
-            }
+            "max_bytes": 65536
           }
         },
         "responses": {
@@ -849,6 +856,19 @@
               "credential_bootstrap_rejected",
               "reference_pack_operation_rejected"
             ]
+          },
+          "413": {
+            "description": "The encoded request body exceeds the operation's byte bound (Core 01 REQ-01-716); error.details.limit_bytes carries the bound.",
+            "x-cartulary-error-codes": [
+              "request_body_too_large"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/InternalServerErrorResponse"
@@ -919,15 +939,7 @@
               "field": "request"
             },
             "strict_unicode": true,
-            "max_bytes": 65536,
-            "over_bound": {
-              "status": 400,
-              "error_code": "invalid_reference_pack_request",
-              "reason_code": "request_too_large",
-              "details": {
-                "field": "request"
-              }
-            }
+            "max_bytes": 65536
           }
         },
         "responses": {
@@ -989,6 +1001,19 @@
               "credential_bootstrap_rejected",
               "reference_pack_operation_rejected"
             ]
+          },
+          "413": {
+            "description": "The encoded request body exceeds the operation's byte bound (Core 01 REQ-01-716); error.details.limit_bytes carries the bound.",
+            "x-cartulary-error-codes": [
+              "request_body_too_large"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/InternalServerErrorResponse"

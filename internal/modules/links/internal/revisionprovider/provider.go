@@ -3,7 +3,6 @@ package revisionprovider
 import (
 	"context"
 	"reflect"
-	"slices"
 	"sort"
 	"time"
 
@@ -390,9 +389,13 @@ RETURNING l.record_link_id
 			return err
 		}
 		// A retained link with no stored row is inserted again.
+		stored := make(map[uuid.UUID]struct{}, len(updated))
+		for _, id := range updated {
+			stored[id] = struct{}{}
+		}
 		var missing [][]any
 		for _, row := range restoreRows {
-			if !slices.Contains(updated, row[0].(uuid.UUID)) {
+			if _, found := stored[row[0].(uuid.UUID)]; !found {
 				missing = append(missing, row)
 			}
 		}
@@ -519,9 +522,13 @@ RETURNING t.record_tag_id
 			return err
 		}
 		// A retained tag with no stored row is inserted again.
+		stored := make(map[uuid.UUID]struct{}, len(updated))
+		for _, id := range updated {
+			stored[id] = struct{}{}
+		}
 		var missing [][]any
 		for _, row := range restoreRows {
-			if !slices.Contains(updated, row[0].(uuid.UUID)) {
+			if _, found := stored[row[0].(uuid.UUID)]; !found {
 				missing = append(missing, row)
 			}
 		}

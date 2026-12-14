@@ -22,7 +22,8 @@
             "class_reason_codes": {
               "duplicate_member": "duplicate_object_member"
             },
-            "strict_unicode": true
+            "strict_unicode": true,
+            "max_bytes": 65536
           }
         },
         "responses": {
@@ -105,6 +106,19 @@
               "required_reference_pack_unavailable",
               "snapshot_source_boundary_conflict"
             ]
+          },
+          "413": {
+            "description": "The encoded request body exceeds the operation's byte bound (Core 01 REQ-01-716); error.details.limit_bytes carries the bound.",
+            "x-cartulary-error-codes": [
+              "request_body_too_large"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/InternalServerErrorResponse"
@@ -251,7 +265,8 @@
             "class_reason_codes": {
               "duplicate_member": "duplicate_object_member"
             },
-            "strict_unicode": true
+            "strict_unicode": true,
+            "max_bytes": 1048576
           }
         },
         "responses": {
@@ -333,6 +348,19 @@
               "credential_bootstrap_rejected",
               "required_reference_pack_unavailable"
             ]
+          },
+          "413": {
+            "description": "The encoded request body exceeds the operation's byte bound (Core 01 REQ-01-716); error.details.limit_bytes carries the bound.",
+            "x-cartulary-error-codes": [
+              "request_body_too_large"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/InternalServerErrorResponse"
@@ -491,7 +519,8 @@
             "class_reason_codes": {
               "duplicate_member": "duplicate_object_member"
             },
-            "strict_unicode": true
+            "strict_unicode": true,
+            "max_bytes": 65536
           }
         },
         "responses": {
@@ -575,6 +604,19 @@
               "release_state_conflict"
             ]
           },
+          "413": {
+            "description": "The encoded request body exceeds the operation's byte bound (Core 01 REQ-01-716); error.details.limit_bytes carries the bound.",
+            "x-cartulary-error-codes": [
+              "request_body_too_large"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
           "500": {
             "$ref": "#/components/responses/InternalServerErrorResponse"
           },
@@ -630,7 +672,8 @@
             "class_reason_codes": {
               "duplicate_member": "duplicate_object_member"
             },
-            "strict_unicode": true
+            "strict_unicode": true,
+            "max_bytes": 65536
           }
         },
         "responses": {
@@ -714,6 +757,19 @@
               "release_state_conflict"
             ]
           },
+          "413": {
+            "description": "The encoded request body exceeds the operation's byte bound (Core 01 REQ-01-716); error.details.limit_bytes carries the bound.",
+            "x-cartulary-error-codes": [
+              "request_body_too_large"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
           "500": {
             "$ref": "#/components/responses/InternalServerErrorResponse"
           },
@@ -769,7 +825,8 @@
             "class_reason_codes": {
               "duplicate_member": "duplicate_object_member"
             },
-            "strict_unicode": true
+            "strict_unicode": true,
+            "max_bytes": 65536
           }
         },
         "responses": {
@@ -852,6 +909,19 @@
               "credential_bootstrap_rejected",
               "release_state_conflict"
             ]
+          },
+          "413": {
+            "description": "The encoded request body exceeds the operation's byte bound (Core 01 REQ-01-716); error.details.limit_bytes carries the bound.",
+            "x-cartulary-error-codes": [
+              "request_body_too_large"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/InternalServerErrorResponse"

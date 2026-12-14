@@ -158,20 +158,33 @@ func mustMembershipCreateAdmission(t testing.TB, body string) MembershipCreateAd
 
 func testBoundedUnicodeContracts(t *testing.T) {
 	valid := `{"client_txn_id":"txn","incident_key":"KEY","title":"Title"}`
-	// The longest legal description also fits every incident mutation's
-	// declared body bound when every supplementary scalar is escaped.
+	// The longest legal description fits the declared body bound of the two
+	// operations that carry one, and the longest legal reason fits the
+	// lifecycle operations' bound, when every supplementary scalar is escaped.
 	escaped := `{"client_txn_id":"txn","incident_key":"KEY","title":"Title","description":"` + strings.Repeat(`\ud83d\ude00`, multilineBodyMaxRunes) + `"}`
 	if _, err := AdmitIncidentCreateJSON(testMembers(escaped)); err != nil {
 		t.Fatalf("escaped maximum description rejected: %v", err)
+	}
+	escapedReason := `{"base_incident_version":1,"client_txn_id":"txn","reason":"` + strings.Repeat(`\ud83d\ude00`, fieldnorm.ReasonNoteMaxScalars) + `"}`
+	if _, err := AdmitIncidentLifecycleJSON(LifecycleActionClose, testMembers(escapedReason)); err != nil {
+		t.Fatalf("escaped maximum reason rejected: %v", err)
+	}
+	largest := map[string]int{
+		"createIncident": len(escaped), "patchIncident": len(escaped),
+		"closeIncident": len(escapedReason), "reopenIncident": len(escapedReason),
 	}
 	declared := 0
 	for _, operation := range httpapi.ContractOperationsForOwner("module.incidents") {
 		if body := operation.JSONBody; body != nil {
 			declared++
-			if body.MaxBytes < int64(len(escaped)) {
-				t.Fatalf("%s body bound %d is below the escaped maximum description body (%d bytes)", operation.OperationID, body.MaxBytes, len(escaped))
+			if size, sized := largest[operation.OperationID]; sized && body.MaxBytes < int64(size) {
+				t.Fatalf("%s body bound %d is below its escaped maximum body (%d bytes)", operation.OperationID, body.MaxBytes, size)
 			}
+			delete(largest, operation.OperationID)
 		}
+	}
+	if len(largest) != 0 {
+		t.Fatalf("incident operations without a declared JSON body: %v", largest)
 	}
 	if declared != 7 {
 		t.Fatalf("incident operations declaring a JSON body = %d, want 7", declared)

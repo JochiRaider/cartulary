@@ -138,7 +138,8 @@
             "details": {
               "validation_code": "composition_schema_invalid"
             },
-            "strict_unicode": true
+            "strict_unicode": true,
+            "max_bytes": 8388608
           }
         },
         "responses": {
@@ -219,6 +220,19 @@
               "client_txn_conflict",
               "credential_bootstrap_rejected"
             ]
+          },
+          "413": {
+            "description": "The encoded request body exceeds the operation's byte bound (Core 01 REQ-01-716); error.details.limit_bytes carries the bound.",
+            "x-cartulary-error-codes": [
+              "request_body_too_large"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/InternalServerErrorResponse"
@@ -405,7 +419,8 @@
             "details": {
               "validation_code": "composition_schema_invalid"
             },
-            "strict_unicode": true
+            "strict_unicode": true,
+            "max_bytes": 8388608
           }
         },
         "responses": {
@@ -489,6 +504,19 @@
               "credential_bootstrap_rejected"
             ]
           },
+          "413": {
+            "description": "The encoded request body exceeds the operation's byte bound (Core 01 REQ-01-716); error.details.limit_bytes carries the bound.",
+            "x-cartulary-error-codes": [
+              "request_body_too_large"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
           "500": {
             "$ref": "#/components/responses/InternalServerErrorResponse"
           },
@@ -558,7 +586,8 @@
             "details": {
               "validation_code": "composition_schema_invalid"
             },
-            "strict_unicode": true
+            "strict_unicode": true,
+            "max_bytes": 65536
           }
         },
         "responses": {
@@ -642,6 +671,19 @@
               "credential_bootstrap_rejected"
             ]
           },
+          "413": {
+            "description": "The encoded request body exceeds the operation's byte bound (Core 01 REQ-01-716); error.details.limit_bytes carries the bound.",
+            "x-cartulary-error-codes": [
+              "request_body_too_large"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
           "500": {
             "$ref": "#/components/responses/InternalServerErrorResponse"
           },
@@ -713,7 +755,8 @@
             "details": {
               "validation_code": "composition_schema_invalid"
             },
-            "strict_unicode": true
+            "strict_unicode": true,
+            "max_bytes": 65536
           }
         },
         "responses": {
@@ -796,6 +839,19 @@
               "conflict",
               "credential_bootstrap_rejected"
             ]
+          },
+          "413": {
+            "description": "The encoded request body exceeds the operation's byte bound (Core 01 REQ-01-716); error.details.limit_bytes carries the bound.",
+            "x-cartulary-error-codes": [
+              "request_body_too_large"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/InternalServerErrorResponse"
@@ -996,7 +1052,8 @@
             "details": {
               "validation_code": "composition_schema_invalid"
             },
-            "strict_unicode": true
+            "strict_unicode": true,
+            "max_bytes": 8388608
           }
         },
         "responses": {
@@ -1063,6 +1120,19 @@
             "x-cartulary-error-codes": [
               "credential_bootstrap_rejected"
             ]
+          },
+          "413": {
+            "description": "The encoded request body exceeds the operation's byte bound (Core 01 REQ-01-716); error.details.limit_bytes carries the bound.",
+            "x-cartulary-error-codes": [
+              "request_body_too_large"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/InternalServerErrorResponse"
@@ -1133,7 +1203,8 @@
             "details": {
               "validation_code": "composition_schema_invalid"
             },
-            "strict_unicode": true
+            "strict_unicode": true,
+            "max_bytes": 1048576
           }
         },
         "responses": {
@@ -1215,6 +1286,19 @@
               "conflict",
               "credential_bootstrap_rejected"
             ]
+          },
+          "413": {
+            "description": "The encoded request body exceeds the operation's byte bound (Core 01 REQ-01-716); error.details.limit_bytes carries the bound.",
+            "x-cartulary-error-codes": [
+              "request_body_too_large"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/InternalServerErrorResponse"

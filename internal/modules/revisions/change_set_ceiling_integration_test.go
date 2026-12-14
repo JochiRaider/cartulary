@@ -20,8 +20,9 @@ import (
 // TestChangeSetCeilingRefusesTheCommit_Integration drives the Core 02
 // REQ-02-277 ceiling through the production Appender and a BeginTx
 // transaction: the count follows the stored before values and the described
-// history record sets, a refused commit leaves nothing, and a change set at
-// both limits, an irreversible one or a rollback commits.
+// history record sets, a refused commit leaves nothing, a change set at both
+// limits or an irreversible one commits, and a rollback is held to the ceiling
+// like any other source.
 func TestChangeSetCeilingRefusesTheCommit_Integration(t *testing.T) {
 	h := storesupport.StartStore(t, "change-set-ceiling")
 	actor := authstoretest.SeedActor(t, h.DB, authstoretest.ActorAttributes{Email: "change-set-ceiling@example.test", DisplayName: "Change set ceiling"})
@@ -103,7 +104,8 @@ func TestChangeSetCeilingRefusesTheCommit_Integration(t *testing.T) {
 	refused := map[string]plan{
 		"one mutation above the mutation ceiling": {source: "workbook.bulk_mutations", hostUpdates: revisions.MaxReversibleChangeSetMutations + 1},
 		// The host is not among the alias records, so they are all distinct.
-		"one record above the record ceiling": {source: "workbook.bulk_mutations", aliases: revisions.MaxReversibleChangeSetAffectedRecords + 1},
+		"one record above the record ceiling":   {source: "workbook.bulk_mutations", aliases: revisions.MaxReversibleChangeSetAffectedRecords + 1},
+		"a rollback above the mutation ceiling": {source: "rollback", hostUpdates: revisions.MaxReversibleChangeSetMutations + 1},
 	}
 	for name, p := range refused {
 		t.Run("refused: "+name, func(t *testing.T) {
@@ -124,7 +126,6 @@ func TestChangeSetCeilingRefusesTheCommit_Integration(t *testing.T) {
 			aliases:     revisions.MaxReversibleChangeSetAffectedRecords - 1,
 		},
 		"irreversible through a creation": {source: "workbook.bulk_mutations", hostUpdates: revisions.MaxReversibleChangeSetMutations + 1, creation: true},
-		"a rollback":                      {source: "rollback", hostUpdates: revisions.MaxReversibleChangeSetMutations + 1},
 	}
 	for name, p := range committed {
 		t.Run("committed: "+name, func(t *testing.T) {

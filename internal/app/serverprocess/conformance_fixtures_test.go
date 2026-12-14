@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -56,6 +57,8 @@ type conformanceRequest struct {
 	// raw is a non-JSON body; headers then carry its declared content type.
 	raw     []byte
 	headers map[string]string
+	// undeclaredLength sends raw without a Content-Length, in chunks.
+	undeclaredLength bool
 }
 
 type conformanceEnv struct {
@@ -238,7 +241,12 @@ func (e *conformanceEnv) send(t *testing.T, operation httpapi.ContractOperation,
 		target += "?" + request.query
 	}
 	if request.raw != nil {
-		req, err := http.NewRequest(operation.Method, target, bytes.NewReader(request.raw))
+		var raw io.Reader = bytes.NewReader(request.raw)
+		if request.undeclaredLength {
+			// A reader whose length the client cannot tell is sent chunked.
+			raw = struct{ io.Reader }{raw}
+		}
+		req, err := http.NewRequest(operation.Method, target, raw)
 		if err != nil {
 			t.Fatalf("build %s request: %v", operation.OperationID, err)
 		}

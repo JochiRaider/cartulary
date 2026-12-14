@@ -1555,7 +1555,7 @@ This flow layers canonical linkage over already-captured text without requiring 
 
 ### 3c. Clear requester, collector, or source party link with `value: null`
 
-The examples below are illustrative only. The authoritative wire contract remains Core 01 §18B, Core 01 §19, and the shared mutation rules in Core 01 §3.3.5.
+The examples below are illustrative only. The authoritative wire contract remains Core 01 §18B, Core 01 §7.4.10, and the shared mutation rules in Core 01 §3.3.5.
 
 #### Example: clear `task.requester_party_id`
 
@@ -1665,7 +1665,7 @@ PATCH /api/v1/records/{record_id}
 
 ### 3f. Coordination collection patch examples
 
-The examples below are illustrative only. The authoritative wire contract remains Core 01 §19 plus the shared mutation rules in Core 01 §3.3.5.
+The examples below are illustrative only. The authoritative wire contract remains Core 01 §7.4.11 to §7.4.14 plus the shared mutation rules in Core 01 §3.3.5.
 
 #### Example: add one audience party ref on `comm_log.audience_party_ids`
 

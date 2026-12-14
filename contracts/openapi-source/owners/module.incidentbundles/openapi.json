@@ -18,7 +18,8 @@
           },
           "x-cartulary-json-body": {
             "malformed_error_code": "invalid_incident_bundle_request",
-            "malformed_reason_code": "request_not_object"
+            "malformed_reason_code": "request_not_object",
+            "max_bytes": 65536
           }
         },
         "responses": {
@@ -92,6 +93,19 @@
               "client_txn_conflict",
               "credential_bootstrap_rejected",
               "extension_capability_not_supported"
+            ],
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The encoded request body exceeds the operation's byte bound (Core 01 REQ-01-716); error.details.limit_bytes carries the bound.",
+            "x-cartulary-error-codes": [
+              "request_body_too_large"
             ],
             "content": {
               "application/json": {

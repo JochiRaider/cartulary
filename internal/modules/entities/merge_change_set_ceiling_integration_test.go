@@ -25,7 +25,10 @@ import (
 // rewrite names its source record, so a loser that more records reference than
 // the Core 02 REQ-02-277 ceiling allows fails with merge_precondition_failed
 // and no effect. One between the REQ-02-276 envelope and the ceiling commits,
-// and its whole-change-set rollback succeeds.
+// and its whole-change-set rollback succeeds. One at the ceiling commits and
+// rolls back too (Core 04 AC-672): the rollback change set is held to the same
+// ceiling, and it holds one mutation for each mutation it reverses and names
+// no other record.
 func TestMergeChangeSetCeiling_Integration(t *testing.T) {
 	h := appsupport.StartServer(t, appsupport.ServerOptions{Prefix: "merge-change-set-ceiling", TestRouteMode: appserver.TestRouteModeDisabled})
 	login, actor := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, h.Server.HTTP.URL)
@@ -79,27 +82,58 @@ func TestMergeChangeSetCeiling_Integration(t *testing.T) {
 		}
 	})
 
-	t.Run("above the envelope and within the ceiling", func(t *testing.T) {
-		const sources = 1600
+	affectedBy := func(t *testing.T, changeSetID string) int {
+		t.Helper()
+		return storesupport.QueryCount(t, h.DB, `SELECT count(DISTINCT record_id) FROM change_set_mutations, unnest(history_record_ids) AS record_id WHERE change_set_id=$1::uuid`, changeSetID)
+	}
+	// mergeAndRollBack merges, requires the merge's affected records to pass
+	// within, and rolls the merge's change set back. It returns both change
+	// set IDs.
+	mergeAndRollBack := func(t *testing.T, sources int, name string, within func(affected int) bool) (merged, rolledBack string) {
+		t.Helper()
 		survivor, loser := seed(t, sources)
-		merged := httptestx.RequireSuccessData(t, merge(survivor, loser, "merge-ceiling-within"), http.StatusOK)
-		changeSetID := merged["change_set_id"].(string)
-		affected := storesupport.QueryCount(t, h.DB, `SELECT count(DISTINCT record_id) FROM change_set_mutations, unnest(history_record_ids) AS record_id WHERE change_set_id=$1::uuid`, changeSetID)
-		if affected <= 1500 || affected > revisions.MaxReversibleChangeSetAffectedRecords {
-			t.Fatalf("the merge named %d records; want above the envelope and within the ceiling", affected)
+		merged = httptestx.RequireSuccessData(t, merge(survivor, loser, "merge-ceiling-"+name), http.StatusOK)["change_set_id"].(string)
+		if affected := affectedBy(t, merged); !within(affected) {
+			t.Fatalf("the merge named %d records", affected)
 		}
 		if links := linksTo(t, survivor); links != sources {
 			t.Fatalf("the merge moved %d links to the survivor; want %d", links, sources)
 		}
-		rolledBack := httptestx.RequireSuccessData(t, call(http.MethodPost, "/api/v1/records/"+survivor.String()+"/rollback", map[string]any{
-			"base_row_version": 2, "client_txn_id": "merge-ceiling-rollback",
-			"target": map[string]any{"kind": "change_set", "change_set_id": changeSetID},
+		summary := httptestx.RequireSuccessData(t, call(http.MethodPost, "/api/v1/records/"+survivor.String()+"/rollback", map[string]any{
+			"base_row_version": 2, "client_txn_id": "merge-ceiling-rollback-" + name,
+			"target": map[string]any{"kind": "change_set", "change_set_id": merged},
 		}), http.StatusOK)
-		if rolledBack["rollback_change_set_id"] == nil {
-			t.Fatalf("rollback summary = %#v", rolledBack)
+		rolledBack, _ = summary["rollback_change_set_id"].(string)
+		if rolledBack == "" {
+			t.Fatalf("rollback summary = %#v", summary)
 		}
 		if links := linksTo(t, loser); links != sources {
 			t.Fatalf("the rollback returned %d links to the loser; want %d", links, sources)
+		}
+		return merged, rolledBack
+	}
+
+	t.Run("above the envelope and within the ceiling", func(t *testing.T) {
+		mergeAndRollBack(t, 1600, "within", func(affected int) bool {
+			return affected > 1500 && affected <= revisions.MaxReversibleChangeSetAffectedRecords
+		})
+	})
+
+	t.Run("at the ceiling", func(t *testing.T) {
+		// The survivor, the loser and every source are the affected records.
+		merged, rolledBack := mergeAndRollBack(t, revisions.MaxReversibleChangeSetAffectedRecords-2, "at", func(affected int) bool {
+			return affected == revisions.MaxReversibleChangeSetAffectedRecords
+		})
+		mutations := func(changeSetID string) int {
+			return storesupport.QueryCount(t, h.DB, `SELECT count(*) FROM change_set_mutations WHERE change_set_id=$1::uuid`, changeSetID)
+		}
+		outside := storesupport.QueryCount(t, h.DB, `SELECT count(*) FROM (
+    SELECT record_id FROM change_set_mutations, unnest(history_record_ids) AS record_id WHERE change_set_id=$2::uuid
+    EXCEPT
+    SELECT record_id FROM change_set_mutations, unnest(history_record_ids) AS record_id WHERE change_set_id=$1::uuid
+) AS named_outside`, merged, rolledBack)
+		if reversed, rollback := mutations(merged), mutations(rolledBack); rollback != reversed || outside != 0 || affectedBy(t, rolledBack) != revisions.MaxReversibleChangeSetAffectedRecords {
+			t.Fatalf("the rollback holds %d mutations against %d, names %d records and %d outside the merge's", rollback, reversed, affectedBy(t, rolledBack), outside)
 		}
 	})
 }

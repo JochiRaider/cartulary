@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"maps"
 	"net/http"
 	"os"
@@ -22,7 +23,7 @@ import (
 )
 
 // jsonBodyOperations is every catalog operation that declares a JSON request
-// body (Core 01 REQ-01-715).
+// body (Core 01 REQ-01-715 and REQ-01-716).
 func jsonBodyOperations(operations map[string]httpapi.ContractOperation) []string {
 	var ids []string
 	for id, operation := range operations {
@@ -388,13 +389,20 @@ func absentPackRequest(label string, body map[string]any) conformanceRequest {
 // a top-level null, a top-level or nested duplicate member, trailing data and,
 // where the operation rejects them, malformed UTF-8 and an unpaired surrogate
 // escape each fail with 400, the operation's declared malformed-body code, the
-// reason it declares for that failure class and its declared details; a body
-// over a declared byte bound receives the declared over-bound answer; and none
-// commits an effect of any AC-616 class. Then each idempotent request is
-// accepted, its Job if any is awaited, and a retry under its client_txn_id
-// whose body holds a duplicate member fails the same way instead of
-// replaying. Operations that change the fixture incident's lifecycle run last
-// in that phase.
+// reason it declares for that failure class and its declared details; and
+// none commits an effect of any AC-616 class. In the same phase the byte bound
+// of Core 01 REQ-01-716 is checked for every operation (AC-673): the valid
+// body padded with whitespace to one byte over the bound fails with 413
+// request_body_too_large and limit_bytes, with its length declared and with
+// it undeclared, and commits no such effect; and a body with a duplicate
+// member padded to exactly the bound fails as a duplicate member, not for its
+// size. Then each idempotent request is accepted, with its valid body padded
+// to exactly the bound, its Job if any is awaited, and a retry under its
+// client_txn_id whose body holds a duplicate member fails the same way instead
+// of replaying. Operations that change the fixture incident's lifecycle run
+// last in that phase. Last, when no later request depends on the fixtures,
+// each remaining operation's valid body padded to exactly the bound is sent
+// and is not refused for its size.
 func TestJSONBodyAdmissionConformance(t *testing.T) {
 	catalog := publicOperationsByID(t)
 	operations := jsonBodyOperations(catalog)
@@ -464,6 +472,24 @@ func TestJSONBodyAdmissionConformance(t *testing.T) {
 		prepared[id] = preparedBody{request: request, encoded: encoded, members: members}
 	}
 	e.quiesce()
+	// current reads again a body evaluated at send time, such as one holding
+	// the incident version.
+	current := func(t *testing.T, id string, body preparedBody) ([]byte, map[string]json.RawMessage) {
+		t.Helper()
+		late, ok := body.request.body.(func(*testing.T) any)
+		if !ok {
+			return body.encoded, body.members
+		}
+		encoded, err := json.Marshal(late(t))
+		if err != nil {
+			t.Fatalf("encode %s body: %v", id, err)
+		}
+		members := map[string]json.RawMessage{}
+		if err := json.Unmarshal(encoded, &members); err != nil {
+			t.Fatalf("%s body is not an object: %v", id, err)
+		}
+		return encoded, members
+	}
 
 	// No request has been accepted yet, so no Job of this test can commit
 	// inside another operation's effect snapshot.
@@ -480,12 +506,16 @@ func TestJSONBodyAdmissionConformance(t *testing.T) {
 						variants[label] = variant
 					}
 				}
-				if bound := operation.JSONBody.MaxBytes; bound > 0 {
-					variants["over the declared byte bound"] = bodyVariant{raw: append(append([]byte("{"), bytes.Repeat([]byte(" "), int(bound))...), body.encoded[1:]...)}
-				}
+				bound := operation.JSONBody.MaxBytes
+				overBound := paddedBody(t, body.encoded, bound+1)
+				variants["one byte over the byte bound"] = bodyVariant{raw: overBound}
+				variants["one byte over the byte bound, length undeclared"] = bodyVariant{raw: overBound, undeclaredLength: true}
+				variants["duplicate member at the byte bound"] = bodyVariant{raw: paddedBody(t, duplicatedMembers(body.members), bound), class: httpapi.JSONBodyDuplicateMember}
 				for _, label := range sortedKeys(variants) {
 					t.Run(label, func(t *testing.T) {
-						requireMalformedBody(t, e, catalog, operation, withRawBody(body.request, variants[label].raw), variants[label].class)
+						request := withRawBody(body.request, variants[label].raw)
+						request.undeclaredLength = variants[label].undeclaredLength
+						requireMalformedBody(t, e, catalog, operation, request, variants[label].class)
 					})
 				}
 			})
@@ -524,21 +554,14 @@ func TestJSONBodyAdmissionConformance(t *testing.T) {
 				continue
 			}
 			t.Run(id, func(t *testing.T) {
-				// A body evaluated at send time, such as one holding the
-				// incident version, is read again now.
-				if late, ok := body.request.body.(func(*testing.T) any); ok {
-					encoded, err := json.Marshal(late(t))
-					if err != nil {
-						t.Fatalf("encode %s body: %v", id, err)
-					}
-					members := map[string]json.RawMessage{}
-					if err := json.Unmarshal(encoded, &members); err != nil {
-						t.Fatalf("%s body is not an object: %v", id, err)
-					}
-					body.encoded, body.members = encoded, members
-				}
-				first := e.send(t, operation, e.login, withRawBody(body.request, body.encoded))
+				body.encoded, body.members = current(t, id, body)
+				// The valid body is sent padded to exactly the byte bound,
+				// which does not refuse it for its size (AC-673).
+				first := e.send(t, operation, e.login, withRawBody(body.request, paddedBody(t, body.encoded, operation.JSONBody.MaxBytes)))
 				response := httptestx.ReadJSONBody(t, first)
+				if first.StatusCode == http.StatusRequestEntityTooLarge {
+					t.Fatalf("%s valid body at the byte bound was refused for its size: %#v", id, response)
+				}
 				if reason, rejected := retryAfterRejection[id]; rejected {
 					if first.StatusCode < 400 {
 						t.Fatalf("%s prepared request was accepted (status %d), but retryAfterRejection expects a rejection: %s", id, first.StatusCode, reason)
@@ -554,6 +577,34 @@ func TestJSONBodyAdmissionConformance(t *testing.T) {
 					}, "succeeded", "failed", "canceled")
 				}
 				requireMalformedBody(t, e, catalog, operation, withRawBody(body.request, duplicatedMembers(body.members)), httpapi.JSONBodyDuplicateMember)
+			})
+		}
+	})
+	// The operations the retry phase does not send have no client_txn_id to
+	// retry under. Their valid body runs here, after every phase that reads
+	// the fixtures it may change.
+	t.Run("valid body at the byte bound", func(t *testing.T) {
+		for _, id := range operations {
+			operation, body := catalog[id], prepared[id]
+			if _, idempotent := body.members["client_txn_id"]; idempotent {
+				continue
+			}
+			t.Run(id, func(t *testing.T) {
+				encoded, _ := current(t, id, body)
+				response := e.send(t, operation, e.login, withRawBody(body.request, paddedBody(t, encoded, operation.JSONBody.MaxBytes)))
+				// An accepted request may answer without a body.
+				answer, err := io.ReadAll(response.Body)
+				if closeErr := response.Body.Close(); err != nil || closeErr != nil {
+					t.Fatalf("read %s response: %v, close: %v", id, err, closeErr)
+				}
+				if response.StatusCode == http.StatusRequestEntityTooLarge {
+					t.Fatalf("%s valid body at the byte bound was refused for its size: %s", id, answer)
+				}
+				for _, jobID := range unfinishedJobs(t, e) {
+					httptestx.PollJob(t, e.harness.Server.HTTP.URL, jobID, httptestx.PollOptions{
+						Timeout: 2 * time.Minute, Interval: 50 * time.Millisecond, Request: []func(*http.Request){httptestx.WithCookies(e.login.Session)},
+					}, "succeeded", "failed", "canceled")
+				}
 			})
 		}
 	})
@@ -600,11 +651,27 @@ func admittedQueryMeta(t *testing.T, e *concealmentEnv, operation httpapi.Contra
 	return [2]any{data["rows"], meta["query"]}
 }
 
-// bodyVariant is one malformed body and the REQ-01-715 failure class it
-// fails with; an empty class marks a body over the declared byte bound.
+// bodyVariant is one refused body and the REQ-01-715 failure class it fails
+// with; an empty class marks a body over the operation's REQ-01-716 byte
+// bound. undeclaredLength sends it without a Content-Length.
 type bodyVariant struct {
-	raw   []byte
-	class httpapi.JSONBodyFailureClass
+	raw              []byte
+	class            httpapi.JSONBodyFailureClass
+	undeclaredLength bool
+}
+
+// paddedBody is the encoded object with whitespace after its opening brace,
+// length bytes long in all: the same JSON value at a chosen encoded size.
+func paddedBody(t *testing.T, encoded []byte, length int64) []byte {
+	t.Helper()
+	padding := length - int64(len(encoded))
+	if padding < 0 || len(encoded) == 0 || encoded[0] != '{' {
+		t.Fatalf("a %d-byte body cannot be padded to %d bytes", len(encoded), length)
+	}
+	padded := make([]byte, 0, length)
+	padded = append(padded, '{')
+	padded = append(padded, bytes.Repeat([]byte(" "), int(padding))...)
+	return append(padded, encoded[1:]...)
 }
 
 // malformedBodyVariants derives AC-671's malformed bodies from an operation's
@@ -612,15 +679,15 @@ type bodyVariant struct {
 // from an accepted one only by the duplicate.
 func malformedBodyVariants(members map[string]json.RawMessage, encoded []byte) map[string]bodyVariant {
 	return map[string]bodyVariant{
-		"empty body":          {[]byte{}, httpapi.JSONBodyNotObject},
-		"malformed json":      {[]byte(`{"client_txn_id":`), httpapi.JSONBodyMalformed},
-		"string scalar":       {[]byte(`"body"`), httpapi.JSONBodyNotObject},
-		"number scalar":       {[]byte(`1`), httpapi.JSONBodyNotObject},
-		"array":               {append(append([]byte("["), encoded...), ']'), httpapi.JSONBodyNotObject},
-		"top-level null":      {[]byte(`null`), httpapi.JSONBodyNotObject},
-		"top-level duplicate": {duplicatedMembers(members), httpapi.JSONBodyDuplicateMember},
-		"nested duplicate":    {withProbeMember(members, encoded, `{"member":1,"member":2}`), httpapi.JSONBodyDuplicateMember},
-		"trailing value":      {append(append([]byte{}, encoded...), []byte(` {}`)...), httpapi.JSONBodyTrailingData},
+		"empty body":          {raw: []byte{}, class: httpapi.JSONBodyNotObject},
+		"malformed json":      {raw: []byte(`{"client_txn_id":`), class: httpapi.JSONBodyMalformed},
+		"string scalar":       {raw: []byte(`"body"`), class: httpapi.JSONBodyNotObject},
+		"number scalar":       {raw: []byte(`1`), class: httpapi.JSONBodyNotObject},
+		"array":               {raw: append(append([]byte("["), encoded...), ']'), class: httpapi.JSONBodyNotObject},
+		"top-level null":      {raw: []byte(`null`), class: httpapi.JSONBodyNotObject},
+		"top-level duplicate": {raw: duplicatedMembers(members), class: httpapi.JSONBodyDuplicateMember},
+		"nested duplicate":    {raw: withProbeMember(members, encoded, `{"member":1,"member":2}`), class: httpapi.JSONBodyDuplicateMember},
+		"trailing value":      {raw: append(append([]byte{}, encoded...), []byte(` {}`)...), class: httpapi.JSONBodyTrailingData},
 	}
 }
 
@@ -631,10 +698,10 @@ func malformedBodyVariants(members map[string]json.RawMessage, encoded []byte) m
 // outrank.
 func unicodeBodyVariants(members map[string]json.RawMessage, encoded []byte) map[string]bodyVariant {
 	return map[string]bodyVariant{
-		"invalid utf-8":                    {withProbeMember(members, encoded, "\"\xff\""), httpapi.JSONBodyMalformed},
-		"lone surrogate escape":            {withProbeMember(members, encoded, `"\ud800"`), httpapi.JSONBodyMalformed},
-		"lone low surrogate key":           {append([]byte(`{"\udc00":1,`), encoded[1:]...), httpapi.JSONBodyMalformed},
-		"invalid utf-8 before a duplicate": {withProbeMember(members, duplicatedMembers(members), "\"\xff\""), httpapi.JSONBodyMalformed},
+		"invalid utf-8":                    {raw: withProbeMember(members, encoded, "\"\xff\""), class: httpapi.JSONBodyMalformed},
+		"lone surrogate escape":            {raw: withProbeMember(members, encoded, `"\ud800"`), class: httpapi.JSONBodyMalformed},
+		"lone low surrogate key":           {raw: append([]byte(`{"\udc00":1,`), encoded[1:]...), class: httpapi.JSONBodyMalformed},
+		"invalid utf-8 before a duplicate": {raw: withProbeMember(members, duplicatedMembers(members), "\"\xff\""), class: httpapi.JSONBodyMalformed},
 	}
 }
 
@@ -670,7 +737,7 @@ func withRawBody(request conformanceRequest, body []byte) conformanceRequest {
 }
 
 // requireMalformedBody sends request and requires the operation's declared
-// answer for the failure class (an empty class is a body over the declared
+// answer for the failure class (an empty class is a body over the operation's
 // byte bound), no committed effect of any AC-616 class on the fixture
 // incident and, for an operation outside the non-member matrix, unchanged data
 // from its observed list operation, read in the fixture incident when the list
@@ -705,7 +772,8 @@ func requireMalformedBody(t *testing.T, e *concealmentEnv, catalog map[string]ht
 
 // declaredBodyFailure is the answer a declaration states for a failure class,
 // with details as an error envelope decodes them; an empty class is a body
-// over the declared byte bound.
+// over the declared byte bound, which every operation answers with 413
+// request_body_too_large and only limit_bytes (Core 01 REQ-01-716).
 func declaredBodyFailure(declaration *httpapi.JSONBodyDeclaration, class httpapi.JSONBodyFailureClass) (int, string, map[string]any) {
 	details := func(static map[string]string, nulls []string, reason string) map[string]any {
 		want := map[string]any{}
@@ -721,14 +789,7 @@ func declaredBodyFailure(declaration *httpapi.JSONBodyDeclaration, class httpapi
 		return want
 	}
 	if class == "" {
-		if bound := declaration.OverBound; bound != nil {
-			want := details(bound.Details, nil, bound.ReasonCode)
-			if bound.LimitDetail != "" {
-				want[bound.LimitDetail] = float64(declaration.MaxBytes)
-			}
-			return bound.Status, bound.ErrorCode, want
-		}
-		return http.StatusBadRequest, declaration.ErrorCode, details(declaration.Details, declaration.NullDetails, declaration.ReasonCode)
+		return http.StatusRequestEntityTooLarge, "request_body_too_large", map[string]any{"limit_bytes": float64(declaration.MaxBytes)}
 	}
 	reason := declaration.ReasonCode
 	if classReason, ok := declaration.ClassReasonCodes[class]; ok {

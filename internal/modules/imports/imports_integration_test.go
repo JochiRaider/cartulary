@@ -928,19 +928,43 @@ SELECT COUNT(*)
 `, sessionID, unitID, applyJob["job_id"].(string), changeSetID); got != 1 {
 		t.Fatalf("expected one immutable Timeline apply plan/outcome pair, got %d", got)
 	}
-	if got := dbassert.CountSQL(t, harness.DB, `
+	// Each of the two rows records its own creation, the creation of its Host
+	// and Identity Mention, and its tag (Core 02 Mention history).
+	for _, kind := range []struct {
+		targetKind string
+		want       int
+	}{{"timeline_record", 2}, {"entity_mention", 4}, {"record_tag", 2}} {
+		if got := dbassert.CountSQL(t, harness.DB, `
 SELECT COUNT(*)
   FROM change_set_mutations
  WHERE change_set_id::text = $1
-`, changeSetID); got != 4 {
-		t.Fatalf("expected two Timeline row and two tag mutations, got %d", got)
+   AND target_kind = $2
+`, changeSetID, kind.targetKind); got != kind.want {
+			t.Fatalf("%s mutations in the unit change set = %d, want %d", kind.targetKind, got, kind.want)
+		}
 	}
 	if got := dbassert.CountSQL(t, harness.DB, `
 SELECT COUNT(*)
   FROM change_set_mutations
  WHERE change_set_id::text = $1
-   AND sequence_no BETWEEN 1 AND 4
+   AND target_kind = 'entity_mention'
+   AND operation_kind = 'create'
 `, changeSetID); got != 4 {
+		t.Fatalf("expected four Mention create mutations, got %d", got)
+	}
+	if got := dbassert.CountSQL(t, harness.DB, `
+SELECT COUNT(*)
+  FROM change_set_mutations
+ WHERE change_set_id::text = $1
+`, changeSetID); got != 8 {
+		t.Fatalf("expected two Timeline row, four Mention and two tag mutations, got %d", got)
+	}
+	if got := dbassert.CountSQL(t, harness.DB, `
+SELECT COUNT(*)
+  FROM change_set_mutations
+ WHERE change_set_id::text = $1
+   AND sequence_no BETWEEN 1 AND 8
+`, changeSetID); got != 8 {
 		t.Fatalf("expected contiguous Timeline mutation order, got %d rows", got)
 	}
 	if got := dbassert.CountSQL(t, harness.DB, `

@@ -89,6 +89,11 @@ WHERE import_session_id=$1 AND import_unit_id=$2 AND apply_job_id=$3`, start.Imp
 	// validation already decided the cancellation/commit race (REQ-01-620c).
 	// After cancellation the wait is bounded by the attempt-operation timeout.
 	if err := jobs.AwaitCommit(ctx, tx.Commit); err != nil {
+		if errors.Is(err, revisions.ErrReversibleChangeSetLimitExceeded) {
+			// Core 02 REQ-02-277: Revisions refused the commit and rolled it
+			// back, so the unit committed nothing and its failure is definite.
+			return unitApplyOutcome{}, fmt.Errorf("commit import apply unit transaction: %w", err)
+		}
 		if recovered, findErr := s.store.getUnitOutcome(
 			context.WithoutCancel(ctx),
 			start.ImportSessionID,

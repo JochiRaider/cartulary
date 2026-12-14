@@ -12,11 +12,12 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/rollbackcontract"
 )
 
-// The Core 02 REQ-02-277 safety ceiling. A write other than a rollback must not
-// commit a reversible change set that names more affected records, or holds
-// more mutations, than these. They are product constants, the same in every
-// deployment, because Incident Bundles carry retained change sets between
-// deployments.
+// The Core 02 REQ-02-277 safety ceiling. No write may commit a reversible
+// change set that names more affected records, or holds more mutations, than
+// these, whatever its source: a rollback names no record and holds no mutation
+// beyond the change set it reverses, so it keeps within them. They are product
+// constants, the same in every deployment, because Incident Bundles carry
+// retained change sets between deployments.
 const (
 	MaxReversibleChangeSetAffectedRecords = 5000
 	MaxReversibleChangeSetMutations       = 20000
@@ -65,9 +66,7 @@ type changeSetTx struct {
 
 // Commit commits the transaction unless a change set opened in it is reversible
 // and above the safety ceiling. Then it rolls the transaction back and returns
-// ErrReversibleChangeSetLimitExceeded. Rollback change sets are exempt: one
-// names no more records and holds no more mutations than the change set it
-// reverses.
+// ErrReversibleChangeSetLimitExceeded.
 func (tx *changeSetTx) Commit(ctx context.Context) error {
 	for _, changeSetID := range tx.opened {
 		count := tx.changeSets[changeSetID]
@@ -86,11 +85,11 @@ func (*changeSetTx) Begin(context.Context) (pgx.Tx, error) {
 }
 
 // openChangeSet starts the count of a change set opened in the transaction.
-func (tx *changeSetTx) openChangeSet(changeSetID uuid.UUID, source string) error {
+func (tx *changeSetTx) openChangeSet(changeSetID uuid.UUID) error {
 	if _, opened := tx.changeSets[changeSetID]; opened {
 		return fmt.Errorf("revisions: change set %s is already open in this transaction", changeSetID)
 	}
-	tx.changeSets[changeSetID] = &changeSetCount{exempt: source == "rollback", affected: make(map[uuid.UUID]struct{})}
+	tx.changeSets[changeSetID] = &changeSetCount{affected: make(map[uuid.UUID]struct{})}
 	tx.opened = append(tx.opened, changeSetID)
 	return nil
 }
@@ -120,7 +119,6 @@ func changeSetTransaction(tx pgx.Tx) (*changeSetTx, error) {
 // irreversible, or names more records than the ceiling, its record set stops
 // growing.
 type changeSetCount struct {
-	exempt       bool
 	irreversible bool
 	mutations    int
 	affected     map[uuid.UUID]struct{}
@@ -152,12 +150,13 @@ func (count *changeSetCount) countMutation(reversibleKind bool, dispatch rollbac
 }
 
 func (count *changeSetCount) exceedsCeiling() bool {
-	return !count.exempt && !count.irreversible &&
+	return !count.irreversible &&
 		(count.mutations > MaxReversibleChangeSetMutations || len(count.affected) > MaxReversibleChangeSetAffectedRecords)
 }
 
-// storedJSONAbsent reports a stored value that is SQL NULL or JSON null.
+// storedJSONAbsent reports a stored value that is SQL NULL, which nil and a
+// nil []byte both store, or JSON null.
 func storedJSONAbsent(stored any) bool {
 	payload, ok := stored.([]byte)
-	return stored == nil || ok && bytes.Equal(bytes.TrimSpace(payload), []byte("null"))
+	return stored == nil || ok && (payload == nil || bytes.Equal(bytes.TrimSpace(payload), []byte("null")))
 }

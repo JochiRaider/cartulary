@@ -624,7 +624,7 @@ Design contract. Cartulary is a workbook-native incident workspace. The design M
 
 Design contract. The primary interaction object is the visible workbook row, cell, chip, count, preview affordance, filter state, grouping state, and status state. The storage model, route handlers, projection tables, and grid vendor coordinates MUST NOT be exposed as user-facing design concepts.
 
-Core restatement. Cartulary preserves the spreadsheet mental model at the view layer while keeping source data relational and auditable underneath. Owner: `03_workbook_interaction_collaboration_and_workflows.md` §1, REQ-03-001 through REQ-03-003; `domain.md` §3.
+Core restatement. Cartulary preserves the spreadsheet mental model at the view layer while keeping source data relational and auditable underneath. Owner: `03_workbook_interaction_collaboration_and_workflows.md` REQ-03-002, REQ-03-263 and REQ-03-264; `02_domain_model_schema_and_history.md` REQ-02-001; `domain.md` §3.
 
 Design contract. The UI MUST preserve spreadsheet speed where it matters: direct typing, paste, compact scanning, keyboard navigation, visible rows, flexible filtering, and fast reshaping of the current working set.
 

@@ -1,0 +1,2783 @@
+# Appendix J: Adoption Records
+
+Appendix J is non-normative. It holds the record of each adoption decision
+for the Cartulary document set: what the maintainer adopted, on which date,
+and which later records amend it. Core 00 §1 says how a record is cited and
+what governs current status.
+
+Records that predate this appendix were written in Core 00 and are kept here
+in their original words. In those records, a bare section number such as
+§4.2 names a section of Core 00.
+
+## J.1 Records
+
+This revision records behavior-affecting closure for deployment administration entry, imported-incident initial access, Reference Pack list search and filters, prohibited aggregate administration concepts, the Timeline operational-field refactor, view-schema-owned workbook inspector configuration, exhaustive inspector feature-group workflow routing, single-click committed-cell editing with bounded fill-down behavior, the deployment-local Collaboration stream-quarantine requeue contract, Recovery's complete authored public-base-table catalog, and typed-only Object Store initialization failure classification. With those contracts adopted in Core 00 through Core 04, current-profile behavior, profile boundaries, and implementation-conformance scope are closed again here.
+
+The application cryptographic cutover in Core 04 §1.3 is a subsequent
+behavior-affecting source amendment coordinated with Core 01, Reference Pack,
+OpenTelemetry and Testing Harness owners. It defines fresh-state compatibility,
+credential/sealed formats, certificate authentication, transport and execution
+qualification; its implementation and qualification must be established before
+claiming the revised behavior. It does not alter Reference Pack signed bytes or
+method identity, adopt a draft subsystem owner, qualify an operating environment,
+or approve deployment. Source amendment, implementation completion, package
+qualification and production adoption retain separate recorded dispositions.
+The current implementation/release target for this cutover is an Ubuntu x86_64
+Linux host with a Linux Docker engine; Windows is not a target. This target
+decision does not grant formal CMVP applicability to that stack. The
+engineering reference profile and its evidence are owned by Core 04 §1.3 and
+Testing Harness §§13.7–14, independently of formal deployment claims.
+
+Graph Projection NLSpec 2.2.0 has completed that owner-level re-audit against Core 01's workbook projection provider and restore adapter contracts, Core 04's generation, serving-lease, journal, and reinitialization rules, the Graph implementation tracker, Network Flow producer, Reporting consumer, Recovery contribution, and positive boundary guards. GP4 machine projections and behavioral evidence remain downstream work and cannot be inferred from this owner adoption.
+
+The maintainer's 2026-11-09 instruction to implement the Links remediation plan
+adopts the Core 02 REQ-02-066 clarification separating retained-link merge
+validation from ordinary command admission and preserving independent relationship
+attribution. It also confirms REQ-RPT-026d includes recognized Host/Identity Party
+assignment links. These changes introduce no history-format, bundle-version,
+public-route, or migration compatibility layer. Implementation and validation
+completion are separate from this adoption.
+
+The maintainer's 2026-12-02 instruction "Adopt all three" adopts the inspector
+connection amendments as three units. Unit A replaces the inspector
+feature-group registry with one complete binding per key (Core 01 REQ-01-617,
+REQ-01-710 and §7.4.1A; Core 03 REQ-03-320 and REQ-03-323). Unit B adds the
+related-record predicate, the `record_location` binding, executable pivots,
+and related-record opening (Core 01 REQ-01-615, REQ-01-615a and REQ-01-709;
+Core 03 REQ-03-319 and REQ-03-322; Core 04 REQ-04-127a). Unit C adds the
+Core-owned record-context entry registry with its one Import entry (Core 01
+REQ-01-711; Core 02 REQ-02-272; Core 03 REQ-03-321; Core 04 REQ-04-171). Core
+04 AC-619 through AC-628 are the acceptance criteria. Removed feature keys get
+no alias, no `view_schema_id` changes, and no Extensions or Network Flow
+contract changes. This is a pre-production cutover with no compatibility
+reader. Typed projections, implementation, and validation are downstream work
+and are separate from this adoption.
+
+The maintainer's 2026-12-03 approval of the closing remediation plan corrects
+those amendments in five places. Core 03 REQ-03-321 step 3 no longer reserves
+an availability generation at activation; REQ-03-303 already reserves it
+before the destination's first request. Core 01 REQ-01-615a states one rule
+for every related-record reference: a collection item or the cell of a single
+record-reference field supplies its own identifier and `view_schema_id`, and
+such a cell also carries `display_text`. The `assessment.subject_ref` clause is
+removed, and that field leaves the Assessments sort fields. Core 04 REQ-04-127a
+and AC-622 follow that rule. Core 04 AC-627 names two predicates measured with
+Record open. Design 0.7.1 §12.7 adds the command and commit naming contract.
+The same approval corrects the party-assignment citations of Reporting
+Table 5-B and removes a superseded Reference Pack restatement from Core 03;
+both are corpus maintenance and change no document version.
+
+The maintainer's 2026-12-03 instruction "F, D and E" adopts three of the ten
+inspector connection closure units, lettered D to M. Unit D adds the
+Links-owned record-reference read and the `relationships.referenced_by` key on
+every surface (REQ-00-080; Core 01 REQ-01-712, the REQ-01-032A inventory row
+and §7.4.1A; Core 02 REQ-02-273; Core 03 REQ-03-319 and REQ-03-325; Core 04
+REQ-04-172). Unit E makes contextual Evidence creation one transaction through
+the create-only input `evidence.anchor_record_id`, offered from Timeline,
+Hosts, Identities, and Task Requests (Core 01 REQ-01-328, REQ-01-713 and
+§7.4.1A; Core 03 REQ-03-323 and REQ-03-326). Unit F draws merge candidates
+from Core 01 REQ-01-676, independent of the working query (Core 03
+REQ-03-322). Core 04 AC-630 through AC-635 are the acceptance criteria, and
+Design 0.7.2 §12.7A carries the presentation companion. The record-reference
+read adds one operation to the closed Workbook inventory. No key gets an
+alias, no `view_schema_id` changes, and no Extensions or Network Flow contract
+changes. Units G through M remain proposed and unadopted. Typed projections,
+implementation, and validation are downstream work and are separate from this
+adoption.
+
+The maintainer's 2026-12-03 instruction "Adopt G and H" adopts two more
+closure units. Unit G seeds the specific field through two binding variants,
+offers a decision from a Task Request and related task requests from a
+Decision, widens the coordination source and target matrix from 12 to 15
+pairs, and makes Core 03 REQ-03-256 defer to the Core 01 registry (Core 01
+REQ-01-674 and §7.4.1A; Core 03 REQ-03-256, REQ-03-258 and REQ-03-323). Unit H
+adds `create_related.finding`, which is omitted while the optional Findings
+surface is not implemented (Core 01 §7.4.1A). Core 04 AC-636 through AC-638
+are the acceptance criteria. No command writes a created record's identifier
+into the selected record, no key gets an alias, no `view_schema_id` changes,
+and no Extensions or Network Flow contract changes. The Design version is
+unchanged. Units I through M remain proposed and unadopted. Typed projections,
+implementation, and validation are downstream work and are separate from this
+adoption.
+
+The maintainer's 2026-12-03 instruction "Adopt I and L" adopts two more
+closure units. Unit I states two base closures in Core. Every Host and
+Identity is created in state `stub`, `canonical` is a reserved value, and no
+rule distinguishes the two beyond showing, sorting, and filtering the state
+field (Core 02 REQ-02-274). The explicit repair of inconsistent Evidence is an
+ordinary lifecycle edit or an attachment whose resulting state satisfies the
+bridge, and the current profile defines no repair command (Core 03
+REQ-03-327). Unit L replaces the second paragraph of Core 04 REQ-04-127 with
+Core 04 REQ-04-173, which states what the Record destination, Commands, and
+every record-context destination must not send, render, dereference, or
+store, and the conditions an extension profile must meet before it may offer
+external enrichment. Core 04 AC-639, AC-640, and AC-648 are the acceptance
+criteria, and AC-453 and AC-460 also verify REQ-04-173. No key, route, field, or
+`view_schema_id` changes, and no Extensions or Network Flow contract changes.
+The Design version is unchanged. Units J, K, and M remain proposed and
+unadopted. Typed projections, implementation, and validation are downstream
+work and are separate from this adoption.
+
+The maintainer's 2026-12-03 instruction "Adopt J" adopts closure Unit J.
+`record_context_entry_v2` replaces `record_context_entry_v1` in place, with no
+alias. An entry may seed the selected record identifier or one field value,
+may be conditional on a closed-token field of the selected row, and may open
+an incident control or a claimed profile's extension workspace through an
+opaque entry target that the destination owner declares (Core 01
+REQ-01-711). A field-value seed is held in memory only and never reaches a
+URL, storage, or telemetry (Core 03 REQ-03-321), and a destination uses it
+only as a value operand of an input its own contract validates (Core 04
+REQ-04-171). The REQ-00-079 owner row names the new shape. Core 04 AC-641 and
+AC-642 are the acceptance criteria. The unit adds no registry row: the one
+Import entry is restated with `eligibility` `always`, and the seed field keys
+and entry targets are empty. No emitted `inspector_config_v1`, Extensions
+contribution, owner fragment, or binding digest changes. The Design version
+is unchanged. Units K and M remain proposed and unadopted. Typed projections,
+implementation, and validation are downstream work and are separate from this
+adoption.
+
+The maintainer's 2026-12-03 instruction "Adopt K" adopts closure Unit K, on
+three answers the maintainer accepted as the Network Flow owner. The Core
+record-context registry gains its second row, `flows_for_ip_indicator`: an
+IPv4 or IPv6 Indicator hands its normalized value to the Network Analysis
+workspace as an endpoint filter (Core 01 REQ-01-711; Core 03 REQ-03-321; Core
+04 REQ-04-171; Core 04 AC-643 through AC-647). Network Flow Activity `10.1.0`
+defines what the workspace does with the seed in NF-REQ-054g. Its Table 1-A
+gains the change class that makes workspace entry behavior a minor version,
+so contract major 10 and state 7 are unchanged. The entry targets are
+declared in a standalone typed file that is outside the contract index and
+the Extensions owner fragment. The row is unavailable in a closed incident,
+because every Network Flow operation requires an open incident. Extensions
+`0.14.10` is an editorial patch that names the Network Flow version. Design
+`0.7.3` adopts the entry's presentation. No route, request or response member,
+error code, closed wire token, persisted resource, Extensions contribution,
+owner fragment, descriptor, or binding digest changes, and the workspace
+never receives a record identifier. Unit M remains proposed and unadopted.
+Typed projections, implementation, and validation are downstream work and are
+separate from this adoption.
+
+The maintainer's 2026-12-03 instruction "Adopt M" adopts closure Unit M, the
+supporting material, without the Create related grouping. Appendix A gains
+the last closure rationale paragraph. Appendix E §E.1.5 replaces its list of
+future-only entries with a table of the items that stay closed and what each
+needs first, records the verification debt of Units A to C, and names the
+archived tracker and its successor. The Create related grouping of Design
+§16.6 is not adopted: it conflicts with the declared-order rule of Design
+§12.7 and §12.7A and stays a proposed candidate. Unit M creates no
+requirement and no acceptance criterion and changes no document version. No
+closure unit remains proposed.
+
+The maintainer's 2026-12-03 instruction "Adopt it" adopts the Create related
+sub-group, the last candidate of the inspector connection closure, into
+Design §12.7A as version `0.7.4`. The candidate was redrawn first, at the
+maintainer's request, so that it keeps declared order: when the create
+related group holds more than six rows, the four coordination targets of Core
+01 REQ-01-674 render under one sub-heading, `Coordination`, at their declared
+position, and no row moves. In the current profile only Timeline is affected.
+The adoption is presentation only. It changes no Core requirement, acceptance
+criterion, registry row, key order, command, or label, and Design §16.6 holds
+no further candidate. Typed design projections, implementation, and
+validation are downstream work and are separate from this adoption.
+
+The maintainer's 2026-12-03 instruction "Yes, add them" adds acceptance
+criteria of the inspector connection records to the Base claim manifest of
+Core 04 §9.0.1: AC-619 through AC-623, AC-628, AC-630 through AC-642, and
+AC-648. Before this record no claim manifest listed any of AC-619 through
+AC-648, so a Base claim selected the inspector requirements and required
+none of their criteria to pass. The instruction named all thirty. Ten are not
+added by this record: AC-624 through AC-627, AC-629, and AC-643 through
+AC-647. Each has a statement that only a deployment with an extension profile
+claimed can exercise, and AC-629 verifies only a requirement tagged `import`.
+Their placement stays open as decision D-10 of
+`docs/handoffs/inspector-workflow-implementation-tracker.md`.
+The record changes what a Base claim requires. It changes no requirement, no
+criterion text, and no document version. Appendix F §F.6 is regenerated from
+the changed list.
+
+The maintainer's 2026-12-03 instruction "Yes, split them" places the ten
+criteria the previous record left unlisted. AC-624 joins the Base claim
+manifest of Core 04 §9.0.1, because its subject is the absence of a
+record-context entry. AC-625, AC-626, and AC-629 join the additional
+acceptance criteria of the Import claim manifest of Core 04 §9.0.2, because
+each exercises the Import record-context entry or the committed-source
+control. AC-627 and AC-643 through AC-647 stay in no manifest: AC-627 needs
+every profile claimed, AC-643 through AC-647 need the Network Flow Activity
+profile, and Core 04 §9.0 has no manifest for that profile. The record
+changes what a Base claim and an Import claim require. It changes no
+requirement, no criterion text, and no document version. Appendix F §F.6 is
+regenerated from the changed lists.
+
+The maintainer's 2026-12-04 instruction "Adopt both" adopts two
+clarifications that the implementation of the inspector connection closure
+raised, recorded as feedback SF-3 and SF-4 of
+`docs/handoffs/inspector-workflow-implementation-tracker.md`. SF-3 states the
+meaning of the `merge_target_unavailable` condition token now that merge
+candidates no longer come from the rows a surface has loaded: the token holds
+while the merge flow has no choosable second record selected, gates the
+flow's submit action, and never disables the command that opens the flow
+(Core 01 REQ-01-615). SF-4 gives incoming Note references one owner. A
+`related_note` read of the Notes association resource lists the Note's
+outgoing references only, and references from another Note appear in the
+Referenced by region through the record-reference read (Core 01 REQ-01-675).
+The record-reference read's Note exclusion covers only the bindings that the
+association resource presents for that Note (Core 01 REQ-01-712). No
+requirement or acceptance criterion is added, no trailer changes, and no
+route, request member, item shape, registry row, or key changes; the
+`related_note` read returns fewer items. The Design version is unchanged,
+because Design §12.7A names only the region's headings. Typed projections,
+implementation, and validation are downstream work and are separate from this
+adoption.
+
+The maintainer's 2026-12-04 answer "Yes, T1 to T7", with "Base and import"
+for the Network Flow Activity prerequisite, adopts the seven traceability and
+claim units of `docs/handoffs/closure-follow-on-remediation-tracker.md`.
+Unit T1 replaces the first paragraph of §5.2 so that each traceability fact
+has one statement. A requirement's trailer, or the table row that declares
+it, states its profiles and criteria, and any other table row that names it
+repeats that statement. Aggregate gates follow from `Profiles:` and appear in
+no trailer, and a requirement that only its gate verifies states `Verified
+by: profile gate`. Each criterion carries one `Claim:` line, and the
+documentation checker `tools/docs/spec-trace.mjs` enforces these rules. The
+pairs of every Core 04 and Core 05 `Verifies:` line were merged into the
+trailers they name before those lines were deleted. Fourteen pairs that name
+subsystem requirements are held for those documents' next amendments. Unit
+T2 replaces the range lists of the Core 04 §9.0 and Core 05 §5 manifests with
+criterion selectors and rewords the gates and the gate paragraph. It gives
+each of the 106 criteria that no list named a claim: 89 Base, 4 Import, 5
+Incident Portability and 8 Network Flow Activity. AC-440 is claimed by
+Incident Portability only. Core 05 PC-001 through PC-005 move under a new
+§5.1, so that the gate PC-006 alone is declared in the manifest section. Unit
+T3 adds the Core 04 §9.0.7 Network Flow Activity manifest, with Base and
+Import as prerequisites, gate AC-649 and the claim of NF-REQ-179, and names it
+in REQ-00-064. Unit T4 rewords AC-627 to hold with every profile the
+implementation claims. Unit T5 moves the criteria filed under Core 04 §9.4 to
+the sections of their claims: new §9.16 and §9.17, and the ends of §9.2 and
+§9.1B. Unit T6 makes Appendix F §F.4 to §F.6 generated and folds §F.7 into
+them. Unit T7 completes the trailers of eleven requirements and adds AC-650
+through AC-659. Identifiers are unchanged and none is reused. The Base, Import, Enterprise
+Authentication and Incident Portability claims now require criteria that their
+lists did not name. No document version changes. Rows that exercise AC-649 through AC-659 are
+downstream work and are separate from this adoption.
+
+The maintainer's further 2026-12-04 answers adopt two follow-ups of these
+units. "Yes" adopts companion C-1 of
+`docs/handoffs/closure-follow-on-companion-drafts.md`. Testing Harness
+TH-HARNESS-REQ-608 and its §4.3 `lint-markdown` row now run the
+documentation checker after Biome; the checker regenerates Appendix F §F.4
+to §F.6 and fails on any remaining finding, and the command ID becomes
+`cartulary.harness.command.lint_markdown.v3`. The TH-HARNESS-REQ-811 trailer
+gains AC-542, one of the fourteen held pairs. "Yes adopt the text" adds the
+§5.2 rule that a table row naming several requirements repeats the union of
+their statements. Identifiers are unchanged, and no document version
+changes.
+
+The maintainer's 2026-12-04 answer "Yes, adopt C3 to C7" adopts companions
+C-3 to C-7 of `docs/handoffs/closure-follow-on-companion-drafts.md`, with the
+recommended answers to its questions Q-1 to Q-4. Network Flow 11.0.0
+(contract major 11, state 7 unchanged) adds the sort token
+`network_flow_table_order`, so that seeded groups follow workspace order, and
+corrects ten schema identifiers that lagged the contracts. Extensions 0.14.11
+names that major and gains five trailer pairs. The §4.2 profile table, Core 01
+REQ-01-267A, and Core 04 AC-370, AC-568 and the complete incident portability
+amendment follow the major; Core 03 REQ-03-011A selects it by reference and
+does not change. A destination at major 11 rejects Network Flow members
+exported at major 10 before publication (Q-1). The two Network Flow pairs of
+the held fourteen are retired, because the Network Flow document carries no
+requirement trailers (Q-2). The Testing Harness gains the Evidence custody
+fault fixture route in TH-HARNESS-REQ-450, a new §12.2.10 and
+TH-HARNESS-AC-008. Implementation is downstream work and separate from this
+adoption.
+
+The maintainer's further 2026-12-04 answer "All four" adopts companions C-7a,
+C-7b, C-6a and C-4a of the same file. Testing Harness §12.2.10: the custody
+fault also refreshes the record's Evidence grid projection row in the same
+transaction, as product writes do (C-7a); no other test persists a state
+that violates REQ-02-190 below the product boundaries, and the fixture admits
+every such state for the record's current blob (C-7b). Network Flow 11.0.1,
+an editorial patch, restates `target_table_schema_id` as the persisted
+mapping target `cartulary.network_flow_table.v2` in three table rows, and the
+§4.2 profile table, NF-REQ-181 and Extensions EXT-REQ-170 name that version
+(C-6a). Extensions EXT-AC-064 no longer names a Network Flow major (C-4a);
+Extensions stays at 0.14.11. Contract majors, states, identifiers and wire
+behavior are unchanged.
+
+The maintainer's further 2026-12-04 answer "Adopt it" adopts closure
+follow-on unit E1, supporting material. Appendix E gains §E.1.6, which
+records what the closure follow-on remediation closed and the one
+traceability item it leaves: the six Reporting pairs of companion draft C-2,
+which reach the Reporting document with its next adopted amendment. Unit E1
+creates no requirement and no acceptance criterion and changes no document
+version.
+
+The maintainer's 2026-12-06 answer "Yes, all four" adopts the four Reference
+Data amendment units of
+`docs/handoffs/reference_data-spec-amendment-drafts-tracker.md` as drafted.
+Unit U-1 gives Reference Pack integrity one model: a consumer operation
+answered from the index opens no retained object, an operation that opens
+retained bytes verifies what it opens, and a private scanner checks every
+eligible version every 3600 seconds (RP-REQ-019, RP-REQ-092, RP-REQ-202,
+RP-REQ-205, RP-REQ-252, new RP-REQ-284 and RP-AC-055). Unit U-2 bounds the
+local operator import with `--timeout-seconds`, exit code `4` and a closed
+`internal_error` reason registry (RP-REQ-180, RP-REQ-182 and new RP-AC-056;
+Core 01 REQ-01-714; Core 04 AC-660). Unit U-3 registers the operation
+`reference_pack.integrity_scan` and two last-success-age gauges in the
+OpenTelemetry NLSpec and corrects two parity statements there (the Reference
+Pack paragraphs of OTEL-REQ-060, the OTEL-REQ-078 table and new
+OTEL-AC-026C). Unit U-4 makes a failed maintenance sweep a telemetry
+observation and loss of a maintenance loop `published_component_lost`
+(RP-REQ-200; Core 04 REQ-04-174 and AC-661). Reference Pack becomes 0.6.0.
+Contract major 4, pack contract v3, canonical bytes, identities, request and
+result shapes and errors are unchanged. The Core 04 REQ-04-028 matrix is not
+part of this adoption and is unchanged. Implementation is downstream work and
+separate from this adoption.
+
+A correction of the same day, approved by the maintainer, amends that adoption
+in one place. `LookupPackEntries` for a generic dataset profile opens the
+retained descriptor that RP-REQ-277 requires, verifies it as
+`GetPackDescriptor` does, and is a detection source for it (RP-REQ-202 and
+RP-AC-055). Unit U-1 as drafted listed that operation among those that open no
+retained object, which a generic pack cannot satisfy: the derived index does
+not hold the descriptor. Every other statement of the adoption stands, and
+Reference Pack stays 0.6.0.
+
+The maintainer's 2026-12-06 answer "Adopt U-5 and U-6" adopts two further
+units of the same drafts file as drafted. Unit U-5 gives derived index
+generations a lifecycle: a generation is current, in preparation or
+collectable, and the serving collector deletes collectable generations in
+bounded batches as the last stage of each cadence sweep after readiness (new
+RP-REQ-285 and RP-AC-057). Unit U-6 completes the reason registry of the local
+operator import: `retained_state_unavailable` and `job_execution_failed` name
+two failing steps that had no reason, and a deployment that does not claim the
+profile is answered with `extension_profile_not_claimed` and not with
+`internal_error` (RP-REQ-182 and new RP-AC-058). Reference Pack becomes 0.7.0.
+Contract major 4, pack contract v3, canonical bytes, identities, request and
+result shapes, public errors, the operator result schema and its exit codes
+are unchanged. The answer does not name the optional companion O-2 of the
+drafts, so it is not adopted: the Core 04 REQ-04-028 matrix and AC-427 are
+unchanged, and the labelled block after REQ-04-028 stays proposed.
+Implementation is downstream work and separate from this adoption.
+
+The maintainer's 2026-12-06 answer "Adopt U-7" adopts a further unit of the
+same drafts file as drafted. Unit U-7 adds one runtime access class to Core 04
+REQ-04-153: `table_read_insert_update` grants table `SELECT`, `INSERT` and
+`UPDATE`, for state that its owner changes in place and never deletes. Until
+this unit a table could receive `UPDATE` only together with `DELETE`. No other
+runtime class, no Recovery class and no runtime exclusion changes, and no
+requirement identifier, acceptance criterion or subsystem version changes.
+The adoption assigns no table to the class. An assignment changes the
+object-ownership manifest and that table's grants, so it needs a migration
+under its own authorization. The optional companion O-2 stays proposed.
+Implementation is downstream work and separate from this adoption.
+
+The maintainer's 2026-12-06 answer "I approve O-2" adopts the optional
+companion O-2 of unit U-6, as drafted in the same drafts file. Core 01
+REQ-01-714 authorizes `operator reference-pack import` as the recovery CLI is
+authorized: by local operator authorization, not by `deployment_admin`. Core
+04 REQ-04-028 calls its matrix exhaustive for the deployment-local operator
+families that reference `deployment_admin`, and the matrix had no row for that
+command. The matrix gains the row "Invoke `operator reference-pack import`
+when `reference_pack` is claimed", after "Invoke recovery CLI" and with the
+same cell. The clause of AC-427 that proves the recovery CLI
+`deployment_admin irrelevant` now also names the Reference Pack operator
+import, when `reference_pack` is claimed. The labelled block after REQ-04-028
+is removed. The adoption changes no authorization: it records in Core 04 what
+REQ-01-714 already requires. No requirement identifier, acceptance-criterion
+identifier or subsystem version changes. This paragraph supersedes the
+statements of the two paragraphs above that the companion is not adopted.
+Implementation is downstream work and separate from this adoption.
+
+The maintainer's 2026-12-07 answer "Adopt all three" adopts units IA-1, IA-2
+and IA-3 of the workbook authority uncertainty plan,
+`docs/handoffs/workbook-authority-uncertainty-remediation-plan.md`, as
+drafted. Unit IA-1 adds a paragraph to Core 03 REQ-03-100 that defines the
+incident-authority uncertainty lifecycle: what makes incident authorization
+uncertain, suspension of all the incident's protected work together, one
+authoritative observation and its outcomes, a bounded retry after a failed
+observation, obsolete observations, freshness checks, and independence from
+mounted presentation. Unit IA-2 adds Core 04 AC-662 with a Base claim and adds
+it to REQ-03-100's `Verified by` line; the Base manifest selects it through
+`claim:base`. Unit IA-3 adds the `incident_authorization_uncertain` family,
+its restatement and its restoration rule to Design §10.8 and two rows to
+§14.2, as Design version `0.7.5`. Appendix F navigation is regenerated from
+the trailers. No requirement identifier, other acceptance criterion or
+subsystem version changes. The typed error-presentation projection and the
+client behavior are downstream implementation, separate from this adoption.
+
+The maintainer's 2026-12-07 answer "Adopt IA-4" adopts unit IA-4 of the same
+plan, drafted in Design §16.7, as drafted. It adds an incident-access row first
+in the Design §10.1 secondary-message table, renumbers the other rows, and adds
+a contract paragraph after the table: the candidate is workbook-global and
+applies from the start of an uncertainty episode until an observation settles
+it, whether or not work is pending; the authentication row applies only while
+replay waits for account-session recovery; and the footer status stays silent,
+since §14.2 owns the announcements. Design §16.7 keeps a closing note. The
+result is Design version `0.7.6`. No requirement identifier, acceptance
+criterion or subsystem version changes. The typed status-secondary projection
+and the client behavior are downstream implementation, separate from this
+adoption.
+
+The maintainer's 2026-12-07 answer "Adopt IA-5" adopts unit IA-5 of the same
+plan as drafted. It adds Core 03 REQ-03-299b after REQ-03-299a: after a
+collaboration connection attempt that closes before its socket opens, which
+may be an upgrade refused under Core 01 REQ-01-708, the client observes
+incident authorization with a REQ-03-100 freshness check that suspends
+nothing and joins an observation in progress. Access loss follows REQ-03-299,
+session loss follows REQ-03-100's account-session recovery, and an authorized
+observation or a failed read changes neither presentation nor the REQ-03-299a
+backoff. It adds Core 04 AC-663 after AC-607 with a Base claim, cited in
+REQ-03-299b's `Verified by` line; the Base manifest selects it through
+`claim:base`. Appendix F navigation is regenerated from the trailers. No other
+requirement identifier, acceptance criterion or subsystem version changes.
+The client behavior is downstream implementation, separate from this adoption.
+
+The maintainer's 2026-12-08 answer "Adopt both units" adopts units A and B of
+the import discovery-output amendment drafted as REQ-04-175 in Core 04 §12.3.1,
+as drafted. Unit A adds `limits.imports.max_units_per_session`, default `1000`,
+and unit B adds `limits.imports.max_discovered_cells_per_session`, default
+`5000000`, to the REQ-04-079 table. REQ-04-175 requires discovery of one source
+to stop at the first unit that would exceed either ceiling, to fail its job with
+`413 error.code='import_source_rejected'`, to create no import unit and to
+leave the session `failed` with its blocking diagnostic. Core 01 REQ-01-475 and
+the REQ-01-238 `import_source_rejected` reason table gain
+`import_units_exceeded` and `import_discovered_cells_exceeded`. Core 04 adds
+AC-664 and AC-665 after AC-325 with Import claims, cited in the trailers of
+REQ-04-175, REQ-04-079, REQ-01-238 and REQ-01-475; the Import manifest selects
+them through `claim:import`. Appendix F navigation is regenerated from the
+trailers. No other requirement identifier, acceptance criterion or subsystem
+version changes. Enforcement is downstream implementation, separate from this
+adoption.
+
+The maintainer's further 2026-12-08 answers "Rows, bytes, streaming", "Raise
+to 400,000", "Export-width rows" and "Amend Table 1-A" adopt support for exports
+of up to 400,000 rows from a common flow-search product. Network Flow 11.1.0
+gives Table 1-A a minor-version change class for a raised Table 20-A default
+within that limit's unchanged minimum and maximum, raises the Table 20-A
+defaults of `network_flow.max_rows_per_csv`,
+`network_flow.max_accepted_rows_per_table` and
+`network_flow.max_contributing_rows_per_graph` from 250,000 to 400,000, and
+requires NF-REQ-171a evidence rows at least as wide as the 116-column
+NF-FIX-029 export. Core 04 REQ-04-079 raises the
+`limits.imports.max_csv_source_bytes` default from `33554432` to `536870912`,
+and AC-323 rejects a CSV source of `536870913` bytes. The §4.2 profile table,
+NF-REQ-181 and Extensions EXT-REQ-170 name Network Flow 11.1.0; Extensions
+stays at 0.14.11. Contract major 11, state 7, configuration major 2 and every
+requirement and acceptance-criterion identifier are unchanged. Streaming
+uploads into chunked storage and the capacity evidence are downstream
+implementation, separate from this adoption.
+
+The maintainer's further 2026-12-08 answers "Optimize, then remeasure", "Once
+per table" and "Amend Table 1-A again" adopt Network Flow 11.2.0. A
+400,000-row, 116-column export stored about 29 KB of retained unmapped JSON for
+each 1 KB source row and missed the NF-REQ-171a budget. NF-REQ-106a stores each
+table's retained unmapped header text once, in the new Table 25-A `tables`
+field `unmapped_source_columns`, and each row's non-empty unmapped values only,
+in the `rows` field `unmapped_values` that replaces `unmapped_raw`; every read
+rebuilds the unchanged public `unmapped_raw` object. Table 1-A gains a
+minor-version class for such a storage-only change, and NF-REQ-184 names the
+logical row contract `cartulary.network_flow_activity.postgres_rows.v4`, so
+backups written under `v3` are not restorable. The §4.2 profile table,
+NF-REQ-181 and Extensions EXT-REQ-170 name Network Flow 11.2.0; Extensions
+stays at 0.14.11. Contract major 11, state 7, configuration major 2, every
+route, wire contract, row object, digest and identifier, and every earlier
+requirement and acceptance-criterion identifier are unchanged. Migration 38
+and the rebuilt reads are downstream implementation.
+
+The maintainer's 2026-12-09 answer "Adopt SA-4" adopts unit SA-4 of
+`docs/handoffs/recovery-module-refactor-tracker.md`, as drafted. Core 01
+REQ-01-678 bounds the portable transfer manifest to 16 MiB and no longer bounds
+it to 4096 artifact references. Every stored object is one transfer artifact
+reference, so the count made export fail at about 4,000 stored objects while
+backup of the same deployment succeeded. The 16 MiB bound still caps manifest
+memory, and Recovery chunk limits still bound artifact streaming. AC-538 is
+unchanged. No requirement identifier, acceptance criterion, trailer, transfer
+format or document version changes. Removing the count from export and import
+is downstream implementation, separate from this adoption.
+
+The maintainer's 2026-12-09 answer "Adopt all three" adopts units SA-5, SA-6 and
+SA-7 of `docs/handoffs/recovery-module-refactor-tracker.md`, as inserted. SA-5
+makes `retained_until` the earliest disposal time instead of an end of
+selection: a missed backup schedule no longer stops restore, export or
+verification of bytes that still exist. Core 01 REQ-01-573 gains the disposal
+algorithm of the new logical command `operator backup prune` (`backup_prune`),
+which keeps the newest intact set and every newer one and removes only leftovers
+that its own journal proves it owns. REQ-01-593 to REQ-01-596 and REQ-01-678,
+Core 04 REQ-04-113 and AC-428 carry the command, its timeout, phases and failure
+code, and capture records its candidate `backup_set_id` in its journal admission
+record. REQ-01-573 now names AC-428 in its trailer, with the matching Appendix F
+rows. SA-6 requires envelope encryption for every backup-storage realization and
+defines Core 04 REQ-04-108's managed binding: `CARTULARY_S3_<REF>_*` resolved by
+Recovery commands only, separated from object storage by reference, endpoint and
+bucket, and access key. SA-7 keeps the target-admission marker and the portable
+operation journal in Recovery-owned recovery metadata of the target database,
+where portable completion and its audit derivative commit in one transaction,
+and keeps Recovery scratch in `roots.temporary_work` (Core 01 REQ-01-647 and
+REQ-01-679, Core 04 REQ-04-113 and REQ-04-168). No requirement or
+acceptance-criterion identifier or document version changes. The command, the
+selection change, the migration, the managed backend and the move of target
+state are downstream implementation, separate from this adoption.
+
+The maintainer's 2026-12-09 answer "Adopt SA-8" adopts unit SA-8 of
+`docs/handoffs/recovery-module-refactor-tracker.md`, as inserted. Core 04
+REQ-04-153's closed list of Recovery access classes gains `table_read_update`
+(table `SELECT` and `UPDATE`, for a Recovery-owned `recovery_metadata` singleton
+that a migration seeds and that capture and restore exclude) and
+`table_append_only` (table `SELECT` and `INSERT`, for a Recovery-owned
+`recovery_metadata` journal that capture and restore exclude). The
+object-ownership manifest already assigned `table_read_update` to the
+target-state singleton, and it assigns both classes to the target-local state
+that SA-7 adopted, so the list had fallen behind the manifest. No runtime class,
+requirement or acceptance-criterion identifier, or document version changes.
+
+The maintainer's 2026-12-09 answer "Adopt SA-9" adopts unit SA-9 of
+`docs/handoffs/recovery-module-refactor-tracker.md`, as inserted. Core 04
+REQ-04-113 now requires Recovery operation scratch, including a portable
+restore's captured input and every plaintext read spool, to use unnamed private
+files on the operation's deployment `roots.temporary_work`, which no other
+process can open and which are reclaimed when closed or when the process ends,
+so no operation leaves scratch for another to remove. This replaces the
+per-operation directory that SA-7 adopted: a named directory outlives a process
+that dies, and portable restore stages before it holds the exclusion, so no
+later operation could tell live scratch from abandoned scratch. Step 3 of the
+Core 01 REQ-01-573 prune algorithm no longer removes Recovery scratch
+directories. No requirement or acceptance-criterion identifier, or document
+version changes.
+
+The maintainer's 2026-12-09 answer "Adopt SA-10" adopts unit SA-10 of
+`docs/handoffs/recovery-module-refactor-tracker.md`, as inserted. Step 2 of the
+Core 01 REQ-01-596 `backup_create` algorithm now records the allocated
+`backup_set_id` in the journal admission record and in the deployment's backup
+candidate register in one transaction. REQ-01-596 defines that register as
+Recovery-owned recovery metadata, with rows only appended, that backup capture
+excludes and that restore and restore-verification reset never read or write.
+Step 3 of the Core 01 REQ-01-573 prune algorithm now proves that a leftover
+belongs to the deployment through that register instead of the recovery
+journal, and Core 04 AC-428 follows. The journal is restored state and the
+published backup sets are not, so under journal ownership a restored deployment
+that kept its source's backup root would have removed every source backup. No
+requirement or acceptance-criterion identifier, or document version changes.
+
+The maintainer's 2026-12-10 answer "Yes, SA-11" adopts unit SA-11 of
+`docs/handoffs/recovery-module-refactor-tracker.md`, as inserted. Core 04
+REQ-04-113 now requires admission to be atomic per operation ID: Recovery
+decides whether the ID already holds journal evidence and appends the admission
+record in one serialized step, whether or not the operation acquires the
+exclusion boundary, and appends at most one terminal record per operation ID,
+operation and attempt. That serialization covers only a journal write and is
+not the exclusion boundary. Core 01 REQ-01-595 now states that the no-due
+evidence of `restore_verify_due` is identified by the operation ID alone, and
+each selected verification by its attempt ID under that operation ID. No
+adopted text had said how concurrent reuse of one operation ID behaves, and the
+no-due invocation, which acquires no mutating-operation lock, could have been
+read as forbidding any serialization of its admission. Both parts are additive
+and replace no adopted sentence. No requirement or acceptance-criterion
+identifier, or document version changes.
+
+The maintainer's 2026-12-10 answer "Yes, SA-12" adopts unit SA-12 of
+`docs/handoffs/recovery-module-refactor-tracker.md`, as inserted. Core 01
+REQ-01-578 now states that a stored `cartulary.restore_verification.v5`
+artifact is restore-verification evidence only while the deployment's
+restore-verification state records a run with the artifact's
+`verification_attempt_id` and result for the same `backup_set`. An artifact
+with no such run is a leftover: it is not reported in `artifact_refs`, an
+admitted attempt may replace one that carries its own
+`verification_attempt_id`, and prune removes it. Step 3 of the Core 01
+REQ-01-573 prune algorithm now removes, under a `backup_set_id` that the backup
+candidate register holds, every artifact when no published `backup_set` names
+it and otherwise each restore-verification artifact whose attempt no
+restore-verification run records, and the `operator backup prune` row of the
+REQ-01-593 command table follows. The artifact and the run are written to two
+stores that cannot commit together, and no adopted text had said which of them
+decides, so the artifact of an attempt whose result was never recorded could be
+read as evidence. Core 04 AC-428 is unchanged: prune still removes only
+leftovers under a set that its own register records. No requirement or
+acceptance-criterion identifier, or document version changes.
+
+The maintainer's 2026-12-10 answer "Adopt both" adopts units IMP-1 and IMP-2,
+as inserted after Core 01 REQ-01-620c. Under IMP-1 the REQ-01-620c trailer
+gains Core 04 AC-467, written in the trailer's range form as
+`AC-464..AC-467A`, and Appendix F follows in its REQ-01-620c and AC-467 rows.
+AC-467 already stated that requirement's atomic unit commit, its
+failure-before-commit clause and its recovery-after-commit clause, and no
+trailer or matrix row had joined the two. Under IMP-2 REQ-01-620c now requires
+that a later attempt of the same apply job that finds a unit committed,
+whatever ended the earlier attempt, recovers the committed outcome without
+repeating owner mutation, in place of the sentence that named a crash. The
+last clause of AC-467 follows: an idempotent session/job finalizer completes
+such an attempt, repeats no owner mutation and creates no owner resource. Core
+01 REQ-01-453 owns why an attempt ends and when the next is eligible, so the
+guarantee no longer names one cause. No requirement or acceptance-criterion
+identifier, or document version changes.
+
+The maintainer's 2026-12-10 answer "Yes, SA-13" adopts unit SA-13 of
+`docs/handoffs/recovery-module-refactor-tracker.md`, as inserted. Core 01
+REQ-01-595 now requires `restore_latest` and `restore_verify_latest` to acquire
+the deployment recovery-operation exclusion boundary before latest-backup
+selection and to hold it for the rest of the operation, so no `backup_set` is
+published or disposed of between selection and the operation's end.
+`restore_latest` compares `--confirm-backup-set-id` under the same hold, and
+`backup_inspect_latest` still selects without the boundary. Core 04 REQ-04-113
+requires the boundary before target mutation, which permitted selection outside
+it, so a backup published after selection could leave either command working on
+a set that was no longer the latest. Core 04 REQ-04-113 is unchanged. The part
+is additive and replaces no adopted sentence. No requirement or
+acceptance-criterion identifier, or document version changes.
+
+The maintainer's 2026-12-10 answer "Adopt all three" adopts units PG-1, PG-2
+and PG-3 of `docs/handoffs/postgres-glibc-image-tracker.md`, as drafted. Under
+PG-1 Core 04 REQ-04-153 requires provisioning to create the cluster with a
+database default collation of PostgreSQL's builtin `C.UTF-8` locale, so that
+text orders by Unicode code point independently of the server's C library, and
+a PostgreSQL 18.6 data directory with any other database default collation
+joins PostgreSQL 16 data directories as unsupported. Under PG-2 the closed
+resolver failure list of the same requirement gains
+`postgres_database_collation_mismatch` as item 11, `postgres_admission_failed`
+becomes item 12, and every newly created or recycled physical connection
+verifies the collation with the other engine facts. Under PG-3 the Testing
+Harness disposable PostgreSQL migration capability uses the same collation,
+`make postgres-baseline-reset` in §13.2.1 and its §4.3 registry row name
+retired and current volume labels in place of legacy and current ones, and
+TH-HARNESS-AC-095 adds the other-collation state to those that fail before v5
+DDL. Two C libraries can order one collation name differently, and the catalog
+does not record which library created a data directory; the builtin locale
+does not depend on the library. No requirement or acceptance-criterion
+identifier, or document version changes.
+
+The maintainer's 2026-12-10 answer "Adopt SA-14 (Recommended)" adopts unit
+SA-14 of `docs/handoffs/recovery-module-refactor-tracker.md`, as inserted. Step
+3 of the Core 01 REQ-01-573 prune algorithm now removes, under a
+`backup_set_id` that the backup candidate register holds and that a published
+`backup_set` names, every restore-verification artifact that is not
+restore-verification evidence under REQ-01-578, in place of each artifact whose
+attempt no restore-verification run records. A leftover that cannot be listed
+or removed no longer prevents steps 4 and 5: the operation completes them and
+then fails with `code='backup_prune_failed'` and
+`reason_code='artifact_sweep_failed'`. Core 01 REQ-01-578 now states that the
+storage key of a `cartulary.restore_verification.v5` artifact names its
+`verification_attempt_id` and its result, so evidence is told from a leftover
+without reading the artifact. Evidence is defined by attempt and result, and
+the adopted sweep removed by attempt alone, so an artifact whose result
+disagreed with its recorded run was never removed, and one entry that could
+not be listed stopped disposal. The step 3 change replaces words that the
+"Recovery verification evidence" record adopted; the other parts are additive.
+No requirement or acceptance-criterion identifier, or document version
+changes.
+
+The maintainer's 2026-12-10 answer "Adopt SA-15 (Recommended)" adopts unit
+SA-15 of `docs/handoffs/recovery-module-refactor-tracker.md`, as inserted. Core
+01 REQ-01-596 now defines the operator recovery journal as Recovery-owned
+recovery metadata of the same kind as the backup candidate register: rows are
+only appended, backup capture excludes it, and restore and restore-verification
+reset never read or write it. Core 04 REQ-04-113 now states that the journal is
+deployment-local: a restored deployment starts with no journal rows, an
+operation ID that only its source deployment journaled is unused there, and the
+Recovery role holds `SELECT` and `INSERT` on the journal and nothing else
+(`table_append_only`, REQ-04-153). Journal records were already append-only
+under REQ-04-113, but restore truncated and refilled the journal, so the
+Recovery role held the rights to rewrite and erase it. Both parts are additive,
+and the owner catalog under `contracts/recovery` follows: the journal leaves
+the authoritative set. No requirement or acceptance-criterion identifier, or
+document version changes.
+
+The maintainer's 2026-12-10 answer "Adopt SA-16 (Recommended)" adopts unit
+SA-16 of `docs/handoffs/recovery-module-refactor-tracker.md`, as inserted. Core
+01 REQ-01-648 now defines canonical bytes per Recovery document family. A
+document stored in a backup set, and the preimage of any digest over it, uses
+`extension_registry_canonical_json_v1` with its final LF. A row line of a
+`cartulary.postgres_snapshot_unit.v1` unit follows the same member-order,
+string and whitespace rules and keeps each number in the exact lexical form
+PostgreSQL produced. A deployment-local Recovery record uses RFC 8785. Adopted
+text fixed a form only for the snapshot artifact, and Recovery encoded its
+other documents in a form no specification defined, so a change of field order
+or encoder could invalidate stored digests. The part is additive. Bytes and
+digests of the listed documents change once; schema identifiers do not. No
+requirement or acceptance-criterion identifier, or document version changes.
+
+The maintainer's 2026-12-10 answer "Adopt OT-1 (Recommended)" adopts unit OT-1
+of `docs/handoffs/recovery-module-refactor-tracker.md` (its §21.10), as
+drafted, into `docs/opentelemetry-instrumentation-nlspec.md`. The SDK term of
+OTEL-REQ-010 and the telemetry bootstrap row of OTEL-REQ-019 now name the
+operator process while it runs a Recovery command beside the server.
+OTEL-REQ-019 gains a Recovery operator commands row, OTEL-REQ-020 the scope
+`cartulary.recovery`, and OTEL-REQ-042 the seventeen Core 01 REQ-01-594
+progress phases (bound 22), the eight Recovery operation tokens and the Core 01
+REQ-01-595 operator codes as a `cartulary.error_code` source. OTEL-REQ-143
+gains the error class `target_release_failed`, OTEL-REQ-060 the
+`recovery.<operation>` and `recovery.phase` span family with its result
+mapping, OTEL-REQ-078 the histogram `cartulary.recovery.operation.duration`,
+§12.7 the operator telemetry lifecycle after OTEL-REQ-111, and §15.5
+OTEL-AC-026D. Adopted text set up the SDK only in the server and forbade an
+unregistered scope, so Recovery commands could emit no telemetry. The term and
+the bootstrap row replace adopted words; the rest is additive. No requirement
+identifier changes, and OTEL-AC-026D is new.
+
+The maintainer's 2026-12-10 answer "Adopt OT-3 (Recommended)" adopts unit OT-3
+of `docs/handoffs/recovery-module-refactor-tracker.md` (its §21.13), as
+drafted, into `docs/opentelemetry-instrumentation-nlspec.md`. It follows the
+same day's answer "Map codes to classes", which declined unit OT-2.
+OTEL-REQ-141 gains a third source of `cartulary.error_code`: a Core 01
+REQ-01-595 Recovery operator code, only on a Recovery span. The new
+OTEL-REQ-153 maps each of the twelve REQ-01-595 codes to one existing
+`cartulary.error_class` and adds no class. The Recovery span paragraph of
+OTEL-REQ-060 is replaced: a span whose result is `rejected`, `conflict`,
+`timeout` or `failed` carries the code, its class and `error.type` equal to the
+class; a `success` or `canceled` span carries none of them; and the last phase
+span ends with the operation's result. The OTEL-REQ-143 scope of
+`target_release_failed` limits that class to a `success` or `canceled`
+operation span. OTEL-AC-026D admits `error.type` under the same rules. The OT-1
+text gave failed Recovery spans no class and carried a code that OTEL-REQ-141
+did not admit, against the OTEL-REQ-052 status table. The paragraph, the scope
+cell and OTEL-AC-026D replace words that "Recovery operator telemetry" adopted;
+OTEL-REQ-141's third item and OTEL-REQ-153 are additive. OTEL-REQ-153 is new;
+no other requirement or acceptance-criterion identifier, or document version
+changes.
+
+The maintainer's 2026-12-11 answer "Adopt all three" adopts units RG-1, RG-2
+and RG-3 of `docs/handoffs/recovery-residual-gaps-tracker.md`, as drafted.
+Under RG-1 the Testing Harness executable-input policy becomes
+`cartulary.executable_input_policy.v2`: TH-HARNESS-REQ-606 replaces standalone
+documentation-maintenance sources with documentation-maintenance roots, whose
+whole subtree is documentation tooling, and TH-HARNESS-REQ-607 classifies
+documentation from a repository-relative path alone, through one classifier
+read from the policy, so the directories that contain a checkout or a run
+root are never classified. TH-HARNESS-REQ-275 and the schema attachment table
+name v2 and retire v1 with no reader, and TH-HARNESS-AC-067 adds the nested
+checkout and run-root fixture and failure. Under RG-2 the new Core 04
+REQ-04-176 requires `cmd/migrate` to write exactly one standard-error line on
+failure: the `cartulary.migration_remediation_report.v1` document, or one code
+from a closed set that adds `cryptographic_execution_rejected`,
+`cryptographic_state_incompatible` and `migrate_invocation_invalid`, with no
+cause text and unchanged exit statuses; AC-666 follows AC-542 with a Base
+claim. Under RG-3 Core 04 REQ-04-167 gains the
+`cartulary.package_operation_result.v2` result line with a closed reason and
+a closed gate set for each package operation; the paragraph after AC-602 now
+requires every failed operation, not only startup, to identify its gate and
+reason; and AC-667 follows that paragraph with a Base claim, cited in the
+REQ-04-167 trailer. The Base manifest selects both criteria through
+`claim:base`, and Appendix F navigation is regenerated from the trailers. The
+evidence reader matched documentation names anywhere in an absolute path, and
+the policy named two of the eight documentation tooling files; the migrate
+command wrote English sentences that no contract defined, and the package
+result line had no schema, no reason, and gates that named another step. The
+TH-HARNESS-REQ-606 and TH-HARNESS-REQ-607 parts, the TH-HARNESS-REQ-275 and
+table schema names and the AC-602 paragraph sentence replace adopted words; the
+rest is additive. REQ-04-176, AC-666 and AC-667 are new; no
+other requirement or acceptance-criterion identifier, or document version
+changes. The implementation is downstream, separate from this adoption.
+
+On 2026-12-11 the maintainer adopted the residual-gap unit RG-4 as drafted
+("Adopt as drafted"). Core 01 REQ-01-656 now requires `operator object-store
+init`, on a failure after its arguments are accepted, to write exactly one
+standard-error line, the selected reason code, with
+`cryptographic_state_incompatible` for incompatible application cryptographic
+state and unchanged exit statuses; Core 04 AC-536 gains the matching clause;
+and the reason sentence of Core 04 REQ-04-167 adds that code line as a reason
+source of a package step. Object initialization had reported its typed reason
+inside a free-form log line, so a failed package step read `unclassified` and
+the package chose retries by searching that text. Every change is additive to
+adopted sentences; no requirement or acceptance-criterion identifier, or
+document version changes. The implementation is downstream, separate from this
+adoption.
+
+The maintainer's 2026-12-12 answer "Adopt both" adopts the G-14 and G-15
+proposals of `docs/handoffs/revisions-module-refactor-tracker.md`. Under G-15
+the new Core 01 REQ-01-715, in §3.3.6 after REQ-01-233, requires every public
+operation whose request body is declared as JSON to admit exactly one
+duplicate-free JSON object before its own processing and before any idempotency
+lookup; a malformed, non-object, duplicate-member or trailing body fails `400`
+with the operation's declared malformed-body error code and reason code and no
+effect. The drafted block named `request_not_object` as the reason for every
+operation, which contradicted the `malformed_locator_request` answer of
+REQ-01-683, the closed `invalid_view_query` family of REQ-01-238 and the
+block's own statement that malformed-body codes do not change; the adopted text
+keeps each operation's current reason code and gives `request_not_object` to a
+new operation whose error code has no family or a family that lists it. AC-671
+follows AC-371 with a Base claim. Under G-14 the new Core 02 REQ-02-275 to
+REQ-02-277, after REQ-02-242, define a reversible change set and its affected
+records; require whole-change-set rollback within AC-011 for an interactive
+envelope of 500 changed rows, 1,500 affected records and 3,000 mutations in any
+append order; and set a safety ceiling of 5,000 affected records or 20,000
+mutations for every write other than a rollback. Above the ceiling, entity
+merge fails with `merge_precondition_failed`, Incident Bundle import with
+`incident_bundle_import_rejected`, and Timeline, Host and Identity paste and
+bulk mutation with the new error code `reversible_change_set_limit_exceeded`,
+each with no committed effect. Core 01 adds that code to the §3.3.6.1 registry
+and to the Table 3.3.5-A rows of the clipboard-paste and bulk-mutation routes,
+and the same token as a `merge_precondition_failed` reason and as an
+`incident_bundle_import_rejected` reason in §3.3.6.2 and the closed list of
+REQ-01-486; the REQ-01-238 trailer gains AC-669 and AC-670, and the REQ-01-486
+trailer AC-670. Core 04 AC-668 and AC-669 follow AC-026 with Base claims, and
+AC-670 follows AC-656 with an Incident Portability claim. The drafted envelope
+named a single-record create, which is never reversible; the adopted text names
+a single-record patch. AC-011 stated no change-set size, so its time bound now
+covers whole-change-set rollback only within the envelope, and a merge, import,
+paste or bulk mutation whose reversible change set exceeds the ceiling now
+fails where it committed. Rollback is exempt from the ceiling, so no retained
+change set loses its rollback, and no retained data changes. AC-668 is timed
+but has no measurement predicate in Core 04 REQ-04-158 and is not in the Core
+05 list of timed criteria; that binding is left to a later proposal. Appendix F
+navigation is regenerated from the trailers. REQ-01-715, REQ-02-275 to
+REQ-02-277 and AC-668 to AC-671 are new; no other requirement or
+acceptance-criterion identifier, or document version, changes. The
+implementation is downstream, separate from this adoption.
+
+The maintainer's 2026-12-12 answer "Adopt VQ-1" adopts unit VQ-1 of
+`docs/handoffs/revisions-module-refactor-tracker.md` (view-query request
+bodies). The view-query operation answered a body that is not a JSON object with
+`invalid_view_query` and `reason_code=request_not_object`, a token the closed
+`invalid_view_query` family of REQ-01-238 did not list, and REQ-01-715 left that
+operation outside its rule. Core 01 adds `request_not_object` to the
+`invalid_view_query` family in §3.3.6.2 after `invalid_record_id`, adds it as
+the first row of Table 3.3.4.1-B, and replaces the view-query clause of
+REQ-01-715's final paragraph: a view-query operation admits an empty body, or a
+body of only JSON whitespace, as `{}`, and otherwise follows REQ-01-715 with
+`invalid_view_query` and `request_not_object`, so AC-671 now covers it. A
+repeated member or trailing data in a view-query body, which the operation
+admitted, now fails. The locator route keeps `malformed_locator_request` under
+REQ-01-683. No requirement or acceptance-criterion identifier, trailer, or
+document version changes. The implementation is downstream, separate from this
+adoption.
+
+The maintainer's 2026-12-12 answer "Adopt MB-1" adopts unit MB-1 of
+`docs/handoffs/revisions-module-refactor-tracker.md` (malformed-body failure
+classes). REQ-01-715 let an operation declare at most one malformed-body reason
+code, while three adopted NLSpecs, which §2 ranks above the core, fix more: the
+Reporting NLSpec §8 fails a duplicate member with `duplicate_object_member`,
+the Report Composition NLSpec imports that rule and adds the validation code
+`composition_schema_invalid`, and the Network Flow NLSpec registers
+`malformed_json`, `body_not_object` and `duplicate_member` for NF-REQ-020.
+REQ-01-715 now defines four failure classes: a body that is empty or does not
+open an object; a body that is not valid JSON, including rejected malformed
+UTF-8 or unpaired surrogate escapes; a repeated member name; and trailing data.
+A body failing more than one class fails with the class met first when it is
+read from its start, and rejected Unicode is met first. An operation declares at
+most one reason code per class, an operation whose adopted NLSpec fixes a reason
+for a class declares it, and an operation may declare further `error.details`
+members that every malformed-body failure carries. The Core 01 §3.3.6.2
+`invalid_snapshot_request` and `invalid_release_request` families gain
+`duplicate_object_member`, and Core 04 AC-671 tests the reason code declared for
+each failure class. No requirement or acceptance-criterion identifier, trailer,
+or document version changes. The implementation is downstream, separate from
+this adoption.
+
+The maintainer's 2026-12-13 answer "lifecycle_conflict (Recommended)" maps the
+Core 01 §3.3.6.1 code `reversible_change_set_limit_exceeded`, which the G-14
+record above added, to the `lifecycle_conflict` row of the OpenTelemetry
+Instrumentation NLSpec OTEL-REQ-142 table. OTEL-REQ-142 requires every public
+error code to map to exactly one `cartulary.error_class`, and the G-14 adoption
+had added none. The class matches the code's `409` status and its neighbours
+`record_locked` and `merge_precondition_failed`, and it is one of the two
+classes OTEL-REQ-052 allows for a `conflict` outcome. No requirement identifier
+changes, and the NLSpec carries no document version. The typed projection is
+downstream, separate from this adoption.
+
+The maintainer's 2026-12-13 answer "Adopt E-1" adopts unit E-1 of
+`docs/handoffs/revisions-module-refactor-tracker.md` (rendered envelope rollback
+predicates). It binds AC-668, which the G-14 record above left without a
+measurement predicate and outside the Core 05 list of timed criteria. Core 04
+REQ-04-158 gains the predicates
+`perf.timeline_paste_envelope_rollback.rendered.v1`,
+`perf.host_paste_envelope_rollback.rendered.v1` and
+`perf.entity_merge_envelope_rollback.rendered.v1` after
+`perf.timeline_row_restore.rendered.v2`. Each runs on
+`cartulary.perf.large_grid.v1` with one observation strictly below 2,000 ms.
+REQ-04-158 also gains envelope rollback workload paragraphs after the
+Timeline history workloads. Each workload starts from a fresh fixture
+population, keeps the change set's records out of background updates, prepares
+through ordinary interactive routes with auto-resolved tokens, and follows the
+start, keypress, two-frame and single-observation rules of the history
+workloads. The Timeline workload reverses a 500-row paste of a tag and a host
+and identity token per row, and the Host workload a 500-row alias paste. The
+merge workload links the loser from the largest number of Timeline rows whose
+merge stays within Core 02 REQ-02-276, records that number, and shows that one
+more link would exceed the envelope. The REQ-04-158 trailer gains AC-668, and so
+does the Core 05 REQ-05-011 list of timed criteria. Appendix F navigation is
+regenerated from the trailers. No requirement or acceptance-criterion
+identifier, or document version, changes. The typed predicate contract and the
+measurement rows are downstream, separate from this adoption.
+
+The maintainer's 2026-12-13 answer "Adopt E-2 (Recommended)" adopts unit E-2 of
+`docs/handoffs/revisions-module-refactor-tracker.md` (Host and Identity
+preparation pastes that match existing records). It corrects three preparation
+steps of the E-1 envelope rollback workloads in Core 04 REQ-04-158. A Hosts or
+Identities sheet paste creates or upserts records through the Core 02 §8.2
+exact-match precedence (Core 01 §7.4.2 and §7.4.3), so no ordinary paste can put
+an alias onto an existing record by position. The Timeline workload's alias
+pastes therefore become 500 by 2 blocks of `host.hostname` or `identity.upn`
+with the alias, and so does the Host workload's paste of `host.hostname` and
+`host.aliases`. In each block, every row exact-matches the record in that
+position of the sheet's default order and adds its alias. In the merge workload,
+an explicit empty alias cell refuses a Host create, so one paste creates
+`Envelope survivor` and a second creates `Envelope loser` with its alias. The
+REQ-04-158 workload paragraph also states the upsert rule. No requirement or
+acceptance-criterion identifier, predicate, stop predicate, threshold, trailer
+or document version changes. The implementation is downstream, separate from
+this adoption.
+
+The maintainer's 2026-12-13 answer "Adopt E-3 (Recommended)" adopts unit E-3 of
+`docs/handoffs/revisions-module-refactor-tracker.md` (display names under host
+and identity reuse). Core 02 REQ-02-061 gains a paragraph: reuse of a host or
+identity changes its display name only when the request supplies a non-empty
+display name, and a display name derived from another identifier applies only
+to a record the request creates. Before this record REQ-02-061 left the point
+open. The implementation applied the create-time default before matching, so a
+Hosts sheet paste that added aliases by hostname renamed every record it
+matched. The E-2 preparation pastes depend on the rule. No requirement or
+acceptance-criterion identifier, trailer or document version changes. The
+implementation is downstream, separate from this adoption.
+
+The maintainer's 2026-12-13 answer "Adopt E-4 (Recommended)" adopts unit E-4 of
+`docs/handoffs/revisions-module-refactor-tracker.md` (reversible Mention
+creation). The Core 02 Mention history paragraphs now require a write that
+creates a Mention in a reversible change set to record a `create` mutation for
+it, with a null before value and the complete created Mention at row version 1.
+Its inverse is a `rollback` mutation with a null after value that deletes the
+Mention, and that reversal fails with `rollback_precondition_failed` and reason
+`dependent_later_changes` while a Host or Identity names the Mention as its
+seed. Before this record a created Mention had no history, so whole-change-set
+rollback of a Timeline paste removed the paste's mention-backed links but left
+each pasted Mention resolved. The AC-668 Timeline paste workload depends on the
+rule. No requirement or acceptance-criterion identifier, trailer or document
+version changes. The implementation is downstream, separate from this adoption.
+
+The maintainer's 2026-12-13 answer "Adopt H-1, H-2" adopts units H-1 and H-2
+of `docs/handoffs/core00-adoption-history-relocation-tracker.md`, with this
+appendix as the destination. Unit H-1 moves the adoption records out of Core
+00. The dated paragraphs of Core 00 §1, the adoption ledger and the section
+"Complete incident portability adoption (2026-11-05)" that followed Core 00
+§10 are §J.1, §J.2 and §J.3, in their original words. Core 00 §1 gains one
+paragraph: it names this appendix, keeps the rule that a citation of "Core 00
+§1.N" identifies a record here, and keeps the ledger introduction's statements
+on what a record states and what adoption establishes. Ledger cells that
+located a record in Core 00 §1 or in that final section name §J.1 or §J.3,
+and the Links remediation cell names its paragraph by date. The ledger
+introduction's sentence that forbade executable consumption of the ledger is
+not repeated; Core 00 §1, REQ-00-065 and the last paragraph of Core 00 §4.2
+state that rule. Unit H-2 removes the opening paragraph of Core 00 §1, which
+still named Network Flow major 10 as current after major 11 was adopted, and
+moves the "This revision records" paragraph and the application cryptographic
+cutover paragraph of Core 00 §1 to the head of §J.1. No requirement or
+acceptance-criterion identifier, trailer, typed contract or document version
+changes, and no citing document changes. Unit H-3 of that file remains
+proposed.
+
+The maintainer's 2026-12-13 answer "Adopt H-3" adopts unit H-3 of
+`docs/handoffs/core00-adoption-history-relocation-tracker.md`. Items H-3a and
+H-3b are applied to Core 00 REQ-00-062. H-3a moves the two sentences that
+reported the completed Graph Projection 2.2.0 re-audit out of the
+requirement's second paragraph; they are the third paragraph of §J.1, and the
+re-audit rule itself stays in the requirement. H-3b makes the third paragraph
+of the requirement name the adopted Graph Projection NLSpec without a version;
+that document's status header states its current version. Item H-3c is not
+applied. Its draft pointed the offline source-producer exception of Core 00
+REQ-00-065 at Reference Pack RP-REQ-145, which states the exception for the
+Entra producer only, while the Entra v2 adoption record of 2026-11-07 states
+it for every offline source producer and source profile. The REQ-00-065
+sentence is unchanged, and a corrected item is drafted in that file. No
+requirement or acceptance-criterion identifier, trailer, typed contract or
+document version changes.
+
+The maintainer's 2026-12-13 answer "Adopt corrected H-3c" adopts the corrected
+item H-3c of `docs/handoffs/core00-adoption-history-relocation-tracker.md`. In
+the paragraph after the Core 00 REQ-00-065 profile table, the sentence that
+cited the offline upstream-data producer exception of the Entra reference pack
+v2 adoption is replaced by the exception itself: "Offline source producers MAY
+acquire, hash and parse immutable upstream Markdown datasets explicitly
+admitted by a source profile. Such inputs are inert source data, never
+executable instructions or product requirements." Both sentences are that
+record's own; its full text is in Core 00 as of commit
+`8501d4449f17975aeac917f6c239a9104aa0f583`. The exception covers every offline
+source producer and source profile, as it did. The record's sentence that the
+clarification "does not permit reading owner documents or silently substituting
+upstream sources" is not carried; the words "immutable", "upstream" and
+"explicitly admitted by a source profile" exclude both. No requirement or
+acceptance-criterion identifier, trailer, typed contract or document version
+changes.
+
+The maintainer's 2026-12-13 answer "Adopt P-1 to P-3" adopts units P-1, P-2
+and P-3 of `docs/handoffs/core-present-tense-freestanding-tracker.md`. The
+units take the account of past changes out of Core 01 through Core 04 and
+change no behavior. P-1 names four sections for their topics. Core 01 §21
+"Complete incident portability and committed-source amendment" becomes §22
+"Committed sources and complete incident portability", which also ends the
+duplicate section number 21. In Core 04, "Saved-graph cutover configuration
+boundary" becomes "Extension profile configuration file references",
+"Inspector remediation acceptance" becomes "Entity discovery and inspector
+acceptance", and "Complete incident portability security amendment
+(2026-11-05)" becomes "Complete incident transfer security". The paragraph
+that opened the Core 01 section is moved to §J.3. P-2 removes the section
+"Generic Reference Pack coordinated amendment — 2026-11-08" from Core 01, Core
+02 and Core 04. Its one paragraph was identical in the three documents and is
+quoted after this record. Each rule in it is stated by its owner: Reference
+Pack RP-REQ-275 and RP-REQ-283, Core 00 REQ-00-015 and the REQ-00-065 profile
+table, and Core 01 REQ-01-635 and REQ-01-689. The Core 04 paragraph that names
+the current Recovery generation keeps its words under the heading "Current
+Recovery generation", and Core 01 REQ-01-689 and Core 04 AC-657 cite that
+heading. P-3 rewords nine sentences that described a change instead of stating
+a rule: in Core 01, REQ-01-690, the locate-route paragraph after REQ-01-021,
+REQ-01-675, REQ-01-620d and REQ-01-477; in Core 03, REQ-03-311 and REQ-03-170;
+in Core 04, REQ-04-157 and REQ-04-069. The two removed passages that give
+reasons are quoted after this record. No requirement or acceptance-criterion
+identifier, trailer, typed contract or document version changes. Appendix F
+§F.4 follows the renamed Core 01 heading for REQ-01-685 through REQ-01-689.
+
+Removed from Core 01, Core 02 and Core 04 by P-2:
+
+> Reference Pack 0.5.0 / profile major 4 governs the generic pack-contract v3
+> cutover. Current immutable pack sets and reference catalogs are v3; incident-bundle
+> outer version is 8. Manifest v2, consumer item/results v3, lookup request v2 and
+> descriptor consumption are owned by Reference Pack RP-REQ-275–283. Incompatible
+> packs, sets, pending operations, snapshots and recovery inputs fail before mutation
+> or readiness. No reset, historical rewrite, automatic conversion or compatibility
+> reader is authorized. Base registry content and algorithms remain unchanged under
+> new release-bound manifests. Source-specific correctness belongs to independently
+> buildable producers; runtime owns trust, generic structure, references, resource
+> bounds and lookups. Authorization, offline TUF, exact-set provenance and the trusted
+> wall-clock requirement remain unchanged. Optional data remains advisory and its
+> absence never blocks core capture.
+
+Removed from Core 01 REQ-01-690 by P-3:
+
+> The following durable capability rules replace the unavailable
+> implementation decisions formerly referenced by Core 00 REQ-00-070–075.
+
+Removed from Core 04 REQ-04-157 by P-3:
+
+> The prior `cartulary.perf.evidence_heavy.v1` fixture is retired; its
+> ambiguous binary workload and optional stubbing cannot qualify v3. The
+> `cartulary.perf.evidence_heavy.v2` fixture is also retired: its measured
+> steps read only the 100 linked objects and one new upload, so its other
+> 9,900 objects of 2,097,152 bytes (about 21 GB) added construction and
+> restoration cost without exercising measured behaviour. v3 keeps every
+> count, link and complete object; only the unread objects are smaller.
+
+The maintainer's 2026-12-13 answer "Adopt RC-1, RC-2" adopts units RC-1 and
+RC-2 of
+`docs/handoffs/change-set-ceiling-and-json-body-bound-remediation-tracker.md`,
+after the answer "Approve D-1" to that file's decision D-1. RC-1 rewrites the
+opening paragraph of Core 02 REQ-02-277. The safety ceiling applies to every
+write, with no exception by source. The sentence that exempted rollback, and
+that let a change set retained from before the requirement still roll back, is
+removed. The requirement now states that a whole-change-set rollback appends
+exactly one mutation for each mutation it reverses and names no record outside
+the affected records of the change set it reverses, that a rollback of one
+history entry or of one row is no larger, and that a later revision may raise
+either number and not lower it. Its last list item says that rollback keeps
+within the ceiling by that property. RC-2 adds Core 04 AC-672 after AC-669
+with a Base claim and inserts "whatever `source` the change set carries" in
+AC-670. The REQ-02-277 trailer gains AC-672, and so does the Core 01 §3.3.6.1
+registry row of `reversible_change_set_limit_exceeded`, which repeats that
+trailer. Effect on adopted behavior: a rollback change set above the ceiling
+no longer commits, Incident Bundle import refuses a bundle that holds one, and
+a reversible change set committed above the ceiling before REQ-02-277 can no
+longer be rolled back as a whole. AC-672 is new; no other requirement or
+acceptance-criterion identifier, typed contract or document version changes.
+Appendix F follows the trailers.
+
+The maintainer's 2026-12-13 answer "Adopt all four" adopts units P-5, P-6,
+P-8a and P-9a of `docs/handoffs/core-present-tense-freestanding-tracker.md`.
+The units take the account of past changes out of Core 01 and Core 02 and
+change no behavior. P-5 replaces the Core 01 paragraph "Layout/bundle
+coordinated-upgrade exception", which follows REQ-01-021, with a paragraph of
+its standing rules: the v1 routes accept only layout.v2 and bundle version 8,
+this is the one departure from REQ-01-021 within v1, no conversion or
+compatibility path exists, and retaining state in another representation needs
+a separately adopted migration contract. The replaced paragraph is quoted
+after this record. Its sentences on how the change was deployed are a record.
+The failures it restated are owned by REQ-01-143 and REQ-01-635, and Core 04
+AC-506 is unchanged. P-6 removes from Core 01 §7.4.1A the passages and the
+table that listed keys removed from the feature registry. REQ-01-617 and
+REQ-01-710 state that the registry is exhaustive and Core 04 AC-619 tests it,
+so a removed key or an alias for one is already prohibited. Core 03 REQ-03-256
+and Core 01 Table 7.4.1A-S state the seed rule that the last removed sentence
+named. The removed text is quoted after this record. P-8a rewords fourteen
+sentences of Core 02 REQ-02-074, REQ-02-143b, REQ-02-254, REQ-02-260,
+REQ-02-265, REQ-02-266 and REQ-02-269 so that each states its rule without
+"pre-production", "cutover" or "legacy". Every reset obligation is kept. Two
+sentences are removed and quoted after this record. P-9a rewords one sentence
+of REQ-02-273. No requirement or acceptance-criterion identifier, trailer,
+typed contract or document version changes.
+
+Replaced in Core 01 by P-5:
+
+> Layout/bundle coordinated-upgrade exception. REQ-01-143's closed layout.v2
+> representation and REQ-01-635's bundle version 8 are the sole current accepted
+> representations. Retirement of layout.v1 requests/storage reads and bundle version
+> 3 import is an intentional coordinated pre-production break on the existing
+> routes, extending the earlier layout.v2 response transition. It requires a matched
+> server/client replacement and a reviewed breaking OpenAPI disposition; it is not
+> an additive compatibility claim. Retire incompatible sessions, pending attempts
+> and queued legacy imports at cutover; an already admitted asynchronous import may
+> finish with the safe unsupported-version failure before source preparation.
+> Validate the replacement against disposable fresh state. There is no automatic
+> legacy-data conversion, silent default/reset, compatibility alias, dual decoder or
+> in-place downgrade. A need to retain incompatible live state requires a separately
+> adopted migration contract before cutover. Released schemas, historical baselines,
+> archives, completed jobs and receipts remain immutable. Roll back this owner
+> amendment and its complete server/client build together with matching compatible
+> state, never by downgrading newly admitted state in place. This narrow exception
+> does not authorize other breaking v1 route changes.
+
+Removed from Core 01 §7.4.1A by P-6:
+
+> Removing `assessment.support_refs.manage` and `evidence.refs.manage` and adding
+> `create_related.assessment` is an adopted correction within
+> `cartulary.view.assessments.v1`, not a schema-identity change. The removed
+> features never had an executable assessment existing-row mutation path in the
+> indexed `1.0.0` historical baseline; keeping them would contradict the
+> create-only field registry below. Implementations MUST NOT emit aliases for
+> either removed feature.
+>
+> The registry adopted on 2026-12-02 removed the keys below. Implementations
+> MUST NOT emit any of them or an alias for one.
+>
+> | Removed keys | Reason |
+> | --- | --- |
+> | `comm.action_tasks.link`, `comm.decisions.link`, `comm.next_report.manage`, `comm.parties.manage`, `decision.affected_records.manage`, `decision.status.transition`, `decision.support_refs.manage`, `finding.close_or_reopen`, `finding.contradictory_refs.manage`, `finding.evidence_refs.manage`, `finding.owner.manage`, `finding.support_refs.manage`, `keyword.evidence_refs.manage`, `keyword.findings.link`, `keyword.timeline_rows.link`, `query.evidence_refs.manage`, `query.findings.link`, `query.result.link`, `query.source.link`, `lesson.close_or_reopen`, `lesson.evidence_refs.manage`, `lesson.followup_tasks.manage`, `lesson.owner.manage`, `handoff.acknowledge`, `handoff.next_checks.manage`, `status_review.next_report.manage`, `artifact.tags.manage`, `task.links.manage`, `task.decision.link`, `task.decision.clear`, `entity.relationships.manage`, and `relationships.manage` on Evidence | Each repeated an ordinary existing-row field edit. `details.update` is the binding for that edit. |
+> | `relationships.manage` on Indicators | Indicators declares no existing-row writable field. |
+> | `handoff.open_tasks.review`, `handoff.open_decisions.review`, `handoff.risks.review`, `status_review.blocked_tasks.review`, `status_review.pending_evidence.review`, `status_review.open_decisions.review`, `status_review.risks.review`, `entity.aliases.read` | Each was a read of one declared field that the panel read already presents. |
+> | `task.requester_party.clear`, and `party.reference.clear` on Evidence | Folded into the party-pair key of the same pair. |
+> | `party.reference.link`, `party.reference.clear`, `party.reference.clear_both` on Parties | A Party row cannot identify the referencing record these would change, and a Party patch admits direct field values only under REQ-01-669. |
+> | `party.usage_pivot.requester`, `party.usage_pivot.collector_source`, `party.usage_pivot.audience_attendee`, `party.usage_pivot.owner_stakeholder` | Replaced on Parties by `surface_pivot.task_requests`, `surface_pivot.evidence`, `surface_pivot.comm_log`, `surface_pivot.hosts`, and `surface_pivot.identities`. The related-record predicate matches any reference, so a role-named pivot would promise a narrower result than it returns. |
+> | `surface_pivot.linked_records`, `surface_pivot.source_records` | Each named a set that spans several surfaces, while a pivot has exactly one target surface. `relationships.open_record` opens those records item by item. |
+> | `assessment.subject_pivot` | The subject opens through `relationships.open_record`. |
+>
+> These removals, the added keys, and the removal of the `party_text_unavailable`
+> disabled condition are a correction within each existing `view_schema_id`, not
+> a schema-identity change. Field membership, field meaning, writeability, and
+> every route contract are unchanged, and the removed record-patch keys never had
+> a distinct route action.
+>
+> This preserves the Core 03 rule that preseeded links remain editable context and do not satisfy minimum create signals.
+
+Removed from Core 02 REQ-02-254 by P-8a:
+
+> Historical incident lifecycle and incident metadata migration boundaries are
+> retired in the current production DDL rebaseline.
+
+Removed from Core 02 REQ-02-269 by P-8a:
+
+> This is a pre-production hard cutover.
+
+The maintainer's 2026-12-13 answer "Adopt all four", given to the question
+that named units P-8b, P-9b, P-8c and P-9c of
+`docs/handoffs/core-present-tense-freestanding-tracker.md`, adopts those four
+units. It is a later answer than the one that adopted P-5, P-6, P-8a and P-9a.
+The units reword 64 sentences and clauses of Core 03 and Core 04 so that each
+states its rule in present tense, and change no behavior. P-8b rewords four
+sentences of Core 03 REQ-03-066, REQ-03-218, REQ-03-256 and REQ-03-306 that
+described a change. P-9b rewords twenty clauses in thirteen Core 03
+requirements that said an "existing" rule "continues to apply"; each now says
+what applies, and names REQ-03-300 or REQ-03-301 where that requirement owns
+the rule. P-8c rewords seventeen sentences of Core 04 requirement and section
+text, eight of them in REQ-04-158, where an older performance identity is now
+stated as not current, and ten clauses in nine acceptance criteria. Two of
+those follow earlier units: AC-619 no longer refers to the removed-key table
+that P-6 removed, and AC-506 states the immutability rule in the words of the
+P-5 paragraph and loses its clause about a one-time cutover step. P-9c rewords
+thirteen clauses of Core 04. Five replaced passages reported a change and are
+quoted after this record; the tracker file holds every replaced and replacing
+text side by side. No requirement or acceptance-criterion identifier, trailer,
+typed contract or document version changes.
+
+Replaced in Core 03 REQ-03-306 by P-8b:
+
+> These changes are additive to `cartulary.view.indicators.v1` and
+> `cartulary.view.timeline.v2`; they do not change either `view_schema_id`.
+
+Replaced in Core 04 REQ-04-113 by P-8c:
+
+> This format cutover changes the codec-registry digest; an older
+> control/backup/verification pair does not become current merely because
+> other physical storage formats are unchanged.
+
+Replaced in Core 04 REQ-04-158 by P-8c:
+
+> The workload and predicate identities are unchanged; the retired
+> single-criterion contract shape is not a current reader input.
+
+Replaced in Core 04 "Complete incident transfer security" by P-8c:
+
+> Predecessor schemas from before the incident-portability cutover belong to
+> the v4 lineage, which the Core 01 §2.1A lineage gate rejects before any DDL
+> or migration-ledger mutation.
+
+Replaced in Core 04 AC-506 by P-8c:
+
+> Matched client/server cutover retires incompatible attempts and jobs;
+> immutable historical schemas, baselines, artifacts and receipts remain
+> unchanged.
+
+The maintainer's 2026-12-13 answer "Adopt both", given to the question that
+named units P-8d and P-9d of
+`docs/handoffs/core-present-tense-freestanding-tracker.md`, adopts those two
+units, the sweep of Core 01. They reword 70 sentences and clauses of Core 01
+so that each states its rule in present tense, remove one paragraph and one
+sentence, and change no behavior. P-8d rewords 28 sentences and clauses that
+described a change: a rejected representation is now named by what it is, not
+by when it was retired, and "cutover", "pre-production" and "legacy" leave the
+rule. It removes from §10.4 a paragraph that reported the §1.2 adoption; the
+§J.2 row for §1.2 holds that record. P-9d rewords 42 clauses that said an
+"existing" rule "remains unchanged" or "continues to apply"; each now says
+what applies or what the requirement does not define, and the six phrases of
+REQ-01-686 on limits and owners no longer say "existing". It removes one §10.4
+sentence that restated the sentence two before it. The two removed passages,
+and four replaced passages that reported a change, are quoted after this
+record; the tracker file holds every replaced and replacing text side by side.
+No requirement or acceptance-criterion identifier, trailer, typed contract or
+document version changes.
+
+Removed from Core 01 §10.4 by P-8d:
+
+> Historical adoption: Core 00 §1.2 adopted this companion with Reporting
+> 1.4.0 / Composition 1.3.0. The former proposal header is not a pending
+> adoption gate.
+
+Removed from Core 01 §10.4 by P-9d:
+
+> The current source v2 framing remains unchanged.
+
+Replaced in Core 01 REQ-01-665 by P-8d:
+
+> The delete-only preparation method is not a compatibility surface and MUST
+> be removed when this contract is implemented; no forwarding method or dual
+> port is permitted.
+
+Replaced in Core 01 REQ-01-675 by P-8d:
+
+> Successful paging and existing valid cursor formats are unchanged. This
+> coordinated correction defines no legacy error mode; POST source-admission
+> errors and view-query error families are unchanged.
+
+Replaced in Core 01 REQ-01-634 by P-8d:
+
+> The prior terminal-success schema is unsupported in current bindings. This
+> cutover does not alter the public result-summary member set, current
+> cancellation semantics, or the separate live v1/v2 route-scoped idempotency
+> identity contracts.
+
+Replaced in Core 01 §10.5 by P-8d:
+
+> advance to version `5`; their version `1`–`4` tuples and authored profile
+> schemas v1/v2 are unsupported under the coordinated clean cutover.
+
+The maintainer's 2026-12-13 answers "Approve D-2 to D-4" and "Confirm and
+adopt" adopt units JB-1, JB-2 and JB-3 of
+`docs/handoffs/change-set-ceiling-and-json-body-bound-remediation-tracker.md`,
+with that file's decisions D-2 to D-6. JB-1 adds Core 01 REQ-01-716 and
+Table 3.3.6-C after REQ-01-715. Every public operation with a JSON request
+body has an encoded byte bound from one of four classes (65,536, 1,048,576,
+8,388,608 and 17,825,792 bytes), and a longer body fails with
+`413 request_body_too_large` and `limit_bytes` before it is parsed. JB-2 makes
+the consequential edits. REQ-01-166b cites REQ-01-716 in place of its own
+262,144-byte bound and its own `413` sentence. The Core 01 §3.3.6.1
+`request_body_too_large` row covers any JSON request body, cites REQ-01-716
+and gains AC-673. The reference-pack administration paragraph bounds
+administrative JSON bodies under REQ-01-716, and the reference-pack reason
+`request_too_large` is removed. Core 04 REQ-04-053 says the body bound is met
+before the clipboard text bound, and Core 04 AC-673 is added after AC-671 with
+a Base claim. JB-3 adopts Network Flow 11.3.0: Table 20-B gains the
+8,388,608-byte request body bound, NF-REQ-020 and Table 21-C precedence 4
+place it before strict JSON framing, and Table 1-A gains a minor-version class
+for a Core platform admission rule, in place of a contract-major increment.
+NF-REQ-181, the Core 00 §4.2 profile table and Extensions EXT-REQ-170 name
+Network Flow 11.3.0; Extensions stays at 0.14.11. Effect on adopted behavior:
+the 78 JSON operations that had no bound gain one; `createIncident` and
+`patchIncident` move from 262,144 to 1,048,576 bytes and the other five
+incident routes to 65,536; `queryEvidenceMetadata` moves from 16,384 to
+65,536; an over-bound Reference Data or Evidence body answers
+`413 request_body_too_large` in place of the `400` it answered before.
+REQ-01-716 and AC-673 are new; no other requirement or acceptance-criterion
+identifier, contract major, state version or schema identifier changes. Typed
+contracts and the platform reader are downstream implementation. Appendix F
+follows the trailers.
+
+The maintainer's 2026-12-13 answer "Adopt P-10", given to the question that
+named unit P-10 of `docs/handoffs/core-present-tense-freestanding-tracker.md`,
+adopts that unit. It rewords 13 clauses in nine Core 04 acceptance criteria
+(AC-480B, AC-533, AC-553, AC-559, AC-561, AC-562, AC-565, AC-568 and AC-596)
+and one sentence or paragraph each of Core 01 REQ-01-653, REQ-01-669 and
+REQ-01-671, so that none tests or describes a change that was made once. A
+step becomes the state it leaves: "create and deterministically backfill
+exactly" becomes "are exactly", and the upgrade clause of AC-533, AC-559 and
+AC-561 stays. A finished change leaves the rule it established: AC-533 states
+that Indicator source persistence holds no envelope mirror, and AC-562 and
+REQ-01-669 state that no second hasher exists. A clause that said a set of
+shapes "remain unchanged" becomes a limit with a subject, and AC-480B takes
+the wording of Core 03 REQ-03-295. The steps the replaced text described were
+made by migrations of an earlier lineage, which the baseline folded on
+2026-08-11 and 2026-10-28: `00056_indicator_active_identities_expand.sql`,
+`00037_entities_active_identifier_claims.sql`,
+`00039_parties_active_key_claims.sql` and
+`00040_parties_mutation_request_hash_v1.sql`. The unit removes the tests of
+those finished steps and changes no other obligation. The sentences that
+require rejection at migration time in Core 01 REQ-01-653, Core 02 REQ-02-061
+and REQ-02-271, AC-533, AC-559 and AC-561 are not changed; the tracker file
+holds that question as Q-11. Three replaced passages are quoted after this
+record; the tracker file holds every replaced and replacing text side by side.
+No requirement or acceptance-criterion identifier, trailer, typed contract or
+document version changes.
+
+Replaced in Core 04 AC-533 by P-10:
+
+> During expand compatibility, every writer maintains claims and mirrors
+> atomically. After the old-writer drain gate, constraint validation and
+> contract migration remove all Indicator envelope mirrors, legacy indexes,
+> and mirror foreign keys; every source read obtains envelope state from
+> Records.
+
+Replaced in Core 04 AC-562 by P-10:
+
+> The replay cutover removes exactly deterministically identified Party rows,
+> preserves every unrelated row byte-for-byte, and leaves no caller-supplied
+> hash, old hasher, fallback, or dual comparison.
+
+Replaced in Core 01 REQ-01-669 by P-10:
+
+> The clean cutover removes only deterministically identified Party create,
+> patch, and conflict-resolution replay rows. Every unrelated owner's replay
+> row remains byte-for-byte unchanged. Pre-cutover Party transactions are not
+> replayable after cutover, and no old hasher, dual comparison, fallback, or
+> compatibility reader remains.
+
+The maintainer's 2026-12-13 answer "Adopt form A", given to the question that
+named unit P-7 of `docs/handoffs/core-present-tense-freestanding-tracker.md`,
+adopts that unit in its form A. Core 03 REQ-03-287b and the Reporting
+job-progress workload of Core 04 entered those documents on 2026-10-16, each
+marked "proposed coordinated Reporting companion". The coordinated Reporting
+adoption of 2026-10-28, the §1.2 row of §J.2, named neither, and both kept
+their mark. This record adopts both as they stand. The declaration of
+REQ-03-287b loses the words "— proposed coordinated Reporting companion"; its
+`Profiles` and `Verified by` lines do not change. The workload moves, word for
+word, from under `## Reference Pack configuration revision 2` into Core 04
+REQ-04-158, directly after that requirement's table, whose rows
+`perf.reporting_snapshot.visible_with_cancel.v1` and
+`perf.reporting_render.visible_with_cancel.v1` it serves; its heading `###
+Reporting job-progress workload — proposed coordinated companion` is removed.
+The word "existing" is removed once from each. The adoption states behavior
+that was already built and measured: the surface is under
+`apps/web/src/reporting/`, and
+`apps/web/e2e/measurement/reporting-progress.spec.ts` runs the workload. The
+documentation checker now counts REQ-03-287b, and Appendix F gains its row.
+`docs/design.md` §16.5 stays a design candidate. No acceptance criterion,
+typed contract or document version changes.
+
+The maintainer's 2026-12-13 instruction "Adopt P-4" adopts unit P-4 of
+`docs/handoffs/core-present-tense-freestanding-tracker.md` as drafted. Core 01
+REQ-01-657 defined `cartulary.migration_history_evidence.v2` as "the version 1
+object with `manifest.path` removed", and no document held the members of
+version 1. The unit replaces that paragraph with a full statement of the
+contract: Table 2.1A-A, the 37 member rows of the evidence document; Table
+2.1A-B, the 12 findings a producer raises, with their severities and
+conditions; the order of `findings`; the conditions under which no document is
+produced; and the output framing and exit statuses `0`, `1` and `2` of the
+logical Operator command `operator migration-evidence capture`, which the
+specification had not named. The text was drafted from the typed projection
+`contracts/database-migrations/migration-history-evidence.v2.schema.json` and
+from the producer and the command as they stood; this adoption makes it the
+specification, and those remain its projections. The closed reason-code set
+keeps sixteen codes, four of which name conditions that source construction
+rejects before evidence is collected. The replaced paragraph required an
+"authorization boundary" to remain unchanged; the adopted text states none,
+because the draft found nothing to state. In Core 01 REQ-01-661 "remains"
+becomes "is" twice, in the sentence that names the evidence and remediation
+contracts; the tracker file had named REQ-01-657 for that sentence. The
+replaced paragraph is quoted after this record. No requirement or
+acceptance-criterion identifier, trailer, typed contract or document version
+changes.
+
+Replaced in Core 01 REQ-01-657 by P-4:
+
+> The current migration-history evidence schema is
+> `cartulary.migration_history_evidence.v2`. Version 2 is the version 1 object
+> with `manifest.path` removed and no replacement locator. Current producers
+> and validators MUST NOT emit, accept, translate, or advertise version 1.
+> Evidence MUST NOT contain an absolute path, repository-relative manifest
+> path, embedded filesystem root, working directory, path-derived identifier,
+> or other filesystem locator. The existing `manifest.migration_root` member
+> remains an opaque logical identity copied from the authored manifest;
+> producers and consumers MUST NOT resolve, join, or advertise it as a
+> filesystem locator. The logical Operator command, authorization boundary,
+> database acquisition and borrowed-resource cleanup, single-object-plus-LF
+> stdout framing, exit-code mapping, and secret-safe stderr behavior MUST
+> remain unchanged by the version 2 cutover.
+
+The maintainer's 2026-12-13 instruction "Adopt E-1 to E-4" adopts units E-1 to
+E-4 of `docs/handoffs/core-define-once-economy-tracker.md` as drafted, E-2 in
+its form A. The units remove statements that a second place also made. E-1:
+Core 01 had two sections numbered 2.1; "Phase 2 Workbook Import Assistant" is
+§2.2, and the four citations that meant it, three rows of `docs/domain.md` and
+the row `DQ-002` of Appendix E, name §2.2. The citation "Core 01 §2.1" now
+means Internal capability ownership only. E-2: Core 02 REQ-02-006 is removed.
+It required the base record types to include "at minimum" ten types, and the
+requirement after it, REQ-02-262, closes the first-class record-type registry
+to exactly those ten and states how a type is added. No document cited
+REQ-02-006. E-3: the two-sentence companion paragraph that opened Core 01 §21,
+Core 02 §20, Core 03 §21 and Core 04 §13 is removed from all four. Core 00
+REQ-00-065 and Extensions §1.1 state its second sentence; its first sentence,
+on how companion adoption is recorded, bound no behavior and is kept here. The
+opening paragraph of Core 01 §21 is removed, and the opening of Core 04 §13
+keeps its ownership sentence in the present tense. E-4: Core 00 §6 is the one
+list of what is out of scope for current conformance. It gains the three
+members that only Core 04 §10 held: generalized field-level ACLs, generalized
+approval workflows outside the bounded artifact-release gate, and
+character-by-character cell CRDT behavior. Core 04 §10 is renamed "Non-goals"
+and refers to Core 00 §6; its other five members were already covered by four
+members of the Core 00 list. The removed texts are quoted after this record.
+One requirement identifier, REQ-02-006, is removed; no other requirement or
+acceptance-criterion identifier, trailer, typed contract or document version
+changes.
+
+Removed from Core 01 §21, Core 02 §20, Core 03 §21 and Core 04 §13 by E-3:
+
+> Companion adoption is recorded by human owner review. Executable Extensions
+> inputs contain only typed operational facts and dependencies under
+> Extensions §1.1, without an owner-document manifest.
+
+Removed from Core 01 §21 by E-3:
+
+> This section is active through the same atomic adoption as
+> `docs/extension-subsystem-nlspec.md`. It supersedes the narrower prior rule;
+> no compatibility producer or partial contract remains current.
+
+Replaced in Core 04 §13 by E-3:
+
+> This section is active through the atomic adoption of the Extensions NLSpec
+> and all companion owners. Core 04 remains the sole configuration-container,
+> authorization, application-process lifecycle, readiness, and exit-code
+> owner.
+
+Removed from Core 02 by E-2, the body, list and trailers of REQ-02-006:
+
+> The base record types MUST include, at minimum: - `timeline_event`, -
+> `host`, - `identity`, - `party`, - `indicator`, - `artifact`, -
+> `task_request`, - `decision`, - `evidence`, - `assessment`. Profiles: base.
+> Verified by: AC-277.
+
+The maintainer's 2026-12-13 instruction "Yes adopt E-5, E-6a, E-6b and E-7 as
+drafted" adopts those four units of
+`docs/handoffs/core-define-once-economy-tracker.md`. Each leaves one statement
+of a fact that two or more places held. E-5: Core 00 REQ-00-070 to REQ-00-076
+each ended with the rule for a conflict between an implementation architecture
+contract and a behavioral owner, in three wordings. A new requirement,
+REQ-00-081, states the rule once for all seven, and the seven sentences are
+removed. REQ-00-070 named only "implementation or tracker text" as unable to
+settle such a conflict; under REQ-00-081 a test, a contract projection and a
+generated artifact cannot settle it either, as the other six already said.
+E-6a: Core 02 REQ-02-051 is the one statement of the semantic identity of an
+`import_unit` and of its derived key. The sentence that repeated the identity
+is removed from Core 01 REQ-01-014, and Core 03 REQ-03-173 refers to
+REQ-02-051 where it repeated both sentences. The Core 00 §5.1 matrix names no
+owner for this identity and is unchanged. E-6b: the first list item of Core 01
+REQ-01-244 refers to Core 02 REQ-02-187 for the rule that `filename_hint` and
+`content_type_hint` do not determine storage keys, authorization, portability
+layout, preview allowlisting or release posture. E-7: Core 01 REQ-01-635 is
+the one definition of the admitted Incident Bundle version. The two sentences
+that defined it again are removed from Core 01 REQ-01-685, and the first
+sentence of Core 04 "Complete incident transfer security" refers to
+REQ-01-635. The three removed wordings of the conflict rule and the removed
+REQ-01-685 sentences are quoted after this record. One requirement identifier
+is added, REQ-00-081; no other requirement or acceptance-criterion identifier,
+trailer, typed contract or document version changes.
+
+Removed from Core 00 REQ-00-072 to REQ-00-076 by E-5:
+
+> The architecture contract MUST be revised or withdrawn when it conflicts
+> with a later adopted behavioral owner; an implementation, tracker, test,
+> contract projection, or generated artifact MUST NOT settle such a conflict.
+
+Removed from Core 00 REQ-00-071 by E-5:
+
+> The architecture contract MUST be revised or withdrawn when it conflicts
+> with a later adopted behavioral owner; an implementation, contract
+> projection, test, tracker, or generated artifact MUST NOT settle such a
+> conflict.
+
+Removed from Core 00 REQ-00-070 by E-5:
+
+> The architecture contract MUST be revised or withdrawn when it conflicts
+> with a later adopted behavioral owner; implementation or tracker text MUST
+> NOT be used to settle such a conflict.
+
+Removed from Core 01 REQ-01-685 by E-7:
+
+> Bundle version 8 is current; versions 1 through 7 are rejected before source
+> preparation. There is no historical bundle reader or conversion.
+
+The maintainer's 2026-12-13 instruction "Yes adopt E-10a" adopts unit E-10a of
+`docs/handoffs/core-define-once-economy-tracker.md` as drafted. Core 01
+stated, route by route, that a request which reuses an idempotency key with a
+different normalized request fails with `client_txn_conflict`: 39 sentences in
+33 requirements and one list item, with the status and meaning of the code
+also held by the error registry of REQ-01-234. A new requirement, REQ-01-717,
+at the end of Core 01 §3.3.6.1 states the rule once for every route that
+accepts `client_txn_id` as an idempotency key, and leaves to each route its
+idempotency scope, its normalized request and the place of the check among its
+other checks. Nineteen sentences that said nothing more are removed: from
+REQ-01-072, REQ-01-102, REQ-01-132a, REQ-01-187, REQ-01-209, REQ-01-245,
+REQ-01-249, REQ-01-478, REQ-01-481, REQ-01-524, REQ-01-527, REQ-01-528,
+REQ-01-529, REQ-01-538, REQ-01-539, REQ-01-540, REQ-01-652 and REQ-01-674, and
+from the list item of §3.3.9.1 that repeated the cancel rule of REQ-01-249.
+The sentences of REQ-01-072, REQ-01-102 and REQ-01-187, for delete and
+restore, rollback and merge, gave the status `409` without the error code;
+REQ-01-717 names the code for them. The sentences that state an order against
+a stale base version, the content of `error.details`, the content of a
+normalized request or another condition that uses the same code are unchanged,
+as are the route-index tables. Whether `error.details` carries `client_txn_id`
+on every route is not decided by this adoption. The ten removed wordings are
+quoted after this record. One requirement identifier is added, REQ-01-717; no
+other requirement or acceptance-criterion identifier, trailer, typed contract
+or document version changes. Corrected on 2026-12-14: this record first
+counted 32 requirements and one prose paragraph; that paragraph is part of
+REQ-01-705, whose declaration carries a title.
+
+Removed from Core 01 by E-10a, each wording once for each place that held it:
+
+> Reuse of the same route-scoped key with a different normalized request MUST
+> fail with `409` and `error.code = client_txn_conflict`.
+
+> Reuse of the same key with a different normalized request MUST fail with
+> `409` and `error.code = client_txn_conflict`.
+
+> If the same actor reuses that key with a different normalized request, the
+> server MUST fail with `409` and `error.code = client_txn_conflict`.
+
+> If the same actor reuses that key with a different normalized attach
+> request, the server MUST fail with `409` and `error.code =
+> client_txn_conflict`.
+
+> If the same actor reuses that key with a different normalized cancel
+> request, the server MUST fail with `409` and `error.code =
+> client_txn_conflict`.
+
+> If the same actor reuses that key with a different normalized request, the
+> server MUST fail with `409`.
+
+> Reusing the same route key with a different normalized request fails with
+> `client_txn_conflict`.
+
+> Changed requests with the same key fail with `client_txn_conflict`.
+
+> A changed request MUST fail with `409` and `client_txn_conflict`.
+
+> Changed input under the same identity MUST fail with `client_txn_conflict`.
+
+The maintainer's 2026-12-14 instruction "Yes, adopt E-10b" adopts unit E-10b
+of `docs/handoffs/core-define-once-economy-tracker.md` as drafted. No
+requirement of Core 00 to 04 stated what a replayed request receives; each
+route of Core 01 said so itself, in at least 82 sentences. A new requirement,
+REQ-01-718, directly after REQ-01-717 in Core 01 §3.3.6.1, defines an exact
+replay: a request that reuses a `client_txn_id` within the route's idempotency
+scope with the same normalized request as a committed success. It requires
+that an exact replay repeat no effect of that success, and that it return the
+result that success committed unless the requirements that govern the route
+state that part of the result is read from current state or that the success
+is no longer replayable. The response status of an exact replay and the place
+of the replay check among the route's other checks stay with each route. Eight
+sentences that only applied the rule to their route are removed, one each from
+REQ-01-070, REQ-01-166a, REQ-01-322, REQ-01-452a, REQ-01-477, REQ-01-606,
+REQ-01-685 and REQ-01-688; they are quoted after this record. Every sentence
+that states a status, an order, a returned member, the effects not repeated,
+an exception or what is compared is unchanged, as are the route tables. A
+route whose requirements say nothing about replay is bound by REQ-01-718 from
+this adoption. The names other than "exact replay" that Core 01 uses for the
+same thing, the time for which a success stays replayable and authorization on
+replay are not decided by this adoption. One requirement identifier is added,
+REQ-01-718; no other requirement or acceptance-criterion identifier, trailer,
+typed contract or document version changes. Corrected on 2026-12-14: the
+sentence on Job replay stood in REQ-01-452a, which this record and the draft
+first named REQ-01-452; the sentence removed is the one quoted below.
+
+Removed from Core 01 by E-10b:
+
+> An exact normalized match MUST replay the original success.
+
+> Replay emits no second postcommit effect.
+
+> Exact receipt replay returns its original result.
+
+> Exact Job replay never starts another read.
+
+> Exact replay MUST return the original Job.
+
+> Route-idempotent replay creates no additional audit event.
+
+> Exact replay creates no additional record.
+
+> Exact replay returns the committed result without additional effects.
+
+The maintainer's 2026-12-14 instruction "Adopt E-10c" adopts unit E-10c of
+`docs/handoffs/core-define-once-economy-tracker.md` as drafted. Core 01
+REQ-01-242 already stated that a non-view route which is not declared pageable
+rejects pagination members with `invalid_pagination_request` and
+`pagination_not_supported`, but REQ-01-240 sent the reader to each route's
+owner requirement for that rule, and thirteen route sentences restated it; no
+sentence stated what a pagination failure on a pageable non-view route
+returns, and six list routes each said so. REQ-01-242 gains one sentence
+before its sentence on routes that are not pageable: pagination failures on a
+non-view route that is declared pageable in its owner section fail with `400`,
+`invalid_pagination_request` and a reason code of that registry, unless that
+owner section names another error code. REQ-01-240 now says that GET singleton
+routes reject pagination members as REQ-01-242 states. Fourteen sentences that
+said nothing more are removed: one each from REQ-01-027, REQ-01-117,
+REQ-01-118, REQ-01-129, REQ-01-144, REQ-01-168, REQ-01-468, REQ-01-474,
+REQ-01-511, REQ-01-598, REQ-01-600 and REQ-01-607, and two from REQ-01-610,
+the second of which repeated the cursor rule of REQ-01-584. REQ-01-545 keeps a
+reference to REQ-01-242 in place of its restatement, and the sentence of
+REQ-01-168 on the single incident read loses its singleton clause. The
+sentences that state where a rejection falls among a route's checks, the
+ordered query checks of a route, the single view-schema read of REQ-01-288 and
+the route tables are unchanged. A pageable non-view route whose owner section
+says nothing about pagination failures is bound by the added sentence from
+this adoption. The removed and replaced wordings are quoted after this record.
+No requirement or acceptance-criterion identifier, heading, trailer, typed
+contract or document version changes.
+
+Removed from Core 01 by E-10c, each wording once however many places held it,
+followed by the two replaced sentences and the replaced clause:
+
+> Pagination failures on this route MUST fail with `400`,
+> `error.code=invalid_pagination_request`, and `error.details.reason_code`
+> from the `invalid_pagination_request` registry in §3.3.6.2.
+
+> Pagination failures MUST fail with `400`,
+> `error.code=invalid_pagination_request`, and a reason code from §3.3.6.2.
+
+> Pagination failures MUST use `400`,
+> `error.code='invalid_pagination_request'`, and the relevant
+> `invalid_pagination_request` reason code.
+
+> Reusing a `cursor_token` with a different canonical search or filter state
+> MUST fail with `400`, `error.code='invalid_pagination_request'`, and
+> `error.details.reason_code='cursor_query_mismatch'`.
+
+> Because this route is singleton, it MUST reject `limit`, `cursor_token`, and
+> pagination aliases with `400`, `error.code=invalid_pagination_request`, and
+> `error.details.reason_code=pagination_not_supported`.
+
+> Because this route is singleton, it MUST reject `limit`, `cursor_token`, and
+> pagination aliases such as `page`, `offset`, `page_size`, and `block_size`
+> with `400`, `error.code=invalid_pagination_request`, and
+> `error.details.reason_code=pagination_not_supported`.
+
+> The route MUST reject `limit`, `cursor_token`, and pagination aliases with
+> `400`, `error.code = invalid_pagination_request`, and
+> `error.details.reason_code = pagination_not_supported`.
+
+> Extension-family singleton reads and extension-family action routes defined
+> in this section MUST reject `limit`, `cursor_token`, and pagination aliases
+> with `400`, `error.code = invalid_pagination_request`, and
+> `error.details.reason_code = pagination_not_supported` rather than silently
+> ignoring them.
+
+> Both routes are singleton action routes and MUST reject pagination members.
+
+> It MUST reject `limit`, `cursor_token`, and pagination aliases with `400`,
+> `error.code = invalid_pagination_request`, and `error.details.reason_code =
+> pagination_not_supported`.
+
+> `GET /api/v1/incidents/{incident_id}` MUST return the common success
+> envelope with `data` equal to the requested incident resource, any current
+> incident member MAY call this route, and because it is singleton the route
+> MUST reject `limit`, `cursor_token`, and pagination aliases with `400`,
+> `error.code=invalid_pagination_request`, and
+> `error.details.reason_code=pagination_not_supported`.
+
+> GET singleton routes MUST reject pagination members as stated by their owner
+> requirement;
+
+The maintainer's 2026-12-14 instruction "Adopt all three" adopts units E-10d,
+both parts, E-10e and E-10f of
+`docs/handoffs/core-define-once-economy-tracker.md` as drafted. They close the
+sweep of rules that Core 01 repeated for each route. E-10d: REQ-01-704 already
+required that a caller who cannot see an incident receive the resource's
+ordinary not-found response and that a caller who lacks the route's role
+receive that route's authorization failure, without naming that failure; its
+last sentence now names `403` `authorization_denied`, unless the route's
+requirements name another. Eleven sentences that gave a status and no more are
+removed: one from REQ-01-048 and two each from REQ-01-074, REQ-01-085,
+REQ-01-087, REQ-01-100 and REQ-01-208. REQ-01-180, whose whole body was two
+such sentences for the incident patch route, is removed with its identifier;
+its acceptance criteria stay verified through REQ-01-172 and REQ-01-176 to
+REQ-01-179. The two sentences of REQ-01-186 stay, because they and the next
+paragraph of that requirement give different answers to a caller who can see
+the survivor, lacks the role and names a hidden loser; that question is open.
+E-10e: REQ-01-183, REQ-01-200 and REQ-01-069 restated the body-admission rule
+of REQ-01-715 in two sentences each; each now cites REQ-01-715 in one sentence
+and keeps the error code and reason code it declares. E-10f: REQ-01-705 gains
+a last sentence, in the words of REQ-01-704: a request to a route its order
+governs that fails with an error response commits no idempotency, source,
+history, projection or Collaboration effect. The four sentences that said so
+for delete and restore, rollback, merge and the mention action are removed
+from REQ-01-074, REQ-01-100, REQ-01-186 and REQ-01-208. From this adoption the
+default authorization failure binds every operation on a resource inside an
+incident that names no code of its own, and the sentence added to REQ-01-705
+binds the routes it governs that said nothing: patch, mark-reviewed,
+supersede, same-field conflict resolution, note association, linked note and
+indicator observation. The removed and replaced wordings are quoted after this
+record. One requirement identifier is removed, REQ-01-180; no other
+requirement or acceptance-criterion identifier, heading, trailer, typed
+contract or document version changes.
+
+Removed from Core 01 by E-10d, E-10e and E-10f, each wording once however many
+places held it. The first six are of E-10d, followed by the body of REQ-01-180
+and the replaced sentence of REQ-01-704; then the two replaced passages of
+E-10e; then the two sentences of E-10f:
+
+> A caller who lacks visibility to `record_id` MUST receive `404`.
+
+> A caller who lacks visibility to the target record MUST receive `404`.
+
+> A caller who can see the record but lacks sufficient role MUST receive
+> `403`.
+
+> A caller who can see `record_id` but lacks sufficient role MUST receive
+> `403`.
+
+> A caller who lacks visibility to the targeted mention, or whose
+> `entity_mention_id` identifies a deleted mention row, MUST receive `404` and
+> `error.code = entity_mention_not_found`.
+
+> A caller who can see the mention but lacks sufficient role MUST receive
+> `403`.
+
+> A caller who lacks visibility to the incident MUST receive `404`. A caller
+> who can see the incident but lacks sufficient role MUST receive `403`.
+
+> A caller who can see the incident but lacks the route's role receives that
+> route's authorization failure.
+
+> The request MUST decode as exactly one duplicate-free JSON object. A
+> malformed body, scalar, top-level `null`, duplicate member at any nesting
+> level, or trailing JSON value or token MUST fail with `400 Bad Request`,
+> `error.code=invalid_mutation_payload`, and
+> `error.details.reason_code=request_not_object`, with no mutation,
+> projection, history, idempotency-success, or collaboration effect.
+
+> Public Entities JSON admission for row create, patch, clipboard paste, and
+> same-field conflict resolution MUST decode as exactly one JSON object, MUST
+> reject duplicate object members at any nesting level, and MUST reject any
+> trailing non-whitespace JSON value or token. A malformed body, scalar,
+> top-level `null`, duplicate member, or trailing value MUST fail with `400
+> Bad Request`, `error.code = invalid_mutation_payload`, and
+> `error.details.reason_code = request_not_object`, with no mutation,
+> projection, history, idempotency-success, or collaboration effect.
+
+> Every rejected case commits no idempotency, source, history, projection, or
+> Collaboration effect.
+
+> Every rejected case MUST create no source mutation, history entry,
+> projection change, idempotency record, or collaboration event.
+
+The maintainer's 2026-12-14 instruction "Adopt all five" adopts parts E-9a to
+E-9e of unit E-9 of `docs/handoffs/core-define-once-economy-tracker.md` as
+drafted. Nineteen headings of Core 01, Core 03 and Core 04 had no number, and
+the tool that writes Appendix F takes a requirement's owner section from the
+last numbered heading above it, so thirty-one requirements were listed under
+an enclosing or an earlier section. E-9a numbers nine headings where they
+stand: Core 01 §19.1; Core 03 §10.2.1, §13.3.1 and §13.4.1; Core 04 §13.1,
+§13.2, §14, §15 and §16. Core 01 REQ-01-689 and Core 04 AC-657, which cited
+the last of these by its name, now cite Core 04 §16. E-9b sets the captions of
+Core 04 Table 9.9-A and Table 9.9-B as bold lines, like the other captions,
+and no longer as headings. E-9c numbers the five sections of Core 04 §12.3
+that stood before §12.3.1 as §12.3.5 to §12.3.9 and moves them, word for word,
+to follow §12.3.4. E-9d corrects the outline of Core 01 §7.4: §7.4.1A is set
+at the level of §7.4.1 and keeps its number and place, because table names,
+source comments and the released 2.0.0 change set carry it; the three headings
+after it become §7.4.1B "Record-context entry registry", §7.4.1C "Coordination
+source context for contextual creation" and §7.4.1D "Evidence anchor for
+contextual creation"; and REQ-01-309, REQ-01-310, REQ-01-311 and REQ-01-569,
+which bind every view schema, move word for word from the end of the Evidence
+anchor section to the end of the text of §7.4, before §7.4.1A. §7.4.1 to
+§7.4.9 are thereby sections of §7.4 again. E-9e renumbers Core 01 §3.3.5.0A,
+which stood before §3.3.5, as §3.3.4A; only generated cells of Appendix F
+cited it. §7.4.1A to §7.4.1D still stand before §7.4.1. The two replaced
+citations are quoted after this record. Appendix F is regenerated with the new
+owner sections. No requirement or acceptance-criterion identifier, trailer,
+table name, typed contract or document version changes, and no requirement
+text changes apart from the two citations.
+
+Replaced by E-9a, in Core 01 REQ-01-689 and in Core 04 AC-657:
+
+> The current Recovery generation is the one named in Core 04 "Current
+> Recovery generation".
+
+> Recovery writes and admits only the current generation named in Core 04
+> "Current Recovery generation", which
+
+The maintainer's 2026-12-14 instruction "Adopt all five", given for unit E-8,
+adopts parts E-8a to E-8e of
+`docs/handoffs/core-define-once-economy-tracker.md` as drafted. E-8a moves
+Core 02 REQ-02-229, REQ-02-230, REQ-02-231 and REQ-02-232, the Party
+requirements that stood after REQ-02-261 under the heading of §20, word for
+word to follow REQ-02-228 in §19. E-8b moves Core 04 §13.2 "Entity discovery
+and inspector acceptance", which holds AC-570 and AC-571, the only acceptance
+criteria that stood outside §9, word for word to the end of §9 as §9.18. E-8c
+moves the text of Core 01 §19 "Parties system-view addendum" and its §19.1
+"Additional coordination and optional artifact-backed surface addenda",
+thirteen requirements, word for word to the end of §7.4, where each of the
+eight view registries takes a heading in the form of §7.4.1 to §7.4.9: §7.4.10
+`cartulary.view.parties.v1`, §7.4.11 `cartulary.view.comm_log.v1`, §7.4.12
+`cartulary.view.handoff.v1`, §7.4.13 `cartulary.view.status_review.v1`,
+§7.4.14 `cartulary.view.lesson.v1`, §7.4.15 `cartulary.view.findings.v1`,
+§7.4.16 `cartulary.view.investigative_queries.v1` and §7.4.17
+`cartulary.view.forensic_keywords.v1`. The number 19 is not in use in Core 01
+after this record, and §20, §21 and §22 keep their numbers. Eighteen citations
+of Core 01 §19 are reworded: two in Core 01 §3.3.5, two in REQ-01-309, five in
+Core 00 §5.1, one in Core 02 REQ-02-251, two in Appendix D and six in Appendix
+E. Where "Core 01 §7.4 and §19" was the subject of a verb, in two cells of
+Core 00 §5.1 and one paragraph of Appendix E, the verb takes the singular.
+E-8d corrects six citations that the record for unit E-9 left naming §7.4.1A
+for what that record numbered separately: the Core 00 §5.1 row "Record-context
+entry" cites §7.4.1B, and Core 01 REQ-01-503 to REQ-01-506 and Core 03
+REQ-03-258 cite §7.4.1C. E-8e sets eighteen headings to the level of their
+number, fifteen in Core 01 (§3.3.5.0 to §3.3.5.5 with §3.3.5.1A, §3.3.5.4A,
+§3.3.5.3.1 and §3.3.5.3.2; §10.2.1; §11.4.1; §12.2.1, §12.2.1.1 and §12.2.2),
+two in Core 02 (§7.2.1 and §15.3.1) and one in Core 03 (§3.3.3.1), and sets
+the declaration of Core 01 REQ-01-686 on a line of its own. The replaced
+sentences of REQ-01-309 are quoted after this record. Appendix F is
+regenerated with the new owner sections. No requirement or
+acceptance-criterion identifier, trailer, table name, typed contract or
+document version changes, and no requirement text changes apart from the
+citations named here.
+
+Replaced by E-8c, in Core 01 REQ-01-309:
+
+> Each schema subsection below, together with the addenda in §19, is an
+> exhaustive per-field registry for its `view_schema_id`, not an illustrative
+> example. In particular, §7.4.2 through §7.4.4 close the base-profile
+> interface contract for the built-in Hosts, Identities, and Evidence sheets,
+> and §19 closes the Parties, coordination-artifact, and standardized optional
+> artifact-backed surface contracts.
+
+The maintainer's 2026-12-14 instruction "Adopt E-8f" adopts part E-8f of unit
+E-8 of `docs/handoffs/core-define-once-economy-tracker.md` as drafted. The
+record for parts E-8a to E-8e moved the text of Core 01 §19 into §7.4.10 to
+§7.4.17 and reworded eighteen citations; its draft had not counted Appendix F,
+whose §F.1 to §F.3 are written by hand. Seven rows of Appendix F §F.2 cited
+Core 01 §19 in a list and are reworded. Six of them name §7.4 and lose "§19":
+the rows "9. How denormalized entity/evidence views are composed",
+"Artifact-backed note/coordination/finding tagged-variant registry", "16. Open
+question on incident-scoped party identity, dedupe, and coordination
+references", "16. Open question on direct-scalar timestamp boundary
+completeness", "16. Open question on nullable direct-reference scalar boundary
+completeness" and "Define-once create-time defaults and initial-value
+ownership". The row "16. Open question on incident-specific custom metadata
+promotion", which cited "Core 01 §7.2, §8.5, and §19", cites "Core 01 §7.2,
+§7.4.10 to §7.4.17, and §8.5". The citations of Core 02 §19 in the same rows
+are unchanged. No maintained document outside this appendix and the handoff
+files cites Core 01 §19 after this record. No Core text, identifier, generated
+table or document version changes.
+
+The maintainer's 2026-12-14 instruction "Adopt M-1 and M-2" adopts units M-1
+and M-2 of `docs/handoffs/core-implementation-freedom-tracker.md` as drafted.
+Both remove pointers from Core 04 to files of the repository. M-1: the
+telemetry table of Core 04 §4.4 named thirteen contract, test and
+golden-corpus paths and two Make targets in a column headed "Verification
+hook". The column is now headed "Verifying criteria", and each of its six
+cells names the acceptance criteria of the OpenTelemetry NLSpec that verify
+the row's control: OTEL-AC-003, OTEL-AC-004, OTEL-AC-005, OTEL-AC-006 and
+OTEL-AC-036 for exporter endpoint configuration; OTEL-AC-004A and OTEL-AC-034
+for exporter headers; OTEL-AC-001, OTEL-AC-002, OTEL-AC-043 and OTEL-AC-044
+for source snapshots, generated constants and goldens; OTEL-AC-012,
+OTEL-AC-013, OTEL-AC-014 and OTEL-AC-014A for redaction; OTEL-AC-040 and
+OTEL-AC-041 for the browser boundary; and OTEL-AC-037, OTEL-AC-038,
+OTEL-AC-039 and OTEL-AC-039A for runtime failure invariance. The paragraph
+before the table is reworded to match. The draft found no criterion for four
+control clauses of the table: protocol-owned overrides, oversized headers, raw
+captures staying under the harness run root, and log mapping failure. Those
+clauses are unchanged. AC-048 and the threat-model contract are unchanged.
+M-2: AC-463, AC-539 and AC-552 named a folder of the source tree where the
+requirement each verifies names the module; they now say "the `imports`
+module", "The root Projections package" and "application workbook assembly".
+The replaced paragraph, cells and clauses are quoted after this record. No
+requirement or acceptance-criterion identifier, heading, trailer, typed
+contract or document version changes.
+
+Replaced in Core 04 §4.4 by M-1: the paragraph before the telemetry table,
+then the six cells of its last column in row order.
+
+> When an adopted OpenTelemetry subsystem is present, the telemetry portion of
+> this threat model also uses these explicit verification hooks. These hooks
+> are implementation-support evidence for the telemetry boundary; they do not
+> by themselves create a Core 05 publication claim.
+
+> `contracts/otel/telemetry_config_schema.v2.json`,
+> `contracts/otel/config_hazard_fixture_matrix.v2.json`,
+> `internal/platform/config/config_otel_test.go`,
+> `internal/platform/telemetry/exporter_test.go`, `make otel-conformance`
+
+> `internal/platform/config/config_otel_test.go`,
+> `contracts/otel/telemetry_config_schema.v2.json`, `make otel-conformance`
+
+> `contracts/otel/otel_source_snapshot.v1.json`,
+> `contracts/otel/generated_constants_manifest.json`,
+> `internal/testutil/golden/otel/corpus_manifest.json`,
+> `make otel-conformance`
+
+> `internal/platform/telemetry/privacy_test.go`,
+> `contracts/otel/error_class_registry.json`,
+> `internal/testutil/golden/otel/cases/OTEL-CORPUS-013`,
+> `internal/testutil/golden/otel/cases/OTEL-CORPUS-018`,
+> `make otel-conformance`
+
+> `contracts/otel/import_boundary.json`, `make build COMPONENT=web`,
+> `make otel-conformance`
+
+> `internal/testutil/golden/otel/cases/OTEL-CORPUS-017`,
+> `internal/platform/telemetry/exporter_test.go`, `make otel-conformance`
+
+Replaced in Core 04 by M-2, in AC-463, AC-539 and AC-552:
+
+> no package outside `internal/modules/imports` imports XLSX/OpenXML parser
+> packages
+
+> The root `internal/modules/projections` package has no production API
+
+> are constructed only by `internal/app/workbookassembly`.
+
+The maintainer's 2026-12-14 instruction "Adopt M-8" adopts unit M-8 of
+`docs/handoffs/core-implementation-freedom-tracker.md` as drafted, with its
+third sentence, which settles question Q-M4 of that file. Core 00 §3 gains
+REQ-00-082 after REQ-00-002. It says that a matter no client, operator, stored
+or exported artifact, or other owner can observe is the implementation's
+choice, unless a normative statement or an implementation architecture
+contract named in REQ-00-070 to REQ-00-076 binds it; that internal data
+structures, helper functions, concurrency primitives, library choice and
+source layout are such matters; and that where no normative statement settles
+a matter one of those parties can observe, the silence is a defect of the
+specification, the implementation MUST NOT settle it by its own choice, and
+the owner named in Core 00 §5.1 decides. Before this record Core 00 to Core 05
+held no statement of what the absence of a rule means. Two subsystem NLSpecs
+state a reading for their own text and are unchanged: Extension NLSpec
+EXT-REQ-014, which forbids reading silence at an observable boundary as
+implementation freedom, and the Testing Harness NLSpec, which defines `MAY` in
+its adopted sections as freedom whose realizations are interchangeable to
+callers. A search of the other subsystem NLSpecs found no rule on the point.
+No existing requirement, acceptance criterion, heading, trailer or typed
+contract changes. The documentation checker adds the row for REQ-00-082 to
+Appendix F.
+
+The maintainer's 2026-12-14 instruction "Adopt both" adopts units M-3 and M-4
+of `docs/handoffs/core-implementation-freedom-tracker.md` as drafted, in the
+parts M-3a, M-3b, M-4a, M-4b and M-4c. The adoption answers two questions of
+that file: the Core names the migration command `migrate` (Q-M3), and a list
+of techniques stays as examples of a rule the requirement states (Q-M5). M-3a:
+six pointers at files of the repository are reworded or removed. Core 01
+REQ-01-670 gives the Parties row schema by its schema ID alone; REQ-01-647
+says the Recovery sets are projected into the Recovery typed contracts; the
+Collaboration requeue row of Core 00 §5.1 names the Collaboration typed
+contract family; Core 01 §2.1A speaks of the authored migrations and of the
+repository's schema-owner manifest; and the sentence of Core 00 REQ-00-065
+that called the Reference Pack row an amendment matching a contract file is
+removed. M-3b: Core 01 REQ-01-661 and Core 04 REQ-04-153, REQ-04-167 and
+REQ-04-176 say "the `migrate` command" where they named the source folder
+`cmd/migrate`; in REQ-04-153 the words follow a semicolon and begin in lower
+case, where the draft had a capital. M-4a: the last sentence of Core 01
+REQ-01-455, on contribution discovery, is removed; Core 04 REQ-04-111 owns the
+rule. M-4b: Core 04 REQ-04-166 says that a request that finds the eight
+pending places full is rejected and is not held in any other queue, where it
+forbade an unbounded goroutine queue; Core 01 REQ-01-657 says that a catalog
+that fails validation is reported as a typed safe failure and does not end the
+process abnormally, where it said the source MUST NOT panic. M-4c: in Core 04
+REQ-04-111, Core 01 REQ-01-638 and Core 03 REQ-03-286 the list of techniques
+becomes examples of the rule stated before it. REQ-04-111 now forbids every
+route to the configuration kernel other than the static assembly, which is
+wider than its five named techniques; REQ-01-638 keeps its reach and no longer
+names `context.Background()`; REQ-03-286 still forbids synthetic rows and
+names the three layout techniques as examples that do not satisfy it. AC-494
+is unchanged. After this record Core 00 to Core 04 name no path under
+`contracts/`, no `cmd/` folder, and no file under `tools/` other than the
+documentation checker. The removed and replaced texts are quoted after this
+record. No requirement or acceptance-criterion identifier, heading, trailer,
+typed contract or document version changes.
+
+Removed or replaced by M-3 and M-4, in the order Core 00, Core 01, Core 03,
+Core 04:
+
+> typed projections under `contracts/collaboration`
+
+> The Reference Pack major-4 row is the coordinated generic pre-production
+> cutover amendment and matches
+> `contracts/extensions/fragments/core00.recognition.json`.
+
+> The authored schema path is
+> `contracts/incident-bundles/parties.row.v1.schema.json` and its schema ID is
+> `cartulary.incident_bundle.parties.row.v1`.
+
+> are projected under `contracts/recovery`;
+
+> `db/migrations` is schema-evolution and database-contract infrastructure for
+> the modular monolith. It is not a domain module and it MUST NOT become a
+> second source of product behavior outside the owning Core or adopted
+> subsystem specification.
+
+> recorded in `tools/schema_object_ownership_manifest.json` or a successor
+> owner manifest.
+
+> `cmd/migrate` MUST select the migration purpose
+
+> Contribution discovery by package initialization, reflection, filesystem
+> scanning, or runtime plugins is forbidden.
+
+> The canonical repository source MUST be one cached validated snapshot of the
+> embedded authored catalog and MUST NOT panic or expose filesystem accessors.
+
+> Nil-receiver dispatch, anonymous runner work, inline execution,
+> `context.Background()` goroutines, raw goroutines, and every equivalent
+> unmanaged fallback are forbidden.
+
+> Implementations MUST NOT satisfy this requirement by inserting synthetic
+> rows, calculating surface height from row count, applying fixed
+> `100vh - Npx` offsets, or adding surface-specific minimum-height
+> workarounds.
+
+> the code line of `cmd/migrate` (REQ-04-176)
+
+> `cmd/migrate` and Recovery commands MUST retain
+
+> On failure, `cmd/migrate` writes exactly one line to standard error.
+
+> Admission follows cheap payload and authorization checks; it MUST NOT create
+> an unbounded goroutine queue.
+
+> Package initialization, mutable global registration, runtime or source-tree
+> scanning, reflection-based owner discovery, and dynamic plugin loading are
+> forbidden.
+
+The maintainer's 2026-12-14 instruction "Adopt M-7a" adopts part M-7a of
+`docs/handoffs/core-implementation-freedom-tracker.md` as drafted. The same
+day the maintainer answered that file's question Q-M1 with "Yes, keep them":
+the implementation architecture contracts stay in the Core. Core 00 §5.1 gains
+REQ-00-083, directly after REQ-00-081. To the extent that a normative
+statement in Core 01 to Core 04, outside the contracts that REQ-00-070 to
+REQ-00-076 name, fixes which owner constructs a part, where parts are
+composed, or which package may import another, it is an implementation
+architecture rule for the owner it names: it binds the implementation as
+written, it is not read to define or change behavior that a client, operator,
+stored or exported artifact, or other owner can observe, and REQ-00-081
+governs a conflict between it and a behavioral owner. When adopted, the rule
+reached 28 sentences in 14 requirements, for Incident Bundles, Timeline, Links
+and Reporting, Imports, deployment configuration, Jobs and the browser
+Workbook grid; that file lists them. No sentence of Core 01 to Core 04 changes
+and no text moves. The form first recommended, moving those sentences into
+Core 01 §2.1, was not adopted. REQ-00-083 is the only identifier added; no
+heading, other requirement, acceptance criterion or document version changes.
+
+The maintainer's 2026-12-14 instruction "Adopt the three" adopts parts M-5b,
+M-5c and M-5d of `docs/handoffs/core-implementation-freedom-tracker.md` as
+drafted. Earlier the same day the maintainer answered that file's question
+Q-M2 with "Yes, in words": the Core names a port between owners, and its
+operations, in words and not by a Go identifier. M-5b: Core 01 §3.3.9.3
+describes the restored-job page read, its borrowed transaction, its scope of
+job kind and extension owner profile ID, its job ID cursor and its
+invalid-job-definition error without the Go names of the function, its
+parameters and its error value. M-5c: Core 01 REQ-01-641 names the Prepare
+import and Validate import transaction operations as the table of REQ-01-639
+names them. M-5d: Core 04 AC-552, AC-558, AC-560 and AC-564 name the
+note-association capability, the three Entities interface views, the clock
+dependency and the Revisions conflict facts in words, and Core 02 REQ-02-265
+writes "preserved-identifier". Part M-5a, the delete-restore source port of
+Core 01 REQ-01-650, is not adopted; it waits on that file's question Q-M7.
+Three Go-style names stay: `RestoreProjectionRebuilder`, which is the Core's
+own name for a contract, and `EvaluateIndicatorValue` and `ProjectV2`, which
+the Reference Pack and Graph Projection NLSpecs define. The replaced texts are
+quoted after this record. No requirement or acceptance-criterion identifier,
+heading, trailer, typed contract or document version changes.
+
+Replaced by M-5b, M-5c and M-5d, in the order Core 01, Core 02, Core 04:
+
+> `ListRestoredNonterminalPageTx` is an internal Common Jobs capability, not a
+> public job-list endpoint.
+
+> It accepts a required context and borrowed `pgx.Tx`, a scope containing
+> exact `JobKind` and `ExtensionOwnerProfileID`, an optional exclusive
+> `afterJobID`, and a required limit in `[1,256]`.
+
+> Missing context, transaction, scope, a supplied zero cursor, or an invalid
+> limit returns the Jobs `ErrInvalidJobDefinition` family before IO.
+
+> invoke source-family and extension `PrepareImport` without visible mutation
+
+> invoke every applied port's `ValidateImportTx`
+
+> Alias and PreservedIdentifier inverse admission
+
+> the application-composed NoteAssociationProvider List/Apply route capability
+
+> Projections exposes `EntityMutationRows`, `EntityQueryReader`, and
+> `EntityReportingReader` interface views over one private implementation
+
+> and a nil `DependencySet.Now`;
+
+> explicit source-semantic `RevisionConflictFact` values
+
+The maintainer's 2026-12-14 instruction "Adopt both", given to the question
+whether to adopt M-6a and M-6b as drafted, adopts parts M-6a and M-6b of
+`docs/handoffs/core-implementation-freedom-tracker.md`. M-6a: Core 01
+REQ-01-657 names "the exact session that executes the migrations" where it
+named the migration library, and Core 04 REQ-04-153 requires every path that
+constructs a database connection to share one identity-establishment
+implementation, where it named two Go libraries; the second sentence is wider
+by any path other than the two it named. M-6b: Core 02 REQ-02-195 and Core 01
+REQ-01-657 each gain a closing clause that states what the named mechanism
+protects: concurrent sweeps neither claim the same blob nor wait for one
+another, and migration execution runs only the migrations of the validated
+source while the migration library writes no output of its own. Both
+mechanisms stay required. The other tool, product and database-mechanism names
+in the Core are kept; the handoff file gives the reason for each group. The
+replaced texts are quoted after this record. No requirement or
+acceptance-criterion identifier, heading, trailer, typed contract or document
+version changes.
+
+Replaced by M-6a and M-6b, in the order M-6a (Core 01, Core 04), M-6b (Core
+02, Core 01):
+
+> reclassify on the exact Goose execution session after that session acquires
+> the lock
+
+> One-time pool initialization is insufficient, and pgx pool and
+> `database/sql` construction MUST share one identity-establishment
+> implementation.
+
+> Each sweep MUST first fail expired pending slots and then claim no more than
+> 100 eligible failed/unattached blobs using row locks with `SKIP LOCKED`.
+
+> Migration execution MUST use one invocation-local provider with the global
+> Go migration registry disabled and logging discarded.
+
+The maintainer's 2026-12-14 instruction "Adopt both", given to the question
+whether to adopt D-1 and D-2a as drafted, adopts units D-1 and D-2a of
+`docs/handoffs/core-direct-prescriptive-tracker.md` and answers that file's
+question Q-D1. D-1: Core 00 §3 gains REQ-00-084 after REQ-00-002. It says that
+every statement in Core 00 to Core 05 binds within the scope of its document,
+whether or not it uses a key word and whether or not it stands inside a
+numbered requirement; that a key word gives a statement its kind and a
+numbered requirement gives it an identifier, its profiles and its verifying
+criteria, neither adding binding force; that lowercase "must", "should" and
+"may" keep their ordinary meaning; and that a statement does not bind only
+where the text marks it as an example, as rationale or as non-normative. The
+requirement states the reading under which the adopted text already means what
+it says: 31 numbered requirements use no key word, and 300 passages outside
+any numbered requirement hold a key word. D-2a: in the list of Core 03
+REQ-03-262 two items write MUST where they wrote "must", so that the three
+obligations of one list use one case. No other requirement or
+acceptance-criterion identifier, heading, trailer, typed contract or document
+version changes.
+
+Replaced by D-2a in Core 03 REQ-03-262:
+
+> - the row must expose last editor and relative update time,
+
+> - history must be reachable in one click or one shortcut,
+
+The maintainer's 2026-12-14 instruction "Adopt all four", given to the
+question whether to adopt all four parts of D-3 including the removal of the
+four requirements in D-3b, adopts parts D-3a, D-3b, D-3c and D-3d of unit D-3
+of `docs/handoffs/core-direct-prescriptive-tracker.md` and answers that file's
+question Q-D3. D-3a: four sentences lose slogan words, in Core 03 REQ-03-002
+and REQ-03-265, Core 02 REQ-02-002 and Core 04 REQ-04-039. The first sentence
+of REQ-04-039 is removed, and its second now says that routine row creation
+and evidence preview MUST NOT require a second factor. D-3b: Core 03
+REQ-03-001, REQ-03-003 and REQ-03-261 and Core 04 REQ-04-065 are removed with
+their trailers, and the four identifiers are retired. The rules they pointed
+at are stated by Core 03 REQ-03-002, REQ-03-262, REQ-03-263, REQ-03-264,
+REQ-03-265 and REQ-03-292, Core 02 REQ-02-001, Core 01 REQ-01-001 to
+REQ-01-003 and Core 04 REQ-04-054, and Appendix A §3 keeps three of the four
+as design principles. The first line of REQ-03-262 is reworded. Core 04 §11
+keeps its heading and number, gains one sentence that names the deployment
+requirements, and marks its paragraph "Rationale:", the first paragraph a Core
+document marks as non-binding under Core 00 REQ-00-084. One owner line of
+`docs/design.md` names the requirements that remain. D-3c: seven sentences
+lose one hedge word. D-3d: eight sentences state the condition that a hedge
+stood for; in Core 04 REQ-04-126 and AC-441 this adds that the response of a
+pending administrative request that still completes is discarded. No other
+requirement or acceptance-criterion identifier, heading, trailer, typed
+contract or document version changes.
+
+Replaced by D-3a:
+
+- Core 03 REQ-03-002: "- low-friction row creation,"
+- Core 03 REQ-03-265: "3. low-friction row creation survives incomplete
+  information, but zero-field create is reserved to surfaces whose active
+  `view_schema` explicitly allows it,"
+- Core 02 REQ-02-002: "The domain model MUST preserve low-friction rough
+  capture while enabling"
+- Core 04 REQ-04-039: "Security choices MUST NOT add friction to the primary
+  capture path. MFA belongs at login and session establishment, not during
+  routine row creation or evidence preview."
+
+Replaced by D-3c:
+
+- Core 03 REQ-03-089: "in an appropriate secondary detail surface"
+- Core 03 REQ-03-036: "the patch MUST apply normally."
+- Core 03 REQ-03-083: "- non-conflicting cells MUST commit normally,"
+- Core 01 REQ-01-305: "so a corrected source may be retried normally."
+- Core 04 AC-375: "succeeds normally against current live state"
+- Core 04 AC-165: "the imported incident opens normally after projection
+  rebuild"
+- Core 04 AC-399: "opens at least one incident normally,"
+
+Replaced by D-3d:
+
+- Core 01 REQ-01-690: "including an explicit no-production-consumer
+  disposition where appropriate."
+- Core 03 REQ-03-320: "A mode is offered only when the row's current pair
+  values make it meaningful."
+- Core 03 §2.3A: "preserve selected row, grid scroll, and focus where
+  possible."
+- Core 03 §14.9: "Where possible, preserve the semantic anchor and owned
+  scrolling."
+- Core 04 REQ-04-126: "terminate pending administrative requests where
+  possible, and navigate to `/`."
+- Core 04 AC-441: "rejects or cancels pending administrative requests where
+  possible,"
+- Core 04 AC-337: "it does not auto-issue a session and the user must log in
+  normally afterward;"
+- Core 04 AC-131: "without any inbound frame or timely `pong`."
+
+Removed or replaced by D-3b:
+
+- Core 03 REQ-03-001, removed with the trailers "Profiles: base" and "Verified
+  by: AC-001..AC-002, AC-005, AC-043": "Cartulary MUST be **grid first and
+  forms second**."
+- Core 03 REQ-03-003, removed with the trailers "Profiles: base" and "Verified
+  by: AC-001..AC-002, AC-005, AC-043": "The implementation MUST preserve the
+  spreadsheet mental model at the view layer while keeping source data
+  relational and auditable underneath."
+- Core 03 REQ-03-261, removed with the trailers "Profiles: base" and "Verified
+  by: AC-007": "The workbook MUST surface authorship with low friction."
+- Core 04 REQ-04-065, removed with the trailers "Profiles: base" and "Verified
+  by: AC-164..AC-169": "A conformant Cartulary deployment MUST prefer
+  operational simplicity over distributed architectural purity."
+- Core 03 REQ-03-262, first line: "At minimum:"
+- `docs/design.md`: "Owner:
+  `03_workbook_interaction_collaboration_and_workflows.md` §1, REQ-03-001
+  through REQ-03-003; `domain.md` §3."
+
+The maintainer's 2026-12-14 instruction "Adopt all four", given to the
+question whether to adopt all four parts of D-4 as drafted, adopts parts D-4a,
+D-4b, D-4c and D-4d of unit D-4 of
+`docs/handoffs/core-direct-prescriptive-tracker.md`. Each part rules on uses
+of SHOULD and RECOMMENDED outside the definitions of Core 00 REQ-00-001 and
+REQ-00-002. D-4a: seven sentences write MUST where they wrote SHOULD, in Core
+01 REQ-01-464, Core 04 REQ-04-028, Core 03 REQ-03-099, REQ-03-082 and
+REQ-03-234, and the unnumbered text of Core 03 §3.3.1 and §3.3.2; the
+implementation already did each without exception. In REQ-03-099 "When the
+platform permits" becomes a statement that the browser decides whether the
+warning appears, and in §3.3.2 the message wording becomes an example. D-4b:
+Core 01 REQ-01-383 writes MAY; Core 01 REQ-01-574 calls its first realization
+"one conformant realization" in place of "the RECOMMENDED realization"; the
+sentence of Core 02 §4.4 is marked "Rationale:" and stops binding under Core
+00 REQ-00-084; the lead-in of the Core 02 §4.5 list becomes a statement about
+the base profile. D-4c: Core 01 REQ-01-556 states the duplicate-row
+consequence of REQ-01-555 in place of a SHOULD, and Core 03 REQ-03-275
+requires the pagination restart to stay on the workbook surface and to keep
+the focus target and viewport anchor when the restarted window still holds the
+anchored row. That sentence of REQ-03-275 adds a rule, and the client's
+restart path was not read before adoption. D-4d: three uses stay SHOULD
+because each binds a practice outside the product: Core 01 REQ-01-596, Core 04
+REQ-04-108, and the migration-name text of Core 01 §2.1A, whose two sentences
+become one that names the `future_phase_shaped_filename` warning of Table
+2.1A-B. No requirement or acceptance-criterion identifier, heading, trailer,
+typed contract or document version changes.
+
+Replaced by D-4a:
+
+- Core 01 REQ-01-464: "The actual header SHOULD include both an ASCII-safe
+  `filename=` parameter and a Unicode-preserving `filename*=` parameter."
+- Core 04 REQ-04-028: "the error details SHOULD identify
+  `required_capability='deployment_admin'` when the route family is denied for
+  that reason."
+- Core 03 REQ-03-099: "When the platform permits, the client SHOULD warn
+  before unload while the local pending queue is non-empty or unresolved
+  same-field local drafts exist."
+- Core 03 §3.3.1: "When same-cell presence is available before the conflict
+  occurs, the UI SHOULD show a hint equivalent to another analyst actively
+  editing the field."
+- Core 03 §3.3.2: "The resolver SHOULD open with a message equivalent to:
+  `This field changed before your edit was saved. Review the saved value and your unsaved value.`"
+- Core 03 REQ-03-082: "Conflict analytics SHOULD be limited to field
+  identifier, timing, actors, and chosen outcome."
+- Core 03 REQ-03-234: "Transient expand and collapse state SHOULD remain
+  client-local and MUST NOT be broadcast as collaborative state."
+
+Replaced by D-4b:
+
+- Core 01 REQ-01-383: "Template bundles SHOULD reuse the same
+  integrity-verification and activation machinery as reference packs when that
+  machinery is available."
+- Core 01 REQ-01-574: "is the RECOMMENDED realization."
+- Core 02 §4.4: "A field SHOULD remain flexible when it is low-frequency,
+  framework-specific, integration-specific, presentation-only, or better
+  modeled as a typed link or child record."
+- Core 02 §4.5: "The following SHOULD remain flexible or separately modeled
+  unless a later profile standardizes them:"
+
+Replaced by D-4c:
+
+- Core 01 REQ-01-556: "Across one complete live cursor chain, the server
+  SHOULD avoid duplicate rows where the route's deterministic ordering and
+  continuation position make that possible."
+- Core 03 REQ-03-275: "Where practical, that restart SHOULD preserve the same
+  workbook surface, focus target, and viewport anchor rather than forcing
+  full-page navigation."
+
+Replaced by D-4d:
+
+- Core 01 §2.1A: "New migration files SHOULD use behavior- or owner-shaped
+  names instead of historical phase-shaped names. A future phase may add
+  migrations, but production schema names and migration filenames SHOULD
+  describe the durable owner behavior rather than an implementation phase
+  label."
+
+The maintainer's 2026-12-14 instruction "Adopt D-4e" adopts unit D-4e of
+`docs/handoffs/core-direct-prescriptive-tracker.md`. It follows a read of the
+workbook client against the restart sentences of Core 03 REQ-03-275, done the
+same day at the maintainer's "Check the client". The last sentence of
+REQ-03-275, written by part D-4c, used "viewport anchor" and "anchored row",
+which Core 00 to Core 05 define nowhere. The sentence now says that focus, the
+semantic anchor and owned scrolling across the restart follow Core 03 §14.9.
+That section's rules for a replaced window therefore bind a pagination restart
+by name: the semantic anchor and owned scrolling are preserved while the
+anchor survives, an explicit browse control retains focus during loading, and
+a removed anchor falls back to the first surviving committed row in the same
+eligible field. §14.9 itself is unchanged. No requirement or
+acceptance-criterion identifier, heading, trailer, typed contract or document
+version changes.
+
+Replaced by D-4e:
+
+- Core 03 REQ-03-275: "It MUST keep the focus target and viewport anchor when
+  the restarted window still holds the anchored row."
+
+The maintainer's 2026-12-14 instruction "Adopt all three", given to the
+question whether to adopt D-2b, D-2c and D-2d as drafted, adopts parts D-2b,
+D-2c and D-2d of unit D-2 of
+`docs/handoffs/core-direct-prescriptive-tracker.md`. Ninety uses of lowercase
+"must" in Core 00, Core 01, Core 02 and Core 04 are written as the key word:
+six as MUST NOT, one as "MUST never" and the other 83 as MUST. Each stands in
+a main clause whose subject is the product, a part of it, data the product
+accepts or produces, or the conformance evidence that Core 04 defines. D-2b:
+35 uses that state rules of the product; it also writes the one mixed-case
+"MUST not" of Core 01 REQ-01-679 as "MUST NOT". D-2c: 14 uses in Core 04
+REQ-04-163 and 10 in the authorization table of REQ-04-105A. D-2d: 28 uses in
+Core 04 REQ-04-158 and one each in REQ-04-166, §12.3.5 and §15, which bind a
+measured workload, its driver or qualification evidence. Under Core 00
+REQ-00-084 a key word adds no binding force, so no statement binds more or
+less than before. Twenty-eight uses of lowercase "must" remain: two in the
+definitions of the key words, ten in subordinate clauses and lists of
+conditions, eight that bind a person or name no actor, and eight in acceptance
+criteria. No requirement or acceptance-criterion identifier, heading, trailer,
+typed contract or document version changes.
+
+Replaced by D-2b:
+
+- Core 00 §5: "Core 04. It must not promote flow tables"
+- Core 01 §3.3.4: "`field_key` must be one declared sortable"
+- Core 01 §3.3.4.2: "Caller must be able to see"
+- Core 01 §3.3.6.2: "is inconsistent and must fail closed until repaired."
+- Core 01 REQ-01-615: "action. Server routes must re-derive authorization and
+  validate"
+- Core 01 §7.4.1A: "`inspector_config_v1` the implementation must materialize
+  complete"
+- Core 01 §7.4.1A: "is not implemented must be omitted from
+  `GET /api/v1/view-schemas`,"
+- Core 01 §7.4.1A: "its feature groups must also be omitted. A"
+- Core 01 §7.4.1A: "Such a group must be omitted from every"
+- Core 01 §7.4.1A: "evidence preview, it must remain declared and use"
+- Core 01 §10.5: "Status and scopes must be explicit;"
+- Core 01 REQ-01-648: "must not require a Recovery"
+- Core 01 REQ-01-679: "and codec identities must"
+- Core 01 REQ-01-446: "present recognized section must satisfy its closed
+  schema"
+- Core 01 REQ-01-692: "publication; the coordinator must roll back"
+- Core 01 REQ-01-701: "each change set must still contain exactly `1..N`."
+- Core 01 REQ-01-452a: "and declared size must agree, and an explicit"
+- Core 01 REQ-01-452a: "expected SHA-256 must match. Successful verification
+  atomically"
+- Core 01 REQ-01-620c: "and lease renewal must remain available. Bounded"
+- Core 01 §20: "Required `provider_key`; must resolve to configured `oidc`"
+- Core 01 REQ-01-634: "human submitter and must match the local private"
+- Core 01 REQ-01-685: "empty. Every binding must reference an admitted"
+- Core 01 REQ-01-685: "every such member must be referenced, and each"
+- Core 01 REQ-01-685: "and mapping fingerprints must validate before
+  publication."
+- Core 02 REQ-02-074: "algorithm registry; Indicators must not implement
+  competing algorithms."
+- Core 02 REQ-02-074: "explicit reset and must never be silently rekeyed"
+- Core 02 REQ-02-265: "or its tuple must change. A version-only"
+- Core 04 REQ-04-113: "strings and must resolve to the selected"
+- Core 04 REQ-04-046a: "`recipient_partition_refs[]` must resolve to snapshot
+  Parties"
+- Core 04 REQ-04-046a: "Rendering must run inside a boundary"
+- Core 04 §4.4: "and self-diagnostic failure must not change product
+  responses"
+- Core 04 REQ-04-153: "identity must map explicitly to the"
+- Core 04 §12.3.5: "matching private key must be valid for server"
+- Core 04 §12.3.5: "End-entity TLS certificates must be non-CA identities
+  permitting"
+- Core 04 REQ-04-145: "is non-normative but must preserve session identity.
+  This"
+- Core 01 REQ-01-679: "Transfer storage MUST not overlap target"
+
+Replaced by D-2c:
+
+- Core 04 REQ-04-163: "and JWKS endpoints must match the configured
+  endpoints."
+- Core 04 REQ-04-163: "moduli must be odd with an"
+- Core 04 REQ-04-163: "must be odd and within"
+- Core 04 REQ-04-163: "SAML signing certificates must be current and have"
+- Core 04 REQ-04-163: "security-sensitive singleton elements must be
+  unambiguous; assertion elements"
+- Core 04 REQ-04-163: "must use the SAML assertion"
+- Core 04 REQ-04-163: "signature validation. Trust must cover either the
+  complete"
+- Core 04 REQ-04-163: "configured subject identity must be present."
+- Core 04 REQ-04-163: "confirmation request IDs must both equal the
+  outstanding"
+- Core 04 REQ-04-163: "Destination and Recipient must equal the derived ACS"
+- Core 04 REQ-04-163: "restrictions must admit the configured SP,"
+- Core 04 REQ-04-163: "attribute-based subject must have exactly one nonempty"
+- Core 04 REQ-04-163: "16 bytes. `SECURE` must be"
+- Core 04 REQ-04-163: "requests. Declared lengths must match the"
+- Core 04 REQ-04-105A, 2 cells: "Extension must be claimed."
+- Core 04 REQ-04-105A: "Tables must be active unless a"
+- Core 04 REQ-04-105A, 2 cells: "Every table in scope must be active, visible,
+  and in the addressed incident."
+- Core 04 REQ-04-105A: "The graph selector must be reauthorized and every"
+- Core 04 REQ-04-105A: "table in scope must remain active, visible, and"
+- Core 04 REQ-04-105A, 2 cells: "The table must be active, visible, in the
+  addressed incident, and at the requested version."
+- Core 04 REQ-04-105A: "Core indicator target must be visible in the"
+
+Replaced by D-2d:
+
+- Core 04 REQ-04-166: "must all complete with p95"
+- Core 04 REQ-04-158: "Each elapsed interval must be"
+- Core 04 REQ-04-158: "observation must be at or below"
+- Core 04 REQ-04-158: "outside timing and must succeed. Refresh selects
+  exactly"
+- Core 04 REQ-04-158: "must satisfy these conditions on"
+- Core 04 REQ-04-158: "companion document, but must"
+- Core 04 REQ-04-158: "The complete state must hold on two consecutive"
+- Core 04 REQ-04-158: "Job progress area must fit in the prepared"
+- Core 04 REQ-04-158: "Apply must execute through its ordinary"
+- Core 04 REQ-04-158: "ordinary mutation response must independently"
+- Core 04 REQ-04-158: "The saved target must advance exactly one version"
+- Core 04 REQ-04-158: "revision. Row cells must intersect the clipped grid"
+- Core 04 REQ-04-158: "actor and timestamp must intersect the clipped
+  inspector"
+- Core 04 REQ-04-158: "values and version must qualify on two"
+- Core 04 REQ-04-158: "ordinary history/query reads must"
+- Core 04 REQ-04-158: "a surface change must"
+- Core 04 REQ-04-158: "and cell indicators must remain bound to the"
+- Core 04 REQ-04-158: "The target indicator must be absent before the"
+- Core 04 REQ-04-158: "24 remote analysts must be"
+- Core 04 REQ-04-158: "Both time origins must remain unchanged throughout the"
+- Core 04 REQ-04-158: "order. Each item must display its exact"
+- Core 04 REQ-04-158: "obtained expected bindings must match on both frames."
+- Core 04 REQ-04-158: "required content must intersect the clipped inspector"
+- Core 04 REQ-04-158: "accepted filter state must change even though the"
+- Core 04 REQ-04-158: "committed member rows must be rendered."
+- Core 04 REQ-04-158: "visible committed row must match its expected record"
+- Core 04 REQ-04-158: "default committed viewport must be ready before the"
+- Core 04 REQ-04-158: "must retain independent applicability and"
+- Core 04 REQ-04-158: "assurance dispositions, and must not"
+- Core 04 §12.3.5: "positive execution evidence must still exercise complete
+  certificate"
+- Core 04 §15: "harness-owned deployments and must not reset live
+  environments."
+
+The maintainer's 2026-12-14 instruction "Adopt all three", given to the
+question whether to adopt all three parts of D-6 or only D-6a and D-6b, adopts
+parts D-6a, D-6b and D-6c of unit D-6 of
+`docs/handoffs/core-direct-prescriptive-tracker.md` and answers its question
+Q-D4: a duty of the person who operates a deployment stays in the Core, names
+the operator as its subject and uses the key word. D-6a rewords five rules
+that were addressed to a person so that the product is their subject: Core 01
+REQ-01-679 (the stale-backup acknowledgement), REQ-01-288 (a clause on
+view-schema authors that repeated the sentence before it, removed), §3.3.5
+(the clipboard format of CSV content), REQ-01-675 (association lookups) and
+Core 04 REQ-04-153 (wire authentication). D-6b adds one sentence to Core 00
+REQ-00-084: an instruction, a sentence in the imperative mood, binds the
+performer that its context names. It replaces no text. D-6c writes three
+operator duties with the operator as subject and the key word, in Core 01
+REQ-01-635, Core 04 §12.3.5 and Core 04 §15, and adds one sentence to
+REQ-00-084: a statement that binds a person who operates a deployment states a
+condition of a conformant deployment, and the product does not enforce it.
+Each reworded rule is one the product already enforced or a duty the text
+already stated, so no behavior of a conformant implementation changes.
+Twenty-six uses of lowercase "must" remain, where twenty-eight did. No
+requirement or acceptance-criterion identifier, heading, trailer, typed
+contract or document version changes.
+
+Replaced by D-6a:
+
+- Core 01 REQ-01-679: "the operator MUST supply
+  `--acknowledge-stale-backup <same-backup-id>`."
+- Core 01 §3.3.5: "CSV callers MUST specify `csv`."
+- Core 01 REQ-01-675: "Add bounded incoming/outgoing lookup indexes without
+  rewriting data."
+- Core 04 REQ-04-153: "Do not implement a replacement wire-auth protocol."
+- Core 01 REQ-01-288, removed: "authors MUST NOT repeat the override on
+  ordinary writable fields or use `false` as a redundant declaration"
+
+Replaced by D-6c:
+
+- Core 01 REQ-01-635: "The operator must preserve historical receipts"
+- Core 04 §12.3.5: "Operators provision the issuing CA, DNS identities, trust
+  roots and distinct private keys; renewal must finish before expiry."
+- Core 04 §15: "Provision an explicitly new target; keep the prior executable
+  and its data together for historical access."
+
+The maintainer's 2026-12-14 instruction "Adopt both", given to the question
+whether to adopt D-7a and D-7b as drafted or only D-7a, adopts parts D-7a and
+D-7b of unit D-7 of `docs/handoffs/core-direct-prescriptive-tracker.md` and
+answers its question Q-D5: a criterion that listed topics states its outcomes,
+each taken from a requirement it verifies. D-7a writes eight uses of lowercase
+"must" in Core 04 AC-122, AC-135, AC-152, AC-175, AC-414 and AC-544 as the key
+word, six as MUST and two as MUST NOT; under Core 00 REQ-00-084 a key word
+adds no binding force. D-7b rewrites Core 04 AC-570 as fourteen statements
+drawn from Core 01 REQ-01-676, Core 03 REQ-03-310 and Core 04 REQ-04-162, the
+requirements it verifies. It reads the criterion's "bounds" as the list-search
+bounds of Core 01 REQ-01-581 to REQ-01-583 and its "cancellation" as the
+server ending a cancelled read. No rule is added and no requirement changes;
+the criterion now names what its evidence shows. Eighteen uses of lowercase
+"must" remain, where twenty-six did. No requirement or acceptance-criterion
+identifier, heading, trailer, Claim line, typed contract or document version
+changes.
+
+Replaced by D-7a:
+
+- Core 04 AC-122: "when required by type-specific normalization must be
+  present or derivable deterministically"
+- Core 04 AC-414: "Safe observations must not be represented"
+- Core 04 AC-152 and AC-175: "so it must remain non-empty after Unicode NFC
+  normalization"
+- Core 04 AC-152: "non-empty `layout_json` must satisfy the closed layout
+  grammar"
+- Core 04 AC-135: "must perform HTTP resynchronization"
+- Core 04 AC-175: "so it must be a non-null JSON string"
+- Core 04 AC-544: "its presence must not trigger this generic guard"
+
+Replaced by D-7b:
+
+- Core 04 AC-570: "Entity discovery proves all declared name, alias and
+  identifier sources beyond the first unsearched page; exact list-search
+  normalization and bounds; exclusion of concealed, deleted, merged and
+  provenance-only sources; actor/incident/type/search/limit cursor isolation;
+  per-page admission after authority replacement; bounded batches and browser
+  retention; cancellation; no mutation/revision/collaboration side effects or
+  raw-search telemetry. Combobox evidence covers IME, manual selection,
+  stale/late results, Previous, Next, Retry, Restart and Escape without
+  implicit resolution."
+
+The maintainer's 2026-12-14 instruction "Adopt all eight", given to the
+question whether to adopt all eight D-7c drafts or all but AC-571 and AC-593,
+adopts part D-7c of unit D-7 of
+`docs/handoffs/core-direct-prescriptive-tracker.md` for eight acceptance
+criteria of Core 04: AC-414, AC-428, AC-535, AC-542, AC-548, AC-562, AC-571
+and AC-593. In each, the one sentence or clause that listed topics now states
+what its evidence shows, in the form that question Q-D5 settled for AC-570;
+the rest of each criterion is unchanged. The statements of AC-428, AC-535,
+AC-542, AC-548 and AC-562 are drawn from the requirements those criteria
+verify. Those of AC-414 are drawn from Core 01 REQ-01-580, REQ-01-602 and
+REQ-01-608 and Core 04 REQ-04-004; REQ-01-602 and REQ-04-004 do not name
+AC-414 in their trailers. Those of AC-571 are drawn from Design §12.7, §8.3A
+and §14.1, and those of AC-593 from Design §7.1, §7.3, §7.4 and §8.3A and Core
+03 REQ-03-286; the design guide remains the owner of those rules under Core 00
+REQ-00-077. No rule is added and no requirement changes. AC-510, AC-547 and
+AC-568 keep their topic lists, because no owner sentence states what their
+items require; question Q-D6 of that file records them. No requirement or
+acceptance-criterion identifier, heading, trailer, Claim line, typed contract
+or document version changes.
+
+Replaced by D-7c:
+
+- Core 04 AC-414: "Browser account evidence additionally proves synchronous
+  authentication admission, bounded observation and secret retention,
+  obsolete-continuation exclusion, independent account drafts/replay,
+  query-generation pagination, sparse administrator PATCH, one-draft departure
+  review and confirmed-write/failed-refresh separation under the browser owner
+  contracts."
+- Core 04 AC-428: "proves timeout defaults, allowed ranges, per-verification
+  `restore_verify_due` behavior, `operation_timed_out`, and exit codes `0`,
+  `2`, `3`, and `4`;"
+- Core 04 AC-535: "proves the strict long-flag grammar, canonical non-zero
+  UUID rule, literal absolute config path rule, config discovery precedence,
+  timeout default/range, help-only exception, exact v2 member set/order/LF,
+  closed code/reason/exit registry, caller-cancelled versus timeout behavior,
+  and post-commit delivery exception;"
+- Core 04 AC-542: "Manifest and catalog evidence proves exact file, object,
+  logical owner, dependency, FK coverage, routine, Recovery, SQLC, and
+  per-purpose access allocation."
+- Core 04 AC-548: "proves exact source order, duplicate and nil/empty
+  behavior, identical caller transaction, no read after failure, and
+  byte-equivalent application facts, projection inputs, and rows."
+- Core 04 AC-562: "prove the named Party hash, including NFC, email-case,
+  notes-line-ending, and external-reference-case consequences."
+- Core 04 AC-571: "Inspector evidence proves navigation-only single attention,
+  ordered multiple attention, distinct saved/draft values and draft commands,
+  quiet complete section navigation, commands-only Workflow states, semantic
+  History heading suppression and measured scalar pairs, complete values at
+  narrow and enlarged text sizes, unobscured focus and retained source-owner
+  lifetimes."
+- Core 04 AC-593: "verify exact shell tiers, overlay versus adjacent focus,
+  independent scrolling, resize clamps and persistent save status."
+
+## J.2 Adoption ledger
+
+This ledger lists the adoption records of this document set under the
+identifiers that other documents cite.
+
+The full text of every record dated on or before 2026-11-08 was removed
+from Core 00 §1 on 2026-11-09. It is retained in repository history, in
+Core 00 as of commit `8501d4449f17975aeac917f6c239a9104aa0f583`. Later
+records are in §J.1 or in the document the row names.
+
+| Record | Date | Adoption decision | Scope adopted on that date | Later records that amend it |
+| --- | --- | --- | --- | --- |
+| §1.1 | 2026-10-06 | Investigation workbench amendment | Core 00 REQ-00-077; Core 01 REQ-01-680 through REQ-01-684 and §3.3.1; Core 03 REQ-03-311 through REQ-03-318, §2 and §14.9; Core 04 REQ-04-169, REQ-04-170 and AC-572 through AC-597; Design 0.6.0. Source baseline commit `886750d965278a32452dbbeced77f55910f758f5`. | Editorial patch of 2026-12-03 (normalization wording and trailers), for the REQ-03-318 trailer; Core amendment sections and history sentences, for the locate-route paragraph and REQ-03-311; Core 03 and Core 04 history and difference wording, for two sentences of REQ-03-311; Criteria that tested a one-time change, for one sentence of AC-596; Slogans and hedges, for one sentence of Core 03 §14.9 |
+| §1.2 | 2026-10-28 | Incident hard cutover and coordinated Reporting adoption | Reporting 1.4.0 and Report Composition 1.3.0 with the reviewed incident amendments in Core 00 through Core 04. Reviewed candidate commit `6d3472ff6758100c963d8dafc20eb03189188885`. | §1.7 for the Reporting source and render boundaries; Core 01 history and difference wording, for the removed §10.4 paragraph that cited it; Reporting job-control companion, for the two Reporting blocks that kept their proposed mark |
+| §1.3 | 2026-10-29 | Network Flow bounded-import adoption | Network Flow 8.0.0 (major 8, state 5), Extensions 0.13.0, and their coordinated amendments in Core 00, Core 01, Core 03 and Core 04. Candidate prepared from commit `b6d073974802489edfeb892d39f48b128b9d00c4`. | §1.5, §1.5.1, complete incident portability |
+| §1.4 | 2026-10-29 | Target-neutral CSV source admission | Core 01 §17.2, Core 03 §11, Core 04 AC-262 through AC-264A, Network Flow §10.1, and the Extensions §1 coordination statement. | §1.5; Core amendment sections and history sentences, for REQ-03-170 |
+| §1.5 | 2026-10-29 | Approval integrity and pre-production compatibility retirement | The fresh-environment boundary and the Core 01 Imports inventory with its mutation classification. It supersedes the predecessor-plan preservation, registry translation and migrated-workflow commitments of §1.3 and §1.4. | None |
+| §1.5.1 | 2026-11-04 | Orientation-aware Network Flow | Network Flow 9.0.0 (major 9, state 6, minimum state 6), Reporting 1.5.0, Extensions 0.14.8, and the Graph Projection 2.2.2 Recovery interfaces. | §1.5.3, complete incident portability |
+| §1.5.2 | 2026-11-05 | Imports progress-or-success performance amendment | Core 04 REQ-04-158, AC-027 and the Imports portion of AC-046; Imports performance contracts and proofs v2. | Core 03 and Core 04 history and difference wording, for the sentence of REQ-04-158 on the Imports predicates; Key word case, for the case of "must" in Core 04 REQ-04-158 |
+| §1.5.3 | 2026-11-05 | Network Flow validation completion | Identical canonical endpoint admission, operand-local orientation-conflict diagnostics, and diagnostic-ID v2 as the sole current algorithm. Major 9 and state 6 unchanged. | Complete incident portability |
+| §1.6 | 2026-10-29 | Sparse CSV interpretation and security accounting | Core 01 §17.1 and §17.2 and the Core 04 amendments for incremental preview, sparse CSV approval, absent-field mapping and nested security accounting. | None |
+| §1.7 | 2026-10-31, with follow-up adoptions through 2026-11-03 | Extensions coordinated owner contracts | Extensions 0.14.2 through 0.14.7 (public contract major 2); Network Flow 8.0.2; Core 01 REQ-01-424, REQ-01-625A and REQ-01-648; Core 04 REQ-04-113, REQ-04-144 and REQ-04-146; Graph Projection 2.2.1; Reporting 1.4.1; Report Composition 1.3.1. | §1.5.1; Core 01 history and difference wording, for four clauses of REQ-01-648; Key word case, for the case of "must" in Core 01 REQ-01-648 and Core 04 REQ-04-113 |
+| §1.8 | 2026-11-07 | Reference Pack transport remediation | Core 01 §17.4 nine-operation inventory, REQ-01-547 and REQ-01-548; Extensions EXT-REQ-096 and EXT-REQ-098. | None |
+| Native ATT&CK coordinated adoption | 2026-11-06 | Reference Pack 0.3.0 and pack contract v2 | Reference Pack 0.3.0 (contract major 3) with the coordinated Core 01, Reporting, Composition and Recovery bindings. | Generic reference packs and independence |
+| Entra reference pack v2 | 2026-11-07 | Entra content and profile v2 cutover | The Entra v2 content profile, and the clarification that offline source producers may parse pinned upstream Markdown datasets. | Generic reference packs and independence; Offline source-producer exception in REQ-00-065, which states the clarification in REQ-00-065 |
+| VERIS reference pack v2 | 2026-11-07 | Native VERIS amendment | RP-REQ-270 through RP-REQ-274. | Generic reference packs and independence |
+| Reference Pack temporary-resource completion | 2026-11-07 | Cleanup clarification | RP-REQ-094, RP-REQ-098, RP-REQ-238 and RP-REQ-239. | None |
+| Generic reference packs and independence | 2026-11-08 | Reference Pack 0.5.0 | Reference Pack 0.5.0 (major 4), pack contract v3 and generic dataset v1, with the coordinated Core, Extensions, Reporting, Composition, Recovery and Testing Harness amendments. | Reference Data amendment units; Editorial patch of 2026-12-07 (Recovery catalog identity), for REQ-01-647; Core amendment sections and history sentences, which removes its repeated Core paragraph; Core pointers at repository files and technique rules, for the sentence of Core 00 REQ-00-065 that called the Reference Pack row an amendment |
+| Complete incident portability | 2026-11-05 | Network Flow major 10 and incident portability | The record is §J.3. | Inspector connection closure, Unit K, for the Network Flow document version within major 10; Closure follow-on Network Flow major 11, for the Network Flow major and document version; Editorial patch of 2026-12-08 (Recovery generation reference), for REQ-01-689 and AC-657; Core amendment sections and history sentences, for the two section names; Core 03 and Core 04 history and difference wording, for three sentences of "Complete incident transfer security" and one of AC-657; Core 01 history and difference wording, for clauses of REQ-01-685 and REQ-01-686 |
+| Links remediation | 2026-11-09 | Core 02 REQ-02-066 clarification | The record is the 2026-11-09 paragraph of §J.1. | None |
+| Linux reference profile | 2026-11-25 | Package qualification target | Core 04 §1.3 and Testing Harness §§13.7–14, as summarised in §J.1. | None |
+| Inspector connection amendments | 2026-12-02 | Units A, B and C adopted together | Core 00 REQ-00-078 and REQ-00-079; Core 01 REQ-01-615, REQ-01-615a, REQ-01-617, REQ-01-709, REQ-01-710, REQ-01-711 and §7.4.1A; Core 02 REQ-02-272; Core 03 REQ-03-319 through REQ-03-323; Core 04 REQ-04-127a, REQ-04-171 and AC-619 through AC-628; Design 0.7.0 §12.7A. The record is the paragraph of §J.1. | Inspector connection corrections; Inspector connection closure; Inspector connection closure, Units G and H; Inspector connection closure, Units I and L, for the REQ-03-323 trailer; Inspector connection closure, Unit J, for REQ-00-079, REQ-01-711, REQ-03-321 and REQ-04-171; Inspector connection closure, Unit K, for the same four; Editorial patch of 2026-12-03 (normalization wording and trailers), for the first REQ-03-323 item; Editorial patch of 2026-12-03 (AC-626 `Verifies` line), for AC-626; Inspector connection clarifications, for REQ-01-615; Core 01 runbook and removed-key passages; Core 02 history wording, which removes the removed-key passages of §7.4.1A; Core 03 and Core 04 history and difference wording, for the last sentence of AC-619; Key word case, for the case of "must" in Core 01 REQ-01-615 and Core 01 §7.4.1A |
+| Editorial patch | 2026-12-02 | Stale parity statements corrected | The Network Flow row of the §4.2 profile table, the Core 01 REQ-01-544 Import route-family mapping, Extensions Table 6-A, and Network Flow Tables 4-A and 17-A for saved graph views. Recorded in the status headers of Extensions 0.14.9 and Network Flow 10.0.1. | Inspector connection closure, Unit K, for the Extensions and Network Flow versions |
+| Inspector connection corrections | 2026-12-03 | Closing remediation approved | Core 01 REQ-01-615a, the `view_row_v1` cell rule and the Assessments sort fields; Core 03 REQ-03-321 step 3; Core 04 REQ-04-127a, AC-622 and AC-627 with two performance predicates; Design 0.7.1 §12.7. The record is the 2026-12-03 paragraph of §J.1. | Inspector connection closure, Unit J, for REQ-03-321 step 3 |
+| Editorial patch | 2026-12-03 | Wrong citations and a superseded restatement removed | Reporting Table 5-B party-assignment rows cite REQ-RPT-055 through REQ-RPT-061; the "Native Reference Pack coordinated amendment" section of Core 03 is deleted. No document version changes. | None |
+| Editorial patch | 2026-12-03 | Formative analyst protocol removed | The "Formative analyst protocol" section of Appendix D, the two other mentions of it in Appendix D, and the clause of the Design §12.7A rationale that cited it. All were non-normative guidance. No document version changes. | None |
+| Inspector connection closure | 2026-12-03 | Units D, E and F adopted; Units G through M remain proposed | Core 00 REQ-00-080; Core 01 REQ-01-032A, REQ-01-328, REQ-01-712, REQ-01-713 and §7.4.1A; Core 02 REQ-02-273; Core 03 REQ-03-319, REQ-03-322, REQ-03-323, REQ-03-325 and REQ-03-326; Core 04 REQ-04-172 and AC-630 through AC-635; Design 0.7.2 §12.7A. The record is the "F, D and E" paragraph of §J.1. | Inspector connection closure, Units G and H, for REQ-03-323 and §7.4.1A; Inspector connection closure, Units I and L, for the REQ-03-323 trailer; Inspector connection clarifications, for REQ-01-712; Core 03 and Core 04 history and difference wording, for one sentence of REQ-03-326; Core 01 history and difference wording, for one sentence of REQ-01-713; Key word case, for the case of "must" in Core 01 §7.4.1A |
+| Editorial patch | 2026-12-03 | Stale create-input statements corrected | The Core 01 §6 create-input rule names the four coordination views that declare `coordination.source_record_id` under REQ-01-674, and Core 01 REQ-01-070 names the association members of REQ-01-674 and REQ-01-713 as the one exception to its rule against echoing an input. Both statements lagged REQ-01-674. No discovery output, behavior, or document version changes. | None |
+| Inspector connection closure, Units G and H | 2026-12-03 | Units G and H adopted; Units I through M remain proposed | Core 01 REQ-01-674 matrix and count, Table 7.4.1A-K, V, M and S rows, the optional-surface sentence of §7.4.1A and the Table 7.4-B intent cells; Core 03 REQ-03-256, REQ-03-258 and REQ-03-323; Core 04 AC-636 through AC-638 and the count in AC-569. The record is the "Adopt G and H" paragraph of §J.1. | Finding draft rule; Inspector connection closure, Units I and L, for the REQ-03-323 trailer; Core 03 and Core 04 history and difference wording, for two sentences of REQ-03-256; Core 01 history and difference wording, for one sentence of REQ-01-674; Late sections placed with their owners, for the citation in REQ-03-258; Key word case, for the case of "must" in Core 01 §7.4.1A |
+| Finding draft rule | 2026-12-03 | Contextual draft rule extended to the Finding action | The second paragraph of Core 03 REQ-03-256 names the contextual Finding action beside Task Request and Decision, so the `create_related.finding` draft adopted with Unit H is retained, verified, and replayed under the same rule. The maintainer approved this on 2026-12-03; the record is this row. | None |
+| Inspector connection closure, Units I and L | 2026-12-03 | Units I and L adopted; Units J, K and M remain proposed | Core 02 REQ-02-274 and §6.6; Core 03 REQ-03-327 and the trailer of REQ-03-323; Core 04 REQ-04-173, the second paragraph of REQ-04-127, AC-639, AC-640 and AC-648, and the `Verifies` lines of AC-453 and AC-460. The record is the "Adopt I and L" paragraph of §J.1. | Editorial patch of 2026-12-03 (normalization wording and trailers), for the REQ-04-127 trailer; Closure follow-on traceability and claims, for the `Verifies` lines of AC-453 and AC-460 |
+| Inspector connection closure, Unit J | 2026-12-03 | Unit J adopted; Units K and M remain proposed | The REQ-00-079 owner row; Core 01 REQ-01-711 member table, vocabularies, generation rules, eligibility conditions and row table; Core 03 REQ-03-321 steps 1 and 3 and its seed paragraph; Core 04 REQ-04-171 seed-operand paragraph, AC-641 and AC-642; the `docs/domain.md` glossary token. The record is the "Adopt J" paragraph of §J.1. | Inspector connection closure, Unit K, for REQ-00-079, REQ-01-711, REQ-03-321 and REQ-04-171 |
+| Inspector connection closure, Unit K | 2026-12-03 | Unit K adopted with Network Flow 10.1.0 and Extensions 0.14.10; Unit M remains proposed | The §4.2 Network Flow profile row and the REQ-00-079 owner row; Core 01 REQ-01-711 second registry row, vocabularies and closing sentence; Core 03 REQ-03-321 step 5 and trailer; Core 04 REQ-04-171 trailer and AC-643 through AC-647; Network Flow 10.1.0 with NF-REQ-054g, NF-REQ-054b through NF-REQ-054d, Tables 1-A, 1-B, 4-A, 7-A, 7-C and 23-A, and NF-REQ-181; Extensions 0.14.10 with EXT-REQ-170; Design 0.7.3 §12.7A. The record is the "Adopt K" paragraph of §J.1. | Closure follow-on Network Flow major 11, for the Network Flow and Extensions versions |
+| Inspector connection closure, Unit M | 2026-12-03 | Unit M adopted without the Create related grouping; no closure unit remains proposed | Appendix A closure rationale; Appendix E §E.1.5 table of closed items, verification-debt note and tracker reference. Supporting material only: no requirement, acceptance criterion or document version changes. The Create related grouping of Design §16.6 stays a proposed candidate. The record is the "Adopt M" paragraph of §J.1. | Inspector connection closure, Create related sub-group, for the Design §16.6 candidate |
+| Editorial patch | 2026-12-03 | Stale normalization wording and trailers corrected; two glossary rows added | Core 03 REQ-03-246 no longer words a `stub -> canonical` transition as a current permission, and the first item of REQ-03-323 no longer cites that permission; both point to Core 02 REQ-02-274. The Core 02 REQ-02-035 row says a created Host or Identity starts in `stub` whether or not its identifiers are complete. The Core 04 REQ-04-127 trailer lists AC-459 and AC-460 and the Core 03 REQ-03-318 trailer lists AC-627, matching the `Verifies` lines of those criteria. `docs/domain.md` §11 and §11.1 gain rows for the record-reference read and the evidence anchor. The maintainer approved the corrections with "Yes, fix them". The Core 00 §8.2 entry for stub entity and the `docs/domain.md` Stub entity row no longer define a stub by incomplete detail; both follow REQ-02-274, approved with "Yes, align them". The §8.2 entry for canonical entity names the reserved `canonical` state and says a requirement that names canonical entities applies to records in either state, approved with "Yes, align it". `docs/domain.md` §11.1 gains the twenty context-map rows it lacked for existing §11 terms, so that every term maps once, approved with "Yes, add them". No behavior, acceptance criterion, or document version changes. | Closure follow-on traceability and claims, for the REQ-03-318 and REQ-04-127 trailers |
+| Inspector connection closure, Create related sub-group | 2026-12-03 | Redrawn candidate adopted; no inspector closure text remains proposed | Design 0.7.4 §12.7A: two Design contract paragraphs, one rationale paragraph and one validation sentence, with REQ-01-674 added to the §12.7A owner list; Design §16.6 holds no candidate. Presentation only: no Core requirement, acceptance criterion, registry row, or key order changes. The record is the "Adopt it" paragraph of §J.1. | None |
+| Editorial patch | 2026-12-03 | Context-name casing corrected; two traceability rows added | The `docs/domain.md` §11.1 row for Committed source names its context `Imports and Tabular Ingest`, as §10 spells it. Appendix F §F.7 gains navigation rows for Core 03 REQ-03-318 and Core 04 REQ-04-127, two earlier requirements whose trailers the inspector connection records changed. The source sentences on multi-row state changes in Appendices D and G are left as source. The maintainer approved these corrections with "Yes, accept them", as decision D-6 of `docs/handoffs/inspector-workflow-implementation-tracker.md`. No behavior, acceptance criterion, or document version changes. | Closure follow-on traceability and claims, which removes §F.7 |
+| Editorial patch | 2026-12-03 | Appendix F navigation rows filled | Appendix F §F.4 gains 173 requirement rows and §F.5 gains 101 acceptance-criterion rows, so that every requirement declared in Core 00 through Core 05 and every acceptance criterion declared in Core 04 has a navigation row. A requirement row gives the requirement's nearest numbered section and copies its `Profiles` and `Verified by` trailers. A criterion row copies the criterion's `Verifies` line; for the seven criteria that have none (AC-536, AC-537, AC-538, AC-570, AC-571, AC-601 and AC-602) it lists the requirements whose trailers name the criterion. Ten requirements carry no complete trailer, and their rows say `not stated`: REQ-01-677 has no `Verified by` line, and REQ-01-685 through REQ-01-689 and REQ-04-163 through REQ-04-166 have neither line. No existing row changes. Navigation only: no behavior, acceptance criterion, or document version changes. The maintainer approved the fill with "Yes, fill them", as decision D-8 of `docs/handoffs/inspector-workflow-implementation-tracker.md`. | Editorial patch of 2026-12-03 (Appendix F navigation refreshed from the Core), which adds 25 requirement rows this fill did not read; Closure follow-on traceability and claims, which generates §F.4 to §F.6 |
+| Editorial patch | 2026-12-03 | Appendix F navigation refreshed from the Core | Appendix F rows that disagreed with their Core source now copy it. In §F.4 and §F.7, 160 requirement rows take the requirement's `Profiles` and `Verified by` trailers; 14 of them change the profiles cell. In §F.5 and §F.7, 77 criterion rows take the criterion's `Verifies` line; the rows for AC-231 through AC-236 and PC-006 list the requirements tagged with the profile their selector names; the PC-002 row gains REQ-05-014. §F.6 is regenerated under the rule Core 04 §9.0 states: a profile row lists the requirements tagged `base` or with its profile, and the criteria of the Base manifest together with its own. A sentence in §F.6 states that rule. §F.4 gains 25 rows for requirements the earlier fill did not read, because they are declared with a titled header, with a dotted identifier, or only in a table row. Three §F.7 rows keep only the criteria the inspector connection records added (REQ-01-617, REQ-03-256 and REQ-03-258), and a sentence in §F.7 says so. Left unchanged: owner-section cells; rows whose Core source has no trailer or no `Verifies` line; nine criterion rows that write the same list in another notation. Where a requirement trailer and a criterion's `Verifies` line disagree, each row follows its own source, and the Core text is unchanged. Navigation only: no behavior, acceptance criterion, or document version changes. The maintainer approved the refresh with "Yes, refresh them", as decision D-9 of `docs/handoffs/inspector-workflow-implementation-tracker.md`. | Editorial patch of 2026-12-03 (AC-626 `Verifies` line), for the §F.7 row of AC-626; Closure follow-on traceability and claims, which generates §F.4 to §F.6 |
+| Inspector connection closure, Base claim manifest | 2026-12-03 | Twenty inspector criteria added to the Base manifest; ten remain unlisted | Core 04 §9.0.1 required acceptance criteria gain AC-619 through AC-623, AC-628, AC-630 through AC-642, and AC-648. Appendix F §F.6 criteria cells are regenerated for the six profile rows. AC-624 through AC-627, AC-629, and AC-643 through AC-647 are in no manifest. The record is the "Yes, add them" paragraph of §J.1. | Inspector connection closure, claim manifest placement, for AC-624, AC-625, AC-626 and AC-629; Closure follow-on traceability and claims, which replaces the list with a criterion selector |
+| Inspector connection closure, claim manifest placement | 2026-12-03 | Four held criteria placed; six remain unlisted | Core 04 §9.0.1 required acceptance criteria gain AC-624. Core 04 §9.0.2 additional acceptance criteria gain AC-625, AC-626, and AC-629. Appendix F §F.6 criteria cells are regenerated for the six profile rows. AC-627 and AC-643 through AC-647 are in no manifest. The record is the "Yes, split them" paragraph of §J.1. | Closure follow-on traceability and claims, which replaces the lists with criterion selectors |
+| Editorial patch | 2026-12-03 | AC-626 names REQ-03-324 | The `Verifies` line of Core 04 AC-626 gains REQ-03-324. That requirement already names AC-626 in its trailer, and AC-626 tests two of its statements: imported-record provenance is reached only through the `committed_sources_for_record` entry, and dismissal leaves query, selected record, and scroll position unchanged. The Appendix F §F.7 row for AC-626 follows. No behavior, criterion statement, or document version changes. The maintainer approved the correction with "Yes, add it", recorded as feedback SF-8 of `docs/handoffs/inspector-workflow-implementation-tracker.md`. | Closure follow-on traceability and claims, which merges the line into the REQ-03-324 trailer and deletes it |
+| Inspector connection clarifications | 2026-12-04 | Feedback SF-3 and SF-4 adopted | Core 01 REQ-01-615, the paragraph after the `disabled_when[]` condition tokens; Core 01 REQ-01-675, the sentences on related-note reads; Core 01 REQ-01-712, the Note exclusion sentence. No requirement, acceptance criterion, trailer, or document version changes. The record is the "Adopt both" paragraph of §J.1. | Core 01 history and difference wording, for two sentences of REQ-01-675; Key word case, for the case of "must" in Core 01 REQ-01-615 |
+| Closure follow-on traceability and claims | 2026-12-04 | Units T1 to T7 adopted, with Base and Import as the Network Flow Activity prerequisites | §5.2 first paragraph and REQ-00-064; every requirement trailer and every table statement in Core 00 through Core 05; Core 04 §9.0 with §9.0.7, AC-231 through AC-236, AC-627, AC-649 through AC-659, one `Claim:` line on every criterion, the removal of every `Verifies:` line, and the §9.4 criteria moved to §9.1B, §9.2, §9.16 and §9.17; Core 05 §5 and §5.1; Appendix F §F.3, generated §F.4 to §F.6, and §F.7 removed. Follow-ups of the same date: the §5.2 rule for table rows naming several requirements, and Testing Harness TH-HARNESS-REQ-608, the §4.3 `lint-markdown` row (command ID v3) and the TH-HARNESS-REQ-811 trailer. The record is the "Yes, T1 to T7" paragraph of §J.1 and the paragraph after it. | None |
+| Closure follow-on Network Flow major 11 | 2026-12-04 | Companions C-3 to C-7 adopted | Network Flow 11.0.0 (contract major 11) and its identifier corrections; Extensions 0.14.11; the §4.2 profile table; Core 01 REQ-01-267A; Core 04 AC-370, AC-568 and the complete incident portability amendment; Testing Harness TH-HARNESS-REQ-450, §12.2.10 and TH-HARNESS-AC-008. The record is the "Yes, adopt C3 to C7" paragraph of §J.1. | Criteria that tested a one-time change, for two sentences of AC-568 |
+| Closure follow-on custody fault and identifier patch | 2026-12-04 | Companions C-7a, C-7b, C-6a and C-4a adopted | Testing Harness §12.2.10 (the custody fault refreshes the Evidence grid projection row; which tests may persist a REQ-02-190 violation; the admitted values); Network Flow 11.0.1 (`target_table_schema_id` rows, NF-REQ-181); the §4.2 profile table; Extensions 0.14.11 EXT-REQ-170 and EXT-AC-064. The record is the "All four" paragraph of §J.1. | None |
+| Closure follow-on Appendix E note | 2026-12-04 | Unit E1 adopted | Appendix E §E.1.6: what the closure follow-on remediation closed, and the six Reporting pairs of companion draft C-2 that wait for a Reporting amendment. Supporting material only: no requirement, acceptance criterion or document version changes. The record is the "Adopt it" paragraph of §J.1. | None |
+| Reference Data amendment units | 2026-12-06 | Units U-1 to U-4 adopted as drafted; RP-REQ-202 and RP-AC-055 corrected the same day for the generic-profile lookup | Reference Pack 0.6.0: RP-REQ-019, RP-REQ-092, RP-REQ-180, RP-REQ-182, RP-REQ-200, RP-REQ-202, RP-REQ-205, RP-REQ-252, RP-REQ-284, RP-AC-055 and RP-AC-056. OpenTelemetry: the Reference Pack paragraphs of OTEL-REQ-060, the OTEL-REQ-078 table and OTEL-AC-026C. Core 01 REQ-01-714; Core 04 REQ-04-174, AC-660 and AC-661; the §4.2 profile table. Contract major 4 and pack contract v3 are unchanged. The record is the "Yes, all four" paragraph of §J.1. | Reference Data amendment units U-5 and U-6 |
+| Reference Data amendment units U-5 and U-6 | 2026-12-06 | Units U-5 and U-6 adopted as drafted; the optional companion O-2 not adopted | Reference Pack 0.7.0: RP-REQ-182, new RP-REQ-285, RP-AC-057 and RP-AC-058; the §4.2 profile table. Contract major 4 and pack contract v3 are unchanged, and so are Core 04 REQ-04-028 and AC-427. The record is the "Adopt U-5 and U-6" paragraph of §J.1. | Reference Data amendment companion O-2 |
+| Reference Data amendment unit U-7 | 2026-12-06 | Unit U-7 adopted as drafted; the optional companion O-2 still not adopted | Core 04 REQ-04-153: the runtime access class `table_read_insert_update`. No table is assigned to it, and no Recovery class, requirement identifier or acceptance criterion changes. The record is the "Adopt U-7" paragraph of §J.1. | Recovery access classes, for the Recovery class list; Key word case, for the case of "must" in Core 04 REQ-04-153 |
+| Reference Data amendment companion O-2 | 2026-12-06 | Companion O-2 of unit U-6 adopted as drafted | Core 04 REQ-04-028: the matrix row "Invoke `operator reference-pack import` when `reference_pack` is claimed". Core 04 AC-427: the audit clause names the Reference Pack operator import beside the recovery CLI. No authorization, requirement identifier, acceptance-criterion identifier or subsystem version changes. The record is the "I approve O-2" paragraph of §J.1. | SHOULD and RECOMMENDED rulings, for another sentence of Core 04 REQ-04-028 |
+| Editorial patch | 2026-12-07 | Recovery catalog identity restated | Core 01 REQ-01-647 names `cartulary.recovery_state_catalog.v3` in place of its retired v2 predecessor. The Recovery amendment adopted with "Generic reference packs and independence" had already made v3 the current catalog and retired v2, and Core 04 "Generic Reference Pack coordinated amendment — 2026-11-08" rejects a predecessor catalog digest during transfer preflight. No behavior, requirement identifier, acceptance criterion, trailer or document version changes. The maintainer approved the correction with "Yes, adopt SA-1", recorded as unit SA-1 of `docs/handoffs/recovery-module-refactor-tracker.md`. | None |
+| Editorial patch | 2026-12-07 | Restore format qualifier removed | The second paragraph of Core 01 REQ-01-575 begins "Recovery restores only `authoritative_required` units" in place of "For vNext backups, Recovery restores only `authoritative_required` units". "vNext" named the format that was next during the transition to frozen catalogs. The same paragraph allows one current format and forbids a legacy decoder, format converter or dual writer, so the qualifier restricted nothing. No behavior, requirement identifier, acceptance criterion, trailer or document version changes. The maintainer approved the correction with "Adopt SA-2", recorded as unit SA-2 of `docs/handoffs/recovery-module-refactor-tracker.md`. | None |
+| Workbook incident-authority uncertainty | 2026-12-07 | Units IA-1 to IA-3 adopted as drafted | Core 03 REQ-03-100: the incident-authority uncertainty paragraph and AC-662 in its trailer. Core 04 AC-662 with a Base claim. Design 0.7.5: the §10.8 `incident_authorization_uncertain` row, its restatement and restoration rule, and two §14.2 rows. Appendix F navigation. No requirement identifier, other acceptance criterion or subsystem version changes. The record is the "Adopt all three" paragraph of §J.1. | Workbook incident-authority footer status |
+| Workbook incident-authority footer status | 2026-12-07 | Unit IA-4 adopted as drafted | Design 0.7.6: the first §10.1 secondary-message row, the renumbered rows, the contract paragraph after the table and the §16.7 closing note. No requirement identifier, acceptance criterion or subsystem version changes. The record is the "Adopt IA-4" paragraph of §J.1. | None |
+| Workbook refused-connection observation | 2026-12-07 | Unit IA-5 adopted as drafted | Core 03 REQ-03-299b after REQ-03-299a, with AC-663 in its trailer. Core 04 AC-663 with a Base claim. Appendix F navigation. No other requirement identifier, acceptance criterion or subsystem version changes. The record is the "Adopt IA-5" paragraph of §J.1. | None |
+| Editorial patch | 2026-12-08 | Recovery generation reference | Core 01 REQ-01-689 and Core 04 AC-657 now identify the current Recovery generation as the one named in Core 04 "Generic Reference Pack coordinated amendment — 2026-11-08", instead of restating the identifier that was current when "Complete incident portability" was adopted. The Recovery generation registry moved past that identifier on 2026-11-06. Core 04 has named the later current generation since the 2026-11-08 amendment; its 2026-11-14 restatement as `recovery.revision_history_order.v5` has no ledger row of its own. The current generation carries the content REQ-01-689 requires: committed-source records and blobs, and Network Flow state 7. No behavior, requirement identifier, acceptance criterion, trailer or document version changes. The maintainer approved the correction with "Yes, adopt SA-3", recorded as unit SA-3 of `docs/handoffs/recovery-module-refactor-tracker.md`. | Core amendment sections and history sentences, for REQ-01-689 and AC-657 |
+| Import discovery-output ceilings | 2026-12-08 | Units A and B of REQ-04-175 adopted as drafted | Core 04 REQ-04-175, the REQ-04-079 keys `limits.imports.max_units_per_session` and `limits.imports.max_discovered_cells_per_session`, and AC-664 and AC-665 with Import claims. Core 01 REQ-01-475 and the REQ-01-238 `import_source_rejected` reasons `import_units_exceeded` and `import_discovered_cells_exceeded`. Appendix F navigation. No other requirement identifier, acceptance criterion or subsystem version changes. The record is the "Adopt both units" paragraph of §J.1. | None |
+| Network Flow 400,000-row exports | 2026-12-08 | Network Flow 11.1.0 and the Core 04 CSV source-byte default adopted | Network Flow 11.1.0: the status paragraph, the Table 1-A change class, the Table 20-A defaults of `network_flow.max_rows_per_csv`, `network_flow.max_accepted_rows_per_table` and `network_flow.max_contributing_rows_per_graph`, NF-REQ-171a and NF-REQ-181. Core 04 REQ-04-079 (`limits.imports.max_csv_source_bytes`) and AC-323. The §4.2 profile table and Extensions EXT-REQ-170 name 11.1.0; Extensions stays at 0.14.11. No contract major, state, requirement or acceptance-criterion identifier changes. The record is the "Rows, bytes, streaming" paragraph of §J.1. | None |
+| Network Flow unmapped storage | 2026-12-08 | Network Flow 11.2.0 adopted | Network Flow 11.2.0: the status paragraph, the Table 1-A storage-only change class, NF-REQ-106a, Table 25-A (`tables.unmapped_source_columns`; `rows.unmapped_values` replaces `rows.unmapped_raw`), NF-REQ-184 (`postgres_rows.v4`) and NF-REQ-181. The §4.2 profile table and Extensions EXT-REQ-170 name 11.2.0; Extensions stays at 0.14.11. Backups written under `postgres_rows.v3` are not restorable. No contract major, state, row object, digest, requirement or acceptance-criterion identifier changes. The record is the "Optimize, then remeasure" paragraph of §J.1. | None |
+| Recovery transfer reference count | 2026-12-09 | Unit SA-4 adopted as drafted | Core 01 REQ-01-678: the portable transfer manifest is bounded to 16 MiB, without the 4096 artifact-reference count. AC-538 is unchanged. No requirement identifier, acceptance criterion, trailer, transfer format or document version changes. The record is the "Adopt SA-4" paragraph of §J.1. | None |
+| Recovery backup disposal | 2026-12-09 | Unit SA-5 adopted as inserted | Core 01 REQ-01-573 (`retained_until` is the earliest disposal time; the `operator backup prune` algorithm; trailer gains AC-428), REQ-01-593 (eighth command and its timeout), REQ-01-594 (operation token and phases), REQ-01-595 (`backup_prune_failed`; `selected_backup_not_retained` reports a disposed set), REQ-01-596 (candidate ID in the admission record; retention leaves the fallback rule; prune SHOULD follow create) and REQ-01-678 (retention leaves export selection). Core 04 REQ-04-113 (both operation lists; disposal under the exclusion boundary) and AC-428 (eight commands; prune clauses). Appendix F rows for REQ-01-573 and AC-428. No requirement or acceptance-criterion identifier or document version changes. The record is the "Adopt all three" paragraph of §J.1. | Recovery operation scratch, for REQ-01-573 step 3; Recovery backup candidate register, for REQ-01-596 step 2, REQ-01-573 step 3 and AC-428; Recovery verification evidence, for REQ-01-573 step 3 and the REQ-01-593 command table; Key word case, for the case of "must" in Core 04 REQ-04-113 |
+| Managed backup storage | 2026-12-09 | Unit SA-6 adopted as inserted | Core 04 REQ-04-108: envelope encryption for every backup-storage realization; the `managed_service` binding resolves `CARTULARY_S3_<REF>_*` in Recovery commands only, differs from `roots.object_storage` by reference, endpoint and bucket, and access key ID, holds only artifacts and extracts, and fails a capture over its per-object bound before publication. No requirement or acceptance-criterion identifier or document version changes. The record is the "Adopt all three" paragraph of §J.1. | None |
+| Recovery target-local state | 2026-12-09 | Unit SA-7 adopted as inserted | Core 01 REQ-01-679 (portable journal in Recovery-owned recovery metadata of the target database; completion and audit derivative in one transaction) and REQ-01-647 (marker table and portable journal catalogued like `recovery_target_state`). Core 04 REQ-04-113 (marker in the target database; scratch under `roots.temporary_work`; portable publication in one transaction) and REQ-04-168. No requirement or acceptance-criterion identifier or document version changes. The record is the "Adopt all three" paragraph of §J.1. | Recovery operation scratch, for the REQ-04-113 scratch sentence; Key word case, for the case of "must" in Core 01 REQ-01-679 and Core 04 REQ-04-113 |
+| Recovery access classes | 2026-12-09 | Unit SA-8 adopted as inserted | Core 04 REQ-04-153: the Recovery access classes `table_read_update` (`SELECT`, `UPDATE`; a seeded Recovery-owned `recovery_metadata` singleton that capture and restore exclude) and `table_append_only` (`SELECT`, `INSERT`; a Recovery-owned `recovery_metadata` journal that capture and restore exclude). No runtime class, requirement or acceptance-criterion identifier, or document version changes. The record is the "Adopt SA-8" paragraph of §J.1. | Key word case, for the case of "must" in Core 04 REQ-04-153 |
+| Recovery operation scratch | 2026-12-09 | Unit SA-9 adopted as inserted | Core 04 REQ-04-113 (operation scratch, including captured portable input and plaintext read spools, uses unnamed private files on the operation's deployment `roots.temporary_work`; no operation leaves scratch for another to remove) and Core 01 REQ-01-573 (prune step 3 no longer removes Recovery scratch directories). No requirement or acceptance-criterion identifier, or document version changes. The record is the "Adopt SA-9" paragraph of §J.1. | Key word case, for the case of "must" in Core 04 REQ-04-113 |
+| Recovery backup candidate register | 2026-12-09 | Unit SA-10 adopted as inserted | Core 01 REQ-01-596 (step 2 records the candidate in the admission record and the backup candidate register in one transaction; the register is Recovery-owned recovery metadata, rows only appended, that capture excludes and restore and restore-verification reset never read or write) and REQ-01-573 (step 3 proves ownership of a leftover by that register). Core 04 AC-428 (prune removes only leftovers its own register records). No requirement or acceptance-criterion identifier, or document version changes. The record is the "Adopt SA-10" paragraph of §J.1. | Recovery verification evidence, for REQ-01-573 step 3 |
+| Recovery atomic admission | 2026-12-10 | Unit SA-11 adopted as inserted | Core 04 REQ-04-113 (admission is atomic per operation ID: the decision on prior journal evidence and the admission record are one serialized step, with or without the exclusion boundary; at most one terminal record per operation ID, operation and attempt; the serialization is not the exclusion boundary) and Core 01 REQ-01-595 (the no-due evidence is identified by the operation ID alone, and each selected verification by its attempt ID under that operation ID). Both parts are additive. No requirement or acceptance-criterion identifier, or document version changes. The record is the "Yes, SA-11" paragraph of §J.1. | Key word case, for the case of "must" in Core 04 REQ-04-113 |
+| Recovery verification evidence | 2026-12-10 | Unit SA-12 adopted as inserted | Core 01 REQ-01-578 (a stored `cartulary.restore_verification.v5` artifact is evidence only while the deployment's restore-verification state records a run with its `verification_attempt_id` and result for the same `backup_set`; an artifact with no such run is a leftover that is not reported in `artifact_refs`, that an admitted attempt may replace when it carries the attempt's own ID, and that prune removes), REQ-01-573 (step 3 removes leftovers only under a `backup_set_id` the backup candidate register holds: every artifact when no published set names it, and otherwise each restore-verification artifact whose attempt no run records) and REQ-01-593 (the `operator backup prune` row names unrecorded leftovers). The REQ-01-578 part is additive. No requirement or acceptance-criterion identifier, or document version changes. The record is the "Yes, SA-12" paragraph of §J.1. | Recovery prune leftovers and verification key, for REQ-01-573 step 3 |
+| Import unit-commit recovery on a later attempt | 2026-12-10 | Units IMP-1 and IMP-2 adopted as inserted | Core 01 REQ-01-620c: the trailer gains AC-467, and the recovery sentence names a later attempt of the same apply job, whatever ended the earlier one, in place of a crash. Core 04 AC-467: its last clause follows, and adds that the finalizer repeats no owner mutation. Appendix F: the REQ-01-620c and AC-467 rows. No requirement or acceptance-criterion identifier, or document version changes. The record is the 2026-12-10 "Adopt both" paragraph of §J.1. | Key word case, for the case of "must" in Core 01 REQ-01-620c |
+| Recovery latest selection | 2026-12-10 | Unit SA-13 adopted as inserted | Core 01 REQ-01-595 (`restore_latest` and `restore_verify_latest` acquire the deployment recovery-operation exclusion boundary before latest-backup selection and hold it for the rest of the operation; `restore_latest` compares `--confirm-backup-set-id` under the same hold; `backup_inspect_latest` selects without the boundary). The part is additive. No requirement or acceptance-criterion identifier, or document version changes. The record is the "Yes, SA-13" paragraph of §J.1. | None |
+| PostgreSQL database default collation | 2026-12-10 | Units PG-1, PG-2 and PG-3 adopted as drafted | Core 04 REQ-04-153: cluster creation requires the builtin `C.UTF-8` database default collation, and a PostgreSQL 18.6 data directory with another database default collation is unsupported; the closed resolver failure list gains `postgres_database_collation_mismatch` as item 11, with `postgres_admission_failed` as item 12; every newly created or recycled physical connection verifies the collation. Testing Harness §2.1 (the disposable PostgreSQL migration capability), §4.3 (the `postgres-baseline-reset` row), §13.2.1 and TH-HARNESS-AC-095. No requirement or acceptance-criterion identifier, or document version changes. The record is the 2026-12-10 "Adopt all three" paragraph of §J.1. | Key word case, for the case of "must" in Core 04 REQ-04-153 |
+| Recovery prune leftovers and verification key | 2026-12-10 | Unit SA-14 adopted as inserted | Core 01 REQ-01-573 (step 3 removes, under a published set that the backup candidate register holds, every restore-verification artifact that is not restore-verification evidence under REQ-01-578; a leftover that cannot be listed or removed does not prevent steps 4 and 5, and the operation then fails with `backup_prune_failed` and `artifact_sweep_failed`) and REQ-01-578 (the artifact's storage key names its `verification_attempt_id` and its result). The step 3 part replaces words that "Recovery verification evidence" adopted; the rest is additive. No requirement or acceptance-criterion identifier, or document version changes. The record is the "Adopt SA-14 (Recommended)" paragraph of §J.1. | None |
+| Recovery deployment-local journal | 2026-12-10 | Unit SA-15 adopted as inserted | Core 01 REQ-01-596 (the operator recovery journal is Recovery-owned recovery metadata, rows only appended, that capture excludes and restore and restore-verification reset never read or write) and Core 04 REQ-04-113 (the journal is deployment-local; a restored deployment starts with no journal rows; the Recovery role holds only `SELECT` and `INSERT` on it, `table_append_only`). Both parts are additive. No requirement or acceptance-criterion identifier, or document version changes. The record is the "Adopt SA-15 (Recommended)" paragraph of §J.1. | Key word case, for the case of "must" in Core 04 REQ-04-113 |
+| Recovery canonical bytes | 2026-12-10 | Unit SA-16 adopted as inserted | Core 01 REQ-01-648 (backup-set documents and digest preimages use `extension_registry_canonical_json_v1` with its final LF; snapshot unit row lines follow its member-order, string and whitespace rules with exact PostgreSQL numbers; deployment-local Recovery records use RFC 8785). The part is additive. No requirement or acceptance-criterion identifier, or document version changes. The record is the "Adopt SA-16 (Recommended)" paragraph of §J.1. | Key word case, for the case of "must" in Core 01 REQ-01-648 |
+| Recovery operator telemetry | 2026-12-10 | Unit OT-1 adopted as drafted | OpenTelemetry Instrumentation NLSpec: the OTEL-REQ-010 SDK term and the OTEL-REQ-019 telemetry bootstrap row (the operator process for Recovery commands), the OTEL-REQ-019 Recovery operator commands row, the OTEL-REQ-020 scope `cartulary.recovery`, the OTEL-REQ-042 phase, operation and error-code rows, the OTEL-REQ-143 class `target_release_failed`, the Recovery paragraphs of OTEL-REQ-060, the OTEL-REQ-078 row `cartulary.recovery.operation.duration`, the §12.7 operator lifecycle paragraph and OTEL-AC-026D. No requirement identifier changes. The record is the "Adopt OT-1 (Recommended)" paragraph of §J.1. | Recovery operator error classes, for the Recovery span paragraph of OTEL-REQ-060, the OTEL-REQ-143 `target_release_failed` scope and OTEL-AC-026D |
+| Recovery operator error classes | 2026-12-10 | Unit OT-3 adopted as drafted | OpenTelemetry Instrumentation NLSpec: OTEL-REQ-141 (a Core 01 REQ-01-595 Recovery operator code as a third `cartulary.error_code` source, only on a Recovery span), OTEL-REQ-153 (new: each REQ-01-595 code maps to exactly one existing `cartulary.error_class`), the Recovery span paragraph of OTEL-REQ-060 (a `rejected`, `conflict`, `timeout` or `failed` span carries the code, its class and `error.type`; a `success` or `canceled` span carries none of them; the last phase span ends with the operation's result; `target_release_failed` only on a `success` or `canceled` operation span), the OTEL-REQ-143 `target_release_failed` scope and OTEL-AC-026D. The paragraph, the scope cell and OTEL-AC-026D replace words that "Recovery operator telemetry" adopted; the rest is additive. OTEL-REQ-153 is new. The record is the "Adopt OT-3 (Recommended)" paragraph of §J.1. | None |
+| Residual gap contracts | 2026-12-11 | Units RG-1, RG-2 and RG-3 adopted as drafted | Testing Harness TH-HARNESS-REQ-606 (policy v2 with documentation-maintenance roots), TH-HARNESS-REQ-607 (one repository-relative documentation classifier; containing directories never classified), TH-HARNESS-REQ-275 and the schema attachment table (v2; v1 retired with no reader) and TH-HARNESS-AC-067. Core 04 REQ-04-176 (new: one closed standard-error line from `cmd/migrate` on failure) and AC-666; REQ-04-167 (the `cartulary.package_operation_result.v2` line, its closed reason and per-operation gate sets), the paragraph after AC-602 (every failed operation identifies its gate and reason) and AC-667. Appendix F navigation. REQ-04-176, AC-666 and AC-667 are new; no other requirement or acceptance-criterion identifier, or document version changes. The record is the 2026-12-11 "Adopt all three" paragraph of §J.1. | Core pointers at repository files and technique rules, for the name of the migration command in REQ-04-176 and REQ-04-167 |
+| Object-store initialization failure line | 2026-12-11 | Unit RG-4 adopted as drafted | Core 01 REQ-01-656 (one standard-error line, the reason code, on a failure after the arguments are accepted); Core 04 AC-536 (matching clause) and the reason sentence of REQ-04-167 (that line is a package step's reason source). No requirement or acceptance-criterion identifier, or document version changes. The record is the 2026-12-11 RG-4 paragraph of §J.1. | Core pointers at repository files and technique rules, for the name of the migration command in the reason sentence of REQ-04-167 |
+| Reversible change sets and JSON request bodies | 2026-12-12 | G-14 and G-15 adopted | Core 01 REQ-01-715 (new: one duplicate-free JSON object per JSON request body, before the operation's processing and any idempotency lookup, failing with the operation's declared malformed-body codes) and Core 04 AC-671. Core 02 REQ-02-275 to REQ-02-277 (new: reversible change sets, the interactive rollback envelope, and the safety ceiling with rollback exempt). Core 01 `reversible_change_set_limit_exceeded` in the §3.3.6.1 registry and Table 3.3.5-A, and as a reason in the `merge_precondition_failed` and `incident_bundle_import_rejected` registries and REQ-01-486, with the REQ-01-238 and REQ-01-486 trailers. Core 04 AC-668 and AC-669 with Base claims and AC-670 with an Incident Portability claim. Appendix F navigation. No other requirement or acceptance-criterion identifier, or document version changes. The record is the 2026-12-12 "Adopt both" paragraph of §J.1. | View-query request bodies (2026-12-12), for the REQ-01-715 view-query clause; Malformed-body failure classes (2026-12-12), for the REQ-01-715 reason clauses and AC-671; Ceiling error-code telemetry class (2026-12-13), for the OTEL-REQ-142 class of `reversible_change_set_limit_exceeded`; AC-668 rendered envelope rollback predicates (2026-12-13), for the AC-668 measurement binding; Reversible ceiling without a rollback exemption (2026-12-13), for the REQ-02-277 rollback exemption and AC-670; JSON request body size classes (2026-12-13), for the byte bound REQ-01-715 left undeclared and the over-bound answers |
+| View-query request bodies | 2026-12-12 | Unit VQ-1 adopted | Core 01 `request_not_object` in the §3.3.6.2 `invalid_view_query` family and as the first row of Table 3.3.4.1-B; the view-query clause of REQ-01-715 (an empty or whitespace-only body is `{}`; any other body follows REQ-01-715 with `invalid_view_query` and `request_not_object`). No requirement or acceptance-criterion identifier, trailer, or document version changes. The record is the 2026-12-12 "Adopt VQ-1" paragraph of §J.1. | Key word case, for the case of "must" in Core 01 §3.3.6.2 |
+| Malformed-body failure classes | 2026-12-12 | Unit MB-1 adopted | Core 01 REQ-01-715 (four malformed-body failure classes, read-order precedence, at most one reason code per class, a reason an adopted NLSpec fixes for a class, declared further `error.details` members) and `duplicate_object_member` in the §3.3.6.2 `invalid_snapshot_request` and `invalid_release_request` families; Core 04 AC-671 (the reason code declared for each failure class). No requirement or acceptance-criterion identifier, trailer, or document version changes. The record is the 2026-12-12 "Adopt MB-1" paragraph of §J.1. | Key word case, for the case of "must" in Core 01 §3.3.6.2 |
+| Ceiling error-code telemetry class | 2026-12-13 | Error-class mapping adopted | OpenTelemetry Instrumentation NLSpec OTEL-REQ-142 (`reversible_change_set_limit_exceeded` in the `lifecycle_conflict` row). No requirement identifier changes. The record is the 2026-12-13 "lifecycle_conflict (Recommended)" paragraph of §J.1. | None |
+| AC-668 rendered envelope rollback predicates | 2026-12-13 | Unit E-1 adopted | Core 04 REQ-04-158 (the predicates `perf.timeline_paste_envelope_rollback.rendered.v1`, `perf.host_paste_envelope_rollback.rendered.v1` and `perf.entity_merge_envelope_rollback.rendered.v1` bound to AC-668, their envelope rollback workloads, and AC-668 in the trailer); Core 05 REQ-05-011 (AC-668 in the list of timed criteria). Appendix F navigation. No requirement or acceptance-criterion identifier, or document version changes. The record is the 2026-12-13 "Adopt E-1" paragraph of §J.1. | Envelope preparation pastes (2026-12-13), for the Host and Identity preparation pastes of the envelope rollback workloads; Reversible Mention creation (2026-12-13), which lets the Timeline paste workload remove its pasted members; Key word case, for the case of "must" in Core 04 REQ-04-158 |
+| Envelope preparation pastes | 2026-12-13 | Unit E-2 adopted | Core 04 REQ-04-158 (the Hosts and Identities preparation pastes of the envelope rollback workloads exact-match existing records by `host.hostname` or `identity.upn`, and the merge workload creates its survivor and loser with two pastes). No requirement or acceptance-criterion identifier, predicate, trailer or document version changes. The record is the 2026-12-13 "Adopt E-2 (Recommended)" paragraph of §J.1. | Display names under host and identity reuse (2026-12-13), which keeps the matched records' names and default order; Key word case, for the case of "must" in Core 04 REQ-04-158 |
+| Display names under host and identity reuse | 2026-12-13 | Unit E-3 adopted | Core 02 REQ-02-061 (reuse of a host or identity changes its display name only when the request supplies one; a derived display name applies only to a created record). No requirement or acceptance-criterion identifier, trailer or document version changes. The record is the 2026-12-13 "Adopt E-3 (Recommended)" paragraph of §J.1. | None |
+| Reversible Mention creation | 2026-12-13 | Unit E-4 adopted | Core 02 Mention history (a write that creates a Mention in a reversible change set records a `create` mutation whose inverse deletes the Mention; reversal fails with `dependent_later_changes` while a Host or Identity names the Mention as its seed). No requirement or acceptance-criterion identifier, trailer or document version changes. The record is the 2026-12-13 "Adopt E-4 (Recommended)" paragraph of §J.1. | None |
+| Adoption record relocation | 2026-12-13 | Units H-1 and H-2 adopted; unit H-3 remains proposed | Core 00 §1: the dated paragraphs and the adoption ledger moved to §J.1 and §J.2, the opening paragraph removed, two preamble paragraphs moved to §J.1, and one paragraph added that names this appendix. The final section of Core 00 moved to §J.3. No requirement or acceptance-criterion identifier, trailer or document version changes. The record is the "Adopt H-1, H-2" paragraph of §J.1. | None |
+| History sentences in REQ-00-062 | 2026-12-13 | Unit H-3 adopted; items H-3a and H-3b applied, item H-3c held | Core 00 REQ-00-062: the two sentences on the completed Graph Projection re-audit moved to §J.1, and the third paragraph names the adopted Graph Projection NLSpec without a version. REQ-00-065 is unchanged: the drafted H-3c wording would have narrowed its offline source-producer exception to the Entra producer. No requirement or acceptance-criterion identifier, trailer or document version changes. The record is the "Adopt H-3" paragraph of §J.1. | Offline source-producer exception in REQ-00-065, for REQ-00-065 |
+| Offline source-producer exception in REQ-00-065 | 2026-12-13 | Corrected item H-3c adopted | Core 00 REQ-00-065: the paragraph after the profile table states the offline source-producer exception in two sentences taken from the Entra reference pack v2 record, in place of a sentence that cited that record. The exception still covers every offline source producer and source profile. No requirement or acceptance-criterion identifier, trailer or document version changes. The record is the "Adopt corrected H-3c" paragraph of §J.1. | None |
+| Core amendment sections and history sentences | 2026-12-13 | Units P-1, P-2 and P-3 adopted | Core 01, Core 02 and Core 04: four sections named for their topics, the repeated section "Generic Reference Pack coordinated amendment — 2026-11-08" removed, and the current Recovery generation paragraph kept under the Core 04 heading "Current Recovery generation", which REQ-01-689 and AC-657 now cite. Core 01, Core 03 and Core 04: nine history sentences reworded as rules. No requirement or acceptance-criterion identifier, trailer or document version changes. The record is the "Adopt P-1 to P-3" paragraph of §J.1. | Core 03 and Core 04 history and difference wording, for two sentences of "Current Recovery generation"; Heading numbers and section order, for the numbers of the Core 04 headings this record named and the citations in REQ-01-689 and AC-657 |
+| Reversible ceiling without a rollback exemption | 2026-12-13 | Units RC-1 and RC-2 adopted | Core 02 REQ-02-277 (the safety ceiling applies to every write with no exception by source; the rollback exemption and the allowance for a change set retained from before the requirement are removed; a whole-change-set rollback appends one mutation for each mutation reversed and names no record outside the reversed change set's; either number may be raised and not lowered) and its trailer. Core 04 AC-672 (new, Base claim) and AC-670 (whatever `source` the change set carries). The trailer of the Core 01 §3.3.6.1 `reversible_change_set_limit_exceeded` row. Appendix F navigation. No other requirement or acceptance-criterion identifier, or document version changes. The record is the 2026-12-13 "Adopt RC-1, RC-2" paragraph of §J.1. | None |
+| Core 01 runbook and removed-key passages; Core 02 history wording | 2026-12-13 | Units P-5, P-6, P-8a and P-9a adopted | Core 01: the paragraph after REQ-01-021 states the standing layout and bundle rules, and the removed-key passages and table of §7.4.1A are removed. Core 02: fourteen sentences of REQ-02-074, REQ-02-143b, REQ-02-254, REQ-02-260, REQ-02-265, REQ-02-266 and REQ-02-269 and one sentence of REQ-02-273 reworded as rules. No requirement or acceptance-criterion identifier, trailer or document version changes. The record is the "Adopt all four" paragraph of §J.1 that names P-5. | Core 03 and Core 04 history and difference wording, for AC-506 and AC-619; Key word case, for the case of "must" in Core 01 §7.4.1A, Core 02 REQ-02-074 and Core 02 REQ-02-265 |
+| Core 03 and Core 04 history and difference wording | 2026-12-13 | Units P-8b, P-9b, P-8c and P-9c adopted | Core 03: 24 sentences and clauses in 15 requirements. Core 04: 26 sentences and clauses of requirement and section text, and 14 clauses in 13 acceptance criteria, AC-506 and AC-619 among them. Each states its rule in present tense. No requirement or acceptance-criterion identifier, trailer or document version changes. The record is the "Adopt all four" paragraph of §J.1 that names P-8b. | None |
+| Core 01 history and difference wording | 2026-12-13 | Units P-8d and P-9d adopted | Core 01: 70 sentences and clauses in 49 requirements and sections reworded in present tense; one record paragraph and one restating sentence of §10.4 removed. No requirement or acceptance-criterion identifier, trailer or document version changes. The record is the "Adopt both" paragraph of §J.1 that names P-8d. | None |
+| JSON request body size classes | 2026-12-13 | Units JB-1, JB-2 and JB-3 adopted | Core 01 REQ-01-716 and Table 3.3.6-C (new: an encoded byte bound for every JSON request body, in four classes, answered with `413 request_body_too_large`), REQ-01-166b, the §3.3.6.1 `request_body_too_large` row, and the reference-pack administration and error paragraphs (`request_too_large` removed). Core 04 REQ-04-053 (clipboard item) and AC-673 (new, Base claim). Network Flow 11.3.0: the status paragraph, the Table 1-A Core-admission change class, Table 20-B, NF-REQ-020, Table 21-C and NF-REQ-181. The Core 00 §4.2 profile table and Extensions EXT-REQ-170 name 11.3.0; Extensions stays at 0.14.11. Appendix F navigation. No other requirement or acceptance-criterion identifier, contract major, state or schema identifier changes. The record is the 2026-12-13 "Confirm and adopt" paragraph of §J.1. | None |
+| Criteria that tested a one-time change | 2026-12-13 | Unit P-10 adopted | Core 04: 13 clauses reworded in AC-480B, AC-533, AC-553, AC-559, AC-561, AC-562, AC-565, AC-568 and AC-596. Core 01: REQ-01-653, REQ-01-669 and REQ-01-671, one sentence or paragraph each. The tests of finished migration steps are removed; the sentences on rejection at migration time are not changed. No requirement or acceptance-criterion identifier, trailer or document version changes. The record is the "Adopt P-10" paragraph of §J.1. | None |
+| Reporting job-control companion | 2026-12-13 | Unit P-7 adopted in form A | Core 03 REQ-03-287b adopted as it stands, without its "proposed" mark. Core 04: the Reporting job-progress workload adopted and moved into REQ-04-158, without its heading. The word "existing" removed once from each. No acceptance criterion or document version changes. The record is the "Adopt form A" paragraph of §J.1. | Key word case, for the case of "must" in Core 04 REQ-04-158 |
+| Migration-history evidence stated in full | 2026-12-13 | Unit P-4 adopted | Core 01 REQ-01-657: the paragraph that defined `cartulary.migration_history_evidence.v2` by its difference from version 1 replaced by five paragraphs and Tables 2.1A-A and 2.1A-B. Core 01 REQ-01-661: one sentence reworded. The logical Operator command `operator migration-evidence capture` is named, with its output framing and exit statuses. No requirement or acceptance-criterion identifier, trailer, typed contract or document version changes. The record is the "Adopt P-4" paragraph of §J.1. | None |
+| Define-once units E-1 to E-4 | 2026-12-13 | Units E-1 to E-4 adopted, E-2 in form A | Core 01: the second section numbered 2.1 is §2.2, with four citations in `docs/domain.md` and Appendix E; the opening paragraphs of §21 removed. Core 02: REQ-02-006 removed; the companion paragraph of §20 removed. Core 03: the companion paragraph of §21 removed. Core 04: the companion paragraph of §13 removed and its opening reworded; §10 renamed "Non-goals" and reduced to a reference. Core 00 §6: three members added to the out-of-scope list. Appendix F navigation. One requirement identifier removed, REQ-02-006. The record is the "Adopt E-1 to E-4" paragraph of §J.1. | None |
+| Define-once units E-5, E-6a, E-6b and E-7 | 2026-12-13 | Units E-5, E-6a, E-6b and E-7 adopted | Core 00: REQ-00-081 added before REQ-00-070; the conflict sentence removed from REQ-00-070 to REQ-00-076. Core 01: one sentence removed from REQ-01-014 and two from REQ-01-685; the first list item of REQ-01-244 refers to Core 02 REQ-02-187. Core 03: REQ-03-173 refers to Core 02 REQ-02-051. Core 04: the first sentence of "Complete incident transfer security" refers to Core 01 REQ-01-635. Appendix F navigation. One requirement identifier added, REQ-00-081. The record is the "Yes adopt E-5, E-6a, E-6b and E-7 as drafted" paragraph of §J.1. | Structure rules stated in an owner's section, for the reach of REQ-00-081; Key word case, for the case of "must" in Core 01 REQ-01-685 |
+| Idempotency conflict stated once | 2026-12-13 | Unit E-10a adopted | Core 01: REQ-01-717 added at the end of §3.3.6.1; nineteen sentences removed from eighteen requirements (REQ-01-072, REQ-01-102, REQ-01-132a, REQ-01-187, REQ-01-209, REQ-01-245, REQ-01-249, REQ-01-478, REQ-01-481, REQ-01-524, REQ-01-527 to REQ-01-529, REQ-01-538 to REQ-01-540, REQ-01-652, REQ-01-674) and one list item of §3.3.9.1. Appendix F navigation. One requirement identifier added, REQ-01-717. The record is the "Yes adopt E-10a" paragraph of §J.1. | None |
+| Exact replay stated once | 2026-12-14 | Unit E-10b adopted | Core 01: REQ-01-718 added after REQ-01-717 in §3.3.6.1; eight sentences removed, one each from REQ-01-070, REQ-01-166a, REQ-01-322, REQ-01-452a, REQ-01-477, REQ-01-606, REQ-01-685 and REQ-01-688. Appendix F navigation. One requirement identifier added, REQ-01-718. The record is the "Yes, adopt E-10b" paragraph of §J.1. | Key word case, for the case of "must" in Core 01 REQ-01-452a and Core 01 REQ-01-685 |
+| Pagination failures stated once | 2026-12-14 | Unit E-10c adopted | Core 01: one sentence added to REQ-01-242; one clause of REQ-01-240 reworded; fourteen sentences removed from thirteen requirements (REQ-01-027, REQ-01-117, REQ-01-118, REQ-01-129, REQ-01-144, REQ-01-168, REQ-01-468, REQ-01-474, REQ-01-511, REQ-01-598, REQ-01-600, REQ-01-607, and two from REQ-01-610); one sentence each of REQ-01-545 and REQ-01-168 reworded. No identifier, heading or trailer changes. The record is the "Adopt E-10c" paragraph of §J.1. | None |
+| Visibility, malformed bodies and rejection effects stated once | 2026-12-14 | Units E-10d, E-10e and E-10f adopted | Core 01. E-10d: the last sentence of REQ-01-704 names `403` `authorization_denied` as the default authorization failure; eleven sentences removed from REQ-01-048, REQ-01-074, REQ-01-085, REQ-01-087, REQ-01-100 and REQ-01-208; REQ-01-180 removed with its identifier. E-10e: REQ-01-183, REQ-01-200 and REQ-01-069 cite REQ-01-715 in one sentence each in place of two. E-10f: one sentence added at the end of REQ-01-705; four sentences removed from REQ-01-074, REQ-01-100, REQ-01-186 and REQ-01-208. No other identifier, heading or trailer changes. The record is the "Adopt all three" paragraph of §J.1 that names E-10d. | None |
+| Heading numbers and section order | 2026-12-14 | Unit E-9 adopted, parts E-9a to E-9e | Core 01: heading §19.1 numbered; §7.4.1A set one level lower; §7.4.1B, §7.4.1C and §7.4.1D numbered; REQ-01-309, REQ-01-310, REQ-01-311 and REQ-01-569 moved to the end of the text of §7.4; §3.3.5.0A renumbered §3.3.4A; the citation in REQ-01-689 reworded. Core 03: headings §10.2.1, §13.3.1 and §13.4.1 numbered. Core 04: headings §13.1, §13.2, §14, §15 and §16 numbered; two table captions of §9.9.0 set as bold lines; five sections numbered §12.3.5 to §12.3.9 and moved to follow §12.3.4; the citation in AC-657 reworded. Appendix F regenerated. No identifier, trailer or table name changes. The record is the "Adopt all five" paragraph of §J.1 that names E-9a. | Late sections placed with their owners, for Core 01 §19.1 and Core 04 §13.2, which this record numbered, and for six citations of §7.4.1A; Key word case, for the case of "must" in Core 01 §7.4.1A, Core 04 §12.3.5 and Core 04 §15 |
+| Late sections placed with their owners | 2026-12-14 | Unit E-8 adopted, parts E-8a to E-8e | Core 01: §19 and §19.1 moved to the end of §7.4 as §7.4.10 to §7.4.17, six headings added; four citations of §19 reworded, two of them in REQ-01-309; the citation in REQ-01-503, REQ-01-504, REQ-01-505 and REQ-01-506 reworded; fifteen heading levels; the declaration line of REQ-01-686. Core 00 §5.1: five citations of Core 01 §19 and one of §7.4.1A reworded. Core 02: REQ-02-229 to REQ-02-232 moved into §19; the citation in REQ-02-251 reworded; two heading levels. Core 03: the citation in REQ-03-258 reworded; one heading level. Core 04: §13.2 moved to §9.18. Appendix D: two citations. Appendix E: six citations. Appendix F regenerated. No identifier, trailer or table name changes. The record is the "Adopt all five" paragraph of §J.1 that names E-8a. | Appendix F citations of the former Core 01 §19, for seven citations this record did not count; Key word case, for the case of "must" in Core 01 §7.4.1A |
+| Appendix F citations of the former Core 01 §19 | 2026-12-14 | Unit E-8 adopted, part E-8f | Appendix F §F.2: seven rows reworded so that none cites Core 01 §19; six lose the number and one cites §7.4.10 to §7.4.17. No Core text, identifier or generated table changes. The record is the "Adopt E-8f" paragraph of §J.1. | None |
+| Core 04 pointers at source files | 2026-12-14 | Units M-1 and M-2 adopted | Core 04 §4.4: the last column of the telemetry table names OpenTelemetry NLSpec acceptance criteria in place of thirteen paths and two Make targets, and the paragraph before the table is reworded. Core 04 AC-463, AC-539 and AC-552: one clause each names the module in place of a source folder. No identifier, heading, trailer, typed contract or generated table changes. The record is the "Adopt M-1 and M-2" paragraph of §J.1. | Ports named in words, for another clause of AC-552; Key word case, for the case of "must" in Core 04 §4.4 |
+| Reading of silence | 2026-12-14 | Unit M-8 adopted with its third sentence | Core 00 §3: REQ-00-082 added. A matter that no client, operator, artifact or other owner can observe is the implementation's choice unless a normative statement or an implementation architecture contract binds it; an observable matter that no normative statement settles is a defect of the specification that the owner decides. No existing requirement, criterion, heading, trailer or typed contract changes. The record is the "Adopt M-8" paragraph of §J.1. | What binds in the Core, for the requirement now before REQ-00-082 in §3 |
+| Core pointers at repository files and technique rules | 2026-12-14 | Units M-3 and M-4 adopted; Q-M3 and Q-M5 answered | Core 00 §5.1 and REQ-00-065; Core 01 §2.1A, REQ-01-455, REQ-01-638, REQ-01-647, REQ-01-657, REQ-01-661 and REQ-01-670; Core 03 REQ-03-286; Core 04 REQ-04-111, REQ-04-153, REQ-04-166, REQ-04-167 and REQ-04-176: sixteen sentences or clauses reworded or removed. No Core file names a contract path, a `cmd/` folder or the path of the schema-owner manifest; the migration command is `migrate`; technique lists are examples of a stated rule. No identifier, heading, trailer, typed contract or generated table changes. The record is the 2026-12-14 "Adopt both" paragraph of §J.1 that names M-3 and M-4. | Storage and library mechanics, for other sentences of REQ-01-657 and REQ-04-153; SHOULD and RECOMMENDED rulings, for other sentences of Core 01 §2.1A; Key word case, for the case of "must" in Core 04 REQ-04-153 and Core 04 REQ-04-166 |
+| Structure rules stated in an owner's section | 2026-12-14 | Part M-7a adopted as drafted; Q-M1 answered | Core 00 §5.1: REQ-00-083 added after REQ-00-081. A statement of Core 01 to Core 04 outside the named contracts that fixes construction, composition or package imports is an implementation architecture rule for the owner it names; it binds as written, defines no observable behavior, and yields to a behavioral owner under REQ-00-081. The implementation architecture contracts stay in the Core. No sentence of Core 01 to Core 04 changes. The record is the "Adopt M-7a" paragraph of §J.1. | None |
+| Ports named in words | 2026-12-14 | Parts M-5b, M-5c and M-5d adopted; Q-M2 answered | Core 01 §3.3.9.3 and REQ-01-641; Core 02 REQ-02-265; Core 04 AC-552, AC-558, AC-560 and AC-564: ten sentences or clauses name a port, an operation, a parameter or an error in words where they gave a Go identifier. The delete-restore source port of REQ-01-650 is unchanged. No identifier, heading, trailer, typed contract or generated table changes. The record is the "Adopt the three" paragraph of §J.1. | Key word case, for the case of "must" in Core 02 REQ-02-265 |
+| Storage and library mechanics | 2026-12-14 | Parts M-6a and M-6b adopted | Core 01 REQ-01-657, two sentences; Core 02 REQ-02-195, one sentence; Core 04 REQ-04-153, one sentence. Two sentences no longer name a Go library, and two gain a clause that states what their mechanism protects. No identifier, heading, trailer, typed contract or generated table changes. The record is the 2026-12-14 "Adopt both" paragraph of §J.1 that names M-6a and M-6b. | Key word case, for the case of "must" in Core 04 REQ-04-153 |
+| What binds in the Core | 2026-12-14 | Units D-1 and D-2a adopted; Q-D1 answered | Core 00 §3: REQ-00-084 added, stating that every statement of Core 00 to Core 05 binds and that key words and requirement numbers add no binding force. Core 03 REQ-03-262: two list items write MUST where they wrote "must". No other identifier, heading, trailer or typed contract changes; the generated tables of Appendix F gain the new requirement. The record is the 2026-12-14 "Adopt both" paragraph of §J.1 that names D-1 and D-2a. | Slogans and hedges, for the first line of REQ-03-262; Instructions and operator duties, for two sentences added to REQ-00-084 |
+| Slogans and hedges | 2026-12-14 | Parts D-3a to D-3d adopted; Q-D3 answered | Core 03: REQ-03-001, REQ-03-003 and REQ-03-261 removed and retired; REQ-03-002, REQ-03-262, REQ-03-265, REQ-03-089, REQ-03-036, REQ-03-083, REQ-03-320, §2.3A and §14.9 reworded. Core 04: REQ-04-065 removed and retired, and §11 reworded with a marked rationale paragraph; REQ-04-039, REQ-04-126, AC-131, AC-165, AC-337, AC-375, AC-399 and AC-441 reworded. Core 01: REQ-01-690 and REQ-01-305 reworded. Core 02: REQ-02-002 reworded. `docs/design.md`: one owner line. The generated tables of Appendix F lose the four retired requirements. The record is the 2026-12-14 "Adopt all four" paragraph of §J.1 that names D-3a to D-3d. | None |
+| SHOULD and RECOMMENDED rulings | 2026-12-14 | Parts D-4a to D-4d adopted | Core 01: REQ-01-464, REQ-01-383, REQ-01-574 and REQ-01-556 reworded, and the migration-name sentences of §2.1A merged. Core 02: one sentence each of §4.4 and §4.5. Core 03: REQ-03-099, REQ-03-082, REQ-03-234 and REQ-03-275 reworded, and one sentence each of §3.3.1 and §3.3.2. Core 04: REQ-04-028 reworded. Three uses of SHOULD remain outside the definitions: Core 01 §2.1A and REQ-01-596, and Core 04 REQ-04-108. No identifier, heading, trailer or typed contract changes, and Appendix F is unchanged. The record is the 2026-12-14 "Adopt all four" paragraph of §J.1 that names D-4a to D-4d. | Restart sentence of REQ-03-275, for the sentence part D-4c wrote in Core 03 REQ-03-275 |
+| Restart sentence of REQ-03-275 | 2026-12-14 | Unit D-4e adopted | Core 03 REQ-03-275: the last sentence says that focus, the semantic anchor and owned scrolling across the restart follow §14.9, in place of a rule on the focus target and viewport anchor. Core 03 §14.9 is unchanged. No identifier, heading, trailer or typed contract changes, and Appendix F is unchanged. The record is the "Adopt D-4e" paragraph of §J.1. | None |
+| Key word case | 2026-12-14 | Parts D-2b to D-2d adopted | Ninety uses of lowercase "must" are written as the key word. Core 00: 1 use in §5. Core 01: 23 uses in §3.3.4, §3.3.4.2, §3.3.6.2, REQ-01-615, §7.4.1A, §10.5, REQ-01-648, REQ-01-679, REQ-01-446, REQ-01-692, REQ-01-701, REQ-01-452a, REQ-01-620c, §20, REQ-01-634 and REQ-01-685. Core 02: 3 uses in REQ-02-074 and REQ-02-265. Core 04: 63 uses in REQ-04-113, REQ-04-046a, §4.4, REQ-04-153, §12.3.5, REQ-04-145, REQ-04-163, REQ-04-105A, REQ-04-166, REQ-04-158 and §15. Core 01 REQ-01-679 also writes "MUST NOT" where it wrote "MUST not". Twenty-eight uses of lowercase "must" remain. No identifier, heading, trailer or typed contract changes, and Appendix F is unchanged. The record is the 2026-12-14 "Adopt all three" paragraph of §J.1 that names D-2b to D-2d. | Instructions and operator duties, for two of the remaining uses of lowercase "must"; Acceptance criteria wording, for the eight uses of lowercase "must" in acceptance criteria |
+| Instructions and operator duties | 2026-12-14 | Parts D-6a to D-6c adopted; Q-D4 answered | Core 00 REQ-00-084: two sentences added, on how an instruction is read and on a duty of the person who operates a deployment. Core 01: REQ-01-679, §3.3.5 and REQ-01-675 reworded so that the product is the subject; one clause of REQ-01-288 removed; one word of REQ-01-635 written as the key word. Core 04: REQ-04-153 reworded; the operator duties of §12.3.5 and §15 written with the operator as subject and the key word. Twenty-six uses of lowercase "must" remain. No identifier, heading, trailer or typed contract changes, and Appendix F is unchanged. The record is the 2026-12-14 "Adopt all three" paragraph of §J.1 that names D-6a to D-6c. | Acceptance criteria wording, for the eight uses of lowercase "must" in acceptance criteria |
+| Acceptance criteria wording | 2026-12-14 | Parts D-7a and D-7b adopted; Q-D5 answered | Core 04: eight uses of lowercase "must" in AC-122, AC-135, AC-152, AC-175, AC-414 and AC-544 written as the key word; AC-570 rewritten as fourteen statements drawn from Core 01 REQ-01-676, Core 03 REQ-03-310 and Core 04 REQ-04-162. Eighteen uses of lowercase "must" remain. No identifier, heading, trailer, Claim line or typed contract changes, and Appendix F is unchanged. The record is the 2026-12-14 "Adopt both" paragraph of §J.1 that names D-7a and D-7b. | None |
+| Acceptance criteria topic lists | 2026-12-14 | Part D-7c adopted for eight criteria | Core 04: the sentence or clause that listed topics in AC-414, AC-428, AC-535, AC-542, AC-548, AC-562, AC-571 and AC-593 rewritten as statements drawn from named owner sentences of Core 01, Core 03, Core 04 and the design guide. AC-510, AC-547 and AC-568 keep their topic lists. No identifier, heading, trailer, Claim line or typed contract changes, and Appendix F is unchanged. The record is the 2026-12-14 "Adopt all eight" paragraph of §J.1. | None |
+
+## J.3 Complete incident portability adoption (2026-11-05)
+
+The maintainer explicitly adopts Network Flow major 10/state 7, Incident Bundle
+version 6, all-applied-unit committed provenance and historical selected graphs.
+This coordinated amendment supersedes earlier current-line declarations of
+Network Flow major 9/state 6, bundle version 5 and Network Flow portability
+blocking. Earlier adoption records remain historical; no converter is adopted.
+
+Core 01 REQ-01-685 through REQ-01-689 own committed provenance, streamed bundle
+coordination, atomic publication and Recovery distinction. Network Flow section
+30 owns its participant and selected-source semantics. Extensions owns scoped
+member-stream participation, Graph Projection owns exact computation and scoped
+publication, Reporting owns retained input/disclosure rules, and Core 04 owns
+security and deployment admission. Typed contracts are downstream projections.
+Completion requires independent transfer, operator restore, public API/browser
+verification and compatible retained evidence; adoption alone is not validation.
+
+Until 2026-12-13 the Core 01 section that holds REQ-01-685 through REQ-01-689
+opened with this paragraph:
+
+> This coordinated amendment is adopted on 2026-11-05. It replaces the previous
+> inline-only incident portability representation and live-workflow provenance
+> requirements. Historical adoption and migration records remain historical.

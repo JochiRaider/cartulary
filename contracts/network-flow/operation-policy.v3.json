@@ -25,6 +25,7 @@
       "duplicate_member": "duplicate_member"
     },
     "strict_unicode": true,
+    "max_bytes": 8388608,
     "details": {
       "retry_action": "correct_request",
       "field": null,

@@ -55,11 +55,10 @@ type operation struct {
 }
 
 // requestBody projects an operation's JSON request-body declaration (Core 01
-// REQ-01-715): the malformed-body error code, which the operation declares at
-// 400, its optional reason code, an optional encoded byte bound (zero is
-// unbounded) whose excess receives the same malformed-body response, and
-// whether an empty or whitespace-only body is admitted as {} (the view-query
-// clause of REQ-01-715).
+// REQ-01-715 and REQ-01-716): the malformed-body error code, which the
+// operation declares at 400, its optional reason code, the encoded byte bound
+// of its size class, and whether an empty or whitespace-only body is admitted
+// as {} (the view-query clause of REQ-01-715).
 type requestBody struct {
 	ErrorCode        string
 	ReasonCode       string
@@ -71,21 +70,17 @@ type requestBody struct {
 	NullDetails     []string
 	StrictUnicode   bool
 	MaxBytes        int64
-	OverBound       *requestBodyOverBound
 	EmptyBodyObject bool
 }
 
-// requestBodyOverBound is an owner's own answer to a body over its declared
-// byte bound: a status, an error code the operation declares at that status,
-// an optional reason code and static details, and optionally the detail member
-// that carries the bound itself.
-type requestBodyOverBound struct {
-	Status      int
-	ErrorCode   string
-	ReasonCode  string
-	Details     map[string]string
-	LimitDetail string
-}
+// requestBodySizeClasses are the encoded byte bounds of Core 01
+// Table 3.3.6-C: Command, Record, Document and Clipboard. A declaration's
+// max_bytes is one of them; the table assigns each operation its class.
+var requestBodySizeClasses = map[int64]bool{65536: true, 1048576: true, 8388608: true, 17825792: true}
+
+// requestBodyOverBoundCode is the code every operation answers a body over
+// its bound with, at 413 (Core 01 REQ-01-716).
+const requestBodyOverBoundCode = "request_body_too_large"
 
 // requestBodyClasses are REQ-01-715's malformed-body failure classes, which
 // class_reason_codes may key.
@@ -440,6 +435,9 @@ func projectRequestBody(operationObject map[string]any, errorCodes map[int][]str
 	if !isJSON {
 		return nil, fmt.Errorf("%s requires an application/json request body", requestBodyMember)
 	}
+	if !containsCode(errorCodes[413], requestBodyOverBoundCode) {
+		return nil, fmt.Errorf("an application/json request body requires a 413 response that declares %s", requestBodyOverBoundCode)
+	}
 	return projectBodyDeclaration(rawDeclaration, errorCodes)
 }
 
@@ -447,8 +445,9 @@ func projectRequestBody(operationObject map[string]any, errorCodes map[int][]str
 // requestBody or from an owner family's own contract. It is closed, names an
 // error code declared at 400 in errorCodes, and may add a non-empty reason
 // code, per-class reason codes, static details whose values are non-empty
-// strings or null, strict_unicode, a positive byte bound with an optional
-// over_bound answer, and a boolean empty_body_object.
+// strings or null, strict_unicode and a boolean empty_body_object. It requires
+// max_bytes, one of the Core 01 Table 3.3.6-C bounds: no declaration is
+// unbounded, and none names its own answer to a body over the bound.
 func projectBodyDeclaration(rawDeclaration any, errorCodes map[int][]string) (*requestBody, error) {
 	declaration, ok := rawDeclaration.(map[string]any)
 	if !ok {
@@ -456,7 +455,7 @@ func projectBodyDeclaration(rawDeclaration any, errorCodes map[int][]string) (*r
 	}
 	for member := range declaration {
 		switch member {
-		case "malformed_error_code", "malformed_reason_code", "class_reason_codes", "details", "strict_unicode", "max_bytes", "over_bound", "empty_body_object":
+		case "malformed_error_code", "malformed_reason_code", "class_reason_codes", "details", "strict_unicode", "max_bytes", "empty_body_object":
 		default:
 			return nil, fmt.Errorf("%s has unknown member %q", requestBodyMember, member)
 		}
@@ -475,13 +474,11 @@ func projectBodyDeclaration(rawDeclaration any, errorCodes map[int][]string) (*r
 			return nil, fmt.Errorf("%s malformed_reason_code must be a non-empty string", requestBodyMember)
 		}
 	}
-	if rawBound, present := declaration["max_bytes"]; present {
-		bound, ok := rawBound.(float64)
-		if !ok || bound < 1 || bound != float64(int64(bound)) {
-			return nil, fmt.Errorf("%s max_bytes must be a positive integer", requestBodyMember)
-		}
-		projection.MaxBytes = int64(bound)
+	bound, ok := declaration["max_bytes"].(float64)
+	if !ok || bound != float64(int64(bound)) || !requestBodySizeClasses[int64(bound)] {
+		return nil, fmt.Errorf("%s requires max_bytes, one of the Core 01 Table 3.3.6-C bounds", requestBodyMember)
 	}
+	projection.MaxBytes = int64(bound)
 	if rawEmpty, present := declaration["empty_body_object"]; present {
 		empty, ok := rawEmpty.(bool)
 		if !ok {
@@ -515,65 +512,7 @@ func projectBodyDeclaration(rawDeclaration any, errorCodes map[int][]string) (*r
 		}
 		projection.Details, projection.NullDetails = details, nulls
 	}
-	if rawOverBound, present := declaration["over_bound"]; present {
-		if projection.MaxBytes == 0 {
-			return nil, fmt.Errorf("%s over_bound requires max_bytes", requestBodyMember)
-		}
-		overBound, err := projectOverBound(rawOverBound, errorCodes)
-		if err != nil {
-			return nil, err
-		}
-		projection.OverBound = overBound
-	}
 	return &projection, nil
-}
-
-// projectOverBound projects a declaration's over_bound answer. It is closed,
-// its status is 400 or 413, its error code is declared at that status, and its
-// limit_detail, when present, names a detail member distinct from its static
-// details.
-func projectOverBound(raw any, errorCodes map[int][]string) (*requestBodyOverBound, error) {
-	declaration, ok := raw.(map[string]any)
-	if !ok {
-		return nil, fmt.Errorf("%s over_bound must be an object", requestBodyMember)
-	}
-	for member := range declaration {
-		switch member {
-		case "status", "error_code", "reason_code", "details", "limit_detail":
-		default:
-			return nil, fmt.Errorf("%s over_bound has unknown member %q", requestBodyMember, member)
-		}
-	}
-	var overBound requestBodyOverBound
-	status, _ := declaration["status"].(float64)
-	if status != 400 && status != 413 {
-		return nil, fmt.Errorf("%s over_bound status must be 400 or 413", requestBodyMember)
-	}
-	overBound.Status = int(status)
-	overBound.ErrorCode, _ = declaration["error_code"].(string)
-	if !containsCode(errorCodes[overBound.Status], overBound.ErrorCode) {
-		return nil, fmt.Errorf("%s over_bound error_code %q is not declared by the operation at %d", requestBodyMember, overBound.ErrorCode, overBound.Status)
-	}
-	if rawReason, present := declaration["reason_code"]; present {
-		overBound.ReasonCode, _ = rawReason.(string)
-		if overBound.ReasonCode == "" {
-			return nil, fmt.Errorf("%s over_bound reason_code must be a non-empty string", requestBodyMember)
-		}
-	}
-	if rawDetails, present := declaration["details"]; present {
-		details, err := projectDetails(rawDetails, "over_bound details")
-		if err != nil {
-			return nil, err
-		}
-		overBound.Details = details
-	}
-	if rawLimit, present := declaration["limit_detail"]; present {
-		overBound.LimitDetail, _ = rawLimit.(string)
-		if overBound.LimitDetail == "" || overBound.LimitDetail == "reason_code" || overBound.Details[overBound.LimitDetail] != "" {
-			return nil, fmt.Errorf("%s over_bound limit_detail must name a detail member other than reason_code and the static details", requestBodyMember)
-		}
-	}
-	return &overBound, nil
 }
 
 // projectBodyDetails projects a malformed-body answer's static details: a
@@ -607,19 +546,6 @@ func projectBodyDetails(raw any) (map[string]string, []string, error) {
 	return details, nulls, nil
 }
 
-// projectDetails projects static error details: non-empty string members,
-// none named reason_code, which the answer sets itself.
-func projectDetails(raw any, label string) (map[string]string, error) {
-	details, err := projectStringMap(raw, label)
-	if err != nil {
-		return nil, err
-	}
-	if _, present := details["reason_code"]; present {
-		return nil, fmt.Errorf("%s %s must not name reason_code", requestBodyMember, label)
-	}
-	return details, nil
-}
-
 // projectStringMap projects a non-empty object whose members are non-empty
 // strings.
 func projectStringMap(raw any, label string) (map[string]string, error) {
@@ -651,12 +577,8 @@ func renderRequestBody(body *requestBody) string {
 	if body == nil {
 		return ""
 	}
-	overBound := "nil"
-	if bound := body.OverBound; bound != nil {
-		overBound = fmt.Sprintf("&RequestBodyOverBound{Status: %d, ErrorCode: %q, ReasonCode: %q, Details: %s, LimitDetail: %q}", bound.Status, bound.ErrorCode, bound.ReasonCode, renderStringMap(bound.Details), bound.LimitDetail)
-	}
-	return fmt.Sprintf(", RequestBody: &RequestBody{ErrorCode: %q, ReasonCode: %q, ClassReasonCodes: %s, Details: %s, NullDetails: %s, StrictUnicode: %t, MaxBytes: %d, OverBound: %s, EmptyBodyObject: %t}",
-		body.ErrorCode, body.ReasonCode, renderStringMap(body.ClassReasonCodes), renderStringMap(body.Details), renderStringSlice(body.NullDetails), body.StrictUnicode, body.MaxBytes, overBound, body.EmptyBodyObject)
+	return fmt.Sprintf(", RequestBody: &RequestBody{ErrorCode: %q, ReasonCode: %q, ClassReasonCodes: %s, Details: %s, NullDetails: %s, StrictUnicode: %t, MaxBytes: %d, EmptyBodyObject: %t}",
+		body.ErrorCode, body.ReasonCode, renderStringMap(body.ClassReasonCodes), renderStringMap(body.Details), renderStringSlice(body.NullDetails), body.StrictUnicode, body.MaxBytes, body.EmptyBodyObject)
 }
 
 // renderStringSlice renders a string slice as a Go literal, or nil.
@@ -884,14 +806,11 @@ func render(metadata catalogMetadata, operations []operation) ([]byte, error) {
 	output.WriteString("\tNotFoundCode string\n\tNotFoundStatus int\n\tNotFoundDetails map[string]string\n}\n\n")
 	output.WriteString("// RequestBody is a JSON request body's admission declaration: the malformed-body\n")
 	output.WriteString("// error code, its reason code with per-class overrides, static details, whether\n")
-	output.WriteString("// malformed UTF-8 and unpaired surrogate escapes are rejected, an optional encoded\n")
-	output.WriteString("// byte bound (zero is unbounded) and the owner's answer to its excess (nil is the\n")
-	output.WriteString("// malformed-body answer), and whether an empty or whitespace-only body is {}.\n")
+	output.WriteString("// malformed UTF-8 and unpaired surrogate escapes are rejected, the encoded byte\n")
+	output.WriteString("// bound of its Core 01 Table 3.3.6-C size class, and whether an empty or\n")
+	output.WriteString("// whitespace-only body is {}.\n")
 	output.WriteString("type RequestBody struct {\n\tErrorCode string\n\tReasonCode string\n\tClassReasonCodes map[string]string\n\tDetails map[string]string\n\tNullDetails []string\n")
-	output.WriteString("\tStrictUnicode bool\n\tMaxBytes int64\n\tOverBound *RequestBodyOverBound\n\tEmptyBodyObject bool\n}\n\n")
-	output.WriteString("// RequestBodyOverBound is an owner's answer to a body over its byte bound; a\n")
-	output.WriteString("// non-empty LimitDetail names the detail member that carries the bound.\n")
-	output.WriteString("type RequestBodyOverBound struct {\n\tStatus int\n\tErrorCode string\n\tReasonCode string\n\tDetails map[string]string\n\tLimitDetail string\n}\n\n")
+	output.WriteString("\tStrictUnicode bool\n\tMaxBytes int64\n\tEmptyBodyObject bool\n}\n\n")
 	output.WriteString("var catalog = []Operation{\n")
 	for _, operation := range operations {
 		fmt.Fprintf(&output, "\t{OwnerID: %q, Method: %q, PathTemplate: %q, Pattern: %q, OperationID: %q, Availability: %q, StateChanging: %t, SuccessStatuses: %#v, ErrorCodes: %s, Security: %#v, PathParameters: %s%s},\n",
@@ -929,7 +848,6 @@ func render(metadata catalogMetadata, operations []operation) ([]byte, error) {
 	output.WriteString("\t\tif body := catalog[index].RequestBody; body != nil {\n\t\t\tcopied := *body\n")
 	output.WriteString("\t\t\tcopied.ClassReasonCodes = cloneStrings(body.ClassReasonCodes)\n\t\t\tcopied.Details = cloneStrings(body.Details)\n")
 	output.WriteString("\t\t\tcopied.NullDetails = append([]string(nil), body.NullDetails...)\n")
-	output.WriteString("\t\t\tif body.OverBound != nil {\n\t\t\t\tbound := *body.OverBound\n\t\t\t\tbound.Details = cloneStrings(bound.Details)\n\t\t\t\tcopied.OverBound = &bound\n\t\t\t}\n")
 	output.WriteString("\t\t\tresult[index].RequestBody = &copied\n\t\t}\n")
 	output.WriteString("\t}\n\treturn result\n}\n\n")
 	output.WriteString("func cloneStrings(values map[string]string) map[string]string {\n\tif values == nil {\n\t\treturn nil\n\t}\n")

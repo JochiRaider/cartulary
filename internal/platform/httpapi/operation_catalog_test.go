@@ -37,6 +37,54 @@ func TestGeneratedContractOperationCatalogIsClosed(t *testing.T) {
 	if enterpriseOperations == 0 {
 		t.Fatal("generated catalog has no Enterprise Authentication availability metadata")
 	}
+	// Every JSON body carries the bound of its Core 01 Table 3.3.6-C size
+	// class: the table names the operations of the larger classes, and every
+	// other operation is in the Command class.
+	t.Run("JSON body size classes", func(t *testing.T) {
+		const command, record, document, clipboard = 65536, 1048576, 8388608, 17825792
+		named := map[string]int64{
+			"createIncident": record, "patchIncident": record, "createRecordLinkedNote": record,
+			"resolveRecordSameFieldConflict": record, "applyWorkbookBulkMutation": record,
+			"appendIndicatorStateInterval": record, "applyImportSession": record,
+			"createIncidentSavedView": record, "patchIncidentSavedView": record,
+			"locateWorkbookViewRecord": record, "createRelease": record, "previewReportComposition": record,
+			"createViewRow": document, "patchRecord": document, "queryWorkbookView": document,
+			"putImportUnitMapping": document, "previewImportUnitExtensionMapping": document,
+			"createReportComposition": document, "updateReportCompositionDraft": document,
+			"validateReportComposition": document,
+			"pasteWorkbookClipboard":    clipboard,
+		}
+		bodies, networkFlow := 0, 0
+		for _, operation := range PublicRouteOperations() {
+			if err := validateContractOperation(operation); err != nil {
+				t.Errorf("validate %s: %v", operation.OperationID, err)
+			}
+			if operation.JSONBody == nil {
+				if _, isNamed := named[operation.OperationID]; isNamed {
+					t.Errorf("%s is assigned a size class but declares no JSON body", operation.OperationID)
+				}
+				continue
+			}
+			bodies++
+			want := int64(command)
+			if strings.HasPrefix(operation.OperationID, "nf.") {
+				want = document
+				networkFlow++
+			} else if bound, isNamed := named[operation.OperationID]; isNamed {
+				want = bound
+				delete(named, operation.OperationID)
+			}
+			if got := operation.JSONBody.MaxBytes; got != want {
+				t.Errorf("%s JSON body bound = %d, want %d", operation.OperationID, got, want)
+			}
+		}
+		for id := range named {
+			t.Errorf("%s is assigned a size class but is not a public operation with a JSON body", id)
+		}
+		if bodies == 0 || networkFlow == 0 {
+			t.Errorf("catalog holds %d JSON bodies, %d of them Network Flow routes", bodies, networkFlow)
+		}
+	})
 }
 
 func TestRouteRegistryBindsGeneratedPatternAndMetadata(t *testing.T) {

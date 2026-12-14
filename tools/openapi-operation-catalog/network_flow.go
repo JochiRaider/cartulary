@@ -317,8 +317,8 @@ func projectNetworkFlowBody(raw any, registry networkFlowErrorRegistry) (*reques
 	if err != nil {
 		return nil, err
 	}
-	if body.MaxBytes != 0 || body.OverBound != nil || body.EmptyBodyObject {
-		return nil, errors.New("a Network Flow body declares no byte bound and admits no empty body")
+	if body.EmptyBodyObject {
+		return nil, errors.New("a Network Flow body admits no empty body")
 	}
 	var reasons []string
 	for _, entry := range registry.ReasonRegistries {
@@ -582,9 +582,7 @@ func renderNetworkFlow(routes []networkFlowRoute) ([]byte, error) {
 	output.WriteString("// route's request schema as the expected_contract detail. NullDetails are the\n")
 	output.WriteString("// detail members a malformed-body answer carries as JSON null.\n")
 	output.WriteString("type RequestBody struct {\n\tErrorCode string\n\tReasonCode string\n\tClassReasonCodes map[string]string\n\tDetails map[string]string\n\tNullDetails []string\n")
-	output.WriteString("\tStrictUnicode bool\n\tMaxBytes int64\n\tOverBound *RequestBodyOverBound\n\tEmptyBodyObject bool\n}\n\n")
-	output.WriteString("// RequestBodyOverBound is an answer to a body over a byte bound.\n")
-	output.WriteString("type RequestBodyOverBound struct {\n\tStatus int\n\tErrorCode string\n\tReasonCode string\n\tDetails map[string]string\n\tLimitDetail string\n}\n\n")
+	output.WriteString("\tStrictUnicode bool\n\tMaxBytes int64\n\tEmptyBodyObject bool\n}\n\n")
 	output.WriteString("// PathParameter is one path parameter's declared format or pattern, its\n")
 	output.WriteString("// position relative to the owner gate, and the not-found response a malformed\n")
 	output.WriteString("// value receives.\n")
@@ -618,7 +616,6 @@ func renderNetworkFlow(routes []networkFlowRoute) ([]byte, error) {
 	output.WriteString("\t\tif body := catalog[index].RequestBody; body != nil {\n\t\t\tcopied := *body\n")
 	output.WriteString("\t\t\tcopied.ClassReasonCodes = cloneStrings(body.ClassReasonCodes)\n\t\t\tcopied.Details = cloneStrings(body.Details)\n")
 	output.WriteString("\t\t\tcopied.NullDetails = append([]string(nil), body.NullDetails...)\n")
-	output.WriteString("\t\t\tif bound := body.OverBound; bound != nil {\n\t\t\t\tboundCopy := *bound\n\t\t\t\tboundCopy.Details = cloneStrings(bound.Details)\n\t\t\t\tcopied.OverBound = &boundCopy\n\t\t\t}\n")
 	output.WriteString("\t\t\tresult[index].RequestBody = &copied\n\t\t}\n")
 	output.WriteString("\t}\n\treturn result\n}\n\n")
 	output.WriteString("func cloneStrings(values map[string]string) map[string]string {\n")

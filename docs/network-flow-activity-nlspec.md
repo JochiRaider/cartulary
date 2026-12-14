@@ -1,7 +1,7 @@
 ---
 title: Network Flow Activity NLSpec
 status: adopted/current
-document_version: 11.2.0
+document_version: 11.3.0
 contract_major: 11
 profile_id: network_flow_activity
 document_class: nlspec
@@ -9,7 +9,19 @@ document_class: nlspec
 
 ## 1. Status, scope, authority, and extension profile
 
-Version `11.2.0` is adopted/current. The maintainer adopted it on 2026-12-08
+Version `11.3.0` is adopted/current. The maintainer adopted it on 2026-12-13
+with the answer "Confirm and adopt", when Core 01 REQ-01-716 gave every public
+JSON request body an encoded byte bound. A Network Flow request body is at most
+8,388,608 encoded bytes (Table 20-B). The bound is met before strict JSON
+framing (NF-REQ-020, Table 21-C precedence 4), and a longer body uses the Core
+`413 request_body_too_large` envelope. The maintainer chose to amend Table 1-A
+rather than increment the contract major: Table 1-A gains a minor-version class
+for a Core platform admission rule. NF-REQ-181 names this document version.
+Contract major 11, state 7, configuration major 2, every route, wire contract,
+schema identifier, row object, digest, identifier, Network Flow error code and
+closed wire token are unchanged.
+
+Version `11.2.0` was adopted on 2026-12-08
 after a 400,000-row, 116-column export stored about 29 KB of retained
 unmapped JSON for each 1 KB source row and missed the NF-REQ-171a budget.
 Durable state now keeps each table's unmapped header text once and each row's
@@ -186,6 +198,7 @@ Network Flow MUST NOT define or emit profile-local contract-discovery metadata. 
 | New public route, request member, response member, error code, or closed token not explicitly reserved as additive | Increment contract major and affected schema IDs. |
 | Changed durable storage form of retained state, with a new logical row contract version, that every read rebuilds into unchanged routes, wire members, schemas, persisted resources, identifiers, digests, error codes and closed tokens | Increment minor version. |
 | Raised Table 20-A resource-limit default, within that limit's unchanged minimum and maximum, that changes no route, wire member, schema, state, error code, or closed token | Increment minor version. |
+| A Core platform admission rule that applies to every public JSON operation and adds no Network Flow route, wire member, schema, state, error code, or closed token | Increment minor version. |
 | Any other changed default, limit, ordering, normalization, identity, digest, lifecycle, authorization, disclosure, or audit behavior | Increment contract major and every affected schema or algorithm ID. |
 | Changed source aliases, requiredness, transform, empty-value policy, or timestamp interpretation | Introduce a new immutable `source_profile_id`; do not mutate the prior profile. |
 
@@ -325,7 +338,7 @@ A Network Flow response MUST NOT expose storage table names, projection-table na
 ### 5.3 Common request admission
 
 **NF-REQ-020**
-Every Network Flow public route with a request body MUST apply `network_flow_json_admission_v1` before route-specific validation.
+Every Network Flow public route with a request body MUST apply `network_flow_json_admission_v1` before route-specific validation. A body longer than the Table 20-B request body byte bound is refused first, under Core 01 REQ-01-716, before any byte of it is decoded.
 
 ```text
 network_flow_json_admission_v1(request):
@@ -3594,6 +3607,7 @@ Every limit-exceeded error MUST include `limit_key`, `limit`, `actual`, and `pha
 | `in` filter array length | 256 | `network_flow_invalid_filter`. |
 | Rejected-row `error_codes[]` or `field_keys[]` length | 64 | `network_flow_invalid_filter`. |
 | Cursor token ASCII byte length | 4096 | `network_flow_cursor_invalid`. |
+| Request body encoded byte length | 8388608 | Core `413 request_body_too_large` with `limit_bytes`, under Core 01 REQ-01-716. |
 | RFC3339 fractional second digits | 6 | `network_flow_invalid_timestamp`. |
 | Identifier random-collision attempts | 8 | `network_flow_id_generation_failed`. |
 
@@ -3876,7 +3890,7 @@ the first failing stage in Table 21-C determines the error.
 | 1 | Current authentication/session and required cookie CSRF checks. |
 | 2 | Incident identifier, visibility, role and open lifecycle, through Core incident admission. A malformed incident identifier uses concealed `incident_not_found`. |
 | 3 | Table or graph path identifier syntax. Invalid identifiers use the matching `network_flow_table_not_found` or `network_flow_graph_view_not_found` envelope. |
-| 4 | Undeclared query parameters, body presence, then strict JSON framing. No operation admits URL query parameters. A bodyless operation with nonempty bytes uses `network_flow_invalid_request`, field `body`, reason `variant_member_conflict`; query rejection uses field `query`, reason `unknown_member`. |
+| 4 | Undeclared query parameters, body presence, the Table 20-B request body byte bound, then strict JSON framing. No operation admits URL query parameters. A bodyless operation with nonempty bytes uses `network_flow_invalid_request`, field `body`, reason `variant_member_conflict`; query rejection uses field `query`, reason `unknown_member`. A body over the byte bound uses the Core `413 request_body_too_large` envelope with `limit_bytes` (Core 01 REQ-01-716). |
 | 5 | Typed request decoding, normalization, semantic validation and request limits using Table 21-D. |
 | 6 | Application resource resolution, cursor/source validation, execution and result limits, subject to command-specific replay points. |
 
@@ -4125,7 +4139,7 @@ This NLSpec may remain `adopted/current` only while the adoption checklist in Ta
 
 **NF-REQ-181**
 The primary owner document identity is
-`cartulary.network_flow_activity.current.v11`, version `11.2.0`. Its runtime
+`cartulary.network_flow_activity.current.v11`, version `11.3.0`. Its runtime
 dependency is `profile_id='import'`, `required_contract_major=1`, bound to the
 exact Import owner manifest version and digest selected by the Extensions
 dependency declaration set. The recognized profile is claimable at contract

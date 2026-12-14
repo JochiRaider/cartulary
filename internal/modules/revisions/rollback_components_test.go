@@ -103,6 +103,22 @@ func TestRollbackPlannerBuildsExplicitDeterministicPlan_Unit(t *testing.T) {
 		}
 	})
 
+	t.Run("one kind's steps on a common record never move ahead", func(t *testing.T) {
+		// Reversing a replaced supersedes link: the tombstone waits for its
+		// source's row, and the restore of the link it replaced, which names
+		// the same destination, must not run before it.
+		source, replaced, destination := record(1), record(2), record(3)
+		steps := []rollbackPlanStep{
+			step("timeline_record", source.String(), source),
+			step("record_link", "link-new", source, destination),
+			step("record_link", "link-old", replaced, destination),
+		}
+		want := []string{"row:0", "nonrow/record_link:1,2"}
+		if got := schedule(t, steps); !reflect.DeepEqual(got, want) {
+			t.Fatalf("rounds = %v, want %v", got, want)
+		}
+	})
+
 	t.Run("only one owner's kinds on a common record are ordered", func(t *testing.T) {
 		host, second, row := record(1), record(2), record(3)
 		steps := []rollbackPlanStep{

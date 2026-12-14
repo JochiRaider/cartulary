@@ -12,7 +12,7 @@ Profiles: base, reference_pack
 Verified by: profile gate
 
 **REQ-02-002**
-The domain model MUST preserve low-friction rough capture while enabling progressive normalization, typed relationships, revision history, rollback, and export derivation.
+The domain model MUST preserve rough capture while enabling progressive normalization, typed relationships, revision history, rollback, and export derivation.
 Profiles: base
 Verified by: profile gate
 
@@ -81,22 +81,6 @@ The record envelope MUST include, at minimum:
 - soft-delete state.
 Profiles: base
 Verified by: profile gate
-
-**REQ-02-006**
-The base record types MUST include, at minimum:
-
-- `timeline_event`,
-- `host`,
-- `identity`,
-- `party`,
-- `indicator`,
-- `artifact`,
-- `task_request`,
-- `decision`,
-- `evidence`,
-- `assessment`.
-Profiles: base
-Verified by: AC-277
 
 **REQ-02-262**
 The current-profile first-class record-type registry is closed to exactly
@@ -193,7 +177,7 @@ A field MUST be promoted from `custom_attrs` or other JSONB storage to first-cla
 Profiles: base
 Verified by: AC-097..AC-101
 
-A field SHOULD remain flexible when it is low-frequency, framework-specific, integration-specific, presentation-only, or better modeled as a typed link or child record.
+Rationale: A field stays flexible when it is low-frequency, framework-specific, integration-specific, presentation-only, or better modeled as a typed link or child record.
 
 **REQ-02-013**
 A promoted field MUST be available as named structured state on the authoritative record model or on a deterministic projection derived from authoritative structured inputs. It MUST NOT require JSON parsing of `custom_attrs`, scans of raw note text, or scans of raw evidence text on the hot path.
@@ -300,7 +284,7 @@ If the implementation exposes structured findings, communications logs, investig
 Profiles: base
 Verified by: AC-097..AC-101, AC-211..AC-214
 
-The following SHOULD remain flexible or separately modeled unless a later profile standardizes them:
+The following are not first-class fields of the base profile. They remain flexible or separately modeled unless a profile standardizes them:
 
 - framework-specific overlays such as ATT&CK, D3FEND, VERIS, kill-chain, or procedure mapping,
 - threat-intel enrichment such as `asn`, `geo`, or `reputation`,
@@ -518,7 +502,7 @@ If the source is sheet-based or region-based, the provenance MUST also identify 
 Profiles: import
 Verified by: AC-027..AC-029, AC-063..AC-067
 
-### 7.2.1 Import-session, unit, and mapping identity
+#### 7.2.1 Import-session, unit, and mapping identity
 
 **REQ-02-048**
 When file-based import is implemented, the implementation MUST persist enough metadata to reconstruct which uploaded bytes, discovered source unit, and operator-approved mapping produced a given record, mention, indicator observation, or alias.
@@ -913,7 +897,7 @@ Profiles: base
 Verified by: AC-017, AC-072..AC-079, AC-122, AC-533
 
 **REQ-02-074**
-Canonical indicator identity MUST be derived from the incident and the exact type-specific `dedupe_key` returned by Reference Data's `EvaluateIndicatorValue` for the effective immutable registry set. `value_kind`, optional `hash_algorithm`/`hash_value`, `defanged_value`, and `stix_pattern` do not add private identity components. Normalization, validation, default defanging, and dedupe use the Reference Pack algorithm registry; Indicators must not implement competing algorithms. An explicitly supplied defanged presentation and STIX pattern may be retained as metadata. Type and value-kind tokens are exact registry tokens; aliases are invalid. New assignments participate in Reference Data's registry-usage transaction boundary. Historical pre-cutover identities require an explicit reset and must never be silently rekeyed or merged. HTTP, import preview/apply, browser request construction, and transaction participants MUST preserve raw identity values until owner evaluation; they MUST NOT run generic line normalization first. Raw display and supplied normalized values are bounded to 8192 Unicode scalars. The text family admits the newlines and tabs defined by its Reference Pack algorithm. Every successful stored row has a non-null canonical normalized value. The versioned portability projection is `cartulary.incident_bundle.indicators.row.v2`, and browser creation constraints are `cartulary.indicators.create_constraints.v2`.
+Canonical indicator identity MUST be derived from the incident and the exact type-specific `dedupe_key` returned by Reference Data's `EvaluateIndicatorValue` for the effective immutable registry set. `value_kind`, optional `hash_algorithm`/`hash_value`, `defanged_value`, and `stix_pattern` do not add private identity components. Normalization, validation, default defanging, and dedupe use the Reference Pack algorithm registry; Indicators MUST NOT implement competing algorithms. An explicitly supplied defanged presentation and STIX pattern may be retained as metadata. Type and value-kind tokens are exact registry tokens; aliases are invalid. New assignments participate in Reference Data's registry-usage transaction boundary. Stored identities that this normalization did not produce require an explicit reset and MUST never be silently rekeyed or merged. HTTP, import preview/apply, browser request construction, and transaction participants MUST preserve raw identity values until owner evaluation; they MUST NOT run generic line normalization first. Raw display and supplied normalized values are bounded to 8192 Unicode scalars. The text family admits the newlines and tabs defined by its Reference Pack algorithm. Every successful stored row has a non-null canonical normalized value. The versioned portability projection is `cartulary.incident_bundle.indicators.row.v2`, and browser creation constraints are `cartulary.indicators.create_constraints.v2`.
 Profiles: base
 Verified by: AC-017, AC-072..AC-079, AC-122, AC-533
 
@@ -1026,8 +1010,8 @@ creation attribution exactly. No-op, partial, inferred, alternate-target or
 alternate-operation mutations are invalid. All ordinary/inverse writers share
 the typed owner encoder and capture actual stored clocks and exact integers.
 Indicators contributes a required pure Observation history validator to generic
-Revisions admission. Pre-production history lacking this complete shape requires
-reset; there is no legacy missing-tombstone or partial-value reader.
+Revisions admission. History lacking this complete shape requires reset; there
+is no missing-tombstone or partial-value reader.
 
 Current `indicator_state_interval` retained history has exactly sixteen required
 members: `indicator_state_interval_id`, `incident_id`, `indicator_record_id`,
@@ -1054,8 +1038,8 @@ are immutable across this pair. No-op, partial, inferred, alternate-operation
 or alternate-target forms are invalid. Ordinary and inverse writers share the
 complete typed owner encoder and preserve actual stored clocks and exact
 integers. Indicators contributes a required pure interval history validator to
-the generic Revisions catalog. Pre-production interval history lacking this
-shape requires reset; no missing-member defaults or compatibility reader remain.
+the generic Revisions catalog. Interval history lacking this shape requires
+reset; no missing-member default or compatibility reader exists.
 
 Before applying a supported Observation or interval inverse, Indicators MUST
 compare the complete authoritative current child value with the complete retained
@@ -1753,7 +1737,7 @@ Each registry row MUST define exactly:
 - `optional_structured_state[]`,
 - `lifecycle_notes`.
 
-A name's presence in `required_structured_state[]` means the variant contract defines that structured-state dimension in the current profile. It does not by itself define create-time non-null policy, omitted-versus-`null` behavior, defaults, write targets or actions, or public discovery metadata. `required_structured_state[]` and `optional_structured_state[]` inventory variant membership and minimum structured-state shape only. Exhaustive per-surface field membership, create-time behavior, omitted-versus-`null` behavior, defaults, write targets or actions, and public discovery metadata remain owned by Core 01 §7.4 and §19.
+A name's presence in `required_structured_state[]` means the variant contract defines that structured-state dimension in the current profile. It does not by itself define create-time non-null policy, omitted-versus-`null` behavior, defaults, write targets or actions, or public discovery metadata. `required_structured_state[]` and `optional_structured_state[]` inventory variant membership and minimum structured-state shape only. Exhaustive per-surface field membership, create-time behavior, omitted-versus-`null` behavior, defaults, write targets or actions, and public discovery metadata remain owned by Core 01 §7.4.
 Profiles: base
 Verified by: AC-410
 
@@ -1996,7 +1980,7 @@ validation, not permission to repair source values or resolve a new boundary.
 Profiles: snapshot_reporting
 Verified by: AC-030..AC-032, AC-056..AC-062, AC-071, AC-091, AC-104..AC-106, AC-113..AC-115, AC-266
 
-The current canonical derivation id is `cartulary.reporting_derivation_profile.v2`, which materializes `cartulary.reporting_export_model.v7` under the Reporting NLSpec. It covers incident metadata plus active base-profile workbook/reporting surfaces needed for reports: record envelopes, Timeline, hosts, identities, parties, evidence metadata, task requests, decisions, notes, findings and hypotheses, coordination artifacts, active record links, tags, entity mentions, support refs, disclosure-partition refs, and the structural sections, blocks, records, relationships, timeline events, subjects, diagrams, assets, support index, and validation summary required by Reporting. The model MUST retain its exact Reference Pack set ID, digest and immutable provenance captured at snapshot admission. The coordinated pre-release cutover rejects retired derivation and export-model representations without assigning guessed historical bindings or retaining a legacy reader. The public `source_change_set_high_watermark` value is the opaque token owned by REQ-02-143b. The canonical export model MUST exclude raw blob bytes, blob hashes, storage references, mutable history, deployment auth or admin state, job records, and idempotency records.
+The current canonical derivation id is `cartulary.reporting_derivation_profile.v2`, which materializes `cartulary.reporting_export_model.v7` under the Reporting NLSpec. It covers incident metadata plus active base-profile workbook/reporting surfaces needed for reports: record envelopes, Timeline, hosts, identities, parties, evidence metadata, task requests, decisions, notes, findings and hypotheses, coordination artifacts, active record links, tags, entity mentions, support refs, disclosure-partition refs, and the structural sections, blocks, records, relationships, timeline events, subjects, diagrams, assets, support index, and validation summary required by Reporting. The model MUST retain its exact Reference Pack set ID, digest and immutable provenance captured at snapshot admission. Retired derivation and export-model representations are rejected; no guessed historical binding is assigned and no reader for them exists. The public `source_change_set_high_watermark` value is the opaque token owned by REQ-02-143b. The canonical export model MUST exclude raw blob bytes, blob hashes, storage references, mutable history, deployment auth or admin state, job records, and idempotency records.
 
 **REQ-02-144**
 When recipient-specific reporting is implemented, each exportable field or block MUST also be able to carry zero or more stable incident-local `disclosure_partition_refs[]`. Each `disclosure_partition_ref` names an export-only withholding boundary such as an affected party or other approved recipient partition. `disclosure_partition_refs[]` MUST be stored as snapshot or export metadata only. They MUST NOT change live workspace authorization.
@@ -2277,7 +2261,7 @@ directed links under REQ-02-171. It persists no reverse row, count, or summary.
 A fresh link addition whose source or destination is a Host or Identity in
 state `merged` MUST be rejected with the same error the owning mutation returns
 for a soft-deleted endpoint. Merge-time repointing under REQ-02-170 is not a
-fresh addition. Replay of an exact committed request is unchanged.
+fresh addition. Exact replay of a committed request is not a fresh addition.
 Profiles: base
 Verified by: AC-630, AC-631
 
@@ -2671,7 +2655,8 @@ A pending blob slot that is not successfully finalized by `pending_expires_at` M
 Cleanup ownership MUST be coordinated by the Evidence-private durable
 `evidence_blob_cleanup_claims` relation. Each sweep MUST first fail expired
 pending slots and then claim no more than 100 eligible failed/unattached blobs
-using row locks with `SKIP LOCKED`. A claim MUST carry an opaque claim token, a
+using row locks with `SKIP LOCKED`, so that concurrent sweeps neither claim the
+same blob nor wait for one another. A claim MUST carry an opaque claim token, a
 5-minute lease, attempt count, and retry or completion timestamps. Object-byte
 deletion MUST occur outside the claim transaction under a 1-minute timeout.
 Object-not-found MUST be idempotent success. Other failures MUST retry after 1,
@@ -3156,7 +3141,7 @@ Optional presentation text preserves explicit null, empty and non-empty text
 under its source contract. Normalized identity, hash-pair form and type/value
 rules remain owner-validated; transactional restoration additionally verifies
 normalization and dedupe against the operation's immutable Reference Data set.
-This hard cut has no partial-history compatibility reader.
+No partial-history compatibility reader exists.
 
 An ordinary live record revision MUST also derive narrow optimistic-
 concurrency facts from the explicit live-change value in the same transaction.
@@ -3208,9 +3193,9 @@ parent and child clocks, creators and owners MUST NOT be forced equal. Their
 own source invariants, including subtype lifecycle and bound text, still apply.
 History and conflict projections MUST read each field from its owner-declared
 parent or child path. Rollback MUST consume the same complete v2 source while
-applying ordinary version/edit-clock advancement. The current pre-production
-profile rejects retired flattened v1 snapshots; it MUST NOT invent missing
-parent/child facts or retain a legacy snapshot reader. Separately revisioned
+applying ordinary version/edit-clock advancement. The current profile rejects
+flattened v1 snapshots; it MUST NOT invent missing parent/child facts or retain
+a reader for them. Separately revisioned
 handoff-risk references remain outside the row snapshot.
 
 For Indicator snapshots, pure retained-source validation MUST enforce exact
@@ -3283,9 +3268,9 @@ and `notes`; it contains no duplicate clocks. Party projection and Reporting
 timestamp fields derive from the same Records envelope. Incident portability
 retains this envelope and the independent ten-field Party source without
 fabricating source timestamps at import. Retained Party v1 snapshots are not
-reinterpreted as v2. The pre-production cutover MUST reject incompatible Party
-state before migration or source mutation; rollback requires a matching
-application/data backup or fresh initialization.
+reinterpreted as v2. Incompatible Party state MUST be rejected before migration
+or source mutation; rollback requires a matching application/data backup or
+fresh initialization.
 
 The `snapshot_schema_id` MUST match the envelope record type and the exact
 source-owner validator admitted at application startup. Unknown, missing,
@@ -3389,15 +3374,15 @@ null after value; applying it deletes the Mention. Current `patch` and
 with that same identity. Source record, entity type, source field, origin,
 observed raw/normalized text, ordinal and creation attribution/time are immutable
 across the pair. The after row version is exactly the before version plus one,
-without overflow, and resolution status or its tuple must change. A version-only
+without overflow, and resolution status or its tuple MUST change. A version-only
 no-op is not a mutation. Other operation kinds and partial or alternate shapes
 are invalid. Entities MUST supply the required pure full-value validator through
 the immutable target catalog; it runs before append, history description,
 rollback planning/application and Incident Bundle persistence. Owner reference
 projection remains independent and precedes lower-ranked imported-history
-validation. Existing pre-production partial Mention history must be discarded
-and regenerated from reset state; no alias, inferred default, migration or
-compatibility reader is admitted.
+validation. Partial Mention history must be discarded and regenerated from reset
+state; no alias, inferred default, migration or compatibility reader is
+admitted.
 
 Mention inverse admission MUST compare the complete typed authoritative current
 Mention with the complete selected retained `after_value`, including provenance,
@@ -3436,9 +3421,8 @@ return the actual inserted identity and creation facts; merge history MUST NOT
 reconstruct an incomplete value from the insertion seed. Inverse capture and
 catalog admission MUST use the same complete owner encoder and required pure
 validator. Claim preparation retains the declared classification's meaning.
-Existing pre-production partial/composite preserved-identifier history requires
-reset; no inferred physical identity, fallback, backfill or compatibility reader
-is admitted.
+Partial or composite preserved-identifier history requires reset; no inferred
+physical identity, fallback, backfill or compatibility reader is admitted.
 
 Current `entity_alias` retained values MUST contain exactly `entity_alias_id`,
 `incident_id`, `record_id`, `entity_type`, `raw_text`, `normalized_text`,
@@ -3460,11 +3444,11 @@ in either direction; every other member is immutable across the pair. No-op,
 partial, alternate-operation and logical composite-target values are invalid.
 Ordinary create/delete, merge and inverse capture MUST share the complete owner
 encoder and required pure catalog validator. Insert and delete writers MUST
-retain the actual stored clocks. The pre-production cutover rejects old partial
-or composite Alias history and requires reset; it MUST NOT infer physical IDs,
-fill fields, reinterpret old shapes, or retain a compatibility reader.
+retain the actual stored clocks. Partial or composite Alias history is rejected
+and requires reset; the implementation MUST NOT infer physical IDs, fill fields,
+reinterpret other shapes, or retain a compatibility reader.
 
-Alias and PreservedIdentifier inverse admission MUST compare the complete typed
+Alias and preserved-identifier inverse admission MUST compare the complete typed
 authoritative current collection row with the complete selected retained
 `after_value`. Identity, owner binding, text/classification, creation attribution
 and the exact nullable deletion clock all participate; deletion status alone is
@@ -3477,8 +3461,8 @@ requirements remain in force.
 
 The current profile provides no compatibility reader or backfill for
 schema-less snapshots or mutation rows without the canonical association
-facts. A pre-production database containing such rows MUST be reset at the
-boundary migration rather than upgraded through historical-shape inference.
+facts. A database containing such rows MUST be reset rather than upgraded
+through historical-shape inference.
 Profiles: base, incident_portability
 Verified by: AC-215, AC-217, AC-412, AC-529
 
@@ -3495,11 +3479,10 @@ source record type remains `timeline_event`.
 Revisions, rollback coordination, Incident Portability, and every other
 generic consumer MUST treat version identifiers as opaque values. No generic
 reader may parse a prefix to select authorization, dispatch, source ownership,
-SQL, snapshot, or provider behavior. The retired `timeline:` grammar is not a
-valid current Timeline value. Because this is a pre-production hard cutover,
-the implementation MUST provide no alias, migration, backfill, translation,
-dual read, or dual write; a database containing the retired grammar MUST be
-destructively reset before current code is deployed.
+SQL, snapshot, or provider behavior. The `timeline:` grammar is not a valid
+Timeline value. The implementation MUST provide no alias, migration, backfill,
+translation, dual read, or dual write for it; a database containing that grammar
+MUST be destructively reset before current code is deployed.
 Profiles: base, incident_portability
 Verified by: AC-549, AC-550
 
@@ -3616,16 +3599,15 @@ check the exposed references against the immutable imported incident and resolve
 each referenced Records envelope and authoritative current source through owner
 capabilities before applying imported history, and recheck during validation.
 
-This is a pre-production hard cutover. A database or retained Incident Bundle
-containing an earlier Links history shape or tag-target grammar MUST be
-discarded and regenerated from reset state. The implementation MUST NOT add a
-migration, history rewrite, alias, fallback, inferred default, dual reader,
-dual writer, forwarding shim, compatibility mode, or bundle-version
-translation for the retired values.
+A database or retained Incident Bundle containing another Links history shape or
+tag-target grammar MUST be discarded and regenerated from reset state. The
+implementation MUST NOT add a migration, history rewrite, alias, fallback,
+inferred default, dual reader, dual writer, forwarding shim, compatibility mode,
+or bundle-version translation for such values.
 Profiles: base, incident_portability
 Verified by: AC-554, AC-555, AC-556, AC-557
 
-### 15.3.1 Retained history and rollback horizon
+#### 15.3.1 Retained history and rollback horizon
 
 **REQ-02-238**
 For an extant incident record in the current profile, retained history is the full authoritative history substrate needed to materialize that record's row history and rollback semantics, including the relevant immutable `change_set` rows, mutation-entry rows, and `record_revisions` rows.
@@ -3677,16 +3659,16 @@ Profiles: base
 Verified by: AC-011, AC-668
 
 **REQ-02-277**
-A write other than a rollback MUST NOT commit a reversible change set of more than 5,000 affected records or 20,000 mutations. This safety ceiling is a product constant, the same in every deployment, because Incident Bundles carry retained change sets between deployments. Rollback is exempt: a rollback change set names no more records and holds no more mutations than the change set it reverses, so a change set committed within the ceiling rolls back within it, and one retained from before this requirement still rolls back. A producer whose work would exceed the ceiling MUST fail with no committed mutation, projection, history, idempotency or collaboration effect:
+A write MUST NOT commit a reversible change set of more than 5,000 affected records or 20,000 mutations, and the rule has no exception by source. A whole-change-set rollback appends exactly one mutation for each mutation it reverses and names no record outside the affected records of the change set it reverses; a rollback of one history entry or of one row is no larger. The rollback of a change set within the ceiling is therefore within it. This safety ceiling is a product constant, the same in every deployment, because Incident Bundles carry retained change sets between deployments. A later revision MAY raise either number and MUST NOT lower it. A producer whose work would exceed the ceiling MUST fail with no committed mutation, projection, history, idempotency or collaboration effect:
 
 - Entity merge fails with `409`, `error.code = merge_precondition_failed`, and `error.details.reason_code = reversible_change_set_limit_exceeded`.
 - Incident Bundle import fails closed before publication with `incident_bundle_import_rejected` and `reason_code = reversible_change_set_limit_exceeded` when the bundle holds a larger reversible retained change set.
 - Timeline explicit bulk mutation and clipboard paste, and Host and Identity clipboard paste, fail with `409` and `error.code = reversible_change_set_limit_exceeded`. Only requests with many collection actions per cell reach the ceiling.
-- Any other producer keeps its reversible change sets within the ceiling through its own admission limits, and a write that would still exceed it fails as an internal error with no committed effect.
+- Any other producer keeps its reversible change sets within the ceiling through its own admission limits, and rollback keeps within it by the property above; a write that would still exceed it fails as an internal error with no committed effect.
 
 A reversible change set between the REQ-02-276 envelope and the ceiling commits, and its whole-change-set rollback succeeds atomically but may take longer than AC-011 allows.
 Profiles: base, incident_portability
-Verified by: AC-669..AC-670
+Verified by: AC-669..AC-670, AC-672
 
 ### 15.4 Entity-merge history
 
@@ -3798,7 +3780,7 @@ Verified by: AC-425
 
 For current-profile incident TLP, authoritative storage MAY contain only `TLP:CLEAR`, `TLP:GREEN`, `TLP:AMBER`, `TLP:AMBER+STRICT`, or `TLP:RED` when non-null. Alternate labels, legacy aliases, unknown non-null values, and case variants MUST fail at the current schema or route boundary rather than being silently retained, mapped heuristically, or converted to `null`. `description`, `severity`, `current_phase`, and `primary_external_case_ref` MUST satisfy the Core 01 string-contract bounds for those fields.
 
-Historical incident lifecycle and incident metadata migration boundaries are retired in the current production DDL rebaseline. A database with v1, v2, v3 or v4 lineage, another lineage, unmarked nonzero Goose history, or pre-existing Cartulary application objects MUST NOT be upgraded in place. Repository migration tooling MUST fail before applying current-line DDL with `schema_id='cartulary.migration_remediation_report.v1'`, `boundary='prod_ddl_rebaseline_v5'`, and a finding whose `field='schema_migration_lineage'` and `reason_code='historical_migration_lineage'`. The remediation hint MUST be exactly `Destroy and recreate this database, then apply the Production DDL Rebaseline v5 catalog from version 1.` The current profile defines no export/import transition, row-level bridge, compatibility view, dual catalog, downgrade, or automatic remediation for this boundary. This requirement repairs the historical-boundary behavior only and does not standardize a physical table, index, file, or privilege topology.
+A database with v1, v2, v3 or v4 lineage, another lineage, unmarked nonzero Goose history, or pre-existing Cartulary application objects MUST NOT be upgraded in place. Repository migration tooling MUST fail before applying current-line DDL with `schema_id='cartulary.migration_remediation_report.v1'`, `boundary='prod_ddl_rebaseline_v5'`, and a finding whose `field='schema_migration_lineage'` and `reason_code='historical_migration_lineage'`. The remediation hint MUST be exactly `Destroy and recreate this database, then apply the Production DDL Rebaseline v5 catalog from version 1.` The current profile defines no export/import transition, row-level bridge, compatibility view, dual catalog, downgrade, or automatic remediation for this boundary. This requirement does not standardize a physical table, index, file, or privilege topology.
 
 A future incompatible TLP vocabulary MUST use a new vocabulary version or new API major semantics. Existing `cartulary.tlp.v1` token meanings MUST NOT be silently reinterpreted.
 
@@ -3839,15 +3821,6 @@ Clearing preserved party text MUST NOT clear the linked `party_id`. Clearing a l
 Profiles: base
 Verified by: AC-278
 
-## 20. Coordinated extension-state ownership boundary
-
-Companion adoption is recorded by human owner review. Executable Extensions inputs contain only typed operational facts and dependencies under Extensions §1.1, without an owner-document manifest.
-
-**REQ-02-261**
-When the Extensions Subsystem is atomically adopted, an `extension_versioned` profile's state presence is derived only from members in its digest-bound authoritative database and object-reference family declarations. Generic extension metadata, state metadata, migration ledgers, jobs, caches, projections, audit rows, temporary files, staged or orphan objects, and every other coordination record are never authoritative family members and never make profile state present. `empty_state_policy='allowed'` permits committed metadata with no authoritative member while preserving `state_present=false`; `forbidden` requires at least one authoritative member before initialization metadata commits. Shared owners bind logical families to storage but cannot reclassify metadata, write another owner's authoritative family, or supply an executable presence callback. Network Flow Activity selects `allowed`.
-Profiles: base, network_flow_activity
-Verified by: EXT-AC-142
-
 **REQ-02-229**
 Ordinary text entry into requester, collector, source, audience, or attendee text surfaces MUST NOT auto-create or auto-link `party` records. Explicit create-from-text or link-existing flows MAY do so from the inspector or the Parties system view.
 Profiles: base
@@ -3881,18 +3854,9 @@ The current profile MUST NOT standardize party-merge behavior or phone-number no
 Profiles: base
 Verified by: AC-279..AC-280
 
+## 20. Coordinated extension-state ownership boundary
 
-## Generic Reference Pack coordinated amendment — 2026-11-08
-
-Reference Pack 0.5.0 / profile major 4 governs the generic pack-contract v3
-cutover. Current immutable pack sets and reference catalogs are v3; incident-bundle
-outer version is 8. Manifest v2, consumer item/results v3, lookup request v2 and
-descriptor consumption are owned by Reference Pack RP-REQ-275–283. Incompatible
-packs, sets, pending operations, snapshots and recovery inputs fail before mutation
-or readiness. No reset, historical rewrite, automatic conversion or compatibility
-reader is authorized. Base registry content and algorithms remain unchanged under
-new release-bound manifests. Source-specific correctness belongs to independently
-buildable producers; runtime owns trust, generic structure, references, resource
-bounds and lookups. Authorization, offline TUF, exact-set provenance and the trusted
-wall-clock requirement remain unchanged. Optional data remains advisory and its
-absence never blocks core capture.
+**REQ-02-261**
+When the Extensions Subsystem is atomically adopted, an `extension_versioned` profile's state presence is derived only from members in its digest-bound authoritative database and object-reference family declarations. Generic extension metadata, state metadata, migration ledgers, jobs, caches, projections, audit rows, temporary files, staged or orphan objects, and every other coordination record are never authoritative family members and never make profile state present. `empty_state_policy='allowed'` permits committed metadata with no authoritative member while preserving `state_present=false`; `forbidden` requires at least one authoritative member before initialization metadata commits. Shared owners bind logical families to storage but cannot reclassify metadata, write another owner's authoritative family, or supply an executable presence callback. Network Flow Activity selects `allowed`.
+Profiles: base, network_flow_activity
+Verified by: EXT-AC-142

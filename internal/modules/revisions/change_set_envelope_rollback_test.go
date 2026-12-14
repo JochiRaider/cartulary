@@ -209,6 +209,7 @@ func TestChangeSetEnvelopeRollbackProfile(t *testing.T) {
 				"target": map[string]any{"kind": "change_set", "change_set_id": change.changeSetID},
 			})
 			observation.RollbackMS = elapsedMS(started)
+			requireRollbackWithinReversed(t, harness.DB, resp)
 			httptestx.RequireSuccessData(t, resp, http.StatusOK)
 			evidence.Observations = append(evidence.Observations, observation)
 			t.Logf("change-set envelope rollback: shape=%s run=%d mutations=%d changed_rows=%d affected=%d produce=%.0fms rollback=%.0fms",

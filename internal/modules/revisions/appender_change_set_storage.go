@@ -19,7 +19,7 @@ func (*Appender) AppendChangeSetTx(ctx context.Context, tx pgx.Tx, params Append
 	if err != nil {
 		return uuid.UUID{}, err
 	}
-	return changeSetID, changeSetTx.openChangeSet(changeSetID, params.Source)
+	return changeSetID, changeSetTx.openChangeSet(changeSetID)
 }
 
 func insertChangeSetTx(ctx context.Context, tx pgx.Tx, params AppendChangeSetParams) (uuid.UUID, error) {

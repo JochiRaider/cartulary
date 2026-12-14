@@ -646,7 +646,8 @@ func networkFlowContractOperations() []ContractOperation {
 }
 
 // networkFlowJSONBody projects a Network Flow route's JSON body declaration,
-// the family declaration of its operation policy (Core 01 REQ-01-715).
+// the family declaration of its operation policy (Core 01 REQ-01-715 and
+// REQ-01-716).
 func networkFlowJSONBody(generated *networkflowroutes.RequestBody) *JSONBodyDeclaration {
 	if generated == nil {
 		return nil
@@ -654,15 +655,8 @@ func networkFlowJSONBody(generated *networkflowroutes.RequestBody) *JSONBodyDecl
 	return generatedJSONBody(&openapioperations.RequestBody{
 		ErrorCode: generated.ErrorCode, ReasonCode: generated.ReasonCode, ClassReasonCodes: generated.ClassReasonCodes,
 		Details: generated.Details, NullDetails: generated.NullDetails, StrictUnicode: generated.StrictUnicode,
-		MaxBytes: generated.MaxBytes, OverBound: networkFlowOverBound(generated.OverBound), EmptyBodyObject: generated.EmptyBodyObject,
+		MaxBytes: generated.MaxBytes, EmptyBodyObject: generated.EmptyBodyObject,
 	})
-}
-
-func networkFlowOverBound(bound *networkflowroutes.RequestBodyOverBound) *openapioperations.RequestBodyOverBound {
-	if bound == nil {
-		return nil
-	}
-	return &openapioperations.RequestBodyOverBound{Status: bound.Status, ErrorCode: bound.ErrorCode, ReasonCode: bound.ReasonCode, Details: bound.Details, LimitDetail: bound.LimitDetail}
 }
 
 func validateContractOperation(operation ContractOperation) error {

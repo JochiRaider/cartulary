@@ -16,8 +16,10 @@ import (
 // TestRevisionsIncidentBundleChangeSetCeiling_Integration covers Core 04
 // AC-670 at the Revisions participant: a bundle whose retained change set is
 // reversible and above the Core 02 REQ-02-277 ceiling fails before anything
-// is written with reason reversible_change_set_limit_exceeded. One at the
-// ceiling, and a rollback above it, import.
+// is written with reason reversible_change_set_limit_exceeded, whatever
+// source the change set carries: a bundle's rollback label is not evidence of
+// what the change set reverses. One at the ceiling imports under either
+// source.
 func TestRevisionsIncidentBundleChangeSetCeiling_Integration(t *testing.T) {
 	h := newRevisionsPortabilityHarness(t, "change-set-ceiling")
 	// The retained change set sorts after the harness's creation, so the
@@ -71,23 +73,17 @@ func TestRevisionsIncidentBundleChangeSetCeiling_Integration(t *testing.T) {
 		return count
 	}
 
-	t.Run("one mutation above the ceiling", func(t *testing.T) {
-		err := h.applyAndValidate(t, bundle(t, "workbook.bulk_mutations", revisions.MaxReversibleChangeSetMutations+1))
-		var failure *incidentportability.VerificationFailure
-		if !errors.As(err, &failure) || failure.ReasonCode != "reversible_change_set_limit_exceeded" {
-			t.Fatalf("import = %v", err)
-		}
-	})
-	for name, test := range map[string]struct {
-		source string
-		tags   int
-	}{
-		"at the ceiling":               {"workbook.bulk_mutations", revisions.MaxReversibleChangeSetMutations},
-		"a rollback above the ceiling": {"rollback", revisions.MaxReversibleChangeSetMutations + 1},
-	} {
-		t.Run(name, func(t *testing.T) {
-			if count := imported(t, bundle(t, test.source, test.tags)); count != test.tags {
-				t.Fatalf("imported %d retained mutations; want %d", count, test.tags)
+	for _, source := range []string{"workbook.bulk_mutations", "rollback"} {
+		t.Run("one mutation above the ceiling: "+source, func(t *testing.T) {
+			err := h.applyAndValidate(t, bundle(t, source, revisions.MaxReversibleChangeSetMutations+1))
+			var failure *incidentportability.VerificationFailure
+			if !errors.As(err, &failure) || failure.ReasonCode != "reversible_change_set_limit_exceeded" {
+				t.Fatalf("import = %v", err)
+			}
+		})
+		t.Run("at the ceiling: "+source, func(t *testing.T) {
+			if count := imported(t, bundle(t, source, revisions.MaxReversibleChangeSetMutations)); count != revisions.MaxReversibleChangeSetMutations {
+				t.Fatalf("imported %d retained mutations; want %d", count, revisions.MaxReversibleChangeSetMutations)
 			}
 		})
 	}

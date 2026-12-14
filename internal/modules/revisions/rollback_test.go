@@ -1,10 +1,12 @@
 package revisions_test
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"slices"
 	"strings"
@@ -908,7 +910,53 @@ SELECT COUNT(*)
 
 func rollbackRecord(t testing.TB, harness *appsupport.ServerHarness, login authcookietest.AuthCookies, recordID uuid.UUID, body map[string]any) *http.Response {
 	t.Helper()
-	return httptestx.DoJSON(t, http.DefaultClient, http.MethodPost, harness.Server.HTTP.URL+"/api/v1/records/"+recordID.String()+"/rollback", body, httptestx.WithCookies(login.Session, login.CSRF), httptestx.WithHeader(authn.CSRFHeaderName, login.CSRF.Value))
+	resp := httptestx.DoJSON(t, http.DefaultClient, http.MethodPost, harness.Server.HTTP.URL+"/api/v1/records/"+recordID.String()+"/rollback", body, httptestx.WithCookies(login.Session, login.CSRF), httptestx.WithHeader(authn.CSRFHeaderName, login.CSRF.Value))
+	requireRollbackWithinReversed(t, harness.DB, resp)
+	return resp
+}
+
+// requireRollbackWithinReversed checks a successful rollback response against
+// the property the Core 02 REQ-02-277 ceiling rests on: the rollback change
+// set names no record outside the affected records of the change set it
+// reverses and holds no more mutations, and a whole-change-set rollback holds
+// exactly as many. It leaves the response body readable, and checks nothing
+// for a response that is not a success naming both change sets.
+func requireRollbackWithinReversed(t testing.TB, db *sql.DB, resp *http.Response) {
+	t.Helper()
+	payload, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("read rollback response: %v", err)
+	}
+	_ = resp.Body.Close()
+	resp.Body = io.NopCloser(bytes.NewReader(payload))
+	var envelope struct {
+		Data struct {
+			Target struct {
+				Kind string `json:"kind"`
+			} `json:"target"`
+			Reversed string `json:"target_change_set_id"`
+			Rollback string `json:"rollback_change_set_id"`
+		} `json:"data"`
+	}
+	if resp.StatusCode != http.StatusOK || json.Unmarshal(payload, &envelope) != nil || envelope.Data.Reversed == "" || envelope.Data.Rollback == "" {
+		return
+	}
+	var reversed, rollback, outside int
+	if err := db.QueryRowContext(context.Background(), `
+SELECT (SELECT count(*) FROM change_set_mutations WHERE change_set_id = $1::uuid),
+       (SELECT count(*) FROM change_set_mutations WHERE change_set_id = $2::uuid),
+       (SELECT count(*) FROM (
+            SELECT record_id FROM change_set_mutations, unnest(history_record_ids) AS record_id WHERE change_set_id = $2::uuid
+            EXCEPT
+            SELECT record_id FROM change_set_mutations, unnest(history_record_ids) AS record_id WHERE change_set_id = $1::uuid
+        ) AS named_outside)`, envelope.Data.Reversed, envelope.Data.Rollback).Scan(&reversed, &rollback, &outside); err != nil {
+		t.Fatalf("count rollback change set: %v", err)
+	}
+	whole := envelope.Data.Target.Kind == "change_set"
+	if outside != 0 || rollback > reversed || whole && rollback != reversed {
+		t.Fatalf("rollback %s of %s (target kind %q) holds %d mutations against %d and names %d records outside the reversed change set",
+			envelope.Data.Rollback, envelope.Data.Reversed, envelope.Data.Target.Kind, rollback, reversed, outside)
+	}
 }
 
 func createAttachedEvidencePatchTarget(t testing.TB, harness *appsupport.ServerHarness, login authcookietest.AuthCookies, incidentID uuid.UUID, suffix string) (uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID) {

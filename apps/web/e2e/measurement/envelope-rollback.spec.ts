@@ -775,10 +775,11 @@ async function runEnvelopeMeasurement(
         rowHistoryItemTestId({ historyItemRef: selected.history_item_ref }),
       )
       .locator(":scope > details");
-    if ((await details.getAttribute("open")) === null) {
-      await details.locator(":scope > summary").focus();
-      await page.keyboard.press("Enter");
-    }
+    // History opened on this page load, so the event's disclosure is
+    // collapsed: the step waits for that state and opens it.
+    await expect(details).not.toHaveAttribute("open");
+    await details.locator(":scope > summary").focus();
+    await page.keyboard.press("Enter");
     await expect(
       details,
       `replacements: ${await historyProbe()}`,

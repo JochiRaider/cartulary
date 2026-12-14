@@ -1888,10 +1888,10 @@
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
     },
     {
-      "fingerprint": "d7b248dd15a31215ec8d26565d6adf05b84269daf221fd7ba21ae9a6db2fbc8c",
+      "fingerprint": "6d70c1b533e473a9f200347742c296149c0829f043957926215d007b68f0579c",
       "classification": "additive",
       "owner_id": "module.auth",
-      "rationale": "Attach the existing Core 01 local-login request contract to its public operation."
+      "rationale": "Attach the existing Core 01 local-login request contract to its public operation. REQ-01-716: its JSON body declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class."
     },
     {
       "fingerprint": "c267280b62d3713508ce5549595925f1c5bde984fa080ccd196a9e23de915569",
@@ -1918,10 +1918,10 @@
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
     },
     {
-      "fingerprint": "0de6b2a25c748697919bcad8e64205bd9b558b8aa30d690168fca9d746c0c646",
+      "fingerprint": "aecaa3900aa2047162f87fcdb46daf7c475d64f9a7b68b1f2c943d6c20c9b97a",
       "classification": "additive",
       "owner_id": "module.auth",
-      "rationale": "Project existing Core 01 authentication and enterprise binding request requirements as closed generated operation contracts."
+      "rationale": "Project existing Core 01 authentication and enterprise binding request requirements as closed generated operation contracts. REQ-01-716: its JSON body declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class."
     },
     {
       "fingerprint": "a4d65ae4618318ba742ae9607067dcb599a15fa93593f5282be3d5fc99351c95",
@@ -1936,10 +1936,10 @@
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
     },
     {
-      "fingerprint": "5c0211884b01f211eff4154d2f2125768442fd0dc032ae1195d5ab8ba3ef6c64",
+      "fingerprint": "94eda9e380c1e6719dc178208cff1299b8e5d6234bc615103d95a9f19a3631d6",
       "classification": "additive",
       "owner_id": "module.auth",
-      "rationale": "Project existing Core 01 authentication and enterprise binding request requirements as closed generated operation contracts."
+      "rationale": "Project existing Core 01 authentication and enterprise binding request requirements as closed generated operation contracts. REQ-01-716: its JSON body declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class."
     },
     {
       "fingerprint": "6fac64b281c5c9e265582dfb6d54bf384c3258bf493ed4b0c41ce0af240fe236",
@@ -1960,10 +1960,10 @@
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
     },
     {
-      "fingerprint": "bfa9d4edc2f0de0927563c32cdaa61d6582cd392a31acd8fb66b68ee479367f6",
+      "fingerprint": "5ffbae1b31228255d835ac24ca5038c1ffa7d11817f8fc8e0b70518b70a1d046",
       "classification": "additive",
       "owner_id": "module.auth",
-      "rationale": "Project existing Core 01 authentication and enterprise binding request requirements as closed generated operation contracts."
+      "rationale": "Project existing Core 01 authentication and enterprise binding request requirements as closed generated operation contracts. REQ-01-716: its JSON body declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class."
     },
     {
       "fingerprint": "df64200b652227f5919c1de2e22b331624da299d41112ebb4eed12ae669a0622",
@@ -1990,10 +1990,10 @@
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
     },
     {
-      "fingerprint": "6a07a96f146c387e856022777fb936ae0294b82be3521113b20c53dc23978c29",
+      "fingerprint": "6e28500706bc3f740d5ab3c76fd9664f843ff3c37493eb08e2bc878ad348868c",
       "classification": "additive",
       "owner_id": "module.auth",
-      "rationale": "Project existing Core 01 authentication and enterprise binding request requirements as closed generated operation contracts."
+      "rationale": "Project existing Core 01 authentication and enterprise binding request requirements as closed generated operation contracts. REQ-01-716: its JSON body declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class."
     },
     {
       "fingerprint": "b7498b04d56d5fe580f0728571b5ed9f871e730c2f9d64ee7fa24af9ad0da71a",
@@ -2290,16 +2290,16 @@
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
     },
     {
-      "fingerprint": "3980c67f771381090a43a79e4261d20ee3f6da60b2ef4102f81df2657ca76271",
+      "fingerprint": "d940860d83c1e04722c51c89bee7d6295360dd4fdf7922ee8d6ef2cbc1cb92d5",
       "classification": "additive",
       "owner_id": "module.incidents",
-      "rationale": "Attach the existing Core 01 incident-create request contract to its public operation."
+      "rationale": "Attach the existing Core 01 incident-create request contract to its public operation. REQ-01-716: its JSON body declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class."
     },
     {
-      "fingerprint": "5429ca61609e6c5cfcab052c6fa22ad085a321b73ddf0f2628964d9801c8c7e9",
+      "fingerprint": "3c3eead9fe9d0e8203c39b4c956fd2e68f21ad9fb1f3da6fc8bb5dc275dafa27",
       "classification": "additive",
       "owner_id": "module.incidents",
-      "rationale": "Hard-cutover Core 01 bounded incident admission: at most 262144 encoded bytes, strict Unicode, and exact nonblank control-free transaction IDs of at most 128 UTF-8 bytes."
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
     },
     {
       "fingerprint": "110ee0d5a2e4071ee1cc99c573fb3f0c328a5061829bb146c655cb06b4aceb89",
@@ -2314,16 +2314,16 @@
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
     },
     {
-      "fingerprint": "0d0f8fe7f19245ffeaccd19109aba1e48453427ad1ef557e12af194779dfd391",
+      "fingerprint": "af4d6ed42bb75c412bee78bfb504a561a980d61e32d9335738aca3538fde7e50",
       "classification": "additive",
       "owner_id": "module.incidents",
-      "rationale": "Project the existing incident metadata PATCH request and its normalized string bindings for generated clients without changing server behavior."
+      "rationale": "Project the existing incident metadata PATCH request and its normalized string bindings for generated clients without changing server behavior. REQ-01-716: its JSON body declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class."
     },
     {
-      "fingerprint": "648ab2acc8e18e0f99ebe516e5340d601172e5397086dac0cd5dc58cc57d73e5",
+      "fingerprint": "6d7d9a52205c138f3b0a02468b81b9c3c4586b87638de36149249012f086d2b8",
       "classification": "additive",
       "owner_id": "module.incidents",
-      "rationale": "Hard-cutover Core 01 bounded incident admission: at most 262144 encoded bytes, strict Unicode, and exact nonblank control-free transaction IDs of at most 128 UTF-8 bytes."
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
     },
     {
       "fingerprint": "2b8c807542ea611460769f8abc4ea9e5d1e4bfe22d092700ede40d62efc68b70",
@@ -2338,10 +2338,10 @@
       "rationale": "Project the existing incident metadata PATCH request and its normalized string bindings for generated clients without changing server behavior."
     },
     {
-      "fingerprint": "3576dc7fb0a93e7d3c0234bbbbcdb4757e9318829910e153d44cdec1d558723c",
+      "fingerprint": "d07934663d8943fe4285fab8eaad0efa481036c1f4f4d86700d2748629345dba",
       "classification": "additive",
       "owner_id": "module.incidents",
-      "rationale": "Hard-cutover Core 01 bounded incident admission: at most 262144 encoded bytes, strict Unicode, and exact nonblank control-free transaction IDs of at most 128 UTF-8 bytes."
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
     },
     {
       "fingerprint": "fea91879b5a7413a3bf45f08e0009b1201a92d358486d7a4b30c74aa62007416",
@@ -2416,16 +2416,16 @@
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
     },
     {
-      "fingerprint": "f3f5ba85320cfbe3716c5a5f6e71278750616ad077b9a0590576333975333cf7",
+      "fingerprint": "1fbcbceda40aff6c43af974c1acc9601b2a1b8630f70958cc41fd13e89275bf8",
       "classification": "additive",
       "owner_id": "module.incidents",
-      "rationale": "Attach the existing Core 01 incident-membership create request contract to its public operation."
+      "rationale": "Attach the existing Core 01 incident-membership create request contract to its public operation. REQ-01-716: its JSON body declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class."
     },
     {
-      "fingerprint": "9fc857bc7246dca2aaacf7b58f240238037cb6fad7014d87dbfd8c660c4ee3ac",
+      "fingerprint": "e38901d892b10e4253f7fce2dde5a2a255f6689f9d0026145c901ecc085ad56a",
       "classification": "additive",
       "owner_id": "module.incidents",
-      "rationale": "Hard-cutover Core 01 bounded incident admission: at most 262144 encoded bytes, strict Unicode, and exact nonblank control-free transaction IDs of at most 128 UTF-8 bytes."
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
     },
     {
       "fingerprint": "76dfbf30d19b53dd1eadaede1cb0aef790b873ba27ca0bdc337427bdf677291c",
@@ -2434,16 +2434,16 @@
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
     },
     {
-      "fingerprint": "c28a38e09c45b474765fed46d9474d750ba91ca29a887ddffac302d86142b45b",
+      "fingerprint": "c2e21f76fef4fb48d4a98b3a9a2f70638fbad29d0fbb9e42b6dc9c34aeb90362",
       "classification": "additive",
       "owner_id": "module.incidents",
-      "rationale": "Project the existing membership PATCH/DELETE request preconditions, including the authorized DELETE base-version clarification; stale removal must require renewed review after an intervening membership change. No runtime route or permission change."
+      "rationale": "Project the existing membership PATCH/DELETE request preconditions, including the authorized DELETE base-version clarification; stale removal must require renewed review after an intervening membership change. No runtime route or permission change. REQ-01-716: its JSON body declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class."
     },
     {
-      "fingerprint": "9cba3e9ddee4817b04f891b0acf737b9ddd83f5440e2e6fd5ddece201cde018a",
+      "fingerprint": "efd73178d276e6f5885aa252526fa0b723d8cfc681426c62ba68b6ff1509b73c",
       "classification": "additive",
       "owner_id": "module.incidents",
-      "rationale": "Hard-cutover Core 01 bounded incident admission: at most 262144 encoded bytes, strict Unicode, and exact nonblank control-free transaction IDs of at most 128 UTF-8 bytes."
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
     },
     {
       "fingerprint": "96eb744b08f659620775c6d49404c54f65617e374913e70b6a3940692487440e",
@@ -2452,16 +2452,16 @@
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
     },
     {
-      "fingerprint": "89b963592a14da3f94304f271174e4616d4d67c03e4c41865626891f6fc91d77",
+      "fingerprint": "db865523695a04f444637d9fd74df8497d3227b9717b6931fbcdd0c397f93758",
       "classification": "additive",
       "owner_id": "module.incidents",
-      "rationale": "Project the existing membership PATCH/DELETE request preconditions, including the authorized DELETE base-version clarification; stale removal must require renewed review after an intervening membership change. No runtime route or permission change."
+      "rationale": "Project the existing membership PATCH/DELETE request preconditions, including the authorized DELETE base-version clarification; stale removal must require renewed review after an intervening membership change. No runtime route or permission change. REQ-01-716: its JSON body declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class."
     },
     {
-      "fingerprint": "3ef50a72183df23e8f2f3db78918e1b3349af2edf8325f3b7e2e3619c8789452",
+      "fingerprint": "4278d6dc1d678bffbe70fbb64f17a9ded80220e3a1a6a070ffb21cc5c6c8d3eb",
       "classification": "additive",
       "owner_id": "module.incidents",
-      "rationale": "Hard-cutover Core 01 bounded incident admission: at most 262144 encoded bytes, strict Unicode, and exact nonblank control-free transaction IDs of at most 128 UTF-8 bytes."
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
     },
     {
       "fingerprint": "eff63ed0ce7bcb2660bd6e5bb38c02d0201a37605619bec7366e185489d947bb",
@@ -2470,10 +2470,10 @@
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
     },
     {
-      "fingerprint": "2edc66cfbee9a684e76b2e97c082e72885e3ef8b3e1104495850401e06e3cb15",
+      "fingerprint": "2657c49071961a3213765dc6e90ac407d345e9e0370d8ecfa2f788db62e2c85c",
       "classification": "additive",
       "owner_id": "module.incidents",
-      "rationale": "Hard-cutover Core 01 bounded incident admission: at most 262144 encoded bytes, strict Unicode, and exact nonblank control-free transaction IDs of at most 128 UTF-8 bytes."
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
     },
     {
       "fingerprint": "0ec39c8797d5cf8f53e91ff18aef1f41157f2e84125e40f5037f5f24b1bc8c3d",
@@ -2752,10 +2752,10 @@
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
     },
     {
-      "fingerprint": "39cec48dda11a39106f622f9c6bbafc8dc53199b08b953cbdaf49a6a647c6f64",
+      "fingerprint": "cd1913fbde72205eaf7e6c4dbff72e6da6ff59149a9db32213d9c3626791852d",
       "classification": "additive",
       "owner_id": "module.indicators",
-      "rationale": "Add the Indicator observation dismiss operation. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1101 (REQ-01-702): dismissIndicatorObservation declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation."
+      "rationale": "Add the Indicator observation dismiss operation. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1101 (REQ-01-702): dismissIndicatorObservation declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. REQ-01-716: each JSON body it declares carries the encoded byte bound of its Table 3.3.6-C size class, and its operation declares 413 request_body_too_large for a body over it."
     },
     {
       "fingerprint": "bdfb244b6edb89fc04e6acfafb1b091f3e92b159c5003df151aab84a4557a700",
@@ -2770,10 +2770,10 @@
       "rationale": "Account explicitly for dismissIndicatorObservation (POST /api/v1/indicator-observations/{observation_id}/dismiss) declaring x-cartulary-state-changing=true under Core 01. The existing structural addition remains separately reviewed; mutation semantics are independent of HTTP method and cookie-CSRF requirements."
     },
     {
-      "fingerprint": "078f98f85674c146e4d9524515b8acc0823f6460d9e9db66d30ae16f25066dfe",
+      "fingerprint": "22c7b2e04962b7086268be65e3673e70937693eda84d68e41771baee724ddb29",
       "classification": "additive",
       "owner_id": "module.indicators",
-      "rationale": "Add the Indicator observation resolve operation. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. Its 404 declares only the codes it can emit (incident_not_found, indicator_observation_not_found, resolved_indicator_not_found) instead of the shared Indicator not-found response (REQ-01-702). S-1101 (REQ-01-702): resolveIndicatorObservation declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. S-1102 (REQ-01-702): resolveIndicatorObservation's 404 no longer declares incident_not_found. Since S-1086 a caller who cannot see the incident receives indicator_observation_not_found, identical to a missing observation (REQ-01-704)."
+      "rationale": "Add the Indicator observation resolve operation. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. Its 404 declares only the codes it can emit (incident_not_found, indicator_observation_not_found, resolved_indicator_not_found) instead of the shared Indicator not-found response (REQ-01-702). S-1101 (REQ-01-702): resolveIndicatorObservation declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. S-1102 (REQ-01-702): resolveIndicatorObservation's 404 no longer declares incident_not_found. Since S-1086 a caller who cannot see the incident receives indicator_observation_not_found, identical to a missing observation (REQ-01-704). REQ-01-716: each JSON body it declares carries the encoded byte bound of its Table 3.3.6-C size class, and its operation declares 413 request_body_too_large for a body over it."
     },
     {
       "fingerprint": "ae9c78edc04c2e2f0dcdbf9602f463d869cf6ca5cc5eca0fb0491c98fa70277e",
@@ -2788,10 +2788,10 @@
       "rationale": "Account explicitly for resolveIndicatorObservation (POST /api/v1/indicator-observations/{observation_id}/resolve) declaring x-cartulary-state-changing=true under Core 01. The existing structural addition remains separately reviewed; mutation semantics are independent of HTTP method and cookie-CSRF requirements."
     },
     {
-      "fingerprint": "d60df3e276e2a7bc8ff1ee1f63365d751b802c3be21650f3a01570100b1555b0",
+      "fingerprint": "eea23a9b8a0e38837c79ce0353216e5e4840de23e88e3985a9b6c5d1cc19d18e",
       "classification": "additive",
       "owner_id": "module.indicators",
-      "rationale": "Add the Indicator observation restore operation. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1101 (REQ-01-702): restoreIndicatorObservation declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation."
+      "rationale": "Add the Indicator observation restore operation. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1101 (REQ-01-702): restoreIndicatorObservation declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. REQ-01-716: each JSON body it declares carries the encoded byte bound of its Table 3.3.6-C size class, and its operation declares 413 request_body_too_large for a body over it."
     },
     {
       "fingerprint": "b8bb9e4eb9db2c9688608f701b76c2cece544e4630580eb4a56e42e7675fa109",
@@ -3220,10 +3220,10 @@
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
     },
     {
-      "fingerprint": "db6daa591021141f243e0b94a91e354ce1ac05d5fe4d2268b035fc43129cceaa",
+      "fingerprint": "2cf28b5a6ecb6e13e4641cd4ed4dc647d7a0887bb7e299f7c2d9ecbb26939a67",
       "classification": "additive",
       "owner_id": "module.auth",
-      "rationale": "Bind the documented deployment-user create request schema to its public operation."
+      "rationale": "Bind the documented deployment-user create request schema to its public operation. REQ-01-716: its JSON body declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class."
     },
     {
       "fingerprint": "5de3329466976a50799c5a8046a8ee3e65bc144bb3410657cabc5118fe309fd3",
@@ -3244,10 +3244,10 @@
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
     },
     {
-      "fingerprint": "85ee763f84ad7f17f565a2261adb6094aafdbf7a75215dee0cd2bf5ac27efcea",
+      "fingerprint": "7e42845e5efc4cf6f87cc54a6ba594903e635d0e87e4882d0a8db99e243217a2",
       "classification": "additive",
       "owner_id": "module.auth",
-      "rationale": "Bind the documented deployment-user patch request schema to its public operation."
+      "rationale": "Bind the documented deployment-user patch request schema to its public operation. REQ-01-716: its JSON body declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class."
     },
     {
       "fingerprint": "11ab50281bb848af663dbd7f446833d92da0fa9a0feb03b71534d4c6ce5f3357",
@@ -3256,10 +3256,10 @@
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
     },
     {
-      "fingerprint": "7be804a96c0ccbdb9556121a5bddc8832d498c04e7d6ae9fe70f35f0ea908caa",
+      "fingerprint": "fe9ca131a87f5e6346067793cc32b79cb4739afaab0f51f961e9dc4555ca1622",
       "classification": "additive",
       "owner_id": "module.auth",
-      "rationale": "Project existing Core 01 authentication and enterprise binding request requirements as closed generated operation contracts."
+      "rationale": "Project existing Core 01 authentication and enterprise binding request requirements as closed generated operation contracts. REQ-01-716: its JSON body declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class."
     },
     {
       "fingerprint": "b6fb6009b5364fb3b2d973b0dcddb9b9aaa3f11add5408e3a1031128e08f63bc",
@@ -3274,10 +3274,10 @@
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
     },
     {
-      "fingerprint": "8c6488314823042e73497f393e897535416b587617c56821ff62d7a26d00d29c",
+      "fingerprint": "a1105d96784aeec5abec432e3805a2691a475e5a5a89316063220e588132d345",
       "classification": "additive",
       "owner_id": "module.auth",
-      "rationale": "Project existing Core 01 authentication and enterprise binding request requirements as closed generated operation contracts."
+      "rationale": "Project existing Core 01 authentication and enterprise binding request requirements as closed generated operation contracts. REQ-01-716: its JSON body declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class."
     },
     {
       "fingerprint": "cb04b1fc68b2d55b53279e877175d9ca64ad4560352d3ba92c172380207a2232",
@@ -3292,10 +3292,10 @@
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
     },
     {
-      "fingerprint": "d14445983e27b008b3dbfff36712663ff0f0fd1dab9bc449dcd3352dedac07e6",
+      "fingerprint": "4dce895aaaeb760b0a33b8e45d05c2392047e8e998c1835048f450858fc8771e",
       "classification": "additive",
       "owner_id": "module.auth",
-      "rationale": "Project existing Core 01 authentication and enterprise binding request requirements as closed generated operation contracts."
+      "rationale": "Project existing Core 01 authentication and enterprise binding request requirements as closed generated operation contracts. REQ-01-716: its JSON body declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class."
     },
     {
       "fingerprint": "6d2e6e73d04bb8bdaae192108ad3cb3d9546ecf8367bbbc5a447fdf69948ea06",
@@ -3310,10 +3310,10 @@
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
     },
     {
-      "fingerprint": "1aeb3682e99bb560573701fe0c7339dc47002a06979b4bacc4c0cd73a29fdf93",
+      "fingerprint": "447ce9fdf730a9a96569e371458ad66f0f34716f2857a4f60818f9c693a60122",
       "classification": "additive",
       "owner_id": "module.auth",
-      "rationale": "Bind the documented administrative TOTP-reset request schema to its public operation."
+      "rationale": "Bind the documented administrative TOTP-reset request schema to its public operation. REQ-01-716: its JSON body declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class."
     },
     {
       "fingerprint": "e00fb147a0f8222c855c1ecc9804ccb77a603a7d0e60efcedadcd6d840660b13",
@@ -3322,10 +3322,10 @@
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
     },
     {
-      "fingerprint": "0ff711130e74766109fa64ee9f26ef3337a2ff835906c276de112de08358dd06",
+      "fingerprint": "4a8b9d7c83eba36bd430f7258f4afae384f1b43c66f6738056d80a809ea41712",
       "classification": "additive",
       "owner_id": "module.auth",
-      "rationale": "Bind the documented administrative password-reset request schema to its public operation."
+      "rationale": "Bind the documented administrative password-reset request schema to its public operation. REQ-01-716: its JSON body declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class."
     },
     {
       "fingerprint": "956f070237d93f1d872cf5353252864fe56b551e56164cb04d8c620585835c0f",
@@ -3340,10 +3340,10 @@
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
     },
     {
-      "fingerprint": "66b44f4dbe18712577d4ee67b5af884f8ff367264282de70188d01a99869ad34",
+      "fingerprint": "2780c4970163594830d4d29efc49200d6bc988a3c75718c8903cf1cb3b791d8d",
       "classification": "additive",
       "owner_id": "module.auth",
-      "rationale": "Bind the documented session-revocation request schema to its public operation."
+      "rationale": "Bind the documented session-revocation request schema to its public operation. REQ-01-716: its JSON body declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class."
     },
     {
       "fingerprint": "ae46910eb07165c351aa5c8e913ef615d5dfa3c0cf989554ca1ec5d47d8aae5f",
@@ -4036,10 +4036,10 @@
       "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702)."
     },
     {
-      "fingerprint": "d8de3265285e1849312ad351336aba784aa5d8f01f5c4fb8a07c86460de81276",
+      "fingerprint": "1c0eb8c429c8d5139f352859cd9f23d95711d289f6604977d175056ffd3262bc",
       "classification": "additive",
       "owner_id": "module.imports",
-      "rationale": "Add the operator-region creation operation without changing an existing route. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1069 (REQ-01-702): createImportUnitRegion 400 also declares invalid_pagination_request, which its handler emits: invalid_pagination_request when pagination members are sent to a route that does not page (REQ-01-240). createImportUnitRegion 403 also declares authorization_denied, which its handler emits: authorization_denied when a visible caller lacks the required role. createImportUnitRegion 409 also declares import_state_conflict, incident_closed, which its handler emits: import_state_conflict when the import session or unit is not in a state that admits the action (REQ-01-475); incident_closed when the incident is closed (REQ-01-590, REQ-01-591). createImportUnitRegion 413 also declares import_source_rejected, which its handler emits: import_source_rejected when re-indexing the stored source exceeds the configured archive limits (REQ-01-475). S-1075 (REQ-01-704): createImportUnitRegion 404 declares import_session_not_found, which its handler emits when the import session is absent and, identically, when the caller cannot see its incident, decided before the session, base unit, idempotency replay or request body is classified; and import_unit_not_found, which it emits when a visible session has no such base unit (REQ-01-475). It declares no incident_not_found. S-1089 (REQ-01-707): its path parameters now declare their formats and not-found responses. S-1101 (REQ-01-702): createImportUnitRegion declares 404 extension_profile_not_claimed, 500 internal_error, 503 service_unavailable. extension_profile_not_claimed is implied because the operation belongs to a route family reserved for an extension profile, which answers it while that profile is unclaimed; internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation."
+      "rationale": "Add the operator-region creation operation without changing an existing route. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1069 (REQ-01-702): createImportUnitRegion 400 also declares invalid_pagination_request, which its handler emits: invalid_pagination_request when pagination members are sent to a route that does not page (REQ-01-240). createImportUnitRegion 403 also declares authorization_denied, which its handler emits: authorization_denied when a visible caller lacks the required role. createImportUnitRegion 409 also declares import_state_conflict, incident_closed, which its handler emits: import_state_conflict when the import session or unit is not in a state that admits the action (REQ-01-475); incident_closed when the incident is closed (REQ-01-590, REQ-01-591). createImportUnitRegion 413 also declares import_source_rejected, which its handler emits: import_source_rejected when re-indexing the stored source exceeds the configured archive limits (REQ-01-475). S-1075 (REQ-01-704): createImportUnitRegion 404 declares import_session_not_found, which its handler emits when the import session is absent and, identically, when the caller cannot see its incident, decided before the session, base unit, idempotency replay or request body is classified; and import_unit_not_found, which it emits when a visible session has no such base unit (REQ-01-475). It declares no incident_not_found. S-1089 (REQ-01-707): its path parameters now declare their formats and not-found responses. S-1101 (REQ-01-702): createImportUnitRegion declares 404 extension_profile_not_claimed, 500 internal_error, 503 service_unavailable. extension_profile_not_claimed is implied because the operation belongs to a route family reserved for an extension profile, which answers it while that profile is unclaimed; internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. REQ-01-716: each JSON body it declares carries the encoded byte bound of its Table 3.3.6-C size class, and its operation declares 413 request_body_too_large for a body over it."
     },
     {
       "fingerprint": "23ee322cc55e96d45f9508e9e8a1b9463b9290ea9c7874270f2747fa717b621b",
@@ -4186,10 +4186,10 @@
       "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702). S-1069 (REQ-01-702): skipImportUnit 409 also declares client_txn_conflict, import_state_conflict, which its handler emits: client_txn_conflict when a client_txn_id is reused with a different request; import_state_conflict when the import session or unit is not in a state that admits the action (REQ-01-475)."
     },
     {
-      "fingerprint": "66ce81019571db0dc79464dfbef330040db700b04ebe8641a263067d469401e5",
+      "fingerprint": "b51a53d331f5b84f3a724e04acbce096db817c7584fb28aba3dbfc5f91207f6a",
       "classification": "additive",
       "owner_id": "module.imports",
-      "rationale": "Publish target-owned header inspection without a mapping candidate under the adopted target-neutral CSV source admission contract. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1069 (REQ-01-702): inspectImportUnitExtensionSource 400 also declares invalid_pagination_request, which its handler emits: invalid_pagination_request when pagination members are sent to a route that does not page (REQ-01-240). S-1075 (REQ-01-704): inspectImportUnitExtensionSource 404 declares import_session_not_found, which its handler emits when the import session is absent and, identically, when the caller cannot see its incident, decided before the session, unit or request body is classified; and import_unit_not_found, which it emits when a visible session has no such unit (REQ-01-475). S-1089 (REQ-01-707): its path parameters now declare their formats and not-found responses. S-1101 (REQ-01-702): inspectImportUnitExtensionSource declares 404 extension_profile_not_claimed, 500 internal_error, 503 service_unavailable. extension_profile_not_claimed is implied because the operation belongs to a route family reserved for an extension profile, which answers it while that profile is unclaimed; internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation."
+      "rationale": "Publish target-owned header inspection without a mapping candidate under the adopted target-neutral CSV source admission contract. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1069 (REQ-01-702): inspectImportUnitExtensionSource 400 also declares invalid_pagination_request, which its handler emits: invalid_pagination_request when pagination members are sent to a route that does not page (REQ-01-240). S-1075 (REQ-01-704): inspectImportUnitExtensionSource 404 declares import_session_not_found, which its handler emits when the import session is absent and, identically, when the caller cannot see its incident, decided before the session, unit or request body is classified; and import_unit_not_found, which it emits when a visible session has no such unit (REQ-01-475). S-1089 (REQ-01-707): its path parameters now declare their formats and not-found responses. S-1101 (REQ-01-702): inspectImportUnitExtensionSource declares 404 extension_profile_not_claimed, 500 internal_error, 503 service_unavailable. extension_profile_not_claimed is implied because the operation belongs to a route family reserved for an extension profile, which answers it while that profile is unclaimed; internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. REQ-01-716: each JSON body it declares carries the encoded byte bound of its Table 3.3.6-C size class, and its operation declares 413 request_body_too_large for a body over it."
     },
     {
       "fingerprint": "2b98f7b76310eb0c7cfea074fad06749401cb32c4504b5e1f199c57799b5edcf",
@@ -4276,10 +4276,10 @@
       "rationale": "REQ-01-685: publish incident-scoped immutable committed-source metadata and streamed original bytes, restricted to the existing mapping-approval role; no workflow capability or mutation is exposed. S-1069 (REQ-01-702): getCommittedImportSourceContent 404 also declares committed_source_not_found, which its handler emits: committed_source_not_found when the committed source is absent (REQ-01-685). S-1089 (REQ-01-707): its path parameters now declare their formats and not-found responses. S-1101 (REQ-01-702): getCommittedImportSourceContent declares 404 extension_profile_not_claimed, 500 internal_error, 503 service_unavailable. extension_profile_not_claimed is implied because the operation belongs to a route family reserved for an extension profile, which answers it while that profile is unclaimed; internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. S-1102 (REQ-01-702): getCommittedImportSourceContent's 400 no longer declares invalid_import_request. Only the pre-admission path parse that S-1092 removed emitted it; a malformed identifier now receives the declared not-found (REQ-01-707), and the route emits only invalid_pagination_request at 400."
     },
     {
-      "fingerprint": "1bf874c21542697d04a1d36515f1bd1e3a104036f00836e7f83652f9f7abb863",
+      "fingerprint": "e0441d17fd634e023994dc14eb73cef459178057b47ab600bcdbbb8de59178d6",
       "classification": "additive",
       "owner_id": "module.evidence",
-      "rationale": "Add the Core 01 REQ-01-328a incident-member metadata query with ordinary session and CSRF admission, no handle issuance and no product mutation. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1089 (REQ-01-707): its path parameters now declare their formats and not-found responses. S-1101 (REQ-01-702): queryEvidenceMetadata declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation."
+      "rationale": "Add the Core 01 REQ-01-328a incident-member metadata query with ordinary session and CSRF admission, no handle issuance and no product mutation. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1089 (REQ-01-707): its path parameters now declare their formats and not-found responses. S-1101 (REQ-01-702): queryEvidenceMetadata declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. REQ-01-716: each JSON body it declares carries the encoded byte bound of its Table 3.3.6-C size class, and its operation declares 413 request_body_too_large for a body over it."
     },
     {
       "fingerprint": "dca0a3428bf31e1c53d77563b2fe149fa27cd24a379e8e6821205b0848fba3d0",
@@ -4720,10 +4720,10 @@
       "rationale": "Declare the error codes this response can emit (REQ-01-702). S-1069 (REQ-01-702): pasteWorkbookClipboard 409 also declares entity_match_conflict, illegal_transition, incident_closed, row_version_conflict, which its handler emits: entity_match_conflict when submitted Host or Identity identifiers match active claims on more than one record (REQ-02-270); illegal_transition when the record lifecycle does not admit the action; incident_closed when the incident is closed (REQ-01-590, REQ-01-591); row_version_conflict when the base row version is stale. Core 02 REQ-02-277 (G-14): it also declares reversible_change_set_limit_exceeded, which the route answers when the request would commit a reversible change set above the safety ceiling; nothing is committed."
     },
     {
-      "fingerprint": "2cf8b4848a8fffe153a0bc1643cd58b7641e9d30df98f03157ff80519ab0c7ab",
+      "fingerprint": "e5ee9948388f0b91ac16db069f74e15936189247c4c17d270930c03df4c6512d",
       "classification": "additive",
       "owner_id": "module.workbook",
-      "rationale": "Adopted bounded locator: read-only standardized view location, disjoint non-disclosing outcomes and ordinary query cursors; source write contracts are unchanged. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1069 (REQ-01-702): locateWorkbookViewRecord 400 also declares invalid_view_query, which its handler emits: invalid_view_query when the locate query is invalid for the view. locateWorkbookViewRecord 404 also declares incident_not_found, which its handler emits: incident_not_found when the incident is missing or the caller is not a member, which is concealed as not found. S-1101 (REQ-01-702): locateWorkbookViewRecord declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation."
+      "rationale": "Adopted bounded locator: read-only standardized view location, disjoint non-disclosing outcomes and ordinary query cursors; source write contracts are unchanged. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1069 (REQ-01-702): locateWorkbookViewRecord 400 also declares invalid_view_query, which its handler emits: invalid_view_query when the locate query is invalid for the view. locateWorkbookViewRecord 404 also declares incident_not_found, which its handler emits: incident_not_found when the incident is missing or the caller is not a member, which is concealed as not found. S-1101 (REQ-01-702): locateWorkbookViewRecord declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. REQ-01-716: each JSON body it declares carries the encoded byte bound of its Table 3.3.6-C size class, and its operation declares 413 request_body_too_large for a body over it."
     },
     {
       "fingerprint": "92da9bd0c05c7126dd2c5373440543dcf06151951a41ed1a0c7554fbf03b3405",
@@ -4936,10 +4936,10 @@
       "rationale": "Add the Indicator-scoped observation collection operation. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1101 (REQ-01-702): listIndicatorObservations declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation."
     },
     {
-      "fingerprint": "aa3bc2d1c96618c9359b8fc310f8c8bea3ccf417fad4bb8a17069a3def4e73d5",
+      "fingerprint": "5ca605310e1f6ed0d47d802b0aa4ce84602a386d7b373e302123441bf12fbf87",
       "classification": "additive",
       "owner_id": "module.indicators",
-      "rationale": "Add the Indicator lifecycle collection and append operations. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. The append operation declares only the codes it can emit: 404 incident_not_found and indicator_not_found, and 409 without illegal_transition, which no lifecycle append can raise (REQ-01-702). S-1080 (REQ-01-705): appendIndicatorStateInterval 409 also declares record_deleted_use_restore, which its handler emits when the addressed Indicator is soft-deleted, after incident visibility and role and before the record type is classified; a missing Indicator remains indicator_not_found. S-1101 (REQ-01-702): listIndicatorStateIntervals declares 500 internal_error, 503 service_unavailable; appendIndicatorStateInterval declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. S-1102 (REQ-01-702): appendIndicatorStateInterval's 404 no longer declares incident_not_found. Since S-1086 a caller who cannot see the incident receives indicator_not_found, identical to a missing Indicator (REQ-01-704)."
+      "rationale": "Add the Indicator lifecycle collection and append operations. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. The append operation declares only the codes it can emit: 404 incident_not_found and indicator_not_found, and 409 without illegal_transition, which no lifecycle append can raise (REQ-01-702). S-1080 (REQ-01-705): appendIndicatorStateInterval 409 also declares record_deleted_use_restore, which its handler emits when the addressed Indicator is soft-deleted, after incident visibility and role and before the record type is classified; a missing Indicator remains indicator_not_found. S-1101 (REQ-01-702): listIndicatorStateIntervals declares 500 internal_error, 503 service_unavailable; appendIndicatorStateInterval declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. S-1102 (REQ-01-702): appendIndicatorStateInterval's 404 no longer declares incident_not_found. Since S-1086 a caller who cannot see the incident receives indicator_not_found, identical to a missing Indicator (REQ-01-704). REQ-01-716: each JSON body it declares carries the encoded byte bound of its Table 3.3.6-C size class, and its operation declares 413 request_body_too_large for a body over it."
     },
     {
       "fingerprint": "bfdf2b583d3e575bda84893467d0bfbe79f6daf9853f18bf349a7ccd92717a4c",
@@ -5014,16 +5014,16 @@
       "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702). S-1069 (REQ-01-702): createObjectBlobSlot 409 also declares incident_closed, which its handler emits: incident_closed when the incident is closed (REQ-01-590, REQ-01-591)."
     },
     {
-      "fingerprint": "8eab4559c66604d1948a45d96e3bf49f544701b7607de76aa5ddff792b8a61b2",
+      "fingerprint": "d460753c72d03f17dcb44ce0f6c014c09e5ba0c5b4ae606346535527d243c57c",
       "classification": "additive",
       "owner_id": "module.evidence",
-      "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702)."
+      "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702). REQ-01-716: it also declares request_body_too_large, the answer to a JSON body over the operation's encoded byte bound."
     },
     {
-      "fingerprint": "871b72c5abc0c73588a564bdbe1648ed0143f03196f48353c4989f608568d8b9",
+      "fingerprint": "fe614f752ffb63acb684f07d0de94832b64d39971efd6d28aae45d0b1676830f",
       "classification": "additive",
       "owner_id": "module.evidence",
-      "rationale": "Core 01 REQ-01-452a adds explicit cancelable stored-object verification before atomic Evidence finalization. The pre-production client must await this Job; neither finalization route hashes object bytes. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1069 (REQ-01-702): verifyObjectBlob 400 also declares invalid_mutation_payload, which its handler emits: invalid_mutation_payload when the request body is empty or malformed. S-1089 (REQ-01-707): its path parameters now declare their formats and not-found responses. S-1101 (REQ-01-702): verifyObjectBlob declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation."
+      "rationale": "Core 01 REQ-01-452a adds explicit cancelable stored-object verification before atomic Evidence finalization. The pre-production client must await this Job; neither finalization route hashes object bytes. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1069 (REQ-01-702): verifyObjectBlob 400 also declares invalid_mutation_payload, which its handler emits: invalid_mutation_payload when the request body is empty or malformed. S-1089 (REQ-01-707): its path parameters now declare their formats and not-found responses. S-1101 (REQ-01-702): verifyObjectBlob declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. REQ-01-716: each JSON body it declares carries the encoded byte bound of its Table 3.3.6-C size class, and its operation declares 413 request_body_too_large for a body over it."
     },
     {
       "fingerprint": "80bce3bbeccd54489172eca3e1c454b58ea5efd3a2294ec85139fec5c34f9a26",
@@ -5086,10 +5086,10 @@
       "rationale": "Declare the error codes this response can emit (REQ-01-702). The object write maps adapter failures through objectStoreDependencyAPIError: unavailable, deadline-exceeded and retry-exhausted failures to object_store_unavailable and access-rejected failures to object_store_access_rejected. S-1101 (REQ-01-702): uploadObjectBlobContent declares 503 service_unavailable. service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation."
     },
     {
-      "fingerprint": "162c270194a2969aee5cc709b379f96e7c14f78efb120454e2b93ae1854e4ad6",
+      "fingerprint": "565da46f98b0b151ac93f4eb6b91a7920cb9b7a765c26c70d42ce20a8a1e19fb",
       "classification": "additive",
       "owner_id": "module.workbook",
-      "rationale": "Publish the Artifacts-owned Notes association resource under Core 01 REQ-01-675, including deterministic GET list/pagination errors, cursor-bound continuation limits, strict atomic actions and retained no-op receipts. Coordinate the error correction with generated clients without a legacy error mode. This route is additive to the immutable 1.0.0 baseline; successful payloads and stored relationship identities are unchanged. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1080 (REQ-01-705): mutateNoteAssociations 409 also declares record_deleted_use_restore, which its handler emits when the addressed Note is soft-deleted, before the incident-lifecycle and row-version checks; a missing Note remains incident_not_found. S-1089 (REQ-01-707): its path parameters now declare their formats and not-found responses. S-1101 (REQ-01-702): listNoteAssociations declares 500 internal_error, 503 service_unavailable; mutateNoteAssociations declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. S-1102 (REQ-01-702, REQ-01-675): listNoteAssociations no longer declares 403 authorization_denied. Any incident member may read Note associations, so the read's role gate cannot deny, and a caller who cannot see the incident receives incident_not_found (REQ-01-704)."
+      "rationale": "Publish the Artifacts-owned Notes association resource under Core 01 REQ-01-675, including deterministic GET list/pagination errors, cursor-bound continuation limits, strict atomic actions and retained no-op receipts. Coordinate the error correction with generated clients without a legacy error mode. This route is additive to the immutable 1.0.0 baseline; successful payloads and stored relationship identities are unchanged. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1080 (REQ-01-705): mutateNoteAssociations 409 also declares record_deleted_use_restore, which its handler emits when the addressed Note is soft-deleted, before the incident-lifecycle and row-version checks; a missing Note remains incident_not_found. S-1089 (REQ-01-707): its path parameters now declare their formats and not-found responses. S-1101 (REQ-01-702): listNoteAssociations declares 500 internal_error, 503 service_unavailable; mutateNoteAssociations declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. S-1102 (REQ-01-702, REQ-01-675): listNoteAssociations no longer declares 403 authorization_denied. Any incident member may read Note associations, so the read's role gate cannot deny, and a caller who cannot see the incident receives incident_not_found (REQ-01-704). REQ-01-716: each JSON body it declares carries the encoded byte bound of its Table 3.3.6-C size class, and its operation declares 413 request_body_too_large for a body over it."
     },
     {
       "fingerprint": "85769508d70015616a66dd5884113c7d30610099eeb45c8c5aa93cb5b26e0aa6",
@@ -5350,10 +5350,10 @@
       "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702). S-1069 (REQ-01-702): supersedeRecord 409 also declares incident_closed, record_deleted_use_restore, row_version_conflict, which its handler emits: incident_closed when the incident is closed (REQ-01-590, REQ-01-591); record_deleted_use_restore when the record is soft-deleted and must be restored first; row_version_conflict when the base row version is stale."
     },
     {
-      "fingerprint": "ac9afe09bcd46de9752caef13e2dc625984161e48732bcdf17cfbb9ebffe20a1",
+      "fingerprint": "0b48ed987c195ed4472ded1e0856fc6ed821b8aa015d663e772d46651508d692",
       "classification": "additive",
       "owner_id": "module.indicators",
-      "rationale": "Add the source-record observation collection and manual capture operations. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. Manual capture declares only the codes it can emit: 404 incident_not_found, indicator_source_record_not_found and resolved_indicator_not_found, and 409 without illegal_transition, which observation creation never raises (REQ-01-702). S-1080 (REQ-01-705): createManualIndicatorObservation 409 also declares record_deleted_use_restore, which its handler emits when the addressed source record is soft-deleted, after incident visibility and role; a missing source remains indicator_source_record_not_found. S-1089 (REQ-01-707): its path parameters now declare their formats and not-found responses. S-1101 (REQ-01-702): listSourceRecordIndicatorObservations declares 500 internal_error, 503 service_unavailable; createManualIndicatorObservation declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. S-1102 (REQ-01-702): createManualIndicatorObservation's 404 no longer declares incident_not_found. Since S-1086 a caller who cannot see the incident receives indicator_source_record_not_found, identical to a missing source record (REQ-01-704)."
+      "rationale": "Add the source-record observation collection and manual capture operations. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. Manual capture declares only the codes it can emit: 404 incident_not_found, indicator_source_record_not_found and resolved_indicator_not_found, and 409 without illegal_transition, which observation creation never raises (REQ-01-702). S-1080 (REQ-01-705): createManualIndicatorObservation 409 also declares record_deleted_use_restore, which its handler emits when the addressed source record is soft-deleted, after incident visibility and role; a missing source remains indicator_source_record_not_found. S-1089 (REQ-01-707): its path parameters now declare their formats and not-found responses. S-1101 (REQ-01-702): listSourceRecordIndicatorObservations declares 500 internal_error, 503 service_unavailable; createManualIndicatorObservation declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. S-1102 (REQ-01-702): createManualIndicatorObservation's 404 no longer declares incident_not_found. Since S-1086 a caller who cannot see the incident receives indicator_source_record_not_found, identical to a missing source record (REQ-01-704). REQ-01-716: each JSON body it declares carries the encoded byte bound of its Table 3.3.6-C size class, and its operation declares 413 request_body_too_large for a body over it."
     },
     {
       "fingerprint": "746876905faf27df60e5b0598c60bf79623051579ed457017455fccfeac408a0",
@@ -5494,10 +5494,10 @@
       "rationale": "Declare the error codes this response can emit (REQ-01-702). S-1069 (REQ-01-702): disableReferencePackVersion 409 also declares client_txn_conflict, which its handler emits: client_txn_conflict when a client_txn_id is reused with a different request."
     },
     {
-      "fingerprint": "18ab8bd717666a6ed5485ff515423e0724ecfcbf51778b12463ab71ab203c2df",
+      "fingerprint": "3bbfdcb09a7708aca946dbda06ffbe040348be2993294a9b465a169e82358c88",
       "classification": "additive",
       "owner_id": "module.reference_data",
-      "rationale": "Project Reference Pack family admission, exact methods and versions, and closed queries. Classify original and structurally cleaned escaped paths before admission; reject noncanonical family paths after authorization without redirects. Successful operation envelopes and stored pack identities are unchanged. S-1069 (REQ-01-702): removeReferencePackVersion 409 also declares client_txn_conflict, which its handler emits: client_txn_conflict when a client_txn_id is reused with a different request. S-1081 (REQ-01-706, REQ-01-707): the pack_key path parameter declares the canonical pack-key syntax (pattern ^[a-z][a-z0-9_]{0,31}(\\.[a-z][a-z0-9_]{0,31}){1,7}$, length 3 to 128) that every admitted pack key already satisfies. A malformed key receives reference_pack_not_found, identical to a well-formed key that names no pack, never internal_error. S-1089 (REQ-01-707): its path parameters now declare their formats and not-found responses. S-1101 (REQ-01-702): removeReferencePackVersion declares 404 extension_profile_not_claimed, 500 internal_error, 503 service_unavailable. extension_profile_not_claimed is implied because the operation belongs to a route family reserved for an extension profile, which answers it while that profile is unclaimed; internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. S-1121 (Core 01 Table 17.4-A): the 200 response description names the removed version instead of a disabled one; the response schema is unchanged."
+      "rationale": "Project Reference Pack family admission, exact methods and versions, and closed queries. Classify original and structurally cleaned escaped paths before admission; reject noncanonical family paths after authorization without redirects. Successful operation envelopes and stored pack identities are unchanged. S-1069 (REQ-01-702): removeReferencePackVersion 409 also declares client_txn_conflict, which its handler emits: client_txn_conflict when a client_txn_id is reused with a different request. S-1081 (REQ-01-706, REQ-01-707): the pack_key path parameter declares the canonical pack-key syntax (pattern ^[a-z][a-z0-9_]{0,31}(\\.[a-z][a-z0-9_]{0,31}){1,7}$, length 3 to 128) that every admitted pack key already satisfies. A malformed key receives reference_pack_not_found, identical to a well-formed key that names no pack, never internal_error. S-1089 (REQ-01-707): its path parameters now declare their formats and not-found responses. S-1101 (REQ-01-702): removeReferencePackVersion declares 404 extension_profile_not_claimed, 500 internal_error, 503 service_unavailable. extension_profile_not_claimed is implied because the operation belongs to a route family reserved for an extension profile, which answers it while that profile is unclaimed; internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. S-1121 (Core 01 Table 17.4-A): the 200 response description names the removed version instead of a disabled one; the response schema is unchanged. REQ-01-716: each JSON body it declares carries the encoded byte bound of its Table 3.3.6-C size class, and its operation declares 413 request_body_too_large for a body over it."
     },
     {
       "fingerprint": "5b6ea30582af9f888f069d715b531ea652b5d56308a78a4ce74a4def4b2d38fc",
@@ -7486,22 +7486,22 @@
       "rationale": "Add EvidenceAnchoredMutationData, the anchored Evidence create and replay receipt of Core 01 REQ-01-713: the ordinary receipt plus anchor_record_id, link_type attached_evidence and the nullable field_key that report the committed association. Creation without an anchor keeps the ordinary receipt."
     },
     {
-      "fingerprint": "dffa3cf371ff8e31ffaef198f4ce5c9e304ab76ee563fa020dfb64e03522c1a1",
+      "fingerprint": "a45897f2704de693d257048a35f663b8591d36e91e4d01c7f8e75c4e8a1d4b12",
       "classification": "additive",
       "owner_id": "module.evidence",
-      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect."
+      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "c06259621bfbc8379bf27ba8c59f880184543c47ae9889ea7ea0bdf8bad06452",
+      "fingerprint": "76fb0ce8bb9c23f5ca62cc0d942a7d5f472d23f4d733641ede8fc72f95477d85",
       "classification": "additive",
       "owner_id": "module.evidence",
-      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect."
+      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "54657841d0c29f41492048d671fc0c4776a9b033fc68a514077a45909a7eebc4",
+      "fingerprint": "9b73589e59ef5dd406fe0bf8b7ac04b679974db513adb2e8ece4f923dac7e212",
       "classification": "additive",
       "owner_id": "module.evidence",
-      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect."
+      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
       "fingerprint": "d8add9d5b89773911a9ade521c502f1571a6391c1ee0ca1eae803c8a7c9819ab",
@@ -7510,274 +7510,274 @@
       "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect The 65536-byte bound keeps the operation's existing limit and answer."
     },
     {
-      "fingerprint": "6e1738b07655b0cd3942242f0f89567d000cd0363ceab136685625fee296e77b",
+      "fingerprint": "194c02d2b7a50253a09e853624afc706f678dda8cd89edebb8e3d471872a58b8",
       "classification": "additive",
       "owner_id": "module.incidentbundles",
-      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect."
+      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "f90c2f02ad8155b0dc91bd8a4e50e6587107bb4c0a09cd846093a5a91bbe8746",
+      "fingerprint": "f01c62e9516f8cfe467ab6a920b42f44c9148d1afe55f19d783d172f1f17d16e",
       "classification": "additive",
       "owner_id": "module.savedviews",
-      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect."
+      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "0ba342ae924f8652fb6e03868d15b366c47afcd007d8889d162d4fca9c7e2ba2",
+      "fingerprint": "3a8ef37405851f98f2540ee5ab677d4f3453859dd7e74e4b8e2c3eb9d67f7ad8",
       "classification": "additive",
       "owner_id": "module.savedviews",
-      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect."
+      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "f1f87a7b88c8d5ddfb8ff2c3a92d046a228f3a04bfc356ba85dd2073380ff867",
+      "fingerprint": "bd88e5f4ea017859942d561770d0b8bb219ee922447b984e56c319677dcdd6ff",
       "classification": "additive",
       "owner_id": "module.jobapi",
-      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect."
+      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "3c1c9b4124a437cb921343f1a071f650b6773ac5ea7612b9bbd97fef283d967e",
+      "fingerprint": "4ca6c0dd1fa3907d298303cf827422882f8688cfb273e5175ad51267af58c138",
       "classification": "additive",
       "owner_id": "module.revisions",
-      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect."
+      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "1b5ced9439f7b684a6dc798faab830f0f7d10864bacd0e0a2b9b505904b641de",
+      "fingerprint": "f350ff5fe3e9a5fa052baa7f5817715d2e24336f260c1d702e2dea85c56adcf9",
       "classification": "additive",
       "owner_id": "module.revisions",
-      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect."
+      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "2bd19cd3479d6a181a44590c6b273f0f544bd8ff92796514d4e473c2e915fca3",
+      "fingerprint": "25f9613bb0dcf854aebffa7f53ecfc210e8427d2238996544496ab424cbe1380",
       "classification": "additive",
       "owner_id": "module.revisions",
-      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect."
+      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "2e7c2a49d1721d7ec03d88edc07d3dfce26b24f5138c4e4d37d1d1a1580f3b85",
+      "fingerprint": "719fe2017034d2c1fbfaa405c5e1bdb3f7966db93193a6e84312b1852e32a546",
       "classification": "additive",
       "owner_id": "module.workbook",
-      "rationale": "Core 01 REQ-01-715 view-query clause: declare the view-query body for platform body admission, which admits an empty or whitespace-only body as {} and otherwise requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_view_query with request_not_object and no effect."
+      "rationale": "Core 01 REQ-01-715 view-query clause: declare the view-query body for platform body admission, which admits an empty or whitespace-only body as {} and otherwise requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_view_query with request_not_object and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "16b8125fae72e46e29b04ff058065fbbaa87795a6f954e3c46bd95530d88a76e",
+      "fingerprint": "0c9114903cdba5c82dd2e22a114b1d2fb41e9d1fa43d5857d58d5f67d693b788",
       "classification": "additive",
       "owner_id": "module.imports",
-      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect."
+      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "899e1fe36669e37648bf3a51c81e55131f87a188de398cc2904b321cb4075903",
+      "fingerprint": "9ef9d80d240e6145e7c3695369e316d5066346e9ad353b2f3a9ab7e3bf96fe6d",
       "classification": "additive",
       "owner_id": "module.imports",
-      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect."
+      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "8375cbbeb8c8040d0e820f96bfccb8d1455fe4ec95b76880999b28769e5dc320",
+      "fingerprint": "6fab65642e0bfbcd60dece99c0a94dd646b82b8926468c21f3720b6d8e37d543",
       "classification": "additive",
       "owner_id": "module.imports",
-      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect."
+      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "368a281fe180afbb9d2220158a534a4fd587a6fef2322e3113b6e0482bcd92e9",
+      "fingerprint": "b568cfe530d05e19c57017a97d449f526146823c5e697982ddf6c1a68ffcd852",
       "classification": "additive",
       "owner_id": "module.imports",
-      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect."
+      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "8d6668f9ca4c50a70a913778bec7eec789361802fc3c7c47bddc980dacacd5c6",
+      "fingerprint": "d22cfae3a67ee546d8203e62fdd49e681c04af4be8d3a65b4619d99871153522",
       "classification": "additive",
       "owner_id": "module.imports",
-      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect."
+      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "1d75fa78334c04d3fa9c93a5fa76c39697788e75c49c2e22908077daffff6db4",
+      "fingerprint": "9d5dbd4050a90f1bb82eea17187ef053d58771a3da9dc2cbf54e16207f5a42ad",
       "classification": "additive",
       "owner_id": "module.reference_data",
-      "rationale": "Core 01 REQ-01-715: declare the administrative body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, malformed UTF-8 or unpaired surrogate escapes, or 400 invalid_reference_pack_request with field request and request_not_object, and answers a body over 65536 bytes with request_too_large, with no effect."
+      "rationale": "Core 01 REQ-01-715: declare the administrative body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, malformed UTF-8 or unpaired surrogate escapes, or 400 invalid_reference_pack_request with field request and request_not_object, with no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "4ac06beffa876462c0e70577ff77881a45abd1b956dc9ac688f9f2b70ba45731",
+      "fingerprint": "6f83a42d3d25e1c1f01f1da7dd22a1776f2e3114aa5f22f5226e36ffdd21e92f",
       "classification": "additive",
       "owner_id": "module.reference_data",
-      "rationale": "Core 01 REQ-01-715: declare the administrative body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, malformed UTF-8 or unpaired surrogate escapes, or 400 invalid_reference_pack_request with field request and request_not_object, and answers a body over 65536 bytes with request_too_large, with no effect."
+      "rationale": "Core 01 REQ-01-715: declare the administrative body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, malformed UTF-8 or unpaired surrogate escapes, or 400 invalid_reference_pack_request with field request and request_not_object, with no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "1a7d519d6f34189c4f1d0e4bd31a750ed8479c89617191dbffa41a158793d765",
+      "fingerprint": "8fa925cd84e8244ba81a6791d943478ff22d9853573d6925285aa487593b600b",
       "classification": "additive",
       "owner_id": "module.reference_data",
-      "rationale": "Core 01 REQ-01-715: declare the administrative body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, malformed UTF-8 or unpaired surrogate escapes, or 400 invalid_reference_pack_request with field request and request_not_object, and answers a body over 65536 bytes with request_too_large, with no effect."
+      "rationale": "Core 01 REQ-01-715: declare the administrative body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, malformed UTF-8 or unpaired surrogate escapes, or 400 invalid_reference_pack_request with field request and request_not_object, with no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "6413984f320f77a6aac9b7b96fe8008ca2ca2320be77a33c610a7d805fe0cdca",
+      "fingerprint": "5b28b507aaa454934e5d9ec42c73d74eaaedfcd255b697abf9803dcf4b3ab0c0",
       "classification": "additive",
       "owner_id": "module.reference_data",
-      "rationale": "Core 01 REQ-01-715: declare the administrative body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, malformed UTF-8 or unpaired surrogate escapes, or 400 invalid_reference_pack_request with field request and request_not_object, and answers a body over 65536 bytes with request_too_large, with no effect."
+      "rationale": "Core 01 REQ-01-715: declare the administrative body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, malformed UTF-8 or unpaired surrogate escapes, or 400 invalid_reference_pack_request with field request and request_not_object, with no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "bcc489a7d734e0c43557c89c4641eaf351a23998248a8523b4ccc1f805b5f03e",
+      "fingerprint": "a6995244b3b77e113a5788a02071575a785ff451a29a990b5fbad598798619e0",
       "classification": "additive",
       "owner_id": "module.reference_data",
-      "rationale": "Core 01 REQ-01-715: declare the administrative body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, malformed UTF-8 or unpaired surrogate escapes, or 400 invalid_reference_pack_request with field request and request_not_object, and answers a body over 65536 bytes with request_too_large, with no effect."
+      "rationale": "Core 01 REQ-01-715: declare the administrative body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, malformed UTF-8 or unpaired surrogate escapes, or 400 invalid_reference_pack_request with field request and request_not_object, with no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "b9d29cfb8a05e9bdb4475d768b1abcd9f4e5ffb7a635369a5015b4d17b76cea3",
+      "fingerprint": "2dd06393505a84ec8a190494c6cb0fde1e8f4bc397429681f5499ea4692a0e5a",
       "classification": "additive",
       "owner_id": "module.reference_data",
-      "rationale": "Core 01 REQ-01-715: declare the administrative body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, malformed UTF-8 or unpaired surrogate escapes, or 400 invalid_reference_pack_request with field request and request_not_object, and answers a body over 65536 bytes with request_too_large, with no effect."
+      "rationale": "Core 01 REQ-01-715: declare the administrative body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, malformed UTF-8 or unpaired surrogate escapes, or 400 invalid_reference_pack_request with field request and request_not_object, with no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "ece6db858ebd618602cbeee871531d28c451d4567a7a3d1e08b26a32b435ef0d",
+      "fingerprint": "dc968551600d4648708da611d7a1b5b3ce43152a7b16d3eecde30c492803140c",
       "classification": "additive",
       "owner_id": "module.auth",
-      "rationale": "Core 01 REQ-01-715: declare the account, user-administration or binding body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect."
+      "rationale": "Core 01 REQ-01-715: declare the account, user-administration or binding body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "2bc6dc7e05155349fbcfffbab7e9fe6afde93200af5eb152c6e79e0eced9b57d",
+      "fingerprint": "5b7097f31165fe91f4ff6984c8a227a7a224c52940ef297339236e597a84f744",
       "classification": "additive",
       "owner_id": "module.auth",
-      "rationale": "Core 01 REQ-01-715: declare the account, user-administration or binding body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect."
+      "rationale": "Core 01 REQ-01-715: declare the account, user-administration or binding body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "adf60f089afbf9ca0ba431d93a7989b790bb2af1893eec4f1b627ca1c7cf18c6",
+      "fingerprint": "3a9534a95edecd7cbf2ec343c09e52739f18b88b1ec4cf61846af58aa9d0aa18",
       "classification": "additive",
       "owner_id": "module.entities",
-      "rationale": "Core 01 REQ-01-715: declare the mutation body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect."
+      "rationale": "Core 01 REQ-01-715: declare the mutation body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "30a2fd4a34455b1c4c22652a096c26da41f5d4a42d862284e88df8aa3c245a65",
+      "fingerprint": "7536c500313bc7aa2cf1fa281f0613756bcac6c78695088cf00f856056d5c73a",
       "classification": "additive",
       "owner_id": "module.timeline",
-      "rationale": "Core 01 REQ-01-715: declare the mutation body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect."
+      "rationale": "Core 01 REQ-01-715: declare the mutation body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "9465b8ea46a0acc84a5b70aadbb5f94b276dbc10d1f32b9a7c3489cf3002a12e",
+      "fingerprint": "9b8e9c6e21a2a0c222a91cf7f2d032b6e03fbec2a19fdf3d230fed6250e78450",
       "classification": "additive",
       "owner_id": "module.workbook",
-      "rationale": "Core 01 REQ-01-715: declare the mutation body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect."
+      "rationale": "Core 01 REQ-01-715: declare the mutation body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "532dda01387268d75d427d1568ed3fd98454a4bec1ee4bab05dab6b1c9920a9e",
+      "fingerprint": "d3b99f04afc86dcc19720decded199ca1996d1a2f1d41d7a0bf0e9d6b8916a0b",
       "classification": "additive",
       "owner_id": "module.workbook",
-      "rationale": "Core 01 REQ-01-715: declare the mutation body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect."
+      "rationale": "Core 01 REQ-01-715: declare the mutation body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "c57d6139345f456c99d549af91ce9cf621809a88a30b019595af629927717f55",
+      "fingerprint": "f00491cf6d2a911a590f7b4a6fe3978ac557a4e191f38dbe308ecd665786b3b3",
       "classification": "additive",
       "owner_id": "module.workbook",
-      "rationale": "Core 01 REQ-01-715: declare the mutation body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect."
+      "rationale": "Core 01 REQ-01-715: declare the mutation body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "01c502451124861a3ea2f85b2bc6144af4840e8843f7f40f48aa54169923f1fc",
+      "fingerprint": "826499edf22a4dce8b4fd12f4affe51b215d6fb7a50e8a6e3faf8d9f71ea2ea2",
       "classification": "additive",
       "owner_id": "module.workbook",
-      "rationale": "Core 01 REQ-01-715: declare the mutation body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect."
+      "rationale": "Core 01 REQ-01-715: declare the mutation body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "f56fc4ea6cfd649c7387e8c157b5bb24426865fdc6d587db633eac61fe715548",
+      "fingerprint": "a4499863ceedc0805f850e3705efdf6cfa4bc76e92a1c0929cc658353da3da6f",
       "classification": "additive",
       "owner_id": "module.workbook",
-      "rationale": "Core 01 REQ-01-715: declare the mutation body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect."
+      "rationale": "Core 01 REQ-01-715: declare the mutation body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "5358bbb775cef8845486a75d568fffef14250096cbff4e787293a3bd0cbd183f",
+      "fingerprint": "f819493bbadec09fb874c394f39a421a21f07e662b6502ccec1b5fd03b05dee2",
       "classification": "additive",
       "owner_id": "module.workbook",
-      "rationale": "Core 01 REQ-01-715: declare the mutation body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect."
+      "rationale": "Core 01 REQ-01-715: declare the mutation body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "df3d89ef56a19ab9bfe12e171f3931b87440cd8576a732ca7fef4baab97b6ef4",
+      "fingerprint": "30410ea974c8db034490c383b69203763a21187a78ec8a2178efcd41bd21b0dc",
       "classification": "additive",
       "owner_id": "module.workbook",
-      "rationale": "Core 01 REQ-01-715: declare the mutation body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect."
+      "rationale": "Core 01 REQ-01-715: declare the mutation body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "5be648028b11b2694d01e5030461495db1601ecd75db30701b3bf35542f2bedc",
+      "fingerprint": "0ce16aef61cbc0158a1aba1d45977c9ec4ceb10b8a700a4901025e6c26ad8d88",
       "classification": "additive",
       "owner_id": "module.workbook",
-      "rationale": "Core 01 REQ-01-715: declare the mutation body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect."
+      "rationale": "Core 01 REQ-01-715: declare the mutation body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "2b541ef52085594f05fbdf9cb32b48e370b301595d017087e810b4d4236b4433",
+      "fingerprint": "522e70f4d73da2ed4d39ec0a8de3c78abd094916f4f3c23c1e085a058689d8d0",
       "classification": "additive",
       "owner_id": "module.timeline",
-      "rationale": "Core 01 REQ-01-715: declare the mutation body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect."
+      "rationale": "Core 01 REQ-01-715: declare the mutation body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "4ef4f937a6b268ad642d16f6796fcfc9363adea3efadb890c700eef86828179a",
+      "fingerprint": "a55534aca6e5cef31501079812713a22de682502e5d4699b28ddc725f234e4f8",
       "classification": "additive",
       "owner_id": "module.workbook",
-      "rationale": "Core 01 REQ-01-715: declare the mutation body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect."
+      "rationale": "Core 01 REQ-01-715: declare the mutation body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "d7a61ef4a77ebfea6ca64d264c4bfbf9f118f44809ef9b9a0c1af4a3092db347",
+      "fingerprint": "8a646bec0a815c93074905e0ff46ac5567af879a9226739cb856b54ba80a077f",
       "classification": "additive",
       "owner_id": "module.entities",
-      "rationale": "Core 01 REQ-01-715: declare the mutation body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect."
+      "rationale": "Core 01 REQ-01-715: declare the mutation body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "df9fd8e7e16ead6c087c08b10445f21db3b2548bfa9f24017a9b05a0b109b07e",
+      "fingerprint": "d1cb86924b40e40bc02364b1ca1ba3d9cd17779a63f4cb0ff437be65195be1de",
       "classification": "additive",
       "owner_id": "module.reportcomposition",
-      "rationale": "Core 01 REQ-01-715 and MB-1: declare the composition body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data and rejects malformed UTF-8 and unpaired surrogates (Reporting NLSpec REQ-RPT-033), or 400 invalid_request with validation_code composition_schema_invalid and request_not_object, or duplicate_object_member for a repeated member (REQ-RPT-034), and no effect."
+      "rationale": "Core 01 REQ-01-715 and MB-1: declare the composition body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data and rejects malformed UTF-8 and unpaired surrogates (Reporting NLSpec REQ-RPT-033), or 400 invalid_request with validation_code composition_schema_invalid and request_not_object, or duplicate_object_member for a repeated member (REQ-RPT-034), and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "22b025f3573868eb73d286aed9e872965f336c436470e351d0f5a904518081d5",
+      "fingerprint": "0af5315b0461add835046496f969438605494fc1016cbdb94bf7563a4cd0371c",
       "classification": "additive",
       "owner_id": "module.reportcomposition",
-      "rationale": "Core 01 REQ-01-715 and MB-1: declare the composition body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data and rejects malformed UTF-8 and unpaired surrogates (Reporting NLSpec REQ-RPT-033), or 400 invalid_request with validation_code composition_schema_invalid and request_not_object, or duplicate_object_member for a repeated member (REQ-RPT-034), and no effect."
+      "rationale": "Core 01 REQ-01-715 and MB-1: declare the composition body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data and rejects malformed UTF-8 and unpaired surrogates (Reporting NLSpec REQ-RPT-033), or 400 invalid_request with validation_code composition_schema_invalid and request_not_object, or duplicate_object_member for a repeated member (REQ-RPT-034), and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "7d6eab02289c79c3fd66cffd978ca9be3f5b1030221ae4be3a4e1363c0cfb116",
+      "fingerprint": "3d81dbf0f7282a935b1d487ccf194adecaa839f95695babf9ce253f9599d6653",
       "classification": "additive",
       "owner_id": "module.reportcomposition",
-      "rationale": "Core 01 REQ-01-715 and MB-1: declare the composition body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data and rejects malformed UTF-8 and unpaired surrogates (Reporting NLSpec REQ-RPT-033), or 400 invalid_request with validation_code composition_schema_invalid and request_not_object, or duplicate_object_member for a repeated member (REQ-RPT-034), and no effect."
+      "rationale": "Core 01 REQ-01-715 and MB-1: declare the composition body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data and rejects malformed UTF-8 and unpaired surrogates (Reporting NLSpec REQ-RPT-033), or 400 invalid_request with validation_code composition_schema_invalid and request_not_object, or duplicate_object_member for a repeated member (REQ-RPT-034), and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "b40549e70164bf9f2311cade3c67d0d44205cd26bb762292b59c47bf591aaab0",
+      "fingerprint": "6788412a78a814b430b74f972d934881546175c366ae1e31a434914344f8927b",
       "classification": "additive",
       "owner_id": "module.reportcomposition",
-      "rationale": "Core 01 REQ-01-715 and MB-1: declare the composition body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data and rejects malformed UTF-8 and unpaired surrogates (Reporting NLSpec REQ-RPT-033), or 400 invalid_request with validation_code composition_schema_invalid and request_not_object, or duplicate_object_member for a repeated member (REQ-RPT-034), and no effect."
+      "rationale": "Core 01 REQ-01-715 and MB-1: declare the composition body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data and rejects malformed UTF-8 and unpaired surrogates (Reporting NLSpec REQ-RPT-033), or 400 invalid_request with validation_code composition_schema_invalid and request_not_object, or duplicate_object_member for a repeated member (REQ-RPT-034), and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "1d211fd805dda8fe9465ef42dc393c6b5249c5ccb86f4720e5a51a7a88fd117b",
+      "fingerprint": "cdb79278a7c075f105bcda2626628e5b6d54e8406f0c2c04eb04060faac4ea63",
       "classification": "additive",
       "owner_id": "module.reportcomposition",
-      "rationale": "Core 01 REQ-01-715 and MB-1: declare the composition body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data and rejects malformed UTF-8 and unpaired surrogates (Reporting NLSpec REQ-RPT-033), or 400 invalid_request with validation_code composition_schema_invalid and request_not_object, or duplicate_object_member for a repeated member (REQ-RPT-034), and no effect."
+      "rationale": "Core 01 REQ-01-715 and MB-1: declare the composition body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data and rejects malformed UTF-8 and unpaired surrogates (Reporting NLSpec REQ-RPT-033), or 400 invalid_request with validation_code composition_schema_invalid and request_not_object, or duplicate_object_member for a repeated member (REQ-RPT-034), and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "8cdb68532b93ea6aca72dfafc5089455c526dac6147432fa6fecfea002cca762",
+      "fingerprint": "d4a8acd82fa9f1acdc73be3835c9e2c22b6965f5ffd8482da05e0aff9bf5fb0b",
       "classification": "additive",
       "owner_id": "module.reportcomposition",
-      "rationale": "Core 01 REQ-01-715 and MB-1: declare the composition body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data and rejects malformed UTF-8 and unpaired surrogates (Reporting NLSpec REQ-RPT-033), or 400 invalid_request with validation_code composition_schema_invalid and request_not_object, or duplicate_object_member for a repeated member (REQ-RPT-034), and no effect."
+      "rationale": "Core 01 REQ-01-715 and MB-1: declare the composition body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data and rejects malformed UTF-8 and unpaired surrogates (Reporting NLSpec REQ-RPT-033), or 400 invalid_request with validation_code composition_schema_invalid and request_not_object, or duplicate_object_member for a repeated member (REQ-RPT-034), and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "fd2118cf4c3f7119e6ef985d502d24acb4f8aad81c9b17a06c4ffdf86de926c1",
+      "fingerprint": "c5ce719c9bd7af5af676ff6b2dbee2d889dbff863532cf06cf59dfb5be3226ce",
       "classification": "additive",
       "owner_id": "module.reporting",
-      "rationale": "Core 01 REQ-01-715 and MB-1: declare the Reporting body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data and rejects malformed UTF-8 and unpaired surrogates (Reporting NLSpec REQ-RPT-033), or 400 with the operation's request code and request_not_object, or duplicate_object_member for a repeated member (REQ-RPT-034), and no effect."
+      "rationale": "Core 01 REQ-01-715 and MB-1: declare the Reporting body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data and rejects malformed UTF-8 and unpaired surrogates (Reporting NLSpec REQ-RPT-033), or 400 with the operation's request code and request_not_object, or duplicate_object_member for a repeated member (REQ-RPT-034), and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "bd1ae7e6aafa52d7ec2a94a847c8435dc0fd23f90bbd5abe873d7fa640e2f4f3",
+      "fingerprint": "0aaf57136f3f7af271c497d2524c682f17cec998de91307794be557af560b8f7",
       "classification": "additive",
       "owner_id": "module.reporting",
-      "rationale": "Core 01 REQ-01-715 and MB-1: declare the Reporting body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data and rejects malformed UTF-8 and unpaired surrogates (Reporting NLSpec REQ-RPT-033), or 400 with the operation's request code and request_not_object, or duplicate_object_member for a repeated member (REQ-RPT-034), and no effect."
+      "rationale": "Core 01 REQ-01-715 and MB-1: declare the Reporting body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data and rejects malformed UTF-8 and unpaired surrogates (Reporting NLSpec REQ-RPT-033), or 400 with the operation's request code and request_not_object, or duplicate_object_member for a repeated member (REQ-RPT-034), and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "b7ac2e61a7444ea8f0312519d8def7178c1128a44d0904e89b8491ef88caa4da",
+      "fingerprint": "4e2afac7162c3109c327514f7b8f5b0bc4759b684c381f4f6cd8f0178366ff09",
       "classification": "additive",
       "owner_id": "module.reporting",
-      "rationale": "Core 01 REQ-01-715 and MB-1: declare the Reporting body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data and rejects malformed UTF-8 and unpaired surrogates (Reporting NLSpec REQ-RPT-033), or 400 with the operation's request code and request_not_object, or duplicate_object_member for a repeated member (REQ-RPT-034), and no effect."
+      "rationale": "Core 01 REQ-01-715 and MB-1: declare the Reporting body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data and rejects malformed UTF-8 and unpaired surrogates (Reporting NLSpec REQ-RPT-033), or 400 with the operation's request code and request_not_object, or duplicate_object_member for a repeated member (REQ-RPT-034), and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "cafb50492217c9cdd823105019aa0dfc19720ab0c0e7660f5a1c0573016b55c6",
+      "fingerprint": "09fb96903590a93f8170177b6e633d7350d18b56e87294a25869ade5384d31b4",
       "classification": "additive",
       "owner_id": "module.reporting",
-      "rationale": "Core 01 REQ-01-715 and MB-1: declare the Reporting body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data and rejects malformed UTF-8 and unpaired surrogates (Reporting NLSpec REQ-RPT-033), or 400 with the operation's request code and request_not_object, or duplicate_object_member for a repeated member (REQ-RPT-034), and no effect."
+      "rationale": "Core 01 REQ-01-715 and MB-1: declare the Reporting body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data and rejects malformed UTF-8 and unpaired surrogates (Reporting NLSpec REQ-RPT-033), or 400 with the operation's request code and request_not_object, or duplicate_object_member for a repeated member (REQ-RPT-034), and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
-      "fingerprint": "b30e2a4a51006dee88577374fca9269767b47eb971a8a17d29cb236a174550e4",
+      "fingerprint": "b3b68c0bcceb0e337f0c87ecd3be4081acc25e63a53e31970f420cf186f7f95a",
       "classification": "additive",
       "owner_id": "module.reporting",
-      "rationale": "Core 01 REQ-01-715 and MB-1: declare the Reporting body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data and rejects malformed UTF-8 and unpaired surrogates (Reporting NLSpec REQ-RPT-033), or 400 with the operation's request code and request_not_object, or duplicate_object_member for a repeated member (REQ-RPT-034), and no effect."
+      "rationale": "Core 01 REQ-01-715 and MB-1: declare the Reporting body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data and rejects malformed UTF-8 and unpaired surrogates (Reporting NLSpec REQ-RPT-033), or 400 with the operation's request code and request_not_object, or duplicate_object_member for a repeated member (REQ-RPT-034), and no effect. REQ-01-716: the declaration carries the encoded byte bound of the operation's Table 3.3.6-C size class and names no answer of its own for a body over it."
     },
     {
       "fingerprint": "62ac768a9ae995102c28841b4487d9d9fc0d25dc8c2f3fbe9c136c9eca69202b",
@@ -7802,6 +7802,360 @@
       "classification": "non_behavioral",
       "owner_id": "module.workbook",
       "rationale": "Core 02 REQ-02-277 (G-14): the 409 description names the reversible change-set ceiling, which the response's error codes now declare."
+    },
+    {
+      "fingerprint": "020611708613648ae857fed7d59e37c054449e71be9ab6a3b964f4444903e4b0",
+      "classification": "additive",
+      "owner_id": "module.auth",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "ef976e376b7a120102d57c8aa3d233517cda30faa30a849000aeec08264c2581",
+      "classification": "additive",
+      "owner_id": "module.auth",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "0be59b64ab8c307bf76481568221327a1d0e4f829722e2ef3244aa67a5b0f5d1",
+      "classification": "additive",
+      "owner_id": "module.auth",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "8ac7d9b7f4c7847d493db13c03df6a5ba53708c6c5c2be4f4f442e7cc077305f",
+      "classification": "additive",
+      "owner_id": "module.auth",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "02b0e78cfec536e322be92909dab5e447a26d777730112fa18e469cecd96f6c1",
+      "classification": "additive",
+      "owner_id": "module.auth",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "e9219ccc76882b35f19871416f91a91198aab3c80d12fdffb9a29f78571a5945",
+      "classification": "additive",
+      "owner_id": "module.auth",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "bb21537ae73e33a4f43a21cbef2a3c473b5bd4b7cbf0cded28ed96526ebf20ad",
+      "classification": "additive",
+      "owner_id": "module.auth",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "5d17596c29b054813dbdfb4b30195a4f3c2d5d06f531050ead8d1fa5a5690bd1",
+      "classification": "additive",
+      "owner_id": "module.entities",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "2c74db3fd730a9e14e1b27708b6141b37fdf012c4f78af7deaac4079c35ad1aa",
+      "classification": "additive",
+      "owner_id": "module.evidence",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "ccc60b6a34c7b2d0ab8946282ae89dcc4ea49a174bad9bf350a80338978ab0b8",
+      "classification": "additive",
+      "owner_id": "module.evidence",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "971a90da602d33e1fc8333ccb20d44ba7e051f417c67e10228cd5fb3ebd6a6c1",
+      "classification": "additive",
+      "owner_id": "module.evidence",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "618625ec385ab2a85a2d0f578da6e88595ca99090360fab3c350fdc5440b5bc2",
+      "classification": "additive",
+      "owner_id": "module.imports",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "3971689b6f7d807fdfe982f19be552ec60ca458bf248717b5531f86f7f0b4b56",
+      "classification": "additive",
+      "owner_id": "module.imports",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "aa014a03e9121a68d9526e4073acc6c00cda6da6941c5ef5251d60833e3a42ce",
+      "classification": "additive",
+      "owner_id": "module.imports",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "13d98a4ba3da964c2b4bd406291c1e0c4e38c3af3f4ae8630b073b9bed2ae71c",
+      "classification": "additive",
+      "owner_id": "module.imports",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "bbe84bea3edc6dd627b3e7db0c730fe3b6de08520883d181143b134d1a29ddfb",
+      "classification": "additive",
+      "owner_id": "module.imports",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "f37ddf1e1de67d3d3175a5e6d80765cec24b452e958e65b1c0cb829829a9943b",
+      "classification": "additive",
+      "owner_id": "module.incidentbundles",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "da0c488086ea575e9dfc1deb4be837ba601facef1cfab341586519e85bf79e7f",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "d9c11d945f8d72effc1c2b661d3e781d644ff50baa587d3f4971f22a0dadded4",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "32ec106ce7d6de2a5db0ff0d0c8b524e8f595e5e5564b75d761e48172cb3957f",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "93d5b19c686a6dd75665313685be85511cfe21dc0ff3c51fa0e58875ea8cda9a",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "ed8dda8eb95eac46c085e9fa6d6afa9790fa54b6718768f9ece0f14f6443bb93",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "b377b40ec004bb18f6bdef7ca006a817b74e640add864fc6b5dc3a5b4fc9aa10",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "d4873dff8f59e3a7169cdf0379cc7e6a127211b30c151c154cec3d48b1a56034",
+      "classification": "additive",
+      "owner_id": "module.savedviews",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "b443c24f268b63121bc4c70ba8488da4af73f0ccefc2c0da03a588b0fabfbaa5",
+      "classification": "additive",
+      "owner_id": "module.savedviews",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "a1183623bf0a099f43127df40b001a224edac5a84b6498e87a31fca4982d94da",
+      "classification": "additive",
+      "owner_id": "module.timeline",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "638714fe5a9b111635f383ada454140da0770e172f5a3d983242f742aa28b1c6",
+      "classification": "additive",
+      "owner_id": "module.workbook",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "822bb481fe7db7dfc2e24a12a36667fec92489d26f50cc73688af7199f084200",
+      "classification": "additive",
+      "owner_id": "module.workbook",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "d2d8e22531b3ad64b3b31b71ea3274b980b77c35f17c41f171bb5dfe3a2b570d",
+      "classification": "additive",
+      "owner_id": "module.workbook",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "3d55738e8fff79047947f8d9dbc05dfcd97ddff2b47b294c0c7cc06cb15a550c",
+      "classification": "additive",
+      "owner_id": "module.workbook",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "e52d14d321b5b442e71e8bba1ae7017d536a33d47b0c14e92e2e17ca20cad2a6",
+      "classification": "additive",
+      "owner_id": "module.workbook",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "48b6d4e9f9a853620ebf7d7726c660773be0696858707f0b5645819984152abd",
+      "classification": "additive",
+      "owner_id": "module.workbook",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "ba0543f6ba3f37f2d61a2c6594652a889697d04e5c0e1164869a6d503ee54a4a",
+      "classification": "additive",
+      "owner_id": "module.jobapi",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "f2a436c569c77673744eb9df8c2c906bfa1acf6002c7c8329f6ca8242b84b7a9",
+      "classification": "additive",
+      "owner_id": "module.revisions",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "96205105b78967e7c3559f85f7e94e1fa5dc4d7e31063b240bfb049fe657e6d0",
+      "classification": "additive",
+      "owner_id": "module.workbook",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "675da2842029bfcfd4e76ff795e89c04687e2321ed838db2d0986fcb12cf6a9f",
+      "classification": "additive",
+      "owner_id": "module.workbook",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "05c5b3c71c03ea31392cf98cb0eb6dce1a819908467c2003e9b3e543f73d2df9",
+      "classification": "additive",
+      "owner_id": "module.workbook",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "4f07002300e9bd4f9c7f891cd5a8d20af3c1cce258f2c86ff5068076aa1ef01e",
+      "classification": "additive",
+      "owner_id": "module.timeline",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "90d100c759900154fd26874a209914df61ed61eaebededd191304352fb6b93bd",
+      "classification": "additive",
+      "owner_id": "module.revisions",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "5ebb1330ec0cc57a2909d8e3b52795df0f9b0d52c14049b00f7114a036ec7214",
+      "classification": "additive",
+      "owner_id": "module.revisions",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "065d91e3cd6ba2de2585947ab0da85447745ab7125d8a834feb210817904c041",
+      "classification": "additive",
+      "owner_id": "module.workbook",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "482b050cba74bbde2e0de7b4af6d505caf6b827ffca8fcf751b4c8b9301330e9",
+      "classification": "additive",
+      "owner_id": "module.entities",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "c3098c3dba5f5c59b72b498b7ed2ff91d63ec6daaa95fc64cf020c394134fe2d",
+      "classification": "additive",
+      "owner_id": "module.reference_data",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "a40d79694fefc3f01e3cecd0878047a4899ea783e0d024fcb5cbdd51f09c5f11",
+      "classification": "additive",
+      "owner_id": "module.reference_data",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "b748fb1aeaef279a5043fccf5ddb1f2d70bbd9d615393313c769129b69148d2e",
+      "classification": "additive",
+      "owner_id": "module.reference_data",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "65a081c0f547dc8d42ed838f6e796b44167abf4f8242b40124f6e194ca8f8c1d",
+      "classification": "additive",
+      "owner_id": "module.reference_data",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "761176a88634c6cbea767ce61fa79f46083b6f1df71ee5771380600b2c9757cc",
+      "classification": "additive",
+      "owner_id": "module.reporting",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "87f714ada3cb09fd948844452a92dd425d1a7cf43d72edec0b6afacfb3e63dd9",
+      "classification": "additive",
+      "owner_id": "module.reporting",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "fc798f6fdc897908da1e81fa0ad761cf1837289473fa6ee02eeca61a06cd42b9",
+      "classification": "additive",
+      "owner_id": "module.reporting",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "33069c2ef4d29bd11dac8399dc2b0395526638c48468ede4addef0333e5d1b4c",
+      "classification": "additive",
+      "owner_id": "module.reporting",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "7e9c2e47372d23889e9e6c38512089fa8899f8b705e0039e9c5661e947d7ee92",
+      "classification": "additive",
+      "owner_id": "module.reporting",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "d808c1b08b58c8c01f9cb3fe4d1e59ec306f146f618937eed3c5980a54716db5",
+      "classification": "additive",
+      "owner_id": "module.auth",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "148f1376013495956e88fb44b52a15c43649d305caabc1a7a28f6ad4e0c94551",
+      "classification": "additive",
+      "owner_id": "module.auth",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "e0f7c7647a56e799b83fa88a4b177d7b7d1d7bd63e0645322eaf50e49556cf9b",
+      "classification": "additive",
+      "owner_id": "module.auth",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "252a07e092c2784cd987108058afd0d83cf9868bc127ee4faa3065e8cf7a0eae",
+      "classification": "additive",
+      "owner_id": "module.auth",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "6910980575b6ca6f3b8a43ff91eda22177acf92eb0d4218911dcdfa3f61885c2",
+      "classification": "additive",
+      "owner_id": "module.auth",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "98921ae08dbaf200a057b2f938e93e1ff3121ea95e217dba0943211dd7a03e2c",
+      "classification": "additive",
+      "owner_id": "module.auth",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "35f8de3c36f109b3d8e7041fbb54941b92b5bc9f631061f4634ead9fa6f0e0e6",
+      "classification": "additive",
+      "owner_id": "module.auth",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "ac0b2ef29f1a106916eca68b7671a304168fb1569b26634dbf255e2f7ef83620",
+      "classification": "additive",
+      "owner_id": "module.auth",
+      "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
     }
   ]
 }

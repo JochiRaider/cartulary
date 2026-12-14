@@ -101,12 +101,7 @@
             "malformed_error_code": "invalid_incident_create",
             "malformed_reason_code": "request_not_object",
             "strict_unicode": true,
-            "max_bytes": 262144,
-            "over_bound": {
-              "status": 413,
-              "error_code": "request_body_too_large",
-              "limit_detail": "limit_bytes"
-            }
+            "max_bytes": 1048576
           }
         },
         "responses": {
@@ -129,7 +124,7 @@
             "$ref": "#/components/responses/IncidentCreateConflictResponse"
           },
           "413": {
-            "description": "Encoded request body exceeds 262144 bytes. Authentication and scoped visibility precede body admission.",
+            "description": "The encoded request body exceeds the operation's byte bound (Core 01 REQ-01-716); error.details.limit_bytes carries the bound.",
             "x-cartulary-error-codes": [
               "request_body_too_large"
             ],
@@ -232,7 +227,7 @@
             "$ref": "#/components/responses/IncidentPatchConflictResponse"
           },
           "413": {
-            "description": "Encoded request body exceeds 262144 bytes. Authentication and scoped visibility precede body admission.",
+            "description": "The encoded request body exceeds the operation's byte bound (Core 01 REQ-01-716); error.details.limit_bytes carries the bound.",
             "x-cartulary-error-codes": [
               "request_body_too_large"
             ],
@@ -274,12 +269,7 @@
             "malformed_error_code": "invalid_incident_patch",
             "malformed_reason_code": "request_not_object",
             "strict_unicode": true,
-            "max_bytes": 262144,
-            "over_bound": {
-              "status": 413,
-              "error_code": "request_body_too_large",
-              "limit_detail": "limit_bytes"
-            }
+            "max_bytes": 1048576
           }
         },
         "x-cartulary-string-contracts": {
@@ -328,12 +318,7 @@
             "malformed_error_code": "invalid_incident_lifecycle_request",
             "malformed_reason_code": "request_not_object",
             "strict_unicode": true,
-            "max_bytes": 262144,
-            "over_bound": {
-              "status": 413,
-              "error_code": "request_body_too_large",
-              "limit_detail": "limit_bytes"
-            }
+            "max_bytes": 65536
           }
         },
         "responses": {
@@ -417,7 +402,7 @@
             }
           },
           "413": {
-            "description": "Encoded request body exceeds 262144 bytes. Authentication and scoped visibility precede body admission.",
+            "description": "The encoded request body exceeds the operation's byte bound (Core 01 REQ-01-716); error.details.limit_bytes carries the bound.",
             "x-cartulary-error-codes": [
               "request_body_too_large"
             ],
@@ -491,12 +476,7 @@
             "malformed_error_code": "invalid_incident_lifecycle_request",
             "malformed_reason_code": "request_not_object",
             "strict_unicode": true,
-            "max_bytes": 262144,
-            "over_bound": {
-              "status": 413,
-              "error_code": "request_body_too_large",
-              "limit_detail": "limit_bytes"
-            }
+            "max_bytes": 65536
           }
         },
         "responses": {
@@ -580,7 +560,7 @@
             }
           },
           "413": {
-            "description": "Encoded request body exceeds 262144 bytes. Authentication and scoped visibility precede body admission.",
+            "description": "The encoded request body exceeds the operation's byte bound (Core 01 REQ-01-716); error.details.limit_bytes carries the bound.",
             "x-cartulary-error-codes": [
               "request_body_too_large"
             ],
@@ -920,12 +900,7 @@
             "malformed_error_code": "invalid_mutation_payload",
             "malformed_reason_code": "request_not_object",
             "strict_unicode": true,
-            "max_bytes": 262144,
-            "over_bound": {
-              "status": 413,
-              "error_code": "request_body_too_large",
-              "limit_detail": "limit_bytes"
-            }
+            "max_bytes": 65536
           }
         },
         "responses": {
@@ -951,7 +926,7 @@
             "$ref": "#/components/responses/IncidentMembershipCreateConflictResponse"
           },
           "413": {
-            "description": "Encoded request body exceeds 262144 bytes. Authentication and scoped visibility precede body admission.",
+            "description": "The encoded request body exceeds the operation's byte bound (Core 01 REQ-01-716); error.details.limit_bytes carries the bound.",
             "x-cartulary-error-codes": [
               "request_body_too_large"
             ],
@@ -1018,7 +993,7 @@
             "$ref": "#/components/responses/IncidentMembershipMutationConflictResponse"
           },
           "413": {
-            "description": "Encoded request body exceeds 262144 bytes. Authentication and scoped visibility precede body admission.",
+            "description": "The encoded request body exceeds the operation's byte bound (Core 01 REQ-01-716); error.details.limit_bytes carries the bound.",
             "x-cartulary-error-codes": [
               "request_body_too_large"
             ],
@@ -1060,12 +1035,7 @@
             "malformed_error_code": "invalid_mutation_payload",
             "malformed_reason_code": "request_not_object",
             "strict_unicode": true,
-            "max_bytes": 262144,
-            "over_bound": {
-              "status": 413,
-              "error_code": "request_body_too_large",
-              "limit_detail": "limit_bytes"
-            }
+            "max_bytes": 65536
           }
         },
         "x-cartulary-state-changing": true
@@ -1096,7 +1066,7 @@
             "$ref": "#/components/responses/IncidentMembershipMutationConflictResponse"
           },
           "413": {
-            "description": "Encoded request body exceeds 262144 bytes. Authentication and scoped visibility precede body admission.",
+            "description": "The encoded request body exceeds the operation's byte bound (Core 01 REQ-01-716); error.details.limit_bytes carries the bound.",
             "x-cartulary-error-codes": [
               "request_body_too_large"
             ],
@@ -1138,12 +1108,7 @@
             "malformed_error_code": "invalid_mutation_payload",
             "malformed_reason_code": "request_not_object",
             "strict_unicode": true,
-            "max_bytes": 262144,
-            "over_bound": {
-              "status": 413,
-              "error_code": "request_body_too_large",
-              "limit_detail": "limit_bytes"
-            }
+            "max_bytes": 65536
           }
         },
         "x-cartulary-state-changing": true

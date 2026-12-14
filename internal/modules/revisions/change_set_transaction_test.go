@@ -14,25 +14,26 @@ import (
 // TestChangeSetTransactionEnforcesTheCeiling_Unit covers the Core 02
 // REQ-02-277 safety ceiling as BeginTx's transaction counts it: the bounds are
 // exclusive, only a reversible change set is bounded (REQ-02-275), the verdict
-// is taken at commit whatever order the mutations came in, rollback is exempt,
-// and a refused commit rolls the transaction back.
+// is taken at commit whatever order the mutations came in and for every change
+// set the transaction opened, and a refused commit rolls the transaction back.
+// No source is exempt: the count never sees one.
 func TestChangeSetTransactionEnforcesTheCeiling_Unit(t *testing.T) {
 	record := uuid.New()
 	snapshot := []byte(`{"record_id":"x"}`)
 	nonRow := func(count *changeSetCount, records ...uuid.UUID) {
 		count.countMutation(true, rollbackcontract.DispatchNonRow, snapshot, records)
 	}
-	fresh := func(source string) *changeSetCount {
+	fresh := func() *changeSetCount {
 		tx := &changeSetTx{changeSets: map[uuid.UUID]*changeSetCount{}}
 		id := uuid.New()
-		if err := tx.openChangeSet(id, source); err != nil {
+		if err := tx.openChangeSet(id); err != nil {
 			t.Fatal(err)
 		}
 		return tx.changeSets[id]
 	}
 
 	t.Run("mutations: the ceiling is the last admitted count", func(t *testing.T) {
-		count := fresh("workbook.records.bulk_mutation")
+		count := fresh()
 		for range MaxReversibleChangeSetMutations {
 			nonRow(count, record)
 		}
@@ -45,7 +46,7 @@ func TestChangeSetTransactionEnforcesTheCeiling_Unit(t *testing.T) {
 		}
 	})
 	t.Run("affected records are distinct records named by history", func(t *testing.T) {
-		count := fresh("entity.merge")
+		count := fresh()
 		for range MaxReversibleChangeSetAffectedRecords - 1 {
 			recordID := uuid.New()
 			nonRow(count, recordID, recordID)
@@ -75,6 +76,9 @@ func TestChangeSetTransactionEnforcesTheCeiling_Unit(t *testing.T) {
 		"a row mutation with no before value": func(count *changeSetCount) {
 			count.countMutation(true, rollbackcontract.DispatchRow, nil, []uuid.UUID{record})
 		},
+		"a row mutation whose before value is a nil payload": func(count *changeSetCount) {
+			count.countMutation(true, rollbackcontract.DispatchRow, []byte(nil), []uuid.UUID{record})
+		},
 		"a row mutation whose before value is JSON null": func(count *changeSetCount) {
 			count.countMutation(true, rollbackcontract.DispatchRow, []byte("null"), []uuid.UUID{record})
 		},
@@ -87,7 +91,7 @@ func TestChangeSetTransactionEnforcesTheCeiling_Unit(t *testing.T) {
 	}
 	for name, makeIrreversible := range irreversible {
 		t.Run("irreversible after the ceiling: "+name, func(t *testing.T) {
-			count := fresh("timeline.batch")
+			count := fresh()
 			for range MaxReversibleChangeSetMutations + 1 {
 				nonRow(count, uuid.New())
 			}
@@ -104,28 +108,18 @@ func TestChangeSetTransactionEnforcesTheCeiling_Unit(t *testing.T) {
 		})
 	}
 	t.Run("a non-row mutation needs no before value or history record", func(t *testing.T) {
-		count := fresh("timeline.batch")
+		count := fresh()
 		count.countMutation(true, rollbackcontract.DispatchNonRow, nil, []uuid.UUID{})
 		if count.irreversible {
 			t.Fatal("a non-row mutation without a before value made the change set irreversible")
 		}
 	})
-	t.Run("rollback is exempt", func(t *testing.T) {
-		count := fresh("rollback")
-		for range MaxReversibleChangeSetMutations + 1 {
-			nonRow(count, uuid.New())
-		}
-		if count.exceedsCeiling() {
-			t.Fatal("a rollback change set is bounded")
-		}
-	})
-
 	commitCase := func(t *testing.T, over bool) (*recordingTx, error) {
 		inner := &recordingTx{}
 		tx := &changeSetTx{Tx: inner, changeSets: map[uuid.UUID]*changeSetCount{}}
-		for _, source := range []string{"rollback", "workbook.records.paste"} {
+		for range 2 {
 			id := uuid.New()
-			if err := tx.openChangeSet(id, source); err != nil {
+			if err := tx.openChangeSet(id); err != nil {
 				t.Fatal(err)
 			}
 			count, err := tx.changeSet(id)
@@ -167,10 +161,10 @@ func TestChangeSetTransactionEnforcesTheCeiling_Unit(t *testing.T) {
 			t.Fatal("a change set not opened in the transaction was accepted")
 		}
 		id := uuid.New()
-		if err := tx.openChangeSet(id, "fixture"); err != nil {
+		if err := tx.openChangeSet(id); err != nil {
 			t.Fatal(err)
 		}
-		if err := tx.openChangeSet(id, "fixture"); err == nil {
+		if err := tx.openChangeSet(id); err == nil {
 			t.Fatal("a change set was opened twice")
 		}
 		if _, err := tx.Begin(context.Background()); err == nil {
