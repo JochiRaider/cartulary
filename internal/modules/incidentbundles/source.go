@@ -159,7 +159,7 @@ func (b bundleBuilder) build(ctx context.Context, incidentID uuid.UUID, request 
 			Actors:               actorReferences,
 			Query:                snapshotReadOnly{tx},
 			IncidentID:           incidentID,
-			PortableAttributions: portableAttributionResolver{},
+			PortableAttributions: importedAttributions{},
 		})
 		if err != nil {
 			if port.Descriptor().FamilyID == "incident" && errors.Is(err, pgx.ErrNoRows) {
@@ -404,11 +404,13 @@ func (i importer) prepareImport(ctx context.Context, verified verifiedBundle, pa
 	if err != nil {
 		return nil, &verificationError{ReasonCode: "malformed_manifest"}
 	}
-	var existing bool
-	if err := i.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM incidents WHERE id = $1)`, incidentID).Scan(&existing); err != nil {
+	// Fail fast before costly preparation. The final transaction's Write repeats
+	// the check under the incident serialization lock and is the authority.
+	exists, err := incidentExists(ctx, i.pool, incidentID)
+	if err != nil {
 		return nil, err
 	}
-	if existing {
+	if exists {
 		return nil, &verificationError{ReasonCode: "duplicate_incident_id"}
 	}
 	if i.sourceCatalog == nil {
@@ -522,6 +524,14 @@ func (i importer) prepareImport(ctx context.Context, verified verifiedBundle, pa
 	}, nil
 }
 
+// incidentExists reports whether the target already holds incidentID. The
+// pre-preparation fail-fast and the final transaction's Write share it.
+func incidentExists(ctx context.Context, q incidentportability.Queryer, incidentID uuid.UUID) (bool, error) {
+	var exists bool
+	err := q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM incidents WHERE id = $1)`, incidentID).Scan(&exists)
+	return exists, err
+}
+
 func (i importer) applyPreparedImportTx(ctx context.Context, tx pgx.Tx, prepared *preparedImport, params importParams) (uuid.UUID, error) {
 	if tx == nil || prepared == nil || prepared.IncidentID == uuid.Nil {
 		return uuid.UUID{}, errors.New("prepared incident bundle import is required")
@@ -531,11 +541,16 @@ func (i importer) applyPreparedImportTx(ctx context.Context, tx pgx.Tx, prepared
 		return uuid.UUID{}, revisionsSequenceRepairVerificationError()
 	}
 	incidentID := prepared.IncidentID
-	var existing int
-	if err := tx.QueryRow(ctx, `SELECT count(*) FROM incidents WHERE id = $1`, incidentID).Scan(&existing); err != nil {
+	// The in-transaction uniqueness authority: it runs under the incident
+	// serialization lock, before any port applies. It belongs in Write because
+	// the coordinator passes a Write error through to the job unchanged, while
+	// it replaces the same error from Validate with an extension validation
+	// failure.
+	exists, err := incidentExists(ctx, tx, incidentID)
+	if err != nil {
 		return uuid.UUID{}, err
 	}
-	if existing > 0 {
+	if exists {
 		return uuid.UUID{}, &verificationError{ReasonCode: "duplicate_incident_id"}
 	}
 	attributions := transactionAttributions{tx: tx, incidentID: incidentID, localUserID: params.ActorUserID}

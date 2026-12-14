@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 )
 
@@ -26,8 +27,10 @@ type commandStore struct {
 	importedAttributions   ImportedAttributionResolver
 }
 
+// ImportedAttributionResolver is the attribution owner's read side. Source-row
+// reads take the borrowed transaction as their query capability.
 type ImportedAttributionResolver interface {
-	ResolveImportedSourceActorsTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, sourceTable string, sourceColumn string, sourceRowIDs []string) (map[string]string, error)
+	sourceport.PortableAttributionResolver
 	// A nil map identifies native history. Imported history resolves every requested actor.
 	ResolveImportedHistoryActorsTx(ctx context.Context, tx pgx.Tx, incidentID, changeSetID uuid.UUID, sourceActorIDs []string) (map[string]string, error)
 }

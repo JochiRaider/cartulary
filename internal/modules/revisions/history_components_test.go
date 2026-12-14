@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
+	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/admissiontest"
 	envelopetest "github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
@@ -179,7 +180,7 @@ type historyAttributionResolverFake struct {
 	sourceColumn string
 }
 
-func (f *historyAttributionResolverFake) ResolveImportedSourceActorsTx(_ context.Context, _ pgx.Tx, _ uuid.UUID, sourceTable string, sourceColumn string, _ []string) (map[string]string, error) {
+func (f *historyAttributionResolverFake) ResolvePortableSourceActors(_ context.Context, _ incidentportability.Queryer, _ uuid.UUID, sourceTable string, sourceColumn string, _ []string) (map[string]string, error) {
 	f.sourceTable = sourceTable
 	f.sourceColumn = sourceColumn
 	return f.sourceActors, nil

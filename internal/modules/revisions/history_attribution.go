@@ -28,7 +28,7 @@ func (d importedHistoryAttributionDecorator) DecorateTx(ctx context.Context, tx 
 		seen[rowID] = struct{}{}
 		rowIDs = append(rowIDs, rowID)
 	}
-	sourceActors, err := d.resolver.ResolveImportedSourceActorsTx(ctx, tx, incidentID, "change_sets", "actor_user_id", rowIDs)
+	sourceActors, err := d.resolver.ResolvePortableSourceActors(ctx, tx, incidentID, "change_sets", "actor_user_id", rowIDs)
 	if err != nil {
 		return err
 	}

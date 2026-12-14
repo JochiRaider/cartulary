@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
 	"reflect"
 	"regexp"
@@ -18,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/JochiRaider/cartulary/internal/app/incidentportabilityassembly"
+	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents"
@@ -102,6 +104,50 @@ func TestSourcePortCatalogCurrentOrderAndExactPathAccounting_Unit(t *testing.T) 
 	if consumer, ok := catalog.ConsumerFor(3, "data/timeline_source_provenance.ndjson"); ok || consumer != "" {
 		t.Fatalf("retired bundle-version consumer = %q, %v", consumer, ok)
 	}
+
+	t.Run("the format registry equals the authored paths of each version", func(t *testing.T) {
+		var authored sourceCatalogProjection
+		readContractJSON(t, "source_catalog.json", &authored)
+		// The authored contract is the independent oracle: every family path and
+		// every exact special-consumer path of a version, and nothing else.
+		// Wildcard special consumers name optional trees, not required files.
+		want := map[int]map[string]struct{}{}
+		add := func(versions []int, logicalPath string) {
+			for _, version := range versions {
+				if want[version] == nil {
+					want[version] = map[string]struct{}{}
+				}
+				want[version][logicalPath] = struct{}{}
+			}
+		}
+		for _, family := range authored.Families {
+			for _, path := range family.Paths {
+				add(path.Versions, path.LogicalPath)
+			}
+		}
+		for _, consumer := range authored.SpecialConsumers {
+			if !strings.Contains(consumer.LogicalPath, "*") {
+				add(consumer.Versions, consumer.LogicalPath)
+			}
+		}
+		registry := incidentbundles.RequiredStructuredPathsByVersion()
+		if got, wantVersions := slices.Sorted(maps.Keys(registry)), slices.Sorted(maps.Keys(want)); !slices.Equal(got, wantVersions) {
+			t.Fatalf("registry versions = %v, authored versions = %v", got, wantVersions)
+		}
+		for version, required := range registry {
+			// Sorting keeps duplicates, so a repeated registry path also fails.
+			got, wantPaths := slices.Sorted(slices.Values(required)), slices.Sorted(maps.Keys(want[version]))
+			if !slices.Equal(got, wantPaths) {
+				t.Fatalf("version %d registry = %v, authored = %v", version, got, wantPaths)
+			}
+		}
+		for version, required := range registry {
+			required[0] = "mutated by a caller"
+			if again := incidentbundles.RequiredStructuredPathsByVersion(); again[version][0] == "mutated by a caller" {
+				t.Fatalf("version %d registry shares its slice; callers must not be able to change it", version)
+			}
+		}
+	})
 }
 
 func TestSourcePortCatalogRejectsInvalidDescriptors_Unit(t *testing.T) {

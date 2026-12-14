@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
+	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
 	timelineroutetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport/routetest"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
@@ -120,6 +121,83 @@ WHERE datname=current_database() AND wait_event_type='Lock'
 			assertNoIncidentBundleStaging(t, targetHarness.Server)
 		})
 	}
+
+	// The pre-preparation check can pass while another writer creates the same
+	// incident. The final transaction's Write, under the incident serialization
+	// lock, is the authority and must report the duplicate as such rather than
+	// as a validation failure.
+	t.Run("incident created while the import waits for its serialization lock", func(t *testing.T) {
+		targetHarness := startIsolatedIncidentBundleServer(t, runtime, "extension_profile-incident-bundle-finalize-duplicate-race")
+		targetAdmin, targetAdminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, targetHarness.Server.HTTP.URL)
+		barrierCtx, stopBarrier := context.WithTimeout(t.Context(), 20*time.Second)
+		defer stopBarrier()
+		gate, err := targetHarness.DB.BeginTx(barrierCtx, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer gate.Rollback()
+		// The application transaction backend derives the advisory key from the
+		// participant, key kind and key, separated by U+001F.
+		lockIdentity := incidentbundles.ImportTransactionParticipantID + "\x1f" + "incident_portability.incident" + "\x1f" + incidentID
+		if _, err := gate.ExecContext(barrierCtx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, lockIdentity); err != nil {
+			t.Fatalf("hold the incident serialization lock: %v", err)
+		}
+		var blockerPID int
+		if err := gate.QueryRowContext(barrierCtx, `SELECT pg_backend_pid()`).Scan(&blockerPID); err != nil {
+			t.Fatal(err)
+		}
+		request := newImportEnvelopeRequest(t, targetHarness.Server, targetAdmin, []uploadPart{
+			jsonUploadPart("metadata", "", `{"client_txn_id":"txn-import-finalize-duplicate-race"}`),
+			fileUploadPart("file", "bundle.zip", incidentBundleZIPMediaType, bundleBytes),
+		})
+		resp, err := http.DefaultClient.Do(request.WithContext(barrierCtx))
+		if err != nil {
+			t.Fatalf("admit import while the incident lock is held: %v", err)
+		}
+		job := httptestx.RequireSuccessEnvelope(t, resp, http.StatusAccepted)["data"].(map[string]any)
+		tick := time.NewTicker(10 * time.Millisecond)
+		defer tick.Stop()
+		for {
+			var waiting int
+			if err := targetHarness.DB.QueryRowContext(barrierCtx, `
+SELECT count(*) FROM pg_stat_activity
+WHERE datname=current_database() AND wait_event_type='Lock' AND wait_event='advisory'
+  AND $1=ANY(pg_blocking_pids(pid))`, blockerPID).Scan(&waiting); err != nil {
+				t.Fatal(err)
+			}
+			if waiting == 1 {
+				break
+			}
+			if waiting > 1 {
+				t.Fatalf("multiple transactions waited on one import lock: %d", waiting)
+			}
+			select {
+			case <-barrierCtx.Done():
+				t.Fatal("import did not wait for its incident serialization lock", barrierCtx.Err())
+			case <-tick.C:
+			}
+		}
+		if _, err := gate.ExecContext(barrierCtx, `
+INSERT INTO incidents (
+    id, incident_key, incident_key_canonical, title, status,
+    created_by_user_id, updated_by_user_id, created_at, updated_at
+) VALUES (
+    $1, 'BUNDLE-RACE', 'BUNDLE-RACE', 'Created during import', 'active',
+    $2, $2, '2026-07-02T09:30:00Z', '2026-07-02T09:30:00Z'
+)`, incidentID, targetAdminID); err != nil {
+			t.Fatalf("create the incident while the import waits: %v", err)
+		}
+		if err := gate.Commit(); err != nil {
+			t.Fatal(err)
+		}
+		stopBarrier()
+		terminal := waitFailedJob(t, targetHarness.Server, targetAdmin, job["job_id"].(string))
+		requireFailedJobReason(t, terminal, "incident_bundle_import_rejected", "duplicate_incident_id")
+		if countRows(t, targetHarness.DB, `SELECT count(*) FROM incidents WHERE id = $1 AND incident_key = 'BUNDLE-RACE'`, incidentID) != 1 {
+			t.Fatal("the rejected import changed the incident created during its wait")
+		}
+		assertNoIncidentBundleStaging(t, targetHarness.Server)
+	})
 }
 
 type recordRevisionSequenceState struct {

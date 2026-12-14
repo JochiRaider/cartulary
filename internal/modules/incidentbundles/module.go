@@ -99,6 +99,8 @@ func NewModule(dependencies ModuleDependencies) (*Module, error) {
 		now = func() time.Time { return time.Now().UTC() }
 	}
 	store := newStore(dependencies.Postgres, dependencies.JobTransactions)
+	// The importer and exporter are assembled once. Import jobs prepare with the
+	// same importer that TransactionCapabilities hands the final writer.
 	importer := importer{
 		artifactReferences: dependencies.ArtifactReferences,
 		pool:               dependencies.Postgres,
@@ -108,26 +110,32 @@ func NewModule(dependencies ModuleDependencies) (*Module, error) {
 		sourceCatalog:      dependencies.SourceCatalog,
 		referencePacks:     dependencies.ReferencePacks,
 	}
-	worker := newIncidentBundleWorker(
-		store,
-		dependencies.Postgres,
-		dependencies.JobOperations,
-		dependencies.JobRunner,
-		dependencies.Storage,
-		dependencies.Staging,
-		dependencies.ImportFinalizer,
-		dependencies.JobFinalizer,
-		dependencies.Portability,
-		dependencies.IncidentPublicationLock,
-		dependencies.ProjectionRebuilder,
-		dependencies.SourceCatalog,
-		dependencies.BlobPortability,
-		dependencies.ReferencePacks,
-		dependencies.ArtifactReferences,
-		dependencies.Limits,
-		now,
-	)
-	worker.memberReads = dependencies.MemberReads
+	exporter := bundleBuilder{
+		staging:            dependencies.Staging,
+		limits:             dependencies.Limits,
+		artifactReferences: dependencies.ArtifactReferences,
+		pool:               dependencies.Postgres,
+		blobPort:           dependencies.BlobPortability,
+		portability:        dependencies.Portability,
+		sourceCatalog:      dependencies.SourceCatalog,
+		referencePacks:     dependencies.ReferencePacks,
+	}
+	worker := newIncidentBundleWorker(workerDependencies{
+		exporter:        exporter,
+		importer:        importer,
+		store:           store,
+		jobManager:      dependencies.JobOperations,
+		jobRunner:       dependencies.JobRunner,
+		storage:         dependencies.Storage,
+		staging:         dependencies.Staging,
+		jobFinalizer:    dependencies.JobFinalizer,
+		portability:     dependencies.Portability,
+		publicationLock: dependencies.IncidentPublicationLock,
+		referencePacks:  dependencies.ReferencePacks,
+		limits:          dependencies.Limits,
+		now:             now,
+		memberReads:     dependencies.MemberReads,
+	})
 	return &Module{
 		pool:     dependencies.Postgres,
 		store:    store,

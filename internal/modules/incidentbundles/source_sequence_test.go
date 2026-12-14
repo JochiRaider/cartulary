@@ -27,30 +27,8 @@ func TestImportSequenceRepairFollowsAllOwnerValidation_Unit(t *testing.T) {
 			name = "success"
 		}
 		t.Run(name, func(t *testing.T) {
-			trace := &sequenceOrderTrace{
-				t: t, ctx: t.Context(), failAt: failAt, failure: errors.New("injected coordinator stage failure"),
-				incident:  uuid.MustParse("40000000-0000-4000-8000-000000000001"),
-				actor:     uuid.MustParse("40000000-0000-4000-8000-000000000002"),
-				published: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC),
-			}
-			tx := &sequenceOrderTx{trace: trace}
-			trace.tx = tx
-			prepared := &preparedImport{
-				IncidentID:    trace.incident,
-				importContext: sourceport.ImportContext{IncidentID: trace.incident, OperationID: "sequence-order"},
-				artifacts:     trace,
-			}
-			for _, family := range []string{"incident", "revisions", "saved_views"} {
-				prepared.sourcePreparations = append(prepared.sourcePreparations, preparedSource{
-					port: sequenceOrderPort{family: family, trace: trace},
-				})
-			}
-			coordinator := importer{
-				referencePacks: sequenceOrderReferences{trace: trace}, projectionRebuild: trace, finalizer: trace,
-			}
-			got, err := coordinator.applyPreparedImportTx(trace.ctx, tx, prepared, importParams{
-				ActorUserID: trace.actor, PublishedAt: trace.published,
-			})
+			trace := newSequenceOrderTrace(t, failAt)
+			got, err := applySequenceOrderImport(trace)
 			wantStages := stages
 			if failAt == "" {
 				if err != nil || got != trace.incident {
@@ -75,6 +53,52 @@ func TestImportSequenceRepairFollowsAllOwnerValidation_Unit(t *testing.T) {
 			}
 		})
 	}
+
+	// Write is the in-transaction uniqueness authority. An incident that appeared
+	// after the pre-preparation check fails under the sequence lock, before any
+	// port applies and without a sequence repair.
+	t.Run("an existing incident fails before any port applies", func(t *testing.T) {
+		trace := newSequenceOrderTrace(t, "")
+		trace.existing = true
+		got, err := applySequenceOrderImport(trace)
+		var failure *verificationError
+		if !errors.As(err, &failure) || failure.ReasonCode != "duplicate_incident_id" || got != uuid.Nil {
+			t.Fatalf("existing incident import = %s, %v; want duplicate_incident_id", got, err)
+		}
+		if want := []string{"sequence.begin", "incident.lookup"}; !slices.Equal(trace.events, want) {
+			t.Fatalf("coordinator stages = %v, want %v", trace.events, want)
+		}
+	})
+}
+
+func newSequenceOrderTrace(t *testing.T, failAt string) *sequenceOrderTrace {
+	trace := &sequenceOrderTrace{
+		t: t, ctx: t.Context(), failAt: failAt, failure: errors.New("injected coordinator stage failure"),
+		incident:  uuid.MustParse("40000000-0000-4000-8000-000000000001"),
+		actor:     uuid.MustParse("40000000-0000-4000-8000-000000000002"),
+		published: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC),
+	}
+	trace.tx = &sequenceOrderTx{trace: trace}
+	return trace
+}
+
+func applySequenceOrderImport(trace *sequenceOrderTrace) (uuid.UUID, error) {
+	prepared := &preparedImport{
+		IncidentID:    trace.incident,
+		importContext: sourceport.ImportContext{IncidentID: trace.incident, OperationID: "sequence-order"},
+		artifacts:     trace,
+	}
+	for _, family := range []string{"incident", "revisions", "saved_views"} {
+		prepared.sourcePreparations = append(prepared.sourcePreparations, preparedSource{
+			port: sequenceOrderPort{family: family, trace: trace},
+		})
+	}
+	coordinator := importer{
+		referencePacks: sequenceOrderReferences{trace: trace}, projectionRebuild: trace, finalizer: trace,
+	}
+	return coordinator.applyPreparedImportTx(trace.ctx, trace.tx, prepared, importParams{
+		ActorUserID: trace.actor, PublishedAt: trace.published,
+	})
 }
 
 type sequenceOrderTrace struct {
@@ -86,6 +110,7 @@ type sequenceOrderTrace struct {
 	events          []string
 	incident, actor uuid.UUID
 	published       time.Time
+	existing        bool
 }
 
 func (s *sequenceOrderTrace) step(ctx context.Context, tx pgx.Tx, stage string) error {
@@ -165,12 +190,12 @@ func (tx *sequenceOrderTx) QueryRow(ctx context.Context, query string, args ...a
 				tx.trace.t.Fatal("unexpected sequence acquisition arguments")
 			}
 			*dest[0].(*int64) = 37
-		case "SELECT count(*) FROM incidents WHERE id = $1":
+		case "SELECT EXISTS (SELECT 1 FROM incidents WHERE id = $1)":
 			stage = "incident.lookup"
 			if len(args) != 1 || args[0] != tx.trace.incident {
 				tx.trace.t.Fatal("incident lookup changed identity")
 			}
-			*dest[0].(*int) = 0
+			*dest[0].(*bool) = tx.trace.existing
 		case "SELECT public.revisions_incident_bundle_sequence_finish_v1($1)":
 			stage = "sequence.finish"
 			if len(args) != 1 || args[0] != int64(37) {

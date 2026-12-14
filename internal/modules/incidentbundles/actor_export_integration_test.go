@@ -3,6 +3,7 @@ package incidentbundles
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -254,6 +255,9 @@ ORDER BY source_table,source_row_id,source_column`, incidentID)
 		assertAttributions(db, creation)
 
 	})
+	t.Run("source-row readers", func(t *testing.T) {
+		testSourceRowAttributionReaders(t, db, incidentID, localActorID)
+	})
 
 	if _, err := db.Exec(ctx, `
 INSERT INTO incident_bundle_imported_actors (
@@ -277,5 +281,165 @@ WHERE incident_id=$1 AND source_actor_id=$2`, incidentID, localActorID.String())
 	_, err = (bundleBuilder{}).exportActors(ctx, db, incidentID, references)
 	if !errors.As(err, &failure) || failure.SourceFamilyID != "actors" || failure.InvariantID != "actors.reference_complete" {
 		t.Fatalf("provider-hint-only collision error = %T %v", err, err)
+	}
+}
+
+// sourceActorReader resolves source actors for imported rows. Each reader is
+// handed the fixture transaction and adapts it to the capability its
+// consumers hold.
+type sourceActorReader struct {
+	name    string
+	resolve func(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, table, column string, rowIDs []string) (map[string]string, error)
+}
+
+func sourceActorReaders() []sourceActorReader {
+	return []sourceActorReader{
+		{"Revisions view over the borrowed transaction", func(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, table, column string, rowIDs []string) (map[string]string, error) {
+			return ImportedAttributionResolver().ResolvePortableSourceActors(ctx, tx, incidentID, table, column, rowIDs)
+		}},
+		{"portable reader over a query-only capability", func(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, table, column string, rowIDs []string) (map[string]string, error) {
+			return PortableSourceAttributions().ResolvePortableSourceActors(ctx, queryOnly{q: tx}, incidentID, table, column, rowIDs)
+		}},
+	}
+}
+
+// queryOnly exposes nothing beyond incidentportability.Queryer, as an ordinary
+// pool-backed read does.
+type queryOnly struct{ q incidentportability.Queryer }
+
+func (q queryOnly) Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error) {
+	return q.q.Query(ctx, sql, args...)
+}
+
+func (q queryOnly) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
+	return q.q.QueryRow(ctx, sql, args...)
+}
+
+// readerProbeTx counts queries and, when rows is set, answers Query with it.
+type readerProbeTx struct {
+	pgx.Tx
+	queries int
+	rows    func() (pgx.Rows, error)
+}
+
+func (p *readerProbeTx) Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error) {
+	p.queries++
+	if p.rows != nil {
+		return p.rows()
+	}
+	return p.Tx.Query(ctx, sql, args...)
+}
+
+func (p *readerProbeTx) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
+	p.queries++
+	return p.Tx.QueryRow(ctx, sql, args...)
+}
+
+// faultRows yields one row whose scan fails, or no row and an iteration error.
+type faultRows struct {
+	pgx.Rows
+	scanErr, iterErr error
+	served           bool
+}
+
+func (r *faultRows) Next() bool {
+	if r.scanErr == nil || r.served {
+		return false
+	}
+	r.served = true
+	return true
+}
+func (r *faultRows) Scan(...any) error { return r.scanErr }
+func (r *faultRows) Err() error        { return r.iterErr }
+func (r *faultRows) Close()            {}
+
+func testSourceRowAttributionReaders(t *testing.T, db *pgtest.RollbackDB, incidentID, localUserID uuid.UUID) {
+	t.Helper()
+	ctx := context.Background()
+	tx, err := db.BeginTx(ctx, pgx.TxOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	otherIncidentID := uuid.MustParse("00000000-0000-4000-8000-000000110504")
+	if _, err := tx.Exec(ctx, `
+INSERT INTO incidents (
+    id, incident_key, incident_key_canonical, title, status,
+    created_by_user_id, updated_by_user_id, created_at, updated_at
+) VALUES (
+    $1, 'ACTOR-READERS', 'ACTOR-READERS', 'Actor readers', 'active',
+    $2, $2, '2026-07-02T09:30:00Z', '2026-07-02T09:30:00Z'
+)`, otherIncidentID, localUserID); err != nil {
+		t.Fatalf("seed second incident: %v", err)
+	}
+	const (
+		rowA, rowB, missing = "row-a", "row-b", "row-missing"
+		table, otherTable   = "record_tags", "import_committed_sources"
+		column, otherColumn = "created_by_user_id", "deleted_by_user_id"
+	)
+	type scope struct {
+		name          string
+		incident      uuid.UUID
+		table, column string
+		actor         string
+	}
+	// One row ID in four scopes: the base scope and one key changed at a time.
+	scopes := []scope{
+		{"base", incidentID, table, column, "aaaaaaaa-0000-4000-8000-00000000a001"},
+		{"other incident", otherIncidentID, table, column, "aaaaaaaa-0000-4000-8000-00000000a002"},
+		{"other table", incidentID, otherTable, column, "aaaaaaaa-0000-4000-8000-00000000a003"},
+		{"other column", incidentID, table, otherColumn, "aaaaaaaa-0000-4000-8000-00000000a004"},
+	}
+	const actorB = "aaaaaaaa-0000-4000-8000-00000000b001"
+	seed := func(incident uuid.UUID, table, row, column, actor string) {
+		t.Helper()
+		if _, err := tx.Exec(ctx, `INSERT INTO incident_bundle_imported_attributions(incident_id,source_table,source_row_id,source_column,source_actor_id,local_user_id)
+VALUES ($1,$2,$3,$4,$5,$6)`, incident, table, row, column, actor, localUserID); err != nil {
+			t.Fatalf("seed attribution %s/%s/%s: %v", table, row, column, err)
+		}
+	}
+	for _, s := range scopes {
+		seed(s.incident, s.table, rowA, s.column, s.actor)
+	}
+	seed(incidentID, table, rowB, column, actorB)
+
+	for _, reader := range sourceActorReaders() {
+		t.Run(reader.name, func(t *testing.T) {
+			for _, s := range scopes {
+				got, err := reader.resolve(ctx, tx, s.incident, s.table, s.column, []string{rowA})
+				if err != nil || !maps.Equal(got, map[string]string{rowA: s.actor}) {
+					t.Fatalf("%s scope = %#v, %v; want %s", s.name, got, err, s.actor)
+				}
+			}
+			got, err := reader.resolve(ctx, tx, incidentID, table, column, []string{rowA, missing, rowB, rowA})
+			if err != nil || !maps.Equal(got, map[string]string{rowA: scopes[0].actor, rowB: actorB}) {
+				t.Fatalf("present, missing and repeated IDs = %#v, %v", got, err)
+			}
+			for _, empty := range [][]string{nil, {}} {
+				probe := &readerProbeTx{Tx: tx}
+				got, err := reader.resolve(ctx, probe, incidentID, table, column, empty)
+				if err != nil || got == nil || len(got) != 0 || probe.queries != 0 {
+					t.Fatalf("empty input %#v = %#v, %v after %d queries; want a non-nil empty map and no query", empty, got, err, probe.queries)
+				}
+			}
+			errQuery := errors.New("injected query failure")
+			errScan := errors.New("injected scan failure")
+			errIteration := errors.New("injected iteration failure")
+			for _, fault := range []struct {
+				name string
+				want error
+				rows func() (pgx.Rows, error)
+			}{
+				{"query", errQuery, func() (pgx.Rows, error) { return nil, errQuery }},
+				{"scan", errScan, func() (pgx.Rows, error) { return &faultRows{scanErr: errScan}, nil }},
+				{"iteration", errIteration, func() (pgx.Rows, error) { return &faultRows{iterErr: errIteration}, nil }},
+			} {
+				probe := &readerProbeTx{Tx: tx, rows: fault.rows}
+				got, err := reader.resolve(ctx, probe, incidentID, table, column, []string{rowA})
+				if !errors.Is(err, fault.want) || got != nil || probe.queries != 1 {
+					t.Fatalf("%s fault = %#v, %v after %d queries; want %v", fault.name, got, err, probe.queries, fault.want)
+				}
+			}
+		})
 	}
 }

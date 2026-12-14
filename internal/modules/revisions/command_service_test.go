@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/historycontract"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/rollbackcontract"
@@ -107,9 +108,9 @@ func (incidentBundleEnvelopeReaderStub) VisitIncidentRecordIDsTx(context.Context
 
 type commandServiceTestAttributionResolver struct{}
 
-func (commandServiceTestAttributionResolver) ResolveImportedSourceActorsTx(
+func (commandServiceTestAttributionResolver) ResolvePortableSourceActors(
 	context.Context,
-	pgx.Tx,
+	incidentportability.Queryer,
 	uuid.UUID,
 	string,
 	string,

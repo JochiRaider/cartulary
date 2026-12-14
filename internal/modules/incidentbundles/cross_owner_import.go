@@ -66,7 +66,7 @@ type importTransactionResult struct {
 
 type importReadCapability interface {
 	crossownertransaction.ReadCapability
-	ValidateIncidentBundleImport(context.Context, uuid.UUID, jobs.Execution) error
+	ValidateIncidentBundleImport(context.Context, jobs.Execution) error
 }
 
 type importWriteCapability interface {
@@ -90,16 +90,13 @@ type importTransactionWriter struct {
 func (*importTransactionReader) ParticipantScope() string { return ImportTransactionParticipantID }
 func (*importTransactionWriter) ParticipantScope() string { return ImportTransactionParticipantID }
 
-func (c *importTransactionReader) ValidateIncidentBundleImport(ctx context.Context, incidentID uuid.UUID, execution jobs.Execution) error {
-	if c == nil || c.tx == nil || c.jobs == nil || incidentID == uuid.Nil || execution.JobID() == uuid.Nil {
+// ValidateIncidentBundleImport proves only that the Job may still publish.
+// Incident uniqueness is the writer's check: the coordinator replaces any owner
+// error from Validate with an extension validation failure, which the Job then
+// records as internal_error instead of duplicate_incident_id.
+func (c *importTransactionReader) ValidateIncidentBundleImport(ctx context.Context, execution jobs.Execution) error {
+	if c == nil || c.tx == nil || c.jobs == nil || execution.JobID() == uuid.Nil {
 		return crossownertransaction.ErrUnavailable
-	}
-	var incidentExists bool
-	if err := c.tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM incidents WHERE id = $1)`, incidentID).Scan(&incidentExists); err != nil {
-		return err
-	}
-	if incidentExists {
-		return &verificationError{ReasonCode: "duplicate_incident_id"}
 	}
 	if err := c.jobs.ValidateExecutionTx(ctx, c.tx, execution); err != nil {
 		if errors.Is(err, jobs.ErrCancellationRequested) || errors.Is(err, jobs.ErrInvalidTransition) {
@@ -171,7 +168,7 @@ func (p *importTransactionParticipant) Validate(ctx context.Context, invocation 
 	if !ok {
 		return crossownertransaction.ValidationResult{}, crossownertransaction.ErrUnavailable
 	}
-	if err := capability.ValidateIncidentBundleImport(ctx, p.prepared.IncidentID, p.execution); err != nil {
+	if err := capability.ValidateIncidentBundleImport(ctx, p.execution); err != nil {
 		return crossownertransaction.ValidationResult{}, err
 	}
 	return crossownertransaction.Valid(), nil

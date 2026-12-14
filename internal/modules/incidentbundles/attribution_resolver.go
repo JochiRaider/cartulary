@@ -12,13 +12,68 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 )
 
+// importedAttributions is the attribution owner's read side (Core 01
+// REQ-01-444). One query resolves the source actor of imported rows for every
+// consumer; the change-set inverse mapping is a separate operation.
+type importedAttributions struct{}
+
+// ImportedAttributionResolver gives Revisions the source-row lookup and the
+// change-set inverse mapping.
 func ImportedAttributionResolver() revisions.ImportedAttributionResolver {
-	return importedAttributionResolver{}
+	return importedAttributions{}
 }
 
-type importedAttributionResolver struct{}
+// PortableSourceAttributions gives snapshot readers and source owners only the
+// source-row lookup; each consumer remains confined by its logical read
+// capability.
+func PortableSourceAttributions() sourceport.PortableAttributionResolver {
+	return importedAttributions{}
+}
 
-func (importedAttributionResolver) ResolveImportedHistoryActorsTx(ctx context.Context, tx pgx.Tx, incidentID, changeSetID uuid.UUID, sourceActorIDs []string) (map[string]string, error) {
+// ResolvePortableSourceActors maps each requested imported row to its source
+// actor within one incident, table and column. Rows without imported
+// attribution are absent from the result. The caller supplies the read
+// capability: a borrowed transaction or a pool-backed query.
+func (importedAttributions) ResolvePortableSourceActors(
+	ctx context.Context,
+	q incidentportability.Queryer,
+	incidentID uuid.UUID,
+	sourceTable string,
+	sourceColumn string,
+	sourceRowIDs []string,
+) (map[string]string, error) {
+	if len(sourceRowIDs) == 0 {
+		return map[string]string{}, nil
+	}
+	rows, err := q.Query(ctx, `
+SELECT source_row_id, source_actor_id
+  FROM incident_bundle_imported_attributions
+ WHERE incident_id = $1
+   AND source_table = $2
+   AND source_column = $3
+   AND source_row_id IN (SELECT unnest($4::text[]))
+ ORDER BY source_row_id
+`, incidentID, sourceTable, sourceColumn, sourceRowIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	resolved := map[string]string{}
+	for rows.Next() {
+		var rowID string
+		var sourceActorID string
+		if err := rows.Scan(&rowID, &sourceActorID); err != nil {
+			return nil, err
+		}
+		resolved[rowID] = sourceActorID
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return resolved, nil
+}
+
+func (importedAttributions) ResolveImportedHistoryActorsTx(ctx context.Context, tx pgx.Tx, incidentID, changeSetID uuid.UUID, sourceActorIDs []string) (map[string]string, error) {
 	var localUserID uuid.UUID
 	err := tx.QueryRow(ctx, `
 SELECT local_user_id
@@ -59,83 +114,4 @@ SELECT source_actor_id
 		}
 	}
 	return result, nil
-}
-
-type portableAttributionResolver struct{}
-
-// PortableSourceAttributions exposes the owner resolver to application snapshot
-// composition; each consumer remains confined by its logical read capability.
-func PortableSourceAttributions() sourceport.PortableAttributionResolver {
-	return portableAttributionResolver{}
-}
-
-func (portableAttributionResolver) ResolvePortableSourceActors(
-	ctx context.Context,
-	q incidentportability.Queryer,
-	incidentID uuid.UUID,
-	sourceTable string,
-	sourceColumn string,
-	sourceRowIDs []string,
-) (map[string]string, error) {
-	if len(sourceRowIDs) == 0 {
-		return map[string]string{}, nil
-	}
-	rows, err := q.Query(ctx, `
-SELECT source_row_id, source_actor_id
-  FROM incident_bundle_imported_attributions
- WHERE incident_id = $1
-   AND source_table = $2
-   AND source_column = $3
-   AND source_row_id IN (SELECT unnest($4::text[]))
- ORDER BY source_row_id
-`, incidentID, sourceTable, sourceColumn, sourceRowIDs)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	resolved := map[string]string{}
-	for rows.Next() {
-		var rowID string
-		var sourceActorID string
-		if err := rows.Scan(&rowID, &sourceActorID); err != nil {
-			return nil, err
-		}
-		resolved[rowID] = sourceActorID
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return resolved, nil
-}
-
-func (importedAttributionResolver) ResolveImportedSourceActorsTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, sourceTable string, sourceColumn string, sourceRowIDs []string) (map[string]string, error) {
-	if len(sourceRowIDs) == 0 {
-		return map[string]string{}, nil
-	}
-	rows, err := tx.Query(ctx, `
-SELECT source_row_id, source_actor_id
-  FROM incident_bundle_imported_attributions
- WHERE incident_id = $1
-   AND source_table = $2
-   AND source_column = $3
-   AND source_row_id IN (SELECT unnest($4::text[]))
- ORDER BY source_row_id
-`, incidentID, sourceTable, sourceColumn, sourceRowIDs)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	resolved := map[string]string{}
-	for rows.Next() {
-		var rowID string
-		var sourceActorID string
-		if err := rows.Scan(&rowID, &sourceActorID); err != nil {
-			return nil, err
-		}
-		resolved[rowID] = sourceActorID
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return resolved, nil
 }

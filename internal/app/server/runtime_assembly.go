@@ -1364,7 +1364,7 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 	}
 	runtime.own("import_source_staging", func(context.Context) error { return importSourceStaging.Close() })
 	importModule, err := imports.NewModule(imports.ModuleDependencies{
-		ImportedAttributions:   incidentbundles.ImportedAttributionResolver(),
+		ImportedAttributions:   incidentbundles.PortableSourceAttributions(),
 		ApplyTransactions:      registryTransactions,
 		AnalyticalTransactions: crossOwnerCoordinator,
 		Postgres:               postgresHandle,

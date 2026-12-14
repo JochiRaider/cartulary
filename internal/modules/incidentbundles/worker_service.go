@@ -9,10 +9,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/JochiRaider/cartulary/internal/modules/crossownertransaction"
-	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/importfinalizerport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
@@ -86,49 +84,64 @@ type transactionCoordinator interface {
 	Execute(context.Context, crossownertransaction.Operation) (crossownertransaction.Result, error)
 }
 
+// incidentBundleWorker runs bundle jobs. Its exporter and importer are the
+// module's single stable assemblies; each job builds only its own operation
+// state: scopes, member stores, readers and parameters.
 type incidentBundleWorker struct {
-	staging            stagedobjects.Allocator
-	artifactReferences ArtifactReferenceSource
-	store              *store
-	pool               *pgxpool.Pool
-	jobManager         JobOperations
-	jobRunner          JobRunner
-	results            incidentBundleJobResultSink
-	storage            BundleStorage
-	importFinalizer    importfinalizerport.Finalizer
-	jobFinalizer       JobSuccessFinalizer
-	portability        portabilityCoordinator
-	publicationLock    IncidentPublicationLock
-	transactions       transactionCoordinator
-	projectionRebuild  ImportProjectionRebuilder
-	sourceCatalog      sourcePortCatalog
-	blobPort           BlobPortability
-	referencePacks     reference_data.IncidentReferences
-	limits             Limits
-	now                func() time.Time
-	memberReads        MemberReadObserver
+	exporter        bundleBuilder
+	importer        importer
+	staging         stagedobjects.Allocator
+	store           *store
+	jobManager      JobOperations
+	jobRunner       JobRunner
+	results         incidentBundleJobResultSink
+	storage         BundleStorage
+	jobFinalizer    JobSuccessFinalizer
+	portability     portabilityCoordinator
+	publicationLock IncidentPublicationLock
+	transactions    transactionCoordinator
+	referencePacks  reference_data.IncidentReferences
+	limits          Limits
+	now             func() time.Time
+	memberReads     MemberReadObserver
 }
 
-func newIncidentBundleWorker(store *store, pool *pgxpool.Pool, jobManager JobOperations, jobRunner JobRunner, storage BundleStorage, staging stagedobjects.StreamAllocator, importFinalizer importfinalizerport.Finalizer, jobFinalizer JobSuccessFinalizer, portability *PortabilityOrchestrator, publicationLock IncidentPublicationLock, projectionRebuild ImportProjectionRebuilder, sourceCatalog *sourceport.Catalog, blobPort BlobPortability, referencePacks reference_data.IncidentReferences, artifactReferences ArtifactReferenceSource, limits Limits, now func() time.Time) *incidentBundleWorker {
+// workerDependencies are the worker's collaborators. The exporter and importer
+// arrive assembled by NewModule.
+type workerDependencies struct {
+	exporter        bundleBuilder
+	importer        importer
+	store           *store
+	jobManager      JobOperations
+	jobRunner       JobRunner
+	storage         BundleStorage
+	staging         stagedobjects.Allocator
+	jobFinalizer    JobSuccessFinalizer
+	portability     *PortabilityOrchestrator
+	publicationLock IncidentPublicationLock
+	referencePacks  reference_data.IncidentReferences
+	limits          Limits
+	now             func() time.Time
+	memberReads     MemberReadObserver
+}
+
+func newIncidentBundleWorker(dependencies workerDependencies) *incidentBundleWorker {
 	return &incidentBundleWorker{
-		staging:            staging,
-		artifactReferences: artifactReferences,
-		store:              store,
-		pool:               pool,
-		jobManager:         jobManager,
-		jobRunner:          jobRunner,
-		results:            incidentBundleJobResultSink{manager: jobManager, store: store, finalizer: jobFinalizer, now: now},
-		storage:            storage,
-		importFinalizer:    importFinalizer,
-		jobFinalizer:       jobFinalizer,
-		portability:        portability,
-		publicationLock:    publicationLock,
-		projectionRebuild:  projectionRebuild,
-		sourceCatalog:      sourceCatalog,
-		blobPort:           blobPort,
-		referencePacks:     referencePacks,
-		limits:             limits,
-		now:                now,
+		exporter:        dependencies.exporter,
+		importer:        dependencies.importer,
+		staging:         dependencies.staging,
+		store:           dependencies.store,
+		jobManager:      dependencies.jobManager,
+		jobRunner:       dependencies.jobRunner,
+		results:         incidentBundleJobResultSink{manager: dependencies.jobManager, store: dependencies.store, finalizer: dependencies.jobFinalizer, now: dependencies.now},
+		storage:         dependencies.storage,
+		jobFinalizer:    dependencies.jobFinalizer,
+		portability:     dependencies.portability,
+		publicationLock: dependencies.publicationLock,
+		referencePacks:  dependencies.referencePacks,
+		limits:          dependencies.limits,
+		now:             dependencies.now,
+		memberReads:     dependencies.memberReads,
 	}
 }
 
@@ -203,8 +216,7 @@ func (w *incidentBundleWorker) executeExportJob(ctx context.Context, execution j
 	}
 	bundleID := uuid.New()
 	exportedAt := w.now().UTC()
-	builder := bundleBuilder{staging: w.staging, limits: w.limits, artifactReferences: w.artifactReferences, pool: w.pool, blobPort: w.blobPort, portability: w.portability, sourceCatalog: w.sourceCatalog, referencePacks: w.referencePacks}
-	built, err := builder.build(ctx, *payload.IncidentID, request, bundleID, exportedAt)
+	built, err := w.exporter.build(ctx, *payload.IncidentID, request, bundleID, exportedAt)
 	if err != nil {
 		if fatalImportFailure(err) {
 			// Grace exhaustion selected process termination; publish nothing.
@@ -364,15 +376,6 @@ func (w *incidentBundleWorker) executeImportJob(ctx context.Context, execution j
 				}
 			}()
 			requestID := importBundleRequestID(payload.JobID)
-			importer := importer{
-				artifactReferences: w.artifactReferences,
-				pool:               w.pool,
-				blobPort:           w.blobPort,
-				finalizer:          w.importFinalizer,
-				projectionRebuild:  w.projectionRebuild,
-				sourceCatalog:      w.sourceCatalog,
-				referencePacks:     w.referencePacks,
-			}
 			importParams := importParams{
 				Execution:          execution,
 				ExecutionStarted:   executionStarted,
@@ -398,7 +401,7 @@ func (w *incidentBundleWorker) executeImportJob(ctx context.Context, execution j
 			corePreparation.observeReads("prepared", w.memberReads)
 			importParams.PreparationMembers = corePreparation
 			importParams.Payloads = payloads
-			prepared, err := importer.prepareImport(ctx, verified, importParams)
+			prepared, err := w.importer.prepareImport(ctx, verified, importParams)
 			if err != nil {
 				return err
 			}

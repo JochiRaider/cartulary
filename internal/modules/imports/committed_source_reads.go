@@ -332,7 +332,7 @@ func (s *service) serveCommittedSource(w http.ResponseWriter, r *http.Request, c
 		}
 		return
 	}
-	actors, err := s.importedAttributions.ResolveImportedSourceActorsTx(r.Context(), tx, incidentID, "import_committed_sources", "created_by_user_id", []string{sourceID.String()})
+	actors, err := s.importedAttributions.ResolvePortableSourceActors(r.Context(), tx, incidentID, "import_committed_sources", "created_by_user_id", []string{sourceID.String()})
 	if err != nil {
 		writeAPIError(w, r, internalAPIError(err))
 		return

@@ -9,6 +9,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/entities"
 	"github.com/JochiRaider/cartulary/internal/modules/evidence"
 	"github.com/JochiRaider/cartulary/internal/modules/imports"
+	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents"
 	"github.com/JochiRaider/cartulary/internal/modules/indicators"
@@ -63,27 +64,15 @@ func NewCatalog(revisionsPort sourceport.Port, consumer reference_data.Consumer,
 	if err != nil {
 		return nil, err
 	}
-	currentPaths := []string{
-		"data/incident.json", "data/actors.ndjson", "data/committed_sources.ndjson", "data/committed_source_records.ndjson", "data/records.ndjson",
-		"data/timeline_time_profiles.ndjson", "data/timeline_records.ndjson",
-		"data/timeline_source_provenance.ndjson", "data/parties.ndjson",
-		"data/entity_mentions.ndjson", "data/hosts.ndjson", "data/identities.ndjson",
-		"data/entity_preserved_identifiers.ndjson", "data/entity_aliases.ndjson",
-		"data/indicators.ndjson", "data/indicator_observations.ndjson",
-		"data/indicator_state_intervals.ndjson", "data/artifacts.ndjson",
-		"data/artifact_findings.ndjson", "data/artifact_investigative_queries.ndjson",
-		"data/artifact_forensic_keywords.ndjson", "data/handoff_risk_refs.ndjson",
-		"data/task_requests.ndjson", "data/decisions.ndjson",
-		"data/evidence_records.ndjson", "data/evidence_custody_events.ndjson",
-		"data/object_blobs.ndjson", "data/compromise_assessments.ndjson",
-		"data/record_links.ndjson", "data/tags.ndjson", "data/record_tags.ndjson",
-		"data/change_sets.ndjson", "data/change_set_mutations.ndjson",
-		"data/record_revisions.ndjson", "data/saved_views.ndjson",
-		"data/reference_pack_refs.json",
-	}
-	special := map[string]string{
-		"data/actors.ndjson":            "actors",
-		"data/reference_pack_refs.json": "reference_pack_refs",
+	// Incident Bundles owns the required-path registry; every admitted version
+	// has the same two special consumers.
+	requiredPaths := incidentbundles.RequiredStructuredPathsByVersion()
+	specialConsumers := make(map[int]map[string]string, len(requiredPaths))
+	for version := range requiredPaths {
+		specialConsumers[version] = map[string]string{
+			"data/actors.ndjson":            "actors",
+			"data/reference_pack_refs.json": "reference_pack_refs",
+		}
 	}
 	return sourceport.NewCatalog(sourceport.CatalogOptions{
 		Ports: []sourceport.Port{
@@ -102,7 +91,7 @@ func NewCatalog(revisionsPort sourceport.Port, consumer reference_data.Consumer,
 			revisionsPort,
 			savedviews.NewIncidentBundleSourcePort(),
 		},
-		RequiredPathsByVersion: map[int][]string{8: currentPaths},
+		RequiredPathsByVersion: requiredPaths,
 		AllowedRelationIDs: map[string]struct{}{
 			"incident-core": {}, "committed-import-sources": {}, "record-envelope": {}, "record-revisions": {},
 			"timeline-source": {},
@@ -111,7 +100,7 @@ func NewCatalog(revisionsPort sourceport.Port, consumer reference_data.Consumer,
 			"evidence-source-and-handles": {}, "assessment-source": {},
 			"links-and-tags": {}, "savedviews": {},
 		},
-		SpecialConsumers: map[int]map[string]string{8: special},
+		SpecialConsumers: specialConsumers,
 	})
 }
 

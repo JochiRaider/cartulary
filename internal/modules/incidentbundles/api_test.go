@@ -233,48 +233,6 @@ func TestBundleManifestChecksumDeterministic_Unit(t *testing.T) {
 func requireClosedRequiredSourceFileRegistry(t testing.TB) {
 	t.Helper()
 
-	want := []string{
-		"data/incident.json",
-		"data/actors.ndjson",
-		"data/committed_sources.ndjson",
-		"data/committed_source_records.ndjson",
-		"data/records.ndjson",
-		"data/timeline_time_profiles.ndjson",
-		"data/timeline_records.ndjson",
-		"data/timeline_source_provenance.ndjson",
-		"data/parties.ndjson",
-		"data/entity_mentions.ndjson",
-		"data/hosts.ndjson",
-		"data/identities.ndjson",
-		"data/entity_preserved_identifiers.ndjson",
-		"data/entity_aliases.ndjson",
-		"data/indicators.ndjson",
-		"data/indicator_observations.ndjson",
-		"data/indicator_state_intervals.ndjson",
-		"data/artifacts.ndjson",
-		"data/artifact_findings.ndjson",
-		"data/artifact_investigative_queries.ndjson",
-		"data/artifact_forensic_keywords.ndjson",
-		"data/handoff_risk_refs.ndjson",
-		"data/task_requests.ndjson",
-		"data/decisions.ndjson",
-		"data/evidence_records.ndjson",
-		"data/evidence_custody_events.ndjson",
-		"data/object_blobs.ndjson",
-		"data/compromise_assessments.ndjson",
-		"data/record_links.ndjson",
-		"data/tags.ndjson",
-		"data/record_tags.ndjson",
-		"data/change_sets.ndjson",
-		"data/change_set_mutations.ndjson",
-		"data/record_revisions.ndjson",
-		"data/saved_views.ndjson",
-		"data/reference_pack_refs.json",
-	}
-	if !slices.Equal(requiredStructuredFiles, want) {
-		t.Fatalf("required source-file registry drifted:\n got %#v\nwant %#v", requiredStructuredFiles, want)
-	}
-
 	files := minimalRequiredBundleFiles()
 	delete(files, "data/parties.ndjson")
 	_, err := buildFixtureBundleArchive(t, manifestInput{
@@ -677,9 +635,9 @@ func TestWorkerRejectsRetiredVersionBeforePreparationAndTransaction_Unit(t *test
 		},
 		// Each collaborator panics at its first preparation or mutation method.
 		// A retired version must complete without reaching any of them.
-		sourceCatalog: sourcePreparationTripwire{boundaries: boundaries},
-		portability:   extensionPreparationTripwire{boundaries: boundaries},
-		transactions:  transactionExecutionTripwire{boundaries: boundaries},
+		importer:     importer{sourceCatalog: sourcePreparationTripwire{boundaries: boundaries}},
+		portability:  extensionPreparationTripwire{boundaries: boundaries},
+		transactions: transactionExecutionTripwire{boundaries: boundaries},
 	}
 	uploadedSHA := hashHex(retired)
 	payload := jobPayload{
@@ -898,16 +856,17 @@ func TestOpenAPIAndErrorRegistryContainIncidentBundleContracts_Unit(t *testing.T
 }
 
 var incidentBundleExportAllowlist = map[string]struct{}{
-	"ArchiveContent":                 {},
-	"ArchiveSource":                  {},
-	"ErrArchiveBytesExceeded":        {},
-	"ImportDependencyAccess":         {},
-	"ImportDependencyFactory":        {},
-	"NewImportedAttributionRecorder": {},
-	"PortableSourceAttributions":     {},
-	"PreparationMembers":             {},
-	"PublishedBundle":                {},
-	"StagedBundle":                   {},
+	"ArchiveContent":                   {},
+	"ArchiveSource":                    {},
+	"ErrArchiveBytesExceeded":          {},
+	"ImportDependencyAccess":           {},
+	"ImportDependencyFactory":          {},
+	"NewImportedAttributionRecorder":   {},
+	"PortableSourceAttributions":       {},
+	"PreparationMembers":               {},
+	"PublishedBundle":                  {},
+	"RequiredStructuredPathsByVersion": {},
+	"StagedBundle":                     {},
 
 	"ArtifactReferenceSource":                     {},
 	"ArchiveLimits":                               {},
@@ -1251,6 +1210,58 @@ func TestAdmittedRouteSetupRequiresImportFinalizer_Unit(t *testing.T) {
 	if err := unordered.RegisterBundleWorker(); err == nil || !strings.Contains(err.Error(), "coordinator is not installed") {
 		t.Fatalf("worker before coordinator error = %v", err)
 	}
+
+	t.Run("worker preparation and the final writer share one importer", func(t *testing.T) {
+		dependencies := assemblyParityDependencies()
+		module, err := NewModule(dependencies)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, write, err := module.TransactionCapabilities(ImportTransactionParticipantID, importerParityTx{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		writer, ok := write.(*importTransactionWriter)
+		if !ok {
+			t.Fatalf("import write capability = %T", write)
+		}
+		want := importer{
+			artifactReferences: dependencies.ArtifactReferences,
+			pool:               dependencies.Postgres,
+			blobPort:           dependencies.BlobPortability,
+			finalizer:          dependencies.ImportFinalizer,
+			projectionRebuild:  dependencies.ProjectionRebuilder,
+			sourceCatalog:      dependencies.SourceCatalog,
+			referencePacks:     dependencies.ReferencePacks,
+		}
+		if writer.importer != want {
+			t.Fatalf("final writer importer = %#v, want the module dependencies %#v", writer.importer, want)
+		}
+		if prepared := workerImporter(module.worker); prepared != want {
+			t.Fatalf("worker preparation importer = %#v, want the module dependencies %#v", prepared, want)
+		}
+	})
+
+	t.Run("export jobs build through the module's one exporter", func(t *testing.T) {
+		dependencies := assemblyParityDependencies()
+		module, err := NewModule(dependencies)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := bundleBuilder{
+			staging:            dependencies.Staging,
+			limits:             dependencies.Limits,
+			artifactReferences: dependencies.ArtifactReferences,
+			pool:               dependencies.Postgres,
+			blobPort:           dependencies.BlobPortability,
+			portability:        dependencies.Portability,
+			sourceCatalog:      dependencies.SourceCatalog,
+			referencePacks:     dependencies.ReferencePacks,
+		}
+		if module.worker.exporter != want {
+			t.Fatalf("worker exporter = %#v, want the module dependencies %#v", module.worker.exporter, want)
+		}
+	})
 }
 
 func TestImportBundleRequestIDIsDeterministic_Unit(t *testing.T) {
@@ -2161,4 +2172,47 @@ func decodeExportBody(reader io.Reader) (exportRequest, *httpapi.APIError) {
 		return exportRequest{}, httpapi.InternalAPIError(err)
 	}
 	return decodeExportRequest(members)
+}
+
+// assemblyParityDependencies gives each exporter and importer dependency a
+// value equal only to itself, so a swapped, missing or second instance fails
+// the comparison. The shared stubs are zero-size and would compare equal to
+// one another, and the default limits are the zero value.
+func assemblyParityDependencies() ModuleDependencies {
+	dependencies := moduleTestDependencies()
+	dependencies.Limits = Limits{IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 4096}}
+	dependencies.ArtifactReferences = parityReferences{role: "artifact references"}
+	dependencies.ReferencePacks = parityReferences{role: "reference packs"}
+	dependencies.ImportFinalizer = parityImportFinalizer{role: "import finalizer"}
+	dependencies.ProjectionRebuilder = parityProjectionRebuilder{role: "projection rebuilder"}
+	dependencies.BlobPortability = parityBlobPortability{role: "blob portability"}
+	return dependencies
+}
+
+type parityReferences struct {
+	referenceRetentionStub
+	role string
+}
+
+type parityImportFinalizer struct {
+	importFinalizerStub
+	role string
+}
+
+type parityProjectionRebuilder struct {
+	projectionRebuilderStub
+	role string
+}
+
+type parityBlobPortability struct {
+	*recordingBlobPortability
+	role string
+}
+
+// importerParityTx is a non-nil transaction for capability construction only.
+type importerParityTx struct{ pgx.Tx }
+
+// workerImporter returns the importer a worker's import jobs prepare with.
+func workerImporter(w *incidentBundleWorker) importer {
+	return w.importer
 }

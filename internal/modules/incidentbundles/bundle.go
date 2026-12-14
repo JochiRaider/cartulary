@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"path"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -33,9 +34,9 @@ var incidentBundleOptionalSectionTokens = map[string]struct{}{
 	"snapshots":       {},
 }
 
-// requiredStructuredFiles is the current export surface. It remains a named
-// value because tests and manifest construction intentionally prove that the
-// current source-file registry is closed.
+// requiredStructuredFiles is the closed set of structured files a current
+// bundle must contain. It is the only copy: RequiredStructuredPathsByVersion
+// publishes it to catalog composition.
 var requiredStructuredFiles = []string{
 	"data/incident.json",
 	"data/actors.ndjson",
@@ -377,6 +378,14 @@ func parseBundleVersion(manifestBytes []byte) (int, error) {
 	default:
 		return 0, &verificationError{ReasonCode: "unsupported_bundle_version"}
 	}
+}
+
+// RequiredStructuredPathsByVersion is the format owner's registry of the
+// structured paths each admitted bundle version must contain. Application
+// catalog composition consumes it, and the source ports' declared paths must
+// cover it exactly.
+func RequiredStructuredPathsByVersion() map[int][]string {
+	return map[int][]string{bundleVersion: slices.Clone(requiredStructuredFiles)}
 }
 
 func requiredStructuredFilesForVersion(version int) ([]string, error) {

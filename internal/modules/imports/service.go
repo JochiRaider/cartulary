@@ -13,6 +13,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/crossownertransaction"
 	"github.com/JochiRaider/cartulary/internal/modules/imports/ownerfacade"
+	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/admission"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
@@ -23,7 +24,7 @@ import (
 )
 
 type service struct {
-	importedAttributions     revisions.ImportedAttributionResolver
+	importedAttributions     sourceport.PortableAttributionResolver
 	store                    *store
 	applyTransactions        ApplyTransactions
 	analyticalTransactions   *crossownertransaction.Coordinator
@@ -75,7 +76,7 @@ type ApplyTransactions interface {
 }
 
 type ModuleDependencies struct {
-	ImportedAttributions      revisions.ImportedAttributionResolver
+	ImportedAttributions      sourceport.PortableAttributionResolver
 	Postgres                  dbport.DB
 	ApplyTransactions         ApplyTransactions
 	AnalyticalTransactions    *crossownertransaction.Coordinator
