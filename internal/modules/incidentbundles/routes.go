@@ -144,8 +144,13 @@ func (s *service) handleExport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// The body's incident_id addresses the exported incident (REQ-01-484), so
-	// the body is decoded before that incident's visibility can be decided.
-	request, apiErr := decodeExportRequest(r.Body)
+	// the body is admitted before that incident's visibility can be decided.
+	members, apiErr := httpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return
+	}
+	request, apiErr := decodeExportRequest(members)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return

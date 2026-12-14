@@ -59,6 +59,8 @@ responsibility below.
 | [`conflicts`](conflicts) | The conflict-token codec and key ring, revision-window reads, the field resolver catalog and merge suggestions. |
 | [`sourceboundary`](sourceboundary) | Resolves and validates the incident source boundary that Reporting exports retain. |
 
+The Incident Bundle participant is the `incident_bundle_*.go` files of the root package. It is a leaf: those files use the rest of the package, and no other production file uses a name they declare. Put a helper that core code also needs in a core file, and a lookup that only the bundle needs in a participant file.
+
 ## How the module is assembled
 
 [`internal/app/revisionassembly`](../../app/revisionassembly) is the one join

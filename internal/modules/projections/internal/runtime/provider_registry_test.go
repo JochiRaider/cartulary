@@ -149,7 +149,7 @@ func TestProjectionProviderRegistryRejectsInvalidExecutableBindings(t *testing.T
 		},
 		"refresh capability without implementation": {
 			mutate: func(providers []Provider) []Provider {
-				providers[0].refreshRowTx = nil
+				providers[0].refreshRowsTx = nil
 				return providers
 			},
 			want: "declares refresh support without implementation",

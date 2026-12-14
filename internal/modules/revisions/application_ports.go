@@ -82,7 +82,14 @@ func (err *EnvelopeLockError) Unwrap() error { return errEnvelopeLockContended }
 type RecordEnvelopePort interface {
 	LoadEnvelope(context.Context, uuid.UUID) (RecordEnvelope, error)
 	LoadEnvelopeTx(context.Context, pgx.Tx, uuid.UUID, bool) (RecordEnvelope, error)
-	AdvanceVersionTx(context.Context, pgx.Tx, uuid.UUID, uuid.UUID, time.Time) (int64, error)
+	// LoadEnvelopesTx reads the envelopes of the given records with one read,
+	// locking them for update in record order when asked. A record without an
+	// envelope is absent from the result.
+	LoadEnvelopesTx(context.Context, pgx.Tx, []uuid.UUID, bool) (map[uuid.UUID]RecordEnvelope, error)
+	// AdvanceVersionsTx advances the envelope versions of the given distinct
+	// records with one write and returns each record's new version; a record
+	// without an envelope fails the call with ErrEnvelopeNotFound.
+	AdvanceVersionsTx(context.Context, pgx.Tx, []uuid.UUID, uuid.UUID, time.Time) (map[uuid.UUID]int64, error)
 	SetDeleteStateTx(context.Context, pgx.Tx, uuid.UUID, uuid.UUID, time.Time, bool) (int64, error)
 	LockDestructiveRecordsNowaitTx(context.Context, pgx.Tx, []uuid.UUID) error
 }
@@ -90,7 +97,7 @@ type RecordEnvelopePort interface {
 // RecordEnvelopeTxReader is the narrow source-owner capability needed while
 // appending Collaboration consequences inside an existing transaction.
 type RecordEnvelopeTxReader interface {
-	LoadEnvelopeTx(context.Context, pgx.Tx, uuid.UUID, bool) (RecordEnvelope, error)
+	LoadEnvelopesTx(context.Context, pgx.Tx, []uuid.UUID, bool) (map[uuid.UUID]RecordEnvelope, error)
 }
 
 type RecordEnvelopeReader interface {

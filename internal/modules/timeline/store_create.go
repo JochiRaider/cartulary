@@ -57,7 +57,7 @@ func (s *store) createRow(ctx context.Context, actor authn.UserRecord, incidentI
 	} else if !errors.Is(err, authn.ErrNotFound) {
 		return MutationResult{}, fmt.Errorf("query timeline create idempotency: %w", err)
 	}
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
+	tx, err := revisions.BeginTx(ctx, s.pool, pgx.TxOptions{})
 	if err != nil {
 		return MutationResult{}, fmt.Errorf("begin timeline create transaction: %w", err)
 	}
@@ -199,7 +199,7 @@ VALUES ($1, $2, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, 'rou
 		}
 	}
 	linkMutations := append(mentionResult.LinkMutations, attachedEvidenceMutations...)
-	mutationSequence, err := allocateMutationSequence(1 + len(linkMutations) + len(tagMutations))
+	mutationSequence, err := allocateMutationSequence(1 + len(mentionResult.Created) + len(linkMutations) + len(tagMutations))
 	if err != nil {
 		return MutationResult{}, 0, err
 	}
@@ -221,10 +221,14 @@ VALUES ($1, $2, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, 'rou
 	}); err != nil {
 		return MutationResult{}, 0, err
 	}
-	if err := s.insertAttachedEvidenceMutationEntriesTx(ctx, tx, changeSetID, mutationSequence+1, linkMutations); err != nil {
+	if err := s.insertMentionCreateMutationEntriesTx(ctx, tx, changeSetID, mutationSequence+1, mentionResult.Created); err != nil {
 		return MutationResult{}, 0, err
 	}
-	if err := s.insertRecordTagMutationEntriesTx(ctx, tx, changeSetID, mutationSequence+1+len(linkMutations), tagMutations); err != nil {
+	linkSequence := mutationSequence + 1 + len(mentionResult.Created)
+	if err := s.insertAttachedEvidenceMutationEntriesTx(ctx, tx, changeSetID, linkSequence, linkMutations); err != nil {
+		return MutationResult{}, 0, err
+	}
+	if err := s.insertRecordTagMutationEntriesTx(ctx, tx, changeSetID, linkSequence+len(linkMutations), tagMutations); err != nil {
 		return MutationResult{}, 0, err
 	}
 	changedFieldKeys := computeChangedFieldKeys(nil, projected)

@@ -2,7 +2,6 @@ package auth
 
 import (
 	"encoding/json"
-	"io"
 	"net/http"
 	"strings"
 
@@ -103,11 +102,7 @@ func buildAccountPreferencesResource(record authn.AccountPreferencesRecord) map[
 	}
 }
 
-func decodeUserCreateRequest(reader io.Reader) (userCreateRequest, *httpapi.APIError) {
-	raw, apiErr := decodeStrictObject(reader, malformedMutationPayload)
-	if apiErr != nil {
-		return userCreateRequest{}, apiErr
-	}
+func decodeUserCreateRequest(raw map[string]json.RawMessage) (userCreateRequest, *httpapi.APIError) {
 
 	allowed := map[string]struct{}{
 		"client_txn_id":       {},
@@ -204,11 +199,7 @@ func decodeUserCreateRequest(reader io.Reader) (userCreateRequest, *httpapi.APIE
 	return request, nil
 }
 
-func decodeUserPatchRequest(reader io.Reader) (userPatchRequest, *httpapi.APIError) {
-	raw, apiErr := decodeStrictObject(reader, malformedMutationPayload)
-	if apiErr != nil {
-		return userPatchRequest{}, apiErr
-	}
+func decodeUserPatchRequest(raw map[string]json.RawMessage) (userPatchRequest, *httpapi.APIError) {
 
 	allowed := map[string]struct{}{
 		"base_user_version":   {},
@@ -286,11 +277,7 @@ func decodeUserPatchRequest(reader io.Reader) (userPatchRequest, *httpapi.APIErr
 	return request, nil
 }
 
-func decodeAccountProfilePatchRequest(reader io.Reader) (accountProfilePatchRequest, *httpapi.APIError) {
-	raw, apiErr := decodeStrictObject(reader, malformedMutationPayload)
-	if apiErr != nil {
-		return accountProfilePatchRequest{}, apiErr
-	}
+func decodeAccountProfilePatchRequest(raw map[string]json.RawMessage) (accountProfilePatchRequest, *httpapi.APIError) {
 	allowed := map[string]struct{}{
 		"base_user_version": {},
 		"client_txn_id":     {},
@@ -328,11 +315,7 @@ func decodeAccountProfilePatchRequest(reader io.Reader) (accountProfilePatchRequ
 	return request, nil
 }
 
-func decodeAccountPreferencesPutRequest(reader io.Reader) (accountPreferencesPutRequest, *httpapi.APIError) {
-	raw, apiErr := decodeStrictObject(reader, malformedMutationPayload)
-	if apiErr != nil {
-		return accountPreferencesPutRequest{}, apiErr
-	}
+func decodeAccountPreferencesPutRequest(raw map[string]json.RawMessage) (accountPreferencesPutRequest, *httpapi.APIError) {
 	allowed := map[string]struct{}{
 		"base_preferences_version": {},
 		"client_txn_id":            {},
@@ -375,11 +358,7 @@ func decodeAccountPreferencesPutRequest(reader io.Reader) (accountPreferencesPut
 	}
 }
 
-func decodeAdminPasswordResetRequest(reader io.Reader) (adminPasswordResetRequest, *httpapi.APIError) {
-	raw, apiErr := decodeStrictObject(reader, malformedMutationPayload)
-	if apiErr != nil {
-		return adminPasswordResetRequest{}, apiErr
-	}
+func decodeAdminPasswordResetRequest(raw map[string]json.RawMessage) (adminPasswordResetRequest, *httpapi.APIError) {
 	allowed := map[string]struct{}{
 		"base_user_version": {},
 		"client_txn_id":     {},
@@ -419,11 +398,7 @@ func decodeAdminPasswordResetRequest(reader io.Reader) (adminPasswordResetReques
 	return request, nil
 }
 
-func decodeAdminTOTPResetRequest(reader io.Reader) (adminTOTPResetRequest, *httpapi.APIError) {
-	raw, apiErr := decodeStrictObject(reader, malformedMutationPayload)
-	if apiErr != nil {
-		return adminTOTPResetRequest{}, apiErr
-	}
+func decodeAdminTOTPResetRequest(raw map[string]json.RawMessage) (adminTOTPResetRequest, *httpapi.APIError) {
 	allowed := map[string]struct{}{
 		"base_user_version": {},
 		"client_txn_id":     {},
@@ -454,11 +429,7 @@ func decodeAdminTOTPResetRequest(reader io.Reader) (adminTOTPResetRequest, *http
 	return request, nil
 }
 
-func decodeAdminRevokeAllRequest(reader io.Reader) (adminRevokeAllRequest, *httpapi.APIError) {
-	raw, apiErr := decodeStrictObject(reader, malformedMutationPayload)
-	if apiErr != nil {
-		return adminRevokeAllRequest{}, apiErr
-	}
+func decodeAdminRevokeAllRequest(raw map[string]json.RawMessage) (adminRevokeAllRequest, *httpapi.APIError) {
 	allowed := map[string]struct{}{
 		"client_txn_id": {},
 		"reason":        {},

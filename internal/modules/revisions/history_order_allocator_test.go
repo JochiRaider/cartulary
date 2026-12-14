@@ -51,7 +51,7 @@ func appendNativeChangeSet(ctx context.Context, tx pgx.Tx, incidentID, actorID u
 
 func commitNativeChangeSet(t *testing.T, h revisionAllocatorHarness, step int) uuid.UUID {
 	t.Helper()
-	tx, err := h.db.Begin(t.Context())
+	tx, err := revisions.BeginTx(t.Context(), h.db, pgx.TxOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +171,7 @@ func beginOnConnection(t *testing.T, db *pgxpool.Pool) (*pgxpool.Conn, pgx.Tx) {
 		t.Fatal(err)
 	}
 	t.Cleanup(conn.Release)
-	tx, err := conn.Begin(t.Context())
+	tx, err := revisions.BeginTx(t.Context(), conn, pgx.TxOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -275,7 +275,7 @@ func TestRevisionsHistoryOrderCommitAllocation_Integration(t *testing.T) {
 		h := newRevisionAllocatorHarness(t, "rollback-gap")
 		first := commitNativeChangeSet(t, h, 0)
 		for _, allocateEarly := range []bool{false, true} {
-			tx, err := h.db.Begin(t.Context())
+			tx, err := revisions.BeginTx(t.Context(), h.db, pgx.TxOptions{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -342,7 +342,7 @@ func TestRevisionsHistoryOrderCommitAllocation_Integration(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		tx, err := h.db.Begin(t.Context())
+		tx, err := revisions.BeginTx(t.Context(), h.db, pgx.TxOptions{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -370,7 +370,7 @@ func TestRevisionsHistoryOrderCommitAllocation_Integration(t *testing.T) {
 
 	t.Run("runtime role allocates at commit", func(t *testing.T) {
 		h := newRevisionAllocatorHarness(t, "runtime-role")
-		tx, err := h.db.Begin(t.Context())
+		tx, err := revisions.BeginTx(t.Context(), h.db, pgx.TxOptions{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -402,7 +402,7 @@ func TestRevisionsHistoryOrderCommitAllocation_Integration(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		tx, err := h.db.BeginTx(t.Context(), pgx.TxOptions{})
+		tx, err := revisions.BeginTx(t.Context(), h.db, pgx.TxOptions{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -416,7 +416,7 @@ func TestRevisionsHistoryOrderCommitAllocation_Integration(t *testing.T) {
 		if err := tx.Commit(t.Context()); err != nil {
 			t.Fatal(err)
 		}
-		native, err := h.db.BeginTx(t.Context(), pgx.TxOptions{})
+		native, err := revisions.BeginTx(t.Context(), h.db, pgx.TxOptions{})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -2,27 +2,31 @@ package artifacts
 
 import (
 	"encoding/json"
-	"io"
 	"strings"
 
 	"github.com/google/uuid"
 
-	"github.com/JochiRaider/cartulary/internal/platform/strictjson"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
 
-func AdmitConflictResolution(
-	reader io.Reader,
-	token string,
-	context ConflictAdmissionContext,
-) (ConflictResolveAdmission, *AdmissionError) {
+// ConflictTokenAdmission is a conflict token whose context this owner admitted before the
+// request body was read, as REQ-03-075 orders.
+type ConflictTokenAdmission struct {
+	token   string
+	context ConflictAdmissionContext
+}
+
+// AdmitConflictToken admits a conflict token's context. The resolution body is decoded
+// only under the admission it returns.
+func AdmitConflictToken(token string, context ConflictAdmissionContext) (ConflictTokenAdmission, *AdmissionError) {
 	if !validConflictAdmissionContext(context) {
-		return ConflictResolveAdmission{}, newAdmissionError("conflict_token", admissionInvalidValue)
+		return ConflictTokenAdmission{}, newAdmissionError("conflict_token", admissionInvalidValue)
 	}
-	raw, err := strictjson.DecodeObject(reader)
-	if err != nil {
-		return ConflictResolveAdmission{}, newAdmissionError("", admissionRequestNotObject)
-	}
+	return ConflictTokenAdmission{token: token, context: context}, nil
+}
+
+func AdmitConflictResolution(raw map[string]json.RawMessage, admitted ConflictTokenAdmission) (ConflictResolveAdmission, *AdmissionError) {
+	token, context := admitted.token, admitted.context
 	allowed := map[string]struct{}{
 		"conflict_token": {}, "resolution_kind": {}, "client_txn_id": {}, "resolved_value": {},
 	}

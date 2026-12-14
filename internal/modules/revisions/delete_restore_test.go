@@ -55,6 +55,23 @@ func TestDeleteRestoreAdapterMatrix_Unit(t *testing.T) {
 		if _, err := deleterestorecontract.DecodeSnapshot([]byte(`{"record":`)); err == nil {
 			t.Fatal("malformed snapshot accepted")
 		}
+		for name, raw := range map[string]string{
+			"duplicate member":         `{"record":{"row_version":1},"record":{"row_version":2}}`,
+			"nested duplicate member":  `{"record":{"row_version":1,"row_version":2}}`,
+			"escaped duplicate member": `{"record":{"row_version":1,"\u0072ow_version":2}}`,
+			"lone surrogate escape":    `{"record":{"title":"a\ud800"}}`,
+			"invalid UTF-8":            "{\"record\":{\"title\":\"a\xff\"}}",
+		} {
+			if snapshot, err := deleterestorecontract.DecodeSnapshot([]byte(raw)); err == nil {
+				t.Errorf("%s accepted as %#v", name, snapshot)
+			}
+		}
+		if _, err := deleterestorecontract.DecodeSnapshot([]byte(`[]`)); !errors.Is(err, deleterestorecontract.ErrSnapshotNotObject) {
+			t.Fatalf("non-object snapshot error = %v", err)
+		}
+		if snapshot, err := deleterestorecontract.DecodeSnapshot([]byte(`null`)); err != nil || snapshot != nil {
+			t.Fatalf("null snapshot = %#v, %v", snapshot, err)
+		}
 	})
 	t.Run("source scalar kinds", func(t *testing.T) {
 		record := map[string]any{"record_id": "10000000-0000-4000-8000-000000000001", "incident_id": "20000000-0000-4000-8000-000000000002"}
@@ -263,7 +280,8 @@ func TestDeleteRestoreConcreteSourceAdapterMatrix_Integration(t *testing.T) {
 				t.Fatalf("validation changed retained source: %s / %s (%v)", original, after, err)
 			}
 		})
-		viewSchemaID, err := contribution.DeleteRestoreSource.ViewSchemaID(ctx, tx, recordID)
+		views, err := contribution.DeleteRestoreSource.ViewSchemaIDsTx(ctx, tx, []uuid.UUID{recordID})
+		viewSchemaID := views[recordID]
 		if err != nil || viewSchemaID != wantView {
 			t.Fatalf("%s view consequence = %q, %v; want %q", recordType, viewSchemaID, err, wantView)
 		}
@@ -277,7 +295,8 @@ func TestDeleteRestoreConcreteSourceAdapterMatrix_Integration(t *testing.T) {
 			if _, err := tombstoned.Exec(ctx, `UPDATE records SET deleted_at = $2, deleted_by_user_id = $3 WHERE record_id = $1`, recordID, now, actorID); err != nil {
 				t.Fatalf("tombstone artifact: %v", err)
 			}
-			tombstonedView, err := contribution.DeleteRestoreSource.ViewSchemaID(ctx, tombstoned, recordID)
+			tombstonedViews, err := contribution.DeleteRestoreSource.ViewSchemaIDsTx(ctx, tombstoned, []uuid.UUID{recordID})
+			tombstonedView := tombstonedViews[recordID]
 			if err != nil || tombstonedView != wantView {
 				t.Fatalf("tombstoned artifact view consequence = %q, %v; want %q", tombstonedView, err, wantView)
 			}
@@ -290,9 +309,13 @@ func TestDeleteRestoreConcreteSourceAdapterMatrix_Integration(t *testing.T) {
 		if !liveRecords.Supports(viewSchemaID) {
 			t.Fatalf("%s view %s has no live row reader", recordType, viewSchemaID)
 		}
-		projectionRow, err := liveRecords.LoadRowTx(ctx, tx, viewSchemaID, recordID)
+		projectionRows, err := liveRecords.LoadRowsTx(ctx, tx, viewSchemaID, []uuid.UUID{recordID})
 		if err != nil {
 			t.Fatalf("%s live projection row: %v", recordType, err)
+		}
+		projectionRow, ok := projectionRows[recordID]
+		if !ok {
+			t.Fatalf("%s live projection row is missing", recordType)
 		}
 		liveRows++
 		if projectionRow["record_id"] != recordID.String() {
@@ -311,8 +334,8 @@ func TestDeleteRestoreConcreteSourceAdapterMatrix_Integration(t *testing.T) {
 		if _, err := unserved.Exec(ctx, `UPDATE records SET deleted_at = $2, deleted_by_user_id = $3 WHERE record_id = $1`, recordID, now, actorID); err != nil {
 			t.Fatalf("tombstone %s: %v", recordType, err)
 		}
-		if row, err := liveRecords.LoadRowTx(ctx, unserved, viewSchemaID, recordID); !errors.Is(err, pgx.ErrNoRows) {
-			t.Fatalf("tombstoned %s live row = %#v, %v; want pgx.ErrNoRows", recordType, row, err)
+		if rows, err := liveRecords.LoadRowsTx(ctx, unserved, viewSchemaID, []uuid.UUID{recordID}); err != nil || len(rows) != 0 {
+			t.Fatalf("tombstoned %s live rows = %#v, %v; want none", recordType, rows, err)
 		}
 		if err := unserved.Rollback(ctx); err != nil {
 			t.Fatalf("roll back unserved savepoint: %v", err)

@@ -23,6 +23,19 @@ func TestDecodeStoredTargetRequiresExactPositiveIntegerRowVersion_Unit(t *testin
 			}
 		})
 	}
+	for name, payload := range map[string]string{
+		"duplicate row version":   `{"view_schema_id":"cartulary.view.parties.v1","row":{"record_id":"00000000-0000-0000-0000-000000000001","row_version":7,"row_version":7}}`,
+		"escaped duplicate":       `{"view_schema_id":"cartulary.view.parties.v1","row":{"record_id":"00000000-0000-0000-0000-000000000001","row_version":7,"\u0072ow_version":7}}`,
+		"duplicate view schema":   `{"view_schema_id":"cartulary.view.parties.v1","view_schema_id":"cartulary.view.parties.v1","row":{"record_id":"00000000-0000-0000-0000-000000000001","row_version":7}}`,
+		"lone surrogate escape":   `{"view_schema_id":"cartulary.view.parties.v1","row":{"record_id":"00000000-0000-0000-0000-000000000001","row_version":7,"name":"a\ud800"}}`,
+		"invalid UTF-8":           "{\"view_schema_id\":\"cartulary.view.parties.v1\",\"row\":{\"record_id\":\"00000000-0000-0000-0000-000000000001\",\"row_version\":7,\"name\":\"a\xff\"}}",
+		"trailing value":          `{"view_schema_id":"cartulary.view.parties.v1","row":{"record_id":"00000000-0000-0000-0000-000000000001","row_version":7}} {}`,
+		"non-object stored value": `[]`,
+	} {
+		if target, err := DecodeStoredTarget([]byte(payload)); err == nil {
+			t.Errorf("%s accepted as %#v", name, target)
+		}
+	}
 	target, err := DecodeStoredTarget([]byte(`{"view_schema_id":"cartulary.view.parties.v1","row":{"record_id":"00000000-0000-0000-0000-000000000001","row_version":7}}`))
 	if err != nil {
 		t.Fatalf("decode exact integer row version: %v", err)

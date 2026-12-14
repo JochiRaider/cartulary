@@ -2,6 +2,7 @@ package networkflow
 
 import (
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/admission"
 	"net/http"
@@ -212,23 +213,27 @@ func (s *routeService) handleGraphViewContributorsQuery(w http.ResponseWriter, r
 }
 
 func decodeGraphViewCreateRequest(r *http.Request, limits EffectiveLimits) (graphViewCreateRequest, *httpapi.APIError) {
-	value, failure := decodeGraphViewCreateRequestValue(r.Body, limits)
-	return value, semanticHTTPError(failure)
+	return admitBody(r, func(raw map[string]json.RawMessage) (graphViewCreateRequest, *semanticFailure) {
+		return decodeGraphViewCreateRequestValue(raw, limits)
+	})
 }
 
 func decodeGraphViewRenameRequest(r *http.Request) (graphViewRenameRequest, *httpapi.APIError) {
-	value, failure := decodeGraphViewRenameRequestValue(r.Body)
-	return value, semanticHTTPError(failure)
+	return admitBody(r, func(raw map[string]json.RawMessage) (graphViewRenameRequest, *semanticFailure) {
+		return decodeGraphViewRenameRequestValue(raw)
+	})
 }
 
 func decodeGraphViewVersionRequest(r *http.Request, schemaID string) (graphViewVersionRequest, *httpapi.APIError) {
-	value, failure := decodeGraphViewVersionRequestValue(r.Body, schemaID)
-	return value, semanticHTTPError(failure)
+	return admitBody(r, func(raw map[string]json.RawMessage) (graphViewVersionRequest, *semanticFailure) {
+		return decodeGraphViewVersionRequestValue(raw, schemaID)
+	})
 }
 
 func decodeSavedGraphContributorRequest(r *http.Request, limits EffectiveLimits) (graphViewContributorRequest, *httpapi.APIError) {
-	value, failure := decodeSavedGraphContributorRequestValue(r.Body, limits)
-	return value, semanticHTTPError(failure)
+	return admitBody(r, func(raw map[string]json.RawMessage) (graphViewContributorRequest, *semanticFailure) {
+		return decodeSavedGraphContributorRequestValue(raw, limits)
+	})
 }
 
 func graphViewResource(declaration graphViewDeclaration) map[string]any {

@@ -71,17 +71,17 @@ func TestWorkbookWritableConflictCapabilityDerivedFromRegistry_Unit(t *testing.T
 
 func TestOwnerMutationAdmissionRejectsCollectionReplacement(t *testing.T) {
 	rawArray := `{"view_schema_id":"cartulary.view.comm_log.v1","base_row_version":1,"client_txn_id":"txn","changes":[{"field_key":"comm_log.decision_ids","value":[]}]}`
-	if _, admissionErr := artifacts.AdmitPatch(strings.NewReader(rawArray)); admissionErr == nil {
+	if _, admissionErr := artifacts.AdmitPatch(testMembers(rawArray)); admissionErr == nil {
 		t.Fatalf("expected raw array collection patch to fail")
 	}
 
 	rawNull := `{"view_schema_id":"cartulary.view.comm_log.v1","base_row_version":1,"client_txn_id":"txn","changes":[{"field_key":"comm_log.decision_ids","value":null}]}`
-	if _, admissionErr := artifacts.AdmitPatch(strings.NewReader(rawNull)); admissionErr == nil {
+	if _, admissionErr := artifacts.AdmitPatch(testMembers(rawNull)); admissionErr == nil {
 		t.Fatalf("expected raw null collection patch to fail")
 	}
 
 	unknownAction := `{"view_schema_id":"cartulary.view.comm_log.v1","base_row_version":1,"client_txn_id":"txn","changes":[{"field_key":"comm_log.decision_ids","action_payload":{"kind":"collection_actions_v1","actions":[{"op":"replace_all","linked_record_id":"00000000-0000-0000-0000-000000000001"}]}}]}`
-	if _, admissionErr := artifacts.AdmitPatch(strings.NewReader(unknownAction)); admissionErr == nil {
+	if _, admissionErr := artifacts.AdmitPatch(testMembers(unknownAction)); admissionErr == nil {
 		t.Fatalf("expected unknown collection action to fail")
 	}
 }
@@ -106,7 +106,7 @@ func TestOwnerMutationAdmissionDistinguishesKnownNonWritableAndUnknownFields(t *
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			body := `{"view_schema_id":"cartulary.view.notes.v1","base_row_version":1,"client_txn_id":"txn-field-error","changes":[{"field_key":"` + tc.fieldKey + `","value":"cleared"}]}`
-			_, admissionErr := artifacts.AdmitPatch(strings.NewReader(body))
+			_, admissionErr := artifacts.AdmitPatch(testMembers(body))
 			if admissionErr == nil {
 				t.Fatalf("expected %s to be rejected", tc.fieldKey)
 			}
@@ -151,7 +151,7 @@ func TestOwnerMutationAdmissionAdmitsStructurallyValidOwnerSpecificCollectionOps
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			body := `{"view_schema_id":"` + tc.viewSchemaID + `","base_row_version":1,"client_txn_id":"txn","changes":[{"field_key":"` + tc.fieldKey + `","action_payload":{"kind":"collection_actions_v1","actions":[` + tc.action + `]}}]}`
-			if _, admissionErr := artifacts.AdmitPatch(strings.NewReader(body)); admissionErr != nil {
+			if _, admissionErr := artifacts.AdmitPatch(testMembers(body)); admissionErr != nil {
 				t.Fatalf("structurally valid action should reach the source owner for %s: %#v", tc.fieldKey, admissionErr)
 			}
 		})
@@ -219,7 +219,7 @@ func TestOwnerMutationAdmissionCollectionIDsAreExactLexicalTokens(t *testing.T) 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			body := `{"view_schema_id":"` + tc.viewSchemaID + `","base_row_version":1,"client_txn_id":"txn","changes":[{"field_key":"` + tc.fieldKey + `","action_payload":{"kind":"collection_actions_v1","actions":[` + tc.action + `]}}]}`
-			if _, admissionErr := artifacts.AdmitPatch(strings.NewReader(body)); admissionErr == nil {
+			if _, admissionErr := artifacts.AdmitPatch(testMembers(body)); admissionErr == nil {
 				t.Fatalf("expected inexact identifier to fail for %s", tc.fieldKey)
 			}
 		})
@@ -257,7 +257,7 @@ func TestOwnerMutationAdmissionCollectionRemovalRequiresItemRef(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			body := `{"view_schema_id":"` + tc.viewSchemaID + `","base_row_version":1,"client_txn_id":"txn","changes":[{"field_key":"` + tc.fieldKey + `","action_payload":{"kind":"collection_actions_v1","actions":[` + tc.action + `]}}]}`
-			if _, admissionErr := artifacts.AdmitPatch(strings.NewReader(body)); admissionErr == nil {
+			if _, admissionErr := artifacts.AdmitPatch(testMembers(body)); admissionErr == nil {
 				t.Fatalf("expected removal without item_ref to fail for %s", tc.fieldKey)
 			}
 		})
@@ -329,14 +329,14 @@ func TestTaskDecisionRelationshipConfidenceRejected(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name+" create", func(t *testing.T) {
-			if _, admissionFailure := tasksdecisions.AdmitCreateJSON(tc.viewSchemaID, strings.NewReader(tc.createBody)); admissionFailure == nil {
+			if _, admissionFailure := tasksdecisions.AdmitCreateJSON(tc.viewSchemaID, testMembers(tc.createBody)); admissionFailure == nil {
 				t.Fatalf("expected create confidence on %s to fail", tc.fieldKey)
 			} else if admissionFailure.ReasonCode() != "invalid_value" {
 				t.Fatalf("unexpected create error for %s: %#v", tc.fieldKey, admissionFailure)
 			}
 		})
 		t.Run(tc.name+" patch", func(t *testing.T) {
-			if _, admissionFailure := tasksdecisions.AdmitPatchJSON(strings.NewReader(tc.patchBody)); admissionFailure == nil {
+			if _, admissionFailure := tasksdecisions.AdmitPatchJSON(testMembers(tc.patchBody)); admissionFailure == nil {
 				t.Fatalf("expected patch confidence on %s to fail", tc.fieldKey)
 			} else if admissionFailure.ReasonCode() != "invalid_value" {
 				t.Fatalf("unexpected patch error for %s: %#v", tc.fieldKey, admissionFailure)
@@ -348,13 +348,13 @@ func TestTaskDecisionRelationshipConfidenceRejected(t *testing.T) {
 func TestDirectPartyReferenceDecoderAcceptsOnlyExactStableIDs(t *testing.T) {
 	stablePartyID := "11111111-2222-3333-4444-555555555555"
 	valid := `{"view_schema_id":"cartulary.view.evidence.v1","base_row_version":1,"client_txn_id":"txn","changes":[{"field_key":"evidence.collector_party_id","value":"` + stablePartyID + `"}]}`
-	_, admissionErr := evidence.AdmitPatchJSON(strings.NewReader(valid))
+	_, admissionErr := evidence.AdmitPatchJSON(testMembers(valid))
 	if admissionErr != nil {
 		t.Fatalf("expected exact stable party id to decode: %#v", admissionErr)
 	}
 
 	clear := `{"view_schema_id":"cartulary.view.evidence.v1","base_row_version":1,"client_txn_id":"txn","changes":[{"field_key":"evidence.collector_party_id","value":null}]}`
-	_, admissionErr = evidence.AdmitPatchJSON(strings.NewReader(clear))
+	_, admissionErr = evidence.AdmitPatchJSON(testMembers(clear))
 	if admissionErr != nil {
 		t.Fatalf("expected direct null clear to decode: %#v", admissionErr)
 	}
@@ -373,13 +373,13 @@ func TestDirectPartyReferenceDecoderAcceptsOnlyExactStableIDs(t *testing.T) {
 	}
 	for _, rawValue := range invalidValues {
 		body := `{"view_schema_id":"cartulary.view.evidence.v1","base_row_version":1,"client_txn_id":"txn","changes":[{"field_key":"evidence.collector_party_id","value":` + rawValue + `}]}`
-		if _, admissionErr := evidence.AdmitPatchJSON(strings.NewReader(body)); admissionErr == nil {
+		if _, admissionErr := evidence.AdmitPatchJSON(testMembers(body)); admissionErr == nil {
 			t.Fatalf("expected invalid direct party ref %s to fail", rawValue)
 		}
 	}
 
 	actionPayloadClear := `{"view_schema_id":"cartulary.view.evidence.v1","base_row_version":1,"client_txn_id":"txn","changes":[{"field_key":"evidence.collector_party_id","action_payload":{"kind":"collection_actions_v1","actions":[{"op":"remove_party_ref","item_ref":"party_ref:` + stablePartyID + `"}]}}]}`
-	if _, admissionErr := evidence.AdmitPatchJSON(strings.NewReader(actionPayloadClear)); admissionErr == nil {
+	if _, admissionErr := evidence.AdmitPatchJSON(testMembers(actionPayloadClear)); admissionErr == nil {
 		t.Fatalf("expected non-direct clear shape to fail")
 	}
 }
@@ -387,7 +387,7 @@ func TestDirectPartyReferenceDecoderAcceptsOnlyExactStableIDs(t *testing.T) {
 func TestDirectDecisionReferenceDecoderAcceptsOnlyExactStableIDs(t *testing.T) {
 	stableDecisionID := "11111111-2222-3333-4444-555555555555"
 	valid := `{"view_schema_id":"cartulary.view.task_requests.v1","base_row_version":1,"client_txn_id":"txn","changes":[{"field_key":"task.decision_record_id","value":"` + stableDecisionID + `"}]}`
-	request, admissionFailure := tasksdecisions.AdmitPatchJSON(strings.NewReader(valid))
+	request, admissionFailure := tasksdecisions.AdmitPatchJSON(testMembers(valid))
 	if admissionFailure != nil {
 		t.Fatalf("expected exact stable decision id to decode: %#v", admissionFailure)
 	}
@@ -396,7 +396,7 @@ func TestDirectDecisionReferenceDecoderAcceptsOnlyExactStableIDs(t *testing.T) {
 	}
 
 	clear := `{"view_schema_id":"cartulary.view.task_requests.v1","base_row_version":1,"client_txn_id":"txn","changes":[{"field_key":"task.decision_record_id","value":null}]}`
-	request, admissionFailure = tasksdecisions.AdmitPatchJSON(strings.NewReader(clear))
+	request, admissionFailure = tasksdecisions.AdmitPatchJSON(testMembers(clear))
 	if admissionFailure != nil {
 		t.Fatalf("expected direct null clear to decode: %#v", admissionFailure)
 	}
@@ -419,20 +419,20 @@ func TestDirectDecisionReferenceDecoderAcceptsOnlyExactStableIDs(t *testing.T) {
 	}
 	for _, rawValue := range invalidValues {
 		body := `{"view_schema_id":"cartulary.view.task_requests.v1","base_row_version":1,"client_txn_id":"txn","changes":[{"field_key":"task.decision_record_id","value":` + rawValue + `}]}`
-		if _, admissionFailure := tasksdecisions.AdmitPatchJSON(strings.NewReader(body)); admissionFailure == nil {
+		if _, admissionFailure := tasksdecisions.AdmitPatchJSON(testMembers(body)); admissionFailure == nil {
 			t.Fatalf("expected invalid direct decision ref %s to fail", rawValue)
 		}
 	}
 
 	actionPayloadClear := `{"view_schema_id":"cartulary.view.task_requests.v1","base_row_version":1,"client_txn_id":"txn","changes":[{"field_key":"task.decision_record_id","action_payload":{"kind":"collection_actions_v1","actions":[{"op":"remove_record_ref","item_ref":"record_ref:` + stableDecisionID + `"}]}}]}`
-	if _, admissionFailure := tasksdecisions.AdmitPatchJSON(strings.NewReader(actionPayloadClear)); admissionFailure == nil {
+	if _, admissionFailure := tasksdecisions.AdmitPatchJSON(testMembers(actionPayloadClear)); admissionFailure == nil {
 		t.Fatalf("expected non-direct clear shape to fail")
 	}
 }
 
 func TestTaskOwnerNullClearRejectedAtDecoder(t *testing.T) {
 	clear := `{"view_schema_id":"cartulary.view.task_requests.v1","base_row_version":1,"client_txn_id":"txn","changes":[{"field_key":"task.owner_user_id","value":null}]}`
-	if _, admissionFailure := tasksdecisions.AdmitPatchJSON(strings.NewReader(clear)); admissionFailure == nil {
+	if _, admissionFailure := tasksdecisions.AdmitPatchJSON(testMembers(clear)); admissionFailure == nil {
 		t.Fatalf("expected task owner null clear to fail")
 	} else if admissionFailure.Field() != "task.owner_user_id" || admissionFailure.ReasonCode() != "field_not_nullable" {
 		t.Fatalf("unexpected task owner null clear failure: %#v", admissionFailure)
@@ -440,11 +440,11 @@ func TestTaskOwnerNullClearRejectedAtDecoder(t *testing.T) {
 }
 
 func TestOwnerMutationRequestHashNormalization(t *testing.T) {
-	left, admissionErr := artifacts.AdmitPatch(strings.NewReader(`{"view_schema_id":"cartulary.view.comm_log.v1","base_row_version":1,"client_txn_id":"txn-left","changes":[{"field_key":"comm_log.summary","value":" Updated "},{"field_key":"comm_log.privilege_tag","value":"legal"}]}`))
+	left, admissionErr := artifacts.AdmitPatch(testMembers(`{"view_schema_id":"cartulary.view.comm_log.v1","base_row_version":1,"client_txn_id":"txn-left","changes":[{"field_key":"comm_log.summary","value":" Updated "},{"field_key":"comm_log.privilege_tag","value":"legal"}]}`))
 	if admissionErr != nil {
 		t.Fatalf("decode left patch: %#v", admissionErr)
 	}
-	right, admissionErr := artifacts.AdmitPatch(strings.NewReader(`{"view_schema_id":"cartulary.view.comm_log.v1","base_row_version":1,"client_txn_id":"txn-right","changes":[{"field_key":"comm_log.privilege_tag","value":"legal"},{"field_key":"comm_log.summary","value":"Updated"}]}`))
+	right, admissionErr := artifacts.AdmitPatch(testMembers(`{"view_schema_id":"cartulary.view.comm_log.v1","base_row_version":1,"client_txn_id":"txn-right","changes":[{"field_key":"comm_log.privilege_tag","value":"legal"},{"field_key":"comm_log.summary","value":"Updated"}]}`))
 	if admissionErr != nil {
 		t.Fatalf("decode right patch: %#v", admissionErr)
 	}

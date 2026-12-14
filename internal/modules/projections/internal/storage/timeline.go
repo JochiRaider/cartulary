@@ -11,20 +11,27 @@ import (
 	timelineprojection "github.com/JochiRaider/cartulary/internal/modules/timeline/workbookprojection"
 )
 
-const timelineProjectionRowSQL = `
+// timelineProjectionRowsSQL writes a set of rows, each record at most once,
+// with one statement. Its parameters are the columns of
+// timelineProjectionRowArguments, one array each.
+const timelineProjectionRowsSQL = `
 INSERT INTO timeline_grid_projection (
     record_id, incident_id, row_version, date_entered_text, analyst_text,
-    mitre_stage_text, device_object_text, ip_address_text, activity_utc_text,
-    activity_local_text, raw_activity_text, activity_synopsis_text,
-    data_source_text, recorded_at, edited_at, activity_sort_ts,
-    date_entered_sort_day, activity_time_pair_state, capture_state,
-    replacement_record_id, evidence_count, has_evidence,
+    mitre_stage_text, device_object_text, ip_address_text,
+    activity_utc_text, activity_local_text, raw_activity_text,
+    activity_synopsis_text, data_source_text, recorded_at, edited_at,
+    activity_sort_ts, date_entered_sort_day, activity_time_pair_state,
+    capture_state, replacement_record_id, evidence_count, has_evidence,
     has_unresolved_mentions, host_refs, identity_refs, tags,
     attached_evidence_refs
 )
-VALUES (
-    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
-    $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27
+SELECT * FROM unnest(
+    $1::uuid[], $2::uuid[], $3::bigint[], $4::text[], $5::text[],
+    $6::text[], $7::text[], $8::text[], $9::text[], $10::text[],
+    $11::text[], $12::text[], $13::text[], $14::timestamptz[],
+    $15::timestamptz[], $16::timestamptz[], $17::date[], $18::text[],
+    $19::text[], $20::uuid[], $21::integer[], $22::boolean[],
+    $23::boolean[], $24::jsonb[], $25::jsonb[], $26::jsonb[], $27::jsonb[]
 )
 ON CONFLICT (record_id) DO UPDATE
 SET incident_id = EXCLUDED.incident_id,
@@ -85,31 +92,14 @@ func timelineProjectionRowArguments(input timelineprojection.ProjectionInput) ([
 	}, nil
 }
 
-func (store *Store) UpsertTimelineRowTx(ctx context.Context, tx pgx.Tx, input timelineprojection.ProjectionInput) error {
-	args, err := timelineProjectionRowArguments(input)
-	if err != nil {
+// UpsertTimelineRowsTx writes a set of rows with one statement.
+func (store *Store) UpsertTimelineRowsTx(ctx context.Context, tx pgx.Tx, inputs []timelineprojection.ProjectionInput) error {
+	parameters, err := projectionRowColumns(inputs, timelineProjectionRowArguments, "timeline")
+	if err != nil || parameters == nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, timelineProjectionRowSQL, args...); err != nil {
-		return fmt.Errorf("upsert timeline projection row: %w", err)
-	}
-	return nil
-}
-
-// UpsertTimelineRowsTx writes a page of rows in one round trip.
-func (store *Store) UpsertTimelineRowsTx(ctx context.Context, tx pgx.Tx, inputs []timelineprojection.ProjectionInput) error {
-	if len(inputs) == 0 {
-		return nil
-	}
-	batch := &pgx.Batch{}
-	for _, input := range inputs {
-		args, err := timelineProjectionRowArguments(input)
-		if err != nil {
-			return err
-		}
-		batch.Queue(timelineProjectionRowSQL, args...)
-	}
-	return projectionRowsResult(tx.SendBatch(ctx, batch), len(inputs), "upsert timeline projection row")
+	tag, err := tx.Exec(ctx, timelineProjectionRowsSQL, parameters...)
+	return projectionRowsWritten(tag, err, len(inputs), "timeline")
 }
 
 func (store *Store) InsertTimelineFixtureBatchTx(
@@ -194,13 +184,13 @@ func countTimelineFixtureRows(ctx context.Context, querier timelineFixtureRowQue
 	return count, nil
 }
 
-func (store *Store) DeleteTimelineRowTx(
-	ctx context.Context,
-	tx pgx.Tx,
-	recordID uuid.UUID,
-) error {
-	if _, err := tx.Exec(ctx, `DELETE FROM timeline_grid_projection WHERE record_id = $1`, recordID); err != nil {
-		return fmt.Errorf("delete timeline projection row: %w", err)
+// DeleteTimelineRowsTx removes the rows of a set of records.
+func (store *Store) DeleteTimelineRowsTx(ctx context.Context, tx pgx.Tx, recordIDs []uuid.UUID) error {
+	if len(recordIDs) == 0 {
+		return nil
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM timeline_grid_projection WHERE record_id = ANY($1::uuid[])`, recordIDs); err != nil {
+		return fmt.Errorf("delete timeline projection rows: %w", err)
 	}
 	return nil
 }

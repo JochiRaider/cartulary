@@ -189,6 +189,31 @@ func TestEnvelopeStoreContract_Integration(t *testing.T) {
 		t.Fatalf("restored envelope retained delete tuple: %#v", restored)
 	}
 
+	generatedVersion, err := store.LoadRowVersionTx(ctx, tx, generatedRecordID)
+	if err != nil {
+		t.Fatalf("load generated row version: %v", err)
+	}
+	setAdvancedAt := deletedAt.Add(2 * time.Minute)
+	setVersions, err := store.AdvanceVersionsTx(ctx, tx, []uuid.UUID{suppliedRecordID, generatedRecordID}, actorID, setAdvancedAt)
+	if err != nil {
+		t.Fatalf("advance envelope versions: %v", err)
+	}
+	if len(setVersions) != 2 || setVersions[suppliedRecordID] != 11 || setVersions[generatedRecordID] != generatedVersion+1 {
+		t.Fatalf("set-advanced versions = %#v; want supplied 11 and generated %d", setVersions, generatedVersion+1)
+	}
+	for recordID, version := range setVersions {
+		envelope, err := store.LoadEnvelopeTx(ctx, tx, recordID, false)
+		if err != nil {
+			t.Fatalf("load set-advanced envelope: %v", err)
+		}
+		if envelope.RowVersion != version || !envelope.UpdatedAt.Equal(setAdvancedAt) || envelope.UpdatedByUserID != actorID {
+			t.Fatalf("set-advanced envelope = (%d, %s, %s); want (%d, %s, %s)", envelope.RowVersion, envelope.UpdatedAt, envelope.UpdatedByUserID, version, setAdvancedAt, actorID)
+		}
+	}
+	if emptyVersions, err := store.AdvanceVersionsTx(ctx, tx, nil, actorID, setAdvancedAt); err != nil || emptyVersions == nil || len(emptyVersions) != 0 {
+		t.Fatalf("empty set advance = (%#v, %v); want a non-nil empty map", emptyVersions, err)
+	}
+
 	if _, err := store.LoadEnvelopeTx(ctx, tx, uuid.New(), false); !errors.Is(err, recordenvelope.ErrEnvelopeNotFound) {
 		t.Fatalf("missing envelope error = %v; want %v", err, recordenvelope.ErrEnvelopeNotFound)
 	}
@@ -197,6 +222,9 @@ func TestEnvelopeStoreContract_Integration(t *testing.T) {
 	}
 	if _, err := store.AdvanceVersionTx(ctx, tx, uuid.New(), actorID, advancedAt); !errors.Is(err, recordenvelope.ErrEnvelopeNotFound) {
 		t.Fatalf("missing advance-version error = %v; want %v", err, recordenvelope.ErrEnvelopeNotFound)
+	}
+	if _, err := store.AdvanceVersionsTx(ctx, tx, []uuid.UUID{uuid.New()}, actorID, advancedAt); !errors.Is(err, recordenvelope.ErrEnvelopeNotFound) {
+		t.Fatalf("missing set advance-version error = %v; want %v", err, recordenvelope.ErrEnvelopeNotFound)
 	}
 	if _, err := store.SetDeleteStateTx(ctx, tx, uuid.New(), actorID, deletedAt, true); !errors.Is(err, recordenvelope.ErrEnvelopeNotFound) {
 		t.Fatalf("missing delete-state error = %v; want %v", err, recordenvelope.ErrEnvelopeNotFound)

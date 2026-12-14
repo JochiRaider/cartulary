@@ -10,17 +10,17 @@ import (
 func TestAdmittedMutationHashesMatchCompatibilityDigests_Unit(t *testing.T) {
 	t.Parallel()
 	create := func(body string) ([sha256.Size]byte, *AdmissionError) {
-		request, err := AdmitIncidentCreateJSON(strings.NewReader(body))
+		request, err := AdmitIncidentCreateJSON(testMembers(body))
 		return request.requestHash, err
 	}
 	lifecycle := func(action LifecycleAction) func(string) ([sha256.Size]byte, *AdmissionError) {
 		return func(body string) ([sha256.Size]byte, *AdmissionError) {
-			request, err := AdmitIncidentLifecycleJSON(action, strings.NewReader(body))
+			request, err := AdmitIncidentLifecycleJSON(action, testMembers(body))
 			return request.requestHash, err
 		}
 	}
 	membership := func(body string) ([sha256.Size]byte, *AdmissionError) {
-		request, err := AdmitMembershipCreateJSON(strings.NewReader(body))
+		request, err := AdmitMembershipCreateJSON(testMembers(body))
 		return request.requestHash, err
 	}
 	const createBody = `{"client_txn_id":"txn-create-null","incident_key":"IR-NULL","title":"Null fields"}`

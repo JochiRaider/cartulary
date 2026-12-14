@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"reflect"
-	"strings"
 	"testing"
 	"time"
 
@@ -40,7 +39,7 @@ func testPartyAssignmentFacts(t *testing.T, db dbport.DB, incident, actor uuid.U
 	ctx := context.Background()
 	now := time.Date(2026, 10, 15, 12, 0, 0, 123456000, time.UTC)
 	owner := workbooksupport.NewPartyOwner(db, conflicttest.NewCodec("assignment-source"))
-	admission, apiErr := parties.AdmitCreateJSON(strings.NewReader(`{"client_txn_id":"assignment-party","party.display_name":"Assignment party","party.party_kind":"organization"}`))
+	admission, apiErr := parties.AdmitCreateJSON(testMembers(`{"client_txn_id":"assignment-party","party.display_name":"Assignment party","party.party_kind":"organization"}`))
 	if apiErr != nil {
 		t.Fatal(apiErr)
 	}

@@ -2900,8 +2900,8 @@
         },
         {
           "package": "internal/modules/entities/hostidentity/projectionprovider",
-          "declaration": "source.LoadHostProjectionInputTx",
-          "sql": "\nSELECT\n    h.record_id,\n    h.incident_id,\n    r.row_version,\n    h.display_name,\n    h.hostname,\n    h.host_state,\n    (\n        SELECT COUNT(*)::integer\n          FROM active_record_links_v1 l\n          JOIN records source_record\n            ON source_record.record_id = l.src_record_id\n           AND source_record.record_type = 'timeline_event'\n           AND source_record.deleted_at IS NULL\n         WHERE l.incident_id = h.incident_id\n           AND l.dst_record_id = h.record_id\n           AND l.link_type = 'observed_on_host'\n    ),\n    (\n        SELECT COUNT(*)::integer\n          FROM active_record_links_v1 l\n          JOIN evidence ev\n            ON ev.incident_id = l.incident_id\n           AND ev.record_id = l.dst_record_id\n          JOIN object_blobs b\n            ON b.object_blob_id = ev.object_blob_id\n         WHERE l.incident_id = h.incident_id\n           AND l.src_record_id = h.record_id\n           AND l.link_type = 'attached_evidence'\n           AND ev.lifecycle_state IN ('available', 'released')\n           AND b.upload_state = 'available'\n    ),\n    h.location,\n    h.os_platform,\n    h.business_owner,\n    h.criticality,\n    h.containment_status,\n    r.updated_at\n  FROM hosts h\n  JOIN records r\n    ON r.record_id = h.record_id\n WHERE h.record_id = $1\n   AND r.deleted_at IS NULL\n   AND h.host_state IN ('stub', 'canonical')\n"
+          "declaration": "source.LoadHostProjectionInputsTx",
+          "sql": "\nSELECT\n    h.record_id,\n    h.incident_id,\n    r.row_version,\n    h.display_name,\n    h.hostname,\n    h.host_state,\n    (\n        SELECT COUNT(*)::integer\n          FROM active_record_links_v1 l\n          JOIN records source_record\n            ON source_record.record_id = l.src_record_id\n           AND source_record.record_type = 'timeline_event'\n           AND source_record.deleted_at IS NULL\n         WHERE l.incident_id = h.incident_id\n           AND l.dst_record_id = h.record_id\n           AND l.link_type = 'observed_on_host'\n    ),\n    (\n        SELECT COUNT(*)::integer\n          FROM active_record_links_v1 l\n          JOIN evidence ev\n            ON ev.incident_id = l.incident_id\n           AND ev.record_id = l.dst_record_id\n          JOIN object_blobs b\n            ON b.object_blob_id = ev.object_blob_id\n         WHERE l.incident_id = h.incident_id\n           AND l.src_record_id = h.record_id\n           AND l.link_type = 'attached_evidence'\n           AND ev.lifecycle_state IN ('available', 'released')\n           AND b.upload_state = 'available'\n    ),\n    h.location,\n    h.os_platform,\n    h.business_owner,\n    h.criticality,\n    h.containment_status,\n    r.updated_at\n  FROM hosts h\n  JOIN records r\n    ON r.record_id = h.record_id\n WHERE h.record_id = ANY($1::uuid[])\n   AND r.deleted_at IS NULL\n   AND h.host_state IN ('stub', 'canonical')\n ORDER BY h.record_id\n"
         },
         {
           "package": "internal/modules/entities/hostidentity/projectionprovider",
@@ -2910,8 +2910,8 @@
         },
         {
           "package": "internal/modules/entities/hostidentity/projectionprovider",
-          "declaration": "source.LoadIdentityProjectionInputTx",
-          "sql": "\nSELECT\n    i.record_id,\n    i.incident_id,\n    r.row_version,\n    i.display_name,\n    i.upn,\n    i.email::text,\n    i.sam_account_name,\n    i.identity_state,\n    (\n        SELECT COUNT(*)::integer\n          FROM active_record_links_v1 l\n          JOIN records source_record\n            ON source_record.record_id = l.src_record_id\n           AND source_record.record_type = 'timeline_event'\n           AND source_record.deleted_at IS NULL\n         WHERE l.incident_id = i.incident_id\n           AND l.dst_record_id = i.record_id\n           AND l.link_type = 'observed_as_identity'\n    ),\n    (\n        SELECT COUNT(*)::integer\n          FROM active_record_links_v1 l\n          JOIN evidence ev\n            ON ev.incident_id = l.incident_id\n           AND ev.record_id = l.dst_record_id\n          JOIN object_blobs b\n            ON b.object_blob_id = ev.object_blob_id\n         WHERE l.incident_id = i.incident_id\n           AND l.src_record_id = i.record_id\n           AND l.link_type = 'attached_evidence'\n           AND ev.lifecycle_state IN ('available', 'released')\n           AND b.upload_state = 'available'\n    ),\n    i.privilege_level,\n    i.mfa_state,\n    i.reset_status,\n    r.updated_at\n  FROM identities i\n  JOIN records r\n    ON r.record_id = i.record_id\n WHERE i.record_id = $1\n   AND r.deleted_at IS NULL\n   AND i.identity_state IN ('stub', 'canonical')\n"
+          "declaration": "source.LoadIdentityProjectionInputsTx",
+          "sql": "\nSELECT\n    i.record_id,\n    i.incident_id,\n    r.row_version,\n    i.display_name,\n    i.upn,\n    i.email::text,\n    i.sam_account_name,\n    i.identity_state,\n    (\n        SELECT COUNT(*)::integer\n          FROM active_record_links_v1 l\n          JOIN records source_record\n            ON source_record.record_id = l.src_record_id\n           AND source_record.record_type = 'timeline_event'\n           AND source_record.deleted_at IS NULL\n         WHERE l.incident_id = i.incident_id\n           AND l.dst_record_id = i.record_id\n           AND l.link_type = 'observed_as_identity'\n    ),\n    (\n        SELECT COUNT(*)::integer\n          FROM active_record_links_v1 l\n          JOIN evidence ev\n            ON ev.incident_id = l.incident_id\n           AND ev.record_id = l.dst_record_id\n          JOIN object_blobs b\n            ON b.object_blob_id = ev.object_blob_id\n         WHERE l.incident_id = i.incident_id\n           AND l.src_record_id = i.record_id\n           AND l.link_type = 'attached_evidence'\n           AND ev.lifecycle_state IN ('available', 'released')\n           AND b.upload_state = 'available'\n    ),\n    i.privilege_level,\n    i.mfa_state,\n    i.reset_status,\n    r.updated_at\n  FROM identities i\n  JOIN records r\n    ON r.record_id = i.record_id\n WHERE i.record_id = ANY($1::uuid[])\n   AND r.deleted_at IS NULL\n   AND i.identity_state IN ('stub', 'canonical')\n ORDER BY i.record_id\n"
         },
         {
           "package": "internal/modules/entities/hostidentity/projectionprovider",
@@ -4989,6 +4989,54 @@
       ],
       "production_only": true,
       "match_kind": "source_text"
+    },
+    {
+      "id": "modules-read-json-bodies-only-through-platform-admission",
+      "tokens": [
+        "r.Body",
+        "r.Form",
+        "r.FormFile",
+        "r.FormValue",
+        "r.MultipartForm",
+        "r.MultipartReader",
+        "r.ParseForm",
+        "r.ParseMultipartForm",
+        "r.PostForm",
+        "r.PostFormValue",
+        "req.Body",
+        "req.Form",
+        "req.FormFile",
+        "req.FormValue",
+        "req.MultipartForm",
+        "req.MultipartReader",
+        "req.ParseForm",
+        "req.ParseMultipartForm",
+        "req.PostForm",
+        "req.PostFormValue",
+        "request.Body",
+        "request.Form",
+        "request.FormFile",
+        "request.FormValue",
+        "request.MultipartForm",
+        "request.MultipartReader",
+        "request.ParseForm",
+        "request.ParseMultipartForm",
+        "request.PostForm",
+        "request.PostFormValue"
+      ],
+      "scan_paths": [
+        "internal/modules/**"
+      ],
+      "allowed_paths": [
+        "internal/modules/auth/enterprise_saml_acs_route.go",
+        "internal/modules/evidence/harnesscontrol/routes.go",
+        "internal/modules/evidence/route_blob_upload.go",
+        "internal/modules/networkflow/harnesscontrol/control_json.go",
+        "internal/modules/networkflow/operation_admission.go",
+        "internal/modules/savedviews/system_fixture_route.go"
+      ],
+      "production_only": true,
+      "match_kind": "go_selector"
     }
   ],
   "forbidden_test_build_tokens": [

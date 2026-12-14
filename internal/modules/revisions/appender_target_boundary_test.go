@@ -38,7 +38,7 @@ func exerciseAppenderTargetBoundaries(t *testing.T) {
 		{"owned non-row alias", "entity_alias", false, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			tx, err := h.DB.BeginTx(t.Context(), pgx.TxOptions{})
+			tx, err := revisions.BeginTx(t.Context(), h.DB, pgx.TxOptions{})
 			if err != nil {
 				t.Fatal(err)
 			}

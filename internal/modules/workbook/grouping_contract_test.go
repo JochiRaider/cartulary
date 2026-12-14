@@ -3,7 +3,6 @@ package workbook
 import (
 	"encoding/json"
 	"reflect"
-	"strings"
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/platform/viewquery"
@@ -26,7 +25,7 @@ func TestTimelineGroupingAndWorkbookPresentationOnly_Unit(t *testing.T) {
 		t.Fatalf("timeline grouping whitelist changed:\ngot  %#v\nwant %#v", schema.GroupingFields(), wantWhitelist)
 	}
 	for _, key := range wantWhitelist {
-		query, err := viewquery.Decode(strings.NewReader(`{"group_by":`+quoteJSON(key)+`}`), "cartulary.view.timeline.v2")
+		query, err := viewquery.Decode(queryMembers(t, `{"group_by":`+quoteJSON(key)+`}`), "cartulary.view.timeline.v2")
 		if err != nil {
 			t.Fatalf("expected grouping key %s to be allowed: %+v", key, err)
 		}
@@ -45,7 +44,7 @@ func TestTimelineGroupingAndWorkbookPresentationOnly_Unit(t *testing.T) {
 		"event type":        "timeline.event_type",
 	} {
 		t.Run("rejects "+name, func(t *testing.T) {
-			query, err := viewquery.Decode(strings.NewReader(`{"group_by":`+quoteJSON(key)+`}`), "cartulary.view.timeline.v2")
+			query, err := viewquery.Decode(queryMembers(t, `{"group_by":`+quoteJSON(key)+`}`), "cartulary.view.timeline.v2")
 			if err == nil {
 				t.Fatalf("expected invalid grouping key, got %#v", query)
 			}
@@ -62,4 +61,15 @@ func quoteJSON(value string) string {
 		panic(err)
 	}
 	return string(payload)
+}
+
+// queryMembers stands in for platform body admission (Core 01 REQ-01-715)
+// before viewquery.Decode.
+func queryMembers(t testing.TB, body string) map[string]json.RawMessage {
+	t.Helper()
+	var members map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(body), &members); err != nil || members == nil {
+		t.Fatalf("fixture query body %q is not an object: %v", body, err)
+	}
+	return members
 }

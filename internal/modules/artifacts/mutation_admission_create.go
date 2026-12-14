@@ -3,23 +3,17 @@ package artifacts
 import (
 	"encoding/json"
 	"errors"
-	"io"
 	"strings"
 
-	"github.com/JochiRaider/cartulary/internal/platform/strictjson"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
 
 // AdmitCreate admits one of the fixed Artifact create surfaces. All
 // view-specific normalization and minimum-create rules remain owner-local.
-func AdmitCreate(viewSchemaID string, reader io.Reader) (CreateAdmission, *AdmissionError) {
+func AdmitCreate(viewSchemaID string, raw map[string]json.RawMessage) (CreateAdmission, *AdmissionError) {
 	schema, ok := viewschema.Lookup(viewSchemaID)
 	if !ok || !schema.CreateCapable || !isArtifactBackedView(viewSchemaID) {
 		return CreateAdmission{}, newAdmissionError("view_schema_id", admissionUnknownViewSchema)
-	}
-	raw, err := strictjson.DecodeObject(reader)
-	if err != nil {
-		return CreateAdmission{}, newAdmissionError("", admissionRequestNotObject)
 	}
 	allowed := map[string]struct{}{"client_txn_id": {}}
 	if isCoordinationView(viewSchemaID) {
@@ -88,8 +82,8 @@ func AdmitCreate(viewSchemaID string, reader io.Reader) (CreateAdmission, *Admis
 	return CreateAdmission{request: cloneCreateRequest(request), hash: hash, admitted: true}, nil
 }
 
-func AdmitContextualNote(reader io.Reader) (ContextualNoteAdmission, *AdmissionError) {
-	admission, admissionErr := AdmitCreate(NotesViewSchemaID, reader)
+func AdmitContextualNote(raw map[string]json.RawMessage) (ContextualNoteAdmission, *AdmissionError) {
+	admission, admissionErr := AdmitCreate(NotesViewSchemaID, raw)
 	if admissionErr != nil {
 		return ContextualNoteAdmission{}, admissionErr
 	}

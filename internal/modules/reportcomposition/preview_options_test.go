@@ -16,7 +16,7 @@ func TestCompositionPreviewOutputOptionsAdmission(t *testing.T) {
 		if options != "" {
 			raw += `,"output_options":` + options
 		}
-		request, err := DecodePreviewRequest(strings.NewReader(raw + `}`))
+		request, err := DecodePreviewRequest(testMembers(raw + `}`))
 		return request, err == nil
 	}
 	omitted, ok := decode("")
@@ -39,11 +39,11 @@ func TestCompositionPreviewOutputOptionsAdmission(t *testing.T) {
 		if err != nil || !bytes.Equal(decoded.Normalized, retained.Normalized) {
 			t.Fatal("private draft normalization did not round trip", err)
 		}
-		if _, err := DecodePreviewRequest(bytes.NewReader(retained.Normalized)); err == nil {
+		if _, err := DecodePreviewRequest(testMembers(retained.Normalized)); err == nil {
 			t.Fatal("private null version weakened public admission")
 		}
 	}
-	version, apiErr := DecodePreviewRequest(strings.NewReader(base + `,"source_kind":"version","composition_version":"v1"}`))
+	version, apiErr := DecodePreviewRequest(testMembers(base + `,"source_kind":"version","composition_version":"v1"}`))
 	if apiErr != nil {
 		t.Fatal(apiErr)
 	}
@@ -59,7 +59,7 @@ func TestCompositionPreviewOutputOptionsAdmission(t *testing.T) {
 			t.Fatal("invalid normalized preview repaired")
 		}
 	}
-	for _, options := range []string{`null`, `[]`, `{"pdf":null}`, `{"future":true}`, `{"pdf":"true"}`, `{"pdf":true,"pdf":false}`, `{"schema_id":"retired"}`, `{"source_only":true,"rendered_diagrams":true}`, `{"png":true}`, `{"pptx":true}`} {
+	for _, options := range []string{`null`, `[]`, `{"pdf":null}`, `{"future":true}`, `{"pdf":"true"}`, `{"schema_id":"retired"}`, `{"source_only":true,"rendered_diagrams":true}`, `{"png":true}`, `{"pptx":true}`} {
 		if _, ok := decode(options); ok {
 			t.Fatal("preview admitted malformed output options")
 		}

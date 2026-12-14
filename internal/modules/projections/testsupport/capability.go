@@ -36,9 +36,9 @@ func ApplyAssessmentFixtureMutationTx(
 	}
 	switch mutation.Kind {
 	case assessmentprojection.ProjectionMutationUpsert:
-		return store.UpsertAssessmentTx(ctx, tx, mutation.Input)
+		return store.UpsertAssessmentRowsTx(ctx, tx, []assessmentprojection.ProjectionInput{mutation.Input})
 	case assessmentprojection.ProjectionMutationDelete:
-		return store.DeleteAssessmentRowTx(ctx, tx, mutation.RecordID)
+		return store.DeleteAssessmentRowsTx(ctx, tx, []uuid.UUID{mutation.RecordID})
 	default:
 		return errors.New("unsupported assessment projection fixture mutation")
 	}

@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -99,7 +98,7 @@ func (s *service) handleBeginEnterpriseAuth(w http.ResponseWriter, r *http.Reque
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	request, apiErr := decodeEnterpriseAuthBeginRequest(r.Body)
+	request, apiErr := admitBody(r, decodeEnterpriseAuthBeginRequest)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -240,62 +239,6 @@ func (s *service) handleEnterpriseOIDC(w http.ResponseWriter, r *http.Request) {
 	s.finishEnterpriseLogin(w, r, result, sessionToken)
 }
 
-func (s *service) handleEnterpriseSAMLACS(w http.ResponseWriter, r *http.Request) {
-	providerKey, ok := admittedProviderKey(w, r)
-	if !ok {
-		return
-	}
-	provider, apiErr := s.admitEnterpriseProvider(r.Context(), providerKey, "saml", false)
-	if apiErr != nil {
-		writeAPIError(w, r, apiErr)
-		return
-	}
-	if err := r.ParseForm(); err != nil {
-		writeAPIError(w, r, providerResponseRejected("missing_required_field"))
-		return
-	}
-	relayState := strings.TrimSpace(r.Form.Get("RelayState"))
-	if relayState == "" {
-		writeAPIError(w, r, enterpriseTransactionRejected("not_found"))
-		return
-	}
-	transaction, err := s.enterpriseStore.GetSAMLEnterpriseAuthTransactionForACS(r.Context(), providerKey, relayState, s.now())
-	if err != nil {
-		if errors.Is(err, authn.ErrEnterpriseTransactionNotFound) {
-			writeAPIError(w, r, providerResponseRejected("relay_state_mismatch"))
-			return
-		}
-		writeAPIError(w, r, s.enterpriseCompletionError(err))
-		return
-	}
-	verified, apiErr := s.protocol.SAML.VerifyACS(r.Context(), enterpriseauth.SAMLACSVerificationRequest{
-		Provider:     provider,
-		Transaction:  transaction,
-		Values:       r.Form,
-		PublicOrigin: s.publicOrigin,
-		Now:          s.now(),
-	})
-	if apiErr != nil {
-		writeAPIError(w, r, apiErr)
-		return
-	}
-	completionToken, err := authn.GenerateOpaqueToken()
-	if err != nil {
-		writeAPIError(w, r, internalAPIError(err))
-		return
-	}
-	completionHash := authn.FingerprintToken(s.keys, completionToken)
-	if _, err := s.enterpriseStore.StageSAMLEnterpriseAuthTransaction(r.Context(), providerKey, relayState, verified.ProviderSubject, completionHash, s.now()); err != nil {
-		if errors.Is(err, authn.ErrEnterpriseTransactionNotFound) {
-			writeAPIError(w, r, providerResponseRejected("relay_state_mismatch"))
-			return
-		}
-		writeAPIError(w, r, s.enterpriseCompletionError(err))
-		return
-	}
-	http.Redirect(w, r, enterpriseSAMLCompletionURL(providerKey, completionToken), http.StatusSeeOther)
-}
-
 func (s *service) handleEnterpriseSAMLComplete(w http.ResponseWriter, r *http.Request) {
 	providerKey, ok := admittedProviderKey(w, r)
 	if !ok {
@@ -338,7 +281,7 @@ func (s *service) handleCreateEnterpriseAuthBinding(w http.ResponseWriter, r *ht
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	request, apiErr := decodeEnterpriseBindingCreateRequest(r.Body)
+	request, apiErr := admitBody(r, decodeEnterpriseBindingCreateRequest)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -362,7 +305,7 @@ func (s *service) handleRotateEnterpriseAuthBinding(w http.ResponseWriter, r *ht
 	if !ok {
 		return
 	}
-	request, apiErr := decodeEnterpriseBindingRotateRequest(r.Body)
+	request, apiErr := admitBody(r, decodeEnterpriseBindingRotateRequest)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -385,7 +328,7 @@ func (s *service) handleRetireEnterpriseAuthBinding(w http.ResponseWriter, r *ht
 	if !ok {
 		return
 	}
-	request, apiErr := decodeEnterpriseBindingRetireRequest(r.Body)
+	request, apiErr := admitBody(r, decodeEnterpriseBindingRetireRequest)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -531,11 +474,7 @@ func (s *service) enterpriseCompletionError(err error) *httpapi.APIError {
 	}
 }
 
-func decodeEnterpriseAuthBeginRequest(reader io.Reader) (enterpriseAuthBeginRequest, *httpapi.APIError) {
-	raw, apiErr := decodeStrictObject(reader, malformedEnterpriseAuthRequest)
-	if apiErr != nil {
-		return enterpriseAuthBeginRequest{}, apiErr
-	}
+func decodeEnterpriseAuthBeginRequest(raw map[string]json.RawMessage) (enterpriseAuthBeginRequest, *httpapi.APIError) {
 	request := enterpriseAuthBeginRequest{ReturnTo: "/"}
 	for key, value := range raw {
 		switch key {
@@ -559,11 +498,7 @@ func decodeEnterpriseAuthBeginRequest(reader io.Reader) (enterpriseAuthBeginRequ
 	return request, nil
 }
 
-func decodeEnterpriseBindingCreateRequest(reader io.Reader) (enterpriseBindingCreateRequest, *httpapi.APIError) {
-	raw, apiErr := decodeStrictObject(reader, malformedMutationPayload)
-	if apiErr != nil {
-		return enterpriseBindingCreateRequest{}, apiErr
-	}
+func decodeEnterpriseBindingCreateRequest(raw map[string]json.RawMessage) (enterpriseBindingCreateRequest, *httpapi.APIError) {
 	request := enterpriseBindingCreateRequest{}
 	for key := range raw {
 		switch key {
@@ -592,11 +527,7 @@ func decodeEnterpriseBindingCreateRequest(reader io.Reader) (enterpriseBindingCr
 	return request, nil
 }
 
-func decodeEnterpriseBindingRotateRequest(reader io.Reader) (enterpriseBindingRotateRequest, *httpapi.APIError) {
-	raw, apiErr := decodeStrictObject(reader, malformedMutationPayload)
-	if apiErr != nil {
-		return enterpriseBindingRotateRequest{}, apiErr
-	}
+func decodeEnterpriseBindingRotateRequest(raw map[string]json.RawMessage) (enterpriseBindingRotateRequest, *httpapi.APIError) {
 	request := enterpriseBindingRotateRequest{}
 	for key := range raw {
 		switch key {
@@ -622,11 +553,7 @@ func decodeEnterpriseBindingRotateRequest(reader io.Reader) (enterpriseBindingRo
 	return request, nil
 }
 
-func decodeEnterpriseBindingRetireRequest(reader io.Reader) (enterpriseBindingRetireRequest, *httpapi.APIError) {
-	raw, apiErr := decodeStrictObject(reader, malformedMutationPayload)
-	if apiErr != nil {
-		return enterpriseBindingRetireRequest{}, apiErr
-	}
+func decodeEnterpriseBindingRetireRequest(raw map[string]json.RawMessage) (enterpriseBindingRetireRequest, *httpapi.APIError) {
 	request := enterpriseBindingRetireRequest{}
 	for key := range raw {
 		switch key {

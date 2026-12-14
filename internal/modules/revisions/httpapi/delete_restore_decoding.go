@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"encoding/json"
-	"io"
 	"net/http"
 	"strings"
 
@@ -11,11 +10,9 @@ import (
 	platformhttpapi "github.com/JochiRaider/cartulary/internal/platform/httpapi"
 )
 
-func decodeDeleteRestoreRequest(reader io.Reader) (revisions.DeleteRestoreRequest, *platformhttpapi.APIError) {
-	raw, apiErr := decodeRequestObject(reader, invalidMutationPayload)
-	if apiErr != nil {
-		return revisions.DeleteRestoreRequest{}, apiErr
-	}
+// decodeDeleteRestoreRequest admits the members of a delete or restore body
+// that platform admission has admitted as one JSON object (REQ-01-715).
+func decodeDeleteRestoreRequest(raw map[string]json.RawMessage) (revisions.DeleteRestoreRequest, *platformhttpapi.APIError) {
 	allowed := map[string]struct{}{
 		"base_row_version": {},
 		"client_txn_id":    {},
@@ -44,20 +41,6 @@ func decodeDeleteRestoreRequest(reader io.Reader) (revisions.DeleteRestoreReques
 	}
 	request.Reason = reason
 	return request, nil
-}
-
-// decodeRequestObject reads a request body that must be exactly one JSON
-// object. invalid builds the route's request error.
-func decodeRequestObject(reader io.Reader, invalid func(field string, reasonCode string) *platformhttpapi.APIError) (map[string]json.RawMessage, *platformhttpapi.APIError) {
-	var raw map[string]json.RawMessage
-	decoder := json.NewDecoder(reader)
-	if err := decoder.Decode(&raw); err != nil || raw == nil {
-		return nil, invalid("", "request_not_object")
-	}
-	if decoder.Decode(&struct{}{}) != io.EOF {
-		return nil, invalid("", "request_not_object")
-	}
-	return raw, nil
 }
 
 // normalizeOptionalReason admits an optional reason_note_v1 member for the

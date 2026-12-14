@@ -107,7 +107,7 @@ func (rows testEvidenceProjectionRows) RefreshEvidenceTx(
 	tx pgx.Tx,
 	recordID uuid.UUID,
 ) error {
-	_, _, err := rows.source.LoadProjectionInputTx(ctx, tx, recordID)
+	_, err := rows.source.LoadProjectionInputsTx(ctx, tx, []uuid.UUID{recordID})
 	return err
 }
 
@@ -116,14 +116,14 @@ func (rows testEvidenceProjectionRows) LoadEvidenceTx(
 	tx pgx.Tx,
 	recordID uuid.UUID,
 ) (map[string]any, error) {
-	input, found, err := rows.source.LoadProjectionInputTx(ctx, tx, recordID)
+	inputs, err := rows.source.LoadProjectionInputsTx(ctx, tx, []uuid.UUID{recordID})
 	if err != nil {
 		return nil, err
 	}
-	if !found {
+	if len(inputs) == 0 {
 		return nil, ErrEvidenceNotFound
 	}
-	return evidencecontract.ViewRow(input), nil
+	return evidencecontract.ViewRow(inputs[0]), nil
 }
 
 type testEvidenceAssociationEffects struct{}

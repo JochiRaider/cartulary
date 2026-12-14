@@ -189,7 +189,7 @@ func (s *Store) applyMentionActionAttempt(ctx context.Context, actor authn.UserR
 		return MentionActionResult{}, fmt.Errorf("query mention action idempotency: %w", err)
 	}
 
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
+	tx, err := revisions.BeginTx(ctx, s.pool, pgx.TxOptions{})
 	if err != nil {
 		return MentionActionResult{}, fmt.Errorf("begin mention action transaction: %w", err)
 	}

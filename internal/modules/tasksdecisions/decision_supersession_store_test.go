@@ -266,6 +266,19 @@ func (a *failNthRecordChangedAppender) AppendRecordChangedTx(
 	return a.delegate.AppendRecordChangedTx(ctx, tx, input)
 }
 
+func (a *failNthRecordChangedAppender) AppendRecordChangesTx(
+	ctx context.Context,
+	tx pgx.Tx,
+	inputs []collaboration.RecordChangeIntentInput,
+) error {
+	for _, input := range inputs {
+		if err := a.AppendRecordChangedTx(ctx, tx, input); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func requireSupersessionPublicationRollback(
 	t *testing.T,
 	pool dbport.DB,

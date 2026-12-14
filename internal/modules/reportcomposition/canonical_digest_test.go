@@ -113,14 +113,9 @@ func TestCompositionCanonicalDigests_Unit(t *testing.T) {
 			t.Errorf("invalid raw input response: %#v", apiErr)
 		}
 	}
-	omitted, e1 := DecodeCreateDraftRequest(strings.NewReader(`{"client_txn_id":"same","template_id":"template","template_version":"1"}`))
-	explicit, e2 := DecodeCreateDraftRequest(strings.NewReader(`{"client_txn_id":"same","template_id":"template","template_version":"1","deck_ops":[],"diagram_decls":[],"authored_texts":[]}`))
+	omitted, e1 := DecodeCreateDraftRequest(testMembers(`{"client_txn_id":"same","template_id":"template","template_version":"1"}`))
+	explicit, e2 := DecodeCreateDraftRequest(testMembers(`{"client_txn_id":"same","template_id":"template","template_version":"1","deck_ops":[],"diagram_decls":[],"authored_texts":[]}`))
 	if e1 != nil || e2 != nil || !bytes.Equal(omitted.Normalized, explicit.Normalized) {
 		t.Fatal("default materialization drift", e1, e2)
-	}
-	for _, invalid := range []string{`"\ud800"`, `"a","template_id":"b"`} {
-		if _, apiErr := DecodeCreateDraftRequest(strings.NewReader(`{"client_txn_id":"same","template_id":` + invalid + `,"template_version":"1"}`)); apiErr == nil || apiErr.Status != 400 {
-			t.Fatal("malformed scalar admitted", invalid, apiErr)
-		}
 	}
 }

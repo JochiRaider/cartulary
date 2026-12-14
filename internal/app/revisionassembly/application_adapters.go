@@ -129,9 +129,23 @@ func (adapter recordEnvelopeAdapter) LoadEnvelopeTx(ctx context.Context, tx pgx.
 	return adaptRecordEnvelope(envelope, err)
 }
 
-func (adapter recordEnvelopeAdapter) AdvanceVersionTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID, actorID uuid.UUID, now time.Time) (int64, error) {
-	value, err := adapter.store.AdvanceVersionTx(ctx, tx, recordID, actorID, now)
-	return value, adaptRecordEnvelopeError(err)
+func (adapter recordEnvelopeAdapter) LoadEnvelopesTx(ctx context.Context, tx pgx.Tx, recordIDs []uuid.UUID, lock bool) (map[uuid.UUID]revisions.RecordEnvelope, error) {
+	envelopes, err := adapter.store.LoadEnvelopesTx(ctx, tx, recordIDs, lock)
+	if err != nil {
+		return nil, adaptRecordEnvelopeError(err)
+	}
+	result := make(map[uuid.UUID]revisions.RecordEnvelope, len(envelopes))
+	for recordID, envelope := range envelopes {
+		if result[recordID], err = adaptRecordEnvelope(envelope, nil); err != nil {
+			return nil, err
+		}
+	}
+	return result, nil
+}
+
+func (adapter recordEnvelopeAdapter) AdvanceVersionsTx(ctx context.Context, tx pgx.Tx, recordIDs []uuid.UUID, actorID uuid.UUID, now time.Time) (map[uuid.UUID]int64, error) {
+	versions, err := adapter.store.AdvanceVersionsTx(ctx, tx, recordIDs, actorID, now)
+	return versions, adaptRecordEnvelopeError(err)
 }
 
 func (adapter recordEnvelopeAdapter) SetDeleteStateTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID, actorID uuid.UUID, now time.Time, deleting bool) (int64, error) {

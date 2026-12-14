@@ -99,11 +99,16 @@ func TestClipboardPasteParsingMappingProvenanceAndBinding(t *testing.T) {
 	for _, field := range []string{"timeline.tags", "timeline.attached_evidence_ids", "timeline.unknown"} {
 		// Neither pass may consult Entities, even with an incorrectly prepared candidate.
 		s := &store{}
-		if match, err := s.initialAutoResolutionMatchTx(t.Context(), nil, uuid.Nil, field, "gateway"); err != nil || match != nil {
-			t.Fatalf("%s initial match = %v, err = %v", field, match, err)
+		key := autoResolutionKey{field, "gateway"}
+		initial := preparedAutoResolution{}
+		if err := s.freezeAutoResolutionTx(t.Context(), nil, uuid.Nil, []autoResolutionKey{key}, initial); err != nil || initial[key] != nil {
+			t.Fatalf("%s initial match = %v, err = %v", field, initial[key], err)
 		}
-		prepared := preparedAutoResolution{autoResolutionKey{field, "gateway"}: {RecordID: uuid.New()}}
-		if match, err := s.lookupInteractiveAutoResolutionMatchTx(t.Context(), nil, uuid.Nil, field, "gateway", prepared); err != nil || match != nil {
+		prepared := preparedAutoResolution{key: {RecordID: uuid.New()}}
+		if confirmed, err := s.confirmAutoResolutionTx(t.Context(), nil, uuid.Nil, []autoResolutionKey{key}, prepared, nil); err != nil || confirmed[key] != nil {
+			t.Fatalf("%s confirmed match = %v, err = %v", field, confirmed[key], err)
+		}
+		if match, err := preparedAutoResolutionMatch(field, "gateway", prepared); err != nil || match != nil {
 			t.Fatalf("%s prepared match = %v, err = %v", field, match, err)
 		}
 	}

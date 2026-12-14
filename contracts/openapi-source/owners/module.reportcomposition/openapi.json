@@ -128,6 +128,17 @@
                 "$ref": "#/components/schemas/ReportCompositionCreateRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_request",
+            "malformed_reason_code": "request_not_object",
+            "class_reason_codes": {
+              "duplicate_member": "duplicate_object_member"
+            },
+            "details": {
+              "validation_code": "composition_schema_invalid"
+            },
+            "strict_unicode": true
           }
         },
         "responses": {
@@ -384,6 +395,17 @@
                 "$ref": "#/components/schemas/ReportCompositionUpdateRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_request",
+            "malformed_reason_code": "request_not_object",
+            "class_reason_codes": {
+              "duplicate_member": "duplicate_object_member"
+            },
+            "details": {
+              "validation_code": "composition_schema_invalid"
+            },
+            "strict_unicode": true
           }
         },
         "responses": {
@@ -526,6 +548,17 @@
                 "$ref": "#/components/schemas/ReportCompositionDraftVersionRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_request",
+            "malformed_reason_code": "request_not_object",
+            "class_reason_codes": {
+              "duplicate_member": "duplicate_object_member"
+            },
+            "details": {
+              "validation_code": "composition_schema_invalid"
+            },
+            "strict_unicode": true
           }
         },
         "responses": {
@@ -670,6 +703,17 @@
                 "$ref": "#/components/schemas/ReportCompositionDraftVersionRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_request",
+            "malformed_reason_code": "request_not_object",
+            "class_reason_codes": {
+              "duplicate_member": "duplicate_object_member"
+            },
+            "details": {
+              "validation_code": "composition_schema_invalid"
+            },
+            "strict_unicode": true
           }
         },
         "responses": {
@@ -942,6 +986,17 @@
                 "$ref": "#/components/schemas/ReportCompositionValidateRequestV2"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_request",
+            "malformed_reason_code": "request_not_object",
+            "class_reason_codes": {
+              "duplicate_member": "duplicate_object_member"
+            },
+            "details": {
+              "validation_code": "composition_schema_invalid"
+            },
+            "strict_unicode": true
           }
         },
         "responses": {
@@ -1068,6 +1123,17 @@
                 "$ref": "#/components/schemas/ReportCompositionPreviewRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_request",
+            "malformed_reason_code": "request_not_object",
+            "class_reason_codes": {
+              "duplicate_member": "duplicate_object_member"
+            },
+            "details": {
+              "validation_code": "composition_schema_invalid"
+            },
+            "strict_unicode": true
           }
         },
         "responses": {

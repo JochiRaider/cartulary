@@ -1,7 +1,6 @@
 package performancefixture
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -84,7 +83,11 @@ func admitIncidentCreate(body map[string]any) (incidents.IncidentCreateAdmission
 	if err != nil {
 		return incidents.IncidentCreateAdmission{}, err
 	}
-	request, admissionErr := incidents.AdmitIncidentCreateJSON(bytes.NewReader(encoded))
+	var members map[string]json.RawMessage
+	if err := json.Unmarshal(encoded, &members); err != nil {
+		return incidents.IncidentCreateAdmission{}, err
+	}
+	request, admissionErr := incidents.AdmitIncidentCreateJSON(members)
 	if admissionErr != nil {
 		return incidents.IncidentCreateAdmission{}, admissionErr
 	}
@@ -96,7 +99,11 @@ func admitMembershipCreate(body map[string]any) (incidents.MembershipCreateAdmis
 	if err != nil {
 		return incidents.MembershipCreateAdmission{}, err
 	}
-	request, admissionErr := incidents.AdmitMembershipCreateJSON(bytes.NewReader(encoded))
+	var members map[string]json.RawMessage
+	if err := json.Unmarshal(encoded, &members); err != nil {
+		return incidents.MembershipCreateAdmission{}, err
+	}
+	request, admissionErr := incidents.AdmitMembershipCreateJSON(members)
 	if admissionErr != nil {
 		return incidents.MembershipCreateAdmission{}, admissionErr
 	}

@@ -1,12 +1,8 @@
 package networkflow
 
-import "io"
+import "encoding/json"
 
-func decodeRenameRequestValue(reader io.Reader) (tableRenameRequest, *semanticFailure) {
-	raw, apiErr := decodeNetworkFlowObject(reader)
-	if apiErr != nil {
-		return tableRenameRequest{}, apiErr
-	}
+func decodeRenameRequestValue(raw map[string]json.RawMessage) (tableRenameRequest, *semanticFailure) {
 	if apiErr := ensureAllowedMembers(raw, "client_txn_id", "base_table_version", "display_name"); apiErr != nil {
 		return tableRenameRequest{}, apiErr
 	}
@@ -29,11 +25,7 @@ func decodeRenameRequestValue(reader io.Reader) (tableRenameRequest, *semanticFa
 	return tableRenameRequest{ClientTxnID: clientTxnID, BaseTableVersion: int64(version), DisplayName: normalized}, nil
 }
 
-func decodeSoftDeleteRequestValue(reader io.Reader) (tableSoftDeleteRequest, *semanticFailure) {
-	raw, apiErr := decodeNetworkFlowObject(reader)
-	if apiErr != nil {
-		return tableSoftDeleteRequest{}, apiErr
-	}
+func decodeSoftDeleteRequestValue(raw map[string]json.RawMessage) (tableSoftDeleteRequest, *semanticFailure) {
 	if apiErr := ensureAllowedMembers(raw, "client_txn_id", "base_table_version"); apiErr != nil {
 		return tableSoftDeleteRequest{}, apiErr
 	}
@@ -48,11 +40,7 @@ func decodeSoftDeleteRequestValue(reader io.Reader) (tableSoftDeleteRequest, *se
 	return tableSoftDeleteRequest{ClientTxnID: clientTxnID, BaseTableVersion: int64(version)}, nil
 }
 
-func decodeGraphQueryRequestValue(reader io.Reader, limits EffectiveLimits) (graphQueryRequest, *semanticFailure) {
-	raw, apiErr := decodeNetworkFlowObject(reader)
-	if apiErr != nil {
-		return graphQueryRequest{}, apiErr
-	}
+func decodeGraphQueryRequestValue(raw map[string]json.RawMessage, limits EffectiveLimits) (graphQueryRequest, *semanticFailure) {
 	schemaID, apiErr := requiredJSONString(raw, "schema_id")
 	if apiErr != nil {
 		return graphQueryRequest{}, apiErr
@@ -95,11 +83,7 @@ func decodeGraphQueryRequestValue(reader io.Reader, limits EffectiveLimits) (gra
 	}, nil
 }
 
-func decodeGraphContributorQueryRequestValue(reader io.Reader, limits EffectiveLimits) (graphContributorQueryRequest, *semanticFailure) {
-	raw, apiErr := decodeNetworkFlowObject(reader)
-	if apiErr != nil {
-		return graphContributorQueryRequest{}, apiErr
-	}
+func decodeGraphContributorQueryRequestValue(raw map[string]json.RawMessage, limits EffectiveLimits) (graphContributorQueryRequest, *semanticFailure) {
 	schemaID, token, apiErr := decodeQueryVariant(raw, schemaGraphContributorQueryRequest, schemaGraphContributorQueryContinuation)
 	if apiErr != nil {
 		return graphContributorQueryRequest{}, apiErr
@@ -135,11 +119,7 @@ func decodeGraphContributorQueryRequestValue(reader io.Reader, limits EffectiveL
 	}, nil
 }
 
-func decodeGraphViewCreateRequestValue(reader io.Reader, limits EffectiveLimits) (graphViewCreateRequest, *semanticFailure) {
-	raw, apiErr := decodeNetworkFlowObject(reader)
-	if apiErr != nil {
-		return graphViewCreateRequest{}, apiErr
-	}
+func decodeGraphViewCreateRequestValue(raw map[string]json.RawMessage, limits EffectiveLimits) (graphViewCreateRequest, *semanticFailure) {
 	if schemaID, err := requiredJSONString(raw, "schema_id"); err != nil || schemaID != "cartulary.network_flow.graph_view_create_request.v5" {
 		return graphViewCreateRequest{}, invalidNetworkFlowRequest("schema_id", "invalid_schema_id")
 	}
@@ -171,11 +151,7 @@ func decodeGraphViewCreateRequestValue(reader io.Reader, limits EffectiveLimits)
 	return graphViewCreateRequest{RefreshScope: scope, ClientTxnID: clientTxnID, DisplayName: displayName, Semantic: semantic}, nil
 }
 
-func decodeGraphViewRenameRequestValue(reader io.Reader) (graphViewRenameRequest, *semanticFailure) {
-	raw, apiErr := decodeNetworkFlowObject(reader)
-	if apiErr != nil {
-		return graphViewRenameRequest{}, apiErr
-	}
+func decodeGraphViewRenameRequestValue(raw map[string]json.RawMessage) (graphViewRenameRequest, *semanticFailure) {
 	if schemaID, err := requiredJSONString(raw, "schema_id"); err != nil || schemaID != "cartulary.network_flow.graph_view_rename_request.v2" {
 		return graphViewRenameRequest{}, invalidNetworkFlowRequest("schema_id", "invalid_schema_id")
 	}
@@ -197,11 +173,7 @@ func decodeGraphViewRenameRequestValue(reader io.Reader) (graphViewRenameRequest
 	return graphViewRenameRequest{graphViewVersionRequest: graphViewVersionRequest{ClientTxnID: clientTxnID, BaseGraphViewVersion: int64(version)}, DisplayName: displayName}, nil
 }
 
-func decodeGraphViewVersionRequestValue(reader io.Reader, schemaID string) (graphViewVersionRequest, *semanticFailure) {
-	raw, apiErr := decodeNetworkFlowObject(reader)
-	if apiErr != nil {
-		return graphViewVersionRequest{}, apiErr
-	}
+func decodeGraphViewVersionRequestValue(raw map[string]json.RawMessage, schemaID string) (graphViewVersionRequest, *semanticFailure) {
 	if actual, err := requiredJSONString(raw, "schema_id"); err != nil || actual != schemaID {
 		return graphViewVersionRequest{}, invalidNetworkFlowRequest("schema_id", "invalid_schema_id")
 	}
@@ -219,11 +191,7 @@ func decodeGraphViewVersionRequestValue(reader io.Reader, schemaID string) (grap
 	return graphViewVersionRequest{ClientTxnID: clientTxnID, BaseGraphViewVersion: int64(version)}, nil
 }
 
-func decodeSavedGraphContributorRequestValue(reader io.Reader, limits EffectiveLimits) (graphViewContributorRequest, *semanticFailure) {
-	raw, apiErr := decodeNetworkFlowObject(reader)
-	if apiErr != nil {
-		return graphViewContributorRequest{}, apiErr
-	}
+func decodeSavedGraphContributorRequestValue(raw map[string]json.RawMessage, limits EffectiveLimits) (graphViewContributorRequest, *semanticFailure) {
 	schemaID, schemaErr := requiredJSONString(raw, "schema_id")
 	if schemaErr != nil {
 		return graphViewContributorRequest{}, schemaErr

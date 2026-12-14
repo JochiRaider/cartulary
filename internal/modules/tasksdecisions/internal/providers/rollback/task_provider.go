@@ -2,7 +2,6 @@ package rollback
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"github.com/google/uuid"
@@ -43,92 +42,136 @@ type taskLifecycle struct {
 	ownerUserID   *uuid.UUID
 }
 
-func (p TaskRequestProvider) RestoreTx(ctx context.Context, tx pgx.Tx, request rollbackcontract.RestoreRequest) error {
-	source, ok := taskSourceForRollbackValue(request.RetainedValue)
-	if !ok || !validTaskSource(source) {
-		return rollbackcontract.ErrTargetNotReversible
+func (p TaskRequestProvider) RestoreRowsTx(ctx context.Context, tx pgx.Tx, requests []rollbackcontract.RestoreRequest) error {
+	sources := make([]map[string]any, len(requests))
+	recordIDs := make([]uuid.UUID, len(requests))
+	for index, request := range requests {
+		source, ok := taskSourceForRollbackValue(request.RetainedValue)
+		if !ok || !validTaskSource(source) {
+			return rollbackcontract.ErrTargetNotReversible
+		}
+		sources[index] = source
+		recordIDs[index] = request.RecordID
 	}
-	var lifecycle taskLifecycle
-	if err := tx.QueryRow(ctx, `
-SELECT incident_id, created_at, status, NULLIF(blocked_reason, ''), completed_at, owner_user_id
-  FROM task_requests
- WHERE record_id = $1
-`, request.RecordID).Scan(&lifecycle.incidentID, &lifecycle.createdAt, &lifecycle.status, &lifecycle.blockedReason, &lifecycle.completedAt, &lifecycle.ownerUserID); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
+	lifecycles, err := loadTaskLifecyclesTx(ctx, tx, recordIDs)
+	if err != nil {
+		return err
+	}
+	rows := make([][]any, 0, len(requests))
+	for index, request := range requests {
+		source := sources[index]
+		lifecycle, found := lifecycles[request.RecordID]
+		if !found {
 			return rollbackcontract.ErrTargetNotFound
 		}
-		return err
-	}
-	if raw, present := source["status"]; present {
-		lifecycle.status = raw.(string)
-	}
-	if value, present, err := nullableText(source, "blocked_reason"); err != nil {
-		return rollbackcontract.ErrTargetNotReversible
-	} else if present {
-		lifecycle.blockedReason = value
-	}
-	if value, present, err := nullableTime(source, "completed_at"); err != nil {
-		return rollbackcontract.ErrTargetNotReversible
-	} else if present {
-		lifecycle.completedAt = value
-	}
-	if value, present, err := nullableUUID(source, "owner_user_id"); err != nil {
-		return rollbackcontract.ErrTargetNotReversible
-	} else if present {
-		lifecycle.ownerUserID = value
-	}
-	if !validTaskLifecycle(lifecycle) {
-		return rollbackcontract.ErrTargetNotReversible
-	}
-	if err := validateTaskReferencesTx(ctx, tx, p.referenceTargets, lifecycle.incidentID, source); err != nil {
-		return err
-	}
-	decision, present, err := nullableUUID(source, "decision_record_id")
-	if err != nil {
-		return rollbackcontract.ErrTargetNotReversible
-	}
-	if present {
-		if p.fieldReferences == nil {
+		if raw, present := source["status"]; present {
+			lifecycle.status = raw.(string)
+		}
+		if value, present, err := nullableText(source, "blocked_reason"); err != nil {
+			return rollbackcontract.ErrTargetNotReversible
+		} else if present {
+			lifecycle.blockedReason = value
+		}
+		if value, present, err := nullableTime(source, "completed_at"); err != nil {
+			return rollbackcontract.ErrTargetNotReversible
+		} else if present {
+			lifecycle.completedAt = value
+		}
+		if value, present, err := nullableUUID(source, "owner_user_id"); err != nil {
+			return rollbackcontract.ErrTargetNotReversible
+		} else if present {
+			lifecycle.ownerUserID = value
+		}
+		if !validTaskLifecycle(lifecycle) {
 			return rollbackcontract.ErrTargetNotReversible
 		}
-		valid, err := tasksource.TaskDecisionFieldLinkValidTx(ctx, tx, p.fieldReferences, request.RecordID, decision, lifecycle.incidentID)
-		if err != nil {
+		if err := validateTaskReferencesTx(ctx, tx, p.referenceTargets, lifecycle.incidentID, source); err != nil {
 			return err
 		}
-		if !valid {
+		decision, present, err := nullableUUID(source, "decision_record_id")
+		if err != nil {
 			return rollbackcontract.ErrTargetNotReversible
 		}
+		if present {
+			if p.fieldReferences == nil {
+				return rollbackcontract.ErrTargetNotReversible
+			}
+			valid, err := tasksource.TaskDecisionFieldLinkValidTx(ctx, tx, p.fieldReferences, request.RecordID, decision, lifecycle.incidentID)
+			if err != nil {
+				return err
+			}
+			if !valid {
+				return rollbackcontract.ErrTargetNotReversible
+			}
+		}
+		values, err := typedValues(source, []fieldSpec{
+			{"title", fieldText}, {"status", fieldText}, {"owner_user_id", fieldUUID}, {"priority", fieldText},
+			{"task_kind", fieldText}, {"workstream", fieldText}, {"due_at", fieldTime},
+			{"requester_party_text", fieldText}, {"requester_party_id", fieldUUID}, {"blocked_reason", fieldText},
+			{"completed_at", fieldTime}, {"external_ticket_ref", fieldText}, {"closure_summary", fieldText},
+			{"decision_record_id", fieldUUID},
+		})
+		if err != nil {
+			return rollbackcontract.ErrTargetNotReversible
+		}
+		rows = append(rows, append(append([]any{request.RecordID}, values...), request.Now.UTC()))
 	}
-	values, err := typedValues(source, []fieldSpec{
-		{"title", fieldText}, {"status", fieldText}, {"owner_user_id", fieldUUID}, {"priority", fieldText},
-		{"task_kind", fieldText}, {"workstream", fieldText}, {"due_at", fieldTime},
-		{"requester_party_text", fieldText}, {"requester_party_id", fieldUUID}, {"blocked_reason", fieldText},
-		{"completed_at", fieldTime}, {"external_ticket_ref", fieldText}, {"closure_summary", fieldText},
-		{"decision_record_id", fieldUUID},
-	})
+	columns, err := rollbackcontract.RestoreColumns(rows)
 	if err != nil {
-		return rollbackcontract.ErrTargetNotReversible
+		return err
 	}
 	_, err = tx.Exec(ctx, `
-UPDATE task_requests
-   SET title = CASE WHEN $2 THEN $3::text ELSE title END,
-       status = CASE WHEN $4 THEN $5::text ELSE status END,
-       owner_user_id = CASE WHEN $6 THEN $7::uuid ELSE owner_user_id END,
-       priority = CASE WHEN $8 THEN $9::text ELSE priority END,
-       task_kind = CASE WHEN $10 THEN $11::text ELSE task_kind END,
-       workstream = CASE WHEN $12 THEN $13::text ELSE workstream END,
-       due_at = CASE WHEN $14 THEN $15::timestamptz ELSE due_at END,
-       requester_party_text = CASE WHEN $16 THEN $17::text ELSE requester_party_text END,
-       requester_party_id = CASE WHEN $18 THEN $19::uuid ELSE requester_party_id END,
-       blocked_reason = CASE WHEN $20 THEN $21::text ELSE blocked_reason END,
-       completed_at = CASE WHEN $22 THEN $23::timestamptz ELSE completed_at END,
-       external_ticket_ref = CASE WHEN $24 THEN $25::text ELSE external_ticket_ref END,
-       closure_summary = CASE WHEN $26 THEN $27::text ELSE closure_summary END,
-       decision_record_id = CASE WHEN $28 THEN $29::uuid ELSE decision_record_id END,
-       updated_at = $30
- WHERE record_id = $1
-`, append([]any{request.RecordID}, append(values, request.Now.UTC())...)...)
+UPDATE task_requests t
+   SET title = CASE WHEN v.has_title THEN v.title ELSE t.title END,
+       status = CASE WHEN v.has_status THEN v.status ELSE t.status END,
+       owner_user_id = CASE WHEN v.has_owner_user_id THEN v.owner_user_id ELSE t.owner_user_id END,
+       priority = CASE WHEN v.has_priority THEN v.priority ELSE t.priority END,
+       task_kind = CASE WHEN v.has_task_kind THEN v.task_kind ELSE t.task_kind END,
+       workstream = CASE WHEN v.has_workstream THEN v.workstream ELSE t.workstream END,
+       due_at = CASE WHEN v.has_due_at THEN v.due_at ELSE t.due_at END,
+       requester_party_text = CASE WHEN v.has_requester_party_text THEN v.requester_party_text ELSE t.requester_party_text END,
+       requester_party_id = CASE WHEN v.has_requester_party_id THEN v.requester_party_id ELSE t.requester_party_id END,
+       blocked_reason = CASE WHEN v.has_blocked_reason THEN v.blocked_reason ELSE t.blocked_reason END,
+       completed_at = CASE WHEN v.has_completed_at THEN v.completed_at ELSE t.completed_at END,
+       external_ticket_ref = CASE WHEN v.has_external_ticket_ref THEN v.external_ticket_ref ELSE t.external_ticket_ref END,
+       closure_summary = CASE WHEN v.has_closure_summary THEN v.closure_summary ELSE t.closure_summary END,
+       decision_record_id = CASE WHEN v.has_decision_record_id THEN v.decision_record_id ELSE t.decision_record_id END,
+       updated_at = v.updated_at
+  FROM unnest($1::uuid[], $2::boolean[], $3::text[], $4::boolean[], $5::text[], $6::boolean[], $7::uuid[], $8::boolean[], $9::text[],
+              $10::boolean[], $11::text[], $12::boolean[], $13::text[], $14::boolean[], $15::timestamptz[], $16::boolean[], $17::text[],
+              $18::boolean[], $19::uuid[], $20::boolean[], $21::text[], $22::boolean[], $23::timestamptz[], $24::boolean[], $25::text[],
+              $26::boolean[], $27::text[], $28::boolean[], $29::uuid[], $30::timestamptz[])
+       AS v(record_id, has_title, title, has_status, status, has_owner_user_id, owner_user_id, has_priority, priority,
+            has_task_kind, task_kind, has_workstream, workstream, has_due_at, due_at, has_requester_party_text, requester_party_text,
+            has_requester_party_id, requester_party_id, has_blocked_reason, blocked_reason, has_completed_at, completed_at,
+            has_external_ticket_ref, external_ticket_ref, has_closure_summary, closure_summary, has_decision_record_id, decision_record_id, updated_at)
+ WHERE t.record_id = v.record_id
+`, columns...)
 	return err
+}
+
+// loadTaskLifecyclesTx reads the lifecycle fields of every requested Task
+// with one statement; a record without a source row is absent.
+func loadTaskLifecyclesTx(ctx context.Context, tx pgx.Tx, recordIDs []uuid.UUID) (map[uuid.UUID]taskLifecycle, error) {
+	rows, err := tx.Query(ctx, `
+SELECT record_id, incident_id, created_at, status, NULLIF(blocked_reason, ''), completed_at, owner_user_id
+  FROM task_requests
+ WHERE record_id = ANY($1::uuid[])
+`, recordIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	lifecycles := make(map[uuid.UUID]taskLifecycle, len(recordIDs))
+	for rows.Next() {
+		var recordID uuid.UUID
+		var lifecycle taskLifecycle
+		if err := rows.Scan(&recordID, &lifecycle.incidentID, &lifecycle.createdAt, &lifecycle.status, &lifecycle.blockedReason, &lifecycle.completedAt, &lifecycle.ownerUserID); err != nil {
+			return nil, err
+		}
+		lifecycles[recordID] = lifecycle
+	}
+	return lifecycles, rows.Err()
 }
 
 func taskSourceForRollbackValue(value map[string]any) (map[string]any, bool) {

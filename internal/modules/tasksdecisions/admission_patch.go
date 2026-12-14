@@ -2,19 +2,13 @@ package tasksdecisions
 
 import (
 	"encoding/json"
-	"io"
 	"slices"
 	"strings"
 
-	"github.com/JochiRaider/cartulary/internal/platform/strictjson"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
 
-func AdmitPatchJSON(reader io.Reader) (PatchRequest, *AdmissionFailure) {
-	raw, err := strictjson.DecodeObject(reader)
-	if err != nil {
-		return PatchRequest{}, invalidAdmission("", "request_not_object")
-	}
+func AdmitPatchJSON(raw map[string]json.RawMessage) (PatchRequest, *AdmissionFailure) {
 	allowed := map[string]struct{}{
 		"view_schema_id": {}, "base_row_version": {}, "client_txn_id": {}, "changes": {},
 	}

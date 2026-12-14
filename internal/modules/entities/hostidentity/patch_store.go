@@ -96,7 +96,7 @@ func (s *Store) patchEntityRowAttempt(ctx context.Context, actor authn.UserRecor
 		return PatchMutationResult{}, fmt.Errorf("query entity patch idempotency: %w", err)
 	}
 
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
+	tx, err := revisions.BeginTx(ctx, s.pool, pgx.TxOptions{})
 	if err != nil {
 		return PatchMutationResult{}, fmt.Errorf("begin entity patch transaction: %w", err)
 	}

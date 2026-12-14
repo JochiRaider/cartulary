@@ -24,7 +24,7 @@ func exerciseAppendAfterState(t *testing.T) {
 	appender := revisionsupport.MustComposition(t).Runtime.Appender()
 	for _, kind := range []string{"mutation", "live"} {
 		t.Run(kind, func(t *testing.T) {
-			tx, err := h.DB.BeginTx(t.Context(), pgx.TxOptions{})
+			tx, err := revisions.BeginTx(t.Context(), h.DB, pgx.TxOptions{})
 			if err != nil {
 				t.Fatal(err)
 			}

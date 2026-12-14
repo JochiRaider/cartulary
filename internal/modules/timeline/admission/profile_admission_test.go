@@ -1,7 +1,6 @@
 package admission
 
 import (
-	"bytes"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -18,7 +17,7 @@ func TestTimeProfileAdmission_Unit(t *testing.T) {
 func requireTimeProfileEnabledAdmission(t *testing.T) {
 	for _, value := range []string{"true", "false", "null", "0", "1", `"false"`, `"true"`, "[]", "{}"} {
 		raw := `{"base_profile_version":1,"local_offset_minutes":60,"local_label":null,"enabled":` + value + `}`
-		request, apiErr := DecodeTimelineTimeConversionProfilePutRequest(strings.NewReader(raw))
+		request, apiErr := DecodeTimelineTimeConversionProfilePutRequest(testMembers(raw))
 		if value == "true" || value == "false" {
 			if apiErr != nil || request.Enabled != (value == "true") || request.BaseProfileVersion != 1 || request.LocalOffsetMinutes == nil || *request.LocalOffsetMinutes != 60 || request.LocalLabel != nil {
 				t.Fatalf("boolean %s => %#v/%#v", value, request, apiErr)
@@ -29,7 +28,7 @@ func requireTimeProfileEnabledAdmission(t *testing.T) {
 			t.Fatalf("non-boolean %s => %#v", value, apiErr)
 		}
 	}
-	_, apiErr := DecodeTimelineTimeConversionProfilePutRequest(strings.NewReader(`{"base_profile_version":1,"local_offset_minutes":60,"local_label":null}`))
+	_, apiErr := DecodeTimelineTimeConversionProfilePutRequest(testMembers(`{"base_profile_version":1,"local_offset_minutes":60,"local_label":null}`))
 	if apiErr == nil || apiErr.Code != "invalid_mutation_payload" || apiErr.Details["field"] != "enabled" || apiErr.Details["reason_code"] != "missing_required_field" {
 		t.Fatalf("missing boolean => %#v", apiErr)
 	}
@@ -46,7 +45,7 @@ func requireTimeProfileLabelAdmission(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		request, apiErr := DecodeTimelineTimeConversionProfilePutRequest(bytes.NewReader(raw))
+		request, apiErr := DecodeTimelineTimeConversionProfilePutRequest(testMembers(raw))
 		if apiErr != nil {
 			return nil, apiErr.Code, apiErr.Details["field"].(string), apiErr.Details["reason_code"].(string)
 		}

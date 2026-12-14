@@ -32,7 +32,12 @@ func (s *service) handleCreate(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, invalidMutationPayload("view_schema_id", "unsupported_view_schema"))
 		return
 	}
-	operation, failure, err := provider.DecodeCreate(r.Body)
+	members, apiErr := httpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return
+	}
+	operation, failure, err := provider.DecodeCreate(members)
 	if apiErr := decodeMutationAPIError(operation.execute != nil, failure, err); apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -86,7 +91,12 @@ func (s *service) handlePatch(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, httpapi.NotFound("incident_not_found"))
 		return
 	}
-	operation, failure, err := provider.DecodePatch(r.Body)
+	members, apiErr := httpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return
+	}
+	operation, failure, err := provider.DecodePatch(members)
 	if apiErr := decodeMutationAPIError(operation.execute != nil, failure, err); apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -146,7 +156,19 @@ func (s *service) handleConflictResolve(w http.ResponseWriter, r *http.Request) 
 		writeAPIError(w, r, invalidMutationPayload("conflict_token", "invalid_value"))
 		return
 	}
-	operation, failure, err := provider.DecodeConflict(r.Body, token, claims)
+	// REQ-03-075: the provider verifies the token's route and view binding
+	// before the body is decoded.
+	decoder, failure := provider.AdmitConflictToken(token, claims)
+	if failure != nil {
+		writeAPIError(w, r, mutationFailureAPIError(failure))
+		return
+	}
+	members, apiErr := httpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return
+	}
+	operation, failure, err := decoder.DecodeConflict(members)
 	if apiErr := decodeMutationAPIError(operation.execute != nil, failure, err); apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return

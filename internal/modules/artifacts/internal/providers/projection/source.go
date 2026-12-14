@@ -17,24 +17,33 @@ type Source struct{}
 
 func NewSource() *Source { return &Source{} }
 
-func (*Source) LoadProjectionInputTx(
+// LoadProjectionInputsTx reads the live Artifacts among a set of records with one
+// statement, in record order. Absent and deleted records are left out.
+func (*Source) LoadProjectionInputsTx(
 	ctx context.Context,
 	tx pgx.Tx,
-	recordID uuid.UUID,
-) (artifactprojection.ProjectionInput, bool, error) {
-	input, err := scanProjectionInput(tx.QueryRow(ctx, `
+	recordIDs []uuid.UUID,
+) ([]artifactprojection.ProjectionInput, error) {
+	if len(recordIDs) == 0 {
+		return []artifactprojection.ProjectionInput{}, nil
+	}
+	rows, err := tx.Query(ctx, `
 SELECT to_jsonb(source_row)
   FROM (`+artifactProjectionSourceSQL+`
- WHERE a.record_id = $1
+ WHERE a.record_id = ANY($1::uuid[])
 ) source_row
-`, recordID))
-	if errors.Is(err, pgx.ErrNoRows) {
-		return artifactprojection.ProjectionInput{}, false, nil
-	}
+ ORDER BY source_row.record_id
+`, recordIDs)
 	if err != nil {
-		return artifactprojection.ProjectionInput{}, false, fmt.Errorf("load Artifact projection input: %w", err)
+		return nil, fmt.Errorf("load Artifact projection inputs: %w", err)
 	}
-	return input, true, nil
+	inputs, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (artifactprojection.ProjectionInput, error) {
+		return scanProjectionInput(row)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("scan Artifact projection input: %w", err)
+	}
+	return inputs, nil
 }
 
 func (*Source) ListProjectionInputsTx(

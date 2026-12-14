@@ -91,3 +91,17 @@ func (s *Store) LoadRowTx(ctx context.Context, tx pgx.Tx, viewSchemaID string, r
 	}
 	return queryengine.LoadRowTx(ctx, tx, definition, recordID)
 }
+
+// LoadRowsTx reads the rows of live records in one view with one statement,
+// keyed by record; a record the view does not serve is absent.
+func (s *Store) LoadRowsTx(ctx context.Context, tx pgx.Tx, viewSchemaID string, recordIDs []uuid.UUID) (map[uuid.UUID]map[string]any, error) {
+	registry, err := s.providerRegistry()
+	if err != nil {
+		return nil, err
+	}
+	definition, ok := registry.querySurfaceForView(viewSchemaID)
+	if !ok {
+		return nil, fmt.Errorf("projection query surface %q not mapped", viewSchemaID)
+	}
+	return queryengine.LoadRowsTx(ctx, tx, definition, recordIDs)
+}

@@ -2,40 +2,24 @@ package auth
 
 import (
 	"encoding/json"
-	"io"
+	"net/http"
 	"strings"
 
 	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 )
 
-// decodeStrictObject reads a request body that must be exactly one strict JSON
-// object (httpapi.DecodeStrictJSONObject). malformed builds the operation
-// family's error for a body that is not one.
-func decodeStrictObject(reader io.Reader, malformed func() *httpapi.APIError) (map[string]json.RawMessage, *httpapi.APIError) {
-	raw, err := httpapi.DecodeStrictJSONObject(reader)
-	if err != nil {
-		return nil, malformed()
+// admitBody admits the bound operation's JSON body on the platform (Core 01
+// REQ-01-715), which answers a body that is not one duplicate-free object with
+// the operation's declared malformed-body error, and then decodes its members
+// under the operation's own rules.
+func admitBody[T any](r *http.Request, decode func(map[string]json.RawMessage) (T, *httpapi.APIError)) (T, *httpapi.APIError) {
+	members, apiErr := httpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		var zero T
+		return zero, apiErr
 	}
-	return raw, nil
-}
-
-// malformedAuthRequest is the error of a login, password or TOTP request whose
-// body is not one JSON object.
-func malformedAuthRequest() *httpapi.APIError {
-	return invalidAuthRequest("", "request body must be one JSON object")
-}
-
-// malformedEnterpriseAuthRequest is the error of an enterprise sign-in begin
-// whose body is not one JSON object.
-func malformedEnterpriseAuthRequest() *httpapi.APIError {
-	return invalidEnterpriseAuthRequest("", "request_not_object")
-}
-
-// malformedMutationPayload is the error of an account, user-administration or
-// binding mutation whose body is not one JSON object.
-func malformedMutationPayload() *httpapi.APIError {
-	return invalidMutationPayload("", "request_not_object")
+	return decode(members)
 }
 
 func requireInt64(raw map[string]json.RawMessage, field string, target *int64) *httpapi.APIError {

@@ -3,25 +3,19 @@ package evidence
 import (
 	"crypto/sha256"
 	"encoding/json"
-	"io"
 	"strings"
 
 	"github.com/google/uuid"
 
-	"github.com/JochiRaider/cartulary/internal/platform/strictjson"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
 
 // AdmitCreateJSON admits the fixed Evidence create surface, including the
 // optional initial-blob input. Evidence policy remains owner-side.
-func AdmitCreateJSON(reader io.Reader) (CreateAdmission, *AdmissionFailure) {
+func AdmitCreateJSON(raw map[string]json.RawMessage) (CreateAdmission, *AdmissionFailure) {
 	schema, ok := viewschema.Lookup(ViewSchemaID)
 	if !ok || !schema.CreateCapable {
 		return CreateAdmission{}, newAdmissionFailure("view_schema_id", admissionUnknownViewSchema)
-	}
-	raw, err := strictjson.DecodeObject(reader)
-	if err != nil {
-		return CreateAdmission{}, newAdmissionFailure("", admissionRequestNotObject)
 	}
 	allowed := map[string]struct{}{"client_txn_id": {}}
 	for fieldKey, field := range schema.Fields() {

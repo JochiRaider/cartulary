@@ -382,6 +382,7 @@ func validSettingsPurpose(settings Settings) bool {
 
 func connectionInitializer(settings Settings, expectedSessionUser string) func(context.Context, *pgx.Conn) error {
 	return func(ctx context.Context, connection *pgx.Conn) error {
+		registerUUIDEncoding(connection.TypeMap())
 		contract, ok := purposeContractFor(settings.Purpose)
 		if !ok || settings.ExpectedRole != contract.role || expectedSessionUser == "" {
 			return configurationError(ReasonEffectiveRoleMismatch)

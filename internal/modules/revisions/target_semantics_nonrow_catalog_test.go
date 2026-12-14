@@ -13,12 +13,12 @@ import (
 
 type stubNonRowProvider struct{}
 
-func (stubNonRowProvider) DescribeTx(context.Context, pgx.Tx, rollbackcontract.DescribeRequest) (rollbackcontract.TargetDescriptor, error) {
-	return rollbackcontract.TargetDescriptor{}, nil
+func (stubNonRowProvider) DescribeTargetsTx(_ context.Context, _ pgx.Tx, request rollbackcontract.DescribeTargetsRequest) ([]rollbackcontract.DescribeResult, error) {
+	return make([]rollbackcontract.DescribeResult, len(request.Targets)), nil
 }
 
-func (stubNonRowProvider) ApplyInverseTx(context.Context, pgx.Tx, rollbackcontract.ApplyInverseRequest) (rollbackcontract.ApplyInverseResult, error) {
-	return rollbackcontract.ApplyInverseResult{}, nil
+func (stubNonRowProvider) ApplyInversesTx(_ context.Context, _ pgx.Tx, request rollbackcontract.ApplyInversesRequest) ([]rollbackcontract.ApplyInverseResult, error) {
+	return make([]rollbackcontract.ApplyInverseResult, len(request.Targets)), nil
 }
 
 func TestTargetSemanticsCatalogRejectsInvalidNonRowProviders(t *testing.T) {

@@ -276,6 +276,16 @@ func TestWorkbookConflictSecurityPrecedence_Integration(t *testing.T) {
 	}
 	requireWorkbookStateUnchanged(t, beforeWrongRecordState, snapshotWorkbookState(t, harness, adminLogin, incidentID, artifacts.NotesViewSchemaID))
 
+	// REQ-03-075: the token is verified before the body is admitted, so a body
+	// that is not one JSON object still fails on the other record's token.
+	beforeWrongRecordMalformedState := snapshotWorkbookState(t, harness, adminLogin, incidentID, artifacts.NotesViewSchemaID)
+	wrongRecordMalformed := httptestx.DoRawJSON(t, http.DefaultClient, http.MethodPost, wrongRecordURL, `[]`, httptestx.WithCookies(adminLogin.Session, adminLogin.CSRF), httptestx.WithHeader(authn.CSRFHeaderName, adminLogin.CSRF.Value))
+	wrongRecordMalformedBody := httptestx.RequireErrorEnvelope(t, wrongRecordMalformed, http.StatusBadRequest, "invalid_mutation_payload")
+	if field := httptestx.RequireErrorDetails(t, wrongRecordMalformedBody)["field"]; field != "conflict_token" {
+		t.Fatalf("token binding must be checked before body admission, got field %#v", field)
+	}
+	requireWorkbookStateUnchanged(t, beforeWrongRecordMalformedState, snapshotWorkbookState(t, harness, adminLogin, incidentID, artifacts.NotesViewSchemaID))
+
 	beforeCrossIncidentState := snapshotWorkbookState(t, harness, adminLogin, incidentID, artifacts.NotesViewSchemaID)
 	beforeCrossIncidentStateOther := snapshotWorkbookState(t, harness, adminLogin, otherIncidentID, artifacts.NotesViewSchemaID)
 	crossIncident := httptestx.DoJSON(t, http.DefaultClient, http.MethodPost, crossIncidentURL, validBody, httptestx.WithCookies(adminLogin.Session, adminLogin.CSRF), httptestx.WithHeader(authn.CSRFHeaderName, adminLogin.CSRF.Value))

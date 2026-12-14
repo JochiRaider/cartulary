@@ -10,6 +10,7 @@ import (
 
 	partysource "github.com/JochiRaider/cartulary/internal/modules/parties/internal/source"
 	"github.com/JochiRaider/cartulary/internal/modules/records"
+	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 	conflicttokens "github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 )
 
@@ -38,7 +39,7 @@ func (f *MutationFacade) Patch(ctx context.Context, command PatchCommand) (Mutat
 // patchTx runs one patch attempt in its own transaction.
 func (f *MutationFacade) patchTx(ctx context.Context, command PatchCommand, idempotencyKey IdempotencyKey) (MutationResult, error) {
 	request := command.Admission
-	tx, err := f.pool.BeginTx(ctx, pgx.TxOptions{})
+	tx, err := revisions.BeginTx(ctx, f.pool, pgx.TxOptions{})
 	if err != nil {
 		return MutationResult{}, fmt.Errorf("begin party patch transaction: %w", err)
 	}

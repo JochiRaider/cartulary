@@ -429,8 +429,14 @@ PACKAGES
 esac
 EOF
 chmod +x "$fake_go"
+# The wrapper reads its build tag sets through Node; one set makes it vet the
+# packages again, and that pass must exclude generated packages too.
+fake_node="$vet_scratch/node"
+printf '#!/usr/bin/env bash\necho fixture_tag\n' >"$fake_node"
+chmod +x "$fake_node"
 
 GO="$fake_go" \
+  NODE_BIN="$fake_node" \
   GO_CACHE_DIR="$vet_scratch/go-cache" \
   GO_MOD_CACHE_DIR="$vet_scratch/go-mod-cache" \
   GO_TMP_DIR="$vet_scratch/go-tmp" \
@@ -438,6 +444,7 @@ GO="$fake_go" \
   bash "$VET_WRAPPER"
 
 vet_args="$(cat "$vet_args_log")"
+assert_contains "$vet_args" "-tags=fixture_tag" "go vet registry tag set pass"
 assert_contains "$vet_args" "github.com/JochiRaider/cartulary/cmd/server" "go vet authored cmd package"
 assert_contains "$vet_args" "github.com/JochiRaider/cartulary/cmd/operator" "go vet authored operator cmd package"
 assert_contains "$vet_args" "github.com/JochiRaider/cartulary/internal/modules/auth" "go vet authored module package"

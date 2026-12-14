@@ -13,7 +13,7 @@ import (
 type catalogRowProvider struct{}
 
 func (catalogRowProvider) ValidateRollbackValue(map[string]any) error { return nil }
-func (catalogRowProvider) RestoreTx(context.Context, pgx.Tx, rollbackcontract.RestoreRequest) error {
+func (catalogRowProvider) RestoreRowsTx(context.Context, pgx.Tx, []rollbackcontract.RestoreRequest) error {
 	return nil
 }
 

@@ -2,7 +2,6 @@ package workbookassembly
 
 import (
 	"context"
-	"strings"
 	"testing"
 	"time"
 
@@ -34,7 +33,7 @@ func TestEntityAdmissionFailuresHaveOneWorkbookTranslation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("compose create provider: %v", err)
 	}
-	_, createFailure, err := create.DecodeCreate(strings.NewReader(`null`))
+	_, createFailure, err := create.DecodeCreate(testMembers(`{"probe":1}`))
 	if err != nil {
 		t.Fatalf("decode create: %v", err)
 	}
@@ -45,17 +44,17 @@ func TestEntityAdmissionFailuresHaveOneWorkbookTranslation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("compose patch provider: %v", err)
 	}
-	_, patchFailure, err := patch.DecodePatch(strings.NewReader(`{} {}`))
+	_, patchFailure, err := patch.DecodePatch(testMembers(`{"probe":1}`))
 	if err != nil {
 		t.Fatalf("decode patch: %v", err)
 	}
 	assertEntityAdmissionFailure(t, patchFailure)
 
-	clipboard, err := newEntityClipboardProvider(entitycontract.HostsViewSchemaID, owner)
+	clipboard, err := newEntityClipboardProvider(entitycontract.HostsViewSchemaID, owner.ApplyClipboardPasteRequest)
 	if err != nil {
 		t.Fatalf("compose clipboard provider: %v", err)
 	}
-	_, clipboardFailure, err := clipboard.DecodeClipboard(strings.NewReader(`{"member":1,"member":2}`))
+	_, clipboardFailure, err := clipboard.DecodeClipboard(testMembers(`{"probe":1}`))
 	if err != nil {
 		t.Fatalf("decode clipboard: %v", err)
 	}
@@ -65,8 +64,7 @@ func TestEntityAdmissionFailuresHaveOneWorkbookTranslation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("compose conflict provider: %v", err)
 	}
-	_, conflictFailure, err := conflict.DecodeConflict(
-		strings.NewReader(`7`),
+	decoder, tokenFailure := conflict.AdmitConflictToken(
 		"opaque",
 		workbook.ConflictClaims{
 			RecordID:          uuid.MustParse("00000000-0000-4000-8000-000000000001"),
@@ -76,6 +74,10 @@ func TestEntityAdmissionFailuresHaveOneWorkbookTranslation(t *testing.T) {
 			CurrentRowVersion: 1,
 		},
 	)
+	if tokenFailure != nil {
+		t.Fatalf("admit conflict token: %#v", tokenFailure)
+	}
+	_, conflictFailure, err := decoder.DecodeConflict(testMembers(`{"probe":1}`))
 	if err != nil {
 		t.Fatalf("decode conflict: %v", err)
 	}
@@ -88,7 +90,7 @@ func assertEntityAdmissionFailure(t testing.TB, failure *workbook.MutationFailur
 		t.Fatal("Workbook admission failure is nil")
 	}
 	field, reason, ok := failure.InvalidPayloadDetail()
-	if !ok || field != "" || reason != "request_not_object" {
+	if !ok || field != "probe" || reason != "unknown_field" {
 		t.Fatalf("Workbook admission failure = (%q, %q, %t)", field, reason, ok)
 	}
 }

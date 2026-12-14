@@ -19,8 +19,8 @@ func TestNewContributionRequiresSource(t *testing.T) {
 	}
 }
 
-func (*partyProjectionSourceStub) LoadProjectionInputTx(context.Context, pgx.Tx, uuid.UUID) (ProjectionInput, bool, error) {
-	return ProjectionInput{}, false, nil
+func (*partyProjectionSourceStub) LoadProjectionInputsTx(context.Context, pgx.Tx, []uuid.UUID) ([]ProjectionInput, error) {
+	return []ProjectionInput{}, nil
 }
 
 func (*partyProjectionSourceStub) ListProjectionInputsTx(context.Context, pgx.Tx, uuid.UUID, *uuid.UUID, int) (ProjectionInputPage, error) {

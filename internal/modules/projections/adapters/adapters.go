@@ -226,7 +226,7 @@ func (ports Ports) RevisionLiveRecords() revisions.LiveRecordReader {
 }
 
 type SourceTextRows interface {
-	RefreshRowTx(context.Context, pgx.Tx, string, uuid.UUID) error
+	RefreshRowsTx(context.Context, pgx.Tx, string, []uuid.UUID) error
 	LoadRowTx(context.Context, pgx.Tx, string, uuid.UUID) (map[string]any, error)
 }
 

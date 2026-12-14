@@ -44,10 +44,20 @@ func TestParseMentionTargetAcceptsRetainedMention(t *testing.T) {
 	if err != nil || identity.sourceRecordID != sourceID {
 		t.Fatalf("parseMentionTarget = %#v, %v", identity, err)
 	}
+	creation := rollbackcontract.NonRowTarget{
+		TargetKind: "entity_mention", TargetID: mentionID.String(), OperationKind: "create", AfterValue: before,
+	}
+	if created, err := parseMentionTarget(creation); err != nil || !created.creation || created.sourceRecordID != sourceID || created.mentionID != mentionID {
+		t.Fatalf("parseMentionTarget(create) = %#v, %v", created, err)
+	}
+	creation.OperationKind, creation.BeforeValue, creation.AfterValue = "rollback", before, nil
+	if _, err := parseMentionTarget(creation); !errors.Is(err, rollbackcontract.ErrTargetNotReversible) {
+		t.Fatalf("parseMentionTarget(deleting rollback) error = %v", err)
+	}
 	for _, status := range []string{"unresolved", "dismissed"} {
 		t.Run(status, func(t *testing.T) {
 			identity.status = status
-			if err := validateResolvedTargetTx(t.Context(), nil, uuid.New(), identity, target.BeforeValue); err != nil {
+			if err := validateResolvedTargetsTx(t.Context(), nil, []mentionTarget{{target: target, identity: identity}}); err != nil {
 				t.Fatalf("empty resolution metadata: %v", err)
 			}
 		})
@@ -73,7 +83,10 @@ func TestParseMentionTargetAcceptsRetainedMention(t *testing.T) {
 			}
 			identity.status = "resolved"
 			tx := &mentionTargetProbe{}
-			err := validateResolvedTargetTx(t.Context(), tx, uuid.New(), identity, value)
+			err := validateResolvedTargetsTx(t.Context(), tx, []mentionTarget{{
+				target:   rollbackcontract.NonRowTarget{IncidentID: uuid.New(), BeforeValue: value},
+				identity: identity,
+			}})
 			if test.valid {
 				if err != nil || tx.queries != 1 {
 					t.Fatalf("valid resolution: queries=%d error=%v", tx.queries, err)
@@ -105,7 +118,8 @@ func (tx *mentionTargetProbe) QueryRow(context.Context, string, ...any) pgx.Row 
 
 type mentionTargetPresent struct{}
 
+// Scan reports that no resolved record is missing.
 func (mentionTargetPresent) Scan(dest ...any) error {
-	*dest[0].(*bool) = true
+	*dest[0].(*int) = 0
 	return nil
 }

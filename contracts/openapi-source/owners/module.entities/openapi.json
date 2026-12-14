@@ -27,6 +27,10 @@
                 "$ref": "#/components/schemas/RecordMergeRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
           }
         },
         "responses": {
@@ -158,6 +162,10 @@
                 "$ref": "#/components/schemas/MentionActionRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
           }
         },
         "responses": {

@@ -2,20 +2,14 @@ package tasksdecisions
 
 import (
 	"encoding/json"
-	"io"
 	"strings"
 
 	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions/internal/textpolicy"
-	"github.com/JochiRaider/cartulary/internal/platform/strictjson"
 )
 
-func AdmitSupersedeJSON(reader io.Reader) (SupersedeRequest, *AdmissionFailure) {
-	raw, err := strictjson.DecodeObject(reader)
-	if err != nil {
-		return SupersedeRequest{}, invalidAdmission("", "request_not_object")
-	}
+func AdmitSupersedeJSON(raw map[string]json.RawMessage) (SupersedeRequest, *AdmissionFailure) {
 	allowed := map[string]struct{}{
 		"base_row_version": {}, "client_txn_id": {}, "reason": {}, "replacement_record_id": {},
 	}

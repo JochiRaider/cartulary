@@ -39,7 +39,7 @@ func exerciseAppenderRevisionVersions(t *testing.T) {
 			{"adjacent advance", 2, 0, 1, true},
 		} {
 			t.Run(method+"/"+tc.name, func(t *testing.T) {
-				tx, err := h.DB.BeginTx(t.Context(), pgx.TxOptions{})
+				tx, err := revisions.BeginTx(t.Context(), h.DB, pgx.TxOptions{})
 				if err != nil {
 					t.Fatal(err)
 				}

@@ -173,7 +173,12 @@ func (s *Service) handleCreate(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	request, apiErr := DecodeCreateDraftRequest(r.Body)
+	raw, apiErr := httpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return
+	}
+	request, apiErr := DecodeCreateDraftRequest(raw)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -220,7 +225,12 @@ func (s *Service) handleUpdate(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	request, apiErr := DecodeUpdateDraftRequest(r.Body)
+	raw, apiErr := httpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return
+	}
+	request, apiErr := DecodeUpdateDraftRequest(raw)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -239,7 +249,12 @@ func (s *Service) handleRetire(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	request, apiErr := DecodeDraftVersionRequest(r.Body)
+	raw, apiErr := httpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return
+	}
+	request, apiErr := DecodeDraftVersionRequest(raw)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -258,7 +273,12 @@ func (s *Service) handleFreeze(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	request, apiErr := DecodeDraftVersionRequest(r.Body)
+	raw, apiErr := httpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return
+	}
+	request, apiErr := DecodeDraftVersionRequest(raw)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -317,7 +337,12 @@ func (s *Service) handleValidate(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	request, apiErr := DecodeValidateRequest(r.Body)
+	raw, apiErr := httpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return
+	}
+	request, apiErr := DecodeValidateRequest(raw)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -361,7 +386,12 @@ func (s *Service) handlePreview(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	request, apiErr := DecodePreviewRequest(r.Body)
+	raw, apiErr := httpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return
+	}
+	request, apiErr := DecodePreviewRequest(raw)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return

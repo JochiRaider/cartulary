@@ -10,6 +10,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/crossownertransaction"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/admission"
+	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
 	"github.com/google/uuid"
@@ -53,7 +54,7 @@ WHERE import_session_id=$1 AND import_unit_id=$2 AND apply_job_id=$3`, start.Imp
 	if targetKind != ImportTargetKindViewSchema {
 		return s.applyAnalyticalUnit(ctx, execution, actor, start, unitID, stopObservation)
 	}
-	tx, err := s.applyTransactions.BeginTx(ctx, pgx.TxOptions{})
+	tx, err := revisions.BeginTx(ctx, s.applyTransactions, pgx.TxOptions{})
 	if err != nil {
 		return unitApplyOutcome{}, fmt.Errorf("begin import apply unit transaction: %w", err)
 	}

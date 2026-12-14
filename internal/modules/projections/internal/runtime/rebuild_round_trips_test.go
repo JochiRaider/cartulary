@@ -3,6 +3,7 @@ package runtime_test
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/google/uuid"
@@ -19,19 +20,25 @@ import (
 
 const (
 	roundTripTimelineView = "cartulary.view.timeline.v2"
+	roundTripEvidenceView = "cartulary.view.evidence.v1"
 	roundTripPartyView    = "cartulary.view.parties.v1"
 )
 
 // TestIncidentRebuildRoundTripsAreBoundedByPages: an incident rebuild runs
 // inside the import transaction (Core 01 REQ-01-641), so its round trips are
-// set by provider pages, never by records. Every rebuilt row equals the row
-// the single-record refresh writes for it.
+// set by provider pages, never by records. A set refresh of a view's records
+// costs a fixed number of round trips too, skips records that are absent and
+// writes exactly the rows the rebuild wrote.
 func TestIncidentRebuildRoundTripsAreBoundedByPages(t *testing.T) {
 	ctx := t.Context()
 	harness := storesupport.StartStore(t, "projection-rebuild-round-trips")
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "rebuild-round-trips@example.test", DisplayName: "Rebuild Round Trips"})
 	runtime := projectiontestsupport.MustBuild(t, harness.DB)
-	rebuild := func(records int) int {
+	type roundTrips struct {
+		rebuild int
+		refresh map[string]int
+	}
+	measure := func(records int) roundTrips {
 		t.Helper()
 		incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, fmt.Sprintf("txn-rebuild-round-trips-%d", records), fmt.Sprintf("IR-ROUND-TRIPS-%d", records), "Rebuild round trips")
 		seeded := seedRoundTripIncident(t, harness.DB, incident.ID, actor.ID, records)
@@ -44,30 +51,35 @@ func TestIncidentRebuildRoundTripsAreBoundedByPages(t *testing.T) {
 		if err := runtime.ImportRebuilder().RebuildImportedIncidentTx(ctx, counter, incident.ID); err != nil {
 			t.Fatalf("rebuild %d-record incident: %v", records, err)
 		}
-		trips := counter.RoundTrips()
+		trips := roundTrips{rebuild: counter.RoundTrips(), refresh: map[string]int{}}
 		for view, recordIDs := range seeded {
-			for _, recordID := range recordIDs {
-				rebuilt, err := runtime.RevisionLiveRecords().LoadRowTx(ctx, tx, view, recordID)
-				if err != nil {
-					t.Fatalf("load rebuilt %s row %s: %v", view, recordID, err)
-				}
-				if err := runtime.RevisionRows().RefreshRowTx(ctx, tx, view, recordID); err != nil {
-					t.Fatalf("refresh %s row %s: %v", view, recordID, err)
-				}
-				refreshed, err := runtime.RevisionLiveRecords().LoadRowTx(ctx, tx, view, recordID)
-				if err != nil {
-					t.Fatalf("load refreshed %s row %s: %v", view, recordID, err)
-				}
-				if !reflect.DeepEqual(rebuilt, refreshed) {
-					t.Fatalf("%s row %s: rebuilt %#v, refreshed %#v", view, recordID, rebuilt, refreshed)
-				}
+			rebuilt, err := runtime.RevisionLiveRecords().LoadRowsTx(ctx, tx, view, recordIDs)
+			if err != nil || len(rebuilt) != len(recordIDs) {
+				t.Fatalf("load rebuilt %s rows: %d of %d, %v", view, len(rebuilt), len(recordIDs), err)
+			}
+			viewCounter := dbassert.CountRoundTrips(tx)
+			if err := runtime.RevisionRows().RefreshRowsTx(ctx, viewCounter, view, append(slices.Clone(recordIDs), uuid.New())); err != nil {
+				t.Fatalf("refresh %s rows: %v", view, err)
+			}
+			trips.refresh[view] = viewCounter.RoundTrips()
+			refreshed, err := runtime.RevisionLiveRecords().LoadRowsTx(ctx, tx, view, recordIDs)
+			if err != nil {
+				t.Fatalf("load refreshed %s rows: %v", view, err)
+			}
+			if !reflect.DeepEqual(rebuilt, refreshed) {
+				t.Fatalf("%s rows: rebuilt %#v, refreshed %#v", view, rebuilt, refreshed)
 			}
 		}
 		return trips
 	}
-	few, many := rebuild(2), rebuild(12)
-	if few != many {
-		t.Fatalf("incident rebuild round trips grow with records: %d for 2 records of each kind, %d for 12", few, many)
+	few, many := measure(2), measure(12)
+	if few.rebuild != many.rebuild {
+		t.Fatalf("incident rebuild round trips grow with records: %d for 2 records of each kind, %d for 12", few.rebuild, many.rebuild)
+	}
+	for _, view := range []string{roundTripTimelineView, roundTripEvidenceView, roundTripPartyView} {
+		if few.refresh[view] == 0 || few.refresh[view] != many.refresh[view] {
+			t.Fatalf("%s set refresh round trips grow with records: %d for 2 records, %d for 12", view, few.refresh[view], many.refresh[view])
+		}
 	}
 }
 
@@ -109,6 +121,7 @@ VALUES ($1, $2, 'Priority', 'priority', $3)
 		exec(`INSERT INTO parties (record_id, incident_id, display_name, party_kind) VALUES ($1, $2, $3, 'team')`,
 			partyID, incidentID, fmt.Sprintf("Party %d", index))
 		seeded[roundTripTimelineView] = append(seeded[roundTripTimelineView], timelineID)
+		seeded[roundTripEvidenceView] = append(seeded[roundTripEvidenceView], evidenceID)
 		seeded[roundTripPartyView] = append(seeded[roundTripPartyView], partyID)
 	}
 	return seeded

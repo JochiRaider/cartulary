@@ -50,7 +50,7 @@ func (s *Store) CreateHostRow(ctx context.Context, actor authn.UserRecord, incid
 		return MutationResult{}, fmt.Errorf("query host create idempotency: %w", err)
 	}
 
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
+	tx, err := revisions.BeginTx(ctx, s.pool, pgx.TxOptions{})
 	if err != nil {
 		return MutationResult{}, fmt.Errorf("begin host create transaction: %w", err)
 	}
@@ -186,7 +186,7 @@ func (s *Store) CreateIdentityRow(ctx context.Context, actor authn.UserRecord, i
 		return MutationResult{}, fmt.Errorf("query identity create idempotency: %w", err)
 	}
 
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
+	tx, err := revisions.BeginTx(ctx, s.pool, pgx.TxOptions{})
 	if err != nil {
 		return MutationResult{}, fmt.Errorf("begin identity create transaction: %w", err)
 	}

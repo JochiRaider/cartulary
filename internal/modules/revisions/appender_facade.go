@@ -96,11 +96,31 @@ type LiveRevisionInput struct {
 }
 
 func (a *Appender) CaptureRecordSnapshotTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID) (RecordSnapshot, error) {
-	envelope, err := a.recordEnvelopes.LoadEnvelopeTx(ctx, tx, recordID, true)
+	snapshots, err := a.CaptureRecordSnapshotsTx(ctx, tx, []uuid.UUID{recordID})
 	if err != nil {
-		return RecordSnapshot{}, fmt.Errorf("load record snapshot envelope: %w", err)
+		return RecordSnapshot{}, err
 	}
-	return a.snapshotCaptures.captureTx(ctx, tx, envelope)
+	return snapshots[recordID], nil
+}
+
+// CaptureRecordSnapshotsTx captures the snapshots of the given records under
+// their envelope locks, with one envelope read and one source read for each
+// record type. When records cannot be captured, the first of them in the given
+// order reports the error that capturing it alone reports.
+func (a *Appender) CaptureRecordSnapshotsTx(ctx context.Context, tx pgx.Tx, recordIDs []uuid.UUID) (map[uuid.UUID]RecordSnapshot, error) {
+	loaded, err := a.recordEnvelopes.LoadEnvelopesTx(ctx, tx, recordIDs, true)
+	if err != nil {
+		return nil, fmt.Errorf("load record snapshot envelope: %w", err)
+	}
+	envelopes := make([]RecordEnvelope, 0, len(recordIDs))
+	for _, recordID := range recordIDs {
+		envelope, ok := loaded[recordID]
+		if !ok {
+			return nil, fmt.Errorf("load record snapshot envelope: %w", ErrEnvelopeNotFound)
+		}
+		envelopes = append(envelopes, envelope)
+	}
+	return a.snapshotCaptures.captureTx(ctx, tx, envelopes)
 }
 
 func recordSnapshotPair(recordID uuid.UUID, before *RecordSnapshot, after *RecordSnapshot) (map[string]any, map[string]any, error) {

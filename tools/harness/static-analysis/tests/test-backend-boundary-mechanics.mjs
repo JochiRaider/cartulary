@@ -88,6 +88,35 @@ export function registerBoundariesTests() {
     }
   });
 
+  test("backend mechanics: selector rules match an operand's member, not text", () => {
+    const definition = {
+      id: "selector", tokens: ["r.Body", "request.Form"],
+      scan_paths: ["internal/**"], allowed_paths: [], production_only: false, match_kind: "go_selector",
+    };
+    const policy = prepareBoundaryPolicy(emptyPolicy({ forbidden_source_tokens: [definition] }));
+    for (const [source, expected] of [
+      ["func f(r *http.Request) { io.ReadAll(r.Body) }", 1],
+      ["func f(r *http.Request) { io.ReadAll(r /* held */ . Body) }", 1],
+      ["func f(r *http.Request) { _ = (r).Body }", 0],
+      ["func f(request *http.Request) { _ = request.Form.Get(\"x\") }", 1],
+      ["func f(request *http.Request) { _ = request.FormValue(\"x\") }", 0],
+      ["func f(r *http.Request) { _ = r.Bodyless }", 0],
+      ["func f(page fixture) { _ = page.r.Body }", 0],
+      ["func f(πr fixture) { _ = πr.Body }", 0],
+      ["func f(r_ fixture) { _ = r_.Body }", 0],
+      ['const fixture = "r.Body"', 0],
+      ["// r.Body\n/* request.Form */", 0],
+    ]) {
+      assert.equal(evaluateBoundaryPolicy(policy, { files: [{
+        relative: "internal/fixture.go", content: `package fixture\n${source}`,
+      }] }).violations.length, expected, source);
+    }
+    assert.equal(evaluateBoundaryPolicy(policy, { files: [{ relative: "internal/fixture.sql", content: "r.Body" }] }).violations.length, 0);
+    for (const invalid of [{ tokens: ["Body"] }, { tokens: ["r.Body.Close"] }, { tokens: ["r.Body("] }, { match_kind: "go_selectors" }]) {
+      assert.throws(() => prepareBoundaryPolicy(emptyPolicy({ forbidden_source_tokens: [{ ...definition, ...invalid }] })), undefined, JSON.stringify(invalid));
+    }
+  });
+
   test("backend mechanics: closed SQL allowlists reject physical and unresolved targets", () => {
     for (const sql of [
       "WITH allowed AS (SELECT * FROM jobs) SELECT * FROM allowed",

@@ -1,6 +1,7 @@
 import { cartularyDesignPresentation } from "@cartulary/ui-contracts";
 import {
   type CSSProperties,
+  memo,
   type ReactNode,
   useLayoutEffect,
   useRef,
@@ -146,7 +147,13 @@ export function WorkbookHistoryEvent({
 
 type Change =
   WorkbookHistoryEventPresentation["units"][number]["changes"][number];
-function HistoryChange({ change }: { readonly change: Change }) {
+// A change row measures the rendered DOM and observes its ancestors; it renders
+// and remeasures only when its change does.
+const HistoryChange = memo(function HistoryChange({
+  change,
+}: {
+  readonly change: Change;
+}) {
   const root = useRef<HTMLDivElement>(null);
   const [paired, setPaired] = useState(false);
   const scalar =
@@ -248,7 +255,7 @@ function HistoryChange({ change }: { readonly change: Change }) {
       </dd>
     </div>
   );
-}
+});
 
 function HistoryValue({ value }: { readonly value: WorkbookHistoryValue }) {
   if (value.state === "absent")

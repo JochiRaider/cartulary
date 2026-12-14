@@ -11,10 +11,10 @@ import (
 	indicatorprojection "github.com/JochiRaider/cartulary/internal/modules/indicators/workbookprojection"
 )
 
-func (s *Store) refreshHostTxCore(
+func (s *Store) refreshHostRowsTx(
 	ctx context.Context,
 	tx pgx.Tx,
-	recordID uuid.UUID,
+	recordIDs []uuid.UUID,
 	source entitycontract.SourceReader,
 ) error {
 	if s == nil || s.physical == nil {
@@ -23,14 +23,9 @@ func (s *Store) refreshHostTxCore(
 	if source == nil {
 		return errors.New("host projection source is required")
 	}
-	input, found, err := source.LoadHostProjectionInputTx(ctx, tx, recordID)
-	if err != nil {
-		return err
-	}
-	if !found {
-		return s.physical.DeleteHostRowTx(ctx, tx, recordID)
-	}
-	return s.physical.UpsertHostTx(ctx, tx, input)
+	return refreshRowsTx(ctx, tx, recordIDs, source.LoadHostProjectionInputsTx,
+		func(input entitycontract.HostProjectionInput) uuid.UUID { return input.RecordID },
+		s.physical.UpsertHostRowsTx, s.physical.DeleteHostRowsTx)
 }
 
 func (s *Store) rebuildIncidentHostsTxCore(
@@ -64,10 +59,10 @@ func (s *Store) rebuildIncidentHostsTxCore(
 	}
 }
 
-func (s *Store) refreshIdentityTxCore(
+func (s *Store) refreshIdentityRowsTx(
 	ctx context.Context,
 	tx pgx.Tx,
-	recordID uuid.UUID,
+	recordIDs []uuid.UUID,
 	source entitycontract.SourceReader,
 ) error {
 	if s == nil || s.physical == nil {
@@ -76,14 +71,9 @@ func (s *Store) refreshIdentityTxCore(
 	if source == nil {
 		return errors.New("identity projection source is required")
 	}
-	input, found, err := source.LoadIdentityProjectionInputTx(ctx, tx, recordID)
-	if err != nil {
-		return err
-	}
-	if !found {
-		return s.physical.DeleteIdentityRowTx(ctx, tx, recordID)
-	}
-	return s.physical.UpsertIdentityTx(ctx, tx, input)
+	return refreshRowsTx(ctx, tx, recordIDs, source.LoadIdentityProjectionInputsTx,
+		func(input entitycontract.IdentityProjectionInput) uuid.UUID { return input.RecordID },
+		s.physical.UpsertIdentityRowsTx, s.physical.DeleteIdentityRowsTx)
 }
 
 func (s *Store) rebuildIncidentIdentitiesTxCore(
@@ -117,10 +107,10 @@ func (s *Store) rebuildIncidentIdentitiesTxCore(
 	}
 }
 
-func (s *Store) refreshIndicatorTxCore(
+func (s *Store) refreshIndicatorRowsTx(
 	ctx context.Context,
 	tx pgx.Tx,
-	recordID uuid.UUID,
+	recordIDs []uuid.UUID,
 	source indicatorprojection.SourceReader,
 ) error {
 	if s == nil || s.physical == nil {
@@ -129,14 +119,9 @@ func (s *Store) refreshIndicatorTxCore(
 	if source == nil {
 		return errors.New("indicator projection source is required")
 	}
-	input, found, err := source.LoadProjectionInputTx(ctx, tx, recordID)
-	if err != nil {
-		return err
-	}
-	if !found {
-		return s.physical.DeleteIndicatorRowTx(ctx, tx, recordID)
-	}
-	return s.physical.UpsertIndicatorTx(ctx, tx, input)
+	return refreshRowsTx(ctx, tx, recordIDs, source.LoadProjectionInputsTx,
+		func(input indicatorprojection.ProjectionInput) uuid.UUID { return input.RecordID },
+		s.physical.UpsertIndicatorRowsTx, s.physical.DeleteIndicatorRowsTx)
 }
 
 func (s *Store) rebuildIncidentIndicatorsTxCore(

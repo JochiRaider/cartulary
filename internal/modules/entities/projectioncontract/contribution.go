@@ -64,9 +64,12 @@ type IdentityProjectionPage struct {
 }
 
 type SourceReader interface {
-	LoadHostProjectionInputTx(context.Context, pgx.Tx, uuid.UUID) (HostProjectionInput, bool, error)
+	// LoadHostProjectionInputsTx reads the live Hosts among a set of records.
+	LoadHostProjectionInputsTx(context.Context, pgx.Tx, []uuid.UUID) ([]HostProjectionInput, error)
 	ListHostProjectionInputsTx(context.Context, pgx.Tx, uuid.UUID, *uuid.UUID, int) (HostProjectionPage, error)
-	LoadIdentityProjectionInputTx(context.Context, pgx.Tx, uuid.UUID) (IdentityProjectionInput, bool, error)
+	// LoadIdentityProjectionInputsTx reads the live Identities among a set of
+	// records.
+	LoadIdentityProjectionInputsTx(context.Context, pgx.Tx, []uuid.UUID) ([]IdentityProjectionInput, error)
 	ListIdentityProjectionInputsTx(context.Context, pgx.Tx, uuid.UUID, *uuid.UUID, int) (IdentityProjectionPage, error)
 }
 

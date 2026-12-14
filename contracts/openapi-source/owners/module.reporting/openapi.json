@@ -15,6 +15,14 @@
                 "$ref": "#/components/schemas/SnapshotCreateRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_snapshot_request",
+            "malformed_reason_code": "request_not_object",
+            "class_reason_codes": {
+              "duplicate_member": "duplicate_object_member"
+            },
+            "strict_unicode": true
           }
         },
         "responses": {
@@ -236,6 +244,14 @@
                 "$ref": "#/components/schemas/ReleaseCreateRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_release_request",
+            "malformed_reason_code": "request_not_object",
+            "class_reason_codes": {
+              "duplicate_member": "duplicate_object_member"
+            },
+            "strict_unicode": true
           }
         },
         "responses": {
@@ -468,6 +484,14 @@
                 "$ref": "#/components/schemas/ReleaseActionRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_release_request",
+            "malformed_reason_code": "request_not_object",
+            "class_reason_codes": {
+              "duplicate_member": "duplicate_object_member"
+            },
+            "strict_unicode": true
           }
         },
         "responses": {
@@ -599,6 +623,14 @@
                 "$ref": "#/components/schemas/ReleaseActionRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_release_request",
+            "malformed_reason_code": "request_not_object",
+            "class_reason_codes": {
+              "duplicate_member": "duplicate_object_member"
+            },
+            "strict_unicode": true
           }
         },
         "responses": {
@@ -730,6 +762,14 @@
                 "$ref": "#/components/schemas/ReleaseActionRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_release_request",
+            "malformed_reason_code": "request_not_object",
+            "class_reason_codes": {
+              "duplicate_member": "duplicate_object_member"
+            },
+            "strict_unicode": true
           }
         },
         "responses": {

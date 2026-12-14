@@ -2,19 +2,13 @@ package artifacts
 
 import (
 	"encoding/json"
-	"io"
 	"slices"
 	"strings"
 
-	"github.com/JochiRaider/cartulary/internal/platform/strictjson"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
 
-func AdmitPatch(reader io.Reader) (PatchAdmission, *AdmissionError) {
-	raw, err := strictjson.DecodeObject(reader)
-	if err != nil {
-		return PatchAdmission{}, newAdmissionError("", admissionRequestNotObject)
-	}
+func AdmitPatch(raw map[string]json.RawMessage) (PatchAdmission, *AdmissionError) {
 	allowed := map[string]struct{}{
 		"view_schema_id": {}, "base_row_version": {}, "client_txn_id": {}, "changes": {},
 	}

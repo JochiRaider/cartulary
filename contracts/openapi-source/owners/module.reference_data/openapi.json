@@ -385,6 +385,23 @@
                 "$ref": "#/components/schemas/ReferencePackActionRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_reference_pack_request",
+            "malformed_reason_code": "request_not_object",
+            "details": {
+              "field": "request"
+            },
+            "strict_unicode": true,
+            "max_bytes": 65536,
+            "over_bound": {
+              "status": 400,
+              "error_code": "invalid_reference_pack_request",
+              "reason_code": "request_too_large",
+              "details": {
+                "field": "request"
+              }
+            }
           }
         },
         "responses": {
@@ -507,6 +524,23 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ReferencePackActionRequest"
+              }
+            }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_reference_pack_request",
+            "malformed_reason_code": "request_not_object",
+            "details": {
+              "field": "request"
+            },
+            "strict_unicode": true,
+            "max_bytes": 65536,
+            "over_bound": {
+              "status": 400,
+              "error_code": "invalid_reference_pack_request",
+              "reason_code": "request_too_large",
+              "details": {
+                "field": "request"
               }
             }
           }
@@ -632,6 +666,23 @@
                 "$ref": "#/components/schemas/ReferencePackActionRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_reference_pack_request",
+            "malformed_reason_code": "request_not_object",
+            "details": {
+              "field": "request"
+            },
+            "strict_unicode": true,
+            "max_bytes": 65536,
+            "over_bound": {
+              "status": 400,
+              "error_code": "invalid_reference_pack_request",
+              "reason_code": "request_too_large",
+              "details": {
+                "field": "request"
+              }
+            }
           }
         },
         "responses": {
@@ -729,6 +780,23 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ReferencePackRefreshRequest"
+              }
+            }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_reference_pack_request",
+            "malformed_reason_code": "request_not_object",
+            "details": {
+              "field": "request"
+            },
+            "strict_unicode": true,
+            "max_bytes": 65536,
+            "over_bound": {
+              "status": 400,
+              "error_code": "invalid_reference_pack_request",
+              "reason_code": "request_too_large",
+              "details": {
+                "field": "request"
               }
             }
           }
@@ -841,6 +909,23 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ReferencePackRemovalRequest"
+              }
+            }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_reference_pack_request",
+            "malformed_reason_code": "request_not_object",
+            "details": {
+              "field": "request"
+            },
+            "strict_unicode": true,
+            "max_bytes": 65536,
+            "over_bound": {
+              "status": 400,
+              "error_code": "invalid_reference_pack_request",
+              "reason_code": "request_too_large",
+              "details": {
+                "field": "request"
               }
             }
           }

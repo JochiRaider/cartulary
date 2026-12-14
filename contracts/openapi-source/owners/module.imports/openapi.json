@@ -617,6 +617,10 @@
                 "$ref": "#/components/schemas/ExtensionMappingPreviewRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_import_request",
+            "malformed_reason_code": "request_not_object"
           }
         },
         "responses": {
@@ -754,6 +758,10 @@
                 "$ref": "#/components/schemas/ImportUnitMappingRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_import_request",
+            "malformed_reason_code": "request_not_object"
           }
         },
         "responses": {
@@ -898,6 +906,10 @@
                 "$ref": "#/components/schemas/ImportUnitActionRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_import_request",
+            "malformed_reason_code": "request_not_object"
           }
         },
         "responses": {
@@ -1041,6 +1053,10 @@
                 "$ref": "#/components/schemas/ImportUnitSkipRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_import_request",
+            "malformed_reason_code": "request_not_object"
           }
         },
         "responses": {
@@ -1183,6 +1199,10 @@
                 "$ref": "#/components/schemas/ImportUnitRegionRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_import_request",
+            "malformed_reason_code": "request_not_object"
           }
         },
         "responses": {
@@ -1329,6 +1349,10 @@
                 "$ref": "#/components/schemas/ImportSessionApplyRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_import_request",
+            "malformed_reason_code": "request_not_object"
           }
         },
         "responses": {
@@ -1472,6 +1496,10 @@
                 "$ref": "#/components/schemas/ExtensionSourceInspectionRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_import_request",
+            "malformed_reason_code": "request_not_object"
           }
         },
         "responses": {

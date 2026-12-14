@@ -10,7 +10,7 @@ import (
 
 func TestCreateRequestAdmissionCompatibility(t *testing.T) {
 	t.Parallel()
-	input, apiErr := DecodeCreateRequest(strings.NewReader(`{
+	input, apiErr := DecodeCreateRequest(testMembers(`{
 		"client_txn_id":"txn-assessment-owner",
 		"assessment.subject_ref":"10000000-0000-4000-8000-000000000001",
 		"assessment.subject_type":" host ",
@@ -58,7 +58,7 @@ func TestCreateRequestAdmissionEnforcesSupportReferenceLimit(t *testing.T) {
 		test := test
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			input, apiErr := DecodeCreateRequest(strings.NewReader(supportReferencesBody(test.count)))
+			input, apiErr := DecodeCreateRequest(testMembers(supportReferencesBody(test.count)))
 			if test.wantReason == "" {
 				if apiErr != nil || len(input.SupportRefs) != test.count {
 					t.Fatalf("support reference admission = input:%#v error:%#v", input, apiErr)
@@ -153,7 +153,7 @@ func TestCreateRequestAdmissionRejectsNonContractualShapes(t *testing.T) {
 		test := test
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			_, apiErr := DecodeCreateRequest(strings.NewReader(test.body))
+			_, apiErr := DecodeCreateRequest(testMembers(test.body))
 			if apiErr == nil {
 				t.Fatal("expected invalid mutation payload")
 			}

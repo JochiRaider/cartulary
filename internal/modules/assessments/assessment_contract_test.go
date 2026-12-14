@@ -3,7 +3,6 @@ package assessments_test
 import (
 	"context"
 	"fmt"
-	"strings"
 	"testing"
 	"time"
 
@@ -280,9 +279,7 @@ func TestRelationshipConfidenceRejectedAndManualLinksRemainNull_Unit(t *testing.
 	requireManualLinkConfidenceNull(t, harness, incident.ID, decisionResult.RecordID, supportID, "supported_by")
 	requireManualLinkConfidenceNull(t, harness, incident.ID, decisionResult.RecordID, supportID, "references_record")
 
-	partyAdmission, apiErr := parties.AdmitCreateJSON(strings.NewReader(
-		`{"client_txn_id":"txn-workbook_interaction-u-9-12-coord-party","party.display_name":"Coordination party confidence remains null","party.party_kind":"team"}`,
-	))
+	partyAdmission, apiErr := parties.AdmitCreateJSON(testMembers(`{"client_txn_id":"txn-workbook_interaction-u-9-12-coord-party","party.display_name":"Coordination party confidence remains null","party.party_kind":"team"}`))
 	if apiErr != nil {
 		t.Fatalf("admit coordination party target: %#v", apiErr)
 	}
@@ -303,7 +300,7 @@ func TestRelationshipConfidenceRejectedAndManualLinksRemainNull_Unit(t *testing.
 		"decision.decision_type": "containment",
 		"decision.rationale":     "Coordination manual relationship confidence remains null."}))
 	coordDecision := workbookroutetest.RequireMutationResult(t, createOutcome4, err)
-	coordEvidenceRequest, admissionFailure := evidence.AdmitCreateJSON(strings.NewReader(`{
+	coordEvidenceRequest, admissionFailure := evidence.AdmitCreateJSON(testMembers(`{
 		"client_txn_id":"txn-workbook_interaction-u-9-12-coord-evidence",
 		"evidence.title":"Coordination evidence confidence remains null"
 	}`))

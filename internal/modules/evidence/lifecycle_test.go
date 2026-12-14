@@ -6,7 +6,6 @@ import (
 	"errors"
 	"reflect"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -128,7 +127,7 @@ func TestEvidenceLifecycleSeparateFromBlob_Unit(t *testing.T) {
 
 func createEvidenceViaOwner(t testing.TB, owner evidence.MutationContribution, actor authn.UserRecord, incidentID uuid.UUID, body string) evidence.MutationResult {
 	t.Helper()
-	request, admissionFailure := evidence.AdmitCreateJSON(strings.NewReader(body))
+	request, admissionFailure := evidence.AdmitCreateJSON(testMembers(body))
 	if admissionFailure != nil {
 		t.Fatalf("admit evidence create: %#v", admissionFailure)
 	}
@@ -144,7 +143,7 @@ func createEvidenceViaOwner(t testing.TB, owner evidence.MutationContribution, a
 
 func patchEvidenceViaOwner(t testing.TB, owner evidence.MutationContribution, actor authn.UserRecord, recordID uuid.UUID, body string) evidence.MutationResult {
 	t.Helper()
-	request, admissionFailure := evidence.AdmitPatchJSON(strings.NewReader(body))
+	request, admissionFailure := evidence.AdmitPatchJSON(testMembers(body))
 	if admissionFailure != nil {
 		t.Fatalf("admit evidence patch: %#v", admissionFailure)
 	}
@@ -162,7 +161,7 @@ func patchEvidenceViaOwner(t testing.TB, owner evidence.MutationContribution, ac
 // registered reason (Core 01 §3.3.6.2).
 func requireIllegalLifecyclePatch(t testing.TB, owner evidence.MutationContribution, actor authn.UserRecord, recordID uuid.UUID, body string, wantReason, wantFrom, wantTo string, wantGuards ...string) {
 	t.Helper()
-	request, admissionFailure := evidence.AdmitPatchJSON(strings.NewReader(body))
+	request, admissionFailure := evidence.AdmitPatchJSON(testMembers(body))
 	if admissionFailure != nil {
 		t.Fatalf("admit illegal evidence patch: %#v", admissionFailure)
 	}

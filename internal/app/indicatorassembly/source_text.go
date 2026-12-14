@@ -14,7 +14,7 @@ import (
 )
 
 type projectionRows interface {
-	RefreshRowTx(context.Context, pgx.Tx, string, uuid.UUID) error
+	RefreshRowsTx(context.Context, pgx.Tx, string, []uuid.UUID) error
 	LoadRowTx(context.Context, pgx.Tx, string, uuid.UUID) (map[string]any, error)
 }
 
@@ -31,7 +31,7 @@ func (port sourceTextPort) LoadTextTx(ctx context.Context, tx pgx.Tx, recordID u
 	if err != nil {
 		return indicators.SourceTextValue{}, err
 	}
-	if err := port.projections.RefreshRowTx(ctx, tx, viewSchemaID, recordID); err != nil {
+	if err := port.projections.RefreshRowsTx(ctx, tx, viewSchemaID, []uuid.UUID{recordID}); err != nil {
 		return indicators.SourceTextValue{}, fmt.Errorf("refresh source text projection: %w", err)
 	}
 	row, err := port.projections.LoadRowTx(ctx, tx, viewSchemaID, recordID)
@@ -68,7 +68,7 @@ func (port sourceTextPort) RefreshAndLoadRowTx(ctx context.Context, tx pgx.Tx, r
 	if err != nil {
 		return nil, err
 	}
-	if err := port.projections.RefreshRowTx(ctx, tx, viewSchemaID, recordID); err != nil {
+	if err := port.projections.RefreshRowsTx(ctx, tx, viewSchemaID, []uuid.UUID{recordID}); err != nil {
 		return nil, fmt.Errorf("refresh source text projection: %w", err)
 	}
 	row, err := port.projections.LoadRowTx(ctx, tx, viewSchemaID, recordID)

@@ -68,7 +68,7 @@ func TestConcurrencyLimitRevokesLRUNonCurrent_Integration(t *testing.T) {
 		"username":" concurrency@example.test ",
 		"password":"AuthenticationConcurrencyPass!"
 	}`)
-	fixture.service.handleLogin(recorder, request)
+	serveAuth(t, fixture.service, recorder, request)
 
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("unexpected login status: got %d want %d", recorder.Code, http.StatusOK)

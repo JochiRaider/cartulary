@@ -1682,8 +1682,7 @@
         "package": "./internal/modules/auth",
         "tests": [
           "TestAdminListQueriesUseCoreListQueryErrors",
-          "TestOptionalReasonAdmission",
-          "TestStrictAuthRequestDecoding"
+          "TestOptionalReasonAdmission"
         ]
       },
       "evidence_class": "unit",

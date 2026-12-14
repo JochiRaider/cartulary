@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"math/big"
 	"net/netip"
 	"sort"
@@ -86,11 +85,7 @@ type rejectedRowsQueryRequest struct {
 	Limit        int
 }
 
-func decodeAcceptedRowQueryRequest(reader io.Reader, expectedSchemaID string, continuationSchemaID string, limits EffectiveLimits) (rowQueryRequest, *semanticFailure) {
-	raw, apiErr := decodeNetworkFlowObject(reader)
-	if apiErr != nil {
-		return rowQueryRequest{}, apiErr
-	}
+func decodeAcceptedRowQueryRequest(raw map[string]json.RawMessage, expectedSchemaID string, continuationSchemaID string, limits EffectiveLimits) (rowQueryRequest, *semanticFailure) {
 	schemaID, token, apiErr := decodeQueryVariant(raw, expectedSchemaID, continuationSchemaID)
 	if apiErr != nil {
 		return rowQueryRequest{}, apiErr
@@ -130,11 +125,7 @@ func decodeAcceptedRowQueryRequest(reader io.Reader, expectedSchemaID string, co
 	return request, nil
 }
 
-func decodeRejectedRowsQueryRequest(reader io.Reader, limits EffectiveLimits) (rejectedRowsQueryRequest, *semanticFailure) {
-	raw, apiErr := decodeNetworkFlowObject(reader)
-	if apiErr != nil {
-		return rejectedRowsQueryRequest{}, apiErr
-	}
+func decodeRejectedRowsQueryRequest(raw map[string]json.RawMessage, limits EffectiveLimits) (rejectedRowsQueryRequest, *semanticFailure) {
 	schemaID, token, apiErr := decodeQueryVariant(raw, schemaRejectedRowsQueryRequest, schemaRejectedRowsQueryContinuation)
 	if apiErr != nil {
 		return rejectedRowsQueryRequest{}, apiErr
@@ -194,23 +185,6 @@ func decodeQueryVariant(raw map[string]json.RawMessage, initialSchemaID, continu
 		return schemaID, "", nil
 	default:
 		return "", "", invalidNetworkFlowRequest("schema_id", "invalid_schema_id")
-	}
-}
-
-func decodeNetworkFlowObject(reader io.Reader) (map[string]json.RawMessage, *semanticFailure) {
-	raw, err := strictjson.DecodeUnicodeObject(reader)
-	if err == nil {
-		return raw, nil
-	}
-	switch {
-	case errors.Is(err, strictjson.ErrDuplicateMember):
-		return nil, invalidNetworkFlowRequest("", "duplicate_member")
-	case errors.Is(err, strictjson.ErrMalformed), errors.Is(err, strictjson.ErrTrailingData):
-		return nil, invalidNetworkFlowRequest("", "malformed_json")
-	case errors.Is(err, strictjson.ErrNotObject):
-		return nil, invalidNetworkFlowRequest("", "body_not_object")
-	default:
-		return nil, invalidNetworkFlowRequest("", "malformed_json")
 	}
 }
 

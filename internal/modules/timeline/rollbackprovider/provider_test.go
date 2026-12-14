@@ -66,7 +66,9 @@ func checkUpdateSourceRequiresStateMembers(t *testing.T) {
 		source := complete()
 		mutate(source)
 		// The nil transaction proves rejection happens before any write.
-		err := updateSourceTx(context.Background(), nil, uuid.New(), uuid.New(), time.Now(), 2, source)
+		err := (TimelineProvider{}).RestoreRowsTx(context.Background(), nil, []rollbackcontract.RestoreRequest{{
+			RecordID: uuid.New(), ActorUserID: uuid.New(), Now: time.Now(), NextRowVersion: 2, RetainedValue: map[string]any{"source": source},
+		}})
 		if !errors.Is(err, rollbackcontract.ErrTargetNotReversible) {
 			t.Fatalf("%s error = %v, want ErrTargetNotReversible", name, err)
 		}

@@ -2,9 +2,9 @@ package workbookassembly
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -20,7 +20,7 @@ import (
 
 type NoteAssociationProjectionRows interface {
 	LoadRowTx(context.Context, pgx.Tx, string, uuid.UUID) (map[string]any, error)
-	RefreshRowTx(context.Context, pgx.Tx, string, uuid.UUID) error
+	RefreshRowsTx(context.Context, pgx.Tx, string, []uuid.UUID) error
 }
 
 // RecordSummaryLabels is the projections-owned REQ-01-333a label reader.
@@ -37,7 +37,7 @@ func (a noteAssociationRows) LoadEvidenceTx(ctx context.Context, tx pgx.Tx, id u
 	return a.projections.LoadRowTx(ctx, tx, "cartulary.view.evidence.v1", id)
 }
 func (a noteAssociationRows) RefreshEvidenceTx(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
-	return a.projections.RefreshRowTx(ctx, tx, "cartulary.view.evidence.v1", id)
+	return a.projections.RefreshRowsTx(ctx, tx, "cartulary.view.evidence.v1", []uuid.UUID{id})
 }
 
 // LabelTx serves the REQ-01-675 safe display label, which is the REQ-01-333a
@@ -88,8 +88,8 @@ func (p *noteAssociationProvider) List(ctx context.Context, q workbook.NoteAssoc
 	return workbook.NoteAssociationPage{NoteID: result.NoteID, RowVersion: result.RowVersion, Items: items, HasMore: result.HasMore, LastTime: result.LastTime, LastID: result.LastID}, nil, nil
 }
 
-func (p *noteAssociationProvider) Apply(ctx context.Context, c workbook.NoteAssociationCommand, reader io.Reader) (workbook.MutationOutcome, error) {
-	request, err := artifacts.AdmitNoteAssociations(reader)
+func (p *noteAssociationProvider) Apply(ctx context.Context, c workbook.NoteAssociationCommand, members map[string]json.RawMessage) (workbook.MutationOutcome, error) {
+	request, err := artifacts.AdmitNoteAssociations(members)
 	if err != nil {
 		return workbook.RejectedMutation(artifactAdmissionFailure(err)), nil
 	}

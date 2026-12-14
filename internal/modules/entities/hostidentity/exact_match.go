@@ -40,38 +40,42 @@ type identifierSeed struct {
 	Classification string
 }
 
+// hostUpsertInput is one create-or-upsert request for a host. DisplayName is
+// the display name the request supplies, empty when it supplies none: reuse
+// changes the matched host's display name only to a supplied one (Core 02
+// REQ-02-061), and createDisplayName derives one only for a created host.
 type hostUpsertInput struct {
-	DisplayName            string
-	AADDeviceID            *string
-	FQDN                   *string
-	Hostname               *string
-	Location               *string
-	OSPlatform             *string
-	BusinessOwner          *string
-	Criticality            *string
-	ContainmentStatus      *string
-	AliasAdds              []CollectionAction
-	PartyAdds              map[string][]CollectionAction
-	EntityOrigin           string
-	SeedMentionID          *uuid.UUID
-	AllowDisplayNameUpdate bool
+	DisplayName       string
+	AADDeviceID       *string
+	FQDN              *string
+	Hostname          *string
+	Location          *string
+	OSPlatform        *string
+	BusinessOwner     *string
+	Criticality       *string
+	ContainmentStatus *string
+	AliasAdds         []CollectionAction
+	PartyAdds         map[string][]CollectionAction
+	EntityOrigin      string
+	SeedMentionID     *uuid.UUID
 }
 
+// identityUpsertInput is one create-or-upsert request for an identity, with
+// the same display-name rule as hostUpsertInput.
 type identityUpsertInput struct {
-	DisplayName            string
-	AADObjectID            *string
-	SID                    *string
-	UPN                    *string
-	Email                  *string
-	SamAccountName         *string
-	PrivilegeLevel         *string
-	MFAState               *string
-	ResetStatus            *string
-	AliasAdds              []CollectionAction
-	PartyAdds              map[string][]CollectionAction
-	EntityOrigin           string
-	SeedMentionID          *uuid.UUID
-	AllowDisplayNameUpdate bool
+	DisplayName    string
+	AADObjectID    *string
+	SID            *string
+	UPN            *string
+	Email          *string
+	SamAccountName *string
+	PrivilegeLevel *string
+	MFAState       *string
+	ResetStatus    *string
+	AliasAdds      []CollectionAction
+	PartyAdds      map[string][]CollectionAction
+	EntityOrigin   string
+	SeedMentionID  *uuid.UUID
 }
 
 type normalizedIdentifierTuple struct {
@@ -94,7 +98,7 @@ func PrepareActiveIdentifierStateTransitionTx(ctx context.Context, tx pgx.Tx, in
 		return nil, err
 	}
 	if releasing {
-		if _, err := tx.Exec(ctx, `SELECT public.entities_release_active_identifier_claims_v1($1)`, recordID); err != nil {
+		if _, err := tx.Exec(ctx, `SELECT public.entities_release_active_identifier_claims_v2($1::uuid[])`, []uuid.UUID{recordID}); err != nil {
 			return nil, fmt.Errorf("release active entity identifier claims: %w", err)
 		}
 		return nil, nil
@@ -215,68 +219,72 @@ SELECT identifier_type, normalized_value
 
 func hostInputFromCreateRequest(request CreateRequest) (hostUpsertInput, error) {
 	input := hostUpsertInput{
-		DisplayName:            request.Values["host.display_name"],
-		AADDeviceID:            optionalValue(request.Values, "host.aad_device_id"),
-		FQDN:                   optionalValue(request.Values, "host.fqdn"),
-		Hostname:               optionalValue(request.Values, "host.hostname"),
-		Location:               optionalValue(request.Values, "host.location"),
-		OSPlatform:             optionalValue(request.Values, "host.os_platform"),
-		BusinessOwner:          optionalValue(request.Values, "host.business_owner"),
-		Criticality:            optionalValue(request.Values, "host.criticality"),
-		ContainmentStatus:      optionalValue(request.Values, "host.containment_status"),
-		AliasAdds:              append([]CollectionAction(nil), request.AliasAdds["host.aliases"]...),
-		PartyAdds:              request.PartyAdds,
-		EntityOrigin:           entityOriginEntitySheet,
-		AllowDisplayNameUpdate: true,
+		DisplayName:       request.Values["host.display_name"],
+		AADDeviceID:       optionalValue(request.Values, "host.aad_device_id"),
+		FQDN:              optionalValue(request.Values, "host.fqdn"),
+		Hostname:          optionalValue(request.Values, "host.hostname"),
+		Location:          optionalValue(request.Values, "host.location"),
+		OSPlatform:        optionalValue(request.Values, "host.os_platform"),
+		BusinessOwner:     optionalValue(request.Values, "host.business_owner"),
+		Criticality:       optionalValue(request.Values, "host.criticality"),
+		ContainmentStatus: optionalValue(request.Values, "host.containment_status"),
+		AliasAdds:         append([]CollectionAction(nil), request.AliasAdds["host.aliases"]...),
+		PartyAdds:         request.PartyAdds,
+		EntityOrigin:      entityOriginEntitySheet,
 	}
-	if strings.TrimSpace(input.DisplayName) == "" {
-		switch {
-		case input.Hostname != nil:
-			input.DisplayName = *input.Hostname
-		case input.FQDN != nil:
-			input.DisplayName = *input.FQDN
-		case input.AADDeviceID != nil:
-			input.DisplayName = *input.AADDeviceID
-		default:
-			return hostUpsertInput{}, ErrInvalidCreateRequest
-		}
+	if input.createDisplayName() == "" {
+		return hostUpsertInput{}, ErrInvalidCreateRequest
 	}
 	return input, nil
 }
 
-func identityInputFromCreateRequest(request CreateRequest) (identityUpsertInput, error) {
-	input := identityUpsertInput{
-		DisplayName:            request.Values["identity.display_name"],
-		AADObjectID:            optionalValue(request.Values, "identity.aad_object_id"),
-		SID:                    optionalValue(request.Values, "identity.sid"),
-		UPN:                    optionalValue(request.Values, "identity.upn"),
-		Email:                  optionalValue(request.Values, "identity.email"),
-		SamAccountName:         optionalValue(request.Values, "identity.sam_account_name"),
-		PrivilegeLevel:         optionalValue(request.Values, "identity.privilege_level"),
-		MFAState:               optionalValue(request.Values, "identity.mfa_state"),
-		ResetStatus:            optionalValue(request.Values, "identity.reset_status"),
-		AliasAdds:              append([]CollectionAction(nil), request.AliasAdds["identity.aliases"]...),
-		PartyAdds:              request.PartyAdds,
-		EntityOrigin:           entityOriginEntitySheet,
-		AllowDisplayNameUpdate: true,
+// createDisplayName is the display name a host created from this request
+// takes: the supplied one, or else its first direct identifier.
+func (input hostUpsertInput) createDisplayName() string {
+	if strings.TrimSpace(input.DisplayName) != "" {
+		return input.DisplayName
 	}
-	if strings.TrimSpace(input.DisplayName) == "" {
-		switch {
-		case input.UPN != nil:
-			input.DisplayName = *input.UPN
-		case input.Email != nil:
-			input.DisplayName = *input.Email
-		case input.SamAccountName != nil:
-			input.DisplayName = *input.SamAccountName
-		case input.SID != nil:
-			input.DisplayName = *input.SID
-		case input.AADObjectID != nil:
-			input.DisplayName = *input.AADObjectID
-		default:
-			return identityUpsertInput{}, ErrInvalidCreateRequest
+	for _, identifier := range []*string{input.Hostname, input.FQDN, input.AADDeviceID} {
+		if identifier != nil {
+			return *identifier
 		}
 	}
+	return ""
+}
+
+func identityInputFromCreateRequest(request CreateRequest) (identityUpsertInput, error) {
+	input := identityUpsertInput{
+		DisplayName:    request.Values["identity.display_name"],
+		AADObjectID:    optionalValue(request.Values, "identity.aad_object_id"),
+		SID:            optionalValue(request.Values, "identity.sid"),
+		UPN:            optionalValue(request.Values, "identity.upn"),
+		Email:          optionalValue(request.Values, "identity.email"),
+		SamAccountName: optionalValue(request.Values, "identity.sam_account_name"),
+		PrivilegeLevel: optionalValue(request.Values, "identity.privilege_level"),
+		MFAState:       optionalValue(request.Values, "identity.mfa_state"),
+		ResetStatus:    optionalValue(request.Values, "identity.reset_status"),
+		AliasAdds:      append([]CollectionAction(nil), request.AliasAdds["identity.aliases"]...),
+		PartyAdds:      request.PartyAdds,
+		EntityOrigin:   entityOriginEntitySheet,
+	}
+	if input.createDisplayName() == "" {
+		return identityUpsertInput{}, ErrInvalidCreateRequest
+	}
 	return input, nil
+}
+
+// createDisplayName is the display name an identity created from this request
+// takes: the supplied one, or else its first direct identifier.
+func (input identityUpsertInput) createDisplayName() string {
+	if strings.TrimSpace(input.DisplayName) != "" {
+		return input.DisplayName
+	}
+	for _, identifier := range []*string{input.UPN, input.Email, input.SamAccountName, input.SID, input.AADObjectID} {
+		if identifier != nil {
+			return *identifier
+		}
+	}
+	return ""
 }
 
 func hostIdentifierSeeds(input hostUpsertInput) []identifierSeed {

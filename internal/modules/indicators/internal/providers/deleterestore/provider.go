@@ -40,8 +40,8 @@ func (Source) UpdateSourceDeleteStateTx(context.Context, pgx.Tx, uuid.UUID, uuid
 	return nil
 }
 
-func (Source) ViewSchemaID(context.Context, pgx.Tx, uuid.UUID) (string, error) {
-	return "cartulary.view.indicators.v1", nil
+func (Source) ViewSchemaIDsTx(_ context.Context, _ pgx.Tx, recordIDs []uuid.UUID) (map[uuid.UUID]string, error) {
+	return deleterestorecontract.SameViewSchema(recordIDs, "cartulary.view.indicators.v1"), nil
 }
 
 func (Source) PrepareStateTransitionTx(context.Context, pgx.Tx, deleterestorecontract.StateTransitionRequest) (deleterestorecontract.StateTransitionPreparation, error) {

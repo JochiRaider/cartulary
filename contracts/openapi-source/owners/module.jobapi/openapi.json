@@ -127,6 +127,10 @@
                 "$ref": "#/components/schemas/JobCancelRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
           }
         },
         "responses": {

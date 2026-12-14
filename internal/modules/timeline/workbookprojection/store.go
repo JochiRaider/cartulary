@@ -94,31 +94,63 @@ func NewSource(envelopes sourcerepository.EnvelopeReader, collections Collection
 	}
 }
 
+// BuildProjectionMutationTx derives one record's row, or its removal when the
+// record is not a live Timeline record.
 func (s *Source) BuildProjectionMutationTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID) (ProjectionMutation, error) {
 	if recordID == uuid.Nil {
 		return ProjectionMutation{}, errors.New("timeline projection mutation record_id is required")
 	}
-	if s == nil || s.repository == nil || s.collections == nil {
-		return ProjectionMutation{}, errors.New("timeline projection source dependencies are required")
+	inputs, err := s.LoadProjectionInputsTx(ctx, tx, []uuid.UUID{recordID})
+	if err != nil {
+		return ProjectionMutation{}, err
 	}
-	snapshot, err := s.repository.LoadTx(ctx, tx, recordID)
-	if errors.Is(err, sourcerepository.ErrNotFound) {
+	if len(inputs) == 0 {
 		return ProjectionMutation{Kind: ProjectionMutationDelete, RecordID: recordID}, nil
 	}
+	return ProjectionMutation{Kind: ProjectionMutationUpsert, RecordID: recordID, Input: inputs[0]}, nil
+}
+
+// LoadProjectionInputsTx derives the rows of the live Timeline records among a
+// set of records, in record order, with one read per source and, for each
+// incident, one read per fact family. Absent, deleted and foreign records are
+// left out.
+func (s *Source) LoadProjectionInputsTx(ctx context.Context, tx pgx.Tx, recordIDs []uuid.UUID) ([]ProjectionInput, error) {
+	if s == nil || s.repository == nil || s.collections == nil {
+		return nil, errors.New("timeline projection source dependencies are required")
+	}
+	snapshots, err := s.repository.LoadSetTx(ctx, tx, recordIDs)
 	if err != nil {
-		return ProjectionMutation{}, err
+		return nil, err
 	}
-	derived := Derive(snapshot, nil)
-	facts, err := s.collections.LoadTimelineCollectionFactsTx(ctx, tx, derived.IncidentID, derived.RecordID)
-	if err != nil {
-		return ProjectionMutation{}, err
+	incidents := make([]uuid.UUID, 0, 1)
+	incidentRecords := make(map[uuid.UUID][]uuid.UUID)
+	for _, snapshot := range snapshots {
+		if _, seen := incidentRecords[snapshot.IncidentID]; !seen {
+			incidents = append(incidents, snapshot.IncidentID)
+		}
+		incidentRecords[snapshot.IncidentID] = append(incidentRecords[snapshot.IncidentID], snapshot.RecordID)
 	}
-	ApplyCollectionFacts(&derived, facts)
-	input := derived.ProjectionInput()
-	if err := validateProjectionInput(input); err != nil {
-		return ProjectionMutation{}, err
+	facts := make(map[uuid.UUID]CollectionFacts, len(snapshots))
+	for _, incidentID := range incidents {
+		incidentFacts, err := s.collections.LoadTimelineCollectionFactsForRecordsTx(ctx, tx, incidentID, incidentRecords[incidentID])
+		if err != nil {
+			return nil, err
+		}
+		for recordID, recordFacts := range incidentFacts {
+			facts[recordID] = recordFacts
+		}
 	}
-	return ProjectionMutation{Kind: ProjectionMutationUpsert, RecordID: recordID, Input: input}, nil
+	inputs := make([]ProjectionInput, 0, len(snapshots))
+	for _, snapshot := range snapshots {
+		derived := Derive(snapshot, nil)
+		ApplyCollectionFacts(&derived, facts[derived.RecordID])
+		input := derived.ProjectionInput()
+		if err := validateProjectionInput(input); err != nil {
+			return nil, err
+		}
+		inputs = append(inputs, input)
+	}
+	return inputs, nil
 }
 
 type ProjectionInputPage struct {

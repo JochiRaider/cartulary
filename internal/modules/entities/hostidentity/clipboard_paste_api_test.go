@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -22,7 +23,7 @@ func TestClipboardPasteRequestDecodePlanAndHash(t *testing.T) {
 		"targets":[{"kind":"create"},{"kind":"create"}]
 	}`)
 
-	request, apiErr := DecodeClipboardPasteRequest(body, entitycontract.HostsViewSchemaID)
+	request, apiErr := DecodeClipboardPasteRequest(testReaderMembers(body), entitycontract.HostsViewSchemaID)
 	if apiErr != nil {
 		t.Fatalf("decode clipboard paste request: %#v", apiErr)
 	}
@@ -54,7 +55,7 @@ func TestClipboardPasteRequestDecodePlanAndHash(t *testing.T) {
 		t.Fatal("default interpretation must preserve stored hashes")
 	}
 
-	identityRequest, failure := DecodeClipboardPasteRequest(strings.NewReader(`{
+	identityRequest, failure := DecodeClipboardPasteRequest(testMembers(`{
 		"view_schema_id":"cartulary.view.identities.v1",
 		"client_txn_id":"txn-identity-paste",
 		"clipboard_text":"Analyst One\tanalyst@example.test",
@@ -123,6 +124,87 @@ func TestClipboardPasteRequestDecodePlanAndHash(t *testing.T) {
 			}
 		}
 	}
+
+	// Every optional clearable column treats a cell that normalizes to empty
+	// as a clear to null (REQ-01-310), so on create the cell leaves the field
+	// unset and the row still creates. Non-empty invalid text stays invalid,
+	// and columns that are not clearable still reject an empty cell.
+	for _, clearCase := range clearableEntityFieldCases {
+		blanks := []string{`""`, " ", "\u2003", "\u00a0 \u3000"}
+		rows := []string{"Quoted empty", "Blank", "Filled"}
+		for index := range clearCase.clearable {
+			rows[0] += "\t\"\""
+			rows[1] += "\t" + blanks[index%len(blanks)]
+			rows[2] += fmt.Sprintf("\t value %d ", index)
+		}
+		for invalid := range clearCase.clearable {
+			row := fmt.Sprintf("Invalid %d", invalid)
+			for index := range clearCase.clearable {
+				if index == invalid {
+					row += "\tbad\u0007value"
+				} else {
+					row += "\tvalue"
+				}
+			}
+			rows = append(rows, row)
+		}
+		clearPlan, err := BuildClipboardPastePlan(ClipboardPasteRequest{
+			ViewSchemaID:   clearCase.viewSchemaID,
+			ClientTxnID:    "txn-clearable-cells",
+			ClipboardText:  strings.Join(rows, "\n"),
+			Format:         "tsv",
+			StartFieldKey:  clearCase.display,
+			Columns:        append([]string{clearCase.display}, clearCase.clearable...),
+			CreateOnlyRows: len(rows),
+		})
+		if err != nil || len(clearPlan.Rows) != len(rows) {
+			t.Fatalf("%s clearable paste plan: plan=%#v error=%v", clearCase.viewSchemaID, clearPlan, err)
+		}
+		for _, rowPlan := range clearPlan.Rows[:2] {
+			if len(rowPlan.Cells) != len(clearCase.clearable)+1 {
+				t.Fatalf("empty %s cells must reach the create request in row %d: %#v", clearCase.viewSchemaID, rowPlan.RowOrdinal, rowPlan.Cells)
+			}
+			create, err := entityCreateRequestFromRowPlan(clearCase.viewSchemaID, clearPlan.ClientTxnID, rowPlan)
+			if err != nil || len(create.Values) != 1 || create.Values[clearCase.display] == "" {
+				t.Fatalf("empty %s clearable cells must leave the fields unset and keep row %d: request=%#v error=%v", clearCase.viewSchemaID, rowPlan.RowOrdinal, create, err)
+			}
+		}
+		filled, err := entityCreateRequestFromRowPlan(clearCase.viewSchemaID, clearPlan.ClientTxnID, clearPlan.Rows[2])
+		if err != nil {
+			t.Fatalf("filled %s clearable cells: %v", clearCase.viewSchemaID, err)
+		}
+		for index, fieldKey := range clearCase.clearable {
+			if got, want := filled.Values[fieldKey], fmt.Sprintf("value %d", index); got != want {
+				t.Fatalf("%s must keep its normalized value: got %q want %q", fieldKey, got, want)
+			}
+		}
+		for index, rowPlan := range clearPlan.Rows[3:] {
+			if _, err := entityCreateRequestFromRowPlan(clearCase.viewSchemaID, clearPlan.ClientTxnID, rowPlan); !errors.Is(err, tabularingest.ErrInvalidClipboard) {
+				t.Fatalf("control text in %s must reject the clipboard: %v", clearCase.clearable[index], err)
+			}
+		}
+		for _, fieldKey := range append([]string{clearCase.display}, clearCase.notClearable...) {
+			// The filled clearable cell keeps the row non-empty, so only the
+			// empty not-clearable cell can reject it.
+			notClearablePlan, err := BuildClipboardPastePlan(ClipboardPasteRequest{
+				ViewSchemaID:   clearCase.viewSchemaID,
+				ClientTxnID:    "txn-not-clearable-cells",
+				ClipboardText:  "value\t\"\"\nvalue\t \u2003",
+				Format:         "tsv",
+				StartFieldKey:  clearCase.clearable[0],
+				Columns:        []string{clearCase.clearable[0], fieldKey},
+				CreateOnlyRows: 2,
+			})
+			if err != nil || len(notClearablePlan.Rows) != 2 {
+				t.Fatalf("%s paste plan: plan=%#v error=%v", fieldKey, notClearablePlan, err)
+			}
+			for _, rowPlan := range notClearablePlan.Rows {
+				if _, err := entityCreateRequestFromRowPlan(clearCase.viewSchemaID, notClearablePlan.ClientTxnID, rowPlan); !errors.Is(err, tabularingest.ErrInvalidClipboard) {
+					t.Fatalf("empty %s cell must reject the clipboard in row %d: %v", fieldKey, rowPlan.RowOrdinal, err)
+				}
+			}
+		}
+	}
 }
 
 func TestClipboardPasteRequestDecodeRejectsWorkbookInvalidPayloads(t *testing.T) {
@@ -168,7 +250,7 @@ func TestClipboardPasteRequestDecodeRejectsWorkbookInvalidPayloads(t *testing.T)
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			_, failure := DecodeClipboardPasteRequest(strings.NewReader(tc.body), entitycontract.HostsViewSchemaID)
+			_, failure := DecodeClipboardPasteRequest(testMembers(tc.body), entitycontract.HostsViewSchemaID)
 			if failure == nil {
 				t.Fatalf("expected admission failure")
 			}

@@ -404,6 +404,45 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "app.server.integration.json_request_body_admission_ac671",
+      "owner_id": "app.server",
+      "family_id": "app.server.integration",
+      "collaborator_ids": [
+        "module.evidence",
+        "module.incidentbundles",
+        "module.jobapi",
+        "module.reporting",
+        "module.revisions",
+        "module.savedviews",
+        "module.workbook",
+        "platform.httpruntime",
+        "platform.openapi",
+        "platform.viewquery"
+      ],
+      "verification_ids": [
+        "app.server.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/app/serverprocess",
+        "tests": [
+          "TestJSONBodyAdmissionConformance"
+        ]
+      },
+      "evidence_class": "integration",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_dedicated",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "app.server.integration.lease_sessions_use_dedicated_connections_outside_d16b0c12b4",
       "owner_id": "app.server",
       "family_id": "app.server.integration",

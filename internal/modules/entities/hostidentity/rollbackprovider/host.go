@@ -2,13 +2,13 @@ package rollbackprovider
 
 import (
 	"context"
-	"errors"
 	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/rollbackcontract"
+	"github.com/JochiRaider/cartulary/internal/platform/sqlshape"
 )
 
 type HostProvider struct{}
@@ -49,70 +49,119 @@ func (HostProvider) ValidateRollbackValue(value map[string]any) error {
 	return nil
 }
 
-func (HostProvider) RestoreTx(ctx context.Context, tx pgx.Tx, request rollbackcontract.RestoreRequest) error {
-	source, ok := hostSourceForRollbackValue(request.RetainedValue)
-	if !ok {
-		return rollbackcontract.ErrTargetNotReversible
+func (HostProvider) RestoreRowsTx(ctx context.Context, tx pgx.Tx, requests []rollbackcontract.RestoreRequest) error {
+	sources := make([]map[string]any, len(requests))
+	for index, request := range requests {
+		source, ok := hostSourceForRollbackValue(request.RetainedValue)
+		if !ok {
+			return rollbackcontract.ErrTargetNotReversible
+		}
+		if err := (HostProvider{}).ValidateRollbackValue(request.RetainedValue); err != nil {
+			return err
+		}
+		sources[index] = source
 	}
-	if err := (HostProvider{}).ValidateRollbackValue(request.RetainedValue); err != nil {
+	current, err := loadEntityMergeStatesTx(ctx, tx, sqlshape.Literal(`SELECT record_id, host_state, merged_into_record_id FROM hosts WHERE record_id = ANY($1::uuid[])`), requests)
+	if err != nil {
 		return err
 	}
-	display, hasDisplay := source["display_name"]
-	hostname, hasHostname := source["hostname"]
-	aadDeviceID, hasAADDeviceID := source["aad_device_id"]
-	fqdn, hasFQDN := source["fqdn"]
-	location, hasLocation := source["location"]
-	osPlatform, hasOSPlatform := source["os_platform"]
-	businessOwner, hasBusinessOwner := source["business_owner"]
-	criticality, hasCriticality := source["criticality"]
-	containmentStatus, hasContainmentStatus := source["containment_status"]
-	hostState, hasHostState := source["host_state"]
-	mergedInto, hasMergedInto, err := nullableUUID(source, "merged_into_record_id")
-	if err != nil {
-		return rollbackcontract.ErrTargetNotReversible
-	}
-	var currentState string
-	var currentMergedInto *uuid.UUID
-	if err := tx.QueryRow(ctx, `SELECT host_state, merged_into_record_id FROM hosts WHERE record_id = $1`, request.RecordID).Scan(&currentState, &currentMergedInto); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
+	rows := make([][]any, 0, len(requests))
+	for index, request := range requests {
+		source := sources[index]
+		display, hasDisplay := source["display_name"]
+		hostname, hasHostname := source["hostname"]
+		aadDeviceID, hasAADDeviceID := source["aad_device_id"]
+		fqdn, hasFQDN := source["fqdn"]
+		location, hasLocation := source["location"]
+		osPlatform, hasOSPlatform := source["os_platform"]
+		businessOwner, hasBusinessOwner := source["business_owner"]
+		criticality, hasCriticality := source["criticality"]
+		containmentStatus, hasContainmentStatus := source["containment_status"]
+		hostState, hasHostState := source["host_state"]
+		mergedInto, hasMergedInto, err := nullableUUID(source, "merged_into_record_id")
+		if err != nil {
+			return rollbackcontract.ErrTargetNotReversible
+		}
+		currentState, found := current[request.RecordID]
+		if !found {
 			return rollbackcontract.ErrTargetNotFound
 		}
+		state := currentState.state
+		if hasHostState {
+			state = hostState.(string)
+		}
+		hasTarget := currentState.mergedInto != nil
+		if hasMergedInto {
+			hasTarget = mergedInto != nil
+		}
+		if (state == "merged") != hasTarget {
+			return rollbackcontract.ErrTargetNotReversible
+		}
+		rows = append(rows, []any{request.RecordID, hasDisplay, display, hasHostname, hostname, hasAADDeviceID, aadDeviceID, hasFQDN, fqdn, hasHostState, hostState, hasMergedInto, mergedInto,
+			hasLocation, location, hasOSPlatform, osPlatform, hasBusinessOwner, businessOwner, hasCriticality, criticality, hasContainmentStatus, containmentStatus,
+			request.NextRowVersion, request.Now.UTC(), request.ActorUserID})
+	}
+	columns, err := rollbackcontract.RestoreColumns(rows)
+	if err != nil {
 		return err
 	}
-	state := currentState
-	if hasHostState {
-		state = hostState.(string)
+	_, err = tx.Exec(ctx, `
+UPDATE hosts h
+   SET display_name = CASE WHEN v.has_display_name THEN v.display_name ELSE h.display_name END,
+       hostname = CASE WHEN v.has_hostname THEN v.hostname ELSE h.hostname END,
+       aad_device_id = CASE WHEN v.has_aad_device_id THEN v.aad_device_id ELSE h.aad_device_id END,
+       fqdn = CASE WHEN v.has_fqdn THEN v.fqdn ELSE h.fqdn END,
+       host_state = CASE WHEN v.has_host_state THEN v.host_state ELSE h.host_state END,
+       merged_into_record_id = CASE WHEN v.has_merged_into_record_id THEN v.merged_into_record_id ELSE h.merged_into_record_id END,
+       location = CASE WHEN v.has_location THEN v.location ELSE h.location END,
+       os_platform = CASE WHEN v.has_os_platform THEN v.os_platform ELSE h.os_platform END,
+       business_owner = CASE WHEN v.has_business_owner THEN v.business_owner ELSE h.business_owner END,
+       criticality = CASE WHEN v.has_criticality THEN v.criticality ELSE h.criticality END,
+       containment_status = CASE WHEN v.has_containment_status THEN v.containment_status ELSE h.containment_status END,
+       row_version = v.row_version,
+       updated_at = v.updated_at,
+       updated_by_user_id = v.updated_by_user_id
+  FROM unnest($1::uuid[], $2::boolean[], $3::text[], $4::boolean[], $5::text[], $6::boolean[], $7::text[], $8::boolean[], $9::text[],
+              $10::boolean[], $11::text[], $12::boolean[], $13::uuid[], $14::boolean[], $15::text[], $16::boolean[], $17::text[],
+              $18::boolean[], $19::text[], $20::boolean[], $21::text[], $22::boolean[], $23::text[], $24::bigint[], $25::timestamptz[], $26::uuid[])
+       AS v(record_id, has_display_name, display_name, has_hostname, hostname, has_aad_device_id, aad_device_id, has_fqdn, fqdn,
+            has_host_state, host_state, has_merged_into_record_id, merged_into_record_id, has_location, location, has_os_platform, os_platform,
+            has_business_owner, business_owner, has_criticality, criticality, has_containment_status, containment_status, row_version, updated_at, updated_by_user_id)
+ WHERE h.record_id = v.record_id
+`, columns...)
+	return err
+}
+
+// entityMergeState is the live state and merge target a Host or Identity
+// restore checks its retained state against.
+type entityMergeState struct {
+	state      string
+	mergedInto *uuid.UUID
+}
+
+// loadEntityMergeStatesTx reads the live state and merge target of every
+// requested record with one statement; a record without a source row is
+// absent.
+func loadEntityMergeStatesTx(ctx context.Context, tx pgx.Tx, query sqlshape.Fragment, requests []rollbackcontract.RestoreRequest) (map[uuid.UUID]entityMergeState, error) {
+	recordIDs := make([]uuid.UUID, len(requests))
+	for index, request := range requests {
+		recordIDs[index] = request.RecordID
 	}
-	hasTarget := currentMergedInto != nil
-	if hasMergedInto {
-		hasTarget = mergedInto != nil
+	rows, err := tx.Query(ctx, sqlshape.Text(query), recordIDs)
+	if err != nil {
+		return nil, err
 	}
-	if (state == "merged") != hasTarget {
-		return rollbackcontract.ErrTargetNotReversible
+	defer rows.Close()
+	states := make(map[uuid.UUID]entityMergeState, len(requests))
+	for rows.Next() {
+		var recordID uuid.UUID
+		var state entityMergeState
+		if err := rows.Scan(&recordID, &state.state, &state.mergedInto); err != nil {
+			return nil, err
+		}
+		states[recordID] = state
 	}
-	if _, err := tx.Exec(ctx, `
-UPDATE hosts
-   SET display_name = CASE WHEN $2 THEN $3::text ELSE display_name END,
-       hostname = CASE WHEN $4 THEN $5::text ELSE hostname END,
-       aad_device_id = CASE WHEN $6 THEN $7::text ELSE aad_device_id END,
-       fqdn = CASE WHEN $8 THEN $9::text ELSE fqdn END,
-       host_state = CASE WHEN $10 THEN $11::text ELSE host_state END,
-       merged_into_record_id = CASE WHEN $12 THEN $13::uuid ELSE merged_into_record_id END,
-       location = CASE WHEN $14 THEN $15::text ELSE location END,
-       os_platform = CASE WHEN $16 THEN $17::text ELSE os_platform END,
-       business_owner = CASE WHEN $18 THEN $19::text ELSE business_owner END,
-       criticality = CASE WHEN $20 THEN $21::text ELSE criticality END,
-       containment_status = CASE WHEN $22 THEN $23::text ELSE containment_status END,
-       row_version = $24,
-       updated_at = $25,
-       updated_by_user_id = $26
- WHERE record_id = $1
-`, request.RecordID, hasDisplay, display, hasHostname, hostname, hasAADDeviceID, aadDeviceID, hasFQDN, fqdn, hasHostState, hostState, hasMergedInto, mergedInto,
-		hasLocation, location, hasOSPlatform, osPlatform, hasBusinessOwner, businessOwner, hasCriticality, criticality, hasContainmentStatus, containmentStatus,
-		request.NextRowVersion, request.Now.UTC(), request.ActorUserID); err != nil {
-		return err
-	}
-	return nil
+	return states, rows.Err()
 }
 
 func hostSourceForRollbackValue(value map[string]any) (map[string]any, bool) {

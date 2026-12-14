@@ -352,6 +352,71 @@ func TestEntityOriginClipboardPasteUsesSharedIngest_Integration(t *testing.T) {
 	requireChangeSetSource(t, harness, identityPaste["change_set_id"].(string), "entities.identities.clipboard_paste", "txn-workbook_interaction-i-9-01-identity-paste")
 	requireEntityOriginAndNoMentions(t, harness, identityRows[0].(map[string]any)["record_id"].(string), "identities", "entity_sheet")
 
+	// An optional clearable column treats a cell that normalizes to empty as a
+	// clear to null (REQ-01-310): on create the field stays unset and the row
+	// still commits. Non-empty control text in such a column stays invalid.
+	for _, clearCase := range []struct {
+		view, display, label, nonNullCount string
+		clearable                          []string
+	}{
+		{
+			entitycontract.HostsViewSchemaID, "host.display_name", "Host",
+			`SELECT num_nonnulls(location, os_platform, business_owner, criticality, containment_status) FROM hosts WHERE record_id = $1`,
+			[]string{"host.location", "host.os_platform", "host.business_owner", "host.criticality", "host.containment_status"},
+		},
+		{
+			entitycontract.IdentitiesViewSchemaID, "identity.display_name", "Identity",
+			`SELECT num_nonnulls(privilege_level, mfa_state, reset_status) FROM identities WHERE record_id = $1`,
+			[]string{"identity.privilege_level", "identity.mfa_state", "identity.reset_status"},
+		},
+	} {
+		quoted, blank, filled, invalid := "Quoted empty "+clearCase.label, "Blank "+clearCase.label, "Filled "+clearCase.label, "Invalid "+clearCase.label
+		for index := range clearCase.clearable {
+			quoted += "\t\"\""
+			blank += "\t \u2003"
+			filled += fmt.Sprintf("\tvalue %d", index)
+			invalid += "\tbad\u0007value"
+		}
+		request := map[string]any{
+			"view_schema_id": clearCase.view, "client_txn_id": "txn-clearable-" + clearCase.label,
+			"clipboard_text": quoted + "\n" + blank + "\n" + filled, "format": "tsv", "start_field_key": clearCase.display,
+			"columns": append([]string{clearCase.display}, clearCase.clearable...),
+			"targets": []map[string]any{{"kind": "create"}, {"kind": "create"}, {"kind": "create"}},
+		}
+		rows := requireClipboardPaste(t, harness, adminLogin, incidentID, clearCase.view, request, http.StatusOK)["rows"].([]any)
+		if len(rows) != 3 {
+			t.Fatalf("expected three %s rows from clearable cells, got %#v", clearCase.label, rows)
+		}
+		for rowIndex, value := range rows {
+			row := value.(map[string]any)
+			cells := row["cells"].(map[string]any)
+			for index, fieldKey := range clearCase.clearable {
+				var want any
+				if rowIndex == 2 {
+					want = fmt.Sprintf("value %d", index)
+				}
+				if got := cells[fieldKey].(map[string]any)["value"]; got != want {
+					t.Fatalf("%s in row %d: got %#v want %#v cells=%#v", fieldKey, rowIndex+1, got, want, cells)
+				}
+			}
+			var nonNull int
+			if err := harness.DB.QueryRowContext(t.Context(), clearCase.nonNullCount, row["record_id"]).Scan(&nonNull); err != nil {
+				t.Fatal(err)
+			}
+			want := 0
+			if rowIndex == 2 {
+				want = len(clearCase.clearable)
+			}
+			if nonNull != want {
+				t.Fatalf("%s row %d stored %d clearable values, want %d", clearCase.label, rowIndex+1, nonNull, want)
+			}
+		}
+		request["client_txn_id"] = "txn-invalid-clearable-" + clearCase.label
+		request["clipboard_text"] = invalid
+		request["targets"] = []map[string]any{{"kind": "create"}}
+		requireClipboardPaste(t, harness, adminLogin, incidentID, clearCase.view, request, http.StatusBadRequest)
+	}
+
 	// Two source rows may reuse one entity. One paste still owns only one
 	// row revision for that record, and exact replay returns its original receipt.
 	repeatedRequest := map[string]any{

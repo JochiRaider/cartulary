@@ -117,7 +117,7 @@ func (s *service) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	request, apiErr := decodeUserCreateRequest(r.Body)
+	request, apiErr := admitBody(r, decodeUserCreateRequest)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -219,7 +219,7 @@ func (s *service) handlePatchUser(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	request, apiErr := decodeUserPatchRequest(r.Body)
+	request, apiErr := admitBody(r, decodeUserPatchRequest)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -269,7 +269,7 @@ func (s *service) handleResetUserPassword(w http.ResponseWriter, r *http.Request
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	request, apiErr := decodeAdminPasswordResetRequest(r.Body)
+	request, apiErr := admitBody(r, decodeAdminPasswordResetRequest)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -328,7 +328,7 @@ func (s *service) handleResetUserTOTP(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	request, apiErr := decodeAdminTOTPResetRequest(r.Body)
+	request, apiErr := admitBody(r, decodeAdminTOTPResetRequest)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -375,7 +375,7 @@ func (s *service) handleRevokeAllUserSessions(w http.ResponseWriter, r *http.Req
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	request, apiErr := decodeAdminRevokeAllRequest(r.Body)
+	request, apiErr := admitBody(r, decodeAdminRevokeAllRequest)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return

@@ -213,3 +213,12 @@ func (e *recordingEffects) AppendRecordChangedTx(_ context.Context, _ pgx.Tx, in
 		input.MutationOrdinal, input.RowVersion, input.ClientTxnID, strings.Join(input.PublicFieldKeys, ",")))
 	return nil
 }
+
+func (e *recordingEffects) AppendRecordChangesTx(ctx context.Context, tx pgx.Tx, inputs []collaboration.RecordChangeIntentInput) error {
+	for _, input := range inputs {
+		if err := e.AppendRecordChangedTx(ctx, tx, input); err != nil {
+			return err
+		}
+	}
+	return nil
+}

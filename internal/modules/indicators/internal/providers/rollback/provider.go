@@ -2,7 +2,6 @@ package rollback
 
 import (
 	"context"
-	"errors"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -41,13 +40,23 @@ type rowState struct {
 	stixPattern   *string
 }
 
-func (p Provider) RestoreTx(ctx context.Context, tx pgx.Tx, request rollbackcontract.RestoreRequest) error {
-	state, err := parseCompleteIndicatorSource(request.RetainedValue)
-	if err != nil {
-		return err
-	}
-	if state.recordID != request.RecordID {
-		return rollbackcontract.ErrTargetNotReversible
+// RestoreRowsTx reads and checks every requested Indicator together but
+// writes them one at a time in request order: each write moves the record's
+// row in indicator_active_identities, whose key is unique, so a set of value
+// changes that is valid in order can collide inside one statement.
+func (p Provider) RestoreRowsTx(ctx context.Context, tx pgx.Tx, requests []rollbackcontract.RestoreRequest) error {
+	states := make([]rowState, len(requests))
+	recordIDs := make([]uuid.UUID, len(requests))
+	for index, request := range requests {
+		state, err := parseCompleteIndicatorSource(request.RetainedValue)
+		if err != nil {
+			return err
+		}
+		if state.recordID != request.RecordID {
+			return rollbackcontract.ErrTargetNotReversible
+		}
+		states[index] = state
+		recordIDs[index] = request.RecordID
 	}
 	assignment, err := p.assignments.BeginTx(ctx, tx)
 	if err != nil {
@@ -57,39 +66,40 @@ func (p Provider) RestoreTx(ctx context.Context, tx pgx.Tx, request rollbackcont
 	if err != nil {
 		return err
 	}
-	var currentIncidentID uuid.UUID
-	var previousType string
-	if err := tx.QueryRow(ctx, `
-SELECT incident_id, indicator_type
-  FROM indicators
- WHERE record_id = $1
- FOR UPDATE
-`, request.RecordID).Scan(&currentIncidentID, &previousType); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return rollbackcontract.ErrTargetNotFound
-		}
+	current, err := lockIndicatorTypesTx(ctx, tx, recordIDs)
+	if err != nil {
 		return err
 	}
-	if state.incidentID != currentIncidentID {
-		return rollbackcontract.ErrTargetNotReversible
+	typeChanged := false
+	for index, request := range requests {
+		state := states[index]
+		row, found := current[request.RecordID]
+		if !found {
+			return rollbackcontract.ErrTargetNotFound
+		}
+		if state.incidentID != row.incidentID {
+			return rollbackcontract.ErrTargetNotReversible
+		}
+		canonical, err := identity.Canonicalize(evaluate, identity.Input{
+			IndicatorType:   state.indicatorType,
+			ValueKind:       state.valueKind,
+			DisplayValue:    state.displayValue,
+			NormalizedValue: state.normalized,
+			DefangedValue:   state.defanged,
+			HashAlgorithm:   state.hashAlgorithm,
+			HashValue:       state.hashValue,
+			STIXPattern:     state.stixPattern,
+		})
+		if err != nil || !identityMatchesCanonical(state, canonical) {
+			return rollbackcontract.ErrTargetNotReversible
+		}
+		if state.dedupeKey != canonical.DedupeKey {
+			return rollbackcontract.ErrTargetNotReversible
+		}
+		typeChanged = typeChanged || row.indicatorType != state.indicatorType
 	}
-	canonical, err := identity.Canonicalize(evaluate, identity.Input{
-		IndicatorType:   state.indicatorType,
-		ValueKind:       state.valueKind,
-		DisplayValue:    state.displayValue,
-		NormalizedValue: state.normalized,
-		DefangedValue:   state.defanged,
-		HashAlgorithm:   state.hashAlgorithm,
-		HashValue:       state.hashValue,
-		STIXPattern:     state.stixPattern,
-	})
-	if err != nil || !identityMatchesCanonical(state, canonical) {
-		return rollbackcontract.ErrTargetNotReversible
-	}
-	if state.dedupeKey != canonical.DedupeKey {
-		return rollbackcontract.ErrTargetNotReversible
-	}
-	tag, err := tx.Exec(ctx, `
+	for _, state := range states {
+		tag, err := tx.Exec(ctx, `
 UPDATE indicators
    SET indicator_type = $2,
        value_kind = $3,
@@ -101,17 +111,52 @@ UPDATE indicators
        hash_value = $9,
        stix_pattern = $10
  WHERE record_id = $1
-`, request.RecordID, state.indicatorType, state.valueKind, state.displayValue, state.normalized, state.dedupeKey, state.defanged, state.hashAlgorithm, state.hashValue, state.stixPattern)
-	if err != nil {
-		return err
+`, state.recordID, state.indicatorType, state.valueKind, state.displayValue, state.normalized, state.dedupeKey, state.defanged, state.hashAlgorithm, state.hashValue, state.stixPattern)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() != 1 {
+			return rollbackcontract.ErrStaleTarget
+		}
 	}
-	if tag.RowsAffected() != 1 {
-		return rollbackcontract.ErrStaleTarget
-	}
-	if previousType != state.indicatorType {
+	if typeChanged {
 		return assignment.RecordUsage(ctx, reference_data.IndicatorRegistryKey)
 	}
 	return nil
+}
+
+// indicatorRow is the live incident and type an Indicator restore checks its
+// retained source against.
+type indicatorRow struct {
+	incidentID    uuid.UUID
+	indicatorType string
+}
+
+// lockIndicatorTypesTx locks every requested Indicator source row in record
+// order with one statement and returns its incident and type; a record without
+// a source row is absent.
+func lockIndicatorTypesTx(ctx context.Context, tx pgx.Tx, recordIDs []uuid.UUID) (map[uuid.UUID]indicatorRow, error) {
+	rows, err := tx.Query(ctx, `
+SELECT record_id, incident_id, indicator_type
+  FROM indicators
+ WHERE record_id = ANY($1::uuid[])
+ ORDER BY record_id
+ FOR UPDATE
+`, recordIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	current := make(map[uuid.UUID]indicatorRow, len(recordIDs))
+	for rows.Next() {
+		var recordID uuid.UUID
+		var row indicatorRow
+		if err := rows.Scan(&recordID, &row.incidentID, &row.indicatorType); err != nil {
+			return nil, err
+		}
+		current[recordID] = row
+	}
+	return current, rows.Err()
 }
 
 func identityMatchesCanonical(state rowState, canonical identity.Canonical) bool {

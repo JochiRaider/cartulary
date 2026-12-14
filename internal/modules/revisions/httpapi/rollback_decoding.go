@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"encoding/json"
-	"io"
 	"strings"
 
 	"github.com/google/uuid"
@@ -11,11 +10,9 @@ import (
 	platformhttpapi "github.com/JochiRaider/cartulary/internal/platform/httpapi"
 )
 
-func decodeRollbackRequest(reader io.Reader) (revisions.RollbackRequest, *platformhttpapi.APIError) {
-	raw, apiErr := decodeRequestObject(reader, invalidRollbackRequest)
-	if apiErr != nil {
-		return revisions.RollbackRequest{}, apiErr
-	}
+// decodeRollbackRequest admits the members of a rollback body that platform
+// admission has admitted as one JSON object (REQ-01-715).
+func decodeRollbackRequest(raw map[string]json.RawMessage) (revisions.RollbackRequest, *platformhttpapi.APIError) {
 	allowed := map[string]struct{}{
 		"base_row_version": {},
 		"client_txn_id":    {},

@@ -2,13 +2,12 @@ package admission
 
 import (
 	"reflect"
-	"strings"
 	"testing"
 )
 
 func TestIndicatorCreateAdmissionAndHashCompatibility(t *testing.T) {
 	t.Parallel()
-	left, apiErr := DecodeCreateRequest(strings.NewReader(`{
+	left, apiErr := DecodeCreateRequest(testMembers(`{
         "client_txn_id":"txn-indicator",
         "indicator.indicator_type":"ipv4_addr",
         "indicator.value_kind":"atomic",
@@ -20,14 +19,14 @@ func TestIndicatorCreateAdmissionAndHashCompatibility(t *testing.T) {
 	if left.ClientTxnID != "txn-indicator" || left.IndicatorType != "ipv4_addr" || left.DisplayValue != "203[.]0[.]113[.]7" {
 		t.Fatalf("normalized command = %#v", left)
 	}
-	right, apiErr := DecodeCreateRequest(strings.NewReader(`{"indicator.display_value":"203[.]0[.]113[.]7","indicator.value_kind":"atomic","client_txn_id":"txn-indicator","indicator.indicator_type":"ipv4_addr"}`))
+	right, apiErr := DecodeCreateRequest(testMembers(`{"indicator.display_value":"203[.]0[.]113[.]7","indicator.value_kind":"atomic","client_txn_id":"txn-indicator","indicator.indicator_type":"ipv4_addr"}`))
 	if apiErr != nil {
 		t.Fatalf("decode reordered indicator create: %v", apiErr)
 	}
 	if !reflect.DeepEqual(left, right) {
 		t.Fatalf("reordered wire members changed admitted command: left=%#v right=%#v", left, right)
 	}
-	multiline, apiErr := DecodeCreateRequest(strings.NewReader(`{"client_txn_id":"txn-text","indicator.indicator_type":"text","indicator.value_kind":"atomic","indicator.display_value":" A\r\nB\tC\rD "}`))
+	multiline, apiErr := DecodeCreateRequest(testMembers(`{"client_txn_id":"txn-text","indicator.indicator_type":"text","indicator.value_kind":"atomic","indicator.display_value":" A\r\nB\tC\rD "}`))
 	if apiErr != nil || multiline.DisplayValue != " A\r\nB\tC\rD " {
 		t.Fatal("transport changed owner algorithm input", apiErr)
 	}
@@ -41,14 +40,6 @@ func TestIndicatorCreateAdmissionRejectsBeforeOwnerExecution(t *testing.T) {
 		field      string
 		reasonCode string
 	}{
-		{name: "empty", body: ``, reasonCode: "request_not_object"},
-		{name: "malformed", body: `{`, reasonCode: "request_not_object"},
-		{name: "not object", body: `[1]`, reasonCode: "request_not_object"},
-		{name: "null", body: `null`, reasonCode: "request_not_object"},
-		{name: "scalar", body: `"value"`, reasonCode: "request_not_object"},
-		{name: "duplicate member", body: `{"client_txn_id":"one","client_txn_id":"two"}`, reasonCode: "request_not_object"},
-		{name: "duplicate nested member", body: `{"client_txn_id":"txn","unknown":{"value":1,"value":2}}`, reasonCode: "request_not_object"},
-		{name: "trailing object", body: `{} {}`, reasonCode: "request_not_object"},
 		{name: "missing transaction", body: `{}`, field: "client_txn_id", reasonCode: "missing_required_field"},
 		{name: "null transaction", body: `{"client_txn_id":null}`, field: "client_txn_id", reasonCode: "missing_required_field"},
 		{name: "numeric transaction", body: `{"client_txn_id":7}`, field: "client_txn_id", reasonCode: "missing_required_field"},
@@ -65,7 +56,7 @@ func TestIndicatorCreateAdmissionRejectsBeforeOwnerExecution(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			_, validation := DecodeCreateRequest(strings.NewReader(test.body))
+			_, validation := DecodeCreateRequest(testMembers(test.body))
 			if validation == nil {
 				t.Fatal("validation error is nil")
 			}

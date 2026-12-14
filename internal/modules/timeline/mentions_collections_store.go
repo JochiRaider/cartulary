@@ -36,11 +36,13 @@ type mentionProjectionRefresh struct {
 
 type mentionApplicationResult struct {
 	Projection    mentionProjectionRefresh
+	Created       []MentionCreated
 	LinkMutations []attachedEvidenceMutation
 }
 
 func (r *mentionApplicationResult) merge(other mentionApplicationResult) {
 	r.Projection.merge(other.Projection)
+	r.Created = append(r.Created, other.Created...)
 	r.LinkMutations = append(r.LinkMutations, other.LinkMutations...)
 }
 
@@ -248,6 +250,27 @@ func (s *store) applyAttachedEvidenceActionsTx(ctx context.Context, tx pgx.Tx, a
 	return mutations, nil
 }
 
+// insertMentionCreateMutationEntriesTx appends the create mutation of each
+// Mention a write created, in order and with consecutive sequence numbers
+// (Core 02 Mention history).
+func (s *store) insertMentionCreateMutationEntriesTx(ctx context.Context, tx pgx.Tx, changeSetID uuid.UUID, startSequenceNo int, created []MentionCreated) error {
+	for index, mention := range created {
+		versionID := mention.VersionID
+		if err := s.revisionsStore.AppendMutationTx(ctx, tx, MutationParams{
+			ChangeSetID:    changeSetID,
+			SequenceNo:     startSequenceNo + index,
+			TargetKind:     "entity_mention",
+			TargetID:       mention.MentionID.String(),
+			OperationKind:  "create",
+			AfterVersionID: &versionID,
+			AfterValue:     mention.Value,
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (s *store) insertAttachedEvidenceMutationEntriesTx(ctx context.Context, tx pgx.Tx, changeSetID uuid.UUID, startSequenceNo int, mutations []attachedEvidenceMutation) error {
 	sequenceNo := startSequenceNo
 	for _, mutation := range mutations {
@@ -424,7 +447,7 @@ func (s *store) insertMentionActionsTx(ctx context.Context, tx pgx.Tx, linkStore
 			method := action.Op
 			resolutionMethod = &method
 		} else if options.allowInteractiveAutoResolution {
-			match, err := s.lookupInteractiveAutoResolutionMatchTx(ctx, tx, incidentID, fieldKey, action.RawText, options.preparedAuto)
+			match, err := preparedAutoResolutionMatch(fieldKey, action.RawText, options.preparedAuto)
 			if err != nil {
 				return mentionApplicationResult{}, err
 			}
@@ -442,7 +465,7 @@ func (s *store) insertMentionActionsTx(ctx context.Context, tx pgx.Tx, linkStore
 				linkConfidence = &confidence
 			}
 		}
-		if err := s.mentionStore.InsertTx(ctx, tx, MentionCreateParams{
+		created, err := s.mentionStore.InsertTx(ctx, tx, MentionCreateParams{
 			SourceRecordID:   recordID,
 			EntityType:       entityType,
 			SourceFieldKey:   fieldKey,
@@ -458,9 +481,11 @@ func (s *store) insertMentionActionsTx(ctx context.Context, tx pgx.Tx, linkStore
 			ResolvedByUserID: resolvedByUserID,
 			ResolvedAt:       resolvedAt,
 			ResolutionMethod: resolutionMethod,
-		}); err != nil {
+		})
+		if err != nil {
 			return mentionApplicationResult{}, fmt.Errorf("insert entity mention: %w", err)
 		}
+		result.Created = append(result.Created, created)
 		if resolvedRecordID != nil {
 			relationshipType, ok := timelineRelationshipLinkType(fieldKey)
 			if !ok {

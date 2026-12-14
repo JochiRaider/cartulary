@@ -2,9 +2,9 @@ package workbookassembly
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"time"
 
 	"github.com/google/uuid"
@@ -91,8 +91,8 @@ func newEntityCreateProvider(viewSchemaID string, create entityCreateFunc) (work
 		return nil, fmt.Errorf("compose Entity create adapter: complete binding is required")
 	}
 	return workbook.NewCreateProvider(
-		func(reader io.Reader) (hostidentity.CreateRequest, bool, *workbook.MutationFailure, error) {
-			request, failure := hostidentity.DecodeCreateRequest(viewSchemaID, reader)
+		func(members map[string]json.RawMessage) (hostidentity.CreateRequest, bool, *workbook.MutationFailure, error) {
+			request, failure := hostidentity.DecodeCreateRequest(viewSchemaID, members)
 			if failure != nil {
 				return hostidentity.CreateRequest{}, false, entityAdmissionFailure(failure), nil
 			}
@@ -138,8 +138,8 @@ func newEntityPatchProvider(
 		return nil, fmt.Errorf("compose Entity patch adapter: complete binding is required")
 	}
 	return workbook.NewPatchProvider(
-		func(reader io.Reader) (hostidentity.PatchRequest, bool, *workbook.MutationFailure, error) {
-			request, failure := hostidentity.DecodePatchRequest(reader)
+		func(members map[string]json.RawMessage) (hostidentity.PatchRequest, bool, *workbook.MutationFailure, error) {
+			request, failure := hostidentity.DecodePatchRequest(members)
 			if failure != nil {
 				return hostidentity.PatchRequest{}, false, entityAdmissionFailure(failure), nil
 			}
@@ -176,6 +176,13 @@ type entityConflictValue struct {
 	claims  hostidentity.WorkbookConflictClaims
 }
 
+// entityConflictToken is the admitted token and the claims its resolution
+// runs under.
+type entityConflictToken struct {
+	admitted hostidentity.WorkbookConflictTokenAdmission
+	claims   hostidentity.WorkbookConflictClaims
+}
+
 func newEntityConflictProvider(
 	recordType string,
 	viewSchemaID string,
@@ -185,24 +192,27 @@ func newEntityConflictProvider(
 		return nil, fmt.Errorf("compose Entity conflict adapter: complete binding is required")
 	}
 	return workbook.NewConflictProvider(
-		func(
-			reader io.Reader,
-			token string,
-			claims workbook.ConflictClaims,
-		) (entityConflictValue, bool, *workbook.MutationFailure, error) {
+		func(token string, claims workbook.ConflictClaims) (entityConflictToken, *workbook.MutationFailure) {
 			if claims.RouteKey != workbookConflictResolveOperation ||
 				claims.ViewSchemaID != viewSchemaID {
-				return entityConflictValue{}, false, workbook.InvalidPayloadFailure("conflict_token", "invalid_value"), nil
+				return entityConflictToken{}, workbook.InvalidPayloadFailure("conflict_token", "invalid_value")
 			}
 			ownerClaims := hostidentity.WorkbookConflictClaims{
 				RecordID: claims.RecordID, ViewSchemaID: claims.ViewSchemaID,
 				FieldKey: claims.FieldKey, CurrentRowVersion: claims.CurrentRowVersion,
 			}
-			request, failure := hostidentity.DecodeWorkbookConflictResolveRequest(reader, token, ownerClaims)
+			admitted, failure := hostidentity.AdmitWorkbookConflictToken(token, ownerClaims)
+			if failure != nil {
+				return entityConflictToken{}, entityAdmissionFailure(failure)
+			}
+			return entityConflictToken{admitted: admitted, claims: ownerClaims}, nil
+		},
+		func(members map[string]json.RawMessage, token entityConflictToken) (entityConflictValue, bool, *workbook.MutationFailure, error) {
+			request, failure := hostidentity.DecodeWorkbookConflictResolveRequest(members, token.admitted)
 			if failure != nil {
 				return entityConflictValue{}, false, entityAdmissionFailure(failure), nil
 			}
-			return entityConflictValue{request: request, claims: ownerClaims}, true, nil, nil
+			return entityConflictValue{request: request, claims: token.claims}, true, nil, nil
 		},
 		func(ctx context.Context, command workbook.ConflictCommand, admitted entityConflictValue) (workbook.MutationOutcome, error) {
 			if command.AuthoritativeRecordType != recordType ||
@@ -242,13 +252,22 @@ type entityClipboardValue struct {
 	request hostidentity.ClipboardPasteRequest
 }
 
-func newEntityClipboardProvider(viewSchemaID string, owner *hostidentity.Store) (workbook.ClipboardProvider, error) {
-	if !isEntityViewSchema(viewSchemaID) || owner == nil {
+type entityClipboardPasteFunc func(
+	context.Context,
+	authn.UserRecord,
+	uuid.UUID,
+	hostidentity.ClipboardPasteRequest,
+	string,
+	time.Time,
+) (hostidentity.ClipboardPasteResult, error)
+
+func newEntityClipboardProvider(viewSchemaID string, paste entityClipboardPasteFunc) (workbook.ClipboardProvider, error) {
+	if !isEntityViewSchema(viewSchemaID) || paste == nil {
 		return nil, fmt.Errorf("compose Entity clipboard adapter: complete binding is required")
 	}
 	return workbook.NewClipboardProvider(
-		func(reader io.Reader) (entityClipboardValue, bool, *workbook.MutationFailure, error) {
-			request, failure := hostidentity.DecodeClipboardPasteRequest(reader, viewSchemaID)
+		func(members map[string]json.RawMessage) (entityClipboardValue, bool, *workbook.MutationFailure, error) {
+			request, failure := hostidentity.DecodeClipboardPasteRequest(members, viewSchemaID)
 			if failure != nil {
 				return entityClipboardValue{}, false, entityAdmissionFailure(failure), nil
 			}
@@ -260,7 +279,7 @@ func newEntityClipboardProvider(viewSchemaID string, owner *hostidentity.Store) 
 					workbook.InvalidPayloadFailure("view_schema_id", "invalid_view_schema_id"),
 				), nil
 			}
-			result, err := owner.ApplyClipboardPasteRequest(
+			result, err := paste(
 				ctx,
 				command.Actor,
 				command.IncidentID,
@@ -268,6 +287,9 @@ func newEntityClipboardProvider(viewSchemaID string, owner *hostidentity.Store) 
 				command.RequestID,
 				command.Now,
 			)
+			if failure, refused := batchChangeSetLimitFailure(err); refused {
+				return workbook.RejectedMutation(failure), nil
+			}
 			if failure, safe := entityMutationFailure(err, admitted.request.ClientTxnID); safe {
 				return workbook.RejectedMutation(failure), nil
 			}

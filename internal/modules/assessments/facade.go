@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	assessmentpolicy "github.com/JochiRaider/cartulary/internal/modules/assessments/internal/policy"
+	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
 
@@ -209,7 +210,7 @@ func (f *Facade) Create(ctx context.Context, command CreateCommand) (CreateResul
 	if err := f.creator.validateInput(command.Input); err != nil {
 		return CreateResult{}, err
 	}
-	tx, err := f.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
+	tx, err := revisions.BeginTx(ctx, f.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
 	if err != nil {
 		return CreateResult{}, fmt.Errorf("begin assessment create transaction: %w", err)
 	}

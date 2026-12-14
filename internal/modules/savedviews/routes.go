@@ -88,25 +88,6 @@ func newService(deps httpapi.DependencySet) (*service, error) {
 	}, nil
 }
 
-func (s *service) handleTestSystemCreate(w http.ResponseWriter, r *http.Request) {
-	incidentID, err := uuid.Parse(r.PathValue("incident_id"))
-	if err != nil {
-		writeAPIError(w, r, httpapi.NotFound("incident_not_found"))
-		return
-	}
-	request, apiErr := decodeSystemFixtureRequest(r.Body)
-	if apiErr != nil {
-		writeAPIError(w, r, apiErr)
-		return
-	}
-	record, err := s.application.createSystemFixture(r.Context(), incidentID, request, s.now())
-	if err != nil {
-		writeAPIError(w, r, internalAPIError(err))
-		return
-	}
-	_ = httpapi.WriteSuccess(w, r, http.StatusCreated, buildResource(record))
-}
-
 func (s *service) handleList(w http.ResponseWriter, r *http.Request) {
 	principal, incidentID, apiErr := admittedIncidentRoute(r)
 	if apiErr != nil {
@@ -204,7 +185,12 @@ func (s *service) handleCreate(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	request, apiErr := decodeCreateRequest(r.Body)
+	members, apiErr := httpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return
+	}
+	request, apiErr := decodeCreateRequest(members)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -237,7 +223,12 @@ func (s *service) handlePatch(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, savedViewError(err))
 		return
 	}
-	request, apiErr := decodePatchRequest(r.Body, current.ViewSchemaID)
+	members, apiErr := httpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return
+	}
+	request, apiErr := decodePatchRequest(members, current.ViewSchemaID)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return

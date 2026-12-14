@@ -192,7 +192,7 @@ func (s *Store) MergeEntity(ctx context.Context, actor authn.UserRecord, survivo
 		return MergeResult{}, fmt.Errorf("query merge idempotency: %w", err)
 	}
 
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
+	tx, err := revisions.BeginTx(ctx, s.pool, pgx.TxOptions{})
 	if err != nil {
 		return MergeResult{}, fmt.Errorf("begin merge transaction: %w", err)
 	}
@@ -394,7 +394,7 @@ func (s *Store) MergeEntity(ctx context.Context, actor authn.UserRecord, survivo
 	if err != nil {
 		return MergeResult{}, err
 	}
-	if _, err := tx.Exec(ctx, `SELECT public.entities_release_active_identifier_claims_v1($1)`, request.LoserRecordID); err != nil {
+	if _, err := tx.Exec(ctx, `SELECT public.entities_release_active_identifier_claims_v2($1::uuid[])`, []uuid.UUID{request.LoserRecordID}); err != nil {
 		return MergeResult{}, fmt.Errorf("release loser active identifier claims: %w", err)
 	}
 	if err := s.applyMergeCarryForwardTx(ctx, tx, incidentID, survivorMeta.RecordType, survivorRecordID, actor.ID, now, &carryPlan); err != nil {
@@ -791,6 +791,11 @@ func (s *Store) MergeEntity(ctx context.Context, actor authn.UserRecord, survivo
 		return MergeResult{}, err
 	}
 	if err := tx.Commit(ctx); err != nil {
+		if errors.Is(err, revisions.ErrReversibleChangeSetLimitExceeded) {
+			// Core 02 REQ-02-277: Revisions refused the commit and rolled it
+			// back, so the merge left no effect.
+			return MergeResult{}, &MergePreconditionError{ReasonCode: "reversible_change_set_limit_exceeded"}
+		}
 		return MergeResult{}, fmt.Errorf("commit merge transaction: %w", err)
 	}
 

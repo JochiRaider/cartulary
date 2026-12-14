@@ -15,7 +15,7 @@ import (
 )
 
 func TestStableFieldKeysOnly_Unit(t *testing.T) {
-	valid, err := Decode(strings.NewReader(`{
+	valid, err := decodeBody(strings.NewReader(`{
   "sort": [{"field_key":"timeline.activity_synopsis_text","direction":"asc"}],
   "filters": [{"field_key":"timeline.capture_state","op":"eq","arg":{"value":"rough"}}],
   "group_by": "timeline.capture_state"
@@ -57,7 +57,7 @@ func TestStableFieldKeysOnly_Unit(t *testing.T) {
 		"malformed group by array": {body: `{"group_by":["timeline.capture_state"]}`, reasonCode: "invalid_group_by"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, err := Decode(strings.NewReader(testCase.body), timelineViewSchemaID)
+			_, err := decodeBody(strings.NewReader(testCase.body), timelineViewSchemaID)
 			if err == nil {
 				t.Fatal("expected invalid view query")
 			}
@@ -89,7 +89,7 @@ func TestTimelineGroupingWhitelistRejectsNonContractKeys(t *testing.T) {
 
 	for _, key := range wantWhitelist {
 		t.Run(key, func(t *testing.T) {
-			query, err := Decode(strings.NewReader(`{"group_by":`+quoteJSON(key)+`}`), timelineViewSchemaID)
+			query, err := decodeBody(strings.NewReader(`{"group_by":`+quoteJSON(key)+`}`), timelineViewSchemaID)
 			if err != nil {
 				t.Fatalf("expected grouping key %s to be allowed: %+v", key, err)
 			}
@@ -113,7 +113,7 @@ func TestTimelineGroupingWhitelistRejectsNonContractKeys(t *testing.T) {
 		"event type":        {key: "timeline.event_type", reasonCode: "group_by_not_allowed"},
 	} {
 		t.Run("rejects "+name, func(t *testing.T) {
-			query, err := Decode(strings.NewReader(`{"group_by":`+quoteJSON(testCase.key)+`}`), timelineViewSchemaID)
+			query, err := decodeBody(strings.NewReader(`{"group_by":`+quoteJSON(testCase.key)+`}`), timelineViewSchemaID)
 			if err == nil {
 				t.Fatalf("expected invalid grouping key, got %#v", query)
 			}
@@ -128,7 +128,7 @@ func TestQueryNormalizationMeta_Unit(t *testing.T) {
 	if PublicSortLimit != 8 || PublicFilterLimit != 16 {
 		t.Fatalf("public query ceilings = sort:%d filter:%d, want sort:8 filter:16", PublicSortLimit, PublicFilterLimit)
 	}
-	query, err := Decode(strings.NewReader(`{
+	query, err := decodeBody(strings.NewReader(`{
   "sort": [{"field_key": "timeline.activity_synopsis_text", "direction": "asc"}],
   "filters": [
     {"field_key": "timeline.tags", "op": "contains_any", "arg": {"values": ["beta", "alpha", "alpha"]}},
@@ -176,7 +176,7 @@ func TestQueryNormalizationMeta_Unit(t *testing.T) {
 		t.Fatalf("inactive meta.query.group_by must be omitted, got %#v", meta)
 	}
 
-	defaultQuery, err := Decode(strings.NewReader(`{}`), timelineViewSchemaID)
+	defaultQuery, err := decodeBody(strings.NewReader(`{}`), timelineViewSchemaID)
 	if err != nil {
 		t.Fatalf("decode default query: %+v", err)
 	}
@@ -187,7 +187,7 @@ func TestQueryNormalizationMeta_Unit(t *testing.T) {
 		t.Fatalf("omitted sort must use schema default plus server tie-breaker, got %#v", defaultQuery.Meta.Sort)
 	}
 
-	fullTextQuery, err := Decode(strings.NewReader(`{
+	fullTextQuery, err := decodeBody(strings.NewReader(`{
   "filters": [{"field_key":"note.full_text","op":"full_text","arg":{"query":" Beta alpha beta -- ALPHA "}}]
 }`), "cartulary.view.notes.v1")
 	if err != nil {
@@ -235,7 +235,7 @@ func TestQueryNormalizationMeta_Unit(t *testing.T) {
 
 	requireWorkbookQueryOpenAPIHasCanonicalMeta(t)
 
-	atCeiling, err := Decode(strings.NewReader(oversizeSortBody(PublicSortLimit)), timelineViewSchemaID)
+	atCeiling, err := decodeBody(strings.NewReader(oversizeSortBody(PublicSortLimit)), timelineViewSchemaID)
 	// Accepted: the eight user entries plus the normalized record_id tail.
 	if err != nil || len(atCeiling.Meta.Sort) != PublicSortLimit+1 || atCeiling.Meta.Sort[PublicSortLimit].FieldKey != "record_id" {
 		t.Fatalf("sort at the ceiling must be accepted: %#v %+v", atCeiling, err)
@@ -250,7 +250,7 @@ func TestQueryNormalizationMeta_Unit(t *testing.T) {
 			if strings.Contains(body, "note.full_text") {
 				viewSchemaID = "cartulary.view.notes.v1"
 			}
-			_, err := Decode(strings.NewReader(body), viewSchemaID)
+			_, err := decodeBody(strings.NewReader(body), viewSchemaID)
 			if err == nil {
 				t.Fatal("expected invalid view query")
 			}
@@ -307,7 +307,7 @@ func TestTimestampQueryNormalization_Unit(t *testing.T) {
 						}
 					} else {
 						var query Query
-						query, failure = Decode(bytes.NewReader(body), surface.view)
+						query, failure = decodeBody(bytes.NewReader(body), surface.view)
 						filters = query.Meta.Filters
 					}
 					if want == nil {

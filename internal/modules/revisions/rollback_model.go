@@ -47,8 +47,11 @@ type rollbackMutationTarget struct {
 }
 
 type rollbackPlan struct {
-	Target            rollbackMutationTarget
-	Targets           []rollbackMutationTarget
+	Target  rollbackMutationTarget
+	Targets []rollbackMutationTarget
+	// TargetAffected lists, for each of Targets in a whole-change-set plan,
+	// the records its description names.
+	TargetAffected    [][]uuid.UUID
 	Companion         []rollbackMutationTarget
 	ProjectionRecords []uuid.UUID
 	Affected          []uuid.UUID
@@ -61,6 +64,8 @@ type rollbackPlan struct {
 	DeferredErr       error
 	ExpectedVersions  map[uuid.UUID]int64
 	ApplyOrder        []rollbackPlanStep
+	// ApplyRounds schedules a whole-change-set plan's ApplyOrder.
+	ApplyRounds []rollbackApplyRound
 }
 
 type rollbackPlanStep struct {
@@ -68,6 +73,9 @@ type rollbackPlanStep struct {
 	TargetIdentity string
 	ProviderID     string
 	Target         rollbackMutationTarget
+	// Affected is the records the step's description names, in a
+	// whole-change-set plan.
+	Affected []uuid.UUID
 }
 
 type rollbackApplyResult struct {

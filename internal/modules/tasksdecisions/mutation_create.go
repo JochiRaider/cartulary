@@ -44,7 +44,7 @@ func (f *MutationFacade) Create(ctx context.Context, command CreateCommand) (Mut
 		return MutationResult{}, err
 	}
 
-	tx, err := f.pool.BeginTx(ctx, pgx.TxOptions{})
+	tx, err := revisions.BeginTx(ctx, f.pool, pgx.TxOptions{})
 	if err != nil {
 		return MutationResult{}, fmt.Errorf("begin task/decision create transaction: %w", err)
 	}

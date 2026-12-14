@@ -8,6 +8,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 )
 
 func (f *mutationFacade) Create(ctx context.Context, command CreateCommand) (MutationResult, error) {
@@ -35,7 +37,7 @@ func (f *mutationFacade) Create(ctx context.Context, command CreateCommand) (Mut
 		return MutationResult{}, err
 	}
 
-	tx, err := f.pool.BeginTx(ctx, pgx.TxOptions{})
+	tx, err := revisions.BeginTx(ctx, f.pool, pgx.TxOptions{})
 	if err != nil {
 		return MutationResult{}, fmt.Errorf("begin evidence create transaction: %w", err)
 	}

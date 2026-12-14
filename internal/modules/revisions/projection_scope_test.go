@@ -23,6 +23,16 @@ func (r scopeEnvelopeReader) LoadEnvelopeTx(_ context.Context, _ pgx.Tx, id uuid
 	return value, nil
 }
 
+func (r scopeEnvelopeReader) LoadEnvelopesTx(_ context.Context, _ pgx.Tx, ids []uuid.UUID, _ bool) (map[uuid.UUID]RecordEnvelope, error) {
+	result := make(map[uuid.UUID]RecordEnvelope, len(ids))
+	for _, id := range ids {
+		if value, ok := r.values[id]; ok {
+			result[id] = value
+		}
+	}
+	return result, nil
+}
+
 type scopeDependencyReader func([]uuid.UUID) ([]uuid.UUID, error)
 
 func (r scopeDependencyReader) ProjectionDependentsTx(_ context.Context, _ pgx.Tx, _ uuid.UUID, changed []uuid.UUID) ([]uuid.UUID, error) {

@@ -3,7 +3,6 @@ package viewquery
 import (
 	"bytes"
 	"encoding/json"
-	"io"
 	"slices"
 	"strconv"
 	"strings"
@@ -15,6 +14,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	"github.com/JochiRaider/cartulary/internal/platform/pagination"
+	"github.com/JochiRaider/cartulary/internal/platform/strictjson"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
 
@@ -63,25 +63,34 @@ type PersistedQuery struct {
 
 var queryCaseFolder = cases.Fold()
 
-func Decode(reader io.Reader, viewSchemaID string) (Query, *ValidationError) {
+// RequireSchema reports a view schema the query contract cannot address. A
+// route checks it before admitting the body, so an unknown view schema keeps
+// its precedence over a malformed body.
+func RequireSchema(viewSchemaID string) *ValidationError {
+	if _, ok := viewschema.Lookup(viewSchemaID); !ok {
+		return unknownViewSchema()
+	}
+	if _, ok := lookupSpec(viewSchemaID); !ok {
+		return unknownViewSchema()
+	}
+	return nil
+}
+
+func unknownViewSchema() *ValidationError {
+	return &ValidationError{Field: "view_schema_id", ReasonCode: "unknown_view_schema"}
+}
+
+// Decode normalizes the members of a view-query body that platform admission
+// has admitted as one JSON object, an empty body being {} (Core 01
+// REQ-01-715).
+func Decode(raw map[string]json.RawMessage, viewSchemaID string) (Query, *ValidationError) {
 	schema, ok := viewschema.Lookup(viewSchemaID)
 	if !ok {
-		return Query{}, &ValidationError{
-			Field:      "view_schema_id",
-			ReasonCode: "unknown_view_schema",
-		}
+		return Query{}, unknownViewSchema()
 	}
 	spec, ok := lookupSpec(viewSchemaID)
 	if !ok {
-		return Query{}, &ValidationError{
-			Field:      "view_schema_id",
-			ReasonCode: "unknown_view_schema",
-		}
-	}
-
-	raw, err := decodeObject(reader)
-	if err != nil {
-		return Query{}, err
+		return Query{}, unknownViewSchema()
 	}
 	if err := validateTopLevelMembers(raw); err != nil {
 		return Query{}, err
@@ -135,12 +144,9 @@ func NormalizePersisted(raw json.RawMessage, viewSchemaID string) (json.RawMessa
 	if field, ok := containsForbiddenWorkbookState(raw); ok {
 		return nil, &ValidationError{Field: field, ReasonCode: "forbidden_field"}
 	}
-	decoded, err := decodeObject(bytes.NewReader(raw))
-	if err != nil {
-		if err.Field == "" {
-			err.Field = "query_json"
-		}
-		return nil, err
+	decoded, decodeErr := strictjson.DecodeObject(bytes.NewReader(raw))
+	if decodeErr != nil {
+		return nil, &ValidationError{Field: "query_json", ReasonCode: "request_not_object"}
 	}
 	if err := validatePersistedTopLevelMembers(decoded); err != nil {
 		return nil, err
@@ -174,24 +180,6 @@ func NormalizePersisted(raw json.RawMessage, viewSchemaID string) (json.RawMessa
 		return nil, &ValidationError{Field: "query_json", ReasonCode: "invalid_value"}
 	}
 	return json.RawMessage(payload), nil
-}
-
-func decodeObject(reader io.Reader) (map[string]json.RawMessage, *ValidationError) {
-	if reader == nil {
-		return map[string]json.RawMessage{}, nil
-	}
-	decoder := json.NewDecoder(reader)
-	var raw map[string]json.RawMessage
-	if err := decoder.Decode(&raw); err != nil {
-		if err == io.EOF {
-			return map[string]json.RawMessage{}, nil
-		}
-		return nil, &ValidationError{ReasonCode: "request_not_object"}
-	}
-	if raw == nil {
-		return nil, &ValidationError{ReasonCode: "request_not_object"}
-	}
-	return raw, nil
 }
 
 func validateTopLevelMembers(raw map[string]json.RawMessage) *ValidationError {

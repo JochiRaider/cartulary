@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"strings"
 	"unicode/utf8"
@@ -52,11 +51,9 @@ func decodeImportMetadata(envelope httpapi.UploadEnvelope) (string, *httpapi.API
 	return clientTxnID, nil
 }
 
-func decodeActionRequest(reader io.Reader, requireReason bool) (ActionRequest, *httpapi.APIError) {
-	raw, apiErr := decodeJSONObject(reader)
-	if apiErr != nil {
-		return ActionRequest{}, apiErr
-	}
+// decodeActionRequest admits an action body's members, which platform
+// admission (Core 01 REQ-01-715) has already admitted as one object.
+func decodeActionRequest(raw map[string]json.RawMessage, requireReason bool) (ActionRequest, *httpapi.APIError) {
 	allowed := map[string]struct{}{
 		"client_txn_id": {},
 		"reason":        {},
@@ -109,11 +106,9 @@ type refreshRequest struct {
 
 // decodeRefreshRequest checks the closed body shape and the selector's wire
 // type: when present, pack_keys is a non-null array of strings.
-func decodeRefreshRequest(reader io.Reader) (refreshRequest, *httpapi.APIError) {
-	raw, apiErr := decodeJSONObject(reader)
-	if apiErr != nil {
-		return refreshRequest{}, apiErr
-	}
+// decodeRefreshRequest admits a refresh body's members, which platform
+// admission (Core 01 REQ-01-715) has already admitted as one object.
+func decodeRefreshRequest(raw map[string]json.RawMessage) (refreshRequest, *httpapi.APIError) {
 	allowed := map[string]struct{}{
 		"client_txn_id": {},
 		"pack_keys":     {},
@@ -149,27 +144,6 @@ func decodeRefreshRequest(reader io.Reader) (refreshRequest, *httpapi.APIError) 
 		}
 	}
 	return request, nil
-}
-
-func decodeJSONObject(reader io.Reader) (map[string]json.RawMessage, *httpapi.APIError) {
-	data, err := io.ReadAll(io.LimitReader(reader, int64(maxAdministrativeRequestBytes)+1))
-	if err != nil {
-		return nil, invalidReferencePackRequest("request", "request_not_object")
-	}
-	if len(data) > maxAdministrativeRequestBytes {
-		return nil, invalidReferencePackRequest("request", "request_too_large")
-	}
-	if _, err := canonicaljson.DecodeStrict(data); err != nil {
-		return nil, invalidReferencePackRequest("request", "request_not_object")
-	}
-	// DecodeStrict proved one well-formed JSON value. Only an object
-	// unmarshals into a non-nil member map: null leaves it nil, and arrays
-	// and scalars fail.
-	var raw map[string]json.RawMessage
-	if err := json.Unmarshal(data, &raw); err != nil || raw == nil {
-		return nil, invalidReferencePackRequest("request", "request_not_object")
-	}
-	return raw, nil
 }
 
 func requiredStringField(raw map[string]json.RawMessage, field string) (string, *httpapi.APIError) {

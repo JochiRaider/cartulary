@@ -2,9 +2,9 @@ package workbookassembly
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 
 	"github.com/jackc/pgx/v5"
 
@@ -61,8 +61,8 @@ func newArtifactCreateProvider(viewSchemaID string, owner *artifacts.MutationFac
 		return nil, fmt.Errorf("compose Artifact create adapter: owner is required")
 	}
 	return workbook.NewCreateProvider(
-		func(reader io.Reader) (artifacts.CreateAdmission, bool, *workbook.MutationFailure, error) {
-			admission, admissionErr := artifacts.AdmitCreate(viewSchemaID, reader)
+		func(members map[string]json.RawMessage) (artifacts.CreateAdmission, bool, *workbook.MutationFailure, error) {
+			admission, admissionErr := artifacts.AdmitCreate(viewSchemaID, members)
 			if admissionErr != nil {
 				return artifacts.CreateAdmission{}, false, artifactAdmissionFailure(admissionErr), nil
 			}
@@ -97,8 +97,8 @@ func newArtifactPatchProvider(owner *artifacts.MutationFacade) (workbook.PatchPr
 		return nil, fmt.Errorf("compose Artifact patch adapter: owner is required")
 	}
 	return workbook.NewPatchProvider(
-		func(reader io.Reader) (artifacts.PatchAdmission, bool, *workbook.MutationFailure, error) {
-			admission, admissionErr := artifacts.AdmitPatch(reader)
+		func(members map[string]json.RawMessage) (artifacts.PatchAdmission, bool, *workbook.MutationFailure, error) {
+			admission, admissionErr := artifacts.AdmitPatch(members)
 			if admissionErr != nil {
 				return artifacts.PatchAdmission{}, false, artifactAdmissionFailure(admissionErr), nil
 			}
@@ -133,13 +133,9 @@ func newArtifactConflictProvider(owner *artifacts.MutationFacade) (workbook.Conf
 		return nil, fmt.Errorf("compose Artifact conflict adapter: owner is required")
 	}
 	return workbook.NewConflictProvider(
-		func(
-			reader io.Reader,
-			token string,
-			claims workbook.ConflictClaims,
-		) (artifactConflictValue, bool, *workbook.MutationFailure, error) {
+		func(token string, claims workbook.ConflictClaims) (artifacts.ConflictTokenAdmission, *workbook.MutationFailure) {
 			if claims.RouteKey != workbookConflictResolveOperation || !artifactViewSchemaID(claims.ViewSchemaID) {
-				return artifactConflictValue{}, false, workbook.InvalidPayloadFailure("conflict_token", "invalid_value"), nil
+				return artifacts.ConflictTokenAdmission{}, workbook.InvalidPayloadFailure("conflict_token", "invalid_value")
 			}
 			ownerContext := artifacts.ConflictAdmissionContext{
 				Version: claims.Version, RecordID: claims.RecordID, ViewSchemaID: claims.ViewSchemaID,
@@ -148,7 +144,14 @@ func newArtifactConflictProvider(owner *artifacts.MutationFacade) (workbook.Conf
 				BaseRowVersion:          claims.BaseRowVersion, CurrentRowVersion: claims.CurrentRowVersion,
 				OriginalRequestHash: claims.RequestHash, IssuedAt: claims.IssuedAt, ExpiresAt: claims.ExpiresAt,
 			}
-			admission, admissionErr := artifacts.AdmitConflictResolution(reader, token, ownerContext)
+			admitted, admissionErr := artifacts.AdmitConflictToken(token, ownerContext)
+			if admissionErr != nil {
+				return artifacts.ConflictTokenAdmission{}, artifactAdmissionFailure(admissionErr)
+			}
+			return admitted, nil
+		},
+		func(members map[string]json.RawMessage, token artifacts.ConflictTokenAdmission) (artifactConflictValue, bool, *workbook.MutationFailure, error) {
+			admission, admissionErr := artifacts.AdmitConflictResolution(members, token)
 			if admissionErr != nil {
 				return artifactConflictValue{}, false, artifactAdmissionFailure(admissionErr), nil
 			}

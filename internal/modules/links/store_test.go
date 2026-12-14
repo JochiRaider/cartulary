@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/hostidentity"
@@ -302,15 +303,25 @@ func TestRecordLinkOwnerValidation(t *testing.T) {
 		OperationKind: "create", AfterValue: mutationMap(t, supersedesMutation.AfterValue()),
 	}
 	envelopetest.SoftDeleteRecord(t, tx, envelopetest.Tombstone{RecordID: superseded, DeletedBy: actor.ID})
-	if descriptor, err := provider.DescribeTx(ctx, tx, rollbackcontract.DescribeRequest{Target: target}); err != nil || len(descriptor.AffectedRecordIDs) != 2 {
-		t.Fatalf("deleted retained endpoint rejected: %#v %v", descriptor, err)
-	}
+	// One request describes the valid target beside a foreign and a missing
+	// endpoint; each target gets its own answer.
+	targets := []rollbackcontract.NonRowTarget{target}
 	for _, invalidID := range []uuid.UUID{foreign, uuid.New()} {
 		invalid := target
 		invalid.AfterValue = mutationMap(t, supersedesMutation.AfterValue())
 		invalid.AfterValue["dst_record_id"] = invalidID.String()
-		if _, err := provider.DescribeTx(ctx, tx, rollbackcontract.DescribeRequest{Target: invalid}); !errors.Is(err, rollbackcontract.ErrTargetNotFound) {
-			t.Fatalf("foreign/missing retained endpoint error: %v", err)
+		targets = append(targets, invalid)
+	}
+	described, err := provider.DescribeTargetsTx(ctx, tx, rollbackcontract.DescribeTargetsRequest{Targets: targets})
+	if err != nil || len(described) != len(targets) {
+		t.Fatalf("describe retained endpoints = %#v, %v", described, err)
+	}
+	if described[0].Err != nil || len(described[0].Descriptor.AffectedRecordIDs) != 2 {
+		t.Fatalf("deleted retained endpoint rejected: %#v", described[0])
+	}
+	for _, result := range described[1:] {
+		if !errors.Is(result.Err, rollbackcontract.ErrTargetNotFound) {
+			t.Fatalf("foreign/missing retained endpoint error: %v", result.Err)
 		}
 	}
 	failure := errors.New("injected envelope read failure")
@@ -322,7 +333,7 @@ func TestRecordLinkOwnerValidation(t *testing.T) {
 	}); !errors.Is(err, failure) {
 		t.Fatalf("ordinary read failure lost: %v", err)
 	}
-	if _, err := provider.DescribeTx(ctx, failingTx, rollbackcontract.DescribeRequest{Target: target}); !errors.Is(err, failure) {
+	if _, err := provider.DescribeTargetsTx(ctx, failingTx, rollbackcontract.DescribeTargetsRequest{Targets: []rollbackcontract.NonRowTarget{target}}); !errors.Is(err, failure) {
 		t.Fatalf("inverse read failure lost: %v", err)
 	}
 }
@@ -527,7 +538,7 @@ func TestFieldAwareLinkIdentityAndMergeCharacterization(t *testing.T) {
 		provider := links.RevisionProviderContribution().NonRowTargets[1].RollbackProvider
 		reject := func(reason error) {
 			t.Helper()
-			_, err := provider.ApplyInverseTx(ctx, tx, rollbackcontract.ApplyInverseRequest{Target: target, ActorUserID: actor.ID, Now: now})
+			_, err := provider.ApplyInversesTx(ctx, tx, rollbackcontract.ApplyInversesRequest{Targets: []rollbackcontract.NonRowTarget{target}, ActorUserID: actor.ID, Now: now})
 			if !errors.Is(err, reason) {
 				t.Fatalf("inverse error %v, want %v", err, reason)
 			}
@@ -588,6 +599,57 @@ SELECT
 	if activeA != 0 || activeB != 1 || activeNull != 1 {
 		t.Fatalf("active field counts = A:%d B:%d null:%d, want 0/1/1", activeA, activeB, activeNull)
 	}
+
+	t.Run("one inverse request applies a shared active identity in order", func(t *testing.T) {
+		// Re-adding the field A binding creates a second link with the
+		// tombstoned link's active identity. Restoring the first link while
+		// the second is active breaks that identity, so the order of the two
+		// inverses in one request decides the outcome, as if one at a time.
+		readd, err := store.ApplyRecordRefCollectionWithMutationValuesTx(ctx, tx, links.RecordRefCollectionCommand{
+			IncidentID: incident.ID, SourceRecordID: src, ActorUserID: actor.ID,
+			FieldKey: fieldA, LinkType: links.LinkType(links.LinkTypeReferencesRecord), ExpectedTargetType: "timeline_event",
+			AddRecordIDs: []uuid.UUID{dst}, Now: now.Add(8 * time.Second),
+		})
+		if err != nil || len(readd.Mutations()) != 1 || mutationTargetUUID(t, readd.Mutations()[0]) == linkAID {
+			t.Fatalf("re-add field A binding: result=%#v err=%v", readd, err)
+		}
+		targetOf := func(mutation links.Mutation) rollbackcontract.NonRowTarget {
+			return rollbackcontract.NonRowTarget{
+				IncidentID: incident.ID, TargetKind: mutation.TargetKind(), TargetID: mutation.TargetID(), OperationKind: mutation.OperationKind(),
+				BeforeValue: mutationMap(t, mutation.BeforeValue()), AfterValue: mutationMap(t, mutation.AfterValue()),
+			}
+		}
+		restoreA, tombstoneReadd := targetOf(fieldADelete.Mutations()[0]), targetOf(readd.Mutations()[0])
+		provider := links.RevisionProviderContribution().NonRowTargets[0].RollbackProvider
+		savepoint, err := tx.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = provider.ApplyInversesTx(ctx, savepoint, rollbackcontract.ApplyInversesRequest{
+			Targets: []rollbackcontract.NonRowTarget{restoreA, tombstoneReadd}, ActorUserID: actor.ID, Now: now.Add(9 * time.Second),
+		})
+		var conflict *pgconn.PgError
+		if !errors.As(err, &conflict) || conflict.ConstraintName != "record_links_active_identity_idx" {
+			t.Fatalf("restore before tombstone = %v, want the active identity conflict", err)
+		}
+		if err := savepoint.Rollback(ctx); err != nil {
+			t.Fatal(err)
+		}
+		results, err := provider.ApplyInversesTx(ctx, tx, rollbackcontract.ApplyInversesRequest{
+			Targets: []rollbackcontract.NonRowTarget{tombstoneReadd, restoreA}, ActorUserID: actor.ID, Now: now.Add(9 * time.Second),
+		})
+		if err != nil || len(results) != 2 || results[0].AfterValue["deleted_at"] == nil || results[1].AfterValue["deleted_at"] != nil {
+			t.Fatalf("tombstone before restore = %#v, %v", results, err)
+		}
+		var activeID uuid.UUID
+		if err := tx.QueryRow(ctx, `
+SELECT record_link_id FROM record_links
+ WHERE incident_id = $1 AND src_record_id = $2 AND dst_record_id = $3
+   AND link_type = 'references_record' AND field_key = $4 AND deleted_at IS NULL
+`, incident.ID, src, dst, fieldA).Scan(&activeID); err != nil || activeID != linkAID {
+			t.Fatalf("active field A binding = %s, %v; want the restored %s", activeID, err, linkAID)
+		}
+	})
 }
 
 func mutationMap(t testing.TB, value any) map[string]any {

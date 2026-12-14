@@ -1888,7 +1888,7 @@
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
     },
     {
-      "fingerprint": "d70b6bf86b8f0fdfc87842625481e46175eae43ec947c81d8949d990d1fb209f",
+      "fingerprint": "d7b248dd15a31215ec8d26565d6adf05b84269daf221fd7ba21ae9a6db2fbc8c",
       "classification": "additive",
       "owner_id": "module.auth",
       "rationale": "Attach the existing Core 01 local-login request contract to its public operation."
@@ -1918,7 +1918,7 @@
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
     },
     {
-      "fingerprint": "5e3d3705cad48f78d6d1fccdee84541c89e248034137a99c77b065b4ba101f8b",
+      "fingerprint": "0de6b2a25c748697919bcad8e64205bd9b558b8aa30d690168fca9d746c0c646",
       "classification": "additive",
       "owner_id": "module.auth",
       "rationale": "Project existing Core 01 authentication and enterprise binding request requirements as closed generated operation contracts."
@@ -1936,7 +1936,7 @@
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
     },
     {
-      "fingerprint": "ad4b1b78f5eb34ae12debbec5222d87e2a3941749f171d72ca0808a414ed76d0",
+      "fingerprint": "5c0211884b01f211eff4154d2f2125768442fd0dc032ae1195d5ab8ba3ef6c64",
       "classification": "additive",
       "owner_id": "module.auth",
       "rationale": "Project existing Core 01 authentication and enterprise binding request requirements as closed generated operation contracts."
@@ -1960,7 +1960,7 @@
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
     },
     {
-      "fingerprint": "95cb3c67372317457bf18e025184836b7834b8e109953c34842fc7798c6cbb98",
+      "fingerprint": "bfa9d4edc2f0de0927563c32cdaa61d6582cd392a31acd8fb66b68ee479367f6",
       "classification": "additive",
       "owner_id": "module.auth",
       "rationale": "Project existing Core 01 authentication and enterprise binding request requirements as closed generated operation contracts."
@@ -1990,7 +1990,7 @@
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
     },
     {
-      "fingerprint": "d6cf3606d8d7a0963ab64dddccece4d7a2e715228a9ca34ac04b006f881d2ffc",
+      "fingerprint": "6a07a96f146c387e856022777fb936ae0294b82be3521113b20c53dc23978c29",
       "classification": "additive",
       "owner_id": "module.auth",
       "rationale": "Project existing Core 01 authentication and enterprise binding request requirements as closed generated operation contracts."
@@ -2290,7 +2290,7 @@
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
     },
     {
-      "fingerprint": "34bba6ba411b36c2a8a8e97f59dd39578998a7f215de4731c9c39b67f3687523",
+      "fingerprint": "3980c67f771381090a43a79e4261d20ee3f6da60b2ef4102f81df2657ca76271",
       "classification": "additive",
       "owner_id": "module.incidents",
       "rationale": "Attach the existing Core 01 incident-create request contract to its public operation."
@@ -2314,7 +2314,7 @@
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
     },
     {
-      "fingerprint": "85982ed22be703eb9bb7952c0e20cc0f6276faa11547d9c264dd1268f5aa4136",
+      "fingerprint": "0d0f8fe7f19245ffeaccd19109aba1e48453427ad1ef557e12af194779dfd391",
       "classification": "additive",
       "owner_id": "module.incidents",
       "rationale": "Project the existing incident metadata PATCH request and its normalized string bindings for generated clients without changing server behavior."
@@ -2416,7 +2416,7 @@
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
     },
     {
-      "fingerprint": "370481a5d7ecfb9e01ed7188a1d47ef3da3e07cb21d7bedf6d086995785e3d0e",
+      "fingerprint": "f3f5ba85320cfbe3716c5a5f6e71278750616ad077b9a0590576333975333cf7",
       "classification": "additive",
       "owner_id": "module.incidents",
       "rationale": "Attach the existing Core 01 incident-membership create request contract to its public operation."
@@ -2434,7 +2434,7 @@
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
     },
     {
-      "fingerprint": "206b20813d332f13b40439ff23837633b1163e711fa5d4e6308aabea917ffe2a",
+      "fingerprint": "c28a38e09c45b474765fed46d9474d750ba91ca29a887ddffac302d86142b45b",
       "classification": "additive",
       "owner_id": "module.incidents",
       "rationale": "Project the existing membership PATCH/DELETE request preconditions, including the authorized DELETE base-version clarification; stale removal must require renewed review after an intervening membership change. No runtime route or permission change."
@@ -2452,7 +2452,7 @@
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
     },
     {
-      "fingerprint": "b6693a5891a7985fe08d217a42e0a22d4a8ce833ede077481790d4b627161692",
+      "fingerprint": "89b963592a14da3f94304f271174e4616d4d67c03e4c41865626891f6fc91d77",
       "classification": "additive",
       "owner_id": "module.incidents",
       "rationale": "Project the existing membership PATCH/DELETE request preconditions, including the authorized DELETE base-version clarification; stale removal must require renewed review after an intervening membership change. No runtime route or permission change."
@@ -2752,7 +2752,7 @@
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
     },
     {
-      "fingerprint": "839ad2b1452494d5ba2d24d17437815d621f6f7390b7b97555b168e0ab9075ea",
+      "fingerprint": "39cec48dda11a39106f622f9c6bbafc8dc53199b08b953cbdaf49a6a647c6f64",
       "classification": "additive",
       "owner_id": "module.indicators",
       "rationale": "Add the Indicator observation dismiss operation. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1101 (REQ-01-702): dismissIndicatorObservation declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation."
@@ -2770,7 +2770,7 @@
       "rationale": "Account explicitly for dismissIndicatorObservation (POST /api/v1/indicator-observations/{observation_id}/dismiss) declaring x-cartulary-state-changing=true under Core 01. The existing structural addition remains separately reviewed; mutation semantics are independent of HTTP method and cookie-CSRF requirements."
     },
     {
-      "fingerprint": "f0d10d794480fb404f5697dee28a04edbb7b624eaeeca4d3db0971f55e902b4c",
+      "fingerprint": "078f98f85674c146e4d9524515b8acc0823f6460d9e9db66d30ae16f25066dfe",
       "classification": "additive",
       "owner_id": "module.indicators",
       "rationale": "Add the Indicator observation resolve operation. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. Its 404 declares only the codes it can emit (incident_not_found, indicator_observation_not_found, resolved_indicator_not_found) instead of the shared Indicator not-found response (REQ-01-702). S-1101 (REQ-01-702): resolveIndicatorObservation declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. S-1102 (REQ-01-702): resolveIndicatorObservation's 404 no longer declares incident_not_found. Since S-1086 a caller who cannot see the incident receives indicator_observation_not_found, identical to a missing observation (REQ-01-704)."
@@ -2788,7 +2788,7 @@
       "rationale": "Account explicitly for resolveIndicatorObservation (POST /api/v1/indicator-observations/{observation_id}/resolve) declaring x-cartulary-state-changing=true under Core 01. The existing structural addition remains separately reviewed; mutation semantics are independent of HTTP method and cookie-CSRF requirements."
     },
     {
-      "fingerprint": "47899ac9c4d5a13e5634399100278043d681dcb54c912cb73bc31cdfde61ea7d",
+      "fingerprint": "d60df3e276e2a7bc8ff1ee1f63365d751b802c3be21650f3a01570100b1555b0",
       "classification": "additive",
       "owner_id": "module.indicators",
       "rationale": "Add the Indicator observation restore operation. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1101 (REQ-01-702): restoreIndicatorObservation declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation."
@@ -3220,7 +3220,7 @@
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
     },
     {
-      "fingerprint": "c59ca15645f8275dff57aa5e9553d4657126876a21d220667eaa358b2737ef66",
+      "fingerprint": "db6daa591021141f243e0b94a91e354ce1ac05d5fe4d2268b035fc43129cceaa",
       "classification": "additive",
       "owner_id": "module.auth",
       "rationale": "Bind the documented deployment-user create request schema to its public operation."
@@ -3244,7 +3244,7 @@
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
     },
     {
-      "fingerprint": "cf43580592530084b3d76b51e727ee35fda335412f6cd55cfee5dfe580bcaa55",
+      "fingerprint": "85ee763f84ad7f17f565a2261adb6094aafdbf7a75215dee0cd2bf5ac27efcea",
       "classification": "additive",
       "owner_id": "module.auth",
       "rationale": "Bind the documented deployment-user patch request schema to its public operation."
@@ -3256,7 +3256,7 @@
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
     },
     {
-      "fingerprint": "29731e02d072c3932b58e6fa75280b54d249df903487a476ce37672505c551e4",
+      "fingerprint": "7be804a96c0ccbdb9556121a5bddc8832d498c04e7d6ae9fe70f35f0ea908caa",
       "classification": "additive",
       "owner_id": "module.auth",
       "rationale": "Project existing Core 01 authentication and enterprise binding request requirements as closed generated operation contracts."
@@ -3274,7 +3274,7 @@
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
     },
     {
-      "fingerprint": "c19ba696b27247d7416df1350c7bbfcf39effcfa404401b5615957d8b84dbe5f",
+      "fingerprint": "8c6488314823042e73497f393e897535416b587617c56821ff62d7a26d00d29c",
       "classification": "additive",
       "owner_id": "module.auth",
       "rationale": "Project existing Core 01 authentication and enterprise binding request requirements as closed generated operation contracts."
@@ -3292,7 +3292,7 @@
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
     },
     {
-      "fingerprint": "b4964685d14dfcb86644f75de009ec5b97d4c50d09106cb7ed8ef92fcd555345",
+      "fingerprint": "d14445983e27b008b3dbfff36712663ff0f0fd1dab9bc449dcd3352dedac07e6",
       "classification": "additive",
       "owner_id": "module.auth",
       "rationale": "Project existing Core 01 authentication and enterprise binding request requirements as closed generated operation contracts."
@@ -3310,7 +3310,7 @@
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
     },
     {
-      "fingerprint": "c94875729816b324978757016ff3f66fc09126eab1283d2837282d65796ab3bd",
+      "fingerprint": "1aeb3682e99bb560573701fe0c7339dc47002a06979b4bacc4c0cd73a29fdf93",
       "classification": "additive",
       "owner_id": "module.auth",
       "rationale": "Bind the documented administrative TOTP-reset request schema to its public operation."
@@ -3322,7 +3322,7 @@
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
     },
     {
-      "fingerprint": "e0c59daa32038c31d01d4f433ae1c2d94dd5e41341c85c2cf6f2faad0f3a65e7",
+      "fingerprint": "0ff711130e74766109fa64ee9f26ef3337a2ff835906c276de112de08358dd06",
       "classification": "additive",
       "owner_id": "module.auth",
       "rationale": "Bind the documented administrative password-reset request schema to its public operation."
@@ -3340,7 +3340,7 @@
       "rationale": "Project adopted owner mutation semantics explicitly under Core 01. Classification is independent of HTTP method and does not alter the separately declared authentication or CSRF contract; missing declarations fail assembly and generation."
     },
     {
-      "fingerprint": "2e57cab5977976bf4a7177ecad3aca48063439fc4b32dc0b2af8541aae373175",
+      "fingerprint": "66b44f4dbe18712577d4ee67b5af884f8ff367264282de70188d01a99869ad34",
       "classification": "additive",
       "owner_id": "module.auth",
       "rationale": "Bind the documented session-revocation request schema to its public operation."
@@ -4036,7 +4036,7 @@
       "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702)."
     },
     {
-      "fingerprint": "28e64d2cf3d0ea91856c3c3f6a964c9d638ba53b2ea585c6027a9885777e2968",
+      "fingerprint": "d8de3265285e1849312ad351336aba784aa5d8f01f5c4fb8a07c86460de81276",
       "classification": "additive",
       "owner_id": "module.imports",
       "rationale": "Add the operator-region creation operation without changing an existing route. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1069 (REQ-01-702): createImportUnitRegion 400 also declares invalid_pagination_request, which its handler emits: invalid_pagination_request when pagination members are sent to a route that does not page (REQ-01-240). createImportUnitRegion 403 also declares authorization_denied, which its handler emits: authorization_denied when a visible caller lacks the required role. createImportUnitRegion 409 also declares import_state_conflict, incident_closed, which its handler emits: import_state_conflict when the import session or unit is not in a state that admits the action (REQ-01-475); incident_closed when the incident is closed (REQ-01-590, REQ-01-591). createImportUnitRegion 413 also declares import_source_rejected, which its handler emits: import_source_rejected when re-indexing the stored source exceeds the configured archive limits (REQ-01-475). S-1075 (REQ-01-704): createImportUnitRegion 404 declares import_session_not_found, which its handler emits when the import session is absent and, identically, when the caller cannot see its incident, decided before the session, base unit, idempotency replay or request body is classified; and import_unit_not_found, which it emits when a visible session has no such base unit (REQ-01-475). It declares no incident_not_found. S-1089 (REQ-01-707): its path parameters now declare their formats and not-found responses. S-1101 (REQ-01-702): createImportUnitRegion declares 404 extension_profile_not_claimed, 500 internal_error, 503 service_unavailable. extension_profile_not_claimed is implied because the operation belongs to a route family reserved for an extension profile, which answers it while that profile is unclaimed; internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation."
@@ -4186,7 +4186,7 @@
       "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702). S-1069 (REQ-01-702): skipImportUnit 409 also declares client_txn_conflict, import_state_conflict, which its handler emits: client_txn_conflict when a client_txn_id is reused with a different request; import_state_conflict when the import session or unit is not in a state that admits the action (REQ-01-475)."
     },
     {
-      "fingerprint": "a2cf925cbda31b29911e300e7135833ac917eedfca8f1a599c5b956295fcd887",
+      "fingerprint": "66ce81019571db0dc79464dfbef330040db700b04ebe8641a263067d469401e5",
       "classification": "additive",
       "owner_id": "module.imports",
       "rationale": "Publish target-owned header inspection without a mapping candidate under the adopted target-neutral CSV source admission contract. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1069 (REQ-01-702): inspectImportUnitExtensionSource 400 also declares invalid_pagination_request, which its handler emits: invalid_pagination_request when pagination members are sent to a route that does not page (REQ-01-240). S-1075 (REQ-01-704): inspectImportUnitExtensionSource 404 declares import_session_not_found, which its handler emits when the import session is absent and, identically, when the caller cannot see its incident, decided before the session, unit or request body is classified; and import_unit_not_found, which it emits when a visible session has no such unit (REQ-01-475). S-1089 (REQ-01-707): its path parameters now declare their formats and not-found responses. S-1101 (REQ-01-702): inspectImportUnitExtensionSource declares 404 extension_profile_not_claimed, 500 internal_error, 503 service_unavailable. extension_profile_not_claimed is implied because the operation belongs to a route family reserved for an extension profile, which answers it while that profile is unclaimed; internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation."
@@ -4276,7 +4276,7 @@
       "rationale": "REQ-01-685: publish incident-scoped immutable committed-source metadata and streamed original bytes, restricted to the existing mapping-approval role; no workflow capability or mutation is exposed. S-1069 (REQ-01-702): getCommittedImportSourceContent 404 also declares committed_source_not_found, which its handler emits: committed_source_not_found when the committed source is absent (REQ-01-685). S-1089 (REQ-01-707): its path parameters now declare their formats and not-found responses. S-1101 (REQ-01-702): getCommittedImportSourceContent declares 404 extension_profile_not_claimed, 500 internal_error, 503 service_unavailable. extension_profile_not_claimed is implied because the operation belongs to a route family reserved for an extension profile, which answers it while that profile is unclaimed; internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. S-1102 (REQ-01-702): getCommittedImportSourceContent's 400 no longer declares invalid_import_request. Only the pre-admission path parse that S-1092 removed emitted it; a malformed identifier now receives the declared not-found (REQ-01-707), and the route emits only invalid_pagination_request at 400."
     },
     {
-      "fingerprint": "01d161f38e6f51c698ce4ce5b06780fbc2d473324f5a01faf329c570297a0c84",
+      "fingerprint": "1bf874c21542697d04a1d36515f1bd1e3a104036f00836e7f83652f9f7abb863",
       "classification": "additive",
       "owner_id": "module.evidence",
       "rationale": "Add the Core 01 REQ-01-328a incident-member metadata query with ordinary session and CSRF admission, no handle issuance and no product mutation. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1089 (REQ-01-707): its path parameters now declare their formats and not-found responses. S-1101 (REQ-01-702): queryEvidenceMetadata declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation."
@@ -4684,10 +4684,10 @@
       "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702)."
     },
     {
-      "fingerprint": "6450a928a5b0b8865a1b5a3935b74a782fa5cf5b998d73d400dec53c57e3a98b",
+      "fingerprint": "2fcf31b45e4b9f4896981e7571de98ee3738e7678b2781a5395db8426deca31a",
       "classification": "additive",
       "owner_id": "module.workbook",
-      "rationale": "Declare the error codes this response can emit (REQ-01-702). S-1069 (REQ-01-702): applyWorkbookBulkMutation 409 also declares row_version_conflict, which its handler emits: row_version_conflict when the base row version is stale."
+      "rationale": "Declare the error codes this response can emit (REQ-01-702). S-1069 (REQ-01-702): applyWorkbookBulkMutation 409 also declares row_version_conflict, which its handler emits: row_version_conflict when the base row version is stale. Core 02 REQ-02-277 (G-14): it also declares reversible_change_set_limit_exceeded, which the route answers when the request would commit a reversible change set above the safety ceiling; nothing is committed."
     },
     {
       "fingerprint": "b755f9c203cdc30e775ab72cb504dc6e48c47e40ea447bbc641e052d9d512a56",
@@ -4714,13 +4714,13 @@
       "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702)."
     },
     {
-      "fingerprint": "a97035e68abe44bb4c4a53b8cefbd4a98a7193accd1bfdc65d66a1fced6ac8db",
+      "fingerprint": "aaac4864edbbddd218366dd6217118d58486e27375b074c81bfd841f2a685779",
       "classification": "additive",
       "owner_id": "module.workbook",
-      "rationale": "Declare the error codes this response can emit (REQ-01-702). S-1069 (REQ-01-702): pasteWorkbookClipboard 409 also declares entity_match_conflict, illegal_transition, incident_closed, row_version_conflict, which its handler emits: entity_match_conflict when submitted Host or Identity identifiers match active claims on more than one record (REQ-02-270); illegal_transition when the record lifecycle does not admit the action; incident_closed when the incident is closed (REQ-01-590, REQ-01-591); row_version_conflict when the base row version is stale."
+      "rationale": "Declare the error codes this response can emit (REQ-01-702). S-1069 (REQ-01-702): pasteWorkbookClipboard 409 also declares entity_match_conflict, illegal_transition, incident_closed, row_version_conflict, which its handler emits: entity_match_conflict when submitted Host or Identity identifiers match active claims on more than one record (REQ-02-270); illegal_transition when the record lifecycle does not admit the action; incident_closed when the incident is closed (REQ-01-590, REQ-01-591); row_version_conflict when the base row version is stale. Core 02 REQ-02-277 (G-14): it also declares reversible_change_set_limit_exceeded, which the route answers when the request would commit a reversible change set above the safety ceiling; nothing is committed."
     },
     {
-      "fingerprint": "7b4f38fe9dd563ebdfc95f506e29b1c1c63e9fe5b6d85bba50e298640e286257",
+      "fingerprint": "2cf8b4848a8fffe153a0bc1643cd58b7641e9d30df98f03157ff80519ab0c7ab",
       "classification": "additive",
       "owner_id": "module.workbook",
       "rationale": "Adopted bounded locator: read-only standardized view location, disjoint non-disclosing outcomes and ordinary query cursors; source write contracts are unchanged. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1069 (REQ-01-702): locateWorkbookViewRecord 400 also declares invalid_view_query, which its handler emits: invalid_view_query when the locate query is invalid for the view. locateWorkbookViewRecord 404 also declares incident_not_found, which its handler emits: incident_not_found when the incident is missing or the caller is not a member, which is concealed as not found. S-1101 (REQ-01-702): locateWorkbookViewRecord declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation."
@@ -4936,7 +4936,7 @@
       "rationale": "Add the Indicator-scoped observation collection operation. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1101 (REQ-01-702): listIndicatorObservations declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation."
     },
     {
-      "fingerprint": "15742fe8219bbc8ab5faedbcc41ca7e088d60d677d4ffa9ff789c7f52c54ccb8",
+      "fingerprint": "aa3bc2d1c96618c9359b8fc310f8c8bea3ccf417fad4bb8a17069a3def4e73d5",
       "classification": "additive",
       "owner_id": "module.indicators",
       "rationale": "Add the Indicator lifecycle collection and append operations. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. The append operation declares only the codes it can emit: 404 incident_not_found and indicator_not_found, and 409 without illegal_transition, which no lifecycle append can raise (REQ-01-702). S-1080 (REQ-01-705): appendIndicatorStateInterval 409 also declares record_deleted_use_restore, which its handler emits when the addressed Indicator is soft-deleted, after incident visibility and role and before the record type is classified; a missing Indicator remains indicator_not_found. S-1101 (REQ-01-702): listIndicatorStateIntervals declares 500 internal_error, 503 service_unavailable; appendIndicatorStateInterval declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. S-1102 (REQ-01-702): appendIndicatorStateInterval's 404 no longer declares incident_not_found. Since S-1086 a caller who cannot see the incident receives indicator_not_found, identical to a missing Indicator (REQ-01-704)."
@@ -5020,7 +5020,7 @@
       "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702)."
     },
     {
-      "fingerprint": "89a205883c8c2b657655d537c4bd3f022993a1e09d82b71e2b3ff8256cfab691",
+      "fingerprint": "871b72c5abc0c73588a564bdbe1648ed0143f03196f48353c4989f608568d8b9",
       "classification": "additive",
       "owner_id": "module.evidence",
       "rationale": "Core 01 REQ-01-452a adds explicit cancelable stored-object verification before atomic Evidence finalization. The pre-production client must await this Job; neither finalization route hashes object bytes. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1069 (REQ-01-702): verifyObjectBlob 400 also declares invalid_mutation_payload, which its handler emits: invalid_mutation_payload when the request body is empty or malformed. S-1089 (REQ-01-707): its path parameters now declare their formats and not-found responses. S-1101 (REQ-01-702): verifyObjectBlob declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation."
@@ -5086,7 +5086,7 @@
       "rationale": "Declare the error codes this response can emit (REQ-01-702). The object write maps adapter failures through objectStoreDependencyAPIError: unavailable, deadline-exceeded and retry-exhausted failures to object_store_unavailable and access-rejected failures to object_store_access_rejected. S-1101 (REQ-01-702): uploadObjectBlobContent declares 503 service_unavailable. service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation."
     },
     {
-      "fingerprint": "b0744a8c8cabbe3405690739792b863a52f5bbf40ebf9f1ce4d04ac9681c1e1f",
+      "fingerprint": "162c270194a2969aee5cc709b379f96e7c14f78efb120454e2b93ae1854e4ad6",
       "classification": "additive",
       "owner_id": "module.workbook",
       "rationale": "Publish the Artifacts-owned Notes association resource under Core 01 REQ-01-675, including deterministic GET list/pagination errors, cursor-bound continuation limits, strict atomic actions and retained no-op receipts. Coordinate the error correction with generated clients without a legacy error mode. This route is additive to the immutable 1.0.0 baseline; successful payloads and stored relationship identities are unchanged. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. S-1080 (REQ-01-705): mutateNoteAssociations 409 also declares record_deleted_use_restore, which its handler emits when the addressed Note is soft-deleted, before the incident-lifecycle and row-version checks; a missing Note remains incident_not_found. S-1089 (REQ-01-707): its path parameters now declare their formats and not-found responses. S-1101 (REQ-01-702): listNoteAssociations declares 500 internal_error, 503 service_unavailable; mutateNoteAssociations declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. S-1102 (REQ-01-702, REQ-01-675): listNoteAssociations no longer declares 403 authorization_denied. Any incident member may read Note associations, so the read's role gate cannot deny, and a caller who cannot see the incident receives incident_not_found (REQ-01-704)."
@@ -5350,7 +5350,7 @@
       "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702). S-1069 (REQ-01-702): supersedeRecord 409 also declares incident_closed, record_deleted_use_restore, row_version_conflict, which its handler emits: incident_closed when the incident is closed (REQ-01-590, REQ-01-591); record_deleted_use_restore when the record is soft-deleted and must be restored first; row_version_conflict when the base row version is stale."
     },
     {
-      "fingerprint": "6415988dbcbaf02b7c498090c1d1c295b5be9db99906080a74291935717aca9e",
+      "fingerprint": "ac9afe09bcd46de9752caef13e2dc625984161e48732bcdf17cfbb9ebffe20a1",
       "classification": "additive",
       "owner_id": "module.indicators",
       "rationale": "Add the source-record observation collection and manual capture operations. Declare the operation mutation semantics explicitly under Core 01, independently of HTTP method and CSRF policy. Manual capture declares only the codes it can emit: 404 incident_not_found, indicator_source_record_not_found and resolved_indicator_not_found, and 409 without illegal_transition, which observation creation never raises (REQ-01-702). S-1080 (REQ-01-705): createManualIndicatorObservation 409 also declares record_deleted_use_restore, which its handler emits when the addressed source record is soft-deleted, after incident visibility and role; a missing source remains indicator_source_record_not_found. S-1089 (REQ-01-707): its path parameters now declare their formats and not-found responses. S-1101 (REQ-01-702): listSourceRecordIndicatorObservations declares 500 internal_error, 503 service_unavailable; createManualIndicatorObservation declares 500 internal_error, 503 service_unavailable. internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. S-1102 (REQ-01-702): createManualIndicatorObservation's 404 no longer declares incident_not_found. Since S-1086 a caller who cannot see the incident receives indicator_source_record_not_found, identical to a missing source record (REQ-01-704)."
@@ -5494,7 +5494,7 @@
       "rationale": "Declare the error codes this response can emit (REQ-01-702). S-1069 (REQ-01-702): disableReferencePackVersion 409 also declares client_txn_conflict, which its handler emits: client_txn_conflict when a client_txn_id is reused with a different request."
     },
     {
-      "fingerprint": "fccacc399a1fcfaa9c7725957a70e732f36d8dfe0c934451bc2275bdcd8d4131",
+      "fingerprint": "18ab8bd717666a6ed5485ff515423e0724ecfcbf51778b12463ab71ab203c2df",
       "classification": "additive",
       "owner_id": "module.reference_data",
       "rationale": "Project Reference Pack family admission, exact methods and versions, and closed queries. Classify original and structurally cleaned escaped paths before admission; reject noncanonical family paths after authorization without redirects. Successful operation envelopes and stored pack identities are unchanged. S-1069 (REQ-01-702): removeReferencePackVersion 409 also declares client_txn_conflict, which its handler emits: client_txn_conflict when a client_txn_id is reused with a different request. S-1081 (REQ-01-706, REQ-01-707): the pack_key path parameter declares the canonical pack-key syntax (pattern ^[a-z][a-z0-9_]{0,31}(\\.[a-z][a-z0-9_]{0,31}){1,7}$, length 3 to 128) that every admitted pack key already satisfies. A malformed key receives reference_pack_not_found, identical to a well-formed key that names no pack, never internal_error. S-1089 (REQ-01-707): its path parameters now declare their formats and not-found responses. S-1101 (REQ-01-702): removeReferencePackVersion declares 404 extension_profile_not_claimed, 500 internal_error, 503 service_unavailable. extension_profile_not_claimed is implied because the operation belongs to a route family reserved for an extension profile, which answers it while that profile is unclaimed; internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. S-1121 (Core 01 Table 17.4-A): the 200 response description names the removed version instead of a disabled one; the response schema is unchanged."
@@ -7484,6 +7484,324 @@
       "classification": "additive",
       "owner_id": "module.workbook",
       "rationale": "Add EvidenceAnchoredMutationData, the anchored Evidence create and replay receipt of Core 01 REQ-01-713: the ordinary receipt plus anchor_record_id, link_type attached_evidence and the nullable field_key that report the committed association. Creation without an anchor keeps the ordinary receipt."
+    },
+    {
+      "fingerprint": "dffa3cf371ff8e31ffaef198f4ce5c9e304ab76ee563fa020dfb64e03522c1a1",
+      "classification": "additive",
+      "owner_id": "module.evidence",
+      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect."
+    },
+    {
+      "fingerprint": "c06259621bfbc8379bf27ba8c59f880184543c47ae9889ea7ea0bdf8bad06452",
+      "classification": "additive",
+      "owner_id": "module.evidence",
+      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect."
+    },
+    {
+      "fingerprint": "54657841d0c29f41492048d671fc0c4776a9b033fc68a514077a45909a7eebc4",
+      "classification": "additive",
+      "owner_id": "module.evidence",
+      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect."
+    },
+    {
+      "fingerprint": "d8add9d5b89773911a9ade521c502f1571a6391c1ee0ca1eae803c8a7c9819ab",
+      "classification": "additive",
+      "owner_id": "module.evidence",
+      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect The 65536-byte bound keeps the operation's existing limit and answer."
+    },
+    {
+      "fingerprint": "6e1738b07655b0cd3942242f0f89567d000cd0363ceab136685625fee296e77b",
+      "classification": "additive",
+      "owner_id": "module.incidentbundles",
+      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect."
+    },
+    {
+      "fingerprint": "f90c2f02ad8155b0dc91bd8a4e50e6587107bb4c0a09cd846093a5a91bbe8746",
+      "classification": "additive",
+      "owner_id": "module.savedviews",
+      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect."
+    },
+    {
+      "fingerprint": "0ba342ae924f8652fb6e03868d15b366c47afcd007d8889d162d4fca9c7e2ba2",
+      "classification": "additive",
+      "owner_id": "module.savedviews",
+      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect."
+    },
+    {
+      "fingerprint": "f1f87a7b88c8d5ddfb8ff2c3a92d046a228f3a04bfc356ba85dd2073380ff867",
+      "classification": "additive",
+      "owner_id": "module.jobapi",
+      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect."
+    },
+    {
+      "fingerprint": "3c1c9b4124a437cb921343f1a071f650b6773ac5ea7612b9bbd97fef283d967e",
+      "classification": "additive",
+      "owner_id": "module.revisions",
+      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect."
+    },
+    {
+      "fingerprint": "1b5ced9439f7b684a6dc798faab830f0f7d10864bacd0e0a2b9b505904b641de",
+      "classification": "additive",
+      "owner_id": "module.revisions",
+      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect."
+    },
+    {
+      "fingerprint": "2bd19cd3479d6a181a44590c6b273f0f544bd8ff92796514d4e473c2e915fca3",
+      "classification": "additive",
+      "owner_id": "module.revisions",
+      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect."
+    },
+    {
+      "fingerprint": "2e7c2a49d1721d7ec03d88edc07d3dfce26b24f5138c4e4d37d1d1a1580f3b85",
+      "classification": "additive",
+      "owner_id": "module.workbook",
+      "rationale": "Core 01 REQ-01-715 view-query clause: declare the view-query body for platform body admission, which admits an empty or whitespace-only body as {} and otherwise requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_view_query with request_not_object and no effect."
+    },
+    {
+      "fingerprint": "16b8125fae72e46e29b04ff058065fbbaa87795a6f954e3c46bd95530d88a76e",
+      "classification": "additive",
+      "owner_id": "module.imports",
+      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect."
+    },
+    {
+      "fingerprint": "899e1fe36669e37648bf3a51c81e55131f87a188de398cc2904b321cb4075903",
+      "classification": "additive",
+      "owner_id": "module.imports",
+      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect."
+    },
+    {
+      "fingerprint": "8375cbbeb8c8040d0e820f96bfccb8d1455fe4ec95b76880999b28769e5dc320",
+      "classification": "additive",
+      "owner_id": "module.imports",
+      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect."
+    },
+    {
+      "fingerprint": "368a281fe180afbb9d2220158a534a4fd587a6fef2322e3113b6e0482bcd92e9",
+      "classification": "additive",
+      "owner_id": "module.imports",
+      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect."
+    },
+    {
+      "fingerprint": "8d6668f9ca4c50a70a913778bec7eec789361802fc3c7c47bddc980dacacd5c6",
+      "classification": "additive",
+      "owner_id": "module.imports",
+      "rationale": "Core 01 REQ-01-715: declare the operation's JSON request body with its malformed-body error and reason codes, which platform body admission applies: exactly one duplicate-free JSON object without trailing data, or 400 with those codes and no effect."
+    },
+    {
+      "fingerprint": "1d75fa78334c04d3fa9c93a5fa76c39697788e75c49c2e22908077daffff6db4",
+      "classification": "additive",
+      "owner_id": "module.reference_data",
+      "rationale": "Core 01 REQ-01-715: declare the administrative body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, malformed UTF-8 or unpaired surrogate escapes, or 400 invalid_reference_pack_request with field request and request_not_object, and answers a body over 65536 bytes with request_too_large, with no effect."
+    },
+    {
+      "fingerprint": "4ac06beffa876462c0e70577ff77881a45abd1b956dc9ac688f9f2b70ba45731",
+      "classification": "additive",
+      "owner_id": "module.reference_data",
+      "rationale": "Core 01 REQ-01-715: declare the administrative body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, malformed UTF-8 or unpaired surrogate escapes, or 400 invalid_reference_pack_request with field request and request_not_object, and answers a body over 65536 bytes with request_too_large, with no effect."
+    },
+    {
+      "fingerprint": "1a7d519d6f34189c4f1d0e4bd31a750ed8479c89617191dbffa41a158793d765",
+      "classification": "additive",
+      "owner_id": "module.reference_data",
+      "rationale": "Core 01 REQ-01-715: declare the administrative body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, malformed UTF-8 or unpaired surrogate escapes, or 400 invalid_reference_pack_request with field request and request_not_object, and answers a body over 65536 bytes with request_too_large, with no effect."
+    },
+    {
+      "fingerprint": "6413984f320f77a6aac9b7b96fe8008ca2ca2320be77a33c610a7d805fe0cdca",
+      "classification": "additive",
+      "owner_id": "module.reference_data",
+      "rationale": "Core 01 REQ-01-715: declare the administrative body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, malformed UTF-8 or unpaired surrogate escapes, or 400 invalid_reference_pack_request with field request and request_not_object, and answers a body over 65536 bytes with request_too_large, with no effect."
+    },
+    {
+      "fingerprint": "bcc489a7d734e0c43557c89c4641eaf351a23998248a8523b4ccc1f805b5f03e",
+      "classification": "additive",
+      "owner_id": "module.reference_data",
+      "rationale": "Core 01 REQ-01-715: declare the administrative body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, malformed UTF-8 or unpaired surrogate escapes, or 400 invalid_reference_pack_request with field request and request_not_object, and answers a body over 65536 bytes with request_too_large, with no effect."
+    },
+    {
+      "fingerprint": "b9d29cfb8a05e9bdb4475d768b1abcd9f4e5ffb7a635369a5015b4d17b76cea3",
+      "classification": "additive",
+      "owner_id": "module.reference_data",
+      "rationale": "Core 01 REQ-01-715: declare the administrative body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, malformed UTF-8 or unpaired surrogate escapes, or 400 invalid_reference_pack_request with field request and request_not_object, and answers a body over 65536 bytes with request_too_large, with no effect."
+    },
+    {
+      "fingerprint": "ece6db858ebd618602cbeee871531d28c451d4567a7a3d1e08b26a32b435ef0d",
+      "classification": "additive",
+      "owner_id": "module.auth",
+      "rationale": "Core 01 REQ-01-715: declare the account, user-administration or binding body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect."
+    },
+    {
+      "fingerprint": "2bc6dc7e05155349fbcfffbab7e9fe6afde93200af5eb152c6e79e0eced9b57d",
+      "classification": "additive",
+      "owner_id": "module.auth",
+      "rationale": "Core 01 REQ-01-715: declare the account, user-administration or binding body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect."
+    },
+    {
+      "fingerprint": "adf60f089afbf9ca0ba431d93a7989b790bb2af1893eec4f1b627ca1c7cf18c6",
+      "classification": "additive",
+      "owner_id": "module.entities",
+      "rationale": "Core 01 REQ-01-715: declare the mutation body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect."
+    },
+    {
+      "fingerprint": "30a2fd4a34455b1c4c22652a096c26da41f5d4a42d862284e88df8aa3c245a65",
+      "classification": "additive",
+      "owner_id": "module.timeline",
+      "rationale": "Core 01 REQ-01-715: declare the mutation body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect."
+    },
+    {
+      "fingerprint": "9465b8ea46a0acc84a5b70aadbb5f94b276dbc10d1f32b9a7c3489cf3002a12e",
+      "classification": "additive",
+      "owner_id": "module.workbook",
+      "rationale": "Core 01 REQ-01-715: declare the mutation body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect."
+    },
+    {
+      "fingerprint": "532dda01387268d75d427d1568ed3fd98454a4bec1ee4bab05dab6b1c9920a9e",
+      "classification": "additive",
+      "owner_id": "module.workbook",
+      "rationale": "Core 01 REQ-01-715: declare the mutation body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect."
+    },
+    {
+      "fingerprint": "c57d6139345f456c99d549af91ce9cf621809a88a30b019595af629927717f55",
+      "classification": "additive",
+      "owner_id": "module.workbook",
+      "rationale": "Core 01 REQ-01-715: declare the mutation body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect."
+    },
+    {
+      "fingerprint": "01c502451124861a3ea2f85b2bc6144af4840e8843f7f40f48aa54169923f1fc",
+      "classification": "additive",
+      "owner_id": "module.workbook",
+      "rationale": "Core 01 REQ-01-715: declare the mutation body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect."
+    },
+    {
+      "fingerprint": "f56fc4ea6cfd649c7387e8c157b5bb24426865fdc6d587db633eac61fe715548",
+      "classification": "additive",
+      "owner_id": "module.workbook",
+      "rationale": "Core 01 REQ-01-715: declare the mutation body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect."
+    },
+    {
+      "fingerprint": "5358bbb775cef8845486a75d568fffef14250096cbff4e787293a3bd0cbd183f",
+      "classification": "additive",
+      "owner_id": "module.workbook",
+      "rationale": "Core 01 REQ-01-715: declare the mutation body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect."
+    },
+    {
+      "fingerprint": "df3d89ef56a19ab9bfe12e171f3931b87440cd8576a732ca7fef4baab97b6ef4",
+      "classification": "additive",
+      "owner_id": "module.workbook",
+      "rationale": "Core 01 REQ-01-715: declare the mutation body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect."
+    },
+    {
+      "fingerprint": "5be648028b11b2694d01e5030461495db1601ecd75db30701b3bf35542f2bedc",
+      "classification": "additive",
+      "owner_id": "module.workbook",
+      "rationale": "Core 01 REQ-01-715: declare the mutation body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect."
+    },
+    {
+      "fingerprint": "2b541ef52085594f05fbdf9cb32b48e370b301595d017087e810b4d4236b4433",
+      "classification": "additive",
+      "owner_id": "module.timeline",
+      "rationale": "Core 01 REQ-01-715: declare the mutation body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect."
+    },
+    {
+      "fingerprint": "4ef4f937a6b268ad642d16f6796fcfc9363adea3efadb890c700eef86828179a",
+      "classification": "additive",
+      "owner_id": "module.workbook",
+      "rationale": "Core 01 REQ-01-715: declare the mutation body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect."
+    },
+    {
+      "fingerprint": "d7a61ef4a77ebfea6ca64d264c4bfbf9f118f44809ef9b9a0c1af4a3092db347",
+      "classification": "additive",
+      "owner_id": "module.entities",
+      "rationale": "Core 01 REQ-01-715: declare the mutation body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data, or 400 invalid_mutation_payload with request_not_object and no effect."
+    },
+    {
+      "fingerprint": "df9fd8e7e16ead6c087c08b10445f21db3b2548bfa9f24017a9b05a0b109b07e",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Core 01 REQ-01-715 and MB-1: declare the composition body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data and rejects malformed UTF-8 and unpaired surrogates (Reporting NLSpec REQ-RPT-033), or 400 invalid_request with validation_code composition_schema_invalid and request_not_object, or duplicate_object_member for a repeated member (REQ-RPT-034), and no effect."
+    },
+    {
+      "fingerprint": "22b025f3573868eb73d286aed9e872965f336c436470e351d0f5a904518081d5",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Core 01 REQ-01-715 and MB-1: declare the composition body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data and rejects malformed UTF-8 and unpaired surrogates (Reporting NLSpec REQ-RPT-033), or 400 invalid_request with validation_code composition_schema_invalid and request_not_object, or duplicate_object_member for a repeated member (REQ-RPT-034), and no effect."
+    },
+    {
+      "fingerprint": "7d6eab02289c79c3fd66cffd978ca9be3f5b1030221ae4be3a4e1363c0cfb116",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Core 01 REQ-01-715 and MB-1: declare the composition body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data and rejects malformed UTF-8 and unpaired surrogates (Reporting NLSpec REQ-RPT-033), or 400 invalid_request with validation_code composition_schema_invalid and request_not_object, or duplicate_object_member for a repeated member (REQ-RPT-034), and no effect."
+    },
+    {
+      "fingerprint": "b40549e70164bf9f2311cade3c67d0d44205cd26bb762292b59c47bf591aaab0",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Core 01 REQ-01-715 and MB-1: declare the composition body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data and rejects malformed UTF-8 and unpaired surrogates (Reporting NLSpec REQ-RPT-033), or 400 invalid_request with validation_code composition_schema_invalid and request_not_object, or duplicate_object_member for a repeated member (REQ-RPT-034), and no effect."
+    },
+    {
+      "fingerprint": "1d211fd805dda8fe9465ef42dc393c6b5249c5ccb86f4720e5a51a7a88fd117b",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Core 01 REQ-01-715 and MB-1: declare the composition body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data and rejects malformed UTF-8 and unpaired surrogates (Reporting NLSpec REQ-RPT-033), or 400 invalid_request with validation_code composition_schema_invalid and request_not_object, or duplicate_object_member for a repeated member (REQ-RPT-034), and no effect."
+    },
+    {
+      "fingerprint": "8cdb68532b93ea6aca72dfafc5089455c526dac6147432fa6fecfea002cca762",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Core 01 REQ-01-715 and MB-1: declare the composition body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data and rejects malformed UTF-8 and unpaired surrogates (Reporting NLSpec REQ-RPT-033), or 400 invalid_request with validation_code composition_schema_invalid and request_not_object, or duplicate_object_member for a repeated member (REQ-RPT-034), and no effect."
+    },
+    {
+      "fingerprint": "fd2118cf4c3f7119e6ef985d502d24acb4f8aad81c9b17a06c4ffdf86de926c1",
+      "classification": "additive",
+      "owner_id": "module.reporting",
+      "rationale": "Core 01 REQ-01-715 and MB-1: declare the Reporting body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data and rejects malformed UTF-8 and unpaired surrogates (Reporting NLSpec REQ-RPT-033), or 400 with the operation's request code and request_not_object, or duplicate_object_member for a repeated member (REQ-RPT-034), and no effect."
+    },
+    {
+      "fingerprint": "bd1ae7e6aafa52d7ec2a94a847c8435dc0fd23f90bbd5abe873d7fa640e2f4f3",
+      "classification": "additive",
+      "owner_id": "module.reporting",
+      "rationale": "Core 01 REQ-01-715 and MB-1: declare the Reporting body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data and rejects malformed UTF-8 and unpaired surrogates (Reporting NLSpec REQ-RPT-033), or 400 with the operation's request code and request_not_object, or duplicate_object_member for a repeated member (REQ-RPT-034), and no effect."
+    },
+    {
+      "fingerprint": "b7ac2e61a7444ea8f0312519d8def7178c1128a44d0904e89b8491ef88caa4da",
+      "classification": "additive",
+      "owner_id": "module.reporting",
+      "rationale": "Core 01 REQ-01-715 and MB-1: declare the Reporting body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data and rejects malformed UTF-8 and unpaired surrogates (Reporting NLSpec REQ-RPT-033), or 400 with the operation's request code and request_not_object, or duplicate_object_member for a repeated member (REQ-RPT-034), and no effect."
+    },
+    {
+      "fingerprint": "cafb50492217c9cdd823105019aa0dfc19720ab0c0e7660f5a1c0573016b55c6",
+      "classification": "additive",
+      "owner_id": "module.reporting",
+      "rationale": "Core 01 REQ-01-715 and MB-1: declare the Reporting body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data and rejects malformed UTF-8 and unpaired surrogates (Reporting NLSpec REQ-RPT-033), or 400 with the operation's request code and request_not_object, or duplicate_object_member for a repeated member (REQ-RPT-034), and no effect."
+    },
+    {
+      "fingerprint": "b30e2a4a51006dee88577374fca9269767b47eb971a8a17d29cb236a174550e4",
+      "classification": "additive",
+      "owner_id": "module.reporting",
+      "rationale": "Core 01 REQ-01-715 and MB-1: declare the Reporting body for platform body admission, which requires exactly one duplicate-free JSON object without trailing data and rejects malformed UTF-8 and unpaired surrogates (Reporting NLSpec REQ-RPT-033), or 400 with the operation's request code and request_not_object, or duplicate_object_member for a repeated member (REQ-RPT-034), and no effect."
+    },
+    {
+      "fingerprint": "62ac768a9ae995102c28841b4487d9d9fc0d25dc8c2f3fbe9c136c9eca69202b",
+      "classification": "additive",
+      "owner_id": "module.auth",
+      "rationale": "Core 01 §3.3 and REQ-01-715: completeEnterpriseSAML is a browser protocol endpoint, the Enterprise Authentication exception to the JSON-shaped API; declaring its SAML HTTP-POST form body (SAMLResponse and RelayState, other fields ignored) records the body it already parses, so every JSON body can be required to declare its platform body admission."
+    },
+    {
+      "fingerprint": "fe1a59e3f9b597eaae3414425f2e5301a4e6a5f599575db25efe00e4c6effef4",
+      "classification": "additive",
+      "owner_id": "module.auth",
+      "rationale": "Core 01 §3.3 and REQ-01-715: completeEnterpriseSAML is a browser protocol endpoint, the Enterprise Authentication exception to the JSON-shaped API; declaring its SAML HTTP-POST form body (SAMLResponse and RelayState, other fields ignored) records the body it already parses, so every JSON body can be required to declare its platform body admission."
+    },
+    {
+      "fingerprint": "d4c7d568f9e84f0a0e3f5025446fa9629f16dde8bdac22af02a4798d87736576",
+      "classification": "non_behavioral",
+      "owner_id": "module.workbook",
+      "rationale": "Core 02 REQ-02-277 (G-14): the 409 description names the reversible change-set ceiling, which the response's error codes now declare."
+    },
+    {
+      "fingerprint": "2f7cb5f1795f2574b7ca779e4434ee7c7fdac1f7605341ee577600fe8def6f2a",
+      "classification": "non_behavioral",
+      "owner_id": "module.workbook",
+      "rationale": "Core 02 REQ-02-277 (G-14): the 409 description names the reversible change-set ceiling, which the response's error codes now declare."
     }
   ]
 }

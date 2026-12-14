@@ -220,7 +220,7 @@ type MentionPort interface {
 	ResolveExistingFromMentionTx(context.Context, pgx.Tx, authn.UserRecord, uuid.UUID, string, uuid.UUID, *uuid.UUID, time.Time) ([]RecordLinkMutation, error)
 	ApplyMentionLifecycleTx(context.Context, pgx.Tx, authn.UserRecord, uuid.UUID, string, uuid.UUID, string, *uuid.UUID, time.Time) ([]RecordLinkMutation, error)
 	NextOrdinalTx(context.Context, pgx.Tx, uuid.UUID, string) (int, error)
-	InsertTx(context.Context, pgx.Tx, MentionCreateParams) error
+	InsertTx(context.Context, pgx.Tx, MentionCreateParams) (MentionCreated, error)
 }
 
 type MentionSourceFact struct {
@@ -249,6 +249,14 @@ type MentionCreateParams struct {
 	ResolvedByUserID *uuid.UUID
 	ResolvedAt       *time.Time
 	ResolutionMethod *string
+}
+
+// MentionCreated is a Mention the Mention owner created, with what its create
+// mutation retains: its version identifier and its complete value.
+type MentionCreated struct {
+	MentionID uuid.UUID
+	VersionID string
+	Value     map[string]any
 }
 
 type EntityAlias struct {

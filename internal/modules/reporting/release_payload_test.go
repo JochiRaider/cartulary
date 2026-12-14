@@ -27,7 +27,7 @@ func TestReportingFrozenReleasePayload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	request, apiErr := DecodeCreateReleaseRequest(strings.NewReader(`{"snapshot_id":"` + fixtureSnapshotID + `","client_txn_id":"frozen-release","template_id":"cartulary.report.default","template_version":"` + DefaultTemplateVersion + `","output_kind":"slidev"}`))
+	request, apiErr := DecodeCreateReleaseRequest(testMembers(`{"snapshot_id":"` + fixtureSnapshotID + `","client_txn_id":"frozen-release","template_id":"cartulary.report.default","template_version":"` + DefaultTemplateVersion + `","output_kind":"slidev"}`))
 	if apiErr != nil {
 		t.Fatal(apiErr)
 	}

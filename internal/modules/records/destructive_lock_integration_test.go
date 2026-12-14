@@ -78,6 +78,31 @@ INSERT INTO records (
 	if err := contenderTx.Rollback(ctx); err != nil {
 		t.Fatalf("roll back contender transaction: %v", err)
 	}
+	// The first unavailable record in key order decides the error, whether it
+	// is held by another transaction or absent.
+	absentBefore := uuid.MustParse("00000000-0000-4000-8000-000000000001")
+	absentAfter := uuid.MustParse("ff000000-0000-4000-8000-000000000001")
+	for name, order := range map[string]struct {
+		recordIDs []uuid.UUID
+		locked    bool
+	}{
+		"absent before held": {recordIDs: []uuid.UUID{lowerRecordID, absentBefore}},
+		"held before absent": {recordIDs: []uuid.UUID{absentAfter, lowerRecordID}, locked: true},
+	} {
+		orderTx, err := contender.Begin(ctx)
+		if err != nil {
+			t.Fatalf("begin %s transaction: %v", name, err)
+		}
+		err = LockDestructiveOperationRecordsNowaitTx(ctx, orderTx, order.recordIDs)
+		_ = orderTx.Rollback(ctx)
+		if order.locked {
+			if !errors.As(err, &lockedErr) || lockedErr.RecordID != lowerRecordID {
+				t.Fatalf("%s: error = %v; want the held record %s", name, err, lowerRecordID)
+			}
+		} else if !errors.Is(err, recordenvelope.ErrEnvelopeNotFound) {
+			t.Fatalf("%s: error = %v; want %v", name, err, recordenvelope.ErrEnvelopeNotFound)
+		}
+	}
 	for _, recordID := range []uuid.UUID{lowerRecordID, higherRecordID} {
 		probeTx, err := contender.Begin(ctx)
 		if err != nil {

@@ -58,7 +58,7 @@ func TestSharedPasteAndBulkPlanningGroupsOneVisibleAction_Unit(t *testing.T) {
 		t.Fatalf("unmapped column was not preserved by ordinal: %#v", plan.Rows[0].Unmapped)
 	}
 
-	fillDown, apiErr := DecodeBulkMutationRequest(strings.NewReader(`{
+	fillDown, apiErr := DecodeBulkMutationRequest(testMembers(`{
 		"view_schema_id":"cartulary.view.timeline.v2",
 		"client_txn_id":"txn-u-9-02-fill-down",
 		"kind":"fill_down_v1",
@@ -85,7 +85,7 @@ func TestSharedPasteAndBulkPlanningGroupsOneVisibleAction_Unit(t *testing.T) {
 		t.Fatalf("fill-down first target changed: %#v", fillDown.Targets[0])
 	}
 
-	tagAssignment, apiErr := DecodeBulkMutationRequest(strings.NewReader(`{
+	tagAssignment, apiErr := DecodeBulkMutationRequest(testMembers(`{
 		"view_schema_id":"cartulary.view.timeline.v2",
 		"client_txn_id":"txn-u-9-02-tag-assignment",
 		"kind":"multi_row_tag_assignment_v1",
@@ -271,7 +271,7 @@ func decodeClipboardPayload(t *testing.T, payload map[string]any) (ClipboardPast
 	if err != nil {
 		t.Fatalf("encode clipboard payload: %v", err)
 	}
-	request, apiErr := DecodeClipboardPasteRequest(strings.NewReader(string(encoded)))
+	request, apiErr := DecodeClipboardPasteRequest(testMembers(string(encoded)))
 	return request, apiErr
 }
 
@@ -281,6 +281,6 @@ func decodeBulkPayload(t *testing.T, payload map[string]any) (BulkMutationReques
 	if err != nil {
 		t.Fatalf("encode bulk payload: %v", err)
 	}
-	request, apiErr := DecodeBulkMutationRequest(strings.NewReader(string(encoded)), timeline.TimelineViewSchemaID)
+	request, apiErr := DecodeBulkMutationRequest(testMembers(string(encoded)), timeline.TimelineViewSchemaID)
 	return request, apiErr
 }

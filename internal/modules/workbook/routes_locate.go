@@ -5,20 +5,19 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 	"github.com/JochiRaider/cartulary/internal/platform/pagination"
-	"github.com/JochiRaider/cartulary/internal/platform/strictjson"
 	"github.com/JochiRaider/cartulary/internal/platform/viewquery"
 	"github.com/google/uuid"
 )
 
-func decodeLocatorRequest(r *http.Request, schema string) (uuid.UUID, viewquery.Query, *httpapi.APIError) {
-	raw, err := strictjson.DecodeObject(r.Body)
-	if err != nil {
-		return uuid.Nil, viewquery.Query{}, invalidViewQuery("", "malformed_locator_request")
-	}
-	if r.URL.RawQuery != "" || r.URL.ForceQuery {
+// decodeLocatorRequest decodes a locator body that platform admission admitted
+// (REQ-01-715). A locator takes no URL query, so any query member fails as an
+// unknown locator member.
+func decodeLocatorRequest(raw map[string]json.RawMessage, target *url.URL, schema string) (uuid.UUID, viewquery.Query, *httpapi.APIError) {
+	if target.RawQuery != "" || target.ForceQuery {
 		return uuid.Nil, viewquery.Query{}, invalidViewQuery("", "unknown_locator_member")
 	}
 	for key := range raw {
@@ -45,8 +44,7 @@ func decodeLocatorRequest(r *http.Request, schema string) (uuid.UUID, viewquery.
 		}
 	}
 
-	payload, _ := json.Marshal(raw)
-	query, validation := viewquery.Decode(bytes.NewReader(payload), schema)
+	query, validation := viewquery.Decode(raw, schema)
 	if validation != nil {
 		return uuid.Nil, viewquery.Query{}, invalidViewQueryValidation(validation)
 	}
@@ -78,7 +76,12 @@ func (s *service) handleLocate(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, invalidViewQuery("view_schema_id", "unknown_view_schema"))
 		return
 	}
-	id, query, apiErr := decodeLocatorRequest(r, schema)
+	raw, apiErr := httpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return
+	}
+	id, query, apiErr := decodeLocatorRequest(raw, r.URL, schema)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return

@@ -1,7 +1,6 @@
 package timeline_test
 
 import (
-	"bytes"
 	"encoding/json"
 	"testing"
 
@@ -27,7 +26,7 @@ func TestAutoResolutionEligibility_Unit(t *testing.T) {
 			t.Fatalf("marshal Record relationships collection patch payload: %v", err)
 		}
 
-		request, apiErr := timelineadmission.DecodeTimelinePatchRequest(bytes.NewReader(data))
+		request, apiErr := timelineadmission.DecodeTimelinePatchRequest(testMembers(data))
 		if apiErr != nil {
 			t.Fatalf("expected Record relationships Timeline relationship collection patch to decode for auto-resolution eligibility assertions, got %#v", apiErr)
 		}
@@ -58,7 +57,7 @@ func TestAutoResolutionEligibility_Unit(t *testing.T) {
 					t.Fatalf("marshal Record relationships collection patch payload: %v", err)
 				}
 
-				request, apiErr := timelineadmission.DecodeTimelinePatchRequest(bytes.NewReader(data))
+				request, apiErr := timelineadmission.DecodeTimelinePatchRequest(testMembers(data))
 				if apiErr != nil {
 					t.Fatalf("expected suppressor/forbidden rewrite token %q to decode, got %#v", rawText, apiErr)
 				}
@@ -85,7 +84,7 @@ func TestAutoResolutionEligibility_Unit(t *testing.T) {
 			t.Fatalf("marshal Record relationships batch payload: %v", err)
 		}
 
-		request, apiErr := timelineadmission.DecodeTimelinePatchRequest(bytes.NewReader(data))
+		request, apiErr := timelineadmission.DecodeTimelinePatchRequest(testMembers(data))
 		if apiErr != nil {
 			t.Fatalf("decode Record relationships batch payload: %#v", apiErr)
 		}
@@ -114,7 +113,7 @@ func TestManualTimelineConfidenceNull_Unit(t *testing.T) {
 			t.Fatalf("marshal manual relationship payload: %v", err)
 		}
 
-		request, apiErr := timelineadmission.DecodeTimelinePatchRequest(bytes.NewReader(data))
+		request, apiErr := timelineadmission.DecodeTimelinePatchRequest(testMembers(data))
 		if apiErr != nil {
 			t.Fatalf("expected manual relationship mutation without confidence to decode, got %#v", apiErr)
 		}
@@ -135,7 +134,7 @@ func TestManualTimelineConfidenceNull_Unit(t *testing.T) {
 			t.Fatalf("marshal create manual relationship payload: %v", err)
 		}
 
-		request, apiErr := timelineadmission.DecodeTimelineCreateRequest(bytes.NewReader(data))
+		request, apiErr := timelineadmission.DecodeTimelineCreateRequest(testMembers(data))
 		if apiErr != nil {
 			t.Fatalf("expected create-time manual relationship mutation without confidence to decode, got %#v", apiErr)
 		}
@@ -235,7 +234,7 @@ func TestManualTimelineConfidenceNull_Unit(t *testing.T) {
 					t.Fatalf("marshal forbidden metadata payload: %v", err)
 				}
 
-				_, apiErr := timelineadmission.DecodeTimelinePatchRequest(bytes.NewReader(data))
+				_, apiErr := timelineadmission.DecodeTimelinePatchRequest(testMembers(data))
 				if apiErr == nil {
 					t.Fatal("expected client-supplied metadata to fail closed")
 				}

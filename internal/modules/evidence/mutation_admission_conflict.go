@@ -3,12 +3,10 @@ package evidence
 import (
 	"crypto/sha256"
 	"encoding/json"
-	"io"
 	"strings"
 
 	"github.com/google/uuid"
 
-	"github.com/JochiRaider/cartulary/internal/platform/strictjson"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
 
@@ -20,20 +18,26 @@ type conflictResolveRequest struct {
 	CanonicalValue any
 }
 
+// ConflictTokenAdmission is a conflict token whose context this owner admitted before the
+// request body was read, as REQ-03-075 orders.
+type ConflictTokenAdmission struct {
+	token   string
+	context ConflictAdmissionContext
+}
+
+// AdmitConflictToken admits a conflict token's context. The resolution body is decoded
+// only under the admission it returns.
+func AdmitConflictToken(token string, context ConflictAdmissionContext) (ConflictTokenAdmission, *AdmissionFailure) {
+	if !validConflictAdmissionContext(context) {
+		return ConflictTokenAdmission{}, newAdmissionFailure("conflict_token", admissionInvalidValue)
+	}
+	return ConflictTokenAdmission{token: token, context: context}, nil
+}
+
 // AdmitConflictResolveJSON admits a conflict resolution together with the
 // complete validated conflict-token context.
-func AdmitConflictResolveJSON(
-	reader io.Reader,
-	token string,
-	context ConflictAdmissionContext,
-) (ConflictResolveAdmission, *AdmissionFailure) {
-	if !validConflictAdmissionContext(context) {
-		return ConflictResolveAdmission{}, newAdmissionFailure("conflict_token", admissionInvalidValue)
-	}
-	raw, err := strictjson.DecodeObject(reader)
-	if err != nil {
-		return ConflictResolveAdmission{}, newAdmissionFailure("", admissionRequestNotObject)
-	}
+func AdmitConflictResolveJSON(raw map[string]json.RawMessage, admitted ConflictTokenAdmission) (ConflictResolveAdmission, *AdmissionFailure) {
+	token, context := admitted.token, admitted.context
 	allowed := map[string]struct{}{
 		"conflict_token": {}, "resolution_kind": {}, "client_txn_id": {}, "resolved_value": {},
 	}

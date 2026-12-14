@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/google/uuid"
-
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/rollbackcontract"
 )
 
@@ -44,28 +42,6 @@ func (catalog *TargetSemanticsCatalog) DescribeValues(targetKind string, targetI
 	})
 }
 
-func (catalog *TargetSemanticsCatalog) historyRecordReferences(mutation portableChangeSetMutation, incidentID uuid.UUID) ([]HistoryRecordReference, error) {
-	entry, ok := catalog.targetEntry(mutation.TargetKind)
-	if !ok {
-		return nil, errMissingTargetSemantics
-	}
-	if entry.historyReferences == nil {
-		return nil, errMissingTargetSemantics
-	}
-	// Non-object sides still fail full history admission. Valid object references
-	// must be resolved before lower-priority shape or transition checks.
-	before, _ := mutation.BeforeValue.(map[string]any)
-	after, _ := mutation.AfterValue.(map[string]any)
-	references, err := entry.historyReferences(StoredMutation{
-		TargetKind: mutation.TargetKind, TargetID: mutation.TargetID, OperationKind: mutation.OperationKind,
-		BeforeValue: before, AfterValue: after,
-	}, incidentID)
-	if err != nil {
-		return nil, ErrInvalidTargetSemantics
-	}
-	return references, nil
-}
-
 func historyMutationObject(value any) (map[string]any, error) {
 	if value == nil {
 		return nil, nil
@@ -92,12 +68,36 @@ func (catalog *TargetSemanticsCatalog) hasTargetKind(targetKind string) bool {
 	return ok
 }
 
-func (catalog *TargetSemanticsCatalog) requiresGenericPortableTargetID(targetKind string) bool {
-	if catalog == nil {
-		return true
+// reversibleTargetKinds returns, sorted, the target kinds rollback dispatches
+// as rows, whose provider the record type selects, and the non-row kinds that
+// have a provider. No other kind can be reversed.
+func (catalog *TargetSemanticsCatalog) reversibleTargetKinds() (row []string, nonRow []string) {
+	for _, kind := range catalog.targetKinds() {
+		switch dispatch, reversible := catalog.reversibleTargetKind(kind); {
+		case reversible && dispatch == rollbackcontract.DispatchRow:
+			row = append(row, kind)
+		case reversible:
+			nonRow = append(nonRow, kind)
+		}
 	}
-	entry, ok := catalog.byTargetKind[targetKind]
-	return !ok || entry.historyValidator == nil
+	return row, nonRow
+}
+
+// reversibleTargetKind returns a target kind's dispatch class and whether
+// rollback can dispatch it: a row kind, or a non-row kind with a provider.
+func (catalog *TargetSemanticsCatalog) reversibleTargetKind(kind string) (rollbackcontract.DispatchClass, bool) {
+	dispatch, err := catalog.dispatchClass(kind)
+	if err != nil {
+		return dispatch, false
+	}
+	switch dispatch {
+	case rollbackcontract.DispatchRow:
+		return dispatch, true
+	case rollbackcontract.DispatchNonRow:
+		_, err := catalog.nonRowProvider(kind)
+		return dispatch, err == nil
+	}
+	return dispatch, false
 }
 
 func (catalog *TargetSemanticsCatalog) targetKinds() []string {
@@ -129,6 +129,15 @@ func (catalog *TargetSemanticsCatalog) dispatchClass(targetKind string) (rollbac
 		return "", fmt.Errorf("%w: target kind %q", errMissingTargetSemantics, targetKind)
 	}
 	return entry.dispatchClass, nil
+}
+
+// sourceOwner returns the source owner that admits targetKind.
+func (catalog *TargetSemanticsCatalog) sourceOwner(targetKind string) (string, error) {
+	entry, ok := catalog.targetEntry(targetKind)
+	if !ok {
+		return "", fmt.Errorf("%w: target kind %q", errMissingTargetSemantics, targetKind)
+	}
+	return entry.sourceOwnerID, nil
 }
 
 func (catalog *TargetSemanticsCatalog) rowProvider(targetKind string, recordType string) (rollbackcontract.RowSourceProvider, error) {

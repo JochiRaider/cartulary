@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
-	"strings"
 	"testing"
 	"time"
 
@@ -156,7 +155,7 @@ func TestProjectionStoreQueryRowsAndLoadRowTxParity(t *testing.T) {
 		hostID,
 	)
 
-	evidenceRequest, admissionFailure := evidence.AdmitCreateJSON(strings.NewReader(`{
+	evidenceRequest, admissionFailure := evidence.AdmitCreateJSON(testMembers(`{
 		"client_txn_id":"txn-projection-parity-evidence",
 		"evidence.title":"Projection parity evidence"
 	}`))
@@ -175,7 +174,7 @@ func TestProjectionStoreQueryRowsAndLoadRowTxParity(t *testing.T) {
 	}
 	note := mustCreateWorkbookProjectionRow(t, workbookStore, actor, incident.ID, artifacts.NotesViewSchemaID, "txn-projection-parity-note", map[string]any{"note.title": "Projection parity note",
 		"note.body": "Projection parity note body."}, map[string]any{"note.tags": map[string]any{"kind": "collection_actions_v1", "actions": []map[string]any{map[string]any{"op": "add_tag", "tag_name": "projection-parity"}}}}, time.Date(2026, 7, 1, 13, 2, 0, 0, time.UTC))
-	partyAdmission, apiErr := parties.AdmitCreateJSON(strings.NewReader(fmt.Sprintf(
+	partyAdmission, apiErr := parties.AdmitCreateJSON(testMembers(fmt.Sprintf(
 		`{"client_txn_id":"txn-projection-parity-party","party.display_name":%q,"party.party_kind":"person"}`,
 		"Projection Party",
 	)))
@@ -274,14 +273,18 @@ func TestProjectionStoreQueryRowsAndLoadRowTxParity(t *testing.T) {
 	); err != nil {
 		t.Fatalf("rebuild assessment projection: %v", err)
 	}
-	rebuilt, err := projectionCatalog.RevisionLiveRecords().LoadRowTx(
+	rebuiltRows, err := projectionCatalog.RevisionLiveRecords().LoadRowsTx(
 		ctx,
 		tx,
 		assessments.AssessmentsViewSchemaID,
-		assessment.RecordID,
+		[]uuid.UUID{assessment.RecordID},
 	)
 	if err != nil {
 		t.Fatalf("load rebuilt assessment projection: %v", err)
+	}
+	rebuilt, ok := rebuiltRows[assessment.RecordID]
+	if !ok {
+		t.Fatal("rebuilt assessment projection has no row")
 	}
 	if !reflect.DeepEqual(createdAssessmentRow, rebuilt) {
 		t.Fatalf(
@@ -394,9 +397,13 @@ func loadProjectionRowTx(t testing.TB, ctx context.Context, db dbport.DB, store 
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	row, err := store.LoadRowTx(ctx, tx, viewSchemaID, recordID)
+	rows, err := store.LoadRowsTx(ctx, tx, viewSchemaID, []uuid.UUID{recordID})
 	if err != nil {
 		t.Fatalf("load projection row tx: %v", err)
+	}
+	row, ok := rows[recordID]
+	if !ok {
+		t.Fatalf("load projection row tx: %s has no %s row", recordID, viewSchemaID)
 	}
 	return row
 }

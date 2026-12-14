@@ -37,7 +37,7 @@ var behavioralFixtureComparisons = map[string]fixtureComparisonRegistration{
 	"NF-FIX-007-indicator-linking":           {9, "TestNetworkFlowIndicatorLinkingFixtureComparison"},
 	"NF-FIX-008-large-limits":                {8, "TestNetworkFlowLargeLimitsFixtureComparison"},
 	"NF-FIX-009-soft-delete-stale-graph":     {9, "TestNetworkFlowStaleGraphFixtureComparison"},
-	"NF-FIX-010-json-admission":              {6, "TestNetworkFlowJSONFixtureComparison"},
+	"NF-FIX-010-json-admission":              {7, "TestNetworkFlowJSONFixtureComparison"},
 	"NF-FIX-011-alias-collision":             {5, "TestNetworkFlowAliasFixtureComparison"},
 	"NF-FIX-012-sys-uptime-timestamps":       {4, "TestNetworkFlowUptimeFixtureComparison"},
 	"NF-FIX-013-filename-display":            {8, "TestNetworkFlowNamesFixtureComparison"},
@@ -531,7 +531,7 @@ func fixtureCSVRecords(records []csvRecord) []fixtureCSVRecord {
 }
 
 func TestNetworkFlowJSONFixtureComparison(t *testing.T) {
-	runFixtureComparison(t, "NF-FIX-010-json-admission", 6, jsonFixtureOutcomes)
+	runFixtureComparison(t, "NF-FIX-010-json-admission", 7, jsonFixtureOutcomes)
 }
 
 func jsonFixtureOutcomes(bundle *networkflowfixtures.Bundle) ([]map[string]any, error) {
@@ -552,7 +552,11 @@ func jsonFixtureOutcomes(bundle *networkflowfixtures.Bundle) ([]map[string]any, 
 		if err != nil {
 			return nil, err
 		}
-		request, failure := decodeAcceptedRowQueryRequestHTTP(bytes.NewReader(data), schemaTableQueryRequest, schemaTableQueryContinuation, defaultLimits())
+		resolved, err := operationRequest("nf.tables.query", bytes.NewReader(data))
+		if err != nil {
+			return nil, err
+		}
+		request, failure := decodeAcceptedRowQueryRequestHTTP(resolved, schemaTableQueryRequest, schemaTableQueryContinuation, defaultLimits())
 		var result any
 		if failure != nil {
 			result = map[string]any{"status": "rejected", "error": failure}

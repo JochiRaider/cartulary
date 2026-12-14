@@ -3,7 +3,6 @@ package admission
 import (
 	"encoding/json"
 	"fmt"
-	"io"
 	"strings"
 
 	"github.com/google/uuid"
@@ -28,11 +27,7 @@ type ClipboardPasteRequest struct {
 	Targets       []timeline.OwnerBatchTargetV1
 }
 
-func DecodeClipboardPasteRequest(reader io.Reader) (ClipboardPasteRequest, *httpapi.APIError) {
-	raw, apiErr := decodeObject(reader, invalidMutationPayload)
-	if apiErr != nil {
-		return ClipboardPasteRequest{}, apiErr
-	}
+func DecodeClipboardPasteRequest(raw map[string]json.RawMessage) (ClipboardPasteRequest, *httpapi.APIError) {
 	allowed := map[string]struct{}{
 		"view_schema_id":  {},
 		"client_txn_id":   {},
@@ -185,11 +180,7 @@ type BulkMutationRequest struct {
 	Targets       []timeline.OwnerBatchTargetV1
 }
 
-func DecodeBulkMutationRequest(reader io.Reader, pathViewSchemaID string) (BulkMutationRequest, *httpapi.APIError) {
-	raw, apiErr := decodeObject(reader, invalidMutationPayload)
-	if apiErr != nil {
-		return BulkMutationRequest{}, apiErr
-	}
+func DecodeBulkMutationRequest(raw map[string]json.RawMessage, pathViewSchemaID string) (BulkMutationRequest, *httpapi.APIError) {
 	allowed := map[string]struct{}{
 		"view_schema_id": {},
 		"client_txn_id":  {},

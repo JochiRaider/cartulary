@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
-	"io"
 	"slices"
 	"strings"
 	"time"
@@ -15,7 +14,6 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/entities/mutationadmission"
 	"github.com/JochiRaider/cartulary/internal/platform/collectionvalue"
 	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
-	"github.com/JochiRaider/cartulary/internal/platform/strictjson"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
 
@@ -146,15 +144,10 @@ func parseEntityAliasItemRef(itemRef string) (uuid.UUID, error) {
 	return aliasID, nil
 }
 
-func DecodeCreateRequest(viewSchemaID string, reader io.Reader) (CreateRequest, *mutationadmission.Failure) {
+func DecodeCreateRequest(viewSchemaID string, raw map[string]json.RawMessage) (CreateRequest, *mutationadmission.Failure) {
 	schema, ok := viewschema.Lookup(viewSchemaID)
 	if !ok {
 		return CreateRequest{}, invalidMutationPayload("view_schema_id", "unknown_view_schema")
-	}
-
-	raw, apiErr := decodeObject(reader)
-	if apiErr != nil {
-		return CreateRequest{}, apiErr
 	}
 
 	allowed := map[string]struct{}{"client_txn_id": {}}
@@ -302,14 +295,6 @@ func buildMutationPayload(viewSchemaID string, changeSetID uuid.UUID, row map[st
 
 func invalidMutationPayload(field string, reasonCode mutationadmission.ReasonCode) *mutationadmission.Failure {
 	return mutationadmission.New(field, reasonCode)
-}
-
-func decodeObject(reader io.Reader) (map[string]json.RawMessage, *mutationadmission.Failure) {
-	raw, err := strictjson.DecodeObject(reader)
-	if err != nil {
-		return nil, invalidMutationPayload("", "request_not_object")
-	}
-	return raw, nil
 }
 
 func decodeAliasActionPayload(viewSchemaID string, fieldKey string, value json.RawMessage) ([]CollectionAction, bool) {

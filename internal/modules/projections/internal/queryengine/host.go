@@ -191,9 +191,9 @@ SELECT
    AND r.deleted_at IS NULL
    AND p.host_state IN ('stub', 'canonical')`))
 	args := []any{incidentID}
-	if window.TargetRecordID != "" {
-		args = append(args, window.TargetRecordID)
-		builder.Write(sqlshape.Literal(" AND p.record_id = $2::uuid"))
+	if len(window.TargetRecordIDs) > 0 {
+		args = append(args, window.TargetRecordIDs)
+		builder.Write(sqlshape.Literal(" AND p.record_id = ANY($2::uuid[])"))
 	}
 
 	for _, filter := range query.Filters {

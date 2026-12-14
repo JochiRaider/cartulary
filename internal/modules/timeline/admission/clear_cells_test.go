@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"strconv"
-	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -24,7 +23,7 @@ func TestClearCellsAdmissionAndIdentity_Unit(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		request, failure := DecodeBulkMutationRequest(strings.NewReader(string(encoded)), timeline.TimelineViewSchemaID)
+		request, failure := DecodeBulkMutationRequest(testMembers(string(encoded)), timeline.TimelineViewSchemaID)
 		return request, failure == nil
 	}
 	request, ok := decode(base)
@@ -55,7 +54,7 @@ func TestClearCellsAdmissionAndIdentity_Unit(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, failure := DecodeBulkMutationRequest(strings.NewReader(string(encoded)), timeline.TimelineViewSchemaID)
+		_, failure := DecodeBulkMutationRequest(testMembers(string(encoded)), timeline.TimelineViewSchemaID)
 		if failure == nil || failure.Code != "invalid_mutation_payload" || len(failure.Details) != 2 || failure.Details["field"] != field || failure.Details["reason_code"] != reason {
 			t.Fatalf("rejection = %#v, want %s/%s", failure, field, reason)
 		}

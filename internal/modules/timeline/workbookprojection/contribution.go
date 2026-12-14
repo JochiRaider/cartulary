@@ -13,7 +13,9 @@ import (
 const timelineViewSchemaID = "cartulary.view.timeline.v2"
 
 type SourceReader interface {
-	BuildProjectionMutationTx(context.Context, pgx.Tx, uuid.UUID) (ProjectionMutation, error)
+	// LoadProjectionInputsTx derives the rows of the live Timeline records
+	// among a set of records.
+	LoadProjectionInputsTx(context.Context, pgx.Tx, []uuid.UUID) ([]ProjectionInput, error)
 	ListProjectionInputsTx(context.Context, pgx.Tx, uuid.UUID, *uuid.UUID, int) (ProjectionInputPage, error)
 }
 

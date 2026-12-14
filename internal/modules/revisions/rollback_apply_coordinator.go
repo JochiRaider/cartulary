@@ -17,9 +17,6 @@ type rollbackTransactionalApplier struct {
 }
 
 func (a rollbackTransactionalApplier) applyRollbackPlanTx(ctx context.Context, tx pgx.Tx, actor ActorID, record rollbackRecordEnvelope, plan rollbackPlan, request RollbackRequest, requestID string, now time.Time) (rollbackApplyResult, error) {
-	if err := a.ensureExpectedVersionsTx(ctx, tx, plan); err != nil {
-		return rollbackApplyResult{}, err
-	}
 	changeSetID, err := a.publication.appendChangeSetTx(ctx, tx, AppendChangeSetParams{
 		IncidentID:  record.IncidentID,
 		ActorUserID: actor.UUID(),
@@ -73,65 +70,73 @@ func (a rollbackTransactionalApplier) applyChangeSetRollbackPlanTx(ctx context.C
 	if err != nil {
 		return nil, err
 	}
-	nextVersions := make(map[uuid.UUID]int64, len(plan.Affected))
-	for _, recordID := range plan.Affected {
-		nextRowVersion, err := a.envelopes.AdvanceVersionTx(ctx, tx, recordID, actor.UUID(), now)
-		if err != nil {
-			return nil, adaptEnvelopeError(err)
-		}
-		nextVersions[recordID] = nextRowVersion
+	nextVersions, err := a.advanceRollbackAffectedRecordsTx(ctx, tx, actor, plan.Affected, now)
+	if err != nil {
+		return nil, err
 	}
-	if err := a.syncRollbackEnvelopeMirrorsTx(ctx, tx, plan.Affected); err != nil {
+	// Restores do not change record envelopes, so one read after the version
+	// advance serves every step.
+	steps := stepTargets(plan.ApplyOrder)
+	stepEnvelopes, err := a.loadEnvelopeMapTx(ctx, tx, rowTargetRecordIDs(a.targetSemantics, steps))
+	if err != nil {
 		return nil, err
 	}
 
-	for _, step := range plan.ApplyOrder {
-		target := step.Target
-		dispatch, err := a.targetSemantics.dispatchClass(target.TargetKind)
-		if err != nil {
-			return nil, &RollbackPreconditionError{ReasonCode: "target_not_reversible"}
-		}
-		switch dispatch {
-		case rollbackcontract.DispatchRow:
-			if err := a.applyRowBackedRollbackMutationTx(ctx, tx, actor, target, changeSetID, sequenceNo, now, nextVersions); err != nil {
-				return nil, err
+	// A record's row mutations chain: the first starts from the record as it
+	// stood before the rollback, read under the locks before the version
+	// advance, and each later one from the previous one's after side.
+	prior := make(map[uuid.UUID]rollbackRecordState, len(plan.Affected))
+	for _, recordID := range plan.Affected {
+		prior[recordID] = rollbackRecordState{version: plan.ExpectedVersions[recordID], snapshot: beforeSnapshots[recordID].captured}
+	}
+
+	// The planner's rounds order every step after the steps it conflicts with
+	// (scheduleRollbackRounds), so each step still sees the effects it depends
+	// on, and each batch is one owner call. Rollback mutations are appended in
+	// the order they apply. A first-round step follows no step it conflicts
+	// with, so the records its description under the locks named still stand
+	// for it; a later round's owner describes its steps again.
+	for roundIndex, round := range plan.ApplyRounds {
+		for _, batch := range round {
+			batchSteps := make([]rollbackMutationTarget, len(batch.steps))
+			var described [][]uuid.UUID
+			if roundIndex == 0 && batch.dispatch == rollbackcontract.DispatchNonRow {
+				described = make([][]uuid.UUID, len(batch.steps))
 			}
-		case rollbackcontract.DispatchNonRow:
-			_, err := a.applyNonRowRollbackMutationTx(ctx, tx, actor, incidentID, target, changeSetID, sequenceNo, now)
-			if err != nil {
-				return nil, err
+			for position, index := range batch.steps {
+				batchSteps[position] = steps[index]
+				if described != nil {
+					described[position] = plan.ApplyOrder[index].Affected
+				}
 			}
-		default:
-			return nil, &RollbackPreconditionError{ReasonCode: "target_not_reversible"}
+			switch batch.dispatch {
+			case rollbackcontract.DispatchRow:
+				if err := a.applyRowBackedRollbackRoundTx(ctx, tx, actor, batchSteps, changeSetID, sequenceNo, now, prior, nextVersions, stepEnvelopes); err != nil {
+					return nil, err
+				}
+			case rollbackcontract.DispatchNonRow:
+				results, err := a.executeNonRowInversesTx(ctx, tx, actor, incidentID, batchSteps, described, now)
+				if err != nil {
+					return nil, err
+				}
+				if err := a.insertRollbackMutationsTx(ctx, tx, changeSetID, sequenceNo, batchSteps, results); err != nil {
+					return nil, err
+				}
+			default:
+				return nil, &RollbackPreconditionError{ReasonCode: "target_not_reversible"}
+			}
 		}
 	}
 	if err := a.publication.refreshProjectionsTx(ctx, tx, incidentID, plan.ProjectionRecords); err != nil {
 		return nil, err
 	}
 
-	changes := make([]rollbackRecordChange, 0, len(plan.Affected))
-	for _, recordID := range plan.Affected {
-		change, err := a.insertRollbackRecordRevisionSnapshotTx(ctx, tx, recordID, changeSetID, beforeSnapshots[recordID], nextVersions[recordID])
-		if err != nil {
-			return nil, err
-		}
-		changes = append(changes, change)
+	changes, err := a.insertRollbackRecordRevisionsTx(ctx, tx, plan.Affected, changeSetID, beforeSnapshots, nextVersions)
+	if err != nil {
+		return nil, err
 	}
 	if err := a.publishDependentChangesTx(ctx, tx, changeSetID, dependents); err != nil {
 		return nil, err
 	}
 	return changes, nil
-}
-
-func (a rollbackTransactionalApplier) ensureExpectedVersionsTx(ctx context.Context, tx pgx.Tx, plan rollbackPlan) error {
-	for _, recordID := range canonicalRecordIDs(plan.Affected) {
-		record, err := a.repository.loadRollbackRecordEnvelopeTx(ctx, tx, recordID, false)
-		if err != nil {
-			return err
-		}
-		if record.RowVersion != plan.ExpectedVersions[recordID] {
-			return &RollbackPreconditionError{ReasonCode: "stale_target"}
-		}
-	}
-	return nil
 }

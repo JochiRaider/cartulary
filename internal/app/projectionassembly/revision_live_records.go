@@ -11,8 +11,8 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 )
 
-// revisionLiveRecords is the one reader that serves Revisions the current row
-// of a record in its record view. Projections serves its query surfaces;
+// revisionLiveRecords is the one reader that serves Revisions the current rows
+// of records in their record view. Projections serves its query surfaces;
 // Entities serves Hosts and Identities, whose rows it hydrates over Projections'
 // entity query reader. Each view has exactly one reader.
 type revisionLiveRecords struct {
@@ -36,9 +36,9 @@ func (r revisionLiveRecords) Supports(viewSchemaID string) bool {
 	return r.entities.Supports(viewSchemaID) || r.surfaces.Supports(viewSchemaID)
 }
 
-func (r revisionLiveRecords) LoadRowTx(ctx context.Context, tx pgx.Tx, viewSchemaID string, recordID uuid.UUID) (map[string]any, error) {
+func (r revisionLiveRecords) LoadRowsTx(ctx context.Context, tx pgx.Tx, viewSchemaID string, recordIDs []uuid.UUID) (map[uuid.UUID]map[string]any, error) {
 	if r.entities.Supports(viewSchemaID) {
-		return r.entities.LoadRowTx(ctx, tx, viewSchemaID, recordID)
+		return r.entities.LoadRowsTx(ctx, tx, viewSchemaID, recordIDs)
 	}
-	return r.surfaces.LoadRowTx(ctx, tx, viewSchemaID, recordID)
+	return r.surfaces.LoadRowsTx(ctx, tx, viewSchemaID, recordIDs)
 }

@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 	"net/url"
-	"strings"
 	"testing"
 	"time"
 
@@ -15,7 +14,7 @@ import (
 )
 
 func TestWorkbookPreferencesPutDecodersCanonicalizeSheetRefs(t *testing.T) {
-	userRequest, apiErr := workbookstartup.DecodeUserPreferencesPutRequest(strings.NewReader(`{
+	userRequest, apiErr := workbookstartup.DecodeUserPreferencesPutRequest(testMembers(`{
 		"home_sheet_ref":{"id":"cartulary.view.timeline.v2","kind":"view_schema"}
 	}`))
 	if apiErr != nil {
@@ -25,7 +24,7 @@ func TestWorkbookPreferencesPutDecodersCanonicalizeSheetRefs(t *testing.T) {
 		t.Fatalf("unexpected canonical user sheet_ref: %s", userRequest.HomeSheetRef)
 	}
 
-	savedViewRequest, apiErr := workbookstartup.DecodeUserPreferencesPutRequest(strings.NewReader(`{
+	savedViewRequest, apiErr := workbookstartup.DecodeUserPreferencesPutRequest(testMembers(`{
 		"home_sheet_ref":{"id":"00000000-0000-0000-0000-000000000153","kind":"saved_view"}
 	}`))
 	if apiErr != nil {
@@ -35,7 +34,7 @@ func TestWorkbookPreferencesPutDecodersCanonicalizeSheetRefs(t *testing.T) {
 		t.Fatalf("unexpected canonical saved-view sheet_ref: %s", savedViewRequest.HomeSheetRef)
 	}
 
-	extensionRequest, apiErr := workbookstartup.DecodeUserPreferencesPutRequest(strings.NewReader(`{
+	extensionRequest, apiErr := workbookstartup.DecodeUserPreferencesPutRequest(testMembers(`{
 		"home_sheet_ref":{"workspace_key":"network_analysis","kind":"extension_workspace","extension_profile_id":"network_flow_activity"}
 	}`))
 	if apiErr != nil {
@@ -45,7 +44,7 @@ func TestWorkbookPreferencesPutDecodersCanonicalizeSheetRefs(t *testing.T) {
 		t.Fatalf("unexpected canonical extension-workspace sheet_ref: %s", extensionRequest.HomeSheetRef)
 	}
 
-	defaultRequest, apiErr := workbookstartup.DecodeDefaultPreferencesPutRequest(strings.NewReader(`{
+	defaultRequest, apiErr := workbookstartup.DecodeDefaultPreferencesPutRequest(testMembers(`{
 		"default_sheet_ref":null
 	}`))
 	if apiErr != nil {
@@ -122,7 +121,7 @@ func TestWorkbookPreferencesPutDecodersRejectInvalidPayloads(t *testing.T) {
 	for _, tc := range cases {
 		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
-			_, apiErr := workbookstartup.DecodeUserPreferencesPutRequest(strings.NewReader(tc.body))
+			_, apiErr := workbookstartup.DecodeUserPreferencesPutRequest(testMembers(tc.body))
 			requireStartupAPIError(t, apiErr, http.StatusBadRequest, "invalid_mutation_payload", tc.field, tc.reasonCode)
 		})
 	}

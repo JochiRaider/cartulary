@@ -81,7 +81,7 @@ func (s *service) handleCreateIncident(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	request, apiErr := admitIncidentCreateJSON(r.Body)
+	request, apiErr := admitBody(r, admitIncidentCreateJSON)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -167,7 +167,7 @@ func (s *service) handlePatchIncident(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = membership
-	request, apiErr := admitIncidentPatchJSON(r.Body)
+	request, apiErr := admitBody(r, admitIncidentPatchJSON)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return

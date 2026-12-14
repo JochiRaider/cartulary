@@ -285,7 +285,7 @@ func runAssessmentImportCreateAsActor(
 ) assessmentImportResult {
 	t.Helper()
 	ctx := context.Background()
-	tx, err := harness.db.BeginTx(ctx, pgx.TxOptions{})
+	tx, err := revisions.BeginTx(ctx, harness.db, pgx.TxOptions{})
 	if err != nil {
 		t.Fatalf("begin default-assessor import transaction: %v", err)
 	}

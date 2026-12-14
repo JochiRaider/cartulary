@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"strings"
 	"testing"
 	"time"
 
@@ -121,7 +120,7 @@ func TestPartyReferenceTargetsRequireSameIncidentActiveParties_Integration(t *te
 
 func mustCreatePartyFor(t testing.TB, owner *parties.MutationFacade, actor authn.UserRecord, incidentID uuid.UUID, clientTxnID string, displayName string) uuid.UUID {
 	t.Helper()
-	admission, apiErr := parties.AdmitCreateJSON(strings.NewReader(fmt.Sprintf(
+	admission, apiErr := parties.AdmitCreateJSON(testMembers(fmt.Sprintf(
 		`{"client_txn_id":%q,"party.display_name":%q,"party.party_kind":"organization"}`,
 		clientTxnID,
 		displayName,
@@ -141,7 +140,7 @@ func mustCreatePartyFor(t testing.TB, owner *parties.MutationFacade, actor authn
 
 func mustCreateEvidenceFor(t testing.TB, owner evidence.MutationContribution, actor authn.UserRecord, incidentID uuid.UUID, clientTxnID string, title string) uuid.UUID {
 	t.Helper()
-	request, admissionFailure := evidence.AdmitCreateJSON(strings.NewReader(fmt.Sprintf(
+	request, admissionFailure := evidence.AdmitCreateJSON(testMembers(fmt.Sprintf(
 		`{"client_txn_id":%q,"evidence.title":%q}`,
 		clientTxnID,
 		title,

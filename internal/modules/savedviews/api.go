@@ -9,11 +9,9 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 )
 
-func decodeCreateRequest(reader io.Reader) (createRequest, *httpapi.APIError) {
-	raw, apiErr := decodeObject(reader)
-	if apiErr != nil {
-		return createRequest{}, apiErr
-	}
+// decodeCreateRequest admits the members of a create body that platform
+// admission has admitted as one JSON object (REQ-01-715).
+func decodeCreateRequest(raw map[string]json.RawMessage) (createRequest, *httpapi.APIError) {
 	allowed := map[string]struct{}{
 		"view_schema_id": {},
 		"display_name":   {},
@@ -48,10 +46,12 @@ func decodeCreateRequest(reader io.Reader) (createRequest, *httpapi.APIError) {
 	return decodeCreateFields(raw, requestScope)
 }
 
+// decodeSystemFixtureRequest admits the body of the test-only system fixture
+// route, which is no catalog operation and so admits its own body strictly.
 func decodeSystemFixtureRequest(reader io.Reader) (createRequest, *httpapi.APIError) {
-	raw, apiErr := decodeObject(reader)
-	if apiErr != nil {
-		return createRequest{}, apiErr
+	raw, err := httpapi.DecodeStrictJSONObject(reader)
+	if err != nil {
+		return createRequest{}, invalidMutationPayload("", "request_not_object")
 	}
 	allowed := map[string]struct{}{
 		"view_schema_id": {},
@@ -118,11 +118,9 @@ func decodeCreateFields(raw map[string]json.RawMessage, requestScope scope) (cre
 	return request, nil
 }
 
-func decodePatchRequest(reader io.Reader, viewSchemaID string) (patchRequest, *httpapi.APIError) {
-	raw, apiErr := decodeObject(reader)
-	if apiErr != nil {
-		return patchRequest{}, apiErr
-	}
+// decodePatchRequest admits the members of a patch body that platform
+// admission has admitted as one JSON object (REQ-01-715).
+func decodePatchRequest(raw map[string]json.RawMessage, viewSchemaID string) (patchRequest, *httpapi.APIError) {
 	allowed := map[string]struct{}{
 		"base_saved_view_version": {},
 		"display_name":            {},
@@ -225,18 +223,6 @@ func buildResource(record savedViewRecord) map[string]any {
 		"updated_at":         record.UpdatedAt,
 		"saved_view_version": record.SavedViewVersion,
 	}
-}
-
-func decodeObject(reader io.Reader) (map[string]json.RawMessage, *httpapi.APIError) {
-	var raw map[string]json.RawMessage
-	decoder := json.NewDecoder(reader)
-	if err := decoder.Decode(&raw); err != nil {
-		return nil, invalidMutationPayload("", "request_not_object")
-	}
-	if raw == nil {
-		return nil, invalidMutationPayload("", "request_not_object")
-	}
-	return raw, nil
 }
 
 func decodeJSON(raw []byte) any {

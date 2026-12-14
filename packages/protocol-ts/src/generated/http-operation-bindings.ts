@@ -177,6 +177,7 @@ export const httpOperationBindings = {
         "credential_bootstrap_rejected",
         "illegal_transition",
         "incident_closed",
+        "reversible_change_set_limit_exceeded",
         "row_version_conflict"
       ],
       "500": [
@@ -3346,6 +3347,7 @@ export const httpOperationBindings = {
         "entity_match_conflict",
         "illegal_transition",
         "incident_closed",
+        "reversible_change_set_limit_exceeded",
         "row_version_conflict"
       ],
       "500": [

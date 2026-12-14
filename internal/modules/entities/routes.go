@@ -114,7 +114,12 @@ func (s *service) handleMerge(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	request, failure := merge.DecodeMergeRequest(r.Body)
+	members, apiErr := httpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return
+	}
+	request, failure := merge.DecodeMergeRequest(members)
 	if failure != nil {
 		if mutationAdmissionFailureField(failure, "loser_record_id", mutationadmission.ReasonInvalidValue) {
 			writeAPIError(w, r, httpapi.NotFound("incident_not_found"))
@@ -182,7 +187,12 @@ func (s *service) handleMentionAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	request, failure := mentions.DecodeMentionActionRequest(r.Body)
+	members, apiErr := httpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return
+	}
+	request, failure := mentions.DecodeMentionActionRequest(members)
 	if failure != nil {
 		writeAPIError(w, r, mutationAdmissionAPIError(failure))
 		return

@@ -1,7 +1,6 @@
 package networkflow
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"testing"
@@ -43,7 +42,7 @@ func CaptureFixtureGraph(t testing.TB, db dbport.DB, limits EffectiveLimits, inc
 	if err != nil {
 		t.Fatal(err)
 	}
-	request, failure := decodeGraphQueryRequestValue(bytes.NewReader(raw), limits)
+	request, failure := decodeGraphQueryRequestValue(testMembers(raw), limits)
 	var result any
 	if failure == nil {
 		var composition graphComposition

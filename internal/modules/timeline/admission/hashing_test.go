@@ -12,9 +12,9 @@ import (
 
 func TestTimelineAdmissionCreateAndHashContracts(t *testing.T) {
 	t.Run("zero field create remains admitted", func(t *testing.T) {
-		request, apiErr := DecodeTimelineCreateRequest(bytes.NewBufferString(`{
+		request, apiErr := DecodeTimelineCreateRequest(testReaderMembers(bytes.NewBufferString(`{
 			"client_txn_id": "txn-support-timeline_mutation-zero"
-		}`))
+		}`)))
 		if apiErr != nil {
 			t.Fatalf("decode zero-field Timeline create: %#v", apiErr)
 		}
@@ -27,7 +27,7 @@ func TestTimelineAdmissionCreateAndHashContracts(t *testing.T) {
 	})
 
 	t.Run("patch hash ignores admitted change ordering", func(t *testing.T) {
-		left, apiErr := DecodeTimelinePatchRequest(bytes.NewBufferString(`{
+		left, apiErr := DecodeTimelinePatchRequest(testReaderMembers(bytes.NewBufferString(`{
 			"view_schema_id": "cartulary.view.timeline.v2",
 			"base_row_version": 3,
 			"client_txn_id": "txn-support-timeline_mutation-hash",
@@ -35,11 +35,11 @@ func TestTimelineAdmissionCreateAndHashContracts(t *testing.T) {
 				{ "field_key": "timeline.activity_synopsis_text", "value": "summary" },
 				{ "field_key": "timeline.raw_activity_text", "value": "details" }
 			]
-		}`))
+		}`)))
 		if apiErr != nil {
 			t.Fatalf("decode left patch: %#v", apiErr)
 		}
-		right, apiErr := DecodeTimelinePatchRequest(bytes.NewBufferString(`{
+		right, apiErr := DecodeTimelinePatchRequest(testReaderMembers(bytes.NewBufferString(`{
 			"view_schema_id": "cartulary.view.timeline.v2",
 			"base_row_version": 3,
 			"client_txn_id": "txn-support-timeline_mutation-hash",
@@ -47,7 +47,7 @@ func TestTimelineAdmissionCreateAndHashContracts(t *testing.T) {
 				{ "field_key": "timeline.raw_activity_text", "value": "details" },
 				{ "field_key": "timeline.activity_synopsis_text", "value": "summary" }
 			]
-		}`))
+		}`)))
 		if apiErr != nil {
 			t.Fatalf("decode right patch: %#v", apiErr)
 		}

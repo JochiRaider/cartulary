@@ -3,7 +3,6 @@ package mentions
 import (
 	"crypto/sha256"
 	"encoding/json"
-	"io"
 	"strings"
 
 	"github.com/google/uuid"
@@ -42,12 +41,7 @@ type MentionEntityInvalidation struct {
 	ChangedFieldKeys []string
 }
 
-func DecodeMentionActionRequest(reader io.Reader) (MentionActionRequest, *mutationadmission.Failure) {
-	raw, apiErr := decodeObject(reader)
-	if apiErr != nil {
-		return MentionActionRequest{}, apiErr
-	}
-
+func DecodeMentionActionRequest(raw map[string]json.RawMessage) (MentionActionRequest, *mutationadmission.Failure) {
 	allowed := map[string]struct{}{
 		"base_mention_row_version": {},
 		"client_txn_id":            {},

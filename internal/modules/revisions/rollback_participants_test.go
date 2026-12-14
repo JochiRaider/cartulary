@@ -56,11 +56,12 @@ type rollbackProjectionWitness struct {
 	fail     error
 }
 
-func (w *rollbackProjectionWitness) RefreshRowTx(ctx context.Context, tx pgx.Tx, view string, id uuid.UUID) error {
+func (w *rollbackProjectionWitness) RefreshRowsTx(ctx context.Context, tx pgx.Tx, view string, ids []uuid.UUID) error {
 	w.calls++
-	if tx != w.runner.tx || id != w.recordID || view != "cartulary.view.hosts.v1" {
-		w.t.Fatalf("projection participant boundary: %v %s %s", tx == w.runner.tx, view, id)
+	if revisions.BegunTxForTest(tx) != w.runner.tx || len(ids) != 1 || ids[0] != w.recordID || view != "cartulary.view.hosts.v1" {
+		w.t.Fatalf("projection participant boundary: %v %s %v", revisions.BegunTxForTest(tx) == w.runner.tx, view, ids)
 	}
+	id := ids[0]
 	var name string
 	if err := tx.QueryRow(ctx, "SELECT display_name FROM hosts WHERE record_id=$1", id).Scan(&name); err != nil {
 		return err
@@ -68,7 +69,7 @@ func (w *rollbackProjectionWitness) RefreshRowTx(ctx context.Context, tx pgx.Tx,
 	if name != "before" {
 		w.t.Fatalf("projection cannot see restored source: %s", name)
 	}
-	if err := w.ProjectionRefresher.RefreshRowTx(ctx, tx, view, id); err != nil {
+	if err := w.ProjectionRefresher.RefreshRowsTx(ctx, tx, view, ids); err != nil {
 		return err
 	}
 	return w.fail
@@ -84,13 +85,15 @@ type rollbackPublicationWitness struct {
 	fail                      error
 }
 
-func (w *rollbackPublicationWitness) AppendRecordChangedTx(ctx context.Context, tx pgx.Tx, input collaboration.RecordChangeIntentInput) error {
-	w.calls++
-	if tx != w.runner.tx || input.RecordID != w.recordID || input.IncidentID != w.incident || input.ActorUserID != w.actor || input.RowVersion != 3 {
-		w.t.Fatalf("publication participant boundary: tx=%v input=%#v", tx == w.runner.tx, input)
+func (w *rollbackPublicationWitness) AppendRecordChangesTx(ctx context.Context, tx pgx.Tx, inputs []collaboration.RecordChangeIntentInput) error {
+	for _, input := range inputs {
+		w.calls++
+		if revisions.BegunTxForTest(tx) != w.runner.tx || input.RecordID != w.recordID || input.IncidentID != w.incident || input.ActorUserID != w.actor || input.RowVersion != 3 {
+			w.t.Fatalf("publication participant boundary: tx=%v input=%#v", revisions.BegunTxForTest(tx) == w.runner.tx, input)
+		}
+		w.publicFieldKeys = slices.Clone(input.PublicFieldKeys)
 	}
-	w.publicFieldKeys = slices.Clone(input.PublicFieldKeys)
-	if err := w.RecordChangedAppender.AppendRecordChangedTx(ctx, tx, input); err != nil {
+	if err := w.RecordChangedAppender.AppendRecordChangesTx(ctx, tx, inputs); err != nil {
 		return err
 	}
 	return w.fail
@@ -184,7 +187,7 @@ func TestRollbackParticipantsAndRevisionAppend_Integration(t *testing.T) {
 				t.Fatal(err)
 			}
 			now := time.Now().UTC().Truncate(time.Microsecond)
-			tx, err := harness.DB.BeginTx(ctx, pgx.TxOptions{})
+			tx, err := revisions.BeginTx(ctx, harness.DB, pgx.TxOptions{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -213,7 +216,7 @@ func TestRollbackParticipantsAndRevisionAppend_Integration(t *testing.T) {
 			if err := appender.AppendLiveRevisionTx(ctx, tx, revisions.LiveRevisionInput{ChangeSetID: changed, RecordID: id, RowVersion: 2, BeforeSnapshot: &before, AfterSnapshot: &after}); err != nil {
 				t.Fatal(err)
 			}
-			if err := projections.RevisionRows().RefreshRowTx(ctx, tx, "cartulary.view.hosts.v1", id); err != nil {
+			if err := projections.RevisionRows().RefreshRowsTx(ctx, tx, "cartulary.view.hosts.v1", []uuid.UUID{id}); err != nil {
 				t.Fatal(err)
 			}
 			if err := tx.Commit(ctx); err != nil {
@@ -281,7 +284,7 @@ func TestRollbackParticipantsAndRevisionAppend_Integration(t *testing.T) {
 				// live state, conflict facts or publication.
 				live := state()
 				published := collaborationsupport.SnapshotPublicationState(t, harness.DB, incident.ID)
-				historical, err := harness.DB.BeginTx(ctx, pgx.TxOptions{})
+				historical, err := revisions.BeginTx(ctx, harness.DB, pgx.TxOptions{})
 				if err != nil {
 					t.Fatal(err)
 				}

@@ -55,7 +55,7 @@ try {
           importDiscoveryPath: path.join(root, "contracts/performance/import-discovery.v2.json"),
           reportingProgressPath: path.join(root, "contracts/performance/reporting-progress.v1.json"),
           importApplyPath: path.join(root, "contracts/performance/import-apply.v2.json"),
-          historyPath: path.join(root, "contracts/performance/history.v2.json"),
+          historyPath: path.join(root, "contracts/performance/history.v3.json"),
         }),
       ),
     },

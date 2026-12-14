@@ -37,7 +37,7 @@ const observationValidators = new Map([
       validateTimelinePasteObservation(root, profile, observation);
     } else if (observation.criterion_id === "AC-008") {
       validatePresenceObservation(root, profile, observation);
-    } else if (observation.criterion_id === "AC-011") {
+    } else if (observation.criterion_id === "AC-011" || observation.criterion_id === "AC-668") {
       validateHistoryObservation(root, profile, observation);
     } else if (observation.criterion_id === "AC-044") {
       validateInteractiveMeasurementObservation(root, profile, observation, "contracts/performance/ac044.v1.json", validatePerformanceViewChangeContract);

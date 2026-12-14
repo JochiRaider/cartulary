@@ -146,7 +146,12 @@ func (s *Service) handleCreateSnapshot(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	request, apiErr := DecodeCreateSnapshotRequest(r.Body)
+	raw, apiErr := httpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return
+	}
+	request, apiErr := DecodeCreateSnapshotRequest(raw)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -201,7 +206,12 @@ func (s *Service) handleCreateRelease(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	request, apiErr := DecodeCreateReleaseRequest(r.Body)
+	raw, apiErr := httpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return
+	}
+	request, apiErr := DecodeCreateReleaseRequest(raw)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -280,7 +290,11 @@ func (s *Service) serveReleaseAction(w http.ResponseWriter, r *http.Request, act
 		if apiErr := httpapi.ValidateSingletonReadQuery(r.URL.Query()); apiErr != nil {
 			return ReleaseActionRequest{}, apiErr
 		}
-		return DecodeReleaseActionRequest(r.Body)
+		raw, apiErr := httpapi.AdmitJSONBody(r)
+		if apiErr != nil {
+			return ReleaseActionRequest{}, apiErr
+		}
+		return DecodeReleaseActionRequest(raw)
 	}
 	payload, apiErr := action(r.Context(), principal.User.ID, releaseID, request)
 	if apiErr != nil {

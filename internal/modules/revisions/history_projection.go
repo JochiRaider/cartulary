@@ -11,8 +11,8 @@ func decodeHistoryValue(data []byte) (map[string]any, error) {
 	if len(data) == 0 {
 		return nil, nil
 	}
-	var value map[string]any
-	if err := decodeSingleJSON(data, &value); err != nil {
+	value, err := decodeStoredJSONObject(data)
+	if err != nil {
 		return nil, fmt.Errorf("%w: JSON object", historycontract.ErrInvalidFacts)
 	}
 	return value, nil

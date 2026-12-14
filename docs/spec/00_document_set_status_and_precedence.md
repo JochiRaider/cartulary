@@ -819,6 +819,167 @@ adopted sentences; no requirement or acceptance-criterion identifier, or
 document version changes. The implementation is downstream, separate from this
 adoption.
 
+The maintainer's 2026-12-12 answer "Adopt both" adopts the G-14 and G-15
+proposals of `docs/handoffs/revisions-module-refactor-tracker.md`. Under G-15
+the new Core 01 REQ-01-715, in §3.3.6 after REQ-01-233, requires every public
+operation whose request body is declared as JSON to admit exactly one
+duplicate-free JSON object before its own processing and before any idempotency
+lookup; a malformed, non-object, duplicate-member or trailing body fails `400`
+with the operation's declared malformed-body error code and reason code and no
+effect. The drafted block named `request_not_object` as the reason for every
+operation, which contradicted the `malformed_locator_request` answer of
+REQ-01-683, the closed `invalid_view_query` family of REQ-01-238 and the
+block's own statement that malformed-body codes do not change; the adopted text
+keeps each operation's current reason code and gives `request_not_object` to a
+new operation whose error code has no family or a family that lists it. AC-671
+follows AC-371 with a Base claim. Under G-14 the new Core 02 REQ-02-275 to
+REQ-02-277, after REQ-02-242, define a reversible change set and its affected
+records; require whole-change-set rollback within AC-011 for an interactive
+envelope of 500 changed rows, 1,500 affected records and 3,000 mutations in any
+append order; and set a safety ceiling of 5,000 affected records or 20,000
+mutations for every write other than a rollback. Above the ceiling, entity
+merge fails with `merge_precondition_failed`, Incident Bundle import with
+`incident_bundle_import_rejected`, and Timeline, Host and Identity paste and
+bulk mutation with the new error code `reversible_change_set_limit_exceeded`,
+each with no committed effect. Core 01 adds that code to the §3.3.6.1 registry
+and to the Table 3.3.5-A rows of the clipboard-paste and bulk-mutation routes,
+and the same token as a `merge_precondition_failed` reason and as an
+`incident_bundle_import_rejected` reason in §3.3.6.2 and the closed list of
+REQ-01-486; the REQ-01-238 trailer gains AC-669 and AC-670, and the REQ-01-486
+trailer AC-670. Core 04 AC-668 and AC-669 follow AC-026 with Base claims, and
+AC-670 follows AC-656 with an Incident Portability claim. The drafted envelope
+named a single-record create, which is never reversible; the adopted text names
+a single-record patch. AC-011 stated no change-set size, so its time bound now
+covers whole-change-set rollback only within the envelope, and a merge, import,
+paste or bulk mutation whose reversible change set exceeds the ceiling now
+fails where it committed. Rollback is exempt from the ceiling, so no retained
+change set loses its rollback, and no retained data changes. AC-668 is timed
+but has no measurement predicate in Core 04 REQ-04-158 and is not in the Core
+05 list of timed criteria; that binding is left to a later proposal. Appendix F
+navigation is regenerated from the trailers. REQ-01-715, REQ-02-275 to
+REQ-02-277 and AC-668 to AC-671 are new; no other requirement or
+acceptance-criterion identifier, or document version, changes. The
+implementation is downstream, separate from this adoption.
+
+The maintainer's 2026-12-12 answer "Adopt VQ-1" adopts unit VQ-1 of
+`docs/handoffs/revisions-module-refactor-tracker.md` (view-query request
+bodies). The view-query operation answered a body that is not a JSON object with
+`invalid_view_query` and `reason_code=request_not_object`, a token the closed
+`invalid_view_query` family of REQ-01-238 did not list, and REQ-01-715 left that
+operation outside its rule. Core 01 adds `request_not_object` to the
+`invalid_view_query` family in §3.3.6.2 after `invalid_record_id`, adds it as
+the first row of Table 3.3.4.1-B, and replaces the view-query clause of
+REQ-01-715's final paragraph: a view-query operation admits an empty body, or a
+body of only JSON whitespace, as `{}`, and otherwise follows REQ-01-715 with
+`invalid_view_query` and `request_not_object`, so AC-671 now covers it. A
+repeated member or trailing data in a view-query body, which the operation
+admitted, now fails. The locator route keeps `malformed_locator_request` under
+REQ-01-683. No requirement or acceptance-criterion identifier, trailer, or
+document version changes. The implementation is downstream, separate from this
+adoption.
+
+The maintainer's 2026-12-12 answer "Adopt MB-1" adopts unit MB-1 of
+`docs/handoffs/revisions-module-refactor-tracker.md` (malformed-body failure
+classes). REQ-01-715 let an operation declare at most one malformed-body reason
+code, while three adopted NLSpecs, which §2 ranks above the core, fix more: the
+Reporting NLSpec §8 fails a duplicate member with `duplicate_object_member`,
+the Report Composition NLSpec imports that rule and adds the validation code
+`composition_schema_invalid`, and the Network Flow NLSpec registers
+`malformed_json`, `body_not_object` and `duplicate_member` for NF-REQ-020.
+REQ-01-715 now defines four failure classes: a body that is empty or does not
+open an object; a body that is not valid JSON, including rejected malformed
+UTF-8 or unpaired surrogate escapes; a repeated member name; and trailing data.
+A body failing more than one class fails with the class met first when it is
+read from its start, and rejected Unicode is met first. An operation declares at
+most one reason code per class, an operation whose adopted NLSpec fixes a reason
+for a class declares it, and an operation may declare further `error.details`
+members that every malformed-body failure carries. The Core 01 §3.3.6.2
+`invalid_snapshot_request` and `invalid_release_request` families gain
+`duplicate_object_member`, and Core 04 AC-671 tests the reason code declared for
+each failure class. No requirement or acceptance-criterion identifier, trailer,
+or document version changes. The implementation is downstream, separate from
+this adoption.
+
+The maintainer's 2026-12-13 answer "lifecycle_conflict (Recommended)" maps the
+Core 01 §3.3.6.1 code `reversible_change_set_limit_exceeded`, which the G-14
+record above added, to the `lifecycle_conflict` row of the OpenTelemetry
+Instrumentation NLSpec OTEL-REQ-142 table. OTEL-REQ-142 requires every public
+error code to map to exactly one `cartulary.error_class`, and the G-14 adoption
+had added none. The class matches the code's `409` status and its neighbours
+`record_locked` and `merge_precondition_failed`, and it is one of the two
+classes OTEL-REQ-052 allows for a `conflict` outcome. No requirement identifier
+changes, and the NLSpec carries no document version. The typed projection is
+downstream, separate from this adoption.
+
+The maintainer's 2026-12-13 answer "Adopt E-1" adopts unit E-1 of
+`docs/handoffs/revisions-module-refactor-tracker.md` (rendered envelope rollback
+predicates). It binds AC-668, which the G-14 record above left without a
+measurement predicate and outside the Core 05 list of timed criteria. Core 04
+REQ-04-158 gains the predicates
+`perf.timeline_paste_envelope_rollback.rendered.v1`,
+`perf.host_paste_envelope_rollback.rendered.v1` and
+`perf.entity_merge_envelope_rollback.rendered.v1` after
+`perf.timeline_row_restore.rendered.v2`. Each runs on
+`cartulary.perf.large_grid.v1` with one observation strictly below 2,000 ms.
+REQ-04-158 also gains envelope rollback workload paragraphs after the
+Timeline history workloads. Each workload starts from a fresh fixture
+population, keeps the change set's records out of background updates, prepares
+through ordinary interactive routes with auto-resolved tokens, and follows the
+start, keypress, two-frame and single-observation rules of the history
+workloads. The Timeline workload reverses a 500-row paste of a tag and a host
+and identity token per row, and the Host workload a 500-row alias paste. The
+merge workload links the loser from the largest number of Timeline rows whose
+merge stays within Core 02 REQ-02-276, records that number, and shows that one
+more link would exceed the envelope. The REQ-04-158 trailer gains AC-668, and so
+does the Core 05 REQ-05-011 list of timed criteria. Appendix F navigation is
+regenerated from the trailers. No requirement or acceptance-criterion
+identifier, or document version, changes. The typed predicate contract and the
+measurement rows are downstream, separate from this adoption.
+
+The maintainer's 2026-12-13 answer "Adopt E-2 (Recommended)" adopts unit E-2 of
+`docs/handoffs/revisions-module-refactor-tracker.md` (Host and Identity
+preparation pastes that match existing records). It corrects three preparation
+steps of the E-1 envelope rollback workloads in Core 04 REQ-04-158. A Hosts or
+Identities sheet paste creates or upserts records through the Core 02 §8.2
+exact-match precedence (Core 01 §7.4.2 and §7.4.3), so no ordinary paste can put
+an alias onto an existing record by position. The Timeline workload's alias
+pastes therefore become 500 by 2 blocks of `host.hostname` or `identity.upn`
+with the alias, and so does the Host workload's paste of `host.hostname` and
+`host.aliases`. In each block, every row exact-matches the record in that
+position of the sheet's default order and adds its alias. In the merge workload,
+an explicit empty alias cell refuses a Host create, so one paste creates
+`Envelope survivor` and a second creates `Envelope loser` with its alias. The
+REQ-04-158 workload paragraph also states the upsert rule. No requirement or
+acceptance-criterion identifier, predicate, stop predicate, threshold, trailer
+or document version changes. The implementation is downstream, separate from
+this adoption.
+
+The maintainer's 2026-12-13 answer "Adopt E-3 (Recommended)" adopts unit E-3 of
+`docs/handoffs/revisions-module-refactor-tracker.md` (display names under host
+and identity reuse). Core 02 REQ-02-061 gains a paragraph: reuse of a host or
+identity changes its display name only when the request supplies a non-empty
+display name, and a display name derived from another identifier applies only
+to a record the request creates. Before this record REQ-02-061 left the point
+open. The implementation applied the create-time default before matching, so a
+Hosts sheet paste that added aliases by hostname renamed every record it
+matched. The E-2 preparation pastes depend on the rule. No requirement or
+acceptance-criterion identifier, trailer or document version changes. The
+implementation is downstream, separate from this adoption.
+
+The maintainer's 2026-12-13 answer "Adopt E-4 (Recommended)" adopts unit E-4 of
+`docs/handoffs/revisions-module-refactor-tracker.md` (reversible Mention
+creation). The Core 02 Mention history paragraphs now require a write that
+creates a Mention in a reversible change set to record a `create` mutation for
+it, with a null before value and the complete created Mention at row version 1.
+Its inverse is a `rollback` mutation with a null after value that deletes the
+Mention, and that reversal fails with `rollback_precondition_failed` and reason
+`dependent_later_changes` while a Host or Identity names the Mention as its
+seed. Before this record a created Mention had no history, so whole-change-set
+rollback of a Timeline paste removed the paste's mention-backed links but left
+each pasted Mention resolved. The AC-668 Timeline paste workload depends on the
+rule. No requirement or acceptance-criterion identifier, trailer or document
+version changes. The implementation is downstream, separate from this adoption.
+
 ### Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -916,6 +1077,14 @@ read, stat, hash, or otherwise consume this ledger or any other Markdown.
 | Recovery operator error classes | 2026-12-10 | Unit OT-3 adopted as drafted | OpenTelemetry Instrumentation NLSpec: OTEL-REQ-141 (a Core 01 REQ-01-595 Recovery operator code as a third `cartulary.error_code` source, only on a Recovery span), OTEL-REQ-153 (new: each REQ-01-595 code maps to exactly one existing `cartulary.error_class`), the Recovery span paragraph of OTEL-REQ-060 (a `rejected`, `conflict`, `timeout` or `failed` span carries the code, its class and `error.type`; a `success` or `canceled` span carries none of them; the last phase span ends with the operation's result; `target_release_failed` only on a `success` or `canceled` operation span), the OTEL-REQ-143 `target_release_failed` scope and OTEL-AC-026D. The paragraph, the scope cell and OTEL-AC-026D replace words that "Recovery operator telemetry" adopted; the rest is additive. OTEL-REQ-153 is new. The record is the "Adopt OT-3 (Recommended)" paragraph of §1 above this ledger. | None |
 | Residual gap contracts | 2026-12-11 | Units RG-1, RG-2 and RG-3 adopted as drafted | Testing Harness TH-HARNESS-REQ-606 (policy v2 with documentation-maintenance roots), TH-HARNESS-REQ-607 (one repository-relative documentation classifier; containing directories never classified), TH-HARNESS-REQ-275 and the schema attachment table (v2; v1 retired with no reader) and TH-HARNESS-AC-067. Core 04 REQ-04-176 (new: one closed standard-error line from `cmd/migrate` on failure) and AC-666; REQ-04-167 (the `cartulary.package_operation_result.v2` line, its closed reason and per-operation gate sets), the paragraph after AC-602 (every failed operation identifies its gate and reason) and AC-667. Appendix F navigation. REQ-04-176, AC-666 and AC-667 are new; no other requirement or acceptance-criterion identifier, or document version changes. The record is the 2026-12-11 "Adopt all three" paragraph of §1 above this ledger. | None |
 | Object-store initialization failure line | 2026-12-11 | Unit RG-4 adopted as drafted | Core 01 REQ-01-656 (one standard-error line, the reason code, on a failure after the arguments are accepted); Core 04 AC-536 (matching clause) and the reason sentence of REQ-04-167 (that line is a package step's reason source). No requirement or acceptance-criterion identifier, or document version changes. The record is the 2026-12-11 RG-4 paragraph of §1 above this ledger. | None |
+| Reversible change sets and JSON request bodies | 2026-12-12 | G-14 and G-15 adopted | Core 01 REQ-01-715 (new: one duplicate-free JSON object per JSON request body, before the operation's processing and any idempotency lookup, failing with the operation's declared malformed-body codes) and Core 04 AC-671. Core 02 REQ-02-275 to REQ-02-277 (new: reversible change sets, the interactive rollback envelope, and the safety ceiling with rollback exempt). Core 01 `reversible_change_set_limit_exceeded` in the §3.3.6.1 registry and Table 3.3.5-A, and as a reason in the `merge_precondition_failed` and `incident_bundle_import_rejected` registries and REQ-01-486, with the REQ-01-238 and REQ-01-486 trailers. Core 04 AC-668 and AC-669 with Base claims and AC-670 with an Incident Portability claim. Appendix F navigation. No other requirement or acceptance-criterion identifier, or document version changes. The record is the 2026-12-12 "Adopt both" paragraph of §1 above this ledger. | View-query request bodies (2026-12-12), for the REQ-01-715 view-query clause; Malformed-body failure classes (2026-12-12), for the REQ-01-715 reason clauses and AC-671; Ceiling error-code telemetry class (2026-12-13), for the OTEL-REQ-142 class of `reversible_change_set_limit_exceeded`; AC-668 rendered envelope rollback predicates (2026-12-13), for the AC-668 measurement binding |
+| View-query request bodies | 2026-12-12 | Unit VQ-1 adopted | Core 01 `request_not_object` in the §3.3.6.2 `invalid_view_query` family and as the first row of Table 3.3.4.1-B; the view-query clause of REQ-01-715 (an empty or whitespace-only body is `{}`; any other body follows REQ-01-715 with `invalid_view_query` and `request_not_object`). No requirement or acceptance-criterion identifier, trailer, or document version changes. The record is the 2026-12-12 "Adopt VQ-1" paragraph of §1 above this ledger. | None |
+| Malformed-body failure classes | 2026-12-12 | Unit MB-1 adopted | Core 01 REQ-01-715 (four malformed-body failure classes, read-order precedence, at most one reason code per class, a reason an adopted NLSpec fixes for a class, declared further `error.details` members) and `duplicate_object_member` in the §3.3.6.2 `invalid_snapshot_request` and `invalid_release_request` families; Core 04 AC-671 (the reason code declared for each failure class). No requirement or acceptance-criterion identifier, trailer, or document version changes. The record is the 2026-12-12 "Adopt MB-1" paragraph of §1 above this ledger. | None |
+| Ceiling error-code telemetry class | 2026-12-13 | Error-class mapping adopted | OpenTelemetry Instrumentation NLSpec OTEL-REQ-142 (`reversible_change_set_limit_exceeded` in the `lifecycle_conflict` row). No requirement identifier changes. The record is the 2026-12-13 "lifecycle_conflict (Recommended)" paragraph of §1 above this ledger. | None |
+| AC-668 rendered envelope rollback predicates | 2026-12-13 | Unit E-1 adopted | Core 04 REQ-04-158 (the predicates `perf.timeline_paste_envelope_rollback.rendered.v1`, `perf.host_paste_envelope_rollback.rendered.v1` and `perf.entity_merge_envelope_rollback.rendered.v1` bound to AC-668, their envelope rollback workloads, and AC-668 in the trailer); Core 05 REQ-05-011 (AC-668 in the list of timed criteria). Appendix F navigation. No requirement or acceptance-criterion identifier, or document version changes. The record is the 2026-12-13 "Adopt E-1" paragraph of §1 above this ledger. | Envelope preparation pastes (2026-12-13), for the Host and Identity preparation pastes of the envelope rollback workloads; Reversible Mention creation (2026-12-13), which lets the Timeline paste workload remove its pasted members |
+| Envelope preparation pastes | 2026-12-13 | Unit E-2 adopted | Core 04 REQ-04-158 (the Hosts and Identities preparation pastes of the envelope rollback workloads exact-match existing records by `host.hostname` or `identity.upn`, and the merge workload creates its survivor and loser with two pastes). No requirement or acceptance-criterion identifier, predicate, trailer or document version changes. The record is the 2026-12-13 "Adopt E-2 (Recommended)" paragraph of §1 above this ledger. | Display names under host and identity reuse (2026-12-13), which keeps the matched records' names and default order |
+| Display names under host and identity reuse | 2026-12-13 | Unit E-3 adopted | Core 02 REQ-02-061 (reuse of a host or identity changes its display name only when the request supplies one; a derived display name applies only to a created record). No requirement or acceptance-criterion identifier, trailer or document version changes. The record is the 2026-12-13 "Adopt E-3 (Recommended)" paragraph of §1 above this ledger. | None |
+| Reversible Mention creation | 2026-12-13 | Unit E-4 adopted | Core 02 Mention history (a write that creates a Mention in a reversible change set records a `create` mutation whose inverse deletes the Mention; reversal fails with `dependent_later_changes` while a Host or Identity names the Mention as its seed). No requirement or acceptance-criterion identifier, trailer or document version changes. The record is the 2026-12-13 "Adopt E-4 (Recommended)" paragraph of §1 above this ledger. | None |
 
 ## 2. Precedence
 

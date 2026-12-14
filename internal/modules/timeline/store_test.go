@@ -1059,7 +1059,7 @@ func requireSupersedeRejectedWithGuards(t testing.TB, db dbport.DB, store *event
 func decodeStorePatchRequest(t testing.TB, body string) timeline.PatchRequest {
 	t.Helper()
 
-	request, apiErr := timelineadmission.DecodeTimelinePatchRequest(strings.NewReader(body))
+	request, apiErr := timelineadmission.DecodeTimelinePatchRequest(testMembers(body))
 	if apiErr != nil {
 		t.Fatalf("decode patch request: %#v", apiErr)
 	}

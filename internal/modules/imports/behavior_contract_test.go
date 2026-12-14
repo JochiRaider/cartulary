@@ -28,7 +28,7 @@ func TestUnitSkipReasonFollowsReasonNoteV1(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return decodeActionRequest(bytes.NewReader(raw), true)
+		return decodeActionRequest(importMembers(t, raw), true)
 	}
 	omitted, apiErr := decode(t, map[string]any{"client_txn_id": "txn-skip"})
 	if apiErr != nil || omitted.Reason != nil {

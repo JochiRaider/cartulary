@@ -55,6 +55,21 @@ func (w commandEnvelopeWitness) LoadEnvelopeTx(ctx context.Context, tx pgx.Tx, i
 	err := tx.QueryRow(ctx, query, id).Scan(&e.RecordID, &e.IncidentID, &e.RecordType, &e.RowVersion, &e.CreatedByUserID, &e.CreatedAt, &e.UpdatedByUserID, &e.UpdatedAt, &e.DeletedAt, &e.DeletedByUserID)
 	return e, err
 }
+func (w commandEnvelopeWitness) LoadEnvelopesTx(ctx context.Context, tx pgx.Tx, ids []uuid.UUID, lock bool) (map[uuid.UUID]RecordEnvelope, error) {
+	result := make(map[uuid.UUID]RecordEnvelope, len(ids))
+	for _, id := range ids {
+		envelope, err := w.LoadEnvelopeTx(ctx, tx, id, lock)
+		if errors.Is(err, pgx.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		result[id] = envelope
+	}
+	return result, nil
+}
+
 func (w commandEnvelopeWitness) LockDestructiveRecordsNowaitTx(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) error {
 	for _, id := range ids {
 		var found uuid.UUID
@@ -75,8 +90,8 @@ type denyingCommandAuthorizer struct {
 
 func (w *denyingCommandAuthorizer) AuthorizeCommandTx(ctx context.Context, tx pgx.Tx, incident uuid.UUID, actor ActorID, kind CommandKind) error {
 	w.calls++
-	if tx != w.runner.tx || incident != w.fixture.record.IncidentID || actor.UUID() != w.fixture.actorID || kind != w.kind {
-		w.t.Fatalf("wrong authorization boundary: tx=%v incident=%s actor=%s command=%s", tx == w.runner.tx, incident, actor.UUID(), kind)
+	if BegunTxForTest(tx) != w.runner.tx || incident != w.fixture.record.IncidentID || actor.UUID() != w.fixture.actorID || kind != w.kind {
+		w.t.Fatalf("wrong authorization boundary: tx=%v incident=%s actor=%s command=%s", BegunTxForTest(tx) == w.runner.tx, incident, actor.UUID(), kind)
 	}
 	// A write made through this participant is a rollback witness, not an
 	// authorization implementation. It must not escape a denied transaction.
@@ -88,11 +103,17 @@ func (w *denyingCommandAuthorizer) AuthorizeCommandTx(ctx context.Context, tx pg
 
 type authorizationTargetProvider struct {
 	stubNonRowProvider
-	recordID uuid.UUID
+	recordID  uuid.UUID
+	describes *int
 }
 
-func (p authorizationTargetProvider) DescribeTx(context.Context, pgx.Tx, rollbackcontract.DescribeRequest) (rollbackcontract.TargetDescriptor, error) {
-	return rollbackcontract.TargetDescriptor{AffectedRecordIDs: []uuid.UUID{p.recordID}}, nil
+func (p authorizationTargetProvider) DescribeTargetsTx(_ context.Context, _ pgx.Tx, request rollbackcontract.DescribeTargetsRequest) ([]rollbackcontract.DescribeResult, error) {
+	*p.describes += len(request.Targets)
+	results := make([]rollbackcontract.DescribeResult, len(request.Targets))
+	for index := range results {
+		results[index].Descriptor.AffectedRecordIDs = []uuid.UUID{p.recordID}
+	}
+	return results, nil
 }
 func TestDestructiveCommandAuthorizationTransaction_Integration(t *testing.T) {
 	for _, kind := range []CommandKind{CommandSoftDelete, CommandRestore, CommandRollback} {
@@ -109,10 +130,11 @@ func TestDestructiveCommandAuthorizationTransaction_Integration(t *testing.T) {
 			dependencies.Authorization = authorization
 			dependencies.RecordEnvelopes = commandEnvelopeWitness{}
 			contributions := validProviderContributions()
+			describes := 0
 			for i := range contributions {
 				for j := range contributions[i].NonRowTargets {
 					if contributions[i].NonRowTargets[j].TargetKind == "record_tag" {
-						contributions[i].NonRowTargets[j].RollbackProvider = authorizationTargetProvider{recordID: fixture.record.RecordID}
+						contributions[i].NonRowTargets[j].RollbackProvider = authorizationTargetProvider{recordID: fixture.record.RecordID, describes: &describes}
 					}
 				}
 			}
@@ -148,6 +170,11 @@ func TestDestructiveCommandAuthorizationTransaction_Integration(t *testing.T) {
 			}
 			if runner.begins != 1 || authorization.calls != 1 || runner.tx.commits != 0 || runner.tx.rollbacks != 1 {
 				t.Fatalf("transaction lifecycle: begins=%d auth=%d tx=%#v", runner.begins, authorization.calls, runner.tx)
+			}
+			// A change set's lock scope comes from what it stores: no owner
+			// describes a target before the locks and the authorization.
+			if describes != 0 {
+				t.Fatalf("owner described %d targets before the authorization", describes)
 			}
 			if after := state(); !reflect.DeepEqual(before, after) {
 				t.Fatalf("denial changed durable state: before=%v after=%v", before, after)

@@ -45,8 +45,8 @@ func (TaskRequestSource) UpdateSourceDeleteStateTx(context.Context, pgx.Tx, uuid
 	return nil
 }
 
-func (TaskRequestSource) ViewSchemaID(context.Context, pgx.Tx, uuid.UUID) (string, error) {
-	return "cartulary.view.task_requests.v1", nil
+func (TaskRequestSource) ViewSchemaIDsTx(_ context.Context, _ pgx.Tx, recordIDs []uuid.UUID) (map[uuid.UUID]string, error) {
+	return deleterestorecontract.SameViewSchema(recordIDs, "cartulary.view.task_requests.v1"), nil
 }
 
 func (TaskRequestSource) PrepareStateTransitionTx(context.Context, pgx.Tx, deleterestorecontract.StateTransitionRequest) (deleterestorecontract.StateTransitionPreparation, error) {
@@ -83,8 +83,8 @@ func (DecisionSource) UpdateSourceDeleteStateTx(context.Context, pgx.Tx, uuid.UU
 	return nil
 }
 
-func (DecisionSource) ViewSchemaID(context.Context, pgx.Tx, uuid.UUID) (string, error) {
-	return "cartulary.view.decisions.v1", nil
+func (DecisionSource) ViewSchemaIDsTx(_ context.Context, _ pgx.Tx, recordIDs []uuid.UUID) (map[uuid.UUID]string, error) {
+	return deleterestorecontract.SameViewSchema(recordIDs, "cartulary.view.decisions.v1"), nil
 }
 
 func (DecisionSource) PrepareStateTransitionTx(context.Context, pgx.Tx, deleterestorecontract.StateTransitionRequest) (deleterestorecontract.StateTransitionPreparation, error) {

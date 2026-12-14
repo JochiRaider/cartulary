@@ -3,8 +3,9 @@ package hostidentity
 import (
 	"bytes"
 	"encoding/hex"
+	"encoding/json"
+	"fmt"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -15,7 +16,7 @@ import (
 )
 
 func TestCreateRequestAdmissionAndHashCompatibility(t *testing.T) {
-	left, apiErr := DecodeCreateRequest(entitycontract.HostsViewSchemaID, strings.NewReader(`{
+	left, apiErr := DecodeCreateRequest(entitycontract.HostsViewSchemaID, testMembers(`{
 		"client_txn_id":"txn-host",
 		"host.display_name":" Gateway ",
 		"host.hostname":"gateway"
@@ -23,7 +24,7 @@ func TestCreateRequestAdmissionAndHashCompatibility(t *testing.T) {
 	if apiErr != nil {
 		t.Fatalf("decode Host create: %#v", apiErr)
 	}
-	right, apiErr := DecodeCreateRequest(entitycontract.HostsViewSchemaID, strings.NewReader(`{
+	right, apiErr := DecodeCreateRequest(entitycontract.HostsViewSchemaID, testMembers(`{
 		"host.hostname":"gateway",
 		"host.display_name":"Gateway",
 		"client_txn_id":"txn-host"
@@ -44,7 +45,7 @@ func TestCreateRequestAdmissionAndHashCompatibility(t *testing.T) {
 	}
 
 	t.Run("create-only identifiers remain admitted on Host and Identity create", func(t *testing.T) {
-		host, apiErr := DecodeCreateRequest(entitycontract.HostsViewSchemaID, strings.NewReader(`{
+		host, apiErr := DecodeCreateRequest(entitycontract.HostsViewSchemaID, testMembers(`{
 			"client_txn_id":"txn-host-create-only",
 			"host.aad_device_id":"AAD-DEVICE-CREATE",
 			"host.fqdn":"host.example.test"
@@ -52,13 +53,67 @@ func TestCreateRequestAdmissionAndHashCompatibility(t *testing.T) {
 		if apiErr != nil || host.Values["host.aad_device_id"] != "AAD-DEVICE-CREATE" || host.Values["host.fqdn"] != "host.example.test" {
 			t.Fatalf("Host create-only admission mismatch: request=%#v error=%#v", host, apiErr)
 		}
-		identity, apiErr := DecodeCreateRequest(entitycontract.IdentitiesViewSchemaID, strings.NewReader(`{
+		identity, apiErr := DecodeCreateRequest(entitycontract.IdentitiesViewSchemaID, testMembers(`{
 			"client_txn_id":"txn-identity-create-only",
 			"identity.aad_object_id":"AAD-OBJECT-CREATE",
 			"identity.sid":"S-1-5-21-100"
 		}`))
 		if apiErr != nil || identity.Values["identity.aad_object_id"] != "AAD-OBJECT-CREATE" || identity.Values["identity.sid"] != "S-1-5-21-100" {
 			t.Fatalf("Identity create-only admission mismatch: request=%#v error=%#v", identity, apiErr)
+		}
+	})
+
+	t.Run("clearable fields treat normalized-empty text as null on create", func(t *testing.T) {
+		for _, tc := range clearableEntityFieldCases {
+			var clearable, notClearable []string
+			for _, descriptor := range entityFields.descriptors(tc.viewSchemaID) {
+				if descriptor.patch != entityFieldPatchDirect {
+					continue
+				}
+				if descriptor.clearable() {
+					clearable = append(clearable, descriptor.fieldKey)
+				} else {
+					notClearable = append(notClearable, descriptor.fieldKey)
+				}
+			}
+			if !slices.Equal(clearable, tc.clearable) || !slices.Equal(notClearable, append([]string{tc.display}, tc.notClearable...)) {
+				t.Fatalf("%s direct field clearability changed: clearable=%#v not_clearable=%#v", tc.viewSchemaID, clearable, notClearable)
+			}
+
+			body := func(fieldKey string, value any) []byte {
+				payload := map[string]any{"client_txn_id": "txn-clearable-create", tc.display: "Named"}
+				payload[fieldKey] = value
+				data, err := json.Marshal(payload)
+				if err != nil {
+					t.Fatalf("marshal create body: %v", err)
+				}
+				return data
+			}
+			named, failure := DecodeCreateRequest(tc.viewSchemaID, testMembers(body(tc.display, "Named")))
+			if failure != nil {
+				t.Fatalf("decode %s create: %#v", tc.viewSchemaID, failure)
+			}
+			omittedHash := CreateRequestHash(tc.viewSchemaID, named)
+			for _, fieldKey := range tc.clearable {
+				for _, value := range []any{nil, "", " \u2003\u00a0"} {
+					request, failure := DecodeCreateRequest(tc.viewSchemaID, testMembers(body(fieldKey, value)))
+					if _, present := request.Values[fieldKey]; failure != nil || present {
+						t.Fatalf("%s=%#v must leave the field unset on create: request=%#v failure=%#v", fieldKey, value, request, failure)
+					}
+					if !bytes.Equal(CreateRequestHash(tc.viewSchemaID, request), omittedHash) {
+						t.Fatalf("%s=%#v must hash like an omitted field", fieldKey, value)
+					}
+				}
+			}
+			for _, rejected := range tc.rejectedValues() {
+				_, failure := DecodeCreateRequest(tc.viewSchemaID, testMembers(body(rejected.fieldKey, rejected.value)))
+				if failure == nil {
+					t.Fatalf("%s=%q must stay invalid on create", rejected.fieldKey, rejected.value)
+				}
+				if field, _ := failure.Field(); field != rejected.fieldKey || string(failure.ReasonCode()) != "invalid_value" {
+					t.Fatalf("%s=%q create failure = %#v", rejected.fieldKey, rejected.value, failure)
+				}
+			}
 		}
 	})
 
@@ -219,12 +274,48 @@ func TestCreateRequestAdmissionAndHashCompatibility(t *testing.T) {
 
 func testStringPointer(value string) *string { return &value }
 
+// clearableEntityFieldCase lists, per view, the direct text fields the owner
+// registry marks clearable and the ones it does not, display name aside.
+type clearableEntityFieldCase struct {
+	viewSchemaID, display string
+	clearable             []string
+	notClearable          []string
+}
+
+var clearableEntityFieldCases = []clearableEntityFieldCase{
+	{
+		viewSchemaID: entitycontract.HostsViewSchemaID, display: "host.display_name",
+		clearable:    []string{"host.location", "host.os_platform", "host.business_owner", "host.criticality", "host.containment_status"},
+		notClearable: []string{"host.hostname"},
+	},
+	{
+		viewSchemaID: entitycontract.IdentitiesViewSchemaID, display: "identity.display_name",
+		clearable:    []string{"identity.privilege_level", "identity.mfa_state", "identity.reset_status"},
+		notClearable: []string{"identity.upn", "identity.email", "identity.sam_account_name"},
+	},
+}
+
+type rejectedEntityValue struct{ fieldKey, value string }
+
+// rejectedValues lists direct values that stay invalid: empty text in a field
+// that is not clearable, and control text in a clearable one.
+func (tc clearableEntityFieldCase) rejectedValues() []rejectedEntityValue {
+	var rejected []rejectedEntityValue
+	for _, fieldKey := range append([]string{tc.display}, tc.notClearable...) {
+		rejected = append(rejected, rejectedEntityValue{fieldKey, ""}, rejectedEntityValue{fieldKey, " \u2003"})
+	}
+	for _, fieldKey := range tc.clearable {
+		rejected = append(rejected, rejectedEntityValue{fieldKey, "bad\u0007value"})
+	}
+	return rejected
+}
+
 func TestWorkbookConflictResolveAdmissionAndHashCompatibility(t *testing.T) {
 	claims := WorkbookConflictClaims{
 		RecordID:     uuid.MustParse("00000000-0000-4000-8000-000000000001"),
 		ViewSchemaID: entitycontract.HostsViewSchemaID, FieldKey: "host.display_name", CurrentRowVersion: 3,
 	}
-	request, apiErr := DecodeWorkbookConflictResolveRequest(strings.NewReader(`{
+	request, apiErr := decodeWorkbookConflictResolveRequest(testMembers(`{
 		"conflict_token":"opaque",
 		"resolution_kind":"use_unsaved",
 		"client_txn_id":"txn-conflict",
@@ -247,7 +338,7 @@ func TestWorkbookConflictResolveAdmissionAndHashCompatibility(t *testing.T) {
 
 	aliasClaims := claims
 	aliasClaims.FieldKey = "host.aliases"
-	aliasRequest, apiErr := DecodeWorkbookConflictResolveRequest(strings.NewReader(`{
+	aliasRequest, apiErr := decodeWorkbookConflictResolveRequest(testMembers(`{
 		"conflict_token":"opaque-alias",
 		"resolution_kind":"merged_value",
 		"client_txn_id":"txn-alias-conflict",
@@ -262,6 +353,29 @@ func TestWorkbookConflictResolveAdmissionAndHashCompatibility(t *testing.T) {
 	if aliasRequest.Patch == nil || len(aliasRequest.Patch.Changes[0].CollectionActions) != 2 ||
 		aliasRequest.Patch.Changes[0].CollectionActions[1].NormalizedText != "Café Gateway" {
 		t.Fatalf("unexpected alias conflict patch: %#v", aliasRequest.Patch)
+	}
+
+	// A clearable field's resolved value that normalizes to empty is a clear
+	// and compares equal to JSON null (REQ-01-488).
+	for _, tc := range clearableEntityFieldCases {
+		for _, fieldKey := range tc.clearable {
+			fieldClaims := claims
+			fieldClaims.ViewSchemaID, fieldClaims.FieldKey = tc.viewSchemaID, fieldKey
+			body := func(resolved string) string {
+				return `{"conflict_token":"opaque","resolution_kind":"use_unsaved","client_txn_id":"txn-clear-conflict","resolved_value":` + resolved + `}`
+			}
+			cleared, failure := decodeWorkbookConflictResolveRequest(testMembers(body("null")), "opaque", fieldClaims)
+			if failure != nil {
+				t.Fatalf("decode %s null conflict: %#v", fieldKey, failure)
+			}
+			for _, resolved := range []string{`""`, `" \u2003\u00a0"`} {
+				request, failure := decodeWorkbookConflictResolveRequest(testMembers(body(resolved)), "opaque", fieldClaims)
+				if failure != nil || request.Patch == nil || request.Patch.Changes[0].Value != nil ||
+					!bytes.Equal(WorkbookConflictResolveRequestHash(fieldClaims, request), WorkbookConflictResolveRequestHash(fieldClaims, cleared)) {
+					t.Fatalf("%s resolved %s must clear like null: request=%#v failure=%#v", fieldKey, resolved, request.Patch, failure)
+				}
+			}
+		}
 	}
 }
 
@@ -313,9 +427,30 @@ func TestWorkbookConflictResolveAdmissionRejectsInvalidEntityValues(t *testing.T
 			body:   `{"conflict_token":"opaque","resolution_kind":"use_unsaved","client_txn_id":"txn","resolved_value":{"malformed":true}}`,
 		})
 	}
+	for _, tc := range clearableEntityFieldCases {
+		for _, rejected := range tc.rejectedValues() {
+			valueClaims := claims
+			valueClaims.ViewSchemaID, valueClaims.FieldKey = tc.viewSchemaID, rejected.fieldKey
+			resolved, err := json.Marshal(rejected.value)
+			if err != nil {
+				t.Fatalf("marshal resolved value: %v", err)
+			}
+			tests = append(tests, struct {
+				name   string
+				claims WorkbookConflictClaims
+				body   string
+				field  string
+			}{
+				name:   fmt.Sprintf("invalid %s %q", rejected.fieldKey, rejected.value),
+				claims: valueClaims,
+				field:  rejected.fieldKey,
+				body:   `{"conflict_token":"opaque","resolution_kind":"use_unsaved","client_txn_id":"txn","resolved_value":` + string(resolved) + `}`,
+			})
+		}
+	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			_, failure := DecodeWorkbookConflictResolveRequest(strings.NewReader(test.body), "opaque", test.claims)
+			_, failure := decodeWorkbookConflictResolveRequest(testMembers(test.body), "opaque", test.claims)
 			failureField, _ := failure.Field()
 			if failure == nil || failureField != test.field {
 				t.Fatalf("admission failure = %#v", failure)

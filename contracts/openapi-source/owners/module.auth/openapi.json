@@ -15,6 +15,9 @@
                 "$ref": "#/components/schemas/LocalLoginRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_auth_request"
           }
         },
         "responses": {
@@ -185,6 +188,10 @@
                 "$ref": "#/components/schemas/EnterpriseAuthBeginRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_enterprise_auth_request",
+            "malformed_reason_code": "request_not_object"
           }
         },
         "x-cartulary-state-changing": true
@@ -237,6 +244,17 @@
         "operationId": "completeEnterpriseSAML",
         "x-cartulary-availability": "enterprise_authentication",
         "summary": "Complete a SAML SP-initiated Enterprise Authentication ACS response.",
+        "requestBody": {
+          "description": "The identity provider's SAML HTTP-POST binding form. This browser protocol endpoint is the Enterprise Authentication exception to the JSON-shaped API.",
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/EnterpriseSAMLACSForm"
+              }
+            }
+          }
+        },
         "responses": {
           "303": {
             "$ref": "#/components/responses/EnterpriseAuthRedirectResponse"
@@ -378,6 +396,9 @@
                 "$ref": "#/components/schemas/PasswordChangeRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_auth_request"
           }
         },
         "x-cartulary-state-changing": true
@@ -434,6 +455,9 @@
                 "$ref": "#/components/schemas/TOTPBeginRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_auth_request"
           }
         },
         "x-cartulary-state-changing": true
@@ -490,6 +514,9 @@
                 "$ref": "#/components/schemas/TOTPCompleteRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_auth_request"
           }
         },
         "x-cartulary-state-changing": true
@@ -553,6 +580,10 @@
                 "$ref": "#/components/schemas/AccountProfilePatchRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
           }
         },
         "responses": {
@@ -656,6 +687,10 @@
                 "$ref": "#/components/schemas/AccountPreferencesPutRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
           }
         },
         "responses": {
@@ -1042,6 +1077,10 @@
                 "$ref": "#/components/schemas/DeploymentUserCreateRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
           }
         },
         "responses": {
@@ -1145,6 +1184,10 @@
                 "$ref": "#/components/schemas/DeploymentUserPatchRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
           }
         },
         "responses": {
@@ -1206,6 +1249,10 @@
                 "$ref": "#/components/schemas/DeploymentUserPasswordResetRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
           }
         },
         "responses": {
@@ -1267,6 +1314,10 @@
                 "$ref": "#/components/schemas/DeploymentUserTOTPResetRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
           }
         },
         "responses": {
@@ -1328,6 +1379,10 @@
                 "$ref": "#/components/schemas/DeploymentUserSessionsRevokeRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
           }
         },
         "responses": {
@@ -1429,6 +1484,10 @@
                 "$ref": "#/components/schemas/EnterpriseAuthBindingCreateRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
           }
         },
         "x-cartulary-state-changing": true
@@ -1494,6 +1553,10 @@
                 "$ref": "#/components/schemas/EnterpriseAuthBindingRotateRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
           }
         },
         "x-cartulary-state-changing": true
@@ -1559,6 +1622,10 @@
                 "$ref": "#/components/schemas/EnterpriseAuthBindingRetireRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
           }
         },
         "x-cartulary-state-changing": true
@@ -2892,6 +2959,25 @@
               }
             }
           }
+        ]
+      },
+      "EnterpriseSAMLACSForm": {
+        "type": "object",
+        "description": "SAML HTTP-POST binding fields. Other fields are ignored.",
+        "additionalProperties": true,
+        "properties": {
+          "SAMLResponse": {
+            "type": "string",
+            "description": "The base64-encoded SAML response."
+          },
+          "RelayState": {
+            "type": "string",
+            "description": "The relay state that names the auth transaction."
+          }
+        },
+        "required": [
+          "SAMLResponse",
+          "RelayState"
         ]
       }
     },

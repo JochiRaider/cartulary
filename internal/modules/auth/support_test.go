@@ -1,9 +1,7 @@
 package auth
 
 import (
-	"bytes"
 	"encoding/json"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -177,7 +175,7 @@ func TestCredentialStateBuilders(t *testing.T) {
 }
 
 func TestPasswordChangeDecode(t *testing.T) {
-	request, apiErr := decodePasswordChangeRequest(strings.NewReader(`{
+	request, apiErr := decodePasswordChangeRequest(testMembers(`{
 		"client_txn_id":"txn-password-1",
 		"current_password":"  Exact Current  ",
 		"new_password":"Replacement passphrase 1",
@@ -193,10 +191,10 @@ func TestPasswordChangeDecode(t *testing.T) {
 		t.Fatalf("new_password must remain exact after decode: got %q", request.NewPassword)
 	}
 
-	_, apiErr = decodePasswordChangeRequest(strings.NewReader(`{"current_password":"x","new_password":"y"}`))
+	_, apiErr = decodePasswordChangeRequest(testMembers(`{"current_password":"x","new_password":"y"}`))
 	requireAPIError(t, apiErr, http.StatusBadRequest, "invalid_auth_request", "client_txn_id")
 
-	_, apiErr = decodePasswordChangeRequest(strings.NewReader(`{
+	_, apiErr = decodePasswordChangeRequest(testMembers(`{
 		"client_txn_id":"txn-password-2",
 		"current_password":"current password",
 		"new_password":"Replacement passphrase 1",
@@ -208,127 +206,6 @@ func TestPasswordChangeDecode(t *testing.T) {
 	requireAPIError(t, conflict, http.StatusConflict, "client_txn_conflict", "")
 	if got := conflict.Details["client_txn_id"]; got != "txn-password-2" {
 		t.Fatalf("unexpected client_txn_conflict details: got %v want txn-password-2", got)
-	}
-}
-
-func TestStrictAuthRequestDecoding(t *testing.T) {
-	for _, tc := range []struct {
-		name       string
-		body       string
-		decode     func(io.Reader) *httpapi.APIError
-		wantCode   string
-		wantReason string
-	}{
-		{
-			name: "login rejects duplicate top-level members",
-			body: `{"username":"analyst@example.test","username":"other@example.test","password":"exact password"}`,
-			decode: func(reader io.Reader) *httpapi.APIError {
-				_, apiErr := decodeLoginRequest(reader)
-				return apiErr
-			},
-			wantCode: "invalid_auth_request",
-		},
-		{
-			name: "login rejects trailing json",
-			body: `{"username":"analyst@example.test","password":"exact password"}{}`,
-			decode: func(reader io.Reader) *httpapi.APIError {
-				_, apiErr := decodeLoginRequest(reader)
-				return apiErr
-			},
-			wantCode: "invalid_auth_request",
-		},
-		{
-			name: "credential request rejects non-object bodies",
-			body: `"not-object"`,
-			decode: func(reader io.Reader) *httpapi.APIError {
-				_, apiErr := decodePasswordChangeRequest(reader)
-				return apiErr
-			},
-			wantCode: "invalid_auth_request",
-		},
-		{
-			name: "credential request rejects duplicate top-level members",
-			body: `{"client_txn_id":"txn-password","client_txn_id":"txn-password-2","current_password":"current password","new_password":"Replacement passphrase 1"}`,
-			decode: func(reader io.Reader) *httpapi.APIError {
-				_, apiErr := decodePasswordChangeRequest(reader)
-				return apiErr
-			},
-			wantCode: "invalid_auth_request",
-		},
-		{
-			name: "credential request rejects trailing json",
-			body: `{"client_txn_id":"txn-password","current_password":"current password","new_password":"Replacement passphrase 1"}{}`,
-			decode: func(reader io.Reader) *httpapi.APIError {
-				_, apiErr := decodePasswordChangeRequest(reader)
-				return apiErr
-			},
-			wantCode: "invalid_auth_request",
-		},
-		{
-			name: "account request rejects non-object bodies",
-			body: `"not-object"`,
-			decode: func(reader io.Reader) *httpapi.APIError {
-				_, apiErr := decodeAccountProfilePatchRequest(reader)
-				return apiErr
-			},
-			wantCode:   "invalid_mutation_payload",
-			wantReason: "request_not_object",
-		},
-		{
-			name: "account request rejects duplicate top-level members",
-			body: `{"base_user_version":1,"client_txn_id":"txn-profile","display_name":"Analyst","display_name":"Other Analyst"}`,
-			decode: func(reader io.Reader) *httpapi.APIError {
-				_, apiErr := decodeAccountProfilePatchRequest(reader)
-				return apiErr
-			},
-			wantCode:   "invalid_mutation_payload",
-			wantReason: "request_not_object",
-		},
-		{
-			name: "account request rejects trailing json",
-			body: `{"base_user_version":1,"client_txn_id":"txn-profile","display_name":"Analyst"}{}`,
-			decode: func(reader io.Reader) *httpapi.APIError {
-				_, apiErr := decodeAccountProfilePatchRequest(reader)
-				return apiErr
-			},
-			wantCode:   "invalid_mutation_payload",
-			wantReason: "request_not_object",
-		},
-		{
-			name: "deployment-user admin request rejects non-object bodies",
-			body: `"not-object"`,
-			decode: func(reader io.Reader) *httpapi.APIError {
-				_, apiErr := decodeUserCreateRequest(reader)
-				return apiErr
-			},
-			wantCode:   "invalid_mutation_payload",
-			wantReason: "request_not_object",
-		},
-		{
-			name: "deployment-user admin request rejects duplicate top-level members",
-			body: `{"client_txn_id":"txn-user-create","auth_kind":"local","email":"new.user@example.test","email":"other.user@example.test","display_name":"New User","initial_password":"Initial passphrase 1"}`,
-			decode: func(reader io.Reader) *httpapi.APIError {
-				_, apiErr := decodeUserCreateRequest(reader)
-				return apiErr
-			},
-			wantCode:   "invalid_mutation_payload",
-			wantReason: "request_not_object",
-		},
-		{
-			name: "deployment-user admin request rejects trailing json",
-			body: `{"client_txn_id":"txn-user-create","auth_kind":"local","email":"new.user@example.test","display_name":"New User","initial_password":"Initial passphrase 1"}{}`,
-			decode: func(reader io.Reader) *httpapi.APIError {
-				_, apiErr := decodeUserCreateRequest(reader)
-				return apiErr
-			},
-			wantCode:   "invalid_mutation_payload",
-			wantReason: "request_not_object",
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			apiErr := tc.decode(strings.NewReader(tc.body))
-			requireAPIErrorReason(t, apiErr, http.StatusBadRequest, tc.wantCode, tc.wantReason)
-		})
 	}
 }
 
@@ -344,17 +221,17 @@ func TestOptionalReasonAdmission(t *testing.T) {
 		},
 		"password reset": func(reason string) (*string, *httpapi.APIError) {
 			body, _ := json.Marshal(map[string]any{"base_user_version": 1, "client_txn_id": "txn-reset", "new_password": "Replacement passphrase 1", "reason": reason})
-			request, apiErr := decodeAdminPasswordResetRequest(bytes.NewReader(body))
+			request, apiErr := decodeAdminPasswordResetRequest(testMembers(body))
 			return request.Reason, apiErr
 		},
 		"totp reset": func(reason string) (*string, *httpapi.APIError) {
 			body, _ := json.Marshal(map[string]any{"base_user_version": 1, "client_txn_id": "txn-totp", "reason": reason})
-			request, apiErr := decodeAdminTOTPResetRequest(bytes.NewReader(body))
+			request, apiErr := decodeAdminTOTPResetRequest(testMembers(body))
 			return request.Reason, apiErr
 		},
 		"revoke all": func(reason string) (*string, *httpapi.APIError) {
 			body, _ := json.Marshal(map[string]any{"client_txn_id": "txn-revoke", "reason": reason})
-			request, apiErr := decodeAdminRevokeAllRequest(bytes.NewReader(body))
+			request, apiErr := decodeAdminRevokeAllRequest(testMembers(body))
 			return request.Reason, apiErr
 		},
 	}
@@ -419,7 +296,7 @@ func TestTOTPBootstrapHelpers(t *testing.T) {
 		t.Fatalf("unexpected TOTP secret_base32: got %v", got)
 	}
 
-	_, apiErr := decodeTOTPBeginRequest(strings.NewReader(`{
+	_, apiErr := decodeTOTPBeginRequest(testMembers(`{
 		"client_txn_id":"txn-totp-begin",
 		"second_factor":{"kind":"totp","assertion":{"code":"123456"}}
 	}`))
@@ -427,7 +304,7 @@ func TestTOTPBootstrapHelpers(t *testing.T) {
 		t.Fatalf("decode valid totp begin request: %v", apiErr)
 	}
 
-	_, apiErr = decodeTOTPCompleteRequest(strings.NewReader(`{
+	_, apiErr = decodeTOTPCompleteRequest(testMembers(`{
 		"client_txn_id":"txn-totp-complete",
 		"enrollment_id":"10000000-0000-0000-0000-000000000001",
 		"code":"12 3456"
@@ -492,7 +369,7 @@ func TestAdminCredentialActionsRequireDeploymentAdmin(t *testing.T) {
 		t.Fatalf("admin-action guard must identify required capability: %#v", apiErr.Details)
 	}
 
-	_, apiErr = decodeAdminPasswordResetRequest(strings.NewReader(`{
+	_, apiErr = decodeAdminPasswordResetRequest(testMembers(`{
 		"base_user_version":1,
 		"client_txn_id":"txn-reset",
 		"new_password":"PasswordReset123!"

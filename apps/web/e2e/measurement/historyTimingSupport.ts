@@ -6,7 +6,12 @@ import {
 import type { Page, TestInfo } from "@playwright/test";
 import { ac043FixtureDigest, resetWorkbookClientTiming } from "./timingSupport";
 
-export type HistoryKind = (typeof contract.predicates)[number]["kind"];
+export type HistoryPredicate = Extract<
+  (typeof contract.predicates)[number],
+  { workload: "timeline_history" }
+>;
+export type HistoryKind = HistoryPredicate["action"];
+export const timelineHistoryViewSchemaId = "cartulary.view.timeline.v2";
 export type HistoryPaintInput = {
   kind: HistoryKind;
   recordId: string;
@@ -309,10 +314,15 @@ export async function attachHistoryObservation(
   failureReason?: string,
 ) {
   const elapsed = completion?.elapsed ?? null;
+  const predicate = contract.predicates.find(
+    (value) => value.predicate_id === predicateId,
+  );
+  if (predicate?.workload !== "timeline_history")
+    throw new Error("History predicate is not admitted");
   const observation = {
     schema_id: "cartulary.frontend_measurement_observation.v4",
     fixture_profile_id: "timeline_large_grid_snapshot_v2",
-    criterion_id: contract.criterion_id,
+    criterion_id: predicate.criterion_id,
     predicate_id: predicateId,
     fixture_id: cartularyLargeGridFixture.fixtureId,
     fixture_digest: ac043FixtureDigest(),
@@ -372,7 +382,7 @@ export async function attachHistoryObservation(
             actor_user_id: target.actorId,
             row_version: completion.rowVersion,
             prior_row_version: target.priorVersion,
-            view_schema_id: contract.view_schema_id,
+            view_schema_id: predicate.view_schema_id,
             visible_cells: 2,
             consecutive_frames: 2,
             new_history_entry: true,
@@ -380,8 +390,8 @@ export async function attachHistoryObservation(
             binding_stable: true,
             geometry_unchanged: true,
             grid_scroll_unchanged: true,
-            action_driver: contract.workload.action_driver,
-            inspector_scroll_policy: contract.workload.inspector_scroll_policy,
+            action_driver: contract.action_driver,
+            inspector_scroll_policy: contract.inspector_scroll_policy,
             action_count: 1,
             viewport_width: 1920,
             viewport_height: 1080,

@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
-	"io"
 	"strings"
 
 	"github.com/JochiRaider/cartulary/internal/platform/strictjson"
@@ -54,11 +53,7 @@ func associationItemID(ref string) (uuid.UUID, bool) {
 	return id, err == nil && id != uuid.Nil && associationItemRef(id) == ref
 }
 
-func AdmitNoteAssociations(reader io.Reader) (NoteAssociationAdmission, *AdmissionError) {
-	raw, err := strictjson.DecodeObject(reader)
-	if err != nil {
-		return NoteAssociationAdmission{}, newAdmissionError("payload", admissionRequestNotObject)
-	}
+func AdmitNoteAssociations(raw map[string]json.RawMessage) (NoteAssociationAdmission, *AdmissionError) {
 	for key := range raw {
 		if key != "kind" && key != "base_row_version" && key != "client_txn_id" && key != "actions" {
 			return NoteAssociationAdmission{}, newAdmissionError(key, admissionUnknownField)

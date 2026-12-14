@@ -1,7 +1,6 @@
 package entities
 
 import (
-	"bytes"
 	"encoding/json"
 	"reflect"
 	"strings"
@@ -9,8 +8,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/JochiRaider/cartulary/internal/modules/entities/entitycontract"
-	"github.com/JochiRaider/cartulary/internal/modules/entities/hostidentity"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/mentions"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/merge"
 	"github.com/JochiRaider/cartulary/internal/modules/entities/mutationadmission"
@@ -24,12 +21,12 @@ func TestMergeAndMentionReasonsFollowReasonNoteV1(t *testing.T) {
 	decoders := map[string]func(reason string) (*string, *mutationadmission.Failure){
 		"merge": func(reason string) (*string, *mutationadmission.Failure) {
 			body, _ := json.Marshal(map[string]any{"loser_record_id": uuid.NewString(), "survivor_base_row_version": 1, "loser_base_row_version": 1, "client_txn_id": "txn-merge", "reason": reason})
-			request, failure := merge.DecodeMergeRequest(bytes.NewReader(body))
+			request, failure := merge.DecodeMergeRequest(testMembers(body))
 			return request.Reason, failure
 		},
 		"mention": func(reason string) (*string, *mutationadmission.Failure) {
 			body, _ := json.Marshal(map[string]any{"base_mention_row_version": 1, "client_txn_id": "txn-mention", "action": "dismiss_item", "reason": reason})
-			request, failure := mentions.DecodeMentionActionRequest(bytes.NewReader(body))
+			request, failure := mentions.DecodeMentionActionRequest(testMembers(body))
 			return request.Reason, failure
 		},
 	}
@@ -78,69 +75,6 @@ func TestMutationAdmissionContractAndHTTPTranslation(t *testing.T) {
 		apiErr.Details["max_count"] != 32 ||
 		apiErr.Details["field_key"] != "host.aliases" {
 		t.Fatalf("translated admission failure = %#v", apiErr)
-	}
-
-	validConflictClaims := hostidentity.WorkbookConflictClaims{
-		RecordID:          uuid.MustParse("00000000-0000-4000-8000-000000000001"),
-		ViewSchemaID:      entitycontract.HostsViewSchemaID,
-		FieldKey:          "host.display_name",
-		CurrentRowVersion: 1,
-	}
-	decoders := []struct {
-		name   string
-		decode func(string) *mutationadmission.Failure
-	}{
-		{name: "create", decode: func(body string) *mutationadmission.Failure {
-			_, failure := hostidentity.DecodeCreateRequest(entitycontract.HostsViewSchemaID, strings.NewReader(body))
-			return failure
-		}},
-		{name: "patch", decode: func(body string) *mutationadmission.Failure {
-			_, failure := hostidentity.DecodePatchRequest(strings.NewReader(body))
-			return failure
-		}},
-		{name: "clipboard", decode: func(body string) *mutationadmission.Failure {
-			_, failure := hostidentity.DecodeClipboardPasteRequest(strings.NewReader(body), entitycontract.HostsViewSchemaID)
-			return failure
-		}},
-		{name: "conflict", decode: func(body string) *mutationadmission.Failure {
-			_, failure := hostidentity.DecodeWorkbookConflictResolveRequest(
-				strings.NewReader(body),
-				"opaque",
-				validConflictClaims,
-			)
-			return failure
-		}},
-		{name: "merge", decode: func(body string) *mutationadmission.Failure {
-			_, failure := merge.DecodeMergeRequest(strings.NewReader(body))
-			return failure
-		}},
-		{name: "mention", decode: func(body string) *mutationadmission.Failure {
-			_, failure := mentions.DecodeMentionActionRequest(strings.NewReader(body))
-			return failure
-		}},
-	}
-	ambiguousBodies := map[string]string{
-		"malformed":        `{`,
-		"scalar":           `7`,
-		"null":             `null`,
-		"duplicate member": `{"member":1,"member":2}`,
-		"nested duplicate": `{"member":{"nested":1,"nested":2}}`,
-		"trailing value":   `{} {}`,
-	}
-	for _, decoder := range decoders {
-		decoder := decoder
-		t.Run(decoder.name, func(t *testing.T) {
-			t.Parallel()
-			for name, body := range ambiguousBodies {
-				failure := decoder.decode(body)
-				if failure == nil || failure.ReasonCode() != mutationadmission.ReasonRequestNotObject {
-					t.Fatalf("%s body failure = %#v", name, failure)
-				}
-				if _, ok := failure.Field(); ok {
-					t.Fatalf("%s body unexpectedly attributed a field", name)
-				}
-			}
-		})
 	}
 
 	defer func() {

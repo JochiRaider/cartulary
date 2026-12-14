@@ -54,13 +54,13 @@ func TestProviderRejectsInvalidOwnerInvariants(t *testing.T) {
 	}
 	t.Run("precise score uses an integer SQL argument", func(t *testing.T) {
 		tx := &assessmentRestoreTx{incidentID: uuid.New(), subjectID: uuid.New()}
-		err := provider.RestoreTx(t.Context(), tx, rollbackcontract.RestoreRequest{
+		err := provider.RestoreRowsTx(t.Context(), tx, []rollbackcontract.RestoreRequest{{
 			RecordID: uuid.New(), RetainedValue: map[string]any{"source": map[string]any{"confidence_score": json.Number("25")}},
-		})
+		}})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if tx.queries != 2 || tx.writes != 1 || len(tx.args) != 16 || tx.args[7] != true || tx.args[8] != 25 {
+		if tx.queries != 2 || tx.writes != 1 || len(tx.args) != 16 || tx.args[7].([]any)[0] != true || tx.args[8].([]any)[0] != 25 {
 			t.Fatalf("restoration SQL arguments: queries %d, writes %d, args %#v", tx.queries, tx.writes, tx.args)
 		}
 	})
@@ -75,7 +75,9 @@ func TestProviderRejectsInvalidOwnerInvariants(t *testing.T) {
 	}
 }
 
-// This double witnesses the driver argument boundary, not database execution.
+// This double witnesses the driver argument boundary, not database execution:
+// the first query reads the Assessment's subject, the second finds it among
+// the incident's records.
 type assessmentRestoreTx struct {
 	pgx.Tx
 	incidentID, subjectID uuid.UUID
@@ -83,21 +85,18 @@ type assessmentRestoreTx struct {
 	args                  []any
 }
 
-type assessmentRestoreRow func(...any) error
-
-func (row assessmentRestoreRow) Scan(dest ...any) error { return row(dest...) }
-
-func (tx *assessmentRestoreTx) QueryRow(context.Context, string, ...any) pgx.Row {
+func (tx *assessmentRestoreTx) Query(_ context.Context, _ string, args ...any) (pgx.Rows, error) {
 	tx.queries++
 	if tx.queries == 1 {
-		return assessmentRestoreRow(func(dest ...any) error {
-			*(dest[0].(*uuid.UUID)) = tx.incidentID
-			*(dest[1].(*uuid.UUID)) = tx.subjectID
-			*(dest[2].(*string)) = "host"
-			return nil
-		})
+		recordID := args[0].([]uuid.UUID)[0]
+		return &assessmentRestoreRows{scan: func(dest ...any) {
+			*(dest[0].(*uuid.UUID)) = recordID
+			*(dest[1].(*uuid.UUID)) = tx.incidentID
+			*(dest[2].(*uuid.UUID)) = tx.subjectID
+			*(dest[3].(*string)) = "host"
+		}}, nil
 	}
-	return assessmentRestoreRow(func(dest ...any) error { *(dest[0].(*bool)) = true; return nil })
+	return &assessmentRestoreRows{scan: func(dest ...any) { *(dest[0].(*int64)) = 1 }}, nil
 }
 
 func (tx *assessmentRestoreTx) Exec(_ context.Context, _ string, args ...any) (pgconn.CommandTag, error) {
@@ -105,3 +104,26 @@ func (tx *assessmentRestoreTx) Exec(_ context.Context, _ string, args ...any) (p
 	tx.args = append([]any(nil), args...)
 	return pgconn.NewCommandTag("UPDATE 1"), nil
 }
+
+// assessmentRestoreRows yields one row through scan.
+type assessmentRestoreRows struct {
+	pgx.Rows
+	scan func(...any)
+	done bool
+}
+
+func (rows *assessmentRestoreRows) Next() bool {
+	if rows.done {
+		return false
+	}
+	rows.done = true
+	return true
+}
+
+func (rows *assessmentRestoreRows) Scan(dest ...any) error {
+	rows.scan(dest...)
+	return nil
+}
+
+func (rows *assessmentRestoreRows) Close()     {}
+func (rows *assessmentRestoreRows) Err() error { return nil }

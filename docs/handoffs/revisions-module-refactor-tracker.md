@@ -342,15 +342,17 @@ Row scope comes from [Revisions](../../tools/test_families/module.revisions.json
 | T-28 | Give RW-6's merge alias-fact assertion a fixture that moves an alias | F-22 | DONE | T-22 | F-22 | Authorized 2026-12-11 ("Fix F-22 here"). The row passes, and a mutation run that drops the absorbed alias fails it (§14.7 F-22). |
 | T-29 | Record the iteration-3 plan | RX-0 | DONE | T-27 | §15 | Plan recorded before any code edit. |
 | T-30 | Mark the baseline sections and record RI-2's public outcomes | RX-1 | DONE | T-29 | G-19, G-21 | Runs inside RI-7's handoff. G-19 and G-21 criteria met. |
-| T-31 | Measure change-set size and rollback latency | RX-2 | PLANNED | iteration-2 commit | G-14 | Measurement record in §15.7. |
-| T-32 | Propose the change-set bound and the duplicate-free body rule | RX-3 | PLANNED | T-31 | G-14, G-15 | Owner decision recorded for each item, and the DDL authorization for G-14 granted or refused. |
-| T-33 | Adopt the platform strict decoder for stored JSON | RX-4 | PLANNED | iteration-2 commit | G-17 | G-17 criteria met. |
-| T-34 | Make the Incident Bundle participant a leaf | RX-5 | PLANNED | T-33 | G-16 | G-16 criteria met; F-21 closed. |
-| T-35 | Type-check every shipped build configuration | RX-6 | PLANNED | iteration-2 commit | G-18 | G-18 criteria met. |
-| T-36 | Decode request bodies strictly | RX-7 | PLANNED | T-32 (G-15 approved) | G-15 | G-15 criteria met, or the refusal recorded. |
-| T-37 | Bound change sets at write time | RX-8 | PLANNED | T-32 (G-14 approved), T-34 | G-14 | G-14 criteria met, or the refusal recorded. |
-| T-38 | Field contracts in doc comments; prove the extension steps | RX-9 | PLANNED | T-34, T-36, T-37 | G-20 | G-20 criteria met. |
-| T-39 | Iteration-3 validation and handoff | RX-10 | PLANNED | T-30 to T-38 | §15.4 | RX-10 exit criteria met. |
+| T-31 | Measure change-set size and rollback latency | RX-2 | DONE | iteration-2 commit | G-14 | Measurement record in §15.7, with a recommended N and whether it keeps typical import units and merges whole. |
+| T-32 | Propose the change-set bound and the duplicate-free body rule | RX-3 | DONE | T-41 (G-14 only) | G-14, G-15 | Owner decision recorded for each item; for G-14, N from RX-12's curve and the chosen backstop. |
+| T-33 | Adopt the platform strict decoder for stored JSON | RX-4 | DONE | iteration-2 commit | G-17 | G-17 criteria met (§15.7 RX-4). |
+| T-34 | Make the Incident Bundle participant a leaf | RX-5 | DONE | T-33 | G-16 | G-16 criteria met; F-21 closed (§15.7 RX-5). |
+| T-35 | Type-check every shipped build configuration | RX-6 | DONE | iteration-2 commit | G-18 | G-18 criteria met. |
+| T-36 | Admit JSON request bodies in the platform (design 7-B) | RX-7 | DONE | T-32 (G-15 approved) | G-15 | Stage (b) for iteration 3; G-15 criteria met after stage (d), or the refusal recorded. Met 2026-12-13 (§15.11, stage (d) verification). |
+| T-37 | Bound reversible change sets (amended G-14) | RX-8 | DONE | T-32 (G-14 approved), T-40, T-41 | G-14 | G-14 criteria met, or the refusal recorded. |
+| T-38 | Field contracts in doc comments; prove the extension steps | RX-9 | PLANNED | T-34, T-36 stage (b), T-37, T-40, T-41 | G-20 | G-20 criteria met. |
+| T-39 | Iteration-3 validation and handoff | RX-10 | PLANNED | T-30 to T-38, T-40, T-41 | §15.4 | RX-10 exit criteria met. |
+| T-40 | Decide history rollback availability without whole plans | RX-11 | DONE | T-34 | G-22 | G-22 criteria met as corrected in §15.1 (§15.7 RX-11). |
+| T-41 | Make change-set rollback set-based and rerun the sweep | RX-12 | DONE | T-40 | G-23 | G-23 criteria met, with the rerun curve recorded (§15.7 RX-12, §15.9 stage 4). |
 
 ## 10. Session Handoff Log
 
@@ -423,6 +425,34 @@ Session `2026-12-09/revisions-tracker` on `main@bbf2ad932944`. Entries use Easte
 | 2026-12-11 20:45 EST | Claude / revisions-iteration-2 | RI-6 is done and uncommitted: 72 changed paths, including this tracker. No red rows are known. | §14.7 RI-6, §9 T-26. | See §14.7. | None. | None. | RI-7: validation and handoff, including one `make check` and the ci-only rows at risk. |
 | 2026-12-11 21:07 EST | Claude / revisions-iteration-3 | The iteration-3 plan (§15) is recorded; no code changed. Iteration 2 is still uncommitted and RI-7 is still to run. | §15, §9 T-29 to T-39, §11, §12, §14.6. | Read-only evidence gathering (§15.1). | No public change yet. G-14 and G-15 would change public behavior and need owner approval; G-14 also needs DDL authorization. | None for RX-1, RX-4, RX-5 and RX-6. RX-7 and RX-8 wait on RX-3. | RI-7, with RX-1 inside its handoff; then the iteration-2 commit; then RX-2, RX-4 and RX-6. |
 | 2026-12-11 21:28 EST | Claude / revisions-iteration-2 | RI-7 and RX-1 are done. Iteration 2 is validated and ready to commit; nothing is committed. | §14.7 RI-7, §14.8, §15.7 RX-1, §9 T-27 and T-30, §12, the reading guide and §2. | `beyond-check` 754/754 (`ri7-beyond-1797041436`), `make check` 1966/1966 (`ri7-check-1797042475`), `make lint-markdown`. | The four rollback outcome changes in §14.8, all within the declared responses. | RX-2, RX-4 and RX-6 wait on the iteration-2 commit; RX-7 and RX-8 wait on the owner decisions in §15.3. | Commit iteration 2, then RX-2, RX-4 and RX-6 (RX-6 in its own session). |
+| 2026-12-11 21:48 EST | Claude / revisions-iteration-3 | Designs recorded for G-14 (8-A, pending RX-2) and G-15 (7-B); §15.1 corrected. Iteration 2 is committed as `eb3da7a74`. No code changed. | §15 introduction, §15.1, §15.2 G-14 and G-15, §15.3, §15.4, §15.6, §9 T-31, T-32 and T-36 to T-38, §11, §12. | Read-only evidence gathering; `make lint-markdown`. | None yet. 7-B and 8-A would change public behavior and need the RX-3 approvals; 8-A also needs DDL authorization. | RX-7 and RX-8 wait on RX-3; RX-3's G-14 items wait on RX-2. | RX-2, RX-4 and RX-6 (RX-6 in its own session). |
+| 2026-12-11 22:04 EST | Claude / revisions-iteration-3 | RX-2 is done: the change-set rollback sweep is cataloged and its results are in §15.8. It found F-23 and recommends amending G-14 before RX-3. | `internal/modules/revisions/change_set_rollback_scaling_test.go`, `tools/test_families/module.revisions.json`, `tools/execution_topology_render_index.json`, §15.3, §15.7, §15.8, §9 T-31, §11 RB-003. | `make generate`, `make lint CHECK=go`, `make lint CHECK=backend-boundary`, run `rx2-scaling-1797044273` (passed, 225.8 s), `make lint-markdown`. | None; a test-only change. | The G-14 amendment waits on the owner (§15.3); RX-3's G-14 blocks wait on it. | The owner's decision on the G-14 amendment; RX-4 and RX-6 can proceed meanwhile. Nothing is committed. |
+| 2026-12-11 22:44 EST | Claude / revisions-iteration-3 | The user adopted the RX-2 amendment to G-14. G-22 (F-23) and G-23 are new, with workstreams RX-11 and RX-12; the bound now covers only reversible change sets. No code changed in this step; RX-2's measurement is still uncommitted. | §15 introduction, §15.2 G-14, G-22, G-23, §15.3, §15.4, §15.6, §15.7, §15.8, §9 T-32, T-37 to T-41, §11 RB-003, §12. | `make lint-markdown`. | Passed. | RX-11 waits on RX-5; RX-3's G-14 block waits on RX-12. | RX-4, then RX-5, RX-11 and RX-12 in order; RX-6 in its own session; the RX-3 G-15 block at any time. |
+| 2026-12-11 23:03 EST | Claude / revisions-iteration-3 | RX-4 is done: Revisions decodes stored JSON only through `canonicaljson.DecodeStrict`, apart from the key-ring scanner. It found that G-17 overstated the Incident Bundle gain, and corrected it. Uncommitted, together with RX-2's measurement. | `internal/modules/revisions`: `json_value.go`, `json_value_test.go` (new), `canonical_snapshot.go`, `command_receipts.go` and its test, `history_projection.go`, `incident_bundle_export.go`, `rollback_result.go`, `delete_restore_test.go`; `conflicts/keep_saved.go` and its test; `deleterestorecontract/source.go`; `tools/test_families/module.revisions.json`; this tracker. | `make generate`; `make test-slice` (five decoder rows, a mutation run, `OWNER=module.revisions`, workbook, parties and artifacts rows, the RX-2 sweep); `make lint CHECK=go`; `make lint CHECK=backend-boundary`; `make lint-markdown`. | All passed; the mutation run failed as intended and the tree was restored by digest. | None. | RX-5, then RX-11 and RX-12; RX-6 in its own session; the RX-3 G-15 block at any time. |
+| 2026-12-11 23:31 EST | Claude / revisions-iteration-3 | RX-5 is done: the Incident Bundle participant is a leaf of the root package, and F-21 is closed. Uncommitted, together with RX-2 and RX-4. | `internal/modules/revisions`: `json_value.go`, `rollback_actor_values.go`, `target_semantics_lookup.go`, `incident_bundle_models.go`, `incident_bundle_parse_prepare.go`, `incident_bundle_validation.go`, `incident_bundle_validation_catalog.go`, `README.md`; this tracker. | Scratch `go/types` scanner under both tag sets; `go vet` under both tag sets; `make generate`; `make lint CHECK=go`; `make lint CHECK=backend-boundary`; `make test-slice OWNER=module.revisions`; `make lint-markdown`. | All passed. The scan went from 9 references to 0. | None. | RX-11 (G-22), then RX-12; RX-6 in its own session; the RX-3 G-15 block at any time. |
+| 2026-12-12 00:35 EST | Claude / revisions-iteration-3 | RX-11 is done: history reads decide `change_set` and `history_entry` availability without whole plans, and a history read at 4,000 mutations takes 55 ms instead of 4.1 s. Uncommitted, together with RX-2, RX-4 and RX-5. | `internal/modules/revisions`: `history_change_set_availability.go` (new), `history_rollback_actions.go`, `rollback_query_companions.go`, `rollback_query_selectors.go`, `target_semantics_lookup.go`, `application_ports.go`, `rollback_test.go`, `command_service_test.go`, `command_authorization_test.go`; `internal/app/revisionassembly/application_adapters.go`; this tracker. | `go vet` under both tag sets; differential, mutation and timing `make test-slice` runs; `make generate`; `make lint CHECK=go`; `make lint CHECK=backend-boundary`; `make test-slice OWNER=module.revisions`; the RX-2 sweep; `make lint-markdown`. | All passed, with no parity mismatch. | None. | RX-12 (G-23), then RX-3; RX-6 in its own session. |
+| 2026-12-12 07:40 EST | Claude / revisions-iteration-3 | RX-12 is profiled (§15.9); no code changed. The owner chooses between designs 12-A and 12-B (§15.3). RX-2, RX-4, RX-5 and RX-11 remain uncommitted. | Rollback coordinator, change-set apply, effects, publication and Appender files, the row providers and claim finalization (read); this tracker. | One timed `make test-slice` sweep run with temporary phase marks, reverted by digest; `make lint-markdown`. | Passed. | The RX-12 design (§15.3). | Stage 1, which both designs share, once the owner chooses. |
+| 2026-12-12 08:54 EST | Claude / revisions-iteration-3 | RX-12 design 12-A chosen; stage 1 is done and recorded in §15.9 with its parity proof, profile and curve (500 mutations: 5.07 s to 4.32 s). F-24 found. Stages 2 to 4 remain. Nothing is committed. | `envelope_reads.go` (new); the coordinator, change-set plan, currentness, claim planning, projection scope, apply effects and apply files; RX-11 history availability; one test fake; this tracker. | Differential runs `rx12-d1-*-1797081766` and `rx12-d2-owner-1797083284`; `make test-slice OWNER=module.revisions`; the sweep; `make lint CHECK=go`, `CHECK=backend-boundary`; `make generate`; profile run; `make lint-markdown`. | Passed; no parity mismatch. | Whether to fix F-24 now. | RX-12 stage 2: set forms of revision and publication writes. |
+| 2026-12-12 09:29 EST | Claude / revisions-iteration-3 | RX-12 stage 2 is done and recorded in §15.9: set forms for snapshot capture, served rows, revision inserts, publication effects and record-changed intents (500 mutations: 4.32 s to 2.42 s). Stages 3 and 4 remain. Nothing is committed. | Revisions Appender, publication, projection port, scope and apply files; Projections query engine and store; Entities live rows; `querypage`; Collaboration appender and intent writer; the revision assembly adapters; test fakes in nine packages; this tracker. | Differential `rx12-d3-*-1797084778`; clean runs `rx12-s3-*-1797085294`; `make lint CHECK=go`, `CHECK=backend-boundary`; `make generate`; `make lint-markdown`. | Passed; no parity mismatch. | Whether to fix F-24 now. | RX-12 stage 3: set restores. |
+| 2026-12-12 10:09 EST | Claude / revisions-iteration-3 | RX-12 stage 3 is done and recorded in §15.9: change-set apply runs in rounds, every row provider restores a set, and mutation inserts, view-schema reads and envelope mirrors take sets (500 mutations: 2.42 s to 1.43 s, inside AC-011). Stage 4 remains. Nothing is committed. | `rollbackcontract` and `deleterestorecontract`; the row and delete-restore providers of Artifacts, Assessments, Entities, Evidence, Indicators, Parties, Tasks and Decisions and Timeline, with their tests; Revisions apply, coordinator, effects, projection scope, delete-restore store, Appender mutation storage, `view_schema_reads.go` (new) and test fakes; this tracker. | Differential `rx12-d4-*-1797087148`; clean runs `rx12-s4-*-1797087708` and `rx12-s5-*-1797088093`; `make lint CHECK=go`, `CHECK=backend-boundary`; `make generate`; `make lint-markdown`. | Passed; no parity mismatch. The first boundary lint refused three write statements passed as read fragments; fixed and rerun. | Whether to fix F-24 now. | RX-12 stage 4: set forms of the version advance and claims. |
+| 2026-12-12 10:31 EST | Claude / revisions-iteration-3 | F-24 is fixed and recorded in §15.9: a change-set rollback's row mutations now record the version and snapshot each record held before the rollback, and a record's later mutations chain from the earlier one's after side. Rounds no longer capture before snapshots. Nothing is committed. | `rollback_apply_coordinator.go`, `rollback_apply_row.go`; `rollback_test.go`; this tracker. | `go vet`; clean and four mutation `make test-slice` runs of the rollback row (`f24-*-1797088899`, reverted by digest); `make lint CHECK=go`; `make test-slice OWNER=module.revisions`, the sweep and seven owners' rollback rows (`f24-*-1797089082`); `make lint-markdown`. | Passed; each mutation failed the row as intended. A first seed with two revisions in one change set was invalid (history allows one per mutation event) and was replaced. | None. | RX-12 stage 4: set forms of the version advance and claims. |
+| 2026-12-12 11:51 EST | Claude / revisions-iteration-3 | RX-12 is done; stage 4 is recorded in §15.9. Migrations 00044 and 00045 give the Entities and Parties claim functions set forms, Records advances a set of versions with one statement, and rollback claim preparation and finalization take sets. 500 mutations: 0.64 to 0.87 s, about 1.3 ms per mutation with current statistics. F-25 found. Nothing is committed. | `db/migrations/00044_entities_identifier_claim_sets.sql` and `00045_parties_key_claim_sets.sql` (new); `owner-allocation.mjs`, `generate-catalog-projections.mjs` and the two regenerated manifests; Records `store.go` and its envelope test; the Revisions port, adapter, fake and apply files; Entities claims, exact match, merge and claims test; the Parties source claim, lock, key and mutation files and rollback provider; the two migration policy tests; this tracker. | Claim differential `rx12-d5-*-1797092353`; Down probe `rx12-s4-probe-1797092052`; clean runs `rx12-s5-*-1797092553`; mutation runs `rx12-mut4-*-1797094304`; profiles `rx12-m4` to `rx12-m8`; `make generate`; `make lint CHECK=go`, `CHECK=backend-boundary`; `make lint-markdown`. | Passed; no parity mismatch, and each mutation failed its row as intended. | None. | RX-3: propose N from the stage-4 curve, allowing for F-25. |
+| 2026-12-12 15:05 EST | Claude / revisions-iteration-3 | F-25's root cause is recorded in §15.9: the sweep ran on a fresh test database that autovacuum first analyzed only during the 4,000 case. Default selectivities estimated whole-incident scans at one row, and generic plans cached per pooled connection, one inside the Host envelope trigger, put those scans in nested loops. Analyzed, the curve is linear at about 1.3 ms per mutation. Designs 25-A to 25-C wait on the owner. No product code changed; nothing is committed. | This tracker. | Statement-timing and plan-capture shims over the sweep (`rx12-m9-*-1797104280`, `rx12-m10-*-1797104771`, `rx12-m11-*-1797105164`), each reverted by digest; `make lint-markdown`. | Root cause found. The first plan capture failed on a utility-statement parameter count, and a later one broke the rollback with an unprivileged diagnostic; both were fixed in the shim. | Choose the F-25 design (§15.3). | RX-3 after the F-25 decision. |
+| 2026-12-12 15:35 EST | Claude / revisions-iteration-3 | F-25 design 25-A is applied: the RX-2 sweep analyzes the database after seeding each case, fails if a table that holds rows has no statistics, and records the posture and analyze time. Two sweeps agree within 4 percent, about 1.3 ms per mutation. Nothing is committed. | `internal/modules/revisions/change_set_rollback_scaling_test.go`; this tracker. | `go vet`; `make lint CHECK=go`, `CHECK=backend-boundary`; two sweeps and one mutation run (`f25a-*-1797107054`, the mutation reverted by digest); `make lint-markdown`. | Passed; the mutation failed the row on the new check as intended. | None. | RX-3: propose N from the analyzed curve. |
+| 2026-12-12 15:40 EST | Claude / revisions-iteration-3 | RX-3 started (§15.10). The G-15 block is drafted in Core 01 §3.3.6 after REQ-01-233. A probe found F-26: a change set of non-row mutations rolls back at about 4 ms per mutation, so 500 take 2.1 s, outside AC-011. N waits on the owner's choice among 14-A to 14-C. Nothing is committed. | Core 01 (proposed block only); this tracker. | Record-link probe `rx3-links-1797107747` (reverted by digest); `make lint-markdown`, with spec-trace counts unchanged. | Passed. | Adopt the G-15 block; choose 14-A, 14-B or 14-C (§15.3). | RX-12 stage 5 if 14-A, then the G-14 block. |
+| 2026-12-12 16:00 EST | Claude / revisions-iteration-3 | Owner chose 14-A. F-26 root cause found (§15.10): per-step non-row work (F-26) and a Host claim trigger that fires on version-only updates (F-27). Designs 26-A/B and 27-A/B proposed. Nothing is committed. | This tracker only. | Statement timing `f26-stmt-1797108722`; mirror-sync plan and timing `f26-explain2-1797108975`; each shim reverted by digest; `make lint-markdown`. | Passed. | Choose the F-26 and F-27 designs; authorize 00046 if 27-A. | RX-12 stage 5. |
+| 2026-12-12 16:50 EST | Claude / revisions-iteration-3 | Owner chose 26-A and 27-A and authorized 00046. 27-A is applied and verified. 26-A is built (§15.10, "26-A as built"): set forms of the non-row rollback contract, its four providers and the Revisions planner and apply; the sweep gains a record-link shape. Correction: the two rows above first gave 16:05 and 17:10; their runs ended at 15:35 and 15:56. Nothing is committed. | Contract, providers, Revisions, tests, sweep, catalog row; this tracker. | `go vet` of the backend; `make generate`; `make lint-markdown`; a parity differential is running. | Passed so far. | None yet. | Finish 26-A verification, then re-measure and propose N. |
+| 2026-12-12 17:35 EST | Claude / revisions-iteration-3 | 26-A done and verified (§15.10); F-26 closed. F-28 found and root-caused: a history page re-describes a large change set once per item. N proposed. Nothing is committed. | Entities and Indicators writes rewritten as direct statements for the boundary check; Links order subtest; per-round actor resolution; this tracker. | Parity `rx26-d1-*-1797111968`; mutation run; `make lint CHECK=go`; `make lint CHECK=backend-boundary`; 227 clean rows `rx26-v1-*-1797113150` and the Entities and Indicators reruns `rx26-v2-*-1797114262`; two sweeps; F-28 probe `rx28-probe-1797114262`; each shim reverted by digest; `make lint-markdown`. | All passed. | Choose N and the F-28 design (§15.3). | Apply 28-A, then draft the G-14 block. |
+| 2026-12-12 18:15 EST | Claude / revisions-iteration-3 | 28-A done and verified (§15.10); F-28 closed: record-link history reads at 500 mutations fall from 1.7 s to 59–127 ms, and at 4,000 from 13.0 s to 0.27–0.37 s. Drafting G-14 found F-29: the Timeline owner batch and entity paste bound targets and rows, not mutations, so they can commit reversible change sets far above 500. Designs 29-A/B/C proposed; the G-14 draft is held in this tracker. Nothing is committed. | Revisions history decoration and single-entry planning share one change-set read (`rollback_change_set_reads.go`); this tracker. | Parity `rx28a-d1-*-1797116223` (2,021 plans and 1,865 page items, no difference; 226 rows); `make lint CHECK=go`; `make lint CHECK=backend-boundary`; 121 clean rows `rx28a-v1-*-1797116838` with two sweeps; shim reverted by digest; `make lint-markdown`. | All passed. | Choose the F-29 design (§15.3). | Place the G-14 blocks into Core 02, Core 01 and Core 04 as proposed blocks. |
+| 2026-12-12 18:27 EST | Claude / revisions-iteration-3 | Owner chose 29-A, then asked for a lower-friction design. Two probes found F-30: rollback rounds break at every kind change, so an interleaved 500-row paste with a tag column rolls back in 2.24 s, against 0.74 s grouped. Designs 30-A/B and 29-F/D/E recorded (§15.10). Nothing is committed. | This tracker only. | Probes `rx29-probe-1797117711` and `rx29b-probe-1797117930`, each shim reverted by digest; `make lint-markdown`, counts unchanged. | Both passed. | Choose the F-30 fix and the G-14 bound (§15.3). | Implement the F-30 fix, then rewrite the G-14 draft for the chosen bound. |
+| 2026-12-12 19:04 EST | Claude / revisions-iteration-3 | Owner chose "30-A with 29-F". 30-A done and verified (§15.10): whole-change-set rollback schedules rounds by conflict, and an interleaved 500-row paste shape rolls back in 0.82 s instead of 2.24 s; F-30 closed. G-14 blocks for 29-F drafted as proposed in Core 02, Core 01 and Core 04. Nothing is committed. | Revisions rollback planner, apply coordinator, `rollbackcontract` docs, planner unit test, sweep shape and evidence v3; Core 01, 02 and 04 proposed blocks; this tracker. | Owner decision on the G-14 and G-15 blocks; then RX-6. |
+| 2026-12-12 19:41 EST | Claude / revisions-iteration-3 | Owner answered "Adopt both": G-14 and G-15 adopted (§15.10 "Adoption"). G-15 is REQ-01-715 and AC-671, with the reason code scoped to each operation's current answer; G-14 is REQ-02-275 to REQ-02-277, the Core 01 registry entries and AC-668 to AC-670. RX-3 done. Nothing is committed. | Core 00 §1 and ledger; Core 01, 02 and 04; Appendix F (regenerated); this tracker. | RX-6, then RX-7 and RX-8; RX-8 first proposes a REQ-04-158 predicate for AC-668. |
+| 2026-12-13 11:04 EST | Claude / revisions-iteration-3 | RX-7 is done (§15.11): stages (c) c1 to c5 and (d) are built and verified, and G-15 is met. Stage (d) follows the owner's choices 39-A, 40-A, 41-A and 42-B. Uncommitted. | §15.11, §9 T-36 |
+| 2026-12-13 12:35 EST | Claude / revisions-iteration-3 | RX-8 stage 1 is built and verified (§15.12): the reversible change-set ceiling in `revisions.BeginTx`, its contracts, the merge, Workbook and bundle mappings, and tests for AC-669 and AC-670. F-47 was first misread; the owner's 47-A answer to it is void, and on the corrected finding the owner chose to keep the adopted text and show the Host and Identity branch by a unit test. F-48 recorded. Uncommitted. | §15.12 | See "Stage 1 verification". | Passed. | None. | Stage 2: profile the envelope cost. |
+| 2026-12-13 14:20 EST | Claude / revisions-iteration-3 | RX-8 stage 2 is built and verified (§15.12): F-49 (49-B, set refresh for all ten Projections providers) and F-50 (50-A, skip-locked set lock). At the envelope's limits the worst rollback is 1.33 s at the server, down from 3.5 s. F-51 recorded: it predates this stage and is outside the rollback path. Uncommitted. | §15.12 | See "Stage 2 verification". | Passed. | None. | Stage 3: draft the AC-668 binding (45-A), or investigate F-51 first; the owner decides. |
+| 2026-12-13 15:25 EST | Claude / revisions-iteration-3 | F-51 is fixed and verified (§15.12, 51-A): Timeline auto-resolution reads each entity type's aliases once before the reference locks and once after them, instead of twice per token. The 500-row gesture paste fell from 24.9 s to 5.2 s on unanalyzed tables, and from 8.0–9.4 s to 5.6 s after analysis. The run also found a stage 1 residual: the ceiling code lacked an OTel class. On the owner's approval it now maps to `lifecycle_conflict` in OTEL-REQ-142 and in the registry. Uncommitted. | §15.12 | See "F-51 verification". | Passed. | None. | Stage 3: draft the AC-668 binding (45-A). |
+| 2026-12-13 16:05 EST | Claude / revisions-iteration-3 | RX-8 stage 3 is drafted (§15.12): proposed unit E-1, with three rendered AC-668 predicates and their workloads after Core 04 REQ-04-158, and AC-668 in the Core 05 timed list. The owner chose to define the merge workload by its binding limit. Nothing is adopted. Uncommitted. | §15.12, Core 04 REQ-04-158, Core 05 REQ-05-011 | `make lint-markdown` | Passed; counts unchanged. | Adoption needs the owner's approval of E-1. | Owner reviews E-1. |
+| 2026-12-13 16:30 EST | Claude / revisions-iteration-3 | E-1 is adopted (§15.12): three AC-668 predicates and workloads in Core 04 REQ-04-158, and AC-668 in its trailer and in the Core 05 timed list. Core 00 records E-1 and the OTEL-REQ-142 class mapping. Uncommitted. | Core 00 §1 and ledger, Core 04 REQ-04-158, Core 05 REQ-05-011, Appendix F | `make lint-markdown` | Passed; pairs 11573, findings 0. | None. | The typed predicate contract and the three measurement rows. |
 
 Baseline content comparison used SHA-256 of `git diff --binary --no-ext-diff` and its cached equivalent. For the pre-existing untracked set and target tree, the digest covers sorted path bytes, NUL, and each file's binary SHA-256. The single new tracker is excluded from the untracked comparison. A second comparison **before the first write** found concurrent changes in the tracked diff and pre-existing untracked contents. Modification times identified activity under Imports, Network Flow, import-source migrations and migration tooling. The tracked path count and pre-existing untracked count remained 216 and 13 at that checkpoint. HEAD, index and the Revisions tree matched the starting fingerprints. The tracker was still absent. Later sessions must recheck the live tree before reusing findings.
 
@@ -439,8 +469,8 @@ Baseline content comparison used SHA-256 of `git diff --binary --no-ext-diff` an
 | --- | --- | --- | --- | --- |
 | RB-001 | For one destructive source mutation with a changed derived field, what precise private facts and public event fields does the owner require, and what does the current writer actually store/emit? | The shared key source makes an indiscriminate extraction or a golden of today's complete output unsafe. Existing persisted facts may also be read after a code change. | AC-564, source-specific writable/collection semantics, S-02 participant/reader evidence, and an explicit retained-data impact assessment before changing the writer. | RESOLVED 2026-12-11. G-02 fixed the expected facts and public fields from AC-564 and AC-181/182 and recorded the baseline; G-03 assessed retained data (no migration) and changed the writers. |
 | RB-002 | Which compatibility consumers, including generic contract readers, see the stale index field, and which generated artifacts would the correction refresh on the implementation baseline? | A supported-format declaration is observable to readers even though the inspected runtime descriptor already selects v8. The dirty checkout includes unrelated generated inputs. | Trace generic contract registry/generator access and consumers, compare the Revisions family against REQ-01-635/659, then review the isolated generated diff. | RESOLVED 2026-12-11. §13.1 traced no programmatic reader; G-04 removed the field and the generated diff was reviewed. |
-| RB-003 | Should change-set rollback have a size bound, and what should a rollback over the bound return? | `rollback_query_selectors.go` and `rollback_query_companions.go` load every mutation of the target change set, and the coordinator locks every affected record in one transaction (F-20). A large import apply unit becomes one long locking transaction. | An owner clause in Core 03 or Core 04. Evidence: the largest change set an import apply unit produces, and how long rolling it back holds its locks. Row `module.revisions.measurement.change_set` measures Timeline change-set rollback today. | OPEN. Does not block §14.  Planned as §15 G-14 (measure in RX-2, propose in RX-3, implement in RX-8 after owner approval and DDL authorization). |
-| RB-004 | Should the delete, restore and rollback routes reject duplicate JSON members, as REQ-01-183 and REQ-01-200 require for the merge and mention routes? | REQ-01-072 requires the delete and restore bodies to be JSON with the named members, and the routes decode into a map, so the last duplicate wins. `platformhttpapi.DecodeStrictJSONObject` rejects duplicates. | A proposed Core 01 block approved by the owner. If approved, the one `httpapi` decoder from G-12 switches to the platform decoder. | OPEN. G-12 keeps today's acceptance. Planned as §15 G-15: a cross-cutting Core 01 block (RX-3), then the strict platform decoder (RX-7) after owner approval. |
+| RB-003 | Should change-set rollback have a size bound, and what should a rollback over the bound return? | `rollback_query_selectors.go` and `rollback_query_companions.go` load every mutation of the target change set, and the coordinator locks every affected record in one transaction (F-20). A large import apply unit becomes one long locking transaction. | An owner clause in Core 03 or Core 04. Evidence: the largest change set an import apply unit produces, and how long rolling it back holds its locks. Row `module.revisions.measurement.change_set` measures Timeline change-set rollback today. | OPEN. Does not block §14. Planned as §15 G-14, design 8-A chosen 2026-12-11 pending RX-2: each producer bounds what it admits, and a storage constraint enforces one fixed N. Measure in RX-2, propose in RX-3, implement in RX-8 after owner approval and DDL authorization. RX-2 (§15.8) found that today's per-mutation rollback cost meets AC-011 only up to about 200 mutations and that creation change sets are never reversible; its proposed amendment to G-14 waits on the owner (§15.3). The user adopted the amendment on 2026-12-11: G-22 and G-23 (RX-11, RX-12) first, then N for reversible change sets only. RX-3 (§15.10) found F-26: non-row change sets roll back at about 4 ms per mutation, so N waits on the owner's choice among 14-A to 14-C. RX-12 is done (§15.9): a 500-mutation rollback takes 0.64 to 0.87 s, and about 1.3 ms per mutation remains once the tables are analyzed. F-25 traced the slower runs to a test database that had never been analyzed, and the sweep now analyzes after each seed (§15.9). RX-3 takes N from that curve. |
+| RB-004 | Should the delete, restore and rollback routes reject duplicate JSON members, as REQ-01-183 and REQ-01-200 require for the merge and mention routes? | REQ-01-072 requires the delete and restore bodies to be JSON with the named members, and the routes decode into a map, so the last duplicate wins. `platformhttpapi.DecodeStrictJSONObject` rejects duplicates. | A proposed Core 01 block approved by the owner. If approved, the one `httpapi` decoder from G-12 switches to the platform decoder. | OPEN. G-12 keeps today's acceptance. Planned as §15 G-15, design 7-B chosen 2026-12-11: a cross-cutting Core 01 block (RX-3), then platform admission of every JSON body from the operation catalog (RX-7) after owner approval. At least six module decoders accept duplicates, not only this one. The Core 01 block is drafted after REQ-01-233 and waits on the owner (§15.10). |
 
 No inspected primary owners contradict one another on these findings. If a genuine contradiction arises, record `BLOCKED: owner contradiction`, name both owner clauses and stop only the dependent slice. An authored projection that disagrees with its upstream owner is tracked as a projection discrepancy.
 
@@ -475,7 +505,7 @@ Release acceptance (`make release-check`) was not run: no changed path reaches a
 | Pass condition for iteration 2 (§14) | Result | Evidence |
 | --- | --- | --- |
 | Plan recorded before any code edit | PASS | §14, RI-0 in §14.7, T-19. |
-| Every finding has a disposition | PASS | F-12 to F-19 map to G-07 to G-13; F-20 is RB-003; F-21 and the other candidates are in §14.6. F-22, found in RI-2 validation, is fixed (§14.7 F-22). |
+| Every finding has a disposition | PASS | F-12 to F-19 map to G-07 to G-13; F-20 is RB-003; F-21 and the other candidates are in §14.6. F-22, found in RI-2 validation, is fixed (§14.7 F-22). F-23 is G-22, F-24 is fixed, and F-25 is resolved by design 25-A (§15.3, §15.9). F-26 is traced to two causes, F-26 and F-27, each waiting on a design choice (§15.3, §15.10); 14-A was chosen. |
 | Every gap states remediation, area, rationale, benefit, compatibility impact, risk and validation | PASS | §14.3. |
 | Workstreams form an ordered graph with exit criteria | PASS | §14.4. |
 | RI-1 to RI-7 complete | PASS | §14.7. |
@@ -484,10 +514,10 @@ Release acceptance (`make release-check`) was not run: no changed path reaches a
 | Pass condition for iteration 3 (§15) | Result | Evidence |
 | --- | --- | --- |
 | Plan recorded before any code edit | PASS | §15, RX-0 in §15.7, T-29. |
-| Every residual item has a gap with all eight attributes | PASS | §15.2 G-14 to G-21 cover RB-003, RB-004, F-21, the §14.6 decoder deferral, the item found in RI-5 and the three found after RI-6. |
-| Owner decisions recorded before gated work | PENDING | §15.4 RX-3. |
-| RX-1 to RX-10 complete | PENDING | §15.7: RX-0 and RX-1 done. |
-| Every new assertion proved by a failing mutation run | PENDING | §15.2 G-14, G-15, G-17, G-18. |
+| Every residual item has a gap with all eight attributes | PASS | §15.2 G-14 to G-21 cover RB-003, RB-004, F-21, the §14.6 decoder deferral, the item found in RI-5 and the three found after RI-6. G-22 and G-23 cover the RX-2 findings. |
+| Owner decisions recorded before gated work | PASS | §15.3: designs 7-B and 8-A chosen and the RX-2 amendment to G-14 adopted on 2026-12-11; "30-A with 29-F" chosen and the G-14 and G-15 blocks adopted on 2026-12-12 ("Adopt both"). G-14 under 29-F needs no DDL. |
+| RX-1 to RX-12 complete | PENDING | §15.7: RX-0 to RX-8, RX-11 and RX-12 done; RX-9 and RX-10 planned. |
+| Every new assertion proved by a failing mutation run | PENDING | §15.2 G-18. G-17 proved in RX-4, G-22 in RX-11, G-15 in RX-7 (stages (b), c5 and (d)), G-14 in RX-8 (§15.12). |
 
 ## 13. Remediation Plan and Execution Record
 
@@ -678,30 +708,36 @@ The web client's rollback path (`createWorkbookRecordHistoryAdapter.ts`) shows e
 
 Session `2026-12-11/revisions-iteration-3` on `main@ffd1d9c29`, with iteration 2 uncommitted (72 changed paths) and RI-7 not yet run. After RI-6 the user asked for a complete remediation plan for the eight items still open: RB-003, RB-004, F-21, the §14.6 decoder deferral, one item found in RI-5 and three found after RI-6. The plan favors long-term stability, maintainability, conceptual clarity, security, extensibility, high cohesion and minimal coupling. It keeps no behavior merely because it exists. The principles of §14 apply. This step updates only this tracker; no code changed.
 
+Amended 2026-12-11 after the iteration-2 commit (`eb3da7a74`): the user chose design 7-B for G-15 and design 8-A for G-14, the latter pending RX-2. The evidence gathered for the choice corrected two facts in §15.1, and §15.6 lists the alternatives that were weighed. Amended again 2026-12-11 after RX-2 (§15.8): the user adopted its amendment to G-14. G-22 and G-23 come first, as RX-11 and RX-12, and the bound then applies only to change sets that rollback can reverse.
+
 §15 is the controlling plan for the iteration. Each workstream is its own slice. Record it in §15.7 and §9 before the next one starts.
 
 ### 15.1 Baseline and evidence (RX-0)
 
 | Item | Evidence gathered for this plan |
 | --- | --- |
-| RB-003 (F-20) | AC-011 requires a rollback or whole-row restore to update the visible row in under 2 seconds. No unbounded change set can meet that, so the adopted text already implies a limit; nothing states it. Core 03 bounds how long background owner work may hold incident locks, but no clause bounds change-set size. Two code paths write `change_set_mutations`: the `Appender` and Incident Bundle apply (`incident_bundle_apply.go`). Its primary key is `(change_set_id, sequence_no)`. `AppendChangeSetTx` has 47 call sites in 12 packages outside Revisions. The imports module declares no apply-unit size limit. The three `module.revisions.measurement.*` rows are `explicit_only` and measure one Timeline rollback scenario each against AC-011. |
-| RB-004 | REQ-01-183 and REQ-01-200 require the merge and mention bodies to decode as exactly one duplicate-free JSON object, failing `400 invalid_mutation_payload` with `reason_code=request_not_object`. View queries, locators and the collaboration protocol carry the same rule. A survey of request-body decoding found only two packages outside the platform strict decoders: Revisions `httpapi.decodeRequestObject` (delete, restore, rollback) and `jobapi.decodeCancelRequest`. Both already answer malformed or trailing input with `request_not_object`; only duplicate members, top-level or nested in the rollback `target`, pass. |
+| RB-003 (F-20) | AC-011 requires a rollback or whole-row restore to update the visible row in under 2 seconds. No unbounded change set can meet that, so the adopted text already implies a limit; nothing states it. Core 03 bounds how long background owner work may hold incident locks, but no clause bounds change-set size. Two code paths write `change_set_mutations`: the `Appender` and Incident Bundle apply (`incident_bundle_apply.go`). Its primary key is `(change_set_id, sequence_no)`. `AppendChangeSetTx` has 47 call sites in 12 packages outside Revisions, and each producer numbers its own mutations: callers pass `SequenceNo`. Corrected 2026-12-11: two producers cannot split their work. REQ-03-184 makes each import unit atomic and gives it exactly one change set, with one mutation per row; `limits.imports.max_rows` allows 100,000 rows per XLSX unit, and CSV units have no row ceiling. A merge is one atomic change set (REQ-01-104, REQ-01-239) whose mutations grow with the absorbed record's mentions, links, tags, assessments, identifiers and aliases. Clipboard paste admits at most 500 rows, each of which may add alias mutations, and a Timeline batch at most 500 targets. The three `module.revisions.measurement.*` rows are `explicit_only` and measure one Timeline rollback scenario each against AC-011. |
+| RB-004 | REQ-01-183 and REQ-01-200 require the merge and mention bodies to decode as exactly one duplicate-free JSON object, failing `400 invalid_mutation_payload` with `reason_code=request_not_object`. View queries, locators and the collaboration protocol carry the same rule. Corrected 2026-12-11: the first survey found two lax decoders, but at least six module decoders accept duplicate members: Revisions `httpapi.decodeRequestObject` (delete, restore, rollback), `jobapi.decodeCancelRequest`, Evidence `decodeStrictObject` (blob create, handle and verification; it checks trailing data but not duplicates), saved views `decodeObject`, Incident Bundle import metadata `decodeJSONObject`, and `viewquery.Decode`. Saved views and view queries also accept trailing data. 79 of the 137 OpenAPI operations take a JSON body. Platform admission already checks each operation's security, path parameters and declared error codes against the operation catalog (`internal/platform/httpapi/operation_catalog.go`, `admission.go`), but every module decodes its own body. Of the 79, 39 declare one `400` error code, 15 declare two and 25 declare none. |
 | F-21 | The eleven `incident_bundle_*.go` files hold 2,531 of the root package's 8,844 production lines. They use about ten top-level names declared elsewhere in the package, plus private catalog members. Four names flow the other way: core files use `canonicalRevisionsUUID` and `walkSnapshotActors` (`rollback_actor_values.go`), `positiveRevisionsInt` (`canonical_snapshot.go`) and `portableChangeSetMutation` (`target_semantics_lookup.go`), all declared in participant files. |
 | §14.6 decoder deferral | `internal/platform/canonicaljson.DecodeStrict` already admits exactly one JSON value with lexical numbers. It rejects trailing data and duplicate members at any depth, validates Unicode escapes, and bounds nesting at encoding/json's depth. The deferral's premise, that sharing the rule needs a new package, is wrong. Revisions still holds three weaker copies (no duplicate check): `decodeSingleJSON`, `conflicts.DecodeStoredTarget` and `deleterestorecontract.DecodeSnapshot`. Twelve packages outside Revisions and the two platform JSON owners repeat the same `UseNumber`-plus-EOF pattern. |
+| G-17 corrections (found in RX-4) | Every Incident Bundle archive member reaches Revisions through `incidentportability.WalkNDJSON` or `WalkTyped`. Both run `strictjson.DecodeBoundedUnicodeObject` on each line first, so an archive with a duplicate member or a lone surrogate is rejected before Revisions sees it, and `incidentportability/strict_ndjson_test.go` proves that (duplicate, nested duplicate, escaped duplicate, unpaired surrogate). Inside the bundle participant, `decodeDatabaseJSON` reads only `jsonb` and Revisions' own staged encoding. So G-17 adds no check at an input boundary. Its gain is one rule in one place and a guard against a future storage change. No history paging measurement exists; the RX-2 sweep's history read is the nearest cost evidence, so RX-4 reran it. |
+| G-22 corrections (found in RX-11) | G-22 named only `changeSetRollbackExecutableTx`, but the `history_entry` action also built a plan on every history read. It loaded and decoded every other mutation of the change set, then described each one against a fresh copy of the whole list, so its cost grew with the square of the change set's size. Timed in RX-11 after the change-set check was fixed, it took 1,177 of the 1,225 ms of a history read at 4,000 mutations. G-22's test also allowed an offer when the rollback "fails only on a current-state precondition". REQ-01-563 makes the action list state current legality, so a stale or dependent change set must not be offered, and the old evaluator offered none. The criterion is that history offers `change_set` exactly when the change-set rollback, sent with the record's current row version, succeeds. Currentness needs no revisions: later mutations decide it, as in the rollback. A reversible change set cannot be judged current without reading each of its targets, so its history read grows linearly. "Within a small constant factor" holds only for a change set refused by kind, such as an import unit. |
 | Harness-tag build (found in RI-5) | `tools/harness_producers.json` declares one non-default tag set, `cartulary_harness`. Registered rows build only the default set, and the catalog rejects registered tests that the tag excludes. So nothing type-checks test files under the tag: the RI-5 defect went unnoticed until gopls refused to run. |
 | Stale inventory (found after RI-6) | §2 was titled "Current-State Repository Inventory", but its rows name symbols that iterations 1 and 2 removed or unexported (`RollbackResult`, `ConfigurationError`, `Service`, exported sentinel errors) and describe the replaced README. The same holds for §3 to §8, which are iteration-1 planning. No link targets §2's anchor; the tracker refers to it 11 times by number. (The item was first reported as §3; the inventory is §2.) |
 | README extension steps (found after RI-6) | RI-6 derived the steps from code and checked names, links and lint; nobody executed them. The README's two field tables restate field contracts that the compiler cannot check; only `HistoryTargetKinds` has a doc comment on its field. Git history holds no clean single-extension commit to compare against: the registries changed only in large mixed commits. |
 | RI-2 public outcomes (found after RI-6) | `rollbackRecord` declares 404 (`incident_not_found`, `rollback_target_not_found`), 409 (`rollback_precondition_failed` among seven codes) and 500 (the shared internal-error response). `target_not_reversible` is an adopted Core 01 reason code ("exists but is not reversible through the requested rollback scope"). `contracts/openapi-releases/2.0.0.change-set.json` is a ledger of OpenAPI document changes keyed by diff fingerprint, so a change of outcome with no document change has no entry. 2.0.0 is unreleased; 1.0.0 is the historical baseline. The web client's rollback path (`createWorkbookRecordHistoryAdapter.ts`) branches on none of these statuses or codes. |
-| Specification change | Required for G-14 and G-15 only, as proposed blocks for owner approval. G-14 also needs a DDL authorization. |
+| Specification change | Required for G-14 and G-15 only, as proposed blocks for owner approval. G-14 also needs a DDL authorization, and G-15 an OpenAPI extension. |
 
 ### 15.2 Gap register
 
 | Gap | Remediation | Area | Rationale | Long-term benefit | Compatibility and migration impact | Risk if left unresolved | Validation criteria |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **G-14** (RB-003, F-20). Bound every change set when it is written. | (1) RX-2 measures. For each `AppendChangeSetTx` producer and for Incident Bundle import, find the largest change set it can write today. Measure change-set rollback latency against mutation count on the reference profile by giving the change-set measurement scenario a size parameter. (2) RX-3 proposes. A Core 02 block: a change set holds at most N mutations; N is a profile constant set from the measurement so that an N-mutation change-set rollback meets AC-011; producers split their work into bounded change sets, and Incident Bundle import rejects a larger one. A Core 04 acceptance criterion pairs the bound with AC-011. (3) RX-8 implements, after approval and DDL authorization. A Revisions migration adds `CHECK (sequence_no BETWEEN 1 AND N)` on `change_set_mutations`, which covers both writers; positive unique sequence numbers up to N bound the count. The `Appender` maps the violation to a typed error. Each producer that can exceed N splits its work, and Incident Bundle validation rejects an oversized change set before apply. Rollback needs no refusal path. | Specification, implementation (migration), tests, README | AC-011 already makes the limit a requirement. Bounding at write time keeps every rollback atomic, and every change set is reversible by construction. A rollback-time refusal would let users write history they cannot reverse, and chunked rollback would break atomicity. A storage constraint is the one point both writers pass through. | Rollback latency and lock duration have a known worst case for every producer, present and future. A large import becomes a series of reversible units. | A producer that writes more than N mutations today must split, so reversing a large import takes one rollback per unit. No retained data needs a backfill: older backups need not stay restorable (2026-12-06 decision), and the migration fails loudly if a development database holds a larger change set. An Incident Bundle holding a larger change set is rejected on import. Raising N later is a one-line migration. | One rollback can become a long locking transaction that exceeds request time limits and blocks editors. AC-011 is silently unmeetable for large change sets. | The measurement is recorded in §15.7 with the largest change set per producer. The owner's decision on each proposed block is recorded. Integration subtests show the constraint rejecting mutation N+1 from both writers. Each producer that could exceed N has a subtest showing it splits. Import of an oversized bundle fails validation with no effect. The change-set measurement passes AC-011 at N mutations. A Migration Down probe runs. Each new assertion is proved by a failing mutation run. |
-| **G-15** (RB-004). Every mutation request body is one duplicate-free JSON object. | (1) RX-3 proposes a cross-cutting Core 01 block that generalizes REQ-01-183 and REQ-01-200: every JSON request body of a mutation route decodes as exactly one duplicate-free object. A duplicate member at any depth fails `400` with the route family's error code and `reason_code=request_not_object`, with no mutation, history, idempotency-success or collaboration effect. Route clauses that repeat the rule may then cite it. (2) RX-7, after approval: `httpapi.decodeRequestObject` calls `platformhttpapi.DecodeStrictJSONObject`, and `jobapi.decodeCancelRequest` does the same, in the same slice with the Jobs owner's review or in its own session. | Specification, implementation, tests, README | Many routes already state the rule, and these two decoders are the only ones outside it. Repeating the rule per route is the root cause: each new route must remember it. A duplicate member is a parser-differential hazard, because a proxy, audit log or client may read the first value while the server applies the last. | One request-body rule and one decoder; new routes inherit both. | A body with a duplicate member now gets `400` instead of success. The web client serializes objects and cannot send one. Decoding precedes the idempotency lookup, so a retry of an earlier accepted duplicate-member request fails instead of replaying. Error code and reason code are unchanged from today's malformed-body answer. | The same malformed input has two meanings across routes. A caller cannot tell which value was applied. New routes copy the lax decoder. | The owner's decision is recorded. `git grep` finds no `json.NewDecoder` on a request body in Revisions `httpapi` or `jobapi`. Subtests cover a top-level duplicate and a duplicate inside `target` on delete, restore and rollback, and one on job cancel, each asserting `400`, the reason code and no effect. Each is proved by a mutation run that restores the lax decoder. `make lint CHECK=backend-boundary` passes. |
+| **G-14** (RB-003, F-20). Every change set that rollback can reverse fits AC-011, by its cost and by a bound. Amended again 2026-12-12 ("30-A with 29-F", §15.10): every change set one analyst gesture can produce fits AC-011, and a safety ceiling of 5,000 affected records or 20,000 mutations replaces N. | Amended 2026-12-11 after RX-2 (§15.8); it replaces design 8-A's bound on every change set. (1) G-22 and G-23 come first: history reads stop depending on change-set size, change-set rollback becomes set-based, and RX-12 reruns the RX-2 sweep. (2) RX-3 proposes, with N from the rerun curve, a Core 02 block. A change set that rollback can reverse holds at most N mutations. N is a fixed product constant, not deployment configuration. Each producer whose change sets rollback can reverse bounds what it admits. A change set that holds a creation is never reversible and keeps its producer's own limits. A Core 04 acceptance criterion pairs N with AC-011, and a `merge_precondition_failed` reason covers a merge whose plan exceeds N. (3) RX-8 implements after approval. N is declared in `contracts/revisions` and generated into Go. Merge, Timeline batch and clipboard paste check it on admission, each with its own error; an all-update paste is reversible. Incident Bundle validation rejects a reversible change set above N before apply. RX-3 designs a backstop for every writer together with G-22: either the `Appender` refuses to grow a reversible change set past N, or storage enforces it through the reversibility class G-22 may record. | Specification, contracts, implementation, tests, README | RX-2 measured about 10 ms per mutation, so AC-011 holds only to about 200 mutations, below the existing 500-target Timeline batch and paste limits. A bound set from today's cost would cut interactive features. Change sets that hold a creation, including every import unit, are never reversible, so bounding them buys no reversibility and would only split imports. The per-mutation cost and the history read are the real levers. | Every reversible change set, from any present or future producer, can be reversed within AC-011, and imports keep their capacity. | Only reversible change sets are bounded. A merge whose plan exceeds N is refused. Timeline batch and paste keep their 500 limit if N reaches 500 after G-23, and drop to N otherwise. An Incident Bundle that holds a larger reversible change set is rejected on import. No retained data changes. | A 500-target Timeline batch already takes 4.9 s to roll back, so AC-011 is unmet today, and a large merge's rollback holds its locks for tens of seconds. | RX-12's curve is recorded. The owner's decision on each proposed block is recorded. Subtests: a merge above N fails with its reason and no effect; Timeline batch and paste admission enforce N if it is below 500; the backstop refuses mutation N+1 of a reversible change set and accepts a creation change set above N; Incident Bundle import of an oversized reversible change set fails validation with no effect. The change-set measurement passes AC-011 at N mutations. Each new assertion is proved by a failing mutation run. |
+| **G-22** (F-23, found in RX-2). History reads decide rollback availability without loading whole change sets. | Replace the whole-plan load in `historyRollbackActionEvaluator.changeSetRollbackExecutableTx` with checks whose cost does not grow with the change set's size. Two questions decide availability: whether every mutation can be reversed by kind (no row mutation without a before-value, and a provider for every target kind), and whether the change set is still current (no affected record changed since). Answer them with single set-level SQL statements over the change set's mutations and revisions, or from a reversibility class recorded when the change set is written, which G-14's backstop can then reuse. A history item offers `change_set` exactly when the planner would accept the rollback. Corrected in RX-11 (§15.1): the `history_entry` action loaded whole change sets too, so RX-11 fixed both. | Implementation, tests; storage only if the class is recorded | The read builds a whole plan to answer a yes-or-no question. It does so on every history read of every member of the change set, including change sets that can never be rolled back. | A history read costs about the same for a member of a 100,000-row import unit as for a single edit. | No public change: the same actions are offered. Recording a class needs a migration and a DDL authorization. | Opening the history of any row from a large import unit takes seconds to minutes, and the cost grows faster than linearly. | A parity test over every change-set shape the rollback tests seed: the history read offers `change_set` exactly when the rollback succeeds or fails only on a current-state precondition. It is proved by a mutation run that drops the creation check. Rerun in RX-12, the RX-2 sweep's history read at 4,000 mutations stays within a small constant factor of the single-mutation read. Corrected in RX-11 (§15.1): offered exactly when the rollback succeeds. A temporary differential run covers every seeded shape, and the permanent subtest holds eight. A reversible change set's read grows linearly; one refused by kind costs what a single edit costs. |
+| **G-23** (found in RX-2). Change-set rollback does its per-record work in bulk statements. | Profile the rollback by phase first: locks, plan, snapshots, version advance, provider restore, mutation append, revision snapshot and projection refresh. Then move the dominant phases to statements that cover the whole change set: bulk loads and snapshot captures, bulk version advances, bulk mutation and revision inserts, and a batched restore for the providers that need one, as a `rollbackcontract` addition each row provider implements. RX-12 reruns the RX-2 sweep. The target is a 500-mutation change-set rollback within AC-011 at the server with margin, about 3 ms per mutation or less. | Implementation (Revisions and each row provider), tests | Rollback spends about 10 ms per mutation, mostly in per-record round trips. The per-record work is independent, so bulk statements can remove most of it. AC-011 is unmet today for a full Timeline batch. | Rollback latency grows with change-set size at a much lower slope, so N can sit at or above the existing interactive limits. | No public change. Row providers gain a batched restore, which each owner reviews. | AC-011 stays unmet for 500-target batches, and any bound must cut interactive limits. | Every existing rollback row passes unchanged, and receipts and history stay identical for the seeded shapes. The rerun curve and the per-phase profile are recorded in §15.7. If the target is missed, the curve and the remaining cost are recorded, and the owner sets N against them. |
+| **G-15** (RB-004). Platform admission decodes every JSON request body, from the operation catalog. | Design 7-B, chosen 2026-12-11. (1) RX-3 proposes a cross-cutting Core 01 block that generalizes REQ-01-183 and REQ-01-200. Every operation whose request body is JSON admits it as exactly one duplicate-free object before its handler runs. A malformed, non-object, trailing or duplicate-member body fails `400` with the operation's declared body error code and `reason_code=request_not_object`, with no mutation, history, idempotency or collaboration effect. Route clauses that repeat the rule may then cite it. (2) RX-7 is a platform workstream with Revisions as the first adopter, in four stages. **(a)** `ContractOperation` gains a request-body declaration projected from the OpenAPI document: the media type and the error code for a bad body. An operation that declares one `400` code reuses it; the 15 that declare two and the 25 that declare none gain an OpenAPI extension naming it. Platform admission reads the body under a size bound, decodes it once with `strictjson`, and hands the handler the decoded object and its validated bytes, as it hands admitted path values today. Operations opt in. **(b)** The six lax decoders move first (§15.1). **(c)** The other JSON operations move owner by owner. **(d)** The declaration becomes required for every JSON operation, and a backend-boundary rule bans reading `r.Body` in module packages. Declared exceptions: view queries keep an empty body as `{}` if their owner keeps that rule; multipart metadata parts stay with their owners; the octet-stream operation is outside the rule. | Specification, contracts (OpenAPI extension and generator), implementation, tests, README | Many routes state the rule one by one, and at least six module decoders miss it. Repeating the rule per route is the root cause: each new route must remember it. Platform admission already owns security, path parameters and declared error codes, so the body belongs there too, and the rule then holds by construction. A duplicate member is a parser-differential hazard, because a proxy, audit log or client may read the first value while the server applies the last. | One request-body rule, one decoder and one test matrix, which every new operation inherits. The module decoders go away, and a bad body is refused before any idempotency lookup or lock. | A body with a duplicate member, or with trailing data on the saved-view and view-query routes, now gets `400` instead of success. The web client serializes objects and cannot send either. A retry of an earlier accepted duplicate-member request fails instead of replaying. Error and reason codes match today's malformed-body answers. Stages (c) and (d) change every JSON handler, and the OpenAPI extension re-keys most harness units. | The same malformed input has different meanings across routes. A caller cannot tell which value was applied. New routes copy a lax decoder. | The owner's decision is recorded. Platform tests cover every failure class for an opted-in operation, including the size bound, and assert that the handler never runs. For each migrated owner, subtests send a top-level and a nested duplicate and assert `400`, the reason code and no effect, each proved by a mutation run that restores the old decoder. After stage (d), every JSON operation in the catalog declares its body, no module package reads `r.Body` for a JSON operation, and the boundary rule fails on a planted read. `make lint CHECK=backend-boundary` and `make source-check CHECK=schema` pass. |
 | **G-16** (F-21). Keep the Incident Bundle participant in the root package, and make it a leaf. | Move each of the four names that participant files declare and core files use to the side that owns its meaning. `canonicalRevisionsUUID`, `positiveRevisionsInt` and `walkSnapshotActors` are generic, so they move to core files. For `portableChangeSetMutation`, if the lookup in `target_semantics_lookup.go` exists only for the bundle, that method moves into participant files; otherwise the type moves to core. Close F-21: no package move. | Implementation, documentation | A subpackage would need about 16 new root exports (about ten top-level names plus private catalog methods) for one consumer. That re-widens the surface RI-5 narrowed, for a participant with no second consumer and no known defect. The measured cohesion problem is the reverse dependency, and fixing its direction gets the benefit without the export cost. | Core files never depend on participant files. A later extraction is mechanical, and generic helpers live where readers look for them. | None: unexported names move between files of one package. | Core code keeps depending on participant files, and F-21 stays a standing deferral. | A declaration scan finds no production file outside `incident_bundle_*.go` that references a name declared in one. Build, both-tag vet and `make test-slice OWNER=module.revisions` pass. F-21 is closed in §15.7. |
-| **G-17** (§14.6). Revisions decodes stored JSON with the platform strict decoder. | Replace `decodeSingleJSON` and the local decoders in `conflicts.DecodeStoredTarget` and `deleterestorecontract.DecodeSnapshot` with `canonicaljson.DecodeStrict`. A typed receipt decodes from the strict value, and `decodeCommandReceipt` keeps its exact-value comparison. The conflict-token key-ring scanner stays, because it validates a closed shape token by token. | Implementation, tests | The platform owns strict JSON, and Revisions keeps three private copies of a weaker rule with no duplicate check. One rule in one place cannot drift. | Stored, imported and request JSON meet one standard, and three copies go away. Incident Bundle values gain duplicate and Unicode checks, which is a security gain at an input boundary. | No retained value changes outcome: values come from `jsonb` (no duplicates, valid Unicode) or from Revisions' own encoder. An archive with duplicate members or invalid escapes in a retained value is now rejected. `DecodeStrict` scans a document twice, and history reads decode every projected snapshot. | The three copies can drift apart, and bundle input with ambiguous duplicates is accepted. | `git grep` finds no `UseNumber` in Revisions outside the key-ring scanner. Subtests feed a duplicate member and an invalid escape through a stored-value path and an Incident Bundle path; each is mutation-proved. The history paging measurement shows no regression beyond its recorded budget. The twelve other packages are listed in §15.6 for their owners. |
+| **G-17** (§14.6). Revisions decodes stored JSON with the platform strict decoder. | Replace `decodeSingleJSON` and the local decoders in `conflicts.DecodeStoredTarget` and `deleterestorecontract.DecodeSnapshot` with `canonicaljson.DecodeStrict`. A typed receipt decodes from the strict value, and `decodeCommandReceipt` keeps its exact-value comparison. The conflict-token key-ring scanner stays, because it validates a closed shape token by token. | Implementation, tests | The platform owns strict JSON, and Revisions keeps three private copies of a weaker rule with no duplicate check. One rule in one place cannot drift. | Stored, imported and request JSON meet one standard, and three copies go away. Corrected in RX-4 (§15.1): bundle archive input was already strict, so the gain is one rule and a guard against a future storage change, not a new check at an input boundary. | No retained value changes outcome: values come from `jsonb` (no duplicates, valid Unicode) or from Revisions' own encoder. Corrected in RX-4: such an archive was already rejected in `incidentportability`, before Revisions reads it. `DecodeStrict` scans a document twice, and history reads decode every projected snapshot. | The three copies can drift apart, and bundle input with ambiguous duplicates is accepted. | `git grep` finds no `UseNumber` in Revisions outside the key-ring scanner. Subtests feed a duplicate member and an invalid escape through a stored-value path and an Incident Bundle path; each is mutation-proved. The history paging measurement shows no regression beyond its recorded budget. The twelve other packages are listed in §15.6 for their owners. Corrected in RX-4 (§15.1): `incidentportability`'s strict-NDJSON tests prove the Incident Bundle path, and the RX-2 sweep's history read stands in for the missing history paging measurement. |
 | **G-18** (found in RI-5). Type-check every shipped build configuration. | Extend `make lint CHECK=go` to vet every package, tests included, under the default configuration and under each tag set in `tools/harness_producers.json`, reading the sets from the registry. This is tooling work under the tooling procedure. The proposed session "Lint Go tests under the cartulary_harness tag" can carry it once iteration 2 is committed. | Tests (tooling) | Nothing compiles test files under the harness tag, so the RI-5 defect blocked gopls, `deadcode` and harness-tag vet without failing any check. Deriving the sets from the producer registry also covers future producer tags. | Every shipped build configuration type-checks, tests included, so refactoring tools work on the whole tree. | No product impact. The lint gains one vet pass. | The error class returns unnoticed and blocks type-aware tooling at the next refactor. | The check fails on a temporary mutation that reintroduces the RI-5 defect (restored byte for byte) and passes on the fixed tree. Tooling tests cover reading the tag sets from the registry; new tests are cataloged, then `make generate`. |
 | **G-19** (found after RI-6). Mark the iteration-1 planning sections as a frozen baseline. | Add a reading guide under the title. §2 to §8 describe the tree at `bbf2ad932944` and are not maintained; §13 to §15 are execution records; §9 to §12 are live; the module README and the code are the current description. Retitle §2 "Iteration-1 Baseline Inventory". Do not refresh it. | Documentation | §2 claims currency it lacks. A refreshed copy would drift again, because the code and README already describe the current module. | No section claims to be current when it is not, and one live description remains. | None. No link targets the old anchor. | Readers act on removed or unexported names. | `make lint-markdown` passes. The reading guide is present, and §2's title names the baseline. |
 | **G-20** (found after RI-6). Put field contracts beside the fields, and prove the extension steps. | (1) Move each field contract of `ProviderContribution`, `RecordProviderContribution`, `NonRowProviderContribution` and `RecordViewRouteContribution` into a doc comment on the field. The README keeps ownership, assembly, invariants, steps and the rules no single field shows: conflict descriptors are derived from views, and only `artifact` routes take a variant. It points to `go doc` for fields. (2) Walk the three extension recipes in a disposable worktree with a synthetic source owner, using only the README, until `revisionassembly.Build` and `NewCommandService` admit the extension. Skip each step once to record the startup error it prevents. Correct the README, then discard the worktree. | Documentation, implementation (comments only) | Prose tables duplicate contracts that the compiler cannot check, while comments sit beside the fields they describe. The steps were derived from reading code and never executed. | Field contracts change with the fields, and every README step is backed by an observed admission failure. | None. | An owner follows a wrong or missing step and learns it from startup failures. | The walkthrough log in §15.7 maps each step to the error observed when it is skipped. The README is corrected and restates no field contract that a doc comment holds. `make lint-markdown` and both-tag vet pass. |
@@ -711,10 +747,19 @@ Session `2026-12-11/revisions-iteration-3` on `main@ffd1d9c29`, with iteration 2
 
 | Decision | Needed for | Recommendation | If refused |
 | --- | --- | --- | --- |
-| Adopt the change-set bound blocks (Core 02, Core 04) and a value for N | G-14, RX-8 | Adopt, with N from the RX-2 measurement. | Record the refusal and the measurement in §11 RB-003. RX-8 does not run. |
-| Authorize the Revisions migration that adds the `sequence_no` constraint | G-14, RX-8 | Authorize after the blocks are adopted. | Fall back to enforcement in the `Appender` and Incident Bundle validation. Record that a future writer could bypass it. |
-| Adopt the duplicate-free request-body block (Core 01) | G-15, RX-7 | Adopt. | Record the refusal in §11 RB-004. RX-7 does not run, and today's acceptance stays. |
+| Adopt the change-set bound blocks (Core 02, Core 04) and a value for N | G-14, RX-8 | Adopted 2026-12-12 ("Adopt both"), under 29-F in place of N: Core 02 REQ-02-275 to REQ-02-277, Core 01 `reversible_change_set_limit_exceeded`, Core 04 AC-668 to AC-670 (§15.10). | Record the refusal and the curve in §11 RB-003. RX-8 does not run. |
+| Confirm 8-A, or switch to 8-B | G-14 | Superseded 2026-12-11 by the RX-2 amendment: imports are never reversible, so neither applies as written (§15.6). | None. |
+| Amend G-14 as RX-2 recommends (§15.8) | G-14, RX-3, RX-8 | Adopted 2026-12-11: fix F-23, make change-set rollback set-based and re-measure, then bound only change sets that rollback can reverse. | 8-A as recorded would need an N near 150 at today's cost, below the 500-target Timeline batch and clipboard paste limits. |
+| Authorize a migration for G-22 or G-14 | G-22, G-14, RX-11, RX-8 | Authorize only if RX-11 records a reversibility class, or RX-3 chooses a storage backstop for N. RX-11 recorded none, so only RX-3 can need one. | Compute availability with set-level SQL, and keep the backstop in the `Appender`. |
+| Adopt the duplicate-free request-body block (Core 01) | G-15, RX-7 | Adopted 2026-12-12 ("Adopt both") as Core 01 REQ-01-715 and Core 04 AC-671, with the reason code scoped to each operation's current answer (§15.10). Design 7-B was chosen 2026-12-11. | Record the refusal in §11 RB-004. RX-7 does not run, and today's acceptance stays. |
 | Commit iteration 2 | RX-2, RX-4, RX-6 and later | Commit after RI-7. | Iteration 3 code waits, because RX-6 needs the RI-5 fix in HEAD and every slice must start from a validated tree. |
+| Choose the RX-12 design (§15.9) | G-23, RX-12, then N for G-14 | Chosen 2026-12-12: 12-A, whole-set phases with set-form ports, in four stages, stage 1 first. | 12-B: Revisions-internal changes only; record the curve and set N against it. |
+| Authorize migrations 00044 (Entities) and 00045 (Parties) for RX-12 stage 4 | G-23, RX-12 | Authorized 2026-12-12: set forms of the claim functions, with no table, column, index, data or grant change beyond moving the runtime grant to the set functions. | Claim finalization keeps the plan that reads every claim row (5.0 s at 250 mutations). |
+| Choose the F-26 and F-27 designs, and authorize Entities migration 00046 if 27-A (§15.10) | RX-12 stage 5, then G-14 | Chosen and authorized 2026-12-12 ("Yes, authorize 00046"): 26-A with 27-A, migration 00046 authorized. 26-A with 27-A: set forms for the seven non-row kinds, and Host and Identity claim triggers that fire only when a claim input changes. Needs DDL authorization for 00046. | 26-B: remove the repeated reads and keep one target per call. 27-B: the mirror sync turns the claim deferral on around its own statement, with no DDL. |
+| Choose how N meets non-row change sets (F-26, §15.10) | G-14, RX-3; RX-12 if 14-A | Chosen 2026-12-12: 14-A ("14-A: fix F-26 first"). RX-12 stage 5 gives the seven non-row kinds set restores and the sweep a non-row case; then RX-3 proposes N from both curves. | Not taken: 14-B (N of about 300 now, with Timeline batch and paste lowered to it) and 14-C (N of 500 now, with non-row-heavy change sets outside AC-011 until F-26 is fixed). |
+| Choose N and the F-28 design (§15.10) | G-14, RX-3 | Chosen 2026-12-12 ("N-500 with 28-A"): N is 500, and 28-A makes each history page evaluate a change set once. | N-1000 needs 28-A as well. Without 28-A, rollback meets AC-011 while the history page of a record holding N entries of one change set takes 1.7 s or more. |
+| Choose how G-14 bounds workbook batch and paste (F-29) and the F-30 fix | G-14, RX-3 | Chosen 2026-12-12 ("30-A with 29-F"), after the owner reopened 29-A to minimize analyst friction: 30-A (rollback schedules by interaction) with 29-F (the gesture envelope meets AC-011; a safety ceiling of 5,000 affected records and 20,000 mutations refuses the rest). | 30-B (producers append grouped); 29-D (bound at the AC-011 edge) or 29-E (large rollbacks as jobs). The G-14 draft waits. |
+| Choose the F-25 design (§15.9) | RX-3's curve; the sweep row | Chosen 2026-12-12: 25-A. The sweep analyzes after seeding each case, and N comes from the analyzed curve. | 25-B or 25-C, or keep the sweep as it is and set N from its slowest runs. |
 
 ### 15.4 Workstreams
 
@@ -722,17 +767,19 @@ Session `2026-12-11/revisions-iteration-3` on `main@ffd1d9c29`, with iteration 2
 | --- | --- | --- | --- | --- | --- |
 | RX-0 Plan | all | RI-6 | This step. | Evidence drifts before execution. | §15 recorded; §9, §11, §12 and §14.6 cross-referenced. |
 | RX-1 Tracker truth | G-19, G-21 | RX-0 | Runs inside RI-7's handoff, because RI-7 finalizes §9 to §12 and writes the iteration-2 record. Documentation only. | Retitling breaks a reference. | G-19 and G-21 criteria met; `make lint-markdown` passes. |
-| RX-2 Change-set measurement | G-14 | Iteration-2 commit | First code-adjacent step. It adds a measurement parameter only; no product change. | A measurement on a busy host misleads. Check host load before timing. | The largest change set per producer and the latency curve are recorded, with a recommended N. |
-| RX-3 Owner proposals | G-14, G-15 | RX-2 (G-14) | Additive blocks labelled proposed. Adopted lines change only with per-item approval. | The owner's decision takes time. Gated work waits, and the other slices do not. | Each decision and the DDL authorization recorded in §15.3 and §11. |
+| RX-2 Change-set measurement | G-14 | Iteration-2 commit | First code-adjacent step. It adds a measurement parameter only; no product change. | A measurement on a busy host misleads. Check host load before timing. | The largest change set per producer and the latency curve are recorded, with a recommended N and whether it keeps typical import units and merges whole. |
+| RX-11 History availability (F-23) | G-22 | RX-5; a DDL authorization only if a class is recorded | Same package as RX-4 and RX-5, so after them. Before RX-12, so the rerun measures history reads after the fix. | A cheaper check that disagrees with the planner. The parity test guards it. | G-22 criteria met. |
+| RX-12 Set-based change-set rollback | G-23 | RX-11 | Profile first, then move one phase at a time to bulk statements, each step behavior-preserving, and rerun the RX-2 sweep at the end. | Contract churn across row providers, or a bulk statement that changes order or attribution. Existing rollback rows and history fixtures guard both. | G-23 criteria met, with the rerun curve in §15.7. |
+| RX-3 Owner proposals | G-14, G-15 | RX-12 (G-14 only) | Additive blocks labelled proposed. Adopted lines change only with per-item approval. The G-15 block need not wait for RX-12. | The owner's decision takes time. Gated work waits, and the other slices do not. | Each block decided, with N, the G-14 backstop and any DDL authorization recorded in §15.3 and §11. |
 | RX-4 Strict stored JSON | G-17 | Iteration-2 commit | Independent of the gates. Before RX-5, because both touch participant files. | Decoding cost on history reads. | G-17 criteria met. |
 | RX-5 Participant leaf | G-16 | RX-4 | Pure moves within the package. | A move hides a semantic dependency. Review each of the four names. | G-16 criteria met; F-21 closed. |
 | RX-6 Build-configuration type check | G-18 | Iteration-2 commit | Tooling work. It can run in its own session in parallel with RX-4 and RX-5, because it touches no Revisions file. | A lint change that slows every run. | G-18 criteria met. |
-| RX-7 Strict request bodies | G-15 | RX-3 approval | Small. The `jobapi` part needs its owner's review. | A client that relies on duplicates. None is known. | G-15 criteria met, or the refusal recorded. |
-| RX-8 Change-set bound | G-14 | RX-3 approval and DDL authorization; RX-4; RX-5 | Migration first, then producer splits, then bundle validation. | A producer whose split changes its user-visible unit of work. | G-14 criteria met, or the refusal recorded. |
-| RX-9 Field docs and README proof | G-20 | RX-5, RX-7, RX-8 (or their recorded refusals) | Last code change, so the README describes the final module and gains invariant rows for G-14 and G-15. | The walkthrough grows into a feature. Timebox it to assembly admission. | G-20 criteria met. |
-| RX-10 Validation and handoff | none | RX-1 to RX-9 | Last. | A ci-only row outside the targeted selection. | `make test-affected TARGET=check` and `TARGET=ci` over the changed paths are reviewed. The ci-only rows at concrete risk run by owner, and the three Revisions measurement rows run. One `make check` and `make lint-markdown` pass. §9 to §12 are final. |
+| RX-7 Platform request-body admission | G-15 | RX-3 approval | A platform workstream in four stages. Stage (b) fixes the defect. Stages (c) and (d) touch every JSON handler, so each owner's move is its own slice, reviewed by that owner; after stage (a) the work may run in its own session. | A catalog and OpenAPI change re-keys most harness units. A handler that also hashes or stores the raw body needs the validated bytes. | Stage (b) closes the defect for iteration 3; G-15 is met after stage (d), or the refusal is recorded. |
+| RX-8 Change-set bound | G-14 | RX-3 approval (given 2026-12-12); RX-11; RX-12 | Under 29-F: the ceiling constants first, then refusal in merge, Timeline and entity paste and bulk mutation, then Incident Bundle validation, then the `Appender` backstop with rollback exempt; then profile the cost per affected record and assert AC-668 in each producer's shape. AC-668 also needs a REQ-04-158 measurement predicate and a place in the Core 05 timed list, proposed first. | A refused merge of a heavily referenced record. | G-14 criteria met, or the refusal recorded. |
+| RX-9 Field docs and README proof | G-20 | RX-5, RX-7 stage (b), RX-8 (or their recorded refusals), RX-11, RX-12 | Last Revisions code change, so the README describes the final module and gains invariant rows for G-14 and G-15. | The walkthrough grows into a feature. Timebox it to assembly admission. | G-20 criteria met. |
+| RX-10 Validation and handoff | none | RX-1 to RX-9, RX-11, RX-12 | Last. | A ci-only row outside the targeted selection. | `make test-affected TARGET=check` and `TARGET=ci` over the changed paths are reviewed. The ci-only rows at concrete risk run by owner, and the four Revisions measurement rows run. One `make check` and `make lint-markdown` pass. §9 to §12 are final. |
 
-If RX-3 stays undecided, RX-9 and RX-10 may run with RX-7 and RX-8 recorded as waiting. A later slice then implements whatever the owner approves, with its own validation.
+If RX-3 stays undecided, RX-9 and RX-10 may run with RX-7 and RX-8 recorded as waiting. A later slice then implements whatever the owner approves, with its own validation. RX-10 needs only stage (b) of RX-7: stages (c) and (d) continue as the platform workstream, each owner's slice with its own validation.
 
 ### 15.5 Execution rules
 
@@ -749,12 +796,19 @@ The rules of §14.5 apply, with these additions:
 | Candidate | Decision | Reason |
 | --- | --- | --- |
 | Chunked or background change-set rollback | Rejected | It breaks atomic reversal, adds job machinery, and still holds locks while it publishes. |
-| Refuse oversized change sets only at rollback time | Rejected | Users could write history they cannot reverse. |
+| Producers split their work into bounded change sets | Rejected (G-14) | REQ-03-184 gives each import unit exactly one change set, and a merge is one atomic change set. Producers can bound what they admit, not split it. |
+| Two change-set classes; bulk change sets reversed by a rollback job (8-B) | Superseded (G-14) | RX-2 found that import units are never reversible, so a rollback job would have nothing to reverse for them. The large reversible producers that remain, merge and Incident Bundle import, are bounded where they admit work. |
+| Bound every change set, creations included (8-A as first recorded) | Superseded (G-14) | At today's cost an N that meets AC-011 is about 150, below the interactive limits, and bounding creation change sets would split imports with no reversibility gained. |
+| 8-A without a migration | Superseded (G-14) | The amended G-14 chooses its backstop in RX-3, together with G-22. |
+| A deployment-configurable N | Rejected (G-14) | Incident Bundles must move between deployments, and a storage constraint cannot follow configuration. |
+| Refuse oversized change sets only at rollback time (8-C) | Rejected | Users could write history they cannot reverse atomically. Per-record reversal of an oversized change set would contradict REQ-01-239 and leave mixed states. |
+| Fix each lax decoder and ban body decoders with a lint pattern (7-A) | Fallback for G-15 | Smaller, but the rule stays with each module, backed by a pattern lint, and error codes and size limits stay scattered. Its six fixes are 7-B's stage (b), so no work is lost if 7-B is later taken. |
+| Middleware that validates JSON bodies before dispatch (7-C) | Rejected (G-15) | It parses every body twice and leaves the lax decoders deciding everything except duplicates: a guard over the defect rather than its removal. |
 | Move the Incident Bundle participant into a subpackage | Rejected (G-16) | About 16 new exports for one consumer. |
 | A Revisions-internal JSON package | Rejected (G-17) | The platform primitive exists. |
 | Refresh §2 | Rejected (G-19) | A second live inventory drifts. |
 | Release change-set entries for outcome-only changes | Not planned | The ledger records document changes. Recording behavior there is a release-process decision outside Revisions. |
-| Adopt `canonicaljson.DecodeStrict` in the twelve other packages | Owner follow-up | Each owner decides. The survey in §15.1 lists the pattern. |
+| Adopt `canonicaljson.DecodeStrict` in the twelve other packages | Owner follow-up | Each owner decides. RX-4's survey found non-test files under `internal/` that pair `UseNumber` with an EOF check. Four of them refer to no duplicate check or strict decoder in the same file: `evidence` `decodeStrictObject` (also in RB-004), `incidentportability` `prepared_rows.go` `Decode` (its own staged stream), `parties` `decodeReceiptBody` and `timeline` `validateProvenance`. The rest refer to one in the same file, and their owners should confirm it covers the decode: `collaboration/protocol` `validateJSONMembers`, `extensions` `ParseOverlay`, `graphprojection` (`decodeInputV2` and result validation), `incidentportability` `WalkNDJSON` (strict first), the `networkflow` key-ring scanner, the `recovery` envelope decoder, `platform/enterpriseauth` `rejectDuplicateObjectMembers`, `platform/httpapi` `validateJSONObjectNoDuplicateKeys` and `platform/viewquery`. Outside `internal/`, `referencepacks/format/canonicaljson` and `tools/openapi-assemble` have their own strict decoders. |
 | A storage constraint on N without the owner's blocks | Rejected | The value needs an owner clause; a constant without one is arbitrary. |
 
 ### 15.7 Execution record
@@ -763,12 +817,1437 @@ The rules of §14.5 apply, with these additions:
 | --- | --- | --- | --- | --- |
 | RX-0 | DONE | §15 written. §9 gains T-29 to T-39. §11 RB-003 and RB-004 point to G-14 and G-15. §12 gains the iteration-3 table. §14.6 marks the F-21 and decoder rows superseded. §10 gains a handoff row. | Read-only evidence gathering (§15.1); `make lint-markdown`. | Documentation only. |
 | RX-1 | DONE | G-19: a reading guide under the title, and §2 retitled "Iteration-1 Baseline Inventory" with a banner. G-21: §14.8 tabulates RI-2's four public outcome changes, each with its clause and declaring contract. | Each outcome was checked against `rollbackRecord`'s declared responses in `contracts/openapi-source/owners/module.revisions/openapi.json`, the `rollback_precondition_failed` reason registry in `contracts/errors/index.json`, and the code in HEAD and the tree. `make lint-markdown` passed. | Documentation only, run inside RI-7's handoff. |
-| RX-2 | PLANNED | | | |
-| RX-3 | PLANNED | | | |
-| RX-4 | PLANNED | | | |
-| RX-5 | PLANNED | | | |
-| RX-6 | PLANNED | | | |
-| RX-7 | PLANNED | | | |
-| RX-8 | PLANNED | | | |
+| RX-2 | DONE | New `internal/modules/revisions/change_set_rollback_scaling_test.go` holds `TestChangeSetRollbackScalingSweep`. Each case seeds Host records and one change set that patches each once, then times one member's history read (three samples) and the change-set rollback through the public routes, growing until a rollback takes 30 s. It writes `change-set-rollback-scaling.json` under the unit's artifact root. Row `module.revisions.measurement.change_set_rollback_scaling` (Go, `explicit_only`, `informative`, `backend_capacity_postgres_heavy`) selects it; `tools/execution_topology_render_index.json` is regenerated. | `make generate` (the first run rejected an unsorted row, which was then sorted), `make lint CHECK=go` and `make lint CHECK=backend-boundary` passed. `make test-slice OWNER=module.revisions ROWS=module.revisions.measurement.change_set_rollback_scaling` passed in 225.8 s (run `rx2-scaling-1797044273`). Results in §15.8. | The plan named a size parameter for the browser change-set scenario. That scenario's change set comes from a one-record patch, and the browser's share of AC-011 does not depend on change-set size, so a Go sweep through the same routes measures the size dependence instead; the three browser rows still measure the one-mutation path. The sweep is environment-specific and supports no claim. |
+| RX-11 | DONE | **G-22.** Both history actions that read a change set now decide without a whole plan. (1) `history_change_set_availability.go` replaces the plan-based `changeSetRollbackExecutableTx`. One statement asks whether any mutation is irreversible by kind (a kind with neither row dispatch nor a non-row provider, or a row mutation without a before-value or history records) and stops at its first match. One read lists the targets, carrying values only for owner-described kinds, and each non-row target is described once. One batch envelope read (new `RecordEnvelopePort.LoadEnvelopesTx`, an adapter over `records.Store.LoadEnvelopesTx`, both test fakes) resolves each row target's provider and kinds. One `unnest` statement looks for later mutations and fails closed on a missing order. The item came from the record's own history in the same transaction, so no visibility test is made. (2) The `history_entry` action checks the entry's own target first, so a creation is refused before its change set is read. The single-entry loader, which the rollback POST shares, reads sibling values only for owner-described kinds (`loadChangeSetTargetsTx`, also used by (1)). It describes only those siblings when asking whether the entry requires its change set, and reads a selected companion's values only if they were left out. `TargetSemanticsCatalog.reversibleTargetKinds` lists both kind sets. (3) `TestRollbackSelectorUnion_Unit` gains a subtest of eight shapes, each in its own incident: history offers `change_set` exactly when the change-set rollback succeeds, and the refusal carries the expected reason code otherwise. No storage change. | Differential runs: scratch wrappers ran the original code beside the new code on every call and failed the request on any difference. They covered the `module.revisions` owner slice, eight history-reading rows of other owners (incident bundles, links, workbook and evidence reached a decision; the artifacts and entities rows did not) and the RX-2 sweep up to 4,000 mutations. The final run compared 339 single-entry plans whole with `reflect.DeepEqual` (27 with companions, 10 requiring the change set), 178 `history_entry` answers (124 offered) and 162 `change_set` answers (103 offered). Two earlier runs compared 151 and 77 `change_set` answers. No mismatch, and every row passed; instrumented runs exit 2 only because the log is an undeclared unit artifact. Mutation runs on the selector-union row: dropping the creation test fails only the subtest's `record creation` shape (G-22's named mutation). Skipping owner description fails `host patch with retained tag reversal`, `record link patch with drifted link` and the all-or-nothing subtest. Answering currentness true fails only the two staleness shapes, which no older test caught. Describing no sibling for the requires-change-set check fails `precondition reason codes`. Reading no sibling values fails the mention-companion, drift and two parity shapes. `go vet` under both tag sets, and over `./internal/...` and `./cmd/...` for the port. `make generate` changed nothing. `make lint CHECK=go` and `make lint CHECK=backend-boundary` passed. `make test-slice OWNER=module.revisions` passed 87/87 in 62.4 s (`rx11-owner3-1797053199`). Sweep (`rx11-sweep2-1797052236`), median history read: 6.0 ms at 1 mutation, 14.2 ms at 1,000 and 55.0 ms at 4,000, against RX-2's 5.3, 468.8 and 4,142.5 ms. | A reversible change set's history read now costs a light row per mutation plus a few statements: linear, 9 times the single-mutation read at 4,000. One refused by kind, such as an import unit, costs what a single edit costs by construction; the sweep seeds patches, so that case is not measured. Accepted divergence: a history read no longer decodes and describes retained row values. Append and import validated them, and the rollback still does, so corrupt data now fails the rollback instead of the history read. The single-entry rollback POST is faster with identical plans. The change-set POST is unchanged: `loadChangeSetRollbackPlanTx` still decodes every value and describes each target twice, once against an O(N) copy of the list. That is RX-12's (G-23). Every non-row describe still receives the whole sibling list, so a change set with many owner-described targets stays quadratic in history and rollback alike; RX-12 should batch provider descriptions. The companion value read serves no current owner: the only companions are mention links, which already carry their values. No mutation can prove it, and it exists because the contract allows a row companion. No DDL authorization was needed. |
+| RX-12 | DONE | Design 12-A chosen (§15.3). All four stages are done (§15.9). Stage 1: every Revisions-side read that ran once per record or per mutation now runs once per request, and the three quadratic phases are linear. Stage 2: snapshot capture, served rows, revision inserts, publication effects and record-changed intents take sets. Stage 3: change-set apply runs in rounds, with set restores from every row provider and set forms of the mutation insert, view-schema reads and envelope mirrors. 500 mutations: 5.07 s before RX-12, 4.32 s after stage 1, 2.42 s after stage 2, 1.43 s after stage 3, 1.37 s after the F-24 fix, 0.64 to 0.87 s after stage 4. Stage 4: set forms of the version advance and of claim preparation and finalization, with migrations 00044 and 00045. Stage 5 (26-A with 27-A, migration 00046): non-row rollback in sets; 500 record-link creations: 2.11 s before, 0.52 to 0.54 s after. | Profile `rx12-profile-1797078751`. Stage 1: in-process differential of 1,864 old and new answers with no mismatch; `make test-slice OWNER=module.revisions` 87/87 (`rx12-s2-owner-1797083284`); the rollback rows of eight other owners; the sweep (`rx12-s1-sweep-1797081766`); `make lint CHECK=go` and `CHECK=backend-boundary`; `make generate` without drift; profile `rx12-p1-profile-1797083448`. Stage 2: in-process differential with savepoint write comparison over the same rows and the sweep, no mismatch; clean `make test-slice OWNER=module.revisions` 87/87, the sweep, `OWNER=module.projections` 27/27, Collaboration's 26 Go rows, the locator, pagination, Entities, Artifacts, Imports, Evidence, Indicators, Parties and Tasks and Decisions rows that cover the changed ports and fakes (`rx12-s3-*-1797085294`); `make lint CHECK=go` and `CHECK=backend-boundary`; `make generate` without drift. Stage 3: in-process differential that ran each change-set rollback one step at a time in a savepoint and compared the restored rows, mutations and errors with the rounds, over the same rows, the provider rows of Assessments, Parties, Indicators and Timeline, and the sweep, with no mismatch (`rx12-d4-*-1797087148`); clean `make test-slice OWNER=module.revisions` 87/87, the sweep, and the rollback and delete-restore rows of the eight provider owners (`rx12-s4-*-1797087708`, Artifacts and Entities again as `rx12-s5-*-1797088093` after the boundary fix); `make lint CHECK=go` and `CHECK=backend-boundary`; `make generate` without drift. Stage 4: claim differential with no mismatch (`rx12-d5-*-1797092353`); a Down probe of 00044 and 00045; clean runs of 236 rows over 17 runs (`rx12-s5-*-1797092553`); two Records mutation runs; `make lint CHECK=go` and `CHECK=backend-boundary`; `make generate`, which changed only the two schema manifests. | F-24 (§15.9) found while reading the apply, and fixed after stage 3 at the owner's request. F-25 (§15.9) found in stage 4's measurement; its root cause is a never-analyzed test database, and design 25-A makes the sweep analyze after each seed. |
+| RX-3 | DONE | §15.10. The G-15 block is drafted in Core 01 §3.3.6 after REQ-01-233. RX-12 stage 5 closed F-26, and 28-A closed F-28. Drafting G-14 found F-29 and F-30; the owner chose "30-A with 29-F". 30-A is done and verified, closing F-30. The G-14 blocks for 29-F are drafted in Core 02 after REQ-02-242, Core 01 §3.3.6 after the G-15 block, and Core 04 §9.1 after AC-026; rollback is exempt from the ceiling. The owner adopted both ("Adopt both", 2026-12-12): G-15 as Core 01 REQ-01-715 and AC-671, G-14 as Core 02 REQ-02-275 to REQ-02-277, the Core 01 registry entries and AC-668 to AC-670; the Core 00 paragraph and ledger row record it. | Record-link probe `rx3-links-1797107747`; 28-A parity `rx28a-d1-*-1797116223` and clean rows `rx28a-v1-*-1797116838`; F-30 probes `rx29-probe-1797117711` and `rx29b-probe-1797117930`; 30-A parity `rx30a-d1-*-1797119083` and `rx30a-d1b-*-1797119582`, clean rows `rx30a-v1-*-1797119851`; `make lint-markdown`, spec-trace counts unchanged (1,626 requirements, 675 criteria). | The G-14 backstop needs no migration: the `Appender` counts a change set's mutations and affected records. The worst gesture (about 2.0 s at the server) still needs RX-8 to profile the cost per affected record. |
+| RX-4 | DONE | **G-17.** `json_value.go` drops `decodeSingleJSON`. The new `decodeStoredJSONObject` admits an object or null through `canonicaljson.DecodeStrict` (`errStoredJSONNotObject` otherwise). `decodeHistoryValue`, `decodeRollbackValue`, `cloneJSONMap` and `decodeDatabaseJSONObject` use it, and `decodeDatabaseJSON` calls `DecodeStrict`. `decodeCommandReceipt` admits the bytes with `DecodeStrict` and decodes the typed receipt with `json.Unmarshal`, which is exact because every receipt field has a concrete type. It keeps its comparison against the strict value of the re-encoding. `conflicts.DecodeStoredTarget` and `deleterestorecontract.DecodeSnapshot` use `DecodeStrict`; `DecodeSnapshot` gains `ErrSnapshotNotObject`. Tests: the new `TestStoredJSONDecodersAreStrict_Unit` (row `module.revisions.unit.stored_json_decoders`) runs the five root decoders through eight rejected inputs. The receipt, stored-target and snapshot tests gain duplicate, escaped-duplicate, lone-surrogate and invalid-UTF-8 cases. `UseNumber` remains in Revisions only in the key-ring scanner. | `make generate` passed. The five decoder rows passed (run `rx4-rows-1797047510`). A mutation run (`rx4-mutation-1797047563`) put the old lax rule in place of `DecodeStrict` in the five changed files. Four rows then failed on every new duplicate, escape and UTF-8 assertion; the trailing-value and non-object cases are rejected under both rules. The files were restored and checked byte for byte by digest. `make test-slice OWNER=module.revisions` passed 87/87 in 69.6 s (`rx4-owner-1797047704`). These rows also passed: four `module.workbook` conflict-route rows, three `module.parties` rows including keep-saved replay, and the `module.artifacts` rollback-provider row. `make lint CHECK=go` and `make lint CHECK=backend-boundary` passed. The sweep rerun (`rx4-scaling-1797047704`) shows history-read medians 0.79 to 1.13 times RX-2's at every size, with no trend. | No outcome changes. Every input of the changed decoders is `jsonb` (the idempotency `response_json`, history snapshots, owner snapshots from `jsonb_build_object`) or Revisions' and Go's own encoding, and `DecodeStrict` builds the same values as the old decoder for valid input. RX-4 corrected G-17's bundle and measurement claims (§15.1). `conflict_token.go` decodes a sealed payload that Revisions wrote, typed with `DisallowUnknownFields`; it is outside G-17's three decoders. In the sweep, the 250-mutation rollback took 7.15 s against RX-2's 2.40 s, while every other size matched. Seeding at 250 and 500 is slow in both runs (11.4 s and 56.8 s, against 5.8 s at 1,000), which points to database background work in that window, so RX-12's profile must control for it. The check affected set (972 rows) was reviewed; `make check` waits for RX-10. |
+| RX-5 | DONE | **G-16; F-21 closed.** The three generic helpers moved to core files. `canonicalRevisionsUUID`, `positiveRevisionsInt` and the `revisionsPositiveInteger` pattern it needs went to `json_value.go`; `walkSnapshotActors` went to `rollback_actor_values.go`, beside its core user. Each gained a doc comment. `historyRecordReferences` in `target_semantics_lookup.go` had one caller, bundle preparation, so it moved into participant files and `portableChangeSetMutation` stays there. It is now a method of `incidentBundleValidationCatalog` in `incident_bundle_validation_catalog.go`, next to the existing `resolvesTargetKind` wrapper. `requiresGenericPortableTargetID` was in the same position (a core lookup in bundle vocabulary with only bundle callers), so it moved there too. `TargetSemanticsCatalog` keeps no bundle method; the generic `hasTargetKind` stays in core. The README's Packages section states the leaf rule. | A `go/types` scan of the root package's production files (default and `cartulary_harness` tags) lists every identifier in a non-participant file whose object a participant file declares, including methods and fields. Before: 9 (the four names and five `portableChangeSetMutation` fields, all in `target_semantics_lookup.go`). After: 0 under both tag sets. `go vet` passed under both tag sets. `make generate` changed nothing. `make lint CHECK=go`, `make lint CHECK=backend-boundary` and `make lint-markdown` passed. `make test-slice OWNER=module.revisions` passed 87/87 in 68.8 s (`rx5-owner-1797049739`). | The risk that a move hides a semantic dependency did not arise. The helpers are pure functions of one decoded value, and the two moved lookups read only the catalog entry they read before. The `nil`-catalog results are unchanged. Behaviour is unchanged, because this is code motion within one package plus a receiver change. The scanner is a scratch tool, and no registered check enforces the leaf rule; a guard would be a new source-scanning test, which is not planned. |
+| RX-6 | DONE | Done 2026-12-12 in its own session, "Lint Go tests under the cartulary_harness tag", in worktree `.claude/worktrees/elated-cori-6feaf9` (branch `claude/elated-cori-6feaf9`, at HEAD), and copied into this checkout on the owner's "Copy it here": the session's uncommitted diff applied cleanly, no file overlapped this checkout's changes, and all seven files match the worktree byte for byte. `go-vet.sh` reads the build tag sets from `tools/harness_producers.json` through the new `go-vet-tag-sets.mjs` (schema-validated; a registry it cannot read fails before any scan) and vets every package, tests included, once per set after the default pass; `go-lint-modules.sh` passes `-tags` to discovery and vet alike; the vet operation gains `NODE_BIN`. The RI-5 fix was already in `eb3da7a74`, so the proof reintroduced it temporarily (restored, digest equal to HEAD). | `make lint CHECK=go` fails on the reintroduced defect naming `cartulary_harness` (`20261213T005933Z-p18753`) and passes restored; `make lint CHECK=shell` and `CHECK=scripts`; rows `harness.command_surface.behavior.go_scanner_wrappers` (53 tests: zero, one and two sets, a failing second set, unreadable registry, missing `NODE_BIN`, reader fixtures) and `harness.generated_artifacts.support.generated_artifact_policy`; `make generate` (no generated change); `make source-check CHECK=generated` and `CHECK=schema`. All as reported by that session; the diff was read here. Rechecked in this checkout, with the uncommitted iteration-3 code (`rx6-here-*-1797123873`): `make lint CHECK=go` (the vet unit missed the cache and ran 9.9 s, so the tagged pass covered this tree), `CHECK=shell`, `CHECK=scripts`, both rows and `make source-check CHECK=generated` pass. | The registry was already in the vet unit's dependency closure (`go_analysis` profile, `tools` root), so no input declaration changed. The Testing Harness NLSpec `lint` row does not mention the tagged passes; a proposed amendment is a possible follow-up. |
+| RX-7 | DONE | §15.11. Reading before stage (a) found F-31: 7-B's eager admission would put body failures ahead of the handler-owned incident admission that REQ-01-683 and REQ-01-328 order first. The owner chose "31-A, no new bound". Stages (a) and (b) are built for twelve operations, with the AC-671 matrix and mutation evidence. VQ-1 was adopted ("Adopt VQ-1"), and the view-query route now uses platform admission too. Stage (c): group c1 (13 operations) is built and verified. c1 to c5 are done, along with the declaration members (per-class reasons, static details and null details, strict Unicode, over-bound answer). MB-1 (F-33) was adopted ("Adopt MB-1"). c5 brought in Network Flow through a family declaration in its operation policy (36-A), and F-38 stays a recorded gap. Stage (d) is built and verified (39-A, 40-A, 41-A, 42-B): the platform withholds declared JSON bodies from handlers, the generator requires a declaration on every JSON body, the SAML ACS form body is declared, and the `go_selector` lint rule fails on a planted read. G-15 is met. | Verification table in §15.11. | |
+| RX-8 | DONE | §15.12. G-14 under 29-F (43-A, 44-A, 46-A). Stage 1: `revisions.BeginTx` counts each change set and refuses a reversible non-rollback one above 5,000 affected records or 20,000 mutations at commit; all 30 production begin sites use it. Merge, the three Workbook batch routes and Incident Bundle import map the refusal to their declared codes, and the code has an OTel class. Stage 2: projection refresh and the destructive lock run once per request (F-49, F-50), and Timeline auto-resolution reads aliases once (F-51, 51-A). Stage 3: E-1 to E-4 adopted; `history.v3.json` carries the three AC-668 predicates; three browser rows and one Go row measure them; a paste's change-set rollback reverses its Mentions (E-4). Then rollback speed (trimmed work, memoized History) and one plan under the locks. Host and Identity paste treats an empty clearable cell as null (`admitEntityScalarText`), with proposed unit HI-1 in Core 01. | Stage 1, stage 2, F-51, E-4, rollback speed and plan-once verification blocks in §15.12, each with its mutation runs. AC-668 rows: Timeline paste 1,763.6 ms, merge 1,808.8 ms, Host paste 1,023.6 ms (`20261214T005537Z-p39989`). `make lint CHECK=go` and `make lint-markdown` pass. | G-14 criteria met. Not run: `make check` and `ci` (RX-10). HI-1 is proposed, not adopted. |
 | RX-9 | PLANNED | | | |
 | RX-10 | PLANNED | | | |
+
+### 15.8 RX-2 measurement
+
+Run `rx2-scaling-1797044273`, 2026-12-12 02:58 UTC: harness `GOMAXPROCS=1` on a 24-CPU WSL2 host with no other harness run active, PostgreSQL on its harness tmpfs. Shape: one Host field update per record. Every rollback returned `200` and reported every record as affected.
+
+| Mutations | History read of one member (median of 3) | Change-set rollback | Rollback per mutation |
+| --- | --- | --- | --- |
+| 1 | 5 ms | 33 ms | 33 ms |
+| 10 | 8 ms | 123 ms | 12 ms |
+| 50 | 20 ms | 503 ms | 10 ms |
+| 100 | 35 ms | 1.19 s | 12 ms |
+| 250 | 115 ms | 2.40 s | 9.6 ms |
+| 500 | 190 ms | 4.90 s | 9.8 ms |
+| 1,000 | 469 ms | 9.82 s | 9.8 ms |
+| 2,000 | 1.48 s | 20.9 s | 10.5 ms |
+| 4,000 | 4.14 s | 44.3 s | 11.1 ms |
+
+Seeding the 250- and 500-mutation cases took 12.8 s and 58.5 s against 5.6 s for 1,000; seeding is not a measured operation.
+
+| Producer | Largest change set it writes today | Can rollback reverse it? |
+| --- | --- | --- |
+| Import apply | One change set per unit (REQ-03-184), one creation per row through the owner's `CreateImportRowTx`, plus per-row companion mutations. Up to 100,000 rows for an XLSX unit; no row ceiling for CSV. | No. A row mutation with no before-value is `target_not_reversible` (`rollbackPlanner.validateRollbackTarget`), and a change set is reversed whole. |
+| Clipboard paste (Host, Identity) | At most 500 rows, each a creation or an update, plus alias mutations. | Only when every row updated an existing record. |
+| Timeline batch | At most 500 targets (`MaxOwnerBatchTargets`), plus attached-evidence link mutations. | Yes. |
+| Merge | Grows with the absorbed record's mentions, links, tags, assessments, identifiers and aliases; no bound. | Yes, as a whole change set. |
+| Rollback | The same size as the change set it reverses. | Yes. |
+| Incident Bundle import | Whatever the exporting deployment wrote. | As the original was. |
+| Every other producer | One record, or one observation, per change set. | As the mutation kind allows. |
+
+**Findings.**
+
+- Change-set rollback costs about 10 ms per mutation, linearly from 50 to 4,000 mutations. AC-011's 2 s therefore allows about 200 mutations at the server, and fewer once the browser's share is counted. A full 500-target Timeline batch already takes 4.9 s to roll back, so AC-011 is unmet today for that producer.
+- **F-23.** A history read decides whether each change set on the page can be rolled back by loading that change set's whole rollback plan (`historyRollbackActionEvaluator.changeSetRollbackExecutableTx`). Its cost grows faster than linearly with change-set size (469 ms at 1,000 mutations, 4.14 s at 4,000), and it is paid for change sets that can never be rolled back. Every history read of a row from a large import unit loads that unit's whole plan to conclude that it is not reversible. A rollback request against such a change set takes every record lock before it reports `target_not_reversible`, because REQ-01-104 evaluates preconditions only after the protected set is held.
+- Import units, and pastes that create rows, are made of creations, so rollback never reverses them. The 8-A decision rule (does N split most real import units) and 8-B's rollback job therefore do not apply to imports. The reversible producers that can exceed 500 mutations are merge, rollback itself and Incident Bundle import.
+
+**Recommendation.** Do not set N from today's curve: any N that meets AC-011 (about 150 with margin) is below the existing 500-target Timeline batch and clipboard paste limits. Amend G-14 as follows; the user adopted this amendment on 2026-12-11 (§15.2, §15.3):
+
+1. Fix F-23 first. History reads decide change-set availability without loading the whole plan, for example from a reversibility class recorded when the change set is written, so their cost no longer depends on change-set size.
+2. Make change-set rollback set-based: load, lock, snapshot, restore and append for the whole change set in bulk statements rather than per mutation. Then rerun this sweep.
+3. Bound only change sets that rollback can reverse, with N from the new curve, enforced where merge, Timeline batch, rollback and Incident Bundle import admit work. Creation change sets keep their producers' own limits.
+
+### 15.9 RX-12 profile and designs
+
+Run `rx12-profile-1797078751`, 2026-12-12, same harness and shape as §15.8. Phase marks wrapped `rollbackCoordinator.execute` and `applyChangeSetRollbackPlanTx`. The rollback took 4.96 s at 500 mutations (9.9 ms each) and 44.1 s at 4,000.
+
+| Phase | What it does per request | 500 mutations | 4,000 mutations |
+| --- | --- | --- | --- |
+| Revision snapshots | Per record: capture the after-snapshot, load the served row, insert the revision, record and append the publication effect | 1.24 s | 10.4 s |
+| Apply steps | Per mutation: load the envelope, capture before and after snapshots, owner restore, insert the mutation | 0.91 s | 7.69 s |
+| Before snapshots | Per record: load the envelope, view schema, snapshot and served row | 0.76 s | 5.94 s |
+| Claim finalization | Entities refreshes each host's identifier claims with one SQL function call per record | 0.42 s | 3.63 s |
+| Claims before locks | The second plan load, envelopes, finalize, and per-record claim planning | 0.41 s | 4.30 s |
+| Envelope mirrors | Per record: load the envelope, sync the owner's mirror | 0.23 s | 1.88 s |
+| Projection refresh | Once, over the projection scope | 0.21 s | 1.72 s |
+| Currentness | Per target: the later-mutation query | 0.20 s | 1.73 s |
+| Version advance | Per record: `AdvanceVersionTx` | 0.10 s | 0.81 s |
+| Nine smaller phases | Protected set and locked plan loads (quadratic), canonical row checks, envelope reads, expected versions, projection scope twice, lock, claim comparison | 0.49 s | 5.90 s |
+
+Every phase but projection refresh repeats a statement per record or per mutation. Three phases are quadratic: the protected-set and locked plan loads (1.18 s and 1.26 s at 4,000) and currentness. The plan is loaded three times per request: for the protected set, for claim preparation before the locks, and under the locks.
+
+Claim finalization took 4.92 s at 250 mutations but 0.42 s at 500. It is the same at 250 in every sweep since RX-2, which explains that case's earlier rollback readings (7.2 to 7.4 s). The time is spent in `entities_refresh_active_identifier_claims_v1`, about 20 ms per call at 250 hosts against 0.8 ms at 500, which points to a PostgreSQL plan choice inside the function. Not yet explained.
+
+**12-A. Whole-set phases with set-form ports (chosen 2026-12-12).** Restructure the coordinator and the change-set apply so that each phase runs once for the whole change set, in four behavior-preserving stages, measuring after each:
+
+1. Revisions only: linear plan loads with each target described once, batch envelope reads (`LoadEnvelopesTx`, added in RX-11), one currentness statement, one expected-version read, and no repeated envelope loads.
+2. Revision and publication writes: set forms of the after-snapshot capture, the served-row load, the revision insert and the publication effect. The Appender, the snapshot capture catalog and the projection port change.
+3. Restores and before snapshots: `rollbackcontract.RowSourceProvider` gains a set restore that each of the nine row providers in seven owner modules implements, and the before-snapshot, view-schema and mirror reads take sets. A change set that touches a record more than once applies its mutations in sequence order, one set per round.
+4. Claims and version advance: a set form of `AdvanceVersionTx` (Records) and of claim planning and finalization (Entities, Parties).
+
+Expected result: near the 3 ms per mutation target, about 1.5 s at 500. Cost: new set methods on the Appender, the record envelope port, the projection port and the delete-restore and rollback contracts, implemented by their owners. Every existing rollback row and the history fixtures guard behavior, and a differential run compares receipts, history and mutations with today's code at each stage.
+
+**12-B. Revisions-internal changes only.** Stage 1 of 12-A and nothing else; no owner contract changes. It removes every quadratic term (about 5 s at 4,000) but only about 1 ms per mutation at 500, so a 500-target rollback stays near 4.4 s and misses AC-011. G-14's N is then set against that curve, at about 200, below the 500-target Timeline batch and clipboard paste limits.
+
+Not planned: pipelining the per-record statements with `pgx.Batch`. Every port would need a queueing form, the same churn as 12-A, while the server would still run one statement per record.
+
+**Stage 1 (done 2026-12-12).** Revisions-only changes, behavior-preserving:
+
+- One envelope read (`loadEnvelopeMapTx`, over the record envelope port's `LoadEnvelopesTx`) replaces a read per record in the projection scope, projection refresh, dependent capture, before snapshots, envelope mirrors, apply steps, claim planning, canonical row checks and the plan's envelope load. Callers still walk their records in order, so the first missing record is reported where a per-record read reported it. Restores do not touch record envelopes, so one read after the version advance serves every apply step.
+- Currentness is one statement over every target (`ensureTargetsCurrentTx`): each target's spellings carry its position, and the first target in plan order that is stale, or cannot be judged, decides, as the per-target loop did. History availability now uses the same rule, so RX-11's separate pair query is gone.
+- The change-set plan describes each mutation once. Sibling facts are derived once per change set (`rollbackSiblings`) instead of copying the change set for each described mutation, and a row describe never reads them.
+- The coordinator makes one provisional plan before the locks (`prepareBeforeLocksTx`) for both the protected set and claim preparation; it used to load the plan twice there. A plan that cannot be made before the locks protects the addressed record and reports its error after them. Before, `row_restore` and `history_entry` found that error again in the plan made under the locks; it is the same error at the same point.
+- `ensureExpectedVersionsTx` is removed. It reread every affected envelope just before apply to compare versions read moments earlier, but every affected record is already locked `FOR UPDATE NOWAIT` and nothing in the transaction advances a version before apply, so it could not fail.
+
+Parity: a temporary shim ran the old read paths (from HEAD, or RX-11's text where RX-11 changed them) beside the new ones inside each request and failed the request on any difference. It compared protected sets, claims before and under the locks, locked plans, canonical checks, currentness, envelope reads, projection scopes, before snapshots, dependents, each apply step's envelope, history-entry plans and change-set availability. 1,864 comparisons over the Revisions slice (87 rows), the sweep, and the rollback rows of Artifacts, Entities, Evidence (2), Incident Bundles (5), Indicators, Links (2), Timeline, Workbook (7) and Tasks and Decisions, with no mismatch. The three early `row_restore` errors matched the old code's locked-plan error.
+
+| Phase | 500 mutations, before | 500, after | 4,000, before | 4,000, after |
+| --- | --- | --- | --- | --- |
+| Before the locks: protected set and claim preparation | 445 ms | 325 ms | 5.48 s | 2.38 s |
+| Plan under the locks | 26 ms | 13 ms | 1.26 s | 88 ms |
+| Canonical row checks | 80 ms | 21 ms | 631 ms | 138 ms |
+| Envelope read for the plan | 56 ms | 2 ms | 478 ms | 9 ms |
+| Currentness | 198 ms | 5 ms | 1.73 s | 44 ms |
+| Projection scope, twice | 122 ms | 5 ms | 957 ms | 63 ms |
+| Claim comparison | 60 ms | 5 ms | 478 ms | 104 ms |
+| Expected versions | 55 ms | removed | 477 ms | removed |
+| Apply | 3.50 s | 3.23 s | 29.0 s | 26.5 s |
+| Claim finalization | 419 ms | 411 ms | 3.63 s | 3.66 s |
+
+| Mutations | Rollback after stage 1 (`rx12-s1-sweep-1797081766`) | Before (RX-11 sweep) | History read of one member |
+| --- | --- | --- | --- |
+| 1 | 37 ms | 33 ms | 6 ms |
+| 100 | 1.02 s | 1.24 s | 5 ms |
+| 500 | 4.32 s | 5.07 s | 13 ms |
+| 1,000 | 8.56 s | 10.4 s | 18 ms |
+| 4,000 | 34.9 s | 45.9 s | 78 ms |
+
+What remains at 500 mutations is per record and crosses owner ports: revision snapshots 1.27 s, apply steps 0.84 s, before snapshots 0.70 s, claim finalization 0.41 s, claim preparation before the locks about 0.30 s, envelope mirrors 0.17 s, projection refresh 0.15 s, version advance 0.10 s and the record locks 0.06 s. Claim finalization at 250 mutations is still 5.09 s.
+
+- **F-24.** Change-set rollback stores each row mutation's `before_version_id` equal to its `after_version_id`. `applyChangeSetRollbackPlanTx` advances every affected record's version before the apply steps, and each step reads the envelope after that advance, so the "before" version is the advanced one. Single-entry rollback reads it before the advance, as every forward writer does. Nothing reads the column except Incident Bundle export and import, which carry the wrong value across. Stage 1 keeps the stored value unchanged, as G-23 requires. The fix records the expected version read under the locks, and it changes stored history, so it needs its own decision. Fixed 2026-12-12 at the owner's request, after stage 3; see the F-24 fix below.
+
+**Stage 2 (done 2026-12-12).** Behavior-preserving set forms for the writes after the restores and the reads around them. A detail profile of stage 1 (`rx12-detail-1797083869`) put the per-mutation cost at 500 mutations at about 8 ms: served rows about 2.0 ms (two Host page reads of about 1 ms), four snapshot captures about 1.8 ms, claims about 1.5 ms, restores about 0.8 ms, revision, publication effect and record-changed writes about 1.1 ms, mirrors and projection refresh about 0.6 ms.
+
+- Appender: `CaptureRecordSnapshotsTx` reads every envelope with one locking read and every source snapshot with one read per record type; `AppendLiveRevisionsTx` writes revisions with one statement and their conflict facts with another, and revision identifiers follow the given order. The single-record forms are one-record calls of the same code, so every forward writer now runs it too. The record envelope ports' batch read takes the lock flag that the single read has.
+- Served rows: `LiveRecordReader.LoadRowsTx` replaces `LoadRowTx`; Projections reads a compiled surface with one statement and Entities reads Hosts and Identities with one page per incident. `querypage.Window.TargetRecordIDs` replaces `TargetRecordID`, so the locator keeps one target and the live-row reader names many.
+- Publication: Revisions' `RecordPublicationPort` has only `AppendRecordChangesTx`; `recordPublicationEffectsTx` makes one envelope read, one change-set read and one ordinal read; Collaboration's `RecordChangedAppender` gains `AppendRecordChangesTx`, and its intent writer inserts every intent with one statement and checks only the replays.
+- The change-set and non-row apply both use one `insertRollbackRecordRevisionsTx`; before snapshots and dependent publication use the same set forms.
+- An absent before snapshot is still stored as JSON `null`, not SQL NULL: the old insert passed a typed nil map, which is not a nil interface. Kept, so stored history stays identical.
+
+Parity: a temporary shim ran the old per-record code beside the set code in each request. Reads were compared directly. Writes were compared inside savepoints: the old revision inserts and the old one-at-a-time intent appends were dumped and rolled back, then compared with the set writes, the revisions by relative identifier order. No mismatch over the Revisions slice (87 rows), the rollback rows of the eight other owners and every sweep size up to 4,000 (`rx12-d3-*-1797084778`).
+
+| Mutations | Before RX-12 | After stage 1 | After stage 2 (`rx12-s3-sweep-1797085294`) |
+| --- | --- | --- | --- |
+| 1 | 33 ms | 37 ms | 34 ms |
+| 100 | 1.24 s | 1.02 s | 0.72 s |
+| 500 | 5.07 s | 4.32 s | 2.42 s |
+| 1,000 | 10.4 s | 8.56 s | 4.83 s |
+| 4,000 | 45.9 s | 34.9 s | 20.0 s |
+
+About 4.8 ms per mutation remains: the per-step captures, restores and mutation inserts and the envelope mirrors (stage 3), and claim preparation, claim finalization and the version advance (stage 4). The 250-mutation case still takes 6.1 s in claim finalization.
+
+**Stage 3 (done 2026-12-12).** Behavior-preserving set forms for the apply steps and the reads and writes around them. Corrected: there are ten row providers in eight owner modules, not nine in seven.
+
+- Rounds: the apply walks the plan in order and takes each maximal run of consecutive row steps on distinct records as one round. A non-row step runs alone, and a record met again starts a new round, so a change set that touches a record more than once still applies in sequence order. A round captures every before snapshot with one call, restores, captures every after snapshot with one call and inserts its mutations with one statement (`Appender.AppendRecordMutationsTx`), with sequence numbers in step order. Snapshots read only each record's own rows, so moving a step's captures to the edges of its round changes nothing a step can observe.
+- `rollbackcontract.RowSourceProvider.RestoreRowsTx` replaces `RestoreTx`. It takes requests for distinct records and has the effect of applying them one at a time in order. When several fail, the reported error is the first failure in order within the earliest failing phase (read, check, write); a one-at-a-time loop reported the first failing record. `RestoreColumns` transposes rows into the column arrays of an `unnest` statement. Revisions loads runtime history values once per incident and change set and calls a provider once per consecutive run of steps with the same provider.
+- Providers: Host, Identity, Timeline, Parties, Assessments, Task Requests, Decisions and Artifacts read their current rows with one statement, check each record and write with one `UPDATE ... FROM unnest(...)` (Artifacts one per subtype in a fixed order, then one `artifacts` touch). Two keep per-record writes inside the set call. Indicators: the `indicators_sync_active_identity` trigger maintains `indicator_active_identities`, whose primary key makes the order of identity changes observable, so each record is still written by its own statement, after one registry assignment, one type lock read and per-record checks. Evidence: REQ-02-190 and REQ-02-196a admit each record's Blob association, and `evidence_object_blob_unique_idx` is unique, so the provider loops its single restore.
+- `deleterestorecontract`: `ViewSchemaIDsTx` replaces `ViewSchemaID` (`SameViewSchema` serves every source with one view; Artifacts reads each record's subtype with one statement), and `SyncEnvelopeMirrorsTx` replaces the single mirror sync (Hosts and Identities with one statement each). Revisions' projection scope, dependent capture, before snapshots and mirror sync use the set forms.
+- One accepted difference: the Indicators set restore opens one registry assignment per set, so `reference_pack_registry_usage.revision` advances once per round instead of once per record whose type changed. That revision is only compared for equality to detect a stale registry, so no outcome changes. No seeded shape restored two Indicator types in one round, and the differential logged no usage difference.
+- F-24 is kept: each mutation's `before_version_id` is still read after the version advance (fixed afterwards, below). Projection refresh still runs once per record through every projection provider, about 0.3 ms each; it is outside G-23's phases.
+
+Parity: a temporary shim ran each change-set rollback one step at a time in a savepoint, with HEAD's step order, single captures, one-record restores and single mutation inserts. It dumped the restored rows of every provider table, the mutations and the registry usage, rolled back, ran the rounds and compared. It also compared each set view-schema read with the single reads and each set mirror sync with the per-record statement. 40 successful rollbacks (about 8,000 steps in 59 rounds; 12 had rounds of several steps, one of 13 steps took 12 rounds), 26 failing rollbacks with identical errors, 34 mirror sets and 422 view-schema reads. They came from the Revisions slice (87 rows), the rollback rows of eleven other owners and every sweep size up to 4,000, with no mismatch (`rx12-d4-*-1797087148`). The backend boundary check then refused the three write statements passed as read fragments; they became `sqlshape.Statement` values with the same text.
+
+| Mutations | Before RX-12 | After stage 2 | After stage 3 (`rx12-s4-sweep-1797087708`) |
+| --- | --- | --- | --- |
+| 1 | 33 ms | 34 ms | 37 ms |
+| 100 | 1.24 s | 0.72 s | 0.57 s |
+| 500 | 5.07 s | 2.42 s | 1.43 s |
+| 1,000 | 10.4 s | 4.83 s | 2.82 s |
+| 4,000 | 45.9 s | 20.0 s | 11.8 s |
+
+A 500-mutation rollback now fits AC-011 (2 s), and the slope is about 2.9 ms per mutation, at G-23's target. History reads are unchanged (15 ms at 500, 67 ms at 4,000). What remains is claim preparation, claim finalization and the version advance (stage 4) and the per-record projection refresh. The 250-mutation case still takes 5.5 s in claim finalization.
+
+**F-24 fix (done 2026-12-12).** The owner chose to fix F-24 before stage 4. Reading the apply again showed the defect is wider than the version identifier: each round captured its before snapshots after the version advance too, so a row mutation's stored `before_value` carried the advanced `record.row_version`, `updated_at` and `updated_by_user_id` as well.
+
+- Rule: a record's row mutations in a change-set rollback chain. The first starts from the record as it stood before the rollback: the snapshot `snapshotRollbackAffectedRecordsTx` captures under the locks before the advance, and the version in `plan.ExpectedVersions`, read in the same locked state. Each later mutation of the same record starts from the previous one's after snapshot and new version. A forward writer captures its before side at the start of its request in the same way, and the single-entry rollback already did.
+- Code: `applyChangeSetRollbackPlanTx` seeds one `rollbackRecordState` (version and snapshot) per affected record and passes the map to each round. `applyRowBackedRollbackRoundTx` takes each mutation's before side from it and replaces it with the after side, so rounds no longer capture before snapshots. `plan.ExpectedVersions`, unused since stage 1 removed `ensureExpectedVersionsTx`, now supplies the before versions. Single-entry rollback, row restore and non-row steps are unchanged.
+- History: a change set can hold several row mutations of one record but only one record revision for it, because `ListRecordHistory` refuses more than one revision per mutation event. A rolled-back record's revision is unchanged by the fix.
+- Tests, in `TestRollbackSelectorUnion_Unit` (row `module.revisions.store.covers_rollback_route_admission_derived_rollback_c6c889199c`): the whole change-set rollback subtest now checks each inverse mutation's version identifiers and its snapshots' record versions (2 to 3 for both Hosts). The history-parity subtest gains a ninth shape, `host patched twice`: one change set with two mutations of one Host and one revision. History offers its change-set rollback, and the rollback succeeds and leaves the oldest value, so the second patch is reversed before the first. Its inverse mutations chain: 2 to 3 from the pre-rollback snapshot, then 3 to 3 from the first mutation's after snapshot. This is also the first test of stage 3's rule that a repeated record starts a new round. `requireRollbackMutationVersions` and `seedRollbackHostPatchedTwice` are new test helpers.
+- Mutation runs on that row, each reverted by digest: a before identifier equal to the after one (F-24 itself) fails both subtests; the after snapshot as the before snapshot fails both on the snapshot version; dropping the chain update fails the twice-patched shape; dropping the round cut on a repeated record fails it too, through the chain (the final value survived by chance of the bulk update's row choice).
+- Stored data: rollback mutations written before the fix keep their values. Core 02 makes version identifiers opaque to every generic reader, so nothing but Incident Bundle export and import reads the column. A restore uses a retained value's `source`, not its `record` envelope, so an earlier rollback mutation still reverses exactly. A repair would need a migration and a DDL authorization; none is proposed.
+
+Verification: `make lint CHECK=go`; `make test-slice OWNER=module.revisions` 87/87 (`f24-owner-1797089082`); the sweep; and the change-set rollback rows of Entities, Evidence (3), Incident Bundles (5), Links (2), Timeline and Workbook (7) (`f24-*-1797089082`), all passed. Without the before capture, the sweep's rollback took 1.37 s at 500 mutations (1.43 s after stage 3) and 11.5 s at 4,000 (11.8 s), with history reads unchanged.
+
+**Stage 4 (done 2026-12-12).** Set forms of the version advance and of claim preparation and finalization.
+
+- Cause of the 250-mutation case: the Entities and Parties expected-claims SQL functions filtered with `target IS NULL OR record_id = target`, so one function served both the one-record refresh and the whole-table rebuild. PostgreSQL 18 caches SQL-function plans, and once it chose a generic plan that filter could not use an index, so every call read and normalized every claim source row. A probe that forced custom plans before finalization cut it from 5.0 s to 225 ms at 250 mutations.
+- Migrations 00044 (Entities) and 00045 (Parties), authorized by the owner (§15.3). The expected, release and refresh claim functions take an array of record identifiers and filter with `= ANY`, so no plan reads the whole table for a set. The one-record refresh stays as a wrapper over the set form, because the source triggers call it; the one-record release and expected functions are dropped. The rebuild and validity check pass every source record to the set form, so the claim rule has one definition. The set release and refresh carry the runtime grant the one-record release had; the rebuild and validity keep the recovery grant. No table, column, index or data change. Each Down restores the 00011 or 00009 definitions and grants. A one-off probe in the migration traversal test migrated to 45, ran both rebuild and validity functions, went down to 43 and found the catalog equal to the original 43 catalog, definitions and grants included (`rx12-s4-probe-1797092052`); the probe was removed.
+- Records: `Store.AdvanceVersionsTx` advances a set of envelopes with one `UPDATE ... RETURNING` and fails with `ErrEnvelopeNotFound` if any is missing. Revisions' `RecordEnvelopePort.AdvanceVersionTx` becomes `AdvanceVersionsTx`. The change-set apply advances every affected record and syncs the mirrors in one step; single-entry rollback and row restore make a one-record call. Other modules keep the one-record `AdvanceVersionTx`.
+- Entities: rollback claim preparation reads current identifiers with one statement per source table and preserved identifiers with one more, takes every tuple lock with one statement in tuple order, checks every owner with one statement and releases the set with one call. Finalization refreshes the set with one call. Forward exact match and merge call the set release with one record.
+- Parties: `lockActiveKeyTuplesTx` takes every tuple lock with one statement and `claimOwnersTx` checks every owner with one, for every caller, not only rollback. `LoadPartiesForUpdateTx` reads and locks a set of rows in record order, and the one-record load calls it. Release and refresh are one call each.
+- Tests: the Records envelope contract checks a set advance (versions, `updated_at`, `updated_by_user_id`), an empty set and a set with a missing record. Mutation runs that dropped the missing-record check or advanced by two each failed the row on the new assertions (`rx12-mut4-*-1797094304`, reverted by digest). The migration policy tests and the Entities claims test name the new definer functions and their grants.
+
+Parity: a temporary shim ran the old per-record claim code in a savepoint before each new call, recorded its error and the resulting claim rows and deferral setting, rolled back, ran the new code and compared. 101 comparisons, 28 of them with several records and up to 4,000, matched, including one Entity identifier conflict and one Party key conflict that failed the same way under both (`rx12-d5-*-1797092353`: the Revisions slice, the sweep and the Entities and Parties rollback rows). Party and Identity preparation reached the shim only with one record at a time; the full Parties slice covers the shared Party helpers.
+
+| Mutations | After F-24 fix (`f24-sweep-1797089082`) | After stage 4 (`rx12-s5-sweep-1797092553`) | Analyzed after seeding, two runs (`rx12-m8-*-1797094069`) |
+| --- | --- | --- | --- |
+| 1 | 32 ms | 35 ms | 33 to 35 ms |
+| 100 | 0.55 s | 0.15 s | 0.13 to 0.15 s |
+| 250 | 5.47 s | 0.35 s | 0.33 to 0.34 s |
+| 500 | 1.37 s | 0.87 s | 0.64 to 0.65 s |
+| 1,000 | 2.78 s | 2.07 s | 1.25 to 1.33 s |
+| 2,000 | 5.57 s | 5.77 s | 2.57 to 2.60 s |
+| 4,000 | 11.5 s | 10.3 s | 5.30 to 5.36 s |
+
+- **F-25.** The sweep's rollback time varied by up to a factor of two between runs at 1,000 to 4,000 mutations. Across four stage-4 sweeps without forced plans or analysis, 2,000 mutations took 3.3 to 5.8 s and 4,000 took 5.0 to 10.3 s. Root cause, found 2026-12-12 with a temporary shim that timed every statement of the rollback transaction and captured plans and statistics (`rx12-m9-*-1797104280`, `rx12-m11-*-1797105164`, reverted by digest): the sweep measured a database whose tables had never been analyzed, through plans cached per connection.
+  - No statistics. Each test gets a fresh database. Autovacuum is on (60-second naptime, five databases in the harness cluster) and first analyzed it during the seeding of the 4,000 case in both captured sweeps. Until then `hosts`, `records`, `host_grid_projection` and `entity_active_identifier_claims` had `reltuples` of -1 and no column statistics, so the planner used default selectivities: 0.5 percent each for `incident_id = $1` and `deleted_at IS NULL`. The sweep has one incident and no deleted records, so each estimate was about 200 times too low, and a scan of the whole incident was estimated at one row.
+  - Generic plans. pgx prepares each statement on each pooled connection, and after five custom executions PostgreSQL may switch to a generic plan, which assumes a parameter array of 10 elements. The executions of the three record-set reads that took hundreds of milliseconds ran generic plans (4 to 14 generic executions counted on their connection), and each put a scan of the whole incident inside a nested loop; without statistics even the projection read's custom plan took 161 ms. The claim-owner check rescanned the 2,000-element `unnest` for each of 3,912 claims: 575 ms, against 1.5 ms for the custom plan's hash join. The Host source read (`loadHostSourceRecordsByID`) scanned every live record through the `deleted_at IS NULL` partial index for each Host: 475 ms, against 2.0 ms. The Host projection read scanned every active record of the incident for each projection row: 815 ms, against 161 ms for the custom plan and 3 ms once analyzed.
+  - A plan cached inside a trigger. The deferred `entities_assert_entity_envelope_update` check took 761 ms at 2,000 mutations in one sweep and 20 ms in the other. In the slow sweep it quadrupled each time the size doubled from 250 mutations (12, 52, 204 and 761 ms), so the plan cached on that connection scanned Hosts; a generic plan prepared at the same moment used the `(incident_id, record_id)` index. Without an analysis nothing invalidated the cached plan. After the first analysis the check took 20 ms in both sweeps.
+  - Which state a rollback met depended on the pooled connection that served it and on when the first analysis landed. In one sweep the analysis committed during the 4,000 rollback itself: its claim plan, made at the start, still estimated one row, and the projection's custom plan, made later, saw the statistics. That rollback kept the generic plans it had cached and took 7.6 s.
+  - Analyzed, the same code with the same pgx statement cache is linear and repeatable: 1.25 to 1.34 ms per mutation from 100 to 4,000 in two runs (`rx12-m8-*-1797094069`), with generic plans in use for several statements, and a third analyzed run agreed (`rx12-m9-analyzed-1797104280`). The product's statements are sound once statistics exist; F-25 is the state before the first analysis. Not measured: a database with statistics in which the rolled-back incident is one of many. With statistics, the primary-key path costs one row per lookup and wins for any realistic incident count; that is reasoning, not evidence.
+  - Exposure. Autovacuum analyzes a deployment's tables about a minute after they first change, so only a large write followed at once by its rollback in that first minute can meet this state. Forcing custom plans for the rollback was measured and rejected: it supplies no statistics and costs about 30 percent at every size.
+  - Designs (owner decision in §15.3). **25-A**, recommended: the sweep analyzes the database after seeding each case, and its evidence records that it did; product code is unchanged, and RX-3 takes N from the analyzed curve. **25-B**: rewrite the record-set reads so that their cheapest path is the primary key whatever the estimates (an explicit `r.record_id = ANY(...)` on each `records` join and a hashed claim-owner check), with 25-A for the measurement. It adds predicates that guard against a state autovacuum ends within a minute, in three modules. **25-C**: the product analyzes the tables a large write touched. This duplicates autovacuum, and `ANALYZE` needs table ownership or the `MAINTAIN` privilege, so the runtime role would need a new grant (not checked).
+  - Applied 2026-12-12: the owner chose 25-A. `TestChangeSetRollbackScalingSweep` runs `ANALYZE` through the harness database handle after seeding each case and times it apart from the seed (50 to 127 ms). It then fails if a public table that holds rows still has no statistics, because `ANALYZE` skips a table it may not process with only a warning. The evidence gains `statistics_posture` (`analyzed_after_seed`) and each case's `analyze_ms`. Two sweeps (`f25a-sweep1-1797107054`, `f25a-sweep2-1797107054`) agree within 4 percent at every size: 0.62 to 0.65 s at 500 mutations, 1.32 s at 1,000, 2.58 to 2.67 s at 2,000 and 5.12 to 5.22 s at 4,000, about 1.3 ms per mutation. History reads are 13 to 15 ms at 500 and 69 to 73 ms at 4,000. A mutation run that replaced `ANALYZE` with `SELECT 1` failed the row at the first case on the new check (`f25a-mutation-1797107054`, reverted by digest). `make lint CHECK=go` and `make lint CHECK=backend-boundary` passed.
+
+G-23 is met. With current statistics, rollback costs about 1.3 ms per mutation, under G-23's 3 ms target. While statistics lag it costs up to 2.9 ms (2,000 mutations in 5.8 s). A 500-mutation rollback takes 0.64 to 0.87 s, inside AC-011. History reads are unchanged (11 to 15 ms at 500, 68 to 77 ms at 4,000). What remains at 4,000 mutations in the analyzed runs: projection refresh 1.3 s (per record through every projection provider, outside G-23's phases), revision snapshots 0.95 s, apply steps 0.8 s, claim finalization 0.59 s, record locks 0.48 s, before snapshots 0.27 s, and the version advance with mirrors 0.21 s.
+
+Verification: `make generate` (only `tools/schema_object_ownership_manifest.json` and `tools/migration_history_manifest.json` changed); `make lint CHECK=backend-boundary`; `make lint CHECK=go`; the Down probe; and clean runs (`rx12-s5-*-1797092553`): database migrations 17/17, Records 10/10, Entities 52/52, Parties 35/35, Revisions 87/87, the sweep, the routine-privilege row, four Recovery restore rows, and the rollback rows of Artifacts (2), Assessments (2), Evidence (4), Indicators (3), Timeline (2), Tasks and Decisions (2), Incident Bundles (5), Links (2) and Workbook (7). That is 236 rows, all passed. Profiles `rx12-m4-*-1797093102`, `rx12-m5-av-1797093406`, `rx12-m6-wal-1797093559`, `rx12-m7-*-1797093803` and `rx12-m8-*-1797094069` ran with temporary shims, each reverted by digest.
+
+### 15.10 RX-3 proposals
+
+Started 2026-12-12, after RX-12 and F-25.
+
+**G-15 block (drafted; adopted 2026-12-12 as REQ-01-715, see "Adoption" below).** "JSON request-body admission — proposed coordinated companion (G-15)" sits in Core 01 §3.3.6 after REQ-01-233. It states design 7-B's rule for every JSON operation: exactly one duplicate-free object, admitted before the operation's own processing and before any idempotency lookup. A bad body fails `400` with the operation's declared malformed-body code and `request_not_object`, with no effect. The block does not move body admission relative to session, CSRF or path-parameter admission; their current order was not checked. Each operation declares one malformed-body code, the one it answers with today. Outside the block are view queries that admit an empty body as `{}`, multipart `metadata` parts (§17.1.1) and non-JSON bodies. The block names its outcome change: a body with a duplicate member, which at least six decoders accept today (RB-004), fails, and so does a retry of such a request. Not checked: whether any decoder accepts trailing data. It adds no requirement identifier or acceptance criterion, so the spec-trace counts are unchanged; adoption assigns them. It states no body-size bound; a search of Core 01 and Core 04 found no clause that sets one.
+
+**G-14 evidence.** Both shapes were analyzed after seeding (design 25-A) and rolled back through the public route.
+
+| Shape | 500 mutations | 1,000 | 2,000 | Per mutation | Runs |
+| --- | --- | --- | --- | --- | --- |
+| Host field update: one row mutation per record | 0.62 to 0.65 s | 1.32 s | 2.58 to 2.67 s | about 1.3 ms | `f25a-sweep1-1797107054`, `f25a-sweep2-1797107054` |
+| Record-link creation: one non-row mutation per link | 2.11 s | 3.97 s | 8.32 s | about 4.0 ms | `rx3-links-1797107747` |
+
+The link probe was a temporary block in `TestChangeSetRollbackScalingSweep`, reverted by digest. Each case seeded one change set holding K `record_link` creations from one source Host to K target Hosts, and rolled it back from the source Host. Every rollback returned `200` and affected K+1 records; 100 links took 0.37 s and 250 took 0.87 s.
+
+- **F-26.** G-23's target was met only for row mutations. A non-row step still runs alone (§15.9 stage 3), at about 4 ms per mutation, so a reversible change set of 500 non-row mutations takes 2.1 s at the server, outside AC-011 before the browser's share. Seven of the fourteen target kinds are non-row: `entity_alias`, `entity_mention`, `entity_preserved_identifier`, `indicator_observation`, `indicator_state_interval`, `record_link` and `record_tag`. A merge moves non-row facts such as aliases to the survivor (§14.7 F-22). Not checked: which non-row kinds Timeline batch and paste write, and in what share. Not profiled: where the 4 ms goes. Each non-row step still captures, restores, appends and refreshes for its own records.
+
+**N needs an owner decision** (§15.3; chosen 2026-12-12: 14-A, root cause below):
+
+- **14-A**, recommended: close F-26 first as RX-12 stage 5. The seven non-row kinds restore sets through a `rollbackcontract` set form in Entities, Links and Indicators, consecutive non-row steps of one provider form a round, and the sweep gains a non-row case. Then propose N from both curves. If non-row steps reach the row cost, an N of 1,000 leaves a third of AC-011 for the browser, and every interactive limit stays at 500.
+- **14-B**: propose N now from the non-row curve, about 300 (1.2 s at the server). Timeline batch and paste drop from 500 to 300, and a merge above 300 mutations is refused.
+- **14-C**: propose N of 500 now, and accept that a non-row-heavy reversible change set of 500 misses AC-011 until F-26 is fixed. Not recommended: the paired acceptance criterion would fail when adopted.
+
+**G-14 block outline**, to be drafted in Core 02 §15 after REQ-02-242 once N is known:
+
+- A change set is reversible unless it holds a row mutation without a before-value (a record creation, which rollback refuses with `target_not_reversible`) or a mutation of a kind no rollback provider owns. Reversibility is decided from the mutations, and nothing new is stored.
+- A reversible change set holds at most N mutations. N is one product constant in `contracts/revisions`, the same in every deployment, because Incident Bundles move between deployments.
+- Producers refuse oversized work before any effect. Merge fails `409 merge_precondition_failed` with a new reason, `reversible_change_set_limit_exceeded`. Incident Bundle import fails `incident_bundle_import_rejected` with the same reason before publication. Timeline batch and clipboard paste keep their 500 limits while N is at least 500. A rollback holds no more mutations than the change set it reverses.
+- Backstop: the Revisions `Appender` refuses to grow a reversible change set past N and fails the writing transaction. No migration is needed, because RX-11 recorded no reversibility class.
+- Change sets that hold a creation keep their producers' own limits, so import units are unaffected.
+- Core 04 gains an acceptance criterion: rolling back a reversible change set of N mutations, in each reversible producer's own shape, meets AC-011.
+
+**F-26 root cause (2026-12-12).** The owner chose 14-A. A statement-timing shim on the link probe (`f26-stmt-1797108722`, reverted by digest) put 1.89 s of the 2.08 s rollback of 500 record-link creations in SQL. Two independent causes make up 1.59 s of it.
+
+| Cost at 500 links | Calls | Time | Cause |
+| --- | --- | --- | --- |
+| Link value read | 3,000 | 414 ms | F-26: six per step |
+| Envelope read | 2,013 | 383 ms | F-26: four per step |
+| Imported-actor lookup | 1,500 | 189 ms | F-26: three per step |
+| Mutation insert | 500 | 120 ms | F-26: one per step |
+| Link tombstone | 500 | 114 ms | F-26: one per step |
+| Host mirror sync | 1 | 366 ms | F-27 |
+| Projection read and insert, record lock | 501 each | 210 ms | Per record, the same in the row shape |
+
+- **F-26, per-step non-row work.** Each non-row mutation is described four times: by each of the two plan passes (before and after the locks), by the apply, and again inside the provider's own `ApplyInverseTx`. The provider then reads the target before and after its write. Every describe reads the target and its records' envelopes, and each Revisions pass resolves imported actors, although that lookup depends only on the incident and change set. All four non-row providers (Links, Entities collections, mentions, Indicators children) have this shape. Rounds already batch row steps (stage 3), but a non-row step still runs alone.
+- **F-27, Host claim refresh on version-only updates.** `hosts_sync_active_identifier_claims` and `identities_sync_active_identifier_claims` fire on every update, unlike `records_sync_entity_active_identifier_claims`, which names its columns. The mirror sync changes only `row_version`, `updated_at` and `updated_by_user_id`, none of them a claim input, yet each Host refreshes its claims one at a time. Stage 4 turns the claim deferral on only when a claim-affecting step runs, so a change set of links alone pays the full cost. `EXPLAIN ANALYZE` (`f26-explain2-1797108975`, reverted by digest) gave the trigger 336 of 357 ms at 500 Hosts and 1,381 of 1,458 ms at 2,000. With the deferral on, the same statement took 14 ms and 53 ms. Not explained: the per-call cost rises from 0.2 ms at 250 Hosts to 0.67 ms at 500.
+
+Designs (§15.3):
+
+- **26-A**, recommended: set forms, as 14-A described. `rollbackcontract.NonRowTargetProvider` replaces its single calls with `DescribeTargetsTx` (one result and one deferred error per request, so the planner keeps reporting the first precondition in sequence order) and `ApplyInversesTx`. The apply call has the effect of applying its requests one at a time in order. It checks currentness itself with one read, writes, and reads the after values with one more, so Revisions no longer describes before applying and the provider no longer describes itself. Four tables have partial unique indexes on active rows, so a provider applies requests that share an active identity in order, not in one statement. Revisions resolves imported actors once per change set and describes a change set's non-row targets with one call per provider in each plan pass. Its rounds take each maximal run of consecutive non-row steps of one provider on distinct targets, and each round's mutations go in with one statement. The single-entry path uses the same calls. Proof: a parity differential as in stage 3, and a permanent non-row case in the sweep. Estimate with 27-A: about 0.6 s at 500 links.
+- **26-B**: keep one target per call and remove the repetition only. Imported actors are resolved once per change set, the apply's describe goes, and the provider uses its describe's read as the before value. That cuts about 15 statements per step to about 9; estimate with 27-A: about 1.2 s at 500 links, which leaves N near 500.
+- **27-A**, recommended: Entities migration 00046 replaces each of the two triggers with one for insert and delete and one for update that fires only when a claim input changes. For Hosts the inputs are `record_id`, `incident_id`, `host_state`, `aad_device_id`, `fqdn` and `hostname`; for Identities, `record_id`, `incident_id`, `identity_state`, `aad_object_id`, `sid`, `upn`, `email` (compared as text, since it is citext) and `sam_account_name`. Both stay `ENABLE ALWAYS`. Every writer gains, not only rollback. Needs a DDL authorization.
+- **27-B**: no DDL. Entities' `SyncEnvelopeMirrorsTx` turns the claim deferral on around its own update, which is safe because no claim input changes. It leaves the over-broad triggers in place for every other writer, so it works around the defect rather than removing it.
+
+**27-A applied (2026-12-12).** `db/migrations/00046_entities_claim_trigger_inputs.sql` (owner `entities`) replaces each claim-sync trigger on `hosts` and `identities` with `*_insert_delete` (insert or delete, every row) and `*_update` (update, `WHEN` the claim-input tuple `IS DISTINCT FROM` its new value; `email` compared as text). All four stay `ENABLE ALWAYS`; the Down restores the two original triggers. `make generate` refreshed `tools/schema_object_ownership_manifest.json` and `tools/migration_history_manifest.json`. `TestEntityIdentifierNormalizationAndClaimsBaseline_Integration` now checks the six always-enabled claim triggers and which carry a condition, that a display-name update leaves a Host's claim rows untouched (their `xmin` values), and that a case-only email change still refreshes an Identity's claims.
+
+- Verification: the Down probe (a temporary subtest in `TestCatalogRollbackAndForwardTraversal_Integration`, reverted by digest) applied 46 on a database at 45, rolled it back and found the semantic catalog equal on all 15 keys (`f27-probe2-1797110683`). `make test-slice OWNER=module.database_migrations` 17/17 and the two Entities claim rows passed (`f27-*-1797110563`). Mutation runs, each reverted by digest: `display_name` added to the Host condition fails the unchanged-claims check; `email` compared as citext fails the refresh check.
+
+**26-A as built (RX-12 stage 5, done 2026-12-12).**
+
+- Contract (`rollbackcontract`): `NonRowTargetProvider` is `DescribeTargetsTx` and `ApplyInversesTx`. `DescribeTargetsRequest` carries the addressed record, the whole change set once (`ChangeSet`, every mutation with its sequence number; a target's siblings are the entries with another sequence number) and the targets; it returns one `DescribeResult` (descriptor and precondition) per target, and its error is only for a failure that is not one target's precondition. `ApplyInversesRequest` takes distinct targets and has the effect of applying them one at a time in order; with several failures the reported one is the first in order within the earliest failing phase (read, check, write), as for `RestoreRowsTx`. `KeyDisjointRuns` splits requests into consecutive runs in which no active unique-index entry appears twice, counting each request's entries before and after its write.
+- Providers: each reads the envelopes or records its checks need, and its current rows, with one statement per table, runs the old per-target checks in the old order over those reads, writes each run with one `UPDATE ... FROM unnest(...)` per table and operation, and reads the after values with one statement. Links splits record links by the identity and `supersedes` indexes and tags by the active-tag index, and still inserts a retained row that has no stored row. Entities collections splits aliases by their record, type and `lower(normalized_text::text)` (read from the database, since the column is citext) and preserved identifiers by their unique tuple. Mentions and Indicators children have only primary keys, so each request is one run. Every trigger on these tables works row by row and gives the same result in any order (attribution retirement, claim sync, child assertions, support-reference incident check).
+- Revisions: `describeRollbackTargetsTx` describes a change set's targets with one owner call per target kind and replaces the per-target describe and its sibling copies, which were quadratic. The change-set plan, the single-entry plan, the entry's whole-change-set check and history availability all use it. The planner resolves imported actors once per call (`runtimeNonRowTargetsTx`), after every target's history checks. Apply resolves them once per round, after the round's history checks, so a companion whose retained history fails its checks is still `target_not_reversible` and not a server error. Apply rounds take each run of consecutive non-row steps of one kind on distinct targets. Each round makes one owner description, then one owner apply, checks every result's affected records against the description, and appends the round's mutations with one statement (`appendNonRowMutationsTx`; `AppendNonRowMutationTx` is its one-entry form). The single-entry path uses the same rounds and keeps its order: the target, then its companions, then the advance, refresh, mutations and revisions; the target's result is checked against the plan right after its round. `executeNonRowInverseTx`, `applyNonRowRollbackMutationTx` and `insertRollbackMutationTx` are gone.
+- Two departures from the design text above. (1) Revisions still describes before each apply, once per round instead of once per step. Dropping it would need each step's affected records from the plan, and the single-entry plan never describes companions; moving their description into the plan would report a companion's precondition before `entry_requires_change_set`. One set read per round keeps both paths alike and keeps the affected-record check. (2) Calls group by target kind, not by provider; Links, which serves two kinds, is called once per kind.
+- Accepted differences. A failure that is not a precondition, such as a failed read, can now surface from a target that the old loop never reached, because the entry's whole-change-set check and history availability stopped at the first decisive sibling and now describe all siblings in one call. Which of several failures is reported can differ, as the contract states.
+- Tests changed: `TestFieldAwareLinkIdentityAndMergeCharacterization` gains a subtest that reverses, in one request, a removed binding and the new link that re-added it, which share one active identity: restoring first breaks the identity index, tombstoning first restores the original link. The Links store test describes a valid target beside a foreign and a missing endpoint in one request and checks each answer. The Links merge test reverses a repoint's two link mutations in one request. The Revisions doubles and `TestGenericRollbackDispatchUsesContributedTarget_Unit` use the set calls. The mentions unit test calls the set resolution check.
+- Sweep: `TestChangeSetRollbackScalingSweep` measures two shapes. It keeps the Host patch shape and adds `record_link_create_per_link`, one source Host and a change set that creates a link from it to each of many Hosts, so its rollback affects one record more than it has mutations. The evidence is now `cartulary.revisions_change_set_rollback_scaling_evidence.v2`, one curve per shape. The catalog row names `module.links` as a collaborator; `make generate` passed.
+- Parity (`rx26-d1-*-1797111968`): a temporary shim reversed every change-set step alone in a savepoint, and every single-entry target alone, dumped the mutations, the affected rows and every incident-scoped non-row table (links, tags, aliases, preserved identifiers, mentions, indicator children, claims, imported attributions), rolled back, ran the rounds and compared; it also compared each set description with one-target descriptions. 3,543 comparisons matched and none differed: 74 change-set rollbacks, 26 of which failed with the same error under both (24 rollback preconditions, one record lock, one Evidence blob lifecycle violation); 3,452 descriptions with up to 2,000 targets; and 17 single-entry rollbacks, across the Revisions, Entities, Evidence, Incident Bundles, Links and Workbook rows and the sweep. The sweep shim covered the Host patch shape to 4,000 mutations and the record-link shape to 1,000 links in one round, then reached the row's 600-second limit during the 2,000-link comparison. Every other row passed except `module.revisions.portability.attribution_boundary`, which rejects the shim itself for reading the imported-attribution table. The shim was reverted by digest.
+- The backend-boundary check rejected the first Entities and Indicators writes, which passed each statement to a helper and then through a closure; its SQL analysis resolves only statements written at the call. Each write is now a direct `Exec` with its literal statement and an inline row-count check, as in Links and mentions.
+- Mutation run (`rx26-mut-links-1797113150`, reverted by digest): with the record-link writer ignoring keys, every request formed one run, the tombstone ran before the restore, and the new subtest failed on its first assertion.
+- Verification: `make lint CHECK=go` and `make lint CHECK=backend-boundary` passed. Clean runs (`rx26-v1-*-1797113150`): Revisions 87/87, Links 16/16, Entities 52/52, Indicators 44/44, the sweep twice, and the rollback rows of Artifacts (2), Assessments (2), Evidence (4), Incident Bundles (5), Parties (2), Timeline (2), Workbook (7) and Tasks and Decisions (2): 227 rows, all passed. After the boundary fix, Entities 52/52 and Indicators 44/44 again (`rx26-v2-*-1797114262`).
+
+| Shape, two sweeps (`rx26-v1-sweep1-1797113150`, `rx26-v1-sweep2-1797113150`) | 500 mutations | 1,000 | 2,000 | 4,000 | Per mutation |
+| --- | --- | --- | --- | --- | --- |
+| Host field update, rollback | 0.64 to 0.65 s | 1.30 to 1.34 s | 2.51 to 2.57 s | 5.24 to 5.33 s | about 1.3 ms |
+| Record-link creation, rollback before 26-A (`rx3-links-1797107747`) | 2.11 s | 3.97 s | 8.32 s | not run | about 4.0 ms |
+| Record-link creation, rollback | 0.52 to 0.54 s | 1.02 to 1.06 s | 1.99 to 2.05 s | 4.02 to 4.13 s | about 1.0 ms |
+| Host field update, member history read | 11 to 16 ms | 17 to 31 ms | 35 to 43 ms | 66 to 85 ms | |
+| Record-link creation, source Host history read | 1.68 to 1.79 s | 3.29 to 3.35 s | 6.16 to 6.36 s | 12.7 to 13.0 s | |
+
+F-26 is closed: a non-row rollback now costs less per mutation than a row rollback, and both curves are linear. The two sweeps agree within 5 percent. The record-link history read is a new finding, F-28 (§15.10).
+
+**F-28 root cause (2026-12-12).** A history page is slow for a record that holds many entries of one large change set. The record-link shape's source Host holds one entry per link, so its first page has 100 items (the default limit), all from one change set; a Host-patch member holds one entry. A temporary shim timed each part of the page's rollback-action decoration on the sweep (`rx28-probe-1797114262`, three reads per case, reverted by digest):
+
+| Links | Page items | Decoration | `history_entry` checks | Of which: sibling descriptions | Sibling loads | `change_set` check |
+| --- | --- | --- | --- | --- | --- | --- |
+| 100 | 100 | 0.49 to 0.51 s | 0.49 to 0.51 s | 0.27 s | 0.07 s | 4 to 6 ms |
+| 500 | 100 | 1.70 to 1.73 s | 1.67 to 1.70 s | 1.17 to 1.19 s | 0.24 to 0.25 s | 12 to 29 ms |
+| 1,000 | 100 | 3.26 to 3.28 s | 3.22 to 3.26 s | 2.38 to 2.40 s | 0.51 s | 26 to 37 ms |
+| 4,000 | 100 | 12.95 to 13.06 s | 12.81 to 12.92 s | 10.47 to 10.52 s | 1.84 to 1.88 s | 144 to 145 ms |
+
+- Mechanism. `DecorateTx` checks the `change_set` action once per change set but the `history_entry` action once per item. Each item's plan (`historyEntryRollbackPlanTx`) loads all of the entry's change-set siblings with their values and describes the target against the whole change set. Then `historyEntryRequiresChangeSetTx` makes one owner description of every owner-described sibling, to learn whether one of them requires the whole change set. Those descriptions take the same inputs for every item of one change set (the whole change set, no addressed record), so a page repeats them once per item, at a cost of items times change-set size. At 4,000 links, 100 items each describe 3,999 links: 399,900 descriptions, 105 ms per item. The rest of each item's check also grows, from about 1.5 ms at 100 links to about 5 ms at 4,000, partly because each item builds the change set's facts again; not profiled further.
+- Exposure: a record with many entries of one change set, such as the source of many links created together, or a merge survivor, to which a merge moves aliases, mentions and links. A row-shaped change set gives each record one entry, and its history read stays cheap (11 to 16 ms at 500 mutations, 66 to 85 ms at 4,000). It predates 26-A, which only turned each item's sibling descriptions into one call; the older history read was not measured. No acceptance criterion times the history read; AC-007 requires the history, with its rollback actions, in one click.
+
+Designs (§15.3):
+
+- **28-A**, recommended: the page decoration evaluates each change set once. It loads the change set's mutations once, describes every owner-described mutation once against the whole change set with no addressed record (the input of the whole-change-set check), and describes the page's items of that change set with one call, addressed to the record. Each item's plan then takes its siblings, companions, own description and whole-change-set answer from those shared reads. The inputs are those of today's per-item calls, and the 26-A contract describes each target on its own, so the offered actions do not change. Revisions only. Estimate, not measured: about 0.5 s at 4,000 links (one change-set load, two descriptions of the change set, the existing `change_set` check and the per-item currentness checks) and under 0.1 s at 500.
+- **28-B**: separate the whole-change-set rule from the current-state description. Both rules that set it depend only on retained values and kinds: every Entities alias or preserved-identifier mutation requires its whole change set, and so does an `attached_evidence` link beside a row mutation. A contract call with no transaction would state these rules, so the whole-change-set check would read no current rows. On its own it leaves the per-item sibling load (19 ms per item at 4,000), so it still needs 28-A's shared load. It changes the contract and two providers, and also makes single-entry planning cheaper.
+
+**N proposal (2026-12-12).** Rollback is linear in both shapes when the database has been analyzed after seeding: about 1.3 ms per row mutation and 1.0 ms per non-row mutation at the server. Before the first analysis it costs up to 2.9 ms per mutation (F-25): stage 4's unanalyzed sweeps took 0.87 s at 500 and 2.07 s at 1,000. AC-011 allows 2 s, rendered, browser included.
+
+- **N-500**, recommended. Server time is 0.52 to 0.65 s with statistics and 0.87 s without, so even in the first minute after a large write more than half of AC-011 remains for transport and rendering. It equals the 500 limits of Timeline batch and paste, so no producer limit changes. A merge above 500 mutations is refused; how large merges get was not checked. N is the same in every deployment because Incident Bundles move between them. Raising N later still admits everything admitted before, while lowering it would make bundles exported under the old N fail to import, so the lower value is the one that can be changed later.
+- **N-1000**, as 14-A expected once non-row steps reached the row cost. Server time is 1.02 to 1.34 s with statistics. That leaves about a third of AC-011 for transport and for rendering up to 1,000 affected records, and no rendered measurement covers it. Before the first analysis the server alone takes about 2.1 s, which misses AC-011. Merges get twice the room.
+- Either way 28-A is needed. Without it, the history page of a record holding N entries of one change set takes 1.7 s at N of 500 and 3.3 s at 1,000.
+- Chosen 2026-12-12: N-500 with 28-A. 28-A goes first, then the G-14 block is drafted with N of 500.
+
+**28-A as built (2026-12-12).** Revisions only.
+
+- `rollbackChangeSetReads` (new, `rollback_change_set_reads.go`) holds one change set's shared reads, each made on first use: its mutations, its owner-described mutations, and their descriptions against the whole change set with no addressed record.
+- `historyEntryRollbackPlansTx` plans the single-entry rollback of several targets of one change set over those reads: one owner description per target kind for the targets, then each target's companions and whole-change-set answer. A failure that is not one target's eligibility (a precondition or a missing target) fails the call. The single-entry rollback command plans its one target through the same function, so the history page and the command share one planning path.
+- `historyEntryRequiresChangeSetTx` reads the shared descriptions, skips the target's own, and judges the other mutations in sequence order as before. It describes nothing when no other owner-described mutation exists.
+- `DecorateTx` reads every item's history-entry mutation with one statement (`loadHistoryEntryRollbackTargetsTx`; the one-entry loader calls it), plans each change set's entries together, and hands the same reads to the `change_set` check, which no longer reads the mutations itself. A deleted record still skips every check.
+- Removed: the per-item sibling loader, `withChangeSetTarget`, and the per-item `historyEntryRollbackExecutableTx`.
+- Accepted difference: the page now plans all history entries before the `change_set` and row-restore checks rather than item by item, so when several reads would fail, which failure is reported can differ. Any such failure fails the history read either way.
+- Parity (`rx28a-d1-*-1797116223`): a temporary shim kept the old per-item code and compared, for every planning call, each target's old and new plan and error (2,021 plans), and for every page, each item's old and new `history_entry` answer (1,865 items), skipping change sets above 2,000 mutations. No difference: change sets up to 2,000 mutations and up to 100 entries of one change set on a page, and one failure (an unavailable historical actor) raised alike by both. All 226 rows passed: Revisions 87/87, Links, Entities, Indicators, the other owners' rollback rows and the sweep. The shim was reverted by digest.
+- Clean verification (`rx28a-v1-*-1797116838`): `make lint CHECK=go` and `make lint CHECK=backend-boundary` passed, and 121 rows passed: Revisions 87/87, Links 16/16, the Evidence, Incident Bundles and Workbook history and rollback rows (16), and the sweep twice.
+- History reads, three reads per case, F-28 closes:
+
+| Change set | Record link, before 28-A | Record link, 28-A (two sweeps) | Host patch, 28-A |
+| --- | --- | --- | --- |
+| 100 | — | 99–144 ms | 5–10 ms |
+| 500 | 1.68–1.79 s | 59–127 ms | 10–19 ms |
+| 1,000 | 3.29–3.35 s | 80–151 ms | 16–32 ms |
+| 2,000 | 6.16–6.36 s | 180–251 ms | 30–52 ms |
+| 4,000 | 12.7–13.0 s | 273–369 ms | 66–76 ms |
+
+  A record-link page still grows with the change set, about 65 µs per mutation above 500, because it loads every mutation once and describes every owner-described one once. Rollback times are unchanged (record link 0.52–0.54 s at 500 and 4.11–4.14 s at 4,000; host patch 0.64 s and 5.26–5.32 s).
+
+**F-29 (2026-12-12, found while drafting G-14).** The G-14 outline keeps Timeline batch and clipboard paste at their 500 limit "while N is at least 500", but that limit (REQ-01-672) counts targets, not mutations. A Timeline owner batch, which serves both explicit bulk mutation and paste, applies each patched target's collection cells beside its row mutation (`applyOwnerBatchPatchTx`). These are `timeline.host_refs` and `timeline.identity_refs` (a mention action writes the mention and, once resolved, a record link), `timeline.tags` (a record tag) and `timeline.attached_evidence_ids` (a record link). Each cell admits up to 64 actions (Core 01 §3.3.5, REQ-01-063, `actions[]`). So one target can write a row mutation and up to about 384 non-row mutations, and a batch of 500 patched targets is one reversible change set of up to about 190,000 mutations; a batch that creates a row is not reversible and stays unbounded. Host and Identity clipboard paste (`hostidentity/clipboard_paste_store.go`) has the same flaw on a smaller scale: up to 500 rows (`tabularingest.MaxClipboardRows`), each an upsert writing a row mutation and one alias mutation for its alias cell, so a paste that only updates existing entities is a reversible change set of up to about 1,000 mutations. From code reading, not measured.
+
+Sweep of every Appender caller outside Revisions, to find the other producers: each writes one record per change set. A single-record create or patch carries at most 4 collection fields (view schemas) of 64 actions each, so at most 257 mutations, or about 385 on Timeline, whose two mention fields write two each. Blob quarantine writes at most one (one Evidence record per blob, `evidence_object_blob_unique_idx`), and row restore writes the record's row only. So the producers that can exceed 500 are entity merge, Incident Bundle import, the Timeline owner batch (bulk and paste) and entity paste. The rollback cost is per mutation (about 1 ms), so a 500-row paste with two tags per row (1,500 mutations) already takes about 1.5 s at the server.
+
+Designs (owner decision in §15.3):
+
+- **29-A**, recommended: bound mutations, not targets. Every producer of a reversible change set counts the mutations its accepted changes append and fails, with no committed effect, when the change set would exceed N. Timeline batch and paste, and entity paste, fail with a new `409` error code, `reversible_change_set_limit_exceeded`, the token merge and import use as their reason code; `invalid_mutation_payload` (`400`) describes a malformed request, and this count depends on current state. Their 500-target and 500-row limits stay. The count is exact (conflicting and unchanged targets add nothing), so the check runs after planning, inside the transaction, and the Appender backstop is the same check. A paste that fits today can fail: at N of 500, 200 rows with two tags each (600 mutations).
+- **29-B**: an admission bound computed from the request, before the idempotency lookup like the target limit: targets plus collection actions, with each mention action counted twice, at most N. Early and deterministic, but it refuses more than 29-A, because adds that change nothing and mentions that stay unresolved still count.
+- **29-C**: leave the workbook batch routes out of G-14. N bounds only merge and Incident Bundle import, and Timeline batch and paste and entity paste keep only their target and row limits. The Core 04 criterion then covers rollback of N mutations, and rolling back a large Timeline batch with collection cells may miss AC-011 (about 2 s at 2,000 mutations). It keeps today's behavior and leaves the rollback-time guarantee open for Timeline.
+- 29-A and 29-B make N a user-visible limit on paste, which the owner chose assuming Timeline was unaffected. At N of 1,000 the same paste could carry about one collection item per row more; the rollback curve allows it with statistics (1.0 to 1.3 s at the server), with the AC-011 margin reasoning of the N proposal above.
+
+**G-14 draft for 29-F (2026-12-12; adopted the same day with the changes under "Adoption" below).** It replaces the 29-A draft first recorded here. Part 1 goes into Core 02 after REQ-02-242, part 2 into Core 01 §3.3.6 after the G-15 block, and part 3 into Core 04 §9.1 after its last criterion, each as a proposed block like G-15. None of it needs a migration: the `Appender` counts a change set's mutations and their `history_record_ids`.
+
+Part 1, Core 02, "Reversible change-set rollback envelope — proposed coordinated companion (G-14)":
+
+> Status: proposed and not adopted. Adopted text governs until the owner adopts this block; adoption assigns its requirement identifiers and acceptance criteria.
+>
+> A change set is reversible unless it holds a row mutation with no retained before value, such as a record creation, which rollback refuses with `target_not_reversible`, or a mutation of a target kind that no rollback provider owns. Reversibility is decided from the change set's mutations; no class is stored. A change set that holds a creation keeps only its producer's own limits. A change set's affected records are the records whose history its mutations name.
+>
+> Interactive envelope. Whole-change-set rollback of a reversible change set of at most 500 records whose rows it changes, 1,500 affected records and 3,000 mutations MUST meet AC-011, whatever order its producer appended its mutations in. The envelope holds every change set one analyst gesture produces within its admission limits: a Timeline explicit bulk mutation or clipboard paste of at most 500 targets with one collection action per cell (REQ-01-672, REQ-03-147), a Host or Identity clipboard paste of at most 500 rows, and a single-record create or patch. No producer refuses a change set because it falls outside the envelope.
+>
+> Safety ceiling. A write other than a rollback MUST NOT commit a reversible change set of more than 5,000 affected records or 20,000 mutations. The ceiling is a product constant, the same in every deployment, because Incident Bundles carry retained change sets between deployments. Rollback is exempt: a rollback change set names no more records and holds no more mutations than the change set it reverses, so a change set committed within the ceiling rolls back within it, and one retained from before this block still rolls back. A producer whose work would exceed the ceiling MUST fail with no committed mutation, projection, history, idempotency or collaboration effect:
+>
+> - Entity merge fails with `409`, `error.code = merge_precondition_failed`, and `error.details.reason_code = reversible_change_set_limit_exceeded`.
+> - Incident Bundle import fails closed before publication with `incident_bundle_import_rejected` and `reason_code = reversible_change_set_limit_exceeded` when the bundle holds a larger reversible retained change set.
+> - Timeline explicit bulk mutation and clipboard paste, and Host and Identity clipboard paste, fail with `409` and `error.code = reversible_change_set_limit_exceeded`. Only requests with many collection actions per cell reach the ceiling.
+> - Any other producer keeps its reversible change sets within the ceiling through its own admission limits, and a write that would still exceed it fails as an internal error with no committed effect.
+>
+> A reversible change set between the envelope and the ceiling commits, and its whole-change-set rollback succeeds atomically but may take longer than AC-011 allows.
+>
+> Effect on adopted behavior: AC-011 states no change-set size today; under this block its time bound covers whole-change-set rollback only within the envelope. A merge, an Incident Bundle import, or a Timeline or entity paste or bulk mutation with many collection actions per cell, whose reversible change set exceeds the ceiling, fails where it commits today. No retained data changes, and no existing change set loses its rollback.
+
+Part 2, Core 01, "Change-set ceiling tokens — proposed coordinated companion (G-14)": a `409`, not retryable, error code `reversible_change_set_limit_exceeded` ("the request would commit a reversible change set above the Core 02 G-14 safety ceiling; nothing is committed"), and the same token as a reason code in the `merge_precondition_failed` and `incident_bundle_import_rejected` registries and in REQ-01-486's closed list of bundle-import reasons.
+
+Part 3, Core 04 §9.1, "Reversible change-set rollback — proposed coordinated companion (G-14)":
+
+> - Rolling back a reversible change set at the envelope's limits creates a new attributed revision and updates the visible rows in under 2 seconds, as AC-011 measures, in each shape a producer writes: a Timeline paste whose rows carry a tag and resolved host and identity mentions, a Host paste whose rows carry an alias, and an entity merge.
+> - A merge, Incident Bundle import, Timeline bulk mutation or paste, or entity paste whose reversible change set would exceed the safety ceiling fails with the code its producer states and leaves no committed effect. One above the envelope and within the ceiling commits, and its whole-change-set rollback succeeds.
+
+Meeting the envelope criterion needs more than 30-A. The worst gesture (500 rows that each mention a different host and identity, with a tag: 1,500 affected records and 3,000 mutations) costs about 2.0 s at the server after 30-A. About 0.9 ms of that falls on each affected record whose row is not restored, so RX-8 profiles that cost before the measurement row asserts the envelope.
+
+**29-A reopened (2026-12-12).** The owner chose 29-A ("29-A: count mutations"), then asked for a more flexible design: "figure out a way to make this more flexible. The goal is to minimize analyst friction." At N of 500, 29-A refuses ordinary pastes: a paste writes one action per collection cell (`clipboardCollectionAction`), so 500 rows with one tag column is 1,000 mutations, and a host and an identity column with a tag make up to about 3,000. A merge of an entity that more than about 500 records reference would be refused as well. The G-14 draft above stays on hold.
+
+**F-30 (2026-12-12): interleaved change sets roll back about three times slower.** Change-set rollback groups steps into rounds by adjacency only (`rowRollbackRoundEnd`, `nonRowRollbackRoundEnd`): a change of target kind, or a target's next step, starts a new round, and each round costs about 3 ms in fixed statements. The Timeline owner batch and entity paste append each record's row mutation followed by its collection mutations, so their change sets alternate kinds, and rollback runs two rounds per record. Merge appends grouped by kind and is not affected. Probes (`rx29-probe-1797117711` interleaved, `rx29b-probe-1797117930` grouped; each shim reverted by digest): R Hosts, each patched once and linked to k shared destination Hosts, in one change set, so the records affected stay at R + k.
+
+| Records × links per record | Mutations | Interleaved | Grouped (rows, then links) |
+| --- | --- | --- | --- |
+| 500 × 0 | 500 | 0.66 s | 0.68 s |
+| 500 × 1 | 1,000 | 2.24 s | 0.74 s |
+| 500 × 4 | 2,500 | 2.46 s | 1.06 s |
+| 500 × 8 | 4,500 | 2.84 s | 1.41 s |
+| 100 × 8 | 900 | 0.58 s | 0.30 s |
+
+Rollback cost, once grouped, is about 1.3 ms for each record whose row it restores, about 0.9 ms for each other record it affects (the record-link sweep: each link brings a new destination), and about 0.18 ms for each non-row mutation. The count of mutations is the smallest term. Today, with no bound, rolling back a 500-row paste with one tag column takes about 2.2 s at the server, so AC-011 is already unmet for an ordinary paste.
+
+Designs for F-30:
+
+- **30-A**, recommended: rollback schedules by interaction, not adjacency. Each step declares the keys it writes and reads. A row step writes its record. A non-row step writes its own target and the identity keys its owner declares (the cross-kind form of 26-A's `KeyDisjointRuns`, for example a link's active identity or an identifier claim), and reads the records its owner describes. Two steps conflict when one writes a key the other reads or writes, and conflicting steps keep their reverse-sequence order. Every other step joins the earliest round after its last conflicting predecessor, and each round applies one batch per kind. A paste then rolls back in about three rounds, whatever order its producer appended in. Owners whose row mutations write cross-record keys (Host and Identity identifier claims) declare them for row mutations too. Parity: run the d1 differential against today's order. It has to show identical final states, and identical errors except where a refusal depended on order.
+- **30-B**: producers append grouped by kind. The Timeline owner batch and entity paste collect their mutations and append rows first, then each collection kind. This is small and local, and it matches the grouped probe. But every producer has to keep to it (a future producer that interleaves brings the penalty back), and it changes the recorded order of entries within a change set.
+
+Designs for the G-14 bound, assuming F-30 is fixed (to replace 29-A):
+
+- **29-F**, recommended: guarantee the gesture envelope, and refuse only beyond a high safety ceiling. Any change set one analyst gesture can produce (at most 500 rows or targets, one action per cell from paste, fill or tag assignment) MUST roll back within AC-011. That is a performance criterion, met by 30-A and measured in each producer's shape, with no refusal: about 0.75 s for 500 rows with a tag column, and about 2.0 s for the worst case, 500 rows that each mention a different host and identity and carry a tag (1,500 records, 3,000 mutations). A separate safety ceiling stops runaway transactions: a reversible change set holds at most 5,000 affected records and 20,000 mutations (worst case about 10 s of rollback). Only API bulk calls with many actions per cell, merges of an entity that more than about 5,000 records reference, and oversized imported change sets reach it. They fail with `reversible_change_set_limit_exceeded`, as 29-A specified. Merges and API calls between the envelope and the ceiling are admitted, and their rollback is correct but may take longer than 2 s. This narrows the adopted goal of G-14 ("every change set that rollback can reverse fits AC-011") to the change sets one gesture can produce.
+- **29-D**: bound cost at the AC-011 edge. The same counts, at the edge instead of a ceiling: at most 1,000 affected records and 2,000 mutations (about 1.7 s at worst), so every reversible change set fits AC-011 as G-14 states it. A 500-row paste with one tag or one entity column fits. One with a host and an identity column (up to 3,000 mutations), or one that mentions more than about 500 different entities, is refused, and so is a merge of an entity that more than about 1,000 records reference.
+- **29-E**: never refuse; a large rollback runs as a job. Writes are bounded only by the safety ceiling, and a rollback beyond the gesture envelope returns an incident job with progress instead of answering at once. This means no friction at write time and responsive rollbacks, but it needs a new job kind, progress in the history UI, and rows locked while the job applies. It is the largest build.
+- With 29-F or 29-D, the worst gesture (about 2.0 s at the server) needs more work for AC-011 to hold when rendered: profile the about 0.9 ms per affected record, or count it as a known edge case and record it.
+- Chosen 2026-12-12: "30-A with 29-F". 30-A goes first; the G-14 draft is then rewritten for 29-F.
+
+**Adoption (2026-12-12).** The owner answered "Adopt both" to adopting the G-14 and G-15 blocks as drafted. Recorded in Core 00 §1 and the ledger row "Reversible change sets and JSON request bodies". Counts: requirements 1,630 (four new), criteria 679 (four new), pairs 11,572, findings 0.
+
+- G-15 became Core 01 REQ-01-715, with AC-671 after AC-371 in Core 04 §9.10. One change from the draft: the draft fixed `request_not_object` as the reason for every JSON operation, which contradicted REQ-01-683 (`malformed_locator_request` on the locator route), the closed `invalid_view_query` family of REQ-01-238 and the draft's own statement that malformed-body codes do not change. The adopted text keeps each operation's current reason code, and a new operation declares `request_not_object` when its error code has no family or one that lists it.
+- G-14 became Core 02 REQ-02-275 (reversible change sets, affected records), REQ-02-276 (the envelope, with AC-011 and AC-668) and REQ-02-277 (the ceiling, rollback exempt; Base and Incident Portability). Core 01 adds `reversible_change_set_limit_exceeded` to the §3.3.6.1 registry (its row repeats the REQ-02-277 trailer, as spec-trace requires), to the Table 3.3.5-A clipboard-paste and bulk-mutation rows, and as a reason to the `merge_precondition_failed` and `incident_bundle_import_rejected` tables and the REQ-01-486 list. The REQ-01-238 trailer gains AC-669..AC-670 and REQ-01-486 AC-670; REQ-01-234's trailer is unchanged because the `authorization_denied` row repeats it. Core 04 AC-668 and AC-669 follow AC-026 (Base), AC-670 follows AC-656 (Incident Portability). The draft's "single-record create" became "single-record patch", since a creation is never reversible. The "Effect on adopted behavior" paragraphs moved into the Core 00 record.
+- Left open, reported rather than fixed: AC-668 is a timed criterion with no measurement predicate in Core 04 REQ-04-158 and no place in the Core 05 list of timed criteria. RX-8 proposes that binding before asserting AC-668.
+
+**30-A as built (2026-12-12); F-30 closed.** Revisions only. No owner changed code, no DDL, no catalog change.
+
+- `rollback_apply_schedule.go` (new): `scheduleRollbackRounds` groups a whole-change-set rollback's steps, in apply order, into rounds by conflict. Two steps conflict when they reverse the same target (a row target meaning its record), when one is a row step and the other a non-row step whose description names that record, or when they are non-row steps of different kinds from one source owner whose descriptions name a common record. Each step joins the round after the last round holding a step it conflicts with. A round's batches are its row steps and its non-row steps of each kind, ordered by first appearance; steps within a batch keep apply order. The planner builds the rounds in `finalize`, after the plan is rebuilt under the locks, so they always match the locked plan.
+- It is simpler than the 30-A design above. Steps declare no keys: a step's conflicts follow from its descriptor's affected records and its kind's source owner, which `compiledTargetSemantics` now carries. Same-kind steps on different targets already shared one owner call under adjacency, and identifier claims are prepared before and finalized after the whole sequence, so neither needs a key.
+- `rollback_apply_coordinator.go` applies `plan.ApplyRounds` in place of the adjacency loop; `rowRollbackRoundEnd` is removed. The single-entry path is unchanged. Rollback mutations are still appended in apply order.
+- `rollbackcontract`: `TargetDescriptor.AffectedRecordIDs` and `NonRowTargetProvider` now state the obligation the scheduler relies on: an inverse reads and writes only its kind's state and the rows of the records its descriptor names, and an owner relates two of its kinds only through a record both name. Every current owner meets it.
+- Tests: three subtests in `TestRollbackPlannerBuildsExplicitDeterministicPlan_Unit` (row `module.revisions.rollback.decomposition_8c5e3f2a10`): interleaved rows and collection steps share rounds, conflicting steps keep their apply order, and only one owner's kinds on a common record are ordered. A mutation run through `go test -overlay` removed each conflict rule in turn (row ignores named records, non-row ignores row rounds, non-row ignores its owner's other kinds, non-row ignores its own target); each failed at least one subtest.
+- The sweep gains a third shape, `host_patch_then_link_per_record`, which patches each Host and then links it to one shared Host, the order a paste with a collection column appends in. Its evidence is now `cartulary.revisions_change_set_rollback_scaling_evidence.v3`, and each case reports the mutations its seed wrote.
+
+Verification:
+
+- Parity differential `rx30a-d1-*-1797119083`, with reruns `rx30a-d1b-*-1797119582`: a temporary shim ran the old adjacency loop and the new rounds in savepoints before every whole-change-set rollback up to 2,000 steps and compared the incident's tables and the rollback's mutations. 231 rows over Revisions, Artifacts, Assessments, Entities, Evidence, Incident Bundles, Indicators, Links, Parties, Timeline (four browser history-review rows that roll back paste, tag, fill and clear batches), Workbook, Tasks and the sweep: 37 state comparisons and 26 error comparisons matched, none differed. Four rows first failed on collaboration intent and stream rows, which carry generated identifiers that differ between two savepoint runs of any change set, including one-step ones; with those tables left out of the digest, the four reran and passed. Only the interleaved sweep shape reordered anything: from one call per step to two calls, with equal state at every size from 10 to 2,000 mutations. The shim was reverted by digest.
+- Clean run `rx30a-v1-*-1797119851`: `make lint CHECK=go` and `make lint CHECK=backend-boundary` pass; the Revisions slice passes 87 rows; the sweep passes twice.
+
+| Shape | Mutations | Affected records | Rollback (two runs) |
+| --- | --- | --- | --- |
+| Host patch per record | 500 | 500 | 632–705 ms |
+| Record link per link | 500 | 501 | 523–524 ms |
+| Host patch, then link, per record | 1,000 | 501 | 815–830 ms |
+| Host patch, then link, per record | 2,000 | 1,001 | 1.60–1.62 s |
+| Host patch, then link, per record | 4,000 | 2,001 | 3.19 s |
+
+The interleaved 500-row case took 2.24 s in the F-30 probe and now matches the grouped probe (0.74 s), so the order a producer appends in no longer matters.
+
+### 15.11 RX-7 platform request-body admission
+
+Started 2026-12-12 on the owner's "start RX-7". Design 7-B was chosen 2026-12-11 and REQ-01-715 adopted 2026-12-12; this section records what reading the code found before stage (a).
+
+**F-31 (2026-12-12): eager platform admission would reorder adopted failures.** Design 7-B has central admission read and decode the body after the path parameters and before the handler. But handlers authorize inside themselves, and adopted route clauses put the body decode after that authorization:
+
+- REQ-01-683 (locator): "Route authentication and incident/view admission MUST precede target-specific evaluation. Existing non-disclosing route failures remain controlling." Malformed JSON is then order 1.
+- REQ-01-328 (Evidence create): authentication, cookie CSRF, incident visibility and create role, view-schema resolution, then the strict closed-shape decode.
+- Revisions rollback, delete and restore load the record (404), check membership and role (403), check the content type, and only then decode.
+
+Under 7-B a malformed body from a non-member would get `400` where these clauses require the concealing `404` or `403`. REQ-01-715 itself moves body admission only relative to the operation's own processing, not relative to route admission. The opposite case exists too: blob create carries its incident in the body, so it must decode before it can authorize.
+
+Other facts from the reading:
+
+- 79 of 137 operations take a JSON body; about twenty module decoders exist, of which six are lax (§15.1). Two of the six are outside platform admission: Incident Bundle import metadata is a multipart part (REQ-01-715 leaves it with §17.1.1), and view queries admit an empty body as `{}`.
+- Two JSON owners bound their bodies today: Evidence blob create (64 KiB, answered `invalid_blob_create_request` / `request_not_object`) and every Incidents mutation (`MutationBodyMaxBytes`, 256 KiB, answered `413 request_body_too_large`, with strict Unicode decoding). REQ-01-715 sets no bound. A platform-wide bound would be a new public outcome. (Corrected 2026-12-12: the first reading named Evidence only.)
+- `withOperationMetadata` already puts the operation's declared error codes in the request context, so a platform body call can read the operation's declaration there.
+
+Designs for F-31:
+
+- **31-A**, recommended: platform-owned body admission that the handler calls at the point its route clause names. Each JSON operation's OpenAPI `requestBody` carries an explicit `x-cartulary-request-body` declaration: the malformed-body error code, the optional reason code, an optional byte bound and, for view queries, whether an empty body means `{}`. The generator projects it into the operation catalog and refuses an error code the operation does not declare at `400`. `httpapi.AdmitJSONBody(r)` reads the declaration from the request context, checks the media type, reads under the declared bound, decodes once with `strictjson`, and returns the admitted object and its bytes, or the declared error. A handler calls it after its route admission and before any target-specific work or idempotency lookup. Stage (d)'s boundary rule bans `r.Body` in module packages, so this call is the only way to read a JSON body. Every adopted order holds, there is one decoder, and the codes come from the catalog, not the module.
+- **31-B**: eager read, deferred report. Central admission reads and validates the body after the path parameters and stores the outcome; the handler's call returns the object or writes the stored error. Responses come in the same order as 31-A, but every body is read and buffered before authorization, including bodies of requests that authorization then refuses, and nothing is gained over 31-A.
+- **31-C**: move incident admission into central admission (an owner gate per module), so that 7-B's eager admission follows it. This matches 7-B literally but rewrites every module's authorization path; it is far larger than G-15.
+
+Designs for the body bound (REQ-01-715 sets none):
+
+- **No new bound**, recommended: declarations carry a byte bound only where an owner has one today (Evidence blob create, 64 KiB, with its current answer). A general bound is a later proposal with its own spec block.
+- **Platform default bound**: every JSON body is read under one default, above the 8 MiB clipboard text bound, answered with the operation's malformed-body codes. This is a new public outcome beyond REQ-01-715 and needs a proposed block first.
+- Chosen 2026-12-12: "31-A, no new bound".
+
+**Stage (a) and (b) as built (2026-12-12).** Uncommitted.
+
+- Declaration: an operation's OpenAPI `requestBody` carries `x-cartulary-json-body` with `malformed_error_code`, an optional `malformed_reason_code` and an optional `max_bytes`. `tools/openapi-operation-catalog` projects it as `RequestBody` and refuses a non-JSON body, an unknown member, an error code the operation does not declare at 400, an empty reason code, or a bound that is not a positive integer. An over-bound body receives the malformed-body response, which is the Evidence answer; Incidents' distinct 413 answer will need its own declaration member when that owner moves (stage c).
+- Platform: `httpapi.ContractOperation.JSONBody` and `OperationMetadata.JSONBody`. `validateContractOperation` checks the code again. `httpapi.AdmitJSONBody(r)` (`internal/platform/httpapi/json_body.go`) reads under the bound, decodes once with `strictjson.DecodeObject`, and returns the members or 400 with the declared codes and the message "request body must be one JSON object". An operation without a declaration gets `internal_error`. It does not check `Content-Type`; Revisions keeps its own `invalid_content_type` check before the call.
+- Twelve operations declare a body and call `AdmitJSONBody` where their old decoder ran, so every admission order is unchanged: `deleteRecord`, `restoreRecord`, `rollbackRecord`, `cancelJob`, `createObjectBlobSlot` (`max_bytes` 65536), `attachBlobToEvidenceRecord`, `issueEvidencePreviewHandle`, `issueEvidenceDownloadHandle`, `verifyObjectBlob`, `createIncidentSavedView`, `patchIncidentSavedView` and `exportIncidentBundle`. Their module decoders now take members; Revisions `decodeRequestObject`, jobapi's inline decode, Evidence `decodeStrictObject` and `readBoundedBlobCreateRequest`, saved views `decodeObject` and Incident Bundles `decodeJSONObject` are gone. Blob create used to decode its body twice and now decodes it once.
+- Two corrections to §15.1's list of six. The Incident Bundle import `metadata` part was never module-decoded: `httpapi.UploadEnvelope` already parses it and fails a duplicate with `malformed_metadata_json` (§17.1.1), so it needed no change. The saved-view system-fixture route is a test-only route with no catalog operation, so it now uses `httpapi.DecodeStrictJSONObject` directly. Stage (d)'s `r.Body` rule must allow test routes, or `BindTestRoute` must gain a body declaration.
+- Release change-set: eleven new additive entries, and the `verifyObjectBlob` fingerprint moved, because that operation is new in 2.0.0 and its added object changed.
+- Tests: `TestRequestBodyProjection` (generator), `TestAdmitJSONBody` (platform: every malformed class, the bound at and over its limit, an undeclared operation, and the validation), and `TestJSONBodyAdmissionConformance` (AC-671 over every operation that declares a body). The matrix reuses the non-member matrix's request for each operation and sends each AC-671 class, plus an oversized body under a bound, with an AC-616 effect snapshot around each. For an idempotent operation it then accepts the request and retries it with a duplicate member. Module decoder tests now feed members.
+
+**Stage (a) and (b) verification (2026-12-12).**
+
+| Check | Result |
+| --- | --- |
+| `make generate` | Pass, after the twelve change-set fingerprints and the three catalog rows. |
+| Owner slices: `platform.openapi` (12 rows), `platform.httpruntime` (3), `module.revisions` (1), `module.incidentbundles` (3), `module.savedviews` (5), `module.jobapi` (4), `module.evidence` (7) | All passed (`rx7-b2-*-1797126616`). |
+| `app.server`: the non-member concealment and incident-closed matrices | Passed. |
+| `app.server`: the AC-671 matrix | Failed on its first design. Accepted requests' Jobs committed inside later effect snapshots, and the reused `cancelJob` request targets a terminal Job (409). Redesigned: every malformed variant runs before any request is accepted; then each retry awaits its accepted request's Job; `cancelJob` is listed in `retryAfterRejection` with its reason. Rerun passed (`rx7-b3-1797126804`, cache miss). |
+| AC-671 mutation: `AdmitJSONBody` decoding with the old lax `json.Decoder` | Fails (`rx7-mut-1797126849`). Unit stdout keeps only its last 64 KiB. Visible: all eight idempotent operations fail the duplicate retry, and the last operations fail their duplicate and trailing variants. A run scoped to the four non-idempotent operations (`rx7-mut4-1797126996`) fails `top-level_duplicate`, `nested_duplicate` and `trailing_value` for each, while the other variants still pass. Both files were restored by digest. |
+| `make lint CHECK=go`, `CHECK=backend-boundary`; `make source-check CHECK=schema`, `CHECK=generated` | Pass. |
+
+Not run: `make check` and `ci`. The change is confined to the twelve operations, the generator and the platform function, and the rows above cover each.
+
+**F-32 (2026-12-12): the view-query route is held out of stage (b).** `viewquery.Decode` accepts trailing data and repeated members, and the workbook query route answers a non-object body with `invalid_view_query` / `request_not_object`. That token is not in the closed `invalid_view_query` family (§3.3.6.2, REQ-01-238), so today's answer already breaks the registry. REQ-01-715 places a view query that admits an empty body as `{}` outside its rule. Before the route can declare a body, its reason code needs a decision:
+
+- **32-A**, recommended: a proposed block adds `request_not_object` to the `invalid_view_query` family. The route then declares it with an `empty_body_object` declaration member, and `AdmitJSONBody` admits an empty body as `{}`.
+- **32-B**: the route answers a malformed body with `invalid_view_query` and no `reason_code`. No registry change is needed, but clients lose the reason.
+- **32-C**: leave view queries outside platform admission, and fix only trailing data and repeated members inside `viewquery`, keeping the current token. The registry break stays.
+- Chosen 2026-12-12: "32-A: propose block". Core 01 now holds proposed unit VQ-1 after REQ-01-715's trailer, with an inert pointer under the `invalid_view_query` family table. It adds `request_not_object` to the family and a first row to Table 3.3.4.1-B. It also rewrites REQ-01-715's view-query exclusion: an empty or whitespace-only body is admitted as `{}`, and anything else follows the requirement with `invalid_view_query` / `request_not_object`. `make lint-markdown` counts are unchanged (1630 / 679 / 11572 / 0). The route waits for adoption, because adopted text governs behaviour. On adoption: a declaration member for the empty-body rule (generator, platform, `TestAdmitJSONBody`); `queryWorkbookView` declares its body; `viewquery.Decode` takes members; check that the route resolves its view schema before the body, so `unknown_view_schema` keeps its precedence; and the AC-671 matrix gains the operation, plus an empty-body subtest.
+- Adopted 2026-12-12: "Adopt VQ-1". Core 01 now lists `request_not_object` in the `invalid_view_query` family after `invalid_record_id` and as the first row of Table 3.3.4.1-B, and REQ-01-715's view-query clause reads as proposed. Core 00 has a §1 paragraph and a "View-query request bodies" ledger row, and the G-14/G-15 row's later-records cell names it. The proposal blocks are removed. Counts are unchanged (1630 / 679 / 11572 / 0). `contracts/errors/index.json` gains the reason in its `invalid_view_query` registry.
+- Built 2026-12-12 after adoption:
+  - `x-cartulary-json-body` gains a boolean `empty_body_object`. The generator projects it into `RequestBody.EmptyBodyObject`, and `TestRequestBodyProjection` covers it and rejects a non-boolean.
+  - `JSONBodyDeclaration.EmptyBodyObject`: `AdmitJSONBody` admits an empty or JSON-whitespace-only body as `{}` and decodes anything else strictly. `TestAdmitJSONBody` adds an empty-body case: an empty and a whitespace body are admitted as `{}`, while a duplicate, trailing data, `null` and a form feed are rejected.
+  - `queryWorkbookView` declares `invalid_view_query` / `request_not_object` with `empty_body_object: true`, plus one additive change-set fingerprint (`2e7c2a49…`).
+  - `viewquery.Decode` takes admitted members. The new `viewquery.RequireSchema` runs before admission, so `unknown_view_schema` keeps its precedence over a malformed body. The lax `decodeObject` is gone. `NormalizePersisted` decodes `query_json` with `strictjson`, which changes nothing, because its callers pass admitted bodies, re-marshaled maps or stored rows. The locator passes its strict-decoded members directly, with no re-marshal.
+  - AC-671 matrix: an operation that declares `empty_body_object` skips the empty-body variant and gets an "empty body as an empty object" phase. An empty and a whitespace body must answer 200 with the same rows and the same `meta.query` as `{}`, with no effect. `module.workbook` and `platform.viewquery` join the row's collaborators.
+- VQ-1 verification, 2026-12-12:
+  - `make generate` passes (`20261213T020812Z-p71624`), after one additive fingerprint.
+  - Targeted rows, run `vq1-*-1797127824`, 40 rows, all passed:
+
+    | Owner | Rows |
+    | --- | --- |
+    | `platform.openapi` | 12 |
+    | `platform.httpruntime` | 4 |
+    | `platform.viewquery` | 5 |
+    | `module.workbook` (query, locator, grouping and timestamp rows) | 12 |
+    | `module.savedviews` | 5 |
+    | `app.server` (AC-671 matrix, with a cache miss, and the non-member matrix) | 2 |
+
+  - Mutation run `vq1-mut-*-1797127941`: `AdmitJSONBody` ignores `EmptyBodyObject`. `TestAdmitJSONBody/empty_body_as_an_empty_object` and `TestJSONBodyAdmissionConformance/empty_body_as_an_empty_object/queryWorkbookView` fail, as expected. The file was restored and its digest checked.
+  - `make lint CHECK=go`, `make lint CHECK=backend-boundary`, `make source-check CHECK=schema` and `make source-check CHECK=generated` pass.
+  - Not run: the affected set (234 units, about 80 minutes), because the generated catalogs re-key nearly every unit. The targeted rows cover the changed behaviour.
+
+**Stage (c), started 2026-12-12 on the owner's "Start stage (c)".** Four read-only surveys covered every JSON operation still undeclared: 66 catalog operations, plus 13 Network Flow operations that live in their own route contract.
+
+Inventory, grouped by what each owner's move needs:
+
+| Group | Owners (operations) | Today's malformed-body answer | What the move needs |
+| --- | --- | --- | --- |
+| c1 | Imports (7), Evidence `queryEvidenceMetadata` (1), Indicators (5) | Strict, one code and `request_not_object`; Evidence bounded at 16384 bytes with the same answer | Declarations only, and every operation already has an AC-671 request. Built (below). |
+| c2 | Auth (15) | Strict; `invalid_auth_request` with no reason (login, password change, TOTP), `invalid_enterprise_auth_request` / `request_not_object`, `invalid_mutation_payload` / `request_not_object` | Declarations only. No operation is incident-scoped, so the AC-671 matrix needs its own request builders. |
+| c3 | Workbook (11, with locate), Timeline (2), Entities (2) | Strict, `invalid_mutation_payload` / `request_not_object`; locate `invalid_view_query` / `malformed_locator_request` | (1) Twenty-six provider decoders in eight owner packages take an `io.Reader` behind seven provider interfaces. (2) Some owner checks run inside the decoder closure before the read (conflict claims and context, create view-schema lookup), so the providers must split those checks from decoding to keep that order. (3) Workbook view-row, batch and action routes answer `"field": ""` and note associations `"field": "payload"`, and platform admission drops both. (4) The clipboard's 8 MiB bound is on the decoded `clipboard_text`, so it gets no body `max_bytes`. |
+| c4 | Incidents (7), Reference Data (5) | Incidents: 413 `request_body_too_large` with `limit_bytes` 262144 (REQ-01-166b wording at Core 01 line ~3500), and strict Unicode. Reference Data: `field: "request"` in every body failure, strict Unicode, and over 65536 bytes `request_too_large` | New declaration members: strict Unicode, an over-bound answer (status, code, reason, details), and static detail members. AC-671 builders for `createIncident` and Reference Data. No spec conflict. |
+| c5 | Reporting (5), Report Composition (6), Network Flow (13) | A reason per failure class: Reporting and Composition `duplicate_object_member` for a duplicate (Composition also `validation_code: composition_schema_invalid`); Network Flow `malformed_json`, `duplicate_member` and `body_not_object` | Blocked on F-33. |
+
+**F-33 (2026-12-12): REQ-01-715's one-reason rule contradicts three adopted subsystem NLSpecs.** REQ-01-715 says each operation declares exactly one malformed-body error code and at most one reason code, "the codes it answers a malformed body with today". Three NLSpecs fix more than that:
+- The Reporting NLSpec §8 says "A duplicate member MUST fail with `reason_code='duplicate_object_member'`".
+- The Report Composition NLSpec imports Reporting §§8 and 10, and its Table 6-A2 adds validation code `composition_schema_invalid`.
+- The Network Flow NLSpec's reason table lists `duplicate_member`, `malformed_json` and `body_not_object` under `network_flow_invalid_request`.
+
+Core 00 §2 ranks adopted NLSpecs above the normative Core, so REQ-01-715 is the outlier. Core 01's closed `invalid_snapshot_request` and `invalid_release_request` families also lack `duplicate_object_member`, which is an earlier instance of the same conflict.
+
+Designs:
+- **33-A**, recommended: a proposed Core 01 block. It amends REQ-01-715 so that an operation whose adopted NLSpec fixes reasons per malformed-body class, or extra detail members, declares them. The declaration gains a per-class reason map (malformed, not an object, duplicate, trailing) and static detail members, and every JSON operation then uses one decoder. The same block adds `duplicate_object_member` to the two Core 01 Reporting families.
+- **33-B**: a proposed block that puts these owners' operations outside REQ-01-715's declaration rule, as the view-query clause was before VQ-1. They keep their own strict decoders, and stage (d)'s `r.Body` ban needs exceptions for them.
+- **33-C**: amend the three NLSpecs to one reason per operation. That reverses adopted subsystem behaviour and changes their wire answers.
+- Chosen 2026-12-12: "33-A: propose block". Core 01 now holds proposed unit MB-1 after REQ-01-715's trailer, with inert pointers under the `invalid_release_request` family and after Core 04 AC-671. Its parts:
+  - It reads REQ-01-715's reason code per failure class, and defines four classes: not an object (empty, or the first token does not open an object), not valid JSON (including rejected malformed UTF-8 or unpaired surrogates), a repeated member, and trailing data.
+  - A body that fails more than one class fails with the one met first when the body is read from its start, and rejected Unicode is met first. That is how `strictjson` and Network Flow behave today, so a truncated `[1,` is `body_not_object` by definition, and earlier defect 4 needs no change.
+  - An operation whose adopted NLSpec fixes a reason for a class declares it. An operation may also declare further detail members that every malformed-body failure carries.
+  - `duplicate_object_member` is added to the two Reporting families, and AC-671's clause follows the per-class reading.
+
+  `make lint-markdown` counts are unchanged (1630 / 679 / 11572 / 0). Group c5 waits for adoption. Still not implemented: the Reporting NLSpec §8's "safe `details.field` when one field is attributable" for a duplicate. Reporting omits `field` today, and MB-1 does not change that.
+- Adopted 2026-12-12: "Adopt MB-1". REQ-01-715 and AC-671 now read as proposed. The two Reporting families list `duplicate_object_member`, and the proposal blocks and pointers are removed. Core 00 has a §1 paragraph and a "Malformed-body failure classes" ledger row, and the G-14/G-15 row's later-records cell names it. Counts are unchanged (1630 / 679 / 11572 / 0). `contracts/errors/index.json` lists `duplicate_object_member` in both Reporting registries, and `make generate` passes. Run `mb1-*-1797131557` passes `platform.openapi` contract integrity and runtime parity (2 rows) and the Reporting decoder row (1). `make source-check CHECK=schema` and `CHECK=generated` pass. Group c5 is unblocked: the declaration needs a per-class reason map and static detail members, and c4 needs those members too.
+
+**Earlier defects the surveys found (reported, not fixed):**
+1. Reporting accepts invalid UTF-8 and unpaired surrogate escapes at the body level and replaces them with U+FFFD. The Reporting NLSpec §8 requires "Invalid UTF-8 … MUST fail". Strict Unicode on its declaration would fix this when Reporting moves (c5).
+2. `contracts/errors/index.json` lacks `duplicate_object_member` for the two Reporting families. It also has no `invalid_incident_create` or `invalid_incident_patch` registry, although Core 01 defines `invalid_incident_create` (line ~4362).
+3. Indicators answer a missing or non-JSON `Content-Type` with `invalid_mutation_payload` / `invalid_content_type`. That reason is not in the `invalid_mutation_payload` registry.
+4. Network Flow classifies a body that starts with a complete scalar or `[` but is truncated as `body_not_object`, not `malformed_json`, because only the first token is examined.
+5. Test routes (relevant to stage (d)): the hold-job control accepts duplicates and trailing `}`, the Evidence custody-fault control truncates a body over 4096 bytes instead of rejecting it, and the saved-view system fixture is unbounded.
+
+**c1 as built (2026-12-12).** Uncommitted.
+- Declarations: the seven Imports operations (`invalid_import_request` / `request_not_object`), `queryEvidenceMetadata` (`invalid_evidence_metadata_request` / `request_not_object`, `max_bytes` 16384) and the five Indicators operations (`invalid_mutation_payload` / `request_not_object`). All of them answer exactly as before.
+- Each handler calls `AdmitJSONBody` where its decoder read the body. The Imports read route admits once, before its inspection/preview branch, and Indicators admit after their own `Content-Type` check.
+- The decoders take members. Imports `decodeJSONObject`, the Evidence bounded reader and the Indicators reader decode are gone. Imports' committed-source validation decodes the re-marshaled mapping map with `json.Unmarshal`, since that map can hold no duplicates.
+- Release change-set: five additive entries, and eight fingerprints moved for operations that are new in 2.0.0, each paired with its replacement by pointer and keeping its rationale.
+- Tests: decoder tests feed members through helpers that require a fixture object. The framing cases, the Imports duplicate case and the Evidence null, array, scalar, duplicate, trailing and over-bound cases moved to the AC-671 matrix, which now covers all thirteen operations.
+- c1 verification, 2026-12-12:
+  - `make generate` passes (`20261213T023706Z-p61865`).
+  - Targeted rows, run `c1-*-1797129482`, 18 rows, all passed:
+
+    | Owner | Rows |
+    | --- | --- |
+    | `platform.openapi` | 6 |
+    | `module.imports` (including route admission order and committed-source transfer) | 6 |
+    | `module.evidence` | 2 |
+    | `module.indicators` | 2 |
+    | `app.server` (the AC-671 matrix over 26 operations, with a cache miss, and the non-member matrix) | 2 |
+
+  - In the duplicate-member retry phase, every new idempotent operation's prepared request was accepted, so `retryAfterRejection` needed no new entry.
+  - `make lint CHECK=go`, `make lint CHECK=backend-boundary`, `make source-check CHECK=schema` and `make source-check CHECK=generated` pass.
+
+**Declaration members as built (2026-12-12, "Members and c4").** Uncommitted.
+- `x-cartulary-json-body` gains four members, all validated by `tools/openapi-operation-catalog` and projected into `openapioperations.RequestBody`:
+  - `class_reason_codes`: a reason per failure class, keyed `not_object`, `malformed`, `duplicate_member` or `trailing_data`. A class it does not name keeps `malformed_reason_code`.
+  - `details`: static string details that every malformed-body answer carries. It may not name `reason_code`.
+  - `strict_unicode`: reject malformed UTF-8 and unpaired surrogate escapes instead of replacing them.
+  - `over_bound`, which requires `max_bytes`: the answer to a body over the bound. It holds a status (400 or 413), an error code the operation declares at that status, an optional reason code, static details, and an optional `limit_detail` naming the detail member that carries the bound. Without it, an over-bound body keeps the malformed-body answer with the operation's reason code.
+- `httpapi.JSONBodyDeclaration` mirrors these as `ClassReasonCodes` (keyed by `JSONBodyFailureClass`), `Details`, `StrictUnicode` and `OverBound`. `AdmitJSONBody` classifies the `strictjson` failure. `strictjson` reads from the start and stops at the first failure, after its Unicode check, which is MB-1's precedence. Contract validation checks the class keys, that `over_bound` has a bound, and that its code is declared at its status.
+
+**c4 as built (2026-12-12).** Uncommitted.
+- Incidents, 7 operations: create, patch, close, reopen, and membership create, patch and delete. Each declares its own malformed-body code with `request_not_object`, `strict_unicode`, `max_bytes` 262144 and `over_bound` {413, `request_body_too_large`, `limit_detail` `limit_bytes`}. Status, code and details are unchanged. Only `error.message` moves to the platform's text: "request body must be one JSON object" for a malformed body, where it was "invalid incident create request" and so on. The over-bound message, "request body exceeds the encoded byte limit", is the same as before.
+  - The domain `Admit*JSON` functions take members. `decodeAdmissionObject` and `MutationBodyMaxBytes` are gone, and `mapAdmissionError` lost its 413 branch.
+  - The handlers call a generic `admitBody(r, admit)` in `incidents/httpapi/api.go`, which runs platform admission and then the member admission, at the place the body was read before: after the principal, path and role checks.
+  - The test support (`admissiontest`, `performancefixture`) hands members to admission.
+- Reference Data, 5 operations: activate, disable, remove, reverify and refresh. Each declares `invalid_reference_pack_request` / `request_not_object`, `details` {`field`: `request`}, `strict_unicode`, `max_bytes` 65536 and `over_bound` {400, `invalid_reference_pack_request`, `request_too_large`, `details` {`field`: `request`}}. Status, code and details are as before. The message is now the platform's, where Reference Data previously sent none.
+  - `decodeActionRequest` and `decodeRefreshRequest` take members, and `decodeJSONObject` is gone.
+  - `maxAdministrativeRequestBytes` still bounds upload metadata. `api_test.go` requires each of the five declarations to state the same bound.
+- Tests:
+  - `TestMutationAdmissionsShareStrictRootJSONFraming_Unit` is removed, together with its entry in the `idempotency_and_private_helper_contracts_i2` row. The Incidents and Reference Data framing, Unicode and over-bound cases moved to the AC-671 matrix.
+  - The Incidents escaped-maximum-description check now requires every declared Incidents bound to hold that body.
+  - Decoder tests feed members through `testMembers` helpers, which panic on a fixture that is not one object.
+- AC-671 matrix:
+  - Each variant names its failure class, and the expected answer is read from the declaration: class reason, static details, and over-bound status, code and details.
+  - A `StrictUnicode` operation also gets three variants: invalid UTF-8 and a lone surrogate value, each placed before a duplicate member that they must outrank, and a lone low surrogate key.
+  - Operations outside the non-member matrix get prepared requests from `jsonBodyRequests`, and each names a list operation whose data must not change on a malformed body: `createIncident` with `listVisibleIncidents`, and the five Reference Data operations with `listReferencePacks`.
+  - The four Reference Data actions address an absent pack version, so they are in `retryAfterRejection` (404 `reference_pack_not_found`).
+- Release change-set: six additive entries, and six fingerprints moved by pointer for operations that are new in 2.0.0, keeping their rationales.
+- Retry-phase ordering, found by the first run:
+  - Once `closeIncident` declared a body, the retry phase accepted it early in sorted order. That closed the fixture incident, so every later mutation answered `incident_closed`, and `reopenIncident` sent a stale incident version.
+  - Fix: `retryLast` runs close and then reopen after every other operation, and the retry phase re-reads a body evaluated at send time.
+  - The AC-671 environment also lacked the users and membership that the membership requests address, so `createIncidentMembership` answered `user_not_found`. Both matrices now call one `seedMembershipFixtures` helper.
+- A mutation showed that Unicode variants placed only before a duplicate cannot reveal a lenient decoder when every class shares one reason. The matrix therefore also sends invalid UTF-8 and a lone surrogate on their own: a lenient decoder passes those to member admission, which answers differently.
+- Members and c4 verification, 2026-12-12:
+  - `make generate` passes (`20261213T032837Z-p40869`). Generator, platform, Incidents and Reference Data unit tests pass when run directly, except tests that need Postgres or harness fixtures.
+  - Targeted rows, run `c4-*-1797132768`, 216 rows:
+
+    | Slice | Rows |
+    | --- | --- |
+    | `platform.openapi` | 8 |
+    | `platform.httpruntime` (owner slice) | 13 |
+    | `module.incidents` (owner slice) | 86 |
+    | `module.reference_data` (owner slice) | 105 |
+    | `app.server` | 4 |
+
+    All passed except the AC-671 row, which failed only in the retry phase, as described above.
+  - After the fixes: run `c4-app-server-r3-1797133083` passes the AC-671 and non-member rows, and run `c4-app-server-r4-1797133200` passes the AC-671 row with the standalone Unicode variants.
+  - Mutation runs. The source was restored each time, and `sha256sum -c` is OK.
+    - `c4-mut-1797133127`: admission ignores `StrictUnicode` and `OverBound`. `TestAdmitJSONBody` fails "failure classes" and "over-bound answer". The AC-671 row fails 38 subtests, including the over-bound and lone-surrogate-key variants.
+    - `c4-mut2-1797133224`: admission ignores `StrictUnicode` only. The AC-671 row fails 50 subtests: "invalid utf-8", "lone surrogate escape" and "lone low surrogate key" on each of the 12 strict operations, plus their parents.
+  - `make lint CHECK=go`, `make lint CHECK=backend-boundary`, `make source-check CHECK=schema`, `make source-check CHECK=generated` and `make lint-markdown` pass.
+
+**c2 as built (2026-12-12, "Start c2").** Uncommitted.
+- Declarations, 15 Auth operations, all without a byte bound and without strict Unicode, as before:
+  - `invalid_auth_request` with no reason code: `loginLocalUser`, `changeCurrentPassword`, `beginTOTPEnrollment` and `completeTOTPEnrollment`.
+  - `invalid_enterprise_auth_request` / `request_not_object`: `beginEnterpriseAuth`.
+  - `invalid_mutation_payload` / `request_not_object`: the two account operations, the five user-administration operations and the three binding operations.
+
+  Status, code and details are unchanged. Messages are now the platform's: `invalid_auth_request` already used its text, `invalid_enterprise_auth_request` sent none, and `invalid_mutation_payload` said "invalid mutation payload".
+- The decoders take members. `decodeStrictObject` and the three `malformed*` builders are gone. Every handler calls a generic `admitBody(r, decode)` in `request_decoding.go` where it read the body before. `beginEnterpriseAuth` still admits its provider first, and the binding routes admit their target user or binding path first.
+- Tests:
+  - `TestStrictAuthRequestDecoding` (framing only) is removed, together with its entry in its row's selector. The non-object login case is gone too.
+  - Decoder tests feed members through `testMembers`.
+  - The seven direct `handleLogin` calls now go through the registry: `serveAuth`, or the new `authHandler`, which the 64-goroutine password-capacity test builds once before its goroutines start.
+- AC-671 matrix:
+  - The deployment now claims `enterprise_authentication` with one OIDC provider written to a temporary manifest, using static endpoints and a client secret held in an environment variable (`startConformanceEnvWith`). All four enterprise operations, including the provider-addressed `beginEnterpriseAuth`, reach body admission.
+  - `jsonBodyRequests` gains the 15 Auth requests. Account and credential requests run as the bootstrap admin. User administration and bindings address the candidate user, with base versions read when the request is sent.
+  - `retryAfterRejection` gains five entries, each with its reason:
+    - `changeCurrentPassword` and `beginTOTPEnrollment`: the admin holds TOTP, whose secret the fixture does not keep, so they get 401 `invalid_second_factor`.
+    - `completeTOTPEnrollment`: no setup is pending, so it gets 409.
+    - `rotateEnterpriseAuthBinding` and `retireEnterpriseAuthBinding`: the binding is absent, so they get 404.
+
+    `createEnterpriseAuthBinding`, `resetDeploymentUserTOTP` and the other idempotent requests are accepted.
+- Release change-set: two additive entries, and thirteen fingerprints moved by pointer for operations that are new in 2.0.0, keeping their rationales.
+- c2 verification, 2026-12-12:
+  - `make generate` passes (`20261213T043256Z-p61482`).
+  - Run `c2-*-1797136431`: `platform.openapi` passes 3 rows, the 40 Go rows of the Auth package pass, and the non-member matrix passes. The AC-671 row failed only on the five rejections above, before they were recorded. Run `c2-app-server-r2-1797136569` then passes it.
+  - The 18 Auth browser rows did not run. They send only valid bodies through handlers that the Go route rows already cover.
+  - Mutation run `c2-mut-1797136609`: the Auth `admitBody` decodes leniently instead of calling platform admission. The AC-671 row fails 165 subtests. That is all nine malformed variants of each of the 15 Auth operations, the retry of each of the 12 idempotent ones, and their parents. The source was restored, and `sha256sum -c` is OK.
+  - `make lint CHECK=go`, `make lint CHECK=backend-boundary`, `make source-check CHECK=schema` and `make source-check CHECK=generated` pass.
+
+**c3 mapping (2026-12-13, "Start ce", read as c3).** Fifteen operations: Workbook 11 (`createViewRow`, `patchRecord`, `resolveRecordSameFieldConflict`, `pasteWorkbookClipboard`, `applyWorkbookBulkMutation`, `createRecordLinkedNote`, `supersedeRecord`, `mutateNoteAssociations`, `locateWorkbookViewRecord`, and the two workbook-preference puts), Timeline 2 (`markTimelineRecordReviewed`, `putTimelineTimeConversionProfile`) and Entities 2 (`mergeEntityRecord`, `resolveEntityMention`). Every one decodes strictly with `strictjson.DecodeObject` and no bound, so framing is already the platform's.
+
+Today's malformed-body answers:
+- The Workbook row, batch and action routes answer `invalid_mutation_payload` with `{"field": "", "reason_code": "request_not_object"}`. Their renderer always writes `field`.
+- Note associations answer the same code with `"field": "payload"`.
+- Locate answers `invalid_view_query` / `malformed_locator_request` with no field.
+- The preference puts, the Timeline routes and the Entities routes answer `invalid_mutation_payload` / `request_not_object` with no field.
+
+Provider decoders. Twenty-six provider decoders sit behind seven Workbook provider interfaces in `internal/app/workbookassembly`, and they call owner admission functions in artifacts, evidence, parties, tasksdecisions, entities/hostidentity, timeline/admission, assessments and indicators. Checks that run before the read today:
+- Create: the owners look up the view schema again. Every view schema is create-capable, and a provider is registered only for its own views, so this check cannot fail once the route's `CreateFor` lookup passes. Moving it after admission is unobservable.
+- Conflict resolve: each assembly closure refuses a token whose route key or view schema does not match the provider (`conflict_token` / `invalid_value`), and the artifacts, evidence, parties, tasksdecisions and hostidentity admissions validate the token context before they read. REQ-03-075 fixes this order: token parse and verification, including "unsupported-route, path-mismatched, or cross-record" tokens, comes before the strict body decode.
+
+**F-34 (2026-12-13): conflict-token verification must stay ahead of body admission.** A route-level `AdmitJSONBody` call placed before `DecodeConflict` would answer a malformed body ahead of an unsupported-route token, which breaks REQ-03-075.
+- **34-A**, recommended: give conflict providers a separate token-admission step. `NewConflictProvider` takes `admitToken(token, claims) (V, *MutationFailure)` and `decode(members, V)`. The route verifies the token claims, calls the provider's token admission, then `AdmitJSONBody`, then decode. The decoder needs the admitted token value, so the types force REQ-03-075's order. The five owners split their token-context check from their body decoder, and Timeline has none to split.
+- **34-B**: lazy body handle. Provider decoders receive a handle that runs platform admission when first asked for the members. Each owner's conflict admission takes the handle and calls it after its token checks. This keeps today's call shape, but a platform-admission handle enters six owner admission APIs, and the order rests on where each owner places the call.
+
+**F-35 (2026-12-13): platform admission cannot answer `"field": ""`.** Declared `details` values must be non-empty, so the Workbook row, batch and action routes would lose their empty `field` member. No requirement names it, every 400 uses the generic `ErrorEnvelope`, and no client or test reads it.
+- **35-A**, recommended: drop the empty member and record it as a wire change, like the message change. Note associations keep `"field": "payload"` through a declared detail, as Reference Data keeps `"field": "request"`.
+- **35-B**: let declared `details` values be empty strings, so the bytes stay identical. This adds a compatibility affordance to the declaration grammar for a member that says nothing.
+- Chosen 2026-12-13: 34-A (token step) and 35-A (drop the empty member).
+
+**c3 as built (2026-12-13).** Uncommitted.
+- Declarations, 15 operations, none bounded and none with strict Unicode:
+  - `invalid_mutation_payload` / `request_not_object`: the seven Workbook row, batch and action operations, the two preference puts, the two Timeline operations and the two Entities operations.
+  - `mutateNoteAssociations` adds the detail `field: payload`.
+  - `locateWorkbookViewRecord`: `invalid_view_query` / `malformed_locator_request`.
+- Wire changes, all on malformed bodies only:
+  - The Workbook row, batch and action routes drop the empty `field` (35-A).
+  - Every operation that sent "invalid mutation payload" now sends the platform's message.
+- Workbook providers:
+  - The six non-conflict provider interfaces take members, and each route calls `httpapi.AdmitJSONBody` where the provider used to read the body.
+  - Conflict providers (34-A): `NewConflictProvider` takes `admitToken(token, claims)`, `decode(members, admitted)` and `execute`. `ConflictProvider.AdmitConflictToken` returns a `ConflictDecoder`, which is the only way to decode the body. The route verifies the token claims, runs the provider's token admission, then platform admission, then `DecodeConflict`.
+  - `NoteAssociationProvider.Apply` takes members.
+  - Locate admits on the platform in the handler, and `decodeLocatorRequest(members, url, schema)` keeps its order: the URL-query refusal, then members.
+- Owners:
+  - artifacts, evidence, parties and tasksdecisions export `ConflictTokenAdmission` and `AdmitConflictToken`, and hostidentity exports `WorkbookConflictTokenAdmission` and `AdmitWorkbookConflictToken`. Their resolution decoders take members and the admitted token, so the token context is checked first. Timeline has no owner token check, so its provider keeps the token and claims in an assembly value.
+  - Every other owner decoder named in the mapping takes members. The per-owner `decodeObject` helpers and the start-up one are gone.
+  - The two performance fixtures and `workbookroutetest` decode their own fixture bodies with `strictjson`.
+- Tests:
+  - Owner decoder tests feed members through per-package `testMembers` and `testReaderMembers` helpers. Test-only `admitConflictResolution`-style helpers run the token step and then the body, in REQ-03-075's order.
+  - Framing-only cases were removed, because platform admission and the AC-671 matrix own them:
+    - the Timeline strict-envelope subtests;
+    - eight Indicators rows;
+    - the artifacts strict-JSON subtest and two note-association payloads;
+    - one nested-duplicate payload in hostidentity;
+    - the Entities ambiguous-body table;
+    - three locator rows.
+  - `TestEntityAdmissionFailuresHaveOneWorkbookTranslation` now checks the translation with an unknown member, which every Entities decoder answers.
+  - A Parties fixture used Go's `%q`, which wrote `\x00`, not JSON. That body had failed as a malformed object instead of on its control character. It now encodes with `encoding/json`.
+  - The Workbook catalog test fakes use the three-function conflict constructor, with a token-admission nil check.
+- AC-671: every c3 operation already had a non-member matrix request, so the matrix covers all fifteen without new builders. The conflict request carries a real token from a stale write, so it reaches body admission.
+- Release change-set: thirteen additive entries, and two fingerprints moved by pointer (locate and note associations, which are new in 2.0.0).
+- Clean-up from the Go lint: the four owner `decodeObject` helpers that the conversion left unused (hostidentity, mentions, merge, Timeline admission) are removed.
+- One more framing loop was removed: `TestCoordinationMinimumDefaultsAndRejection_Unit` sent three non-object bodies through `workbookroutetest`, which now refuses them as fixture errors. AC-671 owns those cases for `createViewRow`.
+- New route case: `TestWorkbookConflictSecurityPrecedence_Integration` sends `[]` with a token for another record and requires `field: conflict_token`. This proves the route verifies the token before platform admission. The provider's own token step cannot be made to fail over HTTP with a token the server signed, so the owner `AdmitConflictToken` tests cover that step, and `ConflictDecoder` makes it impossible to decode the body without that step.
+- c3 verification, 2026-12-13:
+  - `make generate` passes (`20261213T134311Z-p67663`), after the change-set fix above (first run `20261213T134242Z-p66120`).
+  - Run `c3-*-1797169464`: 101 rows pass:
+    - `platform.openapi`: 3 rows.
+    - `app.server`: 4 rows. These are AC-671, the non-member matrix, the closed-incident matrix and the deleted-record matrix.
+    - 94 Go rows across the ten other owners. A row was chosen if its package's routes changed or it runs a changed test.
+  - The 69 Workbook rows ran as two slices, because one ROWS list over 4096 characters is a usage error. Run `c3-wb0-1797169692` failed only on the coordination framing loop above, and `c3-wb1-1797169692` passed. Run `c3-wbfix-1797169876` then passed that row and the conflict precedence row with its new case.
+  - Mutation run `c3-mut-*-1797169904`. In the Workbook mutation routes, a lenient decode replaced platform admission, and the conflict route admitted the body before checking the token:
+    - The conflict precedence row fails on the new case, which got `field: payload`.
+    - The AC-671 row fails 36 subtests. That is the nine malformed variants of `createViewRow`, `patchRecord` and `resolveRecordSameFieldConflict`, the duplicate-member retry of all three, and their parents. The log keeps detail for the first eight. The retry failures name all three operations.
+    - The source was restored, and `sha256sum -c` is OK.
+  - `make lint CHECK=go`, which first failed on the unused helpers above. Also `make lint CHECK=backend-boundary`, `make source-check CHECK=schema` and `make source-check CHECK=generated` pass.
+  - The web client reads neither the dropped empty `field` nor the old message.
+
+**c5 mapping (2026-12-13, "Start c5").** Twenty-four operations.
+- Reporting, 5: `createSnapshot` answers `invalid_snapshot_request`, and `createRelease`, `approveRelease`, `publishRelease` and `invalidateRelease` answer `invalid_release_request`.
+  - The reason is `request_not_object`, or `duplicate_object_member` for a duplicate. There is no field and no bound.
+  - Member decoding uses `json.Unmarshal`, which replaces invalid UTF-8 and lone surrogates (earlier defect 1).
+  - `createSnapshot` decodes before visibility, because its `incident_id` names the incident. The release actions decode after the release's visibility and role gate.
+- Report Composition, 6: create, update, retire, freeze, validate and preview answer `invalid_request` with details `validation_code: composition_schema_invalid` and the same two reasons.
+  - Its `decodeJSONObject` then canonicalizes each member value with Reporting's canonical JSON. That rejects lone surrogates, invalid UTF-8 and non-integer or non-canonical numbers, naming the member with `invalid_value`.
+  - `DecodeNormalizedPreviewRequest` re-decodes a stored idempotency representation, not a request body.
+- Network Flow, 13: the operations whose operation policy says `body: required`.
+  - `decodeNetworkFlowObject` uses strict Unicode and answers `network_flow_invalid_request` with `body_not_object`, `malformed_json` (also for trailing data) or `duplicate_member`. That is MB-1's classes, with no bound.
+  - The route's error writer completes Table 21-B: `retry_action` from the registry, `expected_contract` from the route's request schema, and `field` and `actual_kind` as null.
+  - Table 21-C level 4 runs the query check, then the body-presence check, then strict framing. All of them come before typed decoding, which is level 5.
+  - The routes come from `contracts/network-flow/routes.v1.json` through `tools/openapi-operation-catalog`. `httpapi.ContractOperation.JSONBody` exists for them but is never set.
+- AC-671: the eleven Reporting and Composition operations already have non-member matrix requests. Network Flow has none.
+  - A malformed body fails at level 4, before any table or graph view is resolved. So well-formed absent identifiers are enough, and no Network Flow data needs seeding.
+  - The AC-671 environment must claim Network Flow, with the key-ring manifest fixture and the two test secrets.
+
+**F-36 (2026-12-13): where Network Flow declares body admission, and how a declaration states its Table 21-B members.**
+- REQ-01-715 has each operation declare its codes "in its contract". Network Flow's contract is its route contract and operation policy, not OpenAPI.
+- AC-671 compares details exactly. A Network Flow body failure carries `field: null`, `actual_kind: null` and a per-route `expected_contract`. Declaration `details` today allow only non-empty strings.
+
+Designs:
+- **36-A**, recommended:
+  - One family-level `json_body` member in `operation-policy.v3.json`, applying to every operation whose `body` is `required`. It holds:
+    - the code, `malformed_json`, and class reasons `not_object` → `body_not_object` and `duplicate_member` → `duplicate_member`;
+    - strict Unicode;
+    - details `retry_action: correct_request`, `field: null` and `actual_kind: null`.
+  - The generator projects it onto each such route, adds `expected_contract` from that route's `request_schema_id`, and sets `ContractOperation.JSONBody`.
+  - Declaration `details` values widen to a string or null, where null marks a member that a malformed body cannot know. The route's error completion then has nothing to add.
+  - AC-671 claims Network Flow and gets thirteen prepared requests.
+- **36-B**: the same, but each of the thirteen routes in `routes.v1.json` carries its own `json_body` with `expected_contract` written out. It is more literal, has thirteen near-identical blocks, and needs no generator rule.
+- **36-C**: Network Flow keeps its own decoder. It already meets REQ-01-715 behaviourally. Stage (d)'s `r.Body` rule would exempt `module.networkflow`, and AC-671 would still not cover it.
+
+**F-37 (2026-12-13): Unicode failures in Reporting and Composition.**
+- REQ-RPT-033 (Reporting NLSpec §8, imported by Composition) says invalid UTF-8 "MUST fail at the earliest attributable validation stage".
+- Reporting accepts it.
+- Composition rejects it per member, with `field` and `invalid_value`.
+- MB-1 places rejected Unicode before every other class when an operation rejects it.
+
+Designs:
+- **37-A**, recommended:
+  - Both owners declare `strict_unicode`. Invalid UTF-8 and lone surrogates then fail at body admission with `request_not_object` and no field, before a duplicate, as with Incidents, Reference Data and Network Flow.
+  - Composition keeps its per-member canonical check for numbers.
+  - Wire change for Composition's Unicode cases: the field and `invalid_value` become `request_not_object`.
+- **37-B**: neither declares it.
+  - Reporting gains Composition's per-member canonical check, so both name the member with `invalid_value`.
+  - No Composition wire change.
+  - A body with both a lone surrogate and a duplicate fails as the duplicate, because member checks run after admission. That is a weaker reading of MB-1's "met before any other class".
+
+**F-38 (2026-12-13): REQ-RPT-034's "safe `details.field` when one field is attributable" for a duplicate.**
+- Reporting and Composition omit `field` today, and MB-1 left this open.
+- `strictjson` records only the repeated key's own name, at whatever depth.
+
+Designs:
+- **38-A**:
+  - A declaration member `duplicate_field: true`. With it, a duplicate answer carries `field` naming the top-level member that holds the repeat, or the repeated name itself when the repeat is at the top level.
+  - `strictjson` tracks the top-level member while it reads.
+  - Reporting and Composition declare it, and AC-671 checks it.
+- **38-B**, recommended: leave it as a recorded gap outside RX-7. RX-7 moves framing without changing answers, and "attributable" for a nested repeat (the outer member or the inner path) needs reading against the Reporting NLSpec first.
+- Chosen 2026-12-13: 36-A (family member in the operation policy), 37-A (strict Unicode) and 38-B (recorded gap).
+
+**c5 as built (2026-12-13).** Uncommitted.
+- Declarations, 24 operations, none bounded, all with strict Unicode:
+  - Reporting: `createSnapshot` with `invalid_snapshot_request`, and the four release operations with `invalid_release_request`. The reason is `request_not_object`, and a duplicate gets `duplicate_object_member`.
+  - Composition, 6: `invalid_request` with the same two reasons and the detail `validation_code: composition_schema_invalid`.
+  - Network Flow, 13 (36-A): one `json_body` member in `operation-policy.v3.json` with `network_flow_invalid_request` / `malformed_json`, `not_object` → `body_not_object`, `duplicate_member` → `duplicate_member`, and details `retry_action: correct_request`, `field: null` and `actual_kind: null`. The policy schema now requires the member.
+- Generator (`tools/openapi-operation-catalog`):
+  - Declaration `details` values may be null. They project to a sorted `NullDetails` list, and a null `reason_code` is refused like an empty one.
+  - The Network Flow family member projects onto each route whose policy `body` is `required`, with `expected_contract` taken from that route's `request_schema_id`. A required body needs a request schema, a forbidden one must have none, and any other policy value is an error.
+  - The family member may not declare a bound, an over-bound answer, an empty-body object or `expected_contract`. Its codes must be registered at 400 in the route-context registry, and its reasons must be registered for that code.
+  - `networkflowroutes.Route` gains `RequestBody`.
+- Platform:
+  - `JSONBodyDeclaration.NullDetails`; malformed answers carry those members as JSON null.
+  - The 400 and over-bound code checks apply only to an operation governed by declared error codes. Network Flow's are checked against its registry when the catalog is generated.
+  - The Network Flow route projection sets `ContractOperation.JSONBody`.
+  - New `httpapi.PublicRouteOperations()`: the OpenAPI catalog plus the Network Flow route contract, as `NewRouteRegistry` binds them. `ContractOperations()` stays OpenAPI-only for its other callers.
+- Owners:
+  - Reporting decoders take members, and the routes admit on the platform. Four places re-decode request bytes that Reporting itself retained (render admission, render preparation, the retained release payload and the snapshot payload check). They go through `decodeRetainedRequest`, which admits the stored object strictly and answers an internal error, since these are not request bodies.
+  - Composition decoders take members and keep the per-member canonical check (37-A), which now only meets numbers. `DecodeNormalizedPreviewRequest` decodes its stored representation with `strictjson` and passes the members straight to the decoder.
+  - Network Flow: one `admitBody` helper runs platform admission and then the typed decoder for the ten decoder wrappers, and indicator links admit directly. Admission stays after `admittedOperation`, so Table 21-C level 4 order holds. `decodeNetworkFlowObject` is gone.
+- Wire changes, on malformed bodies only:
+  - All 24 operations send the platform message instead of their own. For Network Flow that was the code text.
+  - Reporting now rejects invalid UTF-8 and lone surrogates with `request_not_object`. Before, `json.Unmarshal` replaced them and the request went on.
+  - Composition's Unicode failures become `request_not_object` with no field, where they were the member's `field` with `invalid_value`.
+  - Network Flow details are unchanged on the wire: the route writer used to complete Table 21-B, and the declaration now supplies the same members.
+- Tests:
+  - Per-package `testMembers` helpers in the three modules. Network Flow's `operationRequest` resolves a request through a route registry bound for one operation, so its framing assertions and the indicator-link fixture decoder run platform admission under the family declaration.
+  - Framing-only cases removed: two Reporting release bodies (`[]` and a duplicate), Composition's malformed-scalar loop and its nested-duplicate output option.
+  - NF-FIX-010 refrozen at revision 7. The eight framing cases carry the platform message and the declared details. The four owner cases are unchanged. The derivation was checked equal to the run's `actual.json` before it was written, and both Go pins moved.
+- AC-671:
+  - The test takes its operations from `PublicRouteOperations()` and claims Network Flow with the fixture key rings and the two test secrets.
+  - Thirteen Network Flow requests name well-formed absent tables and graph views in the fixture incident. Seven of them are idempotent, and all seven are rejected (absent table or graph view, or a graph view or indicator link naming an absent table), so they are in `retryAfterRejection`. An observed list operation that is incident-scoped is read in the fixture incident.
+  - Declared null details enter the expected answer.
+  - The retry phase now waits for every unfinished Job by its ID from the Jobs table, not only for `data.job_id`. An accepted preview names its Job `render_attempt_id`, and its commit raced the effect snapshot.
+  - Retry order: `retryLast` now holds invalidate release, create release, retire composition, close incident and reopen incident. Sorted order had accepted `createRelease` first, and that release superseded and invalidated the fixture release before invalidation and publication ran. Retirement had also run before the draft update. Now that it runs after, the non-member matrix's retirement request reads its base draft version at send time. Approval (a reviewer is needed) and publication (approval is pending) are rejected and recorded in `retryAfterRejection`.
+- c5 verification, 2026-12-13:
+  - Direct `go test ./tools/openapi-operation-catalog/` passes, and so do the three modules' unit tests outside Postgres and the renderer.
+  - `make generate` passes (`20261213T143328Z-p99980`, then `20261213T144743Z-p55172` after the generator was formatted). Earlier runs failed on the change set (`20261213T143140Z-p95612`: 1285 of 1296 covered, fixed with eleven additive entries) and on decoding the Network Flow registry (`20261213T143211Z-p97077`, fixed with its own registry type).
+  - Run `c5-*-1797173327`, 140 rows: `platform.openapi` 12, `platform.httpruntime` 10, `app.server` 7, `module.reportcomposition` 4, `module.reporting` 18 and `module.networkflow` 89 in two slices. Network Flow rows were chosen from the module's package where the test reaches a changed decoder or body route, or is a unit row; the measurement and capacity rows were left out.
+    - Two rows failed. NF-FIX-010 failed as expected before the refreeze. AC-671 passed all thirteen Network Flow operations, but failed the retries of five Reporting and Composition operations that entered the matrix with c5. The causes were the retry order and the preview Job, both above.
+  - Run `c5-r2-*-1797173602`: the NF-FIX-010 row passes at revision 7. AC-671 then failed only on retirement's stale base draft version.
+  - Run `c5-r3-app-1797173712`: AC-671 and the non-member matrix pass.
+  - Mutation run `c5-mut-*-1797173815`: platform admission was replaced with a lenient decode in Network Flow's `admitBody` and in Reporting's create-snapshot route.
+    - AC-671 fails 192 tests. That is all thirteen variants of the thirteen mutated operations, the retries of the seven idempotent ones, and their parents. Indicator links, which were not mutated, pass.
+    - Network Flow's framing row fails on `duplicate_member`, and the NF-FIX-010 row fails its comparison.
+    - The sources were restored, and `sha256sum -c` is OK.
+  - `make lint CHECK=go`, `make lint CHECK=backend-boundary`, `make source-check CHECK=schema` and `make source-check CHECK=generated` pass, and `CHECK=generated` was run again after the refreeze.
+
+**Stage (d) mapping (2026-12-13, "Start stage (d)").** G-15 asks for two things: a declaration on every JSON operation, and a backend-boundary rule that bans `r.Body` reads in module packages and fails on a planted read.
+- Declarations:
+  - All 79 OpenAPI operations with a JSON body declare `x-cartulary-json-body`, and the 13 Network Flow body routes get the family declaration.
+  - Four bodies are not JSON: the octet-stream blob upload, and the multipart imports of import sessions, Incident Bundles and reference packs.
+  - The generator still accepts a JSON `requestBody` without a declaration: `projectRequestBody` returns nil. Requiring the declaration is a one-line change in the generator.
+- Direct body reads in production module packages:
+  - Evidence `route_blob_handlers.go`: the octet-stream upload. G-15 already exempts it.
+  - Network Flow `operation_admission.go`: for a bodyless route (`body: forbidden`, policy `bodyless_content: reject`), it reads one byte to prove the body is absent.
+  - Auth `enterprise_routes.go`: SAML ACS calls `r.ParseForm()` for the IdP's form post. Its OpenAPI operation declares no request body.
+  - Test routes: Evidence `harnesscontrol` (custody fault), Network Flow `harnesscontrol` (controls), and the saved-view system fixture in `savedviews/routes.go`. Outside modules, the hold-job control (`internal/app/server/holdjob`) and the test clock (`internal/platform/httpapi`) read bodies too.
+  - Multipart parsing reads the body inside the platform (`httpapi.ParseStreamingUploadEnvelope`), so its owners need no exception.
+- The boundary lint matches text: a substring (`source_text`) or a Go identifier (`go_identifier`). An `r.Body` substring also matches `marker.Body` in Recovery, and a request held in another variable name would get past it.
+
+**F-39 (2026-12-13): how "no module reads a JSON body" holds.**
+Designs:
+- **39-A**, recommended: the platform hides the body.
+  - When an operation declares a JSON body, its handler receives `r.Body = http.NoBody`. `withOperationMetadata` moves the body into the request context, and `AdmitJSONBody` is its only reader. A module cannot read a JSON body any other way, whatever it names the request.
+  - A platform test binds a declared operation whose handler reads `r.Body` and requires it to be empty.
+  - G-15's lint rule stays as a fast static signal: a new `go_selector` match kind over comment- and string-free Go source, with an identifier boundary, for `r.Body`, `req.Body` and `request.Body` and the form and multipart readers on them. It fails on a planted read. Its allowed paths are the exceptions below.
+- **39-B**: the lint rule alone, as G-15 words it, with no runtime change. It depends on variable names: a read through another name passes unseen.
+- **39-C**: a typed check. A `go/analysis` analyzer in `tools/go-analysis` (the error-declaration audit is precedent) flags any `Body` selection or body-reading method on a `net/http.Request` in module production code. It is complete statically and changes nothing at runtime. It is a new analysis tool wired into the backend-boundary lint, with task-surface and harness-facade entries.
+
+**F-40 (2026-12-13): test routes that read bodies.** They are harness routes (TH-HARNESS-REQ-450), not public operations, so REQ-01-715 does not cover them. Three of them are lax: hold-job accepts duplicates and trailing data, custody fault truncates a body over 4096 bytes, and the saved-view system fixture has no bound.
+Designs:
+- **40-A**, recommended:
+  - Test routes stay outside the rule. The lint allows the two `harnesscontrol` packages, and the saved-view fixture handler moves into its own file so that only that file is allowed. 39-A's hidden body does not reach them, because they carry no operation metadata.
+  - The three lax decoders are recorded as harness defects outside RX-7.
+- **40-B**: `BindTestRoute` takes a body declaration (error code and bound), so test routes get platform admission and the hidden body. This fixes the lax decoders, but their answers need reading against the Testing Harness NLSpec first, and it is a larger change.
+
+**F-41 (2026-12-13): SAML ACS takes a form body that its contract does not declare.** Core 01 §3.3 makes the ACS route a browser protocol endpoint, the Enterprise Authentication exception to the JSON-shaped API. Its handler parses the IdP's form post.
+Designs:
+- **41-A**, recommended: declare the body in the Auth OpenAPI source as `application/x-www-form-urlencoded`, with `SAMLResponse` and `RelayState`. This repairs the projection and adds one additive change-set entry; behaviour does not change. The generator then counts it among the non-JSON bodies, and the lint allows `ParseForm` for this file.
+- **41-B**: leave the contract alone and allow the read in the lint as an undeclared protocol exception.
+
+**F-42 (2026-12-13): the Network Flow bodyless check.** The route contract's `body: forbidden` and the policy's `bodyless_content: reject` require a body on a bodyless route to fail with `network_flow_invalid_request`, field `body` and `variant_member_conflict`. That check is at Table 21-C level 4, after the query check.
+Designs:
+- **42-A**: the platform owns absence. The generator projects a forbidden-body declaration with the policy's answer (that answer moves into the policy as declared members), and `admittedOperation` calls `httpapi.AdmitNoBody(r)` at the same point. The last production read of a body in a module then goes away. It adds platform surface that only Network Flow uses.
+- **42-B**, recommended: keep the check in Network Flow as a declared exception of the lint. It proves absence on an operation with no JSON body, which REQ-01-715 does not cover, and 39-A leaves such operations alone.
+- Chosen 2026-12-13: 39-A (hidden body plus lint), 40-A (test routes outside), 41-A (declare the SAML form body) and 42-B (Network Flow keeps its bodyless check).
+
+**Stage (d) as built (2026-12-13).**
+- Platform (39-A):
+  - `withOperationMetadata` passes the request through `holdJSONBody`. When the operation declares a JSON body, the body moves into the request context and the handler gets `http.NoBody`. Other operations keep their body. Network Flow's family binding goes through the same function.
+  - `AdmitJSONBody` reads only the held body. Without one it answers an internal error, as it does for an undeclared operation.
+  - A new `TestAdmitJSONBody` subtest binds a declared and an undeclared operation whose handlers read `r.Body` first. The declared handler reads nothing, and admission still yields the members. The undeclared handler reads the whole body.
+- Generator: a `requestBody` with `application/json` content and no `x-cartulary-json-body` is an error. Bodies of another media type still project to nothing. The test that expected nil for an undeclared JSON body now expects the error.
+- Auth (41-A):
+  - `completeEnterpriseSAML` declares a required `application/x-www-form-urlencoded` body with the new `EnterpriseSAMLACSForm` schema: `SAMLResponse` and `RelayState` required, other fields allowed and ignored.
+  - Two additive change-set entries cover the schema and the request body.
+- Exempt handlers each moved into their own file, so the lint allows one file each, not a whole route file:
+  - `auth/enterprise_saml_acs_route.go` (the SAML form).
+  - `evidence/route_blob_upload.go` (the octet-stream upload).
+  - `savedviews/system_fixture_route.go` (a test route, 40-A).
+- Lint:
+  - New `go_selector` match kind for `forbidden_source_tokens`. A token is `operand.name`. It matches comment- and string-free Go source where the operand has no identifier character or dot before it and the name has no identifier character after it, with optional space around the dot. So `r.Body` and `r . Body` match, and `marker.Body`, `x.r.Body` and `r.Bodyless` do not.
+  - Rule `modules-read-json-bodies-only-through-platform-admission`: production code under `internal/modules/**`, with the tokens `Body`, `Form`, `PostForm`, `MultipartForm`, `ParseForm`, `ParseMultipartForm`, `MultipartReader`, `FormValue`, `PostFormValue` and `FormFile` on `r`, `req` and `request`.
+  - Allowed paths, six files: the three above, the two `harnesscontrol` files that read bodies (40-A), and Network Flow `operation_admission.go` (42-B).
+  - A sweep found no other `*http.Request` body read in module production code, and every module handler names its request `r`, `req` or `request`. The rule's names cover the code as it is, and 39-A covers a read through any other name.
+  - Policy schema `match_kind` gains `go_selector`. New mechanics and policy tests cover the match kind and the repository rule.
+- Harness defects recorded (40-A), outside RX-7: hold-job accepts duplicate members and trailing data, the custody-fault route truncates a body over 4096 bytes, and the saved-view system fixture route reads with no bound.
+- Stage (d) verification, 2026-12-13:
+  - Direct `go test` passes for `tools/openapi-operation-catalog` and for the `internal/platform/httpapi` admission, security and error-code tests. An overlay that handed the handler its body back fails the new subtest: the declared handler read the body, and admission then rejected an empty one.
+  - `make generate` passes (`20261213T155353Z-p48969`). The first run (`20261213T155314Z-p47366`) failed on the change set, 1296 of 1298 covered, and the two entries above fixed it.
+  - `make source-check CHECK=schema` and `CHECK=generated`, and `make lint CHECK=backend-boundary`, `CHECK=scripts` and `CHECK=go`, pass.
+  - Planted read: `func plantedBodyRead(r *http.Request) any { return r.Body }` appended to Reporting `routes.go` fails `make lint CHECK=backend-boundary` (`20261213T155721Z-p2346`) with `modules-read-json-bodies-only-through-platform-admission:r.Body`. Restored, and `sha256sum -c` is OK.
+  - Matcher mutation: dropping the dot from the selector's left boundary fails both new lint tests (`x.r.Body` and `page.r.Body` matched). Restored, and `sha256sum -c` is OK.
+  - Run `d-*-1797177582`, 54 rows, all pass: `platform.openapi` 12 and `platform.httpruntime` 10 (the c5 sets), `app.server` 7 (AC-671, the non-member matrix and central admission), `module.auth` 4 (SAML ACS and Auth route admission), `module.evidence` 5 (blob create and upload, route admission), `module.savedviews` 7, and a sample of Reporting 2, Composition 2 and Network Flow 5. AC-671 sends a malformed and then a valid body to every JSON operation, so every module's handlers ran with the body held back.
+  - The boundary tests run only in `make harness-contract`, because `harness.harness_boundary_contract` is not a reusable operation for `test-slice`. The default suite passes (`20261213T160313Z-p22027`), and the boundary unit ran fresh in 24 s.
+  - `make lint-markdown` passes with counts 1630 / 679 / 11572 / 0.
+- G-15 acceptance:
+  - Every JSON operation in the catalog declares its body: the generator refuses one that does not, and generation passes.
+  - No module package reads `r.Body` for a JSON operation: the platform withholds it, and the lint allows only the six exempt files.
+  - The boundary rule fails on a planted read.
+  - `make lint CHECK=backend-boundary` and `make source-check CHECK=schema` pass.
+  - G-15 is met. F-38 stays a recorded gap.
+
+### 15.12 RX-8 change-set bound
+
+**Mapping (2026-12-13, "Start RX-8").** G-14 is adopted as Core 02 REQ-02-275 to REQ-02-277, Core 01's `reversible_change_set_limit_exceeded` entries, and Core 04 AC-668 to AC-670. Nothing of it exists in code or contracts yet: no error code, no reason codes, no constants and no count.
+- What the ceiling counts (REQ-02-275, REQ-02-277): a change set's mutations, and its affected records, which are the distinct records named by its mutations' `history_record_ids`. It applies only to a reversible change set: no row mutation without a before value, and no target kind without a provider. RX-11's `changeSetReversibleByKindTx` already answers reversibility in one statement, from the catalog's row and non-row kind lists. Rollback change sets (`source = 'rollback'`) are exempt.
+- Writers:
+  - Through the `Appender`: 36 call sites of `AppendChangeSetTx` in 13 owners and 5 assemblies, among them rollback and delete-restore in Revisions.
+  - Incident Bundle import does not use the `Appender`. Revisions' own participant validates the prepared rows, then copies `change_sets` and `change_set_mutations` with COPY.
+  - Each change set is opened and filled in one transaction. Imports apply one unit per transaction, and no producer uses a savepoint.
+- The `Appender` is stateless, and callers own the transaction. 151 sites in modules and assemblies begin their own transactions, with no shared runner or pre-commit hook. So the `Appender` never sees a change set end, and a later mutation can still make it irreversible: a Timeline batch appends its rows in target order, creations among them. The RX-3 draft's "the `Appender` counts a change set's mutations" left open where the count is checked.
+- Producers that state a code:
+  - Entity merge: `409 merge_precondition_failed`, reason `reversible_change_set_limit_exceeded`. It reaches the ceiling for an entity that more than about 5,000 records reference.
+  - Timeline explicit bulk mutation and clipboard paste, and Host and Identity clipboard paste: `409 reversible_change_set_limit_exceeded` on the two view-scoped routes. Only bulk mutation can reach the ceiling, through API calls with many actions per cell. Paste writes one action per cell (F-29), so a 500-target Timeline paste stays within the envelope, and a 500-row Host or Identity paste writes at most about 1,000 mutations.
+  - Incident Bundle import: `incident_bundle_import_rejected`, reason `reversible_change_set_limit_exceeded`, before publication. Revisions' participant raises declared failures through `revisionsIncidentBundleDescriptor().DeclaredFailure`.
+- AC-668 is timed, but REQ-04-158 has no predicate for it, and the list of timed criteria in Core 05 REQ-05-011 does not name it. The RX-3 adoption left this open for RX-8 to propose first.
+- Envelope cost: the worst gesture (500 rows, each mentioning a different host and identity, with a tag: 1,500 affected records and 3,000 mutations) takes about 2.0 s at the server after 30-A. About 0.9 ms of that falls on each affected record whose row is not restored.
+
+**F-43 (2026-12-13): no point at which a writer's change set is known to be complete.** REQ-02-277 needs every writer covered: one whose admission limits should keep it within the ceiling, but that still exceeds it, must fail as an internal error with no committed effect.
+Designs:
+- **43-A**, recommended: a transaction that Revisions owns.
+  - Every producer begins the transaction that will hold a change set through the `Appender` (`BeginTx`), and gets a `pgx.Tx` whose `Commit` runs the check. `AppendChangeSetTx` refuses any other transaction.
+  - The wrapper keeps an exact count for each change set opened in it: mutations, the set of named records (the `Appender` already describes them before inserting), and whether any mutation makes the change set irreversible. It costs no statement.
+  - At `Commit`, a non-rollback change set that is reversible and above the ceiling rolls the transaction back and returns `ErrReversibleChangeSetLimitExceeded`. A producer that states a code maps that error. Any other producer's existing handling makes it an internal error. The idempotency receipt and collaboration intents are in the same transaction, so nothing commits.
+  - No DDL. It changes how about 36 producer sites, and tests that append directly, begin their transaction.
+- **43-B**: storage enforces it. A deferred constraint trigger on `change_sets` checks each new change set at commit, with SQL counts. It needs the row and non-row kind lists in a table kept in step with the catalog, a migration and a DDL authorization, and a statement per change set at every commit. Bundle COPY is covered too.
+- **43-C**: the `Appender` checks at each append and refuses when the change set is reversible so far and above the ceiling. No transaction change. It wrongly refuses a change set that a later creation would make irreversible, which REQ-02-275 says keeps only its producer's limits, unless producers append creations first.
+
+**F-44 (2026-12-13): where the ceiling constants live.**
+Designs:
+- **44-A**, recommended: Go constants in Revisions, `MaxReversibleChangeSetAffectedRecords = 5000` and `MaxReversibleChangeSetMutations = 20000`. Only Go code reads them today, and tests import them.
+- **44-B**: a `contracts/revisions` file with a schema, generated into Go, as the plan first said. It adds a generator for two numbers that no non-Go consumer reads.
+
+**F-45 (2026-12-13): how AC-668 is measured.** AC-668 requires rollback in each producer's shape "in under 2 seconds, as AC-011 measures": rendered, per REQ-04-158.
+Designs:
+- **45-A**, recommended: three rendered predicates proposed for REQ-04-158, one per shape at the envelope's limits, and AC-668 added to the timed list in Core 05 REQ-05-011.
+  - `perf.timeline_paste_envelope_rollback.rendered.v1`: 500 rows with a tag and resolved host and identity mentions.
+  - `perf.host_paste_envelope_rollback.rendered.v1`: 500 rows with an alias.
+  - `perf.entity_merge_envelope_rollback.rendered.v1`: a merge at the envelope.
+  - Each has the AC-011 start and stop form and one observation under 2,000 ms. A browser measurement row would follow adoption.
+- **45-B**: one rendered predicate for the worst shape (the Timeline paste), with the Host paste and merge measured at the server as informative rows. It needs AC-668 amended, since AC-668 names each shape.
+- **45-C**: server-timed predicates per shape, with a budget below 2 s for rendering headroom. It departs from "as AC-011 measures" and needs AC-668 amended.
+
+**F-46 (2026-12-13): AC-669 names producers that cannot reach the ceiling through their routes.** A Timeline paste stays within the envelope, and a Host or Identity paste writes at most about 1,000 mutations. Their `409` mapping cannot be exercised through the public route.
+Designs:
+- **46-A**, recommended: test the mapping where the producer meets the error. A test drives the owner's store with a request beyond the route's admission limits (more rows, or many actions in a cell), so the real constants trip the real check and the route's error mapping is asserted on its own. Merge and Timeline bulk mutation are tested end to end through their routes.
+- **46-B**: a test-only ceiling override, so that every producer trips a lowered ceiling through its route. It adds a seam to a product constant.
+- **46-C**: test only merge, Timeline bulk mutation and bundle import end to end, and record the paste branches as unreachable, with the mapping covered by a unit test of the error translation.
+
+Chosen 2026-12-13: 43-A (a transaction Revisions owns), 44-A (Go constants), 45-A (three rendered predicates) and 46-A (drive the store for the paste producers).
+
+Stages, once the designs are chosen:
+1. Ceiling: the constants, the error code and reasons in `contracts/errors` and the owners' OpenAPI declarations, the count and backstop (F-43), the producers' mappings, and bundle validation. Tests for AC-669 and AC-670.
+2. Profile the envelope's cost per affected record, and fix it if the worst gesture does not leave AC-011's rendering headroom.
+3. Draft the AC-668 binding (F-45) as proposed blocks. After adoption, the measurement rows.
+
+**Stage 1 as built (2026-12-13).**
+- The transaction (43-A): `internal/modules/revisions/change_set_transaction.go`.
+  - `revisions.BeginTx(ctx, db, options)` returns a `pgx.Tx` that counts each change set opened in it.
+  - `AppendChangeSetTx` opens a count, and refuses a transaction `BeginTx` did not begin. Each mutation append adds to the count, after its row is written, with the stored before value and the described history record set.
+  - `Commit` refuses a non-rollback change set that is reversible and above `MaxReversibleChangeSetAffectedRecords` (5,000) or `MaxReversibleChangeSetMutations` (20,000) (44-A). It rolls the transaction back and returns `ErrReversibleChangeSetLimitExceeded`. A change-set transaction takes no savepoint.
+  - Reversibility follows `changeSetReversibleByKindTx`. Storage requires every mutation's history record set, so a row mutation is irreversible when its before value is absent or JSON null or its record set is empty.
+- Begin sites: all 30 production transactions that reach `AppendChangeSetTx` begin through `revisions.BeginTx`, and so do the tests that append through the `Appender`. An SSA and VTA call-graph walk back from every opener of the `Appender` finds no other begin, with or without test packages.
+- Contracts:
+  - `contracts/errors/index.json` registers `reversible_change_set_limit_exceeded` (409), and the same reason under `merge_precondition_failed` and `incident_bundle_import_rejected`.
+  - The two view-scoped Workbook routes (`pasteWorkbookClipboard`, `applyWorkbookBulkMutation`) declare it on their 409. Two change-set entries were refreshed and two description changes added.
+- Producers:
+  - Merge maps the commit refusal to `MergePreconditionError{reason_code: reversible_change_set_limit_exceeded}`.
+  - Workbook has a closed failure kind `MutationFailureChangeSetLimit` that answers 409 with empty details. `workbookassembly` maps the refusal only at the three batch call sites (Timeline paste, Timeline bulk, Host and Identity paste). The single-record classifiers leave it an internal error, as REQ-02-277 requires.
+- Bundle import: Revisions' preparation counts each retained change set as its mutations stream in change-set order. Pre-write validation then refuses one above the ceiling, after every history invariant, with `incidentportability.VerificationFailure{ReasonCode: reversible_change_set_limit_exceeded}`.
+  - The mapping above said `DeclaredFailure`, but that answers `source_family_invalid`. A `VerificationFailure` keeps its own reason, as Evidence's blob reasons do.
+- Tests:
+  - `TestChangeSetTransactionEnforcesTheCeiling_Unit`: the count and the commit.
+  - `TestChangeSetCeilingRefusesTheCommit_Integration`: the real `Appender`, a refusal with no effect, and commits at both limits, for an irreversible change set and for a rollback.
+  - `TestChangeSetCountMatchesStoredReversibility_Integration`: the count agrees with the SQL predicate.
+  - `TestRevisionsIncidentBundleChangeSetCeiling_Integration`: AC-670 at the participant.
+  - `TestBatchChangeSetCeilingRefusesTheBatch_Integration`: Timeline bulk and paste at the store, through a test-only `export_test.go` entry (46-A).
+  - `TestBatchesRefuseTheChangeSetCeiling_Unit` and `TestChangeSetLimitFailureResponse_Unit`: the Workbook mapping for the Timeline and for Host and Identity paste, and the response. The entity clipboard provider now takes the store's paste function, as the create provider does, so a unit test can hand it a refusal.
+  - `TestMergeChangeSetCeiling_Integration`: AC-669 for merge through its route, including a merge above the envelope that commits and rolls back.
+
+**Stage 1 verification (2026-12-13).**
+- New rows, all passing:
+  - `rx8-rev-1797180747`: the four Revisions rows, including the bundle row `module.revisions.portability.change_set_ceiling`.
+  - `rx8-wb-1797180747`, `rx8-tl-1797180747` and `rx8-ent-1797180747`: the Workbook, Timeline and merge rows.
+  - After the corrections: `rx8-refix-*-1797182230` and `rx8-tl2-*`.
+- Mutation runs, each restored and checked by digest:
+  - `rx8-mutA-1797180073`: the count ignores a missing before value.
+  - `rx8-mutB-1797180111`: commit never refuses.
+  - `rx8-mutC-*-1797181213`: bundle validation skips the refusal; the Timeline store wraps the commit error with `%v`; merge drops the mapping. Each failed its row at the expected subtest.
+  - The Host and Identity mapping, disabled through `go test -overlay`, fails the Workbook unit test.
+- Begin-site regression run: `rx8-aff-*-1797181627` ran the 366 active Go rows of the 16 packages that begin through `revisions.BeginTx` or name its error. 362 passed. Four failed, all because of this stage, and are repaired:
+  - Two Revisions witnesses compared a participant's transaction with the one they began by identity, and now receive the wrapper. They compare through `BegunTxForTest` in `export_test.go`.
+  - The Incident Bundles closed reason set gains `reversible_change_set_limit_exceeded`.
+  - The Timeline facade method inventory saw the test hook. It is now a package function `ApplyTagBatchBeyondAdmissionForTest(f, ...)`.
+- `make lint CHECK=backend-boundary` refused the Timeline test's direct read of `collaboration_event_intents`. The test now compares `collaborationsupport.SnapshotPublicationState`.
+- Also passing: `make lint CHECK=go`, `make lint CHECK=backend-boundary`, `make source-check CHECK=schema`, `make source-check CHECK=generated`, `make generate` and `make lint-markdown`.
+- Not run: `make check` and `ci`. No static path to a savepoint, a raw begin or a type assertion on a transaction remains, and the begin-site run covered every owner that writes through the wrapper.
+
+**F-47 (2026-12-13, corrected the same day): no Host or Identity paste reaches the ceiling.**
+- The first reading was wrong, and the owner's answer to it (47-A, an amendment removing Host and Identity paste from REQ-02-276, REQ-02-277, AC-668 and AC-669) is void. Nothing was drafted or changed on it.
+  - The request's targets are all `create`, but the store resolves each row by exact match (`upsertHostBatchTx`, `upsertIdentityBatchTx`). A matched row is an update with a before snapshot, and its alias is an `entity_alias` create, which is a non-row mutation of a reversible kind.
+  - So a paste whose every row matches an existing entity writes a reversible change set. That is AC-668's "Host paste whose rows carry an alias", and the adopted text is right.
+- The store bounds that change set itself: `TabularRowPlanV1.Validate` admits at most 500 rows (`MaxClipboardRows`) and maps each field once, and a row writes one record mutation and at most one alias create. So the change set holds at most 1,000 mutations naming about 500 records, inside the REQ-02-276 envelope and far below the ceiling.
+- Consequences:
+  - No Host or Identity paste, at the route or at the store, can reach the REQ-02-277 refusal.
+  - AC-669's Host and Identity branch can be shown only by the adapter mapping: a unit test that the entity clipboard provider answers `MutationFailureChangeSetLimit` for the commit refusal, beside the Timeline one. The mapping stays as the declared answer, as F-48 keeps the Timeline one.
+  - AC-668's Host shape stands and joins the stage 2 measurement.
+
+**F-48 (2026-12-13): no admitted Timeline batch reaches the ceiling either.**
+- Clear-cells and fill-down accept only scalar fields: Timeline's four collection fields are `collection_review`, which fill-down refuses. The tag assignment writes one tag, and a paste writes one action per cell (F-29). So a 500-target batch stays within the envelope.
+- F-46 assumed a bulk mutation could carry many actions per cell; it cannot.
+- Under 46-A's own rule, Timeline bulk and paste are therefore tested at the store, beyond admission, and only merge is tested end to end. The 409 on the two routes stays as the declared answer if a later admission change lets a batch grow.
+
+**Stage 2 profile (2026-12-13, "Start stage 2").** The new explicit-only measurement row `module.revisions.measurement.change_set_envelope_rollback` (`TestChangeSetEnvelopeRollbackProfile`) produces each AC-668 shape through its real producer and route at the envelope's limits, analyzes, and times the change-set rollback through the rollback route. The cost model's estimate of about 2.0 s was low.
+
+| Shape (run `rx8-env-*`) | Mutations | Changed rows | Affected records | Rollback at the server |
+| --- | --- | --- | --- | --- |
+| Timeline paste: a tag and a resolved host and identity token per row | 2,000 | 500 | 1,500 | 2.52–2.64 s |
+| Host paste: 500 matched rows, each adding an alias | 1,000 | 500 | 500 | 0.72–0.76 s |
+| Merge: a loser that 1,498 Timeline records link to | 2,999 | 2 | 1,500 | 3.45–3.51 s |
+
+A temporary phase and statement profiler (`rx8-prof2-1797184661`; reverted by digest) put the time here:
+
+| Phase | Timeline paste | Merge |
+| --- | --- | --- |
+| Projection refresh, 1,500 records | 1.17–1.22 s | 1.99–2.04 s |
+| Revision inserts | 0.47–0.48 s | 0.37–0.39 s |
+| Destructive lock | 0.25–0.26 s | 0.21 s |
+| Non-row inverses and their mutation inserts | 0.18–0.20 s | 0.43 s |
+| Snapshots, version advance, plan, pre-lock plan | 0.31–0.34 s | 0.36–0.45 s |
+
+**F-49 (2026-12-13): projection refresh runs once per record.**
+- `refreshProjectionsTx` calls `ProjectionRefresher.RefreshRowTx` for each record in scope, and each Projections provider refreshes one record.
+  - A Timeline record costs about 1.3 ms in six statements: envelope, source row, link facts, tag facts, mentions and aliases, and the upsert.
+  - A Host or Identity costs about 0.36 ms in two statements.
+- The readers underneath already take sets: `FactReader.LoadRecordsTx`, `LoadTimelineCollectionFactsForRecordsTx`, the alias read and the paged rebuild reader `ListProjectionInputsTx`.
+- `RefreshLinkedRecordsTx`, which every link write uses, loops over endpoints the same way.
+
+**F-50 (2026-12-13): the destructive lock takes one statement per record.** `LockDestructiveOperationRecordsNowaitTx` sorts the identifiers and runs `SELECT … FOR UPDATE NOWAIT` once per record: 1,500 statements, about 0.15 ms each. Its error names the first locked record in key order, and `record_locked` returns that record in `details.record_id`.
+
+**Stage 2 decisions (2026-12-13).**
+
+- F-49: **49-B**, chosen over 49-A (set port, with true set reads only for Timeline, Host and Identity). All ten Projections providers refresh a set of records:
+  - Each owner's projection source reads a set of records with one statement per fact family, and returns the live inputs. The refresh deletes the rows of the records it did not return.
+  - Each grid table has one writer: a single `INSERT … SELECT FROM unnest(…) ON CONFLICT (record_id) DO UPDATE` statement. It replaces the per-row writers and the batched page writers, so rebuilds use it too. Each table's only unique key is `record_id`.
+  - The Revisions port becomes `RefreshRowsTx(viewSchemaID, recordIDs)`. The rollback refresh calls it once per view.
+  - `RefreshLinkedRecordsTx` groups its endpoints by provider and makes one set call for each provider.
+- F-50: **50-A**, chosen over 50-B (one `NOWAIT` statement, which cannot name the locked record and so would change the `record_locked` contract).
+  - One ordered `SELECT … FOR UPDATE SKIP LOCKED` covers the whole set.
+  - If rows are missing, one existence probe tells locked records from absent ones. The first missing record in key order decides the error, exactly as today: `record_locked` with that record, or not found.
+  - The lock never waits.
+- Budget: "Fix 49/50, then measure". The envelope measurement is rerun after both fixes, before deciding on anything else.
+
+**Stage 2 as built (2026-12-13).**
+
+- Projections storage. Each grid table has one writer, `Upsert<X>RowsTx`: a literal `INSERT … SELECT * FROM unnest($1::uuid[], …) ON CONFLICT (record_id) DO UPDATE` constant `<x>ProjectionRowsSQL`, whose column casts come from migration 00021.
+  - The writer reuses the table's row-argument builder. `projectionRowColumns` turns the rows into one `[]any` array per column, which pgx v5.11 encodes as typed arrays, NULLs included.
+  - It checks that every row was written. `Delete<X>RowsTx` removes a set with `record_id = ANY($1::uuid[])`.
+  - The single-row writers (`Upsert<X>Tx`, `Insert<X>Tx`, `Delete<X>RowTx`) and the batched page writers are gone, so rebuilds use the same writer.
+  - Each statement stays at its call site, so the boundary analyzer resolves it without a new forwarding capability.
+- Owner sources. Each projection source contract replaces its single read (`Load…ProjectionInputTx`, or `BuildProjectionMutationTx` for Timeline and Assessments) with a set read, `Load…ProjectionInputsTx(recordIDs)`. The set read returns the live inputs in record order.
+  - The SQL-only sources (Host, Identity, Indicator, Artifact, Evidence, Party, Task request, Decision) keep their single-record SQL with `= ANY($1::uuid[]) ORDER BY record_id`.
+  - Timeline reads its source rows and envelopes once (`sourcerepository.LoadSetTx`), then its collection facts once per incident through the existing `LoadTimelineCollectionFactsForRecordsTx`. `Source.BuildProjectionMutationTx` stays for mention effects and wraps the set read.
+  - Assessments reads its snapshots once and builds inputs per incident through its existing set builder.
+- Projections runtime. One generic core, `refreshRowsTx`, serves all ten providers:
+  - It sorts the identifiers into PostgreSQL uuid order and drops duplicates.
+  - It makes one set read and rejects a record that was not requested or that came back twice.
+  - It deletes the rows of the records that were not returned, then upserts the rest.
+  - `Store.RefreshRowsTx(view, recordIDs)` replaces `RefreshRowTx`. Single-record callers pass a one-element set.
+  - `RefreshLinkedRecordsTx` now makes one set call per provider, rather than one call per endpoint and provider.
+- Revisions. `ProjectionRefresher.RefreshRowsTx` is the port. `refreshProjectionsTx` groups the scope by view and calls it once per view, in view order.
+- Records. `LockDestructiveOperationRecordsNowaitTx` is one `SELECT … ORDER BY record_id FOR UPDATE SKIP LOCKED`. When rows are missing, one `EXISTS` probe on the first missing record in key order picks the error.
+- Policy data:
+  - The two `records-current-envelope-access` grants in `tools/backend_module_boundaries.json` name the Entities set readers and their SQL.
+  - The declaration bindings in `tools/harness/static-analysis/projection-sql-policy.mjs` name the new storage and Tasks/Decisions declarations.
+- Tests:
+  - `TestIncidentRebuildRoundTripsAreBoundedByPages` refreshes each view's records, plus one absent record, as one set. It requires the rows to equal the rebuilt rows and the set refresh's round trips to be the same for 2 records and for 12. Evidence joined the compared views.
+  - The destructive lock contract test checks that the first unavailable record in key order decides the error, whether it is held or absent.
+  - The Party source test reads a set holding a live, a deleted and an absent record.
+
+**Stage 2 results (2026-12-13).** Envelope measurement after F-49 and F-50 (`rx8-s2-env-1797188569`; analyzed after producing, two runs per shape, timed at the server):
+
+| Shape | Before | After |
+| --- | --- | --- |
+| Timeline paste: a tag and a resolved host and identity token per row | 2.52–2.64 s | 1.23–1.27 s |
+| Host paste: 500 matched rows, each adding an alias | 0.72–0.76 s | 0.54 s |
+| Merge: a loser that 1,498 Timeline records link to | 3.45–3.51 s | 1.30–1.32 s |
+
+The phase profiler was reapplied for one run (`rx8-s2-prof3-*`) and then reverted by digest:
+
+| Phase | Timeline paste | Merge |
+| --- | --- | --- |
+| Projection refresh, 1,500 records | 44–77 ms (was 1.17–1.22 s) | 42–44 ms (was 1.99–2.04 s) |
+| Destructive lock | 2.5–2.8 ms (was 250–260 ms) | 2.4–2.7 ms (was 210 ms) |
+| Revision inserts | 434–486 ms | 399–405 ms |
+| Non-row inverses and their mutation inserts | 175–225 ms | 437–478 ms |
+| Snapshots, version advance, plan, pre-lock plan | 360–380 ms | 290–430 ms |
+
+- The largest statements left are already set statements: the `record_revisions` insert (85–100 ms), the `change_set_mutations` inserts and the plan read. No per-record loop is left in the top statements.
+- The worst gesture leaves about 0.67 s of AC-011's 2-second budget for the client to render.
+
+**F-51 (2026-12-13, observation): the first large Timeline mention paste on unanalyzed tables.**
+
+- In the measurement's first run, which produces into tables that have never been analyzed, the 500-row Timeline paste that resolves host and identity tokens takes 24.5–24.9 s. After the test's `ANALYZE` it takes 8.0–8.4 s.
+- Table counters across that paste show about 1,000 index probes per row into `hosts` and `identities` (501,500 each). That looks like mention resolution nested-looping over aliases before statistics exist.
+- It predates stage 2. The earlier first-run total of 31.4 s splits the same way: about 7 s for the three setup pastes, plus about 24.5 s for this paste.
+- The first-run Identity setup paste also varied between runs, once taking 25 s instead of 2.8 s. That variation follows autovacuum timing.
+- Rollback timings are unaffected, because the measurement analyzes before it times them.
+
+**F-51 root cause (2026-12-13).** A temporary statement tracer was added to the pool (`f51-trace-*`) and then removed; its digests were checked.
+
+- Timeline auto-resolution reads every eligible alias in the incident once per distinct token, and then again per token after admission.
+  - The first read is `initialAutoResolutionMatchTx`, called from `prepareReferencesTx`.
+  - The second is `lookupInteractiveAutoResolutionMatchTx`, which runs while each row is applied.
+  - Each read runs `ListEligibleAliasesTx`, which returns all of the incident's aliases of that type. Go then compares them to the one token.
+- The cost grows as tokens times aliases. The 500-row gesture paste ran `ListEligibleAliasesTx` 2,000 times and got 1,000,000 rows back:
+  - 18.4 s of the 24.9 s paste on tables that had never been analyzed. That plan probes `hosts` and `records` once per alias row.
+  - 2.5 s of the 9.4 s paste after `ANALYZE`.
+- In an incident with 5,000 aliases the same paste would read about 10 million rows even on analyzed tables. Missing statistics only make each read slower; the per-token rereads are the defect.
+- REQ-03-277 freezes every token's candidate decision across the whole request before the reference locks are taken. After any wait, it requires a reread of the current eligible aliases. One read before the locks and one reread after them satisfy both rules for every token in the request.
+- Other observations from the trace, outside F-51:
+  - The rest of the gesture paste is about 58 statements per row. These are per-row link, mention, fact, snapshot and projection work, including 500 single-record Host and Identity projection refreshes.
+  - The Collaboration dispatcher runs `PruneReplay` on every tick: 237 times during the 25-second paste, each scanning the collaboration replay tables.
+
+**F-51 decision (2026-12-13).** The owner chose **51-A**: a request alias index, with this effort scoped to F-51 only.
+
+- Rejected: **51-B**, storing the comparison text on `entity_aliases` with an index. It needs a migration, a backfill and every alias writer to fill it.
+- Recorded for later, not fixed: the per-row paste writes and the Collaboration dispatcher's prune on every tick.
+
+**F-51 as built (2026-12-13).**
+
+- `internal/modules/timeline/auto_resolution.go`:
+  - `freezeAutoResolutionTx` makes each token's first decision from one `ListEligibleAliasesTx` read per entity type, through `autoResolutionIndex`. The index maps each alias's `auto_resolution_candidate_text` to its sole record; text shared by aliases on different records maps to nil.
+  - `confirmAutoResolutionTx` runs once the reference envelopes are protected. It keeps an initial match only when the protected envelope is a live, same-incident record of the field's entity type, and one reread per entity type still names it as the sole candidate.
+  - `preparedAutoResolutionMatch` replaces `lookupInteractiveAutoResolutionMatchTx`. Applying a row now reads no aliases and does no per-token admission.
+  - `initialAutoResolutionMatchTx` and `uniqueAutoResolutionMatch` were removed. The suppressor grammar is unchanged.
+- `reference_preparation.go`:
+  - `referencePreparation` now holds `initial`, kept across retried attempts, and `auto`, confirmed again in each attempt.
+  - `prepareReferencesTx` collects the request's distinct tokens, freezes them on the first attempt, adds each initial match to the one protected envelope set, then confirms.
+  - Explicit `add_resolved_ref` admission is unchanged.
+- A request now reads each entity type's aliases twice, whatever its size; a retried attempt adds one reread.
+- `auto_resolution_test.go` adds `TestAutoResolutionPreparationReadsAliasesOncePerEntityType`. It is a unit test with fake ports, at 2 and 40 rows, registered in `module.timeline.support_unit.clipboard_paste_parsing_mapping_provenance_and_b_43e8f0fd4f`. It checks:
+  - exactly two reads per entity type, and one protected set that holds every initial match;
+  - case-folded matches, and several aliases on one record counting as one candidate;
+  - that ambiguous, absent and suppressed tokens stay unresolved;
+  - an alias moved to another host during the wait, and a target deleted during the wait, both unresolved;
+  - a token unique only after the wait staying unresolved, also on a retried attempt.
+- `clipboard_paste_test.go`'s check that non-mention fields never consult Entities now covers freeze, confirm and the prepared lookup.
+- Mutation proof, through `go test -overlay` with the working tree untouched:
+  - Accepting a replacement candidate failed at "Renamed".
+  - One read per token failed the read count: 9 and 47 host reads.
+  - Skipping the deleted-envelope check failed at "Deleted".
+
+**F-51 results (2026-12-13).** Envelope measurement with a temporary per-paste timer (`f51-measure-*`); the test file was restored and its digest checked:
+
+| 500-row Timeline gesture paste | Before | After |
+| --- | --- | --- |
+| First run, tables never analyzed | 24.5–24.9 s | 5.2 s |
+| Second run, after `ANALYZE` | 8.0–9.4 s | 5.6 s |
+
+- The Timeline shape's produce total fell from 31.4 s to 12.5 s in the first run, and from 17.7–18.9 s to 16.0 s in the second. The second run's setup pastes were slower in this sample.
+- Rollback is unchanged: 1.24 s, 0.53–0.54 s and 1.37–1.38 s.
+- What remains is the per-row write path recorded above; it was not in scope.
+
+**Stage 1 residual found by the F-51 run: an OTel class for the ceiling code.**
+
+- Stage 1 added `reversible_change_set_limit_exceeded` to the Core 01 §3.3.6.1 registry. It did not add the code to the adopted OTEL-REQ-142 table, nor to `contracts/otel/error_class_registry.json`.
+- `harness.otel_conformance` therefore failed `errors.mapping_complete` and `errors.registry_mapping_complete`. Stage 1's checks never ran that operation; Go changes put it in an affected set.
+- The owner approved adding the code to the `lifecycle_conflict` row, in the adopted table and in the registry. This matches its 409 status and its neighbors `record_locked` and `merge_precondition_failed`. A 409 `conflict` span outcome allows only `concurrency_conflict` or `lifecycle_conflict` (OTEL-REQ-052).
+
+**F-51 verification.**
+
+- Static checks passed:
+  - `make lint CHECK=go`, `make lint CHECK=backend-boundary` and `make source-check CHECK=generated`, after `make generate` for the catalog row.
+  - `make source-check CHECK=schema`, after the registry edit.
+  - `make lint-markdown`, with counts unchanged at 1630 / 679 / 11572 / 0.
+- Affected run `f51-aff-1797191862` (`make test-slice AFFECTED=check` over the five Timeline Go files): 890 rows passed. The only failure was `operation:harness.otel_conformance`, the stage 1 residual above.
+- ci-only rows the change reaches, all passed (23 rows):
+  - the five Timeline Go rows, including the unit row with the new test;
+  - the 13 `module.timeline.browser.auto_resolution_*` rows;
+  - three Entities rows, including the auto-resolution browser rows;
+  - `module.evidence.store.attached_evidence_create_and_patch_aa33ea0168`;
+  - `module.workbook.support_integration.workbook_surface_create_query_and_patch_contract_ae5c34d894`.
+- After the registry edit, these passed:
+  - `OPERATION=harness.otel_conformance`, executed fresh, including both mapping checks;
+  - the three `app.operator` recovery rows that read the registry.
+
+**Stage 2 verification.**
+
+- Static checks passed:
+  - `make lint CHECK=go`, after the last edit.
+  - `make lint CHECK=backend-boundary`, after the two grants were renamed.
+  - `make lint CHECK=scripts`.
+  - `make source-check CHECK=generated`.
+  - `make lint-markdown`, with counts unchanged at 1630 / 679 / 11572 / 0.
+- Owner slices:
+  - Projections, 27 rows. The first run failed only `module.projections.architecture.sql_declaration_ownership`, because its bindings still named the old declarations. After the policy update `OPERATION=harness.projection_sql_check` passed.
+  - Records, 10 rows, all passed.
+- Affected run `rx8-s2-aff-1797188060` (`make test-slice AFFECTED=check` over this stage's 63 files): 1,000 rows (994 Go and 6 operations, across 40 owners). 999 passed.
+  - The failure was `module.revisions.rollback.transaction_failure_injection_8c5e3f2a11`. Its test runs a concurrent commit just before the destructive lock, and it found the lock by matching `QueryRow` calls that contain `FOR UPDATE NOWAIT`.
+  - The hook now matches `Query` calls that contain `FOR UPDATE SKIP LOCKED`. The row then passed, and its assertion requires the hook to fire exactly once.
+- Mutation run `rx8-s2-mut-*`; both files were restored and checked with `sha256sum -c`:
+  - A per-record load in `refreshRowsTx` failed the round-trip row: Timeline set refresh took 15 round trips for 2 records and 75 for 12.
+  - Probing the last missing record instead of the first failed the destructive-lock row on its key-order assertion.
+
+**Stage 3 decision (2026-12-13): the merge workload.**
+
+- No public route creates a bare record link. Links made by an ordinary mention paste each carry a mention, which the merge repoints as a separate mutation. So a route-faithful merge reaches the 3,000-mutation limit at about 998 links (1,000 affected records), not at the 1,500 affected records of the server measurement, which seeds bare links.
+- The owner chose to define the merge by its binding limit. `L` is the largest number of linked Timeline rows whose merge stays within REQ-02-276. The workload records `L` and the change set's counts, and shows that `L + 1` would exceed the envelope.
+- Rejected: a fixed `L = 998`, which would put today's mutation form into the spec, and fixture-seeded bare links, which need authority outside ordinary routes.
+
+**Stage 3 as drafted (2026-12-13): proposed unit E-1.** The unit is two labelled "Proposed, not adopted: RX-8 unit E-1" blockquotes. `make lint-markdown` counts are unchanged at 1630 / 679 / 11572 / 0, so the blocks join nothing adopted.
+
+- **Core 04, after REQ-04-158's trailer:**
+  - Three registry rows bound to AC-668, each on `cartulary.perf.large_grid.v1` with one observation strictly below 2,000 ms: `perf.timeline_paste_envelope_rollback.rendered.v1`, `perf.host_paste_envelope_rollback.rendered.v1` and `perf.entity_merge_envelope_rollback.rendered.v1`.
+  - Workload paragraphs. Each workload starts from a fresh population, and every record the change set names is excluded from background updates. Foreground role, geometry, start, single Enter keypress, two-frame rule, single observation and driver prohibitions follow the Timeline history workloads.
+  - Preparation goes through ordinary interactive routes, and pasted tokens auto-resolve.
+  - Timeline paste: aliases on the first 500 Hosts and Identities, then a 500 by 3 paste of tag, host reference and identity reference. That is 500 changed rows and 1,500 affected records.
+  - Host paste: a 500 by 1 alias paste.
+  - Merge: `Envelope survivor` and `Envelope loser`, with the loser linked from `L` Timeline rows by mention pastes.
+  - Stop predicate: every change-set row in the clipped grid viewport shows its prior values, the History target has a new version, and History shows the new attributed entry, all on two frames. Reads after the measurement confirm the change set, the attribution and every restored value, and for the merge the loser and its repointed mentions and links.
+- **Core 05, after REQ-05-011's timed list:** AC-668 joins the list, bound to the three predicates.
+
+On adoption, the work is:
+
+- Move the three rows into the REQ-04-158 table after `perf.timeline_row_restore.rendered.v2`, and the workload paragraphs after the history workload. Add AC-668 to REQ-04-158's `Verified by`; `make lint-markdown` then rewrites the Appendix F rows, and the pairs count rises by one. Add AC-668 to the Core 05 list.
+- Record it in Core 00: a §1 paragraph, a ledger row, and the later-records cell of the 2026-12-12 "Reversible change sets and JSON request bodies" row. The G-14 paragraph's sentence that AC-668 has no predicate and is not in the timed list then needs that later record.
+- Update the typed projection: the predicate contract (`contracts/performance/history.v2.json` or a successor version), its schema `tools/schemas/cartulary.performance_history_contract.v2.schema.json`, `tools/performance_fixture_snapshot_owner.json`, and `make generate` for `internal/gen/contractperformance` and `internal/gen/performancefixtureprofile`.
+- Add three browser measurement rows. The merge row first determines `L`.
+
+**E-1 adopted (2026-12-13).** On the owner's "Adopt E-1", both blockquotes were converted in place:
+
+- Core 04: the three rows now sit in the REQ-04-158 registry after `perf.timeline_row_restore.rendered.v2`, the envelope rollback workload paragraphs follow the Timeline history workloads, and the REQ-04-158 trailer gains AC-668.
+- Core 05: the REQ-05-011 timed list gains AC-668.
+- Core 00 records:
+  - an "Adopt E-1" §1 paragraph and an "AC-668 rendered envelope rollback predicates" ledger row;
+  - a §1 paragraph and a "Ceiling error-code telemetry class" ledger row for the OTEL-REQ-142 mapping the owner approved during F-51;
+  - entries for both in the later-records cell of the 2026-12-12 "Reversible change sets and JSON request bodies" row.
+- `make lint-markdown` rewrote two Appendix F rows: the REQ-04-158 row gains AC-668, and the AC-668 row gains REQ-04-158. The counts are now 1630 / 679 / 11573 / 0; pairs rose by one and there are no findings.
+- Still to do, downstream:
+  - the typed predicate contract: `contracts/performance/history.v2.json` or a successor, its schema, `tools/performance_fixture_snapshot_owner.json`, and `make generate`;
+  - three browser measurement rows. The merge row first determines `L`.
+
+**E-2 adopted (2026-12-13).** E-1's preparation steps targeted existing Host and Identity records, but entity clipboard paste admits only create targets: a Hosts or Identities sheet paste creates or upserts records through the Core 02 §8.2 exact-match precedence. On the owner's "Adopt E-2 (Recommended)" the Core 04 workload paragraphs were rewritten in place:
+
+- Timeline paste preparation: one 500 by 2 paste per sheet, each row holding the record's `host.hostname` or `identity.upn` and the alias `envelope-host-NNN` or `envelope-user-NNN`.
+- Host paste preparation: a 500 by 2 paste of `host.hostname` and `host.aliases`, row `NNN` holding the `NNN`th Host record's hostname in default Hosts order and `envelope-alias-NNN`.
+- Merge preparation: one paste creates `Envelope survivor`, a second creates `Envelope loser` with the alias `envelope-loser`.
+
+Core 00 has the §1 paragraph and the "Envelope preparation pastes" ledger row; E-1's row and the G-14/G-15 row point to it.
+
+**E-3 adopted (2026-12-13).** The first run of the three browser rows showed that the E-2 alias pastes renamed every matched record. A paste row without a display name took the create-time default (hostname, FQDN or device ID; UPN, email, account name, SID or object ID), and reuse then replaced the matched record's display name with it, so the default-sorted Hosts sheet reordered under the measurement. REQ-02-061 left the point open. On the owner's "Fix product, keep names (Recommended)" and then "Adopt E-3 (Recommended)", REQ-02-061 gained: "Reuse of a host or identity MUST NOT change its display name unless the request supplies a non-empty display name. A display name derived from another identifier applies only to a record the request creates." Core 00 has the §1 paragraph and the "Display names under host and identity reuse" ledger row; no identifier, trailer or version changed.
+
+Implementation in `internal/modules/entities/hostidentity`:
+
+- `hostUpsertInput` and `identityUpsertInput` keep only the supplied display name. Each gains `createDisplayName()`, which returns the supplied name or else the first direct identifier in the old order; the request is still invalid when it returns empty.
+- The create branches of `applyHostUpsertTx` and `applyIdentityUpsertTx` use `createDisplayName()`. The reuse branches change the display name only to a supplied non-empty one. `AllowDisplayNameUpdate`, always true, is gone.
+- `TestEntityOriginUpsert_Integration` (`origin_upsert_integration_test.go`) now checks, for hosts and identities, that a reuse with a supplied name renames, a later reuse by hostname or email with only an alias keeps that name, and a create without a name takes the identifier.
+
+**Typed projection for AC-668 (2026-12-13).** On the owner's "Extend history to v3", `contracts/performance/history.v3.json` replaces `history.v2.json`, and its schema replaces the v2 schema:
+
+- It carries the three AC-011 predicates (workload `timeline_history`) and the three AC-668 predicates (workloads `timeline_paste_envelope`, `host_paste_envelope`, `entity_merge_envelope`; action `change_set`), each naming its criterion and view.
+- The `envelope` block holds the REQ-02-276 limits (500 changed rows, 1,500 affected records, 3,000 mutations) and the three workload shapes.
+- `validateHistoryEnvelope` in `performance-contracts.mjs` checks the shapes against the large-grid fixture counts and the limits.
+- The history profile adapter accepts the new `cartulary.envelope_rollback_measurement_proof.v1` for the envelope workloads, and the frontend observation schema admits it.
+- `tools/performance_fixture_snapshot_owner.json` binds the three new verifications.
+
+**Merge `L` (2026-12-13).** On "Go row proves L (Recommended)", `TestEntityMergeEnvelopeLinkLimit` (row `module.revisions.integration.entity_merge_envelope_link_limit`) builds the merge workload through public routes for `L` and `L`+1 and counts the merge change set in SQL. A merge of a host with `L` Timeline links writes 3`L`+3 mutations over `L`+2 affected records and 2 changed rows. `L` = 999 gives 3,000 mutations and 1,001 affected records; 1,000 gives 3,003, past the mutation limit. The contract fixes `links` 999, `affected_records` 1001 and `mutations` 3000. The row fails with the derived largest `L` when the contract disagrees; the run that found 999 (contract then at 998) proved that branch. The row takes about 83 s at standard placement.
+
+**Browser rows (2026-12-13).** `apps/web/e2e/measurement/envelope-rollback.spec.ts` adds the rows `module.revisions.measurement.timeline_paste_envelope_rollback`, `host_paste_envelope_rollback` and `entity_merge_envelope_rollback` (explicit_only, `timeline_large_grid_snapshot_v2`).
+
+- Each prepares its change set through ordinary routes as the foreground reviewer, whose role includes editor writes. It opens History on the target row, starts the whole-change-set rollback with Enter, and stops at two stable frames.
+- On the owner's "Restored row revision (Recommended)", rendered paint means every change-set row in the clipped grid viewport shows the rollback's new row version, and every rendered pasted cell has dropped its member. Default view state is kept, so the Timeline rows' default-hidden `timeline.tags`, `host_refs` and `identity_refs` count through the row version. The History list must show the rollback entry with the reviewer and time.
+- The merge row also checks after the measurement that the loser is active again, `host.linked_event_count` is `L`, and every link mention resolves to the loser.
+- Preparation requests use a 180 s timeout of their own; the measured action keeps the 10 s action timeout.
+
+First run (`.cartulary/test-results/20261213T212152Z-p30861`): all three failed in preparation. Two 500-row pastes exceeded the 10 s action timeout that `page.request` inherits, and the Host row lost its target record when the alias paste renamed and reordered the sheet (E-3 above).
+
+**Product defect noted, not fixed.** A Hosts create paste row with an explicit empty `host.aliases` cell fails with `400 invalid_mutation_payload` (`reason_code=at_least_one_value_required`): `entityCreateRequestFromRowPlan` in `clipboard_paste_store.go` treats `NormalizeAliasText("")` as invalid. Core 03 sends explicit empty strings to the destination's ordinary clear or required-value contract, and an empty alias add on a create has nothing to clear. The Go row works around it by pasting the survivor and loser separately.
+
+**Browser runs after E-3 (2026-12-13).** Run roots are under `.cartulary/test-results/`.
+
+- History rule. A rollback appends one History item per reversed mutation of the addressed row, all in the rollback change set: 2 for the Host row, 4 for the Timeline row, more than 100 for the merge survivor. The observer now accepts any set of new items that share one change set. It takes the first new item whose reviewer, actor and time are visible, because the newest item of a long list can sit above the History viewport.
+- Keyboard steps. Under background refreshes the Host inspector's Timeline preview cards change height, and mouse clicks landed on the History item instead of its "Reverse change set" button. The untimed steps now focus the item's summary and the action button and press Enter. A probe showed that the History panel was not replaced (0 panel and 0 item replacements), so the misses were layout shifts.
+- Host paste row: passes at 970.8 ms (`20261213T221731Z-p21989`) and 841.1 ms (`20261213T223422Z-p55579`).
+- Merge row (`20261213T223856Z-p65505`): the whole flow passes its checks (999 links restored, 2 visible changed rows) but misses the threshold at 2,574.5 ms. The trace shows the rollback POST at 1,216 ms, then the survivor History read at 260 ms, then about 1.1 s of client rendering.
+- Timeline paste row: elapsed 2,043 ms and 1,929 ms. The restore check fails because rollback left each pasted Mention resolved (see E-4).
+- AC-011 rows on `history.v3` (`20261213T224152Z-p70449`): change set 258 ms, history entry 294 ms, row restore 369 ms; all pass.
+
+**E-4 adopted (2026-12-13).** `TestChangeSetRollbackReversesPastedMentions` (row `module.revisions.integration.change_set_rollback_pasted_mentions`) reproduced the Timeline gap: a paste's change set held `timeline_record patch`, `record_tag create` and `record_link create`, and no Mention mutation. Rollback removed the link, but the Mention stayed resolved and the view still showed it. On "Reversible creation (Recommended)" and then "Adopt E-4 (Recommended)", the Core 02 Mention history paragraphs now require a write that creates a Mention in a reversible change set to record a `create` mutation (null before, complete Mention at row version 1). Its inverse is a `rollback` with a null after value that deletes the Mention, refused with `dependent_later_changes` while a Host or Identity names the Mention as its seed. Core 00 has the §1 paragraph and the "Reversible Mention creation" ledger row; E-1's row points to it.
+
+Implementation:
+
+- `historyvalue.ValidateMutation` admits `create` (null before, after at row version 1) and the deleting `rollback` (before at row version 1, null after).
+- `mentions.Store.InsertTx` returns the created Mention with its version identifier and complete value, read back with `RETURNING`. Timeline's `MentionPort.InsertTx` returns `MentionCreated`. Timeline appends one `entity_mention create` per created Mention after the row's record mutation and before its link mutations, in batch, single create and single patch writes. The performance fixture store writes no history and is unchanged.
+- `MentionProvider` admits `create` targets. Description adds the seed check with one read of `hosts` and `identities`. Apply deletes created Mentions with one statement and restores patched ones with the existing one. A seed written after the check fails the delete on its foreign key, which maps to the same reason.
+- `rollbackcontract.ErrDependentLaterChanges` maps to `dependent_later_changes`.
+- The REQ-02-277 ceiling counts mutations at commit, so Mention creates count without producer changes. A change set with a row creation is already irreversible, so only patch-style writes reach the ceiling. A 500-row tag, host and identity paste holds exactly 3,000 mutations.
+
+Tests: the regression row now asserts the paste's mutation sequence and the rollback's mutation kinds, and that a seeded Mention refuses rollback with no state change. A run with both seed paths disabled failed with 500 at the seeded rollback (`20261213T230028Z-p9892`). The codec test and `TestParseMentionTargetAcceptsRetainedMention` gained create and deleting-rollback cases.
+
+E-4 row runs: Entities 36 Go rows pass (`20261213T230114Z-p11398`); Revisions 73 (`20261213T230355Z-p18038` and a pure-unit chunk); Incident Bundles 41 (`20261213T230601Z-p20827`). Two Timeline rows needed updates: three mutation-count expectations now include the Mention creates, and the import create fixture passes `ownerfacade.NewImportMutationSequencer()`, as production `owner_apply.go` does. Both now pass (`20261213T230833Z-p24854`).
+
+**Rollback speed (2026-12-13).** On "Here, after Mentions (Recommended)", the merge and Timeline paste rows were profiled. On "Trim work, keep flow (Recommended)" and "Memoize History (Recommended)", the rollback flow (plan, lock, re-plan, apply) is unchanged; only work inside it was cut.
+
+Profiles. A CPU profile of the Go row's rollback request and a `pg_stat_user_tables` delta, and a CDP CPU profile of the browser rows, were taken with temporary diagnostics, now removed.
+
+- Server: Go CPU was about 79% of wall time, with GC near 30%. The largest items:
+  - `[]uuid.UUID` and `uuid.UUID` parameters encoded through `driver.Valuer`: text formatting and parsing for every identifier, about 11%.
+  - JSON encoding round trips in `sameJSON` and `cloneJSONMap`.
+  - The Mention provider gave each Mention target every `record_link` of the change set as single-entry companions: 1,000 × 1,000 references for the Timeline paste.
+  - Links decoded each target's after value three times.
+  - The `change_sets`, `incidents` and imported-attribution scans are per-row foreign-key and trigger checks inside PostgreSQL. The replay-event scans come from background collaboration work, not from the rollback transaction.
+- Client: during the rollback POST, background collaboration updates re-rendered the whole 100-item History list. React's style and property diffing on existing nodes kept the main thread 60–80% busy. Each change row also re-ran its DOM measurement and observer setup, because its presentation object was rebuilt on every render.
+
+Changes:
+
+- `internal/platform/postgres/uuid_encoding.go`: every admitted connection (pool, dedicated session, `database/sql`) presents a `uuid.UUID`, alone or in a slice, to pgx as a `pgtype.UUIDValuer`, so the uuid codec copies its 16 bytes. A parameter whose codec declines it, such as text, keeps the `driver.Valuer` encoding.
+- `sameJSON` compares values built only from decoder types structurally and compares encodings otherwise. `cloneJSONMap` copies structurally when the value holds only what `canonicaljson.DecodeStrict` yields: valid UTF-8, valid number literals, and depth within its 10,000 limit. Any other value takes the round trip, which normalizes, repairs or rejects it as before.
+- The Mention provider builds the `record_link` companion list once and shares it read-only. A Mention target is never a `record_link`, so every target's list was already the same.
+- Links keeps the after value decoded in `parseTarget` and compares the stored value with it.
+- `WorkbookRecordHistoryItem` is memoized per History item. Its presentation is built once per item, and its handlers keep one identity and call the latest callbacks. `HistoryChange` is memoized, so a change row measures again only when its change does.
+
+Results:
+
+| Shape | Go row before (`20261213T230900Z-p25654`) | After uuid and JSON (`20261213T233256Z-p68762`) | After companions and links (`20261213T233614Z-p76446`) | After capture copy (`20261213T234454Z-p2615`) |
+| --- | --- | --- | --- | --- |
+| Timeline paste | 1,410 / 1,370 ms | 1,310 / 1,220 ms | 1,224 / 1,091 ms | 1,081 / 1,210 ms |
+| Merge | 1,350 / 1,310 ms | 1,225 / 1,238 ms | 1,201 / 1,130 ms | 1,155 / 1,167 ms |
+| Host paste | 540 ms | 442 / 501 ms | 455 / 475 ms | 465 / 449 ms |
+
+Sampled Go CPU per rollback fell from 1.08 s (Timeline) and 1.03 s (merge) to 0.84 s and 0.88 s. Run-to-run noise is about ±10%.
+
+| Browser row | Before fixes, profiled (`20261213T231227Z-p29584`) | Run 1 (`20261213T234704Z-p6439`) | Run 2 (`20261213T235037Z-p19313`) |
+| --- | --- | --- | --- |
+| Timeline paste | 2,115.4 ms, fails threshold only | 1,951.7 ms, pass | 1,843.1 ms, pass |
+| Merge | 2,651.3 ms, fails | 1,846.3 ms, pass | 1,949.8 ms, pass |
+| Host paste | 1,497.7 ms, pass | 1,043.3 ms, pass | 1,024.3 ms, pass |
+
+The Timeline row's restore check passes since E-4. A profiled run after the fixes (`20261213T233901Z-p79596`) passed at 1,951.9, 1,936.2 and 785.9 ms. During the merge POST, the browser main thread is now idle 40–60% of the time; the Timeline row's browser is mostly idle while it waits for the server.
+
+Margins are thin: 48 to 157 ms below 2,000 ms. The remaining server cost is mostly the flow left in place:
+- the plan is built before the locks and again under them, and each owner checks its targets once more at apply (about 30–40% of request CPU);
+- PostgreSQL runs per-row foreign-key checks;
+- GC takes about 20%.
+
+Tests: `TestStoredJSONDecodersAreStrict_Unit` gained a subtest that holds `sameJSON` to encoding equality and `cloneJSONMap` to the round trip, both for decoded values and for each kind of value that falls back. Eight mutants were caught (direct `go test`, iteration only). `TestPostgresPurposeConnectionsEstablishExactIdentity_Integration` checks uuid, uuid-array, text, pointer and nil-pointer parameters on an admitted pool. The 13 History web rows pass (`20261213T232727Z-p52470`).
+
+Rows after the speed changes, with the diagnostics removed. All pass:
+- platform.postgres 7 Go rows, executed rather than cached (`20261213T235456Z-p32532`);
+- Links 15 (`20261213T235502Z-p33000`);
+- Entities 36 (`20261213T235528Z-p35110`);
+- Revisions 73 (`20261213T235646Z-p37743`, `20261213T235910Z-p40275`);
+- Timeline 58 (`20261213T235913Z-p40525`, `20261214T000015Z-p42675`);
+- Incident Bundles 41 (`20261214T000017Z-p42839`).
+
+These owners were chosen because the uuid encoding applies to every connection. `make lint CHECK=go`, `CHECK=types` and `CHECK=frontend` pass.
+
+AC-011 rows (limit 2,000 ms):
+
+| Run | Change set | History entry | Row restore |
+| --- | --- | --- | --- |
+| Before E-4 (`20261213T224152Z-p70449`) | 258 ms | 294 ms | 369 ms |
+| `20261214T000316Z-p73713` | 350 ms | 506 ms | 388 ms |
+| `20261214T000547Z-p86216` | 431 ms | 419 ms | 344 ms |
+| History memo reverted for comparison (`20261214T000837Z-p98278`) | 391 ms | 534 ms | 379 ms |
+
+So the memo does not change these rows. The AC-011 spec writes no Mentions, so E-4 does not explain the shift from the earlier baseline either; its cause is not established. Each figure is a single observation.
+
+The empty `host.aliases` create-paste defect above is offered as a separate session.
+
+**Plan once under locks (2026-12-13).** On "Plan once under locks" and "Lock from stored facts (Recommended)", a whole-change-set rollback now plans once, under the locks. No owner describes a target before the locks.
+
+Flow:
+- Before the locks, `prepareChangeSetBeforeLocksTx` reads the change set once: its mutations and their stored `history_record_ids`.
+- It protects those records and the addressed record, plus their projection dependents. It also prepares the identifier-claim restores of reversing every mutation.
+- A committed change set does not change, so the plan made under the locks describes these same mutations without reading them again.
+- The plan must affect exactly the locked records; otherwise the rollback fails with `stale_target`.
+- At apply, the first round of non-row batches uses the locked plan's descriptions instead of asking each owner again. Each owner's `ApplyInversesTx` still checks currency itself. Later rounds still describe, because earlier rounds change their state.
+- History-entry and row-restore rollbacks keep their provisional pre-lock plan. Their owner-named companions need a description.
+
+The lock set relies on a rule now written on `rollbackcontract.TargetDescriptor`: a description names exactly the records the mutation's history association names. All four non-row owners already do:
+- Links: the endpoints of the before and after values, and the tagged records.
+- Mentions: the source record.
+- Host and Identity collections: the owning record.
+- Indicator children: the source, resolved-indicator and indicator records.
+
+REQ-01-104 is met as written: every precondition and every current-state read runs after the full protected set is locked. No spec text changes.
+
+Code changes:
+- `loadChangeSetRollbackPlanTx` is split into `loadChangeSetRollbackMutationsTx` and `planChangeSetRollbackTx`.
+- `rollbackLockScope` carries the scope from before the locks to the plan made under them.
+- Identifier-claim restores derive from an `identifierClaimSource`.
+- `wholeSetApplyOrder` is the one apply-order rule.
+- `executeNonRowInversesTx` takes the planned descriptions or nil.
+
+Tests:
+- `TestDestructiveCommandAuthorizationTransaction_Integration` checks that a denied change-set rollback made no owner description.
+- `TestGenericRollbackDispatchUsesContributedTarget_Unit` checks that planned descriptions skip the owner's describe and still hold the inverse to them.
+- The failure-injection subtest `claims_prepared_before_locks_match_the_locked_plan` became `change_set_claims_come_from_its_stored_mutations`. Under the old flow a link restored before the first lock left the Host claim unprepared and the rollback failed as stale. Now the claims come from the stored mutations and the rollback commits.
+
+Mutation checks, all caught:
+- Describing again at apply (direct `go test`, iteration only).
+- One harness run against a combined mutant (`20261214T004656Z-p89687`): a describe before the locks, and no claims from the stored mutations. Each failed its own check. The second also failed `unrelated_projection_is_untouched/change_set`.
+- The round-one plumbing in `applyChangeSetRollbackPlanTx` changes only cost, so no test observes it.
+
+Rows, all passing. Their Go units missed the cache and executed:
+- Revisions 73 (`20261214T003924Z-p74388`, `20261214T004142Z-p79411`);
+- Links 15 (`20261214T004144Z-p79629`);
+- Entities 36 (`20261214T004206Z-p81122`);
+- Timeline 58 (`20261214T004323Z-p82613`, `20261214T004425Z-p84119`);
+- Incident Bundles 41 (`20261214T004427Z-p84286`).
+
+The descriptor comment and one unreachable error message changed after these rows. `make lint CHECK=go` passes (`20261214T010105Z-p85623`).
+
+| Go row shape | After the trims (`20261213T234454Z-p2615`) | Plan once (`20261214T004754Z-p93487`) |
+| --- | --- | --- |
+| Timeline paste | 1,081 / 1,210 ms | 1,128 / 1,005 ms |
+| Merge | 1,155 / 1,167 ms | 1,060 / 1,060 ms |
+| Host paste | 465 / 449 ms | 421 / 423 ms |
+
+| Browser row | After the trims, run 1 / run 2 | Plan once, run 1 (`20261214T004958Z-p13265`) | Plan once, run 2 (`20261214T005537Z-p39989`) |
+| --- | --- | --- | --- |
+| Timeline paste | 1,951.7 / 1,843.1 ms | 1,809.9 ms, pass | 1,763.6 ms, pass |
+| Merge | 1,846.3 / 1,949.8 ms | 1,813.0 ms, pass | 1,808.8 ms, pass |
+| Host paste | 1,043.3 / 1,024.3 ms | 1,009.3 ms, pass | 1,023.6 ms, pass |
+
+The margin below 2,000 ms on the two large rows is now 187 to 236 ms; before this change it was 48 to 157 ms. The Go row gain, about 7–9%, is near its run-to-run noise. It is smaller than the 15–20% estimated from the profile. Each figure is a single observation.

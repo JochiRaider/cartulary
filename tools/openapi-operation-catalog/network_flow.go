@@ -50,6 +50,7 @@ type networkFlowRouteContract struct {
 		Path                string     `json:"path"`
 		Security            [][]string `json:"security"`
 		SuccessHTTPStatuses []int      `json:"success_http_statuses"`
+		RequestSchemaID     *string    `json:"request_schema_id"`
 	} `json:"routes"`
 }
 
@@ -66,9 +67,13 @@ type networkFlowPathParameterSpec struct {
 
 type networkFlowOperationPolicy struct {
 	AdmissionStages []string `json:"admission_stages"`
-	Operations      []struct {
+	// JSONBody is the family's JSON body declaration (Core 01 REQ-01-715),
+	// which applies to every operation whose body is required.
+	JSONBody   any `json:"json_body"`
+	Operations []struct {
 		RouteID      string `json:"route_id"`
 		CSRFRequired bool   `json:"csrf_required"`
+		Body         string `json:"body"`
 	} `json:"operations"`
 }
 
@@ -78,6 +83,16 @@ type errorRegistry struct {
 		HTTPStatus *int     `json:"http_status"`
 		Contexts   []string `json:"contexts"`
 	} `json:"errors"`
+}
+
+// networkFlowErrorRegistry is the Network Flow error registry, whose reason
+// registries list the reason codes of each error code.
+type networkFlowErrorRegistry struct {
+	errorRegistry
+	ReasonRegistries []struct {
+		ErrorCode   string   `json:"error_code"`
+		ReasonCodes []string `json:"reason_codes"`
+	} `json:"reason_registries"`
 }
 
 type schemaBundle struct {
@@ -106,6 +121,10 @@ type networkFlowRoute struct {
 	OwnerGate       bool
 	ErrorRegistry   string
 	PathParameters  []networkFlowPathParameter
+	// RequestBody is the family's JSON body declaration with this route's
+	// request schema as expected_contract, for an operation whose body is
+	// required; nil for a bodyless one.
+	RequestBody *requestBody
 }
 
 type networkFlowPathParameter struct {
@@ -124,7 +143,7 @@ type networkFlowSources struct {
 	routes   networkFlowRouteContract
 	policy   networkFlowOperationPolicy
 	schemas  schemaBundle
-	nfErrors errorRegistry
+	nfErrors networkFlowErrorRegistry
 	core     errorRegistry
 }
 
@@ -179,13 +198,19 @@ func projectNetworkFlowRoutes(sources networkFlowSources) ([]networkFlowRoute, e
 		return nil, fmt.Errorf("operation policy has no %s admission stage", networkFlowGateStage)
 	}
 	csrf := make(map[string]bool, len(sources.policy.Operations))
+	bodies := make(map[string]string, len(sources.policy.Operations))
 	for _, operation := range sources.policy.Operations {
 		if _, duplicate := csrf[operation.RouteID]; duplicate {
 			return nil, fmt.Errorf("duplicate operation policy for %q", operation.RouteID)
 		}
 		csrf[operation.RouteID] = operation.CSRFRequired
+		bodies[operation.RouteID] = operation.Body
 	}
-	registered := registeredNotFoundStatuses(sources.nfErrors, sources.core)
+	family, err := projectNetworkFlowBody(sources.policy.JSONBody, sources.nfErrors)
+	if err != nil {
+		return nil, fmt.Errorf("operation policy json_body: %w", err)
+	}
+	registered := registeredNotFoundStatuses(sources.nfErrors.errorRegistry, sources.core)
 	parameters := make(map[string]networkFlowPathParameter, len(contract.PathParameters))
 	for name, spec := range contract.PathParameters {
 		parameter, err := projectNetworkFlowPathParameter(name, spec, sources.schemas, registered, stages, gate)
@@ -224,6 +249,19 @@ func projectNetworkFlowRoutes(sources networkFlowSources) ([]networkFlowRoute, e
 			SuccessStatuses: append([]int(nil), route.SuccessHTTPStatuses...),
 			Security:        cloneStringMatrix(route.Security), ErrorRegistry: errorRegistryPath,
 		}
+		switch bodies[route.RouteID] {
+		case "required":
+			if route.RequestSchemaID == nil || *route.RequestSchemaID == "" {
+				return nil, fmt.Errorf("route %q requires a body but declares no request schema", route.RouteID)
+			}
+			projected.RequestBody = routeRequestBody(family, *route.RequestSchemaID)
+		case "forbidden":
+			if route.RequestSchemaID != nil {
+				return nil, fmt.Errorf("route %q forbids a body but declares request schema %q", route.RouteID, *route.RequestSchemaID)
+			}
+		default:
+			return nil, fmt.Errorf("route %q has body policy %q, want required or forbidden", route.RouteID, bodies[route.RouteID])
+		}
 		previousStage := -1
 		for _, name := range templatePlaceholders(route.Path) {
 			parameter, declared := parameters[name]
@@ -255,6 +293,70 @@ func projectNetworkFlowRoutes(sources networkFlowSources) ([]networkFlowRoute, e
 		return routes[left].RouteID < routes[right].RouteID
 	})
 	return routes, nil
+}
+
+// networkFlowExpectedContract is the NF NLSpec Table 21-B detail member that a
+// route's request-validation failure carries: the route's request schema.
+const networkFlowExpectedContract = "expected_contract"
+
+// projectNetworkFlowBody projects the family's JSON body declaration. Its
+// codes must be route-local Network Flow codes registered at 400, its reason
+// codes must be registered for that code, and expected_contract is left to
+// each route.
+func projectNetworkFlowBody(raw any, registry networkFlowErrorRegistry) (*requestBody, error) {
+	if raw == nil {
+		return nil, errors.New("required")
+	}
+	codes := map[int][]string{}
+	for _, entry := range registry.Errors {
+		if entry.HTTPStatus != nil && slices.Contains(entry.Contexts, "route") {
+			codes[*entry.HTTPStatus] = append(codes[*entry.HTTPStatus], entry.Code)
+		}
+	}
+	body, err := projectBodyDeclaration(raw, codes)
+	if err != nil {
+		return nil, err
+	}
+	if body.MaxBytes != 0 || body.OverBound != nil || body.EmptyBodyObject {
+		return nil, errors.New("a Network Flow body declares no byte bound and admits no empty body")
+	}
+	var reasons []string
+	for _, entry := range registry.ReasonRegistries {
+		if entry.ErrorCode == body.ErrorCode {
+			reasons = entry.ReasonCodes
+		}
+	}
+	declared := []string{body.ReasonCode}
+	for _, reason := range body.ClassReasonCodes {
+		declared = append(declared, reason)
+	}
+	for _, reason := range declared {
+		if reason != "" && !slices.Contains(reasons, reason) {
+			return nil, fmt.Errorf("reason code %q is not registered for %q", reason, body.ErrorCode)
+		}
+	}
+	_, named := body.Details[networkFlowExpectedContract]
+	if named || slices.Contains(body.NullDetails, networkFlowExpectedContract) {
+		return nil, fmt.Errorf("details must not name %s, which each route supplies", networkFlowExpectedContract)
+	}
+	return body, nil
+}
+
+// routeRequestBody is the family declaration for one route: a copy whose
+// details carry the route's request schema as expected_contract.
+func routeRequestBody(family *requestBody, requestSchemaID string) *requestBody {
+	body := *family
+	body.Details = make(map[string]string, len(family.Details)+1)
+	for key, value := range family.Details {
+		body.Details[key] = value
+	}
+	body.Details[networkFlowExpectedContract] = requestSchemaID
+	body.ClassReasonCodes = make(map[string]string, len(family.ClassReasonCodes))
+	for class, reason := range family.ClassReasonCodes {
+		body.ClassReasonCodes[class] = reason
+	}
+	body.NullDetails = append([]string(nil), family.NullDetails...)
+	return &body
 }
 
 // registeredNotFoundStatuses maps each route-level code to its registered
@@ -474,7 +576,15 @@ func renderNetworkFlow(routes []networkFlowRoute) ([]byte, error) {
 	output.WriteString("// parameters before it and before those marked AfterOwnerGate. Error codes are\n")
 	output.WriteString("// governed by ErrorRegistry, not by OpenAPI declarations.\n")
 	output.WriteString("type Route struct {\n\tRouteID string\n\tOwnerID string\n\tAvailability string\n\tMethod string\n\tPath string\n\tPattern string\n")
-	output.WriteString("\tStateChanging bool\n\tSuccessStatuses []int\n\tSecurity [][]string\n\tOwnerGate bool\n\tErrorRegistry string\n\tPathParameters []PathParameter\n}\n\n")
+	output.WriteString("\tStateChanging bool\n\tSuccessStatuses []int\n\tSecurity [][]string\n\tOwnerGate bool\n\tErrorRegistry string\n\tPathParameters []PathParameter\n\tRequestBody *RequestBody\n}\n\n")
+	output.WriteString("// RequestBody is a route's JSON body admission declaration (Core 01\n")
+	output.WriteString("// REQ-01-715): the family declaration of the operation policy, with the\n")
+	output.WriteString("// route's request schema as the expected_contract detail. NullDetails are the\n")
+	output.WriteString("// detail members a malformed-body answer carries as JSON null.\n")
+	output.WriteString("type RequestBody struct {\n\tErrorCode string\n\tReasonCode string\n\tClassReasonCodes map[string]string\n\tDetails map[string]string\n\tNullDetails []string\n")
+	output.WriteString("\tStrictUnicode bool\n\tMaxBytes int64\n\tOverBound *RequestBodyOverBound\n\tEmptyBodyObject bool\n}\n\n")
+	output.WriteString("// RequestBodyOverBound is an answer to a body over a byte bound.\n")
+	output.WriteString("type RequestBodyOverBound struct {\n\tStatus int\n\tErrorCode string\n\tReasonCode string\n\tDetails map[string]string\n\tLimitDetail string\n}\n\n")
 	output.WriteString("// PathParameter is one path parameter's declared format or pattern, its\n")
 	output.WriteString("// position relative to the owner gate, and the not-found response a malformed\n")
 	output.WriteString("// value receives.\n")
@@ -488,9 +598,9 @@ func renderNetworkFlow(routes []networkFlowRoute) ([]byte, error) {
 		}
 		fmt.Fprintf(
 			&output,
-			"\t{RouteID: %q, OwnerID: %q, Availability: %q, Method: %q, Path: %q, Pattern: %q, StateChanging: %t, SuccessStatuses: %#v, Security: %#v, OwnerGate: %t, ErrorRegistry: %q, PathParameters: %s},\n",
+			"\t{RouteID: %q, OwnerID: %q, Availability: %q, Method: %q, Path: %q, Pattern: %q, StateChanging: %t, SuccessStatuses: %#v, Security: %#v, OwnerGate: %t, ErrorRegistry: %q, PathParameters: %s%s},\n",
 			route.RouteID, route.OwnerID, route.Availability, route.Method, route.Path, route.Pattern,
-			route.StateChanging, route.SuccessStatuses, route.Security, route.OwnerGate, route.ErrorRegistry, parameters,
+			route.StateChanging, route.SuccessStatuses, route.Security, route.OwnerGate, route.ErrorRegistry, parameters, renderRequestBody(route.RequestBody),
 		)
 	}
 	output.WriteString("}\n\n")
@@ -504,7 +614,17 @@ func renderNetworkFlow(routes []networkFlowRoute) ([]byte, error) {
 	output.WriteString("\t\tresult[index].PathParameters = append([]PathParameter(nil), catalog[index].PathParameters...)\n")
 	output.WriteString("\t\tfor parameter := range result[index].PathParameters {\n")
 	output.WriteString("\t\t\tresult[index].PathParameters[parameter].NotFoundDetails = cloneObject(catalog[index].PathParameters[parameter].NotFoundDetails)\n")
-	output.WriteString("\t\t}\n\t}\n\treturn result\n}\n\n")
+	output.WriteString("\t\t}\n")
+	output.WriteString("\t\tif body := catalog[index].RequestBody; body != nil {\n\t\t\tcopied := *body\n")
+	output.WriteString("\t\t\tcopied.ClassReasonCodes = cloneStrings(body.ClassReasonCodes)\n\t\t\tcopied.Details = cloneStrings(body.Details)\n")
+	output.WriteString("\t\t\tcopied.NullDetails = append([]string(nil), body.NullDetails...)\n")
+	output.WriteString("\t\t\tif bound := body.OverBound; bound != nil {\n\t\t\t\tboundCopy := *bound\n\t\t\t\tboundCopy.Details = cloneStrings(bound.Details)\n\t\t\t\tcopied.OverBound = &boundCopy\n\t\t\t}\n")
+	output.WriteString("\t\t\tresult[index].RequestBody = &copied\n\t\t}\n")
+	output.WriteString("\t}\n\treturn result\n}\n\n")
+	output.WriteString("func cloneStrings(values map[string]string) map[string]string {\n")
+	output.WriteString("\tif values == nil {\n\t\treturn nil\n\t}\n")
+	output.WriteString("\tresult := make(map[string]string, len(values))\n")
+	output.WriteString("\tfor key, value := range values {\n\t\tresult[key] = value\n\t}\n\treturn result\n}\n\n")
 	output.WriteString("func cloneObject(object map[string]any) map[string]any {\n")
 	output.WriteString("\tif object == nil {\n\t\treturn nil\n\t}\n")
 	output.WriteString("\tresult := make(map[string]any, len(object))\n")

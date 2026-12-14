@@ -366,6 +366,22 @@ func recordRequest(label string, param string, recordID uuid.UUID, body any) con
 
 func one(pair concealmentPair) []concealmentPair { return []concealmentPair{pair} }
 
+// seedMembershipFixtures provisions what the membership requests address: a
+// candidate user who is not yet a member, a member holding a viewer
+// membership, and an outsider whose session is the non-member caller.
+func (e *concealmentEnv) seedMembershipFixtures(t *testing.T) {
+	t.Helper()
+	candidate := authflowtest.SeedLocalUserRecord(t, e.harness.DB, "concealment-candidate@example.test", "Concealment Candidate", "ConcealmentCandidate1!", false, false, true)
+	member := authflowtest.SeedLocalUserRecord(t, e.harness.DB, "concealment-member@example.test", "Concealment Member", "ConcealmentMember1!", false, false, true)
+	outsider := authflowtest.SeedLocalUserRecord(t, e.harness.DB, "concealment-outsider@example.test", "Concealment Outsider", "ConcealmentOutsider1!", false, false, true)
+	e.candidateID, e.memberID = candidate.ID, member.ID
+	membership := e.require(http.MethodPost, e.incidentPath()+"/memberships", map[string]any{
+		"client_txn_id": e.txn("member"), "user_id": member.ID.String(), "role": "viewer",
+	}, http.StatusCreated)
+	e.membershipVersion = membership["membership_version"]
+	e.nonMember = authflowtest.LoginLocalUser(t, http.DefaultClient, e.harness.Server.HTTP.URL, outsider.Email, "ConcealmentOutsider1!", nil)
+}
+
 // concealmentCases holds one case per incident-scoped operation. Each pairs a
 // live resource's request, valid but for the caller's visibility, with the
 // same request addressing a resource that does not exist.
@@ -573,8 +589,11 @@ var concealmentCases = map[string]func(*concealmentEnv) []concealmentPair{
 		return incidentAddressed(request)
 	},
 	"retireReportComposition": func(e *concealmentEnv) []concealmentPair {
-		return incidentAddressed(e.compositionRequest("retire", map[string]any{
-			"client_txn_id": e.txn("retire"), "base_draft_version": e.draftVersion(),
+		// The base draft version is read at send time: AC-671 retires the
+		// composition after an accepted draft update.
+		txn := e.txn("retire")
+		return incidentAddressed(e.compositionRequest("retire", func(*testing.T) any {
+			return map[string]any{"client_txn_id": txn, "base_draft_version": e.draftVersion()}
 		}))
 	},
 	"getRetainedReportArtifacts": func(e *concealmentEnv) []concealmentPair {
@@ -894,15 +913,7 @@ func TestNonMemberConcealmentConformance(t *testing.T) {
 
 	base := startConformanceEnv(t, "nonmember-concealment-conformance", "IR-CONCEALMENT-CONFORMANCE")
 	e := &concealmentEnv{conformanceEnv: base}
-	candidate := authflowtest.SeedLocalUserRecord(t, base.harness.DB, "concealment-candidate@example.test", "Concealment Candidate", "ConcealmentCandidate1!", false, false, true)
-	member := authflowtest.SeedLocalUserRecord(t, base.harness.DB, "concealment-member@example.test", "Concealment Member", "ConcealmentMember1!", false, false, true)
-	outsider := authflowtest.SeedLocalUserRecord(t, base.harness.DB, "concealment-outsider@example.test", "Concealment Outsider", "ConcealmentOutsider1!", false, false, true)
-	e.candidateID, e.memberID = candidate.ID, member.ID
-	membership := e.require(http.MethodPost, e.incidentPath()+"/memberships", map[string]any{
-		"client_txn_id": e.txn("member"), "user_id": member.ID.String(), "role": "viewer",
-	}, http.StatusCreated)
-	e.membershipVersion = membership["membership_version"]
-	e.nonMember = authflowtest.LoginLocalUser(t, http.DefaultClient, base.harness.Server.HTTP.URL, outsider.Email, "ConcealmentOutsider1!", nil)
+	e.seedMembershipFixtures(t)
 
 	operations := sortedKeys(concealmentCases)
 	prepared := make(map[string][]concealmentPair, len(operations))

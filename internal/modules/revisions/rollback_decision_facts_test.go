@@ -94,7 +94,7 @@ func exerciseDecisionInverseFacts(t *testing.T) {
 				return state
 			}
 			records, decisions, relations := snapshot("records"), snapshot("decisions"), snapshot("record_links")
-			err = provider.RestoreTx(ctx, tx, rollbackcontract.RestoreRequest{RecordID: selected, ActorUserID: actor.ID, Now: now.Add(time.Minute), NextRowVersion: 2, RetainedValue: map[string]any{"source": map[string]any{"status": tc.status, "summary": "Restored summary"}}})
+			err = provider.RestoreRowsTx(ctx, tx, []rollbackcontract.RestoreRequest{{RecordID: selected, ActorUserID: actor.ID, Now: now.Add(time.Minute), NextRowVersion: 2, RetainedValue: map[string]any{"source": map[string]any{"status": tc.status, "summary": "Restored summary"}}}})
 			if witness.calls != 1 || witness.ctx != ctx || witness.tx != tx || witness.incident != incident.ID || witness.record != selected {
 				t.Fatalf("Decision inverse did not use exact borrowed Links capability: %+v", witness)
 			}

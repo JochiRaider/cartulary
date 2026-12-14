@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"reflect"
 	"strings"
 	"testing"
@@ -407,7 +406,7 @@ func TestWorkbookContributionCatalogValidatesCreateAndPatchRequirements_Unit(t *
 		{
 			name: "typed nil provider",
 			edit: func(input []ConflictContribution) []ConflictContribution {
-				var provider *neutralConflictProvider[catalogMutationValue]
+				var provider *neutralConflictProvider[struct{}, catalogMutationValue]
 				input[0].Provider = provider
 				return input
 			},
@@ -866,10 +865,11 @@ type catalogMutationValue struct {
 
 func assertMutationProviderConstructorsRejectNil(t testing.TB) {
 	t.Helper()
-	decode := func(io.Reader) (*catalogMutationValue, bool, *MutationFailure, error) {
+	decode := func(map[string]json.RawMessage) (*catalogMutationValue, bool, *MutationFailure, error) {
 		return &catalogMutationValue{viewSchemaID: "cartulary.view.timeline.v2"}, true, nil, nil
 	}
-	conflictDecode := func(io.Reader, string, ConflictClaims) (*catalogMutationValue, bool, *MutationFailure, error) {
+	admitToken := func(string, ConflictClaims) (struct{}, *MutationFailure) { return struct{}{}, nil }
+	conflictDecode := func(map[string]json.RawMessage, struct{}) (*catalogMutationValue, bool, *MutationFailure, error) {
 		return &catalogMutationValue{}, true, nil, nil
 	}
 	rowOutcome := func() MutationOutcome {
@@ -906,8 +906,9 @@ func assertMutationProviderConstructorsRejectNil(t testing.TB) {
 		{name: "patch decoder", err: constructorError(NewPatchProvider[*catalogMutationValue](nil, func(value *catalogMutationValue) string { return value.viewSchemaID }, patchExecute))},
 		{name: "patch metadata", err: constructorError(NewPatchProvider[*catalogMutationValue](decode, nil, patchExecute))},
 		{name: "patch executor", err: constructorError(NewPatchProvider[*catalogMutationValue](decode, func(value *catalogMutationValue) string { return value.viewSchemaID }, nil))},
-		{name: "conflict decoder", err: constructorError(NewConflictProvider[*catalogMutationValue](nil, conflictExecute))},
-		{name: "conflict executor", err: constructorError(NewConflictProvider[*catalogMutationValue](conflictDecode, nil))},
+		{name: "conflict token admission", err: constructorError(NewConflictProvider[struct{}, *catalogMutationValue](nil, conflictDecode, conflictExecute))},
+		{name: "conflict decoder", err: constructorError(NewConflictProvider[struct{}, *catalogMutationValue](admitToken, nil, conflictExecute))},
+		{name: "conflict executor", err: constructorError(NewConflictProvider[struct{}, *catalogMutationValue](admitToken, conflictDecode, nil))},
 		{name: "clipboard decoder", err: constructorError(NewClipboardProvider[*catalogMutationValue](nil, clipboardExecute))},
 		{name: "clipboard executor", err: constructorError(NewClipboardProvider[*catalogMutationValue](decode, nil))},
 		{name: "bulk decoder", err: constructorError(NewBulkProvider[*catalogMutationValue](nil, bulkExecute))},
@@ -969,10 +970,11 @@ func assertMutationDecoderStates(t *testing.T) {
 
 func decodeCatalogMutationFamily(t testing.TB, family string, state catalogDecoderState) (bool, *MutationFailure, error) {
 	t.Helper()
-	decode := func(io.Reader) (*catalogMutationValue, bool, *MutationFailure, error) {
+	decode := func(map[string]json.RawMessage) (*catalogMutationValue, bool, *MutationFailure, error) {
 		return state.value, state.present, state.failure, state.err
 	}
-	conflictDecode := func(io.Reader, string, ConflictClaims) (*catalogMutationValue, bool, *MutationFailure, error) {
+	admitToken := func(string, ConflictClaims) (struct{}, *MutationFailure) { return struct{}{}, nil }
+	conflictDecode := func(map[string]json.RawMessage, struct{}) (*catalogMutationValue, bool, *MutationFailure, error) {
 		return state.value, state.present, state.failure, state.err
 	}
 	rowExecute := func(context.Context, CreateCommand, *catalogMutationValue) (MutationOutcome, error) {
@@ -981,46 +983,50 @@ func decodeCatalogMutationFamily(t testing.TB, family string, state catalogDecod
 	switch family {
 	case "create":
 		provider, _ := NewCreateProvider(decode, rowExecute)
-		operation, failure, err := provider.DecodeCreate(strings.NewReader("{}"))
+		operation, failure, err := provider.DecodeCreate(map[string]json.RawMessage{})
 		return operation.execute != nil, failure, err
 	case "patch":
 		provider, _ := NewPatchProvider(decode, func(value *catalogMutationValue) string { return value.viewSchemaID }, func(context.Context, PatchCommand, *catalogMutationValue) (MutationOutcome, error) {
 			return MutationOutcome{}, nil
 		})
-		operation, failure, err := provider.DecodePatch(strings.NewReader("{}"))
+		operation, failure, err := provider.DecodePatch(map[string]json.RawMessage{})
 		if operation.execute != nil && operation.AdmittedViewSchemaID() != state.value.viewSchemaID {
 			t.Fatalf("patch admitted schema mismatch: %q", operation.AdmittedViewSchemaID())
 		}
 		return operation.execute != nil, failure, err
 	case "conflict":
-		provider, _ := NewConflictProvider(conflictDecode, func(context.Context, ConflictCommand, *catalogMutationValue) (MutationOutcome, error) {
+		provider, _ := NewConflictProvider(admitToken, conflictDecode, func(context.Context, ConflictCommand, *catalogMutationValue) (MutationOutcome, error) {
 			return MutationOutcome{}, nil
 		})
-		operation, failure, err := provider.DecodeConflict(strings.NewReader("{}"), "token", ConflictClaims{})
+		decoder, failure := provider.AdmitConflictToken("token", ConflictClaims{})
+		if failure != nil {
+			t.Fatalf("conflict token admission failed: %#v", failure)
+		}
+		operation, failure, err := decoder.DecodeConflict(map[string]json.RawMessage{})
 		return operation.execute != nil, failure, err
 	case "clipboard":
 		provider, _ := NewClipboardProvider(decode, func(context.Context, ClipboardCommand, *catalogMutationValue) (MutationOutcome, error) {
 			return MutationOutcome{}, nil
 		})
-		operation, failure, err := provider.DecodeClipboard(strings.NewReader("{}"))
+		operation, failure, err := provider.DecodeClipboard(map[string]json.RawMessage{})
 		return operation.execute != nil, failure, err
 	case "bulk":
 		provider, _ := NewBulkProvider(decode, func(context.Context, BulkCommand, *catalogMutationValue) (MutationOutcome, error) {
 			return MutationOutcome{}, nil
 		})
-		operation, failure, err := provider.DecodeBulk(strings.NewReader("{}"))
+		operation, failure, err := provider.DecodeBulk(map[string]json.RawMessage{})
 		return operation.execute != nil, failure, err
 	case "linked-note":
 		provider, _ := NewLinkedNoteProvider(decode, func(context.Context, LinkedNoteCommand, *catalogMutationValue) (MutationOutcome, error) {
 			return MutationOutcome{}, nil
 		})
-		operation, failure, err := provider.DecodeLinkedNote(strings.NewReader("{}"))
+		operation, failure, err := provider.DecodeLinkedNote(map[string]json.RawMessage{})
 		return operation.execute != nil, failure, err
 	case "supersede":
 		provider, _ := NewSupersedeProvider(decode, func(context.Context, SupersedeCommand, *catalogMutationValue) (MutationOutcome, error) {
 			return MutationOutcome{}, nil
 		})
-		operation, failure, err := provider.DecodeSupersede(strings.NewReader("{}"))
+		operation, failure, err := provider.DecodeSupersede(map[string]json.RawMessage{})
 		return operation.execute != nil, failure, err
 	default:
 		t.Fatalf("unknown mutation family %q", family)
@@ -1095,7 +1101,7 @@ func validCatalogInputs(t testing.TB) (
 	contributions := make([]QueryContribution, 0, len(resources))
 	creates := make([]CreateContribution, 0, len(resources))
 	createProvider, err := NewCreateProvider(
-		func(io.Reader) (catalogMutationValue, bool, *MutationFailure, error) {
+		func(map[string]json.RawMessage) (catalogMutationValue, bool, *MutationFailure, error) {
 			return catalogMutationValue{}, true, nil, nil
 		},
 		func(context.Context, CreateCommand, catalogMutationValue) (MutationOutcome, error) {
@@ -1150,7 +1156,7 @@ func validCatalogInputs(t testing.TB) (
 		}
 	}
 	patchProvider, err := NewPatchProvider(
-		func(io.Reader) (catalogMutationValue, bool, *MutationFailure, error) {
+		func(map[string]json.RawMessage) (catalogMutationValue, bool, *MutationFailure, error) {
 			return catalogMutationValue{viewSchemaID: "cartulary.view.timeline.v2"}, true, nil, nil
 		},
 		func(value catalogMutationValue) string { return value.viewSchemaID },
@@ -1162,11 +1168,8 @@ func validCatalogInputs(t testing.TB) (
 		t.Fatalf("construct catalog patch provider: %v", err)
 	}
 	conflictProvider, err := NewConflictProvider(
-		func(
-			io.Reader,
-			string,
-			ConflictClaims,
-		) (catalogMutationValue, bool, *MutationFailure, error) {
+		func(string, ConflictClaims) (struct{}, *MutationFailure) { return struct{}{}, nil },
+		func(map[string]json.RawMessage, struct{}) (catalogMutationValue, bool, *MutationFailure, error) {
 			return catalogMutationValue{}, true, nil, nil
 		},
 		func(context.Context, ConflictCommand, catalogMutationValue) (MutationOutcome, error) {
@@ -1204,7 +1207,7 @@ func validActionContributions() MutationActionContributions {
 	}}
 	supersedeResult := MutationResult{StatusCode: 200, Payload: map[string]any{"row": map[string]any{}}}
 	clipboardProvider, err := NewClipboardProvider(
-		func(io.Reader) (catalogMutationValue, bool, *MutationFailure, error) {
+		func(map[string]json.RawMessage) (catalogMutationValue, bool, *MutationFailure, error) {
 			return catalogMutationValue{}, true, nil, nil
 		},
 		func(context.Context, ClipboardCommand, catalogMutationValue) (MutationOutcome, error) {
@@ -1215,7 +1218,7 @@ func validActionContributions() MutationActionContributions {
 		panic(err)
 	}
 	bulkProvider, err := NewBulkProvider(
-		func(io.Reader) (catalogMutationValue, bool, *MutationFailure, error) {
+		func(map[string]json.RawMessage) (catalogMutationValue, bool, *MutationFailure, error) {
 			return catalogMutationValue{}, true, nil, nil
 		},
 		func(context.Context, BulkCommand, catalogMutationValue) (MutationOutcome, error) {
@@ -1226,7 +1229,7 @@ func validActionContributions() MutationActionContributions {
 		panic(err)
 	}
 	linkedNoteProvider, err := NewLinkedNoteProvider(
-		func(io.Reader) (catalogMutationValue, bool, *MutationFailure, error) {
+		func(map[string]json.RawMessage) (catalogMutationValue, bool, *MutationFailure, error) {
 			return catalogMutationValue{}, true, nil, nil
 		},
 		func(context.Context, LinkedNoteCommand, catalogMutationValue) (MutationOutcome, error) {
@@ -1237,7 +1240,7 @@ func validActionContributions() MutationActionContributions {
 		panic(err)
 	}
 	supersedeProvider, err := NewSupersedeProvider(
-		func(io.Reader) (catalogMutationValue, bool, *MutationFailure, error) {
+		func(map[string]json.RawMessage) (catalogMutationValue, bool, *MutationFailure, error) {
 			return catalogMutationValue{}, true, nil, nil
 		},
 		func(context.Context, SupersedeCommand, catalogMutationValue) (MutationOutcome, error) {

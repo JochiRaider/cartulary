@@ -38,7 +38,7 @@ func (s *service) handleVerifyBlob(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	raw, apiErr := decodeStrictObject(r.Body, "invalid_mutation_payload")
+	raw, apiErr := httpapi.AdmitJSONBody(r)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return

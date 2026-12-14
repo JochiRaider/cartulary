@@ -27,6 +27,10 @@
                 "$ref": "#/components/schemas/RecordDeleteRestoreRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
           }
         },
         "responses": {
@@ -158,6 +162,10 @@
                 "$ref": "#/components/schemas/RecordDeleteRestoreRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
           }
         },
         "responses": {
@@ -290,6 +298,10 @@
                 "$ref": "#/components/schemas/RecordRollbackRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_rollback_request",
+            "malformed_reason_code": "request_not_object"
           }
         },
         "responses": {

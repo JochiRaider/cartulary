@@ -9,7 +9,8 @@ export const authoredPackages = ["cmd/operator", "cmd/server", "internal/app/ser
 export const discoveryPackages = [...authoredPackages, "github.com/JochiRaider/cartulary/internal/gen/contracts", "github.com/JochiRaider/cartulary/internal/gen/sql"];
 export const analyzerDirectory = path.join(repository, "tools/go-analysis");
 export const analyzerPackage = "github.com/JochiRaider/cartulary/tools/go-analysis/errordeclaudit";
-export const discoveryArgs = ["list", "./cmd/...", "./internal/...", "./db/...", "./tools/..."];
+export const discoveryPatterns = ["./cmd/...", "./internal/...", "./db/...", "./tools/..."];
+export const discoveryArgs = ["list", ...discoveryPatterns];
 export const gosecProofArgs = ["-C", analyzerDirectory, "test", "-count=1", "./gosec"];
 
 // The flags a unit starts with: the pinned Go environment's (G104).
@@ -26,25 +27,30 @@ export function assertGosecProof(fixture) {
 }
 
 // Small fake executables record the real wrapper's boundary. They do not model
-// wrapper policy, parse findings or compute expected scanner arguments.
-export function scannerFixture(t, { packages = discoveryPackages, goExit = 0, output = "", scannerExit = 0, failArgument, vetExit = 0, analysis = {} } = {}) {
+// wrapper policy, parse findings or compute expected scanner arguments. A
+// module's failArgument confines its nonzero exits to the calls carrying it.
+// The fake Node stands in for Go vet's tag set reader: it prints tagSets, one
+// per line, and exits with tagSetsExit.
+export function scannerFixture(t, { packages = discoveryPackages, goExit = 0, output = "", scannerExit = 0, failArgument, vetExit = 0, analysis = {}, tagSets = [], tagSetsExit = 0 } = {}) {
   const fixture = createFixture(t);
-  const moduleTools = (listed, listStatus, vetStatus, scanner) => ({
-    go: { output: listed.map((name) => `${name}\n`).join(""), status: listStatus }, vet: { output: "", status: vetStatus }, scanner,
+  const moduleTools = (listed, listStatus, vetStatus, scanner, failure) => ({
+    go: { output: listed.map((name) => `${name}\n`).join(""), status: listStatus, failArgument: failure },
+    vet: { output: "", status: vetStatus, failArgument: failure }, scanner: { ...scanner, failArgument: failure },
   });
   fixture.write("tool-config.json", {
-    root: moduleTools(packages, goExit, vetExit, { output, status: scannerExit, failArgument }),
+    root: moduleTools(packages, goExit, vetExit, { output, status: scannerExit }, failArgument),
     analysis: moduleTools(analysis.packages ?? [analyzerPackage], analysis.goExit ?? 0, analysis.vetExit ?? 0,
-      { output: "", status: analysis.scannerExit ?? 0 }),
+      { output: "", status: analysis.scannerExit ?? 0 }, analysis.failArgument),
+    node: { output: tagSets.map((tags) => `${tags}\n`).join(""), status: tagSetsExit },
   });
-  for (const tool of ["go", "scanner"]) {
+  for (const tool of ["go", "scanner", "node"]) {
     fixture.write(`${tool}.mjs`, `#!${process.execPath}
 import { appendFileSync, readFileSync } from "node:fs";
 const modules = JSON.parse(readFileSync(new URL("./tool-config.json", import.meta.url)));
 const cwd = process.cwd();
 const configByTool = cwd === ${JSON.stringify(analyzerDirectory)} ? modules.analysis : modules.root;
 const args = process.argv.slice(2);
-const config = configByTool[${JSON.stringify(tool)} === "go" && args[0] === "vet" ? "vet" : ${JSON.stringify(tool)}];
+const config = ${JSON.stringify(tool)} === "node" ? modules.node : configByTool[${JSON.stringify(tool)} === "go" && args[0] === "vet" ? "vet" : ${JSON.stringify(tool)}];
 const env = Object.fromEntries(["GOCACHE", "GOMODCACHE", "GOTMPDIR", "GOMAXPROCS", "PATH", "GOWORK", "GOFLAGS", "GOPROXY"].map(key => [key, process.env[key] ?? ""]));
 appendFileSync(new URL("./${tool}-calls.jsonl", import.meta.url), JSON.stringify({ args, env, cwd }) + "\\n");
 process.stdout.write(config.output);
@@ -63,7 +69,7 @@ process.exit(config.failArgument && !args.includes(config.failArgument) ? 0 : co
     TMPDIR: path.join(fixture.root, "tmp"), STATICCHECK_BIN: path.join(fixture.root, "scanner.mjs"),
     GOSEC_BIN: path.join(fixture.root, "scanner.mjs"), GOVULNCHECK_BIN: path.join(fixture.root, "scanner.mjs"),
     CARTULARY_UNIT_CPU_TOKENS: "4", CARTULARY_STEP_ARTIFACT_DIR: path.join(fixture.root, "artifacts") });
-  return { ...fixture, env,
+  return { ...fixture, env, fakeNode: path.join(fixture.root, "node.mjs"),
     invoke(wrapper, overrides = {}) {
       const child = spawnSync("bash", ["-c", 'umask 022; exec bash "$1"', "scanner-fixture", path.join(repository, `tools/harness/static-analysis/${wrapper}.sh`)],
         { cwd: repository, env: { ...env, ...overrides }, encoding: "utf8", timeout: 15000 });

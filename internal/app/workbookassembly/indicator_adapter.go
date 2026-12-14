@@ -2,9 +2,9 @@ package workbookassembly
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 
 	"github.com/google/uuid"
@@ -21,8 +21,8 @@ func newIndicatorCreateProvider(owner *indicators.Application) (workbook.CreateP
 		return nil, fmt.Errorf("compose Indicator Workbook adapter: owner is required")
 	}
 	return workbook.NewCreateProvider(
-		func(reader io.Reader) (indicators.CreateCommand, bool, *workbook.MutationFailure, error) {
-			request, validation := indicatoradmission.DecodeCreateRequest(reader)
+		func(members map[string]json.RawMessage) (indicators.CreateCommand, bool, *workbook.MutationFailure, error) {
+			request, validation := indicatoradmission.DecodeCreateRequest(members)
 			if validation != nil {
 				return indicators.CreateCommand{}, false, indicatorValidationFailure(validation), nil
 			}

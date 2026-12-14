@@ -88,7 +88,7 @@ func (s *service) handleCreateIncidentMembership(w http.ResponseWriter, r *http.
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	request, apiErr := admitMembershipCreateJSON(r.Body)
+	request, apiErr := admitBody(r, admitMembershipCreateJSON)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -149,7 +149,7 @@ func (s *service) handlePatchIncidentMembership(w http.ResponseWriter, r *http.R
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	request, apiErr := admitMembershipPatchJSON(r.Body)
+	request, apiErr := admitBody(r, admitMembershipPatchJSON)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -202,7 +202,7 @@ func (s *service) handleDeleteIncidentMembership(w http.ResponseWriter, r *http.
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	request, apiErr := admitMembershipDeleteJSON(r.Body)
+	request, apiErr := admitBody(r, admitMembershipDeleteJSON)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return

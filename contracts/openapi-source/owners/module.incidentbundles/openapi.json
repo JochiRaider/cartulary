@@ -15,6 +15,10 @@
                 "$ref": "#/components/schemas/IncidentBundleExportRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_incident_bundle_request",
+            "malformed_reason_code": "request_not_object"
           }
         },
         "responses": {

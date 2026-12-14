@@ -19,20 +19,26 @@ func SetActiveKeyClaimsDeferredTx(ctx context.Context, tx pgx.Tx, deferred bool)
 	return nil
 }
 
+// ReleaseActiveKeyClaimsTx releases the Parties' active-key claims with one
+// statement.
 func ReleaseActiveKeyClaimsTx(ctx context.Context, tx pgx.Tx, recordIDs []uuid.UUID) error {
-	for _, recordID := range sortedRecordIDs(recordIDs) {
-		if _, err := tx.Exec(ctx, `SELECT public.parties_release_active_key_claims_v1($1)`, recordID); err != nil {
-			return fmt.Errorf("release Party active-key claims: %w", err)
-		}
+	if len(recordIDs) == 0 {
+		return nil
+	}
+	if _, err := tx.Exec(ctx, `SELECT public.parties_release_active_key_claims_v2($1::uuid[])`, sortedRecordIDs(recordIDs)); err != nil {
+		return fmt.Errorf("release Party active-key claims: %w", err)
 	}
 	return nil
 }
 
+// RefreshActiveKeyClaimsTx recomputes the Parties' active-key claims with one
+// statement.
 func RefreshActiveKeyClaimsTx(ctx context.Context, tx pgx.Tx, recordIDs []uuid.UUID) error {
-	for _, recordID := range sortedRecordIDs(recordIDs) {
-		if _, err := tx.Exec(ctx, `SELECT public.parties_refresh_active_key_claims_v1($1)`, recordID); err != nil {
-			return fmt.Errorf("refresh Party active-key claims: %w", adaptActiveKeyClaimError(err, allClaimFieldKeys()))
-		}
+	if len(recordIDs) == 0 {
+		return nil
+	}
+	if _, err := tx.Exec(ctx, `SELECT public.parties_refresh_active_key_claims_v2($1::uuid[])`, sortedRecordIDs(recordIDs)); err != nil {
+		return fmt.Errorf("refresh Party active-key claims: %w", adaptActiveKeyClaimError(err, allClaimFieldKeys()))
 	}
 	return nil
 }

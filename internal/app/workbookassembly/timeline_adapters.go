@@ -2,8 +2,8 @@ package workbookassembly
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
-	"io"
 
 	conflicttokens "github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline"
@@ -49,8 +49,8 @@ func newTimelineProviderSet(owner TimelineOperations) (timelineProviderSet, erro
 
 func newTimelineCreateProvider(owner TimelineOperations) (workbook.CreateProvider, error) {
 	return workbook.NewCreateProvider(
-		func(reader io.Reader) (timeline.CreateRequest, bool, *workbook.MutationFailure, error) {
-			request, apiErr := timelineadmission.DecodeTimelineCreateRequest(reader)
+		func(members map[string]json.RawMessage) (timeline.CreateRequest, bool, *workbook.MutationFailure, error) {
+			request, apiErr := timelineadmission.DecodeTimelineCreateRequest(members)
 			if apiErr != nil {
 				failure, err := workbook.DecodeMutationFailure(apiErr)
 				return timeline.CreateRequest{}, false, failure, err
@@ -79,8 +79,8 @@ func newTimelineCreateProvider(owner TimelineOperations) (workbook.CreateProvide
 
 func newTimelinePatchProvider(owner TimelineOperations) (workbook.PatchProvider, error) {
 	return workbook.NewPatchProvider(
-		func(reader io.Reader) (timeline.PatchRequest, bool, *workbook.MutationFailure, error) {
-			request, apiErr := timelineadmission.DecodeTimelinePatchRequest(reader)
+		func(members map[string]json.RawMessage) (timeline.PatchRequest, bool, *workbook.MutationFailure, error) {
+			request, apiErr := timelineadmission.DecodeTimelinePatchRequest(members)
 			if apiErr != nil {
 				failure, err := workbook.DecodeMutationFailure(apiErr)
 				return timeline.PatchRequest{}, false, failure, err
@@ -110,11 +110,14 @@ func newTimelinePatchProvider(owner TimelineOperations) (workbook.PatchProvider,
 
 func newTimelineConflictProvider(owner TimelineOperations) (workbook.ConflictProvider, error) {
 	return workbook.NewConflictProvider(
-		func(reader io.Reader, token string, claims workbook.ConflictClaims) (timeline.ConflictResolveRequest, bool, *workbook.MutationFailure, error) {
+		func(token string, claims workbook.ConflictClaims) (timelineConflictToken, *workbook.MutationFailure) {
 			if claims.RouteKey != timeline.ConflictResolveRouteKey || claims.ViewSchemaID != timeline.TimelineViewSchemaID {
-				return timeline.ConflictResolveRequest{}, false, workbook.InvalidPayloadFailure("conflict_token", "invalid_value"), nil
+				return timelineConflictToken{}, workbook.InvalidPayloadFailure("conflict_token", "invalid_value")
 			}
-			request, apiErr := timelineadmission.DecodeTimelineConflictResolveRequest(reader, token, timelineConflictTokenClaims(claims))
+			return timelineConflictToken{token: token, claims: timelineConflictTokenClaims(claims)}, nil
+		},
+		func(members map[string]json.RawMessage, token timelineConflictToken) (timeline.ConflictResolveRequest, bool, *workbook.MutationFailure, error) {
+			request, apiErr := timelineadmission.DecodeTimelineConflictResolveRequest(members, token.token, token.claims)
 			if apiErr != nil {
 				failure, err := workbook.DecodeMutationFailure(apiErr)
 				return timeline.ConflictResolveRequest{}, false, failure, err
@@ -141,6 +144,13 @@ func newTimelineConflictProvider(owner TimelineOperations) (workbook.ConflictPro
 			return workbook.SuccessfulRowMutation(timelineMutationResult(result, timeline.TimelineViewSchemaID)), nil
 		},
 	)
+}
+
+// timelineConflictToken is a conflict token whose route and view binding the
+// Timeline provider admitted before the request body was read (REQ-03-075).
+type timelineConflictToken struct {
+	token  string
+	claims conflicttokens.ConflictTokenClaims
 }
 
 func timelineConflictTokenClaims(claims workbook.ConflictClaims) conflicttokens.ConflictTokenClaims {

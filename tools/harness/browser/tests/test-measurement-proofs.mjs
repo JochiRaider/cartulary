@@ -10,6 +10,7 @@ import { fixtureDigest } from "../../performance-fixture/profile-adapters/large-
 import test from "node:test";
 import { measurementContext, measurementObservation, buildPasteObservation } from "./measurement-fixtures.mjs";
 import validateAnchorTraceProof from "../../contract/generated/schema-validators/validateCartularyAnchorTraceProof.cjs";
+import validateEnvelopeRollbackMeasurementProof from "../../contract/generated/schema-validators/validateCartularyEnvelopeRollbackMeasurementProof.cjs";
 import validateEvidenceVerificationMeasurementProof from "../../contract/generated/schema-validators/validateCartularyEvidenceVerificationMeasurementProof.cjs";
 import validateFrontendMeasurementObservation from "../../contract/generated/schema-validators/validateCartularyFrontendMeasurementObservation.cjs";
 import validateHistoryMeasurementProof from "../../contract/generated/schema-validators/validateCartularyHistoryMeasurementProof.cjs";
@@ -375,16 +376,27 @@ test("history proofs bind native action and attributed version changes", async (
     const { fixtureProfile, collect, collectWrittenSummary, persist } = measurementContext(t);
     const paste = buildPasteObservation();
     const syntheticProofObservations = [];
-    const historyContract = JSON.parse(readFileSync(path.join(root, "contracts/performance/history.v2.json"), "utf8"));
+    const historyContract = JSON.parse(readFileSync(path.join(root, "contracts/performance/history.v3.json"), "utf8"));
+    const merge = historyContract.envelope.entity_merge;
+    const envelopeShapes = {
+        timeline_paste_envelope: { changed_records: historyContract.envelope.timeline_paste.rows, restored_links: 0 },
+        host_paste_envelope: { changed_records: historyContract.envelope.host_paste.rows, restored_links: 0 },
+        entity_merge_envelope: { changed_records: merge.changed_rows, restored_links: merge.links },
+    };
+    const shared = {
+        record_id: "00000000-0000-0000-0000-000000000001", actor_user_id: "00000000-0000-0000-0000-000000000002",
+        prior_row_version: 3, row_version: 4, view_schema_id: "cartulary.view.timeline.v2",
+        consecutive_frames: 2, new_history_entry: true, attribution_verified: true, binding_stable: true,
+        geometry_unchanged: true, grid_scroll_unchanged: true, action_driver: "keyboard_enter", inspector_scroll_policy: "product_managed", action_count: 1, viewport_width: 1920, viewport_height: 1080, device_scale_factor: 1,
+    };
+    assert.deepEqual([...new Set(historyContract.predicates.map(predicate => predicate.criterion_id))], ["AC-011", "AC-668"]);
     for (const predicate of historyContract.predicates) {
-        const history = { ...paste, criterion_id: "AC-011", predicate_id: predicate.predicate_id,
-            predicate_evidence: {
-                schema_id: validateHistoryMeasurementProof.schemaID, kind: "timeline_history", action_kind: predicate.kind,
-                record_id: "00000000-0000-0000-0000-000000000001", actor_user_id: "00000000-0000-0000-0000-000000000002",
-                prior_row_version: 3, row_version: 4, view_schema_id: "cartulary.view.timeline.v2", visible_cells: 2,
-                consecutive_frames: 2, new_history_entry: true, attribution_verified: true, binding_stable: true,
-                geometry_unchanged: true, grid_scroll_unchanged: true, action_driver: "keyboard_enter", inspector_scroll_policy: "product_managed", action_count: 1, viewport_width: 1920, viewport_height: 1080, device_scale_factor: 1,
-            },
+        const envelope = predicate.workload !== "timeline_history";
+        const history = { ...paste, criterion_id: predicate.criterion_id, predicate_id: predicate.predicate_id,
+            predicate_evidence: envelope
+                ? { ...shared, schema_id: validateEnvelopeRollbackMeasurementProof.schemaID, kind: "envelope_rollback", workload: predicate.workload,
+                    action_kind: predicate.action, view_schema_id: predicate.view_schema_id, ...envelopeShapes[predicate.workload], visible_changed_rows: 1 }
+                : { ...shared, schema_id: validateHistoryMeasurementProof.schemaID, kind: "timeline_history", action_kind: predicate.action, visible_cells: 2 },
         };
         const validateHistory = value => { assertSchema(validateFrontendMeasurementObservation, value); validateProfileMeasurementObservation(root, fixtureProfile, value); };
         validateHistory(history);
@@ -392,7 +404,8 @@ test("history proofs bind native action and attributed version changes", async (
         syntheticProofObservations.push(history);
         for (const mutate of [
             value => { value.predicate_id = "perf.rollback_or_row_restore.rendered.v1"; },
-            value => { value.predicate_id = value.predicate_id.replace(".v2", ".v1"); },
+            value => { value.predicate_id = value.predicate_id.replace(/\.v[12]$/u, ".v9"); },
+            value => { value.criterion_id = envelope ? "AC-011" : "AC-668"; },
             value => { value.predicate_evidence.schema_id = "cartulary.history_measurement_proof.v1"; },
             value => { value.predicate_evidence.grid_scroll_unchanged = false; },
             value => { value.predicate_evidence.action_driver = "script_click"; },
@@ -402,13 +415,27 @@ test("history proofs bind native action and attributed version changes", async (
             value => { value.predicate_evidence.action_kind = "unknown"; },
             value => { value.predicate_evidence.new_history_entry = false; },
             value => { value.predicate_evidence.attribution_verified = false; },
-            value => { value.predicate_evidence.visible_cells = 1; },
             value => { value.predicate_evidence.consecutive_frames = 1; },
             value => { value.predicate_evidence.geometry_unchanged = false; },
             value => { value.predicate_evidence.action_count = 2; },
             value => { value.samples[0].total_ms = 2000; value.statistics.elapsed_ms = 2000; },
             value => { value.warmup_samples = 1; },
             value => { value.predicate_evidence = null; },
+            ...(envelope
+                ? [
+                    value => { value.predicate_evidence.kind = "timeline_history"; },
+                    value => { value.predicate_evidence.workload = predicate.workload === "host_paste_envelope" ? "entity_merge_envelope" : "host_paste_envelope"; },
+                    value => { value.predicate_evidence.view_schema_id = predicate.view_schema_id === "cartulary.view.hosts.v1" ? "cartulary.view.timeline.v2" : "cartulary.view.hosts.v1"; },
+                    value => { value.predicate_evidence.action_kind = "row_restore"; },
+                    value => { value.predicate_evidence.changed_records -= 1; },
+                    value => { value.predicate_evidence.restored_links += 1; },
+                    value => { value.predicate_evidence.visible_changed_rows = value.predicate_evidence.changed_records + 1; },
+                    value => { value.predicate_evidence.visible_changed_rows = 0; },
+                ]
+                : [
+                    value => { value.predicate_evidence.visible_cells = 1; },
+                    value => { value.predicate_evidence.action_kind = predicate.action === "row_restore" ? "change_set" : "row_restore"; },
+                ]),
         ]) {
             const invalid = structuredClone(history);
             mutate(invalid);

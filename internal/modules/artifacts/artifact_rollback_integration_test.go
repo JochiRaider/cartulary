@@ -303,10 +303,10 @@ VALUES ($1, $2, $3, 'after-pattern', 'after reason', 'literal', false, $4, $5)
 					target[key] = value
 				}
 			}
-			err = provider.RestoreTx(ctx, tx, rollbackcontract.RestoreRequest{
+			err = provider.RestoreRowsTx(ctx, tx, []rollbackcontract.RestoreRequest{{
 				RecordID: recordID, ActorUserID: actor.ID, Now: now.Add(time.Hour),
 				NextRowVersion: 3, RetainedValue: map[string]any{"snapshot_schema_id": "cartulary.revisions.snapshot.artifact.v2", "record": record, "source": retainedSource},
-			})
+			}})
 			if err != nil {
 				t.Fatalf("restore %s: %v", tc.name, err)
 			}
@@ -330,9 +330,9 @@ VALUES ($1, $2, $3, 'after-pattern', 'after reason', 'literal', false, $4, $5)
 		if err := contribution.Records[0].ValidateSnapshotSource(retained["record"].(map[string]any), retained["source"].(map[string]any)); err != nil {
 			t.Fatalf("wrong-subtype fixture must itself be valid: %v", err)
 		}
-		err = provider.RestoreTx(ctx, tx, rollbackcontract.RestoreRequest{
+		err = provider.RestoreRowsTx(ctx, tx, []rollbackcontract.RestoreRequest{{
 			RecordID: recordID, ActorUserID: actor.ID, Now: now.Add(2 * time.Hour), RetainedValue: retained,
-		})
+		}})
 		if !errors.Is(err, rollbackcontract.ErrTargetNotReversible) {
 			t.Fatalf("wrong-subtype restore error = %v, want ErrTargetNotReversible", err)
 		}
@@ -348,9 +348,9 @@ VALUES ($1, $2, $3, 'after-pattern', 'after reason', 'literal', false, $4, $5)
 		defer func() { _ = tx.Rollback(ctx) }()
 		note := captureRetained(t, tx, noteID)
 		note["source"].(map[string]any)["title"] = "must roll back"
-		if err := provider.RestoreTx(ctx, tx, rollbackcontract.RestoreRequest{
+		if err := provider.RestoreRowsTx(ctx, tx, []rollbackcontract.RestoreRequest{{
 			RecordID: noteID, ActorUserID: actor.ID, Now: now.Add(3 * time.Hour), RetainedValue: note,
-		}); err != nil {
+		}}); err != nil {
 			t.Fatalf("first atomic restore: %v", err)
 		}
 		missing := captureRetained(t, tx, missingSubtypeID)
@@ -358,9 +358,9 @@ VALUES ($1, $2, $3, 'after-pattern', 'after reason', 'literal', false, $4, $5)
 		if err := contribution.Records[0].ValidateSnapshotSource(missing["record"].(map[string]any), missing["source"].(map[string]any)); err != nil {
 			t.Fatalf("missing-row fixture must itself be valid: %v", err)
 		}
-		err = provider.RestoreTx(ctx, tx, rollbackcontract.RestoreRequest{
+		err = provider.RestoreRowsTx(ctx, tx, []rollbackcontract.RestoreRequest{{
 			RecordID: missingSubtypeID, ActorUserID: actor.ID, Now: now.Add(3 * time.Hour), RetainedValue: missing,
-		})
+		}})
 		if !errors.Is(err, rollbackcontract.ErrTargetNotFound) {
 			t.Fatalf("missing subtype restore error = %v, want ErrTargetNotFound", err)
 		}

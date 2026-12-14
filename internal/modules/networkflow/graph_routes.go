@@ -1,6 +1,7 @@
 package networkflow
 
 import (
+	"encoding/json"
 	"net/http"
 
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
@@ -58,11 +59,13 @@ func (s *routeService) handleGraphContributorsQuery(w http.ResponseWriter, r *ht
 }
 
 func decodeGraphQueryRequest(r *http.Request, limits EffectiveLimits) (graphQueryRequest, *httpapi.APIError) {
-	value, failure := decodeGraphQueryRequestValue(r.Body, limits)
-	return value, semanticHTTPError(failure)
+	return admitBody(r, func(raw map[string]json.RawMessage) (graphQueryRequest, *semanticFailure) {
+		return decodeGraphQueryRequestValue(raw, limits)
+	})
 }
 
 func decodeGraphContributorQueryRequest(r *http.Request, limits EffectiveLimits) (graphContributorQueryRequest, *httpapi.APIError) {
-	value, failure := decodeGraphContributorQueryRequestValue(r.Body, limits)
-	return value, semanticHTTPError(failure)
+	return admitBody(r, func(raw map[string]json.RawMessage) (graphContributorQueryRequest, *semanticFailure) {
+		return decodeGraphContributorQueryRequestValue(raw, limits)
+	})
 }

@@ -45,7 +45,7 @@ func (s *service) handlePasswordChange(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	request, apiErr := decodePasswordChangeRequest(r.Body)
+	request, apiErr := admitBody(r, decodePasswordChangeRequest)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -124,7 +124,7 @@ func (s *service) handleTOTPBegin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	request, apiErr := decodeTOTPBeginRequest(r.Body)
+	request, apiErr := admitBody(r, decodeTOTPBeginRequest)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -234,7 +234,7 @@ func (s *service) handleTOTPComplete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	request, apiErr := decodeTOTPCompleteRequest(r.Body)
+	request, apiErr := admitBody(r, decodeTOTPCompleteRequest)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return

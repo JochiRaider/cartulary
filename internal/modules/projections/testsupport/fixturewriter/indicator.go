@@ -38,14 +38,14 @@ type indicatorRows struct {
 }
 
 func (fixture *indicatorRows) RefreshIndicatorTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID) error {
-	input, found, err := fixture.source.LoadProjectionInputTx(ctx, tx, recordID)
+	inputs, err := fixture.source.LoadProjectionInputsTx(ctx, tx, []uuid.UUID{recordID})
 	if err != nil {
 		return err
 	}
-	if !found {
-		return fixture.storage.DeleteIndicatorRowTx(ctx, tx, recordID)
+	if len(inputs) == 0 {
+		return fixture.storage.DeleteIndicatorRowsTx(ctx, tx, []uuid.UUID{recordID})
 	}
-	return fixture.storage.UpsertIndicatorTx(ctx, tx, input)
+	return fixture.storage.UpsertIndicatorRowsTx(ctx, tx, inputs)
 }
 
 func (fixture *indicatorRows) LoadIndicatorTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID) (map[string]any, error) {

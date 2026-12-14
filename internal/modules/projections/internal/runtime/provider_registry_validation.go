@@ -19,10 +19,10 @@ func validateProvider(provider Provider) error {
 			}
 		}
 	}
-	if descriptor.Capabilities.RefreshRow && provider.refreshRowTx == nil {
+	if descriptor.Capabilities.RefreshRow && provider.refreshRowsTx == nil {
 		return fmt.Errorf("projection provider %q declares refresh support without implementation", descriptor.ProviderID)
 	}
-	if !descriptor.Capabilities.RefreshRow && provider.refreshRowTx != nil {
+	if !descriptor.Capabilities.RefreshRow && provider.refreshRowsTx != nil {
 		return fmt.Errorf("projection provider %q has refresh implementation without capability", descriptor.ProviderID)
 	}
 	if descriptor.Capabilities.IncidentRebuild && provider.rebuildIncidentTx == nil {

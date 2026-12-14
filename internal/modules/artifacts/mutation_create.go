@@ -62,7 +62,7 @@ func (f *MutationFacade) create(ctx context.Context, command CreateCommand, link
 		return MutationResult{}, err
 	}
 
-	tx, err := f.pool.BeginTx(ctx, pgx.TxOptions{})
+	tx, err := revisions.BeginTx(ctx, f.pool, pgx.TxOptions{})
 	if err != nil {
 		return MutationResult{}, fmt.Errorf("begin artifact create transaction: %w", err)
 	}

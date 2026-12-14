@@ -2,9 +2,9 @@ package workbookassembly
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 
 	"github.com/google/uuid"
@@ -61,8 +61,8 @@ func newTaskDecisionProviderSet(owner *tasksdecisions.MutationFacade) (taskDecis
 
 func newTaskDecisionCreateProvider(viewSchemaID string, owner *tasksdecisions.MutationFacade) (workbook.CreateProvider, error) {
 	return workbook.NewCreateProvider(
-		func(reader io.Reader) (tasksdecisions.CreateRequest, bool, *workbook.MutationFailure, error) {
-			request, admissionFailure := tasksdecisions.AdmitCreateJSON(viewSchemaID, reader)
+		func(members map[string]json.RawMessage) (tasksdecisions.CreateRequest, bool, *workbook.MutationFailure, error) {
+			request, admissionFailure := tasksdecisions.AdmitCreateJSON(viewSchemaID, members)
 			if admissionFailure != nil {
 				return tasksdecisions.CreateRequest{}, false, taskDecisionAdmissionFailure(admissionFailure), nil
 			}
@@ -90,8 +90,8 @@ func newTaskDecisionCreateProvider(viewSchemaID string, owner *tasksdecisions.Mu
 
 func newTaskDecisionPatchProvider(recordType, viewSchemaID string, owner *tasksdecisions.MutationFacade) (workbook.PatchProvider, error) {
 	return workbook.NewPatchProvider(
-		func(reader io.Reader) (tasksdecisions.PatchRequest, bool, *workbook.MutationFailure, error) {
-			request, admissionFailure := tasksdecisions.AdmitPatchJSON(reader)
+		func(members map[string]json.RawMessage) (tasksdecisions.PatchRequest, bool, *workbook.MutationFailure, error) {
+			request, admissionFailure := tasksdecisions.AdmitPatchJSON(members)
 			if admissionFailure != nil {
 				return tasksdecisions.PatchRequest{}, false, taskDecisionAdmissionFailure(admissionFailure), nil
 			}
@@ -124,21 +124,35 @@ type taskDecisionConflictValue struct {
 	claims  tasksdecisions.ConflictClaims
 }
 
+// taskDecisionConflictToken is the admitted token and the claims its
+// resolution runs under.
+type taskDecisionConflictToken struct {
+	admitted tasksdecisions.ConflictTokenAdmission
+	claims   tasksdecisions.ConflictClaims
+}
+
 func newTaskDecisionConflictProvider(recordType, viewSchemaID string, owner *tasksdecisions.MutationFacade) (workbook.ConflictProvider, error) {
 	return workbook.NewConflictProvider(
-		func(reader io.Reader, token string, claims workbook.ConflictClaims) (taskDecisionConflictValue, bool, *workbook.MutationFailure, error) {
+		func(token string, claims workbook.ConflictClaims) (taskDecisionConflictToken, *workbook.MutationFailure) {
 			if claims.RouteKey != workbookConflictResolveOperation || claims.ViewSchemaID != viewSchemaID {
-				return taskDecisionConflictValue{}, false, workbook.InvalidPayloadFailure("conflict_token", "invalid_value"), nil
+				return taskDecisionConflictToken{}, workbook.InvalidPayloadFailure("conflict_token", "invalid_value")
 			}
 			ownerClaims := tasksdecisions.ConflictClaims{
 				RecordID: claims.RecordID, ViewSchemaID: claims.ViewSchemaID,
 				FieldKey: claims.FieldKey, CurrentRowVersion: claims.CurrentRowVersion,
 			}
-			request, admissionFailure := tasksdecisions.AdmitConflictResolveJSON(reader, token, ownerClaims)
+			admitted, admissionFailure := tasksdecisions.AdmitConflictToken(token, ownerClaims)
+			if admissionFailure != nil {
+				return taskDecisionConflictToken{}, taskDecisionAdmissionFailure(admissionFailure)
+			}
+			return taskDecisionConflictToken{admitted: admitted, claims: ownerClaims}, nil
+		},
+		func(members map[string]json.RawMessage, token taskDecisionConflictToken) (taskDecisionConflictValue, bool, *workbook.MutationFailure, error) {
+			request, admissionFailure := tasksdecisions.AdmitConflictResolveJSON(members, token.admitted)
 			if admissionFailure != nil {
 				return taskDecisionConflictValue{}, false, taskDecisionAdmissionFailure(admissionFailure), nil
 			}
-			return taskDecisionConflictValue{request: request, claims: ownerClaims}, true, nil, nil
+			return taskDecisionConflictValue{request: request, claims: token.claims}, true, nil, nil
 		},
 		func(ctx context.Context, command workbook.ConflictCommand, admitted taskDecisionConflictValue) (workbook.MutationOutcome, error) {
 			if command.AuthoritativeRecordType != recordType || command.RecordID != command.Claims.RecordID ||

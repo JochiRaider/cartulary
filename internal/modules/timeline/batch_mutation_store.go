@@ -93,7 +93,7 @@ func (s *store) applyOwnerBatchAttempt(ctx context.Context, actor authn.UserReco
 			return BatchMutationResult{}, err
 		}
 	}
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
+	tx, err := revisions.BeginTx(ctx, s.pool, pgx.TxOptions{})
 	if err != nil {
 		return BatchMutationResult{}, fmt.Errorf("begin timeline batch mutation transaction: %w", err)
 	}
@@ -200,6 +200,10 @@ func (s *store) applyOwnerBatchAttempt(ctx context.Context, actor authn.UserReco
 			return BatchMutationResult{}, err
 		}
 		sequenceNo++
+		if err := s.insertMentionCreateMutationEntriesTx(ctx, tx, changeSetID, sequenceNo, row.MentionsCreated); err != nil {
+			return BatchMutationResult{}, err
+		}
+		sequenceNo += len(row.MentionsCreated)
 		if err := s.insertAttachedEvidenceMutationEntriesTx(ctx, tx, changeSetID, sequenceNo, row.LinkMutations); err != nil {
 			return BatchMutationResult{}, err
 		}
@@ -363,6 +367,7 @@ type batchAppliedRow struct {
 	AfterSnapshot    revisions.RecordSnapshot
 	ChangedFieldKeys []string
 	TagMutations     []recordTagMutation
+	MentionsCreated  []MentionCreated
 	LinkMutations    []attachedEvidenceMutation
 	RecordID         uuid.UUID
 }
@@ -463,6 +468,7 @@ VALUES ($1, $2, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, 'rou
 		AfterSnapshot:    afterSnapshot,
 		ChangedFieldKeys: computeChangedFieldKeys(nil, projected),
 		TagMutations:     tagMutations,
+		MentionsCreated:  mentionResult.Created,
 		LinkMutations:    linkMutations,
 		RecordID:         projected.RecordID,
 	}, nil
@@ -542,6 +548,7 @@ func (s *store) applyOwnerBatchPatchTx(ctx context.Context, tx pgx.Tx, actor aut
 	evidenceChanged := batchCellsIncludeField(acceptedCells, "timeline.attached_evidence_ids")
 	provenanceChanged := len(rowPlan.Unmapped) > 0
 	materialChanged := hasMaterialChange(current, next) || provenanceChanged
+	var mentionsCreated []MentionCreated
 	var mentionLinkMutations []attachedEvidenceMutation
 	if mentionChanged {
 		mentionResult, err := s.applyBatchMentionActionsTx(ctx, tx, actor, current.IncidentID, recordID, acceptedCells, originKind, prepared, now.UTC())
@@ -551,6 +558,7 @@ func (s *store) applyOwnerBatchPatchTx(ctx context.Context, tx pgx.Tx, actor aut
 		if err := s.refreshMentionEntityProjectionsTx(ctx, tx, mentionResult.Projection); err != nil {
 			return batchAppliedRow{}, nil, err
 		}
+		mentionsCreated = mentionResult.Created
 		mentionLinkMutations = mentionResult.LinkMutations
 	}
 	var tagMutations []recordTagMutation
@@ -650,6 +658,7 @@ RETURNING recorded_at
 		AfterSnapshot:    afterSnapshot,
 		ChangedFieldKeys: computeChangedFieldKeys(&beforeProjected, afterProjected),
 		TagMutations:     tagMutations,
+		MentionsCreated:  mentionsCreated,
 		LinkMutations:    linkMutations,
 		RecordID:         afterProjected.RecordID,
 	}, conflicts, nil

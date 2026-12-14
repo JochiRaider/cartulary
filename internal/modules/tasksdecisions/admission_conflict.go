@@ -2,23 +2,31 @@ package tasksdecisions
 
 import (
 	"encoding/json"
-	"io"
 	"strings"
 
 	"github.com/google/uuid"
 
-	"github.com/JochiRaider/cartulary/internal/platform/strictjson"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
 
-func AdmitConflictResolveJSON(reader io.Reader, token string, claims ConflictClaims) (ConflictResolveRequest, *AdmissionFailure) {
+// ConflictTokenAdmission is a conflict token whose claims this owner admitted before the
+// request body was read, as REQ-03-075 orders.
+type ConflictTokenAdmission struct {
+	token  string
+	claims ConflictClaims
+}
+
+// AdmitConflictToken admits a conflict token's claims. The resolution body is decoded
+// only under the admission it returns.
+func AdmitConflictToken(token string, claims ConflictClaims) (ConflictTokenAdmission, *AdmissionFailure) {
 	if claims.RecordID == uuid.Nil || !isMutationView(claims.ViewSchemaID) || claims.CurrentRowVersion < 1 {
-		return ConflictResolveRequest{}, invalidAdmission("conflict_token", "invalid_value")
+		return ConflictTokenAdmission{}, invalidAdmission("conflict_token", "invalid_value")
 	}
-	raw, err := strictjson.DecodeObject(reader)
-	if err != nil {
-		return ConflictResolveRequest{}, invalidAdmission("", "request_not_object")
-	}
+	return ConflictTokenAdmission{token: token, claims: claims}, nil
+}
+
+func AdmitConflictResolveJSON(raw map[string]json.RawMessage, admitted ConflictTokenAdmission) (ConflictResolveRequest, *AdmissionFailure) {
+	token, claims := admitted.token, admitted.claims
 	allowed := map[string]struct{}{
 		"conflict_token": {}, "resolution_kind": {}, "client_txn_id": {}, "resolved_value": {},
 	}

@@ -15,7 +15,7 @@ import (
 )
 
 func TestIncidentCreateAcceptsDeclaredMembersAndNormalizesIncidentKey_Unit(t *testing.T) {
-	_, apiErr := admitIncidentCreateJSON(strings.NewReader(`{
+	_, apiErr := admitIncidentCreateJSON(testMembers(`{
 		"client_txn_id":"txn-u-2-01",
 		"incident_key":"  IR-E\u0301-2026-001  ",
 		"title":"  Incident E\u0301xample  ",
@@ -28,7 +28,7 @@ func TestIncidentCreateAcceptsDeclaredMembersAndNormalizesIncidentKey_Unit(t *te
 	if apiErr != nil {
 		t.Fatalf("decode valid incident create request: %v", apiErr)
 	}
-	_, apiErr = admitIncidentCreateJSON(strings.NewReader(`{
+	_, apiErr = admitIncidentCreateJSON(testMembers(`{
 		"client_txn_id":"txn-u-2-01-invalid-memberships",
 		"incident_key":"IR-2026-002",
 		"title":"Example",
@@ -36,7 +36,7 @@ func TestIncidentCreateAcceptsDeclaredMembersAndNormalizesIncidentKey_Unit(t *te
 	}`))
 	requireAPIError(t, apiErr, http.StatusBadRequest, "invalid_incident_create", "initial_memberships", "collaborator_seeding_not_supported")
 
-	_, apiErr = admitIncidentCreateJSON(strings.NewReader(`{
+	_, apiErr = admitIncidentCreateJSON(testMembers(`{
 		"client_txn_id":"txn-u-2-01-invalid-top-level",
 		"incident_key":"IR-2026-003",
 		"title":"Example",
@@ -44,7 +44,7 @@ func TestIncidentCreateAcceptsDeclaredMembersAndNormalizesIncidentKey_Unit(t *te
 	}`))
 	requireAPIError(t, apiErr, http.StatusBadRequest, "invalid_incident_create", "unexpected", "unknown_field")
 
-	_, apiErr = admitIncidentCreateJSON(strings.NewReader(`{
+	_, apiErr = admitIncidentCreateJSON(testMembers(`{
 		"client_txn_id":"txn-u-2-01-server-managed",
 		"incident_key":"IR-2026-004",
 		"title":"Example",
@@ -52,7 +52,7 @@ func TestIncidentCreateAcceptsDeclaredMembersAndNormalizesIncidentKey_Unit(t *te
 	}`))
 	requireAPIError(t, apiErr, http.StatusBadRequest, "invalid_incident_create", "incident_version", "server_managed_field")
 
-	_, apiErr = admitIncidentCreateJSON(strings.NewReader(`{
+	_, apiErr = admitIncidentCreateJSON(testMembers(`{
 		"client_txn_id":"txn-u-2-01-invalid-tlp",
 		"incident_key":"IR-2026-005",
 		"title":"Example",
@@ -63,10 +63,6 @@ func TestIncidentCreateAcceptsDeclaredMembersAndNormalizesIncidentKey_Unit(t *te
 
 func TestIncidentRequestStringContracts(t *testing.T) {
 	t.Run("membership query and cursor contract", testMembershipQueryAndCursorContract)
-	_, tooLarge := admitIncidentCreateJSON(strings.NewReader(strings.Repeat(" ", 262145)))
-	if tooLarge == nil || tooLarge.Status != 413 || tooLarge.Code != "request_body_too_large" || tooLarge.Details["limit_bytes"] != 262144 {
-		t.Fatalf("oversized body response=%#v", tooLarge)
-	}
 
 	createPayload := func(overrides map[string]any) string {
 		payload := map[string]any{
@@ -97,7 +93,7 @@ func TestIncidentRequestStringContracts(t *testing.T) {
 	}
 	for _, tc := range createCases {
 		t.Run(tc.name, func(t *testing.T) {
-			_, apiErr := admitIncidentCreateJSON(strings.NewReader(createPayload(map[string]any{tc.field: tc.value})))
+			_, apiErr := admitIncidentCreateJSON(testMembers(createPayload(map[string]any{tc.field: tc.value})))
 			requireAPIError(t, apiErr, http.StatusBadRequest, "invalid_incident_create", tc.field, "invalid_value")
 		})
 	}
@@ -109,11 +105,11 @@ func TestIncidentRequestStringContracts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("marshal patch payload: %v", err)
 	}
-	_, apiErr := admitIncidentPatchJSON(strings.NewReader(string(patchPayload)))
+	_, apiErr := admitIncidentPatchJSON(testMembers(string(patchPayload)))
 	if apiErr != nil {
 		t.Fatalf("decode whitespace metadata clear patch: %v", apiErr)
 	}
-	_, apiErr = admitIncidentPatchJSON(strings.NewReader(`{
+	_, apiErr = admitIncidentPatchJSON(testMembers(`{
 		"base_incident_version":3,
 		"tlp":" TLP:AMBER "
 	}`))
@@ -175,7 +171,7 @@ func TestIncidentListQueryUsesCoreListQueryErrors(t *testing.T) {
 }
 
 func TestIncidentPatchAllowsPromotedFieldsAndKeepsNoOpVersionStable_Unit(t *testing.T) {
-	_, apiErr := admitIncidentPatchJSON(strings.NewReader(`{
+	_, apiErr := admitIncidentPatchJSON(testMembers(`{
 		"base_incident_version":7,
 		"tlp":null,
 		"current_phase":"  containment  "
@@ -183,31 +179,31 @@ func TestIncidentPatchAllowsPromotedFieldsAndKeepsNoOpVersionStable_Unit(t *test
 	if apiErr != nil {
 		t.Fatalf("decode valid incident patch request: %v", apiErr)
 	}
-	_, apiErr = admitIncidentPatchJSON(strings.NewReader(`{
+	_, apiErr = admitIncidentPatchJSON(testMembers(`{
 		"base_incident_version":7,
 		"title":"forbidden"
 	}`))
 	requireAPIError(t, apiErr, http.StatusBadRequest, "invalid_incident_patch", "title", "forbidden_field")
 
-	_, apiErr = admitIncidentPatchJSON(strings.NewReader(`{
+	_, apiErr = admitIncidentPatchJSON(testMembers(`{
 		"tlp":"TLP:AMBER"
 	}`))
 	requireAPIError(t, apiErr, http.StatusBadRequest, "invalid_incident_patch", "base_incident_version", "missing_required_field")
 
-	_, apiErr = admitIncidentPatchJSON(strings.NewReader(`{
+	_, apiErr = admitIncidentPatchJSON(testMembers(`{
 		"base_incident_version":7,
 		"tlp":"amber"
 	}`))
 	requireAPIError(t, apiErr, http.StatusBadRequest, "invalid_incident_patch", "tlp", "invalid_value")
 
-	_, apiErr = admitIncidentPatchJSON(strings.NewReader(`{
+	_, apiErr = admitIncidentPatchJSON(testMembers(`{
 		"unknown":"field"
 	}`))
 	requireAPIError(t, apiErr, http.StatusBadRequest, "invalid_incident_patch", "unknown", "unknown_field")
 }
 
 func TestMembershipCreateUsesLookupOnlyForUserOrEmailTargets_Unit(t *testing.T) {
-	_, apiErr := admitMembershipCreateJSON(strings.NewReader(`{
+	_, apiErr := admitMembershipCreateJSON(testMembers(`{
 		"client_txn_id":"txn-u-2-06-email",
 		"email":"  Analyst@Example.Test  ",
 		"role":"reviewer"
@@ -215,7 +211,7 @@ func TestMembershipCreateUsesLookupOnlyForUserOrEmailTargets_Unit(t *testing.T) 
 	if apiErr != nil {
 		t.Fatalf("decode valid membership create request: %v", apiErr)
 	}
-	_, apiErr = admitMembershipCreateJSON(strings.NewReader(`{
+	_, apiErr = admitMembershipCreateJSON(testMembers(`{
 		"client_txn_id":"txn-u-2-06-user",
 		"user_id":"00000000-0000-0000-0000-000000000601",
 		"role":"viewer"
@@ -223,13 +219,13 @@ func TestMembershipCreateUsesLookupOnlyForUserOrEmailTargets_Unit(t *testing.T) 
 	if apiErr != nil {
 		t.Fatalf("decode user-target membership create request: %v", apiErr)
 	}
-	_, apiErr = admitMembershipCreateJSON(strings.NewReader(`{
+	_, apiErr = admitMembershipCreateJSON(testMembers(`{
 		"client_txn_id":"txn-u-2-06-missing-target",
 		"role":"viewer"
 	}`))
 	requireAPIError(t, apiErr, http.StatusBadRequest, "invalid_mutation_payload", "user_id", "exactly_one_target_selector")
 
-	_, apiErr = admitMembershipCreateJSON(strings.NewReader(`{
+	_, apiErr = admitMembershipCreateJSON(testMembers(`{
 		"client_txn_id":"txn-u-2-06-dual-target",
 		"user_id":"00000000-0000-0000-0000-000000000602",
 		"email":"dual@example.test",
@@ -237,14 +233,14 @@ func TestMembershipCreateUsesLookupOnlyForUserOrEmailTargets_Unit(t *testing.T) 
 	}`))
 	requireAPIError(t, apiErr, http.StatusBadRequest, "invalid_mutation_payload", "user_id", "exactly_one_target_selector")
 
-	_, apiErr = admitMembershipCreateJSON(strings.NewReader(`{
+	_, apiErr = admitMembershipCreateJSON(testMembers(`{
 		"client_txn_id":"txn-u-2-06-invalid-role",
 		"email":"solo@example.test",
 		"role":"owner"
 	}`))
 	requireAPIError(t, apiErr, http.StatusBadRequest, "invalid_mutation_payload", "role", "invalid_role")
 
-	_, apiErr = admitMembershipCreateJSON(strings.NewReader(`{
+	_, apiErr = admitMembershipCreateJSON(testMembers(`{
 		"client_txn_id":"txn-u-2-06-no-invite",
 		"email":"solo@example.test",
 		"role":"viewer",

@@ -2339,7 +2339,6 @@
           "TestLastAdminGuardDetectsSoleAdministrator_Unit",
           "TestMembershipAuditRoleFactsAreExplicitAndValidated_Unit",
           "TestMutationAdmissionNormalizesAtTheOwnerBoundary_Unit",
-          "TestMutationAdmissionsShareStrictRootJSONFraming_Unit",
           "TestOpaqueMutationAdmissionZeroValuesFailBeforeDependencies_Unit",
           "TestTerminalMutationCommitConstructorsAndQueriesFailClosed_Unit",
           "TestValidateMembershipCreateTarget_Unit"

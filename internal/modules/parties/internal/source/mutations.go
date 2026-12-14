@@ -27,12 +27,13 @@ INSERT INTO parties (
     primary_email, timezone_name, external_ref, notes
 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`
 
-	selectPartyForUpdateSQL = `
-SELECT incident_id,
+	selectPartiesForUpdateSQL = `
+SELECT record_id, incident_id,
        display_name, party_kind, organization_name, role_title,
        primary_email, timezone_name, external_ref, notes
   FROM parties
- WHERE record_id = $1
+ WHERE record_id = ANY($1::uuid[])
+ ORDER BY record_id
  FOR UPDATE`
 
 	updatePartySQL = `
@@ -81,6 +82,12 @@ func InsertSourceRowTx(ctx context.Context, tx pgx.Tx, recordID, incidentID uuid
 	return tag.RowsAffected(), err
 }
 
+// LoadedParty is one admitted Party source row.
+type LoadedParty struct {
+	IncidentID uuid.UUID
+	Values     map[string]policy.Value
+}
+
 // LoadPartyValuesForUpdateTx loads and admits the complete Party source row
 // under the caller's transaction. Every writer uses this path before
 // overlaying trusted or public changes.
@@ -89,29 +96,63 @@ func LoadPartyValuesForUpdateTx(
 	tx pgx.Tx,
 	recordID uuid.UUID,
 ) (uuid.UUID, map[string]policy.Value, error) {
-	var incidentID uuid.UUID
+	loaded, err := LoadPartiesForUpdateTx(ctx, tx, []uuid.UUID{recordID})
+	if err != nil {
+		return uuid.Nil, nil, err
+	}
+	party, found := loaded[recordID]
+	if !found {
+		return uuid.Nil, nil, fmt.Errorf("load Party source row: %w", pgx.ErrNoRows)
+	}
+	return party.IncidentID, party.Values, nil
+}
+
+// LoadPartiesForUpdateTx loads and admits the complete source rows of the
+// given Parties with one read, locking them in record ID order. A record
+// without a Party source row is absent from the result.
+func LoadPartiesForUpdateTx(
+	ctx context.Context,
+	tx pgx.Tx,
+	recordIDs []uuid.UUID,
+) (map[uuid.UUID]LoadedParty, error) {
+	loaded := make(map[uuid.UUID]LoadedParty, len(recordIDs))
+	if len(recordIDs) == 0 {
+		return loaded, nil
+	}
+	rows, err := tx.Query(ctx, selectPartiesForUpdateSQL, recordIDs)
+	if err != nil {
+		return nil, fmt.Errorf("load Party source row: %w", err)
+	}
+	defer rows.Close()
 	fields := policy.Fields()
-	raw := make([]*string, len(fields))
-	targets := make([]any, 0, len(fields)+1)
-	targets = append(targets, &incidentID)
-	for index := range raw {
-		targets = append(targets, &raw[index])
-	}
-	if err := tx.QueryRow(ctx, selectPartyForUpdateSQL, recordID).Scan(targets...); err != nil {
-		return uuid.Nil, nil, fmt.Errorf("load Party source row: %w", err)
-	}
-	// Stored values are admitted exactly: a value the current rules would
-	// rewrite is an integrity failure, so a patch never rewrites a field it did
-	// not name.
-	values := make(map[string]policy.Value, len(fields))
-	for index, field := range fields {
-		value, exact := policy.AdmitStoredExact(field.FieldKey, raw[index])
-		if !exact {
-			return uuid.Nil, nil, fmt.Errorf("parties source: stored Party field %s is not canonical", field.FieldKey)
+	for rows.Next() {
+		var recordID, incidentID uuid.UUID
+		raw := make([]*string, len(fields))
+		targets := make([]any, 0, len(fields)+2)
+		targets = append(targets, &recordID, &incidentID)
+		for index := range raw {
+			targets = append(targets, &raw[index])
 		}
-		values[field.FieldKey] = value
+		if err := rows.Scan(targets...); err != nil {
+			return nil, fmt.Errorf("load Party source row: %w", err)
+		}
+		// Stored values are admitted exactly: a value the current rules would
+		// rewrite is an integrity failure, so a patch never rewrites a field it
+		// did not name.
+		values := make(map[string]policy.Value, len(fields))
+		for index, field := range fields {
+			value, exact := policy.AdmitStoredExact(field.FieldKey, raw[index])
+			if !exact {
+				return nil, fmt.Errorf("parties source: stored Party field %s is not canonical", field.FieldKey)
+			}
+			values[field.FieldKey] = value
+		}
+		loaded[recordID] = LoadedParty{IncidentID: incidentID, Values: values}
 	}
-	return incidentID, values, nil
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("load Party source row: %w", err)
+	}
+	return loaded, nil
 }
 
 // ApplyPatchTx overlays admitted changes on one admitted source load, locks the

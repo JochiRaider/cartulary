@@ -191,7 +191,7 @@ func testBaseInterruptionWithPinnedState(t *testing.T) {
 					if err != nil || job.Status != jobs.StatusSucceeded {
 						t.Fatal("import", job.Status, err)
 					}
-					request, apiErr := decodeActionRequest(strings.NewReader(`{"client_txn_id":"pinned-activate"}`), false)
+					request, apiErr := decodeActionRequest(testMembers(`{"client_txn_id":"pinned-activate"}`), false)
 					if apiErr != nil {
 						t.Fatal(apiErr)
 					}

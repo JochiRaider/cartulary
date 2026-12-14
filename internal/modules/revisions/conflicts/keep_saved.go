@@ -6,10 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 )
 
 type Command struct {
@@ -141,16 +142,11 @@ func KeepSaved(
 }
 
 func DecodeStoredTarget(data []byte) (StoredTarget, error) {
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.UseNumber()
-	var payload map[string]any
-	if err := decoder.Decode(&payload); err != nil {
-		return StoredTarget{}, err
+	decoded, err := canonicaljson.DecodeStrict(data)
+	if err != nil {
+		return StoredTarget{}, fmt.Errorf("decode replayed conflict keep-saved target: %w", err)
 	}
-	var trailing any
-	if err := decoder.Decode(&trailing); !errors.Is(err, io.EOF) {
-		return StoredTarget{}, fmt.Errorf("decode replayed conflict keep-saved target")
-	}
+	payload, _ := decoded.(map[string]any)
 	viewSchemaID, viewOK := payload["view_schema_id"].(string)
 	row, rowOK := payload["row"].(map[string]any)
 	if !viewOK || !rowOK {

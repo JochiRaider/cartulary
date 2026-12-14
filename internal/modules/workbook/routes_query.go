@@ -144,8 +144,18 @@ func (s *service) handleQuery(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// decodeViewQueryRequest resolves the view schema, then admits the body through
+// platform admission, which reads an empty body as {} (Core 01 REQ-01-715), so
+// an unknown view schema keeps its precedence over a malformed body.
 func decodeViewQueryRequest(r *http.Request, viewSchemaID string) (viewquery.Query, *httpapi.APIError) {
-	query, err := viewquery.Decode(r.Body, viewSchemaID)
+	if err := viewquery.RequireSchema(viewSchemaID); err != nil {
+		return viewquery.Query{}, invalidViewQueryValidation(err)
+	}
+	members, apiErr := httpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		return viewquery.Query{}, apiErr
+	}
+	query, err := viewquery.Decode(members, viewSchemaID)
 	if err != nil {
 		return viewquery.Query{}, invalidViewQueryValidation(err)
 	}

@@ -81,7 +81,7 @@ func TestDecodeExportRequestCanonicalizesAndRejectsModes_Unit(t *testing.T) {
 			t.Fatalf("normalized export request = %#v, want %#v", normalized, wantNormalized)
 		}
 	}
-	request, apiErr := decodeExportRequest(bytes.NewBufferString(`{
+	request, apiErr := decodeExportBody(bytes.NewBufferString(`{
 		"incident_id":"11111111-1111-1111-1111-111111111111",
 		"client_txn_id":"txn-export",
 		"optional_sections":["reference_packs","snapshots","reference_packs"],
@@ -93,11 +93,11 @@ func TestDecodeExportRequestCanonicalizesAndRejectsModes_Unit(t *testing.T) {
 	}
 	requireExpectedRequest(request, "txn-export", "embedded",
 		[]string{"reference_packs", "snapshots"}, []any{"reference_packs", "snapshots"})
-	omitted, omittedErr := decodeExportRequest(bytes.NewBufferString(`{
+	omitted, omittedErr := decodeExportBody(bytes.NewBufferString(`{
 		"incident_id":"11111111-1111-1111-1111-111111111111",
 		"client_txn_id":"txn-export-equivalent"
 	}`))
-	explicitEmpty, emptyErr := decodeExportRequest(bytes.NewBufferString(`{
+	explicitEmpty, emptyErr := decodeExportBody(bytes.NewBufferString(`{
 		"incident_id":"11111111-1111-1111-1111-111111111111",
 		"client_txn_id":"txn-export-equivalent",
 		"optional_sections":[],
@@ -113,7 +113,7 @@ func TestDecodeExportRequestCanonicalizesAndRejectsModes_Unit(t *testing.T) {
 		t.Fatalf("omitted and explicit-empty defaults normalize differently:\n omitted=%s\nexplicit=%s", omitted.Normalized, explicitEmpty.Normalized)
 	}
 
-	_, apiErr = decodeExportRequest(bytes.NewBufferString(`{
+	_, apiErr = decodeExportBody(bytes.NewBufferString(`{
 		"incident_id":"11111111-1111-1111-1111-111111111111",
 		"client_txn_id":"txn-export-malformed-capability",
 		"required_capabilities":[1]
@@ -122,7 +122,7 @@ func TestDecodeExportRequestCanonicalizesAndRejectsModes_Unit(t *testing.T) {
 		t.Fatalf("non-string capability member must remain a structural request failure: %#v", apiErr)
 	}
 
-	activation, apiErr := decodeExportRequest(bytes.NewBufferString(`{
+	activation, apiErr := decodeExportBody(bytes.NewBufferString(`{
 		"incident_id":"11111111-1111-1111-1111-111111111111",
 		"client_txn_id":"txn-export-required-capability",
 		"required_capabilities":["future-capability","future-capability"]
@@ -135,7 +135,7 @@ func TestDecodeExportRequestCanonicalizesAndRejectsModes_Unit(t *testing.T) {
 		`{"incident_id":"11111111-1111-1111-1111-111111111111","client_txn_id":"txn","history_mode":"partial"}`,
 		`{"incident_id":"11111111-1111-1111-1111-111111111111","client_txn_id":"txn","blob_mode":"metadata_only"}`,
 	} {
-		_, apiErr := decodeExportRequest(bytes.NewBufferString(body))
+		_, apiErr := decodeExportBody(bytes.NewBufferString(body))
 		if apiErr == nil || apiErr.Code != "invalid_incident_bundle_request" {
 			t.Fatalf("forbidden modes must fail with invalid_incident_bundle_request, got %#v", apiErr)
 		}
@@ -1148,6 +1148,7 @@ func TestErrorRegistryUsesExactClosedIncidentBundleSets_Unit(t *testing.T) {
 			"missing_required_blob",
 			"missing_required_file",
 			"remote_fetch_required",
+			"reversible_change_set_limit_exceeded",
 			"signature_mismatch",
 			"source_family_invalid",
 			"unsupported_bundle_version",
@@ -2150,4 +2151,14 @@ func (moduleStagingStub) AllocateStream(context.Context, string, string, io.Read
 }
 func (moduleStagingStub) OpenSealed(context.Context, string, string, stagedobjects.SealedReference) (io.ReadCloser, error) {
 	panic("unexpected module stream")
+}
+
+// decodeExportBody stands in for platform body admission (REQ-01-715) before
+// the export member decoder; fixture bodies are valid JSON objects.
+func decodeExportBody(reader io.Reader) (exportRequest, *httpapi.APIError) {
+	members, err := httpapi.DecodeStrictJSONObject(reader)
+	if err != nil {
+		return exportRequest{}, httpapi.InternalAPIError(err)
+	}
+	return decodeExportRequest(members)
 }

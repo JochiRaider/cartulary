@@ -18,7 +18,7 @@ func TestTaskDecisionAdmissionFailureMapping_Unit(t *testing.T) {
 		{
 			name: "plain",
 			admit: func() *tasksdecisions.AdmissionFailure {
-				_, failure := tasksdecisions.AdmitCreateJSON("cartulary.view.notes.v1", strings.NewReader(`{}`))
+				_, failure := tasksdecisions.AdmitCreateJSON("cartulary.view.notes.v1", testMembers(`{}`))
 				return failure
 			},
 			wantField:  "view_schema_id",
@@ -27,7 +27,7 @@ func TestTaskDecisionAdmissionFailureMapping_Unit(t *testing.T) {
 		{
 			name: "collection context without counts",
 			admit: func() *tasksdecisions.AdmissionFailure {
-				_, failure := tasksdecisions.AdmitPatchJSON(strings.NewReader(`{
+				_, failure := tasksdecisions.AdmitPatchJSON(testMembers(`{
 					"view_schema_id":"cartulary.view.decisions.v1",
 					"base_row_version":1,
 					"client_txn_id":"txn-empty-collection",
@@ -43,7 +43,7 @@ func TestTaskDecisionAdmissionFailureMapping_Unit(t *testing.T) {
 		{
 			name: "patch count limit",
 			admit: func() *tasksdecisions.AdmissionFailure {
-				_, failure := tasksdecisions.AdmitPatchJSON(strings.NewReader(`{
+				_, failure := tasksdecisions.AdmitPatchJSON(testMembers(`{
 					"view_schema_id":"cartulary.view.task_requests.v1",
 					"base_row_version":1,
 					"client_txn_id":"txn-patch-limit",
@@ -57,7 +57,7 @@ func TestTaskDecisionAdmissionFailureMapping_Unit(t *testing.T) {
 		{
 			name: "collection count limit",
 			admit: func() *tasksdecisions.AdmissionFailure {
-				_, failure := tasksdecisions.AdmitPatchJSON(strings.NewReader(`{
+				_, failure := tasksdecisions.AdmitPatchJSON(testMembers(`{
 					"view_schema_id":"cartulary.view.decisions.v1",
 					"base_row_version":1,
 					"client_txn_id":"txn-collection-limit",

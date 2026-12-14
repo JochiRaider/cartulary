@@ -209,7 +209,12 @@ func (s *service) handleCreateObservation(w http.ResponseWriter, r *http.Request
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	request, apiErr := decodeObservationCreate(r.Body)
+	members, apiErr := platformhttpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return
+	}
+	request, apiErr := decodeObservationCreate(members)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -263,11 +268,16 @@ func (s *service) handleObservationAction(w http.ResponseWriter, r *http.Request
 		writeAPIError(w, r, apiErr)
 		return
 	}
+	members, apiErr := platformhttpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return
+	}
 	requestID := platformhttpapi.RequestIDFromContext(r.Context())
 	var result indicators.IndicatorObservationMutationResult
 	var clientTxnID string
 	if action == "resolve" {
-		request, apiErr := decodeObservationResolve(r.Body)
+		request, apiErr := decodeObservationResolve(members)
 		if apiErr != nil {
 			writeAPIError(w, r, apiErr)
 			return
@@ -278,7 +288,7 @@ func (s *service) handleObservationAction(w http.ResponseWriter, r *http.Request
 			BaseRowVersion: request.BaseRowVersion, ClientTxnID: request.ClientTxnID, RequestID: requestID,
 		})
 	} else {
-		request, apiErr := decodeObservationAction(r.Body)
+		request, apiErr := decodeObservationAction(members)
 		if apiErr != nil {
 			writeAPIError(w, r, apiErr)
 			return
@@ -350,7 +360,12 @@ func (s *service) handleAppendLifecycle(w http.ResponseWriter, r *http.Request) 
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	request, apiErr := decodeLifecycleAppend(r.Body)
+	members, apiErr := platformhttpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return
+	}
+	request, apiErr := decodeLifecycleAppend(members)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return

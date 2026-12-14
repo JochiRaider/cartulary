@@ -73,7 +73,7 @@ func (r *IndicatorRows) RefreshIndicatorTx(
 	tx pgx.Tx,
 	recordID uuid.UUID,
 ) error {
-	return r.store.refreshIndicatorTxCore(ctx, tx, recordID, r.source)
+	return r.store.refreshIndicatorRowsTx(ctx, tx, []uuid.UUID{recordID}, r.source)
 }
 
 func (r *IndicatorRows) LoadIndicatorTx(
@@ -98,25 +98,25 @@ func NewEntityPortViewsFromStore(
 }
 
 func (r *entityRows) RefreshHostTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID) error {
-	return r.store.refreshHostTxCore(ctx, tx, recordID, r.source)
+	return r.store.refreshHostRowsTx(ctx, tx, []uuid.UUID{recordID}, r.source)
 }
 
 func (r *entityRows) RefreshIdentityTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID) error {
-	return r.store.refreshIdentityTxCore(ctx, tx, recordID, r.source)
+	return r.store.refreshIdentityRowsTx(ctx, tx, []uuid.UUID{recordID}, r.source)
 }
 
 func (r *entityRows) DeleteHostTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID) error {
 	if r == nil || r.store == nil || r.store.physical == nil {
 		return fmt.Errorf("projection storage is required")
 	}
-	return r.store.physical.DeleteHostRowTx(ctx, tx, recordID)
+	return r.store.physical.DeleteHostRowsTx(ctx, tx, []uuid.UUID{recordID})
 }
 
 func (r *entityRows) DeleteIdentityTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID) error {
 	if r == nil || r.store == nil || r.store.physical == nil {
 		return fmt.Errorf("projection storage is required")
 	}
-	return r.store.physical.DeleteIdentityRowTx(ctx, tx, recordID)
+	return r.store.physical.DeleteIdentityRowsTx(ctx, tx, []uuid.UUID{recordID})
 }
 
 func (r *entityRows) SelectHostQueryProjections(
@@ -181,7 +181,7 @@ func NewAssessmentRowsFromStore(
 }
 
 func (r *AssessmentRows) RefreshAssessmentTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID) error {
-	return r.store.refreshAssessmentTxCore(ctx, tx, recordID, r.source)
+	return r.store.refreshAssessmentRowsTx(ctx, tx, []uuid.UUID{recordID}, r.source)
 }
 
 func (r *AssessmentRows) ApplyAssessmentMutationTx(
@@ -211,7 +211,7 @@ func NewArtifactRowsFromStore(store *Store, source artifactprojection.SourceRead
 }
 
 func (r *ArtifactRows) RefreshArtifactTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID) error {
-	return r.store.refreshArtifactTxCore(ctx, tx, recordID, r.source)
+	return r.store.refreshArtifactRowsTx(ctx, tx, []uuid.UUID{recordID}, r.source)
 }
 
 func (r *ArtifactRows) LoadArtifactTx(ctx context.Context, tx pgx.Tx, viewSchemaID string, recordID uuid.UUID) (map[string]any, error) {
@@ -249,7 +249,7 @@ func NewEvidenceRowsFromStore(store *Store, source evidenceprojection.SourceRead
 }
 
 func (r *EvidenceRows) RefreshEvidenceTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID) error {
-	return r.store.refreshEvidenceTxCore(ctx, tx, recordID, r.source)
+	return r.store.refreshEvidenceRowsTx(ctx, tx, []uuid.UUID{recordID}, r.source)
 }
 
 // LoadEvidenceTx builds the Evidence row from source state, which a write
@@ -260,13 +260,14 @@ func (r *EvidenceRows) LoadEvidenceTx(ctx context.Context, tx pgx.Tx, recordID u
 	if r == nil || r.source == nil {
 		return nil, errors.New("evidence projection source is required")
 	}
-	input, found, err := r.source.LoadProjectionInputTx(ctx, tx, recordID)
+	inputs, err := r.source.LoadProjectionInputsTx(ctx, tx, []uuid.UUID{recordID})
 	if err != nil {
 		return nil, err
 	}
-	if !found {
+	if len(inputs) == 0 {
 		return nil, pgx.ErrNoRows
 	}
+	input := inputs[0]
 	row := evidenceprojection.ViewRow(input)
 	if err := attachReferenceMembersTx(ctx, tx, evidenceViewSchemaID, input.IncidentID, row); err != nil {
 		return nil, err
@@ -320,7 +321,7 @@ func NewPartyRowsFromStore(store *Store, source partyprojection.SourceReader) *P
 }
 
 func (r *PartyRows) RefreshPartyTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID) error {
-	return r.store.refreshPartyTxCore(ctx, tx, recordID, r.source)
+	return r.store.refreshPartyRowsTx(ctx, tx, []uuid.UUID{recordID}, r.source)
 }
 
 func (r *PartyRows) LoadPartyTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID) (map[string]any, error) {
@@ -348,11 +349,11 @@ func NewTaskDecisionMutationRowsFromStore(
 }
 
 func (r *TaskDecisionMutationRows) RefreshTaskRequestTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID) error {
-	return r.store.refreshTaskRequestTxCore(ctx, tx, recordID, r.taskRequestSource)
+	return r.store.refreshTaskRequestRowsTx(ctx, tx, []uuid.UUID{recordID}, r.taskRequestSource)
 }
 
 func (r *TaskDecisionMutationRows) RefreshDecisionTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID) error {
-	return r.store.refreshDecisionTxCore(ctx, tx, recordID, r.decisionSource)
+	return r.store.refreshDecisionRowsTx(ctx, tx, []uuid.UUID{recordID}, r.decisionSource)
 }
 
 func (r *TaskDecisionMutationRows) LoadTaskRequestTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID) (map[string]any, error) {

@@ -96,6 +96,17 @@
                 "$ref": "#/components/schemas/IncidentCreateRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_incident_create",
+            "malformed_reason_code": "request_not_object",
+            "strict_unicode": true,
+            "max_bytes": 262144,
+            "over_bound": {
+              "status": 413,
+              "error_code": "request_body_too_large",
+              "limit_detail": "limit_bytes"
+            }
           }
         },
         "responses": {
@@ -258,6 +269,17 @@
                 "$ref": "#/components/schemas/IncidentPatchRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_incident_patch",
+            "malformed_reason_code": "request_not_object",
+            "strict_unicode": true,
+            "max_bytes": 262144,
+            "over_bound": {
+              "status": 413,
+              "error_code": "request_body_too_large",
+              "limit_detail": "limit_bytes"
+            }
           }
         },
         "x-cartulary-string-contracts": {
@@ -300,6 +322,17 @@
               "schema": {
                 "$ref": "#/components/schemas/IncidentLifecycleRequest"
               }
+            }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_incident_lifecycle_request",
+            "malformed_reason_code": "request_not_object",
+            "strict_unicode": true,
+            "max_bytes": 262144,
+            "over_bound": {
+              "status": 413,
+              "error_code": "request_body_too_large",
+              "limit_detail": "limit_bytes"
             }
           }
         },
@@ -452,6 +485,17 @@
               "schema": {
                 "$ref": "#/components/schemas/IncidentLifecycleRequest"
               }
+            }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_incident_lifecycle_request",
+            "malformed_reason_code": "request_not_object",
+            "strict_unicode": true,
+            "max_bytes": 262144,
+            "over_bound": {
+              "status": 413,
+              "error_code": "request_body_too_large",
+              "limit_detail": "limit_bytes"
             }
           }
         },
@@ -871,6 +915,17 @@
                 "$ref": "#/components/schemas/IncidentMembershipCreateRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object",
+            "strict_unicode": true,
+            "max_bytes": 262144,
+            "over_bound": {
+              "status": 413,
+              "error_code": "request_body_too_large",
+              "limit_detail": "limit_bytes"
+            }
           }
         },
         "responses": {
@@ -1000,6 +1055,17 @@
                 "$ref": "#/components/schemas/IncidentMembershipPatchRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object",
+            "strict_unicode": true,
+            "max_bytes": 262144,
+            "over_bound": {
+              "status": 413,
+              "error_code": "request_body_too_large",
+              "limit_detail": "limit_bytes"
+            }
           }
         },
         "x-cartulary-state-changing": true
@@ -1066,6 +1132,17 @@
               "schema": {
                 "$ref": "#/components/schemas/IncidentMembershipDeleteRequest"
               }
+            }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object",
+            "strict_unicode": true,
+            "max_bytes": 262144,
+            "over_bound": {
+              "status": 413,
+              "error_code": "request_body_too_large",
+              "limit_detail": "limit_bytes"
             }
           }
         },

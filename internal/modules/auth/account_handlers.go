@@ -29,7 +29,7 @@ func (s *service) handlePatchAccountProfile(w http.ResponseWriter, r *http.Reque
 	if !ok {
 		return
 	}
-	request, apiErr := decodeAccountProfilePatchRequest(r.Body)
+	request, apiErr := admitBody(r, decodeAccountProfilePatchRequest)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -93,7 +93,7 @@ func (s *service) handlePutAccountPreferences(w http.ResponseWriter, r *http.Req
 	if !ok {
 		return
 	}
-	request, apiErr := decodeAccountPreferencesPutRequest(r.Body)
+	request, apiErr := admitBody(r, decodeAccountPreferencesPutRequest)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return

@@ -10,7 +10,9 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/entities/hostidentity"
 	"github.com/JochiRaider/cartulary/internal/modules/records"
+	"github.com/JochiRaider/cartulary/internal/modules/records/enveloperead"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/deleterestorecontract"
+	"github.com/JochiRaider/cartulary/internal/platform/sqlshape"
 )
 
 type HostSource struct{}
@@ -37,32 +39,22 @@ SELECT r.record_id, jsonb_build_object('record', to_jsonb(r), 'source', to_jsonb
 }
 
 func (HostSource) UpdateSourceDeleteStateTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID, _ uuid.UUID, _ time.Time, _ bool) error {
-	return (HostSource{}).SyncEnvelopeMirrorTx(ctx, tx, recordID)
+	return (HostSource{}).SyncEnvelopeMirrorsTx(ctx, tx, []uuid.UUID{recordID})
 }
 
-func (HostSource) SyncEnvelopeMirrorTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID) error {
-	envelope, err := records.NewStore().LoadEnvelopeTx(ctx, tx, recordID, false)
-	if err != nil {
-		return fmt.Errorf("synchronize host envelope mirrors: %w", err)
-	}
-	tag, err := tx.Exec(ctx, `
+func (HostSource) SyncEnvelopeMirrorsTx(ctx context.Context, tx pgx.Tx, recordIDs []uuid.UUID) error {
+	return syncEnvelopeMirrorsTx(ctx, tx, "host", sqlshape.Command(`
 UPDATE hosts h
-   SET row_version = $2,
-       updated_at = $3,
-       updated_by_user_id = $4
- WHERE h.record_id = $1
-`, recordID, envelope.RowVersion, envelope.UpdatedAt, envelope.UpdatedByUserID)
-	if err != nil {
-		return fmt.Errorf("synchronize host envelope mirrors: %w", err)
-	}
-	if tag.RowsAffected() != 1 {
-		return fmt.Errorf("synchronize host envelope mirrors: updated %d rows, want 1", tag.RowsAffected())
-	}
-	return nil
+   SET row_version = mirror.row_version,
+       updated_at = mirror.updated_at,
+       updated_by_user_id = mirror.updated_by_user_id
+  FROM unnest($1::uuid[], $2::bigint[], $3::timestamptz[], $4::uuid[]) AS mirror(record_id, row_version, updated_at, updated_by_user_id)
+ WHERE h.record_id = mirror.record_id
+`), recordIDs)
 }
 
-func (HostSource) ViewSchemaID(context.Context, pgx.Tx, uuid.UUID) (string, error) {
-	return "cartulary.view.hosts.v1", nil
+func (HostSource) ViewSchemaIDsTx(_ context.Context, _ pgx.Tx, recordIDs []uuid.UUID) (map[uuid.UUID]string, error) {
+	return deleterestorecontract.SameViewSchema(recordIDs, "cartulary.view.hosts.v1"), nil
 }
 
 func (HostSource) PrepareStateTransitionTx(ctx context.Context, tx pgx.Tx, request deleterestorecontract.StateTransitionRequest) (deleterestorecontract.StateTransitionPreparation, error) {
@@ -93,36 +85,59 @@ SELECT r.record_id, jsonb_build_object('record', to_jsonb(r), 'source', to_jsonb
 }
 
 func (IdentitySource) UpdateSourceDeleteStateTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID, _ uuid.UUID, _ time.Time, _ bool) error {
-	return (IdentitySource{}).SyncEnvelopeMirrorTx(ctx, tx, recordID)
+	return (IdentitySource{}).SyncEnvelopeMirrorsTx(ctx, tx, []uuid.UUID{recordID})
 }
 
-func (IdentitySource) SyncEnvelopeMirrorTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID) error {
-	envelope, err := records.NewStore().LoadEnvelopeTx(ctx, tx, recordID, false)
-	if err != nil {
-		return fmt.Errorf("synchronize identity envelope mirrors: %w", err)
-	}
-	tag, err := tx.Exec(ctx, `
+func (IdentitySource) SyncEnvelopeMirrorsTx(ctx context.Context, tx pgx.Tx, recordIDs []uuid.UUID) error {
+	return syncEnvelopeMirrorsTx(ctx, tx, "identity", sqlshape.Command(`
 UPDATE identities i
-   SET row_version = $2,
-       updated_at = $3,
-       updated_by_user_id = $4
- WHERE i.record_id = $1
-`, recordID, envelope.RowVersion, envelope.UpdatedAt, envelope.UpdatedByUserID)
-	if err != nil {
-		return fmt.Errorf("synchronize identity envelope mirrors: %w", err)
-	}
-	if tag.RowsAffected() != 1 {
-		return fmt.Errorf("synchronize identity envelope mirrors: updated %d rows, want 1", tag.RowsAffected())
-	}
-	return nil
+   SET row_version = mirror.row_version,
+       updated_at = mirror.updated_at,
+       updated_by_user_id = mirror.updated_by_user_id
+  FROM unnest($1::uuid[], $2::bigint[], $3::timestamptz[], $4::uuid[]) AS mirror(record_id, row_version, updated_at, updated_by_user_id)
+ WHERE i.record_id = mirror.record_id
+`), recordIDs)
 }
 
-func (IdentitySource) ViewSchemaID(context.Context, pgx.Tx, uuid.UUID) (string, error) {
-	return "cartulary.view.identities.v1", nil
+func (IdentitySource) ViewSchemaIDsTx(_ context.Context, _ pgx.Tx, recordIDs []uuid.UUID) (map[uuid.UUID]string, error) {
+	return deleterestorecontract.SameViewSchema(recordIDs, "cartulary.view.identities.v1"), nil
 }
 
 func (IdentitySource) PrepareStateTransitionTx(ctx context.Context, tx pgx.Tx, request deleterestorecontract.StateTransitionRequest) (deleterestorecontract.StateTransitionPreparation, error) {
 	return prepareEntityStateTransitionTx(ctx, tx, request, "identity")
+}
+
+// syncEnvelopeMirrorsTx copies the envelope row version and update stamp of
+// every requested record into its source row with one write; every record
+// must have an envelope and a source row.
+func syncEnvelopeMirrorsTx(ctx context.Context, tx pgx.Tx, label string, update sqlshape.Statement, recordIDs []uuid.UUID) error {
+	if len(recordIDs) == 0 {
+		return nil
+	}
+	envelopes, err := records.NewStore().LoadEnvelopesTx(ctx, tx, recordIDs, false)
+	if err != nil {
+		return fmt.Errorf("synchronize %s envelope mirrors: %w", label, err)
+	}
+	rowVersions := make([]int64, len(recordIDs))
+	updatedAt := make([]time.Time, len(recordIDs))
+	updatedBy := make([]uuid.UUID, len(recordIDs))
+	for index, recordID := range recordIDs {
+		envelope, found := envelopes[recordID]
+		if !found {
+			return fmt.Errorf("synchronize %s envelope mirrors: %w", label, enveloperead.ErrEnvelopeNotFound)
+		}
+		rowVersions[index] = envelope.RowVersion
+		updatedAt[index] = envelope.UpdatedAt
+		updatedBy[index] = envelope.UpdatedByUserID
+	}
+	tag, err := tx.Exec(ctx, sqlshape.CommandText(update), recordIDs, rowVersions, updatedAt, updatedBy)
+	if err != nil {
+		return fmt.Errorf("synchronize %s envelope mirrors: %w", label, err)
+	}
+	if tag.RowsAffected() != int64(len(recordIDs)) {
+		return fmt.Errorf("synchronize %s envelope mirrors: updated %d rows, want %d", label, tag.RowsAffected(), len(recordIDs))
+	}
+	return nil
 }
 
 func prepareEntityStateTransitionTx(ctx context.Context, tx pgx.Tx, request deleterestorecontract.StateTransitionRequest, entityType string) (deleterestorecontract.StateTransitionPreparation, error) {

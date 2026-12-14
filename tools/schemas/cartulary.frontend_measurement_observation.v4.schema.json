@@ -231,6 +231,9 @@
           "$ref": "cartulary.history_measurement_proof.v2"
         },
         {
+          "$ref": "cartulary.envelope_rollback_measurement_proof.v1"
+        },
+        {
           "$ref": "cartulary.anchor_trace_proof.v1"
         },
         {

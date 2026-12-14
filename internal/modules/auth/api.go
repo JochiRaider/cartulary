@@ -2,7 +2,6 @@ package auth
 
 import (
 	"encoding/json"
-	"io"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -45,11 +44,7 @@ type totpCompleteRequest struct {
 	Code         string
 }
 
-func decodeLoginRequest(reader io.Reader) (loginRequest, *httpapi.APIError) {
-	raw, apiErr := decodeStrictObject(reader, malformedAuthRequest)
-	if apiErr != nil {
-		return loginRequest{}, apiErr
-	}
+func decodeLoginRequest(raw map[string]json.RawMessage) (loginRequest, *httpapi.APIError) {
 
 	request := loginRequest{}
 	allowed := map[string]struct{}{
@@ -191,11 +186,7 @@ func totpSetupNotPendingError(reasonCode string) *httpapi.APIError {
 	}
 }
 
-func decodePasswordChangeRequest(reader io.Reader) (passwordChangeRequest, *httpapi.APIError) {
-	raw, apiErr := decodeStrictObject(reader, malformedAuthRequest)
-	if apiErr != nil {
-		return passwordChangeRequest{}, apiErr
-	}
+func decodePasswordChangeRequest(raw map[string]json.RawMessage) (passwordChangeRequest, *httpapi.APIError) {
 
 	request := passwordChangeRequest{}
 	allowed := map[string]struct{}{
@@ -240,11 +231,7 @@ func decodePasswordChangeRequest(reader io.Reader) (passwordChangeRequest, *http
 	return request, nil
 }
 
-func decodeTOTPBeginRequest(reader io.Reader) (totpBeginRequest, *httpapi.APIError) {
-	raw, apiErr := decodeStrictObject(reader, malformedAuthRequest)
-	if apiErr != nil {
-		return totpBeginRequest{}, apiErr
-	}
+func decodeTOTPBeginRequest(raw map[string]json.RawMessage) (totpBeginRequest, *httpapi.APIError) {
 
 	request := totpBeginRequest{}
 	allowed := map[string]struct{}{
@@ -281,11 +268,7 @@ func decodeTOTPBeginRequest(reader io.Reader) (totpBeginRequest, *httpapi.APIErr
 	return request, nil
 }
 
-func decodeTOTPCompleteRequest(reader io.Reader) (totpCompleteRequest, *httpapi.APIError) {
-	raw, apiErr := decodeStrictObject(reader, malformedAuthRequest)
-	if apiErr != nil {
-		return totpCompleteRequest{}, apiErr
-	}
+func decodeTOTPCompleteRequest(raw map[string]json.RawMessage) (totpCompleteRequest, *httpapi.APIError) {
 
 	request := totpCompleteRequest{}
 	allowed := map[string]struct{}{

@@ -16,12 +16,12 @@ func NewProjectionContribution() (workbookprojection.Contribution, error) {
 
 type projectionSource struct{}
 
-func (projectionSource) LoadProjectionInputTx(
+func (projectionSource) LoadProjectionInputsTx(
 	ctx context.Context,
 	tx pgx.Tx,
-	recordID uuid.UUID,
-) (workbookprojection.ProjectionInput, bool, error) {
-	return indicatorprojection.LoadProjectionInputTx(ctx, tx, recordID)
+	recordIDs []uuid.UUID,
+) ([]workbookprojection.ProjectionInput, error) {
+	return indicatorprojection.LoadProjectionInputsTx(ctx, tx, recordIDs)
 }
 
 func (projectionSource) ListProjectionInputsTx(

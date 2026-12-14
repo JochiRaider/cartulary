@@ -13,12 +13,58 @@ func (r rollbackQueryRepository) loadHistoryEntryRollbackPlanTx(ctx context.Cont
 	if err != nil {
 		return rollbackPlan{}, err
 	}
-	siblings, err := r.loadRollbackSiblingTargetsTx(ctx, tx, target)
+	plans, err := r.historyEntryRollbackPlansTx(ctx, tx, record, newRollbackChangeSetReads(target.ChangeSetID), []rollbackMutationTarget{target})
 	if err != nil {
 		return rollbackPlan{}, err
 	}
-	descriptor, describeErr := r.describeRollbackTargetTx(ctx, tx, record.IncidentID, target, record.RecordID, siblings)
-	affected, deferredErr, err := rollbackDescriptorAffected(descriptor, describeErr, record.RecordID)
+	return plans[0].plan, plans[0].err
+}
+
+// historyEntryRollbackPlan is one target's single-entry plan, or the
+// eligibility failure (a precondition or a missing target) its planning met.
+type historyEntryRollbackPlan struct {
+	plan rollbackPlan
+	err  error
+}
+
+// rollbackEligibilityFailure reports whether err is a reason an action is
+// unavailable rather than a failure of the read that asked.
+func rollbackEligibilityFailure(err error) bool {
+	return errors.Is(err, ErrRollbackTargetNotFound) || errors.Is(err, ErrRollbackPreconditionFailed)
+}
+
+// historyEntryRollbackPlansTx plans the single-entry rollback of each
+// target, all mutations of the change set reads holds, over those shared
+// reads: the targets are described with one owner call per target kind, and
+// the change set is read once. A target's change-set mutations other than
+// itself matter only as companions its owner names and as owner-described
+// siblings that may require the whole change set. The error is for a failure
+// that is not one target's eligibility.
+func (r rollbackQueryRepository) historyEntryRollbackPlansTx(ctx context.Context, tx pgx.Tx, record rollbackRecordEnvelope, reads *rollbackChangeSetReads, targets []rollbackMutationTarget) ([]historyEntryRollbackPlan, error) {
+	mutations, err := r.changeSetMutationsTx(ctx, tx, reads)
+	if err != nil {
+		return nil, err
+	}
+	descriptions, err := r.describeRollbackTargetsTx(ctx, tx, record.IncidentID, record.RecordID, mutations, targets)
+	if err != nil {
+		return nil, err
+	}
+	plans := make([]historyEntryRollbackPlan, len(targets))
+	for index, target := range targets {
+		plan, err := r.historyEntryRollbackPlanTx(ctx, tx, record, reads, target, descriptions[index])
+		if err != nil && !rollbackEligibilityFailure(err) {
+			return nil, err
+		}
+		plans[index] = historyEntryRollbackPlan{plan: plan, err: err}
+	}
+	return plans, nil
+}
+
+// historyEntryRollbackPlanTx plans the single-entry rollback of target from
+// its description against its whole change set.
+func (r rollbackQueryRepository) historyEntryRollbackPlanTx(ctx context.Context, tx pgx.Tx, record rollbackRecordEnvelope, reads *rollbackChangeSetReads, target rollbackMutationTarget, description rollbackDescription) (rollbackPlan, error) {
+	descriptor := description.descriptor
+	affected, deferredErr, err := rollbackDescriptorAffected(descriptor, description.err, record.RecordID)
 	if err != nil {
 		return rollbackPlan{}, err
 	}
@@ -29,11 +75,14 @@ func (r rollbackQueryRepository) loadHistoryEntryRollbackPlanTx(ctx context.Cont
 		RecordType:  record.RecordType,
 		DeferredErr: deferredErr,
 	}
-	plan.Companion, err = selectRollbackCompanions(descriptor.SingleEntryCompanions, siblings)
+	companions, err := selectRollbackCompanions(descriptor.SingleEntryCompanions, reads.mutations, target.SequenceNo)
 	if err != nil {
 		return rollbackPlan{}, err
 	}
-	requiresChangeSet, err := r.historyEntryRequiresChangeSetTx(ctx, tx, record.IncidentID, target, descriptor, siblings)
+	if plan.Companion, err = r.withRollbackTargetValuesTx(ctx, tx, companions); err != nil {
+		return rollbackPlan{}, err
+	}
+	requiresChangeSet, err := r.historyEntryRequiresChangeSetTx(ctx, tx, record.IncidentID, reads, target, descriptor)
 	if err != nil {
 		return rollbackPlan{}, err
 	}
@@ -41,10 +90,22 @@ func (r rollbackQueryRepository) loadHistoryEntryRollbackPlanTx(ctx context.Cont
 	return plan, nil
 }
 
-func (r rollbackQueryRepository) loadChangeSetRollbackPlanTx(ctx context.Context, tx pgx.Tx, record rollbackRecordEnvelope, raw string) (rollbackPlan, error) {
+// rollbackChangeSet is the change set a whole-change-set rollback reverses:
+// its mutations in sequence order, and the records their stored history
+// associations name together with the addressed record. A committed change
+// set does not change, so these facts are read once, before the record locks.
+type rollbackChangeSet struct {
+	mutations      []rollbackMutationTarget
+	historyRecords []uuid.UUID
+}
+
+// loadChangeSetRollbackMutationsTx reads, with one statement, the mutations
+// of the change set raw names, provided one of them is in the addressed
+// record's history.
+func loadChangeSetRollbackMutationsTx(ctx context.Context, tx pgx.Tx, record rollbackRecordEnvelope, raw string) (rollbackChangeSet, error) {
 	changeSetID, err := uuid.Parse(raw)
 	if err != nil {
-		return rollbackPlan{}, ErrRollbackTargetNotFound
+		return rollbackChangeSet{}, ErrRollbackTargetNotFound
 	}
 	rows, err := tx.Query(ctx, `
 SELECT csm.change_set_id,
@@ -55,7 +116,8 @@ SELECT csm.change_set_id,
        csm.target_id,
        csm.operation_kind,
        csm.before_value,
-       csm.after_value
+       csm.after_value,
+       csm.history_record_ids
   FROM change_sets cs
   JOIN change_set_mutations csm
     ON csm.change_set_id = cs.change_set_id
@@ -70,69 +132,101 @@ SELECT csm.change_set_id,
  ORDER BY csm.sequence_no ASC
 `, changeSetID, record.IncidentID, record.RecordID)
 	if err != nil {
-		return rollbackPlan{}, err
+		return rollbackChangeSet{}, err
 	}
 	defer rows.Close()
-	targets := make([]rollbackMutationTarget, 0)
+	changeSet := rollbackChangeSet{historyRecords: []uuid.UUID{record.RecordID}}
 	for rows.Next() {
 		var (
-			target    rollbackMutationTarget
-			beforeRaw []byte
-			afterRaw  []byte
+			target         rollbackMutationTarget
+			beforeRaw      []byte
+			afterRaw       []byte
+			historyRecords []uuid.UUID
 		)
-		if err := rows.Scan(&target.ChangeSetID, &target.CreatedAt, &target.Source, &target.SequenceNo, &target.TargetKind, &target.TargetID, &target.OperationKind, &beforeRaw, &afterRaw); err != nil {
-			return rollbackPlan{}, err
+		if err := rows.Scan(&target.ChangeSetID, &target.CreatedAt, &target.Source, &target.SequenceNo, &target.TargetKind, &target.TargetID, &target.OperationKind, &beforeRaw, &afterRaw, &historyRecords); err != nil {
+			return rollbackChangeSet{}, err
 		}
 		before, err := decodeRollbackValue(beforeRaw)
 		if err != nil {
-			return rollbackPlan{}, err
+			return rollbackChangeSet{}, err
 		}
 		after, err := decodeRollbackValue(afterRaw)
 		if err != nil {
-			return rollbackPlan{}, err
+			return rollbackChangeSet{}, err
 		}
 		target.BeforeValue = before
 		target.AfterValue = after
-		targets = append(targets, target)
+		changeSet.mutations = append(changeSet.mutations, target)
+		changeSet.historyRecords = append(changeSet.historyRecords, historyRecords...)
 	}
 	if err := rows.Err(); err != nil {
-		return rollbackPlan{}, err
+		return rollbackChangeSet{}, err
 	}
-	if len(targets) == 0 {
-		return rollbackPlan{}, ErrRollbackTargetNotFound
+	if len(changeSet.mutations) == 0 {
+		return rollbackChangeSet{}, ErrRollbackTargetNotFound
 	}
-	affected, err := r.affectedRecordsForRollbackTargetsTx(ctx, tx, record.IncidentID, targets, record.RecordID)
-	if err != nil {
-		return rollbackPlan{}, err
-	}
+	changeSet.historyRecords = canonicalRecordIDs(changeSet.historyRecords)
+	return changeSet, nil
+}
+
+// planChangeSetRollbackTx plans the rollback of a whole change set from its
+// mutations, describing each once against current state.
+func (r rollbackQueryRepository) planChangeSetRollbackTx(ctx context.Context, tx pgx.Tx, record rollbackRecordEnvelope, changeSet rollbackChangeSet) (rollbackPlan, error) {
+	targets := changeSet.mutations
 	plan := rollbackPlan{
 		Target:     targets[0],
 		Targets:    targets,
-		Affected:   affected,
 		Addressed:  record.RecordID,
 		RecordType: record.RecordType,
 		WholeSet:   true,
 	}
-	for _, target := range targets {
-		siblings := rollbackTargetsExcept(targets, target.SequenceNo)
-		_, describeErr := r.describeRollbackTargetTx(ctx, tx, record.IncidentID, target, record.RecordID, siblings)
-		if describeErr == nil {
-			continue
+	// Each mutation is described once. The first precondition met, in sequence
+	// order, is the plan's; a mutation that meets one affects the records its
+	// descriptor names, or the addressed record.
+	descriptions, err := r.describeRollbackTargetsTx(ctx, tx, record.IncidentID, record.RecordID, targets, targets)
+	if err != nil {
+		return rollbackPlan{}, err
+	}
+	affected := []uuid.UUID{record.RecordID}
+	plan.TargetAffected = make([][]uuid.UUID, len(targets))
+	for index, description := range descriptions {
+		targetAffected, deferredErr, err := rollbackDescriptorAffected(description.descriptor, description.err, record.RecordID)
+		if err != nil {
+			return rollbackPlan{}, err
 		}
-		adapted := adaptRowRollbackProviderError(describeErr)
-		if !deferableRollbackProviderError(adapted) {
-			return rollbackPlan{}, adapted
-		}
+		plan.TargetAffected[index] = targetAffected
+		affected = append(affected, targetAffected...)
 		if plan.DeferredErr == nil {
-			plan.DeferredErr = adapted
+			plan.DeferredErr = deferredErr
 		}
 	}
+	plan.Affected = canonicalRecordIDs(affected)
 	return plan, nil
 }
 
 func loadHistoryEntryRollbackTargetTx(ctx context.Context, tx pgx.Tx, record rollbackRecordEnvelope, historyEntryRef string) (rollbackMutationTarget, error) {
-	row := tx.QueryRow(ctx, `
-SELECT csm.change_set_id,
+	targets, err := loadHistoryEntryRollbackTargetsTx(ctx, tx, record, []string{historyEntryRef})
+	if err != nil {
+		return rollbackMutationTarget{}, err
+	}
+	target, found := targets[historyEntryRef]
+	if !found {
+		return rollbackMutationTarget{}, ErrRollbackTargetNotFound
+	}
+	return target, nil
+}
+
+// loadHistoryEntryRollbackTargetsTx reads, with one statement, the mutation
+// behind each of the record's history entry references; a reference with no
+// such mutation is absent from the result.
+func loadHistoryEntryRollbackTargetsTx(ctx context.Context, tx pgx.Tx, record rollbackRecordEnvelope, historyEntryRefs []string) (map[string]rollbackMutationTarget, error) {
+	targets := make(map[string]rollbackMutationTarget, len(historyEntryRefs))
+	if len(historyEntryRefs) == 0 {
+		return targets, nil
+	}
+	rows, err := tx.Query(ctx, `
+SELECT href.history_entry_ref,
+       csm.change_set_id,
        cs.created_at,
        cs.source,
        csm.sequence_no,
@@ -148,31 +242,32 @@ SELECT csm.change_set_id,
     ON csm.change_set_id = href.change_set_id
    AND csm.sequence_no = href.mutation_sequence_no
  WHERE href.record_id = $1
-   AND href.history_entry_ref = $2
+   AND href.history_entry_ref = ANY($2::text[])
    AND cs.incident_id = $3
-`, record.RecordID, historyEntryRef, record.IncidentID)
-	var (
-		target    rollbackMutationTarget
-		beforeRaw []byte
-		afterRaw  []byte
-	)
-	if err := row.Scan(&target.ChangeSetID, &target.CreatedAt, &target.Source, &target.SequenceNo, &target.TargetKind, &target.TargetID, &target.OperationKind, &beforeRaw, &afterRaw); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return rollbackMutationTarget{}, ErrRollbackTargetNotFound
+`, record.RecordID, historyEntryRefs, record.IncidentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var (
+			historyEntryRef string
+			target          rollbackMutationTarget
+			beforeRaw       []byte
+			afterRaw        []byte
+		)
+		if err := rows.Scan(&historyEntryRef, &target.ChangeSetID, &target.CreatedAt, &target.Source, &target.SequenceNo, &target.TargetKind, &target.TargetID, &target.OperationKind, &beforeRaw, &afterRaw); err != nil {
+			return nil, err
 		}
-		return rollbackMutationTarget{}, err
+		if target.BeforeValue, err = decodeRollbackValue(beforeRaw); err != nil {
+			return nil, err
+		}
+		if target.AfterValue, err = decodeRollbackValue(afterRaw); err != nil {
+			return nil, err
+		}
+		targets[historyEntryRef] = target
 	}
-	before, err := decodeRollbackValue(beforeRaw)
-	if err != nil {
-		return rollbackMutationTarget{}, err
-	}
-	after, err := decodeRollbackValue(afterRaw)
-	if err != nil {
-		return rollbackMutationTarget{}, err
-	}
-	target.BeforeValue = before
-	target.AfterValue = after
-	return target, nil
+	return targets, rows.Err()
 }
 
 func (r rollbackQueryRepository) loadRowRestorePlanTx(ctx context.Context, tx pgx.Tx, record rollbackRecordEnvelope, revisionNo int64) (rollbackPlan, error) {

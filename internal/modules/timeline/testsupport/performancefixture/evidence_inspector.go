@@ -15,6 +15,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/timeline/admission"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline/mutationpolicy"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/platform/strictjson"
 )
 
 // EvidenceInspectorApplication constructs the Timeline portion of an isolated
@@ -62,7 +63,11 @@ func (a *EvidenceInspectorApplication) Create(ctx context.Context, incidentID uu
 	if err != nil {
 		return EvidenceInspectorTarget{}, err
 	}
-	request, failure := admission.DecodeTimelineCreateRequest(bytes.NewReader(encoded))
+	members, err := strictjson.DecodeObject(bytes.NewReader(encoded))
+	if err != nil {
+		return EvidenceInspectorTarget{}, err
+	}
+	request, failure := admission.DecodeTimelineCreateRequest(members)
 	if failure != nil {
 		return EvidenceInspectorTarget{}, errors.New("evidence inspector fixture create admission failed")
 	}
@@ -101,7 +106,11 @@ func (a *EvidenceInspectorApplication) Create(ctx context.Context, incidentID uu
 		if err != nil {
 			return EvidenceInspectorTarget{}, err
 		}
-		request, failure := admission.DecodeTimelinePatchRequest(bytes.NewReader(encoded))
+		members, err := strictjson.DecodeObject(bytes.NewReader(encoded))
+		if err != nil {
+			return EvidenceInspectorTarget{}, err
+		}
+		request, failure := admission.DecodeTimelinePatchRequest(members)
 		if failure != nil {
 			return EvidenceInspectorTarget{}, errors.New("evidence inspector attachment patch admission failed")
 		}

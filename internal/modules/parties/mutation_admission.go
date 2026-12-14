@@ -2,7 +2,6 @@ package parties
 
 import (
 	"encoding/json"
-	"io"
 	"maps"
 	"slices"
 	"strings"
@@ -10,16 +9,11 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/modules/parties/internal/policy"
-	"github.com/JochiRaider/cartulary/internal/platform/strictjson"
 )
 
 // AdmitCreateJSON admits the closed Party create surface, calculates all four
 // normalized representations once, and binds the named owner request hash.
-func AdmitCreateJSON(reader io.Reader) (CreateAdmission, *AdmissionError) {
-	raw, err := strictjson.DecodeObject(reader)
-	if err != nil {
-		return CreateAdmission{}, invalidMutationPayload("", "request_not_object")
-	}
+func AdmitCreateJSON(raw map[string]json.RawMessage) (CreateAdmission, *AdmissionError) {
 	if key, unknown := firstUnknownMember(raw, append([]string{"client_txn_id"}, policy.FieldKeys()...)...); unknown {
 		return CreateAdmission{}, invalidMutationPayload(key, "unknown_field")
 	}
@@ -56,11 +50,7 @@ func AdmitCreateJSON(reader io.Reader) (CreateAdmission, *AdmissionError) {
 
 // AdmitPatchJSON admits the closed Party patch surface and binds the named
 // owner request hash. A clear remains present as a change with value null.
-func AdmitPatchJSON(reader io.Reader) (PatchAdmission, *AdmissionError) {
-	raw, err := strictjson.DecodeObject(reader)
-	if err != nil {
-		return PatchAdmission{}, invalidMutationPayload("", "request_not_object")
-	}
+func AdmitPatchJSON(raw map[string]json.RawMessage) (PatchAdmission, *AdmissionError) {
 	if key, unknown := firstUnknownMember(raw, "view_schema_id", "base_row_version", "client_txn_id", "changes"); unknown {
 		return PatchAdmission{}, invalidMutationPayload(key, "unknown_field")
 	}
@@ -109,22 +99,28 @@ func AdmitPatchJSON(reader io.Reader) (PatchAdmission, *AdmissionError) {
 	return admission, nil
 }
 
+// ConflictTokenAdmission is a conflict token whose claims this owner admitted before the
+// request body was read, as REQ-03-075 orders.
+type ConflictTokenAdmission struct {
+	token  string
+	claims ConflictClaims
+}
+
+// AdmitConflictToken admits a conflict token's claims. The resolution body is decoded
+// only under the admission it returns.
+func AdmitConflictToken(token string, claims ConflictClaims) (ConflictTokenAdmission, *AdmissionError) {
+	if claims.RecordID == uuid.Nil || claims.ViewSchemaID != ViewSchemaID || claims.FieldKey == "" || claims.CurrentRowVersion < 1 {
+		return ConflictTokenAdmission{}, invalidMutationPayload("conflict_token", "invalid_value")
+	}
+	return ConflictTokenAdmission{token: token, claims: claims}, nil
+}
+
 // AdmitConflictResolveJSON admits the closed conflict-resolution surface for a
 // verified token and its claims, and binds the named owner request hash.
 // keep_saved forbids resolved_value. use_unsaved and merged_value require it
 // and become a patch of the claimed field at the claimed row version.
-func AdmitConflictResolveJSON(
-	reader io.Reader,
-	token string,
-	claims ConflictClaims,
-) (ConflictResolveAdmission, *AdmissionError) {
-	if claims.RecordID == uuid.Nil || claims.ViewSchemaID != ViewSchemaID || claims.FieldKey == "" || claims.CurrentRowVersion < 1 {
-		return ConflictResolveAdmission{}, invalidMutationPayload("conflict_token", "invalid_value")
-	}
-	raw, err := strictjson.DecodeObject(reader)
-	if err != nil {
-		return ConflictResolveAdmission{}, invalidMutationPayload("", "request_not_object")
-	}
+func AdmitConflictResolveJSON(raw map[string]json.RawMessage, admitted ConflictTokenAdmission) (ConflictResolveAdmission, *AdmissionError) {
+	token, claims := admitted.token, admitted.claims
 	if key, unknown := firstUnknownMember(raw, "conflict_token", "resolution_kind", "client_txn_id", "resolved_value"); unknown {
 		return ConflictResolveAdmission{}, invalidMutationPayload(key, "unknown_field")
 	}

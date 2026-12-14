@@ -2,9 +2,9 @@ package workbookassembly
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 
 	"github.com/google/uuid"
@@ -20,8 +20,8 @@ func newAssessmentCreateProvider(owner *assessments.Facade) (workbook.CreateProv
 		return nil, fmt.Errorf("compose Assessment Workbook adapter: owner is required")
 	}
 	return workbook.NewCreateProvider(
-		func(reader io.Reader) (assessments.CreateInput, bool, *workbook.MutationFailure, error) {
-			input, apiErr := assessmentadmission.DecodeCreateRequest(reader)
+		func(members map[string]json.RawMessage) (assessments.CreateInput, bool, *workbook.MutationFailure, error) {
+			input, apiErr := assessmentadmission.DecodeCreateRequest(members)
 			if apiErr != nil {
 				failure, err := workbook.DecodeMutationFailure(apiErr)
 				return assessments.CreateInput{}, false, failure, err

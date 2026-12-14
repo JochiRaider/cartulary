@@ -228,3 +228,10 @@ func (port coordinatorCollaboration) AppendRecordChangedTx(context.Context, pgx.
 	*port.events = append(*port.events, "collaboration-intent")
 	return nil
 }
+
+func (port coordinatorCollaboration) AppendRecordChangesTx(_ context.Context, _ pgx.Tx, inputs []collaboration.RecordChangeIntentInput) error {
+	for range inputs {
+		*port.events = append(*port.events, "collaboration-intent")
+	}
+	return nil
+}

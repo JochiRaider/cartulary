@@ -10,13 +10,20 @@ import (
 	assessmentprojection "github.com/JochiRaider/cartulary/internal/modules/assessments/workbookprojection"
 )
 
-const assessmentProjectionRowSQL = `
+// assessmentProjectionRowsSQL writes a set of rows, each record at most once,
+// with one statement. Its parameters are the columns of
+// assessmentProjectionRowArguments, one array each.
+const assessmentProjectionRowsSQL = `
 INSERT INTO assessment_grid_projection (
     record_id, incident_id, row_version, subject_ref, subject_type,
     assessment_state, confidence_score, confidence_band, rationale,
     assessor, assessed_at, supporting_link_count
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+SELECT * FROM unnest(
+    $1::uuid[], $2::uuid[], $3::bigint[], $4::uuid[], $5::text[],
+    $6::text[], $7::integer[], $8::text[], $9::text[], $10::uuid[],
+    $11::timestamptz[], $12::integer[]
+)
 ON CONFLICT (record_id) DO UPDATE
 SET incident_id = EXCLUDED.incident_id,
     row_version = EXCLUDED.row_version,
@@ -40,36 +47,23 @@ func assessmentProjectionRowArguments(input assessmentprojection.ProjectionInput
 	}, nil
 }
 
-func (store *Store) UpsertAssessmentTx(ctx context.Context, tx pgx.Tx, input assessmentprojection.ProjectionInput) error {
-	args, err := assessmentProjectionRowArguments(input)
-	if err != nil {
+// UpsertAssessmentRowsTx writes a set of rows with one statement.
+func (store *Store) UpsertAssessmentRowsTx(ctx context.Context, tx pgx.Tx, inputs []assessmentprojection.ProjectionInput) error {
+	parameters, err := projectionRowColumns(inputs, assessmentProjectionRowArguments, "assessment")
+	if err != nil || parameters == nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, assessmentProjectionRowSQL, args...); err != nil {
-		return fmt.Errorf("upsert assessment projection row: %w", err)
-	}
-	return nil
+	tag, err := tx.Exec(ctx, assessmentProjectionRowsSQL, parameters...)
+	return projectionRowsWritten(tag, err, len(inputs), "assessment")
 }
 
-// UpsertAssessmentRowsTx writes a page of rows in one round trip.
-func (store *Store) UpsertAssessmentRowsTx(ctx context.Context, tx pgx.Tx, inputs []assessmentprojection.ProjectionInput) error {
-	if len(inputs) == 0 {
+// DeleteAssessmentRowsTx removes the rows of a set of records.
+func (store *Store) DeleteAssessmentRowsTx(ctx context.Context, tx pgx.Tx, recordIDs []uuid.UUID) error {
+	if len(recordIDs) == 0 {
 		return nil
 	}
-	batch := &pgx.Batch{}
-	for _, input := range inputs {
-		args, err := assessmentProjectionRowArguments(input)
-		if err != nil {
-			return err
-		}
-		batch.Queue(assessmentProjectionRowSQL, args...)
-	}
-	return projectionRowsResult(tx.SendBatch(ctx, batch), len(inputs), "upsert assessment projection row")
-}
-
-func (store *Store) DeleteAssessmentRowTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID) error {
-	if _, err := tx.Exec(ctx, `DELETE FROM assessment_grid_projection WHERE record_id = $1`, recordID); err != nil {
-		return fmt.Errorf("delete assessment projection row: %w", err)
+	if _, err := tx.Exec(ctx, `DELETE FROM assessment_grid_projection WHERE record_id = ANY($1::uuid[])`, recordIDs); err != nil {
+		return fmt.Errorf("delete assessment projection rows: %w", err)
 	}
 	return nil
 }

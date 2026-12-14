@@ -60,6 +60,43 @@ func (c *incidentBundleValidationCatalog) resolvesTargetKind(targetKind string) 
 	return c.targets.hasTargetKind(targetKind)
 }
 
+// requiresGenericPortableTargetID reports whether a target kind's portable ID
+// must use the generic form, because no owner validator describes it.
+func (c *incidentBundleValidationCatalog) requiresGenericPortableTargetID(targetKind string) bool {
+	if c == nil {
+		return true
+	}
+	entry, ok := c.targets.targetEntry(targetKind)
+	return !ok || entry.historyValidator == nil
+}
+
+// historyRecordReferences projects the records a portable mutation's history
+// names, through its target kind's owner projector.
+func (c *incidentBundleValidationCatalog) historyRecordReferences(mutation portableChangeSetMutation, incidentID uuid.UUID) ([]HistoryRecordReference, error) {
+	if c == nil {
+		return nil, errMissingTargetSemantics
+	}
+	entry, ok := c.targets.targetEntry(mutation.TargetKind)
+	if !ok {
+		return nil, errMissingTargetSemantics
+	}
+	if entry.historyReferences == nil {
+		return nil, errMissingTargetSemantics
+	}
+	// Non-object sides still fail full history admission. Valid object references
+	// must be resolved before lower-priority shape or transition checks.
+	before, _ := mutation.BeforeValue.(map[string]any)
+	after, _ := mutation.AfterValue.(map[string]any)
+	references, err := entry.historyReferences(StoredMutation{
+		TargetKind: mutation.TargetKind, TargetID: mutation.TargetID, OperationKind: mutation.OperationKind,
+		BeforeValue: before, AfterValue: after,
+	}, incidentID)
+	if err != nil {
+		return nil, ErrInvalidTargetSemantics
+	}
+	return references, nil
+}
+
 func (c *incidentBundleValidationCatalog) validateSnapshot(incidentID, recordID uuid.UUID, recordType string, value any) error {
 	if c == nil {
 		return errMissingHistoryTargetProvider

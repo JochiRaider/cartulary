@@ -28,7 +28,7 @@ type Provider struct {
 	queryPlans                      []queryengine.Surface
 	evidenceAssociationEffectFields []string
 	loadEvidenceAssociationStateTx  func(context.Context, *Store, pgx.Tx, uuid.UUID) (map[string]any, error)
-	refreshRowTx                    func(context.Context, *Store, pgx.Tx, uuid.UUID) error
+	refreshRowsTx                   func(context.Context, *Store, pgx.Tx, []uuid.UUID) error
 	rebuildIncidentTx               func(context.Context, *Store, pgx.Tx, uuid.UUID) error
 }
 
@@ -166,20 +166,18 @@ func (r *providerRegistry) evidenceAssociationProviders(recordType string) []*Pr
 	return append([]*Provider(nil), r.bySourceType[recordType]...)
 }
 
-func (s *Store) refreshProjectionRowTx(ctx context.Context, tx pgx.Tx, viewSchemaID string, recordID uuid.UUID) error {
+// RefreshRowsTx brings the view's rows for a set of records in line with their
+// source, at a cost that does not grow with the number of records.
+func (s *Store) RefreshRowsTx(ctx context.Context, tx pgx.Tx, viewSchemaID string, recordIDs []uuid.UUID) error {
 	registry, err := s.providerRegistry()
 	if err != nil {
 		return err
 	}
 	provider, ok := registry.providerForView(viewSchemaID)
-	if !ok || !provider.descriptor.Capabilities.RefreshRow || provider.refreshRowTx == nil {
+	if !ok || !provider.descriptor.Capabilities.RefreshRow || provider.refreshRowsTx == nil {
 		return fmt.Errorf("projection refresh surface %q not mapped", viewSchemaID)
 	}
-	return provider.refreshRowTx(ctx, s, tx, recordID)
-}
-
-func (s *Store) RefreshRowTx(ctx context.Context, tx pgx.Tx, viewSchemaID string, recordID uuid.UUID) error {
-	return s.refreshProjectionRowTx(ctx, tx, viewSchemaID, recordID)
+	return provider.refreshRowsTx(ctx, s, tx, recordIDs)
 }
 
 func (s *Store) RebuildIncidentTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID) error {

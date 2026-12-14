@@ -321,16 +321,20 @@ func (s *service) serveExtensionRead(w http.ResponseWriter, r *http.Request, ins
 		return
 	}
 	var resource extensionImportReadResource
-	var apiErr *httpapi.APIError
+	members, apiErr := httpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return
+	}
 	if inspection {
 		var request sourceInspectionRequest
-		request, apiErr = decodeSourceInspectionRequest(r.Body)
+		request, apiErr = decodeSourceInspectionRequest(members)
 		if apiErr == nil {
 			resource, apiErr = s.applicationInspectSource(r.Context(), principal.User.ID, scope.IncidentID, route, request)
 		}
 	} else {
 		var request mappingPreviewRequest
-		request, apiErr = decodeMappingPreviewRequest(r.Body)
+		request, apiErr = decodeMappingPreviewRequest(members)
 		if apiErr == nil {
 			resource, apiErr = s.applicationPrepareMappingPreview(r.Context(), principal.User.ID, scope.IncidentID, route, request)
 		}
@@ -360,7 +364,12 @@ func (s *service) handleMapping(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	request, apiErr := decodeMappingRequest(r.Body, nil)
+	members, apiErr := httpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return
+	}
+	request, apiErr := decodeMappingRequest(members, nil)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -408,7 +417,12 @@ func (s *service) serveUnitAction(w http.ResponseWriter, r *http.Request, routeK
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	request, apiErr := decodeActionRequest(r.Body, allowReason)
+	members, apiErr := httpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return
+	}
+	request, apiErr := decodeActionRequest(members, allowReason)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -433,7 +447,12 @@ func (s *service) handleApply(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	request, apiErr := decodeApplyRequest(r.Body)
+	members, apiErr := httpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return
+	}
+	request, apiErr := decodeApplyRequest(members)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -459,7 +478,12 @@ func (s *service) handleRegion(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	request, apiErr := decodeRegionRequest(r.Body)
+	members, apiErr := httpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return
+	}
+	request, apiErr := decodeRegionRequest(members)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return

@@ -30,7 +30,7 @@ func (o *NoteAssociations) Apply(ctx context.Context, command NoteAssociationCom
 	if !a.valid() {
 		return MutationResult{}, &ValidationError{Field: "payload", ReasonCode: "invalid_value"}
 	}
-	tx, err := f.pool.BeginTx(ctx, pgx.TxOptions{})
+	tx, err := revisions.BeginTx(ctx, f.pool, pgx.TxOptions{})
 	if err != nil {
 		return MutationResult{}, err
 	}

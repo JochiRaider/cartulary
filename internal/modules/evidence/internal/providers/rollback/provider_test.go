@@ -45,8 +45,8 @@ func TestProviderRejectsInvalidLifecycleAndReferences(t *testing.T) {
 				if err := provider.ValidateRollbackValue(value); !errors.Is(err, rollbackcontract.ErrTargetNotReversible) {
 					t.Fatalf("ValidateRollbackValue(%#v) = %v, want target-not-reversible", raw, err)
 				}
-				if err := provider.RestoreTx(context.Background(), nil, rollbackcontract.RestoreRequest{RetainedValue: value}); !errors.Is(err, rollbackcontract.ErrTargetNotReversible) {
-					t.Fatalf("RestoreTx(%#v) = %v, want rejection before database access", raw, err)
+				if err := provider.RestoreRowsTx(context.Background(), nil, []rollbackcontract.RestoreRequest{{RetainedValue: value}}); !errors.Is(err, rollbackcontract.ErrTargetNotReversible) {
+					t.Fatalf("RestoreRowsTx(%#v) = %v, want rejection before database access", raw, err)
 				}
 			}
 			id := uuid.MustParse("542e8768-d0c8-4186-9794-387959fc705b")
@@ -99,7 +99,7 @@ func TestProviderRejectsInvalidLifecycleAndReferences(t *testing.T) {
 		{"lifecycle_state": "available", "upload_state": "available", "object_blob_id": objectBlobID.String(), "storage_ref": storageRef},
 		{"lifecycle_state": "quarantined", "upload_state": "quarantined", "object_blob_id": objectBlobID.String(), "storage_ref": storageRef},
 		// REQ-02-196a: the retained upload_state scalar never decides the bridge;
-		// RestoreTx checks these against the live Blob instead.
+		// RestoreRowsTx checks these against the live Blob instead.
 		{"lifecycle_state": "released", "upload_state": "quarantined", "object_blob_id": objectBlobID.String(), "storage_ref": storageRef},
 		{"lifecycle_state": "quarantined", "upload_state": "available", "object_blob_id": objectBlobID.String(), "storage_ref": storageRef},
 	} {

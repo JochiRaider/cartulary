@@ -653,6 +653,8 @@ Verified by: AC-022, AC-028, AC-186..AC-187, AC-279, AC-559, AC-561
 **REQ-02-061**
 A unique exact match on one of these keys MUST reuse the existing active entity or party row. For hosts and identities, the search domain for each exact-match class is the union of that class's canonical field plus every active preserved identifier of the same class classified as `exact_match_reuse` on that record. Comparison and normalization for this search MUST use the same deterministic substrate already used for create-or-upsert and deduplication. For parties, exact-match reuse remains limited to the canonical fields named in REQ-02-060.
 
+Reuse of a host or identity MUST NOT change its display name unless the request supplies a non-empty display name. A display name derived from another identifier applies only to a record the request creates.
+
 Party matching MUST resolve every supplied non-null exact-match claim before
 precedence is applied. In a valid serving state, the REQ-02-271 claim key has
 at most one active owner. Competing authoritative values are an upgrade,
@@ -3378,7 +3380,12 @@ all four resolution members; unresolved or dismissed status requires all four
 to be null. No additional clock ordering is implied by this scalar contract.
 
 The sole retained Mention target identifier is its canonical bare Mention UUID.
-Current `patch` and `rollback` mutations require both complete retained sides
+A write that creates a Mention in a reversible change set MUST record a `create`
+mutation for it in that change set, with a null before value and the complete
+created Mention as its after value, at row version 1. Its inverse is a
+`rollback` mutation with the complete current Mention as its before value and a
+null after value; applying it deletes the Mention. Current `patch` and
+`rollback` mutations of an existing Mention require both complete retained sides
 with that same identity. Source record, entity type, source field, origin,
 observed raw/normalized text, ordinal and creation attribution/time are immutable
 across the pair. The after row version is exactly the before version plus one,
@@ -3401,6 +3408,9 @@ history, idempotency, projection or publication effect. The source owner perform
 this check during authoritative revalidation after acquiring the full protected
 set and repeats it immediately before inverse application. Scope/identity checks,
 supported inverse operations and generic later-mutation checks remain required.
+Reversal of a Mention's creation also fails with `rollback_precondition_failed`
+and reason `dependent_later_changes` while a Host or Identity names the Mention
+as its seed.
 
 Current `entity_preserved_identifier` history values MUST contain exactly the
 eleven source members `entity_preserved_identifier_id`, `incident_id`,
@@ -3655,6 +3665,28 @@ Verified by: AC-384, AC-386, AC-474
 Any history-purge workflow beyond the current profile MUST be defined only by a later explicit profile or NLSpec that also defines authorization, user-visible truncation semantics, selector invalidation, portability behavior, and rollback failure semantics.
 Profiles: base
 Verified by: AC-474
+
+**REQ-02-275**
+A change set is reversible unless it holds a row mutation with no retained before value, such as a record creation, which rollback refuses with `target_not_reversible`, or a mutation of a target kind that no rollback provider owns. Reversibility is decided from the change set's mutations; no class is stored. A change set that holds a creation keeps only its producer's own limits. A change set's affected records are the records whose history its mutations name.
+Profiles: base
+Verified by: AC-668..AC-669
+
+**REQ-02-276**
+Whole-change-set rollback of a reversible change set of at most 500 records whose rows it changes, 1,500 affected records and 3,000 mutations MUST meet AC-011, whatever order its producer appended its mutations in. This interactive envelope holds every change set one analyst gesture produces within its admission limits: a Timeline explicit bulk mutation or clipboard paste of at most 500 targets with one collection action per cell (REQ-01-672, REQ-03-147), a Host or Identity clipboard paste of at most 500 rows (REQ-03-147), and a single-record patch. No producer refuses a change set because it falls outside the envelope.
+Profiles: base
+Verified by: AC-011, AC-668
+
+**REQ-02-277**
+A write other than a rollback MUST NOT commit a reversible change set of more than 5,000 affected records or 20,000 mutations. This safety ceiling is a product constant, the same in every deployment, because Incident Bundles carry retained change sets between deployments. Rollback is exempt: a rollback change set names no more records and holds no more mutations than the change set it reverses, so a change set committed within the ceiling rolls back within it, and one retained from before this requirement still rolls back. A producer whose work would exceed the ceiling MUST fail with no committed mutation, projection, history, idempotency or collaboration effect:
+
+- Entity merge fails with `409`, `error.code = merge_precondition_failed`, and `error.details.reason_code = reversible_change_set_limit_exceeded`.
+- Incident Bundle import fails closed before publication with `incident_bundle_import_rejected` and `reason_code = reversible_change_set_limit_exceeded` when the bundle holds a larger reversible retained change set.
+- Timeline explicit bulk mutation and clipboard paste, and Host and Identity clipboard paste, fail with `409` and `error.code = reversible_change_set_limit_exceeded`. Only requests with many collection actions per cell reach the ceiling.
+- Any other producer keeps its reversible change sets within the ceiling through its own admission limits, and a write that would still exceed it fails as an internal error with no committed effect.
+
+A reversible change set between the REQ-02-276 envelope and the ceiling commits, and its whole-change-set rollback succeeds atomically but may take longer than AC-011 allows.
+Profiles: base, incident_portability
+Verified by: AC-669..AC-670
 
 ### 15.4 Entity-merge history
 

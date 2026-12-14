@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"bytes"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -22,12 +21,12 @@ func TestOptionalReasonFollowsReasonNoteV1_Unit(t *testing.T) {
 	}{
 		"delete or restore": {"invalid_mutation_payload", func(reason string) (*string, *platformhttpapi.APIError) {
 			body, _ := json.Marshal(map[string]any{"base_row_version": 1, "client_txn_id": "txn-delete", "reason": reason})
-			request, apiErr := decodeDeleteRestoreRequest(bytes.NewReader(body))
+			request, apiErr := decodeDeleteRestoreRequest(admittedMembers(t, body))
 			return request.Reason, apiErr
 		}},
 		"rollback": {"invalid_rollback_request", func(reason string) (*string, *platformhttpapi.APIError) {
 			body, _ := json.Marshal(map[string]any{"base_row_version": 1, "client_txn_id": "txn-rollback", "reason": reason, "target": map[string]any{"kind": "change_set", "change_set_id": uuid.NewString()}})
-			request, apiErr := decodeRollbackRequest(bytes.NewReader(body))
+			request, apiErr := decodeRollbackRequest(admittedMembers(t, body))
 			return request.Reason, apiErr
 		}},
 	}
@@ -48,4 +47,15 @@ func TestOptionalReasonFollowsReasonNoteV1_Unit(t *testing.T) {
 			}
 		})
 	}
+}
+
+// admittedMembers stands in for platform body admission (REQ-01-715), which
+// hands the decoders the members of one valid JSON object.
+func admittedMembers(t *testing.T, body []byte) map[string]json.RawMessage {
+	t.Helper()
+	var members map[string]json.RawMessage
+	if err := json.Unmarshal(body, &members); err != nil {
+		t.Fatalf("fixture body: %v", err)
+	}
+	return members
 }

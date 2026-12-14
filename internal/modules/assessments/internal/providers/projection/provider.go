@@ -26,36 +26,47 @@ func NewSource(
 	return &Source{envelopes: envelopes, support: support}
 }
 
-func (s *Source) BuildProjectionMutationTx(
+// LoadProjectionInputsTx derives the rows of the live Assessments among a set
+// of records, in record order, with one source read and, for each incident,
+// one envelope read and one support-fact read. Absent, deleted and foreign
+// records are left out.
+func (s *Source) LoadProjectionInputsTx(
 	ctx context.Context,
 	tx pgx.Tx,
-	recordID uuid.UUID,
-) (workbookprojection.ProjectionMutation, error) {
-	if recordID == uuid.Nil {
-		return workbookprojection.ProjectionMutation{}, errors.New("assessment projection mutation record_id is required")
-	}
+	recordIDs []uuid.UUID,
+) ([]workbookprojection.ProjectionInput, error) {
 	if s == nil || s.envelopes == nil || s.support == nil {
-		return workbookprojection.ProjectionMutation{}, errors.New("assessment projection source dependencies are required")
+		return nil, errors.New("assessment projection source dependencies are required")
 	}
-	snapshot, found, err := loadSnapshotTx(ctx, tx, recordID)
+	snapshots, err := loadSnapshotsTx(ctx, tx, recordIDs)
 	if err != nil {
-		return workbookprojection.ProjectionMutation{}, err
+		return nil, err
 	}
-	if !found || snapshot.DeletedAt != nil {
-		return workbookprojection.ProjectionMutation{Kind: workbookprojection.ProjectionMutationDelete, RecordID: recordID}, nil
+	incidents := make([]uuid.UUID, 0, 1)
+	incidentSnapshots := make(map[uuid.UUID][]sourceSnapshot)
+	for _, snapshot := range snapshots {
+		if _, seen := incidentSnapshots[snapshot.IncidentID]; !seen {
+			incidents = append(incidents, snapshot.IncidentID)
+		}
+		incidentSnapshots[snapshot.IncidentID] = append(incidentSnapshots[snapshot.IncidentID], snapshot)
 	}
-	inputs, err := s.projectionInputsTx(ctx, tx, snapshot.IncidentID, []sourceSnapshot{snapshot})
-	if err != nil {
-		return workbookprojection.ProjectionMutation{}, err
+	byRecord := make(map[uuid.UUID]workbookprojection.ProjectionInput, len(snapshots))
+	for _, incidentID := range incidents {
+		inputs, err := s.projectionInputsTx(ctx, tx, incidentID, incidentSnapshots[incidentID])
+		if err != nil {
+			return nil, err
+		}
+		for _, input := range inputs {
+			byRecord[input.RecordID] = input
+		}
 	}
-	if len(inputs) == 0 {
-		return workbookprojection.ProjectionMutation{Kind: workbookprojection.ProjectionMutationDelete, RecordID: recordID}, nil
+	inputs := make([]workbookprojection.ProjectionInput, 0, len(byRecord))
+	for _, snapshot := range snapshots {
+		if input, live := byRecord[snapshot.RecordID]; live {
+			inputs = append(inputs, input)
+		}
 	}
-	return workbookprojection.ProjectionMutation{
-		Kind:     workbookprojection.ProjectionMutationUpsert,
-		RecordID: recordID,
-		Input:    inputs[0],
-	}, nil
+	return inputs, nil
 }
 
 func (s *Source) ListProjectionInputsTx(
@@ -172,12 +183,15 @@ func (s *Source) projectionInputsTx(
 	return inputs, nil
 }
 
-func loadSnapshotTx(
+func loadSnapshotsTx(
 	ctx context.Context,
 	tx pgx.Tx,
-	recordID uuid.UUID,
-) (sourceSnapshot, bool, error) {
-	row := tx.QueryRow(ctx, `
+	recordIDs []uuid.UUID,
+) ([]sourceSnapshot, error) {
+	if len(recordIDs) == 0 {
+		return []sourceSnapshot{}, nil
+	}
+	rows, err := tx.Query(ctx, `
 SELECT
     record_id,
     incident_id,
@@ -190,16 +204,26 @@ SELECT
     assessed_at,
     deleted_at
   FROM assessments
- WHERE record_id = $1
-`, recordID)
-	snapshot, err := scanSnapshot(row)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return sourceSnapshot{}, false, nil
-	}
+ WHERE record_id = ANY($1::uuid[])
+   AND deleted_at IS NULL
+ ORDER BY record_id
+`, recordIDs)
 	if err != nil {
-		return sourceSnapshot{}, false, fmt.Errorf("load assessment projection source: %w", err)
+		return nil, fmt.Errorf("load assessment projection sources: %w", err)
 	}
-	return snapshot, true, nil
+	defer rows.Close()
+	snapshots := make([]sourceSnapshot, 0, len(recordIDs))
+	for rows.Next() {
+		snapshot, err := scanSnapshot(rows)
+		if err != nil {
+			return nil, fmt.Errorf("scan assessment projection source: %w", err)
+		}
+		snapshots = append(snapshots, snapshot)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate assessment projection sources: %w", err)
+	}
+	return snapshots, nil
 }
 
 func listSnapshotPageTx(

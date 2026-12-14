@@ -1,28 +1,19 @@
 package evidence
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
 
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 	"github.com/google/uuid"
 )
 
-const evidenceMetadataRequestMaxBytes = 16 * 1024
-
-func decodeMetadataQuery(reader io.Reader) ([]uuid.UUID, *httpapi.APIError) {
+// decodeMetadataQuery admits the members of a body that platform admission
+// has admitted as one JSON object within the operation's declared 16 KiB bound
+// (Core 01 REQ-01-715).
+func decodeMetadataQuery(raw map[string]json.RawMessage) ([]uuid.UUID, *httpapi.APIError) {
 	const code = "invalid_evidence_metadata_request"
-	body, err := io.ReadAll(io.LimitReader(reader, evidenceMetadataRequestMaxBytes+1))
-	if err != nil || len(body) > evidenceMetadataRequestMaxBytes {
-		return nil, invalidRequest(code, "", "request_not_object")
-	}
-	raw, err := httpapi.DecodeStrictJSONObject(bytes.NewReader(body))
-	if err != nil {
-		return nil, invalidRequest(code, "", "request_not_object")
-	}
 	for key := range raw {
 		if key != "record_ids" {
 			return nil, invalidRequest(code, key, "unknown_field")
@@ -75,7 +66,12 @@ func (s *service) handleMetadataQuery(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	ids, apiErr := decodeMetadataQuery(r.Body)
+	members, apiErr := httpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return
+	}
+	ids, apiErr := decodeMetadataQuery(members)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return

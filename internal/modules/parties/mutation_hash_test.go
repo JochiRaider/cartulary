@@ -4,16 +4,13 @@ import (
 	"bytes"
 	"encoding/hex"
 	"fmt"
-	"strings"
 	"testing"
 
 	"github.com/google/uuid"
 )
 
 func TestPartyMutationAdmissionAndReplayHashing_Unit(t *testing.T) {
-	create, admissionErr := AdmitCreateJSON(strings.NewReader(
-		`{"client_txn_id":"txn-create","party.party_kind":"organization","party.display_name":" Acme "}`,
-	))
+	create, admissionErr := AdmitCreateJSON(testMembers(`{"client_txn_id":"txn-create","party.party_kind":"organization","party.display_name":" Acme "}`))
 	if admissionErr != nil {
 		t.Fatalf("admit Party create request: %#v", admissionErr)
 	}
@@ -21,9 +18,7 @@ func TestPartyMutationAdmissionAndReplayHashing_Unit(t *testing.T) {
 		t.Fatalf("create request hash = %s", got)
 	}
 
-	patch, admissionErr := AdmitPatchJSON(strings.NewReader(
-		`{"view_schema_id":"cartulary.view.parties.v1","base_row_version":4,"client_txn_id":"txn-patch","changes":[{"field_key":"party.display_name","value":" Acme "}]}`,
-	))
+	patch, admissionErr := AdmitPatchJSON(testMembers(`{"view_schema_id":"cartulary.view.parties.v1","base_row_version":4,"client_txn_id":"txn-patch","changes":[{"field_key":"party.display_name","value":" Acme "}]}`))
 	if admissionErr != nil {
 		t.Fatalf("admit Party patch request: %#v", admissionErr)
 	}
@@ -31,8 +26,8 @@ func TestPartyMutationAdmissionAndReplayHashing_Unit(t *testing.T) {
 		t.Fatalf("patch request hash = %s", got)
 	}
 
-	conflict, admissionErr := AdmitConflictResolveJSON(
-		strings.NewReader(`{"conflict_token":"opaque","resolution_kind":"merged_value","client_txn_id":"txn-conflict","resolved_value":" Merged "}`),
+	conflict, admissionErr := admitConflictResolveJSON(
+		testMembers(`{"conflict_token":"opaque","resolution_kind":"merged_value","client_txn_id":"txn-conflict","resolved_value":" Merged "}`),
 		"opaque",
 		ConflictClaims{
 			RecordID:          uuid.MustParse("11111111-2222-3333-4444-555555555555"),
@@ -55,7 +50,7 @@ func TestPartyMutationAdmissionAndReplayHashing_Unit(t *testing.T) {
 func TestPartyMutationHashNormalizationEquivalence_Unit(t *testing.T) {
 	createHash := func(t *testing.T, displayName, email, externalRef, notes string) []byte {
 		t.Helper()
-		admission, admissionErr := AdmitCreateJSON(strings.NewReader(fmt.Sprintf(
+		admission, admissionErr := AdmitCreateJSON(testMembers(fmt.Sprintf(
 			`{"client_txn_id":"ignored","party.display_name":%q,"party.party_kind":"person","party.primary_email":%q,"party.external_ref":%q,"party.notes":%q}`,
 			displayName,
 			email,
@@ -79,9 +74,7 @@ func TestPartyMutationHashNormalizationEquivalence_Unit(t *testing.T) {
 }
 
 func TestPartyPatchRejectsActionPayloadAsUnknownField_Unit(t *testing.T) {
-	_, admissionErr := AdmitPatchJSON(strings.NewReader(
-		`{"view_schema_id":"cartulary.view.parties.v1","base_row_version":1,"client_txn_id":"txn-action","changes":[{"field_key":"party.notes","action_payload":{}}]}`,
-	))
+	_, admissionErr := AdmitPatchJSON(testMembers(`{"view_schema_id":"cartulary.view.parties.v1","base_row_version":1,"client_txn_id":"txn-action","changes":[{"field_key":"party.notes","action_payload":{}}]}`))
 	if admissionErr == nil || admissionErr.Field != "changes" || admissionErr.ReasonCode != "unknown_field" {
 		t.Fatalf("Party action_payload admission = %#v", admissionErr)
 	}

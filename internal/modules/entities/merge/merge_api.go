@@ -3,7 +3,6 @@ package merge
 import (
 	"crypto/sha256"
 	"encoding/json"
-	"io"
 	"strings"
 
 	"github.com/google/uuid"
@@ -62,12 +61,7 @@ type MergeResult struct {
 	TimelineInvalidations []mentioneffects.TimelineInvalidation
 }
 
-func DecodeMergeRequest(reader io.Reader) (MergeRequest, *mutationadmission.Failure) {
-	raw, apiErr := decodeObject(reader)
-	if apiErr != nil {
-		return MergeRequest{}, apiErr
-	}
-
+func DecodeMergeRequest(raw map[string]json.RawMessage) (MergeRequest, *mutationadmission.Failure) {
 	allowed := map[string]struct{}{
 		"loser_record_id":           {},
 		"survivor_base_row_version": {},

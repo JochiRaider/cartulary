@@ -1,8 +1,10 @@
 package networkflow
 
 import (
+	"encoding/json"
+	"net/http"
+
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
-	"io"
 )
 
 func networkFlowAPIError(status int, code string, field string, reason string) *httpapi.APIError {
@@ -18,12 +20,28 @@ func graphQueryStaleHTTP(reason string, digest string) *httpapi.APIError {
 	return semanticHTTPError(value0)
 }
 
-func decodeAcceptedRowQueryRequestHTTP(reader io.Reader, expectedSchemaID string, continuationSchemaID string, limits EffectiveLimits) (rowQueryRequest, *httpapi.APIError) {
-	value0, value1 := decodeAcceptedRowQueryRequest(reader, expectedSchemaID, continuationSchemaID, limits)
-	return value0, semanticHTTPError(value1)
+// admitBody admits a request body through platform admission (Core 01
+// REQ-01-715; NF NLSpec Table 21-C level 4, after the query and body-presence
+// checks of admittedOperation), then runs the operation's typed decoding
+// (level 5).
+func admitBody[T any](r *http.Request, decode func(map[string]json.RawMessage) (T, *semanticFailure)) (T, *httpapi.APIError) {
+	raw, apiErr := httpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		var zero T
+		return zero, apiErr
+	}
+	value, failure := decode(raw)
+	return value, semanticHTTPError(failure)
 }
 
-func decodeRejectedRowsQueryRequestHTTP(reader io.Reader, limits EffectiveLimits) (rejectedRowsQueryRequest, *httpapi.APIError) {
-	value0, value1 := decodeRejectedRowsQueryRequest(reader, limits)
-	return value0, semanticHTTPError(value1)
+func decodeAcceptedRowQueryRequestHTTP(r *http.Request, expectedSchemaID string, continuationSchemaID string, limits EffectiveLimits) (rowQueryRequest, *httpapi.APIError) {
+	return admitBody(r, func(raw map[string]json.RawMessage) (rowQueryRequest, *semanticFailure) {
+		return decodeAcceptedRowQueryRequest(raw, expectedSchemaID, continuationSchemaID, limits)
+	})
+}
+
+func decodeRejectedRowsQueryRequestHTTP(r *http.Request, limits EffectiveLimits) (rejectedRowsQueryRequest, *httpapi.APIError) {
+	return admitBody(r, func(raw map[string]json.RawMessage) (rejectedRowsQueryRequest, *semanticFailure) {
+		return decodeRejectedRowsQueryRequest(raw, limits)
+	})
 }

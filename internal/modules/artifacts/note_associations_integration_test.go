@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -119,7 +118,7 @@ func TestNoteAssociationResource(t *testing.T) {
 	command := func(kind artifacts.NoteAssociationKind, version int64, txn string, actions ...map[string]any) artifacts.NoteAssociationCommand {
 		t.Helper()
 		data, _ := json.Marshal(map[string]any{"kind": kind, "base_row_version": version, "client_txn_id": txn, "actions": actions})
-		a, err := artifacts.AdmitNoteAssociations(strings.NewReader(string(data)))
+		a, err := artifacts.AdmitNoteAssociations(testMembers(string(data)))
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -3,7 +3,6 @@ package evidence
 import (
 	"encoding/json"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -21,25 +20,22 @@ func TestEvidenceMetadataQueryAdmission(t *testing.T) {
 		return string(body)
 	}
 	for _, size := range []int{1, 100} {
-		got, apiErr := decodeMetadataQuery(strings.NewReader(encode(ids[:size])))
+		got, apiErr := decodeMetadataQuery(admittedMembers(t, encode(ids[:size])))
 		if apiErr != nil || !slices.Equal(got, want[:size]) {
 			t.Fatal("valid ordered selection rejected", apiErr)
 		}
 	}
 	for name, body := range map[string]string{
-		"null": "null", "array": "[]", "scalar": "1", "missing": "{}",
+		"missing":         "{}",
 		"null identities": `{"record_ids":null}`, "empty": encode([]string{}),
-		"duplicate member":    `{"record_ids":[],"record_ids":["` + ids[0] + `"]}`,
-		"trailing value":      encode(ids[:1]) + " {}",
 		"unknown member":      `{"record_ids":["` + ids[0] + `"],"unknown":true}`,
 		"wrong identity type": `{"record_ids":[1]}`, "invalid identity": encode([]string{"invalid"}),
 		"nil identity": encode([]string{uuid.Nil.String()}), "uppercase": encode([]string{"AAAAAAAA-0000-4000-8000-000000000001"}),
 		"padded": encode([]string{" " + ids[0]}), "duplicate identity": encode([]string{ids[0], ids[0]}),
-		"over limit":      encode(append(slices.Clone(ids), uuid.NewString())),
-		"over body bound": encode(ids[:1]) + strings.Repeat(" ", evidenceMetadataRequestMaxBytes),
+		"over limit": encode(append(slices.Clone(ids), uuid.NewString())),
 	} {
 		t.Run(name, func(t *testing.T) {
-			got, apiErr := decodeMetadataQuery(strings.NewReader(body))
+			got, apiErr := decodeMetadataQuery(admittedMembers(t, body))
 			if got != nil || apiErr == nil || apiErr.Code != "invalid_evidence_metadata_request" || apiErr.Status != 400 {
 				t.Fatal("invalid metadata selection admitted", apiErr)
 			}

@@ -68,7 +68,12 @@ func (s *service) handlePutDefaultWorkbookPreferences(w http.ResponseWriter, r *
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	request, apiErr := workbookstartup.DecodeDefaultPreferencesPutRequest(r.Body)
+	members, apiErr := httpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return
+	}
+	request, apiErr := workbookstartup.DecodeDefaultPreferencesPutRequest(members)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -132,7 +137,12 @@ func (s *service) handlePutUserWorkbookPreferences(w http.ResponseWriter, r *htt
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	request, apiErr := workbookstartup.DecodeUserPreferencesPutRequest(r.Body)
+	members, apiErr := httpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return
+	}
+	request, apiErr := workbookstartup.DecodeUserPreferencesPutRequest(members)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return

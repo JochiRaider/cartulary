@@ -128,6 +128,40 @@ SELECT
 		if state, mergedInto, rowVersion, restoredFQDN := entitytest.LookupHostState(t, harness.DB, hostRecordID); state != "stub" || mergedInto != nil || rowVersion != 2 || restoredFQDN != "gateway-01.corp.example" {
 			t.Fatalf("unexpected reused host state: state=%s merged_into=%v row_version=%d fqdn=%q", state, mergedInto, rowVersion, restoredFQDN)
 		}
+		requireDisplayName(t, harness.DB, "hosts", hostRecordID, "Gateway reused")
+		hostReuseUnnamed := httptestx.DoJSON(t, http.DefaultClient,
+			http.MethodPost,
+			harness.Server.HTTP.URL+"/api/v1/incidents/"+incidentID.String()+"/views/"+viewtest.HostsViewSchemaID+"/rows",
+			map[string]any{
+				"client_txn_id": "txn-entity_linking-i-4-02-host-reuse-unnamed",
+				"host.hostname": "GATEWAY-01",
+				"host.aliases": map[string]any{
+					"kind": "collection_actions_v1",
+					"actions": []map[string]any{
+						{"op": "add_alias", "alias_text": "Edge Gateway"},
+					},
+				},
+			},
+			httptestx.WithCookies(adminLogin.Session, adminLogin.CSRF),
+			httptestx.WithHeader(authn.CSRFHeaderName, adminLogin.CSRF.Value),
+		)
+		hostReuseUnnamedData := httptestx.RequireSuccessData(t, hostReuseUnnamed, http.StatusOK)
+		if got := storesupport.MustUUID(t, hostReuseUnnamedData["row"].(map[string]any)["record_id"].(string)); got != hostRecordID {
+			t.Fatalf("expected hostname reuse to return the original host record, got %#v", hostReuseUnnamedData)
+		}
+		requireDisplayName(t, harness.DB, "hosts", hostRecordID, "Gateway reused")
+		hostCreateUnnamed := httptestx.DoJSON(t, http.DefaultClient,
+			http.MethodPost,
+			harness.Server.HTTP.URL+"/api/v1/incidents/"+incidentID.String()+"/views/"+viewtest.HostsViewSchemaID+"/rows",
+			map[string]any{
+				"client_txn_id": "txn-entity_linking-i-4-02-host-create-unnamed",
+				"host.hostname": "BRANCH-01",
+			},
+			httptestx.WithCookies(adminLogin.Session, adminLogin.CSRF),
+			httptestx.WithHeader(authn.CSRFHeaderName, adminLogin.CSRF.Value),
+		)
+		hostCreateUnnamedData := httptestx.RequireSuccessData(t, hostCreateUnnamed, http.StatusCreated)
+		requireDisplayName(t, harness.DB, "hosts", storesupport.MustUUID(t, hostCreateUnnamedData["row"].(map[string]any)["record_id"].(string)), "BRANCH-01")
 
 		aliasOnly := httptestx.DoJSON(t, http.DefaultClient,
 			http.MethodPost,
@@ -300,6 +334,40 @@ SELECT COUNT(*)
 `, incidentID, identityRecordID); got != 1 {
 			t.Fatalf("expected preserved-identifier reuse to restore the canonical email and increment row_version, got %d rows", got)
 		}
+		requireDisplayName(t, harness.DB, "identities", identityRecordID, "Alex Analyst Reused")
+		identityReuseUnnamed := httptestx.DoJSON(t, http.DefaultClient,
+			http.MethodPost,
+			harness.Server.HTTP.URL+"/api/v1/incidents/"+incidentID.String()+"/views/"+viewtest.IdentitiesViewSchemaID+"/rows",
+			map[string]any{
+				"client_txn_id":  "txn-entity_linking-i-4-02-identity-reuse-unnamed",
+				"identity.email": "alex.analyst@example.test",
+				"identity.aliases": map[string]any{
+					"kind": "collection_actions_v1",
+					"actions": []map[string]any{
+						{"op": "add_alias", "alias_text": "Alex A."},
+					},
+				},
+			},
+			httptestx.WithCookies(adminLogin.Session, adminLogin.CSRF),
+			httptestx.WithHeader(authn.CSRFHeaderName, adminLogin.CSRF.Value),
+		)
+		identityReuseUnnamedData := httptestx.RequireSuccessData(t, identityReuseUnnamed, http.StatusOK)
+		if got := storesupport.MustUUID(t, identityReuseUnnamedData["row"].(map[string]any)["record_id"].(string)); got != identityRecordID {
+			t.Fatalf("expected email reuse to return the original identity record, got %#v", identityReuseUnnamedData)
+		}
+		requireDisplayName(t, harness.DB, "identities", identityRecordID, "Alex Analyst Reused")
+		identityCreateUnnamed := httptestx.DoJSON(t, http.DefaultClient,
+			http.MethodPost,
+			harness.Server.HTTP.URL+"/api/v1/incidents/"+incidentID.String()+"/views/"+viewtest.IdentitiesViewSchemaID+"/rows",
+			map[string]any{
+				"client_txn_id":  "txn-entity_linking-i-4-02-identity-create-unnamed",
+				"identity.email": "blair.responder@example.test",
+			},
+			httptestx.WithCookies(adminLogin.Session, adminLogin.CSRF),
+			httptestx.WithHeader(authn.CSRFHeaderName, adminLogin.CSRF.Value),
+		)
+		identityCreateUnnamedData := httptestx.RequireSuccessData(t, identityCreateUnnamed, http.StatusCreated)
+		requireDisplayName(t, harness.DB, "identities", storesupport.MustUUID(t, identityCreateUnnamedData["row"].(map[string]any)["record_id"].(string)), "blair.responder@example.test")
 
 		aliasOnly := httptestx.DoJSON(t, http.DefaultClient,
 			http.MethodPost,
@@ -755,6 +823,31 @@ SELECT COUNT(*)
 			})
 		}
 	})
+}
+
+// requireDisplayName fails unless the host or identity record carries want as
+// its display name: reuse without a supplied display name keeps the current one,
+// and a derived display name applies only to a created record (Core 02
+// REQ-02-061).
+func requireDisplayName(t *testing.T, db *sql.DB, tableName string, recordID uuid.UUID, want string) {
+	t.Helper()
+
+	var query string
+	switch tableName {
+	case "hosts":
+		query = `SELECT display_name FROM hosts WHERE record_id = $1`
+	case "identities":
+		query = `SELECT display_name FROM identities WHERE record_id = $1`
+	default:
+		t.Fatalf("unsupported display-name table %q", tableName)
+	}
+	var got string
+	if err := db.QueryRowContext(context.Background(), query, recordID).Scan(&got); err != nil {
+		t.Fatalf("lookup %s display name: %v", tableName, err)
+	}
+	if got != want {
+		t.Fatalf("expected %s %s display name %q, got %q", tableName, recordID, want, got)
+	}
 }
 
 func requireEntityOriginDefault(t *testing.T, db *sql.DB, tableName string, want string) {

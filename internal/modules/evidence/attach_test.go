@@ -30,7 +30,6 @@ func TestAttachBlobValidation_Unit(t *testing.T) {
 			name string
 			body string
 		}{
-			{name: "array", body: `[]`},
 			{name: "missing object_blob_id", body: `{"base_row_version":1,"client_txn_id":"txn"}`},
 			{name: "missing base_row_version", body: `{"object_blob_id":"` + uuid.NewString() + `","client_txn_id":"txn"}`},
 			{name: "null base_row_version", body: `{"object_blob_id":"` + uuid.NewString() + `","base_row_version":null,"client_txn_id":"txn"}`},
@@ -39,7 +38,7 @@ func TestAttachBlobValidation_Unit(t *testing.T) {
 			{name: "unknown member", body: `{"object_blob_id":"` + uuid.NewString() + `","base_row_version":1,"client_txn_id":"txn","extra":true}`},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
-				_, apiErr := decodeAttachBlobRequest(strings.NewReader(tc.body))
+				_, apiErr := decodeAttachBlobRequest(admittedMembers(t, tc.body))
 				if apiErr == nil || apiErr.Status != http.StatusBadRequest || apiErr.Code != "invalid_mutation_payload" {
 					t.Fatalf("expected invalid_mutation_payload, got %#v", apiErr)
 				}

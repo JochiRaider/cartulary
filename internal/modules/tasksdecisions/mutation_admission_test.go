@@ -29,8 +29,8 @@ func TestTaskDecisionMutationAdmissionAndReplayHashing(t *testing.T) {
 					payload := `{"kind":"collection_actions_v1","actions":[{"op":"add_record_ref","linked_record_id":"10000000-0000-4000-8000-000000000001"` + extra + `}]}`
 					create := fmt.Sprintf(`{"client_txn_id":"confidence-create",%s,%q:%s}`, tc.values, tc.field, payload)
 					patch := fmt.Sprintf(`{"view_schema_id":%q,"client_txn_id":"confidence-patch","base_row_version":1,"changes":[{"field_key":%q,"action_payload":%s}]}`, tc.view, tc.field, payload)
-					_, createErr := AdmitCreateJSON(tc.view, strings.NewReader(create))
-					_, patchErr := AdmitPatchJSON(strings.NewReader(patch))
+					_, createErr := AdmitCreateJSON(tc.view, testMembers(create))
+					_, patchErr := AdmitPatchJSON(testMembers(patch))
 					for route, failure := range map[string]*AdmissionFailure{"create": createErr, "patch": patchErr} {
 						if !forbidden {
 							if failure != nil {
@@ -45,7 +45,7 @@ func TestTaskDecisionMutationAdmissionAndReplayHashing(t *testing.T) {
 		}
 	})
 	t.Run("create admission owns fixed surfaces normalization and hash", func(t *testing.T) {
-		request, admissionFailure := AdmitCreateJSON(TaskRequestsViewSchemaID, strings.NewReader(`{
+		request, admissionFailure := AdmitCreateJSON(TaskRequestsViewSchemaID, testMembers(`{
 			"client_txn_id":"txn-task-admission",
 			"task.title":"  Collect   endpoint logs  ",
 			"task.task_kind":"collection"
@@ -76,7 +76,7 @@ func TestTaskDecisionMutationAdmissionAndReplayHashing(t *testing.T) {
 		if slices.Equal(CreateRequestHash(request), CreateRequestHash(changed)) {
 			t.Fatal("meaningfully different normalized create values hash equally")
 		}
-		if _, admissionFailure := AdmitCreateJSON("cartulary.view.notes.v1", strings.NewReader(`{}`)); admissionFailure == nil {
+		if _, admissionFailure := AdmitCreateJSON("cartulary.view.notes.v1", testMembers(`{}`)); admissionFailure == nil {
 			t.Fatal("Task/Decision admission accepted a foreign view")
 		}
 	})
@@ -92,7 +92,7 @@ func TestTaskDecisionMutationAdmissionAndReplayHashing(t *testing.T) {
 				"actions":[{"op":"add_record_ref","linked_record_id":"` + recordID.String() + `"}]
 			}}]
 		}`
-		request, admissionFailure := AdmitPatchJSON(strings.NewReader(body))
+		request, admissionFailure := AdmitPatchJSON(testMembers(body))
 		if admissionFailure != nil {
 			t.Fatalf("admit decision patch: %v", admissionFailure)
 		}
@@ -104,8 +104,8 @@ func TestTaskDecisionMutationAdmissionAndReplayHashing(t *testing.T) {
 			RecordID: uuid.MustParse("20000000-0000-4000-8000-000000000002"), ViewSchemaID: DecisionsViewSchemaID,
 			FieldKey: "decision.rationale", CurrentRowVersion: 3,
 		}
-		conflict, admissionFailure := AdmitConflictResolveJSON(
-			strings.NewReader(`{
+		conflict, admissionFailure := admitConflictResolveJSON(
+			testMembers(`{
 				"conflict_token":"opaque-token",
 				"resolution_kind":"merged_value",
 				"client_txn_id":"txn-decision-resolve",
@@ -135,7 +135,7 @@ func TestTaskDecisionMutationAdmissionAndReplayHashing(t *testing.T) {
 			"reason":"  Use the better-supported decision.  ",
 			"replacement_record_id":"` + replacement.String() + `"
 		}`)
-		request, admissionFailure := AdmitSupersedeJSON(bytes.NewReader(body))
+		request, admissionFailure := AdmitSupersedeJSON(testMembers(body))
 		if admissionFailure != nil {
 			t.Fatalf("admit decision supersede: %v", admissionFailure)
 		}
@@ -160,7 +160,7 @@ func TestTaskDecisionMutationAdmissionAndReplayHashing(t *testing.T) {
 						if err != nil {
 							t.Fatal(err)
 						}
-						_, failure := AdmitSupersedeJSON(strings.NewReader(`{"base_row_version":4,"client_txn_id":"control-reason","reason":` + string(encoded) + `}`))
+						_, failure := AdmitSupersedeJSON(testMembers(`{"base_row_version":4,"client_txn_id":"control-reason","reason":` + string(encoded) + `}`))
 						requireAdmissionFailure(t, failure, "reason", "invalid_value", "", 0, 0, false)
 					})
 				}
@@ -182,7 +182,7 @@ func TestTaskDecisionMutationAdmissionAndReplayHashing(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			request, failure := AdmitSupersedeJSON(strings.NewReader(`{"base_row_version":4,"client_txn_id":"reason-check","reason":` + string(reason) + `}`))
+			request, failure := AdmitSupersedeJSON(testMembers(`{"base_row_version":4,"client_txn_id":"reason-check","reason":` + string(reason) + `}`))
 			if (failure == nil) != test.accepted {
 				t.Fatalf("reason admission: expected accepted=%v, failure=%v, scalar count=%d", test.accepted, failure, len([]rune(test.reason)))
 			}
@@ -193,7 +193,7 @@ func TestTaskDecisionMutationAdmissionAndReplayHashing(t *testing.T) {
 	})
 
 	t.Run("admission failures expose closed semantic detail variants", func(t *testing.T) {
-		_, plain := AdmitCreateJSON("cartulary.view.notes.v1", strings.NewReader(`{}`))
+		_, plain := AdmitCreateJSON("cartulary.view.notes.v1", testMembers(`{}`))
 		requireAdmissionFailure(t, plain, "view_schema_id", "unknown_view_schema", "", 0, 0, false)
 		if got := plain.Error(); got != "tasksdecisions: invalid mutation admission" {
 			t.Fatalf("safe admission error = %q", got)
@@ -207,7 +207,7 @@ func TestTaskDecisionMutationAdmissionAndReplayHashing(t *testing.T) {
 				"kind":"collection_actions_v1","actions":[]
 			}}]
 		}`
-		_, empty := AdmitPatchJSON(strings.NewReader(emptyCollection))
+		_, empty := AdmitPatchJSON(testMembers(emptyCollection))
 		requireAdmissionFailure(
 			t, empty, "decision.support_refs.actions", "empty_collection_actions",
 			"decision.support_refs", 0, 0, false,
@@ -219,7 +219,7 @@ func TestTaskDecisionMutationAdmissionAndReplayHashing(t *testing.T) {
 			"client_txn_id":"txn-patch-limit",
 			"changes":[` + repeatedJSONObjectMembers(33) + `]
 		}`
-		_, patchCount := AdmitPatchJSON(strings.NewReader(patchLimit))
+		_, patchCount := AdmitPatchJSON(testMembers(patchLimit))
 		requireAdmissionFailure(t, patchCount, "changes", "change_count_exceeded", "", 33, 32, true)
 
 		collectionLimit := `{
@@ -230,7 +230,7 @@ func TestTaskDecisionMutationAdmissionAndReplayHashing(t *testing.T) {
 				"kind":"collection_actions_v1","actions":[` + repeatedJSONObjectMembers(65) + `]
 			}}]
 		}`
-		_, collectionCount := AdmitPatchJSON(strings.NewReader(collectionLimit))
+		_, collectionCount := AdmitPatchJSON(testMembers(collectionLimit))
 		requireAdmissionFailure(
 			t, collectionCount, "decision.support_refs.actions", "collection_action_count_exceeded",
 			"decision.support_refs", 65, 64, true,
@@ -272,20 +272,20 @@ func requireTaskDecisionBoundTextAdmission(t *testing.T) {
 						values = map[string]any{"client_txn_id": "bound-text", "decision.summary": "Decision", "decision.decision_type": "scope", "decision.rationale": "Rationale"}
 					}
 					values[binding.field] = raw
-					request, failure := AdmitCreateJSON(binding.view, encode(values))
+					request, failure := AdmitCreateJSON(binding.view, testReaderMembers(encode(values)))
 					if failure != nil {
 						return nil, nil, failure
 					}
 					return request.Values[binding.field].Text, CreateRequestHash(request), nil
 				case "patch":
-					request, failure := AdmitPatchJSON(encode(map[string]any{"view_schema_id": binding.view, "base_row_version": 1, "client_txn_id": "bound-text", "changes": []map[string]any{{"field_key": binding.field, "value": raw}}}))
+					request, failure := AdmitPatchJSON(testReaderMembers(encode(map[string]any{"view_schema_id": binding.view, "base_row_version": 1, "client_txn_id": "bound-text", "changes": []map[string]any{{"field_key": binding.field, "value": raw}}})))
 					if failure != nil {
 						return nil, nil, failure
 					}
 					return request.Changes[0].Value.Text, PatchRequestHash(request), nil
 				case "conflict":
 					claims := ConflictClaims{RecordID: uuid.MustParse("10000000-0000-4000-8000-000000000001"), ViewSchemaID: binding.view, FieldKey: binding.field, CurrentRowVersion: 2}
-					request, failure := AdmitConflictResolveJSON(encode(map[string]any{"conflict_token": "text-token", "resolution_kind": "use_unsaved", "client_txn_id": "bound-text", "resolved_value": raw}), "text-token", claims)
+					request, failure := admitConflictResolveJSON(testReaderMembers(encode(map[string]any{"conflict_token": "text-token", "resolution_kind": "use_unsaved", "client_txn_id": "bound-text", "resolved_value": raw})), "text-token", claims)
 					if failure != nil {
 						return nil, nil, failure
 					}

@@ -58,16 +58,26 @@ func (Source) UpdateSourceDeleteStateTx(context.Context, pgx.Tx, uuid.UUID, uuid
 	return nil
 }
 
-func (s Source) ViewSchemaID(ctx context.Context, tx pgx.Tx, recordID uuid.UUID) (string, error) {
-	var artifactType string
-	if err := tx.QueryRow(ctx, `SELECT artifact_type FROM artifacts WHERE record_id = $1`, recordID).Scan(&artifactType); err != nil {
-		return "", err
+func (s Source) ViewSchemaIDsTx(ctx context.Context, tx pgx.Tx, recordIDs []uuid.UUID) (map[uuid.UUID]string, error) {
+	rows, err := tx.Query(ctx, `SELECT record_id, artifact_type FROM artifacts WHERE record_id = ANY($1::uuid[]) ORDER BY record_id`, recordIDs)
+	if err != nil {
+		return nil, err
 	}
-	surface, ok := s.catalog.SurfaceByArtifactType(artifactType)
-	if !ok {
-		return "", fmt.Errorf("unsupported artifact type %q", artifactType)
+	defer rows.Close()
+	views := make(map[uuid.UUID]string, len(recordIDs))
+	for rows.Next() {
+		var recordID uuid.UUID
+		var artifactType string
+		if err := rows.Scan(&recordID, &artifactType); err != nil {
+			return nil, err
+		}
+		surface, ok := s.catalog.SurfaceByArtifactType(artifactType)
+		if !ok {
+			return nil, fmt.Errorf("unsupported artifact type %q", artifactType)
+		}
+		views[recordID] = surface.ViewSchemaID
 	}
-	return surface.ViewSchemaID, nil
+	return views, rows.Err()
 }
 
 func (Source) PrepareStateTransitionTx(context.Context, pgx.Tx, deleterestorecontract.StateTransitionRequest) (deleterestorecontract.StateTransitionPreparation, error) {

@@ -159,7 +159,7 @@ func (s *store) applyPatchAttempt(ctx context.Context, actor authn.UserRecord, r
 		return MutationResult{}, fmt.Errorf("query timeline patch idempotency: %w", err)
 	}
 
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
+	tx, err := revisions.BeginTx(ctx, s.pool, pgx.TxOptions{})
 	if err != nil {
 		return MutationResult{}, fmt.Errorf("begin timeline patch transaction: %w", err)
 	}
@@ -262,6 +262,7 @@ func (s *store) applyPatchAttempt(ctx context.Context, actor authn.UserRecord, r
 		return MutationResult{}, err
 	}
 	materialChanged := hasMaterialChange(current, next)
+	var mentionsCreated []MentionCreated
 	var mentionLinkMutations []attachedEvidenceMutation
 	if mentionChanged {
 		mentionResult, err := s.applyPatchMentionActionsTx(ctx, tx, actor, current.IncidentID, recordID, request.CanonicalChange, preparation.auto, now.UTC())
@@ -271,6 +272,7 @@ func (s *store) applyPatchAttempt(ctx context.Context, actor authn.UserRecord, r
 		if err := s.refreshMentionEntityProjectionsTx(ctx, tx, mentionResult.Projection); err != nil {
 			return MutationResult{}, err
 		}
+		mentionsCreated = mentionResult.Created
 		mentionLinkMutations = mentionResult.LinkMutations
 	}
 	var tagMutations []recordTagMutation
@@ -361,10 +363,14 @@ func (s *store) applyPatchAttempt(ctx context.Context, actor authn.UserRecord, r
 	}); err != nil {
 		return MutationResult{}, err
 	}
-	if err := s.insertAttachedEvidenceMutationEntriesTx(ctx, tx, changeSetID, 2, linkMutations); err != nil {
+	if err := s.insertMentionCreateMutationEntriesTx(ctx, tx, changeSetID, 2, mentionsCreated); err != nil {
 		return MutationResult{}, err
 	}
-	if err := s.insertRecordTagMutationEntriesTx(ctx, tx, changeSetID, 2+len(linkMutations), tagMutations); err != nil {
+	linkSequence := 2 + len(mentionsCreated)
+	if err := s.insertAttachedEvidenceMutationEntriesTx(ctx, tx, changeSetID, linkSequence, linkMutations); err != nil {
+		return MutationResult{}, err
+	}
+	if err := s.insertRecordTagMutationEntriesTx(ctx, tx, changeSetID, linkSequence+len(linkMutations), tagMutations); err != nil {
 		return MutationResult{}, err
 	}
 	changedFieldKeys := computeChangedFieldKeys(&beforeProjected, afterProjected)

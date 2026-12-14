@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"slices"
 	"strings"
@@ -194,11 +193,7 @@ func decodeCreateSessionMetadata(envelope httpapi.UploadEnvelope) (createSession
 	return request, nil
 }
 
-func decodeMappingRequest(reader io.Reader, discoveredColumns []map[string]any) (mappingRequest, *httpapi.APIError) {
-	raw, apiErr := decodeJSONObject(reader)
-	if apiErr != nil {
-		return mappingRequest{}, apiErr
-	}
+func decodeMappingRequest(raw map[string]json.RawMessage, discoveredColumns []map[string]any) (mappingRequest, *httpapi.APIError) {
 	allowed := map[string]struct{}{
 		"client_txn_id":           {},
 		"target_kind":             {},
@@ -332,11 +327,7 @@ func decodeMappingRequest(reader io.Reader, discoveredColumns []map[string]any) 
 	return request, nil
 }
 
-func decodeMappingPreviewRequest(reader io.Reader) (mappingPreviewRequest, *httpapi.APIError) {
-	raw, apiErr := decodeJSONObject(reader)
-	if apiErr != nil {
-		return mappingPreviewRequest{}, apiErr
-	}
+func decodeMappingPreviewRequest(raw map[string]json.RawMessage) (mappingPreviewRequest, *httpapi.APIError) {
 	allowed := map[string]struct{}{
 		"target_kind":             {},
 		"extension_profile_id":    {},
@@ -418,11 +409,7 @@ func rebuildMappingRequestNormalized(request *mappingRequest) error {
 	return err
 }
 
-func decodeActionRequest(reader io.Reader, allowReason bool) (actionRequest, *httpapi.APIError) {
-	raw, apiErr := decodeJSONObject(reader)
-	if apiErr != nil {
-		return actionRequest{}, apiErr
-	}
+func decodeActionRequest(raw map[string]json.RawMessage, allowReason bool) (actionRequest, *httpapi.APIError) {
 	allowed := map[string]struct{}{"client_txn_id": {}}
 	if allowReason {
 		allowed["reason"] = struct{}{}
@@ -471,11 +458,7 @@ func decodeActionRequest(reader io.Reader, allowReason bool) (actionRequest, *ht
 	return request, nil
 }
 
-func decodeApplyRequest(reader io.Reader) (applyRequest, *httpapi.APIError) {
-	raw, apiErr := decodeJSONObject(reader)
-	if apiErr != nil {
-		return applyRequest{}, apiErr
-	}
+func decodeApplyRequest(raw map[string]json.RawMessage) (applyRequest, *httpapi.APIError) {
 	allowed := map[string]struct{}{"client_txn_id": {}, "selected_unit_ids": {}}
 	for key := range raw {
 		if _, ok := allowed[key]; !ok {
@@ -523,11 +506,7 @@ func decodeApplyRequest(reader io.Reader) (applyRequest, *httpapi.APIError) {
 	return request, nil
 }
 
-func decodeRegionRequest(reader io.Reader) (regionRequest, *httpapi.APIError) {
-	raw, apiErr := decodeJSONObject(reader)
-	if apiErr != nil {
-		return regionRequest{}, apiErr
-	}
+func decodeRegionRequest(raw map[string]json.RawMessage) (regionRequest, *httpapi.APIError) {
 	allowed := map[string]struct{}{"client_txn_id": {}, "source_rect": {}}
 	for key := range raw {
 		if _, ok := allowed[key]; !ok {
@@ -584,14 +563,6 @@ func decodeRegionRequest(reader io.Reader) (regionRequest, *httpapi.APIError) {
 		return regionRequest{}, internalAPIError(err)
 	}
 	return request, nil
-}
-
-func decodeJSONObject(reader io.Reader) (map[string]json.RawMessage, *httpapi.APIError) {
-	raw, err := httpapi.DecodeStrictJSONObject(reader)
-	if err != nil {
-		return nil, invalidImportRequest("", "request_not_object")
-	}
-	return raw, nil
 }
 
 func decodeSourceColumnMapping(raw json.RawMessage, extensionVariant bool) (sourceColumnMapping, *httpapi.APIError) {

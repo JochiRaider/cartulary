@@ -234,14 +234,9 @@ VALUES ($1, $2, 'Foreign Party', 'team')
 		second.Inputs[0].ExternalRef != nil || second.Inputs[0].Notes != nil {
 		t.Fatalf("Party projection nulls were not preserved: %#v", second.Inputs[0])
 	}
-	if _, found, err := source.LoadProjectionInputTx(ctx, tx, fullRecordID); err != nil || !found {
-		t.Fatalf("load active Party projection source: found=%t err=%v", found, err)
-	}
-	if _, found, err := source.LoadProjectionInputTx(ctx, tx, deletedRecordID); err != nil || found {
-		t.Fatalf("load deleted Party projection source: found=%t err=%v", found, err)
-	}
-	if _, found, err := source.LoadProjectionInputTx(ctx, tx, uuid.New()); err != nil || found {
-		t.Fatalf("load absent Party projection source: found=%t err=%v", found, err)
+	loaded, err := source.LoadProjectionInputsTx(ctx, tx, []uuid.UUID{deletedRecordID, uuid.New(), fullRecordID})
+	if err != nil || len(loaded) != 1 || loaded[0].RecordID != fullRecordID {
+		t.Fatalf("load Party projection source set: want only the active record %s, got %#v err=%v", fullRecordID, loaded, err)
 	}
 }
 

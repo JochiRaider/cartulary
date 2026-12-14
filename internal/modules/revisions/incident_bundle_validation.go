@@ -3,7 +3,6 @@ package revisions
 import (
 	"context"
 	"errors"
-	"sort"
 	"strings"
 
 	"github.com/google/uuid"
@@ -51,6 +50,12 @@ func validatePreparedRevisionsBeforeWriteTx(
 	}
 	if err := prepared.verdicts.At(rankHistoryShapes); err != nil || outcome.typeMismatch {
 		return revisionsFailure(revisionsHistoryInvariant)
+	}
+	// Core 02 REQ-02-277: a well-formed bundle may still hold a reversible
+	// retained change set no deployment can commit. It ranks after every
+	// history invariant, since reversibility reads the history it checks.
+	if prepared.changeSetLimitExceeded {
+		return &incidentportability.VerificationFailure{ReasonCode: "reversible_change_set_limit_exceeded"}
 	}
 	return nil
 }
@@ -142,38 +147,6 @@ func snapshotActorsAdmitted(snapshot any, actors sourceport.ActorCatalog) bool {
 		_, admitted := actors.Lookup(actorID)
 		return admitted
 	})
-}
-
-func walkSnapshotActors(value any, validate func(string) bool) bool {
-	switch typed := value.(type) {
-	case nil:
-		return true
-	case map[string]any:
-		keys := make([]string, 0, len(typed))
-		for key := range typed {
-			keys = append(keys, key)
-		}
-		sort.Strings(keys)
-		for _, key := range keys {
-			member := typed[key]
-			if strings.HasSuffix(key, "_user_id") && member != nil {
-				actorID, ok := member.(string)
-				if !ok || !validate(actorID) {
-					return false
-				}
-			}
-			if !walkSnapshotActors(member, validate) {
-				return false
-			}
-		}
-	case []any:
-		for _, item := range typed {
-			if !walkSnapshotActors(item, validate) {
-				return false
-			}
-		}
-	}
-	return true
 }
 
 func normalizePortableSnapshotActors(

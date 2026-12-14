@@ -25,7 +25,7 @@ func TestIncidentMetadataNormalizationAndFieldIntent_Unit(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return AdmitIncidentPatchJSON(strings.NewReader(string(raw)))
+		return AdmitIncidentPatchJSON(testMembers(string(raw)))
 	}
 	for _, field := range []string{"description", "severity", "tlp", "current_phase", "primary_external_case_ref"} {
 		t.Run(field, func(t *testing.T) {
@@ -129,7 +129,7 @@ func TestIncidentMetadataNormalizationAndFieldIntent_Unit(t *testing.T) {
 		})
 	}
 	for _, payload := range []string{`{"base_incident_version":7}`, `{"base_incident_version":7,"severity":" high "}`} {
-		request, err := AdmitIncidentPatchJSON(strings.NewReader(payload))
+		request, err := AdmitIncidentPatchJSON(testMembers(payload))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -143,8 +143,8 @@ func TestIncidentMetadataNormalizationAndFieldIntent_Unit(t *testing.T) {
 			t.Fatalf("undeclared member accepted: %s", field)
 		}
 	}
-	for _, payload := range []string{`null`, `[]`, `{}`, `{"base_incident_version":0}`, `{"base_incident_version":-1}`, `{"base_incident_version":1.1}`, `{"base_incident_version":"1"}`, `{"base_incident_version":null}`} {
-		if _, err := AdmitIncidentPatchJSON(strings.NewReader(payload)); err == nil {
+	for _, payload := range []string{`{}`, `{"base_incident_version":0}`, `{"base_incident_version":-1}`, `{"base_incident_version":1.1}`, `{"base_incident_version":"1"}`, `{"base_incident_version":null}`} {
+		if _, err := AdmitIncidentPatchJSON(testMembers(payload)); err == nil {
 			t.Fatalf("invalid base accepted: %s", payload)
 		}
 	}

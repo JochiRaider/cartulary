@@ -32,6 +32,7 @@ import {
   attachHistoryObservation,
   type HistoryKind,
   measureHistory,
+  timelineHistoryViewSchemaId,
 } from "./historyTimingSupport";
 
 test.use({
@@ -51,7 +52,8 @@ async function runHistoryMeasurement(
   kind: HistoryKind,
 ) {
   const predicate = contract.predicates.find(
-    (predicate) => predicate.kind === kind,
+    (predicate) =>
+      predicate.workload === "timeline_history" && predicate.action === kind,
   );
   if (predicate === undefined)
     throw new Error("History predicate is not admitted");
@@ -63,7 +65,7 @@ async function runHistoryMeasurement(
   try {
     expect(info.retry).toBe(0);
     const snapshot = await prepareAc043Snapshot(page, testActor, {
-      foregroundRole: contract.workload.foreground_role,
+      foregroundRole: contract.foreground_role,
     });
     const actor = await readCurrentSession(page);
     const firstPage = [...snapshot.timelineRows]
@@ -75,9 +77,9 @@ async function runHistoryMeasurement(
     if (record === undefined)
       throw new Error("History fixture has no target row");
     const excluded = new Set(firstPage.map((row) => row.record_id));
-    const [analyst, device] = contract.workload.fields;
+    const [analyst, device] = contract.timeline_history.fields;
     const prior = await patchRecord(page, record.record_id, {
-      view_schema_id: contract.view_schema_id,
+      view_schema_id: timelineHistoryViewSchemaId,
       base_row_version: record.row_version,
       client_txn_id: uniqueTxn("history-before"),
       changes: [
@@ -86,7 +88,7 @@ async function runHistoryMeasurement(
       ],
     });
     const current = await patchRecord(page, record.record_id, {
-      view_schema_id: contract.view_schema_id,
+      view_schema_id: timelineHistoryViewSchemaId,
       base_row_version: prior.row_version,
       client_txn_id: uniqueTxn("history-mistake"),
       changes: [
@@ -133,10 +135,10 @@ async function runHistoryMeasurement(
       record.record_id,
       rowHistoryOpenButtonTestId(record.record_id),
     );
-    for (const field of contract.workload.fields)
+    for (const field of contract.timeline_history.fields)
       await scrollGridCellIntoView({
         page,
-        surface: contract.view_schema_id,
+        surface: timelineHistoryViewSchemaId,
         recordId: record.record_id,
         cellKey: field.field_key,
       });
@@ -158,7 +160,7 @@ async function runHistoryMeasurement(
     await confirm.scrollIntoViewIfNeeded();
     await expect(confirm).toBeVisible();
     await expect(confirm).toBeEnabled();
-    for (const [index, field] of contract.workload.fields.entries()) {
+    for (const [index, field] of contract.timeline_history.fields.entries()) {
       const cell = page.getByTestId(
         rowCellTestId(record.record_id, field.field_key),
       );
@@ -195,10 +197,10 @@ async function runHistoryMeasurement(
         priorHistoryRefs: before.items.map((item) => item.history_item_ref),
         priorChangeSetIds: before.items.map((item) => item.change_set_id),
         gridSelector: dataTestIdSelector(
-          gridShellTestId(contract.view_schema_id),
+          gridShellTestId(timelineHistoryViewSchemaId),
         ),
         historySelector: dataTestIdSelector(rowHistoryPanelTestId()),
-        cells: contract.workload.fields.map((field) => ({
+        cells: contract.timeline_history.fields.map((field) => ({
           selector: dataTestIdSelector(
             rowCellTestId(record.record_id, field.field_key),
           ),
@@ -229,10 +231,14 @@ async function runHistoryMeasurement(
       operation: kind === "row_restore" ? "row_restore" : "rollback",
     });
     const restored = (
-      await queryViewRows(page, snapshot.incidentId, contract.view_schema_id)
+      await queryViewRows(
+        page,
+        snapshot.incidentId,
+        timelineHistoryViewSchemaId,
+      )
     ).find((row) => row.record_id === record.record_id);
     expect(restored?.row_version).toBe(current.row_version + 1);
-    for (const field of contract.workload.fields)
+    for (const field of contract.timeline_history.fields)
       expect(restored?.cells[field.field_key]?.value).toBe(field.before);
     await traffic.stop();
     traffic = null;

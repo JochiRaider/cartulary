@@ -735,16 +735,26 @@ function checkCommandRootShape(files, rule) {
     .map((file) => violation("command_root_shape", file, "unexpected_go_file"));
 }
 
+const goIdentifierPattern = "[\\p{L}_][\\p{L}\\p{Nd}_]*";
+
 function requireSourceTokenMatchKind(rule, label) {
-  if (!["source_text", "go_identifier"].includes(rule?.match_kind)) {
-    throw new Error(`${label}.match_kind must be source_text or go_identifier`);
+  if (!["source_text", "go_identifier", "go_selector"].includes(rule?.match_kind)) {
+    throw new Error(`${label}.match_kind must be source_text, go_identifier or go_selector`);
   }
-  if (rule.match_kind === "go_identifier" &&
-    (!Array.isArray(rule.tokens) || rule.tokens.some((token) =>
-      typeof token !== "string" || !/^[\p{L}_][\p{L}\p{Nd}_]*$/u.test(token)))) {
-    throw new Error(`${label}.tokens must contain Go identifiers`);
+  const shape = { go_identifier: new RegExp(`^${goIdentifierPattern}$`, "u"), go_selector: new RegExp(`^${goIdentifierPattern}\\.${goIdentifierPattern}$`, "u") }[rule.match_kind];
+  if (shape !== undefined &&
+    (!Array.isArray(rule.tokens) || rule.tokens.some((token) => typeof token !== "string" || !shape.test(token)))) {
+    throw new Error(`${label}.tokens must contain ${rule.match_kind === "go_identifier" ? "Go identifiers" : "Go selectors (operand.name)"}`);
   }
   return rule.match_kind;
+}
+
+// goSelectorMatches reports whether sanitized Go source selects name on an
+// operand spelled exactly as the token's operand: "r.Body" matches r.Body and
+// r . Body, but not marker.Body, x.r.Body or r.Bodyless.
+function goSelectorMatches(sanitized, token) {
+  const [operand, name] = token.split(".");
+  return new RegExp(`(?<![\\p{L}\\p{Nd}_.])${operand}\\s*\\.\\s*${name}(?![\\p{L}\\p{Nd}_])`, "u").test(sanitized);
 }
 
 function checkForbiddenSourceTokens(files, rules, exactFilesByID = new Map()) {
@@ -763,11 +773,19 @@ function checkForbiddenSourceTokens(files, rules, exactFilesByID = new Map()) {
       if (pathMatchesAny(file.relative, rule.allowedPaths)) {
         continue;
       }
+      const sanitized = rule.matchKind === "source_text" ? null : sanitizeGoStructure(file.content);
       const identifiers = rule.matchKind === "go_identifier"
-        ? new Set(sanitizeGoStructure(file.content).match(/[\p{L}_][\p{L}\p{Nd}_]*/gu) ?? [])
+        ? new Set(sanitized.match(/[\p{L}_][\p{L}\p{Nd}_]*/gu) ?? [])
         : null;
+      const matches = (token) => {
+        switch (rule.matchKind) {
+        case "go_identifier": return file.relative.endsWith(".go") && identifiers.has(token);
+        case "go_selector": return file.relative.endsWith(".go") && goSelectorMatches(sanitized, token);
+        default: return file.content.includes(token);
+        }
+      };
       for (const token of rule.tokens) {
-        if (identifiers === null ? file.content.includes(token) : file.relative.endsWith(".go") && identifiers.has(token)) {
+        if (matches(token)) {
           violations.push(violation("forbidden_source_token", file, `${rule.id}:${token}`));
         }
       }

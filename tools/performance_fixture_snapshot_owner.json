@@ -955,12 +955,24 @@
           "predicate_id": "perf.timeline_change_set_rollback.rendered.v2"
         },
         {
+          "verification_id": "module.revisions.verification.entity_merge_envelope_rollback_measurement",
+          "predicate_id": "perf.entity_merge_envelope_rollback.rendered.v1"
+        },
+        {
           "verification_id": "module.revisions.verification.history_entry_measurement",
           "predicate_id": "perf.timeline_history_entry_rollback.rendered.v2"
         },
         {
+          "verification_id": "module.revisions.verification.host_paste_envelope_rollback_measurement",
+          "predicate_id": "perf.host_paste_envelope_rollback.rendered.v1"
+        },
+        {
           "verification_id": "module.revisions.verification.row_restore_measurement",
           "predicate_id": "perf.timeline_row_restore.rendered.v2"
+        },
+        {
+          "verification_id": "module.revisions.verification.timeline_paste_envelope_rollback_measurement",
+          "predicate_id": "perf.timeline_paste_envelope_rollback.rendered.v1"
         },
         {
           "verification_id": "module.timeline.verification.ac003_paste_20x5_v2",
@@ -1033,9 +1045,9 @@
           "contract_id": "cartulary.performance.ac047.v2"
         },
         {
-          "path": "contracts/performance/history.v2.json",
-          "schema_id": "cartulary.performance_history_contract.v2",
-          "contract_id": "cartulary.performance.history.v2"
+          "path": "contracts/performance/history.v3.json",
+          "schema_id": "cartulary.performance_history_contract.v3",
+          "contract_id": "cartulary.performance.history.v3"
         },
         {
           "path": "contracts/performance/large-grid.v1.json",

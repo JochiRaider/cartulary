@@ -2,18 +2,20 @@ package viewquery
 
 import (
 	"fmt"
+	"io"
 	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/platform/pagination"
+	"github.com/JochiRaider/cartulary/internal/platform/strictjson"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
 
 const timelineViewSchemaID = "cartulary.view.timeline.v2"
 
 func TestDecode_DefaultsToSchemaMeta(t *testing.T) {
-	query, err := Decode(strings.NewReader(`{}`), timelineViewSchemaID)
+	query, err := decodeBody(strings.NewReader(`{}`), timelineViewSchemaID)
 	if err != nil {
 		t.Fatalf("decode default query: %+v", err)
 	}
@@ -37,7 +39,7 @@ func TestDecode_DefaultsToSchemaMeta(t *testing.T) {
 }
 
 func TestDecode_NormalizesFiltersSortAndGrouping(t *testing.T) {
-	query, err := Decode(strings.NewReader(`{
+	query, err := decodeBody(strings.NewReader(`{
   "sort": [{"field_key": "timeline.activity_synopsis_text", "direction": "asc"}],
   "filters": [
     {"field_key": "timeline.tags", "op": "contains_any", "arg": {"values": ["beta", "alpha", "alpha"]}},
@@ -77,7 +79,7 @@ func TestDecode_NormalizesFiltersSortAndGrouping(t *testing.T) {
 }
 
 func TestDecode_AcceptsBodyPaginationMembers(t *testing.T) {
-	query, err := Decode(strings.NewReader(`{"limit": 25, "cursor_token": "opaque-token"}`), timelineViewSchemaID)
+	query, err := decodeBody(strings.NewReader(`{"limit": 25, "cursor_token": "opaque-token"}`), timelineViewSchemaID)
 	if err != nil {
 		t.Fatalf("decode paginated query: %+v", err)
 	}
@@ -92,7 +94,7 @@ func TestDecode_AcceptsBodyPaginationMembers(t *testing.T) {
 func TestDecode_RejectsInvalidPaginationMembers(t *testing.T) {
 	// The rejected 0 and 501 below sit outside the accepted 1..500.
 	for _, limit := range []int{1, 500} {
-		query, err := Decode(strings.NewReader(fmt.Sprintf(`{"limit": %d}`, limit)), timelineViewSchemaID)
+		query, err := decodeBody(strings.NewReader(fmt.Sprintf(`{"limit": %d}`, limit)), timelineViewSchemaID)
 		if err != nil || query.Pagination.Limit == nil || *query.Pagination.Limit != limit {
 			t.Fatalf("limit %d must be accepted: %#v %+v", limit, query.Pagination.Limit, err)
 		}
@@ -113,7 +115,7 @@ func TestDecode_RejectsInvalidPaginationMembers(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			_, err := Decode(strings.NewReader(test.body), timelineViewSchemaID)
+			_, err := decodeBody(strings.NewReader(test.body), timelineViewSchemaID)
 			if err == nil {
 				t.Fatal("expected pagination rejection")
 			}
@@ -125,7 +127,7 @@ func TestDecode_RejectsInvalidPaginationMembers(t *testing.T) {
 }
 
 func TestDecode_RejectsDuplicateFilterField(t *testing.T) {
-	_, err := Decode(strings.NewReader(`{
+	_, err := decodeBody(strings.NewReader(`{
   "filters": [
     {"field_key": "timeline.capture_state", "op": "eq", "arg": {"value": "rough"}},
     {"field_key": "timeline.capture_state", "op": "eq", "arg": {"value": "enriched"}}
@@ -143,7 +145,7 @@ func TestDecode_RejectsDuplicateFilterField(t *testing.T) {
 }
 
 func TestDecode_RejectsOversizeSortAndInvalidGroupBy(t *testing.T) {
-	_, sortErr := Decode(strings.NewReader(`{
+	_, sortErr := decodeBody(strings.NewReader(`{
   "sort": [
     {"field_key": "timeline.activity_synopsis_text", "direction": "asc"},
     {"field_key": "timeline.activity_sort_ts", "direction": "asc"},
@@ -160,7 +162,7 @@ func TestDecode_RejectsOversizeSortAndInvalidGroupBy(t *testing.T) {
 		t.Fatalf("expected sort_count_exceeded, got %+v", sortErr)
 	}
 
-	_, groupErr := Decode(strings.NewReader(`{"group_by": null}`), timelineViewSchemaID)
+	_, groupErr := decodeBody(strings.NewReader(`{"group_by": null}`), timelineViewSchemaID)
 	if groupErr == nil || groupErr.ReasonCode != "invalid_group_by" {
 		t.Fatalf("expected invalid_group_by, got %+v", groupErr)
 	}
@@ -171,7 +173,7 @@ func TestDecode_RejectsOversizeSortAndInvalidGroupBy(t *testing.T) {
 func TestDecode_RelatedRecordPredicate(t *testing.T) {
 	const recordID = "0f8fad5b-d9cb-469f-a165-70867728950e"
 	decode := func(arg string) (Query, *ValidationError) {
-		return Decode(strings.NewReader(`{"filters": [{"field_key": "timeline.related_record", "op": "eq", "arg": `+arg+`}]}`), timelineViewSchemaID)
+		return decodeBody(strings.NewReader(`{"filters": [{"field_key": "timeline.related_record", "op": "eq", "arg": `+arg+`}]}`), timelineViewSchemaID)
 	}
 
 	query, err := decode(`{"value": "` + recordID + `"}`)
@@ -203,23 +205,33 @@ func TestDecode_RelatedRecordPredicate(t *testing.T) {
 	}
 
 	t.Run("other operators are not allowed", func(t *testing.T) {
-		_, err := Decode(strings.NewReader(`{"filters": [{"field_key": "timeline.related_record", "op": "contains_any", "arg": {"values": ["`+recordID+`"]}}]}`), timelineViewSchemaID)
+		_, err := decodeBody(strings.NewReader(`{"filters": [{"field_key": "timeline.related_record", "op": "contains_any", "arg": {"values": ["`+recordID+`"]}}]}`), timelineViewSchemaID)
 		if err == nil || err.ReasonCode != "operator_not_allowed" {
 			t.Fatalf("expected operator_not_allowed, got %+v", err)
 		}
 	})
 	t.Run("not sortable or groupable", func(t *testing.T) {
-		if _, err := Decode(strings.NewReader(`{"sort": [{"field_key": "timeline.related_record", "direction": "asc"}]}`), timelineViewSchemaID); err == nil {
+		if _, err := decodeBody(strings.NewReader(`{"sort": [{"field_key": "timeline.related_record", "direction": "asc"}]}`), timelineViewSchemaID); err == nil {
 			t.Fatal("a related-record predicate must not sort")
 		}
-		if _, err := Decode(strings.NewReader(`{"group_by": "timeline.related_record"}`), timelineViewSchemaID); err == nil {
+		if _, err := decodeBody(strings.NewReader(`{"group_by": "timeline.related_record"}`), timelineViewSchemaID); err == nil {
 			t.Fatal("a related-record predicate must not group")
 		}
 	})
 	t.Run("absent on a surface that does not declare it", func(t *testing.T) {
-		_, err := Decode(strings.NewReader(`{"filters": [{"field_key": "note.related_record", "op": "eq", "arg": {"value": "`+recordID+`"}}]}`), "cartulary.view.notes.v1")
+		_, err := decodeBody(strings.NewReader(`{"filters": [{"field_key": "note.related_record", "op": "eq", "arg": {"value": "`+recordID+`"}}]}`), "cartulary.view.notes.v1")
 		if err == nil {
 			t.Fatal("Notes declares no related-record predicate")
 		}
 	})
+}
+
+// decodeBody stands in for platform body admission (Core 01 REQ-01-715) before
+// Decode; fixture bodies are JSON objects.
+func decodeBody(reader io.Reader, viewSchemaID string) (Query, *ValidationError) {
+	raw, err := strictjson.DecodeObject(reader)
+	if err != nil {
+		panic("fixture body: " + err.Error())
+	}
+	return Decode(raw, viewSchemaID)
 }

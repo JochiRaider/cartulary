@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 
@@ -37,7 +38,9 @@ func (s *service) handleIncidentLifecycle(
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	request, apiErr := admitIncidentLifecycleJSON(action, r.Body)
+	request, apiErr := admitBody(r, func(raw map[string]json.RawMessage) (incidents.IncidentLifecycleAdmission, *platformhttpapi.APIError) {
+		return admitIncidentLifecycleJSON(action, raw)
+	})
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return

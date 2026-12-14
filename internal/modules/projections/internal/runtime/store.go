@@ -23,7 +23,7 @@ type Store struct {
 }
 
 type TimelineSource interface {
-	BuildProjectionMutationTx(context.Context, pgx.Tx, uuid.UUID) (timelineprojection.ProjectionMutation, error)
+	LoadProjectionInputsTx(context.Context, pgx.Tx, []uuid.UUID) ([]timelineprojection.ProjectionInput, error)
 	ListProjectionInputsTx(context.Context, pgx.Tx, uuid.UUID, *uuid.UUID, int) (timelineprojection.ProjectionInputPage, error)
 }
 
@@ -48,25 +48,18 @@ func NewStore(
 	return &Store{pool: pool, registry: catalog.registry, physical: physical, lockEndpoints: lockEndpoints}, nil
 }
 
-func (s *Store) upsertTimelineRowTx(ctx context.Context, tx pgx.Tx, input timelineprojection.ProjectionInput) error {
-	if s == nil || s.physical == nil {
-		return errors.New("projection storage is required")
-	}
-	return s.physical.UpsertTimelineRowTx(ctx, tx, input)
-}
-
 func (s *Store) applyTimelineMutationTx(ctx context.Context, tx pgx.Tx, mutation timelineprojection.ProjectionMutation) error {
 	if err := mutation.Validate(); err != nil {
 		return err
 	}
+	if s == nil || s.physical == nil {
+		return errors.New("projection storage is required")
+	}
 	switch mutation.Kind {
 	case timelineprojection.ProjectionMutationUpsert:
-		return s.upsertTimelineRowTx(ctx, tx, mutation.Input)
+		return s.physical.UpsertTimelineRowsTx(ctx, tx, []timelineprojection.ProjectionInput{mutation.Input})
 	case timelineprojection.ProjectionMutationDelete:
-		if s == nil || s.physical == nil {
-			return errors.New("projection storage is required")
-		}
-		return s.physical.DeleteTimelineRowTx(ctx, tx, mutation.RecordID)
+		return s.physical.DeleteTimelineRowsTx(ctx, tx, []uuid.UUID{mutation.RecordID})
 	default:
 		return fmt.Errorf("unsupported timeline projection mutation kind %q", mutation.Kind)
 	}
@@ -101,15 +94,21 @@ func (s *Store) countTimelineFixtureRowsTx(ctx context.Context, tx pgx.Tx, incid
 	return s.physical.CountTimelineFixtureRowsTx(ctx, tx, incidentID)
 }
 
-func (s *Store) refreshTimelineTxCore(ctx context.Context, tx pgx.Tx, recordID uuid.UUID, source TimelineSource) error {
-	if s == nil || source == nil {
+func (s *Store) refreshTimelineRowsTx(
+	ctx context.Context,
+	tx pgx.Tx,
+	recordIDs []uuid.UUID,
+	source TimelineSource,
+) error {
+	if s == nil || s.physical == nil {
+		return errors.New("projection storage is required")
+	}
+	if source == nil {
 		return errors.New("timeline projection source is required")
 	}
-	mutation, err := source.BuildProjectionMutationTx(ctx, tx, recordID)
-	if err != nil {
-		return err
-	}
-	return s.applyTimelineMutationTx(ctx, tx, mutation)
+	return refreshRowsTx(ctx, tx, recordIDs, source.LoadProjectionInputsTx,
+		func(input timelineprojection.ProjectionInput) uuid.UUID { return input.RecordID },
+		s.physical.UpsertTimelineRowsTx, s.physical.DeleteTimelineRowsTx)
 }
 
 func (s *Store) rebuildIncidentTimelineTxCore(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, source TimelineSource) error {

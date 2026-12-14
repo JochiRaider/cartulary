@@ -79,6 +79,52 @@ func (r *Repository) LoadTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID) 
 	return r.loadTx(ctx, tx, nil, recordID)
 }
 
+// LoadSetTx reads the live Timeline records among a set of records with one
+// source read and one envelope read, in record order. Absent, deleted and
+// mismatched records are left out.
+func (r *Repository) LoadSetTx(ctx context.Context, tx pgx.Tx, recordIDs []uuid.UUID) ([]Snapshot, error) {
+	if len(recordIDs) == 0 {
+		return []Snapshot{}, nil
+	}
+	rows, err := tx.Query(ctx, SelectSQL+`
+ WHERE record_id = ANY($1::uuid[])
+ ORDER BY record_id
+`, recordIDs)
+	if err != nil {
+		return nil, fmt.Errorf("load timeline source set: %w", err)
+	}
+	defer rows.Close()
+	snapshots := make([]Snapshot, 0, len(recordIDs))
+	for rows.Next() {
+		snapshot, err := ScanSource(rows)
+		if err != nil {
+			return nil, err
+		}
+		snapshots = append(snapshots, snapshot)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate timeline source set: %w", err)
+	}
+	found := make([]uuid.UUID, 0, len(snapshots))
+	for _, snapshot := range snapshots {
+		found = append(found, snapshot.RecordID)
+	}
+	envelopes, err := r.envelopes.LoadEnvelopesTx(ctx, tx, found)
+	if err != nil {
+		return nil, err
+	}
+	live := snapshots[:0]
+	for _, snapshot := range snapshots {
+		envelope, ok := envelopes[snapshot.RecordID]
+		if !ok || !EligibleEnvelope(snapshot, envelope, nil) {
+			continue
+		}
+		ApplyEnvelope(&snapshot, envelope)
+		live = append(live, snapshot)
+	}
+	return live, nil
+}
+
 func (r *Repository) ListIncidentPageTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, afterRecordID *uuid.UUID, limit int) (Page, error) {
 	if limit < 1 {
 		return Page{}, fmt.Errorf("timeline source page limit must be positive")

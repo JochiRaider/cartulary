@@ -116,6 +116,10 @@
                 "$ref": "#/components/schemas/DefaultWorkbookPreferencesPutRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
           }
         },
         "responses": {
@@ -341,6 +345,10 @@
                 "$ref": "#/components/schemas/UserWorkbookPreferencesPutRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
           }
         },
         "responses": {
@@ -604,6 +612,11 @@
                 "$ref": "#/components/schemas/WorkbookQueryRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_view_query",
+            "malformed_reason_code": "request_not_object",
+            "empty_body_object": true
           }
         },
         "responses": {
@@ -753,6 +766,10 @@
                 ]
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
           }
         },
         "responses": {
@@ -891,6 +908,10 @@
                 "$ref": "#/components/schemas/WorkbookClipboardPasteRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
           }
         },
         "responses": {
@@ -958,7 +979,7 @@
             ]
           },
           "409": {
-            "description": "Entity exact-match conflict, row-version conflict, or idempotency conflict. Paste-time same-field conflicts are returned as 200 batch result conflicts.",
+            "description": "Entity exact-match conflict, row-version conflict, idempotency conflict, or a reversible change set above the safety ceiling. Paste-time same-field conflicts are returned as 200 batch result conflicts.",
             "content": {
               "application/json": {
                 "schema": {
@@ -972,6 +993,7 @@
               "entity_match_conflict",
               "illegal_transition",
               "incident_closed",
+              "reversible_change_set_limit_exceeded",
               "row_version_conflict"
             ]
           },
@@ -1018,6 +1040,10 @@
                 "$ref": "#/components/schemas/WorkbookBulkMutationRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
           }
         },
         "responses": {
@@ -1085,7 +1111,7 @@
             ]
           },
           "409": {
-            "description": "Same-field conflict batch, row-version conflict, or idempotency conflict",
+            "description": "Same-field conflict batch, row-version conflict, idempotency conflict, or a reversible change set above the safety ceiling",
             "content": {
               "application/json": {
                 "schema": {
@@ -1098,6 +1124,7 @@
               "credential_bootstrap_rejected",
               "illegal_transition",
               "incident_closed",
+              "reversible_change_set_limit_exceeded",
               "row_version_conflict"
             ]
           },
@@ -1142,6 +1169,10 @@
                 "$ref": "#/components/schemas/RecordPatchRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
           }
         },
         "responses": {
@@ -1270,6 +1301,10 @@
                 "$ref": "#/components/schemas/LinkedNoteCreateRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
           }
         },
         "responses": {
@@ -1405,6 +1440,10 @@
                 "$ref": "#/components/schemas/RecordConflictResolveRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
           }
         },
         "responses": {
@@ -1540,6 +1579,10 @@
                 "$ref": "#/components/schemas/TimelineSupersedeRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
           }
         },
         "responses": {
@@ -1795,6 +1838,13 @@
               "schema": {
                 "$ref": "#/components/schemas/NoteAssociationsRequest"
               }
+            }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object",
+            "details": {
+              "field": "payload"
             }
           }
         },
@@ -2055,6 +2105,10 @@
                 "$ref": "#/components/schemas/WorkbookLocateRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_view_query",
+            "malformed_reason_code": "malformed_locator_request"
           }
         },
         "responses": {

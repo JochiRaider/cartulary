@@ -1,44 +1,55 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
 
 	"github.com/JochiRaider/cartulary/internal/modules/incidents"
 	platformhttpapi "github.com/JochiRaider/cartulary/internal/platform/httpapi"
 )
 
-func admitIncidentCreateJSON(reader io.Reader) (incidents.IncidentCreateAdmission, *platformhttpapi.APIError) {
-	admission, admissionErr := incidents.AdmitIncidentCreateJSON(reader)
+// admitBody admits the bound operation's JSON body on the platform (Core 01
+// REQ-01-715) and then its members under the operation's own rules.
+func admitBody[T any](r *http.Request, admit func(map[string]json.RawMessage) (T, *platformhttpapi.APIError)) (T, *platformhttpapi.APIError) {
+	members, apiErr := platformhttpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		var zero T
+		return zero, apiErr
+	}
+	return admit(members)
+}
+
+func admitIncidentCreateJSON(raw map[string]json.RawMessage) (incidents.IncidentCreateAdmission, *platformhttpapi.APIError) {
+	admission, admissionErr := incidents.AdmitIncidentCreateJSON(raw)
 	return admission, mapAdmissionError(admissionErr, invalidIncidentCreate)
 }
 
-func admitIncidentPatchJSON(reader io.Reader) (incidents.IncidentPatchAdmission, *platformhttpapi.APIError) {
-	admission, admissionErr := incidents.AdmitIncidentPatchJSON(reader)
+func admitIncidentPatchJSON(raw map[string]json.RawMessage) (incidents.IncidentPatchAdmission, *platformhttpapi.APIError) {
+	admission, admissionErr := incidents.AdmitIncidentPatchJSON(raw)
 	return admission, mapAdmissionError(admissionErr, invalidIncidentPatch)
 }
 
 func admitIncidentLifecycleJSON(
 	action incidents.LifecycleAction,
-	reader io.Reader,
+	raw map[string]json.RawMessage,
 ) (incidents.IncidentLifecycleAdmission, *platformhttpapi.APIError) {
-	admission, admissionErr := incidents.AdmitIncidentLifecycleJSON(action, reader)
+	admission, admissionErr := incidents.AdmitIncidentLifecycleJSON(action, raw)
 	return admission, mapAdmissionError(admissionErr, invalidIncidentLifecycleRequest)
 }
 
-func admitMembershipCreateJSON(reader io.Reader) (incidents.MembershipCreateAdmission, *platformhttpapi.APIError) {
-	admission, admissionErr := incidents.AdmitMembershipCreateJSON(reader)
+func admitMembershipCreateJSON(raw map[string]json.RawMessage) (incidents.MembershipCreateAdmission, *platformhttpapi.APIError) {
+	admission, admissionErr := incidents.AdmitMembershipCreateJSON(raw)
 	return admission, mapAdmissionError(admissionErr, invalidMutationPayload)
 }
 
-func admitMembershipPatchJSON(reader io.Reader) (incidents.MembershipPatchAdmission, *platformhttpapi.APIError) {
-	admission, admissionErr := incidents.AdmitMembershipPatchJSON(reader)
+func admitMembershipPatchJSON(raw map[string]json.RawMessage) (incidents.MembershipPatchAdmission, *platformhttpapi.APIError) {
+	admission, admissionErr := incidents.AdmitMembershipPatchJSON(raw)
 	return admission, mapAdmissionError(admissionErr, invalidMutationPayload)
 }
 
-func admitMembershipDeleteJSON(reader io.Reader) (incidents.MembershipDeleteAdmission, *platformhttpapi.APIError) {
-	admission, admissionErr := incidents.AdmitMembershipDeleteJSON(reader)
+func admitMembershipDeleteJSON(raw map[string]json.RawMessage) (incidents.MembershipDeleteAdmission, *platformhttpapi.APIError) {
+	admission, admissionErr := incidents.AdmitMembershipDeleteJSON(raw)
 	return admission, mapAdmissionError(admissionErr, invalidMutationPayload)
 }
 
@@ -48,9 +59,6 @@ func mapAdmissionError(
 ) *platformhttpapi.APIError {
 	if admissionErr == nil {
 		return nil
-	}
-	if admissionErr.ReasonCode() == "request_body_too_large" {
-		return &platformhttpapi.APIError{Status: http.StatusRequestEntityTooLarge, Code: "request_body_too_large", Message: "request body exceeds the encoded byte limit", Details: map[string]any{"limit_bytes": incidents.MutationBodyMaxBytes}}
 	}
 	field, _ := admissionErr.Field()
 	return invalid(field, admissionErr.ReasonCode())

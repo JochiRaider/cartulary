@@ -104,3 +104,119 @@ func TestPathParameterProjection(t *testing.T) {
 		t.Errorf("unknown parameter component: error = %v", err)
 	}
 }
+
+// TestRequestBodyProjection covers the projection of Core 01 REQ-01-715 JSON
+// request-body declarations: a requestBody's x-cartulary-json-body projects
+// its malformed-body codes and byte bound, an operation without one projects
+// nil, and an incomplete or inconsistent declaration fails generation.
+func TestRequestBodyProjection(t *testing.T) {
+	errorCodes := map[int][]string{400: {"invalid_rollback_request"}, 409: {"thing_rejected"}, 413: {"request_body_too_large"}}
+	withDeclaration := func(declaration any) map[string]any {
+		return map[string]any{"requestBody": map[string]any{
+			"required":              true,
+			"content":               map[string]any{"application/json": map[string]any{}},
+			"x-cartulary-json-body": declaration,
+		}}
+	}
+	got, err := projectRequestBody(withDeclaration(map[string]any{"malformed_error_code": "invalid_rollback_request", "malformed_reason_code": "request_not_object", "max_bytes": float64(65536)}), errorCodes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := &requestBody{ErrorCode: "invalid_rollback_request", ReasonCode: "request_not_object", MaxBytes: 65536}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("projection = %#v, want %#v", got, want)
+	}
+	for name, operationObject := range map[string]map[string]any{
+		"no body":               {},
+		"undeclared form body":  {"requestBody": map[string]any{"content": map[string]any{"application/x-www-form-urlencoded": map[string]any{}}}},
+		"undeclared octet body": {"requestBody": map[string]any{"content": map[string]any{"application/octet-stream": map[string]any{}}}},
+	} {
+		if got, err := projectRequestBody(operationObject, errorCodes); err != nil || got != nil {
+			t.Fatalf("%s: projection = %#v, %v; want none", name, got, err)
+		}
+	}
+	if got, err := projectRequestBody(withDeclaration(map[string]any{"malformed_error_code": "invalid_rollback_request"}), errorCodes); err != nil || !reflect.DeepEqual(got, &requestBody{ErrorCode: "invalid_rollback_request"}) {
+		t.Fatalf("code-only projection = %#v, %v", got, err)
+	}
+	if got, err := projectRequestBody(withDeclaration(map[string]any{"malformed_error_code": "invalid_rollback_request", "empty_body_object": true}), errorCodes); err != nil || !reflect.DeepEqual(got, &requestBody{ErrorCode: "invalid_rollback_request", EmptyBodyObject: true}) {
+		t.Fatalf("empty-body projection = %#v, %v", got, err)
+	}
+	full := map[string]any{
+		"malformed_error_code":  "invalid_rollback_request",
+		"malformed_reason_code": "request_not_object",
+		"class_reason_codes":    map[string]any{"duplicate_member": "duplicate_object_member"},
+		"details":               map[string]any{"field": "request", "expected_contract": nil, "actual_kind": nil},
+		"strict_unicode":        true,
+		"max_bytes":             float64(262144),
+		"over_bound":            map[string]any{"status": float64(413), "error_code": "request_body_too_large", "details": map[string]any{"scope": "body"}, "limit_detail": "limit_bytes"},
+	}
+	wantFull := &requestBody{
+		ErrorCode: "invalid_rollback_request", ReasonCode: "request_not_object",
+		ClassReasonCodes: map[string]string{"duplicate_member": "duplicate_object_member"},
+		Details:          map[string]string{"field": "request"}, NullDetails: []string{"actual_kind", "expected_contract"}, StrictUnicode: true, MaxBytes: 262144,
+		OverBound: &requestBodyOverBound{Status: 413, ErrorCode: "request_body_too_large", Details: map[string]string{"scope": "body"}, LimitDetail: "limit_bytes"},
+	}
+	if got, err := projectRequestBody(withDeclaration(full), errorCodes); err != nil || !reflect.DeepEqual(got, wantFull) {
+		t.Fatalf("full projection = %#v, %v", got, err)
+	}
+	with := func(member string, value any) map[string]any {
+		declaration := map[string]any{"malformed_error_code": "invalid_rollback_request", "max_bytes": float64(16)}
+		declaration[member] = value
+		return withDeclaration(declaration)
+	}
+	for _, tc := range []struct {
+		name            string
+		operationObject map[string]any
+		wantError       string
+	}{
+		{"non-object declaration", withDeclaration("invalid_rollback_request"), "must be an object"},
+		{"missing error code", withDeclaration(map[string]any{"malformed_reason_code": "request_not_object"}), "requires a non-empty malformed_error_code"},
+		{"error code not declared at 400", withDeclaration(map[string]any{"malformed_error_code": "thing_rejected"}), "is not declared by the operation at 400"},
+		{"empty reason code", withDeclaration(map[string]any{"malformed_error_code": "invalid_rollback_request", "malformed_reason_code": ""}), "malformed_reason_code must be a non-empty string"},
+		{"fractional bound", withDeclaration(map[string]any{"malformed_error_code": "invalid_rollback_request", "max_bytes": 1.5}), "max_bytes must be a positive integer"},
+		{"zero bound", withDeclaration(map[string]any{"malformed_error_code": "invalid_rollback_request", "max_bytes": float64(0)}), "max_bytes must be a positive integer"},
+		{"unknown member", withDeclaration(map[string]any{"malformed_error_code": "invalid_rollback_request", "empty_body": "object"}), `unknown member "empty_body"`},
+		{"non-boolean empty body", withDeclaration(map[string]any{"malformed_error_code": "invalid_rollback_request", "empty_body_object": "true"}), "empty_body_object must be a boolean"},
+		{"non-boolean strict unicode", with("strict_unicode", "yes"), "strict_unicode must be a boolean"},
+		{"unknown class", with("class_reason_codes", map[string]any{"oversize": "too_big"}), `unknown class "oversize"`},
+		{"empty class reason", with("class_reason_codes", map[string]any{"malformed": ""}), "members must be non-empty strings"},
+		{"empty details", with("details", map[string]any{}), "details must be a non-empty object"},
+		{"non-string detail", with("details", map[string]any{"limit": float64(1)}), "members must be non-empty strings or null"},
+		{"empty string detail", with("details", map[string]any{"field": ""}), "members must be non-empty strings or null"},
+		{"detail named reason_code", with("details", map[string]any{"reason_code": "x"}), "must not name reason_code"},
+		{"null detail named reason_code", with("details", map[string]any{"reason_code": nil}), "must not name reason_code"},
+		{"over bound without bound", withDeclaration(map[string]any{"malformed_error_code": "invalid_rollback_request", "over_bound": map[string]any{"status": float64(400), "error_code": "invalid_rollback_request"}}), "over_bound requires max_bytes"},
+		{"over bound status", with("over_bound", map[string]any{"status": float64(409), "error_code": "thing_rejected"}), "over_bound status must be 400 or 413"},
+		{"over bound code not declared", with("over_bound", map[string]any{"status": float64(413), "error_code": "invalid_rollback_request"}), "is not declared by the operation at 413"},
+		{"over bound unknown member", with("over_bound", map[string]any{"status": float64(400), "error_code": "invalid_rollback_request", "limit": "x"}), `over_bound has unknown member "limit"`},
+		{"over bound empty reason", with("over_bound", map[string]any{"status": float64(400), "error_code": "invalid_rollback_request", "reason_code": ""}), "over_bound reason_code must be a non-empty string"},
+		{"limit detail collides", with("over_bound", map[string]any{"status": float64(400), "error_code": "invalid_rollback_request", "details": map[string]any{"limit_bytes": "x"}, "limit_detail": "limit_bytes"}), "limit_detail must name"},
+		{"non-json body", map[string]any{"requestBody": map[string]any{
+			"content":               map[string]any{"multipart/form-data": map[string]any{}},
+			"x-cartulary-json-body": map[string]any{"malformed_error_code": "invalid_rollback_request"},
+		}}, "requires an application/json request body"},
+		{"undeclared json body", map[string]any{"requestBody": map[string]any{
+			"content": map[string]any{"application/json": map[string]any{}},
+		}}, "an application/json request body requires x-cartulary-json-body"},
+	} {
+		if _, err := projectRequestBody(tc.operationObject, errorCodes); err == nil || !strings.Contains(err.Error(), tc.wantError) {
+			t.Errorf("%s: error = %v, want substring %q", tc.name, err, tc.wantError)
+		}
+	}
+	generated, err := render(catalogMetadata{DocumentVersion: "2.0.0", SHA256: "fixture"}, []operation{{OperationID: "rollbackThing", Method: "POST", RequestBody: want}, {OperationID: "createThing", Method: "POST", RequestBody: wantFull}, {OperationID: "readThing", Method: "GET"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, fragment := range []string{
+		`PathParameters: nil, RequestBody: &RequestBody{ErrorCode: "invalid_rollback_request", ReasonCode: "request_not_object", ClassReasonCodes: nil, Details: nil, NullDetails: nil, StrictUnicode: false, MaxBytes: 65536, OverBound: nil, EmptyBodyObject: false}}`,
+		`RequestBody: &RequestBody{ErrorCode: "invalid_rollback_request", ReasonCode: "request_not_object", ClassReasonCodes: map[string]string{"duplicate_member": "duplicate_object_member"}, Details: map[string]string{"field": "request"}, NullDetails: []string{"actual_kind", "expected_contract"}, StrictUnicode: true, MaxBytes: 262144, OverBound: &RequestBodyOverBound{Status: 413, ErrorCode: "request_body_too_large", ReasonCode: "", Details: map[string]string{"scope": "body"}, LimitDetail: "limit_bytes"}, EmptyBodyObject: false}}`,
+		"copied.OverBound = &bound",
+		`OperationID: "readThing", Availability: "", StateChanging: false, SuccessStatuses: []int(nil), ErrorCodes: map[int][]string{}, Security: [][]string(nil), PathParameters: nil}`,
+		"type RequestBody struct",
+		"result[index].RequestBody = &copied",
+	} {
+		if !bytes.Contains(generated, []byte(fragment)) {
+			t.Fatalf("generated catalog lacks %q", fragment)
+		}
+	}
+}

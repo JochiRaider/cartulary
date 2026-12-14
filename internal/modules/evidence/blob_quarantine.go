@@ -47,7 +47,7 @@ var errQuarantineAssociationChanged = errors.New("evidence: blob association cha
 // lock, so a link that differs under it means a competing association
 // committed first and this attempt rolls back without effect.
 func (s *blobLifecycleService) quarantineBlobAttempt(ctx context.Context, actorUserID uuid.UUID, objectBlobID uuid.UUID, trigger string, requestID string, now time.Time) (quarantineBlobResult, error) {
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
+	tx, err := revisions.BeginTx(ctx, s.pool, pgx.TxOptions{})
 	if err != nil {
 		return quarantineBlobResult{}, err
 	}

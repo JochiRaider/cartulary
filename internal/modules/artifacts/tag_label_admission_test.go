@@ -36,15 +36,15 @@ func requireNoteTagLabelAdmission(t *testing.T) {
 					var failure *AdmissionError
 					switch route {
 					case "create":
-						admitted, err := AdmitCreate(NotesViewSchemaID, strings.NewReader(createBody))
+						admitted, err := AdmitCreate(NotesViewSchemaID, testMembers(createBody))
 						failure = err
 						actions = admitted.requestValue().Collections["note.tags"].Actions
 					case "contextual":
-						admitted, err := AdmitContextualNote(strings.NewReader(createBody))
+						admitted, err := AdmitContextualNote(testMembers(createBody))
 						failure = err
 						actions = admitted.requestValue().Collections["note.tags"].Actions
 					case "patch":
-						admitted, err := AdmitPatch(strings.NewReader(`{"view_schema_id":"cartulary.view.notes.v1","base_row_version":1,"client_txn_id":"tag-patch","changes":[{"field_key":"note.tags","action_payload":` + payload + `}]}`))
+						admitted, err := AdmitPatch(testMembers(`{"view_schema_id":"cartulary.view.notes.v1","base_row_version":1,"client_txn_id":"tag-patch","changes":[{"field_key":"note.tags","action_payload":` + payload + `}]}`))
 						failure = err
 						if failure == nil {
 							changes := admitted.requestValue().Changes
@@ -60,7 +60,7 @@ func requireNoteTagLabelAdmission(t *testing.T) {
 							BaseRowVersion: 1, CurrentRowVersion: 2, OriginalRequestHash: "original-hash",
 							IssuedAt: time.Date(2026, 7, 30, 12, 0, 0, 0, time.UTC), ExpiresAt: time.Date(2026, 7, 30, 12, 30, 0, 0, time.UTC),
 						}
-						admitted, err := AdmitConflictResolution(strings.NewReader(`{"conflict_token":"token","resolution_kind":"merged_value","client_txn_id":"tag-conflict","resolved_value":`+payload+`}`), "token", claims)
+						admitted, err := admitConflictResolution(testMembers(`{"conflict_token":"token","resolution_kind":"merged_value","client_txn_id":"tag-conflict","resolved_value":`+payload+`}`), "token", claims)
 						failure = err
 						if failure == nil {
 							patch := admitted.requestValue().Patch

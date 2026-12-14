@@ -35,7 +35,12 @@ func (s *service) handleBulkMutations(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, invalidMutationPayload("view_schema_id", "unsupported_view_schema"))
 		return
 	}
-	operation, failure, err := provider.DecodeBulk(r.Body)
+	members, apiErr := httpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return
+	}
+	operation, failure, err := provider.DecodeBulk(members)
 	if apiErr := decodeMutationAPIError(operation.execute != nil, failure, err); apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -76,7 +81,12 @@ func (s *service) handleClipboardPaste(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, invalidMutationPayload("view_schema_id", "unsupported_view_schema"))
 		return
 	}
-	operation, failure, err := provider.DecodeClipboard(r.Body)
+	members, apiErr := httpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return
+	}
+	operation, failure, err := provider.DecodeClipboard(members)
 	if apiErr := decodeMutationAPIError(operation.execute != nil, failure, err); apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return

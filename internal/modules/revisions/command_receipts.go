@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 )
 
 // DeleteRestoreReceipt is the RecordDeleteRestoreData body of a soft delete or
@@ -110,18 +112,21 @@ func encodeCommandReceipt[R commandReceipt](receipt R) ([]byte, error) {
 // fails the replay as a server error.
 func decodeCommandReceipt[R commandReceipt](data []byte) (R, error) {
 	var receipt, zero R
-	var stored, canonical any
-	if err := decodeSingleJSON(data, &stored); err != nil {
+	stored, err := canonicaljson.DecodeStrict(data)
+	if err != nil {
 		return zero, fmt.Errorf("decode command receipt: %w", err)
 	}
-	if err := decodeSingleJSON(data, &receipt); err != nil {
+	// The strict decode admitted exactly one value, and every receipt field
+	// has a concrete type, so the typed decode reads that value exactly.
+	if err := json.Unmarshal(data, &receipt); err != nil {
 		return zero, fmt.Errorf("decode command receipt: %w", err)
 	}
 	encoded, err := encodeCommandReceipt(receipt)
 	if err != nil {
 		return zero, fmt.Errorf("decode command receipt: %w", err)
 	}
-	if err := decodeSingleJSON(encoded, &canonical); err != nil {
+	canonical, err := canonicaljson.DecodeStrict(encoded)
+	if err != nil {
 		return zero, fmt.Errorf("decode command receipt: %w", err)
 	}
 	if !reflect.DeepEqual(stored, canonical) {

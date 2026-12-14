@@ -108,7 +108,7 @@ func testDurableRequestIdentity(t *testing.T) {
 	})
 
 	t.Run("decoded action reaches the frozen identity", func(t *testing.T) {
-		decoded, apiErr := decodeActionRequest(strings.NewReader(`{"client_txn_id":"txn-rp-remove-v3","reason":"  retire <old> & \"draft\" café\r\nsecond line  "}`), true)
+		decoded, apiErr := decodeActionRequest(testMembers(`{"client_txn_id":"txn-rp-remove-v3","reason":"  retire <old> & \"draft\" café\r\nsecond line  "}`), true)
 		if apiErr != nil {
 			t.Fatal(apiErr)
 		}

@@ -972,6 +972,38 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "module.revisions.integration.change_set_rollback_pasted_mentions",
+      "owner_id": "module.revisions",
+      "family_id": "module.revisions.integration",
+      "collaborator_ids": [
+        "module.entities",
+        "module.links",
+        "module.timeline"
+      ],
+      "verification_ids": [
+        "module.revisions.verification.change_set_rollback_pasted_mentions"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/revisions",
+        "tests": [
+          "TestChangeSetRollbackReversesPastedMentions"
+        ]
+      },
+      "evidence_class": "integration",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_dedicated",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.revisions.integration.complete_interval_history",
       "owner_id": "module.revisions",
       "family_id": "module.revisions.integration",
@@ -1040,6 +1072,38 @@
         "package": "./internal/modules/revisions",
         "tests": [
           "TestStaleRestoreRollbackFailsClosed_Integration"
+        ]
+      },
+      "evidence_class": "integration",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_dedicated",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.revisions.integration.entity_merge_envelope_link_limit",
+      "owner_id": "module.revisions",
+      "family_id": "module.revisions.integration",
+      "collaborator_ids": [
+        "module.entities",
+        "module.links",
+        "module.timeline"
+      ],
+      "verification_ids": [
+        "module.revisions.verification.entity_merge_envelope_link_limit"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/revisions",
+        "tests": [
+          "TestEntityMergeEnvelopeLinkLimit"
         ]
       },
       "evidence_class": "integration",
@@ -1472,6 +1536,109 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.revisions.measurement.change_set_envelope_rollback",
+      "owner_id": "module.revisions",
+      "family_id": "module.revisions.measurement",
+      "collaborator_ids": [
+        "module.entities",
+        "module.links",
+        "module.timeline"
+      ],
+      "verification_ids": [
+        "module.revisions.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/revisions",
+        "tests": [
+          "TestChangeSetEnvelopeRollbackProfile"
+        ]
+      },
+      "evidence_class": "measurement",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "backend_capacity_postgres_heavy",
+      "claim_posture": "informative",
+      "status": "active",
+      "fixture_capability": "postgres_dedicated",
+      "aggregate_placement": "explicit_only",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.revisions.measurement.change_set_rollback_scaling",
+      "owner_id": "module.revisions",
+      "family_id": "module.revisions.measurement",
+      "collaborator_ids": [
+        "module.entities",
+        "module.links"
+      ],
+      "verification_ids": [
+        "module.revisions.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/revisions",
+        "tests": [
+          "TestChangeSetRollbackScalingSweep"
+        ]
+      },
+      "evidence_class": "measurement",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "backend_capacity_postgres_heavy",
+      "claim_posture": "informative",
+      "status": "active",
+      "fixture_capability": "postgres_dedicated",
+      "aggregate_placement": "explicit_only",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.revisions.measurement.entity_merge_envelope_rollback",
+      "owner_id": "module.revisions",
+      "family_id": "module.revisions.measurement",
+      "collaborator_ids": [
+        "harness.browser",
+        "module.entities",
+        "module.timeline",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.revisions.verification.entity_merge_envelope_rollback_measurement"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/measurement/envelope-rollback.spec.ts",
+        "project_id": "chromium",
+        "stage": "measurement",
+        "scenario_ids": [
+          "scenario_history_entity_merge_envelope_rollback_measurement"
+        ],
+        "titles": [
+          "measures whole-change-set rollback of the envelope merge within AC-668"
+        ]
+      },
+      "evidence_class": "measurement",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_measurement_quiet",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "fixture_profile_id": "timeline_large_grid_snapshot_v2",
+      "aggregate_placement": "explicit_only",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "measurement",
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.revisions.measurement.history_entry",
       "owner_id": "module.revisions",
       "family_id": "module.revisions.measurement",
@@ -1511,6 +1678,46 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.revisions.measurement.host_paste_envelope_rollback",
+      "owner_id": "module.revisions",
+      "family_id": "module.revisions.measurement",
+      "collaborator_ids": [
+        "harness.browser",
+        "module.entities",
+        "module.timeline",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.revisions.verification.host_paste_envelope_rollback_measurement"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/measurement/envelope-rollback.spec.ts",
+        "project_id": "chromium",
+        "stage": "measurement",
+        "scenario_ids": [
+          "scenario_history_host_paste_envelope_rollback_measurement"
+        ],
+        "titles": [
+          "measures whole-change-set rollback of the Host envelope paste within AC-668"
+        ]
+      },
+      "evidence_class": "measurement",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_measurement_quiet",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "fixture_profile_id": "timeline_large_grid_snapshot_v2",
+      "aggregate_placement": "explicit_only",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "measurement",
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.revisions.measurement.row_restore",
       "owner_id": "module.revisions",
       "family_id": "module.revisions.measurement",
@@ -1532,6 +1739,46 @@
         ],
         "titles": [
           "measures Timeline whole-row restore through visible row and history within AC-011"
+        ]
+      },
+      "evidence_class": "measurement",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_measurement_quiet",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "fixture_profile_id": "timeline_large_grid_snapshot_v2",
+      "aggregate_placement": "explicit_only",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "measurement",
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.revisions.measurement.timeline_paste_envelope_rollback",
+      "owner_id": "module.revisions",
+      "family_id": "module.revisions.measurement",
+      "collaborator_ids": [
+        "harness.browser",
+        "module.entities",
+        "module.timeline",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.revisions.verification.timeline_paste_envelope_rollback_measurement"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/measurement/envelope-rollback.spec.ts",
+        "project_id": "chromium",
+        "stage": "measurement",
+        "scenario_ids": [
+          "scenario_history_timeline_paste_envelope_rollback_measurement"
+        ],
+        "titles": [
+          "measures whole-change-set rollback of the Timeline envelope paste within AC-668"
         ]
       },
       "evidence_class": "measurement",
@@ -1603,6 +1850,36 @@
       "aggregate_placement": "standard",
       "service_dependencies": [],
       "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.revisions.portability.change_set_ceiling",
+      "owner_id": "module.revisions",
+      "family_id": "module.revisions.portability",
+      "collaborator_ids": [
+        "module.incidentbundles",
+        "module.records"
+      ],
+      "verification_ids": [
+        "module.revisions.verification.portability_contract_and_attribution"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/revisions",
+        "tests": [
+          "TestRevisionsIncidentBundleChangeSetCeiling_Integration"
+        ]
+      },
+      "evidence_class": "integration",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_transaction",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "postgres"
+      ],
+      "postgres_isolation": "shared"
     },
     {
       "row_id": "module.revisions.portability.contract_and_attribution",
@@ -1926,6 +2203,60 @@
         "postgres"
       ],
       "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.revisions.store.change_set_ceiling_refuses_the_commit",
+      "owner_id": "module.revisions",
+      "family_id": "module.revisions.store",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.revisions.verification.change_set_ceiling"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/revisions",
+        "tests": [
+          "TestChangeSetCeilingRefusesTheCommit_Integration"
+        ]
+      },
+      "evidence_class": "integration",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_transaction",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "postgres"
+      ],
+      "postgres_isolation": "shared"
+    },
+    {
+      "row_id": "module.revisions.store.change_set_count_matches_stored_reversibility",
+      "owner_id": "module.revisions",
+      "family_id": "module.revisions.store",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.revisions.verification.change_set_ceiling"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/revisions",
+        "tests": [
+          "TestChangeSetCountMatchesStoredReversibility_Integration"
+        ]
+      },
+      "evidence_class": "integration",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_transaction",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "postgres"
+      ],
+      "postgres_isolation": "shared"
     },
     {
       "row_id": "module.revisions.store.covers_rollback_route_admission_derived_rollback_c6c889199c",
@@ -2596,6 +2927,31 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "module.revisions.unit.change_set_ceiling",
+      "owner_id": "module.revisions",
+      "family_id": "module.revisions.unit",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.revisions.verification.change_set_ceiling"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/revisions",
+        "tests": [
+          "TestChangeSetTransactionEnforcesTheCeiling_Unit"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "module.revisions.unit.command_receipts",
       "owner_id": "module.revisions",
       "family_id": "module.revisions.unit",
@@ -2734,6 +3090,31 @@
         "tests": [
           "TestCanonicalBoundaryV1BytesHashAndDefensiveCopy",
           "TestInvalidBoundaryInputsFailClosed"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.revisions.unit.stored_json_decoders",
+      "owner_id": "module.revisions",
+      "family_id": "module.revisions.unit",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.revisions.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/revisions",
+        "tests": [
+          "TestStoredJSONDecodersAreStrict_Unit"
         ]
       },
       "evidence_class": "unit",

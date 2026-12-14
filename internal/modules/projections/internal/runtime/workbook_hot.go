@@ -11,10 +11,10 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-func (s *Store) refreshArtifactTxCore(
+func (s *Store) refreshArtifactRowsTx(
 	ctx context.Context,
 	tx pgx.Tx,
-	recordID uuid.UUID,
+	recordIDs []uuid.UUID,
 	source artifactprojection.SourceReader,
 ) error {
 	if s == nil || s.physical == nil {
@@ -23,17 +23,9 @@ func (s *Store) refreshArtifactTxCore(
 	if source == nil {
 		return errors.New("artifact projection source is required")
 	}
-	input, found, err := source.LoadProjectionInputTx(ctx, tx, recordID)
-	if err != nil {
-		return err
-	}
-	if err := s.physical.DeleteArtifactRowTx(ctx, tx, recordID); err != nil {
-		return err
-	}
-	if !found {
-		return nil
-	}
-	return s.physical.InsertArtifactTx(ctx, tx, input)
+	return refreshRowsTx(ctx, tx, recordIDs, source.LoadProjectionInputsTx,
+		func(input artifactprojection.ProjectionInput) uuid.UUID { return input.Envelope().RecordID() },
+		s.physical.UpsertArtifactRowsTx, s.physical.DeleteArtifactRowsTx)
 }
 
 func (s *Store) rebuildIncidentArtifactsTxCore(
@@ -57,7 +49,7 @@ func (s *Store) rebuildIncidentArtifactsTxCore(
 		if err != nil {
 			return err
 		}
-		if err := s.physical.InsertArtifactRowsTx(ctx, tx, page.Inputs()); err != nil {
+		if err := s.physical.UpsertArtifactRowsTx(ctx, tx, page.Inputs()); err != nil {
 			return err
 		}
 		nextRecordID := page.NextRecordID()
@@ -68,10 +60,10 @@ func (s *Store) rebuildIncidentArtifactsTxCore(
 	}
 }
 
-func (s *Store) refreshEvidenceTxCore(
+func (s *Store) refreshEvidenceRowsTx(
 	ctx context.Context,
 	tx pgx.Tx,
-	recordID uuid.UUID,
+	recordIDs []uuid.UUID,
 	source evidenceprojection.SourceReader,
 ) error {
 	if s == nil || s.physical == nil {
@@ -80,17 +72,9 @@ func (s *Store) refreshEvidenceTxCore(
 	if source == nil {
 		return errors.New("evidence projection source is required")
 	}
-	input, found, err := source.LoadProjectionInputTx(ctx, tx, recordID)
-	if err != nil {
-		return err
-	}
-	if err := s.physical.DeleteEvidenceRowTx(ctx, tx, recordID); err != nil {
-		return err
-	}
-	if !found {
-		return nil
-	}
-	return s.physical.InsertEvidenceTx(ctx, tx, input)
+	return refreshRowsTx(ctx, tx, recordIDs, source.LoadProjectionInputsTx,
+		func(input evidenceprojection.ProjectionInput) uuid.UUID { return input.RecordID },
+		s.physical.UpsertEvidenceRowsTx, s.physical.DeleteEvidenceRowsTx)
 }
 
 func (s *Store) rebuildIncidentEvidenceTxCore(
@@ -114,7 +98,7 @@ func (s *Store) rebuildIncidentEvidenceTxCore(
 		if err != nil {
 			return err
 		}
-		if err := s.physical.InsertEvidenceRowsTx(ctx, tx, page.Inputs); err != nil {
+		if err := s.physical.UpsertEvidenceRowsTx(ctx, tx, page.Inputs); err != nil {
 			return err
 		}
 		if page.NextRecordID == nil {
@@ -124,10 +108,10 @@ func (s *Store) rebuildIncidentEvidenceTxCore(
 	}
 }
 
-func (s *Store) refreshPartyTxCore(
+func (s *Store) refreshPartyRowsTx(
 	ctx context.Context,
 	tx pgx.Tx,
-	recordID uuid.UUID,
+	recordIDs []uuid.UUID,
 	source partyprojection.SourceReader,
 ) error {
 	if s == nil || s.physical == nil {
@@ -136,17 +120,9 @@ func (s *Store) refreshPartyTxCore(
 	if source == nil {
 		return errors.New("party projection source is required")
 	}
-	input, found, err := source.LoadProjectionInputTx(ctx, tx, recordID)
-	if err != nil {
-		return err
-	}
-	if err := s.physical.DeletePartyRowTx(ctx, tx, recordID); err != nil {
-		return err
-	}
-	if !found {
-		return nil
-	}
-	return s.physical.InsertPartyTx(ctx, tx, input)
+	return refreshRowsTx(ctx, tx, recordIDs, source.LoadProjectionInputsTx,
+		func(input partyprojection.ProjectionInput) uuid.UUID { return input.RecordID },
+		s.physical.UpsertPartyRowsTx, s.physical.DeletePartyRowsTx)
 }
 
 func (s *Store) rebuildIncidentPartiesTxCore(
@@ -170,7 +146,7 @@ func (s *Store) rebuildIncidentPartiesTxCore(
 		if err != nil {
 			return err
 		}
-		if err := s.physical.InsertPartyRowsTx(ctx, tx, page.Inputs); err != nil {
+		if err := s.physical.UpsertPartyRowsTx(ctx, tx, page.Inputs); err != nil {
 			return err
 		}
 		if page.NextRecordID == nil {

@@ -7,63 +7,75 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/modules/revisions/conflicts"
 	"github.com/JochiRaider/cartulary/internal/modules/revisions/deleterestorecontract"
 )
 
-func (a rollbackTransactionalApplier) insertRollbackRecordRevisionSnapshotTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID, changeSetID uuid.UUID, beforeSnapshot rollbackAffectedRecordSnapshot, rowVersion int64) (rollbackRecordChange, error) {
-	conflictFields, err := a.conflictFieldSet(beforeSnapshot.viewSchemaID)
+// insertRollbackRecordRevisionsTx records each affected record's revision,
+// from its state before the rollback to its current state, and publishes the
+// change, in the given order. Each phase reads or writes every record at once.
+func (a rollbackTransactionalApplier) insertRollbackRecordRevisionsTx(ctx context.Context, tx pgx.Tx, recordIDs []uuid.UUID, changeSetID uuid.UUID, beforeSnapshots map[uuid.UUID]rollbackAffectedRecordSnapshot, rowVersions map[uuid.UUID]int64) ([]rollbackRecordChange, error) {
+	changes := make([]rollbackRecordChange, 0, len(recordIDs))
+	if len(recordIDs) == 0 {
+		return changes, nil
+	}
+	conflictFields := make([]conflicts.FieldDescriptorSet, len(recordIDs))
+	requests := make([]servedRowRequest, len(recordIDs))
+	for index, recordID := range recordIDs {
+		viewSchemaID := beforeSnapshots[recordID].viewSchemaID
+		fields, err := a.conflictFieldSet(viewSchemaID)
+		if err != nil {
+			return nil, err
+		}
+		conflictFields[index] = fields
+		requests[index] = servedRowRequest{recordID: recordID, viewSchemaID: viewSchemaID}
+	}
+	afterSnapshots, err := a.publication.captureRecordSnapshotsTx(ctx, tx, recordIDs)
 	if err != nil {
-		return rollbackRecordChange{}, err
+		return nil, err
 	}
-	afterSnapshot, err := a.publication.captureRecordSnapshotTx(ctx, tx, recordID)
+	afterServed, err := a.loadServedRowsByViewTx(ctx, tx, requests)
 	if err != nil {
-		return rollbackRecordChange{}, err
+		return nil, err
 	}
-	afterServed, err := a.loadServedRowTx(ctx, tx, beforeSnapshot.viewSchemaID, recordID)
+	revisions := make([]LiveRevisionInput, 0, len(recordIDs))
+	publications := make([]recordPublicationRequest, 0, len(recordIDs))
+	for index, recordID := range recordIDs {
+		before := beforeSnapshots[recordID]
+		after := afterSnapshots[recordID]
+		served := afterServed[recordID]
+		changedFieldKeys := publicCellDeltaKeys(before.served, served)
+		revisions = append(revisions, LiveRevisionInput{
+			ChangeSetID:    changeSetID,
+			RecordID:       recordID,
+			RowVersion:     rowVersions[recordID],
+			BeforeSnapshot: &before.captured,
+			AfterSnapshot:  &after,
+			ConflictFacts:  WritableValueFacts(conflictFields[index], before.served, served),
+		})
+		publications = append(publications, recordPublicationRequest{
+			recordID: recordID, rowVersion: rowVersions[recordID], viewSchemaID: before.viewSchemaID,
+			changeKind: "invalidate", publicFieldKeys: changedFieldKeys,
+		})
+		changes = append(changes, rollbackRecordChange{
+			RecordID:         recordID,
+			RowVersion:       rowVersions[recordID],
+			ChangeSetID:      changeSetID,
+			ViewSchemaID:     before.viewSchemaID,
+			ChangedFieldKeys: changedFieldKeys,
+		})
+	}
+	if err := a.publication.appendLiveRevisionsTx(ctx, tx, revisions); err != nil {
+		return nil, err
+	}
+	effects, err := a.publication.recordPublicationEffectsTx(ctx, tx, changeSetID, publications)
 	if err != nil {
-		return rollbackRecordChange{}, err
+		return nil, err
 	}
-	changedFieldKeys := publicCellDeltaKeys(beforeSnapshot.served, afterServed)
-	if err := a.publication.appendLiveRevisionTx(ctx, tx, LiveRevisionInput{
-		ChangeSetID:    changeSetID,
-		RecordID:       recordID,
-		RowVersion:     rowVersion,
-		BeforeSnapshot: &beforeSnapshot.captured,
-		AfterSnapshot:  &afterSnapshot,
-		ConflictFacts:  WritableValueFacts(conflictFields, beforeSnapshot.served, afterServed),
-	}); err != nil {
-		return rollbackRecordChange{}, err
+	if err := a.publication.appendRecordChangesTx(ctx, tx, effects); err != nil {
+		return nil, err
 	}
-	publication, err := a.publication.recordPublicationEffectTx(ctx, tx, changeSetID, recordID, rowVersion, beforeSnapshot.viewSchemaID, "invalidate", changedFieldKeys)
-	if err != nil {
-		return rollbackRecordChange{}, err
-	}
-	if err := a.publication.appendRecordChangedTx(ctx, tx, publication); err != nil {
-		return rollbackRecordChange{}, err
-	}
-	return rollbackRecordChange{
-		RecordID:         recordID,
-		RowVersion:       rowVersion,
-		ChangeSetID:      changeSetID,
-		ViewSchemaID:     beforeSnapshot.viewSchemaID,
-		ChangedFieldKeys: changedFieldKeys,
-	}, nil
-}
-
-func (a rollbackTransactionalApplier) insertRollbackMutationTx(ctx context.Context, tx pgx.Tx, changeSetID uuid.UUID, sequenceNo *int, target rollbackMutationTarget, beforeValue any, afterValue any) error {
-	if err := a.publication.appendNonRowMutationTx(ctx, tx, AppendNonRowMutationParams{
-		ChangeSetID:   changeSetID,
-		SequenceNo:    *sequenceNo,
-		TargetKind:    target.TargetKind,
-		TargetID:      target.TargetID,
-		OperationKind: "rollback",
-		BeforeValue:   beforeValue,
-		AfterValue:    afterValue,
-	}); err != nil {
-		return err
-	}
-	(*sequenceNo)++
-	return nil
+	return changes, nil
 }
 
 // rollbackAffectedRecordSnapshot holds an affected record's state before the
@@ -75,45 +87,54 @@ type rollbackAffectedRecordSnapshot struct {
 }
 
 func (a rollbackTransactionalApplier) snapshotRollbackAffectedRecordsTx(ctx context.Context, tx pgx.Tx, recordIDs []uuid.UUID) (map[uuid.UUID]rollbackAffectedRecordSnapshot, error) {
-	snapshots := make(map[uuid.UUID]rollbackAffectedRecordSnapshot, len(recordIDs))
+	envelopes, err := a.loadEnvelopeMapTx(ctx, tx, recordIDs)
+	if err != nil {
+		return nil, err
+	}
+	records := make([]RecordEnvelope, 0, len(recordIDs))
 	for _, recordID := range recordIDs {
-		record, err := a.repository.loadRollbackRecordEnvelopeTx(ctx, tx, recordID, false)
+		record, err := envelopeIn(envelopes, recordID)
 		if err != nil {
 			return nil, err
 		}
-		provider, ok := a.deleteRestoreSources.Source(record.RecordType)
-		if !ok {
+		if _, ok := a.deleteRestoreSources.Source(record.RecordType); !ok {
 			return nil, &RollbackPreconditionError{ReasonCode: "target_not_reversible"}
 		}
-		viewSchemaID, err := provider.ViewSchemaID(ctx, tx, recordID)
-		if err != nil {
-			return nil, err
-		}
-		captured, err := a.publication.captureRecordSnapshotTx(ctx, tx, recordID)
-		if err != nil {
-			return nil, err
-		}
-		served, err := a.loadServedRowTx(ctx, tx, viewSchemaID, recordID)
-		if err != nil {
-			return nil, err
-		}
-		snapshots[recordID] = rollbackAffectedRecordSnapshot{
-			captured:     captured,
-			served:       served,
-			viewSchemaID: viewSchemaID,
+		records = append(records, record)
+	}
+	views, err := a.viewSchemaIDsTx(ctx, tx, records)
+	if err != nil {
+		return nil, err
+	}
+	requests := make([]servedRowRequest, 0, len(recordIDs))
+	for _, recordID := range recordIDs {
+		requests = append(requests, servedRowRequest{recordID: recordID, viewSchemaID: views[recordID]})
+	}
+	captured, err := a.publication.captureRecordSnapshotsTx(ctx, tx, recordIDs)
+	if err != nil {
+		return nil, err
+	}
+	served, err := a.loadServedRowsByViewTx(ctx, tx, requests)
+	if err != nil {
+		return nil, err
+	}
+	snapshots := make(map[uuid.UUID]rollbackAffectedRecordSnapshot, len(recordIDs))
+	for _, request := range requests {
+		snapshots[request.recordID] = rollbackAffectedRecordSnapshot{
+			captured:     captured[request.recordID],
+			served:       served[request.recordID],
+			viewSchemaID: request.viewSchemaID,
 		}
 	}
 	return snapshots, nil
 }
 
+// advanceRollbackAffectedRecordsTx advances the envelope versions of the
+// affected records with one write and brings their source-row mirrors along.
 func (a rollbackTransactionalApplier) advanceRollbackAffectedRecordsTx(ctx context.Context, tx pgx.Tx, actor ActorID, recordIDs []uuid.UUID, now time.Time) (map[uuid.UUID]int64, error) {
-	nextVersions := make(map[uuid.UUID]int64, len(recordIDs))
-	for _, recordID := range recordIDs {
-		nextRowVersion, err := a.envelopes.AdvanceVersionTx(ctx, tx, recordID, actor.UUID(), now)
-		if err != nil {
-			return nil, adaptEnvelopeError(err)
-		}
-		nextVersions[recordID] = nextRowVersion
+	nextVersions, err := a.envelopes.AdvanceVersionsTx(ctx, tx, recordIDs, actor.UUID(), now)
+	if err != nil {
+		return nil, adaptEnvelopeError(err)
 	}
 	if err := a.syncRollbackEnvelopeMirrorsTx(ctx, tx, recordIDs); err != nil {
 		return nil, err
@@ -121,13 +142,35 @@ func (a rollbackTransactionalApplier) advanceRollbackAffectedRecordsTx(ctx conte
 	return nextVersions, nil
 }
 
+// advanceRecordVersionTx advances one record's envelope version.
+func (a rollbackTransactionalApplier) advanceRecordVersionTx(ctx context.Context, tx pgx.Tx, actor ActorID, recordID uuid.UUID, now time.Time) (int64, error) {
+	nextVersions, err := a.envelopes.AdvanceVersionsTx(ctx, tx, []uuid.UUID{recordID}, actor.UUID(), now)
+	if err != nil {
+		return 0, adaptEnvelopeError(err)
+	}
+	return nextVersions[recordID], nil
+}
+
 func (a rollbackTransactionalApplier) syncRollbackEnvelopeMirrorsTx(ctx context.Context, tx pgx.Tx, recordIDs []uuid.UUID) error {
-	for _, recordID := range canonicalRecordIDs(recordIDs) {
-		record, err := a.repository.loadRollbackRecordEnvelopeTx(ctx, tx, recordID, false)
+	recordIDs = canonicalRecordIDs(recordIDs)
+	envelopes, err := a.loadEnvelopeMapTx(ctx, tx, recordIDs)
+	if err != nil {
+		return err
+	}
+	var recordTypes []string
+	byType := make(map[string][]uuid.UUID)
+	for _, recordID := range recordIDs {
+		record, err := envelopeIn(envelopes, recordID)
 		if err != nil {
 			return err
 		}
-		source, ok := a.deleteRestoreSources.Source(record.RecordType)
+		if _, seen := byType[record.RecordType]; !seen {
+			recordTypes = append(recordTypes, record.RecordType)
+		}
+		byType[record.RecordType] = append(byType[record.RecordType], recordID)
+	}
+	for _, recordType := range recordTypes {
+		source, ok := a.deleteRestoreSources.Source(recordType)
 		if !ok {
 			continue
 		}
@@ -135,7 +178,7 @@ func (a rollbackTransactionalApplier) syncRollbackEnvelopeMirrorsTx(ctx context.
 		if !ok {
 			continue
 		}
-		if err := mirror.SyncEnvelopeMirrorTx(ctx, tx, recordID); err != nil {
+		if err := mirror.SyncEnvelopeMirrorsTx(ctx, tx, byType[recordType]); err != nil {
 			return err
 		}
 	}

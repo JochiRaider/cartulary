@@ -35,7 +35,7 @@ func assertFileMappingCompatibilityContract(t testing.TB) {
 			{"source_column_ordinal":4,"source_header_text":"Unknown \"<>&","field_key":null,"entity_binding_mode":null,"transform_id":null,"transform_options":{},"empty_value_policy":"omit_field"}
 		]
 	}`
-	request, apiErr := decodeMappingRequest(strings.NewReader(body), discovered)
+	request, apiErr := decodeMappingRequest(importMembers(t, body), discovered)
 	if apiErr != nil {
 		t.Fatalf("decode file mapping compatibility contract: %#v", apiErr)
 	}
@@ -52,7 +52,7 @@ func assertFileMappingCompatibilityContract(t testing.TB) {
 		)
 	}
 	replay, replayErr := decodeMappingRequest(
-		strings.NewReader(strings.Replace(body, "txn-file-map-界", "txn-file-map-replay", 1)),
+		importMembers(t, strings.Replace(body, "txn-file-map-界", "txn-file-map-replay", 1)),
 		discovered,
 	)
 	if replayErr != nil || replay.Fingerprint != request.Fingerprint {
@@ -328,10 +328,9 @@ func assertImportMappingFailureCompatibility(t testing.TB, discovered []map[stri
 		{name: "header drift", body: strings.Replace(base, `"source_header_text":"Náme"`, `"source_header_text":"Name"`, 1), field: "source_columns", reason: "invalid_source_columns"},
 		{name: "invalid transform options", body: strings.Replace(base, `"transform_id":null,"transform_options":{}`, `"transform_id":"trim_v1","transform_options":{"delimiter":";"}`, 1), field: "transform_options", reason: "invalid_transform"},
 		{name: "legacy null policy", body: strings.Replace(base, `"empty_value_policy":"omit_field"`, `"empty_value_policy":"use_null"`, 1), field: "empty_value_policy", reason: "invalid_empty_value_policy"},
-		{name: "duplicate json member", body: strings.Replace(base, `"client_txn_id":"txn"`, `"client_txn_id":"txn","client_txn_id":"other"`, 1), field: "", reason: "request_not_object"},
 	}
 	for _, testCase := range cases {
-		_, apiErr := decodeMappingRequest(strings.NewReader(testCase.body), discovered)
+		_, apiErr := decodeMappingRequest(importMembers(t, testCase.body), discovered)
 		field, hasField := "", false
 		if apiErr != nil {
 			field, hasField = apiErr.Details["field"].(string)

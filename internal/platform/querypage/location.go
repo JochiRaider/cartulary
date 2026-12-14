@@ -54,7 +54,7 @@ func rowSortValue(row map[string]any, fieldKey string) (any, bool) {
 func Locate(recordID string, query viewschema.QueryMeta, read func(viewschema.QueryMeta, Window) (Result, error)) (Location, error) {
 	membership := query
 	membership.Filters = nil
-	targetWindow := Window{Limit: 1, TargetRecordID: recordID}
+	targetWindow := Window{Limit: 1, TargetRecordIDs: []string{recordID}}
 	target, err := read(membership, targetWindow)
 	if err != nil {
 		return Location{}, err

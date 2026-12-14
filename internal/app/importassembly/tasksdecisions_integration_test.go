@@ -308,7 +308,7 @@ func runTasksDecisionsImportCreate(
 	t.Helper()
 	ctx := context.Background()
 	facade := tasksDecisionsImportFacade(t, harness, viewSchemaID)
-	tx, err := harness.db.BeginTx(ctx, pgx.TxOptions{})
+	tx, err := revisions.BeginTx(ctx, harness.db, pgx.TxOptions{})
 	if err != nil {
 		t.Fatalf("begin task/decision import transaction: %v", err)
 	}

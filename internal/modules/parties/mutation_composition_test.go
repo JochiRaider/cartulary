@@ -272,6 +272,9 @@ func (compositionOperations) AppendLiveRevisionTx(context.Context, pgx.Tx, revis
 func (compositionOperations) AppendRecordChangedTx(context.Context, pgx.Tx, collaboration.RecordChangeIntentInput) error {
 	return nil
 }
+func (compositionOperations) AppendRecordChangesTx(context.Context, pgx.Tx, []collaboration.RecordChangeIntentInput) error {
+	return nil
+}
 func (compositionOperations) LoadRevisionWindowTx(context.Context, pgx.Tx, uuid.UUID, int64, int64) ([]conflicttokens.RevisionWindowRow, error) {
 	return nil, nil
 }

@@ -34,7 +34,7 @@ func (s *Application) CreateIndicatorObservation(ctx context.Context, actorUserI
 		return replay, err
 	}
 
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
+	tx, err := revisions.BeginTx(ctx, s.pool, pgx.TxOptions{})
 	if err != nil {
 		return IndicatorObservationMutationResult{}, fmt.Errorf("begin Indicator observation transaction: %w", err)
 	}
@@ -191,7 +191,7 @@ func (s *Application) transitionIndicatorObservation(ctx context.Context, actorU
 	if replay, found, err := loadObservationReplay(ctx, s.idempotency, replayKey, requestHash); err != nil || found {
 		return replay, err
 	}
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
+	tx, err := revisions.BeginTx(ctx, s.pool, pgx.TxOptions{})
 	if err != nil {
 		return IndicatorObservationMutationResult{}, fmt.Errorf("begin Indicator observation transition: %w", err)
 	}

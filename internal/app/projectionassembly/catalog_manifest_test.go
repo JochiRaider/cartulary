@@ -195,8 +195,8 @@ type servesEveryView struct{}
 
 func (servesEveryView) Supports(string) bool { return true }
 
-func (servesEveryView) LoadRowTx(context.Context, pgx.Tx, string, uuid.UUID) (map[string]any, error) {
-	return nil, pgx.ErrNoRows
+func (servesEveryView) LoadRowsTx(context.Context, pgx.Tx, string, []uuid.UUID) (map[uuid.UUID]map[string]any, error) {
+	return map[uuid.UUID]map[string]any{}, nil
 }
 
 func manifestSortedStrings(values []string) []string {

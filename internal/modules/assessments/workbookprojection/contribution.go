@@ -14,7 +14,9 @@ import (
 const assessmentsViewSchemaID = "cartulary.view.assessments.v1"
 
 type SourceReader interface {
-	BuildProjectionMutationTx(context.Context, pgx.Tx, uuid.UUID) (ProjectionMutation, error)
+	// LoadProjectionInputsTx derives the rows of the live Assessments among a
+	// set of records.
+	LoadProjectionInputsTx(context.Context, pgx.Tx, []uuid.UUID) ([]ProjectionInput, error)
 	ListProjectionInputsTx(context.Context, pgx.Tx, uuid.UUID, *uuid.UUID, int) (ProjectionInputPage, error)
 }
 

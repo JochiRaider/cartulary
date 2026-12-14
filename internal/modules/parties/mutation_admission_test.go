@@ -1,6 +1,7 @@
 package parties_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
@@ -11,9 +12,7 @@ import (
 )
 
 func TestPartyMutationAdmissionPublicIdentity_Unit(t *testing.T) {
-	create, apiErr := parties.AdmitCreateJSON(strings.NewReader(
-		`{"client_txn_id":"txn-create","party.party_kind":"organization","party.display_name":" Acme "}`,
-	))
+	create, apiErr := parties.AdmitCreateJSON(testMembers(`{"client_txn_id":"txn-create","party.party_kind":"organization","party.display_name":" Acme "}`))
 	if apiErr != nil {
 		t.Fatalf("admit Party create request: %#v", apiErr)
 	}
@@ -21,9 +20,7 @@ func TestPartyMutationAdmissionPublicIdentity_Unit(t *testing.T) {
 		t.Fatalf("unexpected create identity")
 	}
 
-	patch, apiErr := parties.AdmitPatchJSON(strings.NewReader(
-		`{"view_schema_id":"cartulary.view.parties.v1","base_row_version":4,"client_txn_id":"txn-patch","changes":[{"field_key":"party.display_name","value":" Acme "}]}`,
-	))
+	patch, apiErr := parties.AdmitPatchJSON(testMembers(`{"view_schema_id":"cartulary.view.parties.v1","base_row_version":4,"client_txn_id":"txn-patch","changes":[{"field_key":"party.display_name","value":" Acme "}]}`))
 	if apiErr != nil {
 		t.Fatalf("admit Party patch request: %#v", apiErr)
 	}
@@ -32,9 +29,7 @@ func TestPartyMutationAdmissionPublicIdentity_Unit(t *testing.T) {
 	}
 	// The admitted base row version is bound by the fixed patch hash vector
 	// in mutation_hash_test.go; a non-positive one is refused here.
-	if _, apiErr := parties.AdmitPatchJSON(strings.NewReader(
-		`{"view_schema_id":"cartulary.view.parties.v1","base_row_version":0,"client_txn_id":"txn-patch","changes":[{"field_key":"party.display_name","value":"Acme"}]}`,
-	)); apiErr == nil || apiErr.Field != "base_row_version" || apiErr.ReasonCode != "invalid_base_row_version" {
+	if _, apiErr := parties.AdmitPatchJSON(testMembers(`{"view_schema_id":"cartulary.view.parties.v1","base_row_version":0,"client_txn_id":"txn-patch","changes":[{"field_key":"party.display_name","value":"Acme"}]}`)); apiErr == nil || apiErr.Field != "base_row_version" || apiErr.ReasonCode != "invalid_base_row_version" {
 		t.Fatalf("non-positive base row version admission = %#v", apiErr)
 	}
 
@@ -42,8 +37,8 @@ func TestPartyMutationAdmissionPublicIdentity_Unit(t *testing.T) {
 		RecordID:     uuid.MustParse("11111111-2222-3333-4444-555555555555"),
 		ViewSchemaID: parties.ViewSchemaID, FieldKey: "party.display_name", CurrentRowVersion: 7,
 	}
-	conflict, apiErr := parties.AdmitConflictResolveJSON(
-		strings.NewReader(`{"conflict_token":"opaque","resolution_kind":"merged_value","client_txn_id":"txn-conflict","resolved_value":" Merged "}`),
+	conflict, apiErr := admitConflictResolveJSON(
+		testMembers(`{"conflict_token":"opaque","resolution_kind":"merged_value","client_txn_id":"txn-conflict","resolved_value":" Merged "}`),
 		"opaque",
 		claims,
 	)
@@ -104,15 +99,15 @@ func TestPartyMutationFieldBoundariesAndClears_Unit(t *testing.T) {
 func TestPartyMutationRejectsUnknownAndDuplicateMembers_Unit(t *testing.T) {
 	for name, reject := range map[string]func() bool{
 		"unknown create field": func() bool {
-			_, apiErr := parties.AdmitCreateJSON(strings.NewReader(`{"client_txn_id":"txn","party.display_name":"Acme","party.party_kind":"organization","legacy":true}`))
+			_, apiErr := parties.AdmitCreateJSON(testMembers(`{"client_txn_id":"txn","party.display_name":"Acme","party.party_kind":"organization","legacy":true}`))
 			return apiErr != nil
 		},
 		"wrong patch surface": func() bool {
-			_, apiErr := parties.AdmitPatchJSON(strings.NewReader(`{"view_schema_id":"cartulary.view.evidence.v1","base_row_version":1,"client_txn_id":"txn","changes":[{"field_key":"party.display_name","value":"Acme"}]}`))
+			_, apiErr := parties.AdmitPatchJSON(testMembers(`{"view_schema_id":"cartulary.view.evidence.v1","base_row_version":1,"client_txn_id":"txn","changes":[{"field_key":"party.display_name","value":"Acme"}]}`))
 			return apiErr != nil
 		},
 		"duplicate patch field": func() bool {
-			_, apiErr := parties.AdmitPatchJSON(strings.NewReader(`{"view_schema_id":"cartulary.view.parties.v1","base_row_version":1,"client_txn_id":"txn","changes":[{"field_key":"party.display_name","value":"A"},{"field_key":"party.display_name","value":"B"}]}`))
+			_, apiErr := parties.AdmitPatchJSON(testMembers(`{"view_schema_id":"cartulary.view.parties.v1","base_row_version":1,"client_txn_id":"txn","changes":[{"field_key":"party.display_name","value":"A"},{"field_key":"party.display_name","value":"B"}]}`))
 			return apiErr != nil
 		},
 	} {
@@ -131,7 +126,7 @@ func assertPartyPatchAdmission(t *testing.T, fieldKey string, value any, accepte
 		fieldKey,
 		jsonLiteral(value),
 	)
-	_, apiErr := parties.AdmitPatchJSON(strings.NewReader(payload))
+	_, apiErr := parties.AdmitPatchJSON(testMembers(payload))
 	if (apiErr == nil) != accepted {
 		t.Fatalf("admission for %s value %#v accepted=%t, error=%#v", fieldKey, value, accepted, apiErr)
 	}
@@ -141,5 +136,9 @@ func jsonLiteral(value any) string {
 	if value == nil {
 		return "null"
 	}
-	return fmt.Sprintf("%q", value)
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		panic(err)
+	}
+	return string(encoded)
 }

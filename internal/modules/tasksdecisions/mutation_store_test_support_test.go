@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -125,7 +124,7 @@ func mustCreateDecision(t testing.TB, owner *tasksdecisions.MutationFacade, acto
 
 func mustCreateEvidence(t testing.TB, pool dbport.DB, actor authn.UserRecord, incidentID uuid.UUID, clientTxnID string, title string) uuid.UUID {
 	t.Helper()
-	request, admissionFailure := evidence.AdmitCreateJSON(strings.NewReader(fmt.Sprintf(
+	request, admissionFailure := evidence.AdmitCreateJSON(testMembers(fmt.Sprintf(
 		`{"client_txn_id":%q,"evidence.title":%q}`,
 		clientTxnID, title,
 	)))
@@ -515,7 +514,7 @@ func requireTaskDecisionAdmittedTextPersistence(t *testing.T, db dbport.DB, owne
 		"task.title": " Cafe\u0301 title\u200d ", "task.workstream": " Cafe\u0301 stream\u200d ", "task.requester_party_text": " Cafe\u0301 party\u200d ",
 		"task.blocked_reason": " Blocked\r\n\treason\u200d ", "task.external_ticket_ref": " Cafe\u0301 locator\u200d ", "task.closure_summary": " Closure\r\n\tsummary\u200d ",
 	}
-	request, failure := tasksdecisions.AdmitCreateJSON(tasksdecisions.TaskRequestsViewSchemaID, encode(taskInput))
+	request, failure := tasksdecisions.AdmitCreateJSON(tasksdecisions.TaskRequestsViewSchemaID, testReaderMembers(encode(taskInput)))
 	if failure != nil {
 		t.Fatal(failure)
 	}
@@ -539,7 +538,7 @@ func requireTaskDecisionAdmittedTextPersistence(t *testing.T, db dbport.DB, owne
 		t.Fatalf("admitted Task text: got=%#v want=%#v", actual, expected)
 	}
 	admitPatch := func(txn string, changes []map[string]any) tasksdecisions.PatchRequest {
-		request, failure := tasksdecisions.AdmitPatchJSON(encode(map[string]any{"view_schema_id": tasksdecisions.TaskRequestsViewSchemaID, "base_row_version": 1, "client_txn_id": txn, "changes": changes}))
+		request, failure := tasksdecisions.AdmitPatchJSON(testReaderMembers(encode(map[string]any{"view_schema_id": tasksdecisions.TaskRequestsViewSchemaID, "base_row_version": 1, "client_txn_id": txn, "changes": changes})))
 		if failure != nil {
 			t.Fatal(failure)
 		}
@@ -584,7 +583,7 @@ func requireTaskDecisionAdmittedTextPersistence(t *testing.T, db dbport.DB, owne
 	}
 	requireTaskSnapshot(t, taskSnapshot(t, db, task.RecordID), after, "normalized clear replay")
 	decisionInput := map[string]any{"client_txn_id": "decision-text-create", "decision.decision_type": "scope", "decision.summary": " Cafe\u0301 decision\u200d ", "decision.rationale": " Rationale\r\n\ttext\u200d "}
-	decisionRequest, failure := tasksdecisions.AdmitCreateJSON(tasksdecisions.DecisionsViewSchemaID, encode(decisionInput))
+	decisionRequest, failure := tasksdecisions.AdmitCreateJSON(tasksdecisions.DecisionsViewSchemaID, testReaderMembers(encode(decisionInput)))
 	if failure != nil {
 		t.Fatal(failure)
 	}

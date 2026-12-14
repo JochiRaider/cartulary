@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"strings"
 	"testing"
 	"time"
 
@@ -73,7 +72,7 @@ func admitPartyCreateRequest(request partyCreateRequest) (parties.CreateAdmissio
 	if err != nil {
 		return parties.CreateAdmission{}, fmt.Errorf("marshal Party create request: %w", err)
 	}
-	admission, apiErr := parties.AdmitCreateJSON(strings.NewReader(string(encoded)))
+	admission, apiErr := parties.AdmitCreateJSON(testMembers(string(encoded)))
 	if apiErr != nil {
 		return parties.CreateAdmission{}, fmt.Errorf("admit Party create request: %s", apiErr.ReasonCode)
 	}
@@ -98,7 +97,7 @@ func admitPartyPatchRequest(request partyPatchRequest) (parties.PatchAdmission, 
 	if err != nil {
 		return parties.PatchAdmission{}, fmt.Errorf("marshal Party patch request: %w", err)
 	}
-	admission, apiErr := parties.AdmitPatchJSON(strings.NewReader(string(encoded)))
+	admission, apiErr := parties.AdmitPatchJSON(testMembers(string(encoded)))
 	if apiErr != nil {
 		return parties.PatchAdmission{}, fmt.Errorf("admit Party patch request: %s", apiErr.ReasonCode)
 	}

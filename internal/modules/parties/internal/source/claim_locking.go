@@ -11,12 +11,22 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+// lockActiveKeyTuplesTx takes each distinct tuple's transaction advisory lock
+// in tuple order with one statement.
 func lockActiveKeyTuplesTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, tuples []activeKeyTuple) error {
-	for _, tuple := range uniqueActiveKeyTuples(tuples) {
-		lockIdentity := incidentID.String() + "\x1f" + tuple.keyKind + "\x1f" + tuple.normalizedValue
-		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, lockIdentity); err != nil {
-			return fmt.Errorf("lock Party active-key tuple: %w", err)
-		}
+	tuples = uniqueActiveKeyTuples(tuples)
+	if len(tuples) == 0 {
+		return nil
+	}
+	lockIdentities := make([]string, 0, len(tuples))
+	for _, tuple := range tuples {
+		lockIdentities = append(lockIdentities, incidentID.String()+"\x1f"+tuple.keyKind+"\x1f"+tuple.normalizedValue)
+	}
+	if _, err := tx.Exec(ctx, `
+SELECT pg_advisory_xact_lock(hashtextextended(tuple_lock.lock_identity, 0))
+  FROM unnest($1::text[]) WITH ORDINALITY AS tuple_lock(lock_identity, lock_order)
+ ORDER BY tuple_lock.lock_order`, lockIdentities); err != nil {
+		return fmt.Errorf("lock Party active-key tuple: %w", err)
 	}
 	return nil
 }

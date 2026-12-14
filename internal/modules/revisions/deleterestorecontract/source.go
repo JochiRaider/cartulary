@@ -1,15 +1,14 @@
 package deleterestorecontract
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
-	"io"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 )
 
 type StateTransitionKind string
@@ -52,7 +51,10 @@ type DeleteRestoreSource interface {
 	// A record it does not own is absent.
 	SnapshotsTx(context.Context, pgx.Tx, []uuid.UUID) (map[uuid.UUID]map[string]any, error)
 	UpdateSourceDeleteStateTx(context.Context, pgx.Tx, uuid.UUID, uuid.UUID, time.Time, bool) error
-	ViewSchemaID(context.Context, pgx.Tx, uuid.UUID) (string, error)
+	// ViewSchemaIDsTx returns the view schema that serves each requested
+	// record the source owns, keyed by record, with at most one read however
+	// many records are requested. A record it does not own is absent.
+	ViewSchemaIDsTx(context.Context, pgx.Tx, []uuid.UUID) (map[uuid.UUID]string, error)
 	PrepareStateTransitionTx(context.Context, pgx.Tx, StateTransitionRequest) (StateTransitionPreparation, error)
 	ValidateStateTransitionTx(context.Context, pgx.Tx, StateTransitionRequest) (StateTransitionPreparation, error)
 }
@@ -60,7 +62,19 @@ type DeleteRestoreSource interface {
 // EnvelopeMirrorSource is implemented only by sources that persist selected
 // record-envelope fields as authoritative mirrors.
 type EnvelopeMirrorSource interface {
-	SyncEnvelopeMirrorTx(context.Context, pgx.Tx, uuid.UUID) error
+	// SyncEnvelopeMirrorsTx copies the current envelope fields of every
+	// requested record into its source row with one write.
+	SyncEnvelopeMirrorsTx(context.Context, pgx.Tx, []uuid.UUID) error
+}
+
+// SameViewSchema maps every record to one view schema, for a source whose
+// records are all served by the same view.
+func SameViewSchema(recordIDs []uuid.UUID, viewSchemaID string) map[uuid.UUID]string {
+	views := make(map[uuid.UUID]string, len(recordIDs))
+	for _, recordID := range recordIDs {
+		views[recordID] = viewSchemaID
+	}
+	return views
 }
 
 // CollectSnapshots reads the rows of a source owner's fixed snapshot query,
@@ -102,20 +116,22 @@ func SnapshotOf(snapshots map[uuid.UUID]map[string]any, recordID uuid.UUID, err 
 	return snapshot, nil
 }
 
+// ErrSnapshotNotObject reports a source snapshot that is neither an object
+// nor null.
+var ErrSnapshotNotObject = errors.New("snapshot is not a JSON object")
+
 // DecodeSnapshot decodes the stable record/source snapshot object a source
-// owner's fixed query returns, keeping exact integers.
+// owner's fixed query returns under the platform's strict rule
+// (canonicaljson.DecodeStrict): exactly one value, no duplicate member, valid
+// Unicode and exact numbers. null decodes to a nil map.
 func DecodeSnapshot(raw []byte) (map[string]any, error) {
-	var snapshot map[string]any
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	decoder.UseNumber()
-	if err := decoder.Decode(&snapshot); err != nil {
+	value, err := canonicaljson.DecodeStrict(raw)
+	if err != nil || value == nil {
 		return nil, err
 	}
-	if err := decoder.Decode(new(any)); err != io.EOF {
-		if err == nil {
-			return nil, errors.New("snapshot has more than one JSON value")
-		}
-		return nil, err
+	snapshot, ok := value.(map[string]any)
+	if !ok {
+		return nil, ErrSnapshotNotObject
 	}
 	return snapshot, nil
 }

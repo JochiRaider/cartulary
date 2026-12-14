@@ -2,7 +2,6 @@ package projectionprovider
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
@@ -12,23 +11,33 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/entities/projectioncontract"
 )
 
-func (*source) LoadIdentityProjectionInputTx(
+// LoadIdentityProjectionInputsTx reads the live Identitys among a set of records
+// with one statement, in record order. Absent, deleted and merged records are
+// left out.
+func (*source) LoadIdentityProjectionInputsTx(
 	ctx context.Context,
 	tx pgx.Tx,
-	recordID uuid.UUID,
-) (projectioncontract.IdentityProjectionInput, bool, error) {
-	input, err := scanIdentityProjectionInput(tx.QueryRow(ctx, identityProjectionSourceSQL+`
- WHERE i.record_id = $1
+	recordIDs []uuid.UUID,
+) ([]projectioncontract.IdentityProjectionInput, error) {
+	if len(recordIDs) == 0 {
+		return []projectioncontract.IdentityProjectionInput{}, nil
+	}
+	rows, err := tx.Query(ctx, identityProjectionSourceSQL+`
+ WHERE i.record_id = ANY($1::uuid[])
    AND r.deleted_at IS NULL
    AND i.identity_state IN ('stub', 'canonical')
-`, recordID))
-	if errors.Is(err, pgx.ErrNoRows) {
-		return projectioncontract.IdentityProjectionInput{}, false, nil
-	}
+ ORDER BY i.record_id
+`, recordIDs)
 	if err != nil {
-		return projectioncontract.IdentityProjectionInput{}, false, fmt.Errorf("load identity projection input: %w", err)
+		return nil, fmt.Errorf("load identity projection inputs: %w", err)
 	}
-	return input, true, nil
+	inputs, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (projectioncontract.IdentityProjectionInput, error) {
+		return scanIdentityProjectionInput(row)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("scan identity projection input: %w", err)
+	}
+	return inputs, nil
 }
 
 func (*source) ListIdentityProjectionInputsTx(

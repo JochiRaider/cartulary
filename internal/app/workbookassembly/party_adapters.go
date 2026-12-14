@@ -2,9 +2,9 @@ package workbookassembly
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 
 	"github.com/google/uuid"
@@ -41,8 +41,8 @@ func newPartyProviderSet(owner *parties.MutationFacade) (partyProviderSet, error
 
 func newPartyCreateProvider(owner *parties.MutationFacade) (workbook.CreateProvider, error) {
 	return workbook.NewCreateProvider(
-		func(reader io.Reader) (parties.CreateAdmission, bool, *workbook.MutationFailure, error) {
-			admission, admissionErr := parties.AdmitCreateJSON(reader)
+		func(members map[string]json.RawMessage) (parties.CreateAdmission, bool, *workbook.MutationFailure, error) {
+			admission, admissionErr := parties.AdmitCreateJSON(members)
 			if admissionErr != nil {
 				return parties.CreateAdmission{}, false, partyAdmissionFailure(admissionErr), nil
 			}
@@ -75,8 +75,8 @@ func newPartyCreateProvider(owner *parties.MutationFacade) (workbook.CreateProvi
 
 func newPartyPatchProvider(owner *parties.MutationFacade) (workbook.PatchProvider, error) {
 	return workbook.NewPatchProvider(
-		func(reader io.Reader) (parties.PatchAdmission, bool, *workbook.MutationFailure, error) {
-			admission, admissionErr := parties.AdmitPatchJSON(reader)
+		func(members map[string]json.RawMessage) (parties.PatchAdmission, bool, *workbook.MutationFailure, error) {
+			admission, admissionErr := parties.AdmitPatchJSON(members)
 			if admissionErr != nil {
 				return parties.PatchAdmission{}, false, partyAdmissionFailure(admissionErr), nil
 			}
@@ -108,19 +108,22 @@ func newPartyPatchProvider(owner *parties.MutationFacade) (workbook.PatchProvide
 
 func newPartyConflictProvider(owner *parties.MutationFacade) (workbook.ConflictProvider, error) {
 	return workbook.NewConflictProvider(
-		func(
-			reader io.Reader,
-			token string,
-			claims workbook.ConflictClaims,
-		) (parties.ConflictResolveAdmission, bool, *workbook.MutationFailure, error) {
+		func(token string, claims workbook.ConflictClaims) (parties.ConflictTokenAdmission, *workbook.MutationFailure) {
 			if claims.RouteKey != workbookConflictResolveOperation || claims.ViewSchemaID != parties.ViewSchemaID {
-				return parties.ConflictResolveAdmission{}, false, workbook.InvalidPayloadFailure("conflict_token", "invalid_value"), nil
+				return parties.ConflictTokenAdmission{}, workbook.InvalidPayloadFailure("conflict_token", "invalid_value")
 			}
 			ownerClaims := parties.ConflictClaims{
 				RecordID: claims.RecordID, ViewSchemaID: claims.ViewSchemaID,
 				FieldKey: claims.FieldKey, CurrentRowVersion: claims.CurrentRowVersion,
 			}
-			admission, admissionErr := parties.AdmitConflictResolveJSON(reader, token, ownerClaims)
+			admitted, admissionErr := parties.AdmitConflictToken(token, ownerClaims)
+			if admissionErr != nil {
+				return parties.ConflictTokenAdmission{}, partyAdmissionFailure(admissionErr)
+			}
+			return admitted, nil
+		},
+		func(members map[string]json.RawMessage, token parties.ConflictTokenAdmission) (parties.ConflictResolveAdmission, bool, *workbook.MutationFailure, error) {
+			admission, admissionErr := parties.AdmitConflictResolveJSON(members, token)
 			if admissionErr != nil {
 				return parties.ConflictResolveAdmission{}, false, partyAdmissionFailure(admissionErr), nil
 			}

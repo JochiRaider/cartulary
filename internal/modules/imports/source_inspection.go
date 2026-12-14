@@ -2,8 +2,8 @@ package imports
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
-	"io"
 
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 	"github.com/google/uuid"
@@ -14,11 +14,7 @@ type sourceInspectionRequest struct {
 	ExtensionProfileID string
 }
 
-func decodeSourceInspectionRequest(reader io.Reader) (sourceInspectionRequest, *httpapi.APIError) {
-	raw, apiErr := decodeJSONObject(reader)
-	if apiErr != nil {
-		return sourceInspectionRequest{}, apiErr
-	}
+func decodeSourceInspectionRequest(raw map[string]json.RawMessage) (sourceInspectionRequest, *httpapi.APIError) {
 	for key := range raw {
 		if key != "target_kind" && key != "extension_profile_id" {
 			return sourceInspectionRequest{}, invalidImportRequest(key, "unknown_field")

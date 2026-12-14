@@ -10,7 +10,13 @@ import {
   rowHistoryRollbackConfirmButtonTestId,
   rowHistoryRollbackPreviewTestId,
 } from "@cartulary/ui-contracts";
-import type { CSSProperties, ReactNode } from "react";
+import {
+  type CSSProperties,
+  memo,
+  type ReactNode,
+  useMemo,
+  useRef,
+} from "react";
 import type {
   RecordHistoryData,
   RecordHistoryItem,
@@ -279,52 +285,134 @@ function WorkbookRecordHistoryEvents({
     action: RecordHistoryRollbackAction,
   ) => void;
 }) {
+  const handlers = useHistoryItemHandlers({
+    focus,
+    onCancelPendingAction,
+    onConfirmPendingAction,
+    onPreviewRollback,
+  });
+  const rollback = actions.has("rollback");
   return (
     <WorkbookHistoryList>
-      {data.items.map((item) => {
-        const event = workbookHistoryEventPresentation(item);
-        const pending =
-          pendingAction?.kind === "rollback" &&
-          pendingAction.historyItemRef === item.history_item_ref
-            ? pendingAction
-            : null;
-        return (
-          <WorkbookHistoryEvent
-            highlighted={item.change_set_id === requestedChangeSetId}
-            onClose={() => {
-              focus.cancelEventReview(item.history_item_ref);
-            }}
-            actions={
-              actions.has("rollback") ? (
-                <>
-                  <WorkbookRecordHistoryRollbackActions
-                    busy={busy}
-                    canMutate={canMutate}
-                    focus={focus}
-                    item={item}
-                    subject={subject}
-                    onPreviewRollback={onPreviewRollback}
-                  />
-                  <WorkbookRecordHistoryConfirmation
-                    destructiveSubject={destructiveSubject}
-                    pendingAction={pending}
-                    onCancel={onCancelPendingAction}
-                    onConfirm={onConfirmPendingAction}
-                  />
-                </>
-              ) : null
-            }
-            event={event}
-            key={event.key}
-            testId={rowHistoryItemTestId({
-              historyItemRef: item.history_item_ref,
-            })}
-          />
-        );
-      })}
+      {data.items.map((item) => (
+        <WorkbookRecordHistoryItem
+          key={item.history_item_ref}
+          busy={busy}
+          canMutate={canMutate}
+          destructiveSubject={destructiveSubject}
+          handlers={handlers}
+          highlighted={item.change_set_id === requestedChangeSetId}
+          item={item}
+          pending={
+            pendingAction?.kind === "rollback" &&
+            pendingAction.historyItemRef === item.history_item_ref
+              ? pendingAction
+              : null
+          }
+          rollback={rollback}
+          subject={subject}
+        />
+      ))}
     </WorkbookHistoryList>
   );
 }
+
+type HistoryItemHandlers = HistoryFocusBindings & {
+  readonly cancelPendingAction: () => void;
+  readonly confirmPendingAction: () => void;
+  readonly previewRollback: (
+    item: RecordHistoryItem,
+    action: RecordHistoryRollbackAction,
+  ) => void;
+};
+
+// A History item re-renders only when its own item, its pending action or the
+// list's mutation state changes, not on every render of the inspector around
+// it, so the handlers it receives keep one identity and call the latest
+// callbacks their owners passed.
+function useHistoryItemHandlers(latest: {
+  readonly focus: HistoryFocusBindings;
+  readonly onCancelPendingAction: () => void;
+  readonly onConfirmPendingAction: () => void;
+  readonly onPreviewRollback: (
+    item: RecordHistoryItem,
+    action: RecordHistoryRollbackAction,
+  ) => void;
+}): HistoryItemHandlers {
+  const current = useRef(latest);
+  current.current = latest;
+  return useMemo(
+    () => ({
+      cancelEventReview: (historyItemRef) =>
+        current.current.focus.cancelEventReview(historyItemRef),
+      capture: (identity, kind, element, historyItemRef) =>
+        current.current.focus.capture(identity, kind, element, historyItemRef),
+      register: (identity, element) =>
+        current.current.focus.register(identity, element),
+      cancelPendingAction: () => current.current.onCancelPendingAction(),
+      confirmPendingAction: () => current.current.onConfirmPendingAction(),
+      previewRollback: (item, action) =>
+        current.current.onPreviewRollback(item, action),
+    }),
+    [],
+  );
+}
+
+const WorkbookRecordHistoryItem = memo(function WorkbookRecordHistoryItem({
+  busy,
+  canMutate,
+  destructiveSubject,
+  handlers,
+  highlighted,
+  item,
+  pending,
+  rollback,
+  subject,
+}: {
+  readonly busy: boolean;
+  readonly canMutate: boolean;
+  readonly destructiveSubject: string;
+  readonly handlers: HistoryItemHandlers;
+  readonly highlighted: boolean;
+  readonly item: RecordHistoryItem;
+  readonly pending: WorkbookRecordHistoryPendingAction | null;
+  readonly rollback: boolean;
+  readonly subject: WorkbookRecordSubject;
+}) {
+  const event = useMemo(() => workbookHistoryEventPresentation(item), [item]);
+  return (
+    <WorkbookHistoryEvent
+      highlighted={highlighted}
+      onClose={() => {
+        handlers.cancelEventReview(item.history_item_ref);
+      }}
+      actions={
+        rollback ? (
+          <>
+            <WorkbookRecordHistoryRollbackActions
+              busy={busy}
+              canMutate={canMutate}
+              focus={handlers}
+              item={item}
+              subject={subject}
+              onPreviewRollback={handlers.previewRollback}
+            />
+            <WorkbookRecordHistoryConfirmation
+              destructiveSubject={destructiveSubject}
+              pendingAction={pending}
+              onCancel={handlers.cancelPendingAction}
+              onConfirm={handlers.confirmPendingAction}
+            />
+          </>
+        ) : null
+      }
+      event={event}
+      testId={rowHistoryItemTestId({
+        historyItemRef: item.history_item_ref,
+      })}
+    />
+  );
+});
 
 function WorkbookRecordHistoryRollbackActions({
   busy,

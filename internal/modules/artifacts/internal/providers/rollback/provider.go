@@ -31,239 +31,329 @@ func (Provider) ValidateRollbackValue(value map[string]any) error {
 	return nil
 }
 
-func (Provider) RestoreTx(ctx context.Context, tx pgx.Tx, request rollbackcontract.RestoreRequest) error {
-	source, ok := extractRollbackSource(request.RetainedValue)
-	if !ok {
-		return rollbackcontract.ErrTargetNotReversible
-	}
-	var artifactType string
-	if err := tx.QueryRow(ctx, `SELECT artifact_type FROM artifacts WHERE record_id = $1`, request.RecordID).Scan(&artifactType); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return rollbackcontract.ErrTargetNotFound
-		}
-		return err
-	}
-	if retainedType, present := source["artifact_type"]; present {
-		text, valid := retainedType.(string)
-		if !valid || text != artifactType {
+func (Provider) RestoreRowsTx(ctx context.Context, tx pgx.Tx, requests []rollbackcontract.RestoreRequest) error {
+	sources := make([]map[string]any, len(requests))
+	recordIDs := make([]uuid.UUID, len(requests))
+	for index, request := range requests {
+		source, ok := extractRollbackSource(request.RetainedValue)
+		if !ok {
 			return rollbackcontract.ErrTargetNotReversible
 		}
+		sources[index] = source
+		recordIDs[index] = request.RecordID
 	}
-	switch artifactType {
-	case "note":
-		return restoreNoteTx(ctx, tx, request, source)
-	case "comm_log":
-		return restoreCommLogTx(ctx, tx, request, source)
-	case "handoff":
-		return restoreHandoffTx(ctx, tx, request, source)
-	case "status_review":
-		return restoreStatusReviewTx(ctx, tx, request, source)
-	case "lesson":
-		return restoreLessonTx(ctx, tx, request, source)
-	case "finding":
-		return restoreFindingTx(ctx, tx, request, source)
-	case "investigative_query":
-		return restoreInvestigativeQueryTx(ctx, tx, request, source)
-	case "forensic_keyword":
-		return restoreForensicKeywordTx(ctx, tx, request, source)
-	default:
-		return rollbackcontract.ErrTargetNotReversible
-	}
-}
-
-func restoreNoteTx(ctx context.Context, tx pgx.Tx, request rollbackcontract.RestoreRequest, source map[string]any) error {
-	titleP, title := rawPair(source, "title")
-	bodyP, body := rawPair(source, "body")
-	_, err := tx.Exec(ctx, `
-UPDATE artifacts
-   SET title = CASE WHEN $2 THEN $3::text ELSE title END,
-       body = CASE WHEN $4 THEN $5::text ELSE body END,
-       updated_at = $6
- WHERE record_id = $1 AND artifact_type = 'note'
-`, request.RecordID, titleP, title, bodyP, body, request.Now.UTC())
-	return err
-}
-
-func restoreCommLogTx(ctx context.Context, tx pgx.Tx, request rollbackcontract.RestoreRequest, source map[string]any) error {
-	if err := checkImmutableTextTx(ctx, tx, sqlshape.Literal(`SELECT comm_id FROM artifacts WHERE record_id = $1`), request.RecordID, source, "comm_id"); err != nil {
+	current, err := loadArtifactRowsTx(ctx, tx, recordIDs)
+	if err != nil {
 		return err
 	}
-	values, err := typedPairs(source, []typedField{
-		{"timestamp_utc", kindTime}, {"comm_type", kindText}, {"audience", kindText},
-		{"channel_or_meeting", kindText}, {"summary", kindText}, {"next_report_at", kindTime},
-		{"privilege_tag", kindText},
-	})
-	if err != nil {
-		return rollbackcontract.ErrTargetNotReversible
+	groups := make(map[string][][]any, len(artifactRestores))
+	for index, request := range requests {
+		source := sources[index]
+		row, found := current[request.RecordID]
+		if !found {
+			return rollbackcontract.ErrTargetNotFound
+		}
+		if retainedType, present := source["artifact_type"]; present {
+			text, valid := retainedType.(string)
+			if !valid || text != row.artifactType {
+				return rollbackcontract.ErrTargetNotReversible
+			}
+		}
+		restore, ok := artifactRestores[row.artifactType]
+		if !ok {
+			return rollbackcontract.ErrTargetNotReversible
+		}
+		if restore.immutableKey != "" {
+			if err := checkImmutableText(row, source, restore.immutableKey); err != nil {
+				return err
+			}
+		}
+		var values []any
+		if restore.fields == nil {
+			titleP, title := rawPair(source, "title")
+			bodyP, body := rawPair(source, "body")
+			values = []any{titleP, title, bodyP, body}
+		} else {
+			values, err = typedPairs(source, restore.fields)
+			if err != nil {
+				return rollbackcontract.ErrTargetNotReversible
+			}
+		}
+		groups[row.artifactType] = append(groups[row.artifactType], append(append([]any{request.RecordID}, values...), request.Now.UTC()))
+	}
+	var childRecordIDs []uuid.UUID
+	var childUpdatedAt []time.Time
+	var childTypes []string
+	for _, artifactType := range artifactRestoreOrder {
+		rows := groups[artifactType]
+		if len(rows) == 0 {
+			continue
+		}
+		restore := artifactRestores[artifactType]
+		columns, err := rollbackcontract.RestoreColumns(rows)
+		if err != nil {
+			return err
+		}
+		tag, err := tx.Exec(ctx, sqlshape.CommandText(restore.statement), columns...)
+		if err != nil {
+			return err
+		}
+		if !restore.childTable {
+			continue
+		}
+		if tag.RowsAffected() != int64(len(rows)) {
+			return rollbackcontract.ErrTargetNotFound
+		}
+		for _, row := range rows {
+			childRecordIDs = append(childRecordIDs, row[0].(uuid.UUID))
+			childUpdatedAt = append(childUpdatedAt, row[len(row)-1].(time.Time))
+			childTypes = append(childTypes, artifactType)
+		}
+	}
+	if len(childRecordIDs) == 0 {
+		return nil
 	}
 	_, err = tx.Exec(ctx, `
-UPDATE artifacts
-   SET timestamp_utc = CASE WHEN $2 THEN $3::timestamptz ELSE timestamp_utc END,
-       comm_type = CASE WHEN $4 THEN $5::text ELSE comm_type END,
-       audience = CASE WHEN $6 THEN $7::text ELSE audience END,
-       channel_or_meeting = CASE WHEN $8 THEN $9::text ELSE channel_or_meeting END,
-       summary = CASE WHEN $10 THEN $11::text ELSE summary END,
-       next_report_at = CASE WHEN $12 THEN $13::timestamptz ELSE next_report_at END,
-       privilege_tag = CASE WHEN $14 THEN $15::text ELSE privilege_tag END,
-       updated_at = $16
- WHERE record_id = $1 AND artifact_type = 'comm_log'
-`, append([]any{request.RecordID}, append(values, request.Now.UTC())...)...)
+UPDATE artifacts a
+   SET updated_at = v.updated_at
+  FROM unnest($1::uuid[], $2::timestamptz[], $3::text[]) AS v(record_id, updated_at, artifact_type)
+ WHERE a.record_id = v.record_id AND a.artifact_type = v.artifact_type
+`, childRecordIDs, childUpdatedAt, childTypes)
 	return err
 }
 
-func restoreHandoffTx(ctx context.Context, tx pgx.Tx, request rollbackcontract.RestoreRequest, source map[string]any) error {
-	if err := checkImmutableTextTx(ctx, tx, sqlshape.Literal(`SELECT handoff_id FROM artifacts WHERE record_id = $1`), request.RecordID, source, "handoff_id"); err != nil {
-		return err
-	}
-	values, err := typedPairs(source, []typedField{
-		{"timestamp_utc", kindTime}, {"outgoing_owner_user_id", kindUUID}, {"incoming_owner_user_id", kindUUID},
-		{"current_state_summary", kindText}, {"next_checks", kindText}, {"acknowledged_at", kindTime},
-	})
-	if err != nil {
-		return rollbackcontract.ErrTargetNotReversible
-	}
-	_, err = tx.Exec(ctx, `
-UPDATE artifacts
-   SET timestamp_utc = CASE WHEN $2 THEN $3::timestamptz ELSE timestamp_utc END,
-       outgoing_owner_user_id = CASE WHEN $4 THEN $5::uuid ELSE outgoing_owner_user_id END,
-       incoming_owner_user_id = CASE WHEN $6 THEN $7::uuid ELSE incoming_owner_user_id END,
-       current_state_summary = CASE WHEN $8 THEN $9::text ELSE current_state_summary END,
-       next_checks = CASE WHEN $10 THEN $11::text ELSE next_checks END,
-       acknowledged_at = CASE WHEN $12 THEN $13::timestamptz ELSE acknowledged_at END,
-       updated_at = $14
- WHERE record_id = $1 AND artifact_type = 'handoff'
-`, append([]any{request.RecordID}, append(values, request.Now.UTC())...)...)
-	return err
+// artifactRestore is one artifact type's set restore: the retained fields it
+// writes (nil for a note's raw title and body), the immutable identifier it
+// checks, and its statement, which unnests the record, each field's presence
+// flag and value in field order, and the update time. A child-table type
+// writes its own row and then stamps the artifact row.
+type artifactRestore struct {
+	fields       []typedField
+	immutableKey string
+	childTable   bool
+	statement    sqlshape.Statement
 }
 
-func restoreStatusReviewTx(ctx context.Context, tx pgx.Tx, request rollbackcontract.RestoreRequest, source map[string]any) error {
-	if err := checkImmutableTextTx(ctx, tx, sqlshape.Literal(`SELECT status_review_id FROM artifacts WHERE record_id = $1`), request.RecordID, source, "status_review_id"); err != nil {
-		return err
-	}
-	values, err := typedPairs(source, []typedField{
-		{"timestamp_utc", kindTime}, {"review_owner_user_id", kindUUID}, {"current_state_summary", kindText},
-		{"active_risks_summary", kindText}, {"next_report_at", kindTime},
-	})
-	if err != nil {
-		return rollbackcontract.ErrTargetNotReversible
-	}
-	_, err = tx.Exec(ctx, `
-UPDATE artifacts
-   SET timestamp_utc = CASE WHEN $2 THEN $3::timestamptz ELSE timestamp_utc END,
-       review_owner_user_id = CASE WHEN $4 THEN $5::uuid ELSE review_owner_user_id END,
-       current_state_summary = CASE WHEN $6 THEN $7::text ELSE current_state_summary END,
-       active_risks_summary = CASE WHEN $8 THEN $9::text ELSE active_risks_summary END,
-       next_report_at = CASE WHEN $10 THEN $11::timestamptz ELSE next_report_at END,
-       updated_at = $12
- WHERE record_id = $1 AND artifact_type = 'status_review'
-`, append([]any{request.RecordID}, append(values, request.Now.UTC())...)...)
-	return err
+var artifactRestoreOrder = []string{"note", "comm_log", "handoff", "status_review", "lesson", "finding", "investigative_query", "forensic_keyword"}
+
+var artifactRestores = map[string]artifactRestore{
+	"note": {statement: sqlshape.Command(`
+UPDATE artifacts a
+   SET title = CASE WHEN v.has_title THEN v.title ELSE a.title END,
+       body = CASE WHEN v.has_body THEN v.body ELSE a.body END,
+       updated_at = v.updated_at
+  FROM unnest($1::uuid[], $2::boolean[], $3::text[], $4::boolean[], $5::text[], $6::timestamptz[])
+       AS v(record_id, has_title, title, has_body, body, updated_at)
+ WHERE a.record_id = v.record_id AND a.artifact_type = 'note'
+`)},
+	"comm_log": {
+		fields: []typedField{
+			{"timestamp_utc", kindTime}, {"comm_type", kindText}, {"audience", kindText},
+			{"channel_or_meeting", kindText}, {"summary", kindText}, {"next_report_at", kindTime},
+			{"privilege_tag", kindText},
+		},
+		immutableKey: "comm_id",
+		statement: sqlshape.Command(`
+UPDATE artifacts a
+   SET timestamp_utc = CASE WHEN v.has_timestamp_utc THEN v.timestamp_utc ELSE a.timestamp_utc END,
+       comm_type = CASE WHEN v.has_comm_type THEN v.comm_type ELSE a.comm_type END,
+       audience = CASE WHEN v.has_audience THEN v.audience ELSE a.audience END,
+       channel_or_meeting = CASE WHEN v.has_channel_or_meeting THEN v.channel_or_meeting ELSE a.channel_or_meeting END,
+       summary = CASE WHEN v.has_summary THEN v.summary ELSE a.summary END,
+       next_report_at = CASE WHEN v.has_next_report_at THEN v.next_report_at ELSE a.next_report_at END,
+       privilege_tag = CASE WHEN v.has_privilege_tag THEN v.privilege_tag ELSE a.privilege_tag END,
+       updated_at = v.updated_at
+  FROM unnest($1::uuid[], $2::boolean[], $3::timestamptz[], $4::boolean[], $5::text[], $6::boolean[], $7::text[], $8::boolean[], $9::text[],
+              $10::boolean[], $11::text[], $12::boolean[], $13::timestamptz[], $14::boolean[], $15::text[], $16::timestamptz[])
+       AS v(record_id, has_timestamp_utc, timestamp_utc, has_comm_type, comm_type, has_audience, audience, has_channel_or_meeting, channel_or_meeting,
+            has_summary, summary, has_next_report_at, next_report_at, has_privilege_tag, privilege_tag, updated_at)
+ WHERE a.record_id = v.record_id AND a.artifact_type = 'comm_log'
+`),
+	},
+	"handoff": {
+		fields: []typedField{
+			{"timestamp_utc", kindTime}, {"outgoing_owner_user_id", kindUUID}, {"incoming_owner_user_id", kindUUID},
+			{"current_state_summary", kindText}, {"next_checks", kindText}, {"acknowledged_at", kindTime},
+		},
+		immutableKey: "handoff_id",
+		statement: sqlshape.Command(`
+UPDATE artifacts a
+   SET timestamp_utc = CASE WHEN v.has_timestamp_utc THEN v.timestamp_utc ELSE a.timestamp_utc END,
+       outgoing_owner_user_id = CASE WHEN v.has_outgoing_owner_user_id THEN v.outgoing_owner_user_id ELSE a.outgoing_owner_user_id END,
+       incoming_owner_user_id = CASE WHEN v.has_incoming_owner_user_id THEN v.incoming_owner_user_id ELSE a.incoming_owner_user_id END,
+       current_state_summary = CASE WHEN v.has_current_state_summary THEN v.current_state_summary ELSE a.current_state_summary END,
+       next_checks = CASE WHEN v.has_next_checks THEN v.next_checks ELSE a.next_checks END,
+       acknowledged_at = CASE WHEN v.has_acknowledged_at THEN v.acknowledged_at ELSE a.acknowledged_at END,
+       updated_at = v.updated_at
+  FROM unnest($1::uuid[], $2::boolean[], $3::timestamptz[], $4::boolean[], $5::uuid[], $6::boolean[], $7::uuid[], $8::boolean[], $9::text[],
+              $10::boolean[], $11::text[], $12::boolean[], $13::timestamptz[], $14::timestamptz[])
+       AS v(record_id, has_timestamp_utc, timestamp_utc, has_outgoing_owner_user_id, outgoing_owner_user_id, has_incoming_owner_user_id, incoming_owner_user_id,
+            has_current_state_summary, current_state_summary, has_next_checks, next_checks, has_acknowledged_at, acknowledged_at, updated_at)
+ WHERE a.record_id = v.record_id AND a.artifact_type = 'handoff'
+`),
+	},
+	"status_review": {
+		fields: []typedField{
+			{"timestamp_utc", kindTime}, {"review_owner_user_id", kindUUID}, {"current_state_summary", kindText},
+			{"active_risks_summary", kindText}, {"next_report_at", kindTime},
+		},
+		immutableKey: "status_review_id",
+		statement: sqlshape.Command(`
+UPDATE artifacts a
+   SET timestamp_utc = CASE WHEN v.has_timestamp_utc THEN v.timestamp_utc ELSE a.timestamp_utc END,
+       review_owner_user_id = CASE WHEN v.has_review_owner_user_id THEN v.review_owner_user_id ELSE a.review_owner_user_id END,
+       current_state_summary = CASE WHEN v.has_current_state_summary THEN v.current_state_summary ELSE a.current_state_summary END,
+       active_risks_summary = CASE WHEN v.has_active_risks_summary THEN v.active_risks_summary ELSE a.active_risks_summary END,
+       next_report_at = CASE WHEN v.has_next_report_at THEN v.next_report_at ELSE a.next_report_at END,
+       updated_at = v.updated_at
+  FROM unnest($1::uuid[], $2::boolean[], $3::timestamptz[], $4::boolean[], $5::uuid[], $6::boolean[], $7::text[], $8::boolean[], $9::text[],
+              $10::boolean[], $11::timestamptz[], $12::timestamptz[])
+       AS v(record_id, has_timestamp_utc, timestamp_utc, has_review_owner_user_id, review_owner_user_id, has_current_state_summary, current_state_summary,
+            has_active_risks_summary, active_risks_summary, has_next_report_at, next_report_at, updated_at)
+ WHERE a.record_id = v.record_id AND a.artifact_type = 'status_review'
+`),
+	},
+	"lesson": {
+		fields: []typedField{
+			{"timestamp_utc", kindTime}, {"summary", kindText}, {"owner_user_id", kindUUID}, {"closure_state", kindText},
+		},
+		immutableKey: "lesson_id",
+		statement: sqlshape.Command(`
+UPDATE artifacts a
+   SET timestamp_utc = CASE WHEN v.has_timestamp_utc THEN v.timestamp_utc ELSE a.timestamp_utc END,
+       summary = CASE WHEN v.has_summary THEN v.summary ELSE a.summary END,
+       owner_user_id = CASE WHEN v.has_owner_user_id THEN v.owner_user_id ELSE a.owner_user_id END,
+       closure_state = CASE WHEN v.has_closure_state THEN v.closure_state ELSE a.closure_state END,
+       updated_at = v.updated_at
+  FROM unnest($1::uuid[], $2::boolean[], $3::timestamptz[], $4::boolean[], $5::text[], $6::boolean[], $7::uuid[], $8::boolean[], $9::text[], $10::timestamptz[])
+       AS v(record_id, has_timestamp_utc, timestamp_utc, has_summary, summary, has_owner_user_id, owner_user_id, has_closure_state, closure_state, updated_at)
+ WHERE a.record_id = v.record_id AND a.artifact_type = 'lesson'
+`),
+	},
+	"finding": {
+		fields: []typedField{
+			{"kind", kindText}, {"statement", kindText}, {"state", kindText}, {"confidence_score", kindInteger},
+			{"owner_user_id", kindUUID}, {"closed_at", kindTime},
+		},
+		childTable: true,
+		statement: sqlshape.Command(`
+UPDATE artifact_findings f
+   SET kind = CASE WHEN v.has_kind THEN v.kind ELSE f.kind END,
+       statement = CASE WHEN v.has_statement THEN v.statement ELSE f.statement END,
+       state = CASE WHEN v.has_state THEN v.state ELSE f.state END,
+       confidence_score = CASE WHEN v.has_confidence_score THEN v.confidence_score ELSE f.confidence_score END,
+       owner_user_id = CASE WHEN v.has_owner_user_id THEN v.owner_user_id ELSE f.owner_user_id END,
+       closed_at = CASE WHEN v.has_closed_at THEN v.closed_at ELSE f.closed_at END,
+       updated_at = v.updated_at
+  FROM unnest($1::uuid[], $2::boolean[], $3::text[], $4::boolean[], $5::text[], $6::boolean[], $7::text[], $8::boolean[], $9::integer[],
+              $10::boolean[], $11::uuid[], $12::boolean[], $13::timestamptz[], $14::timestamptz[])
+       AS v(record_id, has_kind, kind, has_statement, statement, has_state, state, has_confidence_score, confidence_score,
+            has_owner_user_id, owner_user_id, has_closed_at, closed_at, updated_at)
+ WHERE f.record_id = v.record_id
+`),
+	},
+	"investigative_query": {
+		fields:       []typedField{{"platform", kindText}, {"purpose", kindText}, {"query_text", kindText}},
+		immutableKey: "query_id",
+		childTable:   true,
+		statement: sqlshape.Command(`
+UPDATE artifact_investigative_queries q
+   SET platform = CASE WHEN v.has_platform THEN v.platform ELSE q.platform END,
+       purpose = CASE WHEN v.has_purpose THEN v.purpose ELSE q.purpose END,
+       query_text = CASE WHEN v.has_query_text THEN v.query_text ELSE q.query_text END,
+       updated_at = v.updated_at
+  FROM unnest($1::uuid[], $2::boolean[], $3::text[], $4::boolean[], $5::text[], $6::boolean[], $7::text[], $8::timestamptz[])
+       AS v(record_id, has_platform, platform, has_purpose, purpose, has_query_text, query_text, updated_at)
+ WHERE q.record_id = v.record_id
+`),
+	},
+	"forensic_keyword": {
+		fields: []typedField{
+			{"pattern", kindText}, {"reason", kindText}, {"match_mode", kindText}, {"case_sensitive", kindBool},
+		},
+		immutableKey: "keyword_id",
+		childTable:   true,
+		statement: sqlshape.Command(`
+UPDATE artifact_forensic_keywords k
+   SET pattern = CASE WHEN v.has_pattern THEN v.pattern ELSE k.pattern END,
+       reason = CASE WHEN v.has_reason THEN v.reason ELSE k.reason END,
+       match_mode = CASE WHEN v.has_match_mode THEN v.match_mode ELSE k.match_mode END,
+       case_sensitive = CASE WHEN v.has_case_sensitive THEN v.case_sensitive ELSE k.case_sensitive END,
+       updated_at = v.updated_at
+  FROM unnest($1::uuid[], $2::boolean[], $3::text[], $4::boolean[], $5::text[], $6::boolean[], $7::text[], $8::boolean[], $9::boolean[], $10::timestamptz[])
+       AS v(record_id, has_pattern, pattern, has_reason, reason, has_match_mode, match_mode, has_case_sensitive, case_sensitive, updated_at)
+ WHERE k.record_id = v.record_id
+`),
+	},
 }
 
-func restoreLessonTx(ctx context.Context, tx pgx.Tx, request rollbackcontract.RestoreRequest, source map[string]any) error {
-	if err := checkImmutableTextTx(ctx, tx, sqlshape.Literal(`SELECT lesson_id FROM artifacts WHERE record_id = $1`), request.RecordID, source, "lesson_id"); err != nil {
-		return err
-	}
-	values, err := typedPairs(source, []typedField{
-		{"timestamp_utc", kindTime}, {"summary", kindText}, {"owner_user_id", kindUUID}, {"closure_state", kindText},
-	})
-	if err != nil {
-		return rollbackcontract.ErrTargetNotReversible
-	}
-	_, err = tx.Exec(ctx, `
-UPDATE artifacts
-   SET timestamp_utc = CASE WHEN $2 THEN $3::timestamptz ELSE timestamp_utc END,
-       summary = CASE WHEN $4 THEN $5::text ELSE summary END,
-       owner_user_id = CASE WHEN $6 THEN $7::uuid ELSE owner_user_id END,
-       closure_state = CASE WHEN $8 THEN $9::text ELSE closure_state END,
-       updated_at = $10
- WHERE record_id = $1 AND artifact_type = 'lesson'
-`, append([]any{request.RecordID}, append(values, request.Now.UTC())...)...)
-	return err
+// artifactRow is an artifact's type and the immutable identifiers a restore
+// compares with its retained value; a child identifier is absent when the
+// artifact has no row in that child table.
+type artifactRow struct {
+	artifactType string
+	identifiers  map[string]*string
 }
 
-func restoreFindingTx(ctx context.Context, tx pgx.Tx, request rollbackcontract.RestoreRequest, source map[string]any) error {
-	values, err := typedPairs(source, []typedField{
-		{"kind", kindText}, {"statement", kindText}, {"state", kindText}, {"confidence_score", kindInteger},
-		{"owner_user_id", kindUUID}, {"closed_at", kindTime},
-	})
+// loadArtifactRowsTx reads the type and immutable identifiers of every
+// requested artifact with one statement; a record without an artifact row is
+// absent.
+func loadArtifactRowsTx(ctx context.Context, tx pgx.Tx, recordIDs []uuid.UUID) (map[uuid.UUID]artifactRow, error) {
+	rows, err := tx.Query(ctx, `
+SELECT a.record_id, a.artifact_type, a.comm_id, a.handoff_id, a.status_review_id, a.lesson_id,
+       q.record_id IS NOT NULL, q.query_id, k.record_id IS NOT NULL, k.keyword_id
+  FROM artifacts a
+  LEFT JOIN artifact_investigative_queries q ON q.record_id = a.record_id
+  LEFT JOIN artifact_forensic_keywords k ON k.record_id = a.record_id
+ WHERE a.record_id = ANY($1::uuid[])
+`, recordIDs)
 	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	current := make(map[uuid.UUID]artifactRow, len(recordIDs))
+	for rows.Next() {
+		var recordID uuid.UUID
+		var artifactType string
+		var commID, handoffID, statusReviewID, lessonID, queryID, keywordID *string
+		var hasQuery, hasKeyword bool
+		if err := rows.Scan(&recordID, &artifactType, &commID, &handoffID, &statusReviewID, &lessonID, &hasQuery, &queryID, &hasKeyword, &keywordID); err != nil {
+			return nil, err
+		}
+		identifiers := map[string]*string{"comm_id": commID, "handoff_id": handoffID, "status_review_id": statusReviewID, "lesson_id": lessonID}
+		if hasQuery {
+			identifiers["query_id"] = queryID
+		}
+		if hasKeyword {
+			identifiers["keyword_id"] = keywordID
+		}
+		current[recordID] = artifactRow{artifactType: artifactType, identifiers: identifiers}
+	}
+	return current, rows.Err()
+}
+
+// checkImmutableText holds a retained immutable identifier, when the value
+// carries one, to the artifact's current identifier.
+func checkImmutableText(row artifactRow, source map[string]any, key string) error {
+	retained, present := source[key]
+	if !present {
+		return nil
+	}
+	retainedText, valid := retained.(string)
+	if !valid || strings.TrimSpace(retainedText) == "" {
 		return rollbackcontract.ErrTargetNotReversible
 	}
-	tag, err := tx.Exec(ctx, `
-UPDATE artifact_findings
-   SET kind = CASE WHEN $2 THEN $3::text ELSE kind END,
-       statement = CASE WHEN $4 THEN $5::text ELSE statement END,
-       state = CASE WHEN $6 THEN $7::text ELSE state END,
-       confidence_score = CASE WHEN $8 THEN $9::integer ELSE confidence_score END,
-       owner_user_id = CASE WHEN $10 THEN $11::uuid ELSE owner_user_id END,
-       closed_at = CASE WHEN $12 THEN $13::timestamptz ELSE closed_at END,
-       updated_at = $14
- WHERE record_id = $1
-`, append([]any{request.RecordID}, append(values, request.Now.UTC())...)...)
-	if err != nil {
-		return err
-	}
-	if tag.RowsAffected() != 1 {
+	current, found := row.identifiers[key]
+	if !found {
 		return rollbackcontract.ErrTargetNotFound
 	}
-	_, err = tx.Exec(ctx, `UPDATE artifacts SET updated_at = $2 WHERE record_id = $1 AND artifact_type = 'finding'`, request.RecordID, request.Now.UTC())
-	return err
-}
-
-func restoreInvestigativeQueryTx(ctx context.Context, tx pgx.Tx, request rollbackcontract.RestoreRequest, source map[string]any) error {
-	if err := checkImmutableTextTx(ctx, tx, sqlshape.Literal(`SELECT query_id FROM artifact_investigative_queries WHERE record_id = $1`), request.RecordID, source, "query_id"); err != nil {
-		return err
+	if current == nil {
+		return errors.New("artifact rollback: immutable identifier " + key + " is null")
 	}
-	values, err := typedPairs(source, []typedField{{"platform", kindText}, {"purpose", kindText}, {"query_text", kindText}})
-	if err != nil {
+	if *current != retainedText {
 		return rollbackcontract.ErrTargetNotReversible
 	}
-	tag, err := tx.Exec(ctx, `
-UPDATE artifact_investigative_queries
-   SET platform = CASE WHEN $2 THEN $3::text ELSE platform END,
-       purpose = CASE WHEN $4 THEN $5::text ELSE purpose END,
-       query_text = CASE WHEN $6 THEN $7::text ELSE query_text END,
-       updated_at = $8
- WHERE record_id = $1
-`, append([]any{request.RecordID}, append(values, request.Now.UTC())...)...)
-	if err != nil {
-		return err
-	}
-	if tag.RowsAffected() != 1 {
-		return rollbackcontract.ErrTargetNotFound
-	}
-	_, err = tx.Exec(ctx, `UPDATE artifacts SET updated_at = $2 WHERE record_id = $1 AND artifact_type = 'investigative_query'`, request.RecordID, request.Now.UTC())
-	return err
-}
-
-func restoreForensicKeywordTx(ctx context.Context, tx pgx.Tx, request rollbackcontract.RestoreRequest, source map[string]any) error {
-	if err := checkImmutableTextTx(ctx, tx, sqlshape.Literal(`SELECT keyword_id FROM artifact_forensic_keywords WHERE record_id = $1`), request.RecordID, source, "keyword_id"); err != nil {
-		return err
-	}
-	values, err := typedPairs(source, []typedField{
-		{"pattern", kindText}, {"reason", kindText}, {"match_mode", kindText}, {"case_sensitive", kindBool},
-	})
-	if err != nil {
-		return rollbackcontract.ErrTargetNotReversible
-	}
-	tag, err := tx.Exec(ctx, `
-UPDATE artifact_forensic_keywords
-   SET pattern = CASE WHEN $2 THEN $3::text ELSE pattern END,
-       reason = CASE WHEN $4 THEN $5::text ELSE reason END,
-       match_mode = CASE WHEN $6 THEN $7::text ELSE match_mode END,
-       case_sensitive = CASE WHEN $8 THEN $9::boolean ELSE case_sensitive END,
-       updated_at = $10
- WHERE record_id = $1
-`, append([]any{request.RecordID}, append(values, request.Now.UTC())...)...)
-	if err != nil {
-		return err
-	}
-	if tag.RowsAffected() != 1 {
-		return rollbackcontract.ErrTargetNotFound
-	}
-	_, err = tx.Exec(ctx, `UPDATE artifacts SET updated_at = $2 WHERE record_id = $1 AND artifact_type = 'forensic_keyword'`, request.RecordID, request.Now.UTC())
-	return err
+	return nil
 }
 
 type valueKind int
@@ -334,28 +424,6 @@ func typedPairs(source map[string]any, fields []typedField) ([]any, error) {
 func rawPair(source map[string]any, key string) (bool, any) {
 	value, present := source[key]
 	return present, value
-}
-
-func checkImmutableTextTx(ctx context.Context, tx pgx.Tx, query sqlshape.Fragment, recordID uuid.UUID, source map[string]any, key string) error {
-	retained, present := source[key]
-	if !present {
-		return nil
-	}
-	retainedText, valid := retained.(string)
-	if !valid || strings.TrimSpace(retainedText) == "" {
-		return rollbackcontract.ErrTargetNotReversible
-	}
-	var current string
-	if err := tx.QueryRow(ctx, sqlshape.Text(query), recordID).Scan(&current); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return rollbackcontract.ErrTargetNotFound
-		}
-		return err
-	}
-	if current != retainedText {
-		return rollbackcontract.ErrTargetNotReversible
-	}
-	return nil
 }
 
 func integerValue(value any) (int, bool) {

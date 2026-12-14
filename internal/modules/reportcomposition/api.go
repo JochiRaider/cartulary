@@ -2,9 +2,8 @@ package reportcomposition
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
-	"io"
+	"maps"
 	"net/http"
 	"regexp"
 	"slices"
@@ -18,8 +17,8 @@ import (
 
 var sha256HexPattern = regexp.MustCompile(`^[a-f0-9]{64}$`)
 
-func DecodeCreateDraftRequest(reader io.Reader) (CreateDraftRequest, *httpapi.APIError) {
-	raw, apiErr := decodeJSONObject(reader)
+func DecodeCreateDraftRequest(raw map[string]json.RawMessage) (CreateDraftRequest, *httpapi.APIError) {
+	apiErr := admitCanonicalMembers(raw)
 	if apiErr != nil {
 		return CreateDraftRequest{}, apiErr
 	}
@@ -94,8 +93,8 @@ func DecodeCreateDraftRequest(reader io.Reader) (CreateDraftRequest, *httpapi.AP
 	return request, nil
 }
 
-func DecodeUpdateDraftRequest(reader io.Reader) (UpdateDraftRequest, *httpapi.APIError) {
-	raw, apiErr := decodeJSONObject(reader)
+func DecodeUpdateDraftRequest(raw map[string]json.RawMessage) (UpdateDraftRequest, *httpapi.APIError) {
+	apiErr := admitCanonicalMembers(raw)
 	if apiErr != nil {
 		return UpdateDraftRequest{}, apiErr
 	}
@@ -159,8 +158,8 @@ func DecodeUpdateDraftRequest(reader io.Reader) (UpdateDraftRequest, *httpapi.AP
 	return request, nil
 }
 
-func DecodeDraftVersionRequest(reader io.Reader) (DraftVersionRequest, *httpapi.APIError) {
-	raw, apiErr := decodeJSONObject(reader)
+func DecodeDraftVersionRequest(raw map[string]json.RawMessage) (DraftVersionRequest, *httpapi.APIError) {
+	apiErr := admitCanonicalMembers(raw)
 	if apiErr != nil {
 		return DraftVersionRequest{}, apiErr
 	}
@@ -186,8 +185,8 @@ func DecodeDraftVersionRequest(reader io.Reader) (DraftVersionRequest, *httpapi.
 	return DraftVersionRequest{ClientTxnID: clientTxnID, BaseDraftVersion: base, Normalized: normalized}, nil
 }
 
-func DecodeValidateRequest(reader io.Reader) (ValidateRequest, *httpapi.APIError) {
-	raw, apiErr := decodeJSONObject(reader)
+func DecodeValidateRequest(raw map[string]json.RawMessage) (ValidateRequest, *httpapi.APIError) {
+	apiErr := admitCanonicalMembers(raw)
 	if apiErr != nil {
 		return ValidateRequest{}, apiErr
 	}
@@ -230,8 +229,8 @@ func DecodeValidateRequest(reader io.Reader) (ValidateRequest, *httpapi.APIError
 	return request, nil
 }
 
-func DecodePreviewRequest(reader io.Reader) (PreviewRequest, *httpapi.APIError) {
-	raw, apiErr := decodeJSONObject(reader)
+func DecodePreviewRequest(raw map[string]json.RawMessage) (PreviewRequest, *httpapi.APIError) {
+	apiErr := admitCanonicalMembers(raw)
 	if apiErr != nil {
 		return PreviewRequest{}, apiErr
 	}
@@ -348,23 +347,17 @@ func DecodePreviewRequest(reader io.Reader) (PreviewRequest, *httpapi.APIError) 
 	return request, nil
 }
 
-func decodeJSONObject(reader io.Reader) (map[string]json.RawMessage, *httpapi.APIError) {
-	raw, err := httpapi.DecodeStrictJSONObject(reader)
-	if err == nil {
-		// Admit each original scalar before encoding/json can repair Unicode
-		// or normalize forbidden numeric spellings.
-		for field, value := range raw {
-			if _, err := reportingjson.Canonicalize(value); err != nil {
-				return nil, schemaFieldError(field, "invalid_value")
-			}
+// admitCanonicalMembers admits each member value of a body that platform
+// admission admitted (Core 01 REQ-01-715) as Reporting canonical JSON, before
+// encoding/json can normalize a forbidden numeric spelling. Members are checked
+// in name order, so the first failure is deterministic.
+func admitCanonicalMembers(raw map[string]json.RawMessage) *httpapi.APIError {
+	for _, field := range slices.Sorted(maps.Keys(raw)) {
+		if _, err := reportingjson.Canonicalize(raw[field]); err != nil {
+			return schemaFieldError(field, "invalid_value")
 		}
-		return raw, nil
 	}
-	reasonCode := "request_not_object"
-	if errors.Is(err, httpapi.ErrStrictJSONDuplicateMember) {
-		reasonCode = "duplicate_object_member"
-	}
-	return nil, schemaFieldError("", reasonCode)
+	return nil
 }
 
 func rejectUnknown(raw map[string]json.RawMessage, allowed map[string]struct{}) *httpapi.APIError {

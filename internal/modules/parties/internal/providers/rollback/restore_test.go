@@ -24,18 +24,26 @@ func (tx restoreTx) Exec(context.Context, string, ...any) (pgconn.CommandTag, er
 }
 
 // TestPartyRestoreRequiresTheSourceRow holds that a rollback restore either
-// rewrites exactly one Party source row or fails; a missing row is never a
-// silent success.
+// rewrites exactly the requested Party source rows or fails; a missing row is
+// never a silent success.
 func TestPartyRestoreRequiresTheSourceRow(t *testing.T) {
 	t.Parallel()
 	request := rollbackcontract.RestoreRequest{
 		RecordID:      uuid.MustParse("55555555-5555-4555-8555-555555555555"),
 		RetainedValue: map[string]any{"source": map[string]any{"display_name": "Incident Lead"}},
 	}
-	if err := NewProvider().RestoreTx(context.Background(), restoreTx{tag: pgconn.NewCommandTag("UPDATE 1")}, request); err != nil {
+	second := request
+	second.RecordID = uuid.MustParse("66666666-6666-4666-8666-666666666666")
+	if err := NewProvider().RestoreRowsTx(context.Background(), restoreTx{tag: pgconn.NewCommandTag("UPDATE 1")}, []rollbackcontract.RestoreRequest{request}); err != nil {
 		t.Fatalf("restore of one source row: %v", err)
 	}
-	if err := NewProvider().RestoreTx(context.Background(), restoreTx{tag: pgconn.NewCommandTag("UPDATE 0")}, request); err == nil {
+	if err := NewProvider().RestoreRowsTx(context.Background(), restoreTx{tag: pgconn.NewCommandTag("UPDATE 0")}, []rollbackcontract.RestoreRequest{request}); err == nil {
 		t.Fatal("restore with no source row succeeded")
+	}
+	if err := NewProvider().RestoreRowsTx(context.Background(), restoreTx{tag: pgconn.NewCommandTag("UPDATE 2")}, []rollbackcontract.RestoreRequest{request, second}); err != nil {
+		t.Fatalf("restore of two source rows: %v", err)
+	}
+	if err := NewProvider().RestoreRowsTx(context.Background(), restoreTx{tag: pgconn.NewCommandTag("UPDATE 1")}, []rollbackcontract.RestoreRequest{request, second}); err == nil {
+		t.Fatal("restore of two records that rewrote one source row succeeded")
 	}
 }

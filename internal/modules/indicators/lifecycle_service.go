@@ -33,7 +33,7 @@ func (s *Application) AppendIndicatorLifecycleInterval(ctx context.Context, acto
 		return replay, err
 	}
 
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
+	tx, err := revisions.BeginTx(ctx, s.pool, pgx.TxOptions{})
 	if err != nil {
 		return IndicatorLifecycleMutationResult{}, fmt.Errorf("begin Indicator lifecycle transaction: %w", err)
 	}

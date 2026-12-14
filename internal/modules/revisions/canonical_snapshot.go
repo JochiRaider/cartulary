@@ -161,22 +161,57 @@ func compileRecordSnapshotCaptureCatalog(contributions []ProviderContribution, r
 	return catalog, nil
 }
 
+// captureTx reads the source snapshot of each enveloped record, one read for
+// each record type, and validates each in order. A record its source does not
+// return reports pgx.ErrNoRows.
 func (catalog *RecordSnapshotCaptureCatalog) captureTx(
 	ctx context.Context,
 	tx pgx.Tx,
-	envelope RecordEnvelope,
-) (RecordSnapshot, error) {
-	if catalog == nil {
-		return RecordSnapshot{}, fmt.Errorf("%w: record type %q", errMissingSnapshotCapture, envelope.RecordType)
+	envelopes []RecordEnvelope,
+) (map[uuid.UUID]RecordSnapshot, error) {
+	var recordTypes []string
+	recordsByType := map[string][]uuid.UUID{}
+	for _, envelope := range envelopes {
+		if catalog == nil {
+			return nil, fmt.Errorf("%w: record type %q", errMissingSnapshotCapture, envelope.RecordType)
+		}
+		if _, ok := catalog.byRecordType[envelope.RecordType]; !ok {
+			return nil, fmt.Errorf("%w: record type %q", errMissingSnapshotCapture, envelope.RecordType)
+		}
+		if _, seen := recordsByType[envelope.RecordType]; !seen {
+			recordTypes = append(recordTypes, envelope.RecordType)
+		}
+		recordsByType[envelope.RecordType] = append(recordsByType[envelope.RecordType], envelope.RecordID)
 	}
-	capture, ok := catalog.byRecordType[envelope.RecordType]
-	if !ok {
-		return RecordSnapshot{}, fmt.Errorf("%w: record type %q", errMissingSnapshotCapture, envelope.RecordType)
+	raws := make(map[uuid.UUID]map[string]any, len(envelopes))
+	for _, recordType := range recordTypes {
+		snapshots, err := catalog.byRecordType[recordType].source.SnapshotsTx(ctx, tx, recordsByType[recordType])
+		if err != nil {
+			return nil, err
+		}
+		for _, recordID := range recordsByType[recordType] {
+			if raw, ok := snapshots[recordID]; ok {
+				raws[recordID] = raw
+			}
+		}
 	}
-	raw, err := capture.source.SnapshotTx(ctx, tx, envelope.RecordID)
-	if err != nil {
-		return RecordSnapshot{}, err
+	captured := make(map[uuid.UUID]RecordSnapshot, len(envelopes))
+	for _, envelope := range envelopes {
+		raw, ok := raws[envelope.RecordID]
+		if !ok {
+			return nil, pgx.ErrNoRows
+		}
+		snapshot, err := catalog.validatedSnapshot(envelope, raw)
+		if err != nil {
+			return nil, err
+		}
+		captured[envelope.RecordID] = snapshot
 	}
+	return captured, nil
+}
+
+func (catalog *RecordSnapshotCaptureCatalog) validatedSnapshot(envelope RecordEnvelope, raw map[string]any) (RecordSnapshot, error) {
+	capture := catalog.byRecordType[envelope.RecordType]
 	value, err := validateCanonicalSnapshotValue(capture.snapshotSchemaID, envelope, raw)
 	if err != nil {
 		return RecordSnapshot{}, err
@@ -284,12 +319,18 @@ func cloneJSONMap(value map[string]any) (map[string]any, error) {
 	if value == nil {
 		return nil, nil
 	}
+	// A value that holds only what the strict decoder yields, as every
+	// snapshot source's and every captured snapshot's does, copies structurally
+	// to what the round trip below would return.
+	if cloned, ok := cloneDecodedJSON(value, 0); ok {
+		return cloned.(map[string]any), nil
+	}
 	encoded, err := json.Marshal(value)
 	if err != nil {
 		return nil, fmt.Errorf("%w: encode JSON value: %v", errInvalidRecordSnapshot, err)
 	}
-	var cloned map[string]any
-	if err := decodeSingleJSON(encoded, &cloned); err != nil {
+	cloned, err := decodeStoredJSONObject(encoded)
+	if err != nil {
 		return nil, fmt.Errorf("%w: decode JSON value: %v", errInvalidRecordSnapshot, err)
 	}
 	return cloned, nil

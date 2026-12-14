@@ -1,7 +1,6 @@
 package reference_data
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
 	"slices"
@@ -100,15 +99,15 @@ func TestRequestValidationNormalizationAndClosedRegistries_Unit(t *testing.T) {
 		}
 	})
 
-	action, apiErr := decodeActionRequest(bytes.NewBufferString(`{"client_txn_id":"txn-action","reason":" \r\n "}`), false)
+	action, apiErr := decodeActionRequest(testMembers(`{"client_txn_id":"txn-action","reason":" \r\n "}`), false)
 	if apiErr != nil {
 		t.Fatalf("DecodeActionRequest: %v", apiErr)
 	}
-	nullAction, apiErr := decodeActionRequest(bytes.NewBufferString(`{"client_txn_id":"txn-action","reason":null}`), false)
+	nullAction, apiErr := decodeActionRequest(testMembers(`{"client_txn_id":"txn-action","reason":null}`), false)
 	if apiErr != nil {
 		t.Fatalf("DecodeActionRequest null: %v", apiErr)
 	}
-	omittedAction, apiErr := decodeActionRequest(bytes.NewBufferString(`{"client_txn_id":"txn-action"}`), false)
+	omittedAction, apiErr := decodeActionRequest(testMembers(`{"client_txn_id":"txn-action"}`), false)
 	if apiErr != nil {
 		t.Fatalf("DecodeActionRequest omitted: %v", apiErr)
 	}
@@ -124,11 +123,6 @@ func TestRequestValidationNormalizationAndClosedRegistries_Unit(t *testing.T) {
 	t.Run("durable request identity is frozen", testDurableRequestIdentity)
 	t.Run("persisted identifiers are frozen", testPersistedIdentity)
 	t.Run("closed administrative JSON and reason boundaries", func(t *testing.T) {
-		for _, body := range []string{`{"client_txn_id":"a","client_txn_id":"b"}`, `{"client_txn_id":"a","reason":"\ud800"}`, `[]`, `null`, `{} {}`} {
-			if _, err := decodeActionRequest(strings.NewReader(body), false); err == nil {
-				t.Fatalf("invalid JSON admitted: %s", body)
-			}
-		}
 		for _, tc := range []struct {
 			reason string
 			code   string
@@ -140,7 +134,7 @@ func TestRequestValidationNormalizationAndClosedRegistries_Unit(t *testing.T) {
 			{"Zoe\u200Cy \U0001F469\u200D\U0001F4BB", ""}, {"\u000Breason", "invalid_reason"}, {"reason\u0085", "invalid_reason"}, {" \u000C ", "invalid_reason"},
 		} {
 			body, _ := json.Marshal(map[string]any{"client_txn_id": "a", "reason": tc.reason})
-			_, err := decodeActionRequest(bytes.NewReader(body), false)
+			_, err := decodeActionRequest(testMembers(body), false)
 			if (err == nil) != (tc.code == "") || err != nil && err.Details["reason_code"] != tc.code {
 				t.Fatalf("reason boundary: %v", err)
 			}
@@ -148,20 +142,25 @@ func TestRequestValidationNormalizationAndClosedRegistries_Unit(t *testing.T) {
 		for _, tc := range []struct{ body, code string }{
 			{`{"client_txn_id":"a"}`, "missing_required_field"}, {`{"client_txn_id":"a","reason":null}`, "field_not_nullable"}, {`{"client_txn_id":"a","reason":" "}`, "invalid_reason"}, {`{"client_txn_id":"a","reason":false}`, "invalid_reason"},
 		} {
-			if _, err := decodeActionRequest(strings.NewReader(tc.body), true); err == nil || err.Details["reason_code"] != tc.code {
+			if _, err := decodeActionRequest(testMembers(tc.body), true); err == nil || err.Details["reason_code"] != tc.code {
 				t.Fatalf("removal reason: %v", err)
 			}
 		}
-		_, err := decodeActionRequest(strings.NewReader(`{"client_txn_id":"a","hostile-secret":1}`), false)
+		_, err := decodeActionRequest(testMembers(`{"client_txn_id":"a","hostile-secret":1}`), false)
 		if err == nil || err.Details["field"] != "request" {
 			t.Fatalf("unknown field leaked: %v", err)
 		}
-		body := `{"client_txn_id":"a"}`
-		if _, err := decodeActionRequest(strings.NewReader(body+strings.Repeat(" ", maxAdministrativeRequestBytes-len(body))), false); err != nil {
-			t.Fatal(err)
+		declared := 0
+		for _, operation := range httpapi.ContractOperationsForOwner("module.reference_data") {
+			if body := operation.JSONBody; body != nil {
+				declared++
+				if body.MaxBytes != int64(maxAdministrativeRequestBytes) {
+					t.Fatalf("%s body bound = %d, want the administrative request bound %d", operation.OperationID, body.MaxBytes, maxAdministrativeRequestBytes)
+				}
+			}
 		}
-		if _, err := decodeActionRequest(strings.NewReader(body+strings.Repeat(" ", maxAdministrativeRequestBytes-len(body)+1)), false); err == nil || err.Details["reason_code"] != "request_too_large" {
-			t.Fatalf("request byte bound: %v", err)
+		if declared != 5 {
+			t.Fatalf("reference pack operations declaring a JSON body = %d, want 5", declared)
 		}
 	})
 
@@ -176,7 +175,7 @@ func TestRequestValidationNormalizationAndClosedRegistries_Unit(t *testing.T) {
 		{`{"client_txn_id":"txn-refresh","pack_keys":["z","a","z"]}`, true, []string{"z", "a", "z"}},
 		{`{"client_txn_id":"txn-refresh","pack_keys":[]}`, true, []string{}},
 	} {
-		refresh, apiErr := decodeRefreshRequest(strings.NewReader(tc.body))
+		refresh, apiErr := decodeRefreshRequest(testMembers(tc.body))
 		if apiErr != nil || refresh.ClientTxnID != "txn-refresh" || refresh.PackKeysProvided != tc.provided || !slices.Equal(refresh.PackKeys, tc.keys) {
 			t.Fatalf("refresh %s decoded as %#v, %v", tc.body, refresh, apiErr)
 		}
@@ -187,7 +186,7 @@ func TestRequestValidationNormalizationAndClosedRegistries_Unit(t *testing.T) {
 		{`{"client_txn_id":"txn-refresh","pack_keys":["type_registry.host",1]}`, "invalid_pack_keys"},
 		{`{"client_txn_id":"txn-refresh","pack_keys":[null]}`, "invalid_pack_keys"},
 	} {
-		if _, apiErr := decodeRefreshRequest(strings.NewReader(tc.body)); apiErr == nil || apiErr.Details["field"] != "pack_keys" || apiErr.Details["reason_code"] != tc.reason {
+		if _, apiErr := decodeRefreshRequest(testMembers(tc.body)); apiErr == nil || apiErr.Details["field"] != "pack_keys" || apiErr.Details["reason_code"] != tc.reason {
 			t.Fatalf("refresh %s rejection = %#v", tc.body, apiErr)
 		}
 	}

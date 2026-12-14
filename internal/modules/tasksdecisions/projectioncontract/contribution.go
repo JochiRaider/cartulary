@@ -43,7 +43,9 @@ type TaskRequestProjectionInputPage struct {
 }
 
 type TaskRequestSourceReader interface {
-	LoadTaskRequestProjectionInputTx(context.Context, pgx.Tx, uuid.UUID) (TaskRequestProjectionInput, bool, error)
+	// LoadTaskRequestProjectionInputsTx reads the live Task requests among a
+	// set of records.
+	LoadTaskRequestProjectionInputsTx(context.Context, pgx.Tx, []uuid.UUID) ([]TaskRequestProjectionInput, error)
 	ListTaskRequestProjectionInputsTx(context.Context, pgx.Tx, uuid.UUID, *uuid.UUID, int) (TaskRequestProjectionInputPage, error)
 }
 
@@ -69,7 +71,9 @@ type DecisionProjectionInputPage struct {
 }
 
 type DecisionSourceReader interface {
-	LoadDecisionProjectionInputTx(context.Context, pgx.Tx, uuid.UUID) (DecisionProjectionInput, bool, error)
+	// LoadDecisionProjectionInputsTx reads the live Decisions among a set of
+	// records.
+	LoadDecisionProjectionInputsTx(context.Context, pgx.Tx, []uuid.UUID) ([]DecisionProjectionInput, error)
 	ListDecisionProjectionInputsTx(context.Context, pgx.Tx, uuid.UUID, *uuid.UUID, int) (DecisionProjectionInputPage, error)
 }
 

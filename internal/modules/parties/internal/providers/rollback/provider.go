@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/google/uuid"
@@ -17,19 +18,22 @@ import (
 type Provider struct{}
 
 // restorePartySQL writes each retained field that is present and keeps each
-// absent one, in registry order: field i binds its presence flag to $(2i+2)
-// and its value to $(2i+3). TestRestoreStatementFollowsRegistry pins it.
+// absent one, for every unnested record, in registry order: field i takes its
+// presence flag from array $(2i+2) and its value from array $(2i+3).
+// TestRestoreStatementFollowsRegistry pins it.
 const restorePartySQL = `
-UPDATE parties
-   SET display_name = CASE WHEN $2 THEN $3::text ELSE display_name END,
-       party_kind = CASE WHEN $4 THEN $5::text ELSE party_kind END,
-       organization_name = CASE WHEN $6 THEN $7::text ELSE organization_name END,
-       role_title = CASE WHEN $8 THEN $9::text ELSE role_title END,
-       primary_email = CASE WHEN $10 THEN $11::text ELSE primary_email END,
-       timezone_name = CASE WHEN $12 THEN $13::text ELSE timezone_name END,
-       external_ref = CASE WHEN $14 THEN $15::text ELSE external_ref END,
-       notes = CASE WHEN $16 THEN $17::text ELSE notes END
- WHERE record_id = $1`
+UPDATE parties p
+   SET display_name = CASE WHEN v.has_display_name THEN v.display_name ELSE p.display_name END,
+       party_kind = CASE WHEN v.has_party_kind THEN v.party_kind ELSE p.party_kind END,
+       organization_name = CASE WHEN v.has_organization_name THEN v.organization_name ELSE p.organization_name END,
+       role_title = CASE WHEN v.has_role_title THEN v.role_title ELSE p.role_title END,
+       primary_email = CASE WHEN v.has_primary_email THEN v.primary_email ELSE p.primary_email END,
+       timezone_name = CASE WHEN v.has_timezone_name THEN v.timezone_name ELSE p.timezone_name END,
+       external_ref = CASE WHEN v.has_external_ref THEN v.external_ref ELSE p.external_ref END,
+       notes = CASE WHEN v.has_notes THEN v.notes ELSE p.notes END
+  FROM unnest($1::uuid[], $2::boolean[], $3::text[], $4::boolean[], $5::text[], $6::boolean[], $7::text[], $8::boolean[], $9::text[], $10::boolean[], $11::text[], $12::boolean[], $13::text[], $14::boolean[], $15::text[], $16::boolean[], $17::text[])
+       AS v(record_id, has_display_name, display_name, has_party_kind, party_kind, has_organization_name, organization_name, has_role_title, role_title, has_primary_email, primary_email, has_timezone_name, timezone_name, has_external_ref, external_ref, has_notes, notes)
+ WHERE p.record_id = v.record_id`
 
 var _ rollbackcontract.RowSourceProvider = Provider{}
 var _ rollbackcontract.IdentifierClaimRestoreProvider = Provider{}
@@ -41,24 +45,32 @@ func (Provider) ValidateRollbackValue(value map[string]any) error {
 	return err
 }
 
-func (Provider) RestoreTx(ctx context.Context, tx pgx.Tx, request rollbackcontract.RestoreRequest) error {
-	admitted, err := admitRollbackValue(request.RetainedValue)
+func (Provider) RestoreRowsTx(ctx context.Context, tx pgx.Tx, requests []rollbackcontract.RestoreRequest) error {
+	fields := policy.Fields()
+	rows := make([][]any, 0, len(requests))
+	for _, request := range requests {
+		admitted, err := admitRollbackValue(request.RetainedValue)
+		if err != nil {
+			return err
+		}
+		row := make([]any, 0, 1+2*len(fields))
+		row = append(row, request.RecordID)
+		for _, field := range fields {
+			value, present := admitted[field.FieldKey]
+			row = append(row, present, rollbackDBValue(value))
+		}
+		rows = append(rows, row)
+	}
+	columns, err := rollbackcontract.RestoreColumns(rows)
 	if err != nil {
 		return err
 	}
-	fields := policy.Fields()
-	args := make([]any, 0, 1+2*len(fields))
-	args = append(args, request.RecordID)
-	for _, field := range fields {
-		value, present := admitted[field.FieldKey]
-		args = append(args, present, rollbackDBValue(value))
-	}
-	tag, err := tx.Exec(ctx, restorePartySQL, args...)
+	tag, err := tx.Exec(ctx, restorePartySQL, columns...)
 	if err != nil {
 		return fmt.Errorf("restore Party source row: %w", err)
 	}
-	if tag.RowsAffected() != 1 {
-		return fmt.Errorf("restore Party source row: record %s has no Party source row", request.RecordID)
+	if tag.RowsAffected() != int64(len(requests)) {
+		return fmt.Errorf("restore Party source row: %d of %d records have a Party source row", tag.RowsAffected(), len(requests))
 	}
 	return nil
 }
@@ -70,13 +82,19 @@ func (Provider) PrepareIdentifierClaimRestoreTx(ctx context.Context, tx pgx.Tx, 
 		return partysource.CompareRecordIDs(left.RecordID, right.RecordID)
 	})
 	recordIDs := make([]uuid.UUID, 0, len(restored))
-	proposedValueSets := make([]map[string]policy.Value, 0, len(restored))
 	for _, record := range restored {
 		if record.RecordID == uuid.Nil {
 			return rollbackcontract.ErrTargetNotReversible
 		}
 		recordIDs = append(recordIDs, record.RecordID)
-		values, err := partyRollbackValuesTx(ctx, tx, request.IncidentID, record.RecordID, record.RetainedValue)
+	}
+	loaded, err := partysource.LoadPartiesForUpdateTx(ctx, tx, recordIDs)
+	if err != nil {
+		return err
+	}
+	proposedValueSets := make([]map[string]policy.Value, 0, len(restored))
+	for _, record := range restored {
+		values, err := partyRollbackValues(request.IncidentID, record.RecordID, record.RetainedValue, loaded)
 		if err != nil {
 			return err
 		}
@@ -113,28 +131,30 @@ func (Provider) FinalizeIdentifierClaimRestoreTx(ctx context.Context, tx pgx.Tx,
 	return nil
 }
 
-func partyRollbackValuesTx(
-	ctx context.Context,
-	tx pgx.Tx,
+// partyRollbackValues overlays one record's retained source on its loaded
+// current values: the claims the restored Party will hold.
+func partyRollbackValues(
 	incidentID uuid.UUID,
 	recordID uuid.UUID,
 	retained map[string]any,
+	loaded map[uuid.UUID]partysource.LoadedParty,
 ) (map[string]policy.Value, error) {
 	source, ok := partySourceForRollbackValue(retained)
 	if !ok {
 		return nil, rollbackcontract.ErrTargetNotReversible
 	}
-	loadedIncidentID, current, err := partysource.LoadPartyValuesForUpdateTx(ctx, tx, recordID)
-	if err != nil {
-		return nil, err
+	party, found := loaded[recordID]
+	if !found {
+		return nil, fmt.Errorf("load Party source row: %w", pgx.ErrNoRows)
 	}
-	if loadedIncidentID != incidentID {
+	if party.IncidentID != incidentID {
 		return nil, rollbackcontract.ErrTargetNotReversible
 	}
 	admitted, err := admitRollbackSourceValues(source)
 	if err != nil {
 		return nil, err
 	}
+	current := maps.Clone(party.Values)
 	for fieldKey, value := range admitted {
 		current[fieldKey] = value
 	}

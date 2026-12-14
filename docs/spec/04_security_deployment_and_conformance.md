@@ -1736,6 +1736,9 @@ remains rendered, visible, and anchored on the second frame.
 | `perf.timeline_history_entry_rollback.rendered.v2` | `AC-011` | A reviewer confirms reversal of the prepared single-field history entry. | The restored target values and new attributed history entry satisfy the history workload below. | `cartulary.perf.large_grid.v1`; one observation strictly below 2,000 ms |
 | `perf.timeline_change_set_rollback.rendered.v2` | `AC-011` | A reviewer confirms reversal of the prepared two-field change set. | The restored target values and new attributed history entry satisfy the history workload below. | `cartulary.perf.large_grid.v1`; one observation strictly below 2,000 ms |
 | `perf.timeline_row_restore.rendered.v2` | `AC-011` | A reviewer confirms whole-row restore to the prepared prior revision. | The restored target values and new attributed history entry satisfy the history workload below. | `cartulary.perf.large_grid.v1`; one observation strictly below 2,000 ms |
+| `perf.timeline_paste_envelope_rollback.rendered.v1` | `AC-668` | A reviewer confirms whole-change-set rollback of the prepared Timeline envelope paste. | The restored change-set rows in the clipped grid viewport and the new attributed history entry satisfy the envelope rollback workload below. | `cartulary.perf.large_grid.v1`; one observation strictly below 2,000 ms |
+| `perf.host_paste_envelope_rollback.rendered.v1` | `AC-668` | A reviewer confirms whole-change-set rollback of the prepared Host envelope paste. | The same envelope rollback predicate on the Hosts sheet. | `cartulary.perf.large_grid.v1`; one observation strictly below 2,000 ms |
+| `perf.entity_merge_envelope_rollback.rendered.v1` | `AC-668` | A reviewer confirms whole-change-set rollback of the prepared envelope merge. | The same envelope rollback predicate on the Hosts sheet, with History open for the survivor. | `cartulary.perf.large_grid.v1`; one observation strictly below 2,000 ms |
 | `perf.import_csv_discovery.responsive.v2` | `AC-027`, `AC-046` | The Import owner accepts the prepared CSV upload/discovery action below. | The exact admitted discovery Job shows either cancelable progress or successful completion while the target Timeline editor visibly accepts the prescribed text, under the two-branch workload below. | `cartulary.perf.large_grid.v1`; one observation <=1,000 ms |
 | `perf.import_xlsx_discovery.responsive.v2` | `AC-027`, `AC-046` | The Import owner accepts the prepared XLSX upload/discovery action below. | Same progress-or-success and grid-interaction predicate, independently measured. | `cartulary.perf.large_grid.v1`; one observation <=1,000 ms |
 | `perf.import_csv_apply.responsive.v2` | `AC-027`, `AC-046` | The Import owner accepts applying the single reviewed CSV unit below, before its mandatory current-session preflight. | The exact admitted apply Job shows either cancelable progress or successful completion while the target Timeline editor visibly accepts the prescribed text, under the two-branch workload below. | `cartulary.perf.large_grid.v1`; one observation <=1,000 ms |
@@ -2045,6 +2048,50 @@ accepted by the current workload. These measurements do
 not establish timing for unrelated relationship or cross-record rollback
 workloads.
 
+The three envelope rollback workloads measure Core 02 REQ-02-276 at its limits, one per producer shape AC-668 names. Each starts from a fresh `cartulary.perf.large_grid.v1` population, which keeps its 24 background sessions, prescribed updates and presence. Every record that the prepared change set names is a target record and is excluded from the background-update pool (REQ-04-157).
+
+The following are those of the Timeline history workloads:
+
+- the foreground reviewer, geometry, density and default query state;
+- the start at the history action owner's acceptance of one reviewer confirmation;
+- the one ordinary Enter keypress on the confirmation control, with the fixed scroll position and viewport geometry;
+- the two-frame rule, and the single observation with no warm-up;
+- the driver's prohibitions on navigating, reloading, scrolling, resizing or retrying.
+
+History is open for the record each workload names, and its entry for the prepared change set advertises whole-change-set rollback. Selectors and eligibility come from the returned history, never from visible text or storage identity.
+
+An ordinary incident editor commits all preparation before measurement, through ordinary interactive routes (Core 03 §12.1). Preparation pastes use the clipboard-paste route, and every pasted host or identity token auto-resolves under Core 03 §12.2. A Hosts or Identities sheet paste has no target for an existing record: it creates or upserts records through the Core 02 §8.2 exact-match precedence (Core 01 §7.4.2 and §7.4.3). `NNN` is a one-based three-digit ordinal.
+
+- **Timeline paste:**
+  - Preparation gives the alias `envelope-host-NNN` to each of the first 500 Host records in default Hosts order, and the alias `envelope-user-NNN` to each of the first 500 Identity records in default Identities order, with one ordinary 500 by 2 paste for each sheet. On the Hosts sheet, row `NNN` holds the `host.hostname` of the `NNN`th Host record and `envelope-host-NNN`. On the Identities sheet, row `NNN` holds the `identity.upn` of the `NNN`th Identity record and `envelope-user-NNN`. Each row exact-matches its record and adds the alias.
+  - It then pastes onto the first 500 committed records in default Timeline order a 500 by 3 block of `timeline.tags`, `timeline.host_refs` and `timeline.identity_refs`. Row `NNN` holds `Envelope`, `envelope-host-NNN` and `envelope-user-NNN`.
+  - The measured action reverses that paste's change set: 500 records whose rows it changes and 1,500 affected records. History is open for the first Timeline target.
+- **Host paste:**
+  - Preparation pastes a 500 by 2 block of `host.hostname` and `host.aliases`. Row `NNN` holds the hostname of the `NNN`th Host record in default Hosts order and `envelope-alias-NNN`, so each row exact-matches that record and adds the alias.
+  - The measured action reverses that paste's change set: 500 records whose rows it changes. History is open for the first Host target.
+- **Entity merge:**
+  - One paste creates the Host record `Envelope survivor`, and a second creates `Envelope loser` with the alias `envelope-loser`.
+  - It links the loser from the first `L` committed records in default Timeline order by ordinary pastes of `envelope-loser` into `timeline.host_refs`, at most 500 rows for each paste.
+  - It then merges the loser into the survivor through the ordinary merge route.
+  - `L` is the largest count for which the merge's change set stays within REQ-02-276. The workload records `L` and the change set's affected-record and mutation counts, and shows that `L + 1` links would exceed the envelope.
+  - The measured action reverses the merge's change set. History is open for the survivor, whose row the preparation brings into the Hosts viewport.
+
+The measurement stops only when all of the following qualify on the same two consecutive animation frames:
+
+- every record of the change set whose row intersects the clipped grid viewport visibly shows its prepared prior values;
+- the History target has a new positive integer row version;
+- History visibly shows a new entry attributed to the reviewer, with its committed timestamp and matching revision, intersecting the clipped inspector viewport.
+
+For a pasted collection, prior values mean that the cell no longer shows the pasted member. For the merge, the survivor no longer shows the alias carried from the loser.
+
+Ordinary history and query reads after the measurement MUST confirm all of the following:
+
+- the new change set, and its exact actor attribution;
+- the prior values of every record the reversed change set changed, including its collection members;
+- for the merge, the loser's restored row and every mention and link pointing at the loser again.
+
+Request completion alone does not satisfy the stop predicate. These workloads establish AC-668 only; they do not establish AC-011's history workloads, and those workloads do not establish these.
+
 The three Timeline presence workloads use two distinct authenticated browser
 contexts in one Chromium process at 1920 by 1080 CSS pixels and device scale
 factor 1. Analyst B occupies one of the 24 prescribed background sessions and
@@ -2177,7 +2224,7 @@ be relabeled. This workload establishes Timeline evidence only; other surfaces
 must retain independent applicability and assurance dispositions, and must not
 inherit its measured results.
 Profiles: base
-Verified by: AC-003, AC-008, AC-011, AC-016, AC-027, AC-030, AC-033, AC-043, AC-044, AC-045, AC-046, AC-047, AC-132
+Verified by: AC-003, AC-008, AC-011, AC-016, AC-027, AC-030, AC-033, AC-043, AC-044, AC-045, AC-046, AC-047, AC-132, AC-668
 
 **REQ-04-159**
 Every p95 implementation predicate uses one discarded warm-up operation and
@@ -2530,6 +2577,10 @@ The timed or fixture-sensitive criteria below define observable implementation o
 - **AC-025**: A grouped timeline sheet exposes exactly one derived outline level. `expand group`, `collapse group`, `expand all`, `collapse all`, and `Group: None` work without creating editable rows, paste targets, subtotal rows, or `record_id`-bound mutation targets.
   - Claim: `base`
 - **AC-026**: While grouped, sorting, filtering, paste, autosave, conflict handling, rollback, and export flatten to underlying records only. Editing a grouped field may move the row to a different visible group, but drag-and-drop reclassification and manual row-range grouping are not available.
+  - Claim: `base`
+- **AC-668**: Rolling back a reversible change set at the limits of the Core 02 REQ-02-276 interactive envelope creates a new attributed revision and updates the visible rows in under 2 seconds, as AC-011 measures, in each shape a producer writes: a Timeline paste whose rows carry a tag and resolved host and identity mentions, a Host paste whose rows carry an alias, and an entity merge.
+  - Claim: `base`
+- **AC-669**: A merge, a Timeline bulk mutation or paste, or a Host or Identity paste whose reversible change set would exceed the Core 02 REQ-02-277 safety ceiling fails with the code its producer states and leaves no committed effect. One above the REQ-02-276 envelope and within the ceiling commits, and its whole-change-set rollback succeeds.
   - Claim: `base`
 
 ### 9.1A Additional Base Profile criteria for direct runtime-family verification
@@ -4120,6 +4171,8 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
   - Claim: `base`
 - **AC-371**: When `GET /api/v1/extensions` reports one or more items with `claimed=false`, probing each such profile's declared `route_families[]` root and one descendant route under that same family returns `404 error.code='extension_profile_not_claimed'`, `error.retryable=false`, and `error.details` containing the matching `profile_id` and canonical matched `route_family`. That result is returned before family-specific authorization or policy evaluation for the unclaimed family; a path outside all reserved base and extension families does not use `extension_profile_not_claimed`; and a valid path inside a claimed extension family does not use `extension_profile_not_claimed` solely because the family currently has zero resources or because ordinary family authorization later denies access.
   - Claim: `base`
+- **AC-671**: For each public operation with a JSON request body, a malformed body, a scalar, an array, a top-level `null`, a duplicate member at the top level or nested, and a trailing JSON value each fail with `400` and the operation's declared malformed-body error code and the reason code it declares for that failure class before any idempotency lookup, and leave no mutation, projection, history, idempotency, lock or collaboration effect; a retry of an earlier accepted request whose body held a duplicate member fails the same way instead of replaying its stored response.
+  - Claim: `base`
 
 ### 9.11 Incident Portability Extension Profile criteria
 
@@ -4467,6 +4520,8 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
   attribution across export, import and re-export. A duplicate identity, an
   unreferenced or repeated source object, or a binding to a row before the
   data-start coordinate or to another incident fails before publication.
+  - Claim: `incident_portability`
+- **AC-670**: Importing an Incident Bundle that holds a reversible retained change set above the Core 02 REQ-02-277 safety ceiling fails closed before publication with `incident_bundle_import_rejected` and `reason_code='reversible_change_set_limit_exceeded'`, and leaves no imported incident.
   - Claim: `incident_portability`
 
 ### 9.12 Additional Base Profile criteria for deployment configuration contract

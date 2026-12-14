@@ -49,7 +49,7 @@ func (f *MutationFacade) patch(ctx context.Context, command PatchCommand, operat
 		}, nil
 	}
 
-	tx, err := f.pool.BeginTx(ctx, pgx.TxOptions{})
+	tx, err := revisions.BeginTx(ctx, f.pool, pgx.TxOptions{})
 	if err != nil {
 		return MutationResult{}, fmt.Errorf("begin artifact patch transaction: %w", err)
 	}

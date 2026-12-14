@@ -42,8 +42,8 @@ func (catalogAdmissionSnapshotSource) UpdateSourceDeleteStateTx(context.Context,
 	return nil
 }
 
-func (catalogAdmissionSnapshotSource) ViewSchemaID(context.Context, pgx.Tx, uuid.UUID) (string, error) {
-	return "cartulary.view.catalog_admission.v1", nil
+func (catalogAdmissionSnapshotSource) ViewSchemaIDsTx(_ context.Context, _ pgx.Tx, recordIDs []uuid.UUID) (map[uuid.UUID]string, error) {
+	return deleterestorecontract.SameViewSchema(recordIDs, "cartulary.view.catalog_admission.v1"), nil
 }
 
 func (catalogAdmissionSnapshotSource) PrepareStateTransitionTx(context.Context, pgx.Tx, deleterestorecontract.StateTransitionRequest) (deleterestorecontract.StateTransitionPreparation, error) {
@@ -53,18 +53,18 @@ func (catalogAdmissionSnapshotSource) PrepareStateTransitionTx(context.Context, 
 type catalogAdmissionRowProvider struct{}
 
 func (catalogAdmissionRowProvider) ValidateRollbackValue(map[string]any) error { return nil }
-func (catalogAdmissionRowProvider) RestoreTx(context.Context, pgx.Tx, rollbackcontract.RestoreRequest) error {
+func (catalogAdmissionRowProvider) RestoreRowsTx(context.Context, pgx.Tx, []rollbackcontract.RestoreRequest) error {
 	return nil
 }
 
 type catalogAdmissionNonRowProvider struct{}
 
-func (*catalogAdmissionNonRowProvider) DescribeTx(context.Context, pgx.Tx, rollbackcontract.DescribeRequest) (rollbackcontract.TargetDescriptor, error) {
-	return rollbackcontract.TargetDescriptor{}, nil
+func (*catalogAdmissionNonRowProvider) DescribeTargetsTx(_ context.Context, _ pgx.Tx, request rollbackcontract.DescribeTargetsRequest) ([]rollbackcontract.DescribeResult, error) {
+	return make([]rollbackcontract.DescribeResult, len(request.Targets)), nil
 }
 
-func (*catalogAdmissionNonRowProvider) ApplyInverseTx(context.Context, pgx.Tx, rollbackcontract.ApplyInverseRequest) (rollbackcontract.ApplyInverseResult, error) {
-	return rollbackcontract.ApplyInverseResult{}, nil
+func (*catalogAdmissionNonRowProvider) ApplyInversesTx(_ context.Context, _ pgx.Tx, request rollbackcontract.ApplyInversesRequest) ([]rollbackcontract.ApplyInverseResult, error) {
+	return make([]rollbackcontract.ApplyInverseResult, len(request.Targets)), nil
 }
 
 type catalogAdmissionHistoryValidator struct {
@@ -138,10 +138,11 @@ func TestCatalogAdmissionSnapshotCaptureBuildsCanonicalOpaqueEnvelope(t *testing
 	if err != nil {
 		t.Fatalf("build catalog-admission snapshot catalog: %v", err)
 	}
-	snapshot, err := catalog.captureTx(context.Background(), nil, RecordEnvelope{IncidentID: incidentID, RecordID: recordID, RecordType: "catalog_admission"})
+	captured, err := catalog.captureTx(context.Background(), nil, []RecordEnvelope{{IncidentID: incidentID, RecordID: recordID, RecordType: "catalog_admission"}})
 	if err != nil {
 		t.Fatalf("capture canonical snapshot: %v", err)
 	}
+	snapshot := captured[recordID]
 	if snapshot.recordID != recordID || snapshot.snapshotSchemaID != "cartulary.revisions.snapshot.catalog_admission.v1" {
 		t.Fatalf("catalog-admission snapshot identity = %s/%q", snapshot.recordID, snapshot.snapshotSchemaID)
 	}
@@ -156,7 +157,7 @@ func TestCatalogAdmissionSnapshotCaptureBuildsCanonicalOpaqueEnvelope(t *testing
 		t.Fatalf("capture and persisted validation: calls %d, err %v", validationCalls, err)
 	}
 	validationError = errors.New("owner rejects envelope")
-	if _, err := catalog.captureTx(t.Context(), nil, RecordEnvelope{IncidentID: incidentID, RecordID: recordID, RecordType: "catalog_admission"}); !errors.Is(err, validationError) || !errors.Is(err, errInvalidRecordSnapshot) {
+	if _, err := catalog.captureTx(t.Context(), nil, []RecordEnvelope{{IncidentID: incidentID, RecordID: recordID, RecordType: "catalog_admission"}}); !errors.Is(err, validationError) || !errors.Is(err, errInvalidRecordSnapshot) {
 		t.Fatalf("capture lost owner rejection: %v", err)
 	}
 	if err := catalog.validatePersisted(incidentID, recordID, "catalog_admission", value); !errors.Is(err, validationError) || !errors.Is(err, errInvalidRecordSnapshot) {
@@ -170,7 +171,7 @@ func TestCatalogAdmissionSnapshotCaptureBuildsCanonicalOpaqueEnvelope(t *testing
 	}
 	validationError = nil
 	sourceError = errors.New("owner rejects source")
-	if _, err := catalog.captureTx(t.Context(), nil, RecordEnvelope{IncidentID: incidentID, RecordID: recordID, RecordType: "catalog_admission"}); !errors.Is(err, sourceError) || !errors.Is(err, errInvalidRecordSnapshot) {
+	if _, err := catalog.captureTx(t.Context(), nil, []RecordEnvelope{{IncidentID: incidentID, RecordID: recordID, RecordType: "catalog_admission"}}); !errors.Is(err, sourceError) || !errors.Is(err, errInvalidRecordSnapshot) {
 		t.Fatalf("capture lost source rejection: %v", err)
 	}
 	if err := catalog.validatePersisted(incidentID, recordID, "catalog_admission", value); !errors.Is(err, sourceError) || !errors.Is(err, errInvalidRecordSnapshot) {
@@ -216,7 +217,7 @@ func TestCatalogAdmissionSnapshotCaptureBuildsCanonicalOpaqueEnvelope(t *testing
 		t.Fatal("non-canonical explicit conflict field key must be rejected")
 	}
 	nullPayload, err := revisionConflictFactValue(nil, true)
-	if err != nil || string(nullPayload.([]byte)) != "null" {
+	if err != nil || string(nullPayload) != "null" {
 		t.Fatalf("present JSON null conflict fact = %#v, err = %v", nullPayload, err)
 	}
 	absentPayload, err := revisionConflictFactValue(nil, false)
@@ -260,7 +261,7 @@ func TestCatalogAdmissionSnapshotCaptureRejectsInvalidShapeAndMissingRegistratio
 	if err != nil {
 		t.Fatalf("build invalid-shape source catalog: %v", err)
 	}
-	if _, err := invalid.captureTx(context.Background(), nil, RecordEnvelope{RecordID: recordID, RecordType: "catalog_admission"}); !errors.Is(err, errInvalidRecordSnapshot) {
+	if _, err := invalid.captureTx(context.Background(), nil, []RecordEnvelope{{RecordID: recordID, RecordType: "catalog_admission"}}); !errors.Is(err, errInvalidRecordSnapshot) {
 		t.Fatalf("invalid capture error = %v", err)
 	}
 	duplicate := catalogAdmissionSnapshotContribution(map[string]any{

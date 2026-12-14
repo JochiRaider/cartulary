@@ -63,7 +63,7 @@ func decodeSnapshotJobPayload(raw []byte, jobID, incidentID, actorID uuid.UUID, 
 	if err != nil {
 		return snapshotCreateJobPayload{}, invalid
 	}
-	request, apiErr := DecodeCreateSnapshotRequest(bytes.NewReader(wireJSON))
+	request, apiErr := decodeRetainedRequest(wireJSON, DecodeCreateSnapshotRequest)
 	if apiErr != nil || request.ClientTxnID != payload.ClientTxnID || payload.RequestedBoundary != nil && *payload.RequestedBoundary != payload.SourceChangeSetHighWatermark || !bytes.Equal(request.Normalized, normalized) {
 		return snapshotCreateJobPayload{}, invalid
 	}

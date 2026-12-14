@@ -3,7 +3,6 @@ package workbook_test
 import (
 	"context"
 	"fmt"
-	"strings"
 	"testing"
 	"time"
 
@@ -23,7 +22,7 @@ import (
 
 func mustCreatePartyFor(t testing.TB, pool dbport.DB, actor authn.UserRecord, incidentID uuid.UUID, clientTxnID string, displayName string) uuid.UUID {
 	t.Helper()
-	admission, apiErr := parties.AdmitCreateJSON(strings.NewReader(fmt.Sprintf(
+	admission, apiErr := parties.AdmitCreateJSON(testMembers(fmt.Sprintf(
 		`{"client_txn_id":%q,"party.display_name":%q,"party.party_kind":"organization"}`,
 		clientTxnID,
 		displayName,
@@ -46,7 +45,7 @@ func mustCreatePartyFor(t testing.TB, pool dbport.DB, actor authn.UserRecord, in
 
 func mustCreateEvidenceFor(t testing.TB, pool dbport.DB, actor authn.UserRecord, incidentID uuid.UUID, clientTxnID string, title string) uuid.UUID {
 	t.Helper()
-	request, admissionFailure := evidence.AdmitCreateJSON(strings.NewReader(fmt.Sprintf(
+	request, admissionFailure := evidence.AdmitCreateJSON(testMembers(fmt.Sprintf(
 		`{"client_txn_id":%q,"evidence.title":%q}`,
 		clientTxnID,
 		title,

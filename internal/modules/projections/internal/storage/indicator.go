@@ -10,7 +10,10 @@ import (
 	indicatorprojection "github.com/JochiRaider/cartulary/internal/modules/indicators/workbookprojection"
 )
 
-const indicatorProjectionRowSQL = `
+// indicatorProjectionRowsSQL writes a set of rows, each record at most once,
+// with one statement. Its parameters are the columns of
+// indicatorProjectionRowArguments, one array each.
+const indicatorProjectionRowsSQL = `
 INSERT INTO indicator_grid_projection (
     record_id, incident_id, row_version, indicator_type, value_kind,
     display_value, normalized_value, dedupe_key, defanged_value,
@@ -18,7 +21,12 @@ INSERT INTO indicator_grid_projection (
     last_observed_at, observation_count, lifecycle_summary,
     supporting_link_count, edited_at
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+SELECT * FROM unnest(
+    $1::uuid[], $2::uuid[], $3::bigint[], $4::text[], $5::text[],
+    $6::text[], $7::text[], $8::text[], $9::text[], $10::text[],
+    $11::text[], $12::text[], $13::timestamptz[], $14::timestamptz[],
+    $15::integer[], $16::text[], $17::integer[], $18::timestamptz[]
+)
 ON CONFLICT (record_id) DO UPDATE
 SET incident_id = EXCLUDED.incident_id,
     row_version = EXCLUDED.row_version,
@@ -49,36 +57,23 @@ func indicatorProjectionRowArguments(input indicatorprojection.ProjectionInput) 
 	}, nil
 }
 
-func (store *Store) UpsertIndicatorTx(ctx context.Context, tx pgx.Tx, input indicatorprojection.ProjectionInput) error {
-	args, err := indicatorProjectionRowArguments(input)
-	if err != nil {
+// UpsertIndicatorRowsTx writes a set of rows with one statement.
+func (store *Store) UpsertIndicatorRowsTx(ctx context.Context, tx pgx.Tx, inputs []indicatorprojection.ProjectionInput) error {
+	parameters, err := projectionRowColumns(inputs, indicatorProjectionRowArguments, "Indicator")
+	if err != nil || parameters == nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, indicatorProjectionRowSQL, args...); err != nil {
-		return fmt.Errorf("upsert Indicator projection row: %w", err)
-	}
-	return nil
+	tag, err := tx.Exec(ctx, indicatorProjectionRowsSQL, parameters...)
+	return projectionRowsWritten(tag, err, len(inputs), "Indicator")
 }
 
-// UpsertIndicatorRowsTx writes a page of rows in one round trip.
-func (store *Store) UpsertIndicatorRowsTx(ctx context.Context, tx pgx.Tx, inputs []indicatorprojection.ProjectionInput) error {
-	if len(inputs) == 0 {
+// DeleteIndicatorRowsTx removes the rows of a set of records.
+func (store *Store) DeleteIndicatorRowsTx(ctx context.Context, tx pgx.Tx, recordIDs []uuid.UUID) error {
+	if len(recordIDs) == 0 {
 		return nil
 	}
-	batch := &pgx.Batch{}
-	for _, input := range inputs {
-		args, err := indicatorProjectionRowArguments(input)
-		if err != nil {
-			return err
-		}
-		batch.Queue(indicatorProjectionRowSQL, args...)
-	}
-	return projectionRowsResult(tx.SendBatch(ctx, batch), len(inputs), "upsert Indicator projection row")
-}
-
-func (store *Store) DeleteIndicatorRowTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID) error {
-	if _, err := tx.Exec(ctx, `DELETE FROM indicator_grid_projection WHERE record_id = $1`, recordID); err != nil {
-		return fmt.Errorf("delete Indicator projection row: %w", err)
+	if _, err := tx.Exec(ctx, `DELETE FROM indicator_grid_projection WHERE record_id = ANY($1::uuid[])`, recordIDs); err != nil {
+		return fmt.Errorf("delete Indicator projection rows: %w", err)
 	}
 	return nil
 }

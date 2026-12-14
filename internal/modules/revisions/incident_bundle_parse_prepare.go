@@ -46,6 +46,7 @@ func prepareRevisionsImport(ctx context.Context, bundle incidentportability.Memb
 	}
 	previous := ""
 	var longest []revisionActorImportContext
+	rollbacks := map[uuid.UUID]struct{}{}
 	prepared.changeSets, err = incidentportability.StagePreparedRows(ctx, store, preparedChangeSetsPath, changeSetRowCodec{}, func(emit func(stagedChangeSet) error) error {
 		return walk(changeSetsBundlePath, func(raw map[string]any) error {
 			// Identity order is independent of lower-priority row admission.
@@ -66,6 +67,9 @@ func prepareRevisionsImport(ctx context.Context, bundle incidentportability.Memb
 			if failure != nil {
 				return nil
 			}
+			if row.Source == "rollback" {
+				rollbacks[row.ChangeSetID] = struct{}{}
+			}
 			// Every change set's actor-context path is a suffix of the longest.
 			if !admitActorContextPath(&longest, row.ActorImportContexts) {
 				prepared.verdicts.Record(rankActorContexts, row.ChangeSetID.String(), revisionsFailure(revisionsHistoryInvariant))
@@ -82,7 +86,17 @@ func prepareRevisionsImport(ctx context.Context, bundle incidentportability.Memb
 	}
 	previous = ""
 	sequence := 0
+	// Mutations arrive grouped by change set, so one count at a time measures
+	// each against the ceiling. Out-of-order input already fails the sequence
+	// invariant, which outranks this verdict.
+	var count *changeSetCount
+	measured := func() {
+		if count != nil && count.exceedsCeiling() {
+			prepared.changeSetLimitExceeded = true
+		}
+	}
 	prepared.mutations, err = incidentportability.StagePreparedRows(ctx, store, preparedMutationsPath, mutationRowCodec{}, func(emit func(stagedMutation) error) error {
+		defer measured()
 		return walk(changeSetMutationsPath, func(raw map[string]any) error {
 			row, failure := parsePortableMutation(raw, prepared.actors)
 			remember(failure)
@@ -96,6 +110,9 @@ func prepareRevisionsImport(ctx context.Context, bundle incidentportability.Memb
 				}
 				previous = id
 				sequence = 0
+				measured()
+				_, rollback := rollbacks[row.ChangeSetID]
+				count = &changeSetCount{exempt: rollback, affected: make(map[uuid.UUID]struct{})}
 			}
 			if row.SequenceNo != sequence+1 {
 				prepared.sequenceInvalid = true
@@ -105,6 +122,8 @@ func prepareRevisionsImport(ctx context.Context, bundle incidentportability.Memb
 			if err != nil {
 				return err
 			}
+			dispatch, reversible := validation.targets.reversibleTargetKind(row.TargetKind)
+			count.countMutation(reversible, dispatch, []byte(staged.BeforeValue), staged.HistoryRecordIDs)
 			return emit(staged)
 		})
 	})
@@ -198,7 +217,7 @@ func (p preparedRevisionsImport) prepareMutation(row portableChangeSetMutation, 
 		staged.HistoryRecordIDs, staged.HistoryEntryRecordIDs = history.HistoryRecordIDs, history.HistoryEntryRecordIDs
 	}
 	if !validation.resolvesTargetKind(row.TargetKind) ||
-		(validation.targets.requiresGenericPortableTargetID(row.TargetKind) && !canonicalPortableTargetID(row.TargetKind, row.TargetID)) {
+		(validation.requiresGenericPortableTargetID(row.TargetKind) && !canonicalPortableTargetID(row.TargetKind, row.TargetID)) {
 		referenceFailure()
 		return staged, nil
 	}
@@ -207,7 +226,7 @@ func (p preparedRevisionsImport) prepareMutation(row portableChangeSetMutation, 
 		return stagedMutation{}, err
 	}
 	if dispatch != rollbackcontract.DispatchRow {
-		references, err := validation.targets.historyRecordReferences(row, p.incidentID)
+		references, err := validation.historyRecordReferences(row, p.incidentID)
 		if err != nil {
 			referenceFailure()
 			return staged, nil
@@ -510,24 +529,6 @@ func exactRevisionsMembers(row map[string]any, required []string) bool {
 		}
 	}
 	return true
-}
-
-func canonicalRevisionsUUID(value any) (uuid.UUID, bool) {
-	text, ok := value.(string)
-	if !ok {
-		return uuid.Nil, false
-	}
-	parsed, err := uuid.Parse(text)
-	return parsed, err == nil && parsed != uuid.Nil && parsed.String() == text
-}
-
-func positiveRevisionsInt(value any) (int64, bool) {
-	number, ok := value.(json.Number)
-	if !ok || !revisionsPositiveInteger.MatchString(number.String()) {
-		return 0, false
-	}
-	parsed, err := strconv.ParseInt(number.String(), 10, 64)
-	return parsed, err == nil && parsed >= 1
 }
 
 func canonicalRevisionsTime(value any) (time.Time, bool) {

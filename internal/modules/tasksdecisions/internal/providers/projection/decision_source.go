@@ -2,7 +2,6 @@ package projection
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
@@ -17,21 +16,30 @@ type DecisionSource struct{}
 
 func NewDecisionSource() *DecisionSource { return &DecisionSource{} }
 
-func (*DecisionSource) LoadDecisionProjectionInputTx(
+// LoadDecisionProjectionInputsTx reads the live Decisions among a set of records with one
+// statement, in record order. Absent and deleted records are left out.
+func (*DecisionSource) LoadDecisionProjectionInputsTx(
 	ctx context.Context,
 	tx pgx.Tx,
-	recordID uuid.UUID,
-) (decisionprojection.DecisionProjectionInput, bool, error) {
-	input, err := scanDecisionProjectionInput(tx.QueryRow(ctx, decisionProjectionSourceSQL+`
- WHERE d.record_id = $1
-`, recordID))
-	if errors.Is(err, pgx.ErrNoRows) {
-		return decisionprojection.DecisionProjectionInput{}, false, nil
+	recordIDs []uuid.UUID,
+) ([]decisionprojection.DecisionProjectionInput, error) {
+	if len(recordIDs) == 0 {
+		return []decisionprojection.DecisionProjectionInput{}, nil
 	}
+	rows, err := tx.Query(ctx, decisionProjectionSourceSQL+`
+ WHERE d.record_id = ANY($1::uuid[])
+ ORDER BY d.record_id
+`, recordIDs)
 	if err != nil {
-		return decisionprojection.DecisionProjectionInput{}, false, fmt.Errorf("load Decision projection input: %w", err)
+		return nil, fmt.Errorf("load Decision projection inputs: %w", err)
 	}
-	return input, true, nil
+	inputs, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (decisionprojection.DecisionProjectionInput, error) {
+		return scanDecisionProjectionInput(row)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("scan Decision projection input: %w", err)
+	}
+	return inputs, nil
 }
 
 func (*DecisionSource) ListDecisionProjectionInputsTx(

@@ -45,7 +45,7 @@ func (f *MutationFacade) SupersedeDecision(ctx context.Context, command Supersed
 		return SupersedeMutationResult{}, fmt.Errorf("query decision supersede idempotency: %w", err)
 	}
 
-	tx, err := f.pool.BeginTx(ctx, pgx.TxOptions{})
+	tx, err := revisions.BeginTx(ctx, f.pool, pgx.TxOptions{})
 	if err != nil {
 		return SupersedeMutationResult{}, fmt.Errorf("begin decision supersede transaction: %w", err)
 	}

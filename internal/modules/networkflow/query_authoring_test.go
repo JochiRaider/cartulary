@@ -26,7 +26,7 @@ func TestQueryAuthoringAdmission_Unit(t *testing.T) {
 		`{"source_row_range":null}`, `{"field_keys":null}`,
 	} {
 		request := `{"schema_id":"cartulary.network_flow.rejected_rows_query_request.v2",` + body[1:]
-		_, err := decodeRejectedRowsQueryRequest(strings.NewReader(request), defaultLimits())
+		_, err := decodeRejectedRowsQueryRequest(testMembers(request), defaultLimits())
 		if err == nil || string(err.kind) != "network_flow_invalid_filter" {
 			t.Fatalf("%s: %v", request, err)
 		}
@@ -60,7 +60,7 @@ func TestQueryAuthoringAdmission_Unit(t *testing.T) {
 	if compareFilterValues(fieldInputInterface, "01", "1") == 0 {
 		t.Fatal("text was compared as an integer")
 	}
-	request, err := decodeRejectedRowsQueryRequest(strings.NewReader(`{"schema_id":"cartulary.network_flow.rejected_rows_query_request.v2","field_keys":["network_flow.input_first_ip","network_flow.input_second_ip"],"source_row_range":{"gte":1,"lte":1}}`), defaultLimits())
+	request, err := decodeRejectedRowsQueryRequest(testMembers(`{"schema_id":"cartulary.network_flow.rejected_rows_query_request.v2","field_keys":["network_flow.input_first_ip","network_flow.input_second_ip"],"source_row_range":{"gte":1,"lte":1}}`), defaultLimits())
 	if err != nil || len(request.FieldKeys) != 2 {
 		t.Fatalf("diagnostic round trip: %+v %v", request, err)
 	}
@@ -74,23 +74,23 @@ func assertPaginatedLimitAdmission(t *testing.T) {
 		decode     func(string, EffectiveLimits) (int, *semanticFailure)
 	}{
 		{"table", `{"schema_id":"cartulary.network_flow.table_query_request.v3"}`, func(body string, limits EffectiveLimits) (int, *semanticFailure) {
-			r, f := decodeAcceptedRowQueryRequest(strings.NewReader(body), schemaTableQueryRequest, schemaTableQueryContinuation, limits)
+			r, f := decodeAcceptedRowQueryRequest(testMembers(body), schemaTableQueryRequest, schemaTableQueryContinuation, limits)
 			return r.Limit, f
 		}},
 		{"rows", `{"schema_id":"cartulary.network_flow.rows_query_request.v3","table_scope":{"mode":"all_active_tables"}}`, func(body string, limits EffectiveLimits) (int, *semanticFailure) {
-			r, f := decodeAcceptedRowQueryRequest(strings.NewReader(body), schemaRowsQueryRequest, schemaRowsQueryContinuation, limits)
+			r, f := decodeAcceptedRowQueryRequest(testMembers(body), schemaRowsQueryRequest, schemaRowsQueryContinuation, limits)
 			return r.Limit, f
 		}},
 		{"diagnostics", `{"schema_id":"cartulary.network_flow.rejected_rows_query_request.v2"}`, func(body string, limits EffectiveLimits) (int, *semanticFailure) {
-			r, f := decodeRejectedRowsQueryRequest(strings.NewReader(body), limits)
+			r, f := decodeRejectedRowsQueryRequest(testMembers(body), limits)
 			return r.Limit, f
 		}},
 		{"ephemeral contributors", `{"schema_id":"cartulary.network_flow.graph_contributor_query_request.v3","graph_query":` + semantic + `,"graph_query_digest":"` + strings.Repeat("b", 64) + `","selector":` + selector + `}`, func(body string, limits EffectiveLimits) (int, *semanticFailure) {
-			r, f := decodeGraphContributorQueryRequestValue(strings.NewReader(body), limits)
+			r, f := decodeGraphContributorQueryRequestValue(testMembers(body), limits)
 			return r.Limit, f
 		}},
 		{"saved contributors", `{"schema_id":"cartulary.network_flow.graph_view_contributor_query_request.v3","projection_result_id":"gpres_` + strings.Repeat("c", 64) + `","selector":` + selector + `}`, func(body string, limits EffectiveLimits) (int, *semanticFailure) {
-			r, f := decodeSavedGraphContributorRequestValue(strings.NewReader(body), limits)
+			r, f := decodeSavedGraphContributorRequestValue(testMembers(body), limits)
 			return r.Limit, f
 		}},
 	} {

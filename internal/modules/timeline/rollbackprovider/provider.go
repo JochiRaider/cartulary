@@ -30,15 +30,59 @@ func (TimelineProvider) ValidateRollbackValue(value map[string]any) error {
 	return nil
 }
 
-func (TimelineProvider) RestoreTx(ctx context.Context, tx pgx.Tx, request rollbackcontract.RestoreRequest) error {
-	source, ok, err := sourceForRollbackValue(request.RetainedValue)
+func (TimelineProvider) RestoreRowsTx(ctx context.Context, tx pgx.Tx, requests []rollbackcontract.RestoreRequest) error {
+	rows := make([][]any, 0, len(requests))
+	for _, request := range requests {
+		source, ok, err := sourceForRollbackValue(request.RetainedValue)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return rollbackcontract.ErrTargetNotReversible
+		}
+		row, err := sourceRow(request.RecordID, request.ActorUserID, request.Now, request.NextRowVersion, source)
+		if err != nil {
+			return err
+		}
+		rows = append(rows, row)
+	}
+	columns, err := rollbackcontract.RestoreColumns(rows)
 	if err != nil {
 		return err
 	}
-	if !ok {
-		return rollbackcontract.ErrTargetNotReversible
-	}
-	return updateSourceTx(ctx, tx, request.RecordID, request.ActorUserID, request.Now, request.NextRowVersion, source)
+	// reviewed_at and superseded_at arrive as retained text and take the same
+	// timestamptz input conversion a text parameter would.
+	_, err = tx.Exec(ctx, `
+UPDATE timeline_events t
+   SET date_entered_text = v.date_entered_text,
+       analyst_text = v.analyst_text,
+       mitre_stage_text = v.mitre_stage_text,
+       device_object_text = v.device_object_text,
+       ip_address_text = v.ip_address_text,
+       activity_utc_text = v.activity_utc_text,
+       activity_local_text = v.activity_local_text,
+       raw_activity_text = v.raw_activity_text,
+       activity_synopsis_text = v.activity_synopsis_text,
+       data_source_text = v.data_source_text,
+       activity_utc_generated = v.activity_utc_generated,
+       activity_local_generated = v.activity_local_generated,
+       activity_time_pair_state = v.activity_time_pair_state,
+       capture_state = v.capture_state,
+       row_version = v.row_version,
+       edited_at = v.edited_at,
+       updated_by_user_id = v.updated_by_user_id,
+       reviewed_by_user_id = v.reviewed_by_user_id,
+       reviewed_at = v.reviewed_at::timestamptz,
+       superseded_by_user_id = v.superseded_by_user_id,
+       superseded_at = v.superseded_at::timestamptz
+  FROM unnest($1::uuid[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[], $7::text[], $8::text[], $9::text[], $10::text[], $11::text[],
+              $12::text[], $13::text[], $14::bigint[], $15::timestamptz[], $16::uuid[], $17::uuid[], $18::text[], $19::uuid[], $20::text[], $21::boolean[], $22::boolean[])
+       AS v(record_id, date_entered_text, analyst_text, mitre_stage_text, device_object_text, ip_address_text, activity_utc_text, activity_local_text,
+            raw_activity_text, activity_synopsis_text, data_source_text, activity_time_pair_state, capture_state, row_version, edited_at, updated_by_user_id,
+            reviewed_by_user_id, reviewed_at, superseded_by_user_id, superseded_at, activity_utc_generated, activity_local_generated)
+ WHERE t.record_id = v.record_id
+`, columns...)
+	return err
 }
 
 func sourceForRollbackValue(value map[string]any) (map[string]any, bool, error) {
@@ -48,45 +92,23 @@ func sourceForRollbackValue(value map[string]any) (map[string]any, bool, error) 
 	return nil, false, nil
 }
 
-func updateSourceTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID, actorUserID uuid.UUID, now time.Time, rowVersion int64, source map[string]any) error {
+// sourceRow checks one retained Timeline source and returns its restore
+// statement parameters, in the order RestoreRowsTx unnests them.
+func sourceRow(recordID uuid.UUID, actorUserID uuid.UUID, now time.Time, rowVersion int64, source map[string]any) ([]any, error) {
 	captureState, ok := stringFromMap(source, "capture_state")
 	if !ok || captureState == "" {
-		return rollbackcontract.ErrTargetNotReversible
+		return nil, rollbackcontract.ErrTargetNotReversible
 	}
 	pairState, ok := stringFromMap(source, "activity_time_pair_state")
 	if !ok || pairState == "" {
-		return rollbackcontract.ErrTargetNotReversible
+		return nil, rollbackcontract.ErrTargetNotReversible
 	}
 	generatedUTC, utcOK := source["activity_utc_generated"].(bool)
 	generatedLocal, localOK := source["activity_local_generated"].(bool)
 	if !utcOK || !localOK {
-		return rollbackcontract.ErrTargetNotReversible
+		return nil, rollbackcontract.ErrTargetNotReversible
 	}
-	_, err := tx.Exec(ctx, `
-UPDATE timeline_events
-   SET date_entered_text = $2,
-       analyst_text = $3,
-       mitre_stage_text = $4,
-       device_object_text = $5,
-       ip_address_text = $6,
-       activity_utc_text = $7,
-       activity_local_text = $8,
-       raw_activity_text = $9,
-       activity_synopsis_text = $10,
-       data_source_text = $11,
-       activity_utc_generated = $21,
-       activity_local_generated = $22,
-       activity_time_pair_state = $12,
-       capture_state = $13,
-       row_version = $14,
-       edited_at = $15,
-       updated_by_user_id = $16,
-       reviewed_by_user_id = $17,
-       reviewed_at = $18,
-       superseded_by_user_id = $19,
-       superseded_at = $20
- WHERE record_id = $1
-`, recordID,
+	return []any{recordID,
 		nullableStringAny(source, "date_entered_text"),
 		nullableStringAny(source, "analyst_text"),
 		nullableStringAny(source, "mitre_stage_text"),
@@ -107,8 +129,7 @@ UPDATE timeline_events
 		nullableUUIDAny(source, "superseded_by_user_id"),
 		nullableAny(source, "superseded_at"),
 		generatedUTC,
-		generatedLocal)
-	return err
+		generatedLocal}, nil
 }
 
 func objectMap(value map[string]any, key string) (map[string]any, bool) {

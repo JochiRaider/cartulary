@@ -329,7 +329,12 @@ func (s *httpAdapter) handleRefresh(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	request, apiErr := decodeRefreshRequest(r.Body)
+	members, apiErr := httpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return
+	}
+	request, apiErr := decodeRefreshRequest(members)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -351,7 +356,12 @@ func (s *httpAdapter) decodeAdminAction(w http.ResponseWriter, r *http.Request, 
 		writeAPIError(w, r, apiErr)
 		return "", "", httpauth.Principal{}, ActionRequest{}, false
 	}
-	request, apiErr := decodeActionRequest(r.Body, removal)
+	members, apiErr := httpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return "", "", httpauth.Principal{}, ActionRequest{}, false
+	}
+	request, apiErr := decodeActionRequest(members, removal)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return "", "", httpauth.Principal{}, ActionRequest{}, false

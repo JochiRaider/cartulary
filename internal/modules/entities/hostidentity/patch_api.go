@@ -3,7 +3,6 @@ package hostidentity
 import (
 	"crypto/sha256"
 	"encoding/json"
-	"io"
 	"slices"
 	"strings"
 
@@ -15,11 +14,7 @@ import (
 
 const maxPatchChanges = 32
 
-func DecodePatchRequest(reader io.Reader) (PatchRequest, *mutationadmission.Failure) {
-	raw, failure := decodeObject(reader)
-	if failure != nil {
-		return PatchRequest{}, failure
-	}
+func DecodePatchRequest(raw map[string]json.RawMessage) (PatchRequest, *mutationadmission.Failure) {
 	allowed := map[string]struct{}{
 		"view_schema_id":   {},
 		"base_row_version": {},

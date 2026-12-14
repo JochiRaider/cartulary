@@ -25,7 +25,7 @@ func assertMalformedIndicatorRollbackSources(t *testing.T, recordID uuid.UUID, i
 		t.Fatalf("valid baseline: %v", err)
 	}
 
-	if err := (Provider{}).RestoreTx(context.Background(), nil, rollbackcontract.RestoreRequest{RecordID: uuid.New(), RetainedValue: canonical}); !errors.Is(err, rollbackcontract.ErrTargetNotReversible) {
+	if err := (Provider{}).RestoreRowsTx(context.Background(), nil, []rollbackcontract.RestoreRequest{{RecordID: uuid.New(), RetainedValue: canonical}}); !errors.Is(err, rollbackcontract.ErrTargetNotReversible) {
 		t.Fatalf("request identity mismatch reached DB: %v", err)
 	}
 
@@ -63,9 +63,9 @@ func assertMalformedIndicatorRollbackSources(t *testing.T, recordID uuid.UUID, i
 	for name, value := range cases {
 		value := value
 		t.Run(name, func(t *testing.T) {
-			err := (Provider{}).RestoreTx(context.Background(), nil, rollbackcontract.RestoreRequest{RecordID: recordID, RetainedValue: value})
+			err := (Provider{}).RestoreRowsTx(context.Background(), nil, []rollbackcontract.RestoreRequest{{RecordID: recordID, RetainedValue: value}})
 			if !errors.Is(err, rollbackcontract.ErrTargetNotReversible) {
-				t.Fatalf("RestoreTx malformed retained history = %v", err)
+				t.Fatalf("RestoreRowsTx malformed retained history = %v", err)
 			}
 		})
 	}

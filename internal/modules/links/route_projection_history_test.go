@@ -115,7 +115,7 @@ VALUES ($1, $2, $3, 'free_text_relation', 'manual', $4, $4)
 	})
 
 	t.Run("timeline tags use add_tag remove_tag and composite mutation targets", func(t *testing.T) {
-		request, apiErr := timelineadmission.DecodeTimelineCreateRequest(strings.NewReader(`{
+		request, apiErr := timelineadmission.DecodeTimelineCreateRequest(testMembers(`{
 			"client_txn_id": "txn-saved_view_query-u-8-01-create-tags",
 			"timeline.activity_synopsis_text": "saved_view_query tags",
 			"timeline.tags": {
@@ -243,7 +243,7 @@ SELECT COUNT(*)
 		}
 		for _, tc := range cases {
 			t.Run(tc.name, func(t *testing.T) {
-				_, apiErr := timelineadmission.DecodeTimelineCreateRequest(strings.NewReader(`{
+				_, apiErr := timelineadmission.DecodeTimelineCreateRequest(testMembers(`{
 					"client_txn_id": "txn-saved_view_query-u-8-01-invalid-tag",
 					"timeline.activity_synopsis_text": "invalid",
 					"timeline.tags": {

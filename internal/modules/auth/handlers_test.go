@@ -77,7 +77,7 @@ func TestLoginNormalizationAndPasswordExactness_Unit(t *testing.T) {
 			"username":"\u00a0Analyst@Example.Test\t",
 			"password":"  Exact Login Secret  "
 		}`)
-		service.handleLogin(recorder, request)
+		serveAuth(t, service, recorder, request)
 
 		if recorder.Code != http.StatusOK {
 			t.Fatalf("unexpected login status: got %d want %d", recorder.Code, http.StatusOK)
@@ -114,7 +114,7 @@ func TestLoginNormalizationAndPasswordExactness_Unit(t *testing.T) {
 			"username":" \u00a0Analyst@Example.Test\t",
 			"password":"Exact Login Secret"
 		}`)
-		service.handleLogin(recorder, request)
+		serveAuth(t, service, recorder, request)
 
 		requireErrorEnvelope(t, recorder, http.StatusUnauthorized, "invalid_credentials", "")
 		if createCalls != 0 {
@@ -201,7 +201,7 @@ func TestLoginCreatesSessionAndResource_Unit(t *testing.T) {
 		"password":"  Exact Login Secret  "
 	}`)
 
-	service.handleLogin(recorder, request)
+	serveAuth(t, service, recorder, request)
 
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("unexpected login status: got %d want %d", recorder.Code, http.StatusOK)
@@ -265,7 +265,7 @@ func TestLoginCreatesSessionAndResource_Unit(t *testing.T) {
 		}
 		createCalls = 0
 		failure := httptest.NewRecorder()
-		service.handleLogin(failure, newJSONRequest(t, http.MethodPost, "/api/v1/auth/login", `{"username":"analyst@example.test","password":"  Exact Login Secret  "}`))
+		serveAuth(t, service, failure, newJSONRequest(t, http.MethodPost, "/api/v1/auth/login", `{"username":"analyst@example.test","password":"  Exact Login Secret  "}`))
 		requireErrorEnvelope(t, failure, http.StatusInternalServerError, "internal_error", "")
 		if createCalls != 0 || len(failure.Result().Cookies()) != 0 {
 			t.Fatalf("failed login granted authority: session calls=%d cookie count=%d", createCalls, len(failure.Result().Cookies()))
@@ -2152,6 +2152,13 @@ func newUnitService(t testing.TB, store authStore, revocations SessionRevocation
 // clock (Core 01 REQ-01-707).
 func serveAuth(t testing.TB, service *service, recorder http.ResponseWriter, request *http.Request) {
 	t.Helper()
+	authHandler(t, service).ServeHTTP(recorder, request)
+}
+
+// authHandler is serveAuth's handler, for a test that serves many requests,
+// including from goroutines that must not build it.
+func authHandler(t testing.TB, service *service) http.Handler {
+	t.Helper()
 	registry, err := httpapi.NewRouteRegistry(nil)
 	if err != nil {
 		t.Fatal(err)
@@ -2168,7 +2175,7 @@ func serveAuth(t testing.TB, service *service, recorder http.ResponseWriter, req
 	if err := httpapi.BindAdmittedOwnerRoutes(mux, deps, "module.auth", handlers); err != nil {
 		t.Fatal(err)
 	}
-	registry.Handler(mux).ServeHTTP(recorder, request)
+	return registry.Handler(mux)
 }
 
 func loadUnitMasterKeys(t testing.TB) authn.MasterKeys {

@@ -3,7 +3,6 @@ package workbook
 import (
 	"bytes"
 	"encoding/json"
-	"strings"
 	"testing"
 	"time"
 
@@ -67,14 +66,14 @@ func TestTimestampInstantPatchDecoder_Unit(t *testing.T) {
 		expectDecodePatchRejected(t, tasksdecisions.TaskRequestsViewSchemaID, "task.due_at", value)
 	}
 
-	query, err := viewquery.Decode(strings.NewReader(`{"filters":[{"field_key":"task.due_at","op":"eq","arg":{"value":"2026-04-24T08:00:00-04:00"}}]}`), tasksdecisions.TaskRequestsViewSchemaID)
+	query, err := viewquery.Decode(queryMembers(t, `{"filters":[{"field_key":"task.due_at","op":"eq","arg":{"value":"2026-04-24T08:00:00-04:00"}}]}`), tasksdecisions.TaskRequestsViewSchemaID)
 	if err != nil {
 		t.Fatalf("decode timestamp query operand: %#v", err)
 	}
 	if got := query.Meta.Filters[0].Arg["value"]; got != "2026-04-24T12:00:00Z" {
 		t.Fatalf("unexpected query timestamp normalization: %#v", got)
 	}
-	if _, err := viewquery.Decode(strings.NewReader(`{"filters":[{"field_key":"task.due_at","op":"eq","arg":{"value":" 2026-04-24T12:00:00Z"}}]}`), tasksdecisions.TaskRequestsViewSchemaID); err == nil {
+	if _, err := viewquery.Decode(queryMembers(t, `{"filters":[{"field_key":"task.due_at","op":"eq","arg":{"value":" 2026-04-24T12:00:00Z"}}]}`), tasksdecisions.TaskRequestsViewSchemaID); err == nil {
 		t.Fatalf("expected padded query timestamp to fail closed")
 	}
 }
@@ -92,7 +91,7 @@ func mustDecodeTimestampPatch(t testing.TB, value string) tasksdecisions.PatchRe
 func mustDecodePatch(t testing.TB, viewSchemaID string, fieldKey string, value any) tasksdecisions.PatchRequest {
 	t.Helper()
 	payload := patchPayload(t, viewSchemaID, fieldKey, value)
-	request, admissionFailure := tasksdecisions.AdmitPatchJSON(strings.NewReader(payload))
+	request, admissionFailure := tasksdecisions.AdmitPatchJSON(testMembers(payload))
 	if admissionFailure != nil {
 		t.Fatalf("admit patch unexpectedly failed for %s=%#v: %#v", fieldKey, value, admissionFailure)
 	}
@@ -102,21 +101,21 @@ func mustDecodePatch(t testing.TB, viewSchemaID string, fieldKey string, value a
 func expectDecodePatchRejected(t testing.TB, viewSchemaID string, fieldKey string, value any) {
 	t.Helper()
 	payload := patchPayload(t, viewSchemaID, fieldKey, value)
-	if _, admissionFailure := tasksdecisions.AdmitPatchJSON(strings.NewReader(payload)); admissionFailure == nil {
+	if _, admissionFailure := tasksdecisions.AdmitPatchJSON(testMembers(payload)); admissionFailure == nil {
 		t.Fatalf("expected timestamp patch %s=%#v to fail closed", fieldKey, value)
 	}
 }
 
 func mustAdmitArtifactPatch(t testing.TB, viewSchemaID string, fieldKey string, value any) {
 	t.Helper()
-	if _, admissionErr := artifacts.AdmitPatch(strings.NewReader(patchPayload(t, viewSchemaID, fieldKey, value))); admissionErr != nil {
+	if _, admissionErr := artifacts.AdmitPatch(testMembers(patchPayload(t, viewSchemaID, fieldKey, value))); admissionErr != nil {
 		t.Fatalf("admit Artifact patch unexpectedly failed for %s=%#v: %#v", fieldKey, value, admissionErr)
 	}
 }
 
 func expectArtifactDecodePatchRejected(t testing.TB, viewSchemaID string, fieldKey string, value any) {
 	t.Helper()
-	if _, admissionErr := artifacts.AdmitPatch(strings.NewReader(patchPayload(t, viewSchemaID, fieldKey, value))); admissionErr == nil {
+	if _, admissionErr := artifacts.AdmitPatch(testMembers(patchPayload(t, viewSchemaID, fieldKey, value))); admissionErr == nil {
 		t.Fatalf("expected Artifact timestamp patch %s=%#v to fail closed", fieldKey, value)
 	}
 }

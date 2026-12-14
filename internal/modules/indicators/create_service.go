@@ -32,7 +32,7 @@ func (s *Application) CreateIndicatorRow(ctx context.Context, actorUserID uuid.U
 		ScopeKey:    scopeKey,
 		ClientTxnID: command.ClientTxnID,
 	}
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
+	tx, err := revisions.BeginTx(ctx, s.pool, pgx.TxOptions{})
 	if err != nil {
 		return CreateResult{}, fmt.Errorf("begin indicator create transaction: %w", err)
 	}

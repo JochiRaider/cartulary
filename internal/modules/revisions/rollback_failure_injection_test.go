@@ -2,7 +2,6 @@ package revisions_test
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -45,12 +44,14 @@ func (r *rollbackLockBoundaryRunner) BeginTx(ctx context.Context, options pgx.Tx
 	return &rollbackLockBoundaryTx{Tx: tx, owner: r}, nil
 }
 
-func (tx *rollbackLockBoundaryTx) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
-	if tx.owner.fired == 0 && strings.Contains(sql, "FOR UPDATE NOWAIT") {
+// Query runs the concurrent commit before the destructive lock, which takes
+// every record lock of the rollback in one skip-locked statement.
+func (tx *rollbackLockBoundaryTx) Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error) {
+	if tx.owner.fired == 0 && strings.Contains(sql, "FOR UPDATE SKIP LOCKED") {
 		tx.owner.fired++
 		tx.owner.beforeFirstLock()
 	}
-	return tx.Tx.QueryRow(ctx, sql, args...)
+	return tx.Tx.Query(ctx, sql, args...)
 }
 
 func (tx *rollbackLockBoundaryTx) Commit(ctx context.Context) error {
@@ -221,19 +222,19 @@ VALUES ($1, 'change_sets', $2, 'actor_user_id', 'unavailable-source-actor', $3)
 			t.Fatalf("provider failure retained %d rollback change sets", got)
 		}
 	})
-	// Identifier claims are prepared before the record locks, from a plan made
-	// without them. Here that plan fails on a stale link, a concurrent commit
-	// restores the link before the first lock, and the locked plan then needs a
-	// Host claim restore that was never prepared. The rollback must fail as
-	// stale rather than commit without it.
-	t.Run("claims_prepared_before_locks_match_the_locked_plan", func(t *testing.T) {
+	// Identifier claims are prepared before the record locks. A whole change
+	// set's are derived from its stored mutations, not from a plan made
+	// without the locks: here the link is stale when they are prepared, a
+	// concurrent commit restores it before the first lock, and the plan made
+	// under the locks reverses the link and the Host patch with the Host claim
+	// restore already prepared.
+	t.Run("change_set_claims_come_from_its_stored_mutations", func(t *testing.T) {
 		ctx := context.Background()
 		incidentID, _ := seedRecord(t, harness.DB, harness.Server, login, actorID, "IR-ROLLBACK-CLAIM-RACE")
 		changeSetID := uuid.New()
-		src, dst, linkID := seedRollbackRecordLinkCreate(t, harness.DB, incidentID, actorID, changeSetID)
+		src, _, linkID := seedRollbackRecordLinkCreate(t, harness.DB, incidentID, actorID, changeSetID)
 		seedRollbackHostPatchEntry(t, harness.DB, incidentID, actorID, changeSetID, src, 2, time.Date(2026, 5, 10, 12, 0, 0, 0, time.UTC), "claim race before", "claim race after")
 		mustExec(t, harness.DB, `UPDATE record_links SET deleted_at = $2, deleted_by_user_id = $3 WHERE record_link_id = $1`, linkID, time.Date(2026, 5, 10, 12, 5, 0, 0, time.UTC), actorID)
-		before := []MutationState{StateCounts(t, harness.DB, src), StateCounts(t, harness.DB, dst)}
 
 		composition := revisionsupport.MustComposition(t)
 		projections, err := projectionassembly.Build(harness.Pool)
@@ -258,23 +259,20 @@ VALUES ($1, 'change_sets', $2, 'actor_user_id', 'unavailable-source-actor', $3)
 				Target:         revisions.RollbackTarget{Kind: "change_set", ChangeSetID: changeSetID.String()},
 			},
 		})
-		var precondition *revisions.RollbackPreconditionError
-		if !errors.As(err, &precondition) || precondition.ReasonCode != "stale_target" {
-			t.Fatalf("rollback after a changed pre-lock plan = %v, want stale_target", err)
+		if err != nil {
+			t.Fatalf("rollback after the link was restored before the first lock: %v", err)
 		}
-		if runner.fired != 1 || runner.committed != 0 {
+		if runner.fired != 1 || runner.committed != 1 {
 			t.Fatalf("lock boundary fired %d times; rollback committed %d times", runner.fired, runner.committed)
 		}
-		for index, recordID := range []uuid.UUID{src, dst} {
-			if after := StateCounts(t, harness.DB, recordID); after != before[index] {
-				t.Fatalf("stale claim plan left partial state on %s: before=%+v after=%+v", recordID, before[index], after)
-			}
+		if got := hostDisplayName(t, harness.DB, src); got != "claim race before" {
+			t.Fatalf("rollback left the Host at %q", got)
 		}
-		if got := hostDisplayName(t, harness.DB, src); got != "claim race after" {
-			t.Fatalf("stale claim plan changed the Host to %q", got)
+		if got := countRows(t, harness.DB, `SELECT COUNT(*) FROM record_links WHERE record_link_id = $1 AND deleted_at IS NULL`, linkID); got != 0 {
+			t.Fatalf("rollback kept the created link: %d active rows", got)
 		}
-		if got := countRows(t, harness.DB, `SELECT COUNT(*) FROM change_sets WHERE source = 'rollback' AND client_txn_id = $1`, clientTxnID); got != 0 {
-			t.Fatalf("stale claim plan retained %d rollback change sets", got)
+		if got := countRows(t, harness.DB, `SELECT COUNT(*) FROM change_sets WHERE source = 'rollback' AND client_txn_id = $1`, clientTxnID); got != 1 {
+			t.Fatalf("rollback committed %d rollback change sets", got)
 		}
 	})
 }

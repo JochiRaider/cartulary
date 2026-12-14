@@ -39,7 +39,7 @@ func exerciseRowTargetCurrentness(t *testing.T) {
 				now := time.Now().UTC().Truncate(time.Microsecond)
 				mutate := func(recordID uuid.UUID, kind, name, source string, version int64) uuid.UUID {
 					t.Helper()
-					tx, err := h.DB.BeginTx(ctx, pgx.TxOptions{})
+					tx, err := revisions.BeginTx(ctx, h.DB, pgx.TxOptions{})
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -72,7 +72,7 @@ func exerciseRowTargetCurrentness(t *testing.T) {
 					if err := appender.AppendLiveRevisionTx(ctx, tx, revisions.LiveRevisionInput{ChangeSetID: change, RecordID: recordID, RowVersion: version, BeforeSnapshot: &before, AfterSnapshot: &after}); err != nil {
 						t.Fatal(err)
 					}
-					if err := projections.RevisionRows().RefreshRowTx(ctx, tx, "cartulary.view.hosts.v1", recordID); err != nil {
+					if err := projections.RevisionRows().RefreshRowsTx(ctx, tx, "cartulary.view.hosts.v1", []uuid.UUID{recordID}); err != nil {
 						t.Fatal(err)
 					}
 					if err := tx.Commit(ctx); err != nil {

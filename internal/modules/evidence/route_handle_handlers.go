@@ -50,7 +50,12 @@ func (s *service) handleIssueHandle(w http.ResponseWriter, r *http.Request, kind
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	if apiErr := decodeHandleIssueRequest(r.Body); apiErr != nil {
+	members, apiErr := httpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return
+	}
+	if apiErr := decodeHandleIssueRequest(members); apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
 	}

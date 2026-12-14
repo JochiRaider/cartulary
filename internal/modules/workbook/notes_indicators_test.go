@@ -1,7 +1,6 @@
 package workbook_test
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"testing"
@@ -69,7 +68,7 @@ func TestLinkedNotesCreateContextualArtifactLinks_Unit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("encode linked note admission: %v", err)
 	}
-	linkedAdmission, admissionErr := artifacts.AdmitContextualNote(bytes.NewReader(linkedPayload))
+	linkedAdmission, admissionErr := artifacts.AdmitContextualNote(testMembers(linkedPayload))
 	if admissionErr != nil {
 		t.Fatalf("admit linked note: %v", admissionErr)
 	}

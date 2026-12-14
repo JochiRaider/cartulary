@@ -24,28 +24,29 @@ func (s *Store) applyAssessmentMutationTx(
 	}
 	switch mutation.Kind {
 	case assessmentprojection.ProjectionMutationUpsert:
-		return s.physical.UpsertAssessmentTx(ctx, tx, mutation.Input)
+		return s.physical.UpsertAssessmentRowsTx(ctx, tx, []assessmentprojection.ProjectionInput{mutation.Input})
 	case assessmentprojection.ProjectionMutationDelete:
-		return s.physical.DeleteAssessmentRowTx(ctx, tx, mutation.RecordID)
+		return s.physical.DeleteAssessmentRowsTx(ctx, tx, []uuid.UUID{mutation.RecordID})
 	default:
 		return fmt.Errorf("unsupported assessment projection mutation kind %q", mutation.Kind)
 	}
 }
 
-func (s *Store) refreshAssessmentTxCore(
+func (s *Store) refreshAssessmentRowsTx(
 	ctx context.Context,
 	tx pgx.Tx,
-	recordID uuid.UUID,
+	recordIDs []uuid.UUID,
 	source assessmentprojection.SourceReader,
 ) error {
-	if s == nil || source == nil {
+	if s == nil || s.physical == nil {
+		return errors.New("projection storage is required")
+	}
+	if source == nil {
 		return errors.New("assessment projection source is required")
 	}
-	mutation, err := source.BuildProjectionMutationTx(ctx, tx, recordID)
-	if err != nil {
-		return err
-	}
-	return s.applyAssessmentMutationTx(ctx, tx, mutation)
+	return refreshRowsTx(ctx, tx, recordIDs, source.LoadProjectionInputsTx,
+		func(input assessmentprojection.ProjectionInput) uuid.UUID { return input.RecordID },
+		s.physical.UpsertAssessmentRowsTx, s.physical.DeleteAssessmentRowsTx)
 }
 
 func (s *Store) rebuildIncidentAssessmentsTxCore(

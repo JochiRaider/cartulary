@@ -41,7 +41,7 @@ func (f *mutationFacade) Patch(ctx context.Context, command PatchCommand) (Mutat
 		return mutationResultFromStored(stored, request.ClientTxnID), nil
 	}
 
-	tx, err := f.pool.BeginTx(ctx, pgx.TxOptions{})
+	tx, err := revisions.BeginTx(ctx, f.pool, pgx.TxOptions{})
 	if err != nil {
 		return MutationResult{}, fmt.Errorf("begin evidence patch transaction: %w", err)
 	}

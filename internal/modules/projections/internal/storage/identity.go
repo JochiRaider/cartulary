@@ -10,13 +10,20 @@ import (
 	entitycontract "github.com/JochiRaider/cartulary/internal/modules/entities/projectioncontract"
 )
 
-const identityProjectionRowSQL = `
+// identityProjectionRowsSQL writes a set of rows, each record at most once,
+// with one statement. Its parameters are the columns of
+// identityProjectionRowArguments, one array each.
+const identityProjectionRowsSQL = `
 INSERT INTO identity_grid_projection (
     record_id, incident_id, row_version, display_name, upn, email,
     sam_account_name, identity_state, linked_event_count, evidence_count,
     privilege_level, mfa_state, reset_status, edited_at
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+SELECT * FROM unnest(
+    $1::uuid[], $2::uuid[], $3::bigint[], $4::text[], $5::text[],
+    $6::text[], $7::text[], $8::text[], $9::integer[], $10::integer[],
+    $11::text[], $12::text[], $13::text[], $14::timestamptz[]
+)
 ON CONFLICT (record_id) DO UPDATE
 SET incident_id = EXCLUDED.incident_id,
     row_version = EXCLUDED.row_version,
@@ -42,36 +49,23 @@ func identityProjectionRowArguments(input entitycontract.IdentityProjectionInput
 	}, nil
 }
 
-func (store *Store) UpsertIdentityTx(ctx context.Context, tx pgx.Tx, input entitycontract.IdentityProjectionInput) error {
-	args, err := identityProjectionRowArguments(input)
-	if err != nil {
+// UpsertIdentityRowsTx writes a set of rows with one statement.
+func (store *Store) UpsertIdentityRowsTx(ctx context.Context, tx pgx.Tx, inputs []entitycontract.IdentityProjectionInput) error {
+	parameters, err := projectionRowColumns(inputs, identityProjectionRowArguments, "identity")
+	if err != nil || parameters == nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, identityProjectionRowSQL, args...); err != nil {
-		return fmt.Errorf("upsert identity projection row: %w", err)
-	}
-	return nil
+	tag, err := tx.Exec(ctx, identityProjectionRowsSQL, parameters...)
+	return projectionRowsWritten(tag, err, len(inputs), "identity")
 }
 
-// UpsertIdentityRowsTx writes a page of rows in one round trip.
-func (store *Store) UpsertIdentityRowsTx(ctx context.Context, tx pgx.Tx, inputs []entitycontract.IdentityProjectionInput) error {
-	if len(inputs) == 0 {
+// DeleteIdentityRowsTx removes the rows of a set of records.
+func (store *Store) DeleteIdentityRowsTx(ctx context.Context, tx pgx.Tx, recordIDs []uuid.UUID) error {
+	if len(recordIDs) == 0 {
 		return nil
 	}
-	batch := &pgx.Batch{}
-	for _, input := range inputs {
-		args, err := identityProjectionRowArguments(input)
-		if err != nil {
-			return err
-		}
-		batch.Queue(identityProjectionRowSQL, args...)
-	}
-	return projectionRowsResult(tx.SendBatch(ctx, batch), len(inputs), "upsert identity projection row")
-}
-
-func (store *Store) DeleteIdentityRowTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID) error {
-	if _, err := tx.Exec(ctx, `DELETE FROM identity_grid_projection WHERE record_id = $1`, recordID); err != nil {
-		return fmt.Errorf("delete identity projection row: %w", err)
+	if _, err := tx.Exec(ctx, `DELETE FROM identity_grid_projection WHERE record_id = ANY($1::uuid[])`, recordIDs); err != nil {
+		return fmt.Errorf("delete identity projection rows: %w", err)
 	}
 	return nil
 }

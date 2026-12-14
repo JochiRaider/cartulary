@@ -1406,6 +1406,7 @@ Verified by: AC-471, AC-539
 
 | Condition | Transport | `error.code` | `reason_code` and required detail |
 | --- | --- | --- | --- |
+| Request body is not one duplicate-free JSON object, or holds trailing data | `400` | `invalid_view_query` | `request_not_object` |
 | `sort[]` raw count exceeds 8 | `400` | `invalid_view_query` | `sort_count_exceeded`; `field=sort`; `requested_count`; `max_count=8` |
 | `filters[]` raw count exceeds 16 | `400` | `invalid_view_query` | `filter_count_exceeded`; `field=filters`; `requested_count`; `max_count=16` |
 | Cursor replay does not match the bound normalized query | `400` | `invalid_view_query` | `cursor_query_mismatch` |
@@ -1982,10 +1983,10 @@ Contract tables. The tables in §3.3.5 through §3.3.5.5 are the compact owner-l
 | --- | --- | --- | --- | --- | --- |
 | `POST /api/v1/incidents/{incident_id}/views/{view_schema_id}/rows` | View-scoped row create | JSON object with required `client_txn_id` and zero or more create-time `field_key` members allowed by the addressed view | Keyed by `(actor_user_id, incident_id, view_schema_id, client_txn_id)` | First success `201 Created`; replay returns the original committed row refresh | `invalid_mutation_payload`, `client_txn_conflict` |
 | `POST /api/v1/incidents/{incident_id}/evidence-metadata` | Explicit Evidence metadata window | Closed `record_ids` array; REQ-01-328a | Read-only; no idempotency receipt or handle issuance | Ordered current metadata and preview eligibility for every requested record | `invalid_evidence_metadata_request`, `evidence_record_not_found`, ordinary authorization failures |
-| `POST /api/v1/incidents/{incident_id}/views/{view_schema_id}/clipboard-paste` | View-scoped clipboard batch | Required `view_schema_id`, `client_txn_id`, `clipboard_text`, `start_field_key`, `columns[]`, and `targets[]`; `record` targets MUST identify active same-incident records for the addressed view; optional `format` | Keyed by `(actor_user_id, incident_id, view_schema_id, client_txn_id)` | `200 OK` with batch result containing `view_schema_id`, optional `change_set_id`, `rows[]`, and ordered `conflicts[]` | `invalid_mutation_payload`, `client_txn_conflict`, `row_version_conflict`, entity-match conflicts where applicable |
+| `POST /api/v1/incidents/{incident_id}/views/{view_schema_id}/clipboard-paste` | View-scoped clipboard batch | Required `view_schema_id`, `client_txn_id`, `clipboard_text`, `start_field_key`, `columns[]`, and `targets[]`; `record` targets MUST identify active same-incident records for the addressed view; optional `format` | Keyed by `(actor_user_id, incident_id, view_schema_id, client_txn_id)` | `200 OK` with batch result containing `view_schema_id`, optional `change_set_id`, `rows[]`, and ordered `conflicts[]` | `invalid_mutation_payload`, `client_txn_conflict`, `row_version_conflict`, `reversible_change_set_limit_exceeded`, entity-match conflicts where applicable |
 | `GET /api/v1/incidents/{incident_id}/timeline-time-conversion-profile` | Incident-scoped Timeline settings read | Singleton read; no body members; pagination members are rejected with `invalid_pagination_request` and `reason_code=pagination_not_supported` | Read route | Returns the incident's `timeline_time_conversion_profile` resource, materialized with disabled defaults when absent | Ordinary authentication failures and `incident_not_found` for a non-member; `invalid_pagination_request`. Any incident member may read; no `authorization_denied`. |
 | `PUT /api/v1/incidents/{incident_id}/timeline-time-conversion-profile` | Incident-scoped Timeline settings mutation | Required `base_profile_version`, `enabled`, `local_offset_minutes`, and `local_label` | Ordinary optimistic concurrency through `base_profile_version`; no route idempotency key | Returns the committed `timeline_time_conversion_profile` resource | `invalid_mutation_payload`, `row_version_conflict` |
-| `POST /api/v1/incidents/{incident_id}/views/{view_schema_id}/bulk-mutations` | View-scoped explicit bulk mutation batch | Required `view_schema_id`, `client_txn_id`, `kind`, and stable `targets[]`; record targets MUST identify active same-incident records for the addressed view; command-specific fields are owned by Core 03 §13.3 | Keyed by `(actor_user_id, incident_id, view_schema_id, client_txn_id)` | `200 OK` with batch result containing `view_schema_id`, optional `change_set_id`, `rows[]`, and ordered `conflicts[]` | `invalid_mutation_payload`, `client_txn_conflict`, `row_version_conflict` |
+| `POST /api/v1/incidents/{incident_id}/views/{view_schema_id}/bulk-mutations` | View-scoped explicit bulk mutation batch | Required `view_schema_id`, `client_txn_id`, `kind`, and stable `targets[]`; record targets MUST identify active same-incident records for the addressed view; command-specific fields are owned by Core 03 §13.3 | Keyed by `(actor_user_id, incident_id, view_schema_id, client_txn_id)` | `200 OK` with batch result containing `view_schema_id`, optional `change_set_id`, `rows[]`, and ordered `conflicts[]` | `invalid_mutation_payload`, `client_txn_conflict`, `row_version_conflict`, `reversible_change_set_limit_exceeded` |
 | `GET /api/v1/records/{note_record_id}/note-associations` | Notes association collection | Required `kind`; common pagination; REQ-01-675 | Read route; actor/incident/Note/kind-bound cursor | Current Note version and directional safe association items | `invalid_pagination_request`, `invalid_list_query`, ordinary authentication failures, and `incident_not_found` for a missing Note or a non-member. Any incident member may read; no `authorization_denied`. |
 | `POST /api/v1/records/{note_record_id}/note-associations` | Notes association mutation | Required `kind`, `base_row_version`, `client_txn_id`, 1–64 ordered actions; REQ-01-675 | Keyed by route, actor, Note and transaction identity; exact receipt replay precedes version checks | `200 OK` retained Note row and optional change set, including no-op receipts | `invalid_mutation_payload`, `client_txn_conflict`, `row_version_conflict`, ordinary authorization failures |
 | `GET /api/v1/records/{record_id}/references` | Record reference collection | Optional `direction`; common pagination; REQ-01-712 | Read route; actor/incident/record/direction-bound cursor | Directional safe reference items with counterpart identity and label | `invalid_pagination_request`, `invalid_list_query`, ordinary authentication failures, and `incident_not_found` for a missing, soft-deleted, or merged-away record or a non-member. Any incident member may read; no `authorization_denied`. |
@@ -4193,6 +4194,53 @@ Public `error.code` tokens and public `reason_code` tokens defined by this core 
 Profiles: base
 Verified by: AC-126, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-219, AC-388..AC-391, AC-478..AC-479, AC-483
 
+**REQ-01-715**
+Every public operation whose request body is declared as JSON MUST admit that
+body as exactly one duplicate-free JSON object before the operation's own
+processing starts. A malformed body, a scalar, an array, a top-level `null`, a
+duplicate member at any nesting level, or a trailing JSON value or token MUST
+fail with `400 Bad Request`, the operation's declared malformed-body error code,
+and the malformed-body reason code it declares for that failure class, when it
+declares one. The failure
+MUST precede any idempotency lookup and MUST have no mutation, projection,
+history, idempotency, lock or collaboration effect. This requirement does not
+move body admission relative to session, CSRF or path-parameter admission.
+
+Each operation declares exactly one malformed-body error code and, for each
+failure class below, at most one malformed-body reason code in its contract: the
+codes it answers a malformed body with today, such as `invalid_mutation_payload`
+with `request_not_object` for REQ-01-183 and REQ-01-200,
+`invalid_rollback_request` with `request_not_object` for rollback, or
+`invalid_view_query` with `malformed_locator_request` for REQ-01-683. The
+failure classes are:
+
+- the body is empty, or its first JSON token does not open an object;
+- the body is not valid JSON, including malformed UTF-8 or an unpaired surrogate
+  escape where the operation's rules reject them;
+- a member name repeats within one object at any depth;
+- a JSON value or token follows the object.
+
+A body that fails more than one class fails with the class met first when the
+body is read from its start. Malformed UTF-8 and unpaired surrogate escapes,
+where rejected, are met before any other class. An operation whose adopted
+subsystem NLSpec fixes a reason code for one of these classes declares that
+reason code for that class. Its other classes keep the operation's
+malformed-body reason code. An operation MAY also declare further
+`error.details` members that every malformed-body failure of that operation
+carries, such as `validation_code=composition_schema_invalid` for Report
+Composition. A new operation declares
+`request_not_object` when its error code has no §3.3.6.2 reason-code family or
+its family lists that token. A route clause that states this rule MAY cite this
+requirement instead of repeating it, and MUST NOT state a weaker rule.
+
+Outside this requirement: a view-query operation admits an empty body, or a
+body of only JSON whitespace, as `{}`, and otherwise follows this requirement
+with `invalid_view_query` and `request_not_object`; the `metadata` part of a
+multipart operation stays under §17.1.1; an operation whose request body is not
+JSON is unaffected.
+Profiles: base
+Verified by: AC-671
+
 ##### 3.3.6.1 Canonical public error-code registry
 
 **REQ-01-234**
@@ -4290,6 +4338,7 @@ Verified by: AC-126, AC-128, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-
 | `membership_not_found` | `404` | `false` | A membership route that requires an existing current membership targeted no current membership row for the identified `(incident_id, user_id)`. |  |  |  |
 | `last_incident_admin` | `409` | `false` | The requested membership create, patch, or delete would leave the incident without any current `admin` membership. |  |  |  |
 | `merge_precondition_failed` | `409` | `false` | An entity-merge precondition other than row-version freshness failed; `error.details.reason_code` MUST use the merge-precondition registry in §3.3.6.2. | REQ-01-237 | base | AC-126, AC-187, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-219, AC-388..AC-391, AC-478..AC-479, AC-483 |
+| `reversible_change_set_limit_exceeded` | `409` | `false` | The request would commit a reversible change set above the Core 02 REQ-02-277 safety ceiling; nothing is committed. | REQ-02-277 | base, incident_portability | AC-669..AC-670 |
 
 | `invalid_import_request` | `400` | `false` | An import-session create, mapping, select, skip, or apply request is malformed, omits a required member, uses `null` where forbidden, supplies an out-of-range row reference, includes an unknown top-level member, supplies invalid import target metadata, or fails the shared upload-envelope contract for `POST /api/v1/import-sessions`, including unsupported framing, missing or duplicate required parts, unexpected extra parts, invalid metadata encoding or JSON, or invalid part content type. |  |  |  |
 | `import_session_not_found` | `404` | `false` | No visible current import session exists for the supplied `import_session_id`. |  |  |  |
@@ -4326,7 +4375,7 @@ For public evidence and blob routes, `object_store_invalid_request` applies only
 **REQ-01-238**
 When the public API or collaboration stream uses a structured `reason_code` family listed below, it MUST use one of the exact tokens shown. A listed `reason_code` family MUST NOT define alternate tokens for the same meaning elsewhere in the core.
 Profiles: base
-Verified by: AC-126, AC-128, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-219, AC-239..AC-240, AC-252, AC-255, AC-260, AC-293, AC-321..AC-328, AC-336..AC-337, AC-339, AC-341, AC-349, AC-351, AC-375, AC-388..AC-391, AC-415..AC-418, AC-421, AC-438, AC-478..AC-479, AC-483, AC-606, AC-664..AC-665
+Verified by: AC-126, AC-128, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-219, AC-239..AC-240, AC-252, AC-255, AC-260, AC-293, AC-321..AC-328, AC-336..AC-337, AC-339, AC-341, AC-349, AC-351, AC-375, AC-388..AC-391, AC-415..AC-418, AC-421, AC-438, AC-478..AC-479, AC-483, AC-606, AC-664..AC-665, AC-669..AC-670
 
 `invalid_incident_create` `error.details.reason_code` values:
 
@@ -4561,6 +4610,7 @@ spelling `missing_minimum_create_signal` MUST NOT be accepted or emitted.
 | `malformed_locator_request` | Locator-only structural failure under REQ-01-683. |
 | `unknown_locator_member` | Locator-only forbidden-member failure under REQ-01-683. |
 | `invalid_record_id` | Locator-only target-scalar failure under REQ-01-683; safe locator `field=record_id`. |
+| `request_not_object` | The view-query request body is not one duplicate-free JSON object, or it holds a trailing JSON value or token (REQ-01-715). |
 | `unknown_filter_field` | `field_key` is not declared filterable for the active `view_schema_id`. |
 | `operator_not_allowed` | `op` is not allowed for that field's declared filter class. |
 | `invalid_filter_operand` | `arg` is malformed, empty after normalization, contradictory, or otherwise invalid for the selected `op`. |
@@ -4637,6 +4687,7 @@ spelling `missing_minimum_create_signal` MUST NOT be accepted or emitted.
 | `survivor_not_mergeable` | The nominated survivor is deleted, already merged away, or otherwise not eligible to survive the merge. |
 | `loser_not_mergeable` | The nominated loser is deleted, already merged away, or otherwise not eligible to lose the merge. |
 | `carry_forward_identifier_collision` | A loser-side `exact_match_reuse` value could not be preserved on the survivor because it would create an active exact match with a third same-incident record; `error.details` MUST include `identifier_class`, `normalized_value`, and `blocking_record_id`. |
+| `reversible_change_set_limit_exceeded` | The merge would commit a reversible change set above the Core 02 REQ-02-277 safety ceiling. |
 
 `invalid_rollback_request` `error.details.reason_code` values:
 
@@ -4766,6 +4817,7 @@ spelling `missing_minimum_create_signal` MUST NOT be accepted or emitted.
 | `reason_code` | Canonical meaning |
 | --- | --- |
 | `request_not_object` | The request body is not a JSON object. |
+| `duplicate_object_member` | The request body repeats a member name within one JSON object at any depth (Reporting NLSpec §8, REQ-01-715). |
 | `missing_required_field` | A required snapshot-create field is absent. |
 | `field_not_nullable` | The request supplies `null` for a non-nullable snapshot-create field. |
 | `unknown_field` | The request includes a top-level member not declared by the snapshot-create contract. |
@@ -4778,6 +4830,7 @@ Boundary values that are syntactically valid but do not equal the current commit
 | `reason_code` | Canonical meaning |
 | --- | --- |
 | `request_not_object` | The request body is not a JSON object. |
+| `duplicate_object_member` | The request body repeats a member name within one JSON object at any depth (Reporting NLSpec §8, REQ-01-715). |
 | `missing_required_field` | A required release-create field is absent. |
 | `field_not_nullable` | The request supplies `null` for a non-nullable release-create field. |
 | `unknown_field` | The request includes a top-level member not declared by the release-create contract. |
@@ -4885,6 +4938,7 @@ When more than one applies, the admission gate reports the first of
 | `archive_extracted_bytes_exceeded` | The extracted regular-file byte total exceeds `limits.incident_bundles.max_extracted_bytes`. |
 | `archive_compression_ratio_exceeded` | The extracted regular-file byte total exceeds `compressed_bytes * limits.archives.max_compression_ratio`. |
 | `archive_member_count_exceeded` | The extracted regular-file member count exceeds `limits.archives.max_members`. |
+| `reversible_change_set_limit_exceeded` | The bundle holds a reversible retained change set above the Core 02 REQ-02-277 safety ceiling. |
 
 #### 3.3.7 Pagination and cursor contract
 
@@ -7013,6 +7067,27 @@ Verified by: AC-119, AC-124..AC-125, AC-184, AC-191..AC-198
 Profiles: base
 Verified by: AC-097, AC-118, AC-124..AC-125, AC-362
 
+> **Proposed, not adopted: unit HI-1, Hosts part.** Adopt it together with the
+> Identities part after REQ-01-326. In the writable-field entries above for
+> `host.location`, `host.os_platform`, `host.business_owner`,
+> `host.criticality`, and `host.containment_status`, insert
+> "`string_contract_id=single_line_title_v1`; `clearable=true`;" before
+> "`conflict_resolution_class=atomic_replace`".
+>
+> Each binding is optional. Under REQ-01-488 and REQ-01-490, explicit JSON
+> `null` and text that normalizes to empty therefore compare equal and clear the
+> field to authoritative `null` on create, patch, same-field conflict
+> resolution, and clipboard paste; on create the field stays unset.
+>
+> Rationale: REQ-01-487 and REQ-01-310 require every human-authored writable
+> string field entry to declare a `string_contract_id`, and these five entries
+> declare none. `single_line_title_v1` keeps the current normalization (Unicode
+> NFC, trimmed Unicode whitespace, interior whitespace preserved, every C0 or C1
+> control rejected), and `task.workstream`, also an optional short label, is
+> bound the same way. Every §18 contract has a length bound, so adoption also
+> limits these fields to the 512 Unicode scalar values of REQ-01-490; today they
+> accept any length.
+
 **REQ-01-324**
 Collection-review wire contract for `host.aliases`:
 
@@ -7092,6 +7167,13 @@ Verified by: AC-097, AC-118, AC-124..AC-125
 - read-only computed fields: `identity.identity_state`, `identity.linked_event_count`, `identity.evidence_count`, `identity.edited_at`, `identity.reusable_identifiers`. `identity.identity_state` MUST be a projection-backed state that uses the exact tokens `stub` and `canonical`.
 Profiles: base
 Verified by: AC-098, AC-118, AC-124..AC-125, AC-362
+
+> **Proposed, not adopted: unit HI-1, Identities part.** Adopt it together with
+> the Hosts part after REQ-01-323. In the writable-field entries above for
+> `identity.privilege_level`, `identity.mfa_state`, and
+> `identity.reset_status`, insert "`string_contract_id=single_line_title_v1`;
+> `clearable=true`;" before "`conflict_resolution_class=atomic_replace`". The
+> clear rule and the rationale are those of the Hosts part.
 
 **REQ-01-327**
 `identity.aliases` MUST use the same `collection_value_v1` item shape, `collection_actions_v1` action vocabulary, and `suggestion_only`-only semantics as `host.aliases`, except the active `field_key` is `identity.aliases`.
@@ -13783,7 +13865,7 @@ Verified by: AC-273, AC-274, AC-275
 | Invalid request registry | `invalid_incident_bundle_request` with shared upload-envelope reasons plus the export and import request-shape reasons in REQ-01-486 |
 | Export rejection registry | `incident_bundle_export_rejected` with `missing_required_file`, `missing_required_blob`, and `extension_state_not_portable` |
 | Capability activation rejection | `extension_capability_not_supported` for every structurally valid nonempty request or manifest `required_capabilities[]` |
-| Import rejection registry | `incident_bundle_import_rejected` with member-path, member-type, integrity, blob-hash, duplicate-incident, remote-fetch, archive-limit, and initial-admin-unavailable reasons |
+| Import rejection registry | `incident_bundle_import_rejected` with member-path, member-type, integrity, blob-hash, duplicate-incident, remote-fetch, archive-limit, initial-admin-unavailable, and reversible-change-set-limit reasons |
 
 
 **REQ-01-484**
@@ -13826,12 +13908,15 @@ profile MUST be the first after ascending UTF-8 byte ordering.
 `missing_required_file`, `missing_required_blob`, `malformed_manifest`,
 `unsupported_bundle_version`, `source_family_invalid`,
 `archive_bytes_exceeded`, `archive_extracted_bytes_exceeded`, `archive_compression_ratio_exceeded`,
-`archive_member_count_exceeded`, and `initial_admin_unavailable`.
+`archive_member_count_exceeded`, `initial_admin_unavailable`, and
+`reversible_change_set_limit_exceeded`.
 `unsupported_bundle_version` and `source_family_invalid` use only the safe
 details in REQ-01-642. `initial_admin_unavailable` means the import submitter no
 longer exists, is inactive, or no longer holds `deployment_admin` when final
 publication is attempted, so the target deployment cannot establish the
-required initial incident administrator.
+required initial incident administrator. `reversible_change_set_limit_exceeded`
+means the bundle holds a reversible retained change set above the Core 02
+REQ-02-277 safety ceiling.
 
 The `blocked_when_present` decision MUST be re-evaluated inside the final
 export publication transaction after acquiring the same per-incident
@@ -13842,7 +13927,7 @@ not authoritative. A final blocking result MUST roll back descriptor and
 success publication and MUST remove any physical bundle object written before
 the final decision; no public or durable reference to that object may remain.
 Profiles: incident_portability
-Verified by: AC-276, AC-327..AC-328, AC-332, AC-442, AC-490, AC-497, AC-502, AC-544, AC-618
+Verified by: AC-276, AC-327..AC-328, AC-332, AC-442, AC-490, AC-497, AC-502, AC-544, AC-618, AC-670
 
 ## 18. Writable-string contract registry
 

@@ -122,7 +122,7 @@ func testInternalProfileRequestDefault(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		request, apiErr := DecodeCreateReleaseRequest(bytes.NewReader(raw))
+		request, apiErr := DecodeCreateReleaseRequest(testMembers(raw))
 		return request, apiErr == nil
 	}
 	for _, scope := range []string{"", "internal_draft", "internal_review"} {

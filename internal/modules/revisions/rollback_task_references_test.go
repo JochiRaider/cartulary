@@ -48,7 +48,7 @@ func exerciseTaskInverseReference(t *testing.T, referenceType string) {
 					t.Fatal(err)
 				}
 				now := time.Now().UTC().Truncate(time.Microsecond)
-				tx, err := h.DB.BeginTx(ctx, pgx.TxOptions{})
+				tx, err := revisions.BeginTx(ctx, h.DB, pgx.TxOptions{})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -119,7 +119,7 @@ VALUES($1,$2,'Restored title',$7,$3,'normal','collection',$4,$5,'Original reques
 				if targetState == "deleted" || targetState == "null" {
 					seed(`UPDATE records SET deleted_at=$2,deleted_by_user_id=$3 WHERE record_id=$1`, reference, now, actor.ID)
 				}
-				if err := projections.RevisionRows().RefreshRowTx(ctx, tx, "cartulary.view.task_requests.v1", id); err != nil {
+				if err := projections.RevisionRows().RefreshRowsTx(ctx, tx, "cartulary.view.task_requests.v1", []uuid.UUID{id}); err != nil {
 					t.Fatal(err)
 				}
 				if err := tx.Commit(ctx); err != nil {

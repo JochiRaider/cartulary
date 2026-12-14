@@ -85,16 +85,16 @@ func TestTaskDecisionProjectionContributionDefensivelyCopiesFactsAndRetainsTyped
 
 type contractSource struct{}
 
-func (contractSource) LoadTaskRequestProjectionInputTx(context.Context, pgx.Tx, uuid.UUID) (TaskRequestProjectionInput, bool, error) {
-	return TaskRequestProjectionInput{}, false, nil
+func (contractSource) LoadTaskRequestProjectionInputsTx(context.Context, pgx.Tx, []uuid.UUID) ([]TaskRequestProjectionInput, error) {
+	return []TaskRequestProjectionInput{}, nil
 }
 
 func (contractSource) ListTaskRequestProjectionInputsTx(context.Context, pgx.Tx, uuid.UUID, *uuid.UUID, int) (TaskRequestProjectionInputPage, error) {
 	return TaskRequestProjectionInputPage{}, nil
 }
 
-func (contractSource) LoadDecisionProjectionInputTx(context.Context, pgx.Tx, uuid.UUID) (DecisionProjectionInput, bool, error) {
-	return DecisionProjectionInput{}, false, nil
+func (contractSource) LoadDecisionProjectionInputsTx(context.Context, pgx.Tx, []uuid.UUID) ([]DecisionProjectionInput, error) {
+	return []DecisionProjectionInput{}, nil
 }
 
 func (contractSource) ListDecisionProjectionInputsTx(context.Context, pgx.Tx, uuid.UUID, *uuid.UUID, int) (DecisionProjectionInputPage, error) {

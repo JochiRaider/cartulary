@@ -15,6 +15,7 @@ var (
 )
 
 type compiledTargetSemantics struct {
+	sourceOwnerID       string
 	dispatchClass       rollbackcontract.DispatchClass
 	admittedRecordTypes []string
 	history             HistoryFacet

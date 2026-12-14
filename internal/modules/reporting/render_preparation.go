@@ -51,7 +51,7 @@ func materializeRenderAdmission(ctx context.Context, a renderAdmission, admissio
 		return empty, noPreparation, err
 	}
 	if a.Identity.ReleaseID != nil {
-		request, apiErr := DecodeCreateReleaseRequest(bytes.NewReader(a.NormalizedRequest))
+		request, apiErr := decodeRetainedRequest(a.NormalizedRequest, DecodeCreateReleaseRequest)
 		if apiErr != nil {
 			return empty, noPreparation, errors.New("reporting: invalid retained release request")
 		}

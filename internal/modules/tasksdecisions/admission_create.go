@@ -2,21 +2,15 @@ package tasksdecisions
 
 import (
 	"encoding/json"
-	"io"
 	"strings"
 
-	"github.com/JochiRaider/cartulary/internal/platform/strictjson"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
 
-func AdmitCreateJSON(viewSchemaID string, reader io.Reader) (CreateRequest, *AdmissionFailure) {
+func AdmitCreateJSON(viewSchemaID string, raw map[string]json.RawMessage) (CreateRequest, *AdmissionFailure) {
 	schema, ok := viewschema.Lookup(viewSchemaID)
 	if !ok || !schema.CreateCapable || !isMutationView(viewSchemaID) {
 		return CreateRequest{}, invalidAdmission("view_schema_id", "unknown_view_schema")
-	}
-	raw, err := strictjson.DecodeObject(reader)
-	if err != nil {
-		return CreateRequest{}, invalidAdmission("", "request_not_object")
 	}
 	allowed := map[string]struct{}{"client_txn_id": {}}
 	for fieldKey, field := range schema.Fields() {

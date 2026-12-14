@@ -127,7 +127,7 @@ func TestCanonicalCoordinatorLeasedJobsAndTerminalReplay_Integration(t *testing.
 	if err != nil || version.Health != "verified_available" || version.PendingWork || version.ManifestSHA256 == nil || version.LastVerifiedAt == nil || len(version.VerifiedSignerKeyIDs) != 1 || version.Dependencies == nil || len(version.Dependencies) != 0 {
 		t.Fatal("administrative successful envelope projection", version, err)
 	}
-	action, apiErr := decodeActionRequest(strings.NewReader(`{"client_txn_id":"disable-signed"}`), false)
+	action, apiErr := decodeActionRequest(testMembers(`{"client_txn_id":"disable-signed"}`), false)
 	if apiErr != nil {
 		t.Fatal(apiErr)
 	}
@@ -350,7 +350,7 @@ AND convert_from(e.canonical_attestation,'UTF8')::jsonb->>'operator_operation_id
 	if err != nil {
 		t.Fatal("terminal cancellation retained pending-work guard", err)
 	}
-	removeRequest, apiErr := decodeActionRequest(strings.NewReader(`{"client_txn_id":"remove-signed","reason":"Fixture retirement"}`), false)
+	removeRequest, apiErr := decodeActionRequest(testMembers(`{"client_txn_id":"remove-signed","reason":"Fixture retirement"}`), false)
 	if apiErr != nil {
 		t.Fatal(apiErr)
 	}
@@ -548,7 +548,7 @@ func testActivationObservation(t *testing.T) {
 		t.Fatal("import", job.Status, err)
 	}
 	action := func(transaction string) ActionParams {
-		request, apiErr := decodeActionRequest(strings.NewReader(`{"client_txn_id":"`+transaction+`"}`), false)
+		request, apiErr := decodeActionRequest(testMembers(`{"client_txn_id":"`+transaction+`"}`), false)
 		if apiErr != nil {
 			t.Fatal(apiErr)
 		}

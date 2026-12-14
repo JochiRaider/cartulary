@@ -3,6 +3,7 @@ package revisions
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/google/uuid"
 
@@ -25,11 +26,14 @@ func (p rollbackPlanner) finalize(plan rollbackPlan, envelopes map[uuid.UUID]rol
 	}
 
 	targets := make([]rollbackMutationTarget, 0, len(plan.Targets)+len(plan.Companion)+1)
+	var targetAffected [][]uuid.UUID
 	switch {
 	case plan.WholeSet:
-		for index := len(plan.Targets) - 1; index >= 0; index-- {
-			targets = append(targets, plan.Targets[index])
+		if len(plan.TargetAffected) != len(plan.Targets) {
+			return rollbackPlan{}, &RollbackPreconditionError{ReasonCode: "target_not_reversible"}
 		}
+		targets = wholeSetApplyOrder(plan.Targets)
+		targetAffected = wholeSetApplyOrder(plan.TargetAffected)
 	default:
 		targets = append(targets, plan.Target)
 		targets = append(targets, plan.Companion...)
@@ -40,17 +44,37 @@ func (p rollbackPlanner) finalize(plan rollbackPlan, envelopes map[uuid.UUID]rol
 		if err != nil {
 			return rollbackPlan{}, err
 		}
-		plan.ApplyOrder = append(plan.ApplyOrder, rollbackPlanStep{
+		step := rollbackPlanStep{
 			Order:          index + 1,
 			TargetIdentity: fmt.Sprintf("%s:%s:%s:%d", target.TargetKind, target.TargetID, target.ChangeSetID, target.SequenceNo),
 			ProviderID:     providerID,
 			Target:         target,
-		})
+		}
+		if targetAffected != nil {
+			step.Affected = targetAffected[index]
+		}
+		plan.ApplyOrder = append(plan.ApplyOrder, step)
 	}
 	if err := p.validateFinalizedPlan(plan); err != nil {
 		return rollbackPlan{}, err
 	}
+	if plan.WholeSet {
+		rounds, err := p.scheduleRollbackRounds(plan.ApplyOrder)
+		if err != nil {
+			return rollbackPlan{}, err
+		}
+		plan.ApplyRounds = rounds
+	}
 	return plan, nil
+}
+
+// wholeSetApplyOrder returns what a whole change set holds per mutation, given
+// in sequence order, in the order its rollback reverses the mutations: the
+// latest first.
+func wholeSetApplyOrder[T any](sequence []T) []T {
+	ordered := slices.Clone(sequence)
+	slices.Reverse(ordered)
+	return ordered
 }
 
 func (p rollbackPlanner) providerID(target rollbackMutationTarget, envelopes map[uuid.UUID]rollbackRecordEnvelope) (string, error) {

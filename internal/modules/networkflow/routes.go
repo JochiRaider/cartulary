@@ -211,7 +211,7 @@ func (s *routeService) handleTableRowsQuery(w http.ResponseWriter, r *http.Reque
 	}
 	principal := admitted.principal
 	tableID := admitted.tableID
-	request, apiErr := decodeAcceptedRowQueryRequestHTTP(r.Body, schemaTableQueryRequest, schemaTableQueryContinuation, s.limits)
+	request, apiErr := decodeAcceptedRowQueryRequestHTTP(r, schemaTableQueryRequest, schemaTableQueryContinuation, s.limits)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -240,7 +240,7 @@ func (s *routeService) handleRowsQuery(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	principal := admitted.principal
-	request, apiErr := decodeAcceptedRowQueryRequestHTTP(r.Body, schemaRowsQueryRequest, schemaRowsQueryContinuation, s.limits)
+	request, apiErr := decodeAcceptedRowQueryRequestHTTP(r, schemaRowsQueryRequest, schemaRowsQueryContinuation, s.limits)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -268,7 +268,7 @@ func (s *routeService) handleRejectedRowsQuery(w http.ResponseWriter, r *http.Re
 	}
 	principal := admitted.principal
 	tableID := admitted.tableID
-	request, apiErr := decodeRejectedRowsQueryRequestHTTP(r.Body, s.limits)
+	request, apiErr := decodeRejectedRowsQueryRequestHTTP(r, s.limits)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -288,13 +288,15 @@ func (s *routeService) handleRejectedRowsQuery(w http.ResponseWriter, r *http.Re
 }
 
 func decodeRenameRequest(r *http.Request) (tableRenameRequest, *httpapi.APIError) {
-	value, failure := decodeRenameRequestValue(r.Body)
-	return value, semanticHTTPError(failure)
+	return admitBody(r, func(raw map[string]json.RawMessage) (tableRenameRequest, *semanticFailure) {
+		return decodeRenameRequestValue(raw)
+	})
 }
 
 func decodeSoftDeleteRequest(r *http.Request) (tableSoftDeleteRequest, *httpapi.APIError) {
-	value, failure := decodeSoftDeleteRequestValue(r.Body)
-	return value, semanticHTTPError(failure)
+	return admitBody(r, func(raw map[string]json.RawMessage) (tableSoftDeleteRequest, *semanticFailure) {
+		return decodeSoftDeleteRequestValue(raw)
+	})
 }
 
 func tableMutationPayload(table tableRecord) map[string]any {

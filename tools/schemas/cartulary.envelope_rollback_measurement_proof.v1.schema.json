@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cartulary.envelope_rollback_measurement_proof.v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_id",
+    "kind",
+    "workload",
+    "action_kind",
+    "record_id",
+    "actor_user_id",
+    "row_version",
+    "prior_row_version",
+    "view_schema_id",
+    "changed_records",
+    "visible_changed_rows",
+    "restored_links",
+    "consecutive_frames",
+    "new_history_entry",
+    "attribution_verified",
+    "binding_stable",
+    "geometry_unchanged",
+    "grid_scroll_unchanged",
+    "action_driver",
+    "inspector_scroll_policy",
+    "action_count",
+    "viewport_width",
+    "viewport_height",
+    "device_scale_factor"
+  ],
+  "properties": {
+    "schema_id": {
+      "const": "cartulary.envelope_rollback_measurement_proof.v1"
+    },
+    "kind": {
+      "const": "envelope_rollback"
+    },
+    "workload": {
+      "enum": [
+        "timeline_paste_envelope",
+        "host_paste_envelope",
+        "entity_merge_envelope"
+      ]
+    },
+    "action_kind": {
+      "const": "change_set"
+    },
+    "record_id": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$"
+    },
+    "actor_user_id": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$"
+    },
+    "row_version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "prior_row_version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "view_schema_id": {
+      "enum": [
+        "cartulary.view.timeline.v2",
+        "cartulary.view.hosts.v1"
+      ]
+    },
+    "changed_records": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 500
+    },
+    "visible_changed_rows": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 500
+    },
+    "restored_links": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1498
+    },
+    "consecutive_frames": {
+      "const": 2
+    },
+    "new_history_entry": {
+      "const": true
+    },
+    "attribution_verified": {
+      "const": true
+    },
+    "binding_stable": {
+      "const": true
+    },
+    "geometry_unchanged": {
+      "const": true
+    },
+    "grid_scroll_unchanged": {
+      "const": true
+    },
+    "action_driver": {
+      "const": "keyboard_enter"
+    },
+    "inspector_scroll_policy": {
+      "const": "product_managed"
+    },
+    "action_count": {
+      "const": 1
+    },
+    "viewport_width": {
+      "const": 1920
+    },
+    "viewport_height": {
+      "const": 1080
+    },
+    "device_scale_factor": {
+      "const": 1
+    }
+  }
+}

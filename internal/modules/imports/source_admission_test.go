@@ -35,7 +35,7 @@ func TestCSVSourceAdmissionIsTargetNeutral(t *testing.T) {
 		t.Fatal("CSV byte overflow admitted")
 	}
 	for _, body := range []string{`{}`, `{"target_kind":"network_flow_table","extension_profile_id":null}`, `{"target_kind":"network_flow_table","extension_profile_id":"network_flow_activity","client_txn_id":"no"}`} {
-		if _, err := decodeSourceInspectionRequest(strings.NewReader(body)); err == nil {
+		if _, err := decodeSourceInspectionRequest(importMembers(t, body)); err == nil {
 			t.Fatalf("invalid inspection request admitted: %s", body)
 		}
 	}

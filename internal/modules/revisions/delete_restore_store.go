@@ -140,7 +140,7 @@ func (s *commandStore) applyDeleteRestore(ctx context.Context, command DeleteRes
 		return DeleteRestoreReceipt{}, fmt.Errorf("query delete restore idempotency: %w", err)
 	}
 
-	tx, err := s.transactions.BeginTx(ctx, pgx.TxOptions{})
+	tx, err := BeginTx(ctx, s.transactions, pgx.TxOptions{})
 	if err != nil {
 		return DeleteRestoreReceipt{}, fmt.Errorf("begin delete restore transaction: %w", err)
 	}
@@ -174,7 +174,7 @@ func (s *commandStore) applyDeleteRestore(ctx context.Context, command DeleteRes
 	if !ok {
 		return DeleteRestoreReceipt{}, errUnsupportedRecordType
 	}
-	viewSchemaID, err := sourceAdapter.ViewSchemaID(ctx, tx, record.RecordID)
+	viewSchemaID, err := viewSchemaIDTx(ctx, tx, sourceAdapter, record.RecordID)
 	if err != nil {
 		return DeleteRestoreReceipt{}, err
 	}
@@ -308,7 +308,7 @@ func (s *commandStore) applyDeleteRestore(ctx context.Context, command DeleteRes
 	if err != nil {
 		return DeleteRestoreReceipt{}, err
 	}
-	if err := s.recordPublications.AppendRecordChangedTx(ctx, tx, publication); err != nil {
+	if err := s.recordPublications.AppendRecordChangesTx(ctx, tx, []RecordPublicationEffect{publication}); err != nil {
 		return DeleteRestoreReceipt{}, err
 	}
 	if err := s.publishDependentChangesTx(ctx, tx, changeSetID, dependents); err != nil {

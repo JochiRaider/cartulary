@@ -135,7 +135,7 @@ func marshalRenderAdmission(admission renderAdmission) ([]byte, error) {
 func validateRenderAdmissionRequest(a renderAdmission) error {
 	invalid := errors.New("reporting: render admission differs from request")
 	if a.Identity.ReleaseID != nil {
-		request, apiErr := DecodeCreateReleaseRequest(bytes.NewReader(a.NormalizedRequest))
+		request, apiErr := decodeRetainedRequest(a.NormalizedRequest, DecodeCreateReleaseRequest)
 		if apiErr != nil || !bytes.Equal(request.Normalized, a.NormalizedRequest) ||
 			request.SnapshotID.String() != a.SnapshotID || request.ClientTxnID != a.ClientTxnID ||
 			request.TemplateID != a.TemplateContract.TemplateID || request.TemplateVersion != a.TemplateContract.TemplateVersion ||

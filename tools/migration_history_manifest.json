@@ -260,6 +260,24 @@
       "filename": "00043_backup_set_candidate_key.sql",
       "sha256": "adb71bce958fce6798be21f1c643ee892a5d32f43b9de5d36bd3488ee6bc6aa8",
       "historical_phase_shaped": false
+    },
+    {
+      "version": 44,
+      "filename": "00044_entities_identifier_claim_sets.sql",
+      "sha256": "7149b019bb5b08d1a4a87592ce0741b9cd3a00bf9d3a88450a96659d7ab84fd7",
+      "historical_phase_shaped": false
+    },
+    {
+      "version": 45,
+      "filename": "00045_parties_key_claim_sets.sql",
+      "sha256": "0639a884ec347451da11e9270a6074c58997e21f8b25d3eda891db112215b138",
+      "historical_phase_shaped": false
+    },
+    {
+      "version": 46,
+      "filename": "00046_entities_claim_trigger_inputs.sql",
+      "sha256": "005eee5972521f2bd39ba2352e189c2d2a9771d3ae0e28416a4bb0ed378414bf",
+      "historical_phase_shaped": false
     }
   ]
 }

@@ -2,7 +2,6 @@ package admission
 
 import (
 	"encoding/json"
-	"io"
 	"net/http"
 	"sort"
 	"strings"
@@ -32,11 +31,7 @@ var createFieldDecoders = map[string]createFieldDecoder{
 // DecodeCreateRequest admits the public create body into Assessment-owned
 // command input. All Assessment field and collection semantics stay on the
 // owner side of the Workbook boundary.
-func DecodeCreateRequest(reader io.Reader) (assessments.CreateInput, *httpapi.APIError) {
-	raw, err := httpapi.DecodeStrictJSONObject(reader)
-	if err != nil {
-		return assessments.CreateInput{}, invalidMutationPayload("", "request_not_object")
-	}
+func DecodeCreateRequest(raw map[string]json.RawMessage) (assessments.CreateInput, *httpapi.APIError) {
 	keys := make([]string, 0, len(raw))
 	for key := range raw {
 		keys = append(keys, key)

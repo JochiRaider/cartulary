@@ -10,8 +10,10 @@ import (
 
 type ArchiveLimits = archivepolicy.Limits
 
-// maxAdministrativeRequestBytes bounds JSON bodies and upload metadata before
-// parsing. It is fixed independently of the container's streaming byte limit.
+// maxAdministrativeRequestBytes bounds upload metadata before parsing. It is
+// fixed independently of the container's streaming byte limit, and each
+// administrative JSON body declares the same bound in its contract (Core 01
+// REQ-01-715), which api_test.go checks.
 var maxAdministrativeRequestBytes = packformat.AdministrativeRequestMaxBytes
 
 // TrustBootstrapMaxBytes bounds the trust bootstrap file that application

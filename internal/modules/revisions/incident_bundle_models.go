@@ -1,7 +1,6 @@
 package revisions
 
 import (
-	"regexp"
 	"time"
 
 	"github.com/google/uuid"
@@ -23,8 +22,6 @@ const (
 	revisionsHistoryInvariant        = "revisions.history_reconstruction"
 	revisionsSequenceRepairInvariant = "revisions.sequence_repair_after_validation"
 )
-
-var revisionsPositiveInteger = regexp.MustCompile(`^[1-9][0-9]*$`)
 
 type portableChangeSet struct {
 	HistoryOrder        int64
@@ -71,10 +68,13 @@ type preparedRevisionsImport struct {
 	runtimeActor                             uuid.UUID
 	actors                                   sourceport.ActorCatalog
 	sequenceInvalid, revisionIdentityInvalid bool
-	verdicts                                 *incidentportability.PreparedVerdicts
-	changeSets, mutations, revisions         incidentportability.PreparedRowStream
-	references                               incidentportability.SortedKeyRuns
-	attribution                              incidentportability.AttributionStream
+	// changeSetLimitExceeded records a reversible retained change set above
+	// the Core 02 REQ-02-277 safety ceiling.
+	changeSetLimitExceeded           bool
+	verdicts                         *incidentportability.PreparedVerdicts
+	changeSets, mutations, revisions incidentportability.PreparedRowStream
+	references                       incidentportability.SortedKeyRuns
+	attribution                      incidentportability.AttributionStream
 }
 
 type revisionsParseFailure struct {

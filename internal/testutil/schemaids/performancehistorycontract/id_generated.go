@@ -4,4 +4,4 @@
 package performancehistorycontract
 
 // ID is the schema's current ID.
-const ID = "cartulary.performance_history_contract.v2"
+const ID = "cartulary.performance_history_contract.v3"

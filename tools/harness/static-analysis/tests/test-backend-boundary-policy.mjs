@@ -525,6 +525,50 @@ export function registerBoundariesTests() {
     }
     assert.deepEqual(violations("internal/platform/telemetry/log.go", "func (h handler) log(ctx context.Context, r slog.Record) error { return h.next.Handle(ctx, r) }"), []);
   });
+  test("backend policy: module production code reads JSON bodies only through platform admission", () => {
+    // Core 01 REQ-01-715: the platform admits every JSON body and hands the
+    // owner its members; route resolution holds the body back from handlers.
+    // Each allowed file serves a body REQ-01-715 does not cover.
+    const rules = repositoryPolicy().forbiddenSourceTokens.filter((rule) =>
+      rule.id === "modules-read-json-bodies-only-through-platform-admission");
+    assert.equal(rules.length, 1);
+    assert.equal(rules[0].matchKind, "go_selector");
+    assert.deepEqual(rules[0].allowedPaths, [
+      "internal/modules/auth/enterprise_saml_acs_route.go",
+      "internal/modules/evidence/harnesscontrol/routes.go",
+      "internal/modules/evidence/route_blob_upload.go",
+      "internal/modules/networkflow/harnesscontrol/control_json.go",
+      "internal/modules/networkflow/operation_admission.go",
+      "internal/modules/savedviews/system_fixture_route.go",
+    ]);
+    const violations = (relative, content) => checkForbiddenSourceTokens([{ relative, content: `package fixture\n${content}` }], rules)
+      .map((entry) => entry.symbol_or_import);
+    const rule = "modules-read-json-bodies-only-through-platform-admission";
+    for (const [content, token] of [
+      ["func decode(r *http.Request) error { return json.NewDecoder(r.Body).Decode(&value) }", "r.Body"],
+      ["func decode(req *http.Request) ([]byte, error) { return io.ReadAll(req . Body) }", "req.Body"],
+      ["func decode(request *http.Request) ([]byte, error) { return io.ReadAll(request.Body) }", "request.Body"],
+      ["func form(r *http.Request) error { return r.ParseForm() }", "r.ParseForm"],
+      ["func form(r *http.Request) string { return r.FormValue(\"x\") }", "r.FormValue"],
+      ["func form(r *http.Request) (*multipart.Reader, error) { return r.MultipartReader() }", "r.MultipartReader"],
+    ]) {
+      for (const relative of ["internal/modules/reporting/routes.go", "internal/modules/networkflow/graph_routes.go"]) {
+        assert.deepEqual(violations(relative, content), [`${rule}:${token}`], `${relative}: ${content}`);
+      }
+      assert.deepEqual(violations("internal/modules/reporting/routes_test.go", content), [], content);
+      assert.deepEqual(violations("internal/platform/httpapi/json_body.go", content), [], content);
+      assert.deepEqual(violations("internal/modules/evidence/route_blob_upload.go", content), [], content);
+    }
+    for (const content of [
+      "func body(marker fixtureMarker) string { return marker.Body }",
+      "func body(x outer) io.Reader { return x.r.Body }",
+      "func body(r renderedPage) bool { return r.Bodyless }",
+      "func doc() {} // decode r.Body here",
+      'const fixture = "r.Body"',
+    ]) {
+      assert.deepEqual(violations("internal/modules/reporting/routes.go", content), [], content);
+    }
+  });
   test("backend policy: retired Collaboration lifecycle names use identifier semantics", () => {
     const rules = repositoryPolicy().forbiddenSourceTokens.filter((rule) =>
       rule.id === "collaboration-no-retired-mutable-runtime-lifecycle-state");

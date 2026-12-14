@@ -34,6 +34,9 @@ const (
 	MutationFailureEntityMatchConflict MutationFailureKind = "entity_match_conflict"
 	MutationFailurePartyMatchConflict  MutationFailureKind = "party_match_conflict"
 	MutationFailureEvidenceAttach      MutationFailureKind = "evidence_attach_rejected"
+	// MutationFailureChangeSetLimit is the Core 02 REQ-02-277 refusal of a
+	// batch whose reversible change set would exceed the safety ceiling.
+	MutationFailureChangeSetLimit MutationFailureKind = "reversible_change_set_limit_exceeded"
 )
 
 type mutationFailureDetail interface{ mutationFailureDetail() }
@@ -214,6 +217,12 @@ func IncidentClosedFailure() *MutationFailure {
 
 func TargetNotFoundFailure() *MutationFailure {
 	return &MutationFailure{kind: MutationFailureTargetNotFound}
+}
+
+// ChangeSetLimitFailure refuses a batch whose reversible change set would
+// exceed the Core 02 REQ-02-277 safety ceiling; nothing was committed.
+func ChangeSetLimitFailure() *MutationFailure {
+	return &MutationFailure{kind: MutationFailureChangeSetLimit}
 }
 
 func AuthorizationDeniedFailure() *MutationFailure {
@@ -473,6 +482,11 @@ func mutationFailureAPIError(failure *MutationFailure) *httpapi.APIError {
 		return incidentClosedError()
 	case MutationFailureTargetNotFound:
 		return httpapi.NotFound("incident_not_found")
+	case MutationFailureChangeSetLimit:
+		return &httpapi.APIError{
+			Status: http.StatusConflict, Code: "reversible_change_set_limit_exceeded",
+			Message: "reversible change set limit exceeded", Details: map[string]any{},
+		}
 	case MutationFailureAuthorizationDenied:
 		return &httpapi.APIError{Status: http.StatusForbidden, Code: "authorization_denied", Message: "authorization denied", Details: map[string]any{"required_role": "editor|reviewer|admin"}}
 	case MutationFailureRecordDeleted:

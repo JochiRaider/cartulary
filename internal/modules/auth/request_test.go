@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 	"time"
 
@@ -18,10 +17,6 @@ func TestLoginRequestShape_Unit(t *testing.T) {
 		body      string
 		wantField string
 	}{
-		{
-			name: "rejects non-object request bodies",
-			body: `["analyst@example.test","exact password"]`,
-		},
 		{
 			name: "rejects forbidden top-level members",
 			body: `{
@@ -175,7 +170,7 @@ func TestLoginRequestShape_Unit(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, apiErr := decodeLoginRequest(strings.NewReader(tc.body))
+			_, apiErr := decodeLoginRequest(testMembers(tc.body))
 			requireAPIError(t, apiErr, http.StatusBadRequest, "invalid_auth_request", tc.wantField)
 		})
 	}
@@ -210,7 +205,7 @@ func TestLoginRequestShape_Unit(t *testing.T) {
 			"password":"exact password",
 			"client_txn_id":"forbidden"
 		}`)
-		service.handleLogin(recorder, request)
+		serveAuth(t, service, recorder, request)
 
 		requireErrorEnvelope(t, recorder, http.StatusBadRequest, "invalid_auth_request", "client_txn_id")
 		requireNoCookieByName(t, recorder.Result().Cookies(), authn.SessionCookieName)

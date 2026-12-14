@@ -15,6 +15,11 @@
                 "$ref": "#/components/schemas/ObjectBlobCreateRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_blob_create_request",
+            "malformed_reason_code": "request_not_object",
+            "max_bytes": 65536
           }
         },
         "responses": {
@@ -356,6 +361,10 @@
                 "$ref": "#/components/schemas/EvidenceAttachBlobRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
           }
         },
         "responses": {
@@ -480,6 +489,10 @@
                 "$ref": "#/components/schemas/EvidenceHandleIssueRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_evidence_handle_request",
+            "malformed_reason_code": "request_not_object"
           }
         },
         "responses": {
@@ -622,6 +635,10 @@
                 "$ref": "#/components/schemas/EvidenceHandleIssueRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_evidence_handle_request",
+            "malformed_reason_code": "request_not_object"
           }
         },
         "responses": {
@@ -885,6 +902,11 @@
                 "$ref": "#/components/schemas/EvidenceMetadataRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_evidence_metadata_request",
+            "malformed_reason_code": "request_not_object",
+            "max_bytes": 16384
           }
         },
         "responses": {
@@ -1014,6 +1036,10 @@
                 "$ref": "#/components/schemas/ObjectBlobVerifyRequest"
               }
             }
+          },
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
           }
         },
         "responses": {

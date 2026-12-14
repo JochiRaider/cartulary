@@ -2,7 +2,6 @@ package hostidentity
 
 import (
 	"encoding/json"
-	"io"
 	"strings"
 
 	"github.com/JochiRaider/cartulary/internal/modules/entities/entitycontract"
@@ -22,11 +21,7 @@ type ClipboardPasteRequest struct {
 	CreateOnlyRows int
 }
 
-func DecodeClipboardPasteRequest(reader io.Reader, pathViewSchemaID string) (ClipboardPasteRequest, *mutationadmission.Failure) {
-	raw, failure := decodeObject(reader)
-	if failure != nil {
-		return ClipboardPasteRequest{}, failure
-	}
+func DecodeClipboardPasteRequest(raw map[string]json.RawMessage, pathViewSchemaID string) (ClipboardPasteRequest, *mutationadmission.Failure) {
 	allowed := map[string]struct{}{
 		"view_schema_id":  {},
 		"client_txn_id":   {},

@@ -38,14 +38,14 @@ func TestMappingFingerprintUsesCanonicalWriteNullToken(t *testing.T) {
 		}`
 	}
 	first, apiErr := decodeMappingRequest(
-		strings.NewReader(body("txn-write-null-a", "write_null")),
+		importMembers(t, body("txn-write-null-a", "write_null")),
 		discovered,
 	)
 	if apiErr != nil {
 		t.Fatalf("decode first write_null mapping: %#v", apiErr)
 	}
 	replay, apiErr := decodeMappingRequest(
-		strings.NewReader(body("txn-write-null-b", "write_null")),
+		importMembers(t, body("txn-write-null-b", "write_null")),
 		discovered,
 	)
 	if apiErr != nil {
@@ -63,7 +63,7 @@ func TestMappingFingerprintUsesCanonicalWriteNullToken(t *testing.T) {
 		t.Fatalf("non-canonical mapping = %#v", first)
 	}
 	if _, apiErr := decodeMappingRequest(
-		strings.NewReader(body("txn-use-null", "use_null")),
+		importMembers(t, body("txn-use-null", "use_null")),
 		discovered,
 	); apiErr == nil ||
 		apiErr.Code != "invalid_import_request" ||

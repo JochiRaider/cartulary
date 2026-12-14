@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"strings"
 	"testing"
 	"time"
 
@@ -197,7 +196,7 @@ func mustAdmitPartyConflict(t testing.TB, recordID uuid.UUID, currentRowVersion 
 	if err != nil {
 		t.Fatalf("encode Party conflict resolution: %v", err)
 	}
-	admission, admissionErr := parties.AdmitConflictResolveJSON(strings.NewReader(string(encoded)), token, parties.ConflictClaims{
+	admission, admissionErr := admitConflictResolveJSON(testMembers(string(encoded)), token, parties.ConflictClaims{
 		RecordID: recordID, ViewSchemaID: parties.ViewSchemaID, FieldKey: "party.role_title", CurrentRowVersion: currentRowVersion,
 	})
 	if admissionErr != nil {

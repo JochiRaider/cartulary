@@ -236,6 +236,10 @@ type ExtensionResourceChangeIntentInput struct {
 
 type RecordChangedAppender interface {
 	AppendRecordChangedTx(context.Context, pgx.Tx, RecordChangeIntentInput) error
+	// AppendRecordChangesTx appends the record-changed intents of several
+	// records with one write. Every input is validated before anything is
+	// written.
+	AppendRecordChangesTx(context.Context, pgx.Tx, []RecordChangeIntentInput) error
 }
 
 type JobProgressAppender interface {
@@ -275,11 +279,25 @@ func NewExtensionResourceChangedAppender() ExtensionResourceChangedAppender {
 }
 
 func (appender *recordChangedAppender) AppendRecordChangedTx(ctx context.Context, tx pgx.Tx, input RecordChangeIntentInput) error {
-	intent, err := appender.recordChangedIntent(input)
-	if err != nil {
-		return err
+	return appender.AppendRecordChangesTx(ctx, tx, []RecordChangeIntentInput{input})
+}
+
+func (appender *recordChangedAppender) AppendRecordChangesTx(ctx context.Context, tx pgx.Tx, inputs []RecordChangeIntentInput) error {
+	if len(inputs) == 0 {
+		return nil
 	}
-	return appendPublicationIntent(ctx, tx, appender.writer, intent)
+	intents := make([]privatestream.EventIntent, 0, len(inputs))
+	for _, input := range inputs {
+		intent, err := appender.recordChangedIntent(input)
+		if err != nil {
+			return err
+		}
+		intents = append(intents, intent)
+	}
+	if err := appender.writer.AppendAllTx(ctx, tx, intents); err != nil {
+		return fmt.Errorf("append collaboration publication intent: %w", err)
+	}
+	return nil
 }
 
 func (appender *jobProgressAppender) AppendJobProgressTx(ctx context.Context, tx pgx.Tx, input JobProgressIntentInput) error {

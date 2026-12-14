@@ -2,7 +2,6 @@ package workbookassembly
 
 import (
 	"net/http"
-	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -17,7 +16,7 @@ func TestIndicatorValidationFailuresHaveOneWorkbookTranslation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("compose Indicator create provider: %v", err)
 	}
-	_, decoderFailure, err := provider.DecodeCreate(strings.NewReader(`{"client_txn_id":"txn","unknown":"value"}`))
+	_, decoderFailure, err := provider.DecodeCreate(testMembers(`{"client_txn_id":"txn","unknown":"value"}`))
 	if err != nil {
 		t.Fatalf("decode Indicator create: %v", err)
 	}

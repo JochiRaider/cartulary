@@ -6,6 +6,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 )
 
 // Create creates a Party in an open incident, or reuses the active Party its
@@ -29,7 +31,7 @@ func (f *MutationFacade) Create(ctx context.Context, command CreateCommand) (Mut
 // createTx runs one create attempt in its own transaction.
 func (f *MutationFacade) createTx(ctx context.Context, command CreateCommand, idempotencyKey IdempotencyKey) (MutationResult, error) {
 	request := command.Admission
-	tx, err := f.pool.BeginTx(ctx, pgx.TxOptions{})
+	tx, err := revisions.BeginTx(ctx, f.pool, pgx.TxOptions{})
 	if err != nil {
 		return MutationResult{}, fmt.Errorf("begin party create transaction: %w", err)
 	}

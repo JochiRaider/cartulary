@@ -458,11 +458,11 @@ func buildContributionCatalog(input contributionAssemblyInput) (*workbook.Workbo
 	if err != nil {
 		return nil, fmt.Errorf("compose workbook Timeline clipboard provider: %w", err)
 	}
-	hostClipboardProvider, err := newEntityClipboardProvider(entitycontract.HostsViewSchemaID, entityStore)
+	hostClipboardProvider, err := newEntityClipboardProvider(entitycontract.HostsViewSchemaID, entityStore.ApplyClipboardPasteRequest)
 	if err != nil {
 		return nil, fmt.Errorf("compose workbook Hosts clipboard provider: %w", err)
 	}
-	identityClipboardProvider, err := newEntityClipboardProvider(entitycontract.IdentitiesViewSchemaID, entityStore)
+	identityClipboardProvider, err := newEntityClipboardProvider(entitycontract.IdentitiesViewSchemaID, entityStore.ApplyClipboardPasteRequest)
 	if err != nil {
 		return nil, fmt.Errorf("compose workbook Identities clipboard provider: %w", err)
 	}

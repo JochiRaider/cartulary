@@ -53,6 +53,7 @@ func TestLoginCapacityAdmissionDoesNotDiscloseAccountExistence_Unit(t *testing.T
 			}
 		}
 	}()
+	handler := authHandler(t, service)
 	for i := range 64 {
 		go func() {
 			<-start
@@ -64,7 +65,7 @@ func TestLoginCapacityAdmissionDoesNotDiscloseAccountExistence_Unit(t *testing.T
 			request = request.WithContext(ctx)
 			response := httptest.NewRecorder()
 			at := time.Now()
-			service.handleLogin(response, request)
+			handler.ServeHTTP(response, request)
 			results <- result{response: response, elapsed: time.Since(at)}
 		}()
 	}

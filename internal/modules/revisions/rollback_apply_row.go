@@ -12,14 +12,11 @@ import (
 )
 
 func (a rollbackTransactionalApplier) applyRowRestorePlanTx(ctx context.Context, tx pgx.Tx, actor ActorID, record rollbackRecordEnvelope, plan rollbackPlan, request RollbackRequest, requestID string, now time.Time) (rollbackApplyResult, error) {
-	if err := a.ensureExpectedVersionsTx(ctx, tx, plan); err != nil {
-		return rollbackApplyResult{}, err
-	}
 	provider, ok := a.deleteRestoreSources.Source(record.RecordType)
 	if !ok {
 		return rollbackApplyResult{}, &RollbackPreconditionError{ReasonCode: "target_not_reversible"}
 	}
-	viewSchemaID, err := provider.ViewSchemaID(ctx, tx, record.RecordID)
+	viewSchemaID, err := viewSchemaIDTx(ctx, tx, provider, record.RecordID)
 	if err != nil {
 		return rollbackApplyResult{}, err
 	}
@@ -39,15 +36,23 @@ func (a rollbackTransactionalApplier) applyRowRestorePlanTx(ctx context.Context,
 	if err != nil {
 		return rollbackApplyResult{}, err
 	}
-	nextRowVersion, err := a.envelopes.AdvanceVersionTx(ctx, tx, record.RecordID, actor.UUID(), now)
+	nextRowVersion, err := a.advanceRecordVersionTx(ctx, tx, actor, record.RecordID, now)
 	if err != nil {
-		return rollbackApplyResult{}, adaptEnvelopeError(err)
+		return rollbackApplyResult{}, err
 	}
 	targetKind, err := a.targetSemantics.defaultRowTargetKind(record.RecordType)
 	if err != nil {
 		return rollbackApplyResult{}, &RollbackPreconditionError{ReasonCode: "target_not_reversible"}
 	}
-	if err := a.restoreRollbackSourceTx(ctx, tx, targetKind, record.RecordType, record.RecordID, record.IncidentID, plan.Target.ChangeSetID, actor.UUID(), now, nextRowVersion, plan.RestoreSnapshot); err != nil {
+	if err := a.restoreRollbackSourcesTx(ctx, tx, actor.UUID(), now, []rollbackRestore{{
+		targetKind:    targetKind,
+		recordType:    record.RecordType,
+		recordID:      record.RecordID,
+		incidentID:    record.IncidentID,
+		changeSetID:   plan.Target.ChangeSetID,
+		rowVersion:    nextRowVersion,
+		retainedValue: plan.RestoreSnapshot,
+	}}); err != nil {
 		return rollbackApplyResult{}, err
 	}
 	if err := a.publication.refreshProjectionsTx(ctx, tx, record.IncidentID, plan.ProjectionRecords); err != nil {
@@ -119,53 +124,89 @@ func (a rollbackTransactionalApplier) applyRowRestorePlanTx(ctx context.Context,
 	return rollbackApplyResult{ChangeSetID: changeSetID, Changes: []rollbackRecordChange{change}}, nil
 }
 
-func (a rollbackTransactionalApplier) applyRowBackedRollbackMutationTx(ctx context.Context, tx pgx.Tx, actor ActorID, target rollbackMutationTarget, changeSetID uuid.UUID, sequenceNo *int, now time.Time, nextVersions map[uuid.UUID]int64) error {
-	targetRecordID, err := uuid.Parse(target.TargetID)
+// rollbackRecordState is a record's version and snapshot before its next row
+// mutation in a change-set rollback.
+type rollbackRecordState struct {
+	version  int64
+	snapshot RecordSnapshot
+}
+
+// applyRowBackedRollbackRoundTx applies one round of row-backed rollback
+// steps, which name distinct records, as if one at a time in step order: the
+// restores in step order, one after capture and one mutation insert. Each
+// record's snapshots read only its own rows, so the restores of the round's
+// other records do not change them. Each mutation's before side is its
+// record's entry in prior, which the round replaces with the mutation's after
+// side.
+func (a rollbackTransactionalApplier) applyRowBackedRollbackRoundTx(ctx context.Context, tx pgx.Tx, actor ActorID, targets []rollbackMutationTarget, changeSetID uuid.UUID, sequenceNo *int, now time.Time, prior map[uuid.UUID]rollbackRecordState, nextVersions map[uuid.UUID]int64, envelopes map[uuid.UUID]RecordEnvelope) error {
+	restores := make([]rollbackRestore, 0, len(targets))
+	recordIDs := make([]uuid.UUID, 0, len(targets))
+	for _, target := range targets {
+		targetRecordID, err := uuid.Parse(target.TargetID)
+		if err != nil {
+			return ErrRollbackTargetNotFound
+		}
+		targetRecord, err := envelopeIn(envelopes, targetRecordID)
+		if err != nil {
+			return err
+		}
+		if _, err := a.targetSemantics.rowProvider(target.TargetKind, targetRecord.RecordType); err != nil {
+			return err
+		}
+		if _, ok := a.deleteRestoreSources.Source(targetRecord.RecordType); !ok {
+			return &RollbackPreconditionError{ReasonCode: "target_not_reversible"}
+		}
+		nextRowVersion, ok := nextVersions[targetRecordID]
+		if !ok {
+			return &RollbackPreconditionError{ReasonCode: "target_not_reversible"}
+		}
+		if _, ok := prior[targetRecordID]; !ok {
+			return &RollbackPreconditionError{ReasonCode: "target_not_reversible"}
+		}
+		restores = append(restores, rollbackRestore{
+			targetKind:    target.TargetKind,
+			recordType:    targetRecord.RecordType,
+			recordID:      targetRecordID,
+			incidentID:    targetRecord.IncidentID,
+			changeSetID:   target.ChangeSetID,
+			rowVersion:    nextRowVersion,
+			retainedValue: target.BeforeValue,
+		})
+		recordIDs = append(recordIDs, targetRecordID)
+	}
+	if err := a.restoreRollbackSourcesTx(ctx, tx, actor.UUID(), now, restores); err != nil {
+		return err
+	}
+	afterSnapshots, err := a.publication.captureRecordSnapshotsTx(ctx, tx, recordIDs)
 	if err != nil {
-		return ErrRollbackTargetNotFound
-	}
-	targetRecord, err := a.repository.loadRollbackRecordEnvelopeTx(ctx, tx, targetRecordID, false)
-	if err != nil {
 		return err
 	}
-	if _, err := a.targetSemantics.rowProvider(target.TargetKind, targetRecord.RecordType); err != nil {
+	mutations := make([]AppendRecordMutationParams, len(restores))
+	for index, restore := range restores {
+		before := prior[restore.recordID]
+		beforeSnapshot := before.snapshot
+		afterSnapshot := afterSnapshots[restore.recordID]
+		beforeVersionID := fmt.Sprintf("%s:%s:%d", restore.targetKind, restore.recordID, before.version)
+		afterVersionID := fmt.Sprintf("%s:%s:%d", restore.targetKind, restore.recordID, restore.rowVersion)
+		mutations[index] = AppendRecordMutationParams{
+			ChangeSetID:     changeSetID,
+			SequenceNo:      *sequenceNo + index,
+			TargetKind:      restore.targetKind,
+			RecordID:        restore.recordID,
+			OperationKind:   "rollback",
+			BeforeVersionID: &beforeVersionID,
+			AfterVersionID:  &afterVersionID,
+			BeforeSnapshot:  &beforeSnapshot,
+			AfterSnapshot:   &afterSnapshot,
+		}
+	}
+	if err := a.publication.appendRecordMutationsTx(ctx, tx, mutations); err != nil {
 		return err
 	}
-	recordType := targetRecord.RecordType
-	if _, ok := a.deleteRestoreSources.Source(recordType); !ok {
-		return &RollbackPreconditionError{ReasonCode: "target_not_reversible"}
+	*sequenceNo += len(mutations)
+	for _, restore := range restores {
+		prior[restore.recordID] = rollbackRecordState{version: restore.rowVersion, snapshot: afterSnapshots[restore.recordID]}
 	}
-	beforeSnapshot, err := a.publication.captureRecordSnapshotTx(ctx, tx, targetRecordID)
-	if err != nil {
-		return err
-	}
-	nextRowVersion, ok := nextVersions[targetRecordID]
-	if !ok {
-		return &RollbackPreconditionError{ReasonCode: "target_not_reversible"}
-	}
-	if err := a.restoreRollbackSourceTx(ctx, tx, target.TargetKind, recordType, targetRecordID, targetRecord.IncidentID, target.ChangeSetID, actor.UUID(), now, nextRowVersion, target.BeforeValue); err != nil {
-		return err
-	}
-	afterSnapshot, err := a.publication.captureRecordSnapshotTx(ctx, tx, targetRecordID)
-	if err != nil {
-		return err
-	}
-	beforeVersionID := fmt.Sprintf("%s:%s:%d", target.TargetKind, targetRecordID, targetRecord.RowVersion)
-	afterVersionID := fmt.Sprintf("%s:%s:%d", target.TargetKind, targetRecordID, nextRowVersion)
-	if err := a.publication.appendRecordMutationTx(ctx, tx, AppendRecordMutationParams{
-		ChangeSetID:     changeSetID,
-		SequenceNo:      *sequenceNo,
-		TargetKind:      target.TargetKind,
-		RecordID:        targetRecordID,
-		OperationKind:   "rollback",
-		BeforeVersionID: &beforeVersionID,
-		AfterVersionID:  &afterVersionID,
-		BeforeSnapshot:  &beforeSnapshot,
-		AfterSnapshot:   &afterSnapshot,
-	}); err != nil {
-		return err
-	}
-	(*sequenceNo)++
 	return nil
 }
 
@@ -187,7 +228,7 @@ func (a rollbackTransactionalApplier) applyRowBackedRollbackTx(ctx context.Conte
 	if !ok {
 		return rollbackRecordChange{}, &RollbackPreconditionError{ReasonCode: "target_not_reversible"}
 	}
-	viewSchemaID, err := provider.ViewSchemaID(ctx, tx, targetRecordID)
+	viewSchemaID, err := viewSchemaIDTx(ctx, tx, provider, targetRecordID)
 	if err != nil {
 		return rollbackRecordChange{}, err
 	}
@@ -207,11 +248,19 @@ func (a rollbackTransactionalApplier) applyRowBackedRollbackTx(ctx context.Conte
 	if err != nil {
 		return rollbackRecordChange{}, err
 	}
-	nextRowVersion, err := a.envelopes.AdvanceVersionTx(ctx, tx, targetRecordID, actor.UUID(), now)
+	nextRowVersion, err := a.advanceRecordVersionTx(ctx, tx, actor, targetRecordID, now)
 	if err != nil {
-		return rollbackRecordChange{}, adaptEnvelopeError(err)
+		return rollbackRecordChange{}, err
 	}
-	if err := a.restoreRollbackSourceTx(ctx, tx, target.TargetKind, recordType, targetRecordID, targetRecord.IncidentID, target.ChangeSetID, actor.UUID(), now, nextRowVersion, target.BeforeValue); err != nil {
+	if err := a.restoreRollbackSourcesTx(ctx, tx, actor.UUID(), now, []rollbackRestore{{
+		targetKind:    target.TargetKind,
+		recordType:    recordType,
+		recordID:      targetRecordID,
+		incidentID:    targetRecord.IncidentID,
+		changeSetID:   target.ChangeSetID,
+		rowVersion:    nextRowVersion,
+		retainedValue: target.BeforeValue,
+	}}); err != nil {
 		return rollbackRecordChange{}, err
 	}
 	if err := a.publication.refreshProjectionsTx(ctx, tx, targetRecord.IncidentID, plan.ProjectionRecords); err != nil {
@@ -271,23 +320,89 @@ func (a rollbackTransactionalApplier) applyRowBackedRollbackTx(ctx context.Conte
 	}, nil
 }
 
-func (a rollbackTransactionalApplier) restoreRollbackSourceTx(ctx context.Context, tx pgx.Tx, targetKind string, recordType string, recordID, incidentID, changeSetID uuid.UUID, actorUserID uuid.UUID, now time.Time, rowVersion int64, retainedValue map[string]any) error {
-	provider, err := a.targetSemantics.rowProvider(targetKind, recordType)
-	if err != nil {
-		return &RollbackPreconditionError{ReasonCode: "target_not_reversible"}
+// rollbackRestore is one record's row restore: its target kind and record
+// type, which choose the provider, the change set whose retained value it
+// applies, and its next row version.
+type rollbackRestore struct {
+	targetKind    string
+	recordType    string
+	recordID      uuid.UUID
+	incidentID    uuid.UUID
+	changeSetID   uuid.UUID
+	rowVersion    int64
+	retainedValue map[string]any
+}
+
+// restoreRollbackSourcesTx restores records, which are distinct, in order:
+// every value is validated and its imported actors resolved first, then each
+// run of consecutive restores with the same provider is one provider call.
+func (a rollbackTransactionalApplier) restoreRollbackSourcesTx(ctx context.Context, tx pgx.Tx, actorUserID uuid.UUID, now time.Time, restores []rollbackRestore) error {
+	providers := make([]rollbackcontract.RowSourceProvider, len(restores))
+	for index, restore := range restores {
+		provider, err := a.targetSemantics.rowProvider(restore.targetKind, restore.recordType)
+		if err != nil {
+			return &RollbackPreconditionError{ReasonCode: "target_not_reversible"}
+		}
+		if err := provider.ValidateRollbackValue(restore.retainedValue); err != nil {
+			return adaptRowRollbackProviderError(err)
+		}
+		providers[index] = provider
 	}
-	if err := provider.ValidateRollbackValue(retainedValue); err != nil {
-		return adaptRowRollbackProviderError(err)
-	}
-	values, err := a.runtimeHistoryValuesTx(ctx, tx, incidentID, changeSetID, retainedValue)
+	values, err := a.runtimeRestoreValuesTx(ctx, tx, restores)
 	if err != nil {
 		return err
 	}
-	return adaptRowRollbackProviderError(provider.RestoreTx(ctx, tx, rollbackcontract.RestoreRequest{
-		RecordID:       recordID,
-		ActorUserID:    actorUserID,
-		Now:            now.UTC(),
-		NextRowVersion: rowVersion,
-		RetainedValue:  values[0],
-	}))
+	for start := 0; start < len(restores); {
+		end := start + 1
+		for end < len(restores) && restores[end].targetKind == restores[start].targetKind && restores[end].recordType == restores[start].recordType {
+			end++
+		}
+		requests := make([]rollbackcontract.RestoreRequest, 0, end-start)
+		for index := start; index < end; index++ {
+			requests = append(requests, rollbackcontract.RestoreRequest{
+				RecordID:       restores[index].recordID,
+				ActorUserID:    actorUserID,
+				Now:            now.UTC(),
+				NextRowVersion: restores[index].rowVersion,
+				RetainedValue:  values[index],
+			})
+		}
+		if err := providers[start].RestoreRowsTx(ctx, tx, requests); err != nil {
+			return adaptRowRollbackProviderError(err)
+		}
+		start = end
+	}
+	return nil
+}
+
+// runtimeRestoreValuesTx resolves the imported history actors of every
+// retained value, once per incident and change set in first-appearance order,
+// and returns the values in restore order.
+func (a rollbackTransactionalApplier) runtimeRestoreValuesTx(ctx context.Context, tx pgx.Tx, restores []rollbackRestore) ([]map[string]any, error) {
+	type historySource struct{ incidentID, changeSetID uuid.UUID }
+	var order []historySource
+	members := make(map[historySource][]int)
+	for index, restore := range restores {
+		key := historySource{incidentID: restore.incidentID, changeSetID: restore.changeSetID}
+		if _, seen := members[key]; !seen {
+			order = append(order, key)
+		}
+		members[key] = append(members[key], index)
+	}
+	values := make([]map[string]any, len(restores))
+	for _, key := range order {
+		indexes := members[key]
+		retained := make([]map[string]any, len(indexes))
+		for position, index := range indexes {
+			retained[position] = restores[index].retainedValue
+		}
+		resolved, err := a.runtimeHistoryValuesTx(ctx, tx, key.incidentID, key.changeSetID, retained...)
+		if err != nil {
+			return nil, err
+		}
+		for position, index := range indexes {
+			values[index] = resolved[position]
+		}
+	}
+	return values, nil
 }

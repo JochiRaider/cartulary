@@ -115,7 +115,8 @@
         "release_approval_rejected",
         "reference_pack_activation_rejected",
         "reference_pack_operation_rejected",
-        "conflict"
+        "conflict",
+        "reversible_change_set_limit_exceeded"
       ]
     },
     {

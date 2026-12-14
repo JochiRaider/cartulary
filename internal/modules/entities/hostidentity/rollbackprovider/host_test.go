@@ -65,6 +65,9 @@ func assertEntityRollbackLineageAdmission(t *testing.T, provider rollbackcontrac
 	}
 }
 
+// hostLineageTx answers the restore's one lineage read with the configured
+// state and merge target for the requested record, no row when err is
+// pgx.ErrNoRows, or err, and counts writes.
 type hostLineageTx struct {
 	pgx.Tx
 	state  string
@@ -73,18 +76,45 @@ type hostLineageTx struct {
 	writes int
 }
 
-func (tx *hostLineageTx) QueryRow(context.Context, string, ...any) pgx.Row { return tx }
-func (tx *hostLineageTx) Scan(dest ...any) error {
-	if tx.err != nil {
-		return tx.err
+func (tx *hostLineageTx) Query(_ context.Context, _ string, args ...any) (pgx.Rows, error) {
+	if tx.err != nil && !errors.Is(tx.err, pgx.ErrNoRows) {
+		return nil, tx.err
 	}
-	*dest[0].(*string), *dest[1].(**uuid.UUID) = tx.state, tx.target
-	return nil
+	rows := &hostLineageRows{state: tx.state, target: tx.target}
+	if tx.err == nil {
+		rows.recordID, rows.remaining = args[0].([]uuid.UUID)[0], 1
+	}
+	return rows, nil
 }
+
 func (tx *hostLineageTx) Exec(context.Context, string, ...any) (pgconn.CommandTag, error) {
 	tx.writes++
 	return pgconn.NewCommandTag("UPDATE 1"), nil
 }
+
+type hostLineageRows struct {
+	pgx.Rows
+	recordID  uuid.UUID
+	state     string
+	target    *uuid.UUID
+	remaining int
+}
+
+func (rows *hostLineageRows) Next() bool {
+	if rows.remaining == 0 {
+		return false
+	}
+	rows.remaining--
+	return true
+}
+
+func (rows *hostLineageRows) Scan(dest ...any) error {
+	*dest[0].(*uuid.UUID), *dest[1].(*string), *dest[2].(**uuid.UUID) = rows.recordID, rows.state, rows.target
+	return nil
+}
+
+func (rows *hostLineageRows) Close()     {}
+func (rows *hostLineageRows) Err() error { return nil }
 
 func assertHostRollbackLineageTuple(t *testing.T) {
 	target := uuid.MustParse("00000000-0000-4000-8000-000000000123")
@@ -107,7 +137,7 @@ func assertHostRollbackLineageTuple(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			tx := &hostLineageTx{state: tc.state, target: tc.target, err: tc.read}
-			err := NewHostProvider().RestoreTx(context.Background(), tx, rollbackcontract.RestoreRequest{RecordID: uuid.New(), RetainedValue: map[string]any{"source": tc.source}})
+			err := NewHostProvider().RestoreRowsTx(context.Background(), tx, []rollbackcontract.RestoreRequest{{RecordID: uuid.New(), RetainedValue: map[string]any{"source": tc.source}}})
 			if !errors.Is(err, tc.want) {
 				t.Fatalf("restore error=%v, want %v", err, tc.want)
 			}

@@ -80,7 +80,7 @@ func TestArtifactImportCreateFacadeContract(t *testing.T) {
 		if err != nil {
 			t.Fatalf("construct %s import facade: %v", tc.viewSchemaID, err)
 		}
-		tx, err := harness.DB.BeginTx(ctx, pgx.TxOptions{})
+		tx, err := revisions.BeginTx(ctx, harness.DB, pgx.TxOptions{})
 		if err != nil {
 			t.Fatalf("begin %s import transaction: %v", tc.viewSchemaID, err)
 		}
@@ -153,7 +153,7 @@ func TestArtifactImportCreateFacadeContract(t *testing.T) {
 			t.Fatalf("construct inactive-user import facade: %v", err)
 		}
 		before := artifactContractCount(t, harness, `SELECT count(*) FROM records WHERE incident_id = $1`, incident.ID)
-		tx, err := harness.DB.BeginTx(ctx, pgx.TxOptions{})
+		tx, err := revisions.BeginTx(ctx, harness.DB, pgx.TxOptions{})
 		if err != nil {
 			t.Fatalf("begin inactive-user import transaction: %v", err)
 		}
@@ -193,7 +193,7 @@ func TestArtifactImportCreateFacadeContract(t *testing.T) {
 		}
 		beforeRecords := artifactContractCount(t, harness, `SELECT count(*) FROM records WHERE incident_id = $1`, incident.ID)
 		beforeArtifacts := artifactContractCount(t, harness, `SELECT count(*) FROM artifacts WHERE incident_id = $1`, incident.ID)
-		tx, err := harness.DB.BeginTx(ctx, pgx.TxOptions{})
+		tx, err := revisions.BeginTx(ctx, harness.DB, pgx.TxOptions{})
 		if err != nil {
 			t.Fatalf("begin failing import transaction: %v", err)
 		}
@@ -243,7 +243,7 @@ func TestArtifactImportCreateFacadeContract(t *testing.T) {
 	if err != nil {
 		t.Fatalf("construct rollback import facade: %v", err)
 	}
-	tx, err := harness.DB.BeginTx(ctx, pgx.TxOptions{})
+	tx, err := revisions.BeginTx(ctx, harness.DB, pgx.TxOptions{})
 	if err != nil {
 		t.Fatalf("begin rollback import transaction: %v", err)
 	}

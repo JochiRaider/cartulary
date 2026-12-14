@@ -30,6 +30,9 @@ type ContractOperation struct {
 	// PathParameters are the path template's parameter declarations in
 	// template order (Core 01 REQ-01-707).
 	PathParameters []PathParameter
+	// JSONBody, when set, is the operation's JSON request-body declaration
+	// (Core 01 REQ-01-715), which AdmitJSONBody applies.
+	JSONBody *JSONBodyDeclaration
 	// OwnerGate marks an operation whose owner defines its own admission
 	// order (Core 01 REQ-01-707 family clause; Network Flow's NF NLSpec Table
 	// 21-C): central admission runs the owner's gate after the path
@@ -66,6 +69,8 @@ type OperationMetadata struct {
 	Availability       string
 	CookieCSRFRequired bool
 	ErrorCodes         map[int][]string
+	// JSONBody is the operation's ContractOperation.JSONBody.
+	JSONBody *JSONBodyDeclaration
 	// ErrorCodeRegistry is the operation's ContractOperation.ErrorCodeRegistry.
 	ErrorCodeRegistry string
 }
@@ -171,7 +176,7 @@ func (registry *RouteRegistry) SupplementaryRoutes() []SupplementaryRoute {
 // OpenAPI catalog and the Network Flow route contract, which is a reserved
 // route family outside the OpenAPI document.
 func NewRouteRegistry(claims []ExtensionClaim) (*RouteRegistry, error) {
-	return newRouteRegistry(append(generatedContractOperations(), networkFlowContractOperations()...), claims)
+	return newRouteRegistry(PublicRouteOperations(), claims)
 }
 
 func newRouteRegistry(operations []ContractOperation, claims []ExtensionClaim) (*RouteRegistry, error) {
@@ -342,6 +347,7 @@ func withOperationMetadata(operation ContractOperation, handler http.HandlerFunc
 	metadata := OperationMetadata{
 		OwnerID: operation.OwnerID, OperationID: operation.OperationID, Availability: operation.Availability,
 		ErrorCodes: cloneErrorCodes(operation.ErrorCodes), ErrorCodeRegistry: operation.ErrorCodeRegistry,
+		JSONBody: cloneJSONBody(operation.JSONBody),
 	}
 	for _, alternative := range operation.Security {
 		cookie, csrf := false, false
@@ -353,8 +359,7 @@ func withOperationMetadata(operation ContractOperation, handler http.HandlerFunc
 	}
 	guarded := guardOperationSecurity(operation, handler)
 	return func(w http.ResponseWriter, r *http.Request) {
-		ctx := context.WithValue(r.Context(), operationMetadataContextKey{}, metadata)
-		guarded(w, r.WithContext(ctx))
+		guarded(w, holdJSONBody(r, metadata))
 	}
 }
 
@@ -526,6 +531,15 @@ func ContractOperations() []ContractOperation {
 	return operations
 }
 
+// PublicRouteOperations returns every public operation a route registry
+// knows: the OpenAPI catalog of ContractOperations and the Network Flow route
+// contract, a reserved route family outside the OpenAPI document.
+func PublicRouteOperations() []ContractOperation {
+	operations := append(generatedContractOperations(), networkFlowContractOperations()...)
+	sortContractOperations(operations)
+	return operations
+}
+
 func ContractOperationsForOwner(ownerID string) []ContractOperation {
 	all := generatedContractOperations()
 	operations := make([]ContractOperation, 0)
@@ -559,6 +573,7 @@ func generatedContractOperations() []ContractOperation {
 			ErrorCodes:      cloneErrorCodes(operation.ErrorCodes),
 			Security:        cloneSecurity(operation.Security),
 			PathParameters:  generatedPathParameters(operation.PathParameters),
+			JSONBody:        generatedJSONBody(operation.RequestBody),
 		})
 	}
 	return operations
@@ -624,9 +639,30 @@ func networkFlowContractOperations() []ContractOperation {
 			PathParameters:    parameters,
 			OwnerGate:         route.OwnerGate,
 			ErrorCodeRegistry: route.ErrorRegistry,
+			JSONBody:          networkFlowJSONBody(route.RequestBody),
 		})
 	}
 	return operations
+}
+
+// networkFlowJSONBody projects a Network Flow route's JSON body declaration,
+// the family declaration of its operation policy (Core 01 REQ-01-715).
+func networkFlowJSONBody(generated *networkflowroutes.RequestBody) *JSONBodyDeclaration {
+	if generated == nil {
+		return nil
+	}
+	return generatedJSONBody(&openapioperations.RequestBody{
+		ErrorCode: generated.ErrorCode, ReasonCode: generated.ReasonCode, ClassReasonCodes: generated.ClassReasonCodes,
+		Details: generated.Details, NullDetails: generated.NullDetails, StrictUnicode: generated.StrictUnicode,
+		MaxBytes: generated.MaxBytes, OverBound: networkFlowOverBound(generated.OverBound), EmptyBodyObject: generated.EmptyBodyObject,
+	})
+}
+
+func networkFlowOverBound(bound *networkflowroutes.RequestBodyOverBound) *openapioperations.RequestBodyOverBound {
+	if bound == nil {
+		return nil
+	}
+	return &openapioperations.RequestBodyOverBound{Status: bound.Status, ErrorCode: bound.ErrorCode, ReasonCode: bound.ReasonCode, Details: bound.Details, LimitDetail: bound.LimitDetail}
 }
 
 func validateContractOperation(operation ContractOperation) error {
@@ -646,6 +682,11 @@ func validateContractOperation(operation ContractOperation) error {
 	case len(operation.SuccessStatuses) == 0:
 		return fmt.Errorf("generated operation %q has no success status", operation.OperationID)
 	}
+	if body := operation.JSONBody; body != nil {
+		if err := validateJSONBody(operation.OperationID, OperationMetadata{ErrorCodes: operation.ErrorCodes, ErrorCodeRegistry: operation.ErrorCodeRegistry}, body); err != nil {
+			return err
+		}
+	}
 	for _, parameter := range operation.PathParameters {
 		if parameter.AfterOwnerGate && !operation.OwnerGate {
 			return fmt.Errorf("generated operation %q admits %q after an owner gate it does not declare", operation.OperationID, parameter.Name)
@@ -659,6 +700,7 @@ func cloneContractOperation(operation ContractOperation) ContractOperation {
 	operation.ErrorCodes = cloneErrorCodes(operation.ErrorCodes)
 	operation.Security = cloneSecurity(operation.Security)
 	operation.PathParameters = clonePathParameters(operation.PathParameters)
+	operation.JSONBody = cloneJSONBody(operation.JSONBody)
 	return operation
 }
 

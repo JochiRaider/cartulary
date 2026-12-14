@@ -20,6 +20,8 @@ func adaptRowRollbackProviderError(err error) error {
 		return &RollbackPreconditionError{ReasonCode: "active_entity_identifier_conflict"}
 	case errors.Is(err, rollbackcontract.ErrPartyExactMatchKeyClaimed):
 		return &RollbackPreconditionError{ReasonCode: "exact_match_key_claimed"}
+	case errors.Is(err, rollbackcontract.ErrDependentLaterChanges):
+		return &RollbackPreconditionError{ReasonCode: "dependent_later_changes"}
 	default:
 		return err
 	}

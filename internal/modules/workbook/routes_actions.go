@@ -46,7 +46,12 @@ func (s *service) handleLinkedNoteCreate(w http.ResponseWriter, r *http.Request)
 		writeAPIError(w, r, httpapi.NotFound("incident_not_found"))
 		return
 	}
-	operation, failure, err := provider.DecodeLinkedNote(r.Body)
+	members, apiErr := httpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return
+	}
+	operation, failure, err := provider.DecodeLinkedNote(members)
 	if apiErr := decodeMutationAPIError(operation.execute != nil, failure, err); apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -98,7 +103,12 @@ func (s *service) handleSupersede(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, unsupportedLifecycleActionAPIError("superseded"))
 		return
 	}
-	operation, failure, err := provider.DecodeSupersede(r.Body)
+	members, apiErr := httpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return
+	}
+	operation, failure, err := provider.DecodeSupersede(members)
 	if apiErr := decodeMutationAPIError(operation.execute != nil, failure, err); apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return

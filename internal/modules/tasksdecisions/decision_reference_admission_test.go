@@ -1,14 +1,13 @@
 package tasksdecisions
 
 import (
-	"strings"
 	"testing"
 )
 
 func TestDirectDecisionReferenceDecoderAcceptsOnlyExactStableIDs_Unit(t *testing.T) {
 	stableDecisionID := "11111111-2222-3333-4444-555555555555"
 	valid := `{"view_schema_id":"cartulary.view.task_requests.v1","base_row_version":1,"client_txn_id":"txn","changes":[{"field_key":"task.decision_record_id","value":"` + stableDecisionID + `"}]}`
-	request, admissionFailure := AdmitPatchJSON(strings.NewReader(valid))
+	request, admissionFailure := AdmitPatchJSON(testMembers(valid))
 	if admissionFailure != nil {
 		t.Fatalf("expected exact stable decision id to decode: %#v", admissionFailure)
 	}
@@ -17,7 +16,7 @@ func TestDirectDecisionReferenceDecoderAcceptsOnlyExactStableIDs_Unit(t *testing
 	}
 
 	clear := `{"view_schema_id":"cartulary.view.task_requests.v1","base_row_version":1,"client_txn_id":"txn","changes":[{"field_key":"task.decision_record_id","value":null}]}`
-	request, admissionFailure = AdmitPatchJSON(strings.NewReader(clear))
+	request, admissionFailure = AdmitPatchJSON(testMembers(clear))
 	if admissionFailure != nil {
 		t.Fatalf("expected direct null clear to decode: %#v", admissionFailure)
 	}
@@ -43,13 +42,13 @@ func TestDirectDecisionReferenceDecoderAcceptsOnlyExactStableIDs_Unit(t *testing
 	}
 	for _, rawValue := range invalidValues {
 		body := `{"view_schema_id":"cartulary.view.task_requests.v1","base_row_version":1,"client_txn_id":"txn","changes":[{"field_key":"task.decision_record_id","value":` + rawValue + `}]}`
-		if _, admissionFailure := AdmitPatchJSON(strings.NewReader(body)); admissionFailure == nil {
+		if _, admissionFailure := AdmitPatchJSON(testMembers(body)); admissionFailure == nil {
 			t.Fatalf("expected invalid direct decision ref %s to fail", rawValue)
 		}
 	}
 
 	actionPayloadClear := `{"view_schema_id":"cartulary.view.task_requests.v1","base_row_version":1,"client_txn_id":"txn","changes":[{"field_key":"task.decision_record_id","action_payload":{"kind":"collection_actions_v1","actions":[{"op":"remove_record_ref","item_ref":"record_ref:` + stableDecisionID + `"}]}}]}`
-	if _, admissionFailure := AdmitPatchJSON(strings.NewReader(actionPayloadClear)); admissionFailure == nil {
+	if _, admissionFailure := AdmitPatchJSON(testMembers(actionPayloadClear)); admissionFailure == nil {
 		t.Fatalf("expected non-direct clear shape to fail")
 	}
 }

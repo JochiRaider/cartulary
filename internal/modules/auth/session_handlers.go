@@ -10,7 +10,7 @@ import (
 )
 
 func (s *service) handleLogin(w http.ResponseWriter, r *http.Request) {
-	request, apiErr := decodeLoginRequest(r.Body)
+	request, apiErr := admitBody(r, decodeLoginRequest)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return

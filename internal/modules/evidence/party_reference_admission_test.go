@@ -1,14 +1,13 @@
 package evidence
 
 import (
-	"strings"
 	"testing"
 )
 
 func TestDirectPartyReferencesAcceptOnlyExactStableIDs_Unit(t *testing.T) {
 	stablePartyID := "11111111-2222-3333-4444-555555555555"
 	valid := `{"view_schema_id":"cartulary.view.evidence.v1","base_row_version":1,"client_txn_id":"txn","changes":[{"field_key":"evidence.collector_party_id","value":"` + stablePartyID + `"}]}`
-	admission, failure := AdmitPatchJSON(strings.NewReader(valid))
+	admission, failure := AdmitPatchJSON(testMembers(valid))
 	if failure != nil {
 		t.Fatalf("expected exact stable party id to decode: %#v", failure)
 	}
@@ -18,7 +17,7 @@ func TestDirectPartyReferencesAcceptOnlyExactStableIDs_Unit(t *testing.T) {
 	}
 
 	clear := `{"view_schema_id":"cartulary.view.evidence.v1","base_row_version":1,"client_txn_id":"txn","changes":[{"field_key":"evidence.collector_party_id","value":null}]}`
-	admission, failure = AdmitPatchJSON(strings.NewReader(clear))
+	admission, failure = AdmitPatchJSON(testMembers(clear))
 	if failure != nil {
 		t.Fatalf("expected direct null clear to decode: %#v", failure)
 	}
@@ -41,13 +40,13 @@ func TestDirectPartyReferencesAcceptOnlyExactStableIDs_Unit(t *testing.T) {
 	}
 	for _, rawValue := range invalidValues {
 		body := `{"view_schema_id":"cartulary.view.evidence.v1","base_row_version":1,"client_txn_id":"txn","changes":[{"field_key":"evidence.collector_party_id","value":` + rawValue + `}]}`
-		if _, failure := AdmitPatchJSON(strings.NewReader(body)); failure == nil {
+		if _, failure := AdmitPatchJSON(testMembers(body)); failure == nil {
 			t.Fatalf("expected invalid direct party ref %s to fail", rawValue)
 		}
 	}
 
 	actionPayloadClear := `{"view_schema_id":"cartulary.view.evidence.v1","base_row_version":1,"client_txn_id":"txn","changes":[{"field_key":"evidence.collector_party_id","action_payload":{"kind":"collection_actions_v1","actions":[{"op":"remove_party_ref","item_ref":"party_ref:` + stablePartyID + `"}]}}]}`
-	if _, failure := AdmitPatchJSON(strings.NewReader(actionPayloadClear)); failure == nil {
+	if _, failure := AdmitPatchJSON(testMembers(actionPayloadClear)); failure == nil {
 		t.Fatalf("expected non-direct clear shape to fail")
 	}
 }

@@ -3223,10 +3223,15 @@
     "harness.lint_go_vet": {
       "report_key": "lint-go-vet",
       "execution": {
-        "prerequisites": [],
+        "prerequisites": [
+          "$(NODE_BIN)"
+        ],
         "type": "step_command",
         "mode": "run_step",
         "step_label": "lint go-vet",
+        "env": {
+          "NODE_BIN": "$(NODE_BIN)"
+        },
         "command": [
           "bash",
           "./tools/harness/static-analysis/go-vet.sh"

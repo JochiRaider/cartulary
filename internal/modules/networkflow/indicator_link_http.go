@@ -15,8 +15,7 @@ func (s *routeService) handleIndicatorLinks(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	principal, incidentID := admitted.principal, admitted.incidentID
-	raw, failure := decodeNetworkFlowObject(r.Body)
-	apiErr = semanticHTTPError(completeLinkError(failure, indicatorLinkRequest{}, ""))
+	raw, apiErr := httpapi.AdmitJSONBody(r)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return

@@ -19,7 +19,7 @@ import (
 // this does not discover, backfill or rewrite an existing retained chain.
 func seedPortableCreationHistory(t testing.TB, h *appsupport.ServerHarness, ids ...uuid.UUID) {
 	t.Helper()
-	tx, err := h.Pool.BeginTx(context.Background(), pgx.TxOptions{})
+	tx, err := revisions.BeginTx(context.Background(), h.Pool, pgx.TxOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +105,7 @@ func replaceEvidenceCreationFixtureHash(t testing.TB, files map[string][]byte, r
 func seedPortableEvidenceQuarantine(t testing.TB, h *appsupport.ServerHarness, incidentID, recordID, actorID uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
-	tx, err := h.Pool.BeginTx(ctx, pgx.TxOptions{})
+	tx, err := revisions.BeginTx(ctx, h.Pool, pgx.TxOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

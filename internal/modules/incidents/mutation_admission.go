@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/json"
-	"errors"
-	"io"
 	"slices"
 	"strings"
 	"unicode"
@@ -16,12 +14,9 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
-	"github.com/JochiRaider/cartulary/internal/platform/strictjson"
 )
 
 const (
-	// MutationBodyMaxBytes bounds the encoded JSON body for every incident mutation.
-	MutationBodyMaxBytes     = 262144
 	clientTxnIDMaxBytes      = 128
 	incidentKeyMaxBytes      = 128
 	singleLineTitleMaxRunes  = 512
@@ -142,11 +137,7 @@ type MembershipDeleteAdmission struct {
 	baseMembershipVersion int64
 }
 
-func AdmitIncidentCreateJSON(reader io.Reader) (IncidentCreateAdmission, *AdmissionError) {
-	raw, admissionErr := decodeAdmissionObject(reader)
-	if admissionErr != nil {
-		return IncidentCreateAdmission{}, admissionErr
-	}
+func AdmitIncidentCreateJSON(raw map[string]json.RawMessage) (IncidentCreateAdmission, *AdmissionError) {
 	allowed := stringSet(
 		"client_txn_id", "incident_key", "title", "description", "severity", "tlp",
 		"current_phase", "primary_external_case_ref",
@@ -207,11 +198,7 @@ func AdmitIncidentCreateJSON(reader io.Reader) (IncidentCreateAdmission, *Admiss
 	return admission, nil
 }
 
-func AdmitIncidentPatchJSON(reader io.Reader) (IncidentPatchAdmission, *AdmissionError) {
-	raw, admissionErr := decodeAdmissionObject(reader)
-	if admissionErr != nil {
-		return IncidentPatchAdmission{}, admissionErr
-	}
+func AdmitIncidentPatchJSON(raw map[string]json.RawMessage) (IncidentPatchAdmission, *AdmissionError) {
 	allowed := stringSet(
 		"base_incident_version", "description", "severity", "tlp", "current_phase",
 		"primary_external_case_ref",
@@ -255,13 +242,9 @@ func AdmitIncidentPatchJSON(reader io.Reader) (IncidentPatchAdmission, *Admissio
 	return admission, nil
 }
 
-func AdmitIncidentLifecycleJSON(action LifecycleAction, reader io.Reader) (IncidentLifecycleAdmission, *AdmissionError) {
+func AdmitIncidentLifecycleJSON(action LifecycleAction, raw map[string]json.RawMessage) (IncidentLifecycleAdmission, *AdmissionError) {
 	if action.String() == "" {
 		return IncidentLifecycleAdmission{}, invalidAdmission("action", "invalid_value")
-	}
-	raw, admissionErr := decodeAdmissionObject(reader)
-	if admissionErr != nil {
-		return IncidentLifecycleAdmission{}, admissionErr
 	}
 	allowed := stringSet("base_incident_version", "client_txn_id", "reason")
 	if key, ok := firstUnknownObjectKey(raw, allowed); ok {
@@ -304,11 +287,7 @@ func AdmitIncidentLifecycleJSON(action LifecycleAction, reader io.Reader) (Incid
 	return admission, nil
 }
 
-func AdmitMembershipCreateJSON(reader io.Reader) (MembershipCreateAdmission, *AdmissionError) {
-	raw, admissionErr := decodeAdmissionObject(reader)
-	if admissionErr != nil {
-		return MembershipCreateAdmission{}, admissionErr
-	}
+func AdmitMembershipCreateJSON(raw map[string]json.RawMessage) (MembershipCreateAdmission, *AdmissionError) {
 	allowed := stringSet("client_txn_id", "user_id", "email", "role")
 	if key, ok := firstUnknownObjectKey(raw, allowed); ok {
 		return MembershipCreateAdmission{}, invalidAdmission(key, "unknown_field")
@@ -361,11 +340,7 @@ func AdmitMembershipCreateJSON(reader io.Reader) (MembershipCreateAdmission, *Ad
 	return admission, nil
 }
 
-func AdmitMembershipPatchJSON(reader io.Reader) (MembershipPatchAdmission, *AdmissionError) {
-	raw, admissionErr := decodeAdmissionObject(reader)
-	if admissionErr != nil {
-		return MembershipPatchAdmission{}, admissionErr
-	}
+func AdmitMembershipPatchJSON(raw map[string]json.RawMessage) (MembershipPatchAdmission, *AdmissionError) {
 	allowed := stringSet("base_membership_version", "role")
 	forbidden := stringSet(
 		"incident_id", "user_id", "joined_at", "added_by_user_id", "updated_at",
@@ -393,11 +368,7 @@ func AdmitMembershipPatchJSON(reader io.Reader) (MembershipPatchAdmission, *Admi
 	return admission, nil
 }
 
-func AdmitMembershipDeleteJSON(reader io.Reader) (MembershipDeleteAdmission, *AdmissionError) {
-	raw, admissionErr := decodeAdmissionObject(reader)
-	if admissionErr != nil {
-		return MembershipDeleteAdmission{}, admissionErr
-	}
+func AdmitMembershipDeleteJSON(raw map[string]json.RawMessage) (MembershipDeleteAdmission, *AdmissionError) {
 	allowed := stringSet("base_membership_version")
 	if key, ok := firstUnknownObjectKey(raw, allowed); ok {
 		return MembershipDeleteAdmission{}, invalidAdmission(key, "unknown_field")
@@ -409,17 +380,6 @@ func AdmitMembershipDeleteJSON(reader io.Reader) (MembershipDeleteAdmission, *Ad
 		return MembershipDeleteAdmission{}, invalidAdmission("base_membership_version", "invalid_base_membership_version")
 	}
 	return admission, nil
-}
-
-func decodeAdmissionObject(reader io.Reader) (map[string]json.RawMessage, *AdmissionError) {
-	raw, err := strictjson.DecodeBoundedUnicodeObject(reader, MutationBodyMaxBytes)
-	if errors.Is(err, strictjson.ErrTooLarge) {
-		return nil, invalidAdmission("", "request_body_too_large")
-	}
-	if err != nil {
-		return nil, invalidAdmission("", "request_not_object")
-	}
-	return raw, nil
 }
 
 func invalidAdmission(field string, reasonCode string) *AdmissionError {

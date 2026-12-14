@@ -3,6 +3,7 @@ package revisions
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/google/uuid"
@@ -35,10 +36,14 @@ func (s *commandStore) projectionScopeTx(ctx context.Context, tx pgx.Tx, inciden
 		scope = append(scope, dependents...)
 	}
 	scope = canonicalRecordIDs(scope)
+	envelopes, err := s.loadEnvelopeMapTx(ctx, tx, scope)
+	if err != nil {
+		return nil, err
+	}
 	for _, id := range scope {
-		envelope, err := s.envelopes.LoadEnvelopeTx(ctx, tx, id, false)
+		envelope, err := envelopeIn(envelopes, id)
 		if err != nil {
-			return nil, adaptEnvelopeError(err)
+			return nil, err
 		}
 		if envelope.IncidentID != incidentID {
 			return nil, fmt.Errorf("projection dependency crosses incident boundary")
@@ -54,23 +59,32 @@ func (s *commandStore) refreshProjectionsTx(ctx context.Context, tx pgx.Tx, inci
 	if len(scope) == 0 {
 		return fmt.Errorf("projection refresh requires a protected scope")
 	}
-	for _, id := range canonicalRecordIDs(scope) {
-		envelope, err := s.envelopes.LoadEnvelopeTx(ctx, tx, id, false)
+	scope = canonicalRecordIDs(scope)
+	envelopes, err := s.loadEnvelopeMapTx(ctx, tx, scope)
+	if err != nil {
+		return err
+	}
+	records := make([]RecordEnvelope, 0, len(scope))
+	for _, id := range scope {
+		envelope, err := envelopeIn(envelopes, id)
 		if err != nil {
-			return adaptEnvelopeError(err)
+			return err
 		}
 		if envelope.IncidentID != incidentID {
 			return fmt.Errorf("projection refresh crosses incident boundary")
 		}
-		source, ok := s.deleteRestoreSources.Source(envelope.RecordType)
-		if !ok {
-			return errUnsupportedRecordType
-		}
-		view, err := source.ViewSchemaID(ctx, tx, id)
-		if err != nil {
-			return err
-		}
-		if err := s.projections.RefreshRowTx(ctx, tx, view, id); err != nil {
+		records = append(records, envelope)
+	}
+	views, err := s.viewSchemaIDsTx(ctx, tx, records)
+	if err != nil {
+		return err
+	}
+	viewRecords := make(map[string][]uuid.UUID)
+	for _, id := range scope {
+		viewRecords[views[id]] = append(viewRecords[views[id]], id)
+	}
+	for _, view := range slices.Sorted(maps.Keys(viewRecords)) {
+		if err := s.projections.RefreshRowsTx(ctx, tx, view, viewRecords[view]); err != nil {
 			return err
 		}
 	}
@@ -98,30 +112,43 @@ type dependentRow struct {
 // later read would already show the new value.
 func (s *commandStore) captureDependentsTx(ctx context.Context, tx pgx.Tx, scope []uuid.UUID, primary ...uuid.UUID) (dependentRefresh, error) {
 	var refresh dependentRefresh
-	for _, id := range canonicalRecordIDs(scope) {
-		if slices.Contains(primary, id) {
-			continue
-		}
-		envelope, err := s.envelopes.LoadEnvelopeTx(ctx, tx, id, false)
+	primaries := make(map[uuid.UUID]struct{}, len(primary))
+	for _, id := range primary {
+		primaries[id] = struct{}{}
+	}
+	dependents := slices.DeleteFunc(canonicalRecordIDs(scope), func(id uuid.UUID) bool {
+		_, isPrimary := primaries[id]
+		return isPrimary
+	})
+	envelopes, err := s.loadEnvelopeMapTx(ctx, tx, dependents)
+	if err != nil {
+		return dependentRefresh{}, err
+	}
+	var liveRecords []RecordEnvelope
+	for _, id := range dependents {
+		envelope, err := envelopeIn(envelopes, id)
 		if err != nil {
-			return dependentRefresh{}, adaptEnvelopeError(err)
+			return dependentRefresh{}, err
 		}
 		if envelope.DeletedAt != nil {
 			continue
 		}
-		source, ok := s.deleteRestoreSources.Source(envelope.RecordType)
-		if !ok {
-			return dependentRefresh{}, errUnsupportedRecordType
-		}
-		view, err := source.ViewSchemaID(ctx, tx, id)
-		if err != nil {
-			return dependentRefresh{}, err
-		}
-		before, err := s.loadServedRowTx(ctx, tx, view, id)
-		if err != nil {
-			return dependentRefresh{}, err
-		}
-		refresh.rows = append(refresh.rows, dependentRow{recordID: id, viewSchemaID: view, before: before})
+		liveRecords = append(liveRecords, envelope)
+	}
+	views, err := s.viewSchemaIDsTx(ctx, tx, liveRecords)
+	if err != nil {
+		return dependentRefresh{}, err
+	}
+	live := make([]servedRowRequest, 0, len(liveRecords))
+	for _, record := range liveRecords {
+		live = append(live, servedRowRequest{recordID: record.RecordID, viewSchemaID: views[record.RecordID]})
+	}
+	served, err := s.loadServedRowsByViewTx(ctx, tx, live)
+	if err != nil {
+		return dependentRefresh{}, err
+	}
+	for _, dependent := range live {
+		refresh.rows = append(refresh.rows, dependentRow{recordID: dependent.recordID, viewSchemaID: dependent.viewSchemaID, before: served[dependent.recordID]})
 	}
 	return refresh, nil
 }
@@ -142,28 +169,49 @@ SELECT COALESCE(max(sequence_no), 0)
 `, changeSetID).Scan(&ordinal); err != nil {
 		return fmt.Errorf("load dependent publication ordinal: %w", err)
 	}
+	requests := make([]servedRowRequest, len(refresh.rows))
+	for index, dependent := range refresh.rows {
+		requests[index] = servedRowRequest{recordID: dependent.recordID, viewSchemaID: dependent.viewSchemaID}
+	}
+	served, err := s.loadServedRowsByViewTx(ctx, tx, requests)
+	if err != nil {
+		return err
+	}
+	var changed []recordPublicationRequest
 	for _, dependent := range refresh.rows {
-		after, err := s.loadServedRowTx(ctx, tx, dependent.viewSchemaID, dependent.recordID)
-		if err != nil {
-			return err
-		}
-		changedFieldKeys := publicCellDeltaKeys(dependent.before, after)
+		changedFieldKeys := publicCellDeltaKeys(dependent.before, served[dependent.recordID])
 		if len(changedFieldKeys) == 0 {
 			continue
 		}
-		envelope, err := s.envelopes.LoadEnvelopeTx(ctx, tx, dependent.recordID, false)
-		if err != nil {
-			return adaptEnvelopeError(err)
-		}
-		effect, err := s.recordPublicationEffectTx(ctx, tx, changeSetID, dependent.recordID, envelope.RowVersion, dependent.viewSchemaID, "invalidate", changedFieldKeys)
-		if err != nil {
-			return err
-		}
-		effect.MutationOrdinal = ordinal
-		ordinal++
-		if err := s.recordPublications.AppendRecordChangedTx(ctx, tx, effect); err != nil {
-			return err
-		}
+		changed = append(changed, recordPublicationRequest{
+			recordID: dependent.recordID, viewSchemaID: dependent.viewSchemaID, changeKind: "invalidate", publicFieldKeys: changedFieldKeys,
+		})
 	}
-	return nil
+	if len(changed) == 0 {
+		return nil
+	}
+	recordIDs := make([]uuid.UUID, len(changed))
+	for index, request := range changed {
+		recordIDs[index] = request.recordID
+	}
+	envelopes, err := s.loadEnvelopeMapTx(ctx, tx, recordIDs)
+	if err != nil {
+		return err
+	}
+	for index := range changed {
+		envelope, err := envelopeIn(envelopes, changed[index].recordID)
+		if err != nil {
+			return err
+		}
+		changed[index].rowVersion = envelope.RowVersion
+	}
+	effects, err := s.recordPublicationEffectsTx(ctx, tx, changeSetID, changed)
+	if err != nil {
+		return err
+	}
+	for index := range effects {
+		effects[index].MutationOrdinal = ordinal
+		ordinal++
+	}
+	return s.recordPublications.AppendRecordChangesTx(ctx, tx, effects)
 }

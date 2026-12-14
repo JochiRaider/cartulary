@@ -2,7 +2,6 @@ package projection
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
@@ -17,21 +16,30 @@ type TaskRequestSource struct{}
 
 func NewTaskRequestSource() *TaskRequestSource { return &TaskRequestSource{} }
 
-func (*TaskRequestSource) LoadTaskRequestProjectionInputTx(
+// LoadTaskRequestProjectionInputsTx reads the live Task requests among a set of records with one
+// statement, in record order. Absent and deleted records are left out.
+func (*TaskRequestSource) LoadTaskRequestProjectionInputsTx(
 	ctx context.Context,
 	tx pgx.Tx,
-	recordID uuid.UUID,
-) (taskprojection.TaskRequestProjectionInput, bool, error) {
-	input, err := scanTaskRequestProjectionInput(tx.QueryRow(ctx, taskRequestProjectionSourceSQL+`
- WHERE t.record_id = $1
-`, recordID))
-	if errors.Is(err, pgx.ErrNoRows) {
-		return taskprojection.TaskRequestProjectionInput{}, false, nil
+	recordIDs []uuid.UUID,
+) ([]taskprojection.TaskRequestProjectionInput, error) {
+	if len(recordIDs) == 0 {
+		return []taskprojection.TaskRequestProjectionInput{}, nil
 	}
+	rows, err := tx.Query(ctx, taskRequestProjectionSourceSQL+`
+ WHERE t.record_id = ANY($1::uuid[])
+ ORDER BY t.record_id
+`, recordIDs)
 	if err != nil {
-		return taskprojection.TaskRequestProjectionInput{}, false, fmt.Errorf("load Task-request projection input: %w", err)
+		return nil, fmt.Errorf("load Task-request projection inputs: %w", err)
 	}
-	return input, true, nil
+	inputs, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (taskprojection.TaskRequestProjectionInput, error) {
+		return scanTaskRequestProjectionInput(row)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("scan Task-request projection input: %w", err)
+	}
+	return inputs, nil
 }
 
 func (*TaskRequestSource) ListTaskRequestProjectionInputsTx(

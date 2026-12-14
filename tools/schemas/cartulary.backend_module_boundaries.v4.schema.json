@@ -375,7 +375,8 @@
         "match_kind": {
           "enum": [
             "source_text",
-            "go_identifier"
+            "go_identifier",
+            "go_selector"
           ]
         },
         "retired_paths": {

@@ -22,7 +22,7 @@ func TestIncidentLifecycleReasonNormalizationBoundary_Unit(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, apiErr := admitIncidentLifecycleJSON(incidents.LifecycleActionClose, strings.NewReader(string(body))); apiErr != nil {
+			if _, apiErr := admitIncidentLifecycleJSON(incidents.LifecycleActionClose, testMembers(string(body))); apiErr != nil {
 				t.Fatalf("valid normalized reason rejected: %v", apiErr)
 			}
 		})
@@ -45,8 +45,6 @@ func TestIncidentLifecycleRequestValidationUsesExactErrorFamilyAndReasons_Unit(t
 		field      string
 		reasonCode string
 	}{
-		{name: "non-object", body: `[]`, reasonCode: "request_not_object"},
-		{name: "duplicate member", body: `{"base_incident_version":1,"base_incident_version":2,"client_txn_id":"txn","reason":"reason"}`, reasonCode: "request_not_object"},
 		{name: "missing version", body: `{"client_txn_id":"txn","reason":"reason"}`, field: "base_incident_version", reasonCode: "missing_required_field"},
 		{name: "null version", body: `{"base_incident_version":null,"client_txn_id":"txn","reason":"reason"}`, field: "base_incident_version", reasonCode: "field_not_nullable"},
 		{name: "invalid version", body: `{"base_incident_version":0,"client_txn_id":"txn","reason":"reason"}`, field: "base_incident_version", reasonCode: "invalid_base_incident_version"},
@@ -63,7 +61,7 @@ func TestIncidentLifecycleRequestValidationUsesExactErrorFamilyAndReasons_Unit(t
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			_, apiErr := admitIncidentLifecycleJSON(incidents.LifecycleActionClose, strings.NewReader(tc.body))
+			_, apiErr := admitIncidentLifecycleJSON(incidents.LifecycleActionClose, testMembers(tc.body))
 			if apiErr == nil {
 				t.Fatal("expected lifecycle request error")
 			}
@@ -83,7 +81,7 @@ func TestIncidentLifecycleRequestValidationUsesExactErrorFamilyAndReasons_Unit(t
 		})
 	}
 
-	request, apiErr := admitIncidentLifecycleJSON(incidents.LifecycleActionClose, strings.NewReader(
+	request, apiErr := admitIncidentLifecycleJSON(incidents.LifecycleActionClose, testMembers(
 		`{"base_incident_version":7,"client_txn_id":"txn-lifecycle","reason":"  cafe\u0301\r\nline\t "}`,
 	))
 	if apiErr != nil {

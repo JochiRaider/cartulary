@@ -118,15 +118,28 @@ func NewExtensionResourceChangedIntent(
 }
 
 // AppendTx persists one validated intent through the caller's transaction.
-func (IntentWriter) AppendTx(ctx context.Context, tx pgx.Tx, intent EventIntent) error {
+func (w IntentWriter) AppendTx(ctx context.Context, tx pgx.Tx, intent EventIntent) error {
+	return w.AppendAllTx(ctx, tx, []EventIntent{intent})
+}
+
+// AppendAllTx persists validated intents through the caller's transaction with
+// one statement. An intent whose key is already stored must replay it exactly;
+// the first intent in the given order that does not reports the collision.
+func (IntentWriter) AppendAllTx(ctx context.Context, tx pgx.Tx, intents []EventIntent) error {
 	if tx == nil {
 		return errors.New("collaboration intent transaction is not configured")
 	}
-	if err := validateEventIntent(intent); err != nil {
-		return err
+	if len(intents) == 0 {
+		return nil
 	}
-	createdAt := intent.createdAt.UTC()
-	tag, err := tx.Exec(ctx, `
+	var columns intentColumns
+	for _, intent := range intents {
+		if err := validateEventIntent(intent); err != nil {
+			return err
+		}
+		columns.add(intent)
+	}
+	rows, err := tx.Query(ctx, `
 INSERT INTO collaboration_event_intents (
     intent_key,
     incident_id,
@@ -140,18 +153,78 @@ INSERT INTO collaboration_event_intents (
     next_attempt_at,
     created_at,
     updated_at
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10, $10)
+)
+SELECT intent.intent_key, intent.incident_id, intent.event_family, intent.canonical_payload,
+       intent.source_change_set_id, intent.source_record_id, intent.source_row_version,
+       intent.source_identity, intent.mutation_ordinal, intent.created_at, intent.created_at, intent.created_at
+  FROM unnest($1::text[], $2::uuid[], $3::text[], $4::jsonb[], $5::uuid[], $6::uuid[], $7::bigint[], $8::text[], $9::int[], $10::timestamptz[])
+       WITH ORDINALITY AS intent(intent_key, incident_id, event_family, canonical_payload, source_change_set_id,
+                                 source_record_id, source_row_version, source_identity, mutation_ordinal, created_at, ordinal)
+ ORDER BY intent.ordinal
 ON CONFLICT (intent_key) DO NOTHING
-`, intent.intentKey, intent.incidentID, intent.eventFamily, string(intent.canonicalPayload),
-		intent.sourceChangeSetID, intent.sourceRecordID, intent.sourceRowVersion,
-		intent.sourceIdentity, intent.mutationOrdinal, createdAt)
+RETURNING intent_key
+`, columns.intentKeys, columns.incidentIDs, columns.eventFamilies, columns.payloads, columns.sourceChangeSetIDs,
+		columns.sourceRecordIDs, columns.sourceRowVersions, columns.sourceIdentities, columns.mutationOrdinals, columns.createdAts)
 	if err != nil {
 		return fmt.Errorf("append collaboration event intent: %w", err)
 	}
-	if tag.RowsAffected() == 1 {
-		return nil
+	inserted := map[string]bool{}
+	for rows.Next() {
+		var intentKey string
+		if err := rows.Scan(&intentKey); err != nil {
+			rows.Close()
+			return fmt.Errorf("append collaboration event intent: %w", err)
+		}
+		inserted[intentKey] = true
 	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("append collaboration event intent: %w", err)
+	}
+	// The first intent with an inserted key is the one stored; every other one
+	// replays a stored intent.
+	for _, intent := range intents {
+		if inserted[intent.intentKey] {
+			delete(inserted, intent.intentKey)
+			continue
+		}
+		if err := verifyIntentReplayTx(ctx, tx, intent); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
+// intentColumns holds intents as statement columns.
+type intentColumns struct {
+	intentKeys         []string
+	incidentIDs        []uuid.UUID
+	eventFamilies      []string
+	payloads           []string
+	sourceChangeSetIDs []*uuid.UUID
+	sourceRecordIDs    []*uuid.UUID
+	sourceRowVersions  []*int64
+	sourceIdentities   []string
+	mutationOrdinals   []int
+	createdAts         []time.Time
+}
+
+func (columns *intentColumns) add(intent EventIntent) {
+	columns.intentKeys = append(columns.intentKeys, intent.intentKey)
+	columns.incidentIDs = append(columns.incidentIDs, intent.incidentID)
+	columns.eventFamilies = append(columns.eventFamilies, intent.eventFamily)
+	columns.payloads = append(columns.payloads, string(intent.canonicalPayload))
+	columns.sourceChangeSetIDs = append(columns.sourceChangeSetIDs, intent.sourceChangeSetID)
+	columns.sourceRecordIDs = append(columns.sourceRecordIDs, intent.sourceRecordID)
+	columns.sourceRowVersions = append(columns.sourceRowVersions, intent.sourceRowVersion)
+	columns.sourceIdentities = append(columns.sourceIdentities, intent.sourceIdentity)
+	columns.mutationOrdinals = append(columns.mutationOrdinals, intent.mutationOrdinal)
+	columns.createdAts = append(columns.createdAts, intent.createdAt.UTC())
+}
+
+// verifyIntentReplayTx accepts an intent whose key is stored only when the
+// stored intent is the same.
+func verifyIntentReplayTx(ctx context.Context, tx pgx.Tx, intent EventIntent) error {
 	var exactDuplicate bool
 	if err := tx.QueryRow(ctx, `
 SELECT incident_id = $2

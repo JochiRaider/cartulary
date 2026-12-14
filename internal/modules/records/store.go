@@ -150,6 +150,45 @@ RETURNING row_version
 	return rowVersion, nil
 }
 
+// AdvanceVersionsTx advances the envelope version of each of the given
+// distinct records with one statement and returns every record's new version.
+// A record without an envelope fails the call with ErrEnvelopeNotFound.
+func (s *Store) AdvanceVersionsTx(ctx context.Context, tx pgx.Tx, recordIDs []uuid.UUID, actorUserID uuid.UUID, now time.Time) (map[uuid.UUID]int64, error) {
+	versions := make(map[uuid.UUID]int64, len(recordIDs))
+	if len(recordIDs) == 0 {
+		return versions, nil
+	}
+	rows, err := tx.Query(ctx, `
+UPDATE records
+   SET row_version = row_version + 1,
+       updated_at = $2,
+       updated_by_user_id = $3
+ WHERE record_id = ANY($1::uuid[])
+RETURNING record_id, row_version
+`, recordIDs, now.UTC(), actorUserID)
+	if err != nil {
+		return nil, fmt.Errorf("advance record envelope versions: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var recordID uuid.UUID
+		var rowVersion int64
+		if err := rows.Scan(&recordID, &rowVersion); err != nil {
+			return nil, fmt.Errorf("advance record envelope versions: %w", err)
+		}
+		versions[recordID] = rowVersion
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("advance record envelope versions: %w", err)
+	}
+	for _, recordID := range recordIDs {
+		if _, found := versions[recordID]; !found {
+			return nil, enveloperead.ErrEnvelopeNotFound
+		}
+	}
+	return versions, nil
+}
+
 func (s *Store) LoadRowVersionTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID) (int64, error) {
 	var rowVersion int64
 	if err := tx.QueryRow(ctx, `

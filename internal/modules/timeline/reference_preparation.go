@@ -13,7 +13,16 @@ import (
 
 var errReferencePreparationChanged = errors.New("timeline: reference preparation changed")
 
-type referencePreparation struct{ auto preparedAutoResolution }
+// referencePreparation carries one request's automatic reference decisions
+// across its attempts.
+type referencePreparation struct {
+	// initial freezes the first candidate decision of every submitted token for
+	// the whole request (REQ-03-277); a retried attempt keeps it.
+	initial preparedAutoResolution
+	// auto holds the current attempt's decisions, confirmed once its reference
+	// envelopes are protected.
+	auto preparedAutoResolution
+}
 type referenceRow struct {
 	recordID uuid.UUID
 	changes  []PatchChange
@@ -88,11 +97,13 @@ func (s *store) prepareReferencesTx(ctx context.Context, tx pgx.Tx, incidentID u
 			return ErrRecordNotFound
 		}
 	}
-	initial := plan.auto == nil
+	initial := plan.initial == nil
 	if initial {
-		plan.auto = make(preparedAutoResolution)
+		plan.initial = make(preparedAutoResolution)
 	}
 	ids := append([]uuid.UUID(nil), sourceIDs...)
+	var tokens []autoResolutionKey
+	submitted := make(map[autoResolutionKey]bool)
 	for _, row := range rows {
 		for _, change := range row.changes {
 			if change.ActionPayload == nil {
@@ -107,19 +118,9 @@ func (s *store) prepareReferencesTx(ctx context.Context, tx pgx.Tx, incidentID u
 							ids = append(ids, *action.ResolvedRecord)
 						}
 					case "add_token":
-						if auto {
-							key := autoResolutionKey{change.FieldKey, action.RawText}
-							match, present := plan.auto[key]
-							if initial && !present {
-								match, err = s.initialAutoResolutionMatchTx(ctx, tx, incidentID, change.FieldKey, action.RawText)
-								if err != nil {
-									return err
-								}
-								plan.auto[key] = match
-							}
-							if match != nil {
-								ids = append(ids, match.RecordID)
-							}
+						if key := (autoResolutionKey{change.FieldKey, action.RawText}); auto && !submitted[key] {
+							submitted[key] = true
+							tokens = append(tokens, key)
 						}
 					}
 					switch action.Op {
@@ -156,12 +157,22 @@ func (s *store) prepareReferencesTx(ctx context.Context, tx pgx.Tx, incidentID u
 			}
 		}
 	}
-	if len(ids) == 0 {
-		return nil
+	if initial {
+		if err := s.freezeAutoResolutionTx(ctx, tx, incidentID, tokens, plan.initial); err != nil {
+			return err
+		}
 	}
-	protected, err := s.recordStore.LoadEnvelopesForNoKeyUpdateTx(ctx, tx, ids)
-	if err != nil {
-		return err
+	for _, key := range tokens {
+		if match := plan.initial[key]; match != nil {
+			ids = append(ids, match.RecordID)
+		}
+	}
+	var protected map[uuid.UUID]sourcerepository.Envelope
+	if len(ids) > 0 {
+		protected, err = s.recordStore.LoadEnvelopesForNoKeyUpdateTx(ctx, tx, ids)
+		if err != nil {
+			return err
+		}
 	}
 	for _, id := range sourceIDs {
 		current, present := protected[id]
@@ -175,5 +186,6 @@ func (s *store) prepareReferencesTx(ctx context.Context, tx pgx.Tx, incidentID u
 			return errReferencePreparationChanged
 		}
 	}
-	return nil
+	plan.auto, err = s.confirmAutoResolutionTx(ctx, tx, incidentID, tokens, plan.initial, protected)
+	return err
 }

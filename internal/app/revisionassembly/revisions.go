@@ -182,17 +182,21 @@ type recordPublicationAdapter struct {
 	appender collaboration.RecordChangedAppender
 }
 
-func (adapter recordPublicationAdapter) AppendRecordChangedTx(ctx context.Context, tx pgx.Tx, effect revisions.RecordPublicationEffect) error {
-	return adapter.appender.AppendRecordChangedTx(ctx, tx, collaboration.RecordChangeIntentInput{
-		IncidentID: effect.IncidentID, RecordID: effect.RecordID, ChangeSetID: effect.ChangeSetID,
-		ActorUserID: effect.ActorUserID, RowVersion: effect.RowVersion, ClientTxnID: effect.ClientTxnID,
-		MutationOrdinal: effect.MutationOrdinal, CreatedAt: effect.CreatedAt,
-		PublicFieldKeys: effect.PublicFieldKeys,
-		AffectedViews: []collaboration.AffectedViewChange{{
-			ViewSchemaID: effect.ViewSchemaID, RecordID: effect.RecordID, RowVersion: effect.RowVersion,
-			ChangeKind: effect.ChangeKind,
-		}},
-	})
+func (adapter recordPublicationAdapter) AppendRecordChangesTx(ctx context.Context, tx pgx.Tx, effects []revisions.RecordPublicationEffect) error {
+	inputs := make([]collaboration.RecordChangeIntentInput, 0, len(effects))
+	for _, effect := range effects {
+		inputs = append(inputs, collaboration.RecordChangeIntentInput{
+			IncidentID: effect.IncidentID, RecordID: effect.RecordID, ChangeSetID: effect.ChangeSetID,
+			ActorUserID: effect.ActorUserID, RowVersion: effect.RowVersion, ClientTxnID: effect.ClientTxnID,
+			MutationOrdinal: effect.MutationOrdinal, CreatedAt: effect.CreatedAt,
+			PublicFieldKeys: effect.PublicFieldKeys,
+			AffectedViews: []collaboration.AffectedViewChange{{
+				ViewSchemaID: effect.ViewSchemaID, RecordID: effect.RecordID, RowVersion: effect.RowVersion,
+				ChangeKind: effect.ChangeKind,
+			}},
+		})
+	}
+	return adapter.appender.AppendRecordChangesTx(ctx, tx, inputs)
 }
 
 func cloneProviderContributions(values []revisions.ProviderContribution) []revisions.ProviderContribution {

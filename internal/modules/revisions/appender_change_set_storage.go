@@ -8,7 +8,21 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+// AppendChangeSetTx opens a change set in a transaction begun by BeginTx, which
+// counts it against the safety ceiling until the transaction commits.
 func (*Appender) AppendChangeSetTx(ctx context.Context, tx pgx.Tx, params AppendChangeSetParams) (uuid.UUID, error) {
+	changeSetTx, err := changeSetTransaction(tx)
+	if err != nil {
+		return uuid.UUID{}, err
+	}
+	changeSetID, err := insertChangeSetTx(ctx, tx, params)
+	if err != nil {
+		return uuid.UUID{}, err
+	}
+	return changeSetID, changeSetTx.openChangeSet(changeSetID, params.Source)
+}
+
+func insertChangeSetTx(ctx context.Context, tx pgx.Tx, params AppendChangeSetParams) (uuid.UUID, error) {
 	if params.ChangeSetID != nil {
 		if _, err := tx.Exec(ctx, `
 INSERT INTO change_sets (

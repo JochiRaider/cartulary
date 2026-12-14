@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -44,7 +43,7 @@ func TestCoordinationSourceAtomicCreation(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		admission, admissionErr := artifacts.AdmitCreate(view, strings.NewReader(string(raw)))
+		admission, admissionErr := artifacts.AdmitCreate(view, testMembers(string(raw)))
 		if admissionErr != nil {
 			t.Fatal(admissionErr)
 		}
@@ -177,7 +176,7 @@ func TestCoordinationSourceAtomicCreation(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			admission, admissionErr := artifacts.AdmitCreate(artifacts.LessonViewSchemaID, strings.NewReader(string(raw)))
+			admission, admissionErr := artifacts.AdmitCreate(artifacts.LessonViewSchemaID, testMembers(string(raw)))
 			if admissionErr != nil {
 				t.Fatal(admissionErr)
 			}

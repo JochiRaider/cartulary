@@ -3,6 +3,7 @@ package hostidentity
 import (
 	"encoding/json"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -10,7 +11,7 @@ import (
 )
 
 func TestPatchRequestDecodeSortsAndHashesEntityChanges(t *testing.T) {
-	request, apiErr := DecodePatchRequest(strings.NewReader(`{
+	request, apiErr := DecodePatchRequest(testMembers(`{
 		"view_schema_id":"cartulary.view.hosts.v1",
 		"base_row_version":3,
 		"client_txn_id":"txn-host-patch",
@@ -37,6 +38,34 @@ func TestPatchRequestDecodeSortsAndHashesEntityChanges(t *testing.T) {
 	if hash := PatchRequestHash(request); len(hash) != 32 {
 		t.Fatalf("unexpected hash length: %d", len(hash))
 	}
+
+	t.Run("clearable fields treat normalized-empty text as null on patch", func(t *testing.T) {
+		for _, tc := range clearableEntityFieldCases {
+			for _, fieldKey := range tc.clearable {
+				body := func(value any) []byte {
+					data, err := json.Marshal(map[string]any{
+						"view_schema_id": tc.viewSchemaID, "base_row_version": 3, "client_txn_id": "txn-clearable-patch",
+						"changes": []map[string]any{{"field_key": fieldKey, "value": value}},
+					})
+					if err != nil {
+						t.Fatalf("marshal patch body: %v", err)
+					}
+					return data
+				}
+				cleared, failure := DecodePatchRequest(testMembers(body(nil)))
+				if failure != nil {
+					t.Fatalf("decode %s null patch: %#v", fieldKey, failure)
+				}
+				for _, value := range []string{"", " \u2003\u00a0"} {
+					request, failure := DecodePatchRequest(testMembers(body(value)))
+					if failure != nil || len(request.Changes) != 1 || request.Changes[0].Value != nil ||
+						!slices.Equal(PatchRequestHash(request), PatchRequestHash(cleared)) {
+						t.Fatalf("%s=%q must clear like null: request=%#v failure=%#v", fieldKey, value, request, failure)
+					}
+				}
+			}
+		}
+	})
 
 	t.Run("Host and Identity accept all scalar, alias, and party-assignment patch fields", func(t *testing.T) {
 		cases := []struct {
@@ -90,7 +119,7 @@ func TestPatchRequestDecodeSortsAndHashesEntityChanges(t *testing.T) {
 				if err != nil {
 					t.Fatalf("marshal exact patch partition: %v", err)
 				}
-				decoded, apiErr := DecodePatchRequest(strings.NewReader(string(data)))
+				decoded, apiErr := DecodePatchRequest(testMembers(string(data)))
 				if apiErr != nil || len(decoded.Changes) != len(tc.fields) {
 					t.Fatalf("decode exact patch partition: request=%#v error=%#v", decoded, apiErr)
 				}
@@ -109,7 +138,7 @@ func TestPatchRequestDecodeSortsAndHashesEntityChanges(t *testing.T) {
 				if err != nil {
 					t.Fatalf("marshal reversed patch partition: %v", err)
 				}
-				reordered, apiErr := DecodePatchRequest(strings.NewReader(string(reversedData)))
+				reordered, apiErr := DecodePatchRequest(testMembers(string(reversedData)))
 				if apiErr != nil || !slices.Equal(PatchRequestHash(decoded), PatchRequestHash(reordered)) {
 					t.Fatalf("patch hash must be independent of submitted field order: request=%#v error=%#v", reordered, apiErr)
 				}
@@ -159,7 +188,7 @@ func TestPatchRequestDecodeRejectsUnsupportedEntityChanges(t *testing.T) {
 				if err != nil {
 					t.Fatalf("marshal nonpatchable field: %v", err)
 				}
-				_, failure := DecodePatchRequest(strings.NewReader(string(data)))
+				_, failure := DecodePatchRequest(testMembers(string(data)))
 				failureField, _ := failure.Field()
 				if failure == nil || failureField != "field_key" || string(failure.ReasonCode()) != "unsupported_field_key" {
 					t.Fatalf("nonpatchable field must reject before value interpretation, got %#v", failure)
@@ -201,9 +230,27 @@ func TestPatchRequestDecodeRejectsUnsupportedEntityChanges(t *testing.T) {
 		},
 	}
 
+	for _, clearCase := range clearableEntityFieldCases {
+		for _, rejected := range clearCase.rejectedValues() {
+			data, err := json.Marshal(map[string]any{
+				"view_schema_id": clearCase.viewSchemaID, "base_row_version": 3, "client_txn_id": "txn-rejected-patch",
+				"changes": []map[string]any{{"field_key": rejected.fieldKey, "value": rejected.value}},
+			})
+			if err != nil {
+				t.Fatalf("marshal rejected patch: %v", err)
+			}
+			tests = append(tests, struct {
+				name       string
+				body       string
+				field      string
+				reasonCode string
+			}{name: "invalid " + rejected.fieldKey + " " + strconv.Quote(rejected.value), body: string(data), field: rejected.fieldKey, reasonCode: "invalid_value"})
+		}
+	}
+
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			_, failure := DecodePatchRequest(strings.NewReader(tc.body))
+			_, failure := DecodePatchRequest(testMembers(tc.body))
 			if failure == nil {
 				t.Fatalf("expected admission failure")
 			}
@@ -216,7 +263,7 @@ func TestPatchRequestDecodeRejectsUnsupportedEntityChanges(t *testing.T) {
 }
 
 func TestPatchRequestDecodeAcceptsOrderedAliasActions(t *testing.T) {
-	request, apiErr := DecodePatchRequest(strings.NewReader(`{
+	request, apiErr := DecodePatchRequest(testMembers(`{
 		"view_schema_id":"cartulary.view.hosts.v1",
 		"base_row_version":3,
 		"client_txn_id":"txn-host-alias-patch",

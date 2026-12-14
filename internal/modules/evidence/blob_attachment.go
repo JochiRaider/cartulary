@@ -165,7 +165,7 @@ func (s *blobLifecycleService) AttachBlob(ctx context.Context, actor authn.UserR
 		ScopeKey: recordID.String(), ClientTxnID: request.ClientTxnID,
 	}
 
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
+	tx, err := revisions.BeginTx(ctx, s.pool, pgx.TxOptions{})
 	if err != nil {
 		return attachBlobResult{}, err
 	}

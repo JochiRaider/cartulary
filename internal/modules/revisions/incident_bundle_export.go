@@ -11,6 +11,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
+	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 )
 
 func exportIncidentBundleFiles(ctx context.Context, input sourceport.ExportContext) error {
@@ -299,21 +300,12 @@ func decodeDatabaseJSON(raw []byte) (any, error) {
 	if raw == nil {
 		return nil, nil
 	}
-	var value any
-	if err := decodeSingleJSON(raw, &value); err != nil {
-		return nil, err
-	}
-	return value, nil
+	return canonicaljson.DecodeStrict(raw)
 }
 
 func decodeDatabaseJSONObject(raw []byte) (map[string]any, error) {
-	value, err := decodeDatabaseJSON(raw)
-	if err != nil || value == nil {
-		return nil, err
+	if raw == nil {
+		return nil, nil
 	}
-	object, ok := value.(map[string]any)
-	if !ok {
-		return nil, errors.New("revisions history snapshot is not an object")
-	}
-	return object, nil
+	return decodeStoredJSONObject(raw)
 }

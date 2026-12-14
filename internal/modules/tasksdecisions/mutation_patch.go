@@ -43,7 +43,7 @@ func (f *MutationFacade) Patch(ctx context.Context, command PatchCommand) (Mutat
 		return MutationResult{}, fmt.Errorf("query task/decision patch idempotency: %w", err)
 	}
 
-	tx, err := f.pool.BeginTx(ctx, pgx.TxOptions{})
+	tx, err := revisions.BeginTx(ctx, f.pool, pgx.TxOptions{})
 	if err != nil {
 		return MutationResult{}, fmt.Errorf("begin task/decision patch transaction: %w", err)
 	}

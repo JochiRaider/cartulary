@@ -23,7 +23,7 @@ func TestCommittedSourcePortableAdmission(t *testing.T) {
 	original := []byte("Title,Unmapped\r\n\"Literal <script>界</script>\",\"original\r\nbytes\"\r\n")
 	sum := sha256.Sum256(original)
 	digest := hex.EncodeToString(sum[:])
-	request, apiErr := decodeMappingRequest(strings.NewReader(`{"client_txn_id":"map","target_view_schema_id":"cartulary.view.timeline.v2","header_row_ref":1,"data_start_row_ref":2,"unknown_column_policy":"preserve_raw_capture","source_columns":[{"source_column_ordinal":1,"source_header_text":"Title","field_key":"timeline.activity_synopsis_text","entity_binding_mode":null,"transform_id":null,"transform_options":{},"empty_value_policy":"omit_field"},{"source_column_ordinal":2,"source_header_text":"Unmapped","field_key":null,"entity_binding_mode":null,"transform_id":null,"transform_options":{},"empty_value_policy":"omit_field"}]}`), nil)
+	request, apiErr := decodeMappingRequest(importMembers(t, `{"client_txn_id":"map","target_view_schema_id":"cartulary.view.timeline.v2","header_row_ref":1,"data_start_row_ref":2,"unknown_column_policy":"preserve_raw_capture","source_columns":[{"source_column_ordinal":1,"source_header_text":"Title","field_key":"timeline.activity_synopsis_text","entity_binding_mode":null,"transform_id":null,"transform_options":{},"empty_value_policy":"omit_field"},{"source_column_ordinal":2,"source_header_text":"Unmapped","field_key":null,"entity_binding_mode":null,"transform_id":null,"transform_options":{},"empty_value_policy":"omit_field"}]}`), nil)
 	if apiErr != nil {
 		t.Fatal(apiErr)
 	}

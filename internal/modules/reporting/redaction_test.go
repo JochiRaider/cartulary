@@ -655,26 +655,9 @@ func assertCanonicalExportModelRoundTrip(t *testing.T) {
 
 func TestDecoderNormalizationAndRegisteredReasons_Unit(t *testing.T) {
 	t.Run("internal profile omission", testInternalProfileRequestDefault)
-	_, unknownAliasErr := DecodeCreateSnapshotRequest(strings.NewReader(`{"incident_id":"00000000-0000-0000-0000-000000000001","client_txn_id":"txn","source_change_set_high_watermark_id":"legacy"}`))
+	_, unknownAliasErr := DecodeCreateSnapshotRequest(testMembers(`{"incident_id":"00000000-0000-0000-0000-000000000001","client_txn_id":"txn","source_change_set_high_watermark_id":"legacy"}`))
 	if unknownAliasErr == nil || unknownAliasErr.Details["reason_code"] != "unknown_field" {
 		t.Fatalf("legacy source boundary alias must be rejected as unknown field, got %#v", unknownAliasErr)
-	}
-	_, malformed := DecodeCreateReleaseRequest(strings.NewReader(`[]`))
-	if malformed == nil || malformed.Details["reason_code"] != "request_not_object" {
-		t.Fatalf("non-object release body must use registered request_not_object reason, got %#v", malformed)
-	}
-	_, duplicateMember := DecodeCreateReleaseRequest(strings.NewReader(`{
-		"snapshot_id":"00000000-0000-0000-0000-000000000001",
-		"snapshot_id":"00000000-0000-0000-0000-000000000002",
-		"client_txn_id":"txn-release-duplicate",
-		"template_id":"cartulary.report.default",
-		"template_version":"1",
-		"redaction_profile_id":"cartulary.redaction.internal",
-		"redaction_profile_version":"5",
-		"output_kind":"slidev"
-	}`))
-	if duplicateMember == nil || duplicateMember.Details["reason_code"] != "duplicate_object_member" {
-		t.Fatalf("duplicate JSON members must fail before normalization, got %#v", duplicateMember)
 	}
 	t.Run("release action reasons", func(t *testing.T) {
 		for _, tc := range []struct {
@@ -710,7 +693,7 @@ func TestDecoderNormalizationAndRegisteredReasons_Unit(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				got, apiErr := DecodeReleaseActionRequest(bytes.NewReader(raw))
+				got, apiErr := DecodeReleaseActionRequest(testMembers(raw))
 				if tc.invalid {
 					if apiErr == nil || apiErr.Status != 400 || apiErr.Code != "invalid_release_request" || apiErr.Details["field"] != "reason" || apiErr.Details["reason_code"] != "invalid_value" {
 						t.Fatalf("invalid reason error = %#v", apiErr)
@@ -737,7 +720,7 @@ func TestDecoderNormalizationAndRegisteredReasons_Unit(t *testing.T) {
 			})
 		}
 	})
-	partitioned, apiErr := DecodeCreateReleaseRequest(strings.NewReader(`{
+	partitioned, apiErr := DecodeCreateReleaseRequest(testMembers(`{
 		"snapshot_id":"00000000-0000-0000-0000-000000000001",
 		"client_txn_id":"txn-release",
 		"template_id":"cartulary.report.default",
@@ -762,7 +745,7 @@ func TestDecoderNormalizationAndRegisteredReasons_Unit(t *testing.T) {
 		t.Fatalf("omitted output_options must materialize slidev defaults, got %#v", defaultOptions)
 	}
 	graphSHA := strings.Repeat("a", 64)
-	withTuple, apiErr := DecodeCreateReleaseRequest(strings.NewReader(`{
+	withTuple, apiErr := DecodeCreateReleaseRequest(testMembers(`{
 		"snapshot_id":"00000000-0000-0000-0000-000000000001",
 		"client_txn_id":"txn-release-tuple",
 		"template_id":"cartulary.report.default",
@@ -802,7 +785,7 @@ func TestDecoderNormalizationAndRegisteredReasons_Unit(t *testing.T) {
 	if withTuple.CompositionID.String() != "00000000-0000-0000-0000-000000000002" || *withTuple.CompositionVersion != "v2" || *withTuple.CompositionSHA256 != strings.Repeat("b", 64) {
 		t.Fatalf("composition tuple not decoded: %#v", withTuple)
 	}
-	_, partialComposition := DecodeCreateReleaseRequest(strings.NewReader(`{
+	_, partialComposition := DecodeCreateReleaseRequest(testMembers(`{
 		"snapshot_id":"00000000-0000-0000-0000-000000000001",
 		"client_txn_id":"txn-release-partial-composition",
 		"template_id":"cartulary.report.default",
@@ -815,7 +798,7 @@ func TestDecoderNormalizationAndRegisteredReasons_Unit(t *testing.T) {
 	if partialComposition == nil || partialComposition.Details["reason_code"] != "composition_tuple_incomplete" {
 		t.Fatalf("partial composition tuple must fail closed, got %#v", partialComposition)
 	}
-	_, sourceOnlyExternal := DecodeCreateReleaseRequest(strings.NewReader(`{
+	_, sourceOnlyExternal := DecodeCreateReleaseRequest(testMembers(`{
 		"snapshot_id":"00000000-0000-0000-0000-000000000001",
 		"client_txn_id":"txn-source-only-external",
 		"template_id":"cartulary.report.default",
@@ -829,7 +812,7 @@ func TestDecoderNormalizationAndRegisteredReasons_Unit(t *testing.T) {
 	if sourceOnlyExternal == nil || sourceOnlyExternal.Details["reason_code"] != "source_only_external_release_invalid" {
 		t.Fatalf("external source_only must fail closed, got %#v", sourceOnlyExternal)
 	}
-	_, duplicateGraphRef := DecodeCreateReleaseRequest(strings.NewReader(`{
+	_, duplicateGraphRef := DecodeCreateReleaseRequest(testMembers(`{
 		"snapshot_id":"00000000-0000-0000-0000-000000000001",
 		"client_txn_id":"txn-duplicate-graph",
 		"template_id":"cartulary.report.default",
@@ -845,7 +828,7 @@ func TestDecoderNormalizationAndRegisteredReasons_Unit(t *testing.T) {
 	if duplicateGraphRef == nil || duplicateGraphRef.Details["reason_code"] != "graph_projection_ambiguous" {
 		t.Fatalf("duplicate graph view ref must fail closed, got %#v", duplicateGraphRef)
 	}
-	_, nullPartitions := DecodeCreateReleaseRequest(strings.NewReader(`{
+	_, nullPartitions := DecodeCreateReleaseRequest(testMembers(`{
 		"snapshot_id":"00000000-0000-0000-0000-000000000001",
 		"client_txn_id":"txn-release-null",
 		"template_id":"cartulary.report.default",
@@ -859,7 +842,7 @@ func TestDecoderNormalizationAndRegisteredReasons_Unit(t *testing.T) {
 	if nullPartitions == nil || nullPartitions.Details["reason_code"] != "field_not_nullable" {
 		t.Fatalf("recipient_partition_refs null must be rejected as non-nullable, got %#v", nullPartitions)
 	}
-	internalPartitionRequest, apiErr := DecodeCreateReleaseRequest(strings.NewReader(`{
+	internalPartitionRequest, apiErr := DecodeCreateReleaseRequest(testMembers(`{
 		"snapshot_id":"00000000-0000-0000-0000-000000000001",
 		"client_txn_id":"txn-release-internal-partitions",
 		"template_id":"cartulary.report.default",

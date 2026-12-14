@@ -2,9 +2,9 @@ package workbookassembly
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"reflect"
 
@@ -56,8 +56,8 @@ func newEvidenceCreateProvider(owner evidence.MutationContribution) (workbook.Cr
 		return nil, fmt.Errorf("compose Evidence create adapter: owner is required")
 	}
 	return workbook.NewCreateProvider(
-		func(reader io.Reader) (evidence.CreateAdmission, bool, *workbook.MutationFailure, error) {
-			admission, admissionFailure := evidence.AdmitCreateJSON(reader)
+		func(members map[string]json.RawMessage) (evidence.CreateAdmission, bool, *workbook.MutationFailure, error) {
+			admission, admissionFailure := evidence.AdmitCreateJSON(members)
 			if admissionFailure != nil {
 				return evidence.CreateAdmission{}, false, evidenceAdmissionFailure(admissionFailure), nil
 			}
@@ -92,8 +92,8 @@ func newEvidencePatchProvider(owner evidence.MutationContribution) (workbook.Pat
 		return nil, fmt.Errorf("compose Evidence patch adapter: owner is required")
 	}
 	return workbook.NewPatchProvider(
-		func(reader io.Reader) (evidence.PatchAdmission, bool, *workbook.MutationFailure, error) {
-			admission, admissionFailure := evidence.AdmitPatchJSON(reader)
+		func(members map[string]json.RawMessage) (evidence.PatchAdmission, bool, *workbook.MutationFailure, error) {
+			admission, admissionFailure := evidence.AdmitPatchJSON(members)
 			if admissionFailure != nil {
 				return evidence.PatchAdmission{}, false, evidenceAdmissionFailure(admissionFailure), nil
 			}
@@ -131,13 +131,9 @@ func newEvidenceConflictProvider(owner evidence.MutationContribution) (workbook.
 		return nil, fmt.Errorf("compose Evidence conflict adapter: owner is required")
 	}
 	return workbook.NewConflictProvider(
-		func(
-			reader io.Reader,
-			token string,
-			claims workbook.ConflictClaims,
-		) (evidenceConflictValue, bool, *workbook.MutationFailure, error) {
+		func(token string, claims workbook.ConflictClaims) (evidence.ConflictTokenAdmission, *workbook.MutationFailure) {
 			if claims.RouteKey != workbookConflictResolveOperation || claims.ViewSchemaID != evidence.ViewSchemaID {
-				return evidenceConflictValue{}, false, workbook.InvalidPayloadFailure("conflict_token", "invalid_value"), nil
+				return evidence.ConflictTokenAdmission{}, workbook.InvalidPayloadFailure("conflict_token", "invalid_value")
 			}
 			ownerContext := evidence.ConflictAdmissionContext{
 				Version: claims.Version, RecordID: claims.RecordID, ViewSchemaID: claims.ViewSchemaID,
@@ -146,7 +142,14 @@ func newEvidenceConflictProvider(owner evidence.MutationContribution) (workbook.
 				BaseRowVersion:          claims.BaseRowVersion, CurrentRowVersion: claims.CurrentRowVersion,
 				OriginalRequestHash: claims.RequestHash, IssuedAt: claims.IssuedAt, ExpiresAt: claims.ExpiresAt,
 			}
-			admission, admissionFailure := evidence.AdmitConflictResolveJSON(reader, token, ownerContext)
+			admitted, admissionFailure := evidence.AdmitConflictToken(token, ownerContext)
+			if admissionFailure != nil {
+				return evidence.ConflictTokenAdmission{}, evidenceAdmissionFailure(admissionFailure)
+			}
+			return admitted, nil
+		},
+		func(members map[string]json.RawMessage, token evidence.ConflictTokenAdmission) (evidenceConflictValue, bool, *workbook.MutationFailure, error) {
+			admission, admissionFailure := evidence.AdmitConflictResolveJSON(members, token)
 			if admissionFailure != nil {
 				return evidenceConflictValue{}, false, evidenceAdmissionFailure(admissionFailure), nil
 			}

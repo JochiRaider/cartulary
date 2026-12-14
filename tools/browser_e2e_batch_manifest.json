@@ -79,6 +79,36 @@
       ]
     },
     {
+      "target": "browser-e2e-measurement",
+      "kind": "measurement",
+      "execution_stage": "measurement",
+      "frontend_artifact_id": "measurement",
+      "scheduler_needs": [],
+      "workers": "1",
+      "state_scope": "measurement",
+      "project": "chromium",
+      "config": "playwright.config.ts",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_measurement_quiet",
+      "fixture_capability": "browser_stack",
+      "service_requirement": "test-services",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive",
+      "preparation_operations": [],
+      "fixture_profile_id": "timeline_large_grid_snapshot_v2",
+      "name": "partition-0500b7649f8e20a179d81a09375436eeb3d965ad71c01222e02bfb213c7639c7",
+      "browser_session_group": "partition-0500b7649f8e20a179d81a09375436eeb3d965ad71c01222e02bfb213c7639c7",
+      "selected_row_ids": [
+        "module.revisions.measurement.timeline_paste_envelope_rollback"
+      ],
+      "specs": [
+        "apps/web/e2e/measurement/envelope-rollback.spec.ts"
+      ]
+    },
+    {
       "target": "browser-e2e-a11y",
       "kind": "a11y",
       "execution_stage": "a11y",
@@ -454,6 +484,36 @@
       ],
       "specs": [
         "apps/web/e2e/measurement/timeline-presence.spec.ts"
+      ]
+    },
+    {
+      "target": "browser-e2e-measurement",
+      "kind": "measurement",
+      "execution_stage": "measurement",
+      "frontend_artifact_id": "measurement",
+      "scheduler_needs": [],
+      "workers": "1",
+      "state_scope": "measurement",
+      "project": "chromium",
+      "config": "playwright.config.ts",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_measurement_quiet",
+      "fixture_capability": "browser_stack",
+      "service_requirement": "test-services",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive",
+      "preparation_operations": [],
+      "fixture_profile_id": "timeline_large_grid_snapshot_v2",
+      "name": "partition-293d680ee3940b0ea369ded7e01caa3783cf48fe21114364d944f1c38e546fe1",
+      "browser_session_group": "partition-293d680ee3940b0ea369ded7e01caa3783cf48fe21114364d944f1c38e546fe1",
+      "selected_row_ids": [
+        "module.revisions.measurement.entity_merge_envelope_rollback"
+      ],
+      "specs": [
+        "apps/web/e2e/measurement/envelope-rollback.spec.ts"
       ]
     },
     {
@@ -1386,6 +1446,36 @@
       ],
       "specs": [
         "apps/web/e2e/clock.spec.ts"
+      ]
+    },
+    {
+      "target": "browser-e2e-measurement",
+      "kind": "measurement",
+      "execution_stage": "measurement",
+      "frontend_artifact_id": "measurement",
+      "scheduler_needs": [],
+      "workers": "1",
+      "state_scope": "measurement",
+      "project": "chromium",
+      "config": "playwright.config.ts",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_measurement_quiet",
+      "fixture_capability": "browser_stack",
+      "service_requirement": "test-services",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive",
+      "preparation_operations": [],
+      "fixture_profile_id": "timeline_large_grid_snapshot_v2",
+      "name": "partition-5fd7fcc4a7d786256e69c137abfe113e565f66483b06d91793a1bd1a16645036",
+      "browser_session_group": "partition-5fd7fcc4a7d786256e69c137abfe113e565f66483b06d91793a1bd1a16645036",
+      "selected_row_ids": [
+        "module.revisions.measurement.host_paste_envelope_rollback"
+      ],
+      "specs": [
+        "apps/web/e2e/measurement/envelope-rollback.spec.ts"
       ]
     },
     {
@@ -2905,6 +2995,12 @@
           ]
         },
         {
+          "partition": "partition-0500b7649f8e20a179d81a09375436eeb3d965ad71c01222e02bfb213c7639c7",
+          "selected_row_ids": [
+            "module.revisions.measurement.timeline_paste_envelope_rollback"
+          ]
+        },
+        {
           "partition": "partition-0fec2249734c8151dff3e6851f62bd346a2656fe5ad6372b6e6473478e18fcb3",
           "selected_row_ids": [
             "module.reference_data.measurement.reverify_progress"
@@ -2926,6 +3022,12 @@
           "partition": "partition-2802bfb4d9da70ff506c86c2f64fc961bcabae45921edf1080d6755e27272c41",
           "selected_row_ids": [
             "module.collaboration.measurement.presence_surface"
+          ]
+        },
+        {
+          "partition": "partition-293d680ee3940b0ea369ded7e01caa3783cf48fe21114364d944f1c38e546fe1",
+          "selected_row_ids": [
+            "module.revisions.measurement.entity_merge_envelope_rollback"
           ]
         },
         {
@@ -2968,6 +3070,12 @@
           "partition": "partition-50e9600d9ff09e888b55778930d75bb9a16fb0f28bb959370e9453543b28c89e",
           "selected_row_ids": [
             "module.timeline.measurement.typing_acknowledgment_with_record_open_and_refer_4072212536"
+          ]
+        },
+        {
+          "partition": "partition-5fd7fcc4a7d786256e69c137abfe113e565f66483b06d91793a1bd1a16645036",
+          "selected_row_ids": [
+            "module.revisions.measurement.host_paste_envelope_rollback"
           ]
         },
         {

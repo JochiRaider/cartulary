@@ -78,8 +78,9 @@ func (a mentionAdapter) NextOrdinalTx(ctx context.Context, tx pgx.Tx, recordID u
 	return a.store.NextOrdinalTx(ctx, tx, recordID, fieldKey)
 }
 
-func (a mentionAdapter) InsertTx(ctx context.Context, tx pgx.Tx, params timeline.MentionCreateParams) error {
-	return a.store.InsertTx(ctx, tx, mentions.CreateParams(params))
+func (a mentionAdapter) InsertTx(ctx context.Context, tx pgx.Tx, params timeline.MentionCreateParams) (timeline.MentionCreated, error) {
+	created, err := a.store.InsertTx(ctx, tx, mentions.CreateParams(params))
+	return timeline.MentionCreated(created), err
 }
 
 type entityAdapter struct {

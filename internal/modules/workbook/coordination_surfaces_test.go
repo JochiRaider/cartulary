@@ -47,17 +47,6 @@ func TestCoordinationMinimumDefaultsAndRejection_Unit(t *testing.T) {
 	actor := authstoretest.SeedActor(t, harness.DB, authstoretest.ActorAttributes{Email: "collaboration-coordination@example.test", DisplayName: "Collaboration Coordination"})
 	incident := storesupport.CreateIncidentInStore(t, harness.DB, actor, "txn-workbook_interaction-collaboration-coordination-incident", "IR-COLLABORATION-COORD", "Workbook inspector collaboration workflow coordination defaults")
 
-	// Literal input reaches production admission without a test-side decoder.
-	for _, raw := range []string{`{"client_txn_id":`, `[]`, `null`} {
-		before := countDurableState(t, harness, incident.ID)
-		outcome, err := workbookroutetest.CreateWorkbookRow(store, ctx, workbook.CreateCommand{
-			Actor: actor, IncidentID: incident.ID, ViewSchemaID: artifacts.CommLogViewSchemaID,
-			RequestID: "raw-create", Now: Time(0),
-		}, strings.NewReader(raw))
-		requireMutationValidation(t, outcome, err, "", "request_not_object")
-		requireDurableState(t, harness, incident.ID, before, "raw create rejection")
-	}
-
 	for _, tc := range []struct {
 		name         string
 		viewSchemaID string
@@ -1185,7 +1174,7 @@ func expectDecodePatchRejected(t testing.TB, viewSchemaID string, fieldKey strin
 	if err != nil {
 		t.Fatalf("marshal patch payload: %v", err)
 	}
-	if _, admissionErr := artifacts.AdmitPatch(strings.NewReader(string(payload))); admissionErr == nil {
+	if _, admissionErr := artifacts.AdmitPatch(testMembers(string(payload))); admissionErr == nil {
 		t.Fatalf("expected patch decode to reject %s", fieldKey)
 	}
 }

@@ -207,7 +207,12 @@ func (s *service) handleRecordRollback(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	request, apiErr := decodeRollbackRequest(r.Body)
+	members, apiErr := platformhttpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return
+	}
+	request, apiErr := decodeRollbackRequest(members)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -307,7 +312,12 @@ func (s *service) handleDeleteRestore(w http.ResponseWriter, r *http.Request, de
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	request, apiErr := decodeDeleteRestoreRequest(r.Body)
+	members, apiErr := platformhttpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return
+	}
+	request, apiErr := decodeDeleteRestoreRequest(members)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return

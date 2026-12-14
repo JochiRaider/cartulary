@@ -90,7 +90,7 @@ func (s *store) applyAction(
 		return MutationResult{}, fmt.Errorf("query timeline action idempotency: %w", err)
 	}
 
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
+	tx, err := revisions.BeginTx(ctx, s.pool, pgx.TxOptions{})
 	if err != nil {
 		return MutationResult{}, fmt.Errorf("begin timeline action transaction: %w", err)
 	}

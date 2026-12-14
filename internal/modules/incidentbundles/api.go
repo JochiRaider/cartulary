@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"io"
 	"net/http"
 	"sort"
 	"strings"
@@ -64,11 +63,9 @@ type importMetadataRequest struct {
 	Normalized  []byte
 }
 
-func decodeExportRequest(reader io.Reader) (exportRequest, *httpapi.APIError) {
-	raw, apiErr := decodeJSONObject(reader)
-	if apiErr != nil {
-		return exportRequest{}, apiErr
-	}
+// decodeExportRequest admits the members of an export body that platform
+// admission has admitted as one JSON object (REQ-01-715).
+func decodeExportRequest(raw map[string]json.RawMessage) (exportRequest, *httpapi.APIError) {
 	allowed := map[string]struct{}{
 		"incident_id":           {},
 		"client_txn_id":         {},
@@ -166,21 +163,6 @@ func decodeImportMetadata(envelope httpapi.UploadEnvelope) (importMetadataReques
 		return importMetadataRequest{}, internalAPIError()
 	}
 	return importMetadataRequest{ClientTxnID: clientTxnID, Normalized: normalized}, nil
-}
-
-func decodeJSONObject(reader io.Reader) (map[string]json.RawMessage, *httpapi.APIError) {
-	var raw map[string]json.RawMessage
-	decoder := json.NewDecoder(reader)
-	if err := decoder.Decode(&raw); err != nil {
-		return nil, invalidIncidentBundleRequest("", "request_not_object")
-	}
-	if raw == nil {
-		return nil, invalidIncidentBundleRequest("", "request_not_object")
-	}
-	if decoder.Decode(&struct{}{}) != io.EOF {
-		return nil, invalidIncidentBundleRequest("", "request_not_object")
-	}
-	return raw, nil
 }
 
 func requiredStringField(raw map[string]json.RawMessage, field string) (string, *httpapi.APIError) {

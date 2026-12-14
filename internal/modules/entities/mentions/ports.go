@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"reflect"
 	"time"
 
@@ -23,7 +22,6 @@ import (
 	mentioneffects "github.com/JochiRaider/cartulary/internal/modules/timeline/mentioneffects"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
-	"github.com/JochiRaider/cartulary/internal/platform/strictjson"
 )
 
 type Store struct {
@@ -227,14 +225,6 @@ func decodeStoredResponse(data []byte) (map[string]any, error) {
 
 func invalidMutationPayload(field string, reasonCode mutationadmission.ReasonCode) *mutationadmission.Failure {
 	return mutationadmission.New(field, reasonCode)
-}
-
-func decodeObject(reader io.Reader) (map[string]json.RawMessage, *mutationadmission.Failure) {
-	raw, err := strictjson.DecodeObject(reader)
-	if err != nil {
-		return nil, invalidMutationPayload("", "request_not_object")
-	}
-	return raw, nil
 }
 
 func derefString(value *string) any {

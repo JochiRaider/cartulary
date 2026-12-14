@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"encoding/json"
-	"io"
 	"strings"
 	"time"
 
@@ -46,8 +45,8 @@ type lifecycleAppendRequest struct {
 	Assessor       *string     `json:"assessor"`
 }
 
-func decodeObservationCreate(reader io.Reader) (observationCreateRequest, *platformhttpapi.APIError) {
-	raw, apiErr := decodeClosedObject(reader, []string{
+func decodeObservationCreate(members map[string]json.RawMessage) (observationCreateRequest, *platformhttpapi.APIError) {
+	raw, apiErr := decodeClosedObject(members, []string{
 		"client_txn_id", "base_row_version", "source_field_key", "span_start_byte", "span_end_byte",
 		"parsed_indicator_type", "resolved_indicator_record_id",
 	}, []string{"client_txn_id", "base_row_version", "source_field_key", "span_start_byte", "span_end_byte"})
@@ -85,8 +84,8 @@ func decodeObservationCreate(reader io.Reader) (observationCreateRequest, *platf
 	return request, nil
 }
 
-func decodeObservationResolve(reader io.Reader) (observationResolveRequest, *platformhttpapi.APIError) {
-	raw, apiErr := decodeClosedObject(reader,
+func decodeObservationResolve(members map[string]json.RawMessage) (observationResolveRequest, *platformhttpapi.APIError) {
+	raw, apiErr := decodeClosedObject(members,
 		[]string{"client_txn_id", "base_row_version", "resolved_indicator_record_id"},
 		[]string{"client_txn_id", "base_row_version", "resolved_indicator_record_id"},
 	)
@@ -108,8 +107,8 @@ func decodeObservationResolve(reader io.Reader) (observationResolveRequest, *pla
 	return request, nil
 }
 
-func decodeObservationAction(reader io.Reader) (observationActionRequest, *platformhttpapi.APIError) {
-	raw, apiErr := decodeClosedObject(reader, []string{"client_txn_id", "base_row_version"}, []string{"client_txn_id", "base_row_version"})
+func decodeObservationAction(members map[string]json.RawMessage) (observationActionRequest, *platformhttpapi.APIError) {
+	raw, apiErr := decodeClosedObject(members, []string{"client_txn_id", "base_row_version"}, []string{"client_txn_id", "base_row_version"})
 	if apiErr != nil {
 		return observationActionRequest{}, apiErr
 	}
@@ -123,9 +122,9 @@ func decodeObservationAction(reader io.Reader) (observationActionRequest, *platf
 	return request, nil
 }
 
-func decodeLifecycleAppend(reader io.Reader) (lifecycleAppendRequest, *platformhttpapi.APIError) {
+func decodeLifecycleAppend(members map[string]json.RawMessage) (lifecycleAppendRequest, *platformhttpapi.APIError) {
 	fields := []string{"client_txn_id", "base_row_version", "lifecycle_state", "valid_from", "valid_to", "confidence", "rationale", "support_refs", "assessor"}
-	raw, apiErr := decodeClosedObject(reader, fields, fields)
+	raw, apiErr := decodeClosedObject(members, fields, fields)
 	if apiErr != nil {
 		return lifecycleAppendRequest{}, apiErr
 	}
@@ -187,11 +186,9 @@ func decodeLifecycleAppend(reader io.Reader) (lifecycleAppendRequest, *platformh
 	return request, nil
 }
 
-func decodeClosedObject(reader io.Reader, allowed []string, required []string) (map[string]json.RawMessage, *platformhttpapi.APIError) {
-	raw, err := platformhttpapi.DecodeStrictJSONObject(reader)
-	if err != nil {
-		return nil, invalidMutationPayload("", "request_not_object")
-	}
+// decodeClosedObject checks the members of a body that platform admission has
+// admitted as one JSON object (Core 01 REQ-01-715) against a closed shape.
+func decodeClosedObject(raw map[string]json.RawMessage, allowed []string, required []string) (map[string]json.RawMessage, *platformhttpapi.APIError) {
 	allowedSet := make(map[string]struct{}, len(allowed))
 	for _, field := range allowed {
 		allowedSet[field] = struct{}{}

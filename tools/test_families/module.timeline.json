@@ -6375,6 +6375,33 @@
       "postgres_isolation": "shared"
     },
     {
+      "row_id": "module.timeline.store.batch_change_set_ceiling_refuses_the_batch",
+      "owner_id": "module.timeline",
+      "family_id": "module.timeline.store",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.timeline.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/timeline",
+        "tests": [
+          "TestBatchChangeSetCeilingRefusesTheBatch_Integration"
+        ]
+      },
+      "evidence_class": "integration",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_transaction",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "postgres"
+      ],
+      "postgres_isolation": "shared"
+    },
+    {
       "row_id": "module.timeline.store.closed_incidents_remain_readable_and_permit_exac_1af610054a",
       "owner_id": "module.timeline",
       "family_id": "module.timeline.store",
@@ -6660,6 +6687,7 @@
       "selector": {
         "package": "./internal/modules/timeline",
         "tests": [
+          "TestAutoResolutionPreparationReadsAliasesOncePerEntityType",
           "TestClearCellsSourcePlanAndDateIntent_Unit",
           "TestClipboardPasteParsingMappingProvenanceAndBinding",
           "TestClipboardPasteRejectsCrossIncidentRecordTarget"

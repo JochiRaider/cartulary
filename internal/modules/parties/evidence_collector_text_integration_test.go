@@ -3,7 +3,6 @@ package parties_test
 import (
 	"context"
 	"fmt"
-	"strings"
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/modules/evidence"
@@ -25,7 +24,7 @@ func TestEvidenceCollectorTextCreatesNoParty_Integration(t *testing.T) {
 
 	for index, text := range []string{"IR Vendor <vendor@example.test>", "+1 555 0100"} {
 		clientTxnID := fmt.Sprintf("txn-party-collector-evidence-%d", index)
-		admission, admissionErr := evidence.AdmitCreateJSON(strings.NewReader(fmt.Sprintf(
+		admission, admissionErr := evidence.AdmitCreateJSON(testMembers(fmt.Sprintf(
 			`{"client_txn_id":%q,"evidence.title":%q,"evidence.collector_party_text":%q}`,
 			clientTxnID, "Collector source text", text,
 		)))

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -65,6 +66,44 @@ func TestEntityIdentifierNormalizationAndClaimsBaseline_Integration(t *testing.T
 		t.Fatal(err)
 	}
 	requireEntityIdentifierClaim(t, db, fixture.incidentID, "host", "hostname", "ⓐ", fixture.hostID)
+
+	// Claims refresh only when a claim input changes. A refresh deletes and
+	// reinserts a record's claims, so their xmin values show whether one ran.
+	hostClaims := entityIdentifierClaimVersions(t, db, fixture.hostID)
+	if _, err := db.ExecContext(t.Context(), `UPDATE hosts SET display_name = 'Source host renamed' WHERE record_id = $1`, fixture.hostID); err != nil {
+		t.Fatal(err)
+	}
+	if got := entityIdentifierClaimVersions(t, db, fixture.hostID); got != hostClaims {
+		t.Fatalf("host claims after a display-name update = %s, want unchanged %s", got, hostClaims)
+	}
+	identityClaims := entityIdentifierClaimVersions(t, db, fixture.identityID)
+	if _, err := db.ExecContext(t.Context(), `UPDATE identities SET email = upper(email::text) WHERE record_id = $1`, fixture.identityID); err != nil {
+		t.Fatal(err)
+	}
+	if got := entityIdentifierClaimVersions(t, db, fixture.identityID); got == identityClaims {
+		t.Fatalf("identity claims after a case-only email change = %s, want a refresh", got)
+	}
+	if !entityIdentifierClaimsValid(t, db) {
+		t.Fatal("source claims failed exact-set validation after input and non-input updates")
+	}
+}
+
+// entityIdentifierClaimVersions lists a record's active identifier claims
+// with the xmin of each row, so a refresh that rewrites them shows.
+func entityIdentifierClaimVersions(t testing.TB, db *sql.DB, recordID uuid.UUID) string {
+	t.Helper()
+	var versions sql.NullString
+	if err := db.QueryRowContext(context.Background(), `
+SELECT string_agg(identifier_type || '=' || normalized_value || '@' || xmin::text, ',' ORDER BY identifier_type, normalized_value)
+  FROM entity_active_identifier_claims
+ WHERE record_id = $1
+`, recordID).Scan(&versions); err != nil {
+		t.Fatalf("load entity identifier claim versions: %v", err)
+	}
+	if !versions.Valid {
+		t.Fatalf("record %s holds no active identifier claims", recordID)
+	}
+	return versions.String
 }
 
 func TestEntityActiveIdentifierClaimsAndConcurrentMatching_Integration(t *testing.T) {
@@ -433,7 +472,10 @@ func assertEntityActiveIdentifierClaimObjects(t testing.TB, db *sql.DB, present 
 		{kind: "table", name: "entity_active_identifier_claims"},
 		{kind: "routine", name: "entities_normalize_identifier_v1(text,text)"},
 		{kind: "routine", name: "entities_rebuild_active_identifier_claims_v1()"},
-		{kind: "trigger", name: "hosts_sync_active_identifier_claims"},
+		{kind: "trigger", name: "hosts_sync_active_identifier_claims_insert_delete"},
+		{kind: "trigger", name: "hosts_sync_active_identifier_claims_update"},
+		{kind: "trigger", name: "identities_sync_active_identifier_claims_insert_delete"},
+		{kind: "trigger", name: "identities_sync_active_identifier_claims_update"},
 		{kind: "trigger", name: "records_sync_entity_active_identifier_claims"},
 	} {
 		var exists bool
@@ -461,8 +503,10 @@ func assertEntityActiveIdentifierClaimObjects(t testing.TB, db *sql.DB, present 
 SELECT count(*)
   FROM pg_trigger
  WHERE tgname IN (
-    'hosts_sync_active_identifier_claims',
-    'identities_sync_active_identifier_claims',
+    'hosts_sync_active_identifier_claims_insert_delete',
+    'hosts_sync_active_identifier_claims_update',
+    'identities_sync_active_identifier_claims_insert_delete',
+    'identities_sync_active_identifier_claims_update',
     'entity_preserved_identifiers_sync_active_claims',
     'records_sync_entity_active_identifier_claims'
  )
@@ -470,8 +514,49 @@ SELECT count(*)
 `).Scan(&alwaysTriggerCount); err != nil {
 		t.Fatalf("inspect always-enabled entity claim triggers: %v", err)
 	}
-	if alwaysTriggerCount != 4 {
-		t.Fatalf("always-enabled entity claim triggers = %d, want 4", alwaysTriggerCount)
+	if alwaysTriggerCount != 6 {
+		t.Fatalf("always-enabled entity claim triggers = %d, want 6", alwaysTriggerCount)
+	}
+	// The update triggers carry the claim-input condition; the insert and
+	// delete triggers fire on every row. The superseded triggers are gone.
+	rows, err := db.QueryContext(ctx, `
+SELECT tgname, tgqual IS NOT NULL
+  FROM pg_trigger
+ WHERE NOT tgisinternal
+   AND tgname IN (
+    'hosts_sync_active_identifier_claims',
+    'identities_sync_active_identifier_claims',
+    'hosts_sync_active_identifier_claims_insert_delete',
+    'hosts_sync_active_identifier_claims_update',
+    'identities_sync_active_identifier_claims_insert_delete',
+    'identities_sync_active_identifier_claims_update'
+ )
+ ORDER BY tgname
+`)
+	if err != nil {
+		t.Fatalf("inspect entity claim trigger conditions: %v", err)
+	}
+	defer rows.Close()
+	conditioned := map[string]bool{}
+	for rows.Next() {
+		var name string
+		var hasCondition bool
+		if err := rows.Scan(&name, &hasCondition); err != nil {
+			t.Fatal(err)
+		}
+		conditioned[name] = hasCondition
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]bool{
+		"hosts_sync_active_identifier_claims_insert_delete":      false,
+		"hosts_sync_active_identifier_claims_update":             true,
+		"identities_sync_active_identifier_claims_insert_delete": false,
+		"identities_sync_active_identifier_claims_update":        true,
+	}
+	if !maps.Equal(conditioned, want) {
+		t.Fatalf("entity claim trigger conditions = %v, want %v", conditioned, want)
 	}
 }
 
@@ -558,23 +643,21 @@ SELECT has_function_privilege('cartulary_recovery', $1, 'EXECUTE'),
 			t.Fatalf("claim recovery routine %s: recovery=%t public=%t", signature, recoveryCanExecute, publicCanExecute)
 		}
 	}
-	var runtimeCanRelease, runtimeCanRefresh, publicCanRelease, publicCanRefresh bool
-	if err := db.QueryRowContext(ctx, `
-SELECT has_function_privilege('cartulary_runtime', 'public.entities_release_active_identifier_claims_v1(uuid)', 'EXECUTE'),
-	   has_function_privilege('cartulary_runtime', 'public.entities_refresh_active_identifier_claims_v1(uuid)', 'EXECUTE'),
-	   has_function_privilege('public', 'public.entities_release_active_identifier_claims_v1(uuid)', 'EXECUTE'),
-	   has_function_privilege('public', 'public.entities_refresh_active_identifier_claims_v1(uuid)', 'EXECUTE')
-`).Scan(&runtimeCanRelease, &runtimeCanRefresh, &publicCanRelease, &publicCanRefresh); err != nil {
-		t.Fatalf("inspect claim handoff routine privileges: %v", err)
-	}
-	if !runtimeCanRelease || !runtimeCanRefresh || publicCanRelease || publicCanRefresh {
-		t.Fatalf(
-			"claim handoff routines: runtime release=%t refresh=%t public release=%t refresh=%t",
-			runtimeCanRelease,
-			runtimeCanRefresh,
-			publicCanRelease,
-			publicCanRefresh,
-		)
+	for _, signature := range []string{
+		"public.entities_release_active_identifier_claims_v2(uuid[])",
+		"public.entities_refresh_active_identifier_claims_v2(uuid[])",
+		"public.entities_refresh_active_identifier_claims_v1(uuid)",
+	} {
+		var runtimeCanExecute, publicCanExecute bool
+		if err := db.QueryRowContext(ctx, `
+SELECT has_function_privilege('cartulary_runtime', $1, 'EXECUTE'),
+       has_function_privilege('public', $1, 'EXECUTE')
+`, signature).Scan(&runtimeCanExecute, &publicCanExecute); err != nil {
+			t.Fatalf("inspect claim handoff routine privileges: %v", err)
+		}
+		if !runtimeCanExecute || publicCanExecute {
+			t.Fatalf("claim handoff routine %s: runtime=%t public=%t", signature, runtimeCanExecute, publicCanExecute)
+		}
 	}
 }
 

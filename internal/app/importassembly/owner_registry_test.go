@@ -460,3 +460,11 @@ func (inertIntentAppender) AppendRecordChangedTx(
 ) error {
 	panic("owner registry construction must not append intents")
 }
+
+func (inertIntentAppender) AppendRecordChangesTx(
+	context.Context,
+	pgx.Tx,
+	[]collaboration.RecordChangeIntentInput,
+) error {
+	panic("owner registry construction must not append intents")
+}

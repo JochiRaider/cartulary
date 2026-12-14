@@ -29,7 +29,20 @@ func (provider) ValidateRollbackValue(value map[string]any) error {
 	return nil
 }
 
-func (provider) RestoreTx(ctx context.Context, tx pgx.Tx, request rollbackcontract.RestoreRequest) error {
+// RestoreRowsTx restores the requested Evidence records one at a time in
+// request order: each restore admits its Blob link against the associations
+// that earlier restores in the set may have changed (REQ-02-190,
+// REQ-02-196a), and a Blob belongs to at most one Evidence record.
+func (p provider) RestoreRowsTx(ctx context.Context, tx pgx.Tx, requests []rollbackcontract.RestoreRequest) error {
+	for _, request := range requests {
+		if err := p.restoreTx(ctx, tx, request); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (provider) restoreTx(ctx context.Context, tx pgx.Tx, request rollbackcontract.RestoreRequest) error {
 	source, ok := sourceForRollbackValue(request.RetainedValue)
 	if !ok {
 		return rollbackcontract.ErrTargetNotReversible
@@ -134,7 +147,7 @@ func sourceForRollbackValue(value map[string]any) (map[string]any, bool) {
 		return nil, false
 	}
 	// Accessible states need a Blob link whatever the Blob's state; the rest of
-	// the bridge is decided against the live Blob in RestoreTx (REQ-02-196a).
+	// the bridge is decided against the live Blob in RestoreRowsTx (REQ-02-196a).
 	if lifecycle, _ := source["lifecycle_state"].(string); (lifecycle == policy.EvidenceAvailable || lifecycle == policy.EvidenceReleased) && source["object_blob_id"] == nil {
 		return nil, false
 	}

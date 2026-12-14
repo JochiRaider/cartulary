@@ -2,7 +2,6 @@ package projectionprovider
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
@@ -16,23 +15,33 @@ type source struct{}
 
 func NewSource() projectioncontract.SourceReader { return &source{} }
 
-func (*source) LoadHostProjectionInputTx(
+// LoadHostProjectionInputsTx reads the live Hosts among a set of records
+// with one statement, in record order. Absent, deleted and merged records are
+// left out.
+func (*source) LoadHostProjectionInputsTx(
 	ctx context.Context,
 	tx pgx.Tx,
-	recordID uuid.UUID,
-) (projectioncontract.HostProjectionInput, bool, error) {
-	input, err := scanHostProjectionInput(tx.QueryRow(ctx, hostProjectionSourceSQL+`
- WHERE h.record_id = $1
+	recordIDs []uuid.UUID,
+) ([]projectioncontract.HostProjectionInput, error) {
+	if len(recordIDs) == 0 {
+		return []projectioncontract.HostProjectionInput{}, nil
+	}
+	rows, err := tx.Query(ctx, hostProjectionSourceSQL+`
+ WHERE h.record_id = ANY($1::uuid[])
    AND r.deleted_at IS NULL
    AND h.host_state IN ('stub', 'canonical')
-`, recordID))
-	if errors.Is(err, pgx.ErrNoRows) {
-		return projectioncontract.HostProjectionInput{}, false, nil
-	}
+ ORDER BY h.record_id
+`, recordIDs)
 	if err != nil {
-		return projectioncontract.HostProjectionInput{}, false, fmt.Errorf("load host projection input: %w", err)
+		return nil, fmt.Errorf("load host projection inputs: %w", err)
 	}
-	return input, true, nil
+	inputs, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (projectioncontract.HostProjectionInput, error) {
+		return scanHostProjectionInput(row)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("scan host projection input: %w", err)
+	}
+	return inputs, nil
 }
 
 func (*source) ListHostProjectionInputsTx(

@@ -70,8 +70,15 @@ type conformanceEnv struct {
 
 func startConformanceEnv(t *testing.T, prefix string, incidentKey string) *conformanceEnv {
 	t.Helper()
+	return startConformanceEnvWith(t, prefix, incidentKey, nil)
+}
+
+// startConformanceEnvWith starts the conformance deployment with env added to
+// its configuration, such as an extension profile's claim.
+func startConformanceEnvWith(t *testing.T, prefix string, incidentKey string, env map[string]string) *conformanceEnv {
+	t.Helper()
 	runtime := appsupport.StartRuntime(t)
-	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: prefix, TestRouteMode: appserver.TestRouteModeDisabled})
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: prefix, Env: env, TestRouteMode: appserver.TestRouteModeDisabled})
 	login, actorID := authflowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	incident := appsupport.CreateIncident(t, harness.Server, login, map[string]any{
 		"client_txn_id": "txn-" + incidentKey,

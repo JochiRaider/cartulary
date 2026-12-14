@@ -174,8 +174,8 @@ func (referenceProbeSource) UpdateSourceDeleteStateTx(context.Context, pgx.Tx, u
 	return nil
 }
 
-func (referenceProbeSource) ViewSchemaID(context.Context, pgx.Tx, uuid.UUID) (string, error) {
-	return "cartulary.view.reference_probe.v1", nil
+func (referenceProbeSource) ViewSchemaIDsTx(_ context.Context, _ pgx.Tx, recordIDs []uuid.UUID) (map[uuid.UUID]string, error) {
+	return deleterestorecontract.SameViewSchema(recordIDs, "cartulary.view.reference_probe.v1"), nil
 }
 
 func (referenceProbeSource) PrepareStateTransitionTx(context.Context, pgx.Tx, deleterestorecontract.StateTransitionRequest) (deleterestorecontract.StateTransitionPreparation, error) {

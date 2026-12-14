@@ -13,7 +13,7 @@ func releasePayloadFromPrepared(a renderAdmission, input renderInput) (releaseCr
 	if a.Identity.ReleaseID == nil {
 		return releaseCreateJobPayload{}, errors.New("reporting: release requires release admission")
 	}
-	request, apiErr := DecodeCreateReleaseRequest(bytes.NewReader(a.NormalizedRequest))
+	request, apiErr := decodeRetainedRequest(a.NormalizedRequest, DecodeCreateReleaseRequest)
 	if apiErr != nil {
 		return releaseCreateJobPayload{}, errors.New("reporting: invalid retained release request")
 	}

@@ -76,18 +76,20 @@ func TestCommandReceiptsMatchTheContract_Unit(t *testing.T) {
 			requireCorruptReceipt[RollbackReceipt](t, stored)
 		}
 		deleted := map[string][2]string{
-			"malformed uuid":          {`"change_set_id":"` + receiptChangeSet + `"`, `"change_set_id":"not-a-uuid"`},
-			"non-canonical uuid":      {`"record_id":"` + receiptRecord + `"`, `"record_id":"{` + receiptRecord + `}"`},
-			"nil uuid":                {`"incident_id":"` + receiptIncident + `"`, `"incident_id":"` + uuid.Nil.String() + `"`},
-			"missing member":          {`"deleted_by_user_id":"` + receiptActor + `",`, ``},
-			"unknown member":          {`"row_version":2}`, `"row_version":2,"replayed":true}`},
-			"case variant member":     {`"record_id"`, `"Record_ID"`},
-			"zero row version":        {`"row_version":2`, `"row_version":0`},
-			"fractional row version":  {`"row_version":2`, `"row_version":2.5`},
-			"string row version":      {`"row_version":2`, `"row_version":"2"`},
-			"tombstone without time":  {`"deleted_at":"2026-12-12T00:00:00.123456Z"`, `"deleted_at":null`},
-			"restored with tombstone": {`"deleted":true`, `"deleted":false`},
-			"non-UTC tombstone time":  {`"deleted_at":"2026-12-12T00:00:00.123456Z"`, `"deleted_at":"2026-12-11T19:00:00.123456-05:00"`},
+			"malformed uuid":           {`"change_set_id":"` + receiptChangeSet + `"`, `"change_set_id":"not-a-uuid"`},
+			"non-canonical uuid":       {`"record_id":"` + receiptRecord + `"`, `"record_id":"{` + receiptRecord + `}"`},
+			"nil uuid":                 {`"incident_id":"` + receiptIncident + `"`, `"incident_id":"` + uuid.Nil.String() + `"`},
+			"missing member":           {`"deleted_by_user_id":"` + receiptActor + `",`, ``},
+			"unknown member":           {`"row_version":2}`, `"row_version":2,"replayed":true}`},
+			"case variant member":      {`"record_id"`, `"Record_ID"`},
+			"zero row version":         {`"row_version":2`, `"row_version":0`},
+			"fractional row version":   {`"row_version":2`, `"row_version":2.5`},
+			"string row version":       {`"row_version":2`, `"row_version":"2"`},
+			"tombstone without time":   {`"deleted_at":"2026-12-12T00:00:00.123456Z"`, `"deleted_at":null`},
+			"restored with tombstone":  {`"deleted":true`, `"deleted":false`},
+			"non-UTC tombstone time":   {`"deleted_at":"2026-12-12T00:00:00.123456Z"`, `"deleted_at":"2026-12-11T19:00:00.123456-05:00"`},
+			"duplicate member":         {`"row_version":2}`, `"row_version":2,"row_version":2}`},
+			"escaped duplicate member": {`"row_version":2}`, `"row_version":2,"\u0072ow_version":2}`},
 		}
 		for name, edit := range deleted {
 			requireCorruptReceipt[DeleteRestoreReceipt](t, replaceOnce(t, name, deletedReceiptJSON, edit))
@@ -100,10 +102,20 @@ func TestCommandReceiptsMatchTheContract_Unit(t *testing.T) {
 			"target with an empty member":   {`"kind":"change_set"}`, `"kind":"change_set","history_entry_ref":""}`},
 			"unknown target kind":           {`"kind":"change_set"}`, `"kind":"display_text"}`},
 			"non-canonical target uuid":     {`{"change_set_id":"` + receiptTarget + `"`, `{"change_set_id":"{` + receiptTarget + `}"`},
+			"duplicate target member":       {`"kind":"change_set"}`, `"kind":"change_set","kind":"change_set"}`},
 		}
 		for name, edit := range rolledBack {
 			requireCorruptReceipt[RollbackReceipt](t, replaceOnce(t, name, rollbackReceiptJSON, edit))
 		}
+		// A free-text member is the one place an invalid escape could survive a
+		// lax decode: it would become U+FFFD on both sides of the comparison.
+		entryTarget := [2]string{`{"change_set_id":"` + receiptTarget + `","kind":"change_set"}`, `{"history_entry_ref":"entry-7","kind":"history_entry"}`}
+		entryReceipt := replaceOnce(t, "history entry target", rollbackReceiptJSON, entryTarget)
+		if _, err := decodeCommandReceipt[RollbackReceipt]([]byte(entryReceipt)); err != nil {
+			t.Fatalf("history entry receipt does not replay: %v", err)
+		}
+		requireCorruptReceipt[RollbackReceipt](t, replaceOnce(t, "lone surrogate escape", entryReceipt, [2]string{`"entry-7"`, `"entry-7\ud800"`}))
+		requireCorruptReceipt[RollbackReceipt](t, replaceOnce(t, "invalid UTF-8", entryReceipt, [2]string{`"entry-7"`, "\"entry-7\xff\""}))
 		restored := `{"change_set_id":"` + receiptChangeSet + `","deleted":false,"deleted_at":null,"deleted_by_user_id":null,"incident_id":"` + receiptIncident + `","record_id":"` + receiptRecord + `","row_version":3}`
 		if _, err := decodeCommandReceipt[DeleteRestoreReceipt]([]byte(restored)); err != nil {
 			t.Fatalf("restore receipt does not replay: %v", err)

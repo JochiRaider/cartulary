@@ -61,6 +61,23 @@ export function validateViewChangeCapabilities(contract, viewSchema) {
   }
 }
 
+// The Core 04 AC-668 envelope workloads draw their targets from the shared
+// large-grid population and stay within the Core 02 REQ-02-276 envelope.
+function validateHistoryEnvelope(history, fixture) {
+  const { limits, timeline_paste: timeline, host_paste: host, entity_merge: merge } = history.envelope;
+  if (timeline.rows > Math.min(fixture.timeline_rows, fixture.host_rows, fixture.identity_rows, limits.changed_rows, history.envelope.max_paste_rows) ||
+      timeline.affected_records !== timeline.rows * timeline.field_keys.length || timeline.affected_records > limits.affected_records ||
+      host.rows > Math.min(fixture.host_rows, limits.changed_rows, history.envelope.max_paste_rows) ||
+      merge.links > fixture.timeline_rows || merge.changed_rows > limits.changed_rows ||
+      merge.affected_records > limits.affected_records || merge.mutations > limits.mutations) {
+    throw new Error("history envelope workload exceeds its fixture or the REQ-02-276 envelope");
+  }
+  const workloads = new Set(history.predicates.map((predicate) => predicate.workload));
+  if (workloads.size !== 4 || history.predicates.some((predicate) => (predicate.criterion_id === "AC-668") !== (predicate.workload !== "timeline_history"))) {
+    throw new Error("history predicates do not bind each workload to its criterion");
+  }
+}
+
 export function loadPerformanceContracts({ performancePath, recordOpenPath, policyPath, pastePath, fixturePath, viewChangePath, viewSchemaPath, presencePath, historyPath, anchorPath, importDiscoveryPath, importApplyPath, reportingProgressPath, evidenceVerificationPath, evidenceInspectorPath, referencePackProgressPath }) {
   const evidenceVerification = loadJSON(evidenceVerificationPath, validatePerformanceEvidenceVerificationContract);
   const evidenceInspector = loadJSON(evidenceInspectorPath, validatePerformanceEvidenceInspectorContract);
@@ -81,6 +98,7 @@ export function loadPerformanceContracts({ performancePath, recordOpenPath, poli
   const viewChange = loadJSON(viewChangePath, validatePerformanceViewChangeContract);
   validateViewChangeCapabilities(viewChange.value, viewSchema.value);
   const fixture = loadJSON(fixturePath, validatePerformanceLargeGridContract);
+  validateHistoryEnvelope(history.value, fixture.value.fixture);
   if (referencePackProgress.value.fixture_contract_id !== fixture.value.contract_id) throw new Error("Reference Pack progress fixture reference differs from the shared owner");
   if (reportingProgress.value.fixture_contract_id !== fixture.value.contract_id) throw new Error("Reporting progress fixture reference differs from the shared owner");
   if (importApply.value.fixture_contract_id !== fixture.value.contract_id) {

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
-	"strings"
 	"testing"
 	"time"
 
@@ -108,7 +107,7 @@ func TestNoteLinksRefuseMergedEntities(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			admitted, admissionErr := artifacts.AdmitNoteAssociations(strings.NewReader(string(data)))
+			admitted, admissionErr := artifacts.AdmitNoteAssociations(testMembers(string(data)))
 			if admissionErr != nil {
 				t.Fatal(admissionErr)
 			}

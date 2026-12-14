@@ -230,19 +230,19 @@ SELECT
 				requireMergeStoredLink(t, tx, wantDeleted)
 				requireMergeStoredLink(t, tx, wantAfter)
 				provider := links.RevisionProviderContribution().NonRowTargets[0]
+				// Both inverses go to the owner in one request, latest first.
+				var targets []rollbackcontract.NonRowTarget
 				for i := len(mutations) - 1; i >= 0; i-- {
 					mutation := mutations[i]
-					result, err := provider.RollbackProvider.ApplyInverseTx(ctx, tx, rollbackcontract.ApplyInverseRequest{
-						Target:      rollbackcontract.NonRowTarget{IncidentID: incident.ID, TargetKind: mutation.TargetKind(), TargetID: mutation.TargetID(), OperationKind: mutation.OperationKind(), BeforeValue: mutationMap(t, mutation.BeforeValue()), AfterValue: mutationMap(t, mutation.AfterValue())},
-						ActorUserID: actor.ID, Now: now.Add(3 * time.Hour),
-					})
-					if err != nil {
-						t.Fatal(err)
-					}
-					if i == 0 {
-						requireMergeLinkValue(t, result.AfterValue, wantBefore)
-					}
+					targets = append(targets, rollbackcontract.NonRowTarget{IncidentID: incident.ID, TargetKind: mutation.TargetKind(), TargetID: mutation.TargetID(), OperationKind: mutation.OperationKind(), BeforeValue: mutationMap(t, mutation.BeforeValue()), AfterValue: mutationMap(t, mutation.AfterValue())})
 				}
+				results, err := provider.RollbackProvider.ApplyInversesTx(ctx, tx, rollbackcontract.ApplyInversesRequest{
+					Targets: targets, ActorUserID: actor.ID, Now: now.Add(3 * time.Hour),
+				})
+				if err != nil || len(results) != len(targets) {
+					t.Fatalf("repoint inverses = %d results, %v", len(results), err)
+				}
+				requireMergeLinkValue(t, results[len(results)-1].AfterValue, wantBefore)
 				requireMergeStoredLink(t, tx, wantBefore)
 				wantAfter["deleted_at"], wantAfter["deleted_by_user_id"] = now.Add(3*time.Hour).Format(time.RFC3339Nano), actor.ID.String()
 				requireMergeStoredLink(t, tx, wantAfter)

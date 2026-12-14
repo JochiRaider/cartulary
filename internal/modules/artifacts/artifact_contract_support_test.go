@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -209,7 +208,7 @@ func mustArtifactCreateAdmission(
 	if err != nil {
 		t.Fatalf("encode Artifact create admission: %v", err)
 	}
-	admission, admissionErr := artifacts.AdmitCreate(viewSchemaID, strings.NewReader(string(encoded)))
+	admission, admissionErr := artifacts.AdmitCreate(viewSchemaID, testMembers(string(encoded)))
 	if admissionErr != nil {
 		t.Fatalf("admit Artifact create: %v (%s)", admissionErr, admissionErr.ReasonCode())
 	}
@@ -231,7 +230,7 @@ func mustArtifactPatchAdmission(
 	if err != nil {
 		t.Fatalf("encode Artifact patch admission: %v", err)
 	}
-	admission, admissionErr := artifacts.AdmitPatch(strings.NewReader(string(encoded)))
+	admission, admissionErr := artifacts.AdmitPatch(testMembers(string(encoded)))
 	if admissionErr != nil {
 		t.Fatalf("admit Artifact patch: %v (%s)", admissionErr, admissionErr.ReasonCode())
 	}
@@ -256,7 +255,7 @@ func mustArtifactContextualNoteAdmission(
 	if err != nil {
 		t.Fatalf("encode contextual note admission: %v", err)
 	}
-	admission, admissionErr := artifacts.AdmitContextualNote(strings.NewReader(string(encoded)))
+	admission, admissionErr := artifacts.AdmitContextualNote(testMembers(string(encoded)))
 	if admissionErr != nil {
 		t.Fatalf("admit contextual note: %v (%s)", admissionErr, admissionErr.ReasonCode())
 	}

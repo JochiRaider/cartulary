@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"strings"
 	"testing"
 	"time"
 
@@ -34,7 +33,7 @@ func TestBaseReconciliationRechecksSelectedBytesBeforePublication_Integration(t 
 			if err != nil || job.Status != jobs.StatusSucceeded {
 				t.Fatal("import", job.Status, err)
 			}
-			request, apiErr := decodeActionRequest(strings.NewReader(`{"client_txn_id":"startup-activate"}`), false)
+			request, apiErr := decodeActionRequest(testMembers(`{"client_txn_id":"startup-activate"}`), false)
 			if apiErr != nil {
 				t.Fatal(apiErr)
 			}

@@ -161,6 +161,19 @@ func requireCanonicalMentionHistory(t *testing.T, target revisions.NonRowProvide
 	check(t, "patch", before, nil, false)
 	check(t, "create", nil, after, false)
 	check(t, "delete", before, after, false)
+	// A creation retains the created Mention at row version 1, and the
+	// rollback that reverses it retains that Mention and no after value.
+	check(t, "create", nil, before, true)
+	check(t, "rollback", before, nil, true)
+	check(t, "create", before, before, false)
+	check(t, "create", nil, nil, false)
+	check(t, "rollback", nil, nil, false)
+	check(t, "rollback", after, nil, false)
+	check(t, "delete", before, nil, false)
+	other := maps.Clone(before)
+	other["entity_mention_id"] = resolved
+	check(t, "create", nil, other, false)
+	check(t, "rollback", other, nil, false)
 	wrongTarget := revisions.StoredMutation{TargetKind: "entity_mention", TargetID: "entity_mention:" + mention, OperationKind: "patch", BeforeValue: before, AfterValue: after}
 	if err := target.HistoryValidator.ValidateHistoryMutation(wrongTarget); err == nil {
 		t.Fatal("alternate target grammar accepted")

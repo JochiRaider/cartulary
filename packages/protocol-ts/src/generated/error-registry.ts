@@ -319,6 +319,11 @@ const value = {
       "summary": "The requested record merge failed a route-owned merge eligibility or conflict precondition."
     },
     {
+      "code": "reversible_change_set_limit_exceeded",
+      "http_status": 409,
+      "summary": "The request would commit a reversible change set above the Core 02 REQ-02-277 safety ceiling; nothing is committed."
+    },
+    {
       "code": "record_locked",
       "http_status": 409,
       "summary": "A destructive-operation lock is already held for one of the requested records."
@@ -899,6 +904,10 @@ const value = {
         {
           "code": "invalid_record_id",
           "summary": "The locator target identifier is missing, null, or malformed."
+        },
+        {
+          "code": "request_not_object",
+          "summary": "The view-query body is not exactly one duplicate-free JSON object, or it holds trailing data."
         }
       ]
     },
@@ -1848,6 +1857,10 @@ const value = {
         {
           "code": "archive_bytes_exceeded",
           "summary": "The uploaded or emitted archive exceeds the admitted transport byte ceiling."
+        },
+        {
+          "code": "reversible_change_set_limit_exceeded",
+          "summary": "The bundle holds a reversible retained change set above the Core 02 REQ-02-277 safety ceiling."
         }
       ]
     },
@@ -1857,6 +1870,10 @@ const value = {
         {
           "code": "request_not_object",
           "summary": "The snapshot request body is not a JSON object."
+        },
+        {
+          "code": "duplicate_object_member",
+          "summary": "The request body repeats a member name within one JSON object at any depth."
         },
         {
           "code": "missing_required_field",
@@ -1882,6 +1899,10 @@ const value = {
         {
           "code": "request_not_object",
           "summary": "The release request body is not a JSON object."
+        },
+        {
+          "code": "duplicate_object_member",
+          "summary": "The request body repeats a member name within one JSON object at any depth."
         },
         {
           "code": "missing_required_field",
@@ -2395,6 +2416,10 @@ const value = {
         {
           "code": "carry_forward_identifier_collision",
           "summary": "A loser-side exact_match_reuse value could not be preserved on the survivor because it would create an active exact match with a third same-incident record."
+        },
+        {
+          "code": "reversible_change_set_limit_exceeded",
+          "summary": "The merge would commit a reversible change set above the Core 02 REQ-02-277 safety ceiling."
         }
       ]
     },

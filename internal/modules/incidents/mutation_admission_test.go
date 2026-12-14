@@ -12,6 +12,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
+	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 )
 
 func TestOpaqueMutationAdmissionZeroValuesFailBeforeDependencies_Unit(t *testing.T) {
@@ -42,72 +43,10 @@ func TestOpaqueMutationAdmissionZeroValuesFailBeforeDependencies_Unit(t *testing
 	}
 }
 
-func TestMutationAdmissionsShareStrictRootJSONFraming_Unit(t *testing.T) {
-	t.Parallel()
-	factories := []struct {
-		name  string
-		admit func(string) *AdmissionError
-	}{
-		{name: "incident create", admit: func(body string) *AdmissionError {
-			_, err := AdmitIncidentCreateJSON(strings.NewReader(body))
-			return err
-		}},
-		{name: "incident patch", admit: func(body string) *AdmissionError {
-			_, err := AdmitIncidentPatchJSON(strings.NewReader(body))
-			return err
-		}},
-		{name: "incident lifecycle", admit: func(body string) *AdmissionError {
-			_, err := AdmitIncidentLifecycleJSON(LifecycleActionClose, strings.NewReader(body))
-			return err
-		}},
-		{name: "membership create", admit: func(body string) *AdmissionError {
-			_, err := AdmitMembershipCreateJSON(strings.NewReader(body))
-			return err
-		}},
-		{name: "membership patch", admit: func(body string) *AdmissionError {
-			_, err := AdmitMembershipPatchJSON(strings.NewReader(body))
-			return err
-		}},
-		{name: "membership delete", admit: func(body string) *AdmissionError {
-			_, err := AdmitMembershipDeleteJSON(strings.NewReader(body))
-			return err
-		}},
-	}
-	invalidBodies := map[string]string{
-		"array":                 `[]`,
-		"duplicate":             `{"duplicate":1,"duplicate":2}`,
-		"malformed":             `{"broken":`,
-		"trailing value":        `{} {}`,
-		"bad UTF-8":             "{\"x\":\"\xff\"}",
-		"lone high surrogate":   `{"x":"\ud800"}`,
-		"lone low surrogate":    `{"x":"\udfff"}`,
-		"bad paired surrogate":  `{"x":"\ud800\u0041"}`,
-		"malformed Unicode key": `{"\udfff":1}`,
-	}
-	for _, factory := range factories {
-		factory := factory
-		t.Run(factory.name, func(t *testing.T) {
-			t.Parallel()
-			if err := factory.admit(strings.Repeat(" ", MutationBodyMaxBytes+1)); err == nil || err.ReasonCode() != "request_body_too_large" {
-				t.Fatalf("oversized body error=%v", err)
-			}
-			for name, body := range invalidBodies {
-				admissionErr := factory.admit(body)
-				if admissionErr == nil || admissionErr.ReasonCode() != "request_not_object" {
-					t.Fatalf("%s body error = %#v", name, admissionErr)
-				}
-				if _, present := admissionErr.Field(); present {
-					t.Fatalf("%s body exposed a field: %#v", name, admissionErr)
-				}
-			}
-		})
-	}
-}
-
 func TestMutationAdmissionNormalizesAtTheOwnerBoundary_Unit(t *testing.T) {
 	t.Run("bounded and exact Unicode contracts", testBoundedUnicodeContracts)
 
-	create, admissionErr := AdmitIncidentCreateJSON(strings.NewReader(`{
+	create, admissionErr := AdmitIncidentCreateJSON(testMembers(`{
 		"client_txn_id":"txn-u-2-01",
 		"incident_key":"  IR-E\u0301-2026-001  ",
 		"title":"  Incident E\u0301xample  ",
@@ -131,7 +70,7 @@ func TestMutationAdmissionNormalizesAtTheOwnerBoundary_Unit(t *testing.T) {
 	// REQ-01-491: description controls are rejected before trimming.
 	for _, description := range []string{"\u000BFirst line", "First line\u0085", " \u000C "} {
 		body, _ := json.Marshal(map[string]any{"client_txn_id": "txn-description", "incident_key": "KEY", "title": "Title", "description": description})
-		_, admissionErr := AdmitIncidentCreateJSON(strings.NewReader(string(body)))
+		_, admissionErr := AdmitIncidentCreateJSON(testMembers(string(body)))
 		if field, _ := admissionErr.Field(); admissionErr == nil || field != "description" || admissionErr.ReasonCode() != "invalid_value" {
 			t.Fatalf("description %q: field=%q err=%v", description, field, admissionErr)
 		}
@@ -149,7 +88,7 @@ func TestMutationAdmissionNormalizesAtTheOwnerBoundary_Unit(t *testing.T) {
 		t.Fatalf("unexpected normalized incident patch admission: %#v", patch)
 	}
 
-	lifecycle, admissionErr := AdmitIncidentLifecycleJSON(LifecycleActionClose, strings.NewReader(
+	lifecycle, admissionErr := AdmitIncidentLifecycleJSON(LifecycleActionClose, testMembers(
 		`{"base_incident_version":7,"client_txn_id":"txn-lifecycle","reason":"  cafe\u0301\r\nline\t "}`,
 	))
 	if admissionErr != nil {
@@ -176,7 +115,7 @@ func TestMutationAdmissionNormalizesAtTheOwnerBoundary_Unit(t *testing.T) {
 }
 
 func TestAdmissionErrorsExposeOnlyStableQueries_Unit(t *testing.T) {
-	_, admissionErr := AdmitMembershipDeleteJSON(strings.NewReader(`{}`))
+	_, admissionErr := AdmitMembershipDeleteJSON(testMembers(`{}`))
 	if admissionErr == nil {
 		t.Fatal("expected membership delete admission error")
 	}
@@ -195,18 +134,11 @@ func TestAdmissionErrorsExposeOnlyStableQueries_Unit(t *testing.T) {
 			t.Fatalf("empty error queries = field %q, present %t, reason %q", field, present, empty.ReasonCode())
 		}
 	}
-	_, framing := AdmitMembershipDeleteJSON(strings.NewReader(`[]`))
-	if framing == nil || framing.ReasonCode() != "request_not_object" {
-		t.Fatalf("framing error = %#v", framing)
-	}
-	if field, present := framing.Field(); present || field != "" {
-		t.Fatalf("framing error exposes field %q, present %t", field, present)
-	}
 }
 
 func mustIncidentPatchAdmission(t testing.TB, body string) IncidentPatchAdmission {
 	t.Helper()
-	request, admissionErr := AdmitIncidentPatchJSON(strings.NewReader(body))
+	request, admissionErr := AdmitIncidentPatchJSON(testMembers(body))
 	if admissionErr != nil {
 		field, _ := admissionErr.Field()
 		t.Fatalf("admit incident patch: field=%q reason=%q", field, admissionErr.ReasonCode())
@@ -216,7 +148,7 @@ func mustIncidentPatchAdmission(t testing.TB, body string) IncidentPatchAdmissio
 
 func mustMembershipCreateAdmission(t testing.TB, body string) MembershipCreateAdmission {
 	t.Helper()
-	request, admissionErr := AdmitMembershipCreateJSON(strings.NewReader(body))
+	request, admissionErr := AdmitMembershipCreateJSON(testMembers(body))
 	if admissionErr != nil {
 		field, _ := admissionErr.Field()
 		t.Fatalf("admit membership create: field=%q reason=%q", field, admissionErr.ReasonCode())
@@ -226,17 +158,27 @@ func mustMembershipCreateAdmission(t testing.TB, body string) MembershipCreateAd
 
 func testBoundedUnicodeContracts(t *testing.T) {
 	valid := `{"client_txn_id":"txn","incident_key":"KEY","title":"Title"}`
-	if _, err := AdmitIncidentCreateJSON(strings.NewReader(valid + strings.Repeat(" ", MutationBodyMaxBytes-len(valid)))); err != nil {
-		t.Fatalf("exact encoded bound rejected: %v", err)
-	}
-	// The longest legal description also fits when every supplementary scalar is escaped.
+	// The longest legal description also fits every incident mutation's
+	// declared body bound when every supplementary scalar is escaped.
 	escaped := `{"client_txn_id":"txn","incident_key":"KEY","title":"Title","description":"` + strings.Repeat(`\ud83d\ude00`, multilineBodyMaxRunes) + `"}`
-	if _, err := AdmitIncidentCreateJSON(strings.NewReader(escaped)); err != nil {
+	if _, err := AdmitIncidentCreateJSON(testMembers(escaped)); err != nil {
 		t.Fatalf("escaped maximum description rejected: %v", err)
+	}
+	declared := 0
+	for _, operation := range httpapi.ContractOperationsForOwner("module.incidents") {
+		if body := operation.JSONBody; body != nil {
+			declared++
+			if body.MaxBytes < int64(len(escaped)) {
+				t.Fatalf("%s body bound %d is below the escaped maximum description body (%d bytes)", operation.OperationID, body.MaxBytes, len(escaped))
+			}
+		}
+	}
+	if declared != 7 {
+		t.Fatalf("incident operations declaring a JSON body = %d, want 7", declared)
 	}
 	for _, value := range []string{strings.Repeat("é", 64), " e\u0301 ", "literal�", "literal\\ud800"} {
 		token, _ := json.Marshal(value)
-		got, err := AdmitIncidentCreateJSON(strings.NewReader(strings.Replace(valid, `"txn"`, string(token), 1)))
+		got, err := AdmitIncidentCreateJSON(testMembers(strings.Replace(valid, `"txn"`, string(token), 1)))
 		if err != nil || got.ClientTxnID() != value {
 			t.Fatalf("opaque token %q changed: %q %v", value, got.ClientTxnID(), err)
 		}
@@ -244,9 +186,9 @@ func testBoundedUnicodeContracts(t *testing.T) {
 	for _, value := range []string{"", "  ", strings.Repeat("é", 65), "a\x00b", "a\u0085b", "a\nb"} {
 		token, _ := json.Marshal(value)
 		bodies := []string{strings.Replace(valid, `"txn"`, string(token), 1), `{"client_txn_id":` + string(token) + `,"base_incident_version":1,"reason":"reason"}`, `{"client_txn_id":` + string(token) + `,"email":"member@example.test","role":"viewer"}`}
-		_, e1 := AdmitIncidentCreateJSON(strings.NewReader(bodies[0]))
-		_, e2 := AdmitIncidentLifecycleJSON(LifecycleActionClose, strings.NewReader(bodies[1]))
-		_, e3 := AdmitMembershipCreateJSON(strings.NewReader(bodies[2]))
+		_, e1 := AdmitIncidentCreateJSON(testMembers(bodies[0]))
+		_, e2 := AdmitIncidentLifecycleJSON(LifecycleActionClose, testMembers(bodies[1]))
+		_, e3 := AdmitMembershipCreateJSON(testMembers(bodies[2]))
 		for _, err := range []*AdmissionError{e1, e2, e3} {
 			if err == nil || err.ReasonCode() != "invalid_client_txn_id" {
 				t.Fatalf("invalid opaque token %q accepted: %v", value, err)

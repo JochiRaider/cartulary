@@ -15,6 +15,7 @@
     "continuation_admission",
     "undeclared_query_parameters",
     "bodyless_content",
+    "json_body",
     "query_completion_algorithm_id",
     "query_completion_boundary",
     "query_retry",
@@ -68,6 +69,75 @@
     },
     "bodyless_content": {
       "const": "reject"
+    },
+    "json_body": {
+      "description": "The family's JSON body declaration (Core 01 REQ-01-715), applied to every operation whose body is required. Each route adds its request schema as the expected_contract detail.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "malformed_error_code",
+        "malformed_reason_code",
+        "class_reason_codes",
+        "strict_unicode",
+        "details"
+      ],
+      "properties": {
+        "malformed_error_code": {
+          "const": "network_flow_invalid_request"
+        },
+        "malformed_reason_code": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "class_reason_codes": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "propertyNames": {
+            "enum": [
+              "not_object",
+              "malformed",
+              "duplicate_member",
+              "trailing_data"
+            ]
+          },
+          "patternProperties": {
+            "^[a-z_]+$": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            }
+          }
+        },
+        "strict_unicode": {
+          "type": "boolean"
+        },
+        "details": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "propertyNames": {
+            "not": {
+              "enum": [
+                "reason_code",
+                "expected_contract"
+              ]
+            }
+          },
+          "patternProperties": {
+            "^[a-z][a-z0-9_]*$": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        }
+      }
     },
     "query_completion_algorithm_id": {
       "const": "network_flow_graph_query_completion_v1"

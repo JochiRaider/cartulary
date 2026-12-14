@@ -2,7 +2,6 @@ package admission
 
 import (
 	"encoding/json"
-	"io"
 	"slices"
 	"strings"
 
@@ -16,15 +15,10 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
 
-func DecodeTimelineCreateRequest(reader io.Reader) (timeline.CreateRequest, *httpapi.APIError) {
+func DecodeTimelineCreateRequest(raw map[string]json.RawMessage) (timeline.CreateRequest, *httpapi.APIError) {
 	schema, found := viewschema.Lookup(timeline.TimelineViewSchemaID)
 	if !found {
 		return timeline.CreateRequest{}, invalidMutationPayload("view_schema_id", "unknown_view_schema")
-	}
-
-	raw, apiErr := decodeObject(reader, invalidMutationPayload)
-	if apiErr != nil {
-		return timeline.CreateRequest{}, apiErr
 	}
 
 	allowed := map[string]struct{}{"client_txn_id": {}}
@@ -77,6 +71,7 @@ func DecodeTimelineCreateRequest(reader io.Reader) (timeline.CreateRequest, *htt
 	if request.DataSourceText, ok = normalizeNullableTimelineVisibleTextField(raw, "timeline.data_source_text"); !ok {
 		return timeline.CreateRequest{}, invalidMutationPayload("timeline.data_source_text", "invalid_value")
 	}
+	var apiErr *httpapi.APIError
 	if request.HostRefs, apiErr = decodeCreateCollectionActionField(raw, "timeline.host_refs"); apiErr != nil {
 		return timeline.CreateRequest{}, apiErr
 	}
@@ -96,12 +91,7 @@ func DecodeTimelineCreateRequest(reader io.Reader) (timeline.CreateRequest, *htt
 	return request, nil
 }
 
-func DecodeTimelinePatchRequest(reader io.Reader) (timeline.PatchRequest, *httpapi.APIError) {
-	raw, apiErr := decodeObject(reader, invalidMutationPayload)
-	if apiErr != nil {
-		return timeline.PatchRequest{}, apiErr
-	}
-
+func DecodeTimelinePatchRequest(raw map[string]json.RawMessage) (timeline.PatchRequest, *httpapi.APIError) {
 	allowed := map[string]struct{}{
 		"view_schema_id":   {},
 		"base_row_version": {},
@@ -169,11 +159,7 @@ func DecodeTimelinePatchRequest(reader io.Reader) (timeline.PatchRequest, *httpa
 	return request, nil
 }
 
-func DecodeTimelineConflictResolveRequest(reader io.Reader, token string, claims conflicttokens.ConflictTokenClaims) (timeline.ConflictResolveRequest, *httpapi.APIError) {
-	raw, apiErr := decodeObject(reader, invalidMutationPayload)
-	if apiErr != nil {
-		return timeline.ConflictResolveRequest{}, apiErr
-	}
+func DecodeTimelineConflictResolveRequest(raw map[string]json.RawMessage, token string, claims conflicttokens.ConflictTokenClaims) (timeline.ConflictResolveRequest, *httpapi.APIError) {
 	allowed := map[string]struct{}{
 		"conflict_token":  {},
 		"resolution_kind": {},
@@ -247,12 +233,7 @@ func DecodeTimelineConflictResolveRequest(reader io.Reader, token string, claims
 	return request, nil
 }
 
-func DecodeTimelineActionRequest(reader io.Reader) (timeline.ActionRequest, *httpapi.APIError) {
-	raw, apiErr := decodeObject(reader, invalidMutationPayload)
-	if apiErr != nil {
-		return timeline.ActionRequest{}, apiErr
-	}
-
+func DecodeTimelineActionRequest(raw map[string]json.RawMessage) (timeline.ActionRequest, *httpapi.APIError) {
 	allowed := map[string]struct{}{
 		"base_row_version": {},
 		"client_txn_id":    {},
@@ -283,12 +264,7 @@ func DecodeTimelineActionRequest(reader io.Reader) (timeline.ActionRequest, *htt
 	return request, nil
 }
 
-func DecodeTimelineSupersedeRequest(reader io.Reader) (timeline.SupersedeRequest, *httpapi.APIError) {
-	raw, apiErr := decodeObject(reader, invalidMutationPayload)
-	if apiErr != nil {
-		return timeline.SupersedeRequest{}, apiErr
-	}
-
+func DecodeTimelineSupersedeRequest(raw map[string]json.RawMessage) (timeline.SupersedeRequest, *httpapi.APIError) {
 	allowed := map[string]struct{}{
 		"base_row_version":      {},
 		"client_txn_id":         {},
@@ -342,11 +318,7 @@ func DecodeTimelineSupersedeRequest(reader io.Reader) (timeline.SupersedeRequest
 	return request, nil
 }
 
-func DecodeTimelineTimeConversionProfilePutRequest(reader io.Reader) (timeline.TimeConversionProfilePutRequest, *httpapi.APIError) {
-	raw, apiErr := decodeObject(reader, invalidMutationPayload)
-	if apiErr != nil {
-		return timeline.TimeConversionProfilePutRequest{}, apiErr
-	}
+func DecodeTimelineTimeConversionProfilePutRequest(raw map[string]json.RawMessage) (timeline.TimeConversionProfilePutRequest, *httpapi.APIError) {
 	allowed := map[string]struct{}{
 		"base_profile_version": {},
 		"enabled":              {},
@@ -763,14 +735,6 @@ func actionHasOnlyFields(action map[string]json.RawMessage, required []string, o
 		}
 	}
 	return true
-}
-
-func decodeObject(reader io.Reader, invalid func(string, string) *httpapi.APIError) (map[string]json.RawMessage, *httpapi.APIError) {
-	raw, err := httpapi.DecodeStrictJSONObject(reader)
-	if err != nil {
-		return nil, invalid("", "request_not_object")
-	}
-	return raw, nil
 }
 
 func normalizeNullableTimelineVisibleTextField(raw map[string]json.RawMessage, field string) (*string, bool) {

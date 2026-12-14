@@ -3,14 +3,16 @@ package runtime
 import (
 	"context"
 	"fmt"
+	"slices"
+
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"slices"
 )
 
 // RefreshLinkedRecordsTx refreshes source-owner contributions for both sides
 // of a relationship, including removed endpoints. Locking envelopes before
-// reading source facts serializes simultaneous updates to shared counts.
+// reading source facts serializes simultaneous updates to shared counts. Each
+// provider refreshes all of its endpoints with one set refresh.
 func (s *Store) RefreshLinkedRecordsTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, ids []uuid.UUID) error {
 	registry, err := s.providerRegistry()
 	if err != nil {
@@ -26,16 +28,21 @@ func (s *Store) RefreshLinkedRecordsTx(ctx context.Context, tx pgx.Tx, incidentI
 	if len(endpoints) != len(ids) {
 		return fmt.Errorf("link projections: missing incident endpoint")
 	}
-	for _, endpoint := range endpoints {
-		for _, provider := range registry.providers {
-			if !slices.Contains(provider.descriptor.SourceRecordTypes, endpoint.RecordType) {
-				continue
+	for _, provider := range registry.providers {
+		if !provider.descriptor.Capabilities.RefreshRow || provider.refreshRowsTx == nil {
+			continue
+		}
+		recordIDs := make([]uuid.UUID, 0, len(endpoints))
+		for _, endpoint := range endpoints {
+			if slices.Contains(provider.descriptor.SourceRecordTypes, endpoint.RecordType) {
+				recordIDs = append(recordIDs, endpoint.RecordID)
 			}
-			if provider.descriptor.Capabilities.RefreshRow && provider.refreshRowTx != nil {
-				if err := provider.refreshRowTx(ctx, s, tx, endpoint.RecordID); err != nil {
-					return err
-				}
-			}
+		}
+		if len(recordIDs) == 0 {
+			continue
+		}
+		if err := provider.refreshRowsTx(ctx, s, tx, recordIDs); err != nil {
+			return err
 		}
 	}
 	return nil

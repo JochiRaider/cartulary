@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -242,6 +243,9 @@ func TestRollbackSelectorUnion_Unit(t *testing.T) {
 		if second := stringScalar(t, harness.DB, `SELECT target_id FROM change_set_mutations WHERE change_set_id::text = $1 AND sequence_no = 2`, rollbackChangeSetID); second != left.String() {
 			t.Fatalf("rollback sequence 2 = %s want left record %s", second, left)
 		}
+		// Each inverse mutation records its record's version before the
+		// rollback, not the version the rollback advanced it to.
+		requireRollbackMutationVersions(t, harness.DB, rollbackChangeSetID, "host", [][3]any{{right, 2, 3}, {left, 2, 3}})
 		if countRows(t, harness.DB, `SELECT COUNT(*) FROM record_revisions WHERE change_set_id::text = $1 AND row_version = 3`, rollbackChangeSetID) != 2 {
 			t.Fatalf("whole change-set rollback did not append one revision per affected record")
 		}
@@ -757,6 +761,124 @@ SELECT COUNT(*)
 		seedRollbackHostPatchWithSource(t, harness.DB, incidentID, staleRecordID, actorID, rollbackChangeSetID, clockBase.Add(6*time.Minute), "stale after", "stale before", "rollback")
 		requireRollbackReasonCode(t, rollbackRecord(t, harness, login, staleRecordID, map[string]any{"base_row_version": 2, "client_txn_id": "txn-reason-stale", "target": map[string]any{"kind": "history_entry", "history_entry_ref": staleRef}}), "stale_target")
 	})
+	t.Run("history offers change_set exactly when its rollback succeeds", func(t *testing.T) {
+		// History states current legality (REQ-01-563), so the change_set action
+		// is offered for exactly the shapes whose change-set rollback succeeds.
+		// Each shape seeds its own incident, because the seed helpers name hosts.
+		patchedHost := func(t *testing.T, incidentID uuid.UUID, name string, at time.Duration) (uuid.UUID, uuid.UUID) {
+			recordID, changeSetID := uuid.New(), uuid.New()
+			entitytest.SeedHostRecord(t, harness.DB, incidentID, actorID, recordID, name, strings.ToLower(strings.ReplaceAll(name, " ", "-")), "", "")
+			seedRollbackHostPatch(t, harness.DB, incidentID, recordID, actorID, changeSetID, clockBase.Add(at), name+" before", name+" after")
+			return recordID, changeSetID
+		}
+		linkPatch := func(t *testing.T, incidentID uuid.UUID) (uuid.UUID, uuid.UUID, uuid.UUID) {
+			changeSetID := uuid.New()
+			src, _, linkID, _, _ := seedRollbackRecordLinkPatch(t, harness.DB, incidentID, actorID, changeSetID)
+			return src, changeSetID, linkID
+		}
+		shapes := []struct {
+			name   string
+			reason string // the refusal's reason code; empty when the rollback succeeds
+			seed   func(t *testing.T, incidentID uuid.UUID) (uuid.UUID, uuid.UUID)
+			check  func(t *testing.T, recordID uuid.UUID, rollbackChangeSetID string) // after a successful rollback
+		}{
+			{name: "two host patch", seed: func(t *testing.T, incidentID uuid.UUID) (uuid.UUID, uuid.UUID) {
+				left, right := seedRollbackHostPair(t, harness.DB, incidentID, actorID, "Parity Left", "Parity Right")
+				changeSetID := uuid.New()
+				seedRollbackTwoHostChangeSet(t, harness.DB, incidentID, actorID, changeSetID, left, right)
+				return left, changeSetID
+			}},
+			{name: "host patched twice", seed: func(t *testing.T, incidentID uuid.UUID) (uuid.UUID, uuid.UUID) {
+				recordID, changeSetID := uuid.New(), uuid.New()
+				at := clockBase.Add(15 * time.Minute)
+				entitytest.SeedHostRecord(t, harness.DB, incidentID, actorID, recordID, "Parity Twice", "parity-twice", "", "")
+				seedRollbackHostPatchedTwice(t, harness.DB, incidentID, actorID, changeSetID, recordID, at, "Parity Twice first", "Parity Twice second", "Parity Twice third")
+				return recordID, changeSetID
+			}, check: func(t *testing.T, recordID uuid.UUID, rollbackChangeSetID string) {
+				// The second patch is reversed first, then the first, so the
+				// oldest value wins. The record's two inverse mutations chain:
+				// the first starts from the record before the rollback, the
+				// second from the first's after side.
+				if got := hostDisplayName(t, harness.DB, recordID); got != "Parity Twice first" {
+					t.Fatalf("twice-patched host rolled back to %q, want the first patch's before value", got)
+				}
+				requireRollbackMutationVersions(t, harness.DB, rollbackChangeSetID, "host", [][3]any{{recordID, 2, 3}, {recordID, 3, 3}})
+				if got := stringScalar(t, harness.DB, `SELECT format('%s|%s|%s', first.before_value->'source'->>'display_name', (first.after_value = second.before_value)::text, second.after_value->'source'->>'display_name') FROM change_set_mutations first JOIN change_set_mutations second ON second.change_set_id = first.change_set_id AND second.sequence_no = 2 WHERE first.change_set_id::text = $1 AND first.sequence_no = 1`, rollbackChangeSetID); got != "Parity Twice third|true|Parity Twice first" {
+					t.Fatalf("twice-patched rollback snapshots = %s, want the pre-rollback value, a chained middle and the first patch's before value", got)
+				}
+			}},
+			{name: "record link creation", seed: func(t *testing.T, incidentID uuid.UUID) (uuid.UUID, uuid.UUID) {
+				changeSetID := uuid.New()
+				src, _, _ := seedRollbackRecordLinkCreate(t, harness.DB, incidentID, actorID, changeSetID)
+				return src, changeSetID
+			}},
+			{name: "record link and host patch", seed: func(t *testing.T, incidentID uuid.UUID) (uuid.UUID, uuid.UUID) {
+				src, changeSetID, _ := linkPatch(t, incidentID)
+				seedRollbackHostPatchEntry(t, harness.DB, incidentID, actorID, changeSetID, src, 2, clockBase.Add(10*time.Minute), "Parity Mixed before", "Parity Mixed after")
+				return src, changeSetID
+			}},
+			{name: "record creation", reason: "target_not_reversible", seed: func(t *testing.T, incidentID uuid.UUID) (uuid.UUID, uuid.UUID) {
+				data := WorkbookCreate(t, harness, login, incidentID, "cartulary.view.timeline.v2", map[string]any{
+					"client_txn_id":                   "txn-history-parity-creation",
+					"timeline.activity_synopsis_text": "Parity creation",
+				})
+				recordID := mustUUID(t, data["row"].(map[string]any)["record_id"].(string))
+				created := historyItems(getHistory(t, harness.Server.HTTP.URL, login, recordID, ""))
+				return recordID, mustUUID(t, stringField(t, created[len(created)-1], "change_set_id"))
+			}},
+			{name: "host patch with retained tag reversal", reason: "target_not_reversible", seed: func(t *testing.T, incidentID uuid.UUID) (uuid.UUID, uuid.UUID) {
+				recordID, changeSetID := uuid.New(), uuid.New()
+				entitytest.SeedHostRecord(t, harness.DB, incidentID, actorID, recordID, "Parity Tag Host", "parity-tag-host", "", "")
+				seedRollbackHostAndTagChangeSet(t, harness.DB, incidentID, actorID, changeSetID, recordID)
+				return recordID, changeSetID
+			}},
+			{name: "host patch with a later change", reason: "dependent_later_changes", seed: func(t *testing.T, incidentID uuid.UUID) (uuid.UUID, uuid.UUID) {
+				recordID, changeSetID := patchedHost(t, incidentID, "Parity Dependent", 11*time.Minute)
+				seedRollbackHostPatch(t, harness.DB, incidentID, recordID, actorID, uuid.New(), clockBase.Add(12*time.Minute), "Parity Dependent after", "Parity Dependent later")
+				return recordID, changeSetID
+			}},
+			{name: "rolled back host patch", reason: "stale_target", seed: func(t *testing.T, incidentID uuid.UUID) (uuid.UUID, uuid.UUID) {
+				recordID, changeSetID := patchedHost(t, incidentID, "Parity Stale", 13*time.Minute)
+				seedRollbackHostPatchWithSource(t, harness.DB, incidentID, recordID, actorID, uuid.New(), clockBase.Add(14*time.Minute), "Parity Stale after", "Parity Stale before", "rollback")
+				return recordID, changeSetID
+			}},
+			{name: "record link patch with drifted link", reason: "stale_target", seed: func(t *testing.T, incidentID uuid.UUID) (uuid.UUID, uuid.UUID) {
+				src, changeSetID, linkID := linkPatch(t, incidentID)
+				mustExec(t, harness.DB, `UPDATE record_links SET owner_user_id = created_by_user_id WHERE record_link_id = $1`, linkID)
+				return src, changeSetID
+			}},
+		}
+		for index, shape := range shapes {
+			t.Run(shape.name, func(t *testing.T) {
+				shapeIncidentID, _ := seedRecord(t, harness.DB, harness.Server, login, actorID, fmt.Sprintf("IR-P7-PARITY-%d", index))
+				recordID, changeSetID := shape.seed(t, shapeIncidentID)
+				var actions []any
+				for _, raw := range historyItems(getHistory(t, harness.Server.HTTP.URL, login, recordID, "")) {
+					if item := raw.(map[string]any); item["change_set_id"] == changeSetID.String() {
+						actions, _ = item["available_rollback_actions"].([]any)
+						break
+					}
+				}
+				if offered := slices.Contains(actions, any("change_set")); offered != (shape.reason == "") {
+					t.Fatalf("history actions %v, want change_set offered = %v", actions, shape.reason == "")
+				}
+				resp := rollbackRecord(t, harness, login, recordID, map[string]any{
+					"base_row_version": countRows(t, harness.DB, `SELECT row_version FROM records WHERE record_id = $1`, recordID),
+					"client_txn_id":    "txn-history-parity-" + strings.ReplaceAll(shape.name, " ", "-"),
+					"target":           map[string]any{"kind": "change_set", "change_set_id": changeSetID.String()},
+				})
+				if shape.reason == "" {
+					data := httptestx.RequireSuccessEnvelope(t, resp, http.StatusOK)["data"].(map[string]any)
+					if shape.check != nil {
+						shape.check(t, recordID, data["rollback_change_set_id"].(string))
+					}
+				} else {
+					requireRollbackReasonCode(t, resp, shape.reason)
+				}
+			})
+		}
+	})
+
 	t.Run("committed change set without history order fails closed", func(t *testing.T) {
 		unorderedRecordID := uuid.New()
 		entitytest.SeedHostRecord(t, harness.DB, incidentID, actorID, unorderedRecordID, "Unordered Host", "unordered-host", "", "")
@@ -1108,6 +1230,23 @@ UPDATE hosts
 		jsonOrNil(t, afterValue),
 		createdAt,
 	)
+	seedHostProjection(t, db, incidentID, recordID)
+}
+
+// seedRollbackHostPatchedTwice seeds one change set that patches a Host twice:
+// two mutations and, as for every change set, one record revision.
+func seedRollbackHostPatchedTwice(t testing.TB, db *sql.DB, incidentID uuid.UUID, actorID uuid.UUID, changeSetID uuid.UUID, recordID uuid.UUID, createdAt time.Time, first, second, third string) {
+	t.Helper()
+	hostname := stringScalar(t, db, `SELECT COALESCE(hostname, '') FROM hosts WHERE record_id = $1`, recordID)
+	snapshot := func(version int64, name string) map[string]any {
+		return canonicalRowSnapshot(recordID, incidentID, actorID, "host", "cartulary.revisions.snapshot.host.v1", version, map[string]any{"display_name": name, "hostname": hostname, "host_state": "canonical"})
+	}
+	seedChangeSet(t, db, historySeed{IncidentID: incidentID, ActorID: actorID, RecordID: recordID, ChangeSetID: changeSetID, CreatedAt: createdAt, Source: "workbook.records.patch"})
+	advanceRecordFixtureWithAudit(t, db, recordID, 2, &createdAt, &actorID)
+	mustExec(t, db, `UPDATE hosts SET display_name = $3, row_version = 2, updated_at = $4, updated_by_user_id = $5 WHERE record_id = $1 AND incident_id = $2`, recordID, incidentID, third, createdAt, actorID)
+	insertMutation(t, db, changeSetID, 1, "host", recordID.String(), "field_update", snapshot(1, first), snapshot(2, second))
+	insertMutation(t, db, changeSetID, 2, "host", recordID.String(), "field_update", snapshot(2, second), snapshot(2, third))
+	seedHistoricalRecordRevision(t, db, changeSetID, recordID, jsonOrNil(t, snapshot(1, first)), jsonOrNil(t, snapshot(2, third)), createdAt)
 	seedHostProjection(t, db, incidentID, recordID)
 }
 
@@ -1543,6 +1682,23 @@ INSERT INTO change_set_mutations (
 )
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 `, changeSetID, sequenceNo, targetKind, targetID, operation, jsonOrNil(t, before), jsonOrNil(t, after), history.HistoryRecordIDs, history.HistoryEntryRecordIDs)
+}
+
+// requireRollbackMutationVersions checks the target, the version identifiers
+// and the snapshots' record versions of a rollback change set's mutations in
+// sequence order. Each want entry is the record, its version before the
+// mutation and its version after it.
+func requireRollbackMutationVersions(t testing.TB, db *sql.DB, rollbackChangeSetID string, targetKind string, want [][3]any) {
+	t.Helper()
+	parts := make([]string, len(want))
+	for index, entry := range want {
+		recordID := entry[0].(uuid.UUID)
+		parts[index] = fmt.Sprintf("%s %s:%s:%d %s:%s:%d %d %d", recordID, targetKind, recordID, entry[1], targetKind, recordID, entry[2], entry[1], entry[2])
+	}
+	got := stringScalar(t, db, `SELECT string_agg(concat_ws(' ', target_id, COALESCE(before_version_id, '-'), COALESCE(after_version_id, '-'), COALESCE(before_value->'record'->>'row_version', '-'), COALESCE(after_value->'record'->>'row_version', '-')), ';' ORDER BY sequence_no) FROM change_set_mutations WHERE change_set_id::text = $1`, rollbackChangeSetID)
+	if expected := strings.Join(parts, ";"); got != expected {
+		t.Fatalf("rollback mutation versions = %s, want %s", got, expected)
+	}
 }
 
 func seedHistoryRef(t testing.TB, db *sql.DB, recordID uuid.UUID, changeSetID uuid.UUID, sequenceNo int, ref string) {

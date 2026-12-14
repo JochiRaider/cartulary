@@ -2,7 +2,7 @@ package workbook
 
 import (
 	"context"
-	"io"
+	"encoding/json"
 	"net/http"
 	"time"
 
@@ -49,7 +49,7 @@ type NoteAssociationCommand struct {
 // Notes contributes its own admission and semantics; Workbook owns transport.
 type NoteAssociationProvider interface {
 	List(context.Context, NoteAssociationQuery) (NoteAssociationPage, *MutationFailure, error)
-	Apply(context.Context, NoteAssociationCommand, io.Reader) (MutationOutcome, error)
+	Apply(context.Context, NoteAssociationCommand, map[string]json.RawMessage) (MutationOutcome, error)
 }
 
 // admittedNoteTarget resolves the admitted note_record_id to its record target
@@ -83,7 +83,12 @@ func (s *service) handleMutateNoteAssociations(w http.ResponseWriter, r *http.Re
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	outcome, err := s.noteAssociations.Apply(r.Context(), NoteAssociationCommand{Actor: principal.User, Target: target, RequestID: httpapi.RequestIDFromContext(r.Context()), Now: s.now()}, r.Body)
+	members, apiErr := httpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return
+	}
+	outcome, err := s.noteAssociations.Apply(r.Context(), NoteAssociationCommand{Actor: principal.User, Target: target, RequestID: httpapi.RequestIDFromContext(r.Context()), Now: s.now()}, members)
 	result, outcomeErr := resolveMutationOutcome(outcome, err)
 	writeResolvedMutationResult(w, r, s, &principal, result, outcomeErr)
 }

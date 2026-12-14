@@ -108,7 +108,7 @@ func (s *Store) applyClipboardPaste(ctx context.Context, actor authn.UserRecord,
 	if plan.ViewSchemaID != viewSchemaID {
 		return ClipboardPasteResult{}, tabularingest.ErrInvalidClipboard
 	}
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
+	tx, err := revisions.BeginTx(ctx, s.pool, pgx.TxOptions{})
 	if err != nil {
 		return ClipboardPasteResult{}, fmt.Errorf("begin entity clipboard paste transaction: %w", err)
 	}

@@ -66,7 +66,7 @@ func (s *mutationCore) applyHostUpsertTx(ctx context.Context, tx pgx.Tx, actor a
 	if !matched {
 		record := HostRecord{
 			IncidentID:    incidentID,
-			DisplayName:   input.DisplayName,
+			DisplayName:   input.createDisplayName(),
 			AADDeviceID:   cloneStringPointer(input.AADDeviceID),
 			FQDN:          cloneStringPointer(input.FQDN),
 			Hostname:      cloneStringPointer(input.Hostname),
@@ -130,7 +130,7 @@ func (s *mutationCore) applyHostUpsertTx(ctx context.Context, tx pgx.Tx, actor a
 
 	next := current
 	fieldChanged := false
-	if input.AllowDisplayNameUpdate && strings.TrimSpace(input.DisplayName) != "" && input.DisplayName != current.DisplayName {
+	if strings.TrimSpace(input.DisplayName) != "" && input.DisplayName != current.DisplayName {
 		next.DisplayName = input.DisplayName
 		fieldChanged = true
 	}
@@ -210,7 +210,7 @@ func (s *mutationCore) applyIdentityUpsertTx(ctx context.Context, tx pgx.Tx, act
 	if !matched {
 		record := IdentityRecord{
 			IncidentID:     incidentID,
-			DisplayName:    input.DisplayName,
+			DisplayName:    input.createDisplayName(),
 			AADObjectID:    cloneStringPointer(input.AADObjectID),
 			SID:            cloneStringPointer(input.SID),
 			UPN:            cloneStringPointer(input.UPN),
@@ -272,7 +272,7 @@ func (s *mutationCore) applyIdentityUpsertTx(ctx context.Context, tx pgx.Tx, act
 
 	next := current
 	fieldChanged := false
-	if input.AllowDisplayNameUpdate && strings.TrimSpace(input.DisplayName) != "" && input.DisplayName != current.DisplayName {
+	if strings.TrimSpace(input.DisplayName) != "" && input.DisplayName != current.DisplayName {
 		next.DisplayName = input.DisplayName
 		fieldChanged = true
 	}

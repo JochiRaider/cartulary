@@ -20,6 +20,25 @@ type identifierClaimRestore struct {
 	request    rollbackcontract.IdentifierClaimRestoreRequest
 }
 
+// identifierClaimSource is what a rollback's identifier-claim restores derive
+// from: the targets it reverses, in apply order, or the snapshot a row restore
+// returns its record to, and the records it affects.
+type identifierClaimSource struct {
+	steps           []rollbackMutationTarget
+	restoreKind     string
+	restoreSnapshot map[string]any
+	affected        []uuid.UUID
+}
+
+func planIdentifierClaimSource(plan rollbackPlan) identifierClaimSource {
+	return identifierClaimSource{
+		steps:           stepTargets(plan.ApplyOrder),
+		restoreKind:     plan.Target.TargetKind,
+		restoreSnapshot: plan.RestoreSnapshot,
+		affected:        plan.Affected,
+	}
+}
+
 type identifierClaimPreparation struct {
 	providerID string
 	provider   rollbackcontract.IdentifierClaimRestoreProvider
@@ -30,16 +49,28 @@ func (a rollbackTransactionalApplier) identifierClaimRestoresTx(
 	ctx context.Context,
 	tx pgx.Tx,
 	record rollbackRecordEnvelope,
-	plan rollbackPlan,
+	source identifierClaimSource,
 ) ([]identifierClaimRestore, error) {
 	preparations := make(map[string]identifierClaimPreparation)
+	rowRecordIDs := []uuid.UUID{record.RecordID}
+	if source.restoreSnapshot == nil {
+		rowRecordIDs = rowTargetRecordIDs(a.targetSemantics, source.steps)
+	}
+	envelopes, err := a.loadEnvelopeMapTx(ctx, tx, rowRecordIDs)
+	if err != nil {
+		return nil, err
+	}
 	add := func(targetKind string, recordID uuid.UUID, retainedValue map[string]any) error {
 		if recordID == uuid.Nil {
 			return nil
 		}
-		envelope, err := a.repository.loadRollbackRecordEnvelopeTx(ctx, tx, recordID, false)
-		if err != nil {
-			return err
+		envelope, found := envelopes[recordID]
+		if !found {
+			// A record a non-row owner names for its claims is read alone.
+			var err error
+			if envelope, err = a.repository.loadRollbackRecordEnvelopeTx(ctx, tx, recordID, false); err != nil {
+				return err
+			}
 		}
 		provider, err := a.targetSemantics.rowProvider(targetKind, envelope.RecordType)
 		if err != nil {
@@ -65,27 +96,27 @@ func (a rollbackTransactionalApplier) identifierClaimRestoresTx(
 		preparations[providerID] = preparation
 		return nil
 	}
-	if plan.RestoreSnapshot != nil {
-		if err := add(plan.Target.TargetKind, record.RecordID, plan.RestoreSnapshot); err != nil {
+	if source.restoreSnapshot != nil {
+		if err := add(source.restoreKind, record.RecordID, source.restoreSnapshot); err != nil {
 			return nil, err
 		}
 	} else {
-		for _, step := range plan.ApplyOrder {
-			dispatch, err := a.targetSemantics.dispatchClass(step.Target.TargetKind)
+		for _, target := range source.steps {
+			dispatch, err := a.targetSemantics.dispatchClass(target.TargetKind)
 			if err != nil {
 				continue
 			}
 			switch dispatch {
 			case rollbackcontract.DispatchRow:
-				recordID, err := uuid.Parse(step.Target.TargetID)
+				recordID, err := uuid.Parse(target.TargetID)
 				if err != nil {
 					return nil, ErrRollbackTargetNotFound
 				}
-				if err := add(step.Target.TargetKind, recordID, step.Target.BeforeValue); err != nil {
+				if err := add(target.TargetKind, recordID, target.BeforeValue); err != nil {
 					return nil, err
 				}
 			case rollbackcontract.DispatchNonRow:
-				provider, err := a.targetSemantics.nonRowProvider(step.Target.TargetKind)
+				provider, err := a.targetSemantics.nonRowProvider(target.TargetKind)
 				if err != nil {
 					return nil, &RollbackPreconditionError{ReasonCode: "target_not_reversible"}
 				}
@@ -93,7 +124,7 @@ func (a rollbackTransactionalApplier) identifierClaimRestoresTx(
 				if !ok {
 					continue
 				}
-				recordID, err := claimProvider.IdentifierClaimRecordTx(ctx, tx, nonRowContractTarget(record.IncidentID, step.Target))
+				recordID, err := claimProvider.IdentifierClaimRecordTx(ctx, tx, nonRowContractTarget(record.IncidentID, target))
 				if err != nil {
 					return nil, adaptRowRollbackProviderError(err)
 				}
@@ -111,7 +142,7 @@ func (a rollbackTransactionalApplier) identifierClaimRestoresTx(
 		return ordered[i].providerID < ordered[j].providerID
 	})
 	restores := make([]identifierClaimRestore, 0, len(ordered))
-	affected := canonicalRecordIDs(plan.Affected)
+	affected := canonicalRecordIDs(source.affected)
 	for _, preparation := range ordered {
 		recordIDs := make([]uuid.UUID, 0, len(preparation.records))
 		for recordID := range preparation.records {

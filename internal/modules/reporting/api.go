@@ -1,11 +1,12 @@
 package reporting
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"io"
+	"fmt"
 	"net/http"
 	"regexp"
 	"slices"
@@ -20,6 +21,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
+	"github.com/JochiRaider/cartulary/internal/platform/strictjson"
 )
 
 const (
@@ -115,11 +117,7 @@ type ReleaseActionRequest struct {
 	Normalized  []byte
 }
 
-func DecodeCreateSnapshotRequest(reader io.Reader) (CreateSnapshotRequest, *httpapi.APIError) {
-	raw, apiErr := decodeJSONObject(reader, "invalid_snapshot_request")
-	if apiErr != nil {
-		return CreateSnapshotRequest{}, apiErr
-	}
+func DecodeCreateSnapshotRequest(raw map[string]json.RawMessage) (CreateSnapshotRequest, *httpapi.APIError) {
 	allowed := map[string]struct{}{
 		"incident_id":                      {},
 		"client_txn_id":                    {},
@@ -169,11 +167,7 @@ func DecodeCreateSnapshotRequest(reader io.Reader) (CreateSnapshotRequest, *http
 	return request, nil
 }
 
-func DecodeCreateReleaseRequest(reader io.Reader) (CreateReleaseRequest, *httpapi.APIError) {
-	raw, apiErr := decodeJSONObject(reader, "invalid_release_request")
-	if apiErr != nil {
-		return CreateReleaseRequest{}, apiErr
-	}
+func DecodeCreateReleaseRequest(raw map[string]json.RawMessage) (CreateReleaseRequest, *httpapi.APIError) {
 	allowed := map[string]struct{}{
 		"snapshot_id":               {},
 		"client_txn_id":             {},
@@ -337,11 +331,7 @@ func normalizeReleaseRequest(request CreateReleaseRequest) ([]byte, error) {
 	})
 }
 
-func DecodeReleaseActionRequest(reader io.Reader) (ReleaseActionRequest, *httpapi.APIError) {
-	raw, apiErr := decodeJSONObject(reader, "invalid_release_request")
-	if apiErr != nil {
-		return ReleaseActionRequest{}, apiErr
-	}
+func DecodeReleaseActionRequest(raw map[string]json.RawMessage) (ReleaseActionRequest, *httpapi.APIError) {
 	allowed := map[string]struct{}{
 		"client_txn_id": {},
 		"reason":        {},
@@ -383,16 +373,16 @@ func DecodeReleaseActionRequest(reader io.Reader) (ReleaseActionRequest, *httpap
 	return ReleaseActionRequest{ClientTxnID: clientTxnID, Reason: reason, Normalized: normalized}, nil
 }
 
-func decodeJSONObject(reader io.Reader, errorCode string) (map[string]json.RawMessage, *httpapi.APIError) {
-	raw, err := httpapi.DecodeStrictJSONObject(reader)
-	if err == nil {
-		return raw, nil
+// decodeRetainedRequest decodes request bytes that Reporting itself retained,
+// not a request body: they are admitted as one strict JSON object here, then
+// by decode.
+func decodeRetainedRequest[T any](data []byte, decode func(map[string]json.RawMessage) (T, *httpapi.APIError)) (T, *httpapi.APIError) {
+	raw, err := strictjson.DecodeUnicodeObject(bytes.NewReader(data))
+	if err != nil {
+		var zero T
+		return zero, internalAPIError(fmt.Errorf("reporting: retained request is not one JSON object: %w", err))
 	}
-	reasonCode := "request_not_object"
-	if errors.Is(err, httpapi.ErrStrictJSONDuplicateMember) {
-		reasonCode = "duplicate_object_member"
-	}
-	return nil, &httpapi.APIError{Status: http.StatusBadRequest, Code: errorCode, Details: map[string]any{"reason_code": reasonCode}}
+	return decode(raw)
 }
 
 func requiredStringField(raw map[string]json.RawMessage, field string, errorCode string) (string, *httpapi.APIError) {

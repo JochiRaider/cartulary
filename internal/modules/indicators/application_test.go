@@ -130,6 +130,10 @@ func (*inertIndicatorPublicationPort) AppendRecordChangedTx(context.Context, pgx
 	return nil
 }
 
+func (*inertIndicatorPublicationPort) AppendRecordChangesTx(context.Context, pgx.Tx, []collaboration.RecordChangeIntentInput) error {
+	return nil
+}
+
 func TestIndicatorApplicationDelegatesProjectionRefreshAndLoad(t *testing.T) {
 	t.Parallel()
 

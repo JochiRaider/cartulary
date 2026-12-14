@@ -3,27 +3,20 @@ package admission
 import (
 	"encoding/json"
 	"errors"
-	"io"
 	"strings"
 
 	"github.com/JochiRaider/cartulary/internal/modules/indicators"
 	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
-	"github.com/JochiRaider/cartulary/internal/platform/strictjson"
 	"github.com/JochiRaider/cartulary/internal/platform/viewschema"
 )
 
 // DecodeCreateRequest admits the Workbook create wire shape into the Indicator
 // owner's command vocabulary. Indicator field policy must remain here rather
 // than in Workbook's generic transport boundary.
-func DecodeCreateRequest(reader io.Reader) (indicators.CreateCommand, *indicators.IndicatorCreateValidationError) {
+func DecodeCreateRequest(raw map[string]json.RawMessage) (indicators.CreateCommand, *indicators.IndicatorCreateValidationError) {
 	schema, ok := viewschema.Lookup(indicators.ViewSchemaID)
 	if !ok {
 		return indicators.CreateCommand{}, invalidMutationPayload("view_schema_id", "unknown_view_schema")
-	}
-
-	raw, err := strictjson.DecodeObject(reader)
-	if err != nil {
-		return indicators.CreateCommand{}, invalidMutationPayload("", "request_not_object")
 	}
 
 	allowed := map[string]struct{}{"client_txn_id": {}}

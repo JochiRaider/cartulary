@@ -8,7 +8,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"io"
 	"mime"
 	"net/http"
 	"net/url"
@@ -23,26 +22,17 @@ import (
 )
 
 const (
-	blobCreateRouteKey            = "object_blobs.create"
-	blobAttachRouteKey            = "evidence.attach_blob"
-	blobCreateRequestBodyMaxBytes = 64 * 1024
+	blobCreateRouteKey = "object_blobs.create"
+	blobAttachRouteKey = "evidence.attach_blob"
 
 	ViewSchemaID = "cartulary.view.evidence.v1"
 )
 
-func readBoundedBlobCreateRequest(reader io.Reader) ([]byte, *httpapi.APIError) {
-	body, err := io.ReadAll(io.LimitReader(reader, blobCreateRequestBodyMaxBytes+1))
-	if err != nil || len(body) > blobCreateRequestBodyMaxBytes {
-		return nil, invalidRequest("invalid_blob_create_request", "", "request_not_object")
-	}
-	return body, nil
-}
-
-func decodeBlobCreateIncidentID(body []byte) (uuid.UUID, *httpapi.APIError) {
-	raw, apiErr := decodeStrictObject(strings.NewReader(string(body)), "invalid_blob_create_request")
-	if apiErr != nil {
-		return uuid.UUID{}, apiErr
-	}
+// decodeBlobCreateIncidentID reads the incident a blob-create body addresses
+// from the members platform admission admitted under the operation's declared
+// byte bound (REQ-01-715), so visibility can be decided before the full body
+// is validated.
+func decodeBlobCreateIncidentID(raw map[string]json.RawMessage) (uuid.UUID, *httpapi.APIError) {
 	return requiredBlobUUID(raw, "incident_id")
 }
 
@@ -96,11 +86,7 @@ type attachBlobRequest struct {
 	ClientTxnID    string
 }
 
-func decodeBlobCreateRequest(reader io.Reader, maxByteSize int64) (blobCreateRequest, *httpapi.APIError) {
-	raw, apiErr := decodeStrictObject(reader, "invalid_blob_create_request")
-	if apiErr != nil {
-		return blobCreateRequest{}, apiErr
-	}
+func decodeBlobCreateRequest(raw map[string]json.RawMessage, maxByteSize int64) (blobCreateRequest, *httpapi.APIError) {
 	allowed := map[string]struct{}{
 		"incident_id": {}, "client_txn_id": {}, "byte_size": {},
 		"filename_hint": {}, "content_type_hint": {}, "sha256_hex": {},
@@ -169,11 +155,7 @@ func decodeBlobCreateRequest(reader io.Reader, maxByteSize int64) (blobCreateReq
 	}, nil
 }
 
-func decodeAttachBlobRequest(reader io.Reader) (attachBlobRequest, *httpapi.APIError) {
-	raw, apiErr := decodeStrictObject(reader, "invalid_mutation_payload")
-	if apiErr != nil {
-		return attachBlobRequest{}, apiErr
-	}
+func decodeAttachBlobRequest(raw map[string]json.RawMessage) (attachBlobRequest, *httpapi.APIError) {
 	allowed := map[string]struct{}{"object_blob_id": {}, "base_row_version": {}, "client_txn_id": {}}
 	for key := range raw {
 		if _, ok := allowed[key]; !ok {
@@ -198,11 +180,7 @@ func decodeAttachBlobRequest(reader io.Reader) (attachBlobRequest, *httpapi.APIE
 	return attachBlobRequest{ObjectBlobID: objectBlobID, BaseRowVersion: baseRowVersion, ClientTxnID: clientTxnID}, nil
 }
 
-func decodeHandleIssueRequest(reader io.Reader) *httpapi.APIError {
-	raw, apiErr := decodeStrictObject(reader, "invalid_evidence_handle_request")
-	if apiErr != nil {
-		return apiErr
-	}
+func decodeHandleIssueRequest(raw map[string]json.RawMessage) *httpapi.APIError {
 	for key := range raw {
 		return invalidEvidenceHandleRequest(key, "unknown_field")
 	}
@@ -229,22 +207,6 @@ func hashRequestPayload(payload any) []byte {
 	data, _ := json.Marshal(payload)
 	sum := sha256.Sum256(data)
 	return append([]byte(nil), sum[:]...)
-}
-
-func decodeStrictObject(reader io.Reader, code string) (map[string]json.RawMessage, *httpapi.APIError) {
-	decoder := json.NewDecoder(reader)
-	decoder.UseNumber()
-	var raw map[string]json.RawMessage
-	if err := decoder.Decode(&raw); err != nil {
-		return nil, invalidRequest(code, "", "request_not_object")
-	}
-	if raw == nil {
-		return nil, invalidRequest(code, "", "request_not_object")
-	}
-	if decoder.Decode(&struct{}{}) != io.EOF {
-		return nil, invalidRequest(code, "", "request_not_object")
-	}
-	return raw, nil
 }
 
 func requiredBlobString(raw map[string]json.RawMessage, field string) (string, *httpapi.APIError) {

@@ -5,7 +5,7 @@
   "profile_id": "network_flow_activity",
   "freeze": {
     "status": "frozen",
-    "revision": 6,
+    "revision": 7,
     "change_policy": "new_fixture_revision_required"
   },
   "source_files": [
@@ -126,8 +126,8 @@
     {
       "logical_path": "expected/json-admission.expected.json",
       "media_type": "application/json; charset=utf-8",
-      "size_bytes": 6063,
-      "sha256": "16662d764b6ac201a87df1b50825b92f69539b2972cc56f2ec1775166efe17ed",
+      "size_bytes": 7639,
+      "sha256": "5206881aaeb6967af06a2c6374c1e302874671513ae685ef32ca5caef7bcb742",
       "role": "expected_response"
     }
   ],
@@ -135,11 +135,11 @@
     {
       "logical_path": "transcripts/json-admission.transcript.json",
       "media_type": "application/json; charset=utf-8",
-      "size_bytes": 6063,
-      "sha256": "16662d764b6ac201a87df1b50825b92f69539b2972cc56f2ec1775166efe17ed",
+      "size_bytes": 7639,
+      "sha256": "5206881aaeb6967af06a2c6374c1e302874671513ae685ef32ca5caef7bcb742",
       "transcript_kind": "fixture_validation"
     }
   ],
   "source_bundle_sha256": "beeb9fabecec0758b399502ab90964c54f0717aa1c21a6a879ea13d97a7cbb62",
-  "expected_bundle_sha256": "8d9a2147e46089f6ba504db474b58711264982711133b8d30b18783f4f5d3627"
+  "expected_bundle_sha256": "7ff3e1a71a7edd9327aa660670588b59d90e5ba3329cadb77bc19f3a4eb045a3"
 }

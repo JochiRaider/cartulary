@@ -138,8 +138,18 @@ func Decode(input map[string]any) (Value, error) {
 	return v, nil
 }
 
+// ValidateMutation admits a retained Mention mutation. A create mutation holds
+// no before value and the created Mention at row version 1; the rollback that
+// reverses it holds that unchanged Mention and no after value. A patch, and
+// any other rollback, holds both sides of one Mention whose row version
+// advances by one.
 func ValidateMutation(targetID, operation string, beforeValue, afterValue map[string]any) error {
-	if operation != "patch" && operation != "rollback" {
+	switch {
+	case operation == "create":
+		return validateRetainedSide(targetID, beforeValue, afterValue)
+	case operation == "rollback" && afterValue == nil:
+		return validateRetainedSide(targetID, afterValue, beforeValue)
+	case operation != "patch" && operation != "rollback":
 		return ErrInvalidValue
 	}
 	before, err := Decode(beforeValue)
@@ -160,6 +170,22 @@ func ValidateMutation(targetID, operation string, beforeValue, afterValue map[st
 	}
 	if before.ResolutionStatus == after.ResolutionStatus && equalPointer(before.ResolvedRecordID, after.ResolvedRecordID) &&
 		equalPointer(before.ResolvedByUserID, after.ResolvedByUserID) && equalPointer(before.ResolvedAt, after.ResolvedAt) && equalPointer(before.ResolutionMethod, after.ResolutionMethod) {
+		return ErrInvalidValue
+	}
+	return nil
+}
+
+// validateRetainedSide admits a mutation whose absent side is null and whose
+// retained side is the Mention at its first row version.
+func validateRetainedSide(targetID string, absent, retained map[string]any) error {
+	if absent != nil || retained == nil {
+		return ErrInvalidValue
+	}
+	value, err := Decode(retained)
+	if err != nil {
+		return err
+	}
+	if targetID != value.MentionID.String() || value.RowVersion != 1 {
 		return ErrInvalidValue
 	}
 	return nil

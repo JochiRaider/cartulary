@@ -195,12 +195,33 @@ func ScanRows(rows pgx.Rows, definition Surface) ([]map[string]any, error) {
 	return result, nil
 }
 
+// LoadRowTx reads the surface row of one live record, or pgx.ErrNoRows when
+// the surface does not serve it.
 func LoadRowTx(
 	ctx context.Context,
 	tx pgx.Tx,
 	definition Surface,
 	recordID uuid.UUID,
 ) (map[string]any, error) {
+	rows, err := LoadRowsTx(ctx, tx, definition, []uuid.UUID{recordID})
+	if err != nil {
+		return nil, err
+	}
+	row, ok := rows[recordID]
+	if !ok {
+		return nil, pgx.ErrNoRows
+	}
+	return row, nil
+}
+
+// LoadRowsTx reads the surface rows of live records with one statement, keyed
+// by record; a record the surface does not serve is absent.
+func LoadRowsTx(
+	ctx context.Context,
+	tx pgx.Tx,
+	definition Surface,
+	recordIDs []uuid.UUID,
+) (map[uuid.UUID]map[string]any, error) {
 	var builder sqlshape.Builder
 	builder.Write(sqlshape.Literal("SELECT "))
 	if err := writeSelectList(&builder, definition); err != nil {
@@ -210,21 +231,40 @@ func LoadRowTx(
 	builder.Write(definition.FromSQL)
 	builder.Write(sqlshape.Literal(" WHERE "))
 	builder.Write(definition.RecordExpr)
-	builder.Write(sqlshape.Literal(" = $1 AND r.deleted_at IS NULL"))
+	builder.Write(sqlshape.Literal(" = ANY($1::uuid[]) AND r.deleted_at IS NULL"))
 	if !definition.WhereSQL.Empty() {
 		builder.Write(sqlshape.Literal(" AND "))
 		builder.Write(definition.WhereSQL)
 	}
-	row := tx.QueryRow(ctx, sqlshape.Text(builder.Fragment()), recordID)
-	values := make([]any, rowValueCount(definition))
-	scanTargets := make([]any, len(values))
-	for index := range values {
-		scanTargets[index] = &values[index]
-	}
-	if err := row.Scan(scanTargets...); err != nil {
+	rows, err := tx.Query(ctx, sqlshape.Text(builder.Fragment()), recordIDs)
+	if err != nil {
 		return nil, err
 	}
-	return BuildRow(definition, values)
+	defer rows.Close()
+	loaded := make(map[uuid.UUID]map[string]any, len(recordIDs))
+	for rows.Next() {
+		values := make([]any, rowValueCount(definition))
+		scanTargets := make([]any, len(values))
+		for index := range values {
+			scanTargets[index] = &values[index]
+		}
+		if err := rows.Scan(scanTargets...); err != nil {
+			return nil, err
+		}
+		recordID, err := uuidValue(values[0])
+		if err != nil {
+			return nil, err
+		}
+		row, err := BuildRow(definition, values)
+		if err != nil {
+			return nil, err
+		}
+		loaded[recordID] = row
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return loaded, nil
 }
 
 func BuildQueryPageSQL(incidentID uuid.UUID, definition Surface, query viewschema.QueryMeta, window querypage.Window) (sqlshape.Fragment, []any, error) {
@@ -243,9 +283,9 @@ func BuildQueryPageSQL(incidentID uuid.UUID, definition Surface, query viewschem
 		builder.Write(definition.WhereSQL)
 	}
 	args := []any{incidentID}
-	if window.TargetRecordID != "" {
-		args = append(args, window.TargetRecordID)
-		builder.Write(sqlshape.Format(" AND %s = $2::uuid", definition.RecordExpr))
+	if len(window.TargetRecordIDs) > 0 {
+		args = append(args, window.TargetRecordIDs)
+		builder.Write(sqlshape.Format(" AND %s = ANY($2::uuid[])", definition.RecordExpr))
 	}
 
 	for _, filter := range query.Filters {

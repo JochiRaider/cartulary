@@ -17,6 +17,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/evidence/blobref"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
+	"github.com/JochiRaider/cartulary/internal/platform/strictjson"
 )
 
 // PerformanceFixtureContribution is an isolated fixture capability. It is not
@@ -139,7 +140,11 @@ func (contribution *PerformanceFixtureContribution) CreatePerformanceFixtureReco
 			if err != nil {
 				return PerformanceFixtureResult{}, err
 			}
-			admission, failure := AdmitCreateJSON(bytes.NewReader(body))
+			members, err := strictjson.DecodeObject(bytes.NewReader(body))
+			if err != nil {
+				return PerformanceFixtureResult{}, err
+			}
+			admission, failure := AdmitCreateJSON(members)
 			if failure != nil {
 				return PerformanceFixtureResult{}, errors.New("evidence fixture create admission failed")
 			}

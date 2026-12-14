@@ -3,20 +3,13 @@ package evidence
 import (
 	"crypto/sha256"
 	"encoding/json"
-	"io"
 	"slices"
 	"strings"
-
-	"github.com/JochiRaider/cartulary/internal/platform/strictjson"
 )
 
 // AdmitPatchJSON admits one Evidence patch and canonicalizes its ordered
 // changes before binding its durability hash.
-func AdmitPatchJSON(reader io.Reader) (PatchAdmission, *AdmissionFailure) {
-	raw, err := strictjson.DecodeObject(reader)
-	if err != nil {
-		return PatchAdmission{}, newAdmissionFailure("", admissionRequestNotObject)
-	}
+func AdmitPatchJSON(raw map[string]json.RawMessage) (PatchAdmission, *AdmissionFailure) {
 	allowed := map[string]struct{}{
 		"view_schema_id": {}, "base_row_version": {}, "client_txn_id": {}, "changes": {},
 	}

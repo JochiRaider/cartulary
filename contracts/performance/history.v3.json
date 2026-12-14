@@ -1,0 +1,117 @@
+{
+  "schema_id": "cartulary.performance_history_contract.v3",
+  "contract_id": "cartulary.performance.history.v3",
+  "fixture_contract_id": "cartulary.performance.large_grid.v1",
+  "measurement_policy_id": "cartulary.measurement.single_observation.v1",
+  "warmup_passes": 0,
+  "measured_samples": 1,
+  "product_retries": 0,
+  "threshold_ms": 2000,
+  "threshold_comparison": "lt",
+  "viewport": {
+    "width": 1920,
+    "height": 1080,
+    "device_scale_factor": 1
+  },
+  "start_mark": "cartulary.workbook.history_action_accepted",
+  "foreground_role": "reviewer",
+  "action_driver": "keyboard_enter",
+  "inspector_scroll_policy": "product_managed",
+  "predicates": [
+    {
+      "predicate_id": "perf.timeline_history_entry_rollback.rendered.v2",
+      "criterion_id": "AC-011",
+      "workload": "timeline_history",
+      "action": "history_entry",
+      "view_schema_id": "cartulary.view.timeline.v2"
+    },
+    {
+      "predicate_id": "perf.timeline_change_set_rollback.rendered.v2",
+      "criterion_id": "AC-011",
+      "workload": "timeline_history",
+      "action": "change_set",
+      "view_schema_id": "cartulary.view.timeline.v2"
+    },
+    {
+      "predicate_id": "perf.timeline_row_restore.rendered.v2",
+      "criterion_id": "AC-011",
+      "workload": "timeline_history",
+      "action": "row_restore",
+      "view_schema_id": "cartulary.view.timeline.v2"
+    },
+    {
+      "predicate_id": "perf.timeline_paste_envelope_rollback.rendered.v1",
+      "criterion_id": "AC-668",
+      "workload": "timeline_paste_envelope",
+      "action": "change_set",
+      "view_schema_id": "cartulary.view.timeline.v2"
+    },
+    {
+      "predicate_id": "perf.host_paste_envelope_rollback.rendered.v1",
+      "criterion_id": "AC-668",
+      "workload": "host_paste_envelope",
+      "action": "change_set",
+      "view_schema_id": "cartulary.view.hosts.v1"
+    },
+    {
+      "predicate_id": "perf.entity_merge_envelope_rollback.rendered.v1",
+      "criterion_id": "AC-668",
+      "workload": "entity_merge_envelope",
+      "action": "change_set",
+      "view_schema_id": "cartulary.view.hosts.v1"
+    }
+  ],
+  "timeline_history": {
+    "fields": [
+      {
+        "field_key": "timeline.analyst_text",
+        "before": "history-before",
+        "mistake": "history-mistake"
+      },
+      {
+        "field_key": "timeline.device_object_text",
+        "before": "device-before",
+        "mistake": "device-mistake"
+      }
+    ]
+  },
+  "envelope": {
+    "limits": {
+      "changed_rows": 500,
+      "affected_records": 1500,
+      "mutations": 3000
+    },
+    "ordinal_format": "one_based_three_digit",
+    "max_paste_rows": 500,
+    "timeline_paste": {
+      "rows": 500,
+      "host_match_field_key": "host.hostname",
+      "host_alias_prefix": "envelope-host-",
+      "identity_match_field_key": "identity.upn",
+      "identity_alias_prefix": "envelope-user-",
+      "tag": "Envelope",
+      "field_keys": [
+        "timeline.tags",
+        "timeline.host_refs",
+        "timeline.identity_refs"
+      ],
+      "affected_records": 1500
+    },
+    "host_paste": {
+      "rows": 500,
+      "match_field_key": "host.hostname",
+      "alias_prefix": "envelope-alias-",
+      "field_key": "host.aliases"
+    },
+    "entity_merge": {
+      "survivor_display_name": "Envelope survivor",
+      "loser_display_name": "Envelope loser",
+      "loser_alias": "envelope-loser",
+      "link_field_key": "timeline.host_refs",
+      "links": 999,
+      "changed_rows": 2,
+      "affected_records": 1001,
+      "mutations": 3000
+    }
+  }
+}

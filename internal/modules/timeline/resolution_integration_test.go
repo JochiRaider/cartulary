@@ -42,11 +42,12 @@ type failAfterMentionInsertPort struct {
 	err error
 }
 
-func (port failAfterMentionInsertPort) InsertTx(ctx context.Context, tx pgx.Tx, params timeline.MentionCreateParams) error {
-	if err := port.MentionPort.InsertTx(ctx, tx, params); err != nil {
-		return err
+func (port failAfterMentionInsertPort) InsertTx(ctx context.Context, tx pgx.Tx, params timeline.MentionCreateParams) (timeline.MentionCreated, error) {
+	created, err := port.MentionPort.InsertTx(ctx, tx, params)
+	if err != nil {
+		return timeline.MentionCreated{}, err
 	}
-	return port.err
+	return created, port.err
 }
 
 type failAfterLinkUpsertPort struct {
@@ -475,7 +476,7 @@ SELECT COUNT(*)
 		data := httptestx.RequireSuccessEnvelope(t, resp, http.StatusCreated)["data"].(map[string]any)
 		row := data["row"].(map[string]any)
 		recordID := row["record_id"].(string)
-		requireMutationRecorded(t, harness.DB, data["change_set_id"].(string), recordID, adminID.String(), "timeline.rows.create", "txn-entity_linking-u-4-08-create-row", 3, 1)
+		requireMutationRecorded(t, harness.DB, data["change_set_id"].(string), recordID, adminID.String(), "timeline.rows.create", "txn-entity_linking-u-4-08-create-row", 5, 1)
 
 		hostLink := lookupActiveLink(t, harness.DB, mustUUID(t, incidentID), mustUUID(t, recordID), entitytest.CanonicalHostRecordID, "observed_on_host")
 		linktest.RequireActiveLink(
@@ -867,7 +868,7 @@ SELECT COUNT(*)
 		seedEntityAlias(t, harness.DB, incidentID, actorID, entitytest.CanonicalHostRecordID, "host", "Import Host Alias")
 
 		ctx := context.Background()
-		tx, err := harness.Pool.Begin(ctx)
+		tx, err := revisions.BeginTx(ctx, harness.Pool, pgx.TxOptions{})
 		if err != nil {
 			t.Fatalf("begin Timeline import transaction: %v", err)
 		}
@@ -914,9 +915,9 @@ SELECT COUNT(*)
 					},
 				},
 			},
-			ChangeSetID: changeSetID,
-			SequenceNo:  1,
-			Now:         now,
+			ChangeSetID:       changeSetID,
+			MutationSequencer: ownerfacade.NewImportMutationSequencer(),
+			Now:               now,
 		})
 		if err != nil {
 			t.Fatalf("create imported Timeline row: %v", err)
@@ -1313,7 +1314,7 @@ func TestManualTimelineConfidenceNull_Integration(t *testing.T) {
 		)
 		createData := httptestx.RequireSuccessEnvelope(t, createResp, http.StatusCreated)["data"].(map[string]any)
 		recordID := createData["row"].(map[string]any)["record_id"].(string)
-		requireMutationRecorded(t, harness.DB, createData["change_set_id"].(string), recordID, adminID.String(), "timeline.rows.create", "txn-entity_linking-i-4-09-create-row", 2, 1)
+		requireMutationRecorded(t, harness.DB, createData["change_set_id"].(string), recordID, adminID.String(), "timeline.rows.create", "txn-entity_linking-i-4-09-create-row", 3, 1)
 
 		link := lookupActiveLink(t, harness.DB, mustUUID(t, incidentID), mustUUID(t, recordID), entitytest.CanonicalHostRecordID, "observed_on_host")
 		linktest.RequireActiveLink(
@@ -1446,7 +1447,7 @@ UPDATE incident_memberships
 		if got := int64(data["row"].(map[string]any)["row_version"].(float64)); got != 2 {
 			t.Fatalf("unexpected add_resolved_ref row_version: got %d want 2", got)
 		}
-		requireMutationRecorded(t, harness.DB, data["change_set_id"].(string), recordID, adminID.String(), "timeline.records.patch", "txn-entity_linking-i-4-09-add-patch", 2, 2)
+		requireMutationRecorded(t, harness.DB, data["change_set_id"].(string), recordID, adminID.String(), "timeline.records.patch", "txn-entity_linking-i-4-09-add-patch", 3, 2)
 
 		link := lookupActiveLink(t, harness.DB, mustUUID(t, incidentID), mustUUID(t, recordID), entitytest.CanonicalHostRecordID, "observed_on_host")
 		linktest.RequireActiveLink(

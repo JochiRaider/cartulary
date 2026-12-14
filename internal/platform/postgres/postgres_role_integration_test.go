@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
@@ -69,6 +70,7 @@ func TestPostgresPurposeConnectionsEstablishExactIdentity_Integration(t *testing
 				t.Fatalf("pool max connections = %d, want configured 2", got)
 			}
 			assertPostgresTLS(t, admin, pool.QueryRow(ctx, `SELECT pg_backend_pid()`), test.login)
+			assertUUIDParameterEncoding(t, pool)
 			first, err := pool.Acquire(ctx)
 			if err != nil {
 				pool.Close()
@@ -199,6 +201,30 @@ func TestPostgresPurposeConnectionsEstablishExactIdentity_Integration(t *testing
 				}
 			}
 		})
+	}
+}
+
+// assertUUIDParameterEncoding proves that an admitted connection sends a
+// uuid.UUID as the identifier it names, whether the parameter is a uuid, an
+// element of a uuid array or text, and that a nil pointer is SQL null.
+func assertUUIDParameterEncoding(t *testing.T, pool postgres.AdmittedPool) {
+	t.Helper()
+	first := uuid.MustParse("0b0f6a52-2c4e-4c3e-9d1a-6f0e8b7c5a41")
+	second := uuid.MustParse("f3e2d1c0-b9a8-4776-8564-534231201f0e")
+	var missing *uuid.UUID
+	var array, single, text, pointer string
+	var null bool
+	if err := pool.QueryRow(context.Background(),
+		`SELECT $1::uuid[]::text, $2::uuid::text, $3::text, $4::uuid::text, $5::uuid IS NULL`,
+		[]uuid.UUID{first, second}, first, second, &second, missing,
+	).Scan(&array, &single, &text, &pointer, &null); err != nil {
+		t.Fatalf("uuid parameters: %v", err)
+	}
+	if want := "{" + first.String() + "," + second.String() + "}"; array != want {
+		t.Fatalf("uuid array parameter = %q, want %q", array, want)
+	}
+	if single != first.String() || text != second.String() || pointer != second.String() || !null {
+		t.Fatalf("uuid parameters = %q, %q, %q, null %v", single, text, pointer, null)
 	}
 }
 

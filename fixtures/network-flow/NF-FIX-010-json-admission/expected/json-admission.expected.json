@@ -1,6 +1,6 @@
 {
   "fixture_id": "NF-FIX-010-json-admission",
-  "freeze_revision": 6,
+  "freeze_revision": 7,
   "outcomes": [
     {
       "case": "valid",
@@ -30,9 +30,13 @@
         "error": {
           "Status": 400,
           "Code": "network_flow_invalid_request",
-          "Message": "network_flow_invalid_request",
+          "Message": "request body must be one JSON object",
           "Details": {
-            "reason_code": "duplicate_member"
+            "actual_kind": null,
+            "expected_contract": "cartulary.network_flow.table_query_request.v3",
+            "field": null,
+            "reason_code": "duplicate_member",
+            "retry_action": "correct_request"
           },
           "Conflict": null,
           "Retryable": false
@@ -83,9 +87,13 @@
         "error": {
           "Status": 400,
           "Code": "network_flow_invalid_request",
-          "Message": "network_flow_invalid_request",
+          "Message": "request body must be one JSON object",
           "Details": {
-            "reason_code": "malformed_json"
+            "actual_kind": null,
+            "expected_contract": "cartulary.network_flow.table_query_request.v3",
+            "field": null,
+            "reason_code": "malformed_json",
+            "retry_action": "correct_request"
           },
           "Conflict": null,
           "Retryable": false
@@ -100,9 +108,13 @@
         "error": {
           "Status": 400,
           "Code": "network_flow_invalid_request",
-          "Message": "network_flow_invalid_request",
+          "Message": "request body must be one JSON object",
           "Details": {
-            "reason_code": "body_not_object"
+            "actual_kind": null,
+            "expected_contract": "cartulary.network_flow.table_query_request.v3",
+            "field": null,
+            "reason_code": "body_not_object",
+            "retry_action": "correct_request"
           },
           "Conflict": null,
           "Retryable": false
@@ -117,9 +129,13 @@
         "error": {
           "Status": 400,
           "Code": "network_flow_invalid_request",
-          "Message": "network_flow_invalid_request",
+          "Message": "request body must be one JSON object",
           "Details": {
-            "reason_code": "body_not_object"
+            "actual_kind": null,
+            "expected_contract": "cartulary.network_flow.table_query_request.v3",
+            "field": null,
+            "reason_code": "body_not_object",
+            "retry_action": "correct_request"
           },
           "Conflict": null,
           "Retryable": false
@@ -134,9 +150,13 @@
         "error": {
           "Status": 400,
           "Code": "network_flow_invalid_request",
-          "Message": "network_flow_invalid_request",
+          "Message": "request body must be one JSON object",
           "Details": {
-            "reason_code": "malformed_json"
+            "actual_kind": null,
+            "expected_contract": "cartulary.network_flow.table_query_request.v3",
+            "field": null,
+            "reason_code": "malformed_json",
+            "retry_action": "correct_request"
           },
           "Conflict": null,
           "Retryable": false
@@ -151,9 +171,13 @@
         "error": {
           "Status": 400,
           "Code": "network_flow_invalid_request",
-          "Message": "network_flow_invalid_request",
+          "Message": "request body must be one JSON object",
           "Details": {
-            "reason_code": "duplicate_member"
+            "actual_kind": null,
+            "expected_contract": "cartulary.network_flow.table_query_request.v3",
+            "field": null,
+            "reason_code": "duplicate_member",
+            "retry_action": "correct_request"
           },
           "Conflict": null,
           "Retryable": false
@@ -168,9 +192,13 @@
         "error": {
           "Status": 400,
           "Code": "network_flow_invalid_request",
-          "Message": "network_flow_invalid_request",
+          "Message": "request body must be one JSON object",
           "Details": {
-            "reason_code": "malformed_json"
+            "actual_kind": null,
+            "expected_contract": "cartulary.network_flow.table_query_request.v3",
+            "field": null,
+            "reason_code": "malformed_json",
+            "retry_action": "correct_request"
           },
           "Conflict": null,
           "Retryable": false
@@ -185,9 +213,13 @@
         "error": {
           "Status": 400,
           "Code": "network_flow_invalid_request",
-          "Message": "network_flow_invalid_request",
+          "Message": "request body must be one JSON object",
           "Details": {
-            "reason_code": "malformed_json"
+            "actual_kind": null,
+            "expected_contract": "cartulary.network_flow.table_query_request.v3",
+            "field": null,
+            "reason_code": "malformed_json",
+            "retry_action": "correct_request"
           },
           "Conflict": null,
           "Retryable": false

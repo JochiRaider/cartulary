@@ -2,7 +2,6 @@ package projection
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
@@ -13,22 +12,31 @@ import (
 	indicatorprojection "github.com/JochiRaider/cartulary/internal/modules/indicators/workbookprojection"
 )
 
-func LoadProjectionInputTx(
+// LoadProjectionInputsTx reads the live Indicators among a set of records with one
+// statement, in record order. Absent and deleted records are left out.
+func LoadProjectionInputsTx(
 	ctx context.Context,
 	tx pgx.Tx,
-	recordID uuid.UUID,
-) (indicatorprojection.ProjectionInput, bool, error) {
-	input, err := scanProjectionInput(tx.QueryRow(ctx, indicatorProjectionSourceSQL+`
- WHERE i.record_id = $1
+	recordIDs []uuid.UUID,
+) ([]indicatorprojection.ProjectionInput, error) {
+	if len(recordIDs) == 0 {
+		return []indicatorprojection.ProjectionInput{}, nil
+	}
+	rows, err := tx.Query(ctx, indicatorProjectionSourceSQL+`
+ WHERE i.record_id = ANY($1::uuid[])
    AND r.deleted_at IS NULL
-`, recordID))
-	if errors.Is(err, pgx.ErrNoRows) {
-		return indicatorprojection.ProjectionInput{}, false, nil
-	}
+ ORDER BY i.record_id
+`, recordIDs)
 	if err != nil {
-		return indicatorprojection.ProjectionInput{}, false, fmt.Errorf("load Indicator projection input: %w", err)
+		return nil, fmt.Errorf("load Indicator projection inputs: %w", err)
 	}
-	return input, true, nil
+	inputs, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (indicatorprojection.ProjectionInput, error) {
+		return scanProjectionInput(row)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("scan Indicator projection input: %w", err)
+	}
+	return inputs, nil
 }
 
 func ListProjectionInputsTx(

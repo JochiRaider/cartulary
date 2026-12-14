@@ -2,8 +2,8 @@ package workbook
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
-	"io"
 	"time"
 
 	"github.com/google/uuid"
@@ -31,16 +31,16 @@ func (operation ClipboardOperation) Execute(ctx context.Context, command Clipboa
 }
 
 type ClipboardProvider interface {
-	DecodeClipboard(io.Reader) (ClipboardOperation, *MutationFailure, error)
+	DecodeClipboard(map[string]json.RawMessage) (ClipboardOperation, *MutationFailure, error)
 }
 
 type clipboardProvider[T any] struct {
-	decode  func(io.Reader) (T, bool, *MutationFailure, error)
+	decode  func(map[string]json.RawMessage) (T, bool, *MutationFailure, error)
 	execute func(context.Context, ClipboardCommand, T) (MutationOutcome, error)
 }
 
 func NewClipboardProvider[T any](
-	decode func(io.Reader) (T, bool, *MutationFailure, error),
+	decode func(map[string]json.RawMessage) (T, bool, *MutationFailure, error),
 	execute func(context.Context, ClipboardCommand, T) (MutationOutcome, error),
 ) (ClipboardProvider, error) {
 	if decode == nil || execute == nil {
@@ -49,8 +49,8 @@ func NewClipboardProvider[T any](
 	return &clipboardProvider[T]{decode: decode, execute: execute}, nil
 }
 
-func (provider *clipboardProvider[T]) DecodeClipboard(reader io.Reader) (ClipboardOperation, *MutationFailure, error) {
-	value, present, failure, err := provider.decode(reader)
+func (provider *clipboardProvider[T]) DecodeClipboard(members map[string]json.RawMessage) (ClipboardOperation, *MutationFailure, error) {
+	value, present, failure, err := provider.decode(members)
 	if validationErr := validateDecodedMutationValue("clipboard", value, present, failure, err); validationErr != nil {
 		return ClipboardOperation{}, nil, validationErr
 	}
@@ -82,16 +82,16 @@ func (operation BulkOperation) Execute(ctx context.Context, command BulkCommand)
 }
 
 type BulkProvider interface {
-	DecodeBulk(io.Reader) (BulkOperation, *MutationFailure, error)
+	DecodeBulk(map[string]json.RawMessage) (BulkOperation, *MutationFailure, error)
 }
 
 type bulkProvider[T any] struct {
-	decode  func(io.Reader) (T, bool, *MutationFailure, error)
+	decode  func(map[string]json.RawMessage) (T, bool, *MutationFailure, error)
 	execute func(context.Context, BulkCommand, T) (MutationOutcome, error)
 }
 
 func NewBulkProvider[T any](
-	decode func(io.Reader) (T, bool, *MutationFailure, error),
+	decode func(map[string]json.RawMessage) (T, bool, *MutationFailure, error),
 	execute func(context.Context, BulkCommand, T) (MutationOutcome, error),
 ) (BulkProvider, error) {
 	if decode == nil || execute == nil {
@@ -100,8 +100,8 @@ func NewBulkProvider[T any](
 	return &bulkProvider[T]{decode: decode, execute: execute}, nil
 }
 
-func (provider *bulkProvider[T]) DecodeBulk(reader io.Reader) (BulkOperation, *MutationFailure, error) {
-	value, present, failure, err := provider.decode(reader)
+func (provider *bulkProvider[T]) DecodeBulk(members map[string]json.RawMessage) (BulkOperation, *MutationFailure, error) {
+	value, present, failure, err := provider.decode(members)
 	if validationErr := validateDecodedMutationValue("bulk", value, present, failure, err); validationErr != nil {
 		return BulkOperation{}, nil, validationErr
 	}
@@ -132,16 +132,16 @@ func (operation LinkedNoteOperation) Execute(ctx context.Context, command Linked
 }
 
 type LinkedNoteProvider interface {
-	DecodeLinkedNote(io.Reader) (LinkedNoteOperation, *MutationFailure, error)
+	DecodeLinkedNote(map[string]json.RawMessage) (LinkedNoteOperation, *MutationFailure, error)
 }
 
 type linkedNoteProvider[T any] struct {
-	decode  func(io.Reader) (T, bool, *MutationFailure, error)
+	decode  func(map[string]json.RawMessage) (T, bool, *MutationFailure, error)
 	execute func(context.Context, LinkedNoteCommand, T) (MutationOutcome, error)
 }
 
 func NewLinkedNoteProvider[T any](
-	decode func(io.Reader) (T, bool, *MutationFailure, error),
+	decode func(map[string]json.RawMessage) (T, bool, *MutationFailure, error),
 	execute func(context.Context, LinkedNoteCommand, T) (MutationOutcome, error),
 ) (LinkedNoteProvider, error) {
 	if decode == nil || execute == nil {
@@ -150,8 +150,8 @@ func NewLinkedNoteProvider[T any](
 	return &linkedNoteProvider[T]{decode: decode, execute: execute}, nil
 }
 
-func (provider *linkedNoteProvider[T]) DecodeLinkedNote(reader io.Reader) (LinkedNoteOperation, *MutationFailure, error) {
-	value, present, failure, err := provider.decode(reader)
+func (provider *linkedNoteProvider[T]) DecodeLinkedNote(members map[string]json.RawMessage) (LinkedNoteOperation, *MutationFailure, error) {
+	value, present, failure, err := provider.decode(members)
 	if validationErr := validateDecodedMutationValue("linked-note", value, present, failure, err); validationErr != nil {
 		return LinkedNoteOperation{}, nil, validationErr
 	}
@@ -182,16 +182,16 @@ func (operation SupersedeOperation) Execute(ctx context.Context, command Superse
 }
 
 type SupersedeProvider interface {
-	DecodeSupersede(io.Reader) (SupersedeOperation, *MutationFailure, error)
+	DecodeSupersede(map[string]json.RawMessage) (SupersedeOperation, *MutationFailure, error)
 }
 
 type supersedeProvider[T any] struct {
-	decode  func(io.Reader) (T, bool, *MutationFailure, error)
+	decode  func(map[string]json.RawMessage) (T, bool, *MutationFailure, error)
 	execute func(context.Context, SupersedeCommand, T) (MutationOutcome, error)
 }
 
 func NewSupersedeProvider[T any](
-	decode func(io.Reader) (T, bool, *MutationFailure, error),
+	decode func(map[string]json.RawMessage) (T, bool, *MutationFailure, error),
 	execute func(context.Context, SupersedeCommand, T) (MutationOutcome, error),
 ) (SupersedeProvider, error) {
 	if decode == nil || execute == nil {
@@ -200,8 +200,8 @@ func NewSupersedeProvider[T any](
 	return &supersedeProvider[T]{decode: decode, execute: execute}, nil
 }
 
-func (provider *supersedeProvider[T]) DecodeSupersede(reader io.Reader) (SupersedeOperation, *MutationFailure, error) {
-	value, present, failure, err := provider.decode(reader)
+func (provider *supersedeProvider[T]) DecodeSupersede(members map[string]json.RawMessage) (SupersedeOperation, *MutationFailure, error) {
+	value, present, failure, err := provider.decode(members)
 	if validationErr := validateDecodedMutationValue("supersede", value, present, failure, err); validationErr != nil {
 		return SupersedeOperation{}, nil, validationErr
 	}

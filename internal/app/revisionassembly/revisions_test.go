@@ -55,7 +55,11 @@ func (revisionsCompositionTestPublications) AppendRecordChangedTx(context.Contex
 	return nil
 }
 
-func (revisionsCompositionTestProjection) RefreshRowTx(context.Context, pgx.Tx, string, uuid.UUID) error {
+func (revisionsCompositionTestPublications) AppendRecordChangesTx(context.Context, pgx.Tx, []collaboration.RecordChangeIntentInput) error {
+	return nil
+}
+
+func (revisionsCompositionTestProjection) RefreshRowsTx(context.Context, pgx.Tx, string, []uuid.UUID) error {
 	return nil
 }
 
@@ -63,8 +67,8 @@ func (projection revisionsCompositionTestProjection) Supports(viewSchemaID strin
 	return viewSchemaID != projection.unserved
 }
 
-func (revisionsCompositionTestProjection) LoadRowTx(context.Context, pgx.Tx, string, uuid.UUID) (map[string]any, error) {
-	return nil, pgx.ErrNoRows
+func (revisionsCompositionTestProjection) LoadRowsTx(context.Context, pgx.Tx, string, []uuid.UUID) (map[uuid.UUID]map[string]any, error) {
+	return map[uuid.UUID]map[string]any{}, nil
 }
 
 func TestCurrentProviderContributionsDeclareExactAdmittedRecordViewRoutes(t *testing.T) {

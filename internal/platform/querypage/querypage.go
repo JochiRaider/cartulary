@@ -18,10 +18,10 @@ var ErrInvalidPosition = errors.New("invalid query page position")
 type Window struct {
 	Limit    int
 	Position map[string]string
-	// TargetRecordID and Before are private bounded locator selections. They
+	// TargetRecordIDs and Before are private bounded locator selections. They
 	// are never admitted from an ordinary public query request.
-	TargetRecordID string
-	Before         bool
+	TargetRecordIDs []string
+	Before          bool
 }
 
 type Result struct {

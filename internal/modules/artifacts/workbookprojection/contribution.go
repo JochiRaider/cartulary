@@ -22,7 +22,8 @@ type Rows interface {
 }
 
 type SourceReader interface {
-	LoadProjectionInputTx(context.Context, pgx.Tx, uuid.UUID) (ProjectionInput, bool, error)
+	// LoadProjectionInputsTx reads the live records among a set of records.
+	LoadProjectionInputsTx(context.Context, pgx.Tx, []uuid.UUID) ([]ProjectionInput, error)
 	ListProjectionInputsTx(context.Context, pgx.Tx, uuid.UUID, *uuid.UUID, int) (ProjectionInputPage, error)
 }
 

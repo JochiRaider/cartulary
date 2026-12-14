@@ -25,8 +25,8 @@ func newTimelineProvider(descriptor providercontract.ProviderDescriptor, source 
 		loadEvidenceAssociationStateTx: func(ctx context.Context, store *Store, tx pgx.Tx, recordID uuid.UUID) (map[string]any, error) {
 			return store.LoadRowTx(ctx, tx, descriptor.ViewSchemaIDs[0], recordID)
 		},
-		refreshRowTx: func(ctx context.Context, store *Store, tx pgx.Tx, recordID uuid.UUID) error {
-			return store.refreshTimelineTxCore(ctx, tx, recordID, source)
+		refreshRowsTx: func(ctx context.Context, store *Store, tx pgx.Tx, recordIDs []uuid.UUID) error {
+			return store.refreshTimelineRowsTx(ctx, tx, recordIDs, source)
 		},
 		rebuildIncidentTx: func(ctx context.Context, store *Store, tx pgx.Tx, incidentID uuid.UUID) error {
 			return store.rebuildIncidentTimelineTxCore(ctx, tx, incidentID, source)
@@ -42,8 +42,8 @@ func newHostProvider(descriptor providercontract.ProviderDescriptor, source enti
 		loadEvidenceAssociationStateTx: func(ctx context.Context, store *Store, tx pgx.Tx, recordID uuid.UUID) (map[string]any, error) {
 			return loadHostEvidenceAssociationStateTx(ctx, store, tx, recordID)
 		},
-		refreshRowTx: func(ctx context.Context, store *Store, tx pgx.Tx, recordID uuid.UUID) error {
-			return store.refreshHostTxCore(ctx, tx, recordID, source)
+		refreshRowsTx: func(ctx context.Context, store *Store, tx pgx.Tx, recordIDs []uuid.UUID) error {
+			return store.refreshHostRowsTx(ctx, tx, recordIDs, source)
 		},
 		rebuildIncidentTx: func(ctx context.Context, store *Store, tx pgx.Tx, incidentID uuid.UUID) error {
 			return store.rebuildIncidentHostsTxCore(ctx, tx, incidentID, source)
@@ -59,8 +59,8 @@ func newIdentityProvider(descriptor providercontract.ProviderDescriptor, source 
 		loadEvidenceAssociationStateTx: func(ctx context.Context, store *Store, tx pgx.Tx, recordID uuid.UUID) (map[string]any, error) {
 			return loadIdentityEvidenceAssociationStateTx(ctx, store, tx, recordID)
 		},
-		refreshRowTx: func(ctx context.Context, store *Store, tx pgx.Tx, recordID uuid.UUID) error {
-			return store.refreshIdentityTxCore(ctx, tx, recordID, source)
+		refreshRowsTx: func(ctx context.Context, store *Store, tx pgx.Tx, recordIDs []uuid.UUID) error {
+			return store.refreshIdentityRowsTx(ctx, tx, recordIDs, source)
 		},
 		rebuildIncidentTx: func(ctx context.Context, store *Store, tx pgx.Tx, incidentID uuid.UUID) error {
 			return store.rebuildIncidentIdentitiesTxCore(ctx, tx, incidentID, source)
@@ -73,8 +73,8 @@ func newIndicatorProvider(descriptor providercontract.ProviderDescriptor, source
 		descriptor:    descriptor,
 		queryStrategy: queryStrategyCompiledPlan,
 		queryPlans:    queryengine.IndicatorPlans(),
-		refreshRowTx: func(ctx context.Context, store *Store, tx pgx.Tx, recordID uuid.UUID) error {
-			return store.refreshIndicatorTxCore(ctx, tx, recordID, source)
+		refreshRowsTx: func(ctx context.Context, store *Store, tx pgx.Tx, recordIDs []uuid.UUID) error {
+			return store.refreshIndicatorRowsTx(ctx, tx, recordIDs, source)
 		},
 		rebuildIncidentTx: func(ctx context.Context, store *Store, tx pgx.Tx, incidentID uuid.UUID) error {
 			return store.rebuildIncidentIndicatorsTxCore(ctx, tx, incidentID, source)
@@ -87,8 +87,8 @@ func newAssessmentProvider(descriptor providercontract.ProviderDescriptor, sourc
 		descriptor:    descriptor,
 		queryStrategy: queryStrategyCompiledPlan,
 		queryPlans:    queryengine.AssessmentPlans(),
-		refreshRowTx: func(ctx context.Context, store *Store, tx pgx.Tx, recordID uuid.UUID) error {
-			return store.refreshAssessmentTxCore(ctx, tx, recordID, source)
+		refreshRowsTx: func(ctx context.Context, store *Store, tx pgx.Tx, recordIDs []uuid.UUID) error {
+			return store.refreshAssessmentRowsTx(ctx, tx, recordIDs, source)
 		},
 		rebuildIncidentTx: func(ctx context.Context, store *Store, tx pgx.Tx, incidentID uuid.UUID) error {
 			return store.rebuildIncidentAssessmentsTxCore(ctx, tx, incidentID, source)
@@ -101,8 +101,8 @@ func newArtifactProvider(descriptor providercontract.ProviderDescriptor, source 
 		descriptor:    descriptor,
 		queryStrategy: queryStrategyCompiledPlan,
 		queryPlans:    queryengine.ArtifactPlans(),
-		refreshRowTx: func(ctx context.Context, store *Store, tx pgx.Tx, recordID uuid.UUID) error {
-			return store.refreshArtifactTxCore(ctx, tx, recordID, source)
+		refreshRowsTx: func(ctx context.Context, store *Store, tx pgx.Tx, recordIDs []uuid.UUID) error {
+			return store.refreshArtifactRowsTx(ctx, tx, recordIDs, source)
 		},
 		rebuildIncidentTx: func(ctx context.Context, store *Store, tx pgx.Tx, incidentID uuid.UUID) error {
 			return store.rebuildIncidentArtifactsTxCore(ctx, tx, incidentID, source)
@@ -115,8 +115,8 @@ func newEvidenceProvider(descriptor providercontract.ProviderDescriptor, source 
 		descriptor:    descriptor,
 		queryStrategy: queryStrategyCompiledPlan,
 		queryPlans:    queryengine.EvidencePlans(),
-		refreshRowTx: func(ctx context.Context, store *Store, tx pgx.Tx, recordID uuid.UUID) error {
-			return store.refreshEvidenceTxCore(ctx, tx, recordID, source)
+		refreshRowsTx: func(ctx context.Context, store *Store, tx pgx.Tx, recordIDs []uuid.UUID) error {
+			return store.refreshEvidenceRowsTx(ctx, tx, recordIDs, source)
 		},
 		rebuildIncidentTx: func(ctx context.Context, store *Store, tx pgx.Tx, incidentID uuid.UUID) error {
 			return store.rebuildIncidentEvidenceTxCore(ctx, tx, incidentID, source)
@@ -129,8 +129,8 @@ func newPartyProvider(descriptor providercontract.ProviderDescriptor, source par
 		descriptor:    descriptor,
 		queryStrategy: queryStrategyCompiledPlan,
 		queryPlans:    queryengine.PartyPlans(),
-		refreshRowTx: func(ctx context.Context, store *Store, tx pgx.Tx, recordID uuid.UUID) error {
-			return store.refreshPartyTxCore(ctx, tx, recordID, source)
+		refreshRowsTx: func(ctx context.Context, store *Store, tx pgx.Tx, recordIDs []uuid.UUID) error {
+			return store.refreshPartyRowsTx(ctx, tx, recordIDs, source)
 		},
 		rebuildIncidentTx: func(ctx context.Context, store *Store, tx pgx.Tx, incidentID uuid.UUID) error {
 			return store.rebuildIncidentPartiesTxCore(ctx, tx, incidentID, source)
@@ -143,8 +143,8 @@ func newTaskRequestProvider(descriptor providercontract.ProviderDescriptor, sour
 		descriptor:    descriptor,
 		queryStrategy: queryStrategyCompiledPlan,
 		queryPlans:    queryengine.TaskRequestPlans(),
-		refreshRowTx: func(ctx context.Context, store *Store, tx pgx.Tx, recordID uuid.UUID) error {
-			return store.refreshTaskRequestTxCore(ctx, tx, recordID, source)
+		refreshRowsTx: func(ctx context.Context, store *Store, tx pgx.Tx, recordIDs []uuid.UUID) error {
+			return store.refreshTaskRequestRowsTx(ctx, tx, recordIDs, source)
 		},
 		rebuildIncidentTx: func(ctx context.Context, store *Store, tx pgx.Tx, incidentID uuid.UUID) error {
 			return store.rebuildIncidentTaskRequestsTxCore(ctx, tx, incidentID, source)
@@ -157,8 +157,8 @@ func newDecisionProvider(descriptor providercontract.ProviderDescriptor, source 
 		descriptor:    descriptor,
 		queryStrategy: queryStrategyCompiledPlan,
 		queryPlans:    queryengine.DecisionPlans(),
-		refreshRowTx: func(ctx context.Context, store *Store, tx pgx.Tx, recordID uuid.UUID) error {
-			return store.refreshDecisionTxCore(ctx, tx, recordID, source)
+		refreshRowsTx: func(ctx context.Context, store *Store, tx pgx.Tx, recordIDs []uuid.UUID) error {
+			return store.refreshDecisionRowsTx(ctx, tx, recordIDs, source)
 		},
 		rebuildIncidentTx: func(ctx context.Context, store *Store, tx pgx.Tx, incidentID uuid.UUID) error {
 			return store.rebuildIncidentDecisionsTxCore(ctx, tx, incidentID, source)

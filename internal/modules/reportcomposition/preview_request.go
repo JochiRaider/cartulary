@@ -2,8 +2,9 @@ package reportcomposition
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
+
+	"github.com/JochiRaider/cartulary/internal/platform/strictjson"
 )
 
 // DecodeNormalizedPreviewRequest reads the private idempotency representation,
@@ -12,18 +13,14 @@ import (
 // additional, noncanonical or altered retained members rather than repairing them.
 func DecodeNormalizedPreviewRequest(raw []byte) (PreviewRequest, error) {
 	invalid := errors.New("reportcomposition: invalid normalized preview request")
-	object, apiErr := decodeJSONObject(bytes.NewReader(raw))
-	if apiErr != nil {
+	object, err := strictjson.DecodeUnicodeObject(bytes.NewReader(raw))
+	if err != nil {
 		return PreviewRequest{}, invalid
 	}
 	if bytes.Equal(object["composition_version"], []byte("null")) {
 		delete(object, "composition_version")
 	}
-	public, err := json.Marshal(object)
-	if err != nil {
-		return PreviewRequest{}, invalid
-	}
-	request, apiErr := DecodePreviewRequest(bytes.NewReader(public))
+	request, apiErr := DecodePreviewRequest(object)
 	if apiErr != nil || !bytes.Equal(request.Normalized, raw) {
 		return PreviewRequest{}, invalid
 	}

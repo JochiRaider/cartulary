@@ -241,14 +241,24 @@ func TestNetworkFlowImportFacadePublishesCompleteBinding(t *testing.T) {
 func AssertJSONAdmissionAndErrorDetails(t *testing.T) {
 	t.Helper()
 	limits := defaultLimits()
-	_, apiErr := decodeAcceptedRowQueryRequest(strings.NewReader(`{"schema_id":"cartulary.network_flow.table_query_request.v3","visible_label":"Source IP"}`), schemaTableQueryRequest, schemaTableQueryContinuation, limits)
+	_, apiErr := decodeAcceptedRowQueryRequest(testMembers(`{"schema_id":"cartulary.network_flow.table_query_request.v3","visible_label":"Source IP"}`), schemaTableQueryRequest, schemaTableQueryContinuation, limits)
 	requireAPIError(t, apiErr, "network_flow_invalid_request", "unknown_member")
-	_, apiErr = decodeAcceptedRowQueryRequest(strings.NewReader(`{"schema_id":"cartulary.network_flow.table_query_request.v3","schema_id":"cartulary.network_flow.table_query_request.v3"}`), schemaTableQueryRequest, schemaTableQueryContinuation, limits)
-	requireAPIError(t, apiErr, "network_flow_invalid_request", "duplicate_member")
-	for _, body := range []string{`[]`, `{`, `{"schema_id":null}`} {
-		_, apiErr = decodeAcceptedRowQueryRequest(strings.NewReader(body), schemaTableQueryRequest, schemaTableQueryContinuation, limits)
-		requireAPIError(t, apiErr, "network_flow_invalid_request", "")
+	// Framing failures are platform body admission's, under the family
+	// declaration of the operation policy (Core 01 REQ-01-715).
+	for _, framing := range []struct{ body, reason string }{
+		{`{"schema_id":"cartulary.network_flow.table_query_request.v3","schema_id":"cartulary.network_flow.table_query_request.v3"}`, "duplicate_member"},
+		{`[]`, "body_not_object"},
+		{`{`, "malformed_json"},
+	} {
+		resolved, err := operationRequest("nf.tables.query", strings.NewReader(framing.body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, framingErr := decodeAcceptedRowQueryRequestHTTP(resolved, schemaTableQueryRequest, schemaTableQueryContinuation, limits)
+		requireAPIError(t, framingErr, "network_flow_invalid_request", framing.reason)
 	}
+	_, apiErr = decodeAcceptedRowQueryRequest(testMembers(`{"schema_id":null}`), schemaTableQueryRequest, schemaTableQueryContinuation, limits)
+	requireAPIError(t, apiErr, "network_flow_invalid_request", "")
 	for _, variant := range []struct{ initial, continuation string }{
 		{schemaTableQueryRequest, schemaTableQueryContinuation},
 		{schemaRowsQueryRequest, schemaRowsQueryContinuation},
@@ -265,11 +275,11 @@ func AssertJSONAdmissionAndErrorDetails(t *testing.T) {
 			var failure *semanticFailure
 			switch variant.initial {
 			case schemaRejectedRowsQueryRequest:
-				_, failure = decodeRejectedRowsQueryRequest(strings.NewReader(input), limits)
+				_, failure = decodeRejectedRowsQueryRequest(testMembers(input), limits)
 			case schemaGraphContributorQueryRequest:
-				_, failure = decodeGraphContributorQueryRequestValue(strings.NewReader(input), limits)
+				_, failure = decodeGraphContributorQueryRequestValue(testMembers(input), limits)
 			default:
-				_, failure = decodeAcceptedRowQueryRequest(strings.NewReader(input), variant.initial, variant.continuation, limits)
+				_, failure = decodeAcceptedRowQueryRequest(testMembers(input), variant.initial, variant.continuation, limits)
 			}
 			requireAPIError(t, failure, "network_flow_cursor_invalid", body.reason)
 		}
@@ -306,17 +316,17 @@ func AssertMappingApprovalBoundary(t *testing.T) {
 func AssertQueryAndTableScopeBoundary(t *testing.T) {
 	t.Helper()
 	limits := defaultLimits()
-	_, apiErr := decodeAcceptedRowQueryRequest(strings.NewReader(`{"schema_id":"cartulary.network_flow.rows_query_request.v3","table_scope":{"mode":"selected_tables","selected_table_ids":["nft_a","nft_a"]}}`), schemaRowsQueryRequest, schemaRowsQueryContinuation, limits)
+	_, apiErr := decodeAcceptedRowQueryRequest(testMembers(`{"schema_id":"cartulary.network_flow.rows_query_request.v3","table_scope":{"mode":"selected_tables","selected_table_ids":["nft_a","nft_a"]}}`), schemaRowsQueryRequest, schemaRowsQueryContinuation, limits)
 	requireAPIError(t, apiErr, "network_flow_invalid_table_scope", "duplicate_table_id")
-	_, apiErr = decodeAcceptedRowQueryRequest(strings.NewReader(`{"schema_id":"cartulary.network_flow.table_query_request.v3","filters":[{"field_key":"Source IP","op":"eq","value":"192.0.2.10"}]}`), schemaTableQueryRequest, schemaTableQueryContinuation, limits)
+	_, apiErr = decodeAcceptedRowQueryRequest(testMembers(`{"schema_id":"cartulary.network_flow.table_query_request.v3","filters":[{"field_key":"Source IP","op":"eq","value":"192.0.2.10"}]}`), schemaTableQueryRequest, schemaTableQueryContinuation, limits)
 	requireAPIError(t, apiErr, "network_flow_invalid_filter", "unknown_field")
-	_, apiErr = decodeAcceptedRowQueryRequest(strings.NewReader(`{"schema_id":"cartulary.network_flow.table_query_request.v3","filters":[{"field_key":"network_flow.endpoint_a_ip","op":"in","value":["198.51.100.200","198.51.100.200"]}]}`), schemaTableQueryRequest, schemaTableQueryContinuation, limits)
+	_, apiErr = decodeAcceptedRowQueryRequest(testMembers(`{"schema_id":"cartulary.network_flow.table_query_request.v3","filters":[{"field_key":"network_flow.endpoint_a_ip","op":"in","value":["198.51.100.200","198.51.100.200"]}]}`), schemaTableQueryRequest, schemaTableQueryContinuation, limits)
 	requireAPIError(t, apiErr, "network_flow_invalid_filter", "duplicate_in_value")
-	_, apiErr = decodeAcceptedRowQueryRequest(strings.NewReader(`{"schema_id":"cartulary.network_flow.table_query_request.v3","sort":[{"field_key":"network_flow.endpoint_ip","direction":"asc"}]}`), schemaTableQueryRequest, schemaTableQueryContinuation, limits)
+	_, apiErr = decodeAcceptedRowQueryRequest(testMembers(`{"schema_id":"cartulary.network_flow.table_query_request.v3","sort":[{"field_key":"network_flow.endpoint_ip","direction":"asc"}]}`), schemaTableQueryRequest, schemaTableQueryContinuation, limits)
 	requireAPIError(t, apiErr, "network_flow_invalid_sort", "unknown_field")
 	for _, maximum := range []int64{50, 150, 1000} {
 		limits.MaxQueryLimit = maximum
-		request, apiErr := decodeAcceptedRowQueryRequest(strings.NewReader(`{"schema_id":"cartulary.network_flow.table_query_request.v3"}`), schemaTableQueryRequest, schemaTableQueryContinuation, limits)
+		request, apiErr := decodeAcceptedRowQueryRequest(testMembers(`{"schema_id":"cartulary.network_flow.table_query_request.v3"}`), schemaTableQueryRequest, schemaTableQueryContinuation, limits)
 		if apiErr != nil || request.Limit != int(min(200, maximum)) {
 			t.Fatalf("default query limit for maximum %d got request=%#v err=%v", maximum, request, apiErr)
 		}
@@ -540,13 +550,13 @@ func AssertNameAndLifecycleRuntime(t *testing.T) {
 func AssertGraphContractBoundary(t *testing.T) {
 	t.Helper()
 	limits := defaultLimits()
-	_, apiErr := decodeGraphQueryRequestValue(strings.NewReader(`{"schema_id":"cartulary.network_flow.graph_query_request.v3","table_scope":{"mode":"selected_tables","selected_table_ids":["nft_a","nft_a"]},"aggregation":{"mode":"default_flow_edge_v1"}}`), limits)
+	_, apiErr := decodeGraphQueryRequestValue(testMembers(`{"schema_id":"cartulary.network_flow.graph_query_request.v3","table_scope":{"mode":"selected_tables","selected_table_ids":["nft_a","nft_a"]},"aggregation":{"mode":"default_flow_edge_v1"}}`), limits)
 	requireAPIError(t, apiErr, "network_flow_invalid_table_scope", "duplicate_table_id")
-	_, apiErr = decodeGraphQueryRequestValue(strings.NewReader(`{"schema_id":"cartulary.network_flow.graph_query_request.v3","table_scope":{"mode":"all_active_tables"},"time_range":{"bucket":"hour"},"aggregation":{"mode":"default_flow_edge_v1"}}`), limits)
+	_, apiErr = decodeGraphQueryRequestValue(testMembers(`{"schema_id":"cartulary.network_flow.graph_query_request.v3","table_scope":{"mode":"all_active_tables"},"time_range":{"bucket":"hour"},"aggregation":{"mode":"default_flow_edge_v1"}}`), limits)
 	requireAPIError(t, apiErr, "network_flow_invalid_request", "unknown_member")
-	_, apiErr = decodeGraphQueryRequestValue(strings.NewReader(`{"schema_id":"cartulary.network_flow.graph_query_request.v3","table_scope":{"mode":"all_active_tables"},"aggregation":{"mode":"time_bucket_v1"}}`), limits)
+	_, apiErr = decodeGraphQueryRequestValue(testMembers(`{"schema_id":"cartulary.network_flow.graph_query_request.v3","table_scope":{"mode":"all_active_tables"},"aggregation":{"mode":"time_bucket_v1"}}`), limits)
 	requireAPIError(t, apiErr, "network_flow_invalid_graph_aggregation", "missing_width")
-	_, apiErr = decodeGraphQueryRequestValue(strings.NewReader(`{"schema_id":"cartulary.network_flow.graph_query_request.v3","table_scope":{"mode":"all_active_tables"},"aggregation":{"mode":"default_flow_edge_v1"},"limit_overrides":{"max_vertices":999999}}`), limits)
+	_, apiErr = decodeGraphQueryRequestValue(testMembers(`{"schema_id":"cartulary.network_flow.graph_query_request.v3","table_scope":{"mode":"all_active_tables"},"aggregation":{"mode":"default_flow_edge_v1"},"limit_overrides":{"max_vertices":999999}}`), limits)
 	requireAPIError(t, apiErr, "network_flow_invalid_limit_override", "above_maximum")
 	first := mustGraphQueryDigestV2(IncidentID(), []string{"nft_b", "nft_a"}, nil, graphTimeRange{Omitted: true}, graphAggregation{Mode: "default_flow_edge_v1", IncludeExampleRowRefs: true})
 	second := mustGraphQueryDigestV2(IncidentID(), []string{"nft_a", "nft_b"}, nil, graphTimeRange{Omitted: true}, graphAggregation{Mode: "default_flow_edge_v1", IncludeExampleRowRefs: true})
@@ -684,11 +694,11 @@ func AssertResourceLimitBoundary(t *testing.T) {
 	configured.MaxGraphVertices = 7000
 	configured.MaxGraphEdges = 0
 	configured.MaxExampleRowRefsPerEdge = 20
-	request, apiErr := decodeGraphQueryRequestValue(strings.NewReader(`{"schema_id":"cartulary.network_flow.graph_query_request.v3","table_scope":{"mode":"all_active_tables"},"aggregation":{"mode":"default_flow_edge_v1"},"limit_overrides":{"max_vertices":6000,"max_edges":0,"max_example_row_refs_per_edge":0}}`), configured)
+	request, apiErr := decodeGraphQueryRequestValue(testMembers(`{"schema_id":"cartulary.network_flow.graph_query_request.v3","table_scope":{"mode":"all_active_tables"},"aggregation":{"mode":"default_flow_edge_v1"},"limit_overrides":{"max_vertices":6000,"max_edges":0,"max_example_row_refs_per_edge":0}}`), configured)
 	if apiErr != nil || request.Limits.MaxVertices != 6000 || request.Limits.MaxEdges != 0 || request.Limits.MaxExampleRowRefsPerEdge != 0 {
 		t.Fatalf("lower request overrides = %#v / %v", request.Limits, apiErr)
 	}
-	_, apiErr = decodeGraphQueryRequestValue(strings.NewReader(`{"schema_id":"cartulary.network_flow.graph_query_request.v3","table_scope":{"mode":"all_active_tables"},"aggregation":{"mode":"default_flow_edge_v1"},"limit_overrides":{"max_vertices":7001}}`), configured)
+	_, apiErr = decodeGraphQueryRequestValue(testMembers(`{"schema_id":"cartulary.network_flow.graph_query_request.v3","table_scope":{"mode":"all_active_tables"},"aggregation":{"mode":"default_flow_edge_v1"},"limit_overrides":{"max_vertices":7001}}`), configured)
 	requireAPIError(t, apiErr, "network_flow_invalid_limit_override", "above_maximum")
 }
 

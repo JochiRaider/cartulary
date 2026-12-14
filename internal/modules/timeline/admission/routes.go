@@ -91,7 +91,12 @@ func (s *Service) handleMarkReviewed(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	request, apiErr := DecodeTimelineActionRequest(r.Body)
+	members, apiErr := httpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return
+	}
+	request, apiErr := DecodeTimelineActionRequest(members)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -176,7 +181,12 @@ func (s *Service) handlePutTimeConversionProfile(w http.ResponseWriter, r *http.
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	request, apiErr := DecodeTimelineTimeConversionProfilePutRequest(r.Body)
+	members, apiErr := httpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return
+	}
+	request, apiErr := DecodeTimelineTimeConversionProfilePutRequest(members)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return

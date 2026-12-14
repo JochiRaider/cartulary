@@ -2,7 +2,6 @@ package source
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
@@ -28,13 +27,13 @@ func FindReusablePartyTx(
 		return uuid.UUID{}, false, err
 	}
 
+	owners, err := claimOwnersTx(ctx, tx, incidentID, tuples)
+	if err != nil {
+		return uuid.UUID{}, false, fmt.Errorf("resolve Party active-key claim: %w", err)
+	}
 	matches := make(map[uuid.UUID][]string)
 	for _, tuple := range tuples {
-		recordID, claimed, err := claimOwnerTx(ctx, tx, incidentID, tuple)
-		if err != nil {
-			return uuid.UUID{}, false, fmt.Errorf("resolve Party active-key claim: %w", err)
-		}
-		if claimed {
+		if recordID, claimed := owners[tuple.claim()]; claimed {
 			matches[recordID] = append(matches[recordID], tuple.fieldKey)
 		}
 	}
@@ -98,12 +97,14 @@ func validateActiveKeyTupleOwnersTx(
 	tuples []activeKeyTuple,
 	allowedOwnerIDs map[uuid.UUID]struct{},
 ) error {
+	tuples = uniqueActiveKeyTuples(tuples)
+	owners, err := claimOwnersTx(ctx, tx, incidentID, tuples)
+	if err != nil {
+		return fmt.Errorf("validate proposed Party active-key claim: %w", err)
+	}
 	var claimedFields []string
-	for _, tuple := range uniqueActiveKeyTuples(tuples) {
-		ownerID, claimed, err := claimOwnerTx(ctx, tx, incidentID, tuple)
-		if err != nil {
-			return fmt.Errorf("validate proposed Party active-key claim: %w", err)
-		}
+	for _, tuple := range tuples {
+		ownerID, claimed := owners[tuple.claim()]
 		if _, allowed := allowedOwnerIDs[ownerID]; claimed && !allowed {
 			claimedFields = append(claimedFields, tuple.fieldKey)
 		}
@@ -114,26 +115,56 @@ func validateActiveKeyTupleOwnersTx(
 	return nil
 }
 
-// selectClaimOwnerSQL returns the Party that holds one active-key claim.
-const selectClaimOwnerSQL = `
-SELECT party_record_id
-  FROM party_active_key_claims
- WHERE incident_id = $1
-   AND key_kind = $2
-   AND normalized_value = $3`
+// activeKeyClaim names one active-key claim within an incident.
+type activeKeyClaim struct {
+	keyKind         string
+	normalizedValue string
+}
 
-// claimOwnerTx returns the Party that holds tuple's claim, and false when no
-// Party holds it.
-func claimOwnerTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, tuple activeKeyTuple) (uuid.UUID, bool, error) {
-	var ownerID uuid.UUID
-	err := tx.QueryRow(ctx, selectClaimOwnerSQL, incidentID, tuple.keyKind, tuple.normalizedValue).Scan(&ownerID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return uuid.Nil, false, nil
+func (tuple activeKeyTuple) claim() activeKeyClaim {
+	return activeKeyClaim{keyKind: tuple.keyKind, normalizedValue: tuple.normalizedValue}
+}
+
+// selectClaimOwnersSQL returns the Party that holds each listed active-key
+// claim; a claim no Party holds has no row.
+const selectClaimOwnersSQL = `
+SELECT claim.key_kind, claim.normalized_value, claim.party_record_id
+  FROM unnest($2::text[], $3::text[]) AS wanted(key_kind, normalized_value)
+  JOIN party_active_key_claims claim
+    ON claim.incident_id = $1
+   AND claim.key_kind = wanted.key_kind
+   AND claim.normalized_value = wanted.normalized_value`
+
+// claimOwnersTx returns the Party that holds each of tuples' claims with one
+// read; a claim no Party holds is absent.
+func claimOwnersTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, tuples []activeKeyTuple) (map[activeKeyClaim]uuid.UUID, error) {
+	owners := make(map[activeKeyClaim]uuid.UUID, len(tuples))
+	if len(tuples) == 0 {
+		return owners, nil
 	}
+	keyKinds := make([]string, 0, len(tuples))
+	normalizedValues := make([]string, 0, len(tuples))
+	for _, tuple := range tuples {
+		keyKinds = append(keyKinds, tuple.keyKind)
+		normalizedValues = append(normalizedValues, tuple.normalizedValue)
+	}
+	rows, err := tx.Query(ctx, selectClaimOwnersSQL, incidentID, keyKinds, normalizedValues)
 	if err != nil {
-		return uuid.Nil, false, err
+		return nil, err
 	}
-	return ownerID, true, nil
+	defer rows.Close()
+	for rows.Next() {
+		var claim activeKeyClaim
+		var ownerID uuid.UUID
+		if err := rows.Scan(&claim.keyKind, &claim.normalizedValue, &ownerID); err != nil {
+			return nil, err
+		}
+		owners[claim] = ownerID
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return owners, nil
 }
 
 func activeKeyTuples(values map[string]policy.Value) []activeKeyTuple {

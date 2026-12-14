@@ -52,8 +52,8 @@ func TestArtifactMutationAdmissionAndReplayHashing(t *testing.T) {
 					payload := `{"kind":"collection_actions_v1","actions":[{` + members + `}]}`
 					create := fmt.Sprintf(`{"client_txn_id":"confidence-create",%s,%q:%s}`, tc.values, tc.field, payload)
 					patch := fmt.Sprintf(`{"view_schema_id":%q,"client_txn_id":"confidence-patch","base_row_version":1,"changes":[{"field_key":%q,"action_payload":%s}]}`, tc.view, tc.field, payload)
-					_, createErr := AdmitCreate(tc.view, strings.NewReader(create))
-					_, patchErr := AdmitPatch(strings.NewReader(patch))
+					_, createErr := AdmitCreate(tc.view, testMembers(create))
+					_, patchErr := AdmitPatch(testMembers(patch))
 					for route, err := range map[string]*AdmissionError{"create": createErr, "patch": patchErr} {
 						if !forbidden {
 							if err != nil {
@@ -91,8 +91,8 @@ func TestArtifactMutationAdmissionAndReplayHashing(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				_, createErr := AdmitCreate(NotesViewSchemaID, bytes.NewReader(data))
-				_, contextualErr := AdmitContextualNote(bytes.NewReader(data))
+				_, createErr := AdmitCreate(NotesViewSchemaID, testMembers(data))
+				_, contextualErr := AdmitContextualNote(testMembers(data))
 				for route, admissionErr := range map[string]*AdmissionError{"create": createErr, "contextual": contextualErr} {
 					if admissionErr == nil || admissionErr.field != tc.field || admissionErr.ReasonCode() != tc.reason {
 						t.Fatalf("%s admission error = %#v, want %s/%s", route, admissionErr, tc.field, tc.reason)
@@ -104,7 +104,7 @@ func TestArtifactMutationAdmissionAndReplayHashing(t *testing.T) {
 	t.Run("coordination source input preserves omission hashes and distinguishes clear and identities", func(t *testing.T) {
 		source := uuid.MustParse("11111111-2222-4333-8444-555555555555")
 		base := `{"client_txn_id":"txn","lesson.summary":"Lesson"`
-		omitted, err := AdmitCreate(LessonViewSchemaID, strings.NewReader(base+`}`))
+		omitted, err := AdmitCreate(LessonViewSchemaID, testMembers(base+`}`))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -114,7 +114,7 @@ func TestArtifactMutationAdmissionAndReplayHashing(t *testing.T) {
 		}
 		hashes := map[string]bool{hex.EncodeToString(omitted.requestHash()): true}
 		for _, input := range []string{`null`, `"` + source.String() + `"`, `"11111111-2222-4333-8444-555555555556"`} {
-			got, err := AdmitCreate(LessonViewSchemaID, strings.NewReader(base+`,"coordination.source_record_id":`+input+`}`))
+			got, err := AdmitCreate(LessonViewSchemaID, testMembers(base+`,"coordination.source_record_id":`+input+`}`))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -135,18 +135,18 @@ func TestArtifactMutationAdmissionAndReplayHashing(t *testing.T) {
 			}
 		}
 		for _, input := range []string{`""`, `123`, `[]`, `{}`, `" ` + source.String() + `"`, `"urn:uuid:` + source.String() + `"`} {
-			if _, err := AdmitCreate(LessonViewSchemaID, strings.NewReader(base+`,"coordination.source_record_id":`+input+`}`)); err == nil || err.field != coordinationSourceInput {
+			if _, err := AdmitCreate(LessonViewSchemaID, testMembers(base+`,"coordination.source_record_id":`+input+`}`)); err == nil || err.field != coordinationSourceInput {
 				t.Fatalf("invalid source accepted: %s, %v", input, err)
 			}
 		}
-		if _, err := AdmitCreate(NotesViewSchemaID, strings.NewReader(`{"client_txn_id":"txn","note.title":"Note","coordination.source_record_id":null}`)); err == nil {
+		if _, err := AdmitCreate(NotesViewSchemaID, testMembers(`{"client_txn_id":"txn","note.title":"Note","coordination.source_record_id":null}`)); err == nil {
 			t.Fatal("source input widened Notes admission")
 		}
 	})
 
 	t.Run("Note create optional clearing and Unicode stay within declared contracts", func(t *testing.T) {
 		for _, title := range []string{``, `,"note.title":""`, `,"note.title":null`} {
-			admitted, err := AdmitContextualNote(strings.NewReader(`{"client_txn_id":"note-clear","note.body":"Body"` + title + `}`))
+			admitted, err := AdmitContextualNote(testMembers(`{"client_txn_id":"note-clear","note.body":"Body"` + title + `}`))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -154,7 +154,7 @@ func TestArtifactMutationAdmissionAndReplayHashing(t *testing.T) {
 				t.Fatal("empty create title was retained as a stored scalar")
 			}
 		}
-		admitted, err := AdmitContextualNote(strings.NewReader(`{"client_txn_id":"note-unicode","note.title":"Format\u200dtext","note.body":"Body\u200dtext","note.tags":{"kind":"collection_actions_v1","actions":[{"op":"add_tag","tag_name":"Tag\u200dtext"}]}}`))
+		admitted, err := AdmitContextualNote(testMembers(`{"client_txn_id":"note-unicode","note.title":"Format\u200dtext","note.body":"Body\u200dtext","note.tags":{"kind":"collection_actions_v1","actions":[{"op":"add_tag","tag_name":"Tag\u200dtext"}]}}`))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -163,7 +163,7 @@ func TestArtifactMutationAdmissionAndReplayHashing(t *testing.T) {
 		}
 	})
 	t.Run("create admission is fixed to Artifact views and normalizes owner fields", func(t *testing.T) {
-		admission, admissionErr := AdmitCreate(NotesViewSchemaID, strings.NewReader(`{
+		admission, admissionErr := AdmitCreate(NotesViewSchemaID, testMembers(`{
 			"client_txn_id":"txn-artifact-admission-create",
 			"note.title":"  Owner title  ",
 			"note.body":"Owner body"
@@ -180,7 +180,7 @@ func TestArtifactMutationAdmissionAndReplayHashing(t *testing.T) {
 		if got := *admission.requestValue().Values["note.title"].Text; got != "Owner title" {
 			t.Fatalf("mutation escaped admission defensive copy: %q", got)
 		}
-		if _, admissionErr := AdmitCreate("cartulary.view.task_requests.v1", strings.NewReader(`{"client_txn_id":"txn"}`)); admissionErr == nil {
+		if _, admissionErr := AdmitCreate("cartulary.view.task_requests.v1", testMembers(`{"client_txn_id":"txn"}`)); admissionErr == nil {
 			t.Fatal("non-Artifact view reached Artifact create admission")
 		}
 		if (CreateAdmission{}).valid() {
@@ -189,7 +189,7 @@ func TestArtifactMutationAdmissionAndReplayHashing(t *testing.T) {
 	})
 
 	t.Run("patch hashing ignores transaction and change order after normalization", func(t *testing.T) {
-		left, admissionErr := AdmitPatch(strings.NewReader(`{
+		left, admissionErr := AdmitPatch(testMembers(`{
 			"view_schema_id":"cartulary.view.comm_log.v1",
 			"base_row_version":1,
 			"client_txn_id":"txn-left",
@@ -201,7 +201,7 @@ func TestArtifactMutationAdmissionAndReplayHashing(t *testing.T) {
 		if admissionErr != nil {
 			t.Fatalf("decode left Artifact patch: %#v", admissionErr)
 		}
-		right, admissionErr := AdmitPatch(strings.NewReader(`{
+		right, admissionErr := AdmitPatch(testMembers(`{
 			"view_schema_id":"cartulary.view.comm_log.v1",
 			"base_row_version":1,
 			"client_txn_id":"txn-right",
@@ -220,7 +220,7 @@ func TestArtifactMutationAdmissionAndReplayHashing(t *testing.T) {
 	})
 
 	t.Run("collection admission preserves display text and validates stable item references", func(t *testing.T) {
-		admission, admissionErr := AdmitPatch(strings.NewReader(`{
+		admission, admissionErr := AdmitPatch(testMembers(`{
 			"view_schema_id":"cartulary.view.handoff.v1",
 			"base_row_version":1,
 			"client_txn_id":"txn-risk",
@@ -237,7 +237,7 @@ func TestArtifactMutationAdmissionAndReplayHashing(t *testing.T) {
 		if action.RiskRefText != "Preserve Display Text" || action.NormalizedText != "" {
 			t.Fatalf("risk reference admission = %#v", action)
 		}
-		if _, admissionErr := AdmitPatch(strings.NewReader(`{
+		if _, admissionErr := AdmitPatch(testMembers(`{
 			"view_schema_id":"cartulary.view.handoff.v1",
 			"base_row_version":1,
 			"client_txn_id":"txn-risk-invalid",
@@ -261,7 +261,7 @@ func TestArtifactMutationAdmissionAndReplayHashing(t *testing.T) {
 			IssuedAt:            time.Date(2026, 7, 30, 12, 0, 0, 0, time.UTC),
 			ExpiresAt:           time.Date(2026, 7, 30, 12, 30, 0, 0, time.UTC),
 		}
-		admission, admissionErr := AdmitConflictResolution(strings.NewReader(`{
+		admission, admissionErr := admitConflictResolution(testMembers(`{
 			"conflict_token":"opaque-token",
 			"resolution_kind":"merged_value",
 			"client_txn_id":"txn-conflict",
@@ -277,7 +277,7 @@ func TestArtifactMutationAdmissionAndReplayHashing(t *testing.T) {
 		}
 		requireHashHex(t, admission.requestHash(), "c470b5515c71d59624d638012559060091e9dfd4084729f1b8a683c468879fee")
 
-		note, admissionErr := AdmitContextualNote(strings.NewReader(`{
+		note, admissionErr := AdmitContextualNote(testMembers(`{
 			"client_txn_id":"txn-contextual-note",
 			"note.title":"Contextual owner note"
 		}`))
@@ -287,31 +287,12 @@ func TestArtifactMutationAdmissionAndReplayHashing(t *testing.T) {
 		requireHashHex(t, note.requestHash(recordID), "05941318af2aa2e4014cfef3a3b56c43ff81ef6969fdf9b49532ea19d51f2271")
 	})
 
-	t.Run("strict JSON failures preserve the public admission error", func(t *testing.T) {
-		for name, payload := range map[string]string{
-			"non_object":          `[]`,
-			"trailing_value":      `{"client_txn_id":"txn"}{}`,
-			"duplicate_top_level": `{"client_txn_id":"txn","client_txn_id":"other"}`,
-			"duplicate_nested": `{
-				"client_txn_id":"txn",
-				"note.tags":{"kind":"collection_actions_v1","actions":[
-					{"op":"add_tag","op":"add_tag","tag_name":"owner"}
-				]}
-			}`,
-		} {
-			t.Run(name, func(t *testing.T) {
-				_, admissionErr := AdmitCreate(NotesViewSchemaID, strings.NewReader(payload))
-				requireAdmissionError(t, admissionErr, "", "request_not_object", nil)
-			})
-		}
-	})
-
 	t.Run("patch and collection limits preserve exact detail facts", func(t *testing.T) {
 		changes := make([]string, 33)
 		for index := range changes {
 			changes[index] = `{"field_key":"note.title","value":"owner"}`
 		}
-		_, admissionErr := AdmitPatch(strings.NewReader(fmt.Sprintf(`{
+		_, admissionErr := AdmitPatch(testMembers(fmt.Sprintf(`{
 			"view_schema_id":"cartulary.view.notes.v1",
 			"base_row_version":1,
 			"client_txn_id":"txn-too-many-changes",
@@ -326,7 +307,7 @@ func TestArtifactMutationAdmissionAndReplayHashing(t *testing.T) {
 		for index := range actions {
 			actions[index] = `{"op":"add_tag","tag_name":"owner"}`
 		}
-		_, admissionErr = AdmitPatch(strings.NewReader(fmt.Sprintf(`{
+		_, admissionErr = AdmitPatch(testMembers(fmt.Sprintf(`{
 			"view_schema_id":"cartulary.view.notes.v1",
 			"base_row_version":1,
 			"client_txn_id":"txn-too-many-actions",
@@ -346,8 +327,8 @@ func TestArtifactMutationAdmissionAndReplayHashing(t *testing.T) {
 			(ContextualNoteAdmission{}).valid() || (ConflictResolveAdmission{}).valid() {
 			t.Fatal("a zero admission was valid")
 		}
-		if _, admissionErr := AdmitConflictResolution(
-			strings.NewReader(`{"conflict_token":"token","resolution_kind":"keep_saved","client_txn_id":"txn"}`),
+		if _, admissionErr := admitConflictResolution(
+			testMembers(`{"conflict_token":"token","resolution_kind":"keep_saved","client_txn_id":"txn"}`),
 			"token",
 			ConflictAdmissionContext{RecordID: uuid.New(), ViewSchemaID: NotesViewSchemaID},
 		); admissionErr == nil {
@@ -452,19 +433,19 @@ func requireArtifactBoundTextAdmission(t *testing.T) {
 					fields := maps.Clone(bases[binding.view])
 					fields["client_txn_id"] = "text-create"
 					fields[binding.field] = raw
-					a, err := AdmitCreate(binding.view, encode(fields))
+					a, err := AdmitCreate(binding.view, testReaderMembers(encode(fields)))
 					if err != nil {
 						return nil, nil, err
 					}
 					return a.requestValue().Values[binding.field].Text, a.requestHash(), nil
 				case "patch":
-					a, err := AdmitPatch(encode(map[string]any{"view_schema_id": binding.view, "base_row_version": 1, "client_txn_id": "text-patch", "changes": []any{map[string]any{"field_key": binding.field, "value": raw}}}))
+					a, err := AdmitPatch(testReaderMembers(encode(map[string]any{"view_schema_id": binding.view, "base_row_version": 1, "client_txn_id": "text-patch", "changes": []any{map[string]any{"field_key": binding.field, "value": raw}}})))
 					if err != nil {
 						return nil, nil, err
 					}
 					return a.requestValue().Changes[0].Value.Text, a.requestHash(), nil
 				default:
-					a, err := AdmitConflictResolution(encode(map[string]any{"conflict_token": "token", "resolution_kind": "merged_value", "client_txn_id": "text-conflict", "resolved_value": raw}), "token", claims)
+					a, err := admitConflictResolution(testReaderMembers(encode(map[string]any{"conflict_token": "token", "resolution_kind": "merged_value", "client_txn_id": "text-conflict", "resolved_value": raw})), "token", claims)
 					if err != nil {
 						return nil, nil, err
 					}
@@ -553,19 +534,19 @@ func requireArtifactRiskTextAdmission(t *testing.T) {
 				payload := map[string]any{"kind": "collection_actions_v1", "actions": []any{map[string]any{"op": "add_risk_ref", "risk_ref_text": raw}}}
 				switch route {
 				case "create":
-					a, err := AdmitCreate(HandoffViewSchemaID, encode(map[string]any{"client_txn_id": "risk-create", "handoff.incoming_owner_user_id": actor, "handoff.current_state_summary": "Summary", field: payload}))
+					a, err := AdmitCreate(HandoffViewSchemaID, testReaderMembers(encode(map[string]any{"client_txn_id": "risk-create", "handoff.incoming_owner_user_id": actor, "handoff.current_state_summary": "Summary", field: payload})))
 					if err != nil {
 						return collectionAction{}, nil, err
 					}
 					return a.requestValue().Collections[field].Actions[0], a.requestHash(), nil
 				case "patch":
-					a, err := AdmitPatch(encode(map[string]any{"view_schema_id": HandoffViewSchemaID, "base_row_version": 1, "client_txn_id": "risk-patch", "changes": []any{map[string]any{"field_key": field, "action_payload": payload}}}))
+					a, err := AdmitPatch(testReaderMembers(encode(map[string]any{"view_schema_id": HandoffViewSchemaID, "base_row_version": 1, "client_txn_id": "risk-patch", "changes": []any{map[string]any{"field_key": field, "action_payload": payload}}})))
 					if err != nil {
 						return collectionAction{}, nil, err
 					}
 					return a.requestValue().Changes[0].Collection.Actions[0], a.requestHash(), nil
 				default:
-					a, err := AdmitConflictResolution(encode(map[string]any{"conflict_token": "token", "resolution_kind": "merged_value", "client_txn_id": "risk-conflict", "resolved_value": payload}), "token", claims)
+					a, err := admitConflictResolution(testReaderMembers(encode(map[string]any{"conflict_token": "token", "resolution_kind": "merged_value", "client_txn_id": "risk-conflict", "resolved_value": payload})), "token", claims)
 					if err != nil {
 						return collectionAction{}, nil, err
 					}

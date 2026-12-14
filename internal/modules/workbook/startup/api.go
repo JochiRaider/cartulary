@@ -3,7 +3,6 @@ package startup
 import (
 	"bytes"
 	"encoding/json"
-	"io"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -87,11 +86,7 @@ type UserPreferencesPutRequest struct {
 	HomeSheetRef []byte
 }
 
-func DecodeDefaultPreferencesPutRequest(reader io.Reader) (DefaultPreferencesPutRequest, *httpapi.APIError) {
-	raw, apiErr := decodeObject(reader)
-	if apiErr != nil {
-		return DefaultPreferencesPutRequest{}, apiErr
-	}
+func DecodeDefaultPreferencesPutRequest(raw map[string]json.RawMessage) (DefaultPreferencesPutRequest, *httpapi.APIError) {
 	for key := range raw {
 		if key != "default_sheet_ref" {
 			return DefaultPreferencesPutRequest{}, invalidMutationPayload(key, "unknown_field")
@@ -108,11 +103,7 @@ func DecodeDefaultPreferencesPutRequest(reader io.Reader) (DefaultPreferencesPut
 	return DefaultPreferencesPutRequest{DefaultSheetRef: sheetRef}, nil
 }
 
-func DecodeUserPreferencesPutRequest(reader io.Reader) (UserPreferencesPutRequest, *httpapi.APIError) {
-	raw, apiErr := decodeObject(reader)
-	if apiErr != nil {
-		return UserPreferencesPutRequest{}, apiErr
-	}
+func DecodeUserPreferencesPutRequest(raw map[string]json.RawMessage) (UserPreferencesPutRequest, *httpapi.APIError) {
 	for key := range raw {
 		if key != "home_sheet_ref" {
 			return UserPreferencesPutRequest{}, invalidMutationPayload(key, "unknown_field")
@@ -237,14 +228,6 @@ func BuildSavedViewResource(record SavedViewRecord) map[string]any {
 		"updated_at":         record.UpdatedAt,
 		"saved_view_version": record.SavedViewVersion,
 	}
-}
-
-func decodeObject(reader io.Reader) (map[string]json.RawMessage, *httpapi.APIError) {
-	raw, err := httpapi.DecodeStrictJSONObject(reader)
-	if err != nil {
-		return nil, invalidMutationPayload("", "request_not_object")
-	}
-	return raw, nil
 }
 
 func canonicalSheetRef(value json.RawMessage, field string) ([]byte, *httpapi.APIError) {

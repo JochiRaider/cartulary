@@ -452,7 +452,11 @@ func validateCommittedSource(source CommittedSource, incidentID uuid.UUID) error
 	if err != nil {
 		return err
 	}
-	request, apiErr := decodeMappingRequest(bytes.NewReader(raw), nil)
+	var members map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &members); err != nil {
+		return err
+	}
+	request, apiErr := decodeMappingRequest(members, nil)
 	if apiErr != nil || len(mapping.SourceColumns) == 0 || mapping.targetKindOrDefault() != source.TargetKind || mapping.TargetViewSchemaID != source.TargetViewSchemaID || mapping.ExtensionProfileID != source.ExtensionProfileID {
 		return descriptor.DeclaredFailure("committed_sources.mapping_exact")
 	}

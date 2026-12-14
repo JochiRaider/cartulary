@@ -18,7 +18,7 @@ import (
 func TestReviewAndSupersedeReasonsFollowReasonNoteV1_Unit(t *testing.T) {
 	review := func(reason string) (*string, map[string]any) {
 		body, _ := json.Marshal(map[string]any{"base_row_version": 1, "client_txn_id": "txn-review", "reason": reason})
-		request, apiErr := DecodeTimelineActionRequest(bytes.NewReader(body))
+		request, apiErr := DecodeTimelineActionRequest(testMembers(body))
 		if apiErr != nil {
 			return nil, apiErr.Details
 		}
@@ -26,7 +26,7 @@ func TestReviewAndSupersedeReasonsFollowReasonNoteV1_Unit(t *testing.T) {
 	}
 	supersede := func(reason string) (string, map[string]any) {
 		body, _ := json.Marshal(map[string]any{"base_row_version": 1, "client_txn_id": "txn-supersede", "reason": reason})
-		request, apiErr := DecodeTimelineSupersedeRequest(bytes.NewReader(body))
+		request, apiErr := DecodeTimelineSupersedeRequest(testMembers(body))
 		if apiErr != nil {
 			return "", apiErr.Details
 		}
@@ -59,7 +59,7 @@ func TestReviewAndSupersedeReasonsFollowReasonNoteV1_Unit(t *testing.T) {
 func TestPatchPayloadValidation_Unit(t *testing.T) {
 	t.Run("format characters survive tag patch and bulk admission", func(t *testing.T) {
 		const raw = `" \u2003Cafe\u0301\u200d  TAG "`
-		patch, err := DecodeTimelinePatchRequest(strings.NewReader(`{"view_schema_id":"cartulary.view.timeline.v2","base_row_version":1,"client_txn_id":"format-tag-patch","changes":[{"field_key":"timeline.tags","action_payload":{"kind":"collection_actions_v1","actions":[{"op":"add_tag","tag_name":` + raw + `}]}}]}`))
+		patch, err := DecodeTimelinePatchRequest(testMembers(`{"view_schema_id":"cartulary.view.timeline.v2","base_row_version":1,"client_txn_id":"format-tag-patch","changes":[{"field_key":"timeline.tags","action_payload":{"kind":"collection_actions_v1","actions":[{"op":"add_tag","tag_name":` + raw + `}]}}]}`))
 		if err != nil {
 			t.Errorf("tag patch rejected: %v", err)
 		} else if len(patch.CanonicalChange) != 1 || patch.CanonicalChange[0].ActionPayload == nil || len(patch.CanonicalChange[0].ActionPayload.Actions) != 1 {
@@ -70,12 +70,12 @@ func TestPatchPayloadValidation_Unit(t *testing.T) {
 				t.Errorf("tag patch normalization: %#v", action)
 			}
 		}
-		bulk, err := DecodeBulkMutationRequest(strings.NewReader(`{"view_schema_id":"cartulary.view.timeline.v2","client_txn_id":"format-tag-bulk","kind":"multi_row_tag_assignment_v1","tag_name":`+raw+`,"targets":[{"record_id":"33333333-3333-4333-8333-333333333333","base_row_version":5}]}`), timeline.TimelineViewSchemaID)
+		bulk, err := DecodeBulkMutationRequest(testMembers(`{"view_schema_id":"cartulary.view.timeline.v2","client_txn_id":"format-tag-bulk","kind":"multi_row_tag_assignment_v1","tag_name":`+raw+`,"targets":[{"record_id":"33333333-3333-4333-8333-333333333333","base_row_version":5}]}`), timeline.TimelineViewSchemaID)
 		if err != nil || bulk.TagName != "Café\u200d  TAG" || bulk.NormalizedTag != "café\u200d  tag" {
 			t.Errorf("tag bulk normalization: %#v error=%v", bulk, err)
 		}
 	})
-	request, apiErr := DecodeTimelinePatchRequest(bytes.NewBufferString(`{
+	request, apiErr := DecodeTimelinePatchRequest(testReaderMembers(bytes.NewBufferString(`{
 		"view_schema_id": "cartulary.view.timeline.v2",
 		"base_row_version": 2,
 		"client_txn_id": "txn-u-3-06",
@@ -83,7 +83,7 @@ func TestPatchPayloadValidation_Unit(t *testing.T) {
 			{ "field_key": "timeline.activity_synopsis_text", "value": "B" },
 			{ "field_key": "timeline.raw_activity_text", "value": "A" }
 		]
-	}`))
+	}`)))
 	if apiErr != nil {
 		t.Fatalf("expected valid patch request, got %#v", apiErr)
 	}
@@ -119,7 +119,7 @@ func TestPatchPayloadValidation_Unit(t *testing.T) {
 			t.Fatalf("marshal patch payload: %v", err)
 		}
 
-		_, apiErr := DecodeTimelinePatchRequest(bytes.NewReader(payload))
+		_, apiErr := DecodeTimelinePatchRequest(testMembers(payload))
 		if apiErr == nil {
 			t.Fatal("expected duplicate field rejection below the count ceiling")
 		}
@@ -150,7 +150,7 @@ func TestPatchPayloadValidation_Unit(t *testing.T) {
 			t.Fatalf("marshal patch payload: %v", err)
 		}
 
-		_, apiErr := DecodeTimelinePatchRequest(bytes.NewReader(payload))
+		_, apiErr := DecodeTimelinePatchRequest(testMembers(payload))
 		if apiErr == nil {
 			t.Fatal("expected duplicate field rejection at the ceiling")
 		}
@@ -189,7 +189,7 @@ func TestPatchPayloadValidation_Unit(t *testing.T) {
 			t.Fatalf("marshal collection patch payload: %v", err)
 		}
 
-		request, apiErr := DecodeTimelinePatchRequest(bytes.NewReader(payload))
+		request, apiErr := DecodeTimelinePatchRequest(testMembers(payload))
 		if apiErr != nil {
 			t.Fatalf("expected max collection action payload to decode, got %#v", apiErr)
 		}
@@ -222,7 +222,7 @@ func TestPatchPayloadValidation_Unit(t *testing.T) {
 			t.Fatalf("marshal collection patch payload: %v", err)
 		}
 
-		request, apiErr := DecodeTimelinePatchRequest(bytes.NewReader(payload))
+		request, apiErr := DecodeTimelinePatchRequest(testMembers(payload))
 		if apiErr != nil {
 			t.Fatalf("expected below-max collection action payload to decode, got %#v", apiErr)
 		}
@@ -232,7 +232,7 @@ func TestPatchPayloadValidation_Unit(t *testing.T) {
 	})
 
 	t.Run("timeline tags collection actions remain valid", func(t *testing.T) {
-		request, apiErr := DecodeTimelinePatchRequest(bytes.NewBufferString(`{
+		request, apiErr := DecodeTimelinePatchRequest(testReaderMembers(bytes.NewBufferString(`{
 			"view_schema_id": "cartulary.view.timeline.v2",
 			"base_row_version": 1,
 			"client_txn_id": "txn-u-3-06-tags",
@@ -247,7 +247,7 @@ func TestPatchPayloadValidation_Unit(t *testing.T) {
 					}
 				}
 			]
-		}`))
+		}`)))
 		if apiErr != nil {
 			t.Fatalf("expected timeline.tags payload to decode, got %#v", apiErr)
 		}
@@ -260,7 +260,7 @@ func TestPatchPayloadValidation_Unit(t *testing.T) {
 	})
 
 	t.Run("timeline attached evidence accepts record ref actions", func(t *testing.T) {
-		request, apiErr := DecodeTimelinePatchRequest(bytes.NewBufferString(`{
+		request, apiErr := DecodeTimelinePatchRequest(testReaderMembers(bytes.NewBufferString(`{
 			"view_schema_id": "cartulary.view.timeline.v2",
 			"base_row_version": 1,
 			"client_txn_id": "txn-u-5-attached-evidence",
@@ -275,7 +275,7 @@ func TestPatchPayloadValidation_Unit(t *testing.T) {
 					}
 				}
 			]
-		}`))
+		}`)))
 		if apiErr != nil {
 			t.Fatalf("expected timeline.attached_evidence_ids payload to decode, got %#v", apiErr)
 		}
@@ -329,65 +329,12 @@ func TestPatchPayloadValidation_Unit(t *testing.T) {
 						}
 					]
 				}`
-				_, apiErr := DecodeTimelinePatchRequest(bytes.NewBufferString(body))
+				_, apiErr := DecodeTimelinePatchRequest(testReaderMembers(bytes.NewBufferString(body)))
 				if apiErr == nil {
 					t.Fatalf("expected registry-disallowed op to fail for %s", tc.fieldKey)
 				}
 				requireClosedVocabularyRejected(t, apiErr.Code, apiErr.Details, tc.fieldKey, "invalid_value")
 			})
-		}
-	})
-
-	t.Run("strict JSON object envelope rejects ambiguous mutation bodies", func(t *testing.T) {
-		cases := []struct {
-			name string
-			body string
-		}{
-			{
-				name: "top-level non-object",
-				body: `[]`,
-			},
-			{
-				name: "trailing object",
-				body: `{"view_schema_id":"cartulary.view.timeline.v2","base_row_version":1,"client_txn_id":"txn-strict-trailing-object","changes":[{"field_key":"timeline.activity_synopsis_text","value":"x"}]} {"extra":true}`,
-			},
-			{
-				name: "trailing scalar",
-				body: `{"view_schema_id":"cartulary.view.timeline.v2","base_row_version":1,"client_txn_id":"txn-strict-trailing-scalar","changes":[{"field_key":"timeline.activity_synopsis_text","value":"x"}]} true`,
-			},
-			{
-				name: "duplicate top-level key",
-				body: `{"view_schema_id":"cartulary.view.timeline.v2","view_schema_id":"cartulary.view.timeline.v2","base_row_version":1,"client_txn_id":"txn-strict-duplicate-top","changes":[{"field_key":"timeline.activity_synopsis_text","value":"x"}]}`,
-			},
-			{
-				name: "duplicate nested action key",
-				body: `{"view_schema_id":"cartulary.view.timeline.v2","base_row_version":1,"client_txn_id":"txn-strict-duplicate-nested","changes":[{"field_key":"timeline.host_refs","action_payload":{"kind":"collection_actions_v1","actions":[{"op":"add_token","op":"add_token","raw_text":"WS-023"}]}}]}`,
-			},
-		}
-		for _, tc := range cases {
-			t.Run(tc.name, func(t *testing.T) {
-				_, apiErr := DecodeTimelinePatchRequest(bytes.NewBufferString(tc.body))
-				if apiErr == nil {
-					t.Fatalf("expected strict JSON rejection for %s", tc.name)
-				}
-				if apiErr.Code != "invalid_mutation_payload" {
-					t.Fatalf("unexpected rejection code: %q", apiErr.Code)
-				}
-				if _, ok := apiErr.Details["field"]; ok {
-					t.Fatalf("unexpected field detail for envelope rejection: %v", apiErr.Details["field"])
-				}
-				if apiErr.Details["reason_code"] != "request_not_object" {
-					t.Fatalf("unexpected rejection reason_code: got %v want %q", apiErr.Details["reason_code"], "request_not_object")
-				}
-			})
-		}
-	})
-
-	t.Run("strict JSON object envelope permits whitespace suffix", func(t *testing.T) {
-		body := `{"view_schema_id":"cartulary.view.timeline.v2","base_row_version":1,"client_txn_id":"txn-strict-whitespace","changes":[{"field_key":"timeline.activity_synopsis_text","value":"x"}]}` + " \n\t "
-		_, apiErr := DecodeTimelinePatchRequest(bytes.NewBufferString(body))
-		if apiErr != nil {
-			t.Fatalf("expected whitespace suffix to decode, got %#v", apiErr)
 		}
 	})
 
@@ -460,7 +407,7 @@ func TestPatchPayloadValidation_Unit(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			_, apiErr := DecodeTimelinePatchRequest(bytes.NewBufferString(tc.body))
+			_, apiErr := DecodeTimelinePatchRequest(testReaderMembers(bytes.NewBufferString(tc.body)))
 			if apiErr == nil {
 				t.Fatalf("expected validation error for %s", tc.name)
 			}
@@ -492,7 +439,7 @@ func TestPatchPayloadValidation_Unit(t *testing.T) {
 			t.Fatalf("marshal oversize patch payload: %v", err)
 		}
 
-		_, apiErr := DecodeTimelinePatchRequest(bytes.NewReader(payload))
+		_, apiErr := DecodeTimelinePatchRequest(testMembers(payload))
 		if apiErr == nil {
 			t.Fatal("expected change count rejection")
 		}
@@ -526,7 +473,7 @@ func TestPatchPayloadValidation_Unit(t *testing.T) {
 			t.Fatalf("marshal empty collection patch payload: %v", err)
 		}
 
-		_, apiErr := DecodeTimelinePatchRequest(bytes.NewReader(payload))
+		_, apiErr := DecodeTimelinePatchRequest(testMembers(payload))
 		if apiErr == nil {
 			t.Fatal("expected empty collection action rejection")
 		}
@@ -566,7 +513,7 @@ func TestPatchPayloadValidation_Unit(t *testing.T) {
 			t.Fatalf("marshal oversized collection patch payload: %v", err)
 		}
 
-		_, apiErr := DecodeTimelinePatchRequest(bytes.NewReader(payload))
+		_, apiErr := DecodeTimelinePatchRequest(testMembers(payload))
 		if apiErr == nil {
 			t.Fatal("expected oversized collection action rejection")
 		}
@@ -594,7 +541,7 @@ func TestPatchPayloadValidation_Unit(t *testing.T) {
 			t.Fatalf("marshal empty create collection payload: %v", err)
 		}
 
-		_, apiErr := DecodeTimelineCreateRequest(bytes.NewReader(payload))
+		_, apiErr := DecodeTimelineCreateRequest(testMembers(payload))
 		if apiErr == nil {
 			t.Fatal("expected empty create collection action rejection")
 		}
@@ -627,7 +574,7 @@ func TestPatchPayloadValidation_Unit(t *testing.T) {
 			t.Fatalf("marshal oversized create collection payload: %v", err)
 		}
 
-		_, apiErr := DecodeTimelineCreateRequest(bytes.NewReader(payload))
+		_, apiErr := DecodeTimelineCreateRequest(testMembers(payload))
 		if apiErr == nil {
 			t.Fatal("expected oversized create collection action rejection")
 		}
@@ -663,7 +610,7 @@ func TestUnit_TimelineVisibleTextContract(t *testing.T) {
 			t.Fatalf("marshal visible-text create payload: %v", err)
 		}
 
-		request, apiErr := DecodeTimelineCreateRequest(bytes.NewReader(payload))
+		request, apiErr := DecodeTimelineCreateRequest(testMembers(payload))
 		if apiErr != nil {
 			t.Fatalf("expected visible-text create payload to decode, got %#v", apiErr)
 		}
@@ -701,7 +648,7 @@ func TestUnit_TimelineVisibleTextContract(t *testing.T) {
 			t.Fatalf("marshal visible-text patch payload: %v", err)
 		}
 
-		request, apiErr := DecodeTimelinePatchRequest(bytes.NewReader(payload))
+		request, apiErr := DecodeTimelinePatchRequest(testMembers(payload))
 		if apiErr != nil {
 			t.Fatalf("expected visible-text patch payload to decode, got %#v", apiErr)
 		}
@@ -730,7 +677,7 @@ func TestUnit_TimelineVisibleTextContract(t *testing.T) {
 					t.Fatalf("marshal invalid visible-text payload: %v", err)
 				}
 
-				_, apiErr := DecodeTimelineCreateRequest(bytes.NewReader(payload))
+				_, apiErr := DecodeTimelineCreateRequest(testMembers(payload))
 				if apiErr == nil {
 					t.Fatal("expected invalid visible text to fail closed")
 				}

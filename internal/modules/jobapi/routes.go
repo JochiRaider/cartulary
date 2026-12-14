@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -132,7 +131,12 @@ func (s *Service) handleCancelJob(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	request, normalized, apiErr := decodeCancelRequest(r)
+	members, apiErr := httpapi.AdmitJSONBody(r)
+	if apiErr != nil {
+		writeAPIError(w, r, apiErr)
+		return
+	}
+	request, normalized, apiErr := decodeCancelRequest(members)
 	if apiErr != nil {
 		writeAPIError(w, r, apiErr)
 		return
@@ -221,15 +225,9 @@ func (s *Service) slideSessionIfNeeded(ctx context.Context, principal *httpauth.
 	return httpauth.SlideSessionIfNeeded(ctx, s.authStore, principal, s.now)
 }
 
-func decodeCancelRequest(r *http.Request) (cancelRequest, []byte, *httpapi.APIError) {
-	var raw map[string]json.RawMessage
-	decoder := json.NewDecoder(r.Body)
-	if err := decoder.Decode(&raw); err != nil {
-		return cancelRequest{}, nil, invalidMutationPayload("", "request_not_object")
-	}
-	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
-		return cancelRequest{}, nil, invalidMutationPayload("", "request_not_object")
-	}
+// decodeCancelRequest admits the members of a cancel body that platform
+// admission has admitted as one JSON object (REQ-01-715).
+func decodeCancelRequest(raw map[string]json.RawMessage) (cancelRequest, []byte, *httpapi.APIError) {
 	for key := range raw {
 		switch key {
 		case "client_txn_id", "reason":

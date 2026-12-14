@@ -1,8 +1,11 @@
 package workbook
 
 import (
+	"net/http"
 	"reflect"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 )
 
 func TestInvalidPayloadFailureDetailMapping_Unit(t *testing.T) {
@@ -71,5 +74,17 @@ func TestDirectMutationResponsesMatchTheClassifier_Unit(t *testing.T) {
 	}
 	if got, want := unsupportedLifecycleActionAPIError("superseded"), mutationFailureAPIError(UnsupportedLifecycleActionFailure("superseded")); !reflect.DeepEqual(got, want) {
 		t.Fatalf("unsupported lifecycle action = %#v, classifier %#v", got, want)
+	}
+}
+
+// TestChangeSetLimitFailureResponse_Unit: the Core 02 REQ-02-277 refusal of a
+// batch answers 409 reversible_change_set_limit_exceeded with no details.
+func TestChangeSetLimitFailureResponse_Unit(t *testing.T) {
+	want := &httpapi.APIError{
+		Status: http.StatusConflict, Code: "reversible_change_set_limit_exceeded",
+		Message: "reversible change set limit exceeded", Details: map[string]any{},
+	}
+	if got := mutationFailureAPIError(ChangeSetLimitFailure()); !reflect.DeepEqual(got, want) {
+		t.Fatalf("change-set limit = %#v, want %#v", got, want)
 	}
 }

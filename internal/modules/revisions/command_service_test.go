@@ -35,7 +35,7 @@ func (commandServiceTestDB) BeginTx(context.Context, pgx.TxOptions) (pgx.Tx, err
 
 type commandServiceTestProjection struct{}
 
-func (commandServiceTestProjection) RefreshRowTx(context.Context, pgx.Tx, string, uuid.UUID) error {
+func (commandServiceTestProjection) RefreshRowsTx(context.Context, pgx.Tx, string, []uuid.UUID) error {
 	return nil
 }
 
@@ -47,13 +47,13 @@ func (commandServiceTestProjection) Supports(string) bool {
 	return false
 }
 
-func (commandServiceTestProjection) LoadRowTx(context.Context, pgx.Tx, string, uuid.UUID) (map[string]any, error) {
-	return nil, pgx.ErrNoRows
+func (commandServiceTestProjection) LoadRowsTx(context.Context, pgx.Tx, string, []uuid.UUID) (map[uuid.UUID]map[string]any, error) {
+	return map[uuid.UUID]map[string]any{}, nil
 }
 
 type commandServiceTestPublications struct{}
 
-func (commandServiceTestPublications) AppendRecordChangedTx(context.Context, pgx.Tx, RecordPublicationEffect) error {
+func (commandServiceTestPublications) AppendRecordChangesTx(context.Context, pgx.Tx, []RecordPublicationEffect) error {
 	return nil
 }
 
@@ -83,8 +83,12 @@ func (commandServiceTestEnvelopes) LoadEnvelopeTx(context.Context, pgx.Tx, uuid.
 	return RecordEnvelope{}, ErrEnvelopeNotFound
 }
 
-func (commandServiceTestEnvelopes) AdvanceVersionTx(context.Context, pgx.Tx, uuid.UUID, uuid.UUID, time.Time) (int64, error) {
-	return 0, nil
+func (commandServiceTestEnvelopes) LoadEnvelopesTx(context.Context, pgx.Tx, []uuid.UUID, bool) (map[uuid.UUID]RecordEnvelope, error) {
+	return map[uuid.UUID]RecordEnvelope{}, nil
+}
+
+func (commandServiceTestEnvelopes) AdvanceVersionsTx(context.Context, pgx.Tx, []uuid.UUID, uuid.UUID, time.Time) (map[uuid.UUID]int64, error) {
+	return map[uuid.UUID]int64{}, nil
 }
 
 func (commandServiceTestEnvelopes) SetDeleteStateTx(context.Context, pgx.Tx, uuid.UUID, uuid.UUID, time.Time, bool) (int64, error) {

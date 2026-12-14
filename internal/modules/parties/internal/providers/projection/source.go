@@ -2,7 +2,6 @@ package projection
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
@@ -15,21 +14,30 @@ type Source struct{}
 
 func NewSource() *Source { return &Source{} }
 
-func (*Source) LoadProjectionInputTx(
+// LoadProjectionInputsTx reads the live Parties among a set of records with one
+// statement, in record order. Absent and deleted records are left out.
+func (*Source) LoadProjectionInputsTx(
 	ctx context.Context,
 	tx pgx.Tx,
-	recordID uuid.UUID,
-) (partyprojection.ProjectionInput, bool, error) {
-	input, err := scanProjectionInput(tx.QueryRow(ctx, partyProjectionSourceSQL+`
- WHERE p.record_id = $1
-`, recordID))
-	if errors.Is(err, pgx.ErrNoRows) {
-		return partyprojection.ProjectionInput{}, false, nil
+	recordIDs []uuid.UUID,
+) ([]partyprojection.ProjectionInput, error) {
+	if len(recordIDs) == 0 {
+		return []partyprojection.ProjectionInput{}, nil
 	}
+	rows, err := tx.Query(ctx, partyProjectionSourceSQL+`
+ WHERE p.record_id = ANY($1::uuid[])
+ ORDER BY p.record_id
+`, recordIDs)
 	if err != nil {
-		return partyprojection.ProjectionInput{}, false, fmt.Errorf("load Party projection input: %w", err)
+		return nil, fmt.Errorf("load Party projection inputs: %w", err)
 	}
-	return input, true, nil
+	inputs, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (partyprojection.ProjectionInput, error) {
+		return scanProjectionInput(row)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("scan Party projection input: %w", err)
+	}
+	return inputs, nil
 }
 
 func (*Source) ListProjectionInputsTx(

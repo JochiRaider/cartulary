@@ -2,8 +2,8 @@ package workbookassembly
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
-	"io"
 
 	"github.com/google/uuid"
 
@@ -12,6 +12,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/entities/mentions"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/admission"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
+	"github.com/JochiRaider/cartulary/internal/modules/revisions"
 	"github.com/JochiRaider/cartulary/internal/modules/tabularingest"
 	"github.com/JochiRaider/cartulary/internal/modules/tasksdecisions"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline"
@@ -26,8 +27,8 @@ type timelineClipboardValue struct {
 
 func newTimelineClipboardProvider(owner TimelineOperations) (workbook.ClipboardProvider, error) {
 	return workbook.NewClipboardProvider(
-		func(reader io.Reader) (timelineClipboardValue, bool, *workbook.MutationFailure, error) {
-			request, apiErr := timelineadmission.DecodeClipboardPasteRequest(reader)
+		func(members map[string]json.RawMessage) (timelineClipboardValue, bool, *workbook.MutationFailure, error) {
+			request, apiErr := timelineadmission.DecodeClipboardPasteRequest(members)
 			if apiErr != nil {
 				failure, err := workbook.DecodeMutationFailure(apiErr)
 				return timelineClipboardValue{}, false, failure, err
@@ -45,6 +46,9 @@ func newTimelineClipboardProvider(owner TimelineOperations) (workbook.ClipboardP
 				RequestHash: timelineadmission.ClipboardPasteRequestHash(request),
 				RequestID:   command.RequestID, Now: command.Now,
 			})
+			if failure, refused := batchChangeSetLimitFailure(err); refused {
+				return workbook.RejectedMutation(failure), nil
+			}
 			if failure, safe := timelineActionFailure(err, request.ClientTxnID, "clipboard_text"); safe {
 				return workbook.RejectedMutation(failure), nil
 			}
@@ -58,8 +62,8 @@ func newTimelineClipboardProvider(owner TimelineOperations) (workbook.ClipboardP
 
 func newTimelineBulkProvider(owner TimelineOperations) (workbook.BulkProvider, error) {
 	return workbook.NewBulkProvider(
-		func(reader io.Reader) (timelineadmission.BulkMutationRequest, bool, *workbook.MutationFailure, error) {
-			request, apiErr := timelineadmission.DecodeBulkMutationRequest(reader, timeline.TimelineViewSchemaID)
+		func(members map[string]json.RawMessage) (timelineadmission.BulkMutationRequest, bool, *workbook.MutationFailure, error) {
+			request, apiErr := timelineadmission.DecodeBulkMutationRequest(members, timeline.TimelineViewSchemaID)
 			if apiErr != nil {
 				failure, err := workbook.DecodeMutationFailure(apiErr)
 				return timelineadmission.BulkMutationRequest{}, false, failure, err
@@ -94,6 +98,9 @@ func newTimelineBulkProvider(owner TimelineOperations) (workbook.BulkProvider, e
 			default:
 				return workbook.RejectedMutation(workbook.InvalidPayloadFailure("kind", "invalid_value")), nil
 			}
+			if failure, refused := batchChangeSetLimitFailure(err); refused {
+				return workbook.RejectedMutation(failure), nil
+			}
 			if failure, safe := timelineActionFailure(err, request.ClientTxnID, "value"); safe {
 				return workbook.RejectedMutation(failure), nil
 			}
@@ -107,8 +114,8 @@ func newTimelineBulkProvider(owner TimelineOperations) (workbook.BulkProvider, e
 
 func newLinkedNoteProvider(owner *artifacts.MutationFacade) (workbook.LinkedNoteProvider, error) {
 	return workbook.NewLinkedNoteProvider(
-		func(reader io.Reader) (artifacts.ContextualNoteAdmission, bool, *workbook.MutationFailure, error) {
-			admission, admissionErr := artifacts.AdmitContextualNote(reader)
+		func(members map[string]json.RawMessage) (artifacts.ContextualNoteAdmission, bool, *workbook.MutationFailure, error) {
+			admission, admissionErr := artifacts.AdmitContextualNote(members)
 			if admissionErr != nil {
 				return artifacts.ContextualNoteAdmission{}, false, artifactAdmissionFailure(admissionErr), nil
 			}
@@ -131,8 +138,8 @@ func newLinkedNoteProvider(owner *artifacts.MutationFacade) (workbook.LinkedNote
 	)
 }
 
-func decodeTimelineSupersede(reader io.Reader) (timeline.SupersedeRequest, bool, *workbook.MutationFailure, error) {
-	request, apiErr := timelineadmission.DecodeTimelineSupersedeRequest(reader)
+func decodeTimelineSupersede(members map[string]json.RawMessage) (timeline.SupersedeRequest, bool, *workbook.MutationFailure, error) {
+	request, apiErr := timelineadmission.DecodeTimelineSupersedeRequest(members)
 	if apiErr != nil {
 		failure, err := workbook.DecodeMutationFailure(apiErr)
 		return timeline.SupersedeRequest{}, false, failure, err
@@ -163,8 +170,8 @@ func newTimelineSupersedeProvider(owner TimelineOperations) (workbook.SupersedeP
 	)
 }
 
-func decodeDecisionSupersede(reader io.Reader) (tasksdecisions.SupersedeRequest, bool, *workbook.MutationFailure, error) {
-	request, admissionFailure := tasksdecisions.AdmitSupersedeJSON(reader)
+func decodeDecisionSupersede(members map[string]json.RawMessage) (tasksdecisions.SupersedeRequest, bool, *workbook.MutationFailure, error) {
+	request, admissionFailure := tasksdecisions.AdmitSupersedeJSON(members)
 	if admissionFailure != nil {
 		return tasksdecisions.SupersedeRequest{}, false, taskDecisionAdmissionFailure(admissionFailure), nil
 	}
@@ -259,6 +266,17 @@ func decisionSupersedeResult(result tasksdecisions.SupersedeMutationResult) work
 		ClientTxnID: result.ClientTxnID, RowVersion: result.RowVersion, ViewSchemaID: result.ViewSchemaID,
 		ChangedFieldKeys: append([]string(nil), result.ChangedFieldKeys...), AdditionalRecordChanges: additional,
 	}
+}
+
+// batchChangeSetLimitFailure answers the Core 02 REQ-02-277 refusal on the
+// batch routes that declare it: Timeline bulk mutation and clipboard paste,
+// and Host and Identity clipboard paste. Revisions refused the commit, so
+// nothing was committed. Any other route keeps the error internal.
+func batchChangeSetLimitFailure(err error) (*workbook.MutationFailure, bool) {
+	if errors.Is(err, revisions.ErrReversibleChangeSetLimitExceeded) {
+		return workbook.ChangeSetLimitFailure(), true
+	}
+	return nil, false
 }
 
 func timelineActionFailure(err error, clientTxnID string, invalidField string) (*workbook.MutationFailure, bool) {

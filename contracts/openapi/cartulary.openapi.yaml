@@ -60,7 +60,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -163,7 +167,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -490,7 +498,10 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_auth_request"
+          }
         },
         "responses": {
           "200": {
@@ -569,7 +580,10 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_auth_request"
+          }
         },
         "responses": {
           "200": {
@@ -625,7 +639,10 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_auth_request"
+          }
         },
         "responses": {
           "200": {
@@ -715,7 +732,10 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_auth_request"
+          }
         },
         "responses": {
           "200": {
@@ -802,7 +822,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_enterprise_auth_request",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -838,6 +862,17 @@
       ],
       "post": {
         "operationId": "completeEnterpriseSAML",
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/EnterpriseSAMLACSForm"
+              }
+            }
+          },
+          "description": "The identity provider's SAML HTTP-POST binding form. This browser protocol endpoint is the Enterprise Authentication exception to the JSON-shaped API.",
+          "required": true
+        },
         "responses": {
           "303": {
             "$ref": "#/components/responses/EnterpriseAuthRedirectResponse"
@@ -959,7 +994,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -1198,7 +1237,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -1322,7 +1365,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_evidence_handle_request",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -1464,7 +1511,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_evidence_handle_request",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -1921,7 +1972,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_import_request",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "202": {
@@ -2184,7 +2239,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_import_request",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "201": {
@@ -2453,7 +2512,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_import_request",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -2597,7 +2660,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_import_request",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -2848,7 +2915,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_import_request",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -2991,7 +3062,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_import_request",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -3133,7 +3208,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_import_request",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -3248,7 +3327,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_incident_bundle_request",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "202": {
@@ -3797,7 +3880,18 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_incident_create",
+            "malformed_reason_code": "request_not_object",
+            "max_bytes": 262144,
+            "over_bound": {
+              "error_code": "request_body_too_large",
+              "limit_detail": "limit_bytes",
+              "status": 413
+            },
+            "strict_unicode": true
+          }
         },
         "responses": {
           "200": {
@@ -3910,7 +4004,18 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_incident_patch",
+            "malformed_reason_code": "request_not_object",
+            "max_bytes": 262144,
+            "over_bound": {
+              "error_code": "request_body_too_large",
+              "limit_detail": "limit_bytes",
+              "status": 413
+            },
+            "strict_unicode": true
+          }
         },
         "responses": {
           "200": {
@@ -4002,7 +4107,18 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_incident_lifecycle_request",
+            "malformed_reason_code": "request_not_object",
+            "max_bytes": 262144,
+            "over_bound": {
+              "error_code": "request_body_too_large",
+              "limit_detail": "limit_bytes",
+              "status": 413
+            },
+            "strict_unicode": true
+          }
         },
         "responses": {
           "200": {
@@ -4708,7 +4824,12 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_evidence_metadata_request",
+            "malformed_reason_code": "request_not_object",
+            "max_bytes": 16384
+          }
         },
         "responses": {
           "200": {
@@ -5093,7 +5214,18 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object",
+            "max_bytes": 262144,
+            "over_bound": {
+              "error_code": "request_body_too_large",
+              "limit_detail": "limit_bytes",
+              "status": 413
+            },
+            "strict_unicode": true
+          }
         },
         "responses": {
           "200": {
@@ -5165,7 +5297,18 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object",
+            "max_bytes": 262144,
+            "over_bound": {
+              "error_code": "request_body_too_large",
+              "limit_detail": "limit_bytes",
+              "status": 413
+            },
+            "strict_unicode": true
+          }
         },
         "responses": {
           "204": {
@@ -5240,7 +5383,18 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object",
+            "max_bytes": 262144,
+            "over_bound": {
+              "error_code": "request_body_too_large",
+              "limit_detail": "limit_bytes",
+              "status": 413
+            },
+            "strict_unicode": true
+          }
         },
         "responses": {
           "200": {
@@ -5314,7 +5468,18 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_incident_lifecycle_request",
+            "malformed_reason_code": "request_not_object",
+            "max_bytes": 262144,
+            "over_bound": {
+              "error_code": "request_body_too_large",
+              "limit_detail": "limit_bytes",
+              "status": 413
+            },
+            "strict_unicode": true
+          }
         },
         "responses": {
           "200": {
@@ -5574,7 +5739,18 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "class_reason_codes": {
+              "duplicate_member": "duplicate_object_member"
+            },
+            "details": {
+              "validation_code": "composition_schema_invalid"
+            },
+            "malformed_error_code": "invalid_request",
+            "malformed_reason_code": "request_not_object",
+            "strict_unicode": true
+          }
         },
         "responses": {
           "201": {
@@ -5716,7 +5892,18 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "class_reason_codes": {
+              "duplicate_member": "duplicate_object_member"
+            },
+            "details": {
+              "validation_code": "composition_schema_invalid"
+            },
+            "malformed_error_code": "invalid_request",
+            "malformed_reason_code": "request_not_object",
+            "strict_unicode": true
+          }
         },
         "responses": {
           "200": {
@@ -5972,7 +6159,18 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "class_reason_codes": {
+              "duplicate_member": "duplicate_object_member"
+            },
+            "details": {
+              "validation_code": "composition_schema_invalid"
+            },
+            "malformed_error_code": "invalid_request",
+            "malformed_reason_code": "request_not_object",
+            "strict_unicode": true
+          }
         },
         "responses": {
           "200": {
@@ -6116,7 +6314,18 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "class_reason_codes": {
+              "duplicate_member": "duplicate_object_member"
+            },
+            "details": {
+              "validation_code": "composition_schema_invalid"
+            },
+            "malformed_error_code": "invalid_request",
+            "malformed_reason_code": "request_not_object",
+            "strict_unicode": true
+          }
         },
         "responses": {
           "202": {
@@ -6259,7 +6468,18 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "class_reason_codes": {
+              "duplicate_member": "duplicate_object_member"
+            },
+            "details": {
+              "validation_code": "composition_schema_invalid"
+            },
+            "malformed_error_code": "invalid_request",
+            "malformed_reason_code": "request_not_object",
+            "strict_unicode": true
+          }
         },
         "responses": {
           "200": {
@@ -6385,7 +6605,18 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "class_reason_codes": {
+              "duplicate_member": "duplicate_object_member"
+            },
+            "details": {
+              "validation_code": "composition_schema_invalid"
+            },
+            "malformed_error_code": "invalid_request",
+            "malformed_reason_code": "request_not_object",
+            "strict_unicode": true
+          }
         },
         "responses": {
           "201": {
@@ -7014,7 +7245,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "201": {
@@ -7369,7 +7604,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -7594,7 +7833,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -7718,7 +7961,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -7792,12 +8039,13 @@
                 }
               }
             },
-            "description": "Same-field conflict batch, row-version conflict, or idempotency conflict",
+            "description": "Same-field conflict batch, row-version conflict, idempotency conflict, or a reversible change set above the safety ceiling",
             "x-cartulary-error-codes": [
               "client_txn_conflict",
               "credential_bootstrap_rejected",
               "illegal_transition",
               "incident_closed",
+              "reversible_change_set_limit_exceeded",
               "row_version_conflict"
             ]
           },
@@ -7844,7 +8092,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -7918,13 +8170,14 @@
                 }
               }
             },
-            "description": "Entity exact-match conflict, row-version conflict, or idempotency conflict. Paste-time same-field conflicts are returned as 200 batch result conflicts.",
+            "description": "Entity exact-match conflict, row-version conflict, idempotency conflict, or a reversible change set above the safety ceiling. Paste-time same-field conflicts are returned as 200 batch result conflicts.",
             "x-cartulary-error-codes": [
               "client_txn_conflict",
               "credential_bootstrap_rejected",
               "entity_match_conflict",
               "illegal_transition",
               "incident_closed",
+              "reversible_change_set_limit_exceeded",
               "row_version_conflict"
             ]
           },
@@ -7971,7 +8224,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_view_query",
+            "malformed_reason_code": "malformed_locator_request"
+          }
         },
         "responses": {
           "200": {
@@ -8077,7 +8334,12 @@
               }
             }
           },
-          "required": false
+          "required": false,
+          "x-cartulary-json-body": {
+            "empty_body_object": true,
+            "malformed_error_code": "invalid_view_query",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -8226,7 +8488,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -8457,7 +8723,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -8682,7 +8952,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -8942,7 +9216,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -9010,7 +9288,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -9089,7 +9371,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -9332,7 +9618,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -9541,7 +9831,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -9656,7 +9950,12 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_blob_create_request",
+            "malformed_reason_code": "request_not_object",
+            "max_bytes": 65536
+          }
         },
         "responses": {
           "200": {
@@ -9821,7 +10120,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "202": {
@@ -10239,7 +10542,14 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "details": {
+              "field": "payload"
+            },
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -10370,7 +10680,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -10492,7 +10806,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -10623,7 +10941,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -10878,7 +11200,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -11011,7 +11337,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -11275,7 +11605,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -11407,7 +11741,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_rollback_request",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -11533,7 +11871,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -11756,7 +12098,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -11866,7 +12212,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -12213,7 +12563,24 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "details": {
+              "field": "request"
+            },
+            "malformed_error_code": "invalid_reference_pack_request",
+            "malformed_reason_code": "request_not_object",
+            "max_bytes": 65536,
+            "over_bound": {
+              "details": {
+                "field": "request"
+              },
+              "error_code": "invalid_reference_pack_request",
+              "reason_code": "request_too_large",
+              "status": 400
+            },
+            "strict_unicode": true
+          }
         },
         "responses": {
           "202": {
@@ -12551,7 +12918,24 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "details": {
+              "field": "request"
+            },
+            "malformed_error_code": "invalid_reference_pack_request",
+            "malformed_reason_code": "request_not_object",
+            "max_bytes": 65536,
+            "over_bound": {
+              "details": {
+                "field": "request"
+              },
+              "error_code": "invalid_reference_pack_request",
+              "reason_code": "request_too_large",
+              "status": 400
+            },
+            "strict_unicode": true
+          }
         },
         "responses": {
           "200": {
@@ -12675,7 +13059,24 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "details": {
+              "field": "request"
+            },
+            "malformed_error_code": "invalid_reference_pack_request",
+            "malformed_reason_code": "request_not_object",
+            "max_bytes": 65536,
+            "over_bound": {
+              "details": {
+                "field": "request"
+              },
+              "error_code": "invalid_reference_pack_request",
+              "reason_code": "request_too_large",
+              "status": 400
+            },
+            "strict_unicode": true
+          }
         },
         "responses": {
           "200": {
@@ -12798,7 +13199,24 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "details": {
+              "field": "request"
+            },
+            "malformed_error_code": "invalid_reference_pack_request",
+            "malformed_reason_code": "request_not_object",
+            "max_bytes": 65536,
+            "over_bound": {
+              "details": {
+                "field": "request"
+              },
+              "error_code": "invalid_reference_pack_request",
+              "reason_code": "request_too_large",
+              "status": 400
+            },
+            "strict_unicode": true
+          }
         },
         "responses": {
           "200": {
@@ -12921,7 +13339,24 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "details": {
+              "field": "request"
+            },
+            "malformed_error_code": "invalid_reference_pack_request",
+            "malformed_reason_code": "request_not_object",
+            "max_bytes": 65536,
+            "over_bound": {
+              "details": {
+                "field": "request"
+              },
+              "error_code": "invalid_reference_pack_request",
+              "reason_code": "request_too_large",
+              "status": 400
+            },
+            "strict_unicode": true
+          }
         },
         "responses": {
           "202": {
@@ -13019,7 +13454,15 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "class_reason_codes": {
+              "duplicate_member": "duplicate_object_member"
+            },
+            "malformed_error_code": "invalid_release_request",
+            "malformed_reason_code": "request_not_object",
+            "strict_unicode": true
+          }
         },
         "responses": {
           "202": {
@@ -13251,7 +13694,15 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "class_reason_codes": {
+              "duplicate_member": "duplicate_object_member"
+            },
+            "malformed_error_code": "invalid_release_request",
+            "malformed_reason_code": "request_not_object",
+            "strict_unicode": true
+          }
         },
         "responses": {
           "200": {
@@ -13382,7 +13833,15 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "class_reason_codes": {
+              "duplicate_member": "duplicate_object_member"
+            },
+            "malformed_error_code": "invalid_release_request",
+            "malformed_reason_code": "request_not_object",
+            "strict_unicode": true
+          }
         },
         "responses": {
           "200": {
@@ -13513,7 +13972,15 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "class_reason_codes": {
+              "duplicate_member": "duplicate_object_member"
+            },
+            "malformed_error_code": "invalid_release_request",
+            "malformed_reason_code": "request_not_object",
+            "strict_unicode": true
+          }
         },
         "responses": {
           "200": {
@@ -13632,7 +14099,15 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "class_reason_codes": {
+              "duplicate_member": "duplicate_object_member"
+            },
+            "malformed_error_code": "invalid_snapshot_request",
+            "malformed_reason_code": "request_not_object",
+            "strict_unicode": true
+          }
         },
         "responses": {
           "202": {
@@ -13950,7 +14425,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -14053,7 +14532,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -14114,7 +14597,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -14174,7 +14661,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -14247,7 +14738,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -14309,7 +14804,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -14370,7 +14869,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -14431,7 +14934,11 @@
               }
             }
           },
-          "required": true
+          "required": true,
+          "x-cartulary-json-body": {
+            "malformed_error_code": "invalid_mutation_payload",
+            "malformed_reason_code": "request_not_object"
+          }
         },
         "responses": {
           "200": {
@@ -18225,6 +18732,25 @@
           "provider_key",
           "provider_type",
           "display_name"
+        ],
+        "type": "object"
+      },
+      "EnterpriseSAMLACSForm": {
+        "additionalProperties": true,
+        "description": "SAML HTTP-POST binding fields. Other fields are ignored.",
+        "properties": {
+          "RelayState": {
+            "description": "The relay state that names the auth transaction.",
+            "type": "string"
+          },
+          "SAMLResponse": {
+            "description": "The base64-encoded SAML response.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "SAMLResponse",
+          "RelayState"
         ],
         "type": "object"
       },

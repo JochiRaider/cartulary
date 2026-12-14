@@ -58,7 +58,8 @@ type ProjectionInputPage struct {
 // ListProjectionInputsTx pages an incident's Parties after an optional record
 // ID cursor, at most limit rows at a time.
 type SourceReader interface {
-	LoadProjectionInputTx(context.Context, pgx.Tx, uuid.UUID) (ProjectionInput, bool, error)
+	// LoadProjectionInputsTx reads the live records among a set of records.
+	LoadProjectionInputsTx(context.Context, pgx.Tx, []uuid.UUID) ([]ProjectionInput, error)
 	ListProjectionInputsTx(context.Context, pgx.Tx, uuid.UUID, *uuid.UUID, int) (ProjectionInputPage, error)
 }
 

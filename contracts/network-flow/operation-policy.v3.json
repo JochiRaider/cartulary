@@ -17,6 +17,20 @@
   "continuation_admission": "fresh",
   "undeclared_query_parameters": "reject",
   "bodyless_content": "reject",
+  "json_body": {
+    "malformed_error_code": "network_flow_invalid_request",
+    "malformed_reason_code": "malformed_json",
+    "class_reason_codes": {
+      "not_object": "body_not_object",
+      "duplicate_member": "duplicate_member"
+    },
+    "strict_unicode": true,
+    "details": {
+      "retry_action": "correct_request",
+      "field": null,
+      "actual_kind": null
+    }
+  },
   "query_completion_algorithm_id": "network_flow_graph_query_completion_v1",
   "query_completion_boundary": "audit_transaction_commit",
   "query_retry": "new_execution",

@@ -59,7 +59,7 @@ func (effects *EvidenceAssociationEffects) RefreshEvidenceAssociationEffects(
 			if _, err := provider.loadEvidenceAssociationStateTx(ctx, effects.store, tx, subject.RecordID); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 				return result, fmt.Errorf("load support projection %s before refresh: %w", viewSchemaID, err)
 			}
-			if err := effects.store.refreshProjectionRowTx(ctx, tx, viewSchemaID, subject.RecordID); err != nil {
+			if err := effects.store.RefreshRowsTx(ctx, tx, viewSchemaID, []uuid.UUID{subject.RecordID}); err != nil {
 				return result, fmt.Errorf("refresh support projection %s: %w", viewSchemaID, err)
 			}
 			after, err := provider.loadEvidenceAssociationStateTx(ctx, effects.store, tx, subject.RecordID)

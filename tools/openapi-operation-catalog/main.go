@@ -51,7 +51,49 @@ type operation struct {
 	ErrorCodes      map[int][]string
 	Security        [][]string
 	PathParameters  []pathParameter
+	RequestBody     *requestBody
 }
+
+// requestBody projects an operation's JSON request-body declaration (Core 01
+// REQ-01-715): the malformed-body error code, which the operation declares at
+// 400, its optional reason code, an optional encoded byte bound (zero is
+// unbounded) whose excess receives the same malformed-body response, and
+// whether an empty or whitespace-only body is admitted as {} (the view-query
+// clause of REQ-01-715).
+type requestBody struct {
+	ErrorCode        string
+	ReasonCode       string
+	ClassReasonCodes map[string]string
+	Details          map[string]string
+	// NullDetails names, in order, the detail members a malformed-body answer
+	// carries as JSON null: members its owner's error contract requires that a
+	// malformed body cannot know.
+	NullDetails     []string
+	StrictUnicode   bool
+	MaxBytes        int64
+	OverBound       *requestBodyOverBound
+	EmptyBodyObject bool
+}
+
+// requestBodyOverBound is an owner's own answer to a body over its declared
+// byte bound: a status, an error code the operation declares at that status,
+// an optional reason code and static details, and optionally the detail member
+// that carries the bound itself.
+type requestBodyOverBound struct {
+	Status      int
+	ErrorCode   string
+	ReasonCode  string
+	Details     map[string]string
+	LimitDetail string
+}
+
+// requestBodyClasses are REQ-01-715's malformed-body failure classes, which
+// class_reason_codes may key.
+var requestBodyClasses = map[string]bool{"not_object": true, "malformed": true, "duplicate_member": true, "trailing_data": true}
+
+// requestBodyMember declares an operation's JSON request body on its OpenAPI
+// requestBody object.
+const requestBodyMember = "x-cartulary-json-body"
 
 // pathParameter projects one path parameter's admission declaration (Core 01
 // REQ-01-707): its format or pattern with optional length bounds, and the
@@ -254,6 +296,10 @@ func loadOperations(root string) ([]operation, error) {
 				if err != nil {
 					return nil, fmt.Errorf("%s: %w", operationID, err)
 				}
+				body, err := projectRequestBody(operationObject, errorCodes)
+				if err != nil {
+					return nil, fmt.Errorf("%s: %w", operationID, err)
+				}
 				operations = append(operations, operation{
 					OwnerID:         unit.OwnerID,
 					Method:          method,
@@ -266,6 +312,7 @@ func loadOperations(root string) ([]operation, error) {
 					ErrorCodes:      errorCodes,
 					Security:        security,
 					PathParameters:  pathParameters,
+					RequestBody:     body,
 				})
 				operationIDs[operationID] = routeKey
 				routeKeys[routeKey] = unit.OwnerID
@@ -365,6 +412,276 @@ func declaredErrorCodes(operationObject map[string]any, components map[string]ma
 		declared[status] = codes
 	}
 	return declared, nil
+}
+
+// projectRequestBody projects the requestBody's x-cartulary-json-body
+// declaration (Core 01 REQ-01-715). An operation without one projects nil. A
+// declaration requires an application/json request body.
+func projectRequestBody(operationObject map[string]any, errorCodes map[int][]string) (*requestBody, error) {
+	rawBody, present := operationObject["requestBody"]
+	if !present {
+		return nil, nil
+	}
+	body, ok := rawBody.(map[string]any)
+	if !ok {
+		return nil, errors.New("requestBody must be an object")
+	}
+	rawDeclaration, declared := body[requestBodyMember]
+	content, _ := body["content"].(map[string]any)
+	_, isJSON := content["application/json"]
+	if !declared {
+		// Every JSON body declares its admission (REQ-01-715); a body of
+		// another media type, such as multipart or octet-stream, declares none.
+		if isJSON {
+			return nil, fmt.Errorf("an application/json request body requires %s", requestBodyMember)
+		}
+		return nil, nil
+	}
+	if !isJSON {
+		return nil, fmt.Errorf("%s requires an application/json request body", requestBodyMember)
+	}
+	return projectBodyDeclaration(rawDeclaration, errorCodes)
+}
+
+// projectBodyDeclaration projects one JSON body declaration, from an OpenAPI
+// requestBody or from an owner family's own contract. It is closed, names an
+// error code declared at 400 in errorCodes, and may add a non-empty reason
+// code, per-class reason codes, static details whose values are non-empty
+// strings or null, strict_unicode, a positive byte bound with an optional
+// over_bound answer, and a boolean empty_body_object.
+func projectBodyDeclaration(rawDeclaration any, errorCodes map[int][]string) (*requestBody, error) {
+	declaration, ok := rawDeclaration.(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("%s must be an object", requestBodyMember)
+	}
+	for member := range declaration {
+		switch member {
+		case "malformed_error_code", "malformed_reason_code", "class_reason_codes", "details", "strict_unicode", "max_bytes", "over_bound", "empty_body_object":
+		default:
+			return nil, fmt.Errorf("%s has unknown member %q", requestBodyMember, member)
+		}
+	}
+	var projection requestBody
+	projection.ErrorCode, _ = declaration["malformed_error_code"].(string)
+	if projection.ErrorCode == "" {
+		return nil, fmt.Errorf("%s requires a non-empty malformed_error_code", requestBodyMember)
+	}
+	if !containsCode(errorCodes[400], projection.ErrorCode) {
+		return nil, fmt.Errorf("%s malformed_error_code %q is not declared by the operation at 400", requestBodyMember, projection.ErrorCode)
+	}
+	if rawReason, present := declaration["malformed_reason_code"]; present {
+		projection.ReasonCode, _ = rawReason.(string)
+		if projection.ReasonCode == "" {
+			return nil, fmt.Errorf("%s malformed_reason_code must be a non-empty string", requestBodyMember)
+		}
+	}
+	if rawBound, present := declaration["max_bytes"]; present {
+		bound, ok := rawBound.(float64)
+		if !ok || bound < 1 || bound != float64(int64(bound)) {
+			return nil, fmt.Errorf("%s max_bytes must be a positive integer", requestBodyMember)
+		}
+		projection.MaxBytes = int64(bound)
+	}
+	if rawEmpty, present := declaration["empty_body_object"]; present {
+		empty, ok := rawEmpty.(bool)
+		if !ok {
+			return nil, fmt.Errorf("%s empty_body_object must be a boolean", requestBodyMember)
+		}
+		projection.EmptyBodyObject = empty
+	}
+	if rawStrict, present := declaration["strict_unicode"]; present {
+		strict, ok := rawStrict.(bool)
+		if !ok {
+			return nil, fmt.Errorf("%s strict_unicode must be a boolean", requestBodyMember)
+		}
+		projection.StrictUnicode = strict
+	}
+	if rawClasses, present := declaration["class_reason_codes"]; present {
+		classes, err := projectStringMap(rawClasses, "class_reason_codes")
+		if err != nil {
+			return nil, err
+		}
+		for class := range classes {
+			if !requestBodyClasses[class] {
+				return nil, fmt.Errorf("%s class_reason_codes has unknown class %q", requestBodyMember, class)
+			}
+		}
+		projection.ClassReasonCodes = classes
+	}
+	if rawDetails, present := declaration["details"]; present {
+		details, nulls, err := projectBodyDetails(rawDetails)
+		if err != nil {
+			return nil, err
+		}
+		projection.Details, projection.NullDetails = details, nulls
+	}
+	if rawOverBound, present := declaration["over_bound"]; present {
+		if projection.MaxBytes == 0 {
+			return nil, fmt.Errorf("%s over_bound requires max_bytes", requestBodyMember)
+		}
+		overBound, err := projectOverBound(rawOverBound, errorCodes)
+		if err != nil {
+			return nil, err
+		}
+		projection.OverBound = overBound
+	}
+	return &projection, nil
+}
+
+// projectOverBound projects a declaration's over_bound answer. It is closed,
+// its status is 400 or 413, its error code is declared at that status, and its
+// limit_detail, when present, names a detail member distinct from its static
+// details.
+func projectOverBound(raw any, errorCodes map[int][]string) (*requestBodyOverBound, error) {
+	declaration, ok := raw.(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("%s over_bound must be an object", requestBodyMember)
+	}
+	for member := range declaration {
+		switch member {
+		case "status", "error_code", "reason_code", "details", "limit_detail":
+		default:
+			return nil, fmt.Errorf("%s over_bound has unknown member %q", requestBodyMember, member)
+		}
+	}
+	var overBound requestBodyOverBound
+	status, _ := declaration["status"].(float64)
+	if status != 400 && status != 413 {
+		return nil, fmt.Errorf("%s over_bound status must be 400 or 413", requestBodyMember)
+	}
+	overBound.Status = int(status)
+	overBound.ErrorCode, _ = declaration["error_code"].(string)
+	if !containsCode(errorCodes[overBound.Status], overBound.ErrorCode) {
+		return nil, fmt.Errorf("%s over_bound error_code %q is not declared by the operation at %d", requestBodyMember, overBound.ErrorCode, overBound.Status)
+	}
+	if rawReason, present := declaration["reason_code"]; present {
+		overBound.ReasonCode, _ = rawReason.(string)
+		if overBound.ReasonCode == "" {
+			return nil, fmt.Errorf("%s over_bound reason_code must be a non-empty string", requestBodyMember)
+		}
+	}
+	if rawDetails, present := declaration["details"]; present {
+		details, err := projectDetails(rawDetails, "over_bound details")
+		if err != nil {
+			return nil, err
+		}
+		overBound.Details = details
+	}
+	if rawLimit, present := declaration["limit_detail"]; present {
+		overBound.LimitDetail, _ = rawLimit.(string)
+		if overBound.LimitDetail == "" || overBound.LimitDetail == "reason_code" || overBound.Details[overBound.LimitDetail] != "" {
+			return nil, fmt.Errorf("%s over_bound limit_detail must name a detail member other than reason_code and the static details", requestBodyMember)
+		}
+	}
+	return &overBound, nil
+}
+
+// projectBodyDetails projects a malformed-body answer's static details: a
+// non-empty object whose members are non-empty strings or null, none named
+// reason_code, which the answer sets itself. Null members return in order.
+func projectBodyDetails(raw any) (map[string]string, []string, error) {
+	object, ok := raw.(map[string]any)
+	if !ok || len(object) == 0 {
+		return nil, nil, fmt.Errorf("%s details must be a non-empty object", requestBodyMember)
+	}
+	var details map[string]string
+	var nulls []string
+	for key, rawValue := range object {
+		if key == "" || key == "reason_code" {
+			return nil, nil, fmt.Errorf("%s details must not name reason_code or an empty member", requestBodyMember)
+		}
+		if rawValue == nil {
+			nulls = append(nulls, key)
+			continue
+		}
+		value, ok := rawValue.(string)
+		if !ok || value == "" {
+			return nil, nil, fmt.Errorf("%s details members must be non-empty strings or null", requestBodyMember)
+		}
+		if details == nil {
+			details = make(map[string]string, len(object))
+		}
+		details[key] = value
+	}
+	sort.Strings(nulls)
+	return details, nulls, nil
+}
+
+// projectDetails projects static error details: non-empty string members,
+// none named reason_code, which the answer sets itself.
+func projectDetails(raw any, label string) (map[string]string, error) {
+	details, err := projectStringMap(raw, label)
+	if err != nil {
+		return nil, err
+	}
+	if _, present := details["reason_code"]; present {
+		return nil, fmt.Errorf("%s %s must not name reason_code", requestBodyMember, label)
+	}
+	return details, nil
+}
+
+// projectStringMap projects a non-empty object whose members are non-empty
+// strings.
+func projectStringMap(raw any, label string) (map[string]string, error) {
+	object, ok := raw.(map[string]any)
+	if !ok || len(object) == 0 {
+		return nil, fmt.Errorf("%s %s must be a non-empty object", requestBodyMember, label)
+	}
+	projected := make(map[string]string, len(object))
+	for key, rawValue := range object {
+		value, ok := rawValue.(string)
+		if key == "" || !ok || value == "" {
+			return nil, fmt.Errorf("%s %s members must be non-empty strings", requestBodyMember, label)
+		}
+		projected[key] = value
+	}
+	return projected, nil
+}
+
+func containsCode(codes []string, code string) bool {
+	for _, declared := range codes {
+		if declared == code {
+			return true
+		}
+	}
+	return false
+}
+
+func renderRequestBody(body *requestBody) string {
+	if body == nil {
+		return ""
+	}
+	overBound := "nil"
+	if bound := body.OverBound; bound != nil {
+		overBound = fmt.Sprintf("&RequestBodyOverBound{Status: %d, ErrorCode: %q, ReasonCode: %q, Details: %s, LimitDetail: %q}", bound.Status, bound.ErrorCode, bound.ReasonCode, renderStringMap(bound.Details), bound.LimitDetail)
+	}
+	return fmt.Sprintf(", RequestBody: &RequestBody{ErrorCode: %q, ReasonCode: %q, ClassReasonCodes: %s, Details: %s, NullDetails: %s, StrictUnicode: %t, MaxBytes: %d, OverBound: %s, EmptyBodyObject: %t}",
+		body.ErrorCode, body.ReasonCode, renderStringMap(body.ClassReasonCodes), renderStringMap(body.Details), renderStringSlice(body.NullDetails), body.StrictUnicode, body.MaxBytes, overBound, body.EmptyBodyObject)
+}
+
+// renderStringSlice renders a string slice as a Go literal, or nil.
+func renderStringSlice(values []string) string {
+	if len(values) == 0 {
+		return "nil"
+	}
+	return fmt.Sprintf("%#v", values)
+}
+
+// renderStringMap renders a string map as a Go literal in key order, or nil.
+func renderStringMap(values map[string]string) string {
+	if len(values) == 0 {
+		return "nil"
+	}
+	keys := make([]string, 0, len(values))
+	for key := range values {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	parts := make([]string, len(keys))
+	for index, key := range keys {
+		parts[index] = fmt.Sprintf("%q: %q", key, values[key])
+	}
+	return "map[string]string{" + strings.Join(parts, ", ") + "}"
 }
 
 // projectPathParameters projects the path template's parameters in template
@@ -559,15 +876,25 @@ func render(metadata catalogMetadata, operations []operation) ([]byte, error) {
 	output.WriteString("type Operation struct {\n")
 	output.WriteString("\tOwnerID string\n\tMethod string\n\tPathTemplate string\n\tPattern string\n")
 	output.WriteString("\tOperationID string\n\tAvailability string\n\tStateChanging bool\n")
-	output.WriteString("\tSuccessStatuses []int\n\tErrorCodes map[int][]string\n\tSecurity [][]string\n\tPathParameters []PathParameter\n}\n\n")
+	output.WriteString("\tSuccessStatuses []int\n\tErrorCodes map[int][]string\n\tSecurity [][]string\n\tPathParameters []PathParameter\n\tRequestBody *RequestBody\n}\n\n")
 	output.WriteString("// PathParameter is one path parameter's admission declaration: its format or\n")
 	output.WriteString("// pattern, optional length bounds (a zero MaxLength is unbounded), and the\n")
 	output.WriteString("// not-found response a malformed value receives.\n")
 	output.WriteString("type PathParameter struct {\n\tName string\n\tFormat string\n\tPattern string\n\tMinLength int\n\tMaxLength int\n")
 	output.WriteString("\tNotFoundCode string\n\tNotFoundStatus int\n\tNotFoundDetails map[string]string\n}\n\n")
+	output.WriteString("// RequestBody is a JSON request body's admission declaration: the malformed-body\n")
+	output.WriteString("// error code, its reason code with per-class overrides, static details, whether\n")
+	output.WriteString("// malformed UTF-8 and unpaired surrogate escapes are rejected, an optional encoded\n")
+	output.WriteString("// byte bound (zero is unbounded) and the owner's answer to its excess (nil is the\n")
+	output.WriteString("// malformed-body answer), and whether an empty or whitespace-only body is {}.\n")
+	output.WriteString("type RequestBody struct {\n\tErrorCode string\n\tReasonCode string\n\tClassReasonCodes map[string]string\n\tDetails map[string]string\n\tNullDetails []string\n")
+	output.WriteString("\tStrictUnicode bool\n\tMaxBytes int64\n\tOverBound *RequestBodyOverBound\n\tEmptyBodyObject bool\n}\n\n")
+	output.WriteString("// RequestBodyOverBound is an owner's answer to a body over its byte bound; a\n")
+	output.WriteString("// non-empty LimitDetail names the detail member that carries the bound.\n")
+	output.WriteString("type RequestBodyOverBound struct {\n\tStatus int\n\tErrorCode string\n\tReasonCode string\n\tDetails map[string]string\n\tLimitDetail string\n}\n\n")
 	output.WriteString("var catalog = []Operation{\n")
 	for _, operation := range operations {
-		fmt.Fprintf(&output, "\t{OwnerID: %q, Method: %q, PathTemplate: %q, Pattern: %q, OperationID: %q, Availability: %q, StateChanging: %t, SuccessStatuses: %#v, ErrorCodes: %s, Security: %#v, PathParameters: %s},\n",
+		fmt.Fprintf(&output, "\t{OwnerID: %q, Method: %q, PathTemplate: %q, Pattern: %q, OperationID: %q, Availability: %q, StateChanging: %t, SuccessStatuses: %#v, ErrorCodes: %s, Security: %#v, PathParameters: %s%s},\n",
 			operation.OwnerID,
 			operation.Method,
 			operation.PathTemplate,
@@ -579,6 +906,7 @@ func render(metadata catalogMetadata, operations []operation) ([]byte, error) {
 			renderErrorCodes(operation.ErrorCodes),
 			operation.Security,
 			renderPathParameters(operation.PathParameters),
+			renderRequestBody(operation.RequestBody),
 		)
 	}
 	output.WriteString("}\n\n")
@@ -597,7 +925,15 @@ func render(metadata catalogMetadata, operations []operation) ([]byte, error) {
 	output.WriteString("\t\t\tif details := catalog[index].PathParameters[parameter].NotFoundDetails; details != nil {\n")
 	output.WriteString("\t\t\t\tresult[index].PathParameters[parameter].NotFoundDetails = make(map[string]string, len(details))\n")
 	output.WriteString("\t\t\t\tfor key, value := range details {\n\t\t\t\t\tresult[index].PathParameters[parameter].NotFoundDetails[key] = value\n\t\t\t\t}\n")
-	output.WriteString("\t\t\t}\n\t\t}\n\t}\n\treturn result\n}\n")
+	output.WriteString("\t\t\t}\n\t\t}\n")
+	output.WriteString("\t\tif body := catalog[index].RequestBody; body != nil {\n\t\t\tcopied := *body\n")
+	output.WriteString("\t\t\tcopied.ClassReasonCodes = cloneStrings(body.ClassReasonCodes)\n\t\t\tcopied.Details = cloneStrings(body.Details)\n")
+	output.WriteString("\t\t\tcopied.NullDetails = append([]string(nil), body.NullDetails...)\n")
+	output.WriteString("\t\t\tif body.OverBound != nil {\n\t\t\t\tbound := *body.OverBound\n\t\t\t\tbound.Details = cloneStrings(bound.Details)\n\t\t\t\tcopied.OverBound = &bound\n\t\t\t}\n")
+	output.WriteString("\t\t\tresult[index].RequestBody = &copied\n\t\t}\n")
+	output.WriteString("\t}\n\treturn result\n}\n\n")
+	output.WriteString("func cloneStrings(values map[string]string) map[string]string {\n\tif values == nil {\n\t\treturn nil\n\t}\n")
+	output.WriteString("\tcloned := make(map[string]string, len(values))\n\tfor key, value := range values {\n\t\tcloned[key] = value\n\t}\n\treturn cloned\n}\n")
 	formatted, err := format.Source(output.Bytes())
 	if err != nil {
 		return nil, fmt.Errorf("format generated Go: %w", err)

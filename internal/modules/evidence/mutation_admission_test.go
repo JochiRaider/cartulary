@@ -15,14 +15,14 @@ import (
 func TestEvidenceMutationAdmissionAndReplayHashing_Unit(t *testing.T) {
 	requireEvidenceBoundTextAdmission(t)
 	t.Run("create normalization and default are canonical", func(t *testing.T) {
-		omitted, failure := AdmitCreateJSON(strings.NewReader(`{
+		omitted, failure := AdmitCreateJSON(testMembers(`{
 			"client_txn_id":"txn-evidence-create",
 			"evidence.title":"  Disk image  "
 		}`))
 		if failure != nil {
 			t.Fatalf("decode omitted-default create: %#v", failure)
 		}
-		explicit, failure := AdmitCreateJSON(strings.NewReader(`{
+		explicit, failure := AdmitCreateJSON(testMembers(`{
 			"client_txn_id":"txn-evidence-create-other",
 			"evidence.lifecycle_state":"requested",
 			"evidence.title":"Disk image"
@@ -42,7 +42,7 @@ func TestEvidenceMutationAdmissionAndReplayHashing_Unit(t *testing.T) {
 	})
 
 	t.Run("patch changes sort before hashing", func(t *testing.T) {
-		admission, failure := AdmitPatchJSON(strings.NewReader(`{
+		admission, failure := AdmitPatchJSON(testMembers(`{
 			"view_schema_id":"cartulary.view.evidence.v1",
 			"base_row_version":3,
 			"client_txn_id":"txn-evidence-patch",
@@ -79,8 +79,8 @@ func TestEvidenceMutationAdmissionAndReplayHashing_Unit(t *testing.T) {
 			IssuedAt:                now,
 			ExpiresAt:               now.Add(time.Hour),
 		}
-		admission, failure := AdmitConflictResolveJSON(
-			strings.NewReader(`{
+		admission, failure := admitConflictResolveJSON(
+			testMembers(`{
 				"conflict_token":"opaque-token",
 				"resolution_kind":"keep_saved",
 				"client_txn_id":"txn-evidence-conflict"
@@ -104,7 +104,7 @@ func TestEvidenceMutationAdmissionAndReplayHashing_Unit(t *testing.T) {
 		admit := func(anchor string) CreateAdmission {
 			t.Helper()
 			body := `{"client_txn_id":"txn-evidence-anchor","evidence.title":"Disk image"` + anchor + `}`
-			admission, failure := AdmitCreateJSON(strings.NewReader(body))
+			admission, failure := AdmitCreateJSON(testMembers(body))
 			if failure != nil {
 				t.Fatalf("decode anchored create %s: %#v", body, failure)
 			}
@@ -148,7 +148,7 @@ func TestEvidenceMutationAdmissionAndReplayHashing_Unit(t *testing.T) {
 			"unhyphenate": `"` + strings.ReplaceAll(anchorID.String(), "-", "") + `"`,
 		} {
 			t.Run(name, func(t *testing.T) {
-				_, failure := AdmitCreateJSON(strings.NewReader(`{"client_txn_id":"txn","evidence.title":"Disk image","evidence.anchor_record_id":` + value + `}`))
+				_, failure := AdmitCreateJSON(testMembers(`{"client_txn_id":"txn","evidence.title":"Disk image","evidence.anchor_record_id":` + value + `}`))
 				if failure == nil || failure.ReasonCode() != admissionInvalidValue {
 					t.Fatalf("anchor %s admitted or wrong failure: %v", value, failure)
 				}
@@ -166,7 +166,7 @@ func TestEvidenceMutationAdmissionAndReplayHashing_Unit(t *testing.T) {
 			"unknown":   `{"client_txn_id":"txn","evidence.title":"Disk image","evidence.unowned":true}`,
 		} {
 			t.Run(name, func(t *testing.T) {
-				if _, failure := AdmitCreateJSON(strings.NewReader(body)); failure == nil {
+				if _, failure := AdmitCreateJSON(testMembers(body)); failure == nil {
 					t.Fatal("admission unexpectedly succeeded")
 				}
 			})
@@ -203,13 +203,13 @@ func requireEvidenceBoundTextAdmission(t *testing.T) {
 					}
 					switch mode {
 					case "create":
-						result, failure := AdmitCreateJSON(bytes.NewReader(encoded))
+						result, failure := AdmitCreateJSON(testMembers(encoded))
 						if failure != nil {
 							return FieldValue{}, nil, failure
 						}
 						return result.requestValue().Values[field.key], result.requestHash(), nil
 					case "patch":
-						result, failure := AdmitPatchJSON(bytes.NewReader(encoded))
+						result, failure := AdmitPatchJSON(testMembers(encoded))
 						if failure != nil {
 							return FieldValue{}, nil, failure
 						}
@@ -217,7 +217,7 @@ func requireEvidenceBoundTextAdmission(t *testing.T) {
 					default:
 						now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 						claims := ConflictAdmissionContext{Version: 2, RecordID: uuid.MustParse("00000000-0000-4000-8000-000000000001"), ViewSchemaID: ViewSchemaID, RouteKey: string(OperationConflictResolve), FieldKey: field.key, ConflictResolutionClass: field.conflict, BaseRowVersion: 1, CurrentRowVersion: 2, OriginalRequestHash: "original", IssuedAt: now, ExpiresAt: now.Add(time.Hour)}
-						result, failure := AdmitConflictResolveJSON(bytes.NewReader(encoded), "opaque-token", claims)
+						result, failure := admitConflictResolveJSON(testMembers(encoded), "opaque-token", claims)
 						if failure != nil {
 							return FieldValue{}, nil, failure
 						}

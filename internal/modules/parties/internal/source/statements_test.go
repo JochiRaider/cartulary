@@ -28,7 +28,7 @@ func TestSourceStatementsFollowRegistry(t *testing.T) {
 		name, sql, want string
 	}{
 		{"insert", insertPartySQL, "INSERT INTO parties ( record_id, incident_id, " + strings.Join(columns, ", ") + " ) VALUES (" + strings.Join(placeholders, ", ") + ")"},
-		{"select for update", selectPartyForUpdateSQL, "SELECT incident_id, " + strings.Join(columns, ", ") + " FROM parties"},
+		{"select for update", selectPartiesForUpdateSQL, "SELECT record_id, incident_id, " + strings.Join(columns, ", ") + " FROM parties"},
 		{"update", updatePartySQL, "UPDATE parties SET " + strings.Join(assignments, ", ") + " WHERE incident_id = $1 AND record_id = $2"},
 	} {
 		if got := normalizedSQL(statement.sql); !strings.Contains(got, statement.want) {

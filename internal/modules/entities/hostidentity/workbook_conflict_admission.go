@@ -3,13 +3,11 @@ package hostidentity
 import (
 	"crypto/sha256"
 	"encoding/json"
-	"io"
 	"strings"
 
 	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/modules/entities/mutationadmission"
-	"github.com/JochiRaider/cartulary/internal/platform/strictjson"
 )
 
 type WorkbookConflictClaims struct {
@@ -27,19 +25,25 @@ type WorkbookConflictResolveRequest struct {
 	CanonicalValue any
 }
 
-func DecodeWorkbookConflictResolveRequest(
-	reader io.Reader,
-	token string,
-	claims WorkbookConflictClaims,
-) (WorkbookConflictResolveRequest, *mutationadmission.Failure) {
+// WorkbookConflictTokenAdmission is a conflict token whose claims this owner admitted before the
+// request body was read, as REQ-03-075 orders.
+type WorkbookConflictTokenAdmission struct {
+	token  string
+	claims WorkbookConflictClaims
+}
+
+// AdmitWorkbookConflictToken admits a conflict token's claims. The resolution body is decoded
+// only under the admission it returns.
+func AdmitWorkbookConflictToken(token string, claims WorkbookConflictClaims) (WorkbookConflictTokenAdmission, *mutationadmission.Failure) {
 	if claims.RecordID == uuid.Nil || !isEntityPatchSurface(claims.ViewSchemaID) ||
 		claims.CurrentRowVersion < 1 {
-		return WorkbookConflictResolveRequest{}, invalidMutationPayload("conflict_token", "invalid_value")
+		return WorkbookConflictTokenAdmission{}, invalidMutationPayload("conflict_token", "invalid_value")
 	}
-	raw, err := strictjson.DecodeObject(reader)
-	if err != nil {
-		return WorkbookConflictResolveRequest{}, invalidMutationPayload("", "request_not_object")
-	}
+	return WorkbookConflictTokenAdmission{token: token, claims: claims}, nil
+}
+
+func DecodeWorkbookConflictResolveRequest(raw map[string]json.RawMessage, admitted WorkbookConflictTokenAdmission) (WorkbookConflictResolveRequest, *mutationadmission.Failure) {
+	token, claims := admitted.token, admitted.claims
 	allowed := map[string]struct{}{
 		"conflict_token": {}, "resolution_kind": {}, "client_txn_id": {}, "resolved_value": {},
 	}

@@ -38,75 +38,116 @@ type decisionMachine struct {
 	outgoingSupersedes int
 }
 
-func (p DecisionProvider) RestoreTx(ctx context.Context, tx pgx.Tx, request rollbackcontract.RestoreRequest) error {
-	source, ok := decisionSourceForRollbackValue(request.RetainedValue)
-	if !ok || !validDecisionSource(source) {
-		return rollbackcontract.ErrTargetNotReversible
+func (p DecisionProvider) RestoreRowsTx(ctx context.Context, tx pgx.Tx, requests []rollbackcontract.RestoreRequest) error {
+	sources := make([]map[string]any, len(requests))
+	recordIDs := make([]uuid.UUID, len(requests))
+	for index, request := range requests {
+		source, ok := decisionSourceForRollbackValue(request.RetainedValue)
+		if !ok || !validDecisionSource(source) {
+			return rollbackcontract.ErrTargetNotReversible
+		}
+		sources[index] = source
+		recordIDs[index] = request.RecordID
 	}
-	var machine decisionMachine
-	if err := tx.QueryRow(ctx, `
-SELECT d.incident_id, d.status, d.owner_user_id, d.decided_at
-  FROM decisions d
- WHERE d.record_id = $1
-`, request.RecordID).Scan(&machine.incidentID, &machine.status, &machine.ownerUserID, &machine.decidedAt); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
+	machines, err := loadDecisionMachinesTx(ctx, tx, recordIDs)
+	if err != nil {
+		return err
+	}
+	rows := make([][]any, 0, len(requests))
+	for index, request := range requests {
+		source := sources[index]
+		machine, found := machines[request.RecordID]
+		if !found {
 			return rollbackcontract.ErrTargetNotFound
 		}
-		return err
+		if p.facts == nil {
+			return errors.New("tasks/decisions: Links facts are required")
+		}
+		facts, err := p.facts.LoadRecordLinkFactsTx(ctx, tx, machine.incidentID, request.RecordID)
+		if err != nil {
+			return err
+		}
+		for _, fact := range facts {
+			if fact.LinkType != "supersedes" {
+				continue
+			}
+			if fact.DestinationRecordID == request.RecordID {
+				machine.incomingSupersedes++
+			}
+			if fact.SourceRecordID == request.RecordID {
+				machine.outgoingSupersedes++
+			}
+		}
+		if raw, present := source["status"]; present {
+			machine.status = raw.(string)
+		}
+		if value, present, err := nullableUUID(source, "owner_user_id"); err != nil {
+			return rollbackcontract.ErrTargetNotReversible
+		} else if present {
+			machine.ownerUserID = value
+		}
+		if value, present, err := nullableTime(source, "decided_at"); err != nil {
+			return rollbackcontract.ErrTargetNotReversible
+		} else if present {
+			machine.decidedAt = value
+		}
+		if !validDecisionMachine(machine) {
+			return rollbackcontract.ErrTargetNotReversible
+		}
+		values, err := typedValues(source, []fieldSpec{
+			{"summary", fieldText}, {"status", fieldText}, {"owner_user_id", fieldUUID},
+			{"decision_type", fieldText}, {"decided_at", fieldTime}, {"rationale", fieldText},
+		})
+		if err != nil {
+			return rollbackcontract.ErrTargetNotReversible
+		}
+		rows = append(rows, append(append([]any{request.RecordID}, values...), request.Now.UTC()))
 	}
-	if p.facts == nil {
-		return errors.New("tasks/decisions: Links facts are required")
-	}
-	facts, err := p.facts.LoadRecordLinkFactsTx(ctx, tx, machine.incidentID, request.RecordID)
+	columns, err := rollbackcontract.RestoreColumns(rows)
 	if err != nil {
 		return err
-	}
-	for _, fact := range facts {
-		if fact.LinkType != "supersedes" {
-			continue
-		}
-		if fact.DestinationRecordID == request.RecordID {
-			machine.incomingSupersedes++
-		}
-		if fact.SourceRecordID == request.RecordID {
-			machine.outgoingSupersedes++
-		}
-	}
-	if raw, present := source["status"]; present {
-		machine.status = raw.(string)
-	}
-	if value, present, err := nullableUUID(source, "owner_user_id"); err != nil {
-		return rollbackcontract.ErrTargetNotReversible
-	} else if present {
-		machine.ownerUserID = value
-	}
-	if value, present, err := nullableTime(source, "decided_at"); err != nil {
-		return rollbackcontract.ErrTargetNotReversible
-	} else if present {
-		machine.decidedAt = value
-	}
-	if !validDecisionMachine(machine) {
-		return rollbackcontract.ErrTargetNotReversible
-	}
-	values, err := typedValues(source, []fieldSpec{
-		{"summary", fieldText}, {"status", fieldText}, {"owner_user_id", fieldUUID},
-		{"decision_type", fieldText}, {"decided_at", fieldTime}, {"rationale", fieldText},
-	})
-	if err != nil {
-		return rollbackcontract.ErrTargetNotReversible
 	}
 	_, err = tx.Exec(ctx, `
-UPDATE decisions
-   SET summary = CASE WHEN $2 THEN $3::text ELSE summary END,
-       status = CASE WHEN $4 THEN $5::text ELSE status END,
-       owner_user_id = CASE WHEN $6 THEN $7::uuid ELSE owner_user_id END,
-       decision_type = CASE WHEN $8 THEN $9::text ELSE decision_type END,
-       decided_at = CASE WHEN $10 THEN $11::timestamptz ELSE decided_at END,
-       rationale = CASE WHEN $12 THEN $13::text ELSE rationale END,
-       updated_at = $14
- WHERE record_id = $1
-`, append([]any{request.RecordID}, append(values, request.Now.UTC())...)...)
+UPDATE decisions d
+   SET summary = CASE WHEN v.has_summary THEN v.summary ELSE d.summary END,
+       status = CASE WHEN v.has_status THEN v.status ELSE d.status END,
+       owner_user_id = CASE WHEN v.has_owner_user_id THEN v.owner_user_id ELSE d.owner_user_id END,
+       decision_type = CASE WHEN v.has_decision_type THEN v.decision_type ELSE d.decision_type END,
+       decided_at = CASE WHEN v.has_decided_at THEN v.decided_at ELSE d.decided_at END,
+       rationale = CASE WHEN v.has_rationale THEN v.rationale ELSE d.rationale END,
+       updated_at = v.updated_at
+  FROM unnest($1::uuid[], $2::boolean[], $3::text[], $4::boolean[], $5::text[], $6::boolean[], $7::uuid[], $8::boolean[], $9::text[],
+              $10::boolean[], $11::timestamptz[], $12::boolean[], $13::text[], $14::timestamptz[])
+       AS v(record_id, has_summary, summary, has_status, status, has_owner_user_id, owner_user_id, has_decision_type, decision_type,
+            has_decided_at, decided_at, has_rationale, rationale, updated_at)
+ WHERE d.record_id = v.record_id
+`, columns...)
 	return err
+}
+
+// loadDecisionMachinesTx reads the incident, status, owner and decision time
+// of every requested Decision with one statement; a record without a source
+// row is absent.
+func loadDecisionMachinesTx(ctx context.Context, tx pgx.Tx, recordIDs []uuid.UUID) (map[uuid.UUID]decisionMachine, error) {
+	rows, err := tx.Query(ctx, `
+SELECT d.record_id, d.incident_id, d.status, d.owner_user_id, d.decided_at
+  FROM decisions d
+ WHERE d.record_id = ANY($1::uuid[])
+`, recordIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	machines := make(map[uuid.UUID]decisionMachine, len(recordIDs))
+	for rows.Next() {
+		var recordID uuid.UUID
+		var machine decisionMachine
+		if err := rows.Scan(&recordID, &machine.incidentID, &machine.status, &machine.ownerUserID, &machine.decidedAt); err != nil {
+			return nil, err
+		}
+		machines[recordID] = machine
+	}
+	return machines, rows.Err()
 }
 
 func decisionSourceForRollbackValue(value map[string]any) (map[string]any, bool) {

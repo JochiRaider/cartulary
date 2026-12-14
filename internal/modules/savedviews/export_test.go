@@ -2,6 +2,7 @@ package savedviews
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"time"
 
@@ -22,12 +23,31 @@ func ParseScope(value string) (scope, bool) {
 	return parseScope(value)
 }
 
+// DecodeCreateRequest and DecodePatchRequest stand in for platform body
+// admission (REQ-01-715) before the member decoders; fixture bodies are valid
+// JSON objects.
 func DecodeCreateRequest(reader io.Reader) (createRequest, *httpapi.APIError) {
-	return decodeCreateRequest(reader)
+	members, apiErr := fixtureMembers(reader)
+	if apiErr != nil {
+		return createRequest{}, apiErr
+	}
+	return decodeCreateRequest(members)
 }
 
 func DecodePatchRequest(reader io.Reader, viewSchemaID string) (patchRequest, *httpapi.APIError) {
-	return decodePatchRequest(reader, viewSchemaID)
+	members, apiErr := fixtureMembers(reader)
+	if apiErr != nil {
+		return patchRequest{}, apiErr
+	}
+	return decodePatchRequest(members, viewSchemaID)
+}
+
+func fixtureMembers(reader io.Reader) (map[string]json.RawMessage, *httpapi.APIError) {
+	members, err := httpapi.DecodeStrictJSONObject(reader)
+	if err != nil {
+		return nil, httpapi.InternalAPIError(err)
+	}
+	return members, nil
 }
 
 type Store struct {

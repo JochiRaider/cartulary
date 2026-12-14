@@ -26,8 +26,8 @@ func (testDeleteRestoreSource) UpdateSourceDeleteStateTx(context.Context, pgx.Tx
 	return nil
 }
 
-func (testDeleteRestoreSource) ViewSchemaID(context.Context, pgx.Tx, uuid.UUID) (string, error) {
-	return "cartulary.view.test.v1", nil
+func (testDeleteRestoreSource) ViewSchemaIDsTx(_ context.Context, _ pgx.Tx, recordIDs []uuid.UUID) (map[uuid.UUID]string, error) {
+	return deleterestorecontract.SameViewSchema(recordIDs, "cartulary.view.test.v1"), nil
 }
 
 func (testDeleteRestoreSource) PrepareStateTransitionTx(context.Context, pgx.Tx, deleterestorecontract.StateTransitionRequest) (deleterestorecontract.StateTransitionPreparation, error) {

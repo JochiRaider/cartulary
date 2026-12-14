@@ -135,6 +135,7 @@ func compileTargetSemantics(requirement targetSemanticsRequirement, values []tar
 		return compiledTargetSemantics{}, fmt.Errorf("%w: target kind %q", errMissingTargetSemantics, requirement.TargetKind)
 	}
 	compiled := compiledTargetSemantics{
+		sourceOwnerID: requirement.SourceOwnerID,
 		dispatchClass: requirement.DispatchClass,
 		rowProviders:  map[string]rollbackcontract.RowSourceProvider{},
 		rowHistory:    map[string]rowHistoryProjection{},

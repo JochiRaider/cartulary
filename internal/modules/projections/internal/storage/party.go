@@ -10,13 +10,32 @@ import (
 	partyprojection "github.com/JochiRaider/cartulary/internal/modules/parties/workbookprojection"
 )
 
-const partyProjectionRowSQL = `
+// partyProjectionRowsSQL writes a set of rows, each record at most once,
+// with one statement. Its parameters are the columns of
+// partyProjectionRowArguments, one array each.
+const partyProjectionRowsSQL = `
 INSERT INTO party_grid_projection (
     record_id, incident_id, row_version, display_name, party_kind,
     organization_name, role_title, primary_email, timezone_name,
     external_ref, notes, updated_at
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+SELECT * FROM unnest(
+    $1::uuid[], $2::uuid[], $3::bigint[], $4::text[], $5::text[],
+    $6::text[], $7::text[], $8::text[], $9::text[], $10::text[],
+    $11::text[], $12::timestamptz[]
+)
+ON CONFLICT (record_id) DO UPDATE
+SET incident_id = EXCLUDED.incident_id,
+    row_version = EXCLUDED.row_version,
+    display_name = EXCLUDED.display_name,
+    party_kind = EXCLUDED.party_kind,
+    organization_name = EXCLUDED.organization_name,
+    role_title = EXCLUDED.role_title,
+    primary_email = EXCLUDED.primary_email,
+    timezone_name = EXCLUDED.timezone_name,
+    external_ref = EXCLUDED.external_ref,
+    notes = EXCLUDED.notes,
+    updated_at = EXCLUDED.updated_at
 `
 
 func partyProjectionRowArguments(input partyprojection.ProjectionInput) ([]any, error) {
@@ -28,36 +47,23 @@ func partyProjectionRowArguments(input partyprojection.ProjectionInput) ([]any, 
 	}, nil
 }
 
-func (store *Store) InsertPartyTx(ctx context.Context, tx pgx.Tx, input partyprojection.ProjectionInput) error {
-	args, err := partyProjectionRowArguments(input)
-	if err != nil {
+// UpsertPartyRowsTx writes a set of rows with one statement.
+func (store *Store) UpsertPartyRowsTx(ctx context.Context, tx pgx.Tx, inputs []partyprojection.ProjectionInput) error {
+	parameters, err := projectionRowColumns(inputs, partyProjectionRowArguments, "Party")
+	if err != nil || parameters == nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, partyProjectionRowSQL, args...); err != nil {
-		return fmt.Errorf("insert Party projection row: %w", err)
-	}
-	return nil
+	tag, err := tx.Exec(ctx, partyProjectionRowsSQL, parameters...)
+	return projectionRowsWritten(tag, err, len(inputs), "Party")
 }
 
-// InsertPartyRowsTx writes a page of rows in one round trip.
-func (store *Store) InsertPartyRowsTx(ctx context.Context, tx pgx.Tx, inputs []partyprojection.ProjectionInput) error {
-	if len(inputs) == 0 {
+// DeletePartyRowsTx removes the rows of a set of records.
+func (store *Store) DeletePartyRowsTx(ctx context.Context, tx pgx.Tx, recordIDs []uuid.UUID) error {
+	if len(recordIDs) == 0 {
 		return nil
 	}
-	batch := &pgx.Batch{}
-	for _, input := range inputs {
-		args, err := partyProjectionRowArguments(input)
-		if err != nil {
-			return err
-		}
-		batch.Queue(partyProjectionRowSQL, args...)
-	}
-	return projectionRowsResult(tx.SendBatch(ctx, batch), len(inputs), "insert Party projection row")
-}
-
-func (store *Store) DeletePartyRowTx(ctx context.Context, tx pgx.Tx, recordID uuid.UUID) error {
-	if _, err := tx.Exec(ctx, `DELETE FROM party_grid_projection WHERE record_id = $1`, recordID); err != nil {
-		return fmt.Errorf("delete Party projection row: %w", err)
+	if _, err := tx.Exec(ctx, `DELETE FROM party_grid_projection WHERE record_id = ANY($1::uuid[])`, recordIDs); err != nil {
+		return fmt.Errorf("delete Party projection rows: %w", err)
 	}
 	return nil
 }

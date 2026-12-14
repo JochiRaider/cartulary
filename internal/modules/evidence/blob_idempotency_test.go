@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"strings"
 	"testing"
 	"time"
 
@@ -81,7 +80,7 @@ func mustBlobCreateRequest(t testing.TB, incidentID uuid.UUID, clientTxnID strin
 		body += fmt.Sprintf(`,"sha256_hex":%q`, *sha256Hex)
 	}
 	body += `}`
-	request, apiErr := decodeBlobCreateRequest(strings.NewReader(body), 536870912)
+	request, apiErr := decodeBlobCreateRequest(admittedMembers(t, body), 536870912)
 	if apiErr != nil {
 		t.Fatalf("decode blob create request: %v details=%#v", apiErr, apiErr.Details)
 	}
