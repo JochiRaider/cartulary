@@ -375,6 +375,7 @@ SELECT COUNT(*)
 			"client_txn_id":     "txn-entity_linking-i-4-02-query-host",
 			"host.display_name": "Gateway query host",
 			"host.hostname":     "GATEWAY-Q-01",
+			"host.location":     "  ",
 			"host.aliases": map[string]any{
 				"kind": "collection_actions_v1",
 				"actions": []map[string]any{
@@ -408,6 +409,7 @@ SELECT COUNT(*)
 			"identity.display_name":     "Alex Query",
 			"identity.email":            "alex.query@example.test",
 			"identity.sam_account_name": "ALEXQ",
+			"identity.privilege_level":  "",
 			"identity.aliases": map[string]any{
 				"kind": "collection_actions_v1",
 				"actions": []map[string]any{
@@ -444,6 +446,9 @@ SELECT COUNT(*)
 		if hostAlias["item_kind"] != "alias" || hostAlias["alias_text"] != "Gateway Query Alias" || !strings.HasPrefix(hostAlias["item_ref"].(string), "entity_alias:") {
 			t.Fatalf("unexpected host alias readback: %#v", hostAlias)
 		}
+		if got := hostRow["cells"].(map[string]any)["host.location"].(map[string]any)["value"]; got != nil {
+			t.Fatalf("blank host.location on create must stay unset, got %#v", got)
+		}
 
 		identityEnvelope := workbookscenariotest.QueryViewEnvelope(t, harness.Server.HTTP.URL, incidentID.String(), viewtest.IdentitiesViewSchemaID, viewLogin)
 		contractassert.RequireDefaultQueryMeta(t, identityEnvelope, viewtest.IdentitiesViewSchemaID)
@@ -452,6 +457,9 @@ SELECT COUNT(*)
 		identityAlias := workbookscenariotest.RequireSingleCollectionItem(t, identityRow, "identity.aliases")
 		if identityAlias["item_kind"] != "alias" || identityAlias["alias_text"] != "Query Owner" || !strings.HasPrefix(identityAlias["item_ref"].(string), "entity_alias:") {
 			t.Fatalf("unexpected identity alias readback: %#v", identityAlias)
+		}
+		if got := identityRow["cells"].(map[string]any)["identity.privilege_level"].(map[string]any)["value"]; got != nil {
+			t.Fatalf("blank identity.privilege_level on create must stay unset, got %#v", got)
 		}
 
 		hostProjectionBefore := lookupHostProjectionSnapshot(t, harness.DB, hostRecordID)

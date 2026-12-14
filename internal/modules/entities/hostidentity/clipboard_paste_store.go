@@ -146,7 +146,7 @@ func (s *Store) applyClipboardPaste(ctx context.Context, actor authn.UserRecord,
 	versions := make(map[uuid.UUID]int64)
 	sequenceNo := 1
 	for _, rowPlan := range plan.Rows {
-		request, err := entityCreateRequestFromRowPlan(plan.ClientTxnID, rowPlan)
+		request, err := entityCreateRequestFromRowPlan(viewSchemaID, plan.ClientTxnID, rowPlan)
 		if err != nil {
 			return ClipboardPasteResult{}, err
 		}
@@ -305,36 +305,63 @@ func entityClipboardRoute(viewSchemaID string) (string, string, error) {
 	}
 }
 
-func entityCreateRequestFromRowPlan(clientTxnID string, rowPlan tabularingest.RowPlanV1) (CreateRequest, error) {
+func entityCreateRequestFromRowPlan(viewSchemaID string, clientTxnID string, rowPlan tabularingest.RowPlanV1) (CreateRequest, error) {
 	request := CreateRequest{
 		ClientTxnID: clientTxnID,
 		Values:      make(map[string]string),
 		AliasAdds:   make(map[string][]CollectionAction),
 	}
+	// An explicit empty cell reaches the field's clear/required-value contract
+	// (REQ-03-147). On create it leaves an optional field unset; exact-match
+	// reuse fills only missing values, so it changes nothing there. A cell that
+	// breaks its field's contract rejects the whole paste.
 	for _, cell := range rowPlan.Cells {
-		switch cell.FieldKey {
-		case "host.aliases", "identity.aliases":
+		descriptor, ok := entityFields.lookup(viewSchemaID, cell.FieldKey)
+		if !ok {
+			return CreateRequest{}, invalidEntityClipboardCell(cell.FieldKey)
+		}
+		switch {
+		case cell.FieldKey == "host.aliases" || cell.FieldKey == "identity.aliases":
+			// Aliases are optional and have no clear command.
+			if normalizesToEmpty(cell.RawValue) {
+				continue
+			}
 			normalized, ok := fieldnorm.NormalizeAliasText(cell.RawValue)
 			if !ok {
-				return CreateRequest{}, ErrInvalidCreateRequest
+				return CreateRequest{}, invalidEntityClipboardCell(cell.FieldKey)
 			}
 			request.AliasAdds[cell.FieldKey] = append(request.AliasAdds[cell.FieldKey], CollectionAction{
 				Op:             "add_alias",
 				RawText:        normalized,
 				NormalizedText: normalized,
 			})
-		default:
-			normalized, ok := fieldnorm.NormalizeLine(cell.RawValue)
-			if !ok {
-				return CreateRequest{}, ErrInvalidCreateRequest
+		case descriptor.patch == entityFieldPatchCollection:
+			// Other collections, such as the party assignments of REQ-01-327a,
+			// take identifiers that clipboard text does not carry, so only an
+			// empty cell is admitted.
+			if !normalizesToEmpty(cell.RawValue) {
+				return CreateRequest{}, invalidEntityClipboardCell(cell.FieldKey)
 			}
-			request.Values[cell.FieldKey] = normalized
+		default:
+			// Cell text follows the scalar rule of an interactive create
+			// (REQ-03-150).
+			normalized, reason := admitEntityScalarText(descriptor.owner, &cell.RawValue)
+			if reason != "" {
+				return CreateRequest{}, invalidEntityClipboardCell(cell.FieldKey)
+			}
+			if normalized != nil {
+				request.Values[cell.FieldKey] = *normalized
+			}
 		}
 	}
 	if len(request.Values) == 0 && len(request.AliasAdds) == 0 {
 		return CreateRequest{}, ErrInvalidCreateRequest
 	}
 	return request, nil
+}
+
+func invalidEntityClipboardCell(fieldKey string) error {
+	return fmt.Errorf("%w: invalid %s cell", tabularingest.ErrInvalidClipboard, fieldKey)
 }
 
 func entityChangedFieldKeys(before map[string]any, after map[string]any) []string {

@@ -3,10 +3,12 @@ package hostidentity
 import (
 	"bytes"
 	"encoding/hex"
+	"errors"
 	"strings"
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/modules/entities/entitycontract"
+	"github.com/JochiRaider/cartulary/internal/modules/tabularingest"
 )
 
 func TestClipboardPasteRequestDecodePlanAndHash(t *testing.T) {
@@ -73,6 +75,53 @@ func TestClipboardPasteRequestDecodePlanAndHash(t *testing.T) {
 	const identityRequestHashGolden = "e3670f89347776b7aafa179b8dcda94afa499bca62a75654729191ff96d6a7a0"
 	if got := hex.EncodeToString(identityRequest.RequestHash()); got != identityRequestHashGolden {
 		t.Fatalf("Identity clipboard request hash changed: %s", got)
+	}
+
+	// An explicit empty cell reaches the field's clear/required-value contract
+	// (REQ-03-147). On create, empty alias and party cells add nothing and an
+	// empty clearable scalar stays unset (REQ-01-310). Invalid alias text, empty
+	// non-clearable scalars and any party text reject the paste: party
+	// assignments take identifiers that clipboard text does not carry
+	// (REQ-01-327a).
+	for _, cellCase := range []struct{ view, display, aliases, clearable, fixed, party string }{
+		{entitycontract.HostsViewSchemaID, "host.display_name", "host.aliases", "host.location", "host.hostname", "host.subject_party_ids"},
+		{entitycontract.IdentitiesViewSchemaID, "identity.display_name", "identity.aliases", "identity.privilege_level", "identity.email", "identity.observer_party_ids"},
+	} {
+		cellPlan, err := BuildClipboardPastePlan(ClipboardPasteRequest{
+			ViewSchemaID: cellCase.view,
+			ClientTxnID:  "txn-empty-cells",
+			ClipboardText: "Quoted empty\t\"\"\t\"\"\tquoted\t\"\"\n" +
+				"Blank\t \u2003\t \u2003\tblank\t \u2003\n" +
+				"Filled\tws023\tLab 3\tfilled\t\n" +
+				"Overlong\t" + strings.Repeat("x", 257) + "\t\toverlong\t\n" +
+				"Empty fixed\t\t\t\"\"\t\n" +
+				"Party label\t\t\tparty-label\tAcme Corp\n" +
+				"Party ID\t\t\tparty-id\t00000000-0000-4000-8000-000000000777",
+			Format:         "tsv",
+			StartFieldKey:  cellCase.display,
+			Columns:        []string{cellCase.display, cellCase.aliases, cellCase.clearable, cellCase.fixed, cellCase.party},
+			CreateOnlyRows: 7,
+		})
+		if err != nil || len(cellPlan.Rows) != 7 {
+			t.Fatalf("%s empty-cell paste plan: plan=%#v error=%v", cellCase.view, cellPlan, err)
+		}
+		for _, rowPlan := range cellPlan.Rows[:2] {
+			create, err := entityCreateRequestFromRowPlan(cellCase.view, cellPlan.ClientTxnID, rowPlan)
+			_, clearablePresent := create.Values[cellCase.clearable]
+			_, partyPresent := create.Values[cellCase.party]
+			if err != nil || create.Values[cellCase.display] == "" || create.Values[cellCase.fixed] == "" || clearablePresent || partyPresent || len(create.AliasAdds) != 0 || len(create.PartyAdds) != 0 {
+				t.Fatalf("empty %s, %s and %s cells must leave the row's fields unset: request=%#v error=%v", cellCase.aliases, cellCase.clearable, cellCase.party, create, err)
+			}
+		}
+		filled, err := entityCreateRequestFromRowPlan(cellCase.view, cellPlan.ClientTxnID, cellPlan.Rows[2])
+		if adds := filled.AliasAdds[cellCase.aliases]; err != nil || len(adds) != 1 || adds[0].NormalizedText != "ws023" || filled.Values[cellCase.clearable] != "Lab 3" {
+			t.Fatalf("filled %s and %s cells must be kept: request=%#v error=%v", cellCase.aliases, cellCase.clearable, filled, err)
+		}
+		for _, rowPlan := range cellPlan.Rows[3:] {
+			if _, err := entityCreateRequestFromRowPlan(cellCase.view, cellPlan.ClientTxnID, rowPlan); !errors.Is(err, tabularingest.ErrInvalidClipboard) {
+				t.Fatalf("row %d of %s must reject the clipboard: %v", rowPlan.RowOrdinal, cellCase.view, err)
+			}
+		}
 	}
 }
 

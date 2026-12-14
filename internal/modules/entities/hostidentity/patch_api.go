@@ -156,7 +156,7 @@ func decodeEntityPatchChange(viewSchemaID string, raw json.RawMessage) (PatchCha
 	if !hasValue || descriptor.patch == entityFieldPatchCollection {
 		return PatchChange{}, invalidMutationPayload("value", "missing_required_field")
 	}
-	decoded, apiErr := decodeEntityPatchValue(fieldKey, field, value)
+	decoded, apiErr := decodeEntityScalarValue(fieldKey, field, value)
 	if apiErr != nil {
 		return PatchChange{}, apiErr
 	}
@@ -230,22 +230,50 @@ func canonicalCollectionActions(actions []CollectionAction) map[string]any {
 	return map[string]any{"kind": "collection_actions_v1", "actions": values}
 }
 
-func decodeEntityPatchValue(fieldKey string, field viewschema.Field, value json.RawMessage) (*string, *mutationadmission.Failure) {
-	if string(value) == "null" {
-		if field.Clearable {
-			return nil, nil
+// decodeEntityScalarValue admits one JSON direct value for an entity scalar
+// field on create, patch and conflict resolution.
+func decodeEntityScalarValue(fieldKey string, field viewschema.Field, value json.RawMessage) (*string, *mutationadmission.Failure) {
+	var raw *string
+	if string(value) != "null" {
+		var text string
+		if err := json.Unmarshal(value, &text); err != nil {
+			return nil, invalidMutationPayload(fieldKey, "invalid_value")
 		}
-		return nil, invalidMutationPayload(fieldKey, "field_not_nullable")
+		raw = &text
 	}
-	var raw string
-	if err := json.Unmarshal(value, &raw); err != nil {
-		return nil, invalidMutationPayload(fieldKey, "invalid_value")
+	normalized, reason := admitEntityScalarText(field, raw)
+	if reason != "" {
+		return nil, invalidMutationPayload(fieldKey, reason)
 	}
-	normalized, ok := fieldnorm.NormalizeLine(raw)
-	if !ok {
-		return nil, invalidMutationPayload(fieldKey, "invalid_value")
+	return normalized, nil
+}
+
+// admitEntityScalarText is the one entity scalar rule (REQ-01-310) shared by
+// JSON values and clipboard cells; raw is nil for explicit JSON null. Null, or
+// text that normalizes to empty, clears a clearable field and returns nil; a
+// required field rejects it. Other text normalizes under the shared
+// single-line rules.
+func admitEntityScalarText(field viewschema.Field, raw *string) (*string, mutationadmission.ReasonCode) {
+	switch {
+	case raw != nil && !normalizesToEmpty(*raw):
+		normalized, ok := fieldnorm.NormalizeLine(*raw)
+		if !ok {
+			return nil, "invalid_value"
+		}
+		return &normalized, ""
+	case field.Clearable:
+		return nil, ""
+	case raw == nil:
+		return nil, "field_not_nullable"
+	default:
+		return nil, "invalid_value"
 	}
-	return &normalized, nil
+}
+
+// normalizesToEmpty reports whether the shared trim rule, which removes
+// Unicode whitespace, leaves no text.
+func normalizesToEmpty(raw string) bool {
+	return strings.TrimSpace(raw) == ""
 }
 
 func canonicalPatchValue(value *string) any {

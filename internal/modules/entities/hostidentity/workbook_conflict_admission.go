@@ -101,7 +101,7 @@ func DecodeWorkbookConflictResolveRequest(
 		change.CollectionActions = actions
 		request.CanonicalValue = canonicalCollectionActions(actions)
 	} else {
-		value, apiErr := decodeEntityPatchValue(claims.FieldKey, descriptor.owner, resolvedValue)
+		value, apiErr := decodeEntityScalarValue(claims.FieldKey, descriptor.owner, resolvedValue)
 		if apiErr != nil {
 			return WorkbookConflictResolveRequest{}, apiErr
 		}

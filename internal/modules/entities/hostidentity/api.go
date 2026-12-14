@@ -211,22 +211,13 @@ func DecodeCreateRequest(viewSchemaID string, reader io.Reader) (CreateRequest, 
 			continue
 		}
 
-		if string(value) == "null" {
-			if field.Clearable {
-				continue
-			}
-			return CreateRequest{}, invalidMutationPayload(fieldKey, "field_not_nullable")
+		normalized, failure := decodeEntityScalarValue(fieldKey, field, value)
+		if failure != nil {
+			return CreateRequest{}, failure
 		}
-
-		var rawValue string
-		if err := json.Unmarshal(value, &rawValue); err != nil {
-			return CreateRequest{}, invalidMutationPayload(fieldKey, "invalid_value")
+		if normalized != nil {
+			request.Values[fieldKey] = *normalized
 		}
-		normalized, ok := fieldnorm.NormalizeLine(rawValue)
-		if !ok {
-			return CreateRequest{}, invalidMutationPayload(fieldKey, "invalid_value")
-		}
-		request.Values[fieldKey] = normalized
 	}
 
 	if len(schema.MinimumCreateFieldSets) > 0 {

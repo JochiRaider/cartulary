@@ -430,6 +430,57 @@ func TestEntityOriginClipboardPasteUsesSharedIngest_Integration(t *testing.T) {
 		}
 	}
 
+	// Explicit empty alias, party and clearable scalar cells leave those fields
+	// unset, and the row still creates. Party text cannot name a Party, so it
+	// rejects the whole paste without effects.
+	for _, emptyCase := range []struct{ view, display, aliases, party, clearable, name string }{
+		{entitycontract.HostsViewSchemaID, "host.display_name", "host.aliases", "host.subject_party_ids", "host.location", "Unset Host"},
+		{entitycontract.IdentitiesViewSchemaID, "identity.display_name", "identity.aliases", "identity.observer_party_ids", "identity.privilege_level", "Unset Identity"},
+	} {
+		columns := []string{emptyCase.display, emptyCase.aliases, emptyCase.party, emptyCase.clearable}
+		result := requireClipboardPaste(t, harness, adminLogin, incidentID, emptyCase.view, map[string]any{
+			"view_schema_id": emptyCase.view, "client_txn_id": "txn-empty-cells-" + emptyCase.view,
+			"clipboard_text": emptyCase.name + "\t\"\"\t\"\"\t\"\"", "format": "tsv", "start_field_key": emptyCase.display,
+			"columns": columns, "targets": []map[string]any{{"kind": "create"}},
+		}, http.StatusOK)
+		cells := result["rows"].([]any)[0].(map[string]any)["cells"].(map[string]any)
+		aliases := cells[emptyCase.aliases].(map[string]any)["value"].(map[string]any)["items"].([]any)
+		parties := cells[emptyCase.party].(map[string]any)["value"].(map[string]any)["items"].([]any)
+		if cells[emptyCase.display].(map[string]any)["value"] != emptyCase.name || len(aliases) != 0 || len(parties) != 0 || cells[emptyCase.clearable].(map[string]any)["value"] != nil {
+			t.Fatalf("empty %s, %s and %s cells must create the row with all unset: %#v", emptyCase.aliases, emptyCase.party, emptyCase.clearable, cells)
+		}
+
+		var changeSetsBefore int
+		if err := harness.DB.QueryRowContext(t.Context(), `SELECT count(*) FROM change_sets`).Scan(&changeSetsBefore); err != nil {
+			t.Fatal(err)
+		}
+		rejected := requireClipboardPaste(t, harness, adminLogin, incidentID, emptyCase.view, map[string]any{
+			"view_schema_id": emptyCase.view, "client_txn_id": "txn-party-text-" + emptyCase.view,
+			"clipboard_text": "Party Text Entity\t\t" + existingHostID + "\t", "format": "tsv", "start_field_key": emptyCase.display,
+			"columns": columns, "targets": []map[string]any{{"kind": "create"}},
+		}, http.StatusBadRequest)
+		details := httptestx.RequireErrorDetails(t, rejected)
+		var changeSetsAfter int
+		if err := harness.DB.QueryRowContext(t.Context(), `SELECT count(*) FROM change_sets`).Scan(&changeSetsAfter); err != nil {
+			t.Fatal(err)
+		}
+		if rejected["error"].(map[string]any)["code"] != "invalid_mutation_payload" || details["field"] != "clipboard_text" || details["reason_code"] != "invalid_value" || changeSetsAfter != changeSetsBefore {
+			t.Fatalf("%s text must reject the paste without effects: body=%#v change_sets %d -> %d", emptyCase.party, rejected, changeSetsBefore, changeSetsAfter)
+		}
+	}
+	// Exact-match reuse fills only missing values, so an empty cell keeps the
+	// reused host's existing value.
+	locatedHost := requireWorkbookCreate(t, harness, adminLogin, incidentID, entitycontract.HostsViewSchemaID, map[string]any{
+		"client_txn_id": "txn-located-host", "host.display_name": "Located Host", "host.hostname": "located-host", "host.location": "Lab 1",
+	})
+	reused := requireClipboardPaste(t, harness, adminLogin, incidentID, entitycontract.HostsViewSchemaID, map[string]any{
+		"view_schema_id": entitycontract.HostsViewSchemaID, "client_txn_id": "txn-located-host-paste",
+		"clipboard_text": "Located Host\tlocated-host\t\"\"", "format": "tsv", "start_field_key": "host.display_name",
+		"columns": []string{"host.display_name", "host.hostname", "host.location"}, "targets": []map[string]any{{"kind": "create"}},
+	}, http.StatusOK)["rows"].([]any)[0].(map[string]any)
+	if reused["record_id"] != locatedHost["row"].(map[string]any)["record_id"] || reused["cells"].(map[string]any)["host.location"].(map[string]any)["value"] != "Lab 1" {
+		t.Fatalf("empty cell on a reused host must keep its location: %#v", reused)
+	}
 }
 
 func TestBulkMutationsPersistOneVisibleBatch_Integration(t *testing.T) {

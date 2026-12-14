@@ -164,6 +164,57 @@ func TestCreateRequestAdmissionAndHashCompatibility(t *testing.T) {
 			})
 		}
 	})
+
+	// One scalar rule serves create, patch, conflict resolution and clipboard
+	// paste (REQ-01-310): explicit null or text that normalizes to empty clears
+	// a clearable field and is invalid for every other field.
+	for _, entityCase := range []struct {
+		viewSchemaID       string
+		scalars, clearable int
+	}{
+		{entitycontract.HostsViewSchemaID, 9, 5},
+		{entitycontract.IdentitiesViewSchemaID, 9, 3},
+	} {
+		scalars, clearable := 0, 0
+		for _, descriptor := range entityFields.descriptors(entityCase.viewSchemaID) {
+			if !descriptor.participatesInCreate() || descriptor.patch == entityFieldPatchCollection {
+				continue
+			}
+			fieldKey, field := descriptor.fieldKey, descriptor.owner
+			scalars++
+			if field.Clearable {
+				clearable++
+			}
+			if value, failure := decodeEntityScalarValue(fieldKey, field, []byte(`" Lab 3 "`)); failure != nil || value == nil || *value != "Lab 3" {
+				t.Fatalf("%s text must normalize: value=%v failure=%#v", fieldKey, value, failure)
+			}
+			if _, failure := decodeEntityScalarValue(fieldKey, field, []byte(`3`)); failure == nil || string(failure.ReasonCode()) != "invalid_value" {
+				t.Fatalf("%s non-string value must stay invalid: %#v", fieldKey, failure)
+			}
+			for _, blank := range []string{`null`, `""`, `" \t "`} {
+				value, failure := decodeEntityScalarValue(fieldKey, field, []byte(blank))
+				switch {
+				case field.Clearable:
+					if failure != nil || value != nil {
+						t.Fatalf("clearable %s must clear on %s: value=%v failure=%#v", fieldKey, blank, value, failure)
+					}
+				case failure == nil:
+					t.Fatalf("required %s accepted %s", fieldKey, blank)
+				default:
+					want := "invalid_value"
+					if blank == `null` {
+						want = "field_not_nullable"
+					}
+					if failureField, _ := failure.Field(); failureField != fieldKey || string(failure.ReasonCode()) != want {
+						t.Fatalf("required %s on %s: %#v", fieldKey, blank, failure)
+					}
+				}
+			}
+		}
+		if scalars != entityCase.scalars || clearable != entityCase.clearable {
+			t.Fatalf("%s scalar fields = %d (%d clearable), want %d (%d)", entityCase.viewSchemaID, scalars, clearable, entityCase.scalars, entityCase.clearable)
+		}
+	}
 }
 
 func testStringPointer(value string) *string { return &value }

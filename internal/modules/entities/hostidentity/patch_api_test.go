@@ -116,6 +116,16 @@ func TestPatchRequestDecodeSortsAndHashesEntityChanges(t *testing.T) {
 			})
 		}
 	})
+
+	// Text that normalizes to empty clears a clearable field exactly like null,
+	// and stays invalid for a required one.
+	cleared, failure := decodeEntityPatchChange(entitycontract.HostsViewSchemaID, []byte(`{"field_key":"host.location","value":"  "}`))
+	if failure != nil || cleared.FieldKey != "host.location" || cleared.Value != nil {
+		t.Fatalf("blank clearable patch value must clear: change=%#v failure=%#v", cleared, failure)
+	}
+	if _, failure := decodeEntityPatchChange(entitycontract.HostsViewSchemaID, []byte(`{"field_key":"host.display_name","value":""}`)); failure == nil || string(failure.ReasonCode()) != "invalid_value" {
+		t.Fatalf("blank required patch value must stay invalid: %#v", failure)
+	}
 }
 
 func TestPatchRequestDecodeRejectsUnsupportedEntityChanges(t *testing.T) {
