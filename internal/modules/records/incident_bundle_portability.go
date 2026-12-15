@@ -43,7 +43,6 @@ type recordsExportContext struct {
 type recordsImportContext struct {
 	IncidentID    uuid.UUID
 	ActorUserID   uuid.UUID
-	Attributions  incidentportability.AttributionRecorder
 	ActorAdmitted func(string) bool
 	// Preparation holds the port's staged write-ready rows and attribution.
 	Preparation recordsPreparationStore
@@ -554,7 +553,7 @@ func applyPreparedRecordsImportTx(
 	prepared preparedRecordsImport,
 	importContext recordsImportContext,
 ) error {
-	if importContext.ActorUserID == uuid.Nil || importContext.Attributions == nil || prepared.incidentID != importContext.IncidentID || prepared.actorID != importContext.ActorUserID {
+	if importContext.ActorUserID == uuid.Nil || prepared.incidentID != importContext.IncidentID || prepared.actorID != importContext.ActorUserID {
 		return recordsInvariantFailure("records.envelope_legal")
 	}
 	if importContext.Preparation == nil {

@@ -22,7 +22,6 @@ func validatePreparedRevisionsBeforeWriteTx(
 	prepared preparedRevisionsImport,
 	store incidentportability.MemberReader,
 	validation *incidentBundleValidationCatalog,
-	attributions incidentportability.AttributionRecorder,
 ) error {
 	if err := prepared.verdicts.At(rankMembership); err != nil {
 		return err
@@ -35,9 +34,6 @@ func validatePreparedRevisionsBeforeWriteTx(
 	outcome, err := prepared.checkReferencesTx(ctx, tx, store, validation, nil)
 	if err != nil {
 		return err
-	}
-	if attributions == nil {
-		return revisionsFailure(revisionsActorsInvariant)
 	}
 	if prepared.sequenceInvalid {
 		return revisionsFailure(revisionsSequenceInvariant)
@@ -86,9 +82,6 @@ func validatePreparedRevisionsImportTx(
 		return err
 	}
 	// Attribution is flushed in step 9 and checked by counts there.
-	if input.Attributions == nil {
-		return revisionsFailure(revisionsActorsInvariant)
-	}
 	if err := validateIncidentHistoryCoverageTx(ctx, tx, validation, prepared.incidentID); err != nil {
 		return err
 	}

@@ -9,6 +9,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/imports"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
+	"github.com/JochiRaider/cartulary/internal/platform/archivepolicy"
 	"github.com/JochiRaider/cartulary/internal/platform/config"
 	telemetryconfiguration "github.com/JochiRaider/cartulary/internal/platform/telemetry/configuration"
 )
@@ -63,7 +64,7 @@ func TestModuleSettingsProjection_Unit(t *testing.T) {
 		t.Fatalf("import archive limits = %#v, want %#v", importArchive, want)
 	}
 	if got, want := projection.IncidentBundles(), (incidentbundles.Limits{
-		Archives: incidentbundles.ArchiveLimits{
+		Archives: archivepolicy.Limits{
 			DefaultMaxExtractedBytes: 31, MaxCompressionRatio: 32, MaxMembers: 33,
 		},
 		IncidentBundles: incidentbundles.IncidentBundleLimits{MaxExtractedBytes: 51},

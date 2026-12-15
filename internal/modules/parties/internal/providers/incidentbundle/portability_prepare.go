@@ -10,7 +10,7 @@ import (
 
 func preparePartyImport(
 	ctx context.Context,
-	bundle sourceport.Bundle,
+	bundle incidentportability.MemberReader,
 	importContext sourceport.ImportContext,
 	descriptor sourceport.Descriptor,
 ) (preparedPartyImport, error) {

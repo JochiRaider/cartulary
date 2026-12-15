@@ -345,6 +345,46 @@ func TestDurableClaimsRecoveryAndDuplicateDispatch_Integration(t *testing.T) {
 		t.Fatalf("successor execution observation: %v", err)
 	}
 
+	// Observation interrupts pre-commit work its execution can no longer
+	// commit, and stop ends observation without interrupting it.
+	t.Run("cancellation observation interrupts work its execution cannot commit", func(t *testing.T) {
+		observe := func(execution jobs.Execution, request func(), within time.Duration) error {
+			work, interrupt := context.WithCancelCause(ctx)
+			defer interrupt(nil)
+			stop := manager.ObserveCancellation(work, execution, interrupt)
+			defer stop()
+			if request != nil {
+				request()
+			}
+			select {
+			case <-work.Done():
+				return context.Cause(work)
+			case <-time.After(within):
+				return nil
+			}
+		}
+		if cause := observe(execution, nil, 30*time.Second); !errors.Is(cause, jobs.ErrExecutionLost) {
+			t.Fatalf("superseded execution interruption = %v; want ErrExecutionLost", cause)
+		}
+		observedID := createCorrectionJob(t, manager, actorID, incidentID, "test.claim")
+		observed := claimTestExecution(t, manager, observedID)
+		// Several observation intervals pass without a cause to interrupt.
+		if cause := observe(observed, nil, time.Second); cause != nil {
+			t.Fatalf("running execution interruption = %v; want none", cause)
+		}
+		cause := observe(observed, func() {
+			if _, err := manager.Cancel(ctx, jobs.CancelParams{
+				JobID: observedID, ActorUserID: actorID, ClientTxnID: "txn-observed-cancel",
+				NormalizedRequest: []byte(`{"client_txn_id":"txn-observed-cancel","reason":null}`),
+			}); err != nil {
+				t.Errorf("request cancellation: %v", err)
+			}
+		}, 30*time.Second)
+		if !errors.Is(cause, jobs.ErrCancellationRequested) {
+			t.Fatalf("cancellation request interruption = %v; want ErrCancellationRequested", cause)
+		}
+	})
+
 	t.Run("concurrent claim has one winner", func(t *testing.T) {
 		concurrentID := createCorrectionJob(t, manager, actorID, incidentID, "test.concurrent")
 		var winners atomic.Int32

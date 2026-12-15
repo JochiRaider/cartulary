@@ -32,7 +32,7 @@ func TestRecordsIncidentBundleSourcePortRejectsDuplicateIdentity_Unit(t *testing
 	_, err := port.PrepareImport(
 		context.Background(),
 		portabilitysupport.MapBundle{recordsBundlePath: payload},
-		recordsTestImportContext(t, incidentID, actorID, "records-duplicate", nil),
+		recordsTestImportContext(t, incidentID, actorID, "records-duplicate"),
 	)
 	requireRecordsFailure(t, err, "records.envelope_legal")
 }
@@ -58,9 +58,8 @@ func TestRecordsIncidentBundleSourcePortAppliesAndRollsBack_Integration(t *testi
 		validRecordsPortableMap(recordID, incidentID, actorID, now),
 	)
 	port := newRecordsTestPort(t, true)
-	attributions := &recordsTestAttributions{}
 	importContext := recordsTestImportContext(
-		t, incidentID, actorID, "records-apply-rollback", attributions,
+		t, incidentID, actorID, "records-apply-rollback",
 	)
 	bundle := &portabilitysupport.CountingBundle{MemberReader: portabilitysupport.MapBundle{recordsBundlePath: payload}}
 	prepared, err := port.PrepareImport(ctx, bundle, importContext)
@@ -99,9 +98,9 @@ func TestRecordsIncidentBundleSourcePortAppliesAndRollsBack_Integration(t *testi
 		t.Fatalf("applied record count = %d; want 1", insideCount)
 	}
 	staged, err := portabilitysupport.ReadStagedAttributions(ctx, port, prepared, importContext)
-	if err != nil || len(staged) != 2 || len(attributions.rows) != 0 {
+	if err != nil || len(staged) != 2 {
 		_ = tx.Rollback(ctx)
-		t.Fatalf("staged attributions = %v, recorded rows = %d, err = %v; want 2 staged", staged, len(attributions.rows), err)
+		t.Fatalf("staged attributions = %v, err = %v; want 2 staged", staged, err)
 	}
 	if err := tx.Rollback(ctx); err != nil {
 		t.Fatalf("roll back records import: %v", err)
@@ -130,7 +129,7 @@ func TestRecordsPortableEnvelopeInvariantContract_Integration(t *testing.T) {
 		row["updated_at"] = "2026-07-29T20:00:00.999999Z"
 		row["deleted_at"] = "2026-07-29T20:00:00.123456Z"
 		row["deleted_by_user_id"] = actorID.String()
-		input := recordsTestImportContext(t, incidentID, actorID, "records-clock-preservation", &recordsTestAttributions{})
+		input := recordsTestImportContext(t, incidentID, actorID, "records-clock-preservation")
 		prepared, err := port.PrepareImport(ctx, portabilitysupport.MapBundle{recordsBundlePath: encodeRecordsPortableRow(t, row)}, input)
 		if err != nil {
 			t.Fatal(err)
@@ -177,13 +176,11 @@ func TestRecordsPortableEnvelopeInvariantContract_Integration(t *testing.T) {
 				t,
 				validRecordsPortableMap(recordID, incidentID, actorID, now),
 			)
-			attributions := &recordsTestAttributions{}
 			importContext := recordsTestImportContext(
 				t,
 				incidentID,
 				actorID,
 				fmt.Sprintf("records-portable-envelope-v%d", bundleVersion),
-				attributions,
 			)
 			importContext.BundleVersion = bundleVersion
 			prepared, err := port.PrepareImport(
@@ -249,7 +246,7 @@ func TestRecordsPortableEnvelopeRejectsEveryInvalidCategory_Unit(t *testing.T) {
 	base := validRecordsPortableMap(recordID, incidentID, actorID, now)
 	port := newRecordsTestPort(t, true)
 	baseContext := recordsTestImportContext(
-		t, incidentID, actorID, "records-invalid-category", nil,
+		t, incidentID, actorID, "records-invalid-category",
 	)
 	t.Run("historical envelope validation", func(t *testing.T) {
 		for _, tc := range []struct {
@@ -562,9 +559,8 @@ func TestRecordsPortableEnvelopeRejectsIncompleteSubtypeBindings_Integration(t *
 	recordID := uuid.New()
 	now := time.Date(2026, time.July, 29, 20, 3, 0, 1000, time.UTC)
 	port := newRecordsTestPort(t, false)
-	attributions := &recordsTestAttributions{}
 	importContext := recordsTestImportContext(
-		t, incidentID, actorID, "records-subtype-incomplete", attributions,
+		t, incidentID, actorID, "records-subtype-incomplete",
 	)
 	prepared, err := port.PrepareImport(
 		ctx,
@@ -732,15 +728,6 @@ func newRecordsTestPort(t testing.TB, mirror bool) sourceport.Port {
 	return NewIncidentBundleSourcePort(catalog)
 }
 
-type recordsTestAttributions struct {
-	portabilitysupport.AttributionCapability
-	rows []incidentportability.ImportedAttribution
-}
-
-func (r *recordsTestAttributions) ImportedAttributions() []incidentportability.ImportedAttribution {
-	return append([]incidentportability.ImportedAttribution(nil), r.rows...)
-}
-
 type recordsTestPortableResolver map[string]map[string]string
 
 func (r recordsTestPortableResolver) ResolvePortableSourceActors(
@@ -763,7 +750,6 @@ func recordsTestImportContext(
 	incidentID uuid.UUID,
 	actorID uuid.UUID,
 	operationID string,
-	attributions incidentportability.AttributionRecorder,
 ) sourceport.ImportContext {
 	t.Helper()
 	actors, err := sourceport.NewActorCatalog([]sourceport.ActorDescriptor{{
@@ -778,7 +764,6 @@ func recordsTestImportContext(
 		ActorUserID:   actorID,
 		BundleVersion: 8,
 		OperationID:   operationID,
-		Attributions:  attributions,
 		Actors:        actors,
 		Preparation:   portabilitysupport.NewPreparationStore(),
 	}
@@ -859,7 +844,7 @@ func TestRecordsPortableEnvelopeRejectsTrailingContent_Unit(t *testing.T) {
 	_, err := newRecordsTestPort(t, true).PrepareImport(
 		context.Background(),
 		portabilitysupport.MapBundle{recordsBundlePath: payload},
-		recordsTestImportContext(t, incidentID, actorID, "records-trailing", nil),
+		recordsTestImportContext(t, incidentID, actorID, "records-trailing"),
 	)
 	requireRecordsFailure(t, err, "records.envelope_legal")
 }

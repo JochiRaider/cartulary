@@ -32,7 +32,7 @@ func testImportInputRetention(t *testing.T) {
 		t.Run("input retention/"+tc.name, func(t *testing.T) {
 			storage := &recordingBundleStorage{staged: []byte("frozen input")}
 			manager := &recordingJobOperations{getResource: jobs.Resource{Status: tc.status}, getErr: tc.readErr}
-			worker := &incidentBundleWorker{storage: storage, jobManager: manager}
+			worker := &incidentBundleWorker{storage: storage, jobManager: manager, operationTimeout: testAttemptOperationTimeout}
 			ctx, cancel := context.WithCancel(context.Background())
 			cancel()
 			jobID := uuid.New()

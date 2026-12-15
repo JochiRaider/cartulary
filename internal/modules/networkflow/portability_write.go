@@ -46,7 +46,7 @@ func (a *portabilityWriteAccess) ValidatePortableState(ctx context.Context, p *p
 		return err
 	}
 	if present {
-		return errPortableNetworkFlow
+		return errPortableImportPlan
 	}
 	return ctx.Err()
 }
@@ -86,7 +86,7 @@ func (a *portabilityWriteAccess) publishPreparedGraphs(ctx context.Context, p *p
 	for _, prepared := range p.graphs {
 		declaration := prepared.declaration
 		if declaration.IncidentID != p.incidentID {
-			return errPortableNetworkFlow
+			return errPortableImportPlan
 		}
 		if declaration.SelectedResult != nil {
 			reader, _, err := prepared.members.OpenMember(ctx, prepared.path)
@@ -100,7 +100,7 @@ func (a *portabilityWriteAccess) publishPreparedGraphs(ctx context.Context, p *p
 			if err == nil {
 				var extra any
 				if decodeErr := decoder.Decode(&extra); decodeErr != io.EOF {
-					err = errPortableNetworkFlow
+					err = errPortableImportPlan
 				}
 			}
 			err = errors.Join(err, reader.Close())
@@ -108,7 +108,7 @@ func (a *portabilityWriteAccess) publishPreparedGraphs(ctx context.Context, p *p
 				return err
 			}
 			if result.Binding != declaration.SelectedResult.resultBinding(declaration.GraphViewID) {
-				return errPortableNetworkFlow
+				return errPortableImportPlan
 			}
 			// Publish only these exact incident declarations. No deployment-wide clear,
 			// enumeration, reconciliation or Recovery transaction is involved.

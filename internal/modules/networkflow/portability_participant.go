@@ -76,7 +76,7 @@ type portabilityImportTransaction struct {
 func (*portabilityImportTransaction) ID() string { return PortabilityTransactionParticipantID }
 func (p *portabilityImportTransaction) BuildInput(_ context.Context, operation crossownertransaction.OperationContext) (crossownertransaction.Input, error) {
 	if p == nil || p.plan == nil || operation.OperationID != p.plan.operationID {
-		return crossownertransaction.Input{}, errPortableNetworkFlow
+		return crossownertransaction.Input{}, errPortableImportPlan
 	}
 	return crossownertransaction.Input{SchemaID: portabilityInputSchema, CanonicalBytes: append([]byte(nil), p.input...)}, nil
 }

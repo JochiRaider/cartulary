@@ -13,7 +13,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
-	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
@@ -67,10 +66,8 @@ func TestEntityIncidentBundleInvariantClosure_Integration(t *testing.T) {
 	})
 
 	t.Run("valid v2 rows import export byte exactly and reconstruct claims", func(t *testing.T) {
-		attributions := &entityPortableTestAttributions{}
 		validContext := importContext
 		validContext.OperationID = "entities-portable-valid"
-		validContext.Attributions = attributions
 		validContext.Preparation = portabilitysupport.NewPreparationStore()
 		bundle := &portabilitysupport.CountingBundle{MemberReader: base}
 		prepared, err := prepareEntityImport(ctx, bundle, validContext)
@@ -342,10 +339,8 @@ func requireEntityPortableFailure(t testing.TB, err error, invariant string) {
 
 func requireEntityPortableApplyFailure(t testing.TB, ctx context.Context, db *pgtest.RollbackDB, bundle portabilitysupport.MapBundle, baseContext sourceport.ImportContext, invariant string) {
 	t.Helper()
-	attributions := &entityPortableTestAttributions{}
 	importContext := baseContext
 	importContext.OperationID = "entities-portable-" + invariant
-	importContext.Attributions = attributions
 	importContext.Preparation = portabilitysupport.NewPreparationStore()
 	prepared, err := prepareEntityImport(ctx, bundle, importContext)
 	if err != nil {
@@ -382,15 +377,6 @@ func assertNoEntityPortableRows(t testing.TB, ctx context.Context, db *pgtest.Ro
 			t.Fatalf("failed entity import left %d source rows", count)
 		}
 	}
-}
-
-type entityPortableTestAttributions struct {
-	portabilitysupport.AttributionCapability
-	rows []incidentportability.ImportedAttribution
-}
-
-func (r *entityPortableTestAttributions) ImportedAttributions() []incidentportability.ImportedAttribution {
-	return append([]incidentportability.ImportedAttribution(nil), r.rows...)
 }
 
 func rollbackEntityPortableProbe(t testing.TB, tx pgx.Tx) {

@@ -27,7 +27,7 @@ func applyPreparedRevisionsImportTx(
 	if store == nil || prepared.verdicts == nil {
 		return errors.New("revisions: incident bundle preparation is required")
 	}
-	if err := validatePreparedRevisionsBeforeWriteTx(ctx, tx, prepared, store, validation, importContext.Attributions); err != nil {
+	if err := validatePreparedRevisionsBeforeWriteTx(ctx, tx, prepared, store, validation); err != nil {
 		return err
 	}
 	// Each family is one COPY of its staged write-ready rows; the database

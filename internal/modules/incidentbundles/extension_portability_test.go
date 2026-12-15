@@ -27,10 +27,10 @@ func TestIncidentBundlePortabilityStateAndClaimMatrix_Integration(t *testing.T) 
 	incidentID := uuid.MustParse("11111111-1111-1111-1111-111111111111")
 	base := ExtensionPolicy{
 		ProfileID: "profile", ClaimState: ClaimStateClaimed, ContractMajor: 1,
-		Mode: PortabilityModeParticipant, ParticipantID: "profile.portability_v1",
+		Mode: portabilityModeParticipant, ParticipantID: "profile.portability_v1",
 		ParticipantSHA256: strings.Repeat("a", 64), ParticipantSchemaID: "test.specialization.v2",
-		Export:                 PortabilityOperationPolicy{OutputSchemaID: "profile.state.v1", StateFamilyIDs: []string{"profile.state"}, MaximumInputBytes: PortabilityParticipantByteLimit, MaximumOutputBytes: PortabilityParticipantByteLimit, MaximumItems: 10000},
-		Import:                 PortabilityOperationPolicy{OutputSchemaID: "profile.import.v1", StateFamilyIDs: []string{"profile.state"}, MaximumInputBytes: PortabilityParticipantByteLimit, MaximumOutputBytes: PortabilityParticipantByteLimit, MaximumItems: 10000},
+		Export:                 PortabilityOperationPolicy{OutputSchemaID: "profile.state.v1", StateFamilyIDs: []string{"profile.state"}, MaximumInputBytes: incidentportability.MaxControlMemberBytes, MaximumOutputBytes: incidentportability.MaxControlMemberBytes, MaximumItems: 10000},
+		Import:                 PortabilityOperationPolicy{OutputSchemaID: "profile.import.v1", StateFamilyIDs: []string{"profile.state"}, MaximumInputBytes: incidentportability.MaxControlMemberBytes, MaximumOutputBytes: incidentportability.MaxControlMemberBytes, MaximumItems: 10000},
 		AuthoritativeFamilyIDs: []string{"profile.state"},
 	}
 	tests := []struct {
@@ -41,28 +41,28 @@ func TestIncidentBundlePortabilityStateAndClaimMatrix_Integration(t *testing.T) 
 		wantError   error
 		wantCalls   int
 	}{
-		{name: "no-authoritative absent", policy: withPortabilityMode(base, PortabilityModeNoAuthoritativeState), present: false},
-		{name: "no-authoritative integrity", policy: withPortabilityMode(base, PortabilityModeNoAuthoritativeState), present: true, wantError: ErrPortabilityResult},
+		{name: "no-authoritative absent", policy: withPortabilityMode(base, portabilityModeNoAuthoritativeState), present: false},
+		{name: "no-authoritative integrity", policy: withPortabilityMode(base, portabilityModeNoAuthoritativeState), present: true, wantError: errPortabilityResult},
 		{name: "participant absent claimed", policy: base, present: false},
 		{name: "participant absent unclaimed", policy: withClaim(base, ClaimStateUnclaimed), present: false},
 		{name: "participant present claimed", policy: base, present: true, wantPayload: true, wantCalls: 1},
 		{name: "participant present unclaimed", policy: withClaim(base, ClaimStateUnclaimed), present: true, wantError: ErrPortabilityUnavailable},
 		{name: "participant present unclaimable", policy: withClaim(base, ClaimStateRecognizedUnclaimable), present: true, wantError: ErrPortabilityUnavailable},
-		{name: "blocked absent", policy: withPortabilityMode(base, PortabilityModeBlockedWhenPresent), present: false},
-		{name: "blocked present", policy: withPortabilityMode(base, PortabilityModeBlockedWhenPresent), present: true, wantError: ErrPortabilityBlocked},
+		{name: "blocked absent", policy: withPortabilityMode(base, portabilityModeBlockedWhenPresent), present: false},
+		{name: "blocked present", policy: withPortabilityMode(base, portabilityModeBlockedWhenPresent), present: true, wantError: errPortabilityBlocked},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			participant := &portabilityParticipantFake{id: base.ParticipantID}
 			var participants []ExtensionParticipant
-			if test.policy.Mode == PortabilityModeParticipant && test.policy.ClaimState == ClaimStateClaimed {
+			if test.policy.Mode == portabilityModeParticipant && test.policy.ClaimState == ClaimStateClaimed {
 				participants = []ExtensionParticipant{participant}
 			}
-			orchestrator, err := NewPortabilityOrchestrator(PortabilityOptions{Policies: []ExtensionPolicy{test.policy}, Presence: portabilityPresenceFake{present: test.present}, Participants: participants, Allocator: &portabilityAllocatorFake{}, SnapshotReads: portabilityReadFactoryFake{}, ParticipantTimeout: time.Minute, FatalSink: func(error) {}})
+			orchestrator, err := NewPortabilityOrchestrator(PortabilityOptions{Limits: testLimits(), Policies: []ExtensionPolicy{test.policy}, Presence: portabilityPresenceFake{present: test.present}, Participants: participants, Allocator: &portabilityAllocatorFake{}, SnapshotReads: portabilityReadFactoryFake{}, ParticipantTimeout: time.Minute, FatalSink: func(error) {}})
 			if err != nil {
 				t.Fatal(err)
 			}
-			members := newArchiveTestMembers(t, Limits{})
+			members := newArchiveTestMembers(t, testLimits())
 			err = orchestrator.Export(t.Context(), portabilityQueryFake{}, incidentID, members, newActorReferenceSet())
 			if !errors.Is(err, test.wantError) {
 				t.Fatalf("error=%v want=%v", err, test.wantError)
@@ -86,7 +86,7 @@ func TestIncidentBundlePortabilityStateAndClaimMatrix_Integration(t *testing.T) 
 			wantMembers := make([]incidentportability.Member, 0, len(wantFiles))
 			for path, want := range wantFiles {
 				wantMembers = append(wantMembers, incidentportability.Member{Path: path, ByteSize: int64(len(want)), SHA256: fmt.Sprintf("%x", sha256.Sum256(want))})
-				got, err := incidentportability.ReadControl(t.Context(), members, path, PortabilityParticipantByteLimit)
+				got, err := incidentportability.ReadControl(t.Context(), members, path, incidentportability.MaxControlMemberBytes)
 				if err != nil || !bytes.Equal(got, want) {
 					t.Fatalf("member %s bytes=%q want=%q err=%v", path, got, want, err)
 				}
@@ -101,17 +101,17 @@ func TestIncidentBundlePortabilityStateAndClaimMatrix_Integration(t *testing.T) 
 		})
 	}
 	t.Run("blocking profiles use canonical profile order", func(t *testing.T) {
-		later := withPortabilityMode(base, PortabilityModeBlockedWhenPresent)
+		later := withPortabilityMode(base, portabilityModeBlockedWhenPresent)
 		later.ProfileID = "z_profile"
-		earlier := withPortabilityMode(base, PortabilityModeBlockedWhenPresent)
+		earlier := withPortabilityMode(base, portabilityModeBlockedWhenPresent)
 		earlier.ProfileID = "a_profile"
-		orchestrator, err := NewPortabilityOrchestrator(PortabilityOptions{Policies: []ExtensionPolicy{later, earlier}, Presence: portabilityPresenceFake{present: true}, Allocator: &portabilityAllocatorFake{}})
+		orchestrator, err := NewPortabilityOrchestrator(PortabilityOptions{Limits: testLimits(), Policies: []ExtensionPolicy{later, earlier}, Presence: portabilityPresenceFake{present: true}, Allocator: &portabilityAllocatorFake{}})
 		if err != nil {
 			t.Fatal(err)
 		}
-		err = orchestrator.Export(t.Context(), portabilityQueryFake{}, incidentID, newArchiveTestMembers(t, Limits{}), newActorReferenceSet())
-		var failure *PortabilityFailure
-		if !errors.As(err, &failure) || !errors.Is(err, ErrPortabilityBlocked) || failure.ProfileID != "a_profile" {
+		err = orchestrator.Export(t.Context(), portabilityQueryFake{}, incidentID, newArchiveTestMembers(t, testLimits()), newActorReferenceSet())
+		var failure *portabilityFailure
+		if !errors.As(err, &failure) || !errors.Is(err, errPortabilityBlocked) || failure.ProfileID != "a_profile" {
 			t.Fatalf("blocking order: %v", err)
 		}
 		if err := orchestrator.ValidatePublication(t.Context(), portabilityQueryFake{}, incidentID); !errors.As(err, &failure) || failure.ProfileID != "a_profile" {
@@ -124,22 +124,23 @@ func TestIncidentBundlePortabilityImportAdmissionAndCleanup_Integration(t *testi
 	t.Run("operation limits", checkPortabilityImportLimits)
 	t.Run("participant deadlines", checkPortabilityParticipantDeadlines)
 	t.Run("participant bundle reader retires after preparation", checkParticipantMemberRetirement)
+	t.Run("configured max_members bounds extension catalogs", checkExtensionCatalogMemberLimit)
 	ctx := t.Context()
 	incidentID := uuid.MustParse("22222222-2222-2222-2222-222222222222")
 	input := PortabilityImportContext{OperationID: "operation", IncidentID: incidentID, ActorUserID: uuid.MustParse("33333333-3333-4333-8333-333333333333")}
 	policy := ExtensionPolicy{ProfileID: "profile", ClaimState: ClaimStateClaimed, ContractMajor: 1,
-		Mode: PortabilityModeParticipant, ParticipantID: "profile.portability_v2",
+		Mode: portabilityModeParticipant, ParticipantID: "profile.portability_v2",
 		ParticipantSHA256: strings.Repeat("a", 64), ParticipantSchemaID: "test.specialization.v2",
-		Export:                 PortabilityOperationPolicy{OutputSchemaID: "profile.state.v1", StateFamilyIDs: []string{"profile.state"}, MaximumInputBytes: PortabilityParticipantByteLimit, MaximumOutputBytes: PortabilityParticipantByteLimit, MaximumItems: 10000},
-		Import:                 PortabilityOperationPolicy{OutputSchemaID: "profile.import.v1", StateFamilyIDs: []string{"profile.state"}, MaximumInputBytes: PortabilityParticipantByteLimit, MaximumOutputBytes: PortabilityParticipantByteLimit, MaximumItems: 10000},
+		Export:                 PortabilityOperationPolicy{OutputSchemaID: "profile.state.v1", StateFamilyIDs: []string{"profile.state"}, MaximumInputBytes: incidentportability.MaxControlMemberBytes, MaximumOutputBytes: incidentportability.MaxControlMemberBytes, MaximumItems: 10000},
+		Import:                 PortabilityOperationPolicy{OutputSchemaID: "profile.import.v1", StateFamilyIDs: []string{"profile.state"}, MaximumInputBytes: incidentportability.MaxControlMemberBytes, MaximumOutputBytes: incidentportability.MaxControlMemberBytes, MaximumItems: 10000},
 		AuthoritativeFamilyIDs: []string{"profile.state"}}
 	allocator := &portabilityAllocatorFake{}
 	participant := &portabilityParticipantFake{id: policy.ParticipantID, allocate: true}
-	orchestrator, err := NewPortabilityOrchestrator(PortabilityOptions{Policies: []ExtensionPolicy{policy}, Presence: portabilityPresenceFake{present: true}, Participants: []ExtensionParticipant{participant}, Allocator: allocator, SnapshotReads: portabilityReadFactoryFake{}, ParticipantTimeout: time.Minute, FatalSink: func(error) {}})
+	orchestrator, err := NewPortabilityOrchestrator(PortabilityOptions{Limits: testLimits(), Policies: []ExtensionPolicy{policy}, Presence: portabilityPresenceFake{present: true}, Participants: []ExtensionParticipant{participant}, Allocator: allocator, SnapshotReads: portabilityReadFactoryFake{}, ParticipantTimeout: time.Minute, FatalSink: func(error) {}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	members := newArchiveTestMembers(t, Limits{})
+	members := newArchiveTestMembers(t, testLimits())
 	actors := newActorReferenceSet()
 	if err := orchestrator.Export(ctx, portabilityQueryFake{}, incidentID, members, actors); err != nil {
 		t.Fatal(err)
@@ -192,7 +193,7 @@ func TestIncidentBundlePortabilityImportAdmissionAndCleanup_Integration(t *testi
 		t.Fatalf("abandoned=%v", allocator.abandoned)
 	}
 	catalogPath := extensionCatalogPath("profile")
-	raw, err := incidentportability.ReadControl(ctx, members, catalogPath, PortabilityParticipantByteLimit)
+	raw, err := incidentportability.ReadControl(ctx, members, catalogPath, incidentportability.MaxControlMemberBytes)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,10 +214,10 @@ func TestIncidentBundlePortabilityImportAdmissionAndCleanup_Integration(t *testi
 		}, ErrPortabilityUnavailable, "extension_payload.participant_admitted"},
 		{"recognized unclaimable", withClaim(policy, ClaimStateRecognizedUnclaimable), nil, ErrPortabilityUnavailable, "extension_payload.participant_admitted"},
 		{"unclaimed", withClaim(policy, ClaimStateUnclaimed), nil, ErrPortabilityUnavailable, "extension_payload.participant_admitted"},
-		{"nonparticipant", withPortabilityMode(policy, PortabilityModeNoAuthoritativeState), nil, ErrPortabilityUnavailable, "extension_payload.participant_admitted"},
+		{"nonparticipant", withPortabilityMode(policy, portabilityModeNoAuthoritativeState), nil, ErrPortabilityUnavailable, "extension_payload.participant_admitted"},
 		{"incompatible major", policy, func(files map[string][]byte) {
 			files[catalogPath] = bytes.Replace(raw, []byte("\"contract_major\":1"), []byte("\"contract_major\":2"), 1)
-		}, ErrPortabilityResult, "extension_payload.contract_compatible"},
+		}, errPortabilityResult, "extension_payload.contract_compatible"},
 		{"wrong schema", policy, func(files map[string][]byte) {
 			files[catalogPath] = bytes.Replace(raw, []byte("profile.state.v1"), []byte("profile.other.v1"), 1)
 		}, ErrPortabilityPayload, "extension_payload.schema_digest_valid"},
@@ -236,10 +237,10 @@ func TestIncidentBundlePortabilityImportAdmissionAndCleanup_Integration(t *testi
 			}
 			var participants []ExtensionParticipant
 			fake := &portabilityParticipantFake{id: policy.ParticipantID}
-			if tc.policy.Mode == PortabilityModeParticipant && tc.policy.ClaimState == ClaimStateClaimed {
+			if tc.policy.Mode == portabilityModeParticipant && tc.policy.ClaimState == ClaimStateClaimed {
 				participants = []ExtensionParticipant{fake}
 			}
-			current, err := NewPortabilityOrchestrator(PortabilityOptions{Policies: []ExtensionPolicy{tc.policy}, Presence: portabilityPresenceFake{}, Participants: participants, Allocator: &portabilityAllocatorFake{}, SnapshotReads: portabilityReadFactoryFake{}, ParticipantTimeout: time.Minute, FatalSink: func(error) {}})
+			current, err := NewPortabilityOrchestrator(PortabilityOptions{Limits: testLimits(), Policies: []ExtensionPolicy{tc.policy}, Presence: portabilityPresenceFake{}, Participants: participants, Allocator: &portabilityAllocatorFake{}, SnapshotReads: portabilityReadFactoryFake{}, ParticipantTimeout: time.Minute, FatalSink: func(error) {}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -247,18 +248,50 @@ func TestIncidentBundlePortabilityImportAdmissionAndCleanup_Integration(t *testi
 			if !errors.Is(err, tc.wantError) {
 				t.Fatalf("admission error=%v, want %v", err, tc.wantError)
 			}
-			reason, details := incidentBundleFailureDetails("incident_bundle_import_rejected", err)
-			if reason != "source_family_invalid" || !reflect.DeepEqual(details, map[string]any{
+			details := importRejection(err)
+			if !reflect.DeepEqual(details, map[string]any{
 				"reason_code": "source_family_invalid", "source_family_id": "extension_payload",
 				"invariant_id": tc.wantInvariant,
 			}) {
-				t.Fatalf("admission reason=%q details=%#v", reason, details)
+				t.Fatalf("admission details=%#v", details)
 			}
 			if fake.importCalls != 0 {
 				t.Fatal("participant ran before admission")
 			}
 		})
 	}
+	// Only the participant vocabulary is a verdict. A participant's own fault
+	// or malformed preparation is a server fault that keeps its cause.
+	t.Run("participant faults and malformed preparations are operational", func(t *testing.T) {
+		fault := errors.New("participant database unavailable")
+		for _, tc := range []struct {
+			name      string
+			fake      portabilityParticipantFake
+			want      error
+			invariant string
+		}{
+			{name: "participant fault", fake: portabilityParticipantFake{fault: fault}, want: fault},
+			{name: "malformed preparation", fake: portabilityParticipantFake{malformed: true}},
+			{name: "payload verdict keeps its cause", fake: portabilityParticipantFake{fault: fmt.Errorf("state rejected: %w", ErrPortabilityPayload)}, want: ErrPortabilityPayload, invariant: "extension_payload.schema_digest_valid"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				fake := tc.fake
+				fake.id = policy.ParticipantID
+				current, err := NewPortabilityOrchestrator(PortabilityOptions{Limits: testLimits(), Policies: []ExtensionPolicy{policy}, Presence: portabilityPresenceFake{}, Participants: []ExtensionParticipant{&fake}, Allocator: &portabilityAllocatorFake{}, SnapshotReads: portabilityReadFactoryFake{}, ParticipantTimeout: time.Minute, FatalSink: func(error) {}})
+				if err != nil {
+					t.Fatal(err)
+				}
+				_, err = current.PrepareImport(ctx, input, fixtureMembers(t, map[string][]byte{catalogPath: raw, dataPath: []byte("{\"value\":\"portable\"}\n")}))
+				if err == nil || fake.importCalls != 1 || tc.want != nil && !errors.Is(err, tc.want) {
+					t.Fatalf("participant outcome = %v after %d calls, want %v", err, fake.importCalls, tc.want)
+				}
+				details := importRejection(err)
+				if tc.invariant == "" && details != nil || tc.invariant != "" && (details == nil || details["invariant_id"] != tc.invariant) {
+					t.Fatalf("participant outcome %v classified as %#v", err, details)
+				}
+			})
+		}
+	})
 	for _, tc := range []struct {
 		name        string
 		mutate      func(map[string]any, map[string]any)
@@ -289,7 +322,7 @@ func TestIncidentBundlePortabilityImportAdmissionAndCleanup_Integration(t *testi
 				t.Fatal(err)
 			}
 			fake := &portabilityParticipantFake{id: policy.ParticipantID}
-			current, err := NewPortabilityOrchestrator(PortabilityOptions{Policies: []ExtensionPolicy{policy}, Presence: portabilityPresenceFake{}, Participants: []ExtensionParticipant{fake}, Allocator: &portabilityAllocatorFake{}, SnapshotReads: portabilityReadFactoryFake{}, ParticipantTimeout: time.Minute, FatalSink: func(error) {}})
+			current, err := NewPortabilityOrchestrator(PortabilityOptions{Limits: testLimits(), Policies: []ExtensionPolicy{policy}, Presence: portabilityPresenceFake{}, Participants: []ExtensionParticipant{fake}, Allocator: &portabilityAllocatorFake{}, SnapshotReads: portabilityReadFactoryFake{}, ParticipantTimeout: time.Minute, FatalSink: func(error) {}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -310,7 +343,7 @@ func TestIncidentBundlePortabilityImportAdmissionAndCleanup_Integration(t *testi
 	}
 	// A bounded bulk member exceeding the old inline ceiling remains streamed.
 	participant.bulkBytes = 65 << 20
-	bulk := newArchiveTestMembers(t, Limits{})
+	bulk := newArchiveTestMembers(t, testLimits())
 	if err := orchestrator.Export(ctx, portabilityQueryFake{}, incidentID, bulk, newActorReferenceSet()); err != nil {
 		t.Fatal(err)
 	}
@@ -326,8 +359,8 @@ func TestIncidentBundlePortabilityImportAdmissionAndCleanup_Integration(t *testi
 		t.Fatal(err)
 	}
 	// The control ceiling still applies independently of admitted bulk bytes.
-	tooLarge := newArchiveTestMembers(t, Limits{})
-	if _, err := tooLarge.WriteMember(ctx, catalogPath, io.LimitReader(zeroStream{}, PortabilityParticipantByteLimit+1)); err != nil {
+	tooLarge := newArchiveTestMembers(t, testLimits())
+	if _, err := tooLarge.WriteMember(ctx, catalogPath, io.LimitReader(zeroStream{}, incidentportability.MaxControlMemberBytes+1)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := orchestrator.PrepareImport(ctx, input, tooLarge); !errors.Is(err, ErrPortabilityLimit) {
@@ -501,6 +534,10 @@ type portabilityParticipantFake struct {
 	stagedRefs  []string
 	bulkBytes   int64
 	readBytes   int64
+	// fault, when set, is the error PrepareImport returns after reading.
+	fault error
+	// malformed makes PrepareImport return a preparation of the wrong schema.
+	malformed bool
 }
 
 func (p *portabilityParticipantFake) ID() string { return p.id }
@@ -516,7 +553,7 @@ func (p *portabilityParticipantFake) SpecializationSchemaID() string {
 func (p *portabilityParticipantFake) Export(ctx context.Context, input ExportInvocation) (ExportResult, error) {
 	p.exportCalls++
 	if input.ReadAccess.ProfileScope() != input.ProfileID || input.ReadAccess.IncidentScope() != input.IncidentID {
-		return ExportResult{}, ErrPortabilityResult
+		return ExportResult{}, errPortabilityResult
 	}
 	if _, ok := input.ReadAccess.(ExportSnapshotQuery); ok {
 		return ExportResult{}, errors.New("participant received SQL")
@@ -536,7 +573,7 @@ func (p *portabilityParticipantFake) Export(ctx context.Context, input ExportInv
 
 func (p *portabilityParticipantFake) PrepareImport(ctx context.Context, invocation ImportInvocation, scope *PortabilityStagedOutputScope) (ImportPreparation, error) {
 	p.importCalls++
-	if invocation.ContentSchemaID != "profile.state.v1" || !validMemberSHA(invocation.CatalogSHA256) {
+	if invocation.ContentSchemaID != "profile.state.v1" || !isLowerHexSHA256(invocation.CatalogSHA256) {
 		return ImportPreparation{}, ErrPortabilityPayload
 	}
 	p.readBytes = 0
@@ -555,6 +592,9 @@ func (p *portabilityParticipantFake) PrepareImport(ctx context.Context, invocati
 		}
 		p.readBytes += n
 	}
+	if p.fault != nil {
+		return ImportPreparation{}, p.fault
+	}
 	if p.allocate {
 		if _, err := scope.Allocate(ctx, invocation.OperationID, stagedobjects.ResourceBinding{Kind: "test_resource", ID: invocation.IncidentID.String()}, []byte("staged")); err != nil {
 			return ImportPreparation{}, err
@@ -562,9 +602,13 @@ func (p *portabilityParticipantFake) PrepareImport(ctx context.Context, invocati
 	}
 	p.stagedRefs = scope.Refs()
 	input := []byte("{\"prepared\":true}\n")
+	schemaID := ExtensionImportResultSchema
+	if p.malformed {
+		schemaID = "profile.unexpected_result.v1"
+	}
 	return ImportPreparation{
-		SchemaID: ExtensionImportResultSchema, Status: "prepared",
-		ParticipantInput: input, ParticipantInputSHA256: digestBytes(input),
+		SchemaID: schemaID, Status: "prepared",
+		ParticipantInput: input, ParticipantInputSHA256: hashHex(input),
 		StagedOutputRefs: scope.Refs(), TransactionParticipant: portabilityTransactionParticipantFake{},
 	}, nil
 }
@@ -588,10 +632,10 @@ func (portabilityTransactionParticipantFake) Write(context.Context, crossownertr
 func withPortabilityMode(policy ExtensionPolicy, mode string) ExtensionPolicy {
 	policy.Mode = mode
 	switch mode {
-	case PortabilityModeNoAuthoritativeState:
+	case portabilityModeNoAuthoritativeState:
 		policy.ParticipantID = ""
 		policy.BlockingFamilyIDs = nil
-	case PortabilityModeBlockedWhenPresent:
+	case portabilityModeBlockedWhenPresent:
 		policy.ParticipantID = ""
 		policy.BlockingFamilyIDs = append([]string(nil), policy.AuthoritativeFamilyIDs...)
 	}
@@ -604,4 +648,33 @@ func withClaim(policy ExtensionPolicy, claim string) ExtensionPolicy {
 		policy.ContractMajor = 0
 	}
 	return policy
+}
+
+// checkExtensionCatalogMemberLimit: an extension catalog may list as many
+// members as limits.archives.max_members admits, and no more. No compiled cap
+// applies, and the orchestrator admits only positive limits.
+func checkExtensionCatalogMemberLimit(t *testing.T) {
+	if _, err := NewPortabilityOrchestrator(PortabilityOptions{Limits: Limits{}}); err == nil || !strings.Contains(err.Error(), "limits must be positive") {
+		t.Fatalf("orchestrator with zero limits: %v", err)
+	}
+	const raised = 10001
+	catalog := extensionMemberCatalog{SchemaID: extensionMemberCatalogSchema, ProfileID: "profile", ContractMajor: 1, StateVersion: 1, ContentSchemaID: "profile.state.v1"}
+	for index := range raised {
+		catalog.Members = append(catalog.Members, incidentportability.Member{Path: fmt.Sprintf("%sm%05d", extensionMemberPrefix("profile"), index), ByteSize: 1, SHA256: strings.Repeat("a", 64)})
+	}
+	if _, err := encodeExtensionCatalog(catalog, raised); err != nil {
+		t.Fatalf("catalog at a raised max_members: %v", err)
+	}
+	if _, err := encodeExtensionCatalog(catalog, raised-1); !errors.Is(err, ErrPortabilityPayload) {
+		t.Fatalf("catalog above max_members: %v", err)
+	}
+	writer := &extensionMemberWriter{destination: newArchiveTestMembers(t, testLimits()), profileID: "profile", paths: map[string]incidentportability.Member{}, maximumItems: raised, maximumMembers: 2}
+	for index := range 2 {
+		if _, err := writer.WriteMember(t.Context(), fmt.Sprintf("%sm%d", extensionMemberPrefix("profile"), index), strings.NewReader("{}\n")); err != nil {
+			t.Fatalf("member %d within max_members: %v", index, err)
+		}
+	}
+	if _, err := writer.WriteMember(t.Context(), extensionMemberPrefix("profile")+"m2", strings.NewReader("{}\n")); !errors.Is(err, ErrPortabilityPayload) {
+		t.Fatalf("member above max_members: %v", err)
+	}
 }

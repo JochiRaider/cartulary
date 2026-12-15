@@ -223,8 +223,6 @@ func TestIncidentSourcePrepareBindsPortOperationIncidentVersionAndContract_Unit(
 
 func TestIncidentSourceApplyUsesExplicitColumnsAndPreservesBothAttributions_Unit(t *testing.T) {
 	contract, prepared, importContext := mustPreparedIncidentSource(t, "codec-apply")
-	recorder := &incidentSourceAttributionRecorder{}
-	importContext.attributions = recorder
 	db := &incidentSourceDatabaseFake{execTag: pgconn.NewCommandTag("INSERT 0 1")}
 	if err := applyIncidentBundleIncidentTx(context.Background(), db, prepared, importContext, contract); err != nil {
 		t.Fatalf("apply prepared source: %v", err)
@@ -236,8 +234,8 @@ func TestIncidentSourceApplyUsesExplicitColumnsAndPreservesBothAttributions_Unit
 	if db.execArgs[10] != incidentSourceImportActor || db.execArgs[13] != incidentSourceImportActor {
 		t.Fatalf("stored actor remap = created %#v updated %#v", db.execArgs[10], db.execArgs[13])
 	}
-	// Core 01 REQ-01-641: preparation stages both historical actors; the core
-	// flushes them in step 9 and Apply records none row by row.
+	// Core 01 REQ-01-641: preparation stages both historical actors, and the
+	// core flushes them in step 9.
 	store := portabilitysupport.NewPreparationStore()
 	stream, err := stageIncidentSourceAttribution(context.Background(), store, prepared, importContext.actorAdmitted)
 	if err != nil {
@@ -263,7 +261,6 @@ func TestIncidentSourceApplyUsesExplicitColumnsAndPreservesBothAttributions_Unit
 	}
 
 	zeroRows := &incidentSourceDatabaseFake{execTag: pgconn.NewCommandTag("INSERT 0 0")}
-	importContext.attributions = &incidentSourceAttributionRecorder{}
 	err = applyIncidentBundleIncidentTx(context.Background(), zeroRows, prepared, importContext, contract)
 	if path, ok := incidentportability.FixedImportFailurePath(err); !ok || path != contract.source.Path.LogicalPath {
 		t.Fatalf("affected-row mismatch = %v, path %q, %v", err, path, ok)
@@ -452,15 +449,6 @@ func mustPreparedIncidentSource(
 		t.Fatalf("prepare incident source: %v", err)
 	}
 	return contract, prepared, importContext
-}
-
-type incidentSourceAttributionRecorder struct {
-	portabilitysupport.AttributionCapability
-	rows []incidentportability.ImportedAttribution
-}
-
-func (recorder *incidentSourceAttributionRecorder) ImportedAttributions() []incidentportability.ImportedAttribution {
-	return slices.Clone(recorder.rows)
 }
 
 type incidentSourceDatabaseFake struct {

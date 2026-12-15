@@ -128,7 +128,6 @@ func TestIndicatorPortableFinalStateInvariants_Integration(t *testing.T) {
 				t, tx, scenario.sourceIncidentID, scenario.sourceRecordID, "timeline_event",
 				scenario.actorID, scenario.timestamp,
 			)
-			recorder := &indicatorPortableAttributionRecorder{}
 			creator := scenario.actorID
 			if testCase.actorMismatch {
 				creator = uuid.MustParse("00000000-0000-4000-8000-0000000000ac")
@@ -162,8 +161,7 @@ func TestIndicatorPortableFinalStateInvariants_Integration(t *testing.T) {
 				duplicate["record_id"] = id.String()
 				source["data/indicators.ndjson"] = marshalPortableRows(t, rows[0], duplicate)
 			}
-			importContext := scenario.importContext(t, recorder, "indicator-final-state-"+testCase.name, published)
-			beforeAttributions := len(recorder.rows)
+			importContext := scenario.importContext(t, "indicator-final-state-"+testCase.name, published)
 			prepared, err := port.PrepareImport(ctx, bundle, importContext)
 			if err != nil {
 				t.Fatalf("prepare portable scenario: %v", err)
@@ -183,8 +181,8 @@ func TestIndicatorPortableFinalStateInvariants_Integration(t *testing.T) {
 					if err := tx.QueryRow(ctx, `SELECT (SELECT count(*) FROM indicators WHERE incident_id=$1)+(SELECT count(*) FROM indicator_observations WHERE incident_id=$1)+(SELECT count(*) FROM indicator_state_intervals WHERE incident_id=$1)`, scenario.incidentID).Scan(&rows); err != nil {
 						t.Fatal(err)
 					}
-					if rows != 0 || len(recorder.rows) != beforeAttributions {
-						t.Fatalf("rejection wrote rows=%d attributions=%d", rows, len(recorder.rows)-beforeAttributions)
+					if rows != 0 {
+						t.Fatalf("rejection wrote rows=%d", rows)
 					}
 					return
 				}
@@ -238,7 +236,6 @@ func newPortableIntegrationScenario(incidentID, actorID uuid.UUID) portableInteg
 
 func (scenario portableIntegrationScenario) importContext(
 	t testing.TB,
-	recorder incidentportability.AttributionRecorder,
 	operationID string,
 	recordAttribution []string,
 ) sourceport.ImportContext {
@@ -251,7 +248,7 @@ func (scenario portableIntegrationScenario) importContext(
 	}
 	input, err := portabilitysupport.PublishFact(context.Background(), sourceport.ImportContext{
 		IncidentID: scenario.incidentID, ActorUserID: scenario.actorID,
-		BundleVersion: 8, OperationID: operationID, Attributions: recorder, Actors: actors,
+		BundleVersion: 8, OperationID: operationID, Actors: actors,
 		Preparation: portabilitysupport.NewPreparationStore(),
 	}, []string{sourceport.RecordsFamilyID, "indicators"}, sourceport.RecordsFamilyID, sourceport.RecordAttributionFact, recordAttribution)
 	if err != nil {
@@ -377,16 +374,4 @@ func assertPortableIndicatorInvariant(t testing.TB, err error, invariantID strin
 	if err == nil || err.Error() != want {
 		t.Fatalf("failure = %#v, want indicators/%s", err, invariantID)
 	}
-}
-
-type indicatorPortableAttributionRecorder struct {
-	portabilitysupport.AttributionCapability
-	rows []incidentportability.ImportedAttribution
-}
-
-func (recorder *indicatorPortableAttributionRecorder) ImportedAttributions() []incidentportability.ImportedAttribution {
-	if recorder == nil {
-		return nil
-	}
-	return append([]incidentportability.ImportedAttribution(nil), recorder.rows...)
 }

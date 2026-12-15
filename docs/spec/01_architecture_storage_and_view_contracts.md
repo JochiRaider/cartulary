@@ -14423,6 +14423,28 @@ the final decision; no public or durable reference to that object may remain.
 Profiles: incident_portability
 Verified by: AC-276, AC-327..AC-328, AC-332, AC-442, AC-490, AC-497, AC-502, AC-544, AC-618, AC-670
 
+> **Proposed, not adopted: unit IB-04-S1, incident-bundle job failure codes.**
+> Insert after the paragraph above that closes the
+> `incident_bundle_import_rejected` reason list.
+>
+> `incident_bundle_export_rejected` and `incident_bundle_import_rejected` are
+> verdicts about the incident's exportable content or about the submitted
+> bundle. A terminal export or import Job uses them only for those verdicts. A
+> failure of the server's own work that is not such a verdict, such as storage,
+> staging, database or participant failure, ends the Job with `internal_error`
+> under REQ-01-229. A cross-owner transaction that ends with its commit proven
+> absent by a deadlock or serialization failure ends the Job with
+> `transaction_conflict` and `retryable=true`, and a participant or transaction
+> deadline ends it with `service_unavailable` and `retryable=true`, both as
+> Extensions EXT-REQ-219 and Table 9-C state. Table 17.5-A lists each route's
+> primary family errors, not every terminal Job outcome.
+>
+> Rationale: Table 17.5-A says an export's terminal failure "reports
+> `incident_bundle_export_rejected`". Read alone, this would make every failure
+> of the server's own work a content verdict. That contradicts REQ-01-229 and
+> EXT-REQ-219, which already govern these outcomes. Adoption changes no route,
+> reason registry or typed contract.
+
 ## 18. Writable-string contract registry
 
 **REQ-01-487**

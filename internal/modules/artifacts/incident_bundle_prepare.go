@@ -31,10 +31,10 @@ type preparedArtifactImport struct {
 }
 
 func (p preparedArtifactImport) matches(input sourceport.ImportContext, binding *artifactPreparationBinding) bool {
-	return binding != nil && p.binding == binding && binding.contractMajor == sourceport.ContractMajor && p.manifest != nil && p.members == nil && p.staged != nil && input.Preparation != nil && p.incidentID == input.IncidentID && p.actorID == input.ActorUserID && p.operationID == input.OperationID && p.version == input.BundleVersion && input.Attributions != nil
+	return binding != nil && p.binding == binding && binding.contractMajor == sourceport.ContractMajor && p.manifest != nil && p.members == nil && p.staged != nil && input.Preparation != nil && p.incidentID == input.IncidentID && p.actorID == input.ActorUserID && p.operationID == input.OperationID && p.version == input.BundleVersion
 }
 
-func prepareArtifactImport(ctx context.Context, bundle sourceport.Bundle, input sourceport.ImportContext, descriptor sourceport.Descriptor, manifest *sourceStateManifest, binding *artifactPreparationBinding) (preparedArtifactImport, error) {
+func prepareArtifactImport(ctx context.Context, bundle incidentportability.MemberReader, input sourceport.ImportContext, descriptor sourceport.Descriptor, manifest *sourceStateManifest, binding *artifactPreparationBinding) (preparedArtifactImport, error) {
 	if input.IncidentID == uuid.Nil || input.ActorUserID == uuid.Nil || input.BundleVersion != 8 || input.OperationID == "" {
 		return preparedArtifactImport{}, sourceport.ErrPreparedBinding
 	}

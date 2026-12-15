@@ -16,7 +16,7 @@ import (
 )
 
 type ExportFunc func(context.Context, ExportContext) error
-type PrepareFunc func(context.Context, Bundle, ImportContext) (any, error)
+type PrepareFunc func(context.Context, incidentportability.MemberReader, ImportContext) (any, error)
 type ApplyFunc func(context.Context, pgx.Tx, any, ImportContext) error
 type ValidateFunc func(context.Context, pgx.Tx, any, ImportContext) error
 type ContractValidateFunc func() error
@@ -99,7 +99,7 @@ func QueryExport(export func(context.Context, incidentportability.Queryer, uuid.
 	}
 }
 
-func (a *Adapter) PrepareImport(ctx context.Context, bundle Bundle, importContext ImportContext) (Prepared, error) {
+func (a *Adapter) PrepareImport(ctx context.Context, bundle incidentportability.MemberReader, importContext ImportContext) (Prepared, error) {
 	if a == nil || a.prepare == nil || importContext.OperationID == "" ||
 		importContext.IncidentID == uuid.Nil || importContext.ActorUserID == uuid.Nil || a.descriptor.ContractMajor != ContractMajor {
 		return Prepared{}, fmt.Errorf("%w: missing preparation", ErrInvalidCatalog)

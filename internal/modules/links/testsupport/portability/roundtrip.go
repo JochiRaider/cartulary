@@ -36,7 +36,7 @@ func RequireTagExportImportRoundTrip(t *testing.T, db *pgxpool.Pool, incident, a
 	}
 	input := sourceport.ImportContext{
 		IncidentID: incident, ActorUserID: actor, BundleVersion: 8, OperationID: "repaired-timeline-tags",
-		Actors: actors, Attributions: portabilitysupport.AttributionCapability{}, Preparation: portabilitysupport.NewPreparationStore(),
+		Actors: actors, Preparation: portabilitysupport.NewPreparationStore(),
 	}
 	prepared, err := port.PrepareImport(ctx, bundle, input)
 	if err != nil {

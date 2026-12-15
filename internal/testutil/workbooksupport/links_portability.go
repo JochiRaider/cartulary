@@ -10,7 +10,6 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
-	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
@@ -37,7 +36,7 @@ func RequireLinksPortableRoundTrip(t testing.TB, db dbport.DB, incidentID, actor
 	if err != nil {
 		t.Fatal(err)
 	}
-	imported := sourceport.ImportContext{IncidentID: incidentID, ActorUserID: actorID, BundleVersion: 8, OperationID: "note-associations-round-trip", Attributions: &associationAttributions{}, Actors: actors, Preparation: portabilitysupport.NewPreparationStore()}
+	imported := sourceport.ImportContext{IncidentID: incidentID, ActorUserID: actorID, BundleVersion: 8, OperationID: "note-associations-round-trip", Actors: actors, Preparation: portabilitysupport.NewPreparationStore()}
 	prepared, err := port.PrepareImport(ctx, bundle, imported)
 	if err != nil {
 		t.Fatal(err)
@@ -70,13 +69,4 @@ func RequireLinksPortableRoundTrip(t testing.TB, db dbport.DB, incidentID, actor
 			t.Fatalf("association identity or provenance changed in %s", again[i].Path)
 		}
 	}
-}
-
-type associationAttributions struct {
-	portabilitysupport.AttributionCapability
-	values []incidentportability.ImportedAttribution
-}
-
-func (a *associationAttributions) ImportedAttributions() []incidentportability.ImportedAttribution {
-	return a.values
 }

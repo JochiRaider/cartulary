@@ -29,8 +29,8 @@ func (p *capturingPortabilityParticipant) PrepareImport(ctx context.Context, inv
 func checkParticipantMemberRetirement(t *testing.T) {
 	policy := deadlineTestPolicy()
 	incidentID := uuid.MustParse("22222222-2222-2222-2222-222222222222")
-	members := newArchiveTestMembers(t, Limits{})
-	exporter, err := NewPortabilityOrchestrator(PortabilityOptions{Policies: []ExtensionPolicy{policy}, Presence: portabilityPresenceFake{present: true}, Participants: []ExtensionParticipant{&portabilityParticipantFake{id: policy.ParticipantID}}, Allocator: &portabilityAllocatorFake{}, SnapshotReads: portabilityReadFactoryFake{}, ParticipantTimeout: time.Minute, FatalSink: func(error) {}})
+	members := newArchiveTestMembers(t, testLimits())
+	exporter, err := NewPortabilityOrchestrator(PortabilityOptions{Limits: testLimits(), Policies: []ExtensionPolicy{policy}, Presence: portabilityPresenceFake{present: true}, Participants: []ExtensionParticipant{&portabilityParticipantFake{id: policy.ParticipantID}}, Allocator: &portabilityAllocatorFake{}, SnapshotReads: portabilityReadFactoryFake{}, ParticipantTimeout: time.Minute, FatalSink: func(error) {}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +39,7 @@ func checkParticipantMemberRetirement(t *testing.T) {
 	}
 	members.Seal()
 	participant := &capturingPortabilityParticipant{portabilityParticipantFake: &portabilityParticipantFake{id: policy.ParticipantID}}
-	orchestrator, err := NewPortabilityOrchestrator(PortabilityOptions{Policies: []ExtensionPolicy{policy}, Presence: portabilityPresenceFake{present: true}, Participants: []ExtensionParticipant{participant}, Allocator: &portabilityAllocatorFake{}, SnapshotReads: portabilityReadFactoryFake{}, ParticipantTimeout: time.Minute, FatalSink: func(error) {}})
+	orchestrator, err := NewPortabilityOrchestrator(PortabilityOptions{Limits: testLimits(), Policies: []ExtensionPolicy{policy}, Presence: portabilityPresenceFake{present: true}, Participants: []ExtensionParticipant{participant}, Allocator: &portabilityAllocatorFake{}, SnapshotReads: portabilityReadFactoryFake{}, ParticipantTimeout: time.Minute, FatalSink: func(error) {}})
 	if err != nil {
 		t.Fatal(err)
 	}

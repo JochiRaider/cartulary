@@ -46,7 +46,7 @@ func TestConsolidatedBaselineIntegrity_Integration(t *testing.T) {
 	// Deployment-scoped imports have no incident key. Their payload still must
 	// reference an existing job, and imported artifacts may bind that operation.
 	jobID := uuid.New()
-	insertImportPayload := `INSERT INTO public.incident_bundle_job_payloads(job_id,job_kind,actor_user_id,uploaded_sha256,request_json,created_at) VALUES($1,'import',$2,repeat('a',64),'{}',now())`
+	insertImportPayload := `INSERT INTO public.incident_bundle_job_payloads(job_id,job_kind,actor_user_id,uploaded_sha256,request_json) VALUES($1,'import',$2,repeat('a',64),'{}')`
 	_, err := db.ExecContext(ctx, insertImportPayload, jobID, actor)
 	requireCode(err, "23503")
 	if _, err := db.ExecContext(ctx, `INSERT INTO public.jobs(job_id,scope_kind,status,cancelable,submitted_by_user_id,submitted_at,updated_at,progress_completed,handler_name,job_kind,progress_unit_id) VALUES($1,'deployment','queued',true,$2,now(),now(),0,'baseline','baseline','cartulary.baseline.progress.v1')`, jobID, actor); err != nil {
@@ -61,6 +61,20 @@ func TestConsolidatedBaselineIntegrity_Integration(t *testing.T) {
 	// The nullable exception must not admit an export bound to a deployment job.
 	_, err = db.ExecContext(ctx, `UPDATE public.incident_bundle_job_payloads SET job_kind='export',incident_id=$1,uploaded_sha256=NULL WHERE job_id=$2`, incident, jobID)
 	requireCode(err, "23503")
+	// Stored bundle references stay relative and inside their namespace.
+	for _, c := range []struct {
+		constraint, sql string
+		args            []any
+	}{
+		{"incident_bundle_job_payloads_staging_ref_ck", `UPDATE public.incident_bundle_job_payloads SET bundle_staging_ref='incident-bundles/../escape.bundle' WHERE job_id=$1`, []any{jobID}},
+		{"incident_bundle_exports_storage_ref_ck", `INSERT INTO public.incident_bundle_exports(incident_id,export_job_id,exported_by_user_id,exported_at,manifest_sha256,reference_pack_mode,bundle_sha256,bundle_byte_size,bundle_storage_ref) VALUES($1,$2,$3,now(),repeat('a',64),'refs_only',repeat('b',64),0,'/host/absolute.zip')`, []any{incident, jobID, actor}},
+	} {
+		_, err := db.ExecContext(ctx, c.sql, c.args...)
+		var pgerr *pgconn.PgError
+		if !errors.As(err, &pgerr) || pgerr.Code != "23514" || pgerr.ConstraintName != c.constraint {
+			t.Errorf("unconfined bundle reference: got %v, want %s", err, c.constraint)
+		}
+	}
 
 	for _, field := range []any{nil, "field"} {
 		if _, err := db.ExecContext(ctx, insertLink, incident, src, dst, actor, field); err != nil {

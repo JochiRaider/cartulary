@@ -13,7 +13,7 @@ func boundedContainerSink(members *memberStore) func(context.Context, string, in
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if size < 0 || size > members.maximumBytes()-members.total {
+		if size < 0 || size > members.limits.IncidentBundles.MaxExtractedBytes-members.total {
 			return &verificationError{ReasonCode: "archive_extracted_bytes_exceeded"}
 		}
 		if _, exists := members.members[path]; exists {

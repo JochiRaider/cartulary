@@ -278,6 +278,12 @@
       "filename": "00046_entities_claim_trigger_inputs.sql",
       "sha256": "005eee5972521f2bd39ba2352e189c2d2a9771d3ae0e28416a4bb0ed378414bf",
       "historical_phase_shaped": false
+    },
+    {
+      "version": 47,
+      "filename": "00047_incident_bundle_job_payload_unread_columns.sql",
+      "sha256": "15eb376f675112614010cb542012dcd5196c885b429f4a44717d6ac5e8387326",
+      "historical_phase_shaped": false
     }
   ]
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/JochiRaider/cartulary/internal/platform/maintenance"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
 
@@ -17,19 +18,26 @@ import (
 // Production always uses one minute.
 func NewTestCollectionMaintenance(t testing.TB, db dbport.DB, storage CollectionStorage, workspaces WorkspaceReconciler, observer OperationObserver, ticks <-chan time.Time, lost func()) *Maintenance {
 	t.Helper()
+	return newTestCollectionMaintenance(t, db, storage, workspaces, observer, func(interval time.Duration) (<-chan time.Time, func()) {
+		if interval != time.Minute {
+			t.Error("production maintenance cadence changed", interval)
+		}
+		return ticks, func() {}
+	}, lost)
+}
+
+func newTestCollectionMaintenance(t testing.TB, db dbport.DB, storage CollectionStorage, workspaces WorkspaceReconciler, observer OperationObserver, ticker maintenance.Ticker, lost func()) *Maintenance {
+	t.Helper()
 	c, err := newObjectCollector(db, storage, workspaces, observer)
 	if err != nil {
 		t.Fatal(err)
 	}
 	m := &Maintenance{collector: c}
-	loop := m.collectionLoop(lost)
-	loop.ticker = func(interval time.Duration) (<-chan time.Time, func()) {
-		if interval != time.Minute {
-			t.Error("production maintenance cadence changed", interval)
-		}
-		return ticks, func() {}
+	loop, err := m.collectionLoop(lost, ticker)
+	if err != nil {
+		t.Fatal(err)
 	}
-	m.loops = []*maintenanceLoop{loop}
+	m.loops = maintenance.Group{loop}
 	return m
 }
 
@@ -167,7 +175,10 @@ func TestObjectCollectorLifecycle_Unit(t *testing.T) {
 	t.Run("serving gate serial work and joined shutdown", func(t *testing.T) {
 		ticks := make(chan time.Time, 2)
 		entered, interrupted, release := make(chan struct{}, 2), make(chan struct{}), make(chan struct{})
-		m := NewTestCollectionMaintenance(t, noCollectableGenerations, published(func(context.Context) error { t.Error("published collection after shutdown"); return nil }), collectorScratchFunc(func(ctx context.Context) error {
+		serving := make(chan struct{})
+		// The loop's only tick source is requested after the serving gate, so
+		// no sweep can start before serving.
+		m := newTestCollectionMaintenance(t, noCollectableGenerations, published(func(context.Context) error { t.Error("published collection after shutdown"); return nil }), collectorScratchFunc(func(ctx context.Context) error {
 			deadline, ok := ctx.Deadline()
 			if !ok || time.Until(deadline) > 30*time.Second {
 				t.Error("missing shared sweep budget")
@@ -177,11 +188,7 @@ func TestObjectCollectorLifecycle_Unit(t *testing.T) {
 			close(interrupted)
 			<-release
 			return ctx.Err()
-		}), nil, ticks, notLost(t))
-		serving := make(chan struct{})
-		// The loop's only tick source is requested after the serving gate, so
-		// no sweep can start before serving.
-		m.loops[0].ticker = func(interval time.Duration) (<-chan time.Time, func()) {
+		}), nil, func(interval time.Duration) (<-chan time.Time, func()) {
 			if interval != time.Minute {
 				t.Error("production maintenance cadence changed", interval)
 			}
@@ -191,7 +198,7 @@ func TestObjectCollectorLifecycle_Unit(t *testing.T) {
 				t.Error("maintenance ticker requested before serving")
 			}
 			return ticks, func() {}
-		}
+		}, notLost(t))
 		if err := m.Prepare(t.Context(), serving); err != nil {
 			t.Fatal(err)
 		}

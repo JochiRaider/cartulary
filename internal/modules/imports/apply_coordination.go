@@ -41,7 +41,15 @@ func (s *service) applyUnit(
 			retErr = cause
 		}
 	}()
-	stopObservation := s.observeApplyCancellation(ctx, cancelWork, execution)
+	// Observation interrupts expensive uncommitted work. It grants no commit
+	// authority: the unit still fences its exact execution under the Jobs
+	// lock immediately before publishing its outcome in the owner transaction.
+	stopObservation := s.jobManager.ObserveCancellation(ctx, execution, func(cause error) {
+		if errors.Is(cause, jobs.ErrCancellationRequested) {
+			cause = errImportUnitCanceled
+		}
+		cancelWork(cause)
+	})
 	defer stopObservation()
 	var targetKind string
 	if err := s.store.db.QueryRow(ctx, `SELECT target_kind FROM import_apply_unit_plans

@@ -1369,9 +1369,6 @@ func assertImportFailureLeavesState(t testing.TB, harness *appsupport.ServerHarn
 	}
 	awaitImportInputCleanup(t, harness, job["job_id"].(string))
 	reclaimAbandonedBundleMembers(t, harness)
-	if countRows(t, harness.DB, `SELECT count(*) FROM incident_bundle_job_payloads WHERE job_id = $1 AND (imported_incident_id IS NOT NULL OR manifest_sha256 IS NOT NULL)`, job["job_id"].(string)) != 0 {
-		t.Fatalf("failed import must not persist imported incident id or manifest sha")
-	}
 	var requestJSON string
 	if err := harness.DB.QueryRow(`SELECT request_json::text FROM incident_bundle_job_payloads WHERE job_id = $1`, job["job_id"].(string)).Scan(&requestJSON); err != nil {
 		t.Fatalf("query failed import request json: %v", err)
@@ -1399,14 +1396,17 @@ func assertImportFailureLeavesState(t testing.TB, harness *appsupport.ServerHarn
 // durable member abandonment complete separately from the public job result.
 func awaitImportInputCleanup(t testing.TB, harness *appsupport.ServerHarness, jobID string) {
 	t.Helper()
-	var stagingRef string
+	// Reconciliation clears the reference only after it has removed the input.
+	var stagingRef sql.NullString
 	if err := harness.DB.QueryRow(`SELECT bundle_staging_ref FROM incident_bundle_job_payloads WHERE job_id = $1`, jobID).Scan(&stagingRef); err != nil {
 		t.Fatalf("query import staging reference: %v", err)
 	}
-	stagingPath := stagedBundleTestPath(t, harness.Server, stagingRef)
 	deadline := time.Now().Add(30 * time.Second)
 	for {
-		_, statErr := os.Stat(stagingPath)
+		statErr := os.ErrNotExist
+		if stagingRef.Valid {
+			_, statErr = os.Stat(stagedBundleTestPath(t, harness.Server, stagingRef.String))
+		}
 		var liveMembers int
 		if err := harness.DB.QueryRow(`SELECT count(*) FROM extension_staged_objects WHERE operation_id=$1 AND state IN ('allocated','ready')`, jobID).Scan(&liveMembers); err != nil {
 			t.Fatal(err)

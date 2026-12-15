@@ -64,9 +64,8 @@ type importer struct {
 }
 
 type builtIncidentBundle struct {
-	scope       *stagedobjects.Scope
-	Archive     bundleArchive
-	IncidentKey string
+	scope   *stagedobjects.Scope
+	Archive bundleArchive
 }
 
 type importParams struct {
@@ -76,8 +75,11 @@ type importParams struct {
 	ActorUserID        uuid.UUID
 	PublishedAt        time.Time
 	RequestID          *string
-	OperationID        string
-	RewrittenMembers   *memberStore
+	// ClientTxnID is the Job's client transaction identity, read in the final
+	// transaction for the imported incident's first membership audit row.
+	ClientTxnID      *string
+	OperationID      string
+	RewrittenMembers *memberStore
 	// PreparationMembers is the operation's core preparation store (Core 01
 	// REQ-01-641 steps 4 and 5); it is sealed when preparation completes.
 	PreparationMembers *memberStore
@@ -149,9 +151,6 @@ func (b bundleBuilder) build(ctx context.Context, incidentID uuid.UUID, request 
 	if err != nil {
 		return builtIncidentBundle{}, err
 	}
-	if b.sourceCatalog == nil {
-		return builtIncidentBundle{}, errors.New("incident bundle source catalog is required")
-	}
 	actorReferences := newActorReferenceSet()
 	for _, port := range b.sourceCatalog.Ports() {
 		err := port.Export(ctx, sourceport.ExportContext{
@@ -165,10 +164,10 @@ func (b bundleBuilder) build(ctx context.Context, incidentID uuid.UUID, request 
 			if port.Descriptor().FamilyID == "incident" && errors.Is(err, pgx.ErrNoRows) {
 				return builtIncidentBundle{}, errNotFound
 			}
-			return builtIncidentBundle{}, err
+			return builtIncidentBundle{}, verificationErrorFromDeclaredPort(port, err)
 		}
 	}
-	incidentJSON, err := readControlMember(ctx, members, "data/incident.json", PortabilityParticipantByteLimit)
+	incidentJSON, err := readControl(ctx, members, "data/incident.json")
 	if err != nil {
 		return builtIncidentBundle{}, err
 	}
@@ -179,12 +178,6 @@ func (b bundleBuilder) build(ctx context.Context, incidentID uuid.UUID, request 
 		return builtIncidentBundle{}, err
 	}
 	incidentKey := incidentIdentity.IncidentKey
-	if b.referencePacks == nil {
-		return builtIncidentBundle{}, errors.New("incident bundle Reference Pack retention is required")
-	}
-	if b.artifactReferences == nil {
-		return builtIncidentBundle{}, errors.New("incident bundle artifact reference source is required")
-	}
 	bindings, err := b.artifactReferences.ReferenceBindingsTx(ctx, tx, incidentID)
 	if err != nil {
 		return builtIncidentBundle{}, err
@@ -225,14 +218,10 @@ func (b bundleBuilder) build(ctx context.Context, incidentID uuid.UUID, request 
 	if _, err := members.WriteMember(ctx, "data/actors.ndjson", bytes.NewReader(actors)); err != nil {
 		return builtIncidentBundle{}, err
 	}
-	if b.blobPort == nil {
-		return builtIncidentBundle{}, errors.New("incident bundle blob portability is required")
-	}
 	if err := b.blobPort.ExportBlobFiles(ctx, tx, incidentID, members); err != nil {
 		return builtIncidentBundle{}, verificationErrorFromPort(err)
 	}
 	archive, err := buildBundleArchive(ctx, manifestInput{
-		Limits:               &b.limits,
 		BundleID:             bundleID.String(),
 		IncidentID:           incidentID.String(),
 		IncidentKey:          incidentKey,
@@ -249,9 +238,8 @@ func (b bundleBuilder) build(ctx context.Context, incidentID uuid.UUID, request 
 	}
 	retained = true
 	return builtIncidentBundle{
-		scope:       scope,
-		Archive:     archive,
-		IncidentKey: incidentKey,
+		scope:   scope,
+		Archive: archive,
 	}, nil
 }
 
@@ -277,7 +265,7 @@ func (b bundleBuilder) exportActors(ctx context.Context, q incidentportability.Q
 			if err != nil {
 				return err
 			}
-			if len(encoded) > PortabilityParticipantByteLimit-descriptorBytes {
+			if int64(len(encoded)) > incidentportability.MaxControlMemberBytes-int64(descriptorBytes) {
 				return ErrPortabilityLimit
 			}
 			descriptorBytes += len(encoded)
@@ -370,7 +358,7 @@ SELECT source_actor_id,
 		if err != nil {
 			return nil, err
 		}
-		if len(encoded) > PortabilityParticipantByteLimit-payload.Len() {
+		if int64(len(encoded)) > incidentportability.MaxControlMemberBytes-int64(payload.Len()) {
 			return nil, ErrPortabilityLimit
 		}
 		payload.Write(encoded)
@@ -413,12 +401,6 @@ func (i importer) prepareImport(ctx context.Context, verified verifiedBundle, pa
 	if exists {
 		return nil, &verificationError{ReasonCode: "duplicate_incident_id"}
 	}
-	if i.sourceCatalog == nil {
-		return nil, errors.New("incident bundle source catalog is required")
-	}
-	if params.PreparationMembers == nil {
-		return nil, errors.New("incident import preparation staging is required")
-	}
 	// Families prepare in the catalog's recorded order; a family's published
 	// facts are readable by later families' preparation only.
 	ports := i.sourceCatalog.Ports()
@@ -435,12 +417,12 @@ func (i importer) prepareImport(ctx context.Context, verified verifiedBundle, pa
 	if params.Payloads != nil {
 		importContext.Payloads = params.Payloads
 	}
-	actorCatalog, err := validateImportedActors(ctx, verified.Members, incidentID)
+	actorCatalog, err := validateImportedActors(ctx, verified.Members)
 	if err != nil {
 		return nil, err
 	}
 	importContext.Actors = actorCatalog
-	references, err := incidentportability.ReadControl(ctx, verified.Members, "data/reference_pack_refs.json", PortabilityParticipantByteLimit)
+	references, err := incidentportability.ReadControl(ctx, verified.Members, "data/reference_pack_refs.json", incidentportability.MaxControlMemberBytes)
 	if err != nil {
 		return nil, err
 	}
@@ -455,9 +437,6 @@ func (i importer) prepareImport(ctx context.Context, verified verifiedBundle, pa
 			InvariantID:    invariantID,
 		}
 	}
-	if i.referencePacks == nil {
-		return nil, errors.New("incident bundle Reference Pack retention is required")
-	}
 	operationID, err := uuid.Parse(params.OperationID)
 	if err != nil {
 		return nil, errors.New("incident bundle import operation identity is invalid")
@@ -471,7 +450,7 @@ func (i importer) prepareImport(ctx context.Context, verified verifiedBundle, pa
 	}}
 	for _, member := range verified.Members.Members() {
 		if member.Path == reference_data.IncidentPackContentPath {
-			content, err := incidentportability.ReadControl(ctx, verified.Members, member.Path, PortabilityParticipantByteLimit)
+			content, err := incidentportability.ReadControl(ctx, verified.Members, member.Path, incidentportability.MaxControlMemberBytes)
 			if err != nil {
 				return nil, err
 			}
@@ -483,9 +462,6 @@ func (i importer) prepareImport(ctx context.Context, verified verifiedBundle, pa
 	referencePacks, err := i.referencePacks.PrepareImport(ctx, referenceRequest)
 	if err != nil {
 		return nil, referenceImportError(err)
-	}
-	if i.artifactReferences == nil {
-		return nil, errors.New("incident bundle artifact source is required")
 	}
 	artifactRequest := artifactport.ImportRequest{IncidentID: incidentID, OperationID: operationID, References: references, Bundle: verified.Members}
 	if params.Payloads != nil {
@@ -505,12 +481,6 @@ func (i importer) prepareImport(ctx context.Context, verified verifiedBundle, pa
 		sourcePreparations = append(sourcePreparations, preparedSource{port: port, prepared: prepared})
 	}
 	params.PreparationMembers.Seal()
-	if i.blobPort == nil {
-		return nil, errors.New("incident bundle blob portability is required")
-	}
-	if params.RewrittenMembers == nil {
-		return nil, errors.New("incident import member staging is required")
-	}
 	stagedObjects, err := i.blobPort.RewriteAndStageObjectBlobs(ctx, verified.Members, params.RewrittenMembers, incidentID, params.OperationID)
 	if err != nil {
 		return nil, verificationErrorFromPort(err)
@@ -538,7 +508,7 @@ func (i importer) applyPreparedImportTx(ctx context.Context, tx pgx.Tx, prepared
 	}
 	revisionSequenceOriginalNext, err := revisions.BeginIncidentBundleImportedRevisionSequenceTx(ctx, tx)
 	if err != nil {
-		return uuid.UUID{}, revisionsSequenceRepairVerificationError()
+		return uuid.UUID{}, revisionsSequenceError(err)
 	}
 	incidentID := prepared.IncidentID
 	// The in-transaction uniqueness authority: it runs under the incident
@@ -553,9 +523,7 @@ func (i importer) applyPreparedImportTx(ctx context.Context, tx pgx.Tx, prepared
 	if exists {
 		return uuid.UUID{}, &verificationError{ReasonCode: "duplicate_incident_id"}
 	}
-	attributions := transactionAttributions{tx: tx, incidentID: incidentID, localUserID: params.ActorUserID}
 	importContext := prepared.importContext
-	importContext.Attributions = &attributions
 	importContext.RewrittenObjectBlobs = prepared.rewrittenMembers
 	if len(prepared.sourcePreparations) == 0 ||
 		prepared.sourcePreparations[0].port.Descriptor().FamilyID != "incident" {
@@ -568,9 +536,6 @@ func (i importer) applyPreparedImportTx(ctx context.Context, tx pgx.Tx, prepared
 	}
 	if err := i.importActors(ctx, tx, prepared.importContext.Actors, incidentID); err != nil {
 		return uuid.UUID{}, verificationErrorFromPort(err)
-	}
-	if i.referencePacks == nil {
-		return uuid.Nil, errors.New("incident bundle Reference Pack retention is required")
 	}
 	if err := i.referencePacks.ApplyImportTx(ctx, tx, prepared.referencePacks); err != nil {
 		return uuid.Nil, referenceImportError(err)
@@ -596,28 +561,23 @@ func (i importer) applyPreparedImportTx(ctx context.Context, tx pgx.Tx, prepared
 		tx,
 		revisionSequenceOriginalNext,
 	); err != nil {
-		return uuid.UUID{}, revisionsSequenceRepairVerificationError()
+		return uuid.UUID{}, revisionsSequenceError(err)
 	}
-	// Step 9 flushes the attribution every migrated port staged while preparing,
-	// after every ValidateImportTx (Core 01 REQ-01-641), and checks the counts.
+	// Step 9 flushes the attribution every port staged while preparing, after
+	// every ValidateImportTx (Core 01 REQ-01-641), and checks the counts.
+	attributions := transactionAttributions{tx: tx, incidentID: incidentID, localUserID: params.ActorUserID}
 	if err := flushStagedAttributions(ctx, &attributions, prepared, importContext); err != nil {
 		return uuid.UUID{}, err
 	}
-	projectionRebuild := i.projectionRebuild
-	if projectionRebuild == nil {
-		return uuid.UUID{}, errors.New("incident bundle projection rebuild is required")
-	}
-	if err := projectionRebuild.RebuildImportedIncidentTx(ctx, tx, incidentID); err != nil {
+	if err := i.projectionRebuild.RebuildImportedIncidentTx(ctx, tx, incidentID); err != nil {
 		return uuid.UUID{}, err
-	}
-	if i.finalizer == nil {
-		return uuid.UUID{}, errors.New("incident bundle import finalizer is required")
 	}
 	if err := i.finalizer.FinalizeIncidentBundleImportTx(ctx, tx, importfinalizerport.Params{
 		IncidentID:        incidentID,
 		SubmittedByUserID: params.ActorUserID,
 		PublishedAt:       params.PublishedAt,
 		RequestID:         params.RequestID,
+		ClientTxnID:       params.ClientTxnID,
 	}); err != nil {
 		if errors.Is(err, importfinalizerport.ErrInitialAdminUnavailable) {
 			return uuid.UUID{}, &verificationError{ReasonCode: "initial_admin_unavailable"}
@@ -633,11 +593,7 @@ func (i importer) applyPreparedImportTx(ctx context.Context, tx pgx.Tx, prepared
 func flushStagedAttributions(ctx context.Context, sink *transactionAttributions, prepared *preparedImport, importContext sourceport.ImportContext) error {
 	var streams []incidentportability.AttributionStream
 	for _, source := range prepared.sourcePreparations {
-		staged, ok := source.port.(sourceport.StagedAttributionPort)
-		if !ok {
-			continue
-		}
-		portStreams, err := staged.PreparedAttributions(source.prepared, importContext)
+		portStreams, err := source.port.PreparedAttributions(source.prepared, importContext)
 		if err != nil {
 			return err
 		}
@@ -675,12 +631,18 @@ func referenceImportError(err error) error {
 	return err
 }
 
-func revisionsSequenceRepairVerificationError() error {
-	return &verificationError{
-		ReasonCode:     "source_family_invalid",
-		SourceFamilyID: "revisions",
-		InvariantID:    "revisions.sequence_repair_after_validation",
+// revisionsSequenceError is the revisions family's verdict when Revisions
+// proves the imported revisions break its sequence invariant. Every other
+// failure of the sequence calls is operational and keeps its cause.
+func revisionsSequenceError(err error) error {
+	if errors.Is(err, revisions.ErrImportedRevisionSequenceInvariant) {
+		return &verificationError{
+			ReasonCode:     "source_family_invalid",
+			SourceFamilyID: "revisions",
+			InvariantID:    "revisions.sequence_repair_after_validation",
+		}
 	}
+	return err
 }
 
 func verificationErrorFromPort(err error) error {
@@ -729,7 +691,7 @@ func verificationErrorFromDeclaredPort(port sourceport.Port, err error) error {
 	}
 }
 
-func validateImportedActors(ctx context.Context, members incidentportability.MemberReader, incidentID uuid.UUID) (sourceport.ActorCatalog, error) {
+func validateImportedActors(ctx context.Context, members incidentportability.MemberReader) (sourceport.ActorCatalog, error) {
 	descriptors := []sourceport.ActorDescriptor{}
 	var rosterBytes int64
 	var previousActorID string
@@ -739,7 +701,7 @@ func validateImportedActors(ctx context.Context, members incidentportability.Mem
 			return actorReferenceFailure()
 		}
 		rosterBytes += int64(len(encoded))
-		if rosterBytes > PortabilityParticipantByteLimit {
+		if rosterBytes > incidentportability.MaxControlMemberBytes {
 			return actorReferenceFailure()
 		}
 		descriptor, err := decodePortableActorDescriptor(row)
@@ -790,7 +752,6 @@ func validateImportedActors(ctx context.Context, members incidentportability.Mem
 			return sourceport.ActorCatalog{}, err
 		}
 	}
-	_ = incidentID
 	return catalog, nil
 }
 

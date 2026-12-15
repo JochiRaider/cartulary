@@ -1117,19 +1117,14 @@ type IncidentBundleImportedAttribution struct {
 }
 
 type IncidentBundleJobPayload struct {
-	JobID              pgtype.UUID        `json:"job_id"`
-	JobKind            string             `json:"job_kind"`
-	ActorUserID        pgtype.UUID        `json:"actor_user_id"`
-	IncidentID         pgtype.UUID        `json:"incident_id"`
-	BundleID           pgtype.UUID        `json:"bundle_id"`
-	UploadedSha256     pgtype.Text        `json:"uploaded_sha256"`
-	BundleStagingRef   pgtype.Text        `json:"bundle_staging_ref"`
-	ImportedIncidentID pgtype.UUID        `json:"imported_incident_id"`
-	ManifestSha256     pgtype.Text        `json:"manifest_sha256"`
-	FailureReason      pgtype.Text        `json:"failure_reason"`
-	RequestJson        []byte             `json:"request_json"`
-	CreatedAt          pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt          pgtype.Timestamptz `json:"updated_at"`
+	JobID            pgtype.UUID `json:"job_id"`
+	JobKind          string      `json:"job_kind"`
+	ActorUserID      pgtype.UUID `json:"actor_user_id"`
+	IncidentID       pgtype.UUID `json:"incident_id"`
+	BundleID         pgtype.UUID `json:"bundle_id"`
+	UploadedSha256   pgtype.Text `json:"uploaded_sha256"`
+	BundleStagingRef pgtype.Text `json:"bundle_staging_ref"`
+	RequestJson      []byte      `json:"request_json"`
 }
 
 type IncidentBundleManifestFile struct {

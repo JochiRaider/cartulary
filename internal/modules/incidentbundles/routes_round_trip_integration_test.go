@@ -412,10 +412,13 @@ func TestIncidentBundlesEvidenceBlobStagingCleanup_Integration(t *testing.T) {
 		}), http.StatusAccepted)["data"].(map[string]any)
 		jobID := job["job_id"].(string)
 		terminal := waitFailedJob(t, sourceHarness.Server, sourceAdmin, jobID)
-		requireFailedJobReason(t, terminal, "incident_bundle_export_rejected", "source_family_invalid")
+		// The export reason registry holds no source_family_invalid: a family
+		// invariant failure leaves a required file unmaterialized, and the
+		// details carry only the registered reason.
+		requireFailedJobReason(t, terminal, "incident_bundle_export_rejected", "missing_required_file")
 		details := terminal["error_summary"].(map[string]any)["details"].(map[string]any)
-		if len(details) != 3 || details["reason_code"] != "source_family_invalid" || details["source_family_id"] != "evidence" || details["invariant_id"] != "evidence.byte_size_digest_agree" {
-			t.Fatalf("export observation disagreement lost owner: %#v", details)
+		if len(details) != 1 {
+			t.Fatalf("export observation disagreement exposed unregistered details: %#v", details)
 		}
 		if countRows(t, sourceHarness.DB, `SELECT count(*) FROM incident_bundle_exports WHERE export_job_id=$1`, jobID) != 0 {
 			t.Fatal("invalid finalized metadata published a bundle descriptor")

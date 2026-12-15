@@ -9,7 +9,6 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/JochiRaider/cartulary/internal/modules/evidence"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
@@ -42,7 +41,8 @@ func TestEvidencePortableCustodyTransaction_Integration(t *testing.T) {
 		t.Cleanup(func() { _ = tx.Rollback(context.Background()) })
 		return tx
 	}
-	var port sourceport.Port = flushingEvidencePort{evidence.NewIncidentBundleSourcePort()}
+	flushing := newFlushingEvidencePort()
+	var port sourceport.Port = flushing
 	record := evidencePortableRow(incident, 1)
 	record["owner_user_id"] = nil
 	seed := func(t testing.TB, tx pgx.Tx, deleted bool) {
@@ -63,8 +63,7 @@ func TestEvidencePortableCustodyTransaction_Integration(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		attrs := &evidencePortableAttributions{local: actor}
-		input.Attributions = attrs
+		attrs := flushing.record(input, &evidencePortableAttributions{local: actor})
 		input.RewrittenObjectBlobs = portableBlobRewriteFixture(t, nil)
 		return p, input, attrs
 	}
@@ -339,7 +338,6 @@ func TestEvidencePortableCustodyTransaction_Integration(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		input.Attributions = &evidencePortableAttributions{local: actor}
 		input.RewrittenObjectBlobs = portableBlobRewriteFixture(t, nil)
 		if err := port.ApplyImportTx(ctx, tx, p, input); err != nil {
 			t.Fatal(err)

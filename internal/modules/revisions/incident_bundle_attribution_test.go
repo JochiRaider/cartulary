@@ -76,11 +76,9 @@ func TestRevisionsIncidentBundleExactAttribution(t *testing.T) {
 			}
 		}
 	}
-	withPrepared := func(t *testing.T, bundle portabilitysupport.MapBundle, check func(pgx.Tx, sourceport.Prepared, sourceport.ImportContext, *revisionsAttributionRecorder)) {
+	withPrepared := func(t *testing.T, bundle portabilitysupport.MapBundle, check func(pgx.Tx, sourceport.Prepared, sourceport.ImportContext)) {
 		t.Helper()
 		caseInput := input
-		recorder := &revisionsAttributionRecorder{localActor: h.actor.ID}
-		caseInput.Attributions = recorder
 		prepared, err := h.port.PrepareImport(t.Context(), bundle, caseInput)
 		if err != nil {
 			t.Fatalf("prepare attribution fixture: %v", err)
@@ -106,7 +104,7 @@ func TestRevisionsIncidentBundleExactAttribution(t *testing.T) {
 				}
 			}
 		}
-		check(tx, prepared, caseInput, recorder)
+		check(tx, prepared, caseInput)
 	}
 	apply := func(t *testing.T, tx pgx.Tx, prepared sourceport.Prepared, input sourceport.ImportContext) {
 		t.Helper()
@@ -116,13 +114,10 @@ func TestRevisionsIncidentBundleExactAttribution(t *testing.T) {
 	}
 	for _, empty := range []bool{false, true} {
 		// Core 01 REQ-01-641: attribution is staged while preparing and flushed
-		// by the core in step 9; Revisions records nothing row by row.
+		// by the core in step 9.
 		t.Run(fmt.Sprintf("exact/empty=%t", empty), func(t *testing.T) {
-			withPrepared(t, base(empty), func(tx pgx.Tx, prepared sourceport.Prepared, input sourceport.ImportContext, recorder *revisionsAttributionRecorder) {
+			withPrepared(t, base(empty), func(tx pgx.Tx, prepared sourceport.Prepared, input sourceport.ImportContext) {
 				apply(t, tx, prepared, input)
-				if len(recorder.rows) != 0 {
-					t.Fatalf("apply recorded attribution row by row: %#v", recorder.rows)
-				}
 				got := revisionsStagedAttributions(t, h.port, prepared, input, h.actor.ID)
 				if empty {
 					if len(got) != 0 {
@@ -136,33 +131,16 @@ func TestRevisionsIncidentBundleExactAttribution(t *testing.T) {
 				}
 			})
 		})
-		for _, phase := range []string{"apply", "validate"} {
-			t.Run(fmt.Sprintf("missing_capability/%s/empty=%t", phase, empty), func(t *testing.T) {
-				withPrepared(t, base(empty), func(tx pgx.Tx, prepared sourceport.Prepared, input sourceport.ImportContext, _ *revisionsAttributionRecorder) {
-					if phase == "validate" {
-						apply(t, tx, prepared, input)
-					}
-					input.Attributions = nil
-					if phase == "apply" {
-						requireRevisionsInvariant(t, h.port.ApplyImportTx(t.Context(), tx, prepared, input), "revisions.actor_references_complete")
-						requireCounts(t, tx, [3]int{})
-					} else {
-						requireRevisionsInvariant(t, h.port.ValidateImportTx(t.Context(), tx, prepared, input), "revisions.actor_references_complete")
-					}
-				})
-			})
-		}
 	}
 	for _, phase := range []string{"apply", "validate"} {
-		t.Run("references_before_attribution/"+phase, func(t *testing.T) {
-			withPrepared(t, h.validBundle(t), func(tx pgx.Tx, prepared sourceport.Prepared, input sourceport.ImportContext, _ *revisionsAttributionRecorder) {
+		t.Run("references_complete/"+phase, func(t *testing.T) {
+			withPrepared(t, h.validBundle(t), func(tx pgx.Tx, prepared sourceport.Prepared, input sourceport.ImportContext) {
 				if phase == "validate" {
 					apply(t, tx, prepared, input)
 				}
 				if _, err := tx.Exec(t.Context(), `DELETE FROM hosts WHERE record_id=$1`, h.recordID); err != nil {
 					t.Fatal(err)
 				}
-				input.Attributions = nil
 				var err error
 				if phase == "apply" {
 					err = h.port.ApplyImportTx(t.Context(), tx, prepared, input)
@@ -174,37 +152,32 @@ func TestRevisionsIncidentBundleExactAttribution(t *testing.T) {
 			})
 		})
 	}
-	t.Run("source_state_before_attribution", func(t *testing.T) {
-		withPrepared(t, base(false), func(tx pgx.Tx, prepared sourceport.Prepared, input sourceport.ImportContext, _ *revisionsAttributionRecorder) {
+	t.Run("source_state_exact", func(t *testing.T) {
+		withPrepared(t, base(false), func(tx pgx.Tx, prepared sourceport.Prepared, input sourceport.ImportContext) {
 			apply(t, tx, prepared, input)
 			if _, err := tx.Exec(t.Context(), `UPDATE change_sets SET source='drifted' WHERE change_set_id=$1`, changeSets[0]); err != nil {
 				t.Fatal(err)
 			}
-			input.Attributions = nil
 			requireRevisionsInvariant(t, h.port.ValidateImportTx(t.Context(), tx, prepared, input), "revisions.source_state_exact")
 		})
 	})
-	t.Run("missing_capability_before_sequence", func(t *testing.T) {
+	t.Run("sequence_contiguous", func(t *testing.T) {
 		bundle := h.validBundle(t)
 		mutations := decodePortableRows(t, bundle[revisionsTestMutationsPath])
 		mutations[0]["sequence_no"] = 2
 		bundle[revisionsTestMutationsPath] = encodePortableRows(t, mutations)
-		withPrepared(t, bundle, func(tx pgx.Tx, prepared sourceport.Prepared, input sourceport.ImportContext, _ *revisionsAttributionRecorder) {
+		withPrepared(t, bundle, func(tx pgx.Tx, prepared sourceport.Prepared, input sourceport.ImportContext) {
 			requireRevisionsInvariant(t, h.port.ApplyImportTx(t.Context(), tx, prepared, input), "revisions.mutation_sequence_contiguous")
-			input.Attributions = nil
-			requireRevisionsInvariant(t, h.port.ApplyImportTx(t.Context(), tx, prepared, input), "revisions.actor_references_complete")
 			requireCounts(t, tx, [3]int{})
 		})
 	})
-	t.Run("attribution_before_history", func(t *testing.T) {
-		withPrepared(t, h.validBundle(t), func(tx pgx.Tx, prepared sourceport.Prepared, input sourceport.ImportContext, _ *revisionsAttributionRecorder) {
+	t.Run("history_reconstruction", func(t *testing.T) {
+		withPrepared(t, h.validBundle(t), func(tx pgx.Tx, prepared sourceport.Prepared, input sourceport.ImportContext) {
 			apply(t, tx, prepared, input)
 			if _, err := tx.Exec(t.Context(), `UPDATE hosts SET display_name='drifted' WHERE record_id=$1`, h.recordID); err != nil {
 				t.Fatal(err)
 			}
 			requireRevisionsInvariant(t, h.port.ValidateImportTx(t.Context(), tx, prepared, input), "revisions.history_reconstruction")
-			input.Attributions = nil
-			requireRevisionsInvariant(t, h.port.ValidateImportTx(t.Context(), tx, prepared, input), "revisions.actor_references_complete")
 		})
 	})
 }

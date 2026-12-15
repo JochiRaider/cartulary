@@ -3,8 +3,9 @@ package reference_data
 import (
 	"context"
 	"errors"
-	"sync"
 	"time"
+
+	"github.com/JochiRaider/cartulary/internal/platform/maintenance"
 )
 
 const (
@@ -35,7 +36,7 @@ type MaintenanceOptions struct {
 // loss of the component and does not change readiness.
 type Maintenance struct {
 	collector *objectCollector
-	loops     []*maintenanceLoop
+	loops     maintenance.Group
 }
 
 // Maintenance builds the runtime's upkeep. The caller runs SweepObjects once
@@ -50,139 +51,38 @@ func (r *Runtime) Maintenance(options MaintenanceOptions) (*Maintenance, error) 
 		return nil, err
 	}
 	m := &Maintenance{collector: collector}
-	m.loops = []*maintenanceLoop{
-		m.collectionLoop(options.ComponentLost),
-		newMaintenanceLoop(integrityScanInterval, func(ctx context.Context) { _ = r.integrity.scanRetainedVersions(ctx) }, options.ComponentLost),
+	collection, err := m.collectionLoop(options.ComponentLost, maintenance.SystemTicker)
+	if err != nil {
+		return nil, err
 	}
+	integrity, err := maintenance.NewLoop(maintenance.LoopOptions{
+		Interval: integrityScanInterval,
+		Run:      func(ctx context.Context) { _ = r.integrity.scanRetainedVersions(ctx) },
+		Lost:     options.ComponentLost,
+		Ticker:   maintenance.SystemTicker,
+	})
+	if err != nil {
+		return nil, err
+	}
+	m.loops = maintenance.Group{collection, integrity}
 	return m, nil
 }
 
-func (m *Maintenance) collectionLoop(lost func()) *maintenanceLoop {
-	return newMaintenanceLoop(collectionInterval, func(ctx context.Context) { _ = m.collector.servingSweep(ctx) }, lost)
+func (m *Maintenance) collectionLoop(lost func(), ticker maintenance.Ticker) (*maintenance.Loop, error) {
+	return maintenance.NewLoop(maintenance.LoopOptions{
+		Interval: collectionInterval,
+		Run:      func(ctx context.Context) { _ = m.collector.servingSweep(ctx) },
+		Lost:     lost,
+		Ticker:   ticker,
+	})
 }
 
 // Prepare installs the loops. None runs before the serving gate opens.
 func (m *Maintenance) Prepare(ctx context.Context, serving <-chan struct{}) error {
-	for _, loop := range m.loops {
-		if err := loop.start(ctx, serving); err != nil {
-			return err
-		}
-	}
-	return nil
+	return m.loops.Start(ctx, serving)
 }
 
 // Close cancels active runs and joins every loop.
 func (m *Maintenance) Close(ctx context.Context) error {
-	var result error
-	for _, loop := range m.loops {
-		loop.cancelRun()
-	}
-	for _, loop := range m.loops {
-		result = errors.Join(result, loop.join(ctx))
-	}
-	return result
-}
-
-// maintenanceLoop runs one task on a fixed cadence after the serving gate
-// opens. Runs never overlap: a tick that arrives during a run is held as at
-// most one pending tick. The task reports its own outcome. A panic, or a
-// return that Close did not ask for, is loss of the component.
-type maintenanceLoop struct {
-	interval time.Duration
-	run      func(context.Context)
-	lost     func()
-	ticker   func(time.Duration) (<-chan time.Time, func())
-
-	mu     sync.Mutex
-	cancel context.CancelFunc
-	done   chan struct{}
-	closed bool
-}
-
-func newMaintenanceLoop(interval time.Duration, run func(context.Context), lost func()) *maintenanceLoop {
-	return &maintenanceLoop{interval: interval, run: run, lost: lost, ticker: func(interval time.Duration) (<-chan time.Time, func()) {
-		ticker := time.NewTicker(interval)
-		return ticker.C, ticker.Stop
-	}}
-}
-
-func (l *maintenanceLoop) start(ctx context.Context, serving <-chan struct{}) error {
-	if serving == nil {
-		return errors.New("reference pack: maintenance serving gate is required")
-	}
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	if l.closed {
-		return errors.New("reference pack: maintenance closed")
-	}
-	if l.done != nil {
-		return nil
-	}
-	run, cancel := context.WithCancel(ctx)
-	l.cancel = cancel
-	l.done = make(chan struct{})
-	go l.loop(run, l.done, serving)
-	return nil
-}
-
-func (l *maintenanceLoop) loop(ctx context.Context, done chan<- struct{}, serving <-chan struct{}) {
-	asked := false
-	defer close(done)
-	defer func() {
-		if recovered := recover(); recovered != nil || !asked {
-			l.lost()
-		}
-	}()
-	select {
-	case <-ctx.Done():
-		asked = true
-		return
-	case <-serving:
-	}
-	if ctx.Err() != nil {
-		asked = true
-		return
-	}
-	ticks, stop := l.ticker(l.interval)
-	defer stop()
-	for {
-		select {
-		case <-ctx.Done():
-			asked = true
-			return
-		case _, open := <-ticks:
-			if !open {
-				return
-			}
-			if ctx.Err() != nil {
-				asked = true
-				return
-			}
-			l.run(ctx)
-		}
-	}
-}
-
-func (l *maintenanceLoop) cancelRun() {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	l.closed = true
-	if l.cancel != nil {
-		l.cancel()
-	}
-}
-
-func (l *maintenanceLoop) join(ctx context.Context) error {
-	l.mu.Lock()
-	done := l.done
-	l.mu.Unlock()
-	if done == nil {
-		return nil
-	}
-	select {
-	case <-done:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
-	}
+	return m.loops.Close(ctx)
 }

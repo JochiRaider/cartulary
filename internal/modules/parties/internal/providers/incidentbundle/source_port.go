@@ -6,6 +6,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
+	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 )
 
 // The Party bundle invariants, in the order the descriptor declares them.
@@ -39,7 +40,7 @@ func NewContribution() sourceport.Port {
 	return sourceport.NewAdapter(sourceport.AdapterOptions{
 		Descriptor: descriptor,
 		Export:     sourceport.QueryExport(exportIncidentBundleFiles),
-		Prepare: func(ctx context.Context, bundle sourceport.Bundle, importContext sourceport.ImportContext) (any, error) {
+		Prepare: func(ctx context.Context, bundle incidentportability.MemberReader, importContext sourceport.ImportContext) (any, error) {
 			return preparePartyImport(ctx, bundle, importContext, descriptor)
 		},
 		Apply: func(ctx context.Context, tx pgx.Tx, value any, importContext sourceport.ImportContext) error {

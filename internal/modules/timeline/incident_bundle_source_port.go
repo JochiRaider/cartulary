@@ -33,7 +33,7 @@ func NewIncidentBundleSourcePort() sourceport.Port {
 	}
 	return sourceport.NewAdapter(sourceport.AdapterOptions{
 		Descriptor: descriptor, Export: ExportIncidentBundleFiles,
-		Prepare: func(ctx context.Context, bundle sourceport.Bundle, importContext sourceport.ImportContext) (any, error) {
+		Prepare: func(ctx context.Context, bundle incidentportability.MemberReader, importContext sourceport.ImportContext) (any, error) {
 			return prepareTimelineImport(ctx, bundle, importContext, descriptor, binding)
 		},
 		Apply: func(ctx context.Context, tx pgx.Tx, value any, importContext sourceport.ImportContext) error {

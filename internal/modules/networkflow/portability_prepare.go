@@ -16,7 +16,14 @@ import (
 	"github.com/google/uuid"
 )
 
-var errPortableNetworkFlow = errors.New("network flow portable state is invalid")
+// errPortableNetworkFlow rejects a bundle's Network Flow content. It is the
+// participant's payload verdict in the Incident Bundles rejection vocabulary.
+var errPortableNetworkFlow = fmt.Errorf("network flow portable state is invalid: %w", incidentbundles.ErrPortabilityPayload)
+
+// errPortableImportPlan reports that the final import transaction found its
+// own prepared plan, or the new incident's Network Flow state, inconsistent:
+// a server fault, never a verdict on the bundle.
+var errPortableImportPlan = errors.New("network flow portable import plan is inconsistent")
 
 // preparedNetworkFlow is preparation-only state. It holds the admitted bundle
 // members; the final transaction receives only a portableImportPlan.

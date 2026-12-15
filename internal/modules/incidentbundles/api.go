@@ -1,8 +1,6 @@
 package incidentbundles
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"sort"
@@ -36,6 +34,11 @@ const (
 	mediaTypeOctetStream = "application/octet-stream"
 )
 
+// importMetadataByteLimit bounds the import upload's metadata part, a JSON
+// object that carries only client_txn_id. It is the Command class of Core 01
+// Table 3.3.6-C, the bound the family's export body declares.
+const importMetadataByteLimit = 65536
+
 func acceptedIncidentBundleFileContentTypes() []string {
 	return []string{
 		mediaTypeZip,
@@ -53,8 +56,6 @@ type exportRequest struct {
 	OptionalSections              []string
 	RequiredCapabilities          []string
 	CapabilityActivationRequested bool
-	HistoryMode                   string
-	BlobMode                      string
 	Normalized                    []byte
 }
 
@@ -137,8 +138,6 @@ func decodeExportRequest(raw map[string]json.RawMessage) (exportRequest, *httpap
 		OptionalSections:              optionalSections,
 		RequiredCapabilities:          requiredCapabilities,
 		CapabilityActivationRequested: capabilityActivationRequested,
-		HistoryMode:                   historyModeFull,
-		BlobMode:                      blobModeFull,
 		Normalized:                    normalized,
 	}, nil
 }
@@ -274,14 +273,4 @@ func writeAPIError(w http.ResponseWriter, r *http.Request, apiErr *httpapi.APIEr
 
 func bytesEqualJSONNull(value json.RawMessage) bool {
 	return strings.TrimSpace(string(value)) == "null"
-}
-
-func hashBytes(data []byte) []byte {
-	sum := sha256.Sum256(data)
-	return sum[:]
-}
-
-func hashHex(data []byte) string {
-	sum := sha256.Sum256(data)
-	return hex.EncodeToString(sum[:])
 }

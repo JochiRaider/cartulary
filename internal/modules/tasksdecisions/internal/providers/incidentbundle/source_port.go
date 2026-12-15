@@ -28,7 +28,7 @@ func NewSourcePort(linkFacts linkfacts.Capability, fieldReferences linkfacts.Fie
 	descriptor := tasksDecisionsSourceDescriptor()
 	return sourceport.NewAdapter(sourceport.AdapterOptions{
 		Descriptor: descriptor, Export: exportIncidentBundleFiles,
-		Prepare: func(ctx context.Context, bundle sourceport.Bundle, importContext sourceport.ImportContext) (any, error) {
+		Prepare: func(ctx context.Context, bundle incidentportability.MemberReader, importContext sourceport.ImportContext) (any, error) {
 			return prepareTasksDecisionsImport(ctx, bundle, importContext)
 		},
 		Apply: func(ctx context.Context, tx pgx.Tx, value any, importContext sourceport.ImportContext) error {
@@ -99,9 +99,6 @@ func validatePreparedTasksDecisionsImportTx(
 		return err
 	}
 	if err := prepared.validateDecisionState(ctx, tx, importContext); err != nil {
-		return err
-	}
-	if err := prepared.validateAttributions(ctx, importContext); err != nil {
 		return err
 	}
 

@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/modules/crossownertransaction"
+	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
 )
 
@@ -53,10 +54,10 @@ func (p *blockingPortabilityParticipant) PrepareImport(ctx context.Context, invo
 
 func deadlineTestPolicy() ExtensionPolicy {
 	return ExtensionPolicy{ProfileID: "profile", ClaimState: ClaimStateClaimed, ContractMajor: 1,
-		Mode: PortabilityModeParticipant, ParticipantID: "profile.portability_v2",
+		Mode: portabilityModeParticipant, ParticipantID: "profile.portability_v2",
 		ParticipantSHA256: strings.Repeat("a", 64), ParticipantSchemaID: "test.specialization.v2",
-		Export:                 PortabilityOperationPolicy{OutputSchemaID: "profile.state.v1", StateFamilyIDs: []string{"profile.state"}, MaximumInputBytes: PortabilityParticipantByteLimit, MaximumOutputBytes: PortabilityParticipantByteLimit, MaximumItems: 10000},
-		Import:                 PortabilityOperationPolicy{OutputSchemaID: "profile.import.v1", StateFamilyIDs: []string{"profile.state"}, MaximumInputBytes: PortabilityParticipantByteLimit, MaximumOutputBytes: PortabilityParticipantByteLimit, MaximumItems: 10000},
+		Export:                 PortabilityOperationPolicy{OutputSchemaID: "profile.state.v1", StateFamilyIDs: []string{"profile.state"}, MaximumInputBytes: incidentportability.MaxControlMemberBytes, MaximumOutputBytes: incidentportability.MaxControlMemberBytes, MaximumItems: 10000},
+		Import:                 PortabilityOperationPolicy{OutputSchemaID: "profile.import.v1", StateFamilyIDs: []string{"profile.state"}, MaximumInputBytes: incidentportability.MaxControlMemberBytes, MaximumOutputBytes: incidentportability.MaxControlMemberBytes, MaximumItems: 10000},
 		AuthoritativeFamilyIDs: []string{"profile.state"}}
 }
 
@@ -78,6 +79,7 @@ func checkPortabilityParticipantDeadlines(t *testing.T) {
 	orchestrate := func(t *testing.T, participant ExtensionParticipant, allocator *portabilityAllocatorFake, grace time.Duration, fatal func(error)) *PortabilityOrchestrator {
 		t.Helper()
 		orchestrator, err := NewPortabilityOrchestrator(PortabilityOptions{
+			Limits:   testLimits(),
 			Policies: []ExtensionPolicy{policy}, Presence: portabilityPresenceFake{present: true},
 			Participants: []ExtensionParticipant{participant}, Allocator: allocator, SnapshotReads: portabilityReadFactoryFake{},
 			ParticipantTimeout: budget, CancellationGrace: grace, FatalSink: fatal,
@@ -89,17 +91,18 @@ func checkPortabilityParticipantDeadlines(t *testing.T) {
 	}
 	requireTimeout := func(t *testing.T, err error, operation string) {
 		t.Helper()
-		var timeout *PortabilityTimeoutError
-		if !errors.Is(err, ErrPortabilityTimeout) || !errors.As(err, &timeout) || timeout.ProfileID != "profile" || timeout.Operation != operation {
+		var timeout *portabilityTimeoutError
+		if !errors.Is(err, errPortabilityTimeout) || !errors.As(err, &timeout) || timeout.ProfileID != "profile" || timeout.Operation != operation {
 			t.Fatalf("%s participant outcome = %v, want extension_participant_timeout", operation, err)
 		}
-		if fatalImportFailure(err) || errors.Is(err, ErrPortabilityResult) {
+		if fatalImportFailure(err) || errors.Is(err, errPortabilityResult) {
 			t.Fatalf("%s timeout was classified as a fatal or result failure: %v", operation, err)
 		}
 	}
 
 	t.Run("participants require the Table 9-C deadline", func(t *testing.T) {
 		_, err := NewPortabilityOrchestrator(PortabilityOptions{
+			Limits:   testLimits(),
 			Policies: []ExtensionPolicy{policy}, Presence: portabilityPresenceFake{present: true},
 			Participants: []ExtensionParticipant{&portabilityParticipantFake{id: policy.ParticipantID}}, Allocator: &portabilityAllocatorFake{}, SnapshotReads: portabilityReadFactoryFake{},
 		})
@@ -107,15 +110,15 @@ func checkPortabilityParticipantDeadlines(t *testing.T) {
 			t.Fatalf("orchestrator without a participant deadline: %v", err)
 		}
 		orchestrator := orchestrate(t, &portabilityParticipantFake{id: policy.ParticipantID}, &portabilityAllocatorFake{}, time.Second, func(error) {})
-		if orchestrator.Timeout() != budget || orchestrator.timeoutSeconds() != 0 {
-			t.Fatalf("Timeout() = %v seconds %d", orchestrator.Timeout(), orchestrator.timeoutSeconds())
+		if orchestrator.timeout != budget || orchestrator.timeoutSeconds() != 0 {
+			t.Fatalf("timeout = %v seconds %d", orchestrator.timeout, orchestrator.timeoutSeconds())
 		}
 	})
 
 	t.Run("export expiry discards the late result and writes no catalog", func(t *testing.T) {
 		participant := newBlocking(false)
 		orchestrator := orchestrate(t, participant, &portabilityAllocatorFake{}, 2*time.Second, func(err error) { t.Errorf("unexpected fatal outcome: %v", err) })
-		members := newArchiveTestMembers(t, Limits{})
+		members := newArchiveTestMembers(t, testLimits())
 		err := orchestrator.Export(t.Context(), portabilityQueryFake{}, incidentID, members, newActorReferenceSet())
 		requireTimeout(t, err, "export")
 		<-participant.returned
@@ -127,7 +130,7 @@ func checkPortabilityParticipantDeadlines(t *testing.T) {
 	})
 
 	t.Run("import expiry abandons staged outputs and prepares no participant", func(t *testing.T) {
-		members := newArchiveTestMembers(t, Limits{})
+		members := newArchiveTestMembers(t, testLimits())
 		exporter := orchestrate(t, &portabilityParticipantFake{id: policy.ParticipantID}, &portabilityAllocatorFake{}, time.Second, func(error) {})
 		if err := exporter.Export(t.Context(), portabilityQueryFake{}, incidentID, members, newActorReferenceSet()); err != nil {
 			t.Fatal(err)
@@ -156,7 +159,7 @@ func checkPortabilityParticipantDeadlines(t *testing.T) {
 		})
 		done := make(chan error, 1)
 		go func() {
-			done <- orchestrator.Export(t.Context(), portabilityQueryFake{}, incidentID, newArchiveTestMembers(t, Limits{}), newActorReferenceSet())
+			done <- orchestrator.Export(t.Context(), portabilityQueryFake{}, incidentID, newArchiveTestMembers(t, testLimits()), newActorReferenceSet())
 		}()
 		select {
 		case err := <-fatal:
@@ -184,12 +187,14 @@ func testDeadlineFailureResults(t *testing.T) {
 			reason  string
 			seconds int64
 		}{
-			{&PortabilityTimeoutError{ProfileID: "profile", Operation: "export", TimeoutSeconds: 300}, "extension_participant_timeout", 300},
-			{&PortabilityTimeoutError{ProfileID: "profile", Operation: "import", TimeoutSeconds: 7}, "extension_participant_timeout", 7},
+			{&portabilityTimeoutError{ProfileID: "profile", Operation: "export", TimeoutSeconds: 300}, "extension_participant_timeout", 300},
+			{&portabilityTimeoutError{ProfileID: "profile", Operation: "import", TimeoutSeconds: 7}, "extension_participant_timeout", 7},
 		} {
 			finalizer := &deadlineRecordingFinalizer{}
-			sink := incidentBundleJobResultSink{manager: &recordingJobOperations{}, finalizer: finalizer, now: time.Now}
-			sink.completeFailedFromError(t.Context(), jobs.Execution{}, "incident_bundle_export_rejected", tc.cause)
+			sink := incidentBundleJobResultSink{manager: &recordingJobOperations{}, finalizer: finalizer}
+			if err := sink.complete(t.Context(), jobs.Execution{}, classifyFailure(exportJob, uuid.Nil, tc.cause, nil)); err != nil {
+				t.Fatal(err)
+			}
 			if finalizer.timeouts != 1 || finalizer.failures != 0 {
 				t.Fatalf("finalizer calls timeout=%d failure=%d", finalizer.timeouts, finalizer.failures)
 			}
@@ -199,7 +204,7 @@ func testDeadlineFailureResults(t *testing.T) {
 				t.Fatalf("deadline completion = %#v", summary)
 			}
 		}
-		failure, ok := importDeadlineFailure(fmtTimeout(crossownertransaction.ErrTimeout), timedCoordinatorFake{timeout: 30 * time.Second})
+		failure, ok := deadlineFailureOf(fmtTimeout(crossownertransaction.ErrTimeout), timedCoordinatorFake{timeout: 30 * time.Second})
 		if !ok || failure.reasonCode != "extension_transaction_timeout" || failure.timeoutSeconds != 30 {
 			t.Fatalf("coordinator timeout classification = %#v %v", failure, ok)
 		}
@@ -207,7 +212,7 @@ func testDeadlineFailureResults(t *testing.T) {
 		if completion.ErrorSummary.Details["operation_id"] != jobID.String() {
 			t.Fatalf("coordinator timeout operation_id = %#v", completion.ErrorSummary.Details)
 		}
-		if _, ok := importDeadlineFailure(ErrPortabilityResult, nil); ok {
+		if _, ok := deadlineFailureOf(errPortabilityResult, nil); ok {
 			t.Fatal("an ordinary participant failure was classified as a deadline")
 		}
 	})

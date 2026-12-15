@@ -36,7 +36,7 @@ func (p preparedEvidenceImport) bundleBlobs(ctx context.Context, d sourceport.De
 		return visit(row)
 	})
 }
-func (p preparedEvidenceImport) prepareBlobs(ctx context.Context, bundle sourceport.Bundle, input sourceport.ImportContext, d sourceport.Descriptor) error {
+func (p preparedEvidenceImport) prepareBlobs(ctx context.Context, bundle incidentportability.MemberReader, input sourceport.ImportContext, d sourceport.Descriptor) error {
 	if err := p.bundleBlobRaw(ctx, d, func(map[string]any) error { return nil }); err != nil {
 		return err
 	}

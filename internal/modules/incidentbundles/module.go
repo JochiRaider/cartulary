@@ -20,14 +20,17 @@ import (
 // boundary. NewModule rejects every missing reference dependency before any
 // worker or route can be published.
 type ModuleDependencies struct {
-	Staging                 stagedobjects.StreamAllocator
-	ArtifactReferences      ArtifactReferenceSource
-	Postgres                *pgxpool.Pool
-	JobTransactions         JobTransactions
-	JobOperations           JobOperations
-	JobRunner               JobRunner
-	Storage                 BundleStorage
-	Limits                  Limits
+	Staging            stagedobjects.StreamAllocator
+	ArtifactReferences ArtifactReferenceSource
+	Postgres           *pgxpool.Pool
+	JobTransactions    JobTransactions
+	JobOperations      JobOperations
+	JobRunner          JobRunner
+	Storage            BundleStorage
+	Limits             Limits
+	// AttemptOperationTimeout is the Jobs runtime policy's attempt-operation
+	// timeout. It bounds the detached work the module runs outside an attempt.
+	AttemptOperationTimeout time.Duration
 	ImportFinalizer         importfinalizerport.Finalizer
 	JobFinalizer            JobSuccessFinalizer
 	Portability             *PortabilityOrchestrator
@@ -55,6 +58,7 @@ type Module struct {
 	storage          BundleStorage
 	now              func() time.Time
 	transactions     *crossownertransaction.Coordinator
+	reconciler       *storageReconciler
 	workerRegistered bool
 }
 
@@ -92,13 +96,18 @@ func NewModule(dependencies ModuleDependencies) (*Module, error) {
 		return nil, errors.New("incident bundle artifact reference source is required")
 	case dependencies.ReferencePacks == nil:
 		return nil, errors.New("incident bundle Reference Pack retention dependency is required")
+	case dependencies.AttemptOperationTimeout <= 0:
+		return nil, errors.New("incident bundle attempt-operation timeout must be positive")
+	}
+	if err := dependencies.Limits.validate(); err != nil {
+		return nil, err
 	}
 
 	now := dependencies.Now
 	if now == nil {
 		now = func() time.Time { return time.Now().UTC() }
 	}
-	store := newStore(dependencies.Postgres, dependencies.JobTransactions)
+	store := newStore(dependencies.Postgres, dependencies.JobTransactions, dependencies.AttemptOperationTimeout)
 	// The importer and exporter are assembled once. Import jobs prepare with the
 	// same importer that TransactionCapabilities hands the final writer.
 	importer := importer{
@@ -121,20 +130,21 @@ func NewModule(dependencies ModuleDependencies) (*Module, error) {
 		referencePacks:     dependencies.ReferencePacks,
 	}
 	worker := newIncidentBundleWorker(workerDependencies{
-		exporter:        exporter,
-		importer:        importer,
-		store:           store,
-		jobManager:      dependencies.JobOperations,
-		jobRunner:       dependencies.JobRunner,
-		storage:         dependencies.Storage,
-		staging:         dependencies.Staging,
-		jobFinalizer:    dependencies.JobFinalizer,
-		portability:     dependencies.Portability,
-		publicationLock: dependencies.IncidentPublicationLock,
-		referencePacks:  dependencies.ReferencePacks,
-		limits:          dependencies.Limits,
-		now:             now,
-		memberReads:     dependencies.MemberReads,
+		exporter:         exporter,
+		importer:         importer,
+		store:            store,
+		jobManager:       dependencies.JobOperations,
+		jobRunner:        dependencies.JobRunner,
+		storage:          dependencies.Storage,
+		staging:          dependencies.Staging,
+		jobFinalizer:     dependencies.JobFinalizer,
+		portability:      dependencies.Portability,
+		publicationLock:  dependencies.IncidentPublicationLock,
+		referencePacks:   dependencies.ReferencePacks,
+		limits:           dependencies.Limits,
+		operationTimeout: dependencies.AttemptOperationTimeout,
+		now:              now,
+		memberReads:      dependencies.MemberReads,
 	})
 	return &Module{
 		pool:     dependencies.Postgres,
@@ -144,6 +154,9 @@ func NewModule(dependencies ModuleDependencies) (*Module, error) {
 		jobs:     dependencies.JobTransactions,
 		storage:  dependencies.Storage,
 		now:      now,
+		reconciler: &storageReconciler{
+			store: store, storage: dependencies.Storage, jobs: dependencies.JobOperations,
+		},
 	}, nil
 }
 
@@ -154,7 +167,7 @@ func (m *Module) TransactionCapabilities(participantID string, tx pgx.Tx) (cross
 		return nil, nil, fmt.Errorf("%w: %s", crossownertransaction.ErrParticipantSet, participantID)
 	}
 	return &importTransactionReader{tx: tx, jobs: m.jobs},
-		&importTransactionWriter{tx: tx, importer: m.importer, now: m.now}, nil
+		&importTransactionWriter{tx: tx, importer: m.importer, jobs: m.jobs}, nil
 }
 
 // InstallCrossOwnerCoordinator completes the application-owned transaction

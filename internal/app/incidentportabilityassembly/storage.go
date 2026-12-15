@@ -51,7 +51,7 @@ func (storage *RootStorage) Stage(ctx context.Context, source io.Reader, maximum
 	if storage == nil || storage.temporary == nil || source == nil {
 		return incidentbundles.StagedBundle{}, errors.New("incident bundle temporary storage is unavailable")
 	}
-	reference, err := incidentbundles.ParseBundleStagingRef("incident-bundles/imports/" + uuid.NewString() + ".bundle")
+	reference, err := incidentbundles.ParseBundleStagingRef(stagedKey(uuid.New()))
 	if err != nil {
 		return incidentbundles.StagedBundle{}, err
 	}
@@ -59,7 +59,7 @@ func (storage *RootStorage) Stage(ctx context.Context, source io.Reader, maximum
 	if err != nil {
 		return incidentbundles.StagedBundle{}, err
 	}
-	if err := storage.temporary.MakePrivateDir(rootedfs.MustParseReference("incident-bundles/imports")); err != nil {
+	if err := storage.temporary.MakePrivateDir(stagedNamespace); err != nil {
 		return incidentbundles.StagedBundle{}, err
 	}
 	content, err := writeArchive(ctx, storage.temporary, rootReference, maximum, func(destination io.Writer) error {
@@ -74,15 +74,14 @@ func (storage *RootStorage) Stage(ctx context.Context, source io.Reader, maximum
 	return incidentbundles.StagedBundle{BundleStagingRef: reference, ArchiveContent: content}, nil
 }
 
-func (storage *RootStorage) Publish(ctx context.Context, bundleID string, maximum int64, write func(io.Writer) error) (incidentbundles.PublishedBundle, error) {
+func (storage *RootStorage) Publish(ctx context.Context, bundleID uuid.UUID, maximum int64, write func(io.Writer) error) (incidentbundles.PublishedBundle, error) {
 	if storage == nil || storage.exports == nil {
 		return incidentbundles.PublishedBundle{}, errors.New("incident bundle export storage is unavailable")
 	}
-	parsed, err := uuid.Parse(bundleID)
-	if err != nil {
+	if bundleID == uuid.Nil {
 		return incidentbundles.PublishedBundle{}, errors.New("incident bundle export identifier is invalid")
 	}
-	reference, err := incidentbundles.ParseBundleStorageRef("incident-bundles/" + parsed.String() + ".zip")
+	reference, err := incidentbundles.ParseBundleStorageRef(publishedKey(bundleID))
 	if err != nil {
 		return incidentbundles.PublishedBundle{}, err
 	}
@@ -90,7 +89,7 @@ func (storage *RootStorage) Publish(ctx context.Context, bundleID string, maximu
 	if err != nil {
 		return incidentbundles.PublishedBundle{}, err
 	}
-	if err := storage.exports.MakePrivateDir(rootedfs.MustParseReference("incident-bundles")); err != nil {
+	if err := storage.exports.MakePrivateDir(publishedNamespace); err != nil {
 		return incidentbundles.PublishedBundle{}, err
 	}
 	content, err := writeArchive(ctx, storage.exports, rootReference, maximum, write)
@@ -100,9 +99,12 @@ func (storage *RootStorage) Publish(ctx context.Context, bundleID string, maximu
 	return incidentbundles.PublishedBundle{BundleStorageRef: reference, ArchiveContent: content}, nil
 }
 
-func (storage *RootStorage) OpenStaged(reference incidentbundles.BundleStagingRef, maximum int64) (incidentbundles.ArchiveSource, int64, error) {
+func (storage *RootStorage) OpenStaged(ctx context.Context, reference incidentbundles.BundleStagingRef, maximum int64) (incidentbundles.ArchiveSource, int64, error) {
 	if storage == nil || storage.temporary == nil {
 		return nil, 0, errors.New("incident bundle temporary storage is unavailable")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, 0, err
 	}
 	rootReference, err := rootedfs.ParseReference(reference.String())
 	if err != nil {
@@ -177,41 +179,70 @@ func (w *archiveWriter) Write(p []byte) (int, error) {
 	return n, err
 }
 
-func (storage *RootStorage) RemoveStaged(reference incidentbundles.BundleStagingRef) error {
+func (storage *RootStorage) RemoveStaged(ctx context.Context, reference incidentbundles.BundleStagingRef) error {
 	if storage == nil || storage.temporary == nil {
 		return errors.New("incident bundle temporary storage is unavailable")
 	}
-	rootReference, err := rootedfs.ParseReference(reference.String())
-	if err != nil {
-		return err
-	}
-	return removeIncidentBundleRegular(storage.temporary, rootReference)
+	return removeIncidentBundleRegular(ctx, storage.temporary, reference.String())
 }
 
-func (storage *RootStorage) RemovePublished(reference incidentbundles.BundleStorageRef) error {
+func (storage *RootStorage) RemovePublished(ctx context.Context, reference incidentbundles.BundleStorageRef) error {
 	if storage == nil || storage.exports == nil {
 		return errors.New("incident bundle export storage is unavailable")
 	}
-	rootReference, err := rootedfs.ParseReference(reference.String())
+	return removeIncidentBundleRegular(ctx, storage.exports, reference.String())
+}
+
+func removeIncidentBundleRegular(ctx context.Context, root *rootedfs.Root, key string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	reference, err := rootedfs.ParseReference(key)
 	if err != nil {
 		return err
 	}
-	return removeIncidentBundleRegular(storage.exports, rootReference)
-}
-
-func removeIncidentBundleRegular(root *rootedfs.Root, reference rootedfs.Reference) error {
-	err := root.RemoveRegular(reference)
+	err = root.RemoveRegular(reference)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
 	return err
 }
 
+func (storage *RootStorage) VisitStaged(ctx context.Context, visit func(incidentbundles.StoredStaging) error) error {
+	if storage == nil || storage.temporary == nil || visit == nil {
+		return errors.New("incident bundle temporary storage is unavailable")
+	}
+	return visitNamespace(ctx, storage.temporary, stagedNamespace, stagedSuffix, func(entry namespaceEntry) error {
+		reference, err := incidentbundles.ParseBundleStagingRef(entry.key)
+		if err != nil {
+			return err
+		}
+		return visit(incidentbundles.StoredStaging{Ref: reference, Unfinished: entry.unfinished})
+	})
+}
+
+func (storage *RootStorage) VisitPublished(ctx context.Context, visit func(incidentbundles.StoredBundle) error) error {
+	if storage == nil || storage.exports == nil || visit == nil {
+		return errors.New("incident bundle export storage is unavailable")
+	}
+	return visitNamespace(ctx, storage.exports, publishedNamespace, publishedSuffix, func(entry namespaceEntry) error {
+		reference, err := incidentbundles.ParseBundleStorageRef(entry.key)
+		if err != nil {
+			return err
+		}
+		bundleID, _ := parsePublishedKey(entry.key)
+		return visit(incidentbundles.StoredBundle{Ref: reference, BundleID: bundleID, Unfinished: entry.unfinished})
+	})
+}
+
 // OpenPublished verifies the complete immutable export before exposing a public
 // stream. The same confined file descriptor is rewound; no host path escapes.
-func (storage *RootStorage) OpenPublished(ctx context.Context, reference incidentbundles.BundleStorageRef, expected incidentbundles.ArchiveContent) (io.ReadCloser, error) {
+func (storage *RootStorage) OpenPublished(ctx context.Context, bundleID uuid.UUID, reference incidentbundles.BundleStorageRef, expected incidentbundles.ArchiveContent) (io.ReadCloser, error) {
 	if storage == nil || storage.exports == nil || expected.ByteSize < 1 || !validArchiveDigest(expected.SHA256) {
 		return nil, errors.New("incident bundle export binding is invalid")
+	}
+	if named, ok := parsePublishedKey(reference.String()); !ok || named != bundleID {
+		return nil, errors.New("incident bundle export reference does not name its bundle")
 	}
 	rootReference, err := rootedfs.ParseReference(reference.String())
 	if err != nil {

@@ -75,7 +75,6 @@ func TestRevisionsIncidentBundleExactSourceState(t *testing.T) {
 	withApplied := func(t *testing.T, bundle portabilitysupport.MapBundle, check func(pgx.Tx, sourceport.Prepared, sourceport.ImportContext)) {
 		t.Helper()
 		caseInput := input
-		caseInput.Attributions = &revisionsAttributionRecorder{localActor: h.actor.ID}
 		prepared, err := h.port.PrepareImport(t.Context(), bundle, caseInput)
 		if err != nil {
 			t.Fatalf("prepare exact source fixture: %v", err)

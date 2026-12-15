@@ -9,7 +9,6 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/JochiRaider/cartulary/internal/modules/evidence"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
@@ -45,7 +44,8 @@ func TestEvidencePortableRecordTransaction_Integration(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	var port sourceport.Port = flushingEvidencePort{evidence.NewIncidentBundleSourcePort()}
+	flushing := newFlushingEvidencePort()
+	var port sourceport.Port = flushing
 	prepare := func(t testing.TB, rows ...map[string]any) (sourceport.Prepared, sourceport.ImportContext, *evidencePortableAttributions) {
 		t.Helper()
 		input := evidencePortableInput(t, incident, actor)
@@ -54,8 +54,7 @@ func TestEvidencePortableRecordTransaction_Integration(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		attribution := &evidencePortableAttributions{local: actor}
-		input.Attributions = attribution
+		attribution := flushing.record(input, &evidencePortableAttributions{local: actor})
 		input.RewrittenObjectBlobs = portableBlobRewriteFixture(t, nil)
 		return prepared, input, attribution
 	}
@@ -68,8 +67,7 @@ func TestEvidencePortableRecordTransaction_Integration(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		attributions := &evidencePortableAttributions{local: actor}
-		input.Attributions = attributions
+		attributions := flushing.record(input, &evidencePortableAttributions{local: actor})
 		input.RewrittenObjectBlobs = portableBlobRewriteFixture(t, blobs)
 		return prepared, input, attributions
 	}
@@ -266,8 +264,7 @@ func TestEvidencePortableRecordTransaction_Integration(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		attributions := &evidencePortableAttributions{local: actor}
-		input.Attributions = attributions
+		attributions := flushing.record(input, &evidencePortableAttributions{local: actor})
 		input.RewrittenObjectBlobs = portableBlobRewriteFixture(t, []map[string]any{blob})
 		requireEvidencePortableFailure(t, port.ApplyImportTx(ctx, tx, prepared, input), "references_same_incident")
 		requireEvidenceOwnerEmpty(t, ctx, tx, incident, attributions)

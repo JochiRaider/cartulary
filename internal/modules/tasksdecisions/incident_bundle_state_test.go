@@ -74,7 +74,6 @@ func TestIncidentBundleTasksDecisionsExactSourceState(t *testing.T) {
 	}
 	begin := func(t testing.TB) pgx.Tx {
 		t.Helper()
-		input.Attributions = &taskDecisionAttributions{local: harness.actor.ID}
 		tx, err := harness.db.BeginTx(ctx, pgx.TxOptions{})
 		if err != nil {
 			t.Fatal(err)

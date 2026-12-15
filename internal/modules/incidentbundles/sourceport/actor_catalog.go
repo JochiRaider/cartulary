@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 )
 
-var ErrInvalidActorCatalog = errors.New("incident bundle actor catalog is invalid")
+var errInvalidActorCatalog = errors.New("incident bundle actor catalog is invalid")
 
 type ActorDescriptor struct {
 	SourceActorID       string
@@ -26,10 +26,10 @@ func NewActorCatalog(descriptors []ActorDescriptor) (ActorCatalog, error) {
 	for _, descriptor := range descriptors {
 		descriptor.SourceActorID = strings.TrimSpace(descriptor.SourceActorID)
 		if _, err := uuid.Parse(descriptor.SourceActorID); err != nil {
-			return ActorCatalog{}, ErrInvalidActorCatalog
+			return ActorCatalog{}, errInvalidActorCatalog
 		}
 		if _, duplicate := catalog.bySourceActorID[descriptor.SourceActorID]; duplicate {
-			return ActorCatalog{}, ErrInvalidActorCatalog
+			return ActorCatalog{}, errInvalidActorCatalog
 		}
 		catalog.bySourceActorID[descriptor.SourceActorID] = descriptor
 	}
@@ -39,10 +39,6 @@ func NewActorCatalog(descriptors []ActorDescriptor) (ActorCatalog, error) {
 func (c ActorCatalog) Lookup(sourceActorID string) (ActorDescriptor, bool) {
 	descriptor, ok := c.bySourceActorID[sourceActorID]
 	return descriptor, ok
-}
-
-func (c ActorCatalog) Len() int {
-	return len(c.bySourceActorID)
 }
 
 // Descriptors returns the admitted descriptors in source actor order.

@@ -82,7 +82,7 @@ func NewIncidentBundleSourcePort() (sourceport.Port, error) {
 			_, err = exportContext.Members.WriteMember(ctx, logicalPath, bytes.NewReader(payload))
 			return err
 		},
-		Prepare: func(ctx context.Context, bundle sourceport.Bundle, importContext sourceport.ImportContext) (any, error) {
+		Prepare: func(ctx context.Context, bundle incidentportability.MemberReader, importContext sourceport.ImportContext) (any, error) {
 			files, err := sourceport.PrepareMembers(ctx, descriptor, bundle, importContext.BundleVersion)
 			if err != nil {
 				return nil, err
@@ -124,7 +124,6 @@ func incidentSourcePortImportContext(importContext sourceport.ImportContext) inc
 		actorUserID:   importContext.ActorUserID,
 		bundleVersion: importContext.BundleVersion,
 		operationID:   importContext.OperationID,
-		attributions:  importContext.Attributions,
 		actorAdmitted: func(sourceActorID string) bool {
 			_, admitted := importContext.Actors.Lookup(sourceActorID)
 			return admitted

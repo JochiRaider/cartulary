@@ -66,12 +66,6 @@ func newMemberStore(operationID string, staging memberStaging, limits Limits) (*
 	}
 	return &memberStore{operationID: operationID, staging: staging, limits: limits, members: map[string]stagedobjects.SealedReference{}}, nil
 }
-func (s *memberStore) maximumBytes() int64 {
-	if s.limits.IncidentBundles.MaxExtractedBytes > 0 {
-		return s.limits.IncidentBundles.MaxExtractedBytes
-	}
-	return defaultIncidentBundleMaxExtractedBytes
-}
 func (s *memberStore) WriteMember(ctx context.Context, path string, source io.Reader) (incidentportability.Member, error) {
 	if s.sealed {
 		return incidentportability.Member{}, stagedobjects.ErrScopeDenied
@@ -91,7 +85,7 @@ func (s *memberStore) WriteMember(ctx context.Context, path string, source io.Re
 	if s.remainingItems != nil && *s.remainingItems <= 0 {
 		return incidentportability.Member{}, ErrPortabilityLimit
 	}
-	remaining := s.maximumBytes() - s.total
+	remaining := s.limits.IncidentBundles.MaxExtractedBytes - s.total
 	if s.sharedBudget != nil {
 		if s.sharedBudget.members <= 0 {
 			return incidentportability.Member{}, &verificationError{ReasonCode: "archive_member_count_exceeded"}
@@ -176,22 +170,13 @@ func (s *memberStore) openPayload(ctx context.Context, expected incidentportabil
 	return s.staging.OpenSealed(ctx, s.operationID, ref)
 }
 
-// Only control catalogs may be materialized. Bulk callers receive readers.
-func readControlMember(ctx context.Context, members incidentportability.MemberReader, path string, maximum int64) ([]byte, error) {
-	source, member, err := members.OpenMember(ctx, path)
+// readControl materializes one control member through the shared bounded
+// reader and reports its failure as this module's verdict. Only control
+// catalogs may be materialized; bulk callers receive readers.
+func readControl(ctx context.Context, members incidentportability.MemberReader, path string) ([]byte, error) {
+	raw, err := incidentportability.ReadControl(ctx, members, path, incidentportability.MaxControlMemberBytes)
 	if err != nil {
-		return nil, err
-	}
-	defer source.Close()
-	if maximum < 1 || maximum > PortabilityParticipantByteLimit || member.ByteSize > maximum {
-		return nil, &verificationError{ReasonCode: "malformed_manifest"}
-	}
-	raw, err := io.ReadAll(io.LimitReader(source, maximum+1))
-	if err != nil {
-		return nil, err
-	}
-	if int64(len(raw)) != member.ByteSize {
-		return nil, &verificationError{ReasonCode: "checksum_mismatch"}
+		return nil, verificationErrorFromPort(err)
 	}
 	return raw, nil
 }

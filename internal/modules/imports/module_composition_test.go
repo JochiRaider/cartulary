@@ -62,6 +62,10 @@ func (*moduleTestJobs) ObserveExecution(context.Context, jobs.Execution) (jobs.R
 	panic("Imports composition must not invoke job service operations")
 }
 
+func (*moduleTestJobs) ObserveCancellation(context.Context, jobs.Execution, context.CancelCauseFunc) func() {
+	panic("Imports composition must not invoke job service operations")
+}
+
 func (*moduleTestJobs) UpdateProgress(context.Context, jobs.Execution, jobs.Progress, *string) (jobs.Resource, error) {
 	panic("Imports composition must not invoke job service operations")
 }

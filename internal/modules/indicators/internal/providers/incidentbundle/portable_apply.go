@@ -19,7 +19,7 @@ func applyPreparedIndicatorImportTx(
 	importContext sourceport.ImportContext,
 ) error {
 	if tx == nil || !prepared.binding.matches(importContext) ||
-		importContext.ActorUserID == uuid.Nil || importContext.Attributions == nil ||
+		importContext.ActorUserID == uuid.Nil ||
 		!prepared.staged || importContext.Preparation == nil {
 		return indicatorSourceFailure(representationInvariant)
 	}

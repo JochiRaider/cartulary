@@ -20,6 +20,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 	"github.com/JochiRaider/cartulary/internal/modules/stagedobjects"
+	"github.com/JochiRaider/cartulary/internal/platform/archivepolicy"
 )
 
 // Disk-backed test staging exercises the archive boundary without hiding an
@@ -141,7 +142,7 @@ func testStreamContainer(t testing.TB, kind string, entries []archiveTestMember)
 func TestArchiveStream_Unit_AllContainersAndRejections(t *testing.T) {
 	t.Run("preparation shares ceilings and confines profile paths", func(t *testing.T) {
 		budget := &memberBudget{bytes: 5, members: 2}
-		a, b := newArchiveTestMembers(t, Limits{}), newArchiveTestMembers(t, Limits{})
+		a, b := newArchiveTestMembers(t, testLimits()), newArchiveTestMembers(t, testLimits())
 		a.sharedBudget, b.sharedBudget = budget, budget
 		a.pathPrefix, b.pathPrefix = "prepared/a/", "prepared/b/"
 		if _, err := a.WriteMember(t.Context(), "prepared/b/foreign", bytes.NewReader(nil)); !errors.Is(err, stagedobjects.ErrScopeDenied) {
@@ -195,7 +196,7 @@ func TestArchiveStream_Unit_AllContainersAndRejections(t *testing.T) {
 					if variant.name == "undeclared_member" {
 						entries = append(entries, archiveTestMember{name: "data/undeclared.ndjson", value: "{}\n"})
 					}
-					_, err := verifyBundleBytes(t, verificationBytesInput{Bundle: testStreamContainer(t, kind, entries)})
+					_, err := verifyBundleBytes(t, verificationBytesInput{Bundle: testStreamContainer(t, kind, entries), Limits: testLimits()})
 					if variant.reason == "" {
 						if err != nil {
 							t.Fatal(err)
@@ -205,9 +206,53 @@ func TestArchiveStream_Unit_AllContainersAndRejections(t *testing.T) {
 					}
 				})
 			}
+			t.Run("staged read fault is operational", func(t *testing.T) {
+				// A failure to read the staged upload is a storage fault. No
+				// decoder may turn it into a verdict on the submitted bundle.
+				// The member outgrows the 64 KiB ZIP tail read, so faults also
+				// reach the member headers and data after directory admission.
+				var content strings.Builder
+				for line := 0; content.Len() < 192*1024; line++ {
+					digest := sha256.Sum256([]byte(fmt.Sprint(line)))
+					content.WriteString(hex.EncodeToString(digest[:]) + "\n")
+				}
+				raw := testStreamContainer(t, kind, []archiveTestMember{{name: "data/value.ndjson", value: content.String(), compressed: true}})
+				size := int64(len(raw))
+				fault := errors.New("staged storage read failed")
+				reached := 0
+				// Every 512-byte block, the bytes of the first member header and
+				// the container's last byte.
+				faultOffsets := []int64{4, 16, 40, size - 1}
+				for offset := int64(0); offset < size; offset += 512 {
+					faultOffsets = append(faultOffsets, offset)
+				}
+				for _, faultAt := range faultOffsets {
+					source := faultingReaderAt{data: raw, faultAt: faultAt, fault: fault}
+					err := stageBundleArchive(t.Context(), source, size, newArchiveTestMembers(t, testLimits()))
+					var verdict *verificationError
+					if errors.As(err, &verdict) {
+						t.Fatalf("read fault at %d of %d reported as verdict %q: %v", faultAt, size, verdict.ReasonCode, err)
+					}
+					if err != nil && !errors.Is(err, fault) {
+						t.Fatalf("read fault at %d of %d lost its cause: %v", faultAt, size, err)
+					}
+					if err != nil {
+						reached++
+					}
+				}
+				if reached == 0 {
+					t.Fatal("no read fault reached staging")
+				}
+				digest := sha256.Sum256(raw)
+				err := verifyStagedArchiveDigest(t.Context(), faultingReaderAt{data: raw, faultAt: size / 2, fault: fault}, size, hex.EncodeToString(digest[:]))
+				var verdict *verificationError
+				if !errors.Is(err, fault) || errors.As(err, &verdict) {
+					t.Fatalf("digest read fault = %v, want the operational cause", err)
+				}
+			})
 			t.Run("compression_limit", func(t *testing.T) {
 				raw := testStreamContainer(t, kind, []archiveTestMember{{name: "data/large", value: strings.Repeat("z", 128*1024), compressed: true}})
-				members := newArchiveTestMembers(t, Limits{Archives: ArchiveLimits{MaxCompressionRatio: 2}})
+				members := newArchiveTestMembers(t, Limits{Archives: archivepolicy.Limits{MaxCompressionRatio: 2, MaxMembers: 10000}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 64 << 30}})
 				err := stageBundleArchive(t.Context(), bytes.NewReader(raw), int64(len(raw)), members)
 				if kind == "tar" {
 					if err != nil {
@@ -225,12 +270,12 @@ func TestArchiveStream_Unit_AllContainersAndRejections(t *testing.T) {
 				limits  Limits
 				reason  string
 			}{
-				{"valid", []archiveTestMember{{name: "data/value.ndjson", value: "{\"value\":1}\n"}}, Limits{}, ""},
-				{"traversal", []archiveTestMember{{name: "../escape", value: "x"}}, Limits{}, "invalid_member_path"},
-				{"link", []archiveTestMember{{name: "data/link", link: true}}, Limits{}, "unsupported_member_type"},
-				{"duplicate", []archiveTestMember{{name: "data/value", value: "a"}, {name: "data/value", value: "b"}}, Limits{}, "malformed_manifest"},
-				{"extracted bytes", []archiveTestMember{{name: "data/value", value: "123456"}}, Limits{IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 5}}, "archive_extracted_bytes_exceeded"},
-				{"member count", []archiveTestMember{{name: "a", value: "a"}, {name: "b", value: "b"}}, Limits{Archives: ArchiveLimits{MaxMembers: 1}}, "archive_member_count_exceeded"},
+				{"valid", []archiveTestMember{{name: "data/value.ndjson", value: "{\"value\":1}\n"}}, testLimits(), ""},
+				{"traversal", []archiveTestMember{{name: "../escape", value: "x"}}, testLimits(), "invalid_member_path"},
+				{"link", []archiveTestMember{{name: "data/link", link: true}}, testLimits(), "unsupported_member_type"},
+				{"duplicate", []archiveTestMember{{name: "data/value", value: "a"}, {name: "data/value", value: "b"}}, testLimits(), "malformed_manifest"},
+				{"extracted bytes", []archiveTestMember{{name: "data/value", value: "123456"}}, Limits{Archives: archivepolicy.Limits{MaxCompressionRatio: 100, MaxMembers: 10000}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 5}}, "archive_extracted_bytes_exceeded"},
+				{"member count", []archiveTestMember{{name: "a", value: "a"}, {name: "b", value: "b"}}, Limits{Archives: archivepolicy.Limits{MaxCompressionRatio: 100, MaxMembers: 1}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 64 << 30}}, "archive_member_count_exceeded"},
 			} {
 				t.Run(tc.name, func(t *testing.T) {
 					raw := testStreamContainer(t, kind, tc.entries)
@@ -247,7 +292,7 @@ func TestArchiveStream_Unit_AllContainersAndRejections(t *testing.T) {
 						t.Fatal(err)
 					}
 					members.Seal()
-					got, err := readControlMember(t.Context(), members, "data/value.ndjson", 1024)
+					got, err := readControl(t.Context(), members, "data/value.ndjson")
 					if err != nil || string(got) != tc.entries[0].value {
 						t.Fatalf("retained bytes %q: %v", got, err)
 					}
@@ -280,7 +325,7 @@ func (s *boundedZeroSource) Read(p []byte) (int, error) {
 
 func TestArchiveStream_Unit_BulkExceedsControlCeiling(t *testing.T) {
 	const size = 65 * 1024 * 1024
-	original := newArchiveTestMembers(t, Limits{})
+	original := newArchiveTestMembers(t, testLimits())
 	source := &boundedZeroSource{remaining: size}
 	member, err := original.WriteMember(t.Context(), "blobs/bulk", source)
 	if err != nil {
@@ -299,7 +344,7 @@ func TestArchiveStream_Unit_BulkExceedsControlCeiling(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	imported := newArchiveTestMembers(t, Limits{})
+	imported := newArchiveTestMembers(t, testLimits())
 	if err := stageBundleArchive(t.Context(), archive, stat.Size(), imported); err != nil {
 		t.Fatal(err)
 	}
@@ -320,7 +365,7 @@ func TestArchiveStream_Unit_BulkExceedsControlCeiling(t *testing.T) {
 	if source.maximumRead > 32*1024 {
 		t.Fatal("bulk stream read an unbounded buffer")
 	}
-	if _, err := readControlMember(t.Context(), imported, "blobs/bulk", PortabilityParticipantByteLimit); err == nil {
+	if _, err := readControl(t.Context(), imported, "blobs/bulk"); err == nil {
 		t.Fatal("bulk member admitted as control metadata")
 	}
 }
@@ -360,4 +405,28 @@ func TestArchiveStream_Unit_AdmittedUploadDigest(t *testing.T) {
 	if err := verifyStagedArchiveDigest(ctx, bytes.NewReader(data), int64(len(data)), digest); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancellation: %v", err)
 	}
+}
+
+// faultingReaderAt is a staged upload with one unreadable byte, faultAt. A
+// read that covers it returns the bytes before it and fault; every other
+// read succeeds.
+type faultingReaderAt struct {
+	data    []byte
+	faultAt int64
+	fault   error
+}
+
+func (r faultingReaderAt) ReadAt(p []byte, offset int64) (int, error) {
+	if offset >= int64(len(r.data)) {
+		return 0, io.EOF
+	}
+	end := min(offset+int64(len(p)), int64(len(r.data)))
+	if offset <= r.faultAt && r.faultAt < end {
+		return copy(p, r.data[offset:r.faultAt]), r.fault
+	}
+	n := copy(p, r.data[offset:end])
+	if n < len(p) {
+		return n, io.EOF
+	}
+	return n, nil
 }

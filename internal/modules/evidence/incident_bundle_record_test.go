@@ -54,14 +54,29 @@ func evidencePortableInput(t testing.TB, incident, local uuid.UUID) sourceport.I
 
 // flushingEvidencePort stands in for the core's step-9 flush (Core 01
 // REQ-01-641): Evidence stages its attribution while preparing and records
-// none row by row, so a successful Apply is followed by the staged rows.
-type flushingEvidencePort struct{ sourceport.Port }
+// none row by row, so a successful Apply is followed by the staged rows. They
+// go to the recorder registered for the import's preparation store.
+type flushingEvidencePort struct {
+	sourceport.Port
+	recorders map[sourceport.PreparationStore]*evidencePortableAttributions
+}
+
+func newFlushingEvidencePort() flushingEvidencePort {
+	return flushingEvidencePort{Port: evidence.NewIncidentBundleSourcePort(), recorders: map[sourceport.PreparationStore]*evidencePortableAttributions{}}
+}
+
+// record registers the recorder that receives the flushed rows of input's
+// import.
+func (p flushingEvidencePort) record(input sourceport.ImportContext, recorder *evidencePortableAttributions) *evidencePortableAttributions {
+	p.recorders[input.Preparation] = recorder
+	return recorder
+}
 
 func (p flushingEvidencePort) ApplyImportTx(ctx context.Context, tx pgx.Tx, prepared sourceport.Prepared, input sourceport.ImportContext) error {
 	if err := p.Port.ApplyImportTx(ctx, tx, prepared, input); err != nil {
 		return err
 	}
-	recorder, ok := input.Attributions.(*evidencePortableAttributions)
+	recorder, ok := p.recorders[input.Preparation]
 	if !ok {
 		return nil
 	}
@@ -96,7 +111,6 @@ func requireEvidencePortableFailure(t testing.TB, err error, invariant string) {
 }
 
 type evidencePortableAttributions struct {
-	portabilitysupport.AttributionCapability
 	local uuid.UUID
 	rows  []incidentportability.ImportedAttribution
 }
@@ -263,9 +277,8 @@ func TestEvidencePortableRecordAdmission_Unit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	input.Attributions = &evidencePortableAttributions{local: local}
 	input.RewrittenObjectBlobs = evidencePortableBundle(t)
-	for _, variant := range []string{"instance", "operation", "incident", "actor", "version", "attributions"} {
+	for _, variant := range []string{"instance", "operation", "incident", "actor", "version"} {
 		other := input
 		target := port
 		switch variant {
@@ -279,8 +292,6 @@ func TestEvidencePortableRecordAdmission_Unit(t *testing.T) {
 			other.ActorUserID = uuid.New()
 		case "version":
 			other.BundleVersion = 7
-		case "attributions":
-			other.Attributions = nil
 		}
 		for _, call := range []func(context.Context, pgx.Tx, sourceport.Prepared, sourceport.ImportContext) error{target.ApplyImportTx, target.ValidateImportTx} {
 			if err := call(ctx, &forbiddenEvidencePortableTx{}, prepared, other); !errors.Is(err, sourceport.ErrPreparedBinding) {

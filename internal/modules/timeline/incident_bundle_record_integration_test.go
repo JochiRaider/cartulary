@@ -49,16 +49,14 @@ func TestTimelinePortableEventTransaction_Integration(t *testing.T) {
 		}
 	}
 	port := timeline.NewIncidentBundleSourcePort()
-	prepare := func(t testing.TB, rows ...map[string]any) (sourceport.Prepared, sourceport.ImportContext, *timelineProfileAttributions) {
+	prepare := func(t testing.TB, rows ...map[string]any) (sourceport.Prepared, sourceport.ImportContext) {
 		t.Helper()
 		input := timelineProfileInput(t, incident, actor)
 		prepared, err := port.PrepareImport(ctx, timelineEventBundle(t, rows...), input)
 		if err != nil {
 			t.Fatal(err)
 		}
-		attrs := &timelineProfileAttributions{local: actor}
-		input.Attributions = attrs
-		return prepared, input, attrs
+		return prepared, input
 	}
 	populated := func(index int) map[string]any {
 		row := timelineEventRow(incident, index)
@@ -88,7 +86,7 @@ func TestTimelinePortableEventTransaction_Integration(t *testing.T) {
 				rows = append(rows, row)
 				seed(t, tx, row, incident, "timeline_event")
 			}
-			prepared, input, attrs := prepare(t, rows...)
+			prepared, input := prepare(t, rows...)
 			if err := port.ApplyImportTx(ctx, tx, prepared, input); err != nil {
 				t.Fatal(err)
 			}
@@ -149,8 +147,8 @@ func TestTimelinePortableEventTransaction_Integration(t *testing.T) {
 			if variant == "nulls" {
 				wantAttrs = 0
 			}
-			if len(staged) != wantAttrs || len(attrs.rows) != 0 {
-				t.Fatalf("staged attributions=%d want=%d recorded=%d", len(staged), wantAttrs, len(attrs.rows))
+			if len(staged) != wantAttrs {
+				t.Fatalf("staged attributions=%d want=%d", len(staged), wantAttrs)
 			}
 		})
 	}
@@ -184,7 +182,7 @@ func TestTimelinePortableEventTransaction_Integration(t *testing.T) {
 			tx := begin(t)
 			row := populated(1)
 			seed(t, tx, row, incident, "timeline_event")
-			prepared, input, _ := prepare(t, row)
+			prepared, input := prepare(t, row)
 			if err := port.ApplyImportTx(ctx, tx, prepared, input); err != nil {
 				t.Fatal(err)
 			}
@@ -203,7 +201,7 @@ func TestTimelinePortableEventTransaction_Integration(t *testing.T) {
 		first, second := populated(1), populated(2)
 		seed(t, tx, first, incident, "timeline_event")
 		seed(t, tx, second, incident, "timeline_event")
-		prepared, input, _ := prepare(t, first)
+		prepared, input := prepare(t, first)
 		if err := port.ApplyImportTx(ctx, tx, prepared, input); err != nil {
 			t.Fatal(err)
 		}
@@ -235,8 +233,6 @@ func TestTimelinePortableEventTransaction_Integration(t *testing.T) {
 			bundle := timelineEventBundle(t, first, second)
 			bundle[timelineProfilePath] = timelineProfileBundle(t, timelineProfileRow(incident))[timelineProfilePath]
 			input := timelineProfileInput(t, incident, actor)
-			attrs := &timelineProfileAttributions{local: actor}
-			input.Attributions = attrs
 			prepared, err := port.PrepareImport(ctx, bundle, input)
 			if err != nil {
 				t.Fatal(err)
@@ -255,8 +251,8 @@ func TestTimelinePortableEventTransaction_Integration(t *testing.T) {
 			if variant == "occupied" {
 				want = 1
 			}
-			if events != want || profiles != 0 || len(attrs.rows) != 0 || (variant == "occupied" && version != 99) {
-				t.Fatalf("preflight wrote owner state: events=%d profiles=%d version=%d attrs=%v", events, profiles, version, attrs.rows)
+			if events != want || profiles != 0 || (variant == "occupied" && version != 99) {
+				t.Fatalf("preflight wrote owner state: events=%d profiles=%d version=%d", events, profiles, version)
 			}
 		})
 	}

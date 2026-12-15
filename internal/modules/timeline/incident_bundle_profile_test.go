@@ -14,7 +14,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
-	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 	"github.com/JochiRaider/cartulary/internal/modules/timeline"
 	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
 )
@@ -50,12 +49,6 @@ func requireTimelineProfileFailure(t testing.TB, err error, invariant string) {
 	if !errors.As(err, &failure) || failure.FamilyID() != "timeline" || failure.InvariantID() != "timeline."+invariant {
 		t.Fatalf("failure=%v want timeline.%s", err, invariant)
 	}
-}
-
-type timelineProfileAttributions struct {
-	portabilitysupport.AttributionCapability
-	local uuid.UUID
-	rows  []incidentportability.ImportedAttribution
 }
 
 type forbiddenTimelineProfileTx struct{ pgx.Tx }
@@ -176,8 +169,7 @@ func TestTimelinePortableProfileAdmission_Unit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	input.Attributions = &timelineProfileAttributions{local: local}
-	for _, variant := range []string{"port", "incident", "actor", "operation", "version", "recorder", "nil tx"} {
+	for _, variant := range []string{"port", "incident", "actor", "operation", "version", "nil tx"} {
 		t.Run("binding/"+variant, func(t *testing.T) {
 			other, target := input, port
 			var tx pgx.Tx = forbiddenTimelineProfileTx{}
@@ -192,8 +184,6 @@ func TestTimelinePortableProfileAdmission_Unit(t *testing.T) {
 				other.OperationID = "different"
 			case "version":
 				other.BundleVersion = 7
-			case "recorder":
-				other.Attributions = nil
 			case "nil tx":
 				tx = nil
 			}

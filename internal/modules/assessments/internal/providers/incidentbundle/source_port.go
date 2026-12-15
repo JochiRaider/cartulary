@@ -32,7 +32,7 @@ func NewSourcePort() sourceport.Port {
 	return sourceport.NewAdapter(sourceport.AdapterOptions{
 		Descriptor: descriptor,
 		Export:     exportIncidentBundleFiles,
-		Prepare: func(ctx context.Context, bundle sourceport.Bundle, input sourceport.ImportContext) (any, error) {
+		Prepare: func(ctx context.Context, bundle incidentportability.MemberReader, input sourceport.ImportContext) (any, error) {
 			return prepare(ctx, bundle, input, descriptor, binding)
 		},
 		Apply: func(ctx context.Context, tx pgx.Tx, value any, input sourceport.ImportContext) error {

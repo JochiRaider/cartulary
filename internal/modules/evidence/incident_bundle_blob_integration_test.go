@@ -12,7 +12,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/JochiRaider/cartulary/internal/modules/evidence"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
@@ -63,7 +62,8 @@ func TestEvidencePortableBlobTransaction_Integration(t *testing.T) {
 		t.Cleanup(func() { _ = tx.Rollback(context.Background()) })
 		return tx
 	}
-	var port sourceport.Port = flushingEvidencePort{evidence.NewIncidentBundleSourcePort()}
+	flushing := newFlushingEvidencePort()
+	var port sourceport.Port = flushing
 	prepare := func(t testing.TB, rows ...map[string]any) (sourceport.Prepared, sourceport.ImportContext, *evidencePortableAttributions) {
 		t.Helper()
 		input := evidencePortableInput(t, incident, actor)
@@ -71,8 +71,7 @@ func TestEvidencePortableBlobTransaction_Integration(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		a := &evidencePortableAttributions{local: actor}
-		input.Attributions = a
+		a := flushing.record(input, &evidencePortableAttributions{local: actor})
 		input.RewrittenObjectBlobs = portableBlobRewriteFixture(t, rows)
 		return p, input, a
 	}

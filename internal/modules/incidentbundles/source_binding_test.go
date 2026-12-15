@@ -14,9 +14,6 @@ import (
 )
 
 type sourceBindingTx struct{ pgx.Tx }
-type sourceBindingAttributions struct {
-	portabilitysupport.AttributionCapability
-}
 
 func TestSourcePortPreparedBinding_Unit(t *testing.T) {
 	actorRows := []sourceport.ActorDescriptor{
@@ -46,7 +43,7 @@ func TestSourcePortPreparedBinding_Unit(t *testing.T) {
 					}
 					return nil
 				}
-				options := sourceport.AdapterOptions{Descriptor: descriptor, Prepare: func(context.Context, sourceport.Bundle, sourceport.ImportContext) (any, error) {
+				options := sourceport.AdapterOptions{Descriptor: descriptor, Prepare: func(context.Context, incidentportability.MemberReader, sourceport.ImportContext) (any, error) {
 					prepares++
 					return payload, nil
 				}, Apply: callback, Validate: callback}
@@ -128,7 +125,7 @@ func TestSourcePortPreparedBinding_Unit(t *testing.T) {
 				desc.ContractMajor = 4
 			}
 			calls := 0
-			port := sourceport.NewAdapter(sourceport.AdapterOptions{Descriptor: desc, Prepare: func(context.Context, sourceport.Bundle, sourceport.ImportContext) (any, error) {
+			port := sourceport.NewAdapter(sourceport.AdapterOptions{Descriptor: desc, Prepare: func(context.Context, incidentportability.MemberReader, sourceport.ImportContext) (any, error) {
 				calls++
 				return nil, nil
 			}})
@@ -139,31 +136,30 @@ func TestSourcePortPreparedBinding_Unit(t *testing.T) {
 	}
 	t.Run("equal_catalog_and_phase_capabilities", func(t *testing.T) {
 		calls := 0
-		var seenAttributions incidentportability.AttributionRecorder
 		var seenRewritten incidentportability.MemberReader
 		callback := func(_ context.Context, _ pgx.Tx, _ any, input sourceport.ImportContext) error {
 			calls++
-			seenAttributions = input.Attributions
 			seenRewritten = input.RewrittenObjectBlobs
 			return nil
 		}
-		port := sourceport.NewAdapter(sourceport.AdapterOptions{Descriptor: descriptor, Prepare: func(context.Context, sourceport.Bundle, sourceport.ImportContext) (any, error) { return "private", nil }, Apply: callback, Validate: callback})
+		port := sourceport.NewAdapter(sourceport.AdapterOptions{Descriptor: descriptor, Prepare: func(context.Context, incidentportability.MemberReader, sourceport.ImportContext) (any, error) {
+			return "private", nil
+		}, Apply: callback, Validate: callback})
 		prepared, err := port.PrepareImport(t.Context(), portabilitysupport.MapBundle{}, base)
 		if err != nil {
 			t.Fatal(err)
 		}
 		input := base
 		input.Actors = actors(t, []sourceport.ActorDescriptor{actorRows[1], actorRows[0]})
-		attributions := &sourceBindingAttributions{}
 		rewritten := &portabilitysupport.MapBundle{}
-		input.Attributions, input.RewrittenObjectBlobs = attributions, rewritten
+		input.RewrittenObjectBlobs = rewritten
 		if err := port.ApplyImportTx(t.Context(), nil, prepared, input); err != nil {
 			t.Fatal(err)
 		}
 		if err := port.ValidateImportTx(t.Context(), nil, prepared, input); err != nil {
 			t.Fatal(err)
 		}
-		if calls != 2 || seenAttributions != attributions || seenRewritten != rewritten {
+		if calls != 2 || seenRewritten != rewritten {
 			t.Fatal("equal catalog or phase capabilities were changed")
 		}
 	})
@@ -171,7 +167,7 @@ func TestSourcePortPreparedBinding_Unit(t *testing.T) {
 		failure := errors.New("owner capability failure")
 		failPrepare := true
 		callback := func(context.Context, pgx.Tx, any, sourceport.ImportContext) error { return failure }
-		port := sourceport.NewAdapter(sourceport.AdapterOptions{Descriptor: descriptor, Prepare: func(context.Context, sourceport.Bundle, sourceport.ImportContext) (any, error) {
+		port := sourceport.NewAdapter(sourceport.AdapterOptions{Descriptor: descriptor, Prepare: func(context.Context, incidentportability.MemberReader, sourceport.ImportContext) (any, error) {
 			if failPrepare {
 				return nil, failure
 			}

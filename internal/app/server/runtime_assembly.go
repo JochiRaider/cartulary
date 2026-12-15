@@ -72,6 +72,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi/webassets"
 	"github.com/JochiRaider/cartulary/internal/platform/httpauth"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
+	"github.com/JochiRaider/cartulary/internal/platform/maintenance"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
 	"github.com/JochiRaider/cartulary/internal/platform/pagination"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres"
@@ -153,6 +154,7 @@ type Runtime struct {
 	handler                      http.Handler
 	stagedJanitor                *stagedobjects.Janitor
 	referenceMaintenance         *reference_data.Maintenance
+	incidentBundleMaintenance    maintenance.Group
 	jobRunner                    *jobs.Runner
 	collaborationRuntime         *collaboration.Runtime
 	evidenceCleanupDispatcher    evidenceCleanupLifecycle
@@ -1242,6 +1244,7 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 		JobRunner:               runtime.jobRunner,
 		Storage:                 incidentBundleStorage,
 		Limits:                  settingsProjection.IncidentBundles(),
+		AttemptOperationTimeout: jobPolicy.AttemptOperationTimeout,
 		ImportFinalizer:         incidentBundleImportFinalizer,
 		JobFinalizer:            extensionassembly.NewIncidentBundleJobSuccessFinalizer(extensionJobFinalizer, now),
 		Portability:             portability,
@@ -1322,6 +1325,20 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 			runtime.Close()
 			return nil, fmt.Errorf("register Incident Bundles worker: %w", err)
 		}
+		// Startup returns the staged uploads and published archives that no
+		// job can use, before routes serve and Jobs dispatch. Periodic
+		// maintenance repeats the passes that are safe while serving.
+		if err := incidentBundleModule.ReconcileStorage(ctx); err != nil {
+			runtime.Close()
+			return nil, fmt.Errorf("reconcile incident bundle storage: %w", err)
+		}
+		incidentBundleMaintenance, err := incidentBundleModule.Maintenance(func() { runtime.publication.privateComponentLost() })
+		if err != nil {
+			runtime.Close()
+			return nil, fmt.Errorf("compose Incident Bundles maintenance: %w", err)
+		}
+		runtime.incidentBundleMaintenance = incidentBundleMaintenance
+		runtime.ownBackground("incident_bundle_maintenance", incidentBundleMaintenance.Close)
 		incidentBundleRoutes = incidentBundleModule.RegisterRoutes()
 	}
 	importOwnerLimits, importArchiveLimits := settingsProjection.Imports()
@@ -2065,6 +2082,11 @@ func (r *Runtime) activatePreparedPublication(ctx context.Context) (resultErr er
 	if r.referenceMaintenance != nil {
 		if err := r.referenceMaintenance.Prepare(ctx, r.publication.servingReady); err != nil {
 			return fmt.Errorf("activate Reference Pack maintenance: %w", err)
+		}
+	}
+	if r.incidentBundleMaintenance != nil {
+		if err := r.incidentBundleMaintenance.Start(ctx, r.publication.servingReady); err != nil {
+			return fmt.Errorf("activate Incident Bundles maintenance: %w", err)
 		}
 	}
 	r.publicationOnce.Do(func() {

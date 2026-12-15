@@ -3,11 +3,9 @@ package incidentbundles
 import (
 	"context"
 	"errors"
-	"time"
 
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
-	"github.com/jackc/pgx/v5"
 )
 
 // The common finalizer has either not begun or proved rollback before this is
@@ -24,7 +22,7 @@ func (w *incidentBundleWorker) finishImportFailure(ctx context.Context, scope *r
 }
 
 func (w *incidentBundleWorker) finalizeImportFailure(ctx context.Context, scope *reference_data.IncidentReferenceExecution, execution jobs.Execution, cause error) error {
-	finish, cancel := context.WithTimeout(ctx, 10*time.Second)
+	finish, cancel := context.WithTimeout(ctx, w.operationTimeout)
 	defer cancel()
 	// One rejected publication may reveal cancellation or a changed frozen
 	// dependency. Reclassify proven absence once, without re-verifying/rebasing.
@@ -33,46 +31,22 @@ func (w *incidentBundleWorker) finalizeImportFailure(ctx context.Context, scope 
 		if classificationErr != nil || outcome == "recoverable" {
 			return classificationErr
 		}
-		reason := outcome
-		var deadline *deadlineFailure
-		if code == "" && outcome == "execution_failed" {
-			if failure, ok := importDeadlineFailure(cause, w.transactions); ok {
-				deadline = &failure
-			}
+		// Reference Data's own verdict, when it reached one, is the outcome;
+		// otherwise the module classifies the cause.
+		failure := jobFailure{completion: failedCompletion(code, details)}
+		if code == "" {
+			failure = classifyFailure(importJob, execution.JobID(), cause, w.transactions)
 		}
-		if deadline != nil {
-			code, reason = "service_unavailable", deadline.reasonCode
-		} else if code == "" {
-			var rejected *verificationError
-			if errors.As(cause, &rejected) || errors.Is(cause, ErrPortabilityUnavailable) || errors.Is(cause, ErrPortabilityBlocked) || errors.Is(cause, ErrPortabilityLimit) || errors.Is(cause, ErrPortabilityPayload) || errors.Is(cause, ErrPortabilityResult) {
-				code = "incident_bundle_import_rejected"
-				reason, details = incidentBundleFailureDetails(code, cause)
-			} else {
-				code = "internal_error"
-				details = map[string]any{}
-			}
-		} else if value, ok := details["reason_code"].(string); ok {
-			reason = value
-		}
-		mutate := func(ctx context.Context, tx pgx.Tx) error {
-			if err := scope.AbortTx(ctx, tx); err != nil {
-				return err
-			}
-			return w.store.markJobFailureTx(ctx, tx, execution.JobID(), reason, w.now())
-		}
-		completion := failedCompletion(code, details)
-		if deadline != nil {
-			completion = deadlineFailureCompletion(execution.JobID(), *deadline)
-		}
+		mutate := scope.AbortTx
 		publication, stop := scope.FinalizationContext(finish)
 		var err error
 		switch {
 		case outcome == "canceled":
 			_, err = w.jobFinalizer.FinalizeIncidentBundleJobCancellation(publication, JobCancellationFinalization{Execution: execution, Completion: jobs.CancellationCompletion{Progress: jobs.Progress{Completed: 0, Total: intPtr(1)}}, Mutate: mutate})
-		case outcome == "timed_out" || deadline != nil:
-			_, err = w.jobFinalizer.FinalizeIncidentBundleJobTimeout(publication, JobFailureFinalization{Execution: execution, Completion: completion, Mutate: mutate})
+		case outcome == "timed_out" || failure.timedOut:
+			_, err = w.jobFinalizer.FinalizeIncidentBundleJobTimeout(publication, JobFailureFinalization{Execution: execution, Completion: failure.completion, Mutate: mutate})
 		default:
-			_, err = w.jobFinalizer.FinalizeIncidentBundleJobFailure(publication, JobFailureFinalization{Execution: execution, Completion: completion, Mutate: mutate})
+			_, err = w.jobFinalizer.FinalizeIncidentBundleJobFailure(publication, JobFailureFinalization{Execution: execution, Completion: failure.completion, Mutate: mutate})
 		}
 		stop()
 		if err == nil || errors.Is(err, ErrJobFinalizationIndeterminate) {

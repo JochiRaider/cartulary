@@ -62,11 +62,7 @@ func (c *capture) WriteMember(ctx context.Context, path string, source io.Reader
 // ReadStagedAttributions reads the attribution a source port staged while
 // preparing; the core flushes exactly these rows in step 9.
 func ReadStagedAttributions(ctx context.Context, port sourceport.Port, prepared sourceport.Prepared, input sourceport.ImportContext) ([]incidentportability.AttributionRow, error) {
-	staged, ok := port.(sourceport.StagedAttributionPort)
-	if !ok {
-		return nil, fmt.Errorf("source port does not stage attribution")
-	}
-	streams, err := staged.PreparedAttributions(prepared, input)
+	streams, err := port.PreparedAttributions(prepared, input)
 	if err != nil {
 		return nil, err
 	}
@@ -100,7 +96,7 @@ func PublishFact(ctx context.Context, input sourceport.ImportContext, order []st
 			Paths: []sourceport.Path{{LogicalPath: "data/" + family + "-fact.ndjson", ContentRole: "source_rows", Versions: []int{input.BundleVersion}, StableIdentity: []string{"id"}, StableIdentityInvariantID: invariant}},
 		},
 		Export: func(context.Context, sourceport.ExportContext) error { return nil },
-		Prepare: func(ctx context.Context, _ sourceport.Bundle, scoped sourceport.ImportContext) (any, error) {
+		Prepare: func(ctx context.Context, _ incidentportability.MemberReader, scoped sourceport.ImportContext) (any, error) {
 			return nil, scoped.Facts.Publish(ctx, name, func(add func(string) error) error {
 				for _, key := range keys {
 					if err := add(key); err != nil {
@@ -143,14 +139,4 @@ func ReferencedActors(bundle MapBundle) (sourceport.ActorCatalog, error) {
 		}
 	}
 	return sourceport.NewActorCatalog(descriptors)
-}
-
-// AttributionCapability is a focused test's final-transaction attribution
-// capability. Source ports stage attribution while preparing and only require
-// the capability; tests stand in for the core's step-9 flush with
-// ReadStagedAttributions (Core 01 REQ-01-641).
-type AttributionCapability struct{}
-
-func (AttributionCapability) FlushImportedAttributions(context.Context, incidentportability.MemberReader, ...incidentportability.AttributionStream) error {
-	return errors.New("portabilitysupport: source ports do not flush attribution")
 }

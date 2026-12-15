@@ -240,7 +240,6 @@ INSERT INTO incidents (
 		BundleVersion: 8,
 		IncidentID:    incidentID,
 		ActorUserID:   targetActorID,
-		Attributions:  attributions,
 		ActorAdmitted: savedViewActorAdmission(sourceActorID),
 		Preparation:   portabilitysupport.NewSequencedPreparationStore(),
 	}
@@ -406,7 +405,6 @@ UPDATE saved_views SET saved_view_version = saved_view_version + 1 WHERE saved_v
 		t.Run("validation "+name, func(t *testing.T) {
 			recorder := &recordingAttributionRecorder{localUserID: targetActorID}
 			caseContext := importContext
-			caseContext.Attributions = recorder
 			casePrepared, err := prepareSavedViewImport(context.Background(),
 				savedViewMapBundle{
 					"data/saved_views.ndjson": encodePortableSavedViewRow(t, privateRow),
@@ -435,25 +433,6 @@ UPDATE saved_views SET saved_view_version = saved_view_version + 1 WHERE saved_v
 		})
 	}
 
-	t.Run("missing attribution capability keeps the owner rank", func(t *testing.T) {
-		caseContext := importContext
-		caseContext.Attributions = nil
-		casePrepared, err := prepareSavedViewImport(context.Background(),
-			savedViewMapBundle{"data/saved_views.ndjson": encodePortableSavedViewRow(t, privateRow)},
-			caseContext,
-		)
-		if err != nil {
-			t.Fatalf("prepare capability case: %v", err)
-		}
-		caseTx, err := db.BeginTx(ctx, pgx.TxOptions{})
-		if err != nil {
-			t.Fatalf("begin capability case: %v", err)
-		}
-		t.Cleanup(func() { _ = caseTx.Rollback(ctx) })
-		err = applyPreparedSavedViewImportTx(ctx, caseTx, casePrepared, caseContext)
-		requireSavedViewInvariantFailure(t, err, "saved_views.owner_tuple_legal")
-	})
-
 	t.Run("tampered staged rows fail closed", func(t *testing.T) {
 		store := portabilitysupport.NewSequencedPreparationStore()
 		caseContext := importContext
@@ -481,7 +460,6 @@ UPDATE saved_views SET saved_view_version = saved_view_version + 1 WHERE saved_v
 	t.Run("duplicate target row fails affected-row admission", func(t *testing.T) {
 		recorder := &recordingAttributionRecorder{localUserID: targetActorID}
 		caseContext := importContext
-		caseContext.Attributions = recorder
 		casePrepared, err := prepareSavedViewImport(context.Background(),
 			savedViewMapBundle{
 				"data/saved_views.ndjson": encodePortableSavedViewRow(t, privateRow),
@@ -530,7 +508,6 @@ type attributionEntry struct {
 }
 
 type recordingAttributionRecorder struct {
-	portabilitysupport.AttributionCapability
 	localUserID uuid.UUID
 	entries     []attributionEntry
 }
@@ -1169,14 +1146,10 @@ func strictSavedViewImportContext(t testing.TB) savedViewImportContext {
 	}
 }
 
-// flushSavedViewStagedAttribution stands in for the core's step-9 flush: Core
-// 01 REQ-01-641 stages the owner attribution while preparing, and Saved Views
-// records none row by row.
+// flushSavedViewStagedAttribution stands in for the core's step-9 flush of the
+// owner attribution Saved Views staged while preparing (Core 01 REQ-01-641).
 func flushSavedViewStagedAttribution(t testing.TB, prepared preparedSavedViewImport, importContext savedViewImportContext, recorder *recordingAttributionRecorder) {
 	t.Helper()
-	if len(recorder.entries) != 0 {
-		t.Fatalf("apply recorded attribution row by row: %#v", recorder.entries)
-	}
 	reader := incidentportability.OpenAttributions(context.Background(), importContext.Preparation, prepared.attribution)
 	for reader.Next() {
 		row := reader.Row()

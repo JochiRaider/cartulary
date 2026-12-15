@@ -45,7 +45,7 @@ func TestActorExportCombinesNativeAndImportedDescriptorsAndRejectsCollisions_Int
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				members := fixtureMembers(t, map[string][]byte{"data/actors.ndjson": []byte(tc.body + "\n")})
-				catalog, err := validateImportedActors(ctx, members, incidentID)
+				catalog, err := validateImportedActors(ctx, members)
 				if tc.invariant != "" {
 					var failure *verificationError
 					if !errors.As(err, &failure) || failure.ReasonCode != "source_family_invalid" || failure.SourceFamilyID != "actors" || failure.InvariantID != tc.invariant {
@@ -58,7 +58,7 @@ func TestActorExportCombinesNativeAndImportedDescriptorsAndRejectsCollisions_Int
 					name = ""
 				}
 				descriptor, exists := catalog.Lookup(actorID)
-				if err != nil || catalog.Len() != 1 || !exists || descriptor.SourceActorID != actorID || descriptor.DisplayName != name || descriptor.EmailHint != "" || descriptor.ProviderSubjectHint != "" {
+				if err != nil || len(catalog.Descriptors()) != 1 || !exists || descriptor.SourceActorID != actorID || descriptor.DisplayName != name || descriptor.EmailHint != "" || descriptor.ProviderSubjectHint != "" {
 					t.Fatalf("valid actor descriptor = %#v, exists=%v, error=%v", descriptor, exists, err)
 				}
 			})
@@ -67,7 +67,7 @@ func TestActorExportCombinesNativeAndImportedDescriptorsAndRejectsCollisions_Int
 			for _, value := range []string{"null", `""`, "17", "true", "{}", "[]"} {
 				t.Run(field+"/"+value, func(t *testing.T) {
 					body := strings.TrimSuffix(row, "}") + `,"` + field + `":` + value + "}\n"
-					_, err := validateImportedActors(ctx, fixtureMembers(t, map[string][]byte{"data/actors.ndjson": []byte(body)}), incidentID)
+					_, err := validateImportedActors(ctx, fixtureMembers(t, map[string][]byte{"data/actors.ndjson": []byte(body)}))
 					var failure *verificationError
 					if !errors.As(err, &failure) || failure.ReasonCode != "source_family_invalid" || failure.SourceFamilyID != "actors" || failure.InvariantID != "actors.reference_complete" {
 						t.Fatalf("invalid hint admission = %v", err)
@@ -101,7 +101,7 @@ INSERT INTO incidents (
 	members := fixtureMembers(t, map[string][]byte{
 		"data/actors.ndjson": []byte(`{"actor_id":"00000000-0000-4000-8000-000000110502","display_name":"Imported Actor","email_hint":"imported-actor@example.test","provider_subject_hint":"issuer.example.test/subject-17"}` + "\n"),
 	})
-	catalog, err := validateImportedActors(ctx, members, incidentID)
+	catalog, err := validateImportedActors(ctx, members)
 	if err != nil {
 		t.Fatalf("validate actor descriptor: %v", err)
 	}
@@ -167,7 +167,7 @@ INSERT INTO incidents (
 		members := fixtureMembers(t, map[string][]byte{
 			"data/actors.ndjson": []byte(`{"actor_id":"00000000-0000-4000-8000-000000110502","display_name":"","email_hint":" ","provider_subject_hint":"\t"}` + "\n"),
 		})
-		catalog, err := validateImportedActors(ctx, members, incidentID)
+		catalog, err := validateImportedActors(ctx, members)
 		if err != nil {
 			t.Fatal(err)
 		}

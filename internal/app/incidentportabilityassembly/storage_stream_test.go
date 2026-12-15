@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"github.com/JochiRaider/cartulary/internal/app/incidentportabilityassembly"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles"
 )
@@ -33,7 +35,7 @@ func TestIncidentBundleRootStorageStreamsBoundedArchives_Unit(t *testing.T) {
 	if staged.ArchiveContent != wantContent {
 		t.Fatalf("staged content=%+v want=%+v", staged.ArchiveContent, wantContent)
 	}
-	reader, actual, err := storage.OpenStaged(staged.BundleStagingRef, size)
+	reader, actual, err := storage.OpenStaged(context.Background(), staged.BundleStagingRef, size)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +47,8 @@ func TestIncidentBundleRootStorageStreamsBoundedArchives_Unit(t *testing.T) {
 	if hex.EncodeToString(digest.Sum(nil)) != staged.SHA256 {
 		t.Fatal("upload seal differs from retained bytes")
 	}
-	published, err := storage.Publish(context.Background(), "22222222-2222-4222-8222-222222222222", size, func(destination io.Writer) error {
+	bundleID := uuid.MustParse("22222222-2222-4222-8222-222222222222")
+	published, err := storage.Publish(context.Background(), bundleID, size, func(destination io.Writer) error {
 		_, err := io.CopyBuffer(destination, io.NewSectionReader(reader, 0, actual), make([]byte, 32<<10))
 		return err
 	})
@@ -56,7 +59,7 @@ func TestIncidentBundleRootStorageStreamsBoundedArchives_Unit(t *testing.T) {
 	if published.ArchiveContent != wantContent {
 		t.Fatalf("published content=%+v want=%+v", published.ArchiveContent, wantContent)
 	}
-	public, err := storage.OpenPublished(context.Background(), published.BundleStorageRef, published.ArchiveContent)
+	public, err := storage.OpenPublished(context.Background(), bundleID, published.BundleStorageRef, published.ArchiveContent)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,35 +71,35 @@ func TestIncidentBundleRootStorageStreamsBoundedArchives_Unit(t *testing.T) {
 	_ = public.Close()
 	wrong := published.ArchiveContent
 	wrong.SHA256 = strings.Repeat("0", 64)
-	if reader, err := storage.OpenPublished(context.Background(), published.BundleStorageRef, wrong); err == nil {
+	if reader, err := storage.OpenPublished(context.Background(), bundleID, published.BundleStorageRef, wrong); err == nil {
 		reader.Close()
 		t.Fatal("wrong published hash admitted")
 	}
 	wrong = published.ArchiveContent
 	wrong.ByteSize--
-	if reader, err := storage.OpenPublished(context.Background(), published.BundleStorageRef, wrong); err == nil {
+	if reader, err := storage.OpenPublished(context.Background(), bundleID, published.BundleStorageRef, wrong); err == nil {
 		reader.Close()
 		t.Fatal("wrong published size admitted")
 	}
 	canceled, cancel := context.WithCancel(context.Background())
 	cancel()
-	if reader, err := storage.OpenPublished(canceled, published.BundleStorageRef, published.ArchiveContent); !errors.Is(err, context.Canceled) {
+	if reader, err := storage.OpenPublished(canceled, bundleID, published.BundleStorageRef, published.ArchiveContent); !errors.Is(err, context.Canceled) {
 		if reader != nil {
 			reader.Close()
 		}
 		t.Fatal("canceled public read", err)
 	}
-	oversized, _, oversizeErr := storage.OpenStaged(staged.BundleStagingRef, size-1)
+	oversized, _, oversizeErr := storage.OpenStaged(context.Background(), staged.BundleStagingRef, size-1)
 	if oversized != nil {
 		_ = oversized.Close()
 	}
 	if !errors.Is(oversizeErr, incidentbundles.ErrArchiveBytesExceeded) {
 		t.Fatal("oversize open admitted", oversizeErr)
 	}
-	if err := storage.RemoveStaged(staged.BundleStagingRef); err != nil {
+	if err := storage.RemoveStaged(context.Background(), staged.BundleStagingRef); err != nil {
 		t.Fatal(err)
 	}
-	if err := storage.RemovePublished(published.BundleStorageRef); err != nil {
+	if err := storage.RemovePublished(context.Background(), published.BundleStorageRef); err != nil {
 		t.Fatal(err)
 	}
 
@@ -118,7 +121,7 @@ func TestIncidentBundleRootStorageStreamsBoundedArchives_Unit(t *testing.T) {
 		}
 	})
 	t.Run("ignored writer failure cannot seal", func(t *testing.T) {
-		_, err := storage.Publish(context.Background(), "33333333-3333-4333-8333-333333333333", 3, func(destination io.Writer) error {
+		_, err := storage.Publish(context.Background(), uuid.MustParse("33333333-3333-4333-8333-333333333333"), 3, func(destination io.Writer) error {
 			_, _ = io.WriteString(destination, "too long")
 			return nil
 		})

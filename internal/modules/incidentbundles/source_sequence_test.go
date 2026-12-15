@@ -10,9 +10,11 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/importfinalizerport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
+	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 func TestImportSequenceRepairFollowsAllOwnerValidation_Unit(t *testing.T) {
@@ -39,17 +41,29 @@ func TestImportSequenceRepairFollowsAllOwnerValidation_Unit(t *testing.T) {
 				if got != uuid.Nil {
 					t.Fatal("failed import returned an incident identity")
 				}
-				if failAt == "sequence.begin" || failAt == "sequence.finish" {
-					var failure *verificationError
-					if !errors.As(err, &failure) || failure.ReasonCode != "source_family_invalid" || failure.SourceFamilyID != "revisions" || failure.InvariantID != "revisions.sequence_repair_after_validation" {
-						t.Fatalf("sequence failure = %#v, %v", failure, err)
-					}
-				} else if !errors.Is(err, trace.failure) {
-					t.Fatalf("stage failure was lost: %v", err)
+				// An operational failure of any stage, the sequence calls
+				// included, keeps its cause and is never a bundle verdict.
+				var verdict *verificationError
+				if !errors.Is(err, trace.failure) || errors.As(err, &verdict) {
+					t.Fatalf("stage failure = %v, want its cause and no verdict", err)
 				}
 			}
 			if !slices.Equal(trace.events, wantStages) {
 				t.Fatalf("coordinator stages = %v, want %v", trace.events, wantStages)
+			}
+		})
+	}
+
+	// Only a sequence invariant Revisions proves (SQLSTATE 22003) is the
+	// revisions family's verdict on the imported revisions.
+	for _, failAt := range []string{"sequence.begin", "sequence.finish"} {
+		t.Run(failAt+" invariant is the revisions verdict", func(t *testing.T) {
+			trace := newSequenceOrderTrace(t, failAt)
+			trace.failure = &pgconn.PgError{Code: "22003", Message: "record revision sequence is exhausted"}
+			got, err := applySequenceOrderImport(trace)
+			var failure *verificationError
+			if got != uuid.Nil || !errors.As(err, &failure) || failure.ReasonCode != "source_family_invalid" || failure.SourceFamilyID != "revisions" || failure.InvariantID != "revisions.sequence_repair_after_validation" {
+				t.Fatalf("sequence invariant failure = %s, %#v, %v", got, failure, err)
 			}
 		})
 	}
@@ -170,6 +184,11 @@ func (s sequenceOrderPort) ValidateImportTx(ctx context.Context, tx pgx.Tx, _ so
 		s.trace.t.Fatal("source validation changed prepared identity")
 	}
 	return s.trace.step(ctx, tx, s.family+".validate")
+}
+
+// PreparedAttributions stages nothing: the trace orders the writes only.
+func (sequenceOrderPort) PreparedAttributions(sourceport.Prepared, sourceport.ImportContext) ([]incidentportability.AttributionStream, error) {
+	return nil, nil
 }
 
 type sequenceOrderTx struct {

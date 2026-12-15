@@ -25,8 +25,12 @@ func stageBundleArchive(ctx context.Context, source io.ReaderAt, size int64, mem
 	if source == nil || size < 1 {
 		return &verificationError{ReasonCode: "missing_required_file"}
 	}
+	source = stagedArchive{source: source}
 	var magic [4]byte
-	n, _ := source.ReadAt(magic[:], 0)
+	n, err := source.ReadAt(magic[:], 0)
+	if err != nil && err != io.EOF {
+		return err
+	}
 	switch {
 	case n >= 4 && bytes.Equal(magic[:2], []byte("PK")):
 		return stageZIP(ctx, source, size, members)
@@ -34,7 +38,7 @@ func stageBundleArchive(ctx context.Context, source io.ReaderAt, size int64, mem
 		input := bufio.NewReader(io.NewSectionReader(source, 0, size))
 		gz, err := gzip.NewReader(input)
 		if err != nil {
-			return &verificationError{ReasonCode: "unsupported_member_type"}
+			return archiveVerdict(err, "unsupported_member_type")
 		}
 		defer gz.Close()
 		gz.Multistream(false)
@@ -42,7 +46,7 @@ func stageBundleArchive(ctx context.Context, source io.ReaderAt, size int64, mem
 			return err
 		}
 		if _, err := input.Peek(1); err != io.EOF {
-			return &verificationError{ReasonCode: "unsupported_member_type"}
+			return archiveVerdict(err, "unsupported_member_type")
 		}
 		return nil
 	default:
@@ -56,7 +60,7 @@ func stageZIP(ctx context.Context, source io.ReaderAt, size int64, members *memb
 	}
 	archive, err := zip.NewReader(source, size)
 	if err != nil {
-		return &verificationError{ReasonCode: "unsupported_member_type"}
+		return archiveVerdict(err, "unsupported_member_type")
 	}
 	if err := checkMemberCount(len(archive.File), members.limits); err != nil {
 		return err
@@ -81,7 +85,7 @@ func stageZIP(ctx context.Context, source io.ReaderAt, size int64, members *memb
 			}
 			continue
 		}
-		if file.UncompressedSize64 > uint64(members.maximumBytes()-members.total) {
+		if file.UncompressedSize64 > uint64(members.limits.IncidentBundles.MaxExtractedBytes-members.total) {
 			return &verificationError{ReasonCode: "archive_extracted_bytes_exceeded"}
 		}
 		if err := checkCompressionRatio(members.total+int64(file.UncompressedSize64), size, members.limits); err != nil {
@@ -89,15 +93,12 @@ func stageZIP(ctx context.Context, source io.ReaderAt, size int64, members *memb
 		}
 		input, err := file.Open()
 		if err != nil {
-			return &verificationError{ReasonCode: "checksum_mismatch"}
+			return archiveVerdict(err, "checksum_mismatch")
 		}
-		sealed, writeErr := members.WriteMember(ctx, file.Name, input)
+		sealed, writeErr := members.WriteMember(ctx, file.Name, archiveContentReader{source: input})
 		closeErr := input.Close()
-		if errors.Is(writeErr, zip.ErrChecksum) {
-			return &verificationError{ReasonCode: "checksum_mismatch"}
-		}
 		if writeErr != nil {
-			return writeErr
+			return memberContentVerdict(writeErr)
 		}
 		if closeErr != nil {
 			return closeErr
@@ -113,10 +114,7 @@ func stageTAR(ctx context.Context, source io.Reader, containerSize int64, member
 	// Bound expanded framing too, including hidden PAX headers and trailing zero
 	// blocks. Those bytes do not evade the normal extracted-member ceiling.
 	maxMembers := members.limits.Archives.MaxMembers
-	if maxMembers <= 0 {
-		maxMembers = defaultArchiveMaxMembers
-	}
-	framing := &io.LimitedReader{R: source, N: members.maximumBytes() + maxMembers*1024 + PortabilityParticipantByteLimit + 1}
+	framing := &io.LimitedReader{R: source, N: members.limits.IncidentBundles.MaxExtractedBytes + maxMembers*1024 + incidentportability.MaxControlMemberBytes + 1}
 	archive := tar.NewReader(framing)
 	seen := map[string]bool{}
 	count := 0
@@ -129,7 +127,7 @@ func stageTAR(ctx context.Context, source io.Reader, containerSize int64, member
 			break
 		}
 		if err != nil {
-			return &verificationError{ReasonCode: "unsupported_member_type"}
+			return archiveVerdict(err, "unsupported_member_type")
 		}
 		count++
 		if err := checkMemberCount(count, members.limits); err != nil {
@@ -150,15 +148,15 @@ func stageTAR(ctx context.Context, source io.Reader, containerSize int64, member
 			}
 			continue
 		}
-		if header.Size < 0 || header.Size > members.maximumBytes()-members.total {
+		if header.Size < 0 || header.Size > members.limits.IncidentBundles.MaxExtractedBytes-members.total {
 			return &verificationError{ReasonCode: "archive_extracted_bytes_exceeded"}
 		}
 		if err := checkCompressionRatio(members.total+header.Size, containerSize, members.limits); err != nil {
 			return err
 		}
-		sealed, err := members.WriteMember(ctx, header.Name, archive)
+		sealed, err := members.WriteMember(ctx, header.Name, archiveContentReader{source: archive})
 		if err != nil {
-			return err
+			return memberContentVerdict(err)
 		}
 		if sealed.ByteSize != header.Size {
 			return &verificationError{ReasonCode: "checksum_mismatch"}
@@ -185,7 +183,7 @@ func stageTAR(ctx context.Context, source io.Reader, containerSize int64, member
 			return nil
 		}
 		if err != nil {
-			return &verificationError{ReasonCode: "checksum_mismatch"}
+			return archiveVerdict(err, "checksum_mismatch")
 		}
 	}
 }
@@ -249,14 +247,11 @@ func admitZIPDirectory(source io.ReaderAt, size int64, limits Limits) error {
 	} else if uint64(binary.LittleEndian.Uint16(end[8:])) != count {
 		return &verificationError{ReasonCode: "unsupported_member_type"}
 	}
-	maximum := limits.Archives.MaxMembers
-	if maximum <= 0 {
-		maximum = defaultArchiveMaxMembers
-	}
-	if count > uint64(maximum) {
+	maximum := uint64(limits.Archives.MaxMembers)
+	if count > maximum {
 		return &verificationError{ReasonCode: "archive_member_count_exceeded"}
 	}
-	if directoryBytes > PortabilityParticipantByteLimit || directoryOffset > uint64(size) || directoryBytes > uint64(size)-directoryOffset {
+	if directoryBytes > uint64(incidentportability.MaxControlMemberBytes) || directoryOffset > uint64(size) || directoryBytes > uint64(size)-directoryOffset {
 		return &verificationError{ReasonCode: "malformed_manifest"}
 	}
 	// Do not trust the EOCD count to bound allocation: count the actual records
@@ -269,16 +264,19 @@ func admitZIPDirectory(source io.ReaderAt, size int64, limits Limits) error {
 		if err == io.EOF && n == 0 {
 			break
 		}
-		if err != nil || binary.LittleEndian.Uint32(header[:]) != 0x02014b50 {
+		if err != nil {
+			return archiveVerdict(err, "malformed_manifest")
+		}
+		if binary.LittleEndian.Uint32(header[:]) != 0x02014b50 {
 			return &verificationError{ReasonCode: "malformed_manifest"}
 		}
 		actual++
-		if actual > uint64(maximum) {
+		if actual > maximum {
 			return &verificationError{ReasonCode: "archive_member_count_exceeded"}
 		}
 		skip := int64(binary.LittleEndian.Uint16(header[28:])) + int64(binary.LittleEndian.Uint16(header[30:])) + int64(binary.LittleEndian.Uint16(header[32:]))
 		if _, err := io.CopyN(io.Discard, directory, skip); err != nil {
-			return &verificationError{ReasonCode: "malformed_manifest"}
+			return archiveVerdict(err, "malformed_manifest")
 		}
 	}
 	if actual != count {
@@ -342,11 +340,79 @@ func verifyStagedArchiveDigest(ctx context.Context, source io.ReaderAt, size int
 			break
 		}
 		if err != nil {
-			return &verificationError{ReasonCode: "checksum_mismatch"}
+			return &stagedReadError{err: err}
 		}
 	}
 	if read != size || hex.EncodeToString(digest.Sum(nil)) != expected {
 		return &verificationError{ReasonCode: "checksum_mismatch"}
 	}
 	return nil
+}
+
+// stagedReadError is a failure to read the staged upload itself: a fault of
+// the server's storage, never a verdict on the submitted bundle.
+type stagedReadError struct{ err error }
+
+func (e *stagedReadError) Error() string {
+	return "incident bundle: read staged upload: " + e.err.Error()
+}
+func (e *stagedReadError) Unwrap() error { return e.err }
+
+// stagedArchive reads the staged upload and marks every read failure other
+// than its end as a stagedReadError. Container decoders turn their source's
+// errors into format verdicts, so the mark is what keeps a storage fault
+// from being reported as a malformed bundle.
+type stagedArchive struct{ source io.ReaderAt }
+
+func (a stagedArchive) ReadAt(p []byte, offset int64) (int, error) {
+	n, err := a.source.ReadAt(p, offset)
+	if err != nil && err != io.EOF {
+		err = &stagedReadError{err: err}
+	}
+	return n, err
+}
+
+// archiveVerdict is the rejection with reason, unless err is or wraps a
+// failure to read the staged upload, which it returns unchanged.
+func archiveVerdict(err error, reason string) error {
+	var read *stagedReadError
+	if errors.As(err, &read) {
+		return err
+	}
+	return &verificationError{ReasonCode: reason}
+}
+
+// archiveContentReader reads one member's bytes out of its container. Every
+// read failure other than a staged-upload read failure is a fault in the
+// member's encoding (a corrupt stream, a checksum, a truncated entry), which
+// it marks as an archiveContentError.
+type archiveContentReader struct{ source io.Reader }
+
+func (r archiveContentReader) Read(p []byte) (int, error) {
+	n, err := r.source.Read(p)
+	if err != nil && err != io.EOF {
+		var read *stagedReadError
+		if !errors.As(err, &read) {
+			err = &archiveContentError{err: err}
+		}
+	}
+	return n, err
+}
+
+type archiveContentError struct{ err error }
+
+func (e *archiveContentError) Error() string {
+	return "incident bundle: member encoding: " + e.err.Error()
+}
+func (e *archiveContentError) Unwrap() error { return e.err }
+
+// memberContentVerdict classifies a member write failure: a fault in the
+// member's encoding is checksum_mismatch, and anything else, a storage fault
+// or a staging limit verdict, is returned unchanged.
+func memberContentVerdict(err error) error {
+	var content *archiveContentError
+	if errors.As(err, &content) {
+		return &verificationError{ReasonCode: "checksum_mismatch"}
+	}
+	return err
 }

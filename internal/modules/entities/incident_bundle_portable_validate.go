@@ -3,13 +3,14 @@ package entities
 import (
 	"context"
 	"errors"
+
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
 func validatePreparedEntityImportTx(ctx context.Context, tx pgx.Tx, prepared preparedEntityImport, input sourceport.ImportContext) error {
-	if tx == nil || !prepared.binding.matches(input) || input.Attributions == nil {
+	if tx == nil || !prepared.binding.matches(input) {
 		return entitySourceFailure(entitySourceIdentity)
 	}
 	var failures entityFailureAccumulator

@@ -28,7 +28,7 @@ func NewSourcePort() (sourceport.Port, error) {
 		Export: func(ctx context.Context, exportContext sourceport.ExportContext) error {
 			return exportFiles(ctx, exportContext, stateManifest)
 		},
-		Prepare: func(ctx context.Context, bundle sourceport.Bundle, importContext sourceport.ImportContext) (any, error) {
+		Prepare: func(ctx context.Context, bundle incidentportability.MemberReader, importContext sourceport.ImportContext) (any, error) {
 			return prepareImport(ctx, descriptor, stateManifest, bundle, importContext)
 		},
 		Apply: func(ctx context.Context, tx pgx.Tx, value any, importContext sourceport.ImportContext) error {
@@ -121,7 +121,7 @@ func applyPreparedTx(
 	if !ok {
 		return &sourceStateError{reason: "wrong prepared value"}
 	}
-	if tx == nil || !prepared.matches(importContext) || importContext.ActorUserID == uuid.Nil || importContext.Attributions == nil {
+	if tx == nil || !prepared.matches(importContext) || importContext.ActorUserID == uuid.Nil {
 		return &sourceStateError{reason: "prepared value binding mismatch"}
 	}
 	if invariantID, err := validateDatabasePreconditions(ctx, tx, prepared, importContext); err != nil {
@@ -240,7 +240,7 @@ func validatePreparedTx(
 	if !ok {
 		return &sourceStateError{reason: "wrong prepared value"}
 	}
-	if tx == nil || !prepared.matches(importContext) || importContext.Attributions == nil {
+	if tx == nil || !prepared.matches(importContext) {
 		return &sourceStateError{reason: "prepared value binding mismatch"}
 	}
 	if invariantID, err := validatePersistedState(ctx, tx, prepared, importContext, stateManifest); err != nil {

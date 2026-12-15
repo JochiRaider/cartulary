@@ -10,7 +10,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -27,7 +26,6 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/referencetest"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 )
 
 func TestPortableFatalCompletionPreservesParent_Integration(t *testing.T) {
@@ -35,7 +33,7 @@ func TestPortableFatalCompletionPreservesParent_Integration(t *testing.T) {
 	for _, phase := range []string{"after_abort", "after_receipt", "cooperative"} {
 		t.Run(phase, func(t *testing.T) { testPortableFatalAfterAbort(t, phase) })
 	}
-	t.Run("deadline expiry fails the parent as a service_unavailable timeout", testPortableDeadlineFailure)
+	t.Run("proven-absent deadline or conflict fails the parent retryably", testPortableDeadlineFailure)
 	f := referencetest.NewPortable(t)
 	fatal := make(chan error, 1)
 	lifetime, err := reference_data.NewVerificationLifetime(20*time.Millisecond, func(err error) { fatal <- err })
@@ -459,24 +457,18 @@ type portableMutationBarrier struct {
 	barrier func(context.Context, pgx.Tx)
 }
 
+// FinalizeIncidentBundleJobFailure holds the terminal transaction after the
+// owner mutation, the parent's AbortTx, and before the Job's terminal write.
 func (f portableMutationBarrier) FinalizeIncidentBundleJobFailure(ctx context.Context, request incidentbundles.JobFailureFinalization) (jobs.Resource, error) {
 	mutate := request.Mutate
 	request.Mutate = func(ctx context.Context, tx pgx.Tx) error {
-		return mutate(ctx, &portablePostAbortTx{Tx: tx, barrier: f.barrier})
+		if err := mutate(ctx, tx); err != nil {
+			return err
+		}
+		f.barrier(ctx, tx)
+		return nil
 	}
 	return f.JobSuccessFinalizer.FinalizeIncidentBundleJobFailure(ctx, request)
-}
-
-type portablePostAbortTx struct {
-	pgx.Tx
-	barrier func(context.Context, pgx.Tx)
-}
-
-func (tx *portablePostAbortTx) Exec(ctx context.Context, query string, args ...any) (pgconn.CommandTag, error) {
-	if strings.Contains(query, "UPDATE incident_bundle_job_payloads") {
-		tx.barrier(ctx, tx.Tx)
-	}
-	return tx.Tx.Exec(ctx, query, args...)
 }
 
 type portableReceiptBarrier struct {
@@ -496,15 +488,22 @@ func (p portableReceiptBarrier) ReconcileFinalIdempotencyOutcomeTx(ctx context.C
 // the common finalizer: the Job fails through the timeout finalizer with
 // service_unavailable, retryable=true and its registered reason (Extensions
 // Table 9-C, EXT-REQ-219, Table 26-B), and publishes no incident.
+// testPortableDeadlineFailure: a proven-absent deadline expiry or transaction
+// conflict ends the parent with its retryable Job error through the shared
+// finalizer, and publishes no incident state (EXT-REQ-219, Table 9-C).
 func testPortableDeadlineFailure(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		cause   error
+		code    string
 		reason  string
 		seconds int64
+		timeout bool
 	}{
-		{"participant", &incidentbundles.PortabilityTimeoutError{ProfileID: "network_flow_activity", Operation: "import", TimeoutSeconds: 300}, "extension_participant_timeout", 300},
-		{"transaction", fmt.Errorf("rollback proved commit absent: %w", crossownertransaction.ErrTimeout), "extension_transaction_timeout", 30},
+		{"participant", incidentbundles.ParticipantTimeoutForTest("network_flow_activity", "import", 300), "service_unavailable", "extension_participant_timeout", 300, true},
+		{"transaction", fmt.Errorf("rollback proved commit absent: %w", crossownertransaction.ErrTimeout), "service_unavailable", "extension_transaction_timeout", 30, true},
+		{"deadlock", fmt.Errorf("rollback proved commit absent: %w", &crossownertransaction.ConflictError{ReasonCode: "deadlock_detected"}), "transaction_conflict", "deadlock_detected", 0, false},
+		{"serialization", &crossownertransaction.ConflictError{ReasonCode: "serialization_failure"}, "transaction_conflict", "serialization_failure", 0, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := referencetest.NewPortable(t)
@@ -549,7 +548,7 @@ func testPortableDeadlineFailure(t *testing.T) {
 			if err != nil {
 				t.Fatal("deadline failure finalization", err)
 			}
-			if finalizer.timeouts != 1 || finalizer.failures != 0 {
+			if wantTimeouts := map[bool]int{true: 1}[tc.timeout]; finalizer.timeouts != wantTimeouts || finalizer.failures != 1-wantTimeouts {
 				t.Fatalf("finalizer calls timeout=%d failure=%d", finalizer.timeouts, finalizer.failures)
 			}
 			job, err := f.Manager.Get(t.Context(), execution.JobID())
@@ -557,9 +556,12 @@ func testPortableDeadlineFailure(t *testing.T) {
 				t.Fatal("deadline failure not published", job.Status, err)
 			}
 			summary := *job.ErrorSummary
-			if summary.Code != "service_unavailable" || !summary.Retryable || summary.Details["reason_code"] != tc.reason ||
-				fmt.Sprint(summary.Details["timeout_seconds"]) != fmt.Sprint(tc.seconds) || summary.Details["operation_id"] != execution.JobID().String() {
-				t.Fatalf("deadline Job error = %#v", summary)
+			if summary.Code != tc.code || !summary.Retryable || summary.Details["reason_code"] != tc.reason {
+				t.Fatalf("proven-absent Job error = %#v", summary)
+			}
+			if tc.timeout && (fmt.Sprint(summary.Details["timeout_seconds"]) != fmt.Sprint(tc.seconds) || summary.Details["operation_id"] != execution.JobID().String()) ||
+				!tc.timeout && len(summary.Details) != 1 {
+				t.Fatalf("proven-absent Job error details = %#v", summary.Details)
 			}
 			var incidents int
 			if err := f.Pool.QueryRow(t.Context(), `SELECT count(*) FROM incidents`).Scan(&incidents); err != nil || incidents != 0 {

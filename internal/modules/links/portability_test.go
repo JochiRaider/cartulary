@@ -13,7 +13,6 @@ import (
 
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
-	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 	"github.com/JochiRaider/cartulary/internal/modules/links"
 	linkfacts "github.com/JochiRaider/cartulary/internal/modules/links/facts"
 	timelinetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport"
@@ -61,22 +60,18 @@ func TestLinksIncidentBundleRejectsUnknownLinkMembersBeforeMutation(t *testing.T
 			if err != nil {
 				t.Fatalf("encode unknown-member link row: %v", err)
 			}
-			attributions := &countingLinkAttributions{}
 			_, err = port.PrepareImport(context.Background(), portabilitysupport.MapBundle{
 				"data/record_links.ndjson": append(payload, '\n'),
 				"data/tags.ndjson":         {},
 				"data/record_tags.ndjson":  {},
 			}, sourceport.ImportContext{
 				IncidentID: incident.ID, ActorUserID: actor.ID, BundleVersion: 8,
-				OperationID: "unknown-member-" + member, Attributions: attributions,
+				OperationID: "unknown-member-" + member,
 				Preparation: portabilitysupport.NewPreparationStore(),
 			})
 			var failure *sourceport.Failure
 			if !errors.As(err, &failure) || failure.InvariantID() != "links_tags.source_identity_admitted" {
 				t.Fatalf("unknown member error = %T %[1]v, want source-identity failure", err)
-			}
-			if attributions.calls != 0 {
-				t.Fatalf("unknown member recorded %d attributions before rejection", attributions.calls)
 			}
 			var count int
 			if err := tx.QueryRow(context.Background(), `SELECT count(*) FROM record_links WHERE record_link_id = $1`, linkID).Scan(&count); err != nil {
@@ -115,13 +110,4 @@ func TestLinksIncidentBundleRejectsUnknownLinkMembersBeforeMutation(t *testing.T
 	if !errors.As(err, &readFailure) || closedRecordFacts.RecordLinks != nil || closedRecordFacts.RecordTags != nil {
 		t.Fatalf("record fact failure = (%#v, %T %[2]v), want FactReadError without partial facts", closedRecordFacts, err)
 	}
-}
-
-type countingLinkAttributions struct {
-	portabilitysupport.AttributionCapability
-	calls int
-}
-
-func (*countingLinkAttributions) ImportedAttributions() []incidentportability.ImportedAttribution {
-	return []incidentportability.ImportedAttribution{}
 }

@@ -31,9 +31,9 @@ type preparedImport struct {
 }
 
 func (p preparedImport) matches(input sourceport.ImportContext, binding *preparationBinding) bool {
-	return p.binding == binding && binding.contractMajor == sourceport.ContractMajor && p.members == nil && p.staged && input.Preparation != nil && p.incidentID == input.IncidentID && p.actorID == input.ActorUserID && p.operationID == input.OperationID && p.version == input.BundleVersion && input.Attributions != nil
+	return p.binding == binding && binding.contractMajor == sourceport.ContractMajor && p.members == nil && p.staged && input.Preparation != nil && p.incidentID == input.IncidentID && p.actorID == input.ActorUserID && p.operationID == input.OperationID && p.version == input.BundleVersion
 }
-func prepare(ctx context.Context, bundle sourceport.Bundle, input sourceport.ImportContext, descriptor sourceport.Descriptor, binding *preparationBinding) (preparedImport, error) {
+func prepare(ctx context.Context, bundle incidentportability.MemberReader, input sourceport.ImportContext, descriptor sourceport.Descriptor, binding *preparationBinding) (preparedImport, error) {
 	if input.IncidentID == uuid.Nil || input.ActorUserID == uuid.Nil || input.BundleVersion != 8 {
 		return preparedImport{}, sourceport.ErrPreparedBinding
 	}

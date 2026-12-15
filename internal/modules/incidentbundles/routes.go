@@ -113,11 +113,7 @@ func (s *service) serveBundle(w http.ResponseWriter, r *http.Request, content bo
 		return
 	}
 	if content {
-		if record.BundleStorageRef.String() != "incident-bundles/"+record.BundleID.String()+".zip" {
-			writeAPIError(w, r, internalAPIError())
-			return
-		}
-		reader, err := s.storage.OpenPublished(r.Context(), record.BundleStorageRef, ArchiveContent{ByteSize: record.BundleByteSize, SHA256: record.BundleSHA256})
+		reader, err := s.storage.OpenPublished(r.Context(), record.BundleID, record.BundleStorageRef, ArchiveContent{ByteSize: record.BundleByteSize, SHA256: record.BundleSHA256})
 		if err != nil {
 			writeAPIError(w, r, internalAPIError())
 			return
@@ -174,10 +170,9 @@ func (s *service) handleExport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	result, err := s.store.acceptExport(r.Context(), exportAcceptedParams{
-		ActorUserID:       principal.User.ID,
-		Request:           request,
-		NormalizedRequest: request.Normalized,
-		Now:               s.now(),
+		ActorUserID: principal.User.ID,
+		Request:     request,
+		Now:         s.now(),
 	})
 	if errors.Is(err, authn.ErrClientTxnConflict) {
 		writeAPIError(w, r, clientTxnConflict(request.ClientTxnID))
@@ -211,11 +206,11 @@ func (s *service) handleImport(w http.ResponseWriter, r *http.Request) {
 	accepted := false
 	defer func() {
 		if !accepted && staged.BundleStagingRef.String() != "" {
-			_ = s.storage.RemoveStaged(staged.BundleStagingRef)
+			_ = s.storage.RemoveStaged(context.WithoutCancel(r.Context()), staged.BundleStagingRef)
 		}
 	}()
 	envelope, envelopeErr, receiveErr := httpapi.ParseStreamingUploadEnvelope(r,
-		httpapi.UploadEnvelopePolicy{FileContentTypes: acceptedIncidentBundleFileContentTypes()}, PortabilityParticipantByteLimit,
+		httpapi.UploadEnvelopePolicy{FileContentTypes: acceptedIncidentBundleFileContentTypes()}, importMetadataByteLimit,
 		func(source io.Reader) (string, error) {
 			var err error
 			staged, err = s.storage.Stage(r.Context(), source, incidentBundleArchiveByteLimit(s.worker.limits.IncidentBundles.MaxExtractedBytes))
@@ -240,12 +235,11 @@ func (s *service) handleImport(w http.ResponseWriter, r *http.Request) {
 	}
 	stagingReference := staged.BundleStagingRef
 	result, err := s.store.acceptImport(r.Context(), importAcceptedParams{
-		ActorUserID:       principal.User.ID,
-		Request:           request,
-		UploadedSHA256:    envelope.FileSHA256Hex,
-		BundleStagingRef:  stagingReference,
-		NormalizedRequest: request.Normalized,
-		Now:               s.now(),
+		ActorUserID:      principal.User.ID,
+		Request:          request,
+		UploadedSHA256:   envelope.FileSHA256Hex,
+		BundleStagingRef: stagingReference,
+		Now:              s.now(),
 	})
 	if errors.Is(err, authn.ErrClientTxnConflict) {
 		writeAPIError(w, r, clientTxnConflict(request.ClientTxnID))

@@ -465,7 +465,6 @@ func taskDecisionImportContext(harness tasksDecisionsPortabilityHarness, operati
 		BundleVersion: 8,
 		OperationID:   "tasks-decisions-" + operationID,
 		Actors:        actors,
-		Attributions:  &taskDecisionAttributions{local: harness.actor.ID},
 		Preparation:   portabilitysupport.NewPreparationStore(),
 	}
 }

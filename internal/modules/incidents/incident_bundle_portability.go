@@ -82,7 +82,6 @@ type incidentSourceImportContext struct {
 	actorUserID   uuid.UUID
 	bundleVersion int
 	operationID   string
-	attributions  incidentportability.AttributionRecorder
 	actorAdmitted func(string) bool
 }
 
@@ -492,8 +491,7 @@ func applyIncidentBundleIncidentTx(
 	if !ok {
 		return fmt.Errorf("%w: Incidents prepared import has type %T", errIncidentSourceCatalog, value)
 	}
-	if db == nil || !prepared.matches(contract, importContext) || importContext.actorUserID == uuid.Nil ||
-		importContext.attributions == nil {
+	if db == nil || !prepared.matches(contract, importContext) || importContext.actorUserID == uuid.Nil {
 		return fmt.Errorf("%w: Incidents prepared import binding mismatch", errIncidentSourcePreparedBinding)
 	}
 	row := prepared.row

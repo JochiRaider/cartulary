@@ -52,6 +52,7 @@ type importJobTransactions interface {
 type importJobOperations interface {
 	HandlerPayload(context.Context, jobs.Execution) (json.RawMessage, error)
 	ObserveExecution(context.Context, jobs.Execution) (jobs.Resource, error)
+	ObserveCancellation(context.Context, jobs.Execution, context.CancelCauseFunc) func()
 	UpdateProgress(context.Context, jobs.Execution, jobs.Progress, *string) (jobs.Resource, error)
 	CompleteCanceled(context.Context, jobs.Execution, jobs.CancellationCompletion) (jobs.Resource, error)
 }

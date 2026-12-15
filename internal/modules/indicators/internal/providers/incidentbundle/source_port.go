@@ -24,7 +24,7 @@ func NewSourcePort(paths []sourceport.Path, consumer reference_data.Consumer, as
 			}
 			return exportFiles(evaluate, ctx, input)
 		},
-		Prepare: func(ctx context.Context, bundle sourceport.Bundle, importContext sourceport.ImportContext) (any, error) {
+		Prepare: func(ctx context.Context, bundle incidentportability.MemberReader, importContext sourceport.ImportContext) (any, error) {
 			evaluate, set, err := identity.FromConsumerSet(ctx, consumer)
 			if err != nil {
 				return nil, err

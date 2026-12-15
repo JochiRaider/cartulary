@@ -13,10 +13,10 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 )
 
-// ErrFactUnavailable reports a fact read that the catalog's recorded order does
+// errFactUnavailable reports a fact read that the catalog's recorded order does
 // not admit, or a fact its family never published. It is a programming error
 // and fails closed.
-var ErrFactUnavailable = errors.New("incident bundle source fact is unavailable")
+var errFactUnavailable = errors.New("incident bundle source fact is unavailable")
 
 // ImportFacts carries read-only facts that a family publishes from its own
 // preparation. A family earlier in the catalog's recorded order publishes; a
@@ -65,7 +65,7 @@ func factPrefix(family, name string) string {
 // sealed, sorted, deduplicated set. A family publishes each name once.
 func (f *ImportFacts) Publish(ctx context.Context, name string, produce func(add func(key string) error) error) error {
 	if f == nil || f.registry == nil || f.family == "" || strings.TrimSpace(name) == "" || strings.ContainsAny(name, "/.") || produce == nil {
-		return ErrFactUnavailable
+		return errFactUnavailable
 	}
 	registry, key := f.registry, factKey(f.family, name)
 	registry.mu.Lock()
@@ -73,10 +73,10 @@ func (f *ImportFacts) Publish(ctx context.Context, name string, produce func(add
 	_, exists := registry.published[key]
 	registry.mu.Unlock()
 	if !known || registry.store == nil {
-		return ErrFactUnavailable
+		return errFactUnavailable
 	}
 	if exists {
-		return fmt.Errorf("%w: %s published twice", ErrFactUnavailable, key)
+		return fmt.Errorf("%w: %s published twice", errFactUnavailable, key)
 	}
 	stager := incidentportability.NewSortedKeyStager(ctx, registry.store, factPrefix(f.family, name), 0)
 	if err := produce(stager.Add); err != nil {
@@ -89,7 +89,7 @@ func (f *ImportFacts) Publish(ctx context.Context, name string, produce func(add
 	registry.mu.Lock()
 	defer registry.mu.Unlock()
 	if _, exists := registry.published[key]; exists {
-		return fmt.Errorf("%w: %s published twice", ErrFactUnavailable, key)
+		return fmt.Errorf("%w: %s published twice", errFactUnavailable, key)
 	}
 	registry.published[key] = runs
 	return nil
@@ -99,7 +99,7 @@ func (f *ImportFacts) Publish(ctx context.Context, name string, produce func(add
 // family prepares. Only a family earlier in the recorded order may be read.
 func (f *ImportFacts) Fact(family, name string) (incidentportability.SortedKeySet, error) {
 	if f == nil || f.registry == nil || f.family == "" {
-		return incidentportability.SortedKeySet{}, ErrFactUnavailable
+		return incidentportability.SortedKeySet{}, errFactUnavailable
 	}
 	registry := f.registry
 	registry.mu.Lock()
@@ -107,11 +107,11 @@ func (f *ImportFacts) Fact(family, name string) (incidentportability.SortedKeySe
 	publisher, publisherKnown := registry.order[family]
 	reader, readerKnown := registry.order[f.family]
 	if !publisherKnown || !readerKnown || publisher >= reader {
-		return incidentportability.SortedKeySet{}, fmt.Errorf("%w: %s may not read %s", ErrFactUnavailable, f.family, factKey(family, name))
+		return incidentportability.SortedKeySet{}, fmt.Errorf("%w: %s may not read %s", errFactUnavailable, f.family, factKey(family, name))
 	}
 	runs, ok := registry.published[factKey(family, name)]
 	if !ok {
-		return incidentportability.SortedKeySet{}, fmt.Errorf("%w: %s was not published", ErrFactUnavailable, factKey(family, name))
+		return incidentportability.SortedKeySet{}, fmt.Errorf("%w: %s was not published", errFactUnavailable, factKey(family, name))
 	}
 	return incidentportability.SortedKeySet{Source: factReader{store: registry.store, prefix: factPrefix(family, name)}, Runs: runs}, nil
 }
@@ -134,7 +134,7 @@ func (r factReader) Members() []incidentportability.Member {
 
 func (r factReader) OpenMember(ctx context.Context, path string) (io.ReadCloser, incidentportability.Member, error) {
 	if !strings.HasPrefix(path, r.prefix) {
-		return nil, incidentportability.Member{}, ErrFactUnavailable
+		return nil, incidentportability.Member{}, errFactUnavailable
 	}
 	return r.store.OpenMember(ctx, path)
 }

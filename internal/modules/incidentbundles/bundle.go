@@ -26,7 +26,6 @@ const (
 	bundleFormat              = "cartulary.incident_bundle"
 	bundleVersion             = 8
 	sourceBoundaryTokenPrefix = "cartulary.source_boundary.v1:"
-	tarTypeRegA               = byte(0)
 )
 
 var incidentBundleOptionalSectionTokens = map[string]struct{}{
@@ -77,7 +76,6 @@ var requiredStructuredFiles = []string{
 }
 
 type manifestInput struct {
-	Limits               *Limits
 	BundleID             string
 	IncidentID           string
 	IncidentKey          string
@@ -91,7 +89,6 @@ type bundleArchive struct {
 	members        incidentportability.MemberReader
 	context        context.Context
 	ManifestSHA256 string
-	ChecksumLines  []string
 	Manifest       bundleManifest
 }
 
@@ -125,7 +122,6 @@ type verifiedBundle struct {
 	Manifest       bundleManifest
 	ManifestSHA256 string
 	Members        incidentportability.MemberReader
-	Checksums      map[string]string
 }
 
 type verificationError struct {
@@ -168,7 +164,7 @@ func buildBundleArchive(ctx context.Context, input manifestInput, members *membe
 		}
 		boundaryBytes += int64(len(encodedFile))
 		checksumBytes += int64(64 + 2 + len(file.Path) + 1)
-		if boundaryBytes > PortabilityParticipantByteLimit || checksumBytes > PortabilityParticipantByteLimit {
+		if boundaryBytes > incidentportability.MaxControlMemberBytes || checksumBytes > incidentportability.MaxControlMemberBytes {
 			return bundleArchive{}, &verificationError{ReasonCode: "malformed_manifest"}
 		}
 		_, _ = boundary.Write(encodedFile)
@@ -191,28 +187,28 @@ func buildBundleArchive(ctx context.Context, input manifestInput, members *membe
 		return bundleArchive{}, err
 	}
 	// Replace the four-byte null Files value with its bounded array and LF.
-	if int64(len(encodedHeader))-4+boundaryBytes+1 > PortabilityParticipantByteLimit {
+	if int64(len(encodedHeader))-4+boundaryBytes+1 > incidentportability.MaxControlMemberBytes {
 		return bundleArchive{}, &verificationError{ReasonCode: "malformed_manifest"}
 	}
 	encoded, err := canonicaljson.MarshalExtension(manifest)
 	if err != nil {
 		return bundleArchive{}, err
 	}
-	if int64(len(encoded)) > PortabilityParticipantByteLimit {
+	if int64(len(encoded)) > incidentportability.MaxControlMemberBytes {
 		return bundleArchive{}, &verificationError{ReasonCode: "malformed_manifest"}
 	}
 	if _, err := members.WriteMember(ctx, "manifest.json", bytes.NewReader(encoded)); err != nil {
 		return bundleArchive{}, err
 	}
 	checksums := strings.Join(checksumLines, "\n") + "\n"
-	if int64(len(checksums)) > PortabilityParticipantByteLimit {
+	if int64(len(checksums)) > incidentportability.MaxControlMemberBytes {
 		return bundleArchive{}, &verificationError{ReasonCode: "malformed_manifest"}
 	}
 	if _, err := members.WriteMember(ctx, "integrity/checksums.sha256", strings.NewReader(checksums)); err != nil {
 		return bundleArchive{}, err
 	}
 	members.Seal()
-	return bundleArchive{members: members, context: ctx, ManifestSHA256: hashHex(encoded), ChecksumLines: checksumLines, Manifest: manifest}, nil
+	return bundleArchive{members: members, context: ctx, ManifestSHA256: hashHex(encoded), Manifest: manifest}, nil
 }
 
 func verifyBundle(ctx context.Context, members incidentportability.MemberReader) (verifiedBundle, error) {
@@ -223,7 +219,7 @@ func verifyBundle(ctx context.Context, members incidentportability.MemberReader)
 		}
 		files[member.Path] = member
 	}
-	manifestBytes, err := readControlMember(ctx, members, "manifest.json", PortabilityParticipantByteLimit)
+	manifestBytes, err := readControl(ctx, members, "manifest.json")
 	if err != nil {
 		return verifiedBundle{}, err
 	}
@@ -246,26 +242,21 @@ func verifyBundle(ctx context.Context, members incidentportability.MemberReader)
 		return verifiedBundle{}, &verificationError{ReasonCode: "malformed_manifest"}
 	}
 	boundaryDigest, hasBoundaryPrefix := strings.CutPrefix(manifest.SourceChangeSetHighWatermark, sourceBoundaryTokenPrefix)
-	if !hasBoundaryPrefix || len(boundaryDigest) != sha256.Size*2 || strings.Trim(boundaryDigest, "0123456789abcdef") != "" {
+	if !hasBoundaryPrefix || !isLowerHexSHA256(boundaryDigest) {
 		return verifiedBundle{}, &verificationError{ReasonCode: "malformed_manifest"}
 	}
 	if err := validateManifestVocabularies(manifest); err != nil {
 		return verifiedBundle{}, err
 	}
-	if signatureBytes, ok := files["integrity/signature.ed25519"]; ok {
-		if signatureBytes.ByteSize == 0 || manifest.SigningKeyID == nil || strings.TrimSpace(*manifest.SigningKeyID) == "" {
-			return verifiedBundle{}, &verificationError{ReasonCode: "signature_mismatch"}
-		}
+	// No signature scheme is supported, so any signature member fails
+	// verification. The manifest may still name a signing key (Core 01).
+	if _, ok := files["integrity/signature.ed25519"]; ok {
 		return verifiedBundle{}, &verificationError{ReasonCode: "signature_mismatch"}
 	}
-	requiredPaths, err := requiredStructuredFilesForVersion(manifest.BundleVersion)
-	if err != nil {
+	if err := validateClosedBundlePaths(files, requiredStructuredFiles); err != nil {
 		return verifiedBundle{}, err
 	}
-	if err := validateClosedBundlePaths(files, requiredPaths); err != nil {
-		return verifiedBundle{}, err
-	}
-	for _, pathName := range requiredPaths {
+	for _, pathName := range requiredStructuredFiles {
 		if _, ok := files[pathName]; !ok {
 			return verifiedBundle{}, &verificationError{ReasonCode: "missing_required_file"}
 		}
@@ -274,7 +265,7 @@ func verifyBundle(ctx context.Context, members incidentportability.MemberReader)
 	if !ok {
 		return verifiedBundle{}, &verificationError{ReasonCode: "checksum_mismatch"}
 	}
-	checksumBytes, err := readControlMember(ctx, members, "integrity/checksums.sha256", PortabilityParticipantByteLimit)
+	checksumBytes, err := readControl(ctx, members, "integrity/checksums.sha256")
 	if err != nil {
 		return verifiedBundle{}, err
 	}
@@ -323,7 +314,6 @@ func verifyBundle(ctx context.Context, members incidentportability.MemberReader)
 		Manifest:       manifest,
 		ManifestSHA256: hashHex(manifestBytes),
 		Members:        members,
-		Checksums:      checksums,
 	}, nil
 }
 
@@ -388,15 +378,6 @@ func RequiredStructuredPathsByVersion() map[int][]string {
 	return map[int][]string{bundleVersion: slices.Clone(requiredStructuredFiles)}
 }
 
-func requiredStructuredFilesForVersion(version int) ([]string, error) {
-	switch version {
-	case bundleVersion:
-		return requiredStructuredFiles, nil
-	default:
-		return nil, &verificationError{ReasonCode: "unsupported_bundle_version"}
-	}
-}
-
 func validateClosedBundlePaths(files map[string]incidentportability.Member, requiredPaths []string) error {
 	required := make(map[string]struct{}, len(requiredPaths))
 	for _, filePath := range requiredPaths {
@@ -407,7 +388,7 @@ func validateClosedBundlePaths(files map[string]incidentportability.Member, requ
 			continue
 		}
 		switch filePath {
-		case "manifest.json", "integrity/checksums.sha256", "integrity/signature.ed25519":
+		case "manifest.json", "integrity/checksums.sha256":
 			continue
 		}
 		if strings.HasPrefix(filePath, "blobs/sha256/") || strings.HasPrefix(filePath, "sources/sha256/") || strings.HasPrefix(filePath, "ext/") {
@@ -537,7 +518,7 @@ func classifyTarMember(header *tar.Header) (archiveMemberKind, error) {
 	switch header.Typeflag {
 	case tar.TypeDir:
 		return archiveMemberDirectory, nil
-	case tar.TypeReg, tarTypeRegA:
+	case tar.TypeReg:
 		return archiveMemberFile, nil
 	default:
 		return archiveMemberFile, &verificationError{ReasonCode: "unsupported_member_type"}
@@ -545,11 +526,7 @@ func classifyTarMember(header *tar.Header) (archiveMemberKind, error) {
 }
 
 func checkMemberCount(count int, limits Limits) error {
-	max := limits.Archives.MaxMembers
-	if max <= 0 {
-		max = defaultArchiveMaxMembers
-	}
-	if int64(count) > max {
+	if int64(count) > limits.Archives.MaxMembers {
 		return &verificationError{ReasonCode: "archive_member_count_exceeded"}
 	}
 	return nil
@@ -557,9 +534,6 @@ func checkMemberCount(count int, limits Limits) error {
 
 func checkCompressionRatio(extracted int64, compressed int64, limits Limits) error {
 	max := limits.Archives.MaxCompressionRatio
-	if max <= 0 {
-		max = defaultArchiveMaxCompressionRatio
-	}
 	if compressed <= 0 {
 		compressed = 1
 	}
@@ -619,19 +593,4 @@ func safeArchiveMemberPath(pathName string, isDirectory bool) bool {
 		return safeBundlePath(pathName)
 	}
 	return safeBundlePath(strings.TrimSuffix(pathName, "/"))
-}
-
-func canonicalStringSet(values []string) []string {
-	seen := map[string]struct{}{}
-	for _, value := range values {
-		if value != "" {
-			seen[value] = struct{}{}
-		}
-	}
-	result := make([]string, 0, len(seen))
-	for value := range seen {
-		result = append(result, value)
-	}
-	sort.Strings(result)
-	return result
 }

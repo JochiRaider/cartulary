@@ -3,6 +3,7 @@ package evidence
 import (
 	"context"
 	"errors"
+
 	"github.com/JochiRaider/cartulary/internal/modules/evidence/internal/sourcevalue"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
@@ -32,7 +33,7 @@ type preparedEvidenceImport struct {
 }
 
 func (p preparedEvidenceImport) matches(input sourceport.ImportContext, binding *evidencePreparationBinding) bool {
-	return binding != nil && p.binding == binding && binding.contractMajor == sourceport.ContractMajor && p.staged && p.members == nil && input.Preparation != nil && p.incidentID == input.IncidentID && p.actorID == input.ActorUserID && p.operationID == input.OperationID && p.version == input.BundleVersion && input.Attributions != nil
+	return binding != nil && p.binding == binding && binding.contractMajor == sourceport.ContractMajor && p.staged && p.members == nil && input.Preparation != nil && p.incidentID == input.IncidentID && p.actorID == input.ActorUserID && p.operationID == input.OperationID && p.version == input.BundleVersion
 }
 
 // inTransaction binds the prepared value to the port's preparation scope.
@@ -40,7 +41,7 @@ func (p preparedEvidenceImport) inTransaction(input sourceport.ImportContext) pr
 	p.store = input.Preparation
 	return p
 }
-func prepareEvidenceImport(ctx context.Context, bundle sourceport.Bundle, input sourceport.ImportContext, d sourceport.Descriptor, binding *evidencePreparationBinding) (preparedEvidenceImport, error) {
+func prepareEvidenceImport(ctx context.Context, bundle incidentportability.MemberReader, input sourceport.ImportContext, d sourceport.Descriptor, binding *evidencePreparationBinding) (preparedEvidenceImport, error) {
 	if input.IncidentID == uuid.Nil || input.ActorUserID == uuid.Nil || input.BundleVersion != 8 || input.OperationID == "" {
 		return preparedEvidenceImport{}, sourceport.ErrPreparedBinding
 	}

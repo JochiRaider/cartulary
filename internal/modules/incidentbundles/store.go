@@ -13,7 +13,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
@@ -25,6 +24,8 @@ var errNotFound = errors.New("incident bundle: not found")
 type store struct {
 	pool            *pgxpool.Pool
 	jobTransactions JobTransactions
+	// operationTimeout bounds the detached admission-resolution transaction.
+	operationTimeout time.Duration
 }
 
 var errJobAdmissionIndeterminate = errors.New("incident bundle job admission is indeterminate")
@@ -35,33 +36,27 @@ type jobAcceptedResult struct {
 }
 
 type jobPayload struct {
-	JobID              uuid.UUID
-	JobKind            string
-	ActorUserID        uuid.UUID
-	IncidentID         *uuid.UUID
-	BundleID           *uuid.UUID
-	UploadedSHA256     *string
-	BundleStagingRef   *BundleStagingRef
-	ImportedIncidentID *uuid.UUID
-	ManifestSHA256     *string
-	RequestJSON        json.RawMessage
-	CreatedAt          time.Time
+	JobID            uuid.UUID
+	JobKind          string
+	ActorUserID      uuid.UUID
+	IncidentID       *uuid.UUID
+	UploadedSHA256   *string
+	BundleStagingRef *BundleStagingRef
+	RequestJSON      json.RawMessage
 }
 
 type exportAcceptedParams struct {
-	ActorUserID       uuid.UUID
-	Request           exportRequest
-	NormalizedRequest []byte
-	Now               time.Time
+	ActorUserID uuid.UUID
+	Request     exportRequest
+	Now         time.Time
 }
 
 type importAcceptedParams struct {
-	ActorUserID       uuid.UUID
-	Request           importMetadataRequest
-	UploadedSHA256    string
-	BundleStagingRef  BundleStagingRef
-	NormalizedRequest []byte
-	Now               time.Time
+	ActorUserID      uuid.UUID
+	Request          importMetadataRequest
+	UploadedSHA256   string
+	BundleStagingRef BundleStagingRef
+	Now              time.Time
 }
 
 type exportCompleteParams struct {
@@ -95,12 +90,12 @@ type descriptorRecord struct {
 	BundleStorageRef     BundleStorageRef
 }
 
-func newStore(pool *pgxpool.Pool, jobTransactions JobTransactions) *store {
-	return &store{pool: pool, jobTransactions: jobTransactions}
+func newStore(pool *pgxpool.Pool, jobTransactions JobTransactions, operationTimeout time.Duration) *store {
+	return &store{pool: pool, jobTransactions: jobTransactions, operationTimeout: operationTimeout}
 }
 
 func (s *store) acceptExport(ctx context.Context, params exportAcceptedParams) (jobAcceptedResult, error) {
-	requestHash := hashBytes(params.NormalizedRequest)
+	requestHash := hashBytes(params.Request.Normalized)
 	key := authn.RouteIdempotencyKey{
 		RouteKey:    "incident_bundles.export",
 		ActorUserID: params.ActorUserID,
@@ -116,7 +111,7 @@ func (s *store) acceptExport(ctx context.Context, params exportAcceptedParams) (
 				ProfileID,
 				jobs.NewRouteIdempotencyKey(key.RouteKey, key.ActorUserID, key.ScopeKey, key.ClientTxnID),
 				scope,
-				params.NormalizedRequest,
+				params.Request.Normalized,
 			)
 			if err != nil {
 				return jobs.Resource{}, err
@@ -137,7 +132,7 @@ func (s *store) acceptExport(ctx context.Context, params exportAcceptedParams) (
 			if err != nil {
 				return jobs.Resource{}, err
 			}
-			if err := insertJobPayloadTx(ctx, tx, jobID, "export", params.ActorUserID, &params.Request.IncidentID, nil, nil, nil, params.NormalizedRequest, params.Now); err != nil {
+			if err := insertJobPayloadTx(ctx, tx, jobID, "export", params.ActorUserID, &params.Request.IncidentID, nil, nil, params.Request.Normalized); err != nil {
 				return jobs.Resource{}, err
 			}
 			return job, nil
@@ -146,7 +141,7 @@ func (s *store) acceptExport(ctx context.Context, params exportAcceptedParams) (
 }
 
 func (s *store) acceptImport(ctx context.Context, params importAcceptedParams) (jobAcceptedResult, error) {
-	requestHash := hashBytes(params.NormalizedRequest)
+	requestHash := hashBytes(params.Request.Normalized)
 	key := authn.RouteIdempotencyKey{
 		RouteKey:    "incident_bundles.import",
 		ActorUserID: params.ActorUserID,
@@ -162,7 +157,7 @@ func (s *store) acceptImport(ctx context.Context, params importAcceptedParams) (
 				ProfileID,
 				jobs.NewRouteIdempotencyKey(key.RouteKey, key.ActorUserID, key.ScopeKey, key.ClientTxnID),
 				scope,
-				params.NormalizedRequest,
+				params.Request.Normalized,
 			)
 			if err != nil {
 				return jobs.Resource{}, err
@@ -185,7 +180,7 @@ func (s *store) acceptImport(ctx context.Context, params importAcceptedParams) (
 			}
 			uploadedSHA := params.UploadedSHA256
 			stagingReference := params.BundleStagingRef
-			if err := insertJobPayloadTx(ctx, tx, jobID, "import", params.ActorUserID, nil, nil, &uploadedSHA, &stagingReference, params.NormalizedRequest, params.Now); err != nil {
+			if err := insertJobPayloadTx(ctx, tx, jobID, "import", params.ActorUserID, nil, &uploadedSHA, &stagingReference, params.Request.Normalized); err != nil {
 				return jobs.Resource{}, err
 			}
 			return job, nil
@@ -240,7 +235,7 @@ func (s *store) acceptJob(ctx context.Context, params jobAdmissionParams) (jobAc
 // receipt read without this barrier could race an original commit still running
 // on the server and wrongly authorize deleting the committed upload.
 func (s *store) resolveJobAdmission(parent context.Context, params jobAdmissionParams, attempted jobs.Resource, commitErr error) (jobAcceptedResult, error) {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), s.operationTimeout)
 	defer cancel()
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -267,9 +262,9 @@ func (s *store) resolveJobAdmission(parent context.Context, params jobAdmissionP
 	return jobAcceptedResult{Job: job, Replayed: job.JobID != attempted.JobID}, nil
 }
 
-func (s *store) completeExportDescriptorTx(ctx context.Context, tx pgx.Tx, params exportCompleteParams) (descriptorRecord, error) {
+func (s *store) completeExportDescriptorTx(ctx context.Context, tx pgx.Tx, params exportCompleteParams) error {
 	if tx == nil {
-		return descriptorRecord{}, errors.New("incident bundle export transaction unavailable")
+		return errors.New("incident bundle export transaction unavailable")
 	}
 	_, err := tx.Exec(ctx, `
 INSERT INTO incident_bundle_exports (
@@ -280,7 +275,7 @@ INSERT INTO incident_bundle_exports (
 VALUES ($1, $2, $3, $4, $5, $6, $7, 'full', 'full', $8, $9, $10, $11, $12, $5)
 `, params.BundleID, params.IncidentID, params.JobID, params.ActorUserID, params.ExportedAt, params.ManifestSHA256, params.ReferencePackMode, params.OptionalSections, params.RequiredCapabilities, params.BundleSHA256, params.BundleByteSize, params.BundleStorageRef.String())
 	if err != nil {
-		return descriptorRecord{}, err
+		return err
 	}
 	for _, file := range params.ManifestFiles {
 		sha := strings.TrimPrefix(file.SHA256, "sha256:")
@@ -289,23 +284,151 @@ INSERT INTO incident_bundle_manifest_files (bundle_id, path, sha256, size_bytes,
 VALUES ($1, $2, $3, $4, $5)
 `, params.BundleID, file.Path, sha, file.SizeBytes, file.Required)
 		if err != nil {
-			return descriptorRecord{}, err
+			return err
 		}
+	}
+	return nil
+}
+
+// recordExportIntent records the bundle an export attempt is about to
+// publish, before it writes anything. The execution is validated in the same
+// transaction, so an attempt that has lost its job records nothing and
+// publishes nothing. Reconciliation attributes a published archive to its job
+// through this record.
+func (s *store) recordExportIntent(ctx context.Context, execution jobs.Execution, jobID uuid.UUID, bundleID uuid.UUID) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+	if err := s.jobTransactions.ValidateExecutionTx(ctx, tx, execution); err != nil {
+		return err
 	}
 	tag, err := tx.Exec(ctx, `
 UPDATE incident_bundle_job_payloads
-   SET bundle_id = $2,
-       manifest_sha256 = $3,
-       updated_at = $4
- WHERE job_id = $1
-`, params.JobID, params.BundleID, params.ManifestSHA256, params.ExportedAt)
+   SET bundle_id = $2
+ WHERE job_id = $1 AND job_kind = 'export'
+`, jobID, bundleID)
 	if err != nil {
-		return descriptorRecord{}, err
+		return err
 	}
 	if tag.RowsAffected() != 1 {
-		return descriptorRecord{}, errNotFound
+		return errNotFound
 	}
-	return getDescriptorTx(ctx, tx, params.BundleID)
+	return tx.Commit(ctx)
+}
+
+// exportIntents returns, for each given bundle that an export attempt
+// recorded, the export job whose latest attempt recorded it.
+func (s *store) exportIntents(ctx context.Context, bundleIDs []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+	rows, err := s.pool.Query(ctx, `
+SELECT bundle_id, job_id
+  FROM incident_bundle_job_payloads
+ WHERE job_kind = 'export' AND bundle_id = ANY($1::uuid[])
+`, bundleIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	intents := make(map[uuid.UUID]uuid.UUID, len(bundleIDs))
+	for rows.Next() {
+		var bundleID, jobID uuid.UUID
+		if err := rows.Scan(&bundleID, &jobID); err != nil {
+			return nil, err
+		}
+		intents[bundleID] = jobID
+	}
+	return intents, rows.Err()
+}
+
+// describedBundles returns which of the given bundles have a descriptor.
+func (s *store) describedBundles(ctx context.Context, bundleIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
+	rows, err := s.pool.Query(ctx, `SELECT bundle_id FROM incident_bundle_exports WHERE bundle_id = ANY($1::uuid[])`, bundleIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	described := make(map[uuid.UUID]bool, len(bundleIDs))
+	for rows.Next() {
+		var bundleID uuid.UUID
+		if err := rows.Scan(&bundleID); err != nil {
+			return nil, err
+		}
+		described[bundleID] = true
+	}
+	return described, rows.Err()
+}
+
+// stagedInput is an import payload whose upload may still be stored.
+type stagedInput struct {
+	jobID uuid.UUID
+	ref   BundleStagingRef
+}
+
+// stagedInputs returns up to limit payloads that still name a staged upload,
+// in job order after the given job.
+func (s *store) stagedInputs(ctx context.Context, after uuid.UUID, limit int) ([]stagedInput, error) {
+	rows, err := s.pool.Query(ctx, `
+SELECT job_id, bundle_staging_ref
+  FROM incident_bundle_job_payloads
+ WHERE bundle_staging_ref IS NOT NULL AND job_id > $1
+ ORDER BY job_id
+ LIMIT $2
+`, after, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	inputs := make([]stagedInput, 0, limit)
+	for rows.Next() {
+		var input stagedInput
+		var raw string
+		if err := rows.Scan(&input.jobID, &raw); err != nil {
+			return nil, err
+		}
+		if input.ref, err = ParseBundleStagingRef(raw); err != nil {
+			return nil, fmt.Errorf("decode incident bundle staging reference of job %s: %w", input.jobID, err)
+		}
+		inputs = append(inputs, input)
+	}
+	return inputs, rows.Err()
+}
+
+// clearStagedInput records that a payload's upload is gone. It clears only
+// the reference it was given.
+func (s *store) clearStagedInput(ctx context.Context, input stagedInput) error {
+	_, err := s.pool.Exec(ctx, `
+UPDATE incident_bundle_job_payloads
+   SET bundle_staging_ref = NULL
+ WHERE job_id = $1 AND bundle_staging_ref = $2
+`, input.jobID, input.ref.String())
+	return err
+}
+
+// recordedStagedInputs returns which of the given uploads a payload names.
+func (s *store) recordedStagedInputs(ctx context.Context, references []BundleStagingRef) (map[BundleStagingRef]bool, error) {
+	raw := make([]string, len(references))
+	for i, reference := range references {
+		raw[i] = reference.String()
+	}
+	rows, err := s.pool.Query(ctx, `SELECT bundle_staging_ref FROM incident_bundle_job_payloads WHERE bundle_staging_ref = ANY($1::text[])`, raw)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	recorded := make(map[BundleStagingRef]bool, len(references))
+	for rows.Next() {
+		var value string
+		if err := rows.Scan(&value); err != nil {
+			return nil, err
+		}
+		reference, err := ParseBundleStagingRef(value)
+		if err != nil {
+			return nil, err
+		}
+		recorded[reference] = true
+	}
+	return recorded, rows.Err()
 }
 
 func (s *store) getDescriptor(ctx context.Context, bundleID uuid.UUID) (descriptorRecord, error) {
@@ -322,50 +445,6 @@ func (s *store) getJobPayload(ctx context.Context, jobID uuid.UUID) (jobPayload,
 		return jobPayload{}, errNotFound
 	}
 	return payload, err
-}
-
-func markImportCompleteTx(ctx context.Context, tx pgx.Tx, jobID uuid.UUID, incidentID uuid.UUID, manifestSHA string, now time.Time) error {
-	if tx == nil {
-		return errors.New("incident bundle import transaction unavailable")
-	}
-	return markImportComplete(ctx, tx, jobID, incidentID, manifestSHA, now)
-}
-
-type commandExecutor interface {
-	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
-}
-
-func markImportComplete(ctx context.Context, executor commandExecutor, jobID uuid.UUID, incidentID uuid.UUID, manifestSHA string, now time.Time) error {
-	tag, err := executor.Exec(ctx, `
-UPDATE incident_bundle_job_payloads
-   SET imported_incident_id = $2,
-       manifest_sha256 = $3,
-       updated_at = $4
- WHERE job_id = $1
-`, jobID, incidentID, manifestSHA, now)
-	if err != nil {
-		return err
-	}
-	if tag.RowsAffected() != 1 {
-		return errNotFound
-	}
-	return nil
-}
-
-func (s *store) markJobFailureTx(ctx context.Context, tx pgx.Tx, jobID uuid.UUID, reason string, now time.Time) error {
-	command, err := tx.Exec(ctx, `
-UPDATE incident_bundle_job_payloads
-   SET failure_reason = $2,
-       updated_at = $3
- WHERE job_id = $1
-`, jobID, reason, now)
-	if err != nil {
-		return err
-	}
-	if command.RowsAffected() != 1 {
-		return errNotFound
-	}
-	return nil
 }
 
 func (r descriptorRecord) resource() map[string]any {
@@ -409,37 +488,32 @@ SELECT bundle_id, incident_id, exported_at, manifest_sha256, reference_pack_mode
 	return record, err
 }
 
-func insertJobPayloadTx(ctx context.Context, tx pgx.Tx, jobID uuid.UUID, jobKind string, actorUserID uuid.UUID, incidentID *uuid.UUID, bundleID *uuid.UUID, uploadedSHA *string, stagingReference *BundleStagingRef, normalizedRequest []byte, now time.Time) error {
+func insertJobPayloadTx(ctx context.Context, tx pgx.Tx, jobID uuid.UUID, jobKind string, actorUserID uuid.UUID, incidentID *uuid.UUID, uploadedSHA *string, stagingReference *BundleStagingRef, normalizedRequest []byte) error {
 	_, err := tx.Exec(ctx, `
 INSERT INTO incident_bundle_job_payloads (
-    job_id, job_kind, actor_user_id, incident_id, bundle_id, uploaded_sha256,
-    bundle_staging_ref, request_json, created_at, updated_at
+    job_id, job_kind, actor_user_id, incident_id, uploaded_sha256,
+    bundle_staging_ref, request_json
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
-`, jobID, jobKind, actorUserID, incidentID, bundleID, uploadedSHA, storageReferenceValue(stagingReference), json.RawMessage(normalizedRequest), now)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+`, jobID, jobKind, actorUserID, incidentID, uploadedSHA, storageReferenceValue(stagingReference), json.RawMessage(normalizedRequest))
 	return err
 }
 
 func getJobPayloadTx(ctx context.Context, q rowQuerier, jobID uuid.UUID) (jobPayload, error) {
 	var payload jobPayload
 	var incidentID sql.NullString
-	var bundleID sql.NullString
 	var uploadedSHA sql.NullString
 	var stagingPath sql.NullString
-	var importedIncidentID sql.NullString
-	var manifestSHA sql.NullString
 	err := q.QueryRow(ctx, `
-SELECT job_id, job_kind, actor_user_id, incident_id::text, bundle_id::text, uploaded_sha256,
-       bundle_staging_ref, imported_incident_id::text, manifest_sha256, request_json, created_at
+SELECT job_id, job_kind, actor_user_id, incident_id::text, uploaded_sha256,
+       bundle_staging_ref, request_json
   FROM incident_bundle_job_payloads
  WHERE job_id = $1
-`, jobID).Scan(&payload.JobID, &payload.JobKind, &payload.ActorUserID, &incidentID, &bundleID, &uploadedSHA, &stagingPath, &importedIncidentID, &manifestSHA, &payload.RequestJSON, &payload.CreatedAt)
+`, jobID).Scan(&payload.JobID, &payload.JobKind, &payload.ActorUserID, &incidentID, &uploadedSHA, &stagingPath, &payload.RequestJSON)
 	if err != nil {
 		return jobPayload{}, err
 	}
 	payload.IncidentID = uuidPtrFromNullString(incidentID)
-	payload.BundleID = uuidPtrFromNullString(bundleID)
-	payload.ImportedIncidentID = uuidPtrFromNullString(importedIncidentID)
 	payload.UploadedSHA256 = stringPtrFromNull(uploadedSHA)
 	if stagingPath.Valid {
 		reference, parseErr := ParseBundleStagingRef(stagingPath.String)
@@ -448,7 +522,6 @@ SELECT job_id, job_kind, actor_user_id, incident_id::text, bundle_id::text, uplo
 		}
 		payload.BundleStagingRef = &reference
 	}
-	payload.ManifestSHA256 = stringPtrFromNull(manifestSHA)
 	return payload, nil
 }
 

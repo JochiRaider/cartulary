@@ -59,7 +59,7 @@ func InvalidateUnavailablePack(ctx context.Context, pool dbport.DB, storage Arti
 func MaintenanceIntervals(m *Maintenance) []time.Duration {
 	intervals := make([]time.Duration, 0, len(m.loops))
 	for _, loop := range m.loops {
-		intervals = append(intervals, loop.interval)
+		intervals = append(intervals, loop.Interval())
 	}
 	return intervals
 }

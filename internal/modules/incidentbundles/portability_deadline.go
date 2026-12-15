@@ -10,24 +10,24 @@ import (
 	extensiondeadline "github.com/JochiRaider/cartulary/internal/modules/extensions/deadline"
 )
 
-// ErrPortabilityTimeout classifies an Incident Portability participant whose
+// errPortabilityTimeout classifies an Incident Portability participant whose
 // Extensions Table 9-E deadline expired. The operation publishes nothing and
 // the Job fails with service_unavailable/extension_participant_timeout.
-var ErrPortabilityTimeout = errors.New("extension_participant_timeout")
+var errPortabilityTimeout = errors.New("extension_participant_timeout")
 
-// PortabilityTimeoutError carries only the declared diagnostic facts of a
+// portabilityTimeoutError carries only the declared diagnostic facts of a
 // participant deadline expiry: the profile and the effective Table 9-C value.
-type PortabilityTimeoutError struct {
+type portabilityTimeoutError struct {
 	ProfileID      string
 	Operation      string
 	TimeoutSeconds int64
 }
 
-func (e *PortabilityTimeoutError) Error() string {
-	return fmt.Sprintf("%s: %s %s", ErrPortabilityTimeout, e.ProfileID, e.Operation)
+func (e *portabilityTimeoutError) Error() string {
+	return fmt.Sprintf("%s: %s %s", errPortabilityTimeout, e.ProfileID, e.Operation)
 }
 
-func (e *PortabilityTimeoutError) Unwrap() error { return ErrPortabilityTimeout }
+func (e *portabilityTimeoutError) Unwrap() error { return errPortabilityTimeout }
 
 var portabilityMonotonicOrigin = time.Now()
 
@@ -113,7 +113,7 @@ func (d *participantDeadline) interruption(err error) error {
 		return nil
 	}
 	if errors.Is(err, context.DeadlineExceeded) && d.bound.Source == extensiondeadline.SourceLocal && d.bound.Expired(d.orchestrator.clock()) {
-		return &PortabilityTimeoutError{ProfileID: d.profileID, Operation: d.operation, TimeoutSeconds: d.orchestrator.timeoutSeconds()}
+		return &portabilityTimeoutError{ProfileID: d.profileID, Operation: d.operation, TimeoutSeconds: d.orchestrator.timeoutSeconds()}
 	}
 	if cause := context.Cause(d.parent); cause != nil {
 		return cause
@@ -128,7 +128,7 @@ func participantLifetimeError(parent context.Context, err error) error {
 	if err == nil {
 		return nil
 	}
-	if errors.Is(err, ErrPortabilityTimeout) || errors.Is(err, extensiondeadline.ErrGraceExhausted) {
+	if errors.Is(err, errPortabilityTimeout) || errors.Is(err, extensiondeadline.ErrGraceExhausted) {
 		return err
 	}
 	if parent.Err() != nil {
@@ -152,16 +152,9 @@ func saturatingDeadline(now int64, timeout time.Duration) int64 {
 
 func defaultPortabilityClock() int64 { return time.Since(portabilityMonotonicOrigin).Nanoseconds() }
 
-// Timeout is the effective timeouts.extensions.portability_participant_seconds
-// value (Extensions Table 9-C) used by diagnostics.
-func (o *PortabilityOrchestrator) Timeout() time.Duration {
-	if o == nil {
-		return 0
-	}
-	return o.timeout
-}
-
-// timeoutSeconds is Timeout as the declared integer timeout_seconds detail.
+// timeoutSeconds is the effective
+// timeouts.extensions.portability_participant_seconds value (Extensions Table
+// 9-C) as the declared integer timeout_seconds detail.
 func (o *PortabilityOrchestrator) timeoutSeconds() int64 {
-	return int64(o.Timeout() / time.Second)
+	return int64(o.timeout / time.Second)
 }

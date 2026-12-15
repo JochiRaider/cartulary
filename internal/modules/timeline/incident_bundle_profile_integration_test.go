@@ -39,16 +39,14 @@ func TestTimelinePortableProfileTransaction_Integration(t *testing.T) {
 		return tx
 	}
 	port := timeline.NewIncidentBundleSourcePort()
-	prepare := func(t testing.TB, rows ...map[string]any) (sourceport.Prepared, sourceport.ImportContext, *timelineProfileAttributions) {
+	prepare := func(t testing.TB, rows ...map[string]any) (sourceport.Prepared, sourceport.ImportContext) {
 		t.Helper()
 		input := timelineProfileInput(t, incident, actor)
 		prepared, err := port.PrepareImport(ctx, timelineProfileBundle(t, rows...), input)
 		if err != nil {
 			t.Fatal(err)
 		}
-		attrs := &timelineProfileAttributions{local: actor}
-		input.Attributions = attrs
-		return prepared, input, attrs
+		return prepared, input
 	}
 	for _, variant := range []string{"populated", "nulls", "absent"} {
 		t.Run(variant, func(t *testing.T) {
@@ -61,7 +59,7 @@ func TestTimelinePortableProfileTransaction_Integration(t *testing.T) {
 			if variant == "absent" {
 				rows = nil
 			}
-			prepared, input, attrs := prepare(t, rows...)
+			prepared, input := prepare(t, rows...)
 			if err := port.ApplyImportTx(ctx, tx, prepared, input); err != nil {
 				t.Fatal(err)
 			}
@@ -73,10 +71,10 @@ func TestTimelinePortableProfileTransaction_Integration(t *testing.T) {
 				t.Fatal(err)
 			}
 			// Core 01 REQ-01-641: attribution is staged while preparing and
-			// flushed by the core in step 9; the port records none row by row.
+			// flushed by the core in step 9.
 			staged, err := portabilitysupport.ReadStagedAttributions(ctx, port, prepared, input)
-			if err != nil || len(attrs.rows) != 0 {
-				t.Fatalf("staged attribution err=%v recorded=%v", err, attrs.rows)
+			if err != nil {
+				t.Fatalf("staged attribution: %v", err)
 			}
 			if variant == "absent" {
 				if count != 0 || len(staged) != 0 {
@@ -120,7 +118,7 @@ func TestTimelinePortableProfileTransaction_Integration(t *testing.T) {
 			if variant == "unexpected" {
 				rows = nil
 			}
-			prepared, input, _ := prepare(t, rows...)
+			prepared, input := prepare(t, rows...)
 			if err := port.ApplyImportTx(ctx, tx, prepared, input); err != nil {
 				t.Fatal(err)
 			}
@@ -156,15 +154,15 @@ func TestTimelinePortableProfileTransaction_Integration(t *testing.T) {
 			if absent {
 				rows = nil
 			}
-			prepared, input, attrs := prepare(t, rows...)
+			prepared, input := prepare(t, rows...)
 			if _, err := tx.Exec(ctx, `INSERT INTO timeline_time_conversion_profiles(incident_id,enabled,profile_version,updated_at) VALUES($1,false,17,now())`, incident); err != nil {
 				t.Fatal(err)
 			}
 			requireTimelineProfileFailure(t, port.ApplyImportTx(ctx, tx, prepared, input), "source_identity_admitted")
 			var version int64
 			var events int
-			if err := tx.QueryRow(ctx, `SELECT profile_version,(SELECT count(*) FROM timeline_events WHERE incident_id=$1) FROM timeline_time_conversion_profiles WHERE incident_id=$1`, incident).Scan(&version, &events); err != nil || version != 17 || events != 0 || len(attrs.rows) != 0 {
-				t.Fatalf("collision mutated owner: version=%d events=%d attrs=%v err=%v", version, events, attrs.rows, err)
+			if err := tx.QueryRow(ctx, `SELECT profile_version,(SELECT count(*) FROM timeline_events WHERE incident_id=$1) FROM timeline_time_conversion_profiles WHERE incident_id=$1`, incident).Scan(&version, &events); err != nil || version != 17 || events != 0 {
+				t.Fatalf("collision mutated owner: version=%d events=%d err=%v", version, events, err)
 			}
 		})
 	}

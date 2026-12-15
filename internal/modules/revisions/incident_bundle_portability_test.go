@@ -41,12 +41,6 @@ type revisionsPortabilityHarness struct {
 	context    sourceport.ImportContext
 }
 
-type revisionsAttributionRecorder struct {
-	portabilitysupport.AttributionCapability
-	rows       []incidentportability.ImportedAttribution
-	localActor uuid.UUID
-}
-
 type revisionsPortableAttributionResolver struct {
 	rows []incidentportability.ImportedAttribution
 }
@@ -104,10 +98,6 @@ func (r revisionsPortableAttributionResolver) ResolvePortableSourceActors(
 		}
 	}
 	return result, nil
-}
-
-func (r *revisionsAttributionRecorder) ImportedAttributions() []incidentportability.ImportedAttribution {
-	return append([]incidentportability.ImportedAttribution(nil), r.rows...)
 }
 
 func TestRevisionsIncidentBundleInvariantAttribution(t *testing.T) {
@@ -843,8 +833,6 @@ func TestRevisionsIncidentBundleRoundTripIsDeterministic(t *testing.T) {
 			importContext.BundleVersion = version
 			importContext.OperationID = uuid.NewString()
 			importContext.Actors = actors
-			attributions := &revisionsAttributionRecorder{localActor: harness.actor.ID}
-			importContext.Attributions = attributions
 			prepared, err := harness.port.PrepareImport(context.Background(), bundle, importContext)
 			if err != nil {
 				t.Fatalf("prepare valid Revisions bundle: %v", err)
@@ -1029,14 +1017,13 @@ INSERT INTO hosts (
 	if err != nil {
 		t.Fatalf("build portable actor catalog: %v", err)
 	}
-	attributions := &revisionsAttributionRecorder{localActor: actor.ID}
 	return revisionsPortabilityHarness{
 		db: store.DB, actor: actor, incidentID: incident.ID, recordID: recordID,
 		changeSet: uuid.New(), createdAt: createdAt, snapshot: snapshot, port: port,
 		context: sourceport.ImportContext{
 			IncidentID: incident.ID, ActorUserID: actor.ID, BundleVersion: 8,
-			OperationID:  uuid.NewString(),
-			Attributions: attributions, Actors: actors,
+			OperationID: uuid.NewString(),
+			Actors:      actors,
 			Preparation: portabilitysupport.NewPreparationStore(),
 		},
 	}
@@ -1073,7 +1060,6 @@ func (h revisionsPortabilityHarness) validBundle(t testing.TB) portabilitysuppor
 
 func (h revisionsPortabilityHarness) freshImportContext() sourceport.ImportContext {
 	input := h.context
-	input.Attributions = &revisionsAttributionRecorder{localActor: h.actor.ID}
 	return input
 }
 
@@ -1217,11 +1203,7 @@ func replacePortableActorIDs(value any, oldActorID string, newActorID string) {
 // preparing; the core flushes exactly these rows in step 9.
 func revisionsStagedAttributions(t testing.TB, port sourceport.Port, prepared sourceport.Prepared, input sourceport.ImportContext, localActor uuid.UUID) []incidentportability.ImportedAttribution {
 	t.Helper()
-	staged, ok := port.(sourceport.StagedAttributionPort)
-	if !ok {
-		t.Fatal("Revisions port does not stage attribution")
-	}
-	streams, err := staged.PreparedAttributions(prepared, input)
+	streams, err := port.PreparedAttributions(prepared, input)
 	if err != nil || len(streams) != 1 {
 		t.Fatalf("staged attribution streams=%d err=%v", len(streams), err)
 	}

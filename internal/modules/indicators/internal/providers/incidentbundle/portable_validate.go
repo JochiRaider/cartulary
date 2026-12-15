@@ -26,7 +26,7 @@ type portableRecordEnvelope struct {
 }
 
 func validatePreparedIndicatorImportTx(evaluate identity.Evaluator, ctx context.Context, tx pgx.Tx, prepared preparedIndicatorImport, input sourceport.ImportContext) error {
-	if tx == nil || !prepared.binding.matches(input) || input.Attributions == nil || !prepared.staged || input.Preparation == nil {
+	if tx == nil || !prepared.binding.matches(input) || !prepared.staged || input.Preparation == nil {
 		return indicatorSourceFailure(representationInvariant)
 	}
 	prepared.evaluate = evaluate

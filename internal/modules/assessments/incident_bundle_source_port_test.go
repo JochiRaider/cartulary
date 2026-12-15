@@ -226,7 +226,6 @@ func TestAssessmentIncidentBundleAdmission_Unit(t *testing.T) {
 }
 
 type assessmentAttributions struct {
-	portabilitysupport.AttributionCapability
 	local uuid.UUID
 	rows  []incidentportability.ImportedAttribution
 }
@@ -295,7 +294,6 @@ func TestAssessmentIncidentBundleTransaction_Integration(t *testing.T) {
 					t.Fatal(err)
 				}
 				attributions := &assessmentAttributions{local: actor}
-				input.Attributions = attributions
 				tx := begin(t)
 				if err := port.ApplyImportTx(ctx, tx, prepared, input); err != nil {
 					t.Fatal(err)
@@ -305,9 +303,6 @@ func TestAssessmentIncidentBundleTransaction_Integration(t *testing.T) {
 				}
 				// Core 01 REQ-01-641: attribution is staged while preparing; this
 				// stands in for the core's step-9 flush.
-				if len(attributions.rows) != 0 {
-					t.Fatalf("apply recorded attribution row by row: %#v", attributions.rows)
-				}
 				staged, err := portabilitysupport.ReadStagedAttributions(ctx, port, prepared, input)
 				if err != nil {
 					t.Fatal(err)
@@ -422,7 +417,6 @@ func TestAssessmentIncidentBundleTransaction_Integration(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			input.Attributions = &assessmentAttributions{local: actor}
 			requireAssessmentPortFailure(t, port.ApplyImportTx(ctx, tx, prepared, input), "subject_type_scope")
 			var count int
 			if err := tx.QueryRow(ctx, `SELECT count(*) FROM assessments WHERE incident_id=$1`, incident).Scan(&count); err != nil || count != 0 {
@@ -440,7 +434,6 @@ func TestAssessmentIncidentBundleTransaction_Integration(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		input.Attributions = &assessmentAttributions{local: actor}
 		tx := begin(t)
 		for _, field := range []string{"incident", "actor", "operation", "version"} {
 			other := input

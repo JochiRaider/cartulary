@@ -15,13 +15,11 @@ import (
 
 type WriteFile func(context.Context, string, int64, io.Reader) error
 
-type Bundle = incidentportability.MemberReader
-
 type ImportRequest struct {
 	IncidentID  uuid.UUID
 	OperationID uuid.UUID
 	References  []byte
-	Bundle      Bundle
+	Bundle      incidentportability.MemberReader
 	// Payloads admits the owner's opaque payload members while preparing and
 	// streams them, verified against their seals, in ApplyTx (Core 01
 	// REQ-01-641); ApplyTx never reopens Bundle. Payloads is nil when the

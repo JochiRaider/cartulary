@@ -44,7 +44,7 @@ func NewIncidentBundleSourcePort() sourceport.Port {
 	descriptor := committedSourceDescriptor()
 	return sourceport.NewAdapter(sourceport.AdapterOptions{
 		Descriptor: descriptor, Export: exportCommittedSources,
-		Prepare: func(ctx context.Context, members sourceport.Bundle, input sourceport.ImportContext) (any, error) {
+		Prepare: func(ctx context.Context, members incidentportability.MemberReader, input sourceport.ImportContext) (any, error) {
 			if input.Preparation == nil || input.Payloads == nil {
 				return nil, errors.New("committed sources: incident bundle preparation staging is required")
 			}
@@ -471,7 +471,7 @@ func validateCommittedSource(source CommittedSource, incidentID uuid.UUID) error
 }
 
 func (p *PreparedCommittedSources) apply(ctx context.Context, tx pgx.Tx, input sourceport.ImportContext) error {
-	if p == nil || p.incidentID != input.IncidentID || input.Attributions == nil {
+	if p == nil || p.incidentID != input.IncidentID {
 		return sourceport.ErrPreparedBinding
 	}
 	store := input.Preparation

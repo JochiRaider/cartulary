@@ -35,7 +35,7 @@ func NewIncidentBundleSourcePort(subtypeCatalog *subtypepresence.Catalog) source
 		},
 		Prepare: func(
 			ctx context.Context,
-			bundle sourceport.Bundle,
+			bundle incidentportability.MemberReader,
 			importContext sourceport.ImportContext,
 		) (any, error) {
 			prepared, err := prepareRecordsImport(ctx,
@@ -95,9 +95,8 @@ func NewIncidentBundleSourcePort(subtypeCatalog *subtypepresence.Catalog) source
 
 func recordsPrivateImportContext(importContext sourceport.ImportContext) recordsImportContext {
 	return recordsImportContext{
-		IncidentID:   importContext.IncidentID,
-		ActorUserID:  importContext.ActorUserID,
-		Attributions: importContext.Attributions,
+		IncidentID:  importContext.IncidentID,
+		ActorUserID: importContext.ActorUserID,
 		ActorAdmitted: func(actorID string) bool {
 			_, admitted := importContext.Actors.Lookup(actorID)
 			return admitted

@@ -2,9 +2,7 @@ package incidentbundles
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -18,28 +16,8 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
 )
 
-const incidentBundleJobHandlerName = bundleWorkerKind
-
 func importBundleRequestID(jobID uuid.UUID) string {
 	return "incident_bundle_import:" + jobID.String()
-}
-
-type workerDiagnosticError struct {
-	classification string
-	jobID          uuid.UUID
-}
-
-func (e *workerDiagnosticError) Error() string {
-	return fmt.Sprintf("incident bundle worker failure: class=%s job_id=%s", e.classification, e.jobID)
-}
-
-func newWorkerDiagnosticError(classification string, jobID uuid.UUID) error {
-	switch classification {
-	case "execution_observation_failed", "payload_load_failed":
-	default:
-		classification = "unclassified_failure"
-	}
-	return &workerDiagnosticError{classification: classification, jobID: jobID}
 }
 
 // JobRunner is the Jobs-owned handler registration and wake-up capability.
@@ -52,9 +30,8 @@ type JobRunner interface {
 type JobOperations interface {
 	Get(context.Context, uuid.UUID) (jobs.Resource, error)
 	ObserveExecution(context.Context, jobs.Execution) (jobs.Resource, error)
+	ObserveCancellation(context.Context, jobs.Execution, context.CancelCauseFunc) (stop func())
 	UpdateProgress(context.Context, jobs.Execution, jobs.Progress, *string) (jobs.Resource, error)
-	CompleteFailed(context.Context, jobs.Execution, jobs.FailureCompletion) (jobs.Resource, error)
-	CompleteCanceled(context.Context, jobs.Execution, jobs.CancellationCompletion) (jobs.Resource, error)
 }
 
 // JobTransactions is the Jobs-owned transaction capability required for
@@ -62,6 +39,7 @@ type JobOperations interface {
 type JobTransactions interface {
 	CreateQueuedTx(context.Context, pgx.Tx, jobs.EnqueueParams, time.Time) (jobs.Resource, error)
 	ValidateExecutionTx(context.Context, pgx.Tx, jobs.Execution) error
+	ExtensionFinalizationContextTx(context.Context, pgx.Tx, jobs.Execution) (jobs.ExtensionFinalizationContext, error)
 }
 
 // IncidentPublicationLock is the incident-owner serialization capability used
@@ -102,46 +80,52 @@ type incidentBundleWorker struct {
 	transactions    transactionCoordinator
 	referencePacks  reference_data.IncidentReferences
 	limits          Limits
-	now             func() time.Time
-	memberReads     MemberReadObserver
+	// operationTimeout is the Jobs attempt-operation timeout. It bounds the
+	// detached work that outlives an attempt: failure finalization and input
+	// cleanup.
+	operationTimeout time.Duration
+	now              func() time.Time
+	memberReads      MemberReadObserver
 }
 
 // workerDependencies are the worker's collaborators. The exporter and importer
 // arrive assembled by NewModule.
 type workerDependencies struct {
-	exporter        bundleBuilder
-	importer        importer
-	store           *store
-	jobManager      JobOperations
-	jobRunner       JobRunner
-	storage         BundleStorage
-	staging         stagedobjects.Allocator
-	jobFinalizer    JobSuccessFinalizer
-	portability     *PortabilityOrchestrator
-	publicationLock IncidentPublicationLock
-	referencePacks  reference_data.IncidentReferences
-	limits          Limits
-	now             func() time.Time
-	memberReads     MemberReadObserver
+	exporter         bundleBuilder
+	importer         importer
+	store            *store
+	jobManager       JobOperations
+	jobRunner        JobRunner
+	storage          BundleStorage
+	staging          stagedobjects.Allocator
+	jobFinalizer     JobSuccessFinalizer
+	portability      *PortabilityOrchestrator
+	publicationLock  IncidentPublicationLock
+	referencePacks   reference_data.IncidentReferences
+	limits           Limits
+	operationTimeout time.Duration
+	now              func() time.Time
+	memberReads      MemberReadObserver
 }
 
 func newIncidentBundleWorker(dependencies workerDependencies) *incidentBundleWorker {
 	return &incidentBundleWorker{
-		exporter:        dependencies.exporter,
-		importer:        dependencies.importer,
-		staging:         dependencies.staging,
-		store:           dependencies.store,
-		jobManager:      dependencies.jobManager,
-		jobRunner:       dependencies.jobRunner,
-		results:         incidentBundleJobResultSink{manager: dependencies.jobManager, store: dependencies.store, finalizer: dependencies.jobFinalizer, now: dependencies.now},
-		storage:         dependencies.storage,
-		jobFinalizer:    dependencies.jobFinalizer,
-		portability:     dependencies.portability,
-		publicationLock: dependencies.publicationLock,
-		referencePacks:  dependencies.referencePacks,
-		limits:          dependencies.limits,
-		now:             dependencies.now,
-		memberReads:     dependencies.memberReads,
+		exporter:         dependencies.exporter,
+		importer:         dependencies.importer,
+		staging:          dependencies.staging,
+		store:            dependencies.store,
+		jobManager:       dependencies.jobManager,
+		jobRunner:        dependencies.jobRunner,
+		results:          incidentBundleJobResultSink{manager: dependencies.jobManager, finalizer: dependencies.jobFinalizer},
+		storage:          dependencies.storage,
+		jobFinalizer:     dependencies.jobFinalizer,
+		portability:      dependencies.portability,
+		publicationLock:  dependencies.publicationLock,
+		referencePacks:   dependencies.referencePacks,
+		limits:           dependencies.limits,
+		operationTimeout: dependencies.operationTimeout,
+		now:              dependencies.now,
+		memberReads:      dependencies.memberReads,
 	}
 }
 
@@ -149,7 +133,7 @@ func (w *incidentBundleWorker) registerJobHandler() error {
 	if w == nil || w.jobRunner == nil {
 		return jobs.ErrNotConfigured
 	}
-	return w.jobRunner.RegisterHandler(incidentBundleJobHandlerName, w.executeJobID)
+	return w.jobRunner.RegisterHandler(bundleWorkerKind, w.executeJobID)
 }
 
 func (w *incidentBundleWorker) dispatch(jobIDText string) error {
@@ -164,481 +148,99 @@ func (w *incidentBundleWorker) dispatch(jobIDText string) error {
 	return nil
 }
 
+// executeJobID runs one attempt. It returns nil only when the job's terminal
+// outcome is durably written, or when the attempt has no outcome to write; any
+// other error goes to the Jobs runner, which records the attempt failed.
 func (w *incidentBundleWorker) executeJobID(ctx context.Context, execution jobs.Execution) error {
-	jobID := execution.JobID()
 	if _, err := w.jobManager.ObserveExecution(ctx, execution); err != nil {
-		return newWorkerDiagnosticError("execution_observation_failed", jobID)
+		return err
 	}
-	payload, err := w.store.getJobPayload(ctx, jobID)
+	payload, err := w.store.getJobPayload(ctx, execution.JobID())
 	if err != nil {
-		w.results.completeInternalFailure(ctx, execution)
-		return newWorkerDiagnosticError("payload_load_failed", jobID)
+		return w.fail(ctx, execution, "", err)
 	}
-	w.executePayload(ctx, execution, payload)
-	return nil
+	return w.executePayload(ctx, execution, payload)
 }
 
-func (w *incidentBundleWorker) executePayload(ctx context.Context, execution jobs.Execution, payload jobPayload) {
+func (w *incidentBundleWorker) executePayload(ctx context.Context, execution jobs.Execution, payload jobPayload) error {
 	switch payload.JobKind {
-	case "export":
-		w.executeExportJob(ctx, execution, payload)
-	case "import":
-		w.executeImportJob(ctx, execution, payload)
-	default:
-		w.results.completeInternalFailure(ctx, execution)
+	case exportJob:
+		return w.executeExportJob(ctx, execution, payload)
+	case importJob:
+		return w.executeImportJob(ctx, execution, payload)
 	}
+	return w.fail(ctx, execution, "", errors.New("incident bundle job kind is not recognized"))
 }
 
-func (w *incidentBundleWorker) executeExportJob(ctx context.Context, execution jobs.Execution, payload jobPayload) {
-	if payload.IncidentID == nil {
-		w.results.completeInternalFailure(ctx, execution)
-		return
-	}
-	if !w.prepareClaimedJob(ctx, execution, 1) {
-		return
-	}
-	var normalized struct {
-		ReferencePackMode    string   `json:"reference_pack_mode"`
-		OptionalSections     []string `json:"optional_sections"`
-		RequiredCapabilities []string `json:"required_capabilities"`
-	}
-	if err := json.Unmarshal(payload.RequestJSON, &normalized); err != nil {
-		w.results.completeInternalFailure(ctx, execution)
-		return
-	}
-	request := exportRequest{
-		IncidentID:           *payload.IncidentID,
-		ReferencePackMode:    normalized.ReferencePackMode,
-		OptionalSections:     normalized.OptionalSections,
-		RequiredCapabilities: normalized.RequiredCapabilities,
-		HistoryMode:          historyModeFull,
-		BlobMode:             blobModeFull,
-	}
-	bundleID := uuid.New()
-	exportedAt := w.now().UTC()
-	built, err := w.exporter.build(ctx, *payload.IncidentID, request, bundleID, exportedAt)
-	if err != nil {
-		if fatalImportFailure(err) {
-			// Grace exhaustion selected process termination; publish nothing.
-			return
-		}
-		w.results.completeFailedFromError(ctx, execution, "incident_bundle_export_rejected", err)
-		return
-	}
-	defer func() { _ = built.scope.Abandon(context.WithoutCancel(ctx)) }()
-	published, err := w.storage.Publish(ctx, bundleID.String(), incidentBundleArchiveByteLimit(w.limits.IncidentBundles.MaxExtractedBytes), built.Archive.Write)
-	if err != nil {
-		w.results.completeInternalFailure(ctx, execution)
-		return
-	}
-	storageReference := published.BundleStorageRef
-	completeParams := exportCompleteParams{
-		JobID: payload.JobID, ActorUserID: payload.ActorUserID,
-		IncidentID: *payload.IncidentID, BundleID: bundleID, ExportedAt: exportedAt,
-		ManifestSHA256:       built.Archive.ManifestSHA256,
-		ReferencePackMode:    built.Archive.Manifest.ReferencePackMode,
-		OptionalSections:     built.Archive.Manifest.OptionalSections,
-		RequiredCapabilities: built.Archive.Manifest.RequiredCapabilities,
-		BundleSHA256:         published.SHA256, BundleByteSize: published.ByteSize,
-		BundleStorageRef: storageReference, ManifestFiles: built.Archive.Manifest.Files,
-	}
-	var record descriptorRecord
-	_, err = w.jobFinalizer.FinalizeIncidentBundleJobSuccess(ctx, JobSuccessFinalization{
-		Execution:  execution,
-		Completion: exportSuccessCompletion(bundleID),
-		FinalCommitID: "incident_portability.export:" +
-			bundleID.String() + ":" + built.Archive.ManifestSHA256,
-		Mutate: func(ctx context.Context, tx pgx.Tx) error {
-			found, lockErr := w.publicationLock.LockIncidentTx(ctx, tx, *payload.IncidentID)
-			if lockErr != nil {
-				return lockErr
-			}
-			if !found {
-				return errNotFound
-			}
-			if guardErr := w.portability.ValidatePublication(ctx, tx, *payload.IncidentID); guardErr != nil {
-				return guardErr
-			}
-			var mutationErr error
-			record, mutationErr = w.store.completeExportDescriptorTx(ctx, tx, completeParams)
-			return mutationErr
-		},
-	})
-	if err != nil {
-		w.handleExportFinalizationError(ctx, execution, storageReference, err)
-		return
-	}
-	if record.BundleID != bundleID {
-		return
-	}
+// fail ends the job with the outcome classifyFailure assigns to cause and
+// returns the error of that terminal write.
+func (w *incidentBundleWorker) fail(ctx context.Context, execution jobs.Execution, kind string, cause error) error {
+	return w.results.complete(ctx, execution, classifyFailure(kind, execution.JobID(), cause, w.transactions))
 }
 
-func (w *incidentBundleWorker) handleExportFinalizationError(ctx context.Context, execution jobs.Execution, storageReference BundleStorageRef, err error) {
-	if errors.Is(err, ErrJobFinalizationIndeterminate) {
-		return
-	}
-	_ = w.storage.RemovePublished(storageReference)
-	if errors.Is(err, ErrPortabilityBlocked) {
-		w.results.completeFailedFromError(ctx, execution, "incident_bundle_export_rejected", err)
-		return
-	}
-	w.results.completeInternalFailure(ctx, execution)
+// observed runs one phase of pre-commit work on a context that a cancellation
+// request or a lost execution ends, so the attempt stops work it can no
+// longer commit. Observation grants no commit authority: finalization still
+// fences the execution under the Jobs lock and decides a race between
+// cancellation and commit. Nothing the phase builds may keep its context.
+func (w *incidentBundleWorker) observed(ctx context.Context, execution jobs.Execution, phase func(context.Context) error) error {
+	work, interrupt := context.WithCancelCause(ctx)
+	defer interrupt(nil)
+	stop := w.jobManager.ObserveCancellation(work, execution, interrupt)
+	defer stop()
+	return phase(work)
 }
 
-func (w *incidentBundleWorker) executeImportJob(ctx context.Context, execution jobs.Execution, payload jobPayload) {
-	executionStarted := time.Now()
-	if payload.BundleStagingRef == nil {
-		w.results.completeInternalFailure(ctx, execution)
-		return
-	}
-	finalityUnknown := false
-	defer func() {
-		if !finalityUnknown {
-			w.removeTerminalImportInput(ctx, payload.JobID, *payload.BundleStagingRef)
-		}
-	}()
-	if !w.prepareClaimedJob(ctx, execution, 1) {
-		return
-	}
-	archive, archiveSize, err := w.storage.OpenStaged(*payload.BundleStagingRef, incidentBundleArchiveByteLimit(w.limits.IncidentBundles.MaxExtractedBytes))
-	if err != nil {
-		w.results.completeFailed(ctx, execution, failedCompletion("incident_bundle_import_rejected", map[string]any{"reason_code": "missing_required_file"}))
-		return
-	}
-	archiveTransferred := false
-	defer func() {
-		if !archiveTransferred {
-			_ = archive.Close()
-		}
-	}()
-	if payload.UploadedSHA256 == nil {
-		w.results.completeInternalFailure(ctx, execution)
-		return
-	}
-	if err := verifyStagedArchiveDigest(ctx, archive, archiveSize, *payload.UploadedSHA256); err != nil {
-		w.results.completeFailedFromError(ctx, execution, "incident_bundle_import_rejected", err)
-		return
-	}
-	memberScope, err := stagedobjects.NewScope(payload.JobID.String(), ProfileID, w.staging)
-	if err != nil {
-		w.results.completeInternalFailure(ctx, execution)
-		return
-	}
-	membersTransferred := false
-	defer func() {
-		if !finalityUnknown && !membersTransferred {
-			_ = memberScope.Abandon(context.WithoutCancel(ctx))
-		}
-	}()
-	members, err := newMemberStore(payload.JobID.String(), memberScope, w.limits)
-	if err != nil {
-		w.results.completeInternalFailure(ctx, execution)
-		return
-	}
-	members.observeReads("bundle", w.memberReads)
-	if err := stageBundleArchive(ctx, archive, archiveSize, members); err != nil {
-		w.results.completeFailedFromError(ctx, execution, "incident_bundle_import_rejected", err)
-		return
-	}
-	members.Seal()
-	verified, err := verifyBundle(ctx, members)
-	if err != nil {
-		if errors.Is(err, errExtensionCapabilityNotSupported) {
-			w.results.completeFailedFromError(ctx, execution, "extension_capability_not_supported", err)
-			return
-		}
-		w.results.completeFailedFromError(ctx, execution, "incident_bundle_import_rejected", err)
-		return
-	}
-	// Every preparation reads the bundle through this reader. It retires before
-	// the final transaction begins, so steps 7 through 9 cannot reopen a bundle
-	// member (Core 01 REQ-01-641).
-	bundleReader := newRetiringMembers(verified.Members)
-	verified.Members = bundleReader
-	// Opaque payloads stay readable through their own view after the row
-	// reader retires, limited to members preparation admitted.
-	payloads := newPayloadMembers(members)
-	baseCtx := ctx
-	committed := false
-	err = w.referencePacks.RunImportExecution(ctx, execution, executionStarted, func(ctx context.Context, scope *reference_data.IncidentReferenceExecution) error {
-		archiveTransferred, membersTransferred = true, true
-		workErr := func() (resultErr error) {
-			defer func() {
-				if err := scope.CompleteCleanup(func(context.Context) error { return archive.Close() }); err != nil {
-					resultErr = importCleanupError(resultErr, err)
-				}
-			}()
-			defer func() {
-				if !finalityUnknown {
-					if err := scope.CompleteCleanup(memberScope.Abandon); err != nil {
-						resultErr = importCleanupError(resultErr, err)
-					}
-				}
-			}()
-			requestID := importBundleRequestID(payload.JobID)
-			importParams := importParams{
-				Execution:          execution,
-				ExecutionStarted:   executionStarted,
-				ReferenceExecution: scope,
-				ActorUserID:        payload.ActorUserID,
-				PublishedAt:        w.now().UTC(),
-				RequestID:          &requestID,
-				OperationID:        payload.JobID.String(),
-			}
-			rewritten, err := newMemberStore(payload.JobID.String(), memberScope, w.limits)
-			if err != nil {
-				return err
-			}
-			rewritten.observeReads("rewritten", w.memberReads)
-			importParams.RewrittenMembers = rewritten
-			// Core ports stage write-ready rows and attribution here while
-			// preparing; the scope abandons them after commit or failure.
-			corePreparation, err := newMemberStore(payload.JobID.String(), memberScope, w.limits)
-			if err != nil {
-				return err
-			}
-			corePreparation.pathPrefix = "prepared/core/"
-			corePreparation.observeReads("prepared", w.memberReads)
-			importParams.PreparationMembers = corePreparation
-			importParams.Payloads = payloads
-			prepared, err := w.importer.prepareImport(ctx, verified, importParams)
-			if err != nil {
-				return err
-			}
-			defer func() {
-				if !committed && !finalityUnknown {
-					if err := scope.CompleteCleanup(prepared.cleanup); err != nil {
-						resultErr = importCleanupError(resultErr, err)
-					}
-				}
-			}()
-			portability, err := w.portability.PrepareImport(ctx, PortabilityImportContext{OperationID: payload.JobID.String(), IncidentID: prepared.IncidentID, ActorUserID: payload.ActorUserID, Actors: prepared.importContext.Actors, PreparedSources: prepared}, verified.Members)
-			if err != nil {
-				return err
-			}
-			defer func() {
-				if !committed && !finalityUnknown {
-					if err := scope.CompleteCleanup(portability.Abandon); err != nil {
-						resultErr = importCleanupError(resultErr, err)
-					}
-				}
-			}()
-			coreParticipant, err := newImportTransactionParticipant(prepared, importParams, execution, verified.ManifestSHA256)
-			if err != nil {
-				return errors.New("incident import execution failed")
-			}
-			participants := append([]crossownertransaction.Participant{coreParticipant}, portability.Participants...)
-			// The final-commit protocol starts here (EXT-REQ-219 step 3). Opens
-			// after this point are bundle reopens that REQ-01-641 forbids.
-			bundleReader.retire()
-			payloads.closeAdmission()
-			members.enterFinalTransaction()
-			rewritten.enterFinalTransaction()
-			corePreparation.enterFinalTransaction()
-			result, err := w.transactions.Execute(ctx, crossownertransaction.Operation{
-				OperationID: payload.JobID.String(), NormalizedRequestSHA256: verified.ManifestSHA256,
-				Participants: participants,
-				Finalizer: importJobTransactionFinalizer{
-					finalizer: w.jobFinalizer, execution: execution,
-					manifestSHA256: verified.ManifestSHA256,
-					publications:   append([]stagedobjects.PublicationPlan{prepared.stagedObjects.Plan()}, portability.Publications...),
-				},
-			})
-			if err != nil {
-				if fatalImportFailure(err) {
-					finalityUnknown = true
-					return err
-				}
-				return err
-			}
-			// Execute has proved commit. Output-shape checks cannot authorize deleting
-			// objects that are now referenced by the committed incident.
-			committed = true
-			prepared.stagedObjects = nil
-			_ = portability.Committed(ctx)
-			value, ok := result.ParticipantValues[ImportTransactionParticipantID].(importTransactionResult)
-			if !ok || value.IncidentID != prepared.IncidentID {
-				return errors.New("incident import committed result mismatch")
-			}
-			return nil
-		}()
-		if fatalImportFailure(workErr) {
-			finalityUnknown = true
-		}
-		if workErr != nil && !committed && !finalityUnknown {
-			if finishErr := w.finishImportFailure(baseCtx, scope, execution, workErr); finishErr != nil {
-				if fatalImportFailure(finishErr) || errors.Is(finishErr, ErrJobFinalizationIndeterminate) {
-					finalityUnknown = true
-				}
-				return importCleanupError(workErr, finishErr)
-			}
-		}
-		return workErr
-	})
-	if fatalImportFailure(err) {
-		finalityUnknown = true
-	}
-}
-
-// A handler return is not a durable outcome. Jobs may recover an interrupted
-// attempt, including after cancellation or a lost completion acknowledgement.
-// Only an authoritative terminal read permits deletion of its frozen input.
-func (w *incidentBundleWorker) removeTerminalImportInput(ctx context.Context, jobID uuid.UUID, reference BundleStagingRef) {
-	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
-	defer cancel()
-	resource, err := w.jobManager.Get(cleanupCtx, jobID)
-	if err != nil {
-		return
-	}
-	switch resource.Status {
-	case jobs.StatusSucceeded, jobs.StatusFailed, jobs.StatusCanceled:
-		_ = w.storage.RemoveStaged(reference)
-	}
-}
-
-func incidentBundleArchiveByteLimit(maxExtractedBytes int64) int64 {
-	const (
-		archiveOverheadBytes int64 = 64 << 20
-		maxInt64                   = int64(1<<63 - 1)
-	)
-	if maxExtractedBytes <= 0 {
-		maxExtractedBytes = defaultIncidentBundleMaxExtractedBytes
-	}
-	if maxExtractedBytes > maxInt64-archiveOverheadBytes {
-		return maxInt64
-	}
-	return maxExtractedBytes + archiveOverheadBytes
-}
-
-func (w *incidentBundleWorker) prepareClaimedJob(ctx context.Context, execution jobs.Execution, total int) bool {
-	if total <= 0 {
-		total = 1
-	}
+// prepareClaimedJob reports whether the attempt may run its job. A
+// cancellation requested before the attempt began ends the job canceled.
+func (w *incidentBundleWorker) prepareClaimedJob(ctx context.Context, execution jobs.Execution) (bool, error) {
 	job, err := w.jobManager.ObserveExecution(ctx, execution)
 	if err != nil {
-		return false
+		return false, err
 	}
 	switch job.Status {
 	case jobs.StatusRunning:
-		_, err := w.jobManager.UpdateProgress(ctx, execution, jobs.Progress{Completed: 0, Total: &total}, nil)
-		return err == nil
+		_, err := w.jobManager.UpdateProgress(ctx, execution, jobs.Progress{Completed: 0, Total: intPtr(1)}, nil)
+		return err == nil, err
 	case jobs.StatusCancelRequested:
-		_, _ = w.jobManager.CompleteCanceled(ctx, execution, jobs.CancellationCompletion{Progress: jobs.Progress{Completed: 0, Total: &total}})
-		return false
-	default:
-		return false
+		_, err := w.jobFinalizer.FinalizeIncidentBundleJobCancellation(ctx, JobCancellationFinalization{
+			Execution:  execution,
+			Completion: jobs.CancellationCompletion{Progress: jobs.Progress{Completed: 0, Total: intPtr(1)}},
+		})
+		return false, err
 	}
+	return false, nil
 }
 
+// incidentBundleJobResultSink writes a failed job's terminal outcome. Every
+// outcome goes through the owner finalizer, which also settles the request's
+// idempotency receipt.
 type incidentBundleJobResultSink struct {
 	manager   JobOperations
-	store     *store
 	finalizer JobSuccessFinalizer
-	now       func() time.Time
 }
 
-func (s incidentBundleJobResultSink) completeFailed(ctx context.Context, execution jobs.Execution, completion jobs.FailureCompletion) {
-	if resource, err := s.manager.ObserveExecution(ctx, execution); err == nil && resource.Status == jobs.StatusCancelRequested {
-		_, _ = s.manager.CompleteCanceled(ctx, execution, jobs.CancellationCompletion{Progress: completion.Progress})
-		return
+// complete ends the job with failure, unless a cancellation request arrived
+// first: then the job ends canceled. It returns the terminal write's error.
+func (s incidentBundleJobResultSink) complete(ctx context.Context, execution jobs.Execution, failure jobFailure) error {
+	resource, err := s.manager.ObserveExecution(ctx, execution)
+	if err != nil {
+		return err
 	}
-	_, _ = s.manager.CompleteFailed(ctx, execution, completion)
-}
-
-func (s incidentBundleJobResultSink) completeInternalFailure(ctx context.Context, execution jobs.Execution) {
-	s.completeFailed(ctx, execution, internalFailureCompletion())
-}
-
-func (s incidentBundleJobResultSink) completeFailedFromError(ctx context.Context, execution jobs.Execution, code string, err error) {
-	if failure, ok := importDeadlineFailure(err, nil); ok {
-		s.completeDeadlineFailure(ctx, execution, failure)
-		return
+	if resource.Status == jobs.StatusCancelRequested {
+		_, err = s.finalizer.FinalizeIncidentBundleJobCancellation(ctx, JobCancellationFinalization{
+			Execution:  execution,
+			Completion: jobs.CancellationCompletion{Progress: failure.completion.Progress},
+		})
+		return err
 	}
-	if code == "internal_error" {
-		s.completeInternalFailure(ctx, execution)
-		return
+	request := JobFailureFinalization{Execution: execution, Completion: failure.completion}
+	if failure.timedOut {
+		_, err = s.finalizer.FinalizeIncidentBundleJobTimeout(ctx, request)
+	} else {
+		_, err = s.finalizer.FinalizeIncidentBundleJobFailure(ctx, request)
 	}
-	reason, details := incidentBundleFailureDetails(code, err)
-	if resource, observeErr := s.manager.ObserveExecution(ctx, execution); observeErr == nil && resource.Status == jobs.StatusCancelRequested {
-		_, _ = s.manager.CompleteCanceled(ctx, execution, jobs.CancellationCompletion{Progress: jobs.Progress{Completed: 1, Total: intPtr(1)}})
-		return
-	}
-	if s.finalizer == nil {
-		s.completeFailed(ctx, execution, failedCompletion(code, details))
-		return
-	}
-	_, _ = s.finalizer.FinalizeIncidentBundleJobFailure(ctx, JobFailureFinalization{
-		Execution:  execution,
-		Completion: failedCompletion(code, details),
-		Mutate: func(ctx context.Context, tx pgx.Tx) error {
-			return s.store.markJobFailureTx(ctx, tx, execution.JobID(), reason, s.now())
-		},
-	})
-}
-
-// completeDeadlineFailure finalizes a participant deadline expiry that
-// published nothing: the Job fails through the shared timeout finalizer with
-// service_unavailable and its registered reason (Extensions Table 9-C).
-func (s incidentBundleJobResultSink) completeDeadlineFailure(ctx context.Context, execution jobs.Execution, failure deadlineFailure) {
-	completion := deadlineFailureCompletion(execution.JobID(), failure)
-	if resource, observeErr := s.manager.ObserveExecution(ctx, execution); observeErr == nil && resource.Status == jobs.StatusCancelRequested {
-		_, _ = s.manager.CompleteCanceled(ctx, execution, jobs.CancellationCompletion{Progress: completion.Progress})
-		return
-	}
-	if s.finalizer == nil {
-		s.completeFailed(ctx, execution, completion)
-		return
-	}
-	_, _ = s.finalizer.FinalizeIncidentBundleJobTimeout(ctx, JobFailureFinalization{
-		Execution:  execution,
-		Completion: completion,
-		Mutate: func(ctx context.Context, tx pgx.Tx) error {
-			return s.store.markJobFailureTx(ctx, tx, execution.JobID(), failure.reasonCode, s.now())
-		},
-	})
-}
-
-func incidentBundleFailureDetails(code string, err error) (string, map[string]any) {
-	if errors.Is(err, errExtensionCapabilityNotSupported) {
-		return "extension_capability_not_supported", map[string]any{"profile_id": ProfileID}
-	}
-	var portabilityFailure *PortabilityFailure
-	if code == "incident_bundle_export_rejected" && errors.As(err, &portabilityFailure) && errors.Is(err, ErrPortabilityBlocked) {
-		return "extension_state_not_portable", map[string]any{
-			"reason_code": "extension_state_not_portable",
-			"profile_id":  portabilityFailure.ProfileID,
-		}
-	}
-	reason := "missing_required_file"
-	details := map[string]any{}
-	var verificationErr *verificationError
-	if errors.As(err, &verificationErr) {
-		reason = verificationErr.ReasonCode
-		if reason == "source_family_invalid" &&
-			verificationErr.SourceFamilyID != "" && verificationErr.InvariantID != "" {
-			details["source_family_id"] = verificationErr.SourceFamilyID
-			details["invariant_id"] = verificationErr.InvariantID
-		}
-	} else if code == "incident_bundle_import_rejected" {
-		invariantID := ""
-		switch {
-		case errors.Is(err, ErrPortabilityUnavailable), errors.Is(err, ErrPortabilityBlocked):
-			invariantID = "extension_payload.participant_admitted"
-		case errors.Is(err, ErrPortabilityLimit):
-			invariantID = "extension_payload.resource_bounded"
-		case errors.Is(err, ErrPortabilityPayload):
-			invariantID = "extension_payload.schema_digest_valid"
-		case errors.Is(err, ErrPortabilityResult):
-			invariantID = "extension_payload.contract_compatible"
-		}
-		if invariantID != "" {
-			reason = "source_family_invalid"
-			details["source_family_id"] = "extension_payload"
-			details["invariant_id"] = invariantID
-		}
-	}
-	details["reason_code"] = reason
-	return reason, details
+	return err
 }
 
 func exportSuccessCompletion(bundleID uuid.UUID) jobs.SuccessCompletion {
@@ -669,23 +271,4 @@ func importSuccessCompletion(incidentID uuid.UUID) jobs.SuccessCompletion {
 			}},
 		},
 	}
-}
-
-func failedCompletion(code string, details map[string]any) jobs.FailureCompletion {
-	if code == "internal_error" {
-		details = map[string]any{}
-	}
-	return jobs.FailureCompletion{
-		Progress: jobs.Progress{Completed: 1, Total: intPtr(1)},
-		ErrorSummary: jobs.ErrorSummary{
-			Code:      code,
-			Message:   code,
-			Retryable: false,
-			Details:   details,
-		},
-	}
-}
-
-func internalFailureCompletion() jobs.FailureCompletion {
-	return failedCompletion("internal_error", map[string]any{})
 }

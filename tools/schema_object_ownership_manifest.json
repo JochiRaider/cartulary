@@ -10168,25 +10168,6 @@
       "approval": null
     },
     {
-      "object_id": "constraint.public.incident-bundle-job-payloads.incident-bundle-job-payloads-manifest-sha256-check",
-      "object_kind": "constraint",
-      "qualified_name": "public.incident_bundle_job_payloads.incident_bundle_job_payloads_manifest_sha256_check",
-      "management_class": "cartulary_authored",
-      "source_owner": "incidentbundles",
-      "migration_version": 25,
-      "migration_file": "00025_incident_bundles.sql",
-      "dependency_object_ids": [
-        "table.public.incident-bundle-job-payloads"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": "incident_portability",
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
       "object_id": "constraint.public.incident-bundle-job-payloads.incident-bundle-job-payloads-pkey",
       "object_kind": "constraint",
       "qualified_name": "public.incident_bundle_job_payloads.incident_bundle_job_payloads_pkey",
@@ -29098,13 +29079,13 @@
       "approval": null
     },
     {
-      "object_id": "index.public.incident-bundle-job-payloads-actor-idx",
+      "object_id": "index.public.incident-bundle-job-payloads-actor-user-id-fk-idx",
       "object_kind": "index",
-      "qualified_name": "public.incident_bundle_job_payloads_actor_idx",
+      "qualified_name": "public.incident_bundle_job_payloads_actor_user_id_fk_idx",
       "management_class": "cartulary_authored",
       "source_owner": "incidentbundles",
-      "migration_version": 25,
-      "migration_file": "00025_incident_bundles.sql",
+      "migration_version": 47,
+      "migration_file": "00047_incident_bundle_job_payload_unread_columns.sql",
       "dependency_object_ids": [
         "table.public.incident-bundle-job-payloads"
       ],

@@ -218,7 +218,9 @@ SELECT last_value, is_called
 }
 
 func TestImportEnvelopeFailuresCreateNoDurableState_Integration(t *testing.T) {
-	harness := appsupport.StartRuntime(t).StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-incident-bundle-envelope-failures", TestRouteMode: appserver.TestRouteModeDisabled})
+	runtime := appsupport.StartRuntime(t)
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-incident-bundle-envelope-failures", TestRouteMode: appserver.TestRouteModeDisabled})
+	t.Run("reconciliation reclaims the inputs of ended jobs", func(t *testing.T) { testInputReconciliation(t, runtime) })
 	admin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	validFile := []byte("not a bundle but parser-valid bytes")
 	cases := []struct {

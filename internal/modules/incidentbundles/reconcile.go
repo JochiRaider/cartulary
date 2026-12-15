@@ -1,0 +1,295 @@
+package incidentbundles
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/JochiRaider/cartulary/internal/platform/jobs"
+	"github.com/JochiRaider/cartulary/internal/platform/maintenance"
+)
+
+const (
+	// reconciliationInterval is the cadence of the serving sweep.
+	reconciliationInterval = time.Minute
+	// reconciliationTimeout bounds one sweep, at startup and on each tick.
+	reconciliationTimeout = 30 * time.Second
+	// reconciliationBatch bounds the payload rows one query returns and the
+	// stored objects one query checks.
+	reconciliationBatch = 100
+)
+
+// storageReconciler returns the bytes that no job can still use. Each pass
+// keeps an object whose use it cannot prove ended, and names the object in
+// the error it returns.
+type storageReconciler struct {
+	store   *store
+	storage BundleStorage
+	jobs    jobOutcomes
+}
+
+// jobOutcomes is the Jobs read reconciliation needs.
+type jobOutcomes interface {
+	Get(context.Context, uuid.UUID) (jobs.Resource, error)
+}
+
+// startupSweep runs before routes serve and before Jobs dispatch. The process
+// is the deployment's only server, so no upload or export is writing: it also
+// removes unfinished writes and staged uploads that no job names, which a
+// crash or an indeterminate admission leaves behind.
+func (r *storageReconciler) startupSweep(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, reconciliationTimeout)
+	defer cancel()
+	return errors.Join(r.reclaimTerminalInputs(ctx), r.collectPublished(ctx, true), r.collectStaged(ctx))
+}
+
+// servingSweep repeats the passes that are safe while uploads and exports
+// write.
+func (r *storageReconciler) servingSweep(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, reconciliationTimeout)
+	defer cancel()
+	return errors.Join(r.reclaimTerminalInputs(ctx), r.collectPublished(ctx, false))
+}
+
+// reclaimTerminalInputs removes the upload of every job that has ended, then
+// clears the payload's reference to it.
+func (r *storageReconciler) reclaimTerminalInputs(ctx context.Context) error {
+	var result error
+	after := uuid.Nil
+	for {
+		if err := ctx.Err(); err != nil {
+			return errors.Join(result, err)
+		}
+		page, err := r.store.stagedInputs(ctx, after, reconciliationBatch)
+		if err != nil {
+			return errors.Join(result, err)
+		}
+		for _, input := range page {
+			if err := r.reclaimInput(ctx, input); err != nil {
+				result = errors.Join(result, fmt.Errorf("staged incident bundle %s of job %s: %w", input.ref, input.jobID, err))
+			}
+		}
+		if len(page) < reconciliationBatch {
+			return result
+		}
+		after = page[len(page)-1].jobID
+	}
+}
+
+func (r *storageReconciler) reclaimInput(ctx context.Context, input stagedInput) error {
+	terminal, err := jobTerminal(ctx, r.jobs, input.jobID)
+	if err != nil || !terminal {
+		return err
+	}
+	if err := r.storage.RemoveStaged(ctx, input.ref); err != nil {
+		return err
+	}
+	return r.store.clearStagedInput(ctx, input)
+}
+
+// collectPublished removes every published archive that no export can
+// reference, and unfinished writes when withUnfinished is set. It checks the
+// archives in batches, each after the visit has reported it.
+func (r *storageReconciler) collectPublished(ctx context.Context, withUnfinished bool) error {
+	var result error
+	batch := make([]StoredBundle, 0, reconciliationBatch)
+	collect := func() {
+		result = errors.Join(result, r.collectPublishedBatch(ctx, batch))
+		batch = batch[:0]
+	}
+	err := r.storage.VisitPublished(ctx, func(object StoredBundle) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if object.Unfinished {
+			if withUnfinished {
+				result = errors.Join(result, r.removePublished(ctx, object))
+			}
+			return nil
+		}
+		if batch = append(batch, object); len(batch) == reconciliationBatch {
+			collect()
+		}
+		return nil
+	})
+	if err == nil && len(batch) > 0 {
+		collect()
+	}
+	return errors.Join(result, err)
+}
+
+func (r *storageReconciler) collectPublishedBatch(ctx context.Context, objects []StoredBundle) error {
+	bundleIDs := make([]uuid.UUID, len(objects))
+	for i, object := range objects {
+		bundleIDs[i] = object.BundleID
+	}
+	unused, err := r.unusedBundles(ctx, bundleIDs)
+	if err != nil {
+		return fmt.Errorf("check %d published incident bundles from %s: %w", len(objects), objects[0].Ref, err)
+	}
+	var result error
+	for _, object := range objects {
+		if unused[object.BundleID] {
+			result = errors.Join(result, r.removePublished(ctx, object))
+		}
+	}
+	return result
+}
+
+func (r *storageReconciler) removePublished(ctx context.Context, object StoredBundle) error {
+	if err := r.storage.RemovePublished(ctx, object.Ref); err != nil {
+		return fmt.Errorf("published incident bundle %s: %w", object.Ref, err)
+	}
+	return nil
+}
+
+// unusedBundles returns the bundles whose archives no export can reference.
+// An attempt records its bundle in the job's payload before it writes the
+// archive, and only that attempt can commit the bundle's descriptor. An
+// archive that neither a descriptor nor a running job names therefore never
+// gains a reference: a newer attempt's record, or the job's end, has fenced
+// its attempt. The job is read before the descriptor, and a descriptor
+// commits with its job's success, so a job seen ended has already committed
+// any descriptor it will have.
+func (r *storageReconciler) unusedBundles(ctx context.Context, bundleIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
+	described, err := r.store.describedBundles(ctx, bundleIDs)
+	if err != nil {
+		return nil, err
+	}
+	candidates := make([]uuid.UUID, 0, len(bundleIDs))
+	for _, bundleID := range bundleIDs {
+		if !described[bundleID] {
+			candidates = append(candidates, bundleID)
+		}
+	}
+	if len(candidates) == 0 {
+		return nil, nil
+	}
+	intents, err := r.store.exportIntents(ctx, candidates)
+	if err != nil {
+		return nil, err
+	}
+	ended := candidates[:0]
+	for _, bundleID := range candidates {
+		if jobID, recorded := intents[bundleID]; recorded {
+			terminal, err := jobTerminal(ctx, r.jobs, jobID)
+			if err != nil {
+				return nil, fmt.Errorf("job %s: %w", jobID, err)
+			}
+			if !terminal {
+				continue
+			}
+		}
+		ended = append(ended, bundleID)
+	}
+	if described, err = r.store.describedBundles(ctx, ended); err != nil {
+		return nil, err
+	}
+	unused := make(map[uuid.UUID]bool, len(ended))
+	for _, bundleID := range ended {
+		unused[bundleID] = !described[bundleID]
+	}
+	return unused, nil
+}
+
+// collectStaged removes staged uploads that no payload names, and unfinished
+// uploads. Only the startup sweep runs it: while routes serve, an upload is
+// stored before its admission names it.
+func (r *storageReconciler) collectStaged(ctx context.Context) error {
+	var result error
+	batch := make([]BundleStagingRef, 0, reconciliationBatch)
+	collect := func() {
+		result = errors.Join(result, r.collectStagedBatch(ctx, batch))
+		batch = batch[:0]
+	}
+	err := r.storage.VisitStaged(ctx, func(object StoredStaging) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if object.Unfinished {
+			result = errors.Join(result, r.removeStaged(ctx, object.Ref))
+			return nil
+		}
+		if batch = append(batch, object.Ref); len(batch) == reconciliationBatch {
+			collect()
+		}
+		return nil
+	})
+	if err == nil && len(batch) > 0 {
+		collect()
+	}
+	return errors.Join(result, err)
+}
+
+func (r *storageReconciler) collectStagedBatch(ctx context.Context, references []BundleStagingRef) error {
+	recorded, err := r.store.recordedStagedInputs(ctx, references)
+	if err != nil {
+		return fmt.Errorf("check %d staged incident bundles from %s: %w", len(references), references[0], err)
+	}
+	var result error
+	for _, reference := range references {
+		if !recorded[reference] {
+			result = errors.Join(result, r.removeStaged(ctx, reference))
+		}
+	}
+	return result
+}
+
+func (r *storageReconciler) removeStaged(ctx context.Context, reference BundleStagingRef) error {
+	if err := r.storage.RemoveStaged(ctx, reference); err != nil {
+		return fmt.Errorf("staged incident bundle %s: %w", reference, err)
+	}
+	return nil
+}
+
+// jobTerminal reads whether a job has an authoritative terminal outcome.
+// Jobs hides a job whose retention has passed, and only an ended job has
+// one. A payload row is deleted with its job, so the hidden job of a payload
+// row has ended.
+func jobTerminal(ctx context.Context, operations jobOutcomes, jobID uuid.UUID) (bool, error) {
+	resource, err := operations.Get(ctx, jobID)
+	if errors.Is(err, jobs.ErrNotFound) {
+		return true, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	switch resource.Status {
+	case jobs.StatusSucceeded, jobs.StatusFailed, jobs.StatusCanceled:
+		return true, nil
+	}
+	return false, nil
+}
+
+// ReconcileStorage runs the startup sweep. The caller runs it after the
+// worker is registered and before routes serve or Jobs dispatch. Its error
+// names each object it failed to remove, or the first object of a batch it
+// could not check; the server does not start.
+func (m *Module) ReconcileStorage(ctx context.Context) error {
+	return m.reconciler.startupSweep(ctx)
+}
+
+// Maintenance builds the serving sweep: terminal inputs and unattributed
+// published archives, every reconciliationInterval once serving starts. A
+// sweep that fails keeps what it could not prove unused, and the next tick
+// runs it again; no telemetry operation reports it. lost reports a loop that
+// panicked or returned unasked.
+func (m *Module) Maintenance(lost func()) (maintenance.Group, error) {
+	return m.reconciler.maintenance(lost, maintenance.SystemTicker)
+}
+
+func (r *storageReconciler) maintenance(lost func(), ticker maintenance.Ticker) (maintenance.Group, error) {
+	loop, err := maintenance.NewLoop(maintenance.LoopOptions{
+		Interval: reconciliationInterval,
+		Run:      func(ctx context.Context) { _ = r.servingSweep(ctx) },
+		Lost:     lost,
+		Ticker:   ticker,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return maintenance.Group{loop}, nil
+}

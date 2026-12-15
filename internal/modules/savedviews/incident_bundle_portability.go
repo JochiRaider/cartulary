@@ -15,7 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/JochiRaider/cartulary/internal/gen/sql"
+	sqlc "github.com/JochiRaider/cartulary/internal/gen/sql"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 	"github.com/JochiRaider/cartulary/internal/platform/viewquery"
@@ -44,7 +44,6 @@ type savedViewImportContext struct {
 	BundleVersion int
 	IncidentID    uuid.UUID
 	ActorUserID   uuid.UUID
-	Attributions  incidentportability.AttributionRecorder
 	ActorAdmitted func(string) bool
 	// Preparation is the port's preparation scope (Core 01 REQ-01-641):
 	// preparation stages the admitted rows and owner attribution there, and
@@ -281,7 +280,7 @@ type preparedSavedViewImport struct {
 	rows                incidentportability.PreparedRowStream
 	attribution         incidentportability.AttributionStream
 	incidentID, actorID uuid.UUID
-	count, owners       uint64
+	count               uint64
 	staged              bool
 }
 
@@ -347,9 +346,6 @@ func prepareSavedViewImport(ctx context.Context, bundle incidentportability.Memb
 			}
 			previous = id
 			prepared.count++
-			if row.PortableOwnerID != nil {
-				prepared.owners++
-			}
 			return emit(row)
 		})
 	})
@@ -797,10 +793,7 @@ func applyPreparedSavedViewImportTx(
 			return savedViewInvariantFailure("saved_views.identity_scope_legal")
 		}
 		// The owner attribution was staged while preparing; the core flushes it
-		// in step 9. The capability check keeps its rank.
-		if row.PortableOwnerID != nil && importContext.Attributions == nil {
-			return savedViewInvariantFailure("saved_views.owner_tuple_legal")
-		}
+		// in step 9.
 		return nil
 	})
 }
@@ -942,9 +935,6 @@ SELECT saved_view_id,
 	}
 	rows.Close()
 
-	if err := validateSavedViewAttributions(prepared, importContext); err != nil {
-		return err
-	}
 	// Saved Views neither consumes nor mutates Reference Packs. Exact equality
 	// with the prepared query/layout values above proves that optional-pack
 	// degradation did not substitute a schema, delete a filter, or repair a row.
@@ -957,14 +947,4 @@ func pgUUIDMatches(actual pgtype.UUID, expected *uuid.UUID) bool {
 	}
 	parsed, err := uuidFromPG(actual)
 	return err == nil && parsed == *expected
-}
-
-// validateSavedViewAttributions keeps the capability's rank; the owner
-// attribution itself is flushed by the core in step 9 and checked there by
-// counts.
-func validateSavedViewAttributions(prepared preparedSavedViewImport, importContext savedViewImportContext) error {
-	if importContext.Attributions == nil && prepared.owners != 0 {
-		return savedViewInvariantFailure("saved_views.owner_tuple_legal")
-	}
-	return nil
 }

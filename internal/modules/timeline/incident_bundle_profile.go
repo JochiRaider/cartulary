@@ -46,10 +46,10 @@ type portableTimelineProfile struct {
 }
 
 func (p preparedTimelineImport) matches(input sourceport.ImportContext, binding *timelinePreparationBinding) bool {
-	return binding != nil && p.binding == binding && binding.contractMajor == sourceport.ContractMajor && p.staged && p.members == nil && input.Preparation != nil && p.incidentID == input.IncidentID && p.actorID == input.ActorUserID && p.operationID == input.OperationID && p.version == input.BundleVersion && input.Attributions != nil
+	return binding != nil && p.binding == binding && binding.contractMajor == sourceport.ContractMajor && p.staged && p.members == nil && input.Preparation != nil && p.incidentID == input.IncidentID && p.actorID == input.ActorUserID && p.operationID == input.OperationID && p.version == input.BundleVersion
 }
 
-func prepareTimelineImport(ctx context.Context, bundle sourceport.Bundle, input sourceport.ImportContext, d sourceport.Descriptor, binding *timelinePreparationBinding) (preparedTimelineImport, error) {
+func prepareTimelineImport(ctx context.Context, bundle incidentportability.MemberReader, input sourceport.ImportContext, d sourceport.Descriptor, binding *timelinePreparationBinding) (preparedTimelineImport, error) {
 	if input.IncidentID == uuid.Nil || input.ActorUserID == uuid.Nil || input.BundleVersion != 8 || input.OperationID == "" {
 		return preparedTimelineImport{}, sourceport.ErrPreparedBinding
 	}

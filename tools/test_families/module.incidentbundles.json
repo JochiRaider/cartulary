@@ -449,35 +449,6 @@
       "postgres_isolation": "exclusive"
     },
     {
-      "row_id": "module.incidentbundles.integration.incident_bundle_storage_reference_cutover_is_cle_7e4d8743ff",
-      "owner_id": "module.incidentbundles",
-      "family_id": "module.incidentbundles.integration",
-      "collaborator_ids": [
-        "platform.postgres"
-      ],
-      "verification_ids": [
-        "module.incidentbundles.verification.behavior_contract"
-      ],
-      "runner": "go",
-      "selector": {
-        "package": "./internal/modules/incidentbundles",
-        "tests": [
-          "TestIncidentBundleStorageReferenceHeadSchemaContract_Integration"
-        ]
-      },
-      "evidence_class": "integration",
-      "runtime_profile_id": "default",
-      "resource_profile_id": "standard",
-      "claim_posture": "implementation",
-      "status": "active",
-      "fixture_capability": "postgres_transaction",
-      "aggregate_placement": "standard",
-      "service_dependencies": [
-        "postgres"
-      ],
-      "postgres_isolation": "shared"
-    },
-    {
       "row_id": "module.incidentbundles.integration.large_member_public_transfer",
       "owner_id": "module.incidentbundles",
       "family_id": "module.incidentbundles.integration",

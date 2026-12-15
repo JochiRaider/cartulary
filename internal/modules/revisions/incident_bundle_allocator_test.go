@@ -70,8 +70,8 @@ func TestRevisionsIncidentBundleNextIDsDoNotCollide(t *testing.T) {
 		insertImportedRevisionTx(t, tx, h, math.MaxInt64)
 		err = revisions.FinishIncidentBundleImportedRevisionSequenceTx(t.Context(), tx, lockedNext)
 		var exhausted *pgconn.PgError
-		if !errors.As(err, &exhausted) || exhausted.Code != "22003" {
-			t.Fatalf("exhausted repair error=%v; want numeric range rejection", err)
+		if !errors.As(err, &exhausted) || exhausted.Code != "22003" || !errors.Is(err, revisions.ErrImportedRevisionSequenceInvariant) {
+			t.Fatalf("exhausted repair error=%v; want the sequence invariant with its numeric range rejection", err)
 		}
 		if err := tx.Rollback(t.Context()); err != nil {
 			t.Fatal(err)

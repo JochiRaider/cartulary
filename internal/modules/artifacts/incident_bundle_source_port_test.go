@@ -476,7 +476,6 @@ func requireArtifactPortableFailurePriority(t *testing.T, base artifactPortableR
 }
 
 type artifactPortAttributions struct {
-	portabilitysupport.AttributionCapability
 	local uuid.UUID
 	rows  []incidentportability.ImportedAttribution
 }
@@ -536,7 +535,6 @@ func TestArtifactIncidentBundleTransaction_Integration(t *testing.T) {
 			t.Fatal(err)
 		}
 		attributions := &artifactPortAttributions{local: actor}
-		input.Attributions = attributions
 		return prepared, input, attributions
 	}
 	for _, variant := range []string{"all fields", "nullable and deleted envelopes", "page boundaries"} {
@@ -606,7 +604,6 @@ func TestArtifactIncidentBundleTransaction_Integration(t *testing.T) {
 							fewer[path] = rows[path][1:]
 						}
 						shortPrepared, shortInput, _ := prepare(t, fewer)
-						shortInput.Attributions = attributions
 						requireArtifactPortFailure(t, port.ValidateImportTx(ctx, tx, shortPrepared, shortInput), "source_state_exact")
 					})
 				}
@@ -737,8 +734,7 @@ func TestArtifactIncidentBundleTransaction_Integration(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		input.Attributions = &artifactPortAttributions{local: actor}
-		for _, field := range []string{"incident", "actor", "operation", "version", "attributions"} {
+		for _, field := range []string{"incident", "actor", "operation", "version"} {
 			other := input
 			switch field {
 			case "incident":
@@ -749,8 +745,6 @@ func TestArtifactIncidentBundleTransaction_Integration(t *testing.T) {
 				other.OperationID = "another"
 			case "version":
 				other.BundleVersion = 7
-			case "attributions":
-				other.Attributions = nil
 			}
 			for _, err := range []error{port.ApplyImportTx(ctx, tx, prepared, other), port.ValidateImportTx(ctx, tx, prepared, other)} {
 				if !errors.Is(err, sourceport.ErrPreparedBinding) {
@@ -918,14 +912,10 @@ func requireArtifactPortableStateMutations(t *testing.T, tx pgx.Tx, port sourcep
 	}
 }
 
-// flushArtifactStagedAttribution stands in for the core's step-9 flush: Core
-// 01 REQ-01-641 stages attribution while preparing and Artifacts records none
-// row by row.
+// flushArtifactStagedAttribution stands in for the core's step-9 flush of the
+// attribution Artifacts staged while preparing (Core 01 REQ-01-641).
 func flushArtifactStagedAttribution(t *testing.T, port sourceport.Port, prepared sourceport.Prepared, input sourceport.ImportContext, attributions *artifactPortAttributions) {
 	t.Helper()
-	if len(attributions.rows) != 0 {
-		t.Fatalf("apply recorded attribution row by row: %#v", attributions.rows)
-	}
 	staged, err := portabilitysupport.ReadStagedAttributions(t.Context(), port, prepared, input)
 	if err != nil {
 		t.Fatal(err)

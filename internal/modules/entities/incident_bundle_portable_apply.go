@@ -76,7 +76,7 @@ func portableIdentityValues(identity stagedEntityIdentity) []any {
 // merged ones, mentions, seed links, preserved identifiers and aliases.
 // Attribution was staged while preparing; the core flushes it in step 9.
 func applyPreparedEntityImportTx(ctx context.Context, tx pgx.Tx, prepared preparedEntityImport, importContext sourceport.ImportContext) error {
-	if tx == nil || !prepared.binding.matches(importContext) || importContext.Attributions == nil || importContext.ActorUserID == uuid.Nil || !prepared.staged || importContext.Preparation == nil {
+	if tx == nil || !prepared.binding.matches(importContext) || importContext.ActorUserID == uuid.Nil || !prepared.staged || importContext.Preparation == nil {
 		return entitySourceFailure(entitySourceIdentity)
 	}
 	if err := validateEntityCrossRowsBeforeApply(ctx, tx, prepared, importContext); err != nil {

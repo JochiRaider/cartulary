@@ -159,8 +159,10 @@ func TestSourcePortCatalogRejectsInvalidDescriptors_Unit(t *testing.T) {
 				Paths:            []sourceport.Path{{LogicalPath: path, ContentRole: "source_rows", Versions: []int{8}, StableIdentity: []string{"id"}, StableIdentityInvariantID: identityInvariant}},
 				InvariantIDs:     []string{family + ".source_identity_admitted"},
 			},
-			Export:   func(context.Context, sourceport.ExportContext) error { return nil },
-			Prepare:  func(context.Context, sourceport.Bundle, sourceport.ImportContext) (any, error) { return nil, nil },
+			Export: func(context.Context, sourceport.ExportContext) error { return nil },
+			Prepare: func(context.Context, incidentportability.MemberReader, sourceport.ImportContext) (any, error) {
+				return nil, nil
+			},
 			Apply:    func(context.Context, pgx.Tx, any, sourceport.ImportContext) error { return nil },
 			Validate: func(context.Context, pgx.Tx, any, sourceport.ImportContext) error { return nil },
 		})
@@ -224,8 +226,10 @@ func TestSourcePortCatalogRejectsInvalidDescriptors_Unit(t *testing.T) {
 			t.Run(tc.name, func(t *testing.T) {
 				_, err := sourceport.NewCatalog(sourceport.CatalogOptions{
 					Ports: []sourceport.Port{sourceport.NewAdapter(sourceport.AdapterOptions{Descriptor: sourceport.Descriptor{FamilyID: "fixture", ContractMajor: sourceport.ContractMajor, OwnerID: "module.fixture", OwnerRelationIDs: []string{"owner"}, Paths: tc.paths, InvariantIDs: []string{"fixture.source_identity_admitted"}},
-						Export:   func(context.Context, sourceport.ExportContext) error { return nil },
-						Prepare:  func(context.Context, sourceport.Bundle, sourceport.ImportContext) (any, error) { return nil, nil },
+						Export: func(context.Context, sourceport.ExportContext) error { return nil },
+						Prepare: func(context.Context, incidentportability.MemberReader, sourceport.ImportContext) (any, error) {
+							return nil, nil
+						},
 						Apply:    func(context.Context, pgx.Tx, any, sourceport.ImportContext) error { return nil },
 						Validate: func(context.Context, pgx.Tx, any, sourceport.ImportContext) error { return nil },
 					})},
@@ -286,7 +290,7 @@ func TestSourcePortDescriptorsAreImmutableAndPreparedValuesAreOperationBound_Uni
 	prepareCalls := 0
 	port := sourceport.NewAdapter(sourceport.AdapterOptions{
 		Descriptor: descriptor,
-		Prepare: func(context.Context, sourceport.Bundle, sourceport.ImportContext) (any, error) {
+		Prepare: func(context.Context, incidentportability.MemberReader, sourceport.ImportContext) (any, error) {
 			prepareCalls++
 			return "prepared", nil
 		},
@@ -375,7 +379,7 @@ func assertSourcePathIdentityFailuresAreOrderIndependentAndUnknownPathsFailClose
 	}
 	port := sourceport.NewAdapter(sourceport.AdapterOptions{
 		Descriptor: descriptor,
-		Prepare: func(context.Context, sourceport.Bundle, sourceport.ImportContext) (any, error) {
+		Prepare: func(context.Context, incidentportability.MemberReader, sourceport.ImportContext) (any, error) {
 			return "prepared", nil
 		},
 		Apply: func(context.Context, pgx.Tx, any, sourceport.ImportContext) error {

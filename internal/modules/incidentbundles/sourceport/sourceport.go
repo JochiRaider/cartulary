@@ -48,7 +48,6 @@ type ImportContext struct {
 	ActorUserID          uuid.UUID
 	BundleVersion        int
 	OperationID          string
-	Attributions         incidentportability.AttributionRecorder
 	Actors               ActorCatalog
 	RewrittenObjectBlobs incidentportability.MemberReader
 	// Preparation is the operation's private core preparation store (Core 01
@@ -76,13 +75,6 @@ type PreparationStore interface {
 	incidentportability.MemberWriter
 }
 
-// StagedAttributionPort is implemented by ports whose preparation stages
-// historical-actor attribution. The core flushes every port's streams once,
-// in step 9 after ValidateImportTx, and checks the database counts.
-type StagedAttributionPort interface {
-	PreparedAttributions(Prepared, ImportContext) ([]incidentportability.AttributionStream, error)
-}
-
 type PortableAttributionResolver interface {
 	ResolvePortableSourceActors(
 		context.Context,
@@ -101,8 +93,6 @@ type ExportContext struct {
 	IncidentID           uuid.UUID
 	PortableAttributions PortableAttributionResolver
 }
-
-type Bundle = incidentportability.MemberReader
 
 type Prepared struct {
 	value    any
@@ -152,9 +142,13 @@ func (p Prepared) FamilyValue(familyID string) (any, bool) {
 type Port interface {
 	Descriptor() Descriptor
 	Export(context.Context, ExportContext) error
-	PrepareImport(context.Context, Bundle, ImportContext) (Prepared, error)
+	PrepareImport(context.Context, incidentportability.MemberReader, ImportContext) (Prepared, error)
 	ApplyImportTx(context.Context, pgx.Tx, Prepared, ImportContext) error
 	ValidateImportTx(context.Context, pgx.Tx, Prepared, ImportContext) error
+	// PreparedAttributions returns the historical-actor attribution the port
+	// staged while preparing. The core flushes every port's streams once, in
+	// step 9 after ValidateImportTx, and checks the database counts.
+	PreparedAttributions(Prepared, ImportContext) ([]incidentportability.AttributionStream, error)
 }
 
 type ContractValidator interface {

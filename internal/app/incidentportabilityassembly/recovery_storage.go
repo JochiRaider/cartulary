@@ -8,11 +8,9 @@ import (
 	"io"
 	"math"
 	"regexp"
-	"strings"
 
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
 	"github.com/JochiRaider/cartulary/internal/platform/rootedfs"
-	"github.com/google/uuid"
 )
 
 var incidentBundleSHA256Pattern = regexp.MustCompile(`^[a-f0-9]{64}$`)
@@ -33,10 +31,7 @@ func NewRecoveryStorage(exportRoot string) (*RecoveryStorage, error) {
 func (s *RecoveryStorage) Close() { _ = s.root.Close() }
 
 func recoveryBundleReference(key string) (rootedfs.Reference, error) {
-	token, ok := strings.CutPrefix(key, "incident-bundles/")
-	token, suffix := strings.CutSuffix(token, ".zip")
-	id, err := uuid.Parse(token)
-	if !ok || !suffix || err != nil || id.String() != token {
+	if _, ok := parsePublishedKey(key); !ok {
 		return rootedfs.Reference{}, errors.New("invalid retained bundle reference")
 	}
 	return rootedfs.ParseReference(key)
@@ -75,7 +70,7 @@ func (s *RecoveryStorage) RestoreMember(ctx context.Context, key, digest string,
 	if err != nil {
 		return err
 	}
-	if err := s.root.MakePrivateDir(rootedfs.MustParseReference("incident-bundles")); err != nil {
+	if err := s.root.MakePrivateDir(publishedNamespace); err != nil {
 		return err
 	}
 	return s.root.CreateExclusive(ctx, ref, func(w io.Writer) error {

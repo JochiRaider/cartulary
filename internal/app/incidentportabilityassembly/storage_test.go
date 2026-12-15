@@ -8,10 +8,14 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"github.com/JochiRaider/cartulary/internal/app/incidentportabilityassembly"
+	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles"
 	"github.com/JochiRaider/cartulary/internal/platform/rootedfs"
 )
 
@@ -38,7 +42,7 @@ func TestIncidentBundleRootStorageEnforcesReferencesAndLifecycle_Unit(t *testing
 	}
 	stagedPath := filepath.Join(temporaryRoot, filepath.FromSlash(staged.String()))
 	assertPrivateRegularFile(t, stagedPath, []byte("staged bundle"))
-	source, size, err := storage.OpenStaged(staged.BundleStagingRef, 1024)
+	source, size, err := storage.OpenStaged(context.Background(), staged.BundleStagingRef, 1024)
 	if err != nil {
 		t.Fatalf("ReadStaged: %v", err)
 	}
@@ -50,14 +54,14 @@ func TestIncidentBundleRootStorageEnforcesReferencesAndLifecycle_Unit(t *testing
 	if string(data) != "staged bundle" {
 		t.Fatalf("ReadStaged = %q", data)
 	}
-	if err := storage.RemoveStaged(staged.BundleStagingRef); err != nil {
+	if err := storage.RemoveStaged(context.Background(), staged.BundleStagingRef); err != nil {
 		t.Fatalf("RemoveStaged: %v", err)
 	}
-	if err := storage.RemoveStaged(staged.BundleStagingRef); err != nil {
+	if err := storage.RemoveStaged(context.Background(), staged.BundleStagingRef); err != nil {
 		t.Fatalf("RemoveStaged idempotent retry: %v", err)
 	}
 
-	bundleID := "22222222-2222-4222-8222-222222222222"
+	bundleID := uuid.MustParse("22222222-2222-4222-8222-222222222222")
 	published, err := storage.Publish(context.Background(), bundleID, 1024, writeTestArchive("published bundle"))
 	if err != nil {
 		t.Fatalf("Publish: %v", err)
@@ -133,6 +137,93 @@ func TestIncidentBundleRootStorageEnforcesReferencesAndLifecycle_Unit(t *testing
 		}
 		assertPrivateRegularFile(t, publishedPath, []byte("published bundle"))
 	})
+	t.Run("references are bound to their bundle and namespaces are visited", func(t *testing.T) {
+		ctx := context.Background()
+		fresh, err := incidentportabilityassembly.NewRootStorage(t.TempDir(), t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer fresh.Close()
+		if err := fresh.VisitStaged(ctx, func(incidentbundles.StoredStaging) error { return errors.New("visited") }); err != nil {
+			t.Fatal("namespace never created is not empty", err)
+		}
+		if err := fresh.VisitPublished(ctx, func(incidentbundles.StoredBundle) error { return errors.New("visited") }); err != nil {
+			t.Fatal("namespace never created is not empty", err)
+		}
+		content := incidentbundles.ArchiveContent{ByteSize: int64(len("published bundle")), SHA256: sha256Hex("published bundle")}
+		if reader, err := storage.OpenPublished(ctx, uuid.MustParse("33333333-3333-4333-8333-333333333333"), published.BundleStorageRef, content); err == nil {
+			reader.Close()
+			t.Fatal("a reference opened under another bundle")
+		}
+		reader, err := storage.OpenPublished(ctx, bundleID, published.BundleStorageRef, content)
+		if err != nil {
+			t.Fatal("bound reference did not open", err)
+		}
+		reader.Close()
+		if _, err := storage.Publish(ctx, uuid.Nil, 1024, writeTestArchive("no bundle")); err == nil {
+			t.Fatal("published without a bundle")
+		}
+		canceled, cancel := context.WithCancel(ctx)
+		cancel()
+		if _, _, err := storage.OpenStaged(canceled, staged.BundleStagingRef, 1024); !errors.Is(err, context.Canceled) {
+			t.Fatal("canceled staged open", err)
+		}
+		if err := storage.RemovePublished(canceled, published.BundleStorageRef); !errors.Is(err, context.Canceled) {
+			t.Fatal("canceled removal", err)
+		}
+		assertPrivateRegularFile(t, publishedPath, []byte("published bundle"))
+
+		upload, err := storage.Stage(ctx, strings.NewReader("upload"), 1024)
+		if err != nil {
+			t.Fatal(err)
+		}
+		const unfinished = ".cartulary-tmp-0123456789abcdef0123456789abcdef"
+		for _, path := range []string{
+			filepath.Join(temporaryRoot, "incident-bundles", "imports", unfinished),
+			filepath.Join(exportRoot, "incident-bundles", unfinished),
+		} {
+			if err := os.WriteFile(path, []byte("partial"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		var stagedSeen []incidentbundles.StoredStaging
+		if err := storage.VisitStaged(ctx, func(object incidentbundles.StoredStaging) error {
+			stagedSeen = append(stagedSeen, object)
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		slices.SortFunc(stagedSeen, func(a, b incidentbundles.StoredStaging) int { return strings.Compare(a.Ref.String(), b.Ref.String()) })
+		if len(stagedSeen) != 2 || !stagedSeen[0].Unfinished || stagedSeen[1].Unfinished || stagedSeen[1].Ref != upload.BundleStagingRef {
+			t.Fatalf("staged namespace = %+v", stagedSeen)
+		}
+		var publishedSeen []incidentbundles.StoredBundle
+		if err := storage.VisitPublished(ctx, func(object incidentbundles.StoredBundle) error {
+			publishedSeen = append(publishedSeen, object)
+			return storage.RemovePublished(ctx, object.Ref)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		slices.SortFunc(publishedSeen, func(a, b incidentbundles.StoredBundle) int { return strings.Compare(a.Ref.String(), b.Ref.String()) })
+		if len(publishedSeen) != 2 || !publishedSeen[0].Unfinished || publishedSeen[0].BundleID != uuid.Nil ||
+			publishedSeen[1].Unfinished || publishedSeen[1].BundleID != bundleID || publishedSeen[1].Ref != published.BundleStorageRef {
+			t.Fatalf("published namespace = %+v", publishedSeen)
+		}
+		if entries, err := os.ReadDir(filepath.Join(exportRoot, "incident-bundles")); err != nil || len(entries) != 0 {
+			t.Fatal("visitor removals left objects", entries, err)
+		}
+		if err := os.WriteFile(filepath.Join(exportRoot, "incident-bundles", "notes.txt"), []byte("foreign"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := storage.VisitPublished(ctx, func(incidentbundles.StoredBundle) error { return nil }); err == nil {
+			t.Fatal("a foreign object was visited as a bundle")
+		}
+	})
+}
+
+func sha256Hex(value string) string {
+	sum := sha256.Sum256([]byte(value))
+	return hex.EncodeToString(sum[:])
 }
 
 func TestIncidentBundleRootStorageFailsClosedOnCancellationSymlinkAndRootReplacement_Unit(t *testing.T) {

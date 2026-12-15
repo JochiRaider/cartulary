@@ -30,7 +30,6 @@ func exerciseRevisionSnapshotVersionAgreement(t *testing.T) {
 		{"before_has_no_positive_predecessor", 1, "before"},
 		{"large_before_disagrees", 9007199254740993, "before"},
 		{"references_precede", 3, "references"},
-		{"attribution_precedes", 3, "attribution"},
 		{"sequence_precedes", 3, "sequence"},
 		{"version_uniqueness_precedes", 3, "version_unique"},
 	} {
@@ -91,7 +90,7 @@ func exerciseRevisionSnapshotVersionAgreement(t *testing.T) {
 			}
 			wantInvariant := "revisions.history_reconstruction"
 			switch test.defect {
-			case "outer", "references", "attribution", "sequence", "version_unique":
+			case "outer", "references", "sequence", "version_unique":
 				history[0]["row_version"] = test.version + 1
 			case "before":
 				history[0]["before_json"] = clonePortableRow(t, h.snapshot)
@@ -105,9 +104,6 @@ func exerciseRevisionSnapshotVersionAgreement(t *testing.T) {
 			case "references":
 				mutations[0]["target_id"] = uuid.NewString()
 				wantInvariant = "revisions.references_complete"
-			case "attribution":
-				input.Attributions = nil
-				wantInvariant = "revisions.actor_references_complete"
 			case "sequence":
 				mutations[0]["sequence_no"] = 2
 				wantInvariant = "revisions.mutation_sequence_contiguous"

@@ -32,7 +32,7 @@ func NewIncidentBundleSourcePort() sourceport.Port {
 		Export: func(ctx context.Context, input sourceport.ExportContext) error {
 			return exportIncidentBundleFiles(ctx, savedViewExportContext{Actors: input.Actors, Query: input.Query, IncidentID: input.IncidentID, PortableAttributions: input.PortableAttributions}, input.Members)
 		},
-		Prepare: func(ctx context.Context, bundle sourceport.Bundle, importContext sourceport.ImportContext) (any, error) {
+		Prepare: func(ctx context.Context, bundle incidentportability.MemberReader, importContext sourceport.ImportContext) (any, error) {
 			prepared, err := prepareSavedViewImport(ctx, bundle, savedViewPrivateImportContext(importContext))
 			return prepared, savedViewSourcePortError(descriptor, err)
 		},
@@ -75,7 +75,6 @@ func savedViewPrivateImportContext(importContext sourceport.ImportContext) saved
 		BundleVersion: importContext.BundleVersion,
 		IncidentID:    importContext.IncidentID,
 		ActorUserID:   importContext.ActorUserID,
-		Attributions:  importContext.Attributions,
 		ActorAdmitted: func(actorID string) bool {
 			_, ok := importContext.Actors.Lookup(actorID)
 			return ok

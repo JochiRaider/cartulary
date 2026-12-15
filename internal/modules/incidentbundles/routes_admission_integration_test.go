@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -147,6 +148,17 @@ SELECT status_code, response_json
 		t.Fatalf("descriptor missing fixed modes or manifest hash: %#v", descriptor)
 	}
 
+	var recordedBundle, describedBundle uuid.UUID
+	if err := harness.DB.QueryRow(`
+SELECT p.bundle_id, e.bundle_id
+  FROM incident_bundle_job_payloads p
+  JOIN incident_bundle_exports e ON e.export_job_id = p.job_id
+ WHERE p.job_id = $1
+`, job["job_id"].(string)).Scan(&recordedBundle, &describedBundle); err != nil || recordedBundle != describedBundle {
+		t.Fatalf("export attempt recorded bundle %s, descriptor names %s: %v", recordedBundle, describedBundle, err)
+	}
+	t.Run("reconciliation keeps only archives an export can reference", func(t *testing.T) { testArchiveReconciliation(t, runtime) })
+
 	t.Run("queued export recovers through the named runner", func(t *testing.T) {
 		testQueuedExportRecoveryThroughNamedRunner(
 			t,
@@ -222,10 +234,10 @@ func testQueuedExportRecoveryThroughNamedRunner(
 	defer func() { _ = tx.Rollback(ctx) }()
 	if _, err := tx.Exec(ctx, `
 INSERT INTO incident_bundle_job_payloads (
-    job_id, job_kind, actor_user_id, incident_id, request_json, created_at, updated_at
+    job_id, job_kind, actor_user_id, incident_id, request_json
 )
-VALUES ($1, 'export', $2, $3, $4, $5, $5)
-`, jobID, adminID, incidentID, normalizedRequest, queued.SubmittedAt); err != nil {
+VALUES ($1, 'export', $2, $3, $4)
+`, jobID, adminID, incidentID, normalizedRequest); err != nil {
 		t.Fatalf("insert queued Incident Bundle recovery payload: %v", err)
 	}
 	requestDigest := sha256.Sum256(normalizedRequest)
@@ -492,6 +504,23 @@ func TestImportEnvelopeIdempotencyAndImportedIncidentOpen_Integration(t *testing
 	if ref["kind"] != "incident" || ref["id"] != incidentID {
 		t.Fatalf("import summary must reference imported incident: %#v", ref)
 	}
+	t.Run("membership audit carries the import's client transaction", func(t *testing.T) {
+		var clientTxnID sql.NullString
+		if err := targetHarness.DB.QueryRow(`
+SELECT client_txn_id
+  FROM deployment_admin_audit_events
+ WHERE incident_id = $1
+   AND actor_user_id = $2
+   AND target_user_id = $2
+   AND event_source = 'incidents'
+   AND event_kind = 'incident_membership_created'
+`, incidentID, targetAdminID.String()).Scan(&clientTxnID); err != nil {
+			t.Fatalf("query imported membership audit: %v", err)
+		}
+		if !clientTxnID.Valid || clientTxnID.String != "txn-import-bundle" {
+			t.Fatalf("imported membership audit client_txn_id = %#v, want txn-import-bundle", clientTxnID)
+		}
+	})
 	importCommitID := requireIncidentPortabilityProof(
 		t,
 		targetHarness.DB,

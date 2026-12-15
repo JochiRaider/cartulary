@@ -25,7 +25,7 @@ func NewIncidentBundleSourcePort(
 			return validation.validateContract()
 		},
 		Export: exportIncidentBundleFiles,
-		Prepare: func(ctx context.Context, bundle sourceport.Bundle, importContext sourceport.ImportContext) (any, error) {
+		Prepare: func(ctx context.Context, bundle incidentportability.MemberReader, importContext sourceport.ImportContext) (any, error) {
 			return prepareRevisionsImport(ctx, bundle, importContext, validation)
 		},
 		Apply: func(ctx context.Context, tx pgx.Tx, value any, importContext sourceport.ImportContext) error {

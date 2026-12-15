@@ -74,9 +74,6 @@ func applyPreparedTasksDecisionsImportTx(
 	prepared preparedTasksDecisionsImport,
 	importContext sourceport.ImportContext,
 ) error {
-	if importContext.Attributions == nil {
-		return tasksDecisionsInvariantFailure("tasks_decisions.attribution_exact")
-	}
 	if err := prepared.stagedFor(importContext); err != nil {
 		return err
 	}

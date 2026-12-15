@@ -103,8 +103,7 @@ func TestLinksSourceStateStrictRoundTripAndAtomicFailure_Integration(t *testing.
 			if test.catalogMissing {
 				invalid["data/tags.ndjson"] = nil
 			}
-			recorder := &linksPortableAttributionRecorder{}
-			importContext := sourceport.ImportContext{IncidentID: incident.ID, ActorUserID: actor.ID, BundleVersion: 8, OperationID: test.name, Attributions: recorder, Actors: actors, Preparation: portabilitysupport.NewPreparationStore()}
+			importContext := sourceport.ImportContext{IncidentID: incident.ID, ActorUserID: actor.ID, BundleVersion: 8, OperationID: test.name, Actors: actors, Preparation: portabilitysupport.NewPreparationStore()}
 			prepared, err := port.PrepareImport(ctx, invalid, importContext)
 			if err != nil {
 				t.Fatalf("prepare row-local valid input: %v", err)
@@ -123,17 +122,16 @@ func TestLinksSourceStateStrictRoundTripAndAtomicFailure_Integration(t *testing.
 			if err := tx.QueryRow(ctx, `SELECT (SELECT count(*) FROM record_links WHERE incident_id = $1) + (SELECT count(*) FROM record_tags WHERE incident_id = $1)`, incident.ID).Scan(&count); err != nil {
 				t.Fatal(err)
 			}
-			if count != 0 || len(recorder.values) != 0 {
-				t.Fatalf("failed import left count=%d attributions=%#v", count, recorder.values)
+			if count != 0 {
+				t.Fatalf("failed import left count=%d", count)
 			}
 		})
 	}
 
-	recorder := &linksPortableAttributionRecorder{}
 	importContext := sourceport.ImportContext{
 		IncidentID: incident.ID, ActorUserID: actor.ID, BundleVersion: 8,
-		OperationID: "links-valid-round-trip", Attributions: recorder,
-		Actors: actors, Preparation: portabilitysupport.NewPreparationStore(),
+		OperationID: "links-valid-round-trip",
+		Actors:      actors, Preparation: portabilitysupport.NewPreparationStore(),
 	}
 	counted := &portabilitysupport.CountingBundle{MemberReader: bundle}
 	prepared, err := port.PrepareImport(ctx, counted, importContext)
@@ -158,9 +156,6 @@ func TestLinksSourceStateStrictRoundTripAndAtomicFailure_Integration(t *testing.
 	if err := port.ValidateImportTx(ctx, tx, prepared, importContext); err != nil {
 		t.Fatalf("validate owner-exported v3 bytes: %v", err)
 	}
-	if len(recorder.values) != 0 {
-		t.Fatalf("Links recorded attribution row by row: %#v", recorder.values)
-	}
 	staged, err := portabilitysupport.ReadStagedAttributions(ctx, port, prepared, importContext)
 	if err != nil {
 		t.Fatalf("read staged Links attribution: %v", err)
@@ -180,15 +175,6 @@ func TestLinksSourceStateStrictRoundTripAndAtomicFailure_Integration(t *testing.
 			t.Fatalf("re-exported file %d differs: got %q %q, want %q %q", index, reexported[index].Path, reexported[index].Payload, exported[index].Path, exported[index].Payload)
 		}
 	}
-}
-
-type linksPortableAttributionRecorder struct {
-	portabilitysupport.AttributionCapability
-	values []incidentportability.ImportedAttribution
-}
-
-func (recorder *linksPortableAttributionRecorder) ImportedAttributions() []incidentportability.ImportedAttribution {
-	return append([]incidentportability.ImportedAttribution(nil), recorder.values...)
 }
 
 func clonePortableBundle(source portabilitysupport.MapBundle) portabilitysupport.MapBundle {

@@ -52,7 +52,6 @@ func TestTimelinePortableProvenanceTransaction_Integration(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		input.Attributions = &timelineProfileAttributions{local: actor}
 		return prepared, input
 	}
 	// Core 01 REQ-01-641: profile, events and provenance apply and validate from
@@ -71,7 +70,6 @@ func TestTimelinePortableProvenanceTransaction_Integration(t *testing.T) {
 			t.Fatal(err)
 		}
 		bundle.Freeze()
-		input.Attributions = &timelineProfileAttributions{local: actor}
 		if err := port.ApplyImportTx(ctx, tx, prepared, input); err != nil {
 			t.Fatal(err)
 		}
@@ -206,7 +204,6 @@ func TestTimelinePortableProvenanceTransaction_Integration(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		input.Attributions = &timelineProfileAttributions{local: actor}
 		store, ok := input.Preparation.(*portabilitysupport.PreparationStore)
 		if !ok || !store.Tamper("timeline_source_provenance.rows", []byte("[]\n")) {
 			t.Fatal("staged provenance is missing")

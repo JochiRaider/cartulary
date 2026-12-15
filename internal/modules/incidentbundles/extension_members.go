@@ -3,8 +3,8 @@ package incidentbundles
 import (
 	"bytes"
 	"context"
-	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"sort"
 	"strings"
@@ -39,20 +39,22 @@ func extensionMemberPrefix(profileID string) string {
 	return "ext/extensions/" + profileID + "/members/"
 }
 
-func encodeExtensionCatalog(catalog extensionMemberCatalog) ([]byte, error) {
-	if !validExtensionCatalog(catalog) {
+// encodeExtensionCatalog admits a catalog of at most maxMembers members, the
+// configured limits.archives.max_members.
+func encodeExtensionCatalog(catalog extensionMemberCatalog, maxMembers int64) ([]byte, error) {
+	if !validExtensionCatalog(catalog, maxMembers) {
 		return nil, ErrPortabilityPayload
 	}
 	return canonicaljson.MarshalExtension(catalog)
 }
 
-func validExtensionCatalog(c extensionMemberCatalog) bool {
-	if c.SchemaID != ExtensionMemberCatalogSchema || !validExtensionProfileID(c.ProfileID) || c.ContractMajor < 1 || c.ContractMajor > 2147483647 || c.StateVersion < 1 || c.StateVersion > 2147483647 || c.ContentSchemaID == "" || len(c.ContentSchemaID) > 160 || len(c.Members) == 0 || len(c.Members) > int(defaultArchiveMaxMembers) {
+func validExtensionCatalog(c extensionMemberCatalog, maxMembers int64) bool {
+	if c.SchemaID != extensionMemberCatalogSchema || !validExtensionProfileID(c.ProfileID) || c.ContractMajor < 1 || c.ContractMajor > 2147483647 || c.StateVersion < 1 || c.StateVersion > 2147483647 || c.ContentSchemaID == "" || len(c.ContentSchemaID) > 160 || len(c.Members) == 0 || int64(len(c.Members)) > maxMembers {
 		return false
 	}
 	previous := ""
 	for _, member := range c.Members {
-		if !safeBundlePath(member.Path) || !strings.HasPrefix(member.Path, extensionMemberPrefix(c.ProfileID)) || member.Path <= previous || member.ByteSize < 0 || !validMemberSHA(member.SHA256) {
+		if !safeBundlePath(member.Path) || !strings.HasPrefix(member.Path, extensionMemberPrefix(c.ProfileID)) || member.Path <= previous || member.ByteSize < 0 || !isLowerHexSHA256(member.SHA256) {
 			return false
 		}
 		previous = member.Path
@@ -71,13 +73,6 @@ func validExtensionProfileID(id string) bool {
 	}
 	return true
 }
-func validMemberSHA(value string) bool {
-	if len(value) != 64 || strings.ToLower(value) != value {
-		return false
-	}
-	_, err := hex.DecodeString(value)
-	return err == nil
-}
 
 // The shared owner owns the manifest and records what the participant actually
 // emitted. A participant cannot overwrite Core data or another profile's files.
@@ -87,6 +82,8 @@ type extensionMemberWriter struct {
 	paths        map[string]incidentportability.Member
 	closed       bool
 	maximumItems int
+	// maximumMembers is the configured limits.archives.max_members.
+	maximumMembers int64
 }
 
 func (w *extensionMemberWriter) WriteMember(ctx context.Context, path string, source io.Reader) (incidentportability.Member, error) {
@@ -96,7 +93,7 @@ func (w *extensionMemberWriter) WriteMember(ctx context.Context, path string, so
 	if len(w.paths) >= w.maximumItems {
 		return incidentportability.Member{}, ErrPortabilityLimit
 	}
-	if len(w.paths) >= int(defaultArchiveMaxMembers) {
+	if int64(len(w.paths)) >= w.maximumMembers {
 		return incidentportability.Member{}, ErrPortabilityPayload
 	}
 	if _, duplicate := w.paths[path]; duplicate {
@@ -106,8 +103,8 @@ func (w *extensionMemberWriter) WriteMember(ctx context.Context, path string, so
 	if err != nil {
 		return incidentportability.Member{}, err
 	}
-	if member.Path != path || member.ByteSize < 0 || !validMemberSHA(member.SHA256) {
-		return incidentportability.Member{}, ErrPortabilityResult
+	if member.Path != path || member.ByteSize < 0 || !isLowerHexSHA256(member.SHA256) {
+		return incidentportability.Member{}, errors.New("incident bundle member store returned an invalid member")
 	}
 	w.paths[path] = member
 	return member, nil
@@ -121,7 +118,7 @@ func (w *extensionMemberWriter) members() []incidentportability.Member {
 	return result
 }
 
-func decodeExtensionCatalogs(ctx context.Context, source incidentportability.MemberReader) ([]admittedExtensionCatalog, error) {
+func decodeExtensionCatalogs(ctx context.Context, source incidentportability.MemberReader, maxMembers int64) ([]admittedExtensionCatalog, error) {
 	if source == nil {
 		return nil, ErrPortabilityPayload
 	}
@@ -146,11 +143,11 @@ func decodeExtensionCatalogs(ctx context.Context, source incidentportability.Mem
 	claimed := map[string]bool{}
 	for _, path := range paths {
 		descriptor := members[path]
-		if descriptor.ByteSize < 0 || descriptor.ByteSize > PortabilityParticipantByteLimit-total {
+		if descriptor.ByteSize < 0 || descriptor.ByteSize > incidentportability.MaxControlMemberBytes-total {
 			return nil, ErrPortabilityLimit
 		}
 		total += descriptor.ByteSize
-		raw, err := incidentportability.ReadControl(ctx, source, path, PortabilityParticipantByteLimit)
+		raw, err := incidentportability.ReadControl(ctx, source, path, incidentportability.MaxControlMemberBytes)
 		if err != nil {
 			return nil, ErrPortabilityPayload
 		}
@@ -166,7 +163,7 @@ func decodeExtensionCatalogs(ctx context.Context, source incidentportability.Mem
 		// Struct decoding accepts case aliases and turns missing/null scalar
 		// members into zero values. Bind the complete admitted schema back to
 		// the original canonical bytes before any participant sees the catalog.
-		encoded, err := encodeExtensionCatalog(catalog)
+		encoded, err := encodeExtensionCatalog(catalog, maxMembers)
 		if err != nil || !bytes.Equal(raw, encoded) {
 			return nil, ErrPortabilityPayload
 		}
@@ -184,7 +181,7 @@ func decodeExtensionCatalogs(ctx context.Context, source incidentportability.Mem
 		if err != nil {
 			return nil, ErrPortabilityPayload
 		}
-		result = append(result, admittedExtensionCatalog{extensionMemberCatalog: catalog, bound: bound, byteSize: descriptor.ByteSize, sha256: digestBytes(raw)})
+		result = append(result, admittedExtensionCatalog{extensionMemberCatalog: catalog, bound: bound, byteSize: descriptor.ByteSize, sha256: hashHex(raw)})
 	}
 	if len(claimed) != len(members) {
 		return nil, ErrPortabilityPayload
@@ -202,7 +199,7 @@ func (s *actorReferenceSet) RecordActorReference(id uuid.UUID) error {
 	if _, exists := s.ids[id.String()]; exists {
 		return nil
 	}
-	if len(s.ids) >= PortabilityParticipantByteLimit/36 {
+	if int64(len(s.ids)) >= incidentportability.MaxControlMemberBytes/36 {
 		return ErrPortabilityLimit
 	}
 	s.ids[id.String()] = struct{}{}

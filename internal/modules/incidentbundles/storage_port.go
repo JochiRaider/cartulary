@@ -9,10 +9,11 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/google/uuid"
 	"golang.org/x/text/unicode/norm"
 )
 
-var ErrInvalidStorageReference = errors.New("incident bundle: invalid storage reference")
+var errInvalidStorageReference = errors.New("incident bundle: invalid storage reference")
 var ErrArchiveBytesExceeded = errors.New("incident bundle: archive byte limit exceeded")
 
 // BundleStorageRef is an opaque logical reference to a published incident
@@ -51,14 +52,41 @@ func (reference BundleStagingRef) String() string {
 
 // BundleStorage is the incident-bundle owner's root-free persistence boundary.
 // Application assembly provides an implementation backed by an admitted
-// deployment capability.
+// deployment capability. Only the implementation derives or parses a
+// reference; the module stores and compares references it was given.
 type BundleStorage interface {
 	Stage(context.Context, io.Reader, int64) (StagedBundle, error)
-	Publish(context.Context, string, int64, func(io.Writer) error) (PublishedBundle, error)
-	OpenStaged(BundleStagingRef, int64) (ArchiveSource, int64, error)
-	OpenPublished(context.Context, BundleStorageRef, ArchiveContent) (io.ReadCloser, error)
-	RemoveStaged(BundleStagingRef) error
-	RemovePublished(BundleStorageRef) error
+	// Publish writes the archive of one export attempt under a name no other
+	// attempt uses, and refuses an existing one.
+	Publish(context.Context, uuid.UUID, int64, func(io.Writer) error) (PublishedBundle, error)
+	OpenStaged(context.Context, BundleStagingRef, int64) (ArchiveSource, int64, error)
+	// OpenPublished verifies that the reference names the bundle's archive and
+	// that the archive still has the recorded content.
+	OpenPublished(context.Context, uuid.UUID, BundleStorageRef, ArchiveContent) (io.ReadCloser, error)
+	// RemoveStaged and RemovePublished succeed when the object is already gone.
+	RemoveStaged(context.Context, BundleStagingRef) error
+	RemovePublished(context.Context, BundleStorageRef) error
+	// VisitStaged and VisitPublished report every object in their namespace,
+	// in no particular order. The visitor may remove the object it is given.
+	VisitStaged(context.Context, func(StoredStaging) error) error
+	VisitPublished(context.Context, func(StoredBundle) error) error
+}
+
+// StoredStaging is one object of the staged-upload namespace. Unfinished
+// marks a write that has not completed: its writer is still running, or
+// stopped without completing it.
+type StoredStaging struct {
+	Ref        BundleStagingRef
+	Unfinished bool
+}
+
+// StoredBundle is one object of the published-bundle namespace. A finished
+// archive names the export bundle it holds. Unfinished marks a write that has
+// not completed, as for StoredStaging; it names no bundle.
+type StoredBundle struct {
+	Ref        BundleStorageRef
+	BundleID   uuid.UUID
+	Unfinished bool
 }
 
 type ArchiveSource interface {
@@ -84,23 +112,23 @@ type PublishedBundle struct {
 func validateStorageReference(raw string) error {
 	switch {
 	case raw == "":
-		return fmt.Errorf("%w: empty", ErrInvalidStorageReference)
+		return fmt.Errorf("%w: empty", errInvalidStorageReference)
 	case !utf8.ValidString(raw):
-		return fmt.Errorf("%w: invalid UTF-8", ErrInvalidStorageReference)
+		return fmt.Errorf("%w: invalid UTF-8", errInvalidStorageReference)
 	case strings.IndexByte(raw, 0) >= 0:
-		return fmt.Errorf("%w: NUL", ErrInvalidStorageReference)
+		return fmt.Errorf("%w: NUL", errInvalidStorageReference)
 	case strings.Contains(raw, `\`):
-		return fmt.Errorf("%w: backslash", ErrInvalidStorageReference)
+		return fmt.Errorf("%w: backslash", errInvalidStorageReference)
 	case strings.HasPrefix(raw, "/") || pathpkg.IsAbs(raw):
-		return fmt.Errorf("%w: absolute", ErrInvalidStorageReference)
+		return fmt.Errorf("%w: absolute", errInvalidStorageReference)
 	case norm.NFC.String(raw) != raw:
-		return fmt.Errorf("%w: non-canonical Unicode", ErrInvalidStorageReference)
+		return fmt.Errorf("%w: non-canonical Unicode", errInvalidStorageReference)
 	case pathpkg.Clean(raw) != raw:
-		return fmt.Errorf("%w: non-canonical path", ErrInvalidStorageReference)
+		return fmt.Errorf("%w: non-canonical path", errInvalidStorageReference)
 	}
 	for _, component := range strings.Split(raw, "/") {
 		if component == "" || component == "." || component == ".." {
-			return fmt.Errorf("%w: invalid component", ErrInvalidStorageReference)
+			return fmt.Errorf("%w: invalid component", errInvalidStorageReference)
 		}
 	}
 	return nil
