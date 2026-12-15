@@ -1,12 +1,17 @@
 package incidentbundles_test
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
+	"io"
 	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles"
@@ -22,17 +27,34 @@ func TestImportFinalPublicationRechecksSubmitterAvailability_Integration(t *test
 	runtime := appsupport.StartRuntime(t)
 	sourceHarness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-incident-bundle-finalize-source", TestRouteMode: appserver.TestRouteModeDisabled})
 	sourceAdmin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, sourceHarness.Server.HTTP.URL)
-	incident := scenariotest.CreateIncident(t, sourceHarness.Server, sourceAdmin, map[string]any{
-		"client_txn_id": "txn-incident-bundle-finalize-source",
-		"incident_key":  "BUNDLE-FINALIZE",
-		"title":         "Incident bundle finalization",
-	})
-	incidentID := incident["incident_id"].(string)
-	timelineroutetest.CreateRow(t, sourceHarness.Server, sourceAdmin, incidentID, map[string]any{
-		"client_txn_id":                   "txn-incident-bundle-finalize-row",
-		"timeline.activity_synopsis_text": "Portable finalization event",
-	})
-	bundleBytes := exportBundleBytes(t, sourceHarness, sourceAdmin, incidentID, "txn-export-finalize-fixture")
+	exportIncident := func(key string) (string, []byte) {
+		t.Helper()
+		created := scenariotest.CreateIncident(t, sourceHarness.Server, sourceAdmin, map[string]any{
+			"client_txn_id": "txn-incident-bundle-finalize-source-" + key,
+			"incident_key":  key,
+			"title":         "Incident bundle finalization " + key,
+		})
+		id := created["incident_id"].(string)
+		timelineroutetest.CreateRow(t, sourceHarness.Server, sourceAdmin, id, map[string]any{
+			"client_txn_id":                   "txn-incident-bundle-finalize-row-" + key,
+			"timeline.activity_synopsis_text": "Portable finalization event",
+		})
+		return id, exportBundleBytes(t, sourceHarness, sourceAdmin, id, "txn-export-finalize-fixture-"+key)
+	}
+	// One target serves every case, each with a fresh submitter. The
+	// submitter rechecks and the race leave the first incident unimported;
+	// the two cases that import an incident each have their own.
+	incidentID, bundleBytes := exportIncident("BUNDLE-FINALIZE")
+	twiceID, twiceBundle := exportIncident("BUNDLE-FINALIZE-TWICE")
+	duringID, duringBundle := exportIncident("BUNDLE-FINALIZE-DURING")
+	target := startIsolatedIncidentBundleServer(t, runtime, "extension_profile-incident-bundle-finalize-target")
+	observer, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, target.Server.HTTP.URL)
+	submitter := func(t *testing.T, name string) (authcookietest.AuthCookies, uuid.UUID) {
+		t.Helper()
+		const password = "ExtensionProfileImportSubmitterPass!"
+		user := flowtest.SeedLocalUserRecord(t, target.DB, "extension_profile-import-submitter-"+name+"@example.test", "Import Submitter "+name, password, false, true, true)
+		return flowtest.LoginLocalUser(t, http.DefaultClient, target.Server.HTTP.URL, user.Email, password, nil), user.ID
+	}
 
 	cases := []struct {
 		name     string
@@ -43,12 +65,9 @@ func TestImportFinalPublicationRechecksSubmitterAvailability_Integration(t *test
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			targetHarness := startIsolatedIncidentBundleServer(t, runtime, "extension_profile-incident-bundle-finalize-"+strings.ReplaceAll(tc.name, " ", "-"))
-			targetAdmin, targetAdminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, targetHarness.Server.HTTP.URL)
+			targetHarness, observerLogin := target, observer
+			targetAdmin, targetAdminID := submitter(t, strings.ReplaceAll(tc.name, " ", "-"))
 			sequenceBefore := snapshotRecordRevisionSequence(t, targetHarness.DB)
-			observerPassword := "ExtensionProfileImportObserverPass!"
-			observerUser := flowtest.SeedLocalUserRecord(t, targetHarness.DB, "extension_profile-import-observer-"+strings.ReplaceAll(tc.name, " ", "-")+"@example.test", "Enterprise integration Import Observer", observerPassword, false, true, true)
-			observerLogin := flowtest.LoginLocalUser(t, http.DefaultClient, targetHarness.Server.HTTP.URL, observerUser.Email, observerPassword, nil)
 
 			barrierCtx, stopBarrier := context.WithTimeout(t.Context(), 20*time.Second)
 			defer stopBarrier()
@@ -73,29 +92,7 @@ func TestImportFinalPublicationRechecksSubmitterAvailability_Integration(t *test
 				t.Fatalf("admit import while submitter row is held: %v", err)
 			}
 			job := httptestx.RequireSuccessEnvelope(t, resp, http.StatusAccepted)["data"].(map[string]any)
-			tick := time.NewTicker(10 * time.Millisecond)
-			defer tick.Stop()
-			for {
-				var waiting int
-				if err := targetHarness.DB.QueryRowContext(barrierCtx, `
-SELECT count(*) FROM pg_stat_activity
-WHERE datname=current_database() AND wait_event_type='Lock'
-  AND query LIKE '-- name: GetIncidentBundleInitialAdminForUpdate%'
-  AND $1=ANY(pg_blocking_pids(pid))`, blockerPID).Scan(&waiting); err != nil {
-					t.Fatal(err)
-				}
-				if waiting == 1 {
-					break
-				}
-				if waiting > 1 {
-					t.Fatalf("multiple finalizers waited on one import: %d", waiting)
-				}
-				select {
-				case <-barrierCtx.Done():
-					t.Fatal("import did not reach the final submitter recheck", barrierCtx.Err())
-				case <-tick.C:
-				}
-			}
+			waitImportsAtGate(t, barrierCtx, targetHarness.DB, blockerPID, incidentID, true, 1)
 			changed, err := gate.ExecContext(barrierCtx, tc.mutation, targetAdminID)
 			if err != nil {
 				t.Fatal(err)
@@ -127,8 +124,8 @@ WHERE datname=current_database() AND wait_event_type='Lock'
 	// lock, is the authority and must report the duplicate as such rather than
 	// as a validation failure.
 	t.Run("incident created while the import waits for its serialization lock", func(t *testing.T) {
-		targetHarness := startIsolatedIncidentBundleServer(t, runtime, "extension_profile-incident-bundle-finalize-duplicate-race")
-		targetAdmin, targetAdminID := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, targetHarness.Server.HTTP.URL)
+		targetHarness := target
+		targetAdmin, targetAdminID := submitter(t, "race")
 		barrierCtx, stopBarrier := context.WithTimeout(t.Context(), 20*time.Second)
 		defer stopBarrier()
 		gate, err := targetHarness.DB.BeginTx(barrierCtx, nil)
@@ -136,16 +133,7 @@ WHERE datname=current_database() AND wait_event_type='Lock'
 			t.Fatal(err)
 		}
 		defer gate.Rollback()
-		// The application transaction backend derives the advisory key from the
-		// participant, key kind and key, separated by U+001F.
-		lockIdentity := incidentbundles.ImportTransactionParticipantID + "\x1f" + "incident_portability.incident" + "\x1f" + incidentID
-		if _, err := gate.ExecContext(barrierCtx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, lockIdentity); err != nil {
-			t.Fatalf("hold the incident serialization lock: %v", err)
-		}
-		var blockerPID int
-		if err := gate.QueryRowContext(barrierCtx, `SELECT pg_backend_pid()`).Scan(&blockerPID); err != nil {
-			t.Fatal(err)
-		}
+		blockerPID := holdImportSerialization(t, barrierCtx, gate, incidentID)
 		request := newImportEnvelopeRequest(t, targetHarness.Server, targetAdmin, []uploadPart{
 			jsonUploadPart("metadata", "", `{"client_txn_id":"txn-import-finalize-duplicate-race"}`),
 			fileUploadPart("file", "bundle.zip", incidentBundleZIPMediaType, bundleBytes),
@@ -155,28 +143,7 @@ WHERE datname=current_database() AND wait_event_type='Lock'
 			t.Fatalf("admit import while the incident lock is held: %v", err)
 		}
 		job := httptestx.RequireSuccessEnvelope(t, resp, http.StatusAccepted)["data"].(map[string]any)
-		tick := time.NewTicker(10 * time.Millisecond)
-		defer tick.Stop()
-		for {
-			var waiting int
-			if err := targetHarness.DB.QueryRowContext(barrierCtx, `
-SELECT count(*) FROM pg_stat_activity
-WHERE datname=current_database() AND wait_event_type='Lock' AND wait_event='advisory'
-  AND $1=ANY(pg_blocking_pids(pid))`, blockerPID).Scan(&waiting); err != nil {
-				t.Fatal(err)
-			}
-			if waiting == 1 {
-				break
-			}
-			if waiting > 1 {
-				t.Fatalf("multiple transactions waited on one import lock: %d", waiting)
-			}
-			select {
-			case <-barrierCtx.Done():
-				t.Fatal("import did not wait for its incident serialization lock", barrierCtx.Err())
-			case <-tick.C:
-			}
-		}
+		waitImportsAtGate(t, barrierCtx, targetHarness.DB, blockerPID, incidentID, false, 1)
 		if _, err := gate.ExecContext(barrierCtx, `
 INSERT INTO incidents (
     id, incident_key, incident_key_canonical, title, status,
@@ -198,6 +165,223 @@ INSERT INTO incidents (
 		}
 		assertNoIncidentBundleStaging(t, targetHarness.Server)
 	})
+
+	// Two imports of one bundle both prepare and pass the early duplicate check
+	// while the gate holds the incident serialization lock. Every cross-owner
+	// transaction begins by locking Reference Data's registry assignment, so
+	// the second waits inside its final transaction's begin, behind the first,
+	// which waits for the incident lock. Once the gate releases, the first
+	// imports the incident and the second's Write finds it and fails as a
+	// duplicate, leaving nothing of its own.
+	t.Run("two imports of one bundle at once import it once", func(t *testing.T) {
+		targetHarness, targetAdmin := target, observer
+		incidentID, bundleBytes := twiceID, twiceBundle
+		barrierCtx, stopBarrier := context.WithTimeout(t.Context(), 30*time.Second)
+		defer stopBarrier()
+		gate, err := targetHarness.DB.BeginTx(barrierCtx, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer gate.Rollback()
+		blockerPID := holdImportSerialization(t, barrierCtx, gate, incidentID)
+		var jobIDs []string
+		for _, clientTxnID := range []string{"txn-import-finalize-twice-a", "txn-import-finalize-twice-b"} {
+			resp, err := http.DefaultClient.Do(newImportEnvelopeRequest(t, targetHarness.Server, targetAdmin, []uploadPart{
+				jsonUploadPart("metadata", "", `{"client_txn_id":"`+clientTxnID+`"}`),
+				fileUploadPart("file", "bundle.zip", incidentBundleZIPMediaType, bundleBytes),
+			}).WithContext(barrierCtx))
+			if err != nil {
+				t.Fatalf("admit import %s: %v", clientTxnID, err)
+			}
+			jobIDs = append(jobIDs, httptestx.RequireSuccessEnvelope(t, resp, http.StatusAccepted)["data"].(map[string]any)["job_id"].(string))
+		}
+		waitImportsAtGate(t, barrierCtx, targetHarness.DB, blockerPID, incidentID, false, 1)
+		waitBehindGate(t, barrierCtx, targetHarness.DB, blockerPID, 2)
+		if err := gate.Rollback(); err != nil {
+			t.Fatal(err)
+		}
+		stopBarrier()
+		var succeeded, duplicates int
+		for _, job := range waitTerminalJobs(t, targetHarness.Server, targetAdmin, jobIDs...) {
+			switch job["status"] {
+			case "succeeded":
+				succeeded++
+			case "failed":
+				requireFailedJobReason(t, job, "incident_bundle_import_rejected", "duplicate_incident_id")
+				duplicates++
+			default:
+				t.Fatalf("an import ended %v", job["status"])
+			}
+		}
+		if succeeded != 1 || duplicates != 1 {
+			t.Fatalf("imports: %d succeeded and %d duplicates, want one of each", succeeded, duplicates)
+		}
+		if countRows(t, targetHarness.DB, `SELECT count(*) FROM incidents WHERE id = $1`, incidentID) != 1 {
+			t.Fatal("two imports of one bundle left other than one incident")
+		}
+		assertNoIncidentBundleStaging(t, targetHarness.Server)
+	})
+
+	// An export never sees an import's incident before the import commits: held
+	// inside its final transaction after writing the incident, the import's
+	// incident is missing to an export, which creates no job; once the import
+	// commits, the same export succeeds.
+	t.Run("an export during an import sees no incident until it commits", func(t *testing.T) {
+		targetHarness := target
+		targetAdmin, targetAdminID := submitter(t, "export")
+		incidentID, bundleBytes := duringID, duringBundle
+		barrierCtx, stopBarrier := context.WithTimeout(t.Context(), 30*time.Second)
+		defer stopBarrier()
+		gate, err := targetHarness.DB.BeginTx(barrierCtx, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer gate.Rollback()
+		var blockerPID int
+		if err := gate.QueryRowContext(barrierCtx, `SELECT pg_backend_pid() FROM users WHERE id=$1 FOR NO KEY UPDATE`, targetAdminID).Scan(&blockerPID); err != nil {
+			t.Fatalf("hold the submitter: %v", err)
+		}
+		resp, err := http.DefaultClient.Do(newImportEnvelopeRequest(t, targetHarness.Server, targetAdmin, []uploadPart{
+			jsonUploadPart("metadata", "", `{"client_txn_id":"txn-import-finalize-export"}`),
+			fileUploadPart("file", "bundle.zip", incidentBundleZIPMediaType, bundleBytes),
+		}).WithContext(barrierCtx))
+		if err != nil {
+			t.Fatalf("admit import while the submitter is held: %v", err)
+		}
+		importJob := httptestx.RequireSuccessEnvelope(t, resp, http.StatusAccepted)["data"].(map[string]any)
+		waitImportsAtGate(t, barrierCtx, targetHarness.DB, blockerPID, incidentID, true, 1)
+		if countRows(t, targetHarness.DB, `SELECT count(*) FROM pg_locks l JOIN pg_class c ON c.oid = l.relation WHERE c.relname = 'incidents' AND l.mode = 'RowExclusiveLock' AND l.granted AND l.pid <> $1`, blockerPID) == 0 {
+			t.Fatal("the held import has not written its incident")
+		}
+		export := map[string]any{"incident_id": incidentID, "client_txn_id": "txn-export-during-import"}
+		effects := incidentBundleRouteEffects(t, targetHarness)
+		httptestx.RequireErrorEnvelope(t, postExport(t, targetHarness.Server, targetAdmin, export), http.StatusNotFound, "incident_bundle_not_found")
+		if after := incidentBundleRouteEffects(t, targetHarness); after != effects {
+			t.Fatalf("an export of an incident not yet imported committed an effect: before=%s after=%s", effects, after)
+		}
+		if err := gate.Rollback(); err != nil {
+			t.Fatal(err)
+		}
+		stopBarrier()
+		waitJob(t, targetHarness.Server, targetAdmin, importJob["job_id"].(string))
+		export["client_txn_id"] = "txn-export-after-import"
+		exportJob := httptestx.RequireSuccessEnvelope(t, postExport(t, targetHarness.Server, targetAdmin, export), http.StatusAccepted)["data"].(map[string]any)
+		waitJob(t, targetHarness.Server, targetAdmin, exportJob["job_id"].(string))
+	})
+}
+
+// holdImportSerialization takes, in gate, the advisory lock the application
+// transaction backend derives for an import of incidentID: from the
+// participant, key kind and key, separated by U+001F. It returns the gate's
+// backend.
+func holdImportSerialization(t testing.TB, ctx context.Context, gate *sql.Tx, incidentID string) int {
+	t.Helper()
+	var blockerPID int
+	if err := gate.QueryRowContext(ctx, `SELECT pg_backend_pid() FROM (SELECT pg_advisory_xact_lock(hashtextextended($1, 0))) held`, importSerializationIdentity(incidentID)).Scan(&blockerPID); err != nil {
+		t.Fatalf("hold the incident serialization lock: %v", err)
+	}
+	return blockerPID
+}
+
+func importSerializationIdentity(incidentID string) string {
+	return incidentbundles.ImportTransactionParticipantID + "\x1f" + "incident_portability.incident" + "\x1f" + incidentID
+}
+
+// waitImportsAtGate waits until exactly want import transactions of
+// incidentID are blocked by the gate's backend. An import is known by its
+// incident serialization lock: one that holds it is past its duplicate check
+// and inside its final transaction; one still waiting for it has prepared and
+// queued on the lock.
+func waitImportsAtGate(t testing.TB, ctx context.Context, db *sql.DB, gatePID int, incidentID string, holding bool, want int) {
+	t.Helper()
+	waitAtGate(t, ctx, db, gatePID, want, "imports at the incident lock", `
+SELECT count(DISTINCT a.pid) FROM pg_stat_activity a JOIN pg_locks l ON l.pid = a.pid
+WHERE a.datname = current_database() AND $1 = ANY(pg_blocking_pids(a.pid))
+  AND l.locktype = 'advisory' AND l.objsubid = 1 AND l.granted = $3
+  AND ((l.classid::bigint << 32) | l.objid::bigint) = hashtextextended($2, 0)`, gatePID, importSerializationIdentity(incidentID), holding)
+}
+
+// waitBehindGate waits until exactly want backends wait on the gate's backend,
+// directly or behind another waiter.
+func waitBehindGate(t testing.TB, ctx context.Context, db *sql.DB, gatePID int, want int) {
+	t.Helper()
+	waitAtGate(t, ctx, db, gatePID, want, "backends behind the gate", `
+WITH RECURSIVE behind(pid) AS (
+    SELECT pid FROM pg_stat_activity WHERE datname = current_database() AND $1 = ANY(pg_blocking_pids(pid))
+    UNION
+    SELECT a.pid FROM pg_stat_activity a JOIN behind b ON b.pid = ANY(pg_blocking_pids(a.pid))
+     WHERE a.datname = current_database()
+)
+SELECT count(*) FROM behind`, gatePID)
+}
+
+// waitAtGate polls a count of backends at the gate until it equals want. It
+// gives up while the gate still holds, so the report shows where each import
+// stands.
+func waitAtGate(t testing.TB, ctx context.Context, db *sql.DB, gatePID int, want int, what string, query string, args ...any) {
+	t.Helper()
+	deadline, bounded := ctx.Deadline()
+	if !bounded {
+		t.Fatal("the gate wait needs a deadline")
+	}
+	deadline = deadline.Add(-3 * time.Second)
+	tick := time.NewTicker(10 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		var waiting int
+		if err := db.QueryRowContext(ctx, query, args...).Scan(&waiting); err != nil {
+			t.Fatal(err)
+		}
+		if waiting == want {
+			return
+		}
+		if waiting > want {
+			t.Fatalf("%d %s, want %d; %s", waiting, what, want, gateReport(t, ctx, db))
+		}
+		if !time.Now().Before(deadline) {
+			t.Fatalf("%d of %d %s held by %d; %s", waiting, want, what, gatePID, gateReport(t, ctx, db))
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatal(ctx.Err())
+		case <-tick.C:
+		}
+	}
+}
+
+// gateReport renders the Incident Portability jobs and every active backend:
+// its state, what it waits for, who blocks it, and the start of its statement.
+func gateReport(t testing.TB, ctx context.Context, db *sql.DB) string {
+	t.Helper()
+	var jobs, backends sql.NullString
+	if err := db.QueryRowContext(ctx, `
+SELECT (SELECT string_agg(format('%s %s', job_kind, status), ', ' ORDER BY submitted_at) FROM jobs WHERE job_kind LIKE 'incident_portability.%'),
+       (SELECT string_agg(format('pid %s %s waiting %s/%s blocked by %s: %s', pid, state, wait_event_type, wait_event, pg_blocking_pids(pid), left(regexp_replace(query, '\s+', ' ', 'g'), 160)), '; ' ORDER BY pid)
+          FROM pg_stat_activity WHERE datname = current_database() AND state <> 'idle' AND pid <> pg_backend_pid())`).Scan(&jobs, &backends); err != nil {
+		return err.Error()
+	}
+	return "jobs: " + jobs.String + "; backends: " + backends.String
+}
+
+// waitTerminalJobs polls each job until it ends, whatever its outcome.
+func waitTerminalJobs(t testing.TB, server *appserver.Server, login authcookietest.AuthCookies, jobIDs ...string) []map[string]any {
+	t.Helper()
+	ended := make([]map[string]any, 0, len(jobIDs))
+	deadline := time.Now().Add(60 * time.Second)
+	for _, jobID := range jobIDs {
+		for {
+			job := httptestx.RequireSuccessEnvelope(t, httptestx.DoJSON(t, http.DefaultClient, http.MethodGet, server.HTTP.URL+"/api/v1/jobs/"+jobID, nil, httptestx.WithCookies(login.Session)), http.StatusOK)["data"].(map[string]any)
+			if status := job["status"]; status != "queued" && status != "running" && status != "cancel_requested" {
+				ended = append(ended, job)
+				break
+			}
+			if !time.Now().Before(deadline) {
+				t.Fatalf("job %s did not end: %v", jobID, job["status"])
+			}
+			time.Sleep(25 * time.Millisecond)
+		}
+	}
+	return ended
 }
 
 type recordRevisionSequenceState struct {
@@ -220,7 +404,30 @@ SELECT last_value, is_called
 func TestImportEnvelopeFailuresCreateNoDurableState_Integration(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
 	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-incident-bundle-envelope-failures", TestRouteMode: appserver.TestRouteModeDisabled})
-	t.Run("reconciliation reclaims the inputs of ended jobs", func(t *testing.T) { testInputReconciliation(t, runtime) })
+	t.Run("a lost admission COMMIT resolves by its receipt", func(t *testing.T) { testLostAdmissionCommit(t, runtime) })
+	// An upload past the stored-archive ceiling is refused while it streams,
+	// before admission: 409 with its reason, and no job, receipt, payload or
+	// staged file. The ceiling is the extracted-byte limit and 64 MiB of
+	// archive overhead.
+	t.Run("an upload past the archive ceiling is refused before admission", func(t *testing.T) {
+		limited := startIsolatedIncidentBundleServerWithEnv(t, runtime, "extension_profile-incident-bundle-upload-ceiling", map[string]string{
+			"CARTULARY__LIMITS__INCIDENT_BUNDLES__MAX_EXTRACTED_BYTES": "1",
+		})
+		limitedAdmin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, limited.Server.HTTP.URL)
+		before := snapshotEnvelopeDurability(t, limited.DB)
+		resp := httptestx.Do(t, http.DefaultClient, newImportEnvelopeRequest(t, limited.Server, limitedAdmin, []uploadPart{
+			jsonUploadPart("metadata", "", `{"client_txn_id":"txn-envelope-oversized"}`),
+			fileUploadPart("file", "bundle.zip", incidentBundleZIPMediaType, make([]byte, 1+64<<20+1)),
+		}))
+		body := httptestx.RequireErrorEnvelope(t, resp, http.StatusConflict, "incident_bundle_import_rejected")
+		if details := httptestx.RequireErrorDetails(t, body); !reflect.DeepEqual(details, map[string]any{"reason_code": "archive_bytes_exceeded"}) {
+			t.Fatalf("oversized upload details = %#v", details)
+		}
+		if after := snapshotEnvelopeDurability(t, limited.DB); after != before {
+			t.Fatalf("an oversized upload created durable rows: before=%#v after=%#v", before, after)
+		}
+		assertNoIncidentBundleStaging(t, limited.Server)
+	})
 	admin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, harness.Server.HTTP.URL)
 	validFile := []byte("not a bundle but parser-valid bytes")
 	cases := []struct {
@@ -331,6 +538,27 @@ func TestImportEnvelopeFailuresCreateNoDurableState_Integration(t *testing.T) {
 			wantReason:     "invalid_part_content_type",
 			wantPart:       "file",
 			wantContentErr: true,
+		},
+		{
+			// The client stops sending inside the file part: a failed read of
+			// the request body, not a server fault.
+			name: "file part cut off before its boundary",
+			build: func(t testing.TB, server *appserver.Server, login authcookietest.AuthCookies) *http.Request {
+				req := newImportEnvelopeRequest(t, server, login, []uploadPart{
+					jsonUploadPart("metadata", "", `{"client_txn_id":"txn-envelope-cut-file"}`),
+					fileUploadPart("file", "bundle.zip", incidentBundleZIPMediaType, bytes.Repeat(validFile, 2048)),
+				})
+				full, err := io.ReadAll(req.Body)
+				if err != nil {
+					t.Fatalf("read import request: %v", err)
+				}
+				cut := full[:len(full)/2]
+				req.Body = io.NopCloser(bytes.NewReader(cut))
+				req.GetBody = nil
+				req.ContentLength = int64(len(cut))
+				return req
+			},
+			wantReason: "unsupported_upload_envelope", wantPart: "file",
 		},
 		{
 			name: "forbidden import mode field",

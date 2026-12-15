@@ -118,6 +118,7 @@ func NewIncidentBundleSourcePort() (sourceport.Port, error) {
 func incidentSourcePortImportContext(importContext sourceport.ImportContext) incidentSourceImportContext {
 	return incidentSourceImportContext{
 		incidentID:    importContext.IncidentID,
+		incidentKey:   importContext.IncidentKey,
 		actorUserID:   importContext.ActorUserID,
 		bundleVersion: importContext.BundleVersion,
 		operationID:   importContext.OperationID,

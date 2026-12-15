@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"regexp"
-	"slices"
 	"strings"
 	"time"
 
@@ -111,7 +110,7 @@ func (value *preparedImport) stage(ctx context.Context, members *incidentportabi
 	admitted := func(actorID string) bool { _, ok := importContext.Actors.Lookup(actorID); return ok }
 	attribution, err := incidentportability.StageAttributions(ctx, store, "attribution.rows", admitted, func(emit func(incidentportability.AttributionRow) error) error {
 		for _, path := range paths {
-			table, attributed := attributedTable(path.kind)
+			table, columns, attributed := attributedTable(path.kind)
 			if !attributed {
 				continue
 			}
@@ -121,13 +120,8 @@ func (value *preparedImport) stage(ctx context.Context, members *incidentportabi
 			}
 			if err := incidentportability.ReadPreparedRows(ctx, store, *stream, incidentportability.RawRowCodec{}, func(row map[string]any) error {
 				rowID := incidentportability.SourceRowID(row, path.stableIdentity)
-				columns := make([]string, 0, len(row))
-				for column := range row {
-					columns = append(columns, column)
-				}
-				slices.Sort(columns)
 				for _, column := range columns {
-					if !strings.HasSuffix(column, "_user_id") || row[column] == nil {
+					if row[column] == nil {
 						continue
 					}
 					actorID := incidentportability.StringFromAny(row[column])
@@ -172,14 +166,17 @@ func (value *preparedImport) stream(kind pathKind) (*incidentportability.Prepare
 
 // attributedTable names the authoritative relation whose actor columns carry
 // historical attribution.
-func attributedTable(kind pathKind) (string, bool) {
+// attributedTable names a path's table and its actor columns, in column
+// order: the only columns export resolves, preparation attributes and apply
+// rebinds to the importing actor. A path without actors reports false.
+func attributedTable(kind pathKind) (string, []string, bool) {
 	switch kind {
 	case pathRecordLinks:
-		return "record_links", true
+		return "record_links", []string{"created_by_user_id", "deleted_by_user_id", "owner_user_id"}, true
 	case pathRecordTags:
-		return "record_tags", true
+		return "record_tags", []string{"created_by_user_id", "deleted_by_user_id"}, true
 	default:
-		return "", false
+		return "", nil, false
 	}
 }
 

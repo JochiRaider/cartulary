@@ -21,7 +21,6 @@ func (r *unreadableContainer) Read([]byte) (int, error) {
 }
 
 func testBoundedContainerExport(t *testing.T) {
-	t.Helper()
 	limits := Limits{Archives: ArchiveLimits{MaxMembers: 5, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 10}}
 	files := newArchiveTestMembers(t, limits)
 	if _, err := files.WriteMember(context.Background(), "data/existing", bytes.NewReader([]byte("1234"))); err != nil {

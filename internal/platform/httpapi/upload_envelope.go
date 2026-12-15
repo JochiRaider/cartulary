@@ -106,20 +106,49 @@ func MetadataUploadEnvelopeContentTypes() []string {
 // The receiver must not perform semantic admission until this function has
 // returned success: a later duplicate or malformed part rejects the envelope.
 // The owner remains responsible for discarding unadmitted prepared input.
+//
+// A receiver failure that the request caused belongs to the envelope: a
+// failed read of the file part, which the parser marks before the receiver
+// sees it, or any failure once the request's context has ended. It is
+// reported as unsupported_upload_envelope on the file part, however the
+// receiver wrapped it, so no receiver classifies body reads itself. Any other
+// receiver failure is the third result.
 func ParseStreamingUploadEnvelope(r *http.Request, policy UploadEnvelopePolicy, maximumMetadataBytes int64, receive func(io.Reader) (string, error)) (UploadEnvelope, *UploadEnvelopeError, error) {
 	if maximumMetadataBytes < 1 || maximumMetadataBytes >= 1<<63-1 || receive == nil {
 		return UploadEnvelope{}, nil, errors.New("httpapi: incomplete streaming upload policy")
 	}
 	var receiveErr error
-	envelope, err := parseUploadEnvelope(r, policy, maximumMetadataBytes, func(r io.Reader) (string, error) {
+	envelope, err := parseUploadEnvelope(r, policy, maximumMetadataBytes, func(part io.Reader) (string, error) {
 		var digest string
-		digest, receiveErr = receive(r)
+		digest, receiveErr = receive(markedBodyReads{part: part})
 		return digest, receiveErr
 	})
 	if receiveErr != nil {
+		if errors.As(receiveErr, new(*uploadBodyReadError)) || r.Context().Err() != nil {
+			return UploadEnvelope{}, uploadEnvelopeError(UploadEnvelopeReasonUnsupportedUploadEnvelope, "file", nil, nil), nil
+		}
 		return UploadEnvelope{}, nil, receiveErr
 	}
 	return envelope, err, nil
+}
+
+// uploadBodyReadError is a failed read of an upload's file part: a part cut
+// off before its boundary, or a client that stopped sending.
+type uploadBodyReadError struct{ err error }
+
+func (e *uploadBodyReadError) Error() string { return "read upload file part: " + e.err.Error() }
+
+func (e *uploadBodyReadError) Unwrap() error { return e.err }
+
+// markedBodyReads marks every failed read of the file part but its end.
+type markedBodyReads struct{ part io.Reader }
+
+func (r markedBodyReads) Read(p []byte) (int, error) {
+	n, err := r.part.Read(p)
+	if err != nil && err != io.EOF {
+		err = &uploadBodyReadError{err: err}
+	}
+	return n, err
 }
 
 func parseUploadEnvelope(r *http.Request, policy UploadEnvelopePolicy, maximumMetadataBytes int64, receive func(io.Reader) (string, error)) (UploadEnvelope, *UploadEnvelopeError) {

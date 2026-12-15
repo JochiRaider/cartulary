@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/JochiRaider/cartulary/internal/modules/crossownertransaction"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
@@ -20,6 +22,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 	"github.com/JochiRaider/cartulary/internal/modules/stagedobjects"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
+	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
 
 func TestWorkerRejectsRetiredVersionBeforePreparationAndTransaction_Unit(t *testing.T) {
@@ -80,10 +83,12 @@ func TestWorkerRejectsRetiredVersionBeforePreparationAndTransaction_Unit(t *test
 		t.Fatalf("retired version reached downstream boundaries: %#v", boundaries)
 	}
 	// Another internally valid archive must still match the admitted upload.
+	// The server computed that digest at receipt, so a replaced staged upload
+	// is a storage fault: internal_error, never a verdict (Core 01 REQ-01-486).
 	storage.staged = archiveBytes(t, bundle)
 	manager.failed = nil
 	worker.executeImportJob(context.Background(), jobs.Execution{}, payload)
-	if manager.failed == nil || manager.failed.ErrorSummary.Code != "incident_bundle_import_rejected" || manager.failed.ErrorSummary.Details["reason_code"] != "checksum_mismatch" {
+	if manager.failed == nil || manager.failed.ErrorSummary.Code != "internal_error" || len(manager.failed.ErrorSummary.Details) != 0 {
 		t.Fatalf("replacement archive completion = %#v", manager.failed)
 	}
 	if boundaries.sourcePreparation || boundaries.extensionPreparation || boundaries.publicationValidation || boundaries.transactionExecution {
@@ -148,8 +153,61 @@ func TestWorkerResultTransitionsPreservePublicSummaries_Unit(t *testing.T) {
 			}
 		}
 	})
-	testImportInputRetention(t)
-	testBoundedContainerExport(t)
+	// A rejected failure publication may reveal a cancellation request or a
+	// changed frozen dependency: the cause is reclassified once, and a second
+	// rejection ends the attempt with it. No other rejection is reclassified.
+	t.Run("a rejected import failure publication is reclassified once", func(t *testing.T) {
+		original := errors.New("ordinary preparation failure")
+		for _, tc := range []struct {
+			name          string
+			rejections    []error
+			outcomes      []string
+			want          error
+			classified    []error
+			failures      int
+			cancellations int
+		}{
+			{name: "a cancellation request ends the job canceled", rejections: []error{jobs.ErrCancellationRequested}, outcomes: []string{"failed", "canceled"},
+				classified: []error{original, jobs.ErrCancellationRequested}, failures: 1, cancellations: 1},
+			{name: "a second rejection ends the attempt", rejections: []error{jobs.ErrCancellationRequested, jobs.ErrCancellationRequested}, outcomes: []string{"failed", "failed"},
+				want: jobs.ErrCancellationRequested, classified: []error{original, jobs.ErrCancellationRequested}, failures: 2},
+			{name: "another rejection is returned as it is", rejections: []error{errFinalizerStore}, outcomes: []string{"failed"},
+				want: errFinalizerStore, classified: []error{original}, failures: 1},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				scope := &classifyingAbortScope{outcomes: tc.outcomes}
+				finalizer := &rejectingImportFinalizer{rejections: tc.rejections}
+				worker := &incidentBundleWorker{jobFinalizer: finalizer, transactions: timedCoordinatorFake{timeout: time.Minute}, operationTimeout: testAttemptOperationTimeout}
+				err := worker.finalizeImportFailure(t.Context(), scope, jobs.Execution{}, original)
+				if tc.want == nil && err != nil || tc.want != nil && !errors.Is(err, tc.want) {
+					t.Fatalf("finalization returned %v, want %v", err, tc.want)
+				}
+				if !slices.Equal(scope.causes, tc.classified) || finalizer.failures != tc.failures || finalizer.cancellations != tc.cancellations {
+					t.Fatalf("classified %v, published %d failures and %d cancellations; want %v, %d and %d", scope.causes, finalizer.failures, finalizer.cancellations, tc.classified, tc.failures, tc.cancellations)
+				}
+			})
+		}
+	})
+	// A committed import is final: a core result that names another incident,
+	// or none, is reported and ends no job.
+	t.Run("a committed import's result must name its incident", func(t *testing.T) {
+		incident := uuid.New()
+		for _, tc := range []struct {
+			name   string
+			values map[string]any
+			valid  bool
+		}{
+			{"its own incident", map[string]any{ImportTransactionParticipantID: importTransactionResult{IncidentID: incident}}, true},
+			{"another incident", map[string]any{ImportTransactionParticipantID: importTransactionResult{IncidentID: uuid.New()}}, false},
+			{"no core result", map[string]any{}, false},
+		} {
+			if err := committedImportResult(crossownertransaction.Result{ParticipantValues: tc.values}, incident); (err == nil) != tc.valid {
+				t.Fatalf("%s: %v, want valid=%t", tc.name, err, tc.valid)
+			}
+		}
+	})
+	t.Run("input retention", testImportInputRetention)
+	t.Run("bounded container export", testBoundedContainerExport)
 	testDeadlineFailureResults(t)
 	testFailureClassification(t)
 	t.Run("a release that blocks ends at the attempt-operation timeout", testHeldReleaseTimeout)
@@ -193,15 +251,11 @@ func TestWorkerResultTransitionsPreservePublicSummaries_Unit(t *testing.T) {
 		for _, sentinel := range sentinels {
 			causes = append(causes, errors.New(sentinel))
 		}
-		reference, err := ParseBundleStorageRef("incident-bundles/22222222-2222-2222-2222-222222222222.zip")
-		if err != nil {
-			t.Fatal(err)
+		attempt := runTestExportAttempt(t, errors.Join(causes...))
+		if attempt.err != nil {
+			t.Fatal("proven-absent finalization failure was not completed", attempt.err)
 		}
-		manager := &recordingJobOperations{}
-		worker := &incidentBundleWorker{storage: &recordingBundleStorage{}, results: newRecordingResultSink(manager)}
-		if err := finalizeTestExport(worker, reference, errors.Join(causes...)); err != nil {
-			t.Fatal("proven-absent finalization failure was not completed", err)
-		}
+		manager := attempt.manager
 		for _, sentinel := range sentinels {
 			requireGenericInternalFailure(t, manager.failed, sentinel)
 		}
@@ -217,21 +271,13 @@ func TestWorkerResultTransitionsPreservePublicSummaries_Unit(t *testing.T) {
 	})
 
 	t.Run("blocked publication removes physical object and uses the closed failure", func(t *testing.T) {
-		storage := &recordingBundleStorage{}
-		manager := &recordingJobOperations{}
-		worker := &incidentBundleWorker{
-			storage: storage,
-			results: newRecordingResultSink(manager),
+		attempt := runTestExportAttempt(t, newPortabilityFailure(errPortabilityBlocked, "a-profile"))
+		if attempt.err != nil {
+			t.Fatal(attempt.err)
 		}
-		reference, err := ParseBundleStorageRef("incident-bundles/22222222-2222-2222-2222-222222222222.zip")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := finalizeTestExport(worker, reference, newPortabilityFailure(errPortabilityBlocked, "a-profile")); err != nil {
-			t.Fatal(err)
-		}
-		if len(storage.removed) != 1 || storage.removed[0].String() != reference.String() {
-			t.Fatalf("published object cleanup = %#v", storage.removed)
+		storage, manager := attempt.storage, attempt.manager
+		if len(storage.removed) != 1 || storage.removed[0] != storage.publishedRefs[0] {
+			t.Fatalf("published %v, removed %v; want the published archive removed", storage.publishedRefs, storage.removed)
 		}
 		if manager.failed == nil || manager.failed.ErrorSummary.Code != "incident_bundle_export_rejected" || manager.failed.ErrorSummary.Retryable {
 			t.Fatalf("blocked publication completion = %#v", manager.failed)
@@ -243,10 +289,6 @@ func TestWorkerResultTransitionsPreservePublicSummaries_Unit(t *testing.T) {
 	})
 
 	t.Run("export finalization settles the published archive by outcome", func(t *testing.T) {
-		reference, err := ParseBundleStorageRef("incident-bundles/22222222-2222-2222-2222-222222222222.zip")
-		if err != nil {
-			t.Fatal(err)
-		}
 		indeterminate := fmt.Errorf("commit acknowledgement lost: %w", ErrJobFinalizationIndeterminate)
 		for _, tc := range []struct {
 			name    string
@@ -259,15 +301,17 @@ func TestWorkerResultTransitionsPreservePublicSummaries_Unit(t *testing.T) {
 			{name: "proven-absent commit removes it", err: errors.New("descriptor write failed"), removed: true},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
-				storage := &recordingBundleStorage{}
-				manager := &recordingJobOperations{}
-				worker := &incidentBundleWorker{storage: storage, results: newRecordingResultSink(manager)}
-				err := finalizeTestExport(worker, reference, tc.err)
-				if tc.want == nil && err != nil || tc.want != nil && !errors.Is(err, tc.want) {
-					t.Fatalf("finalization outcome = %v, want %v", err, tc.want)
+				attempt := runTestExportAttempt(t, tc.err)
+				if tc.want == nil && attempt.err != nil || tc.want != nil && !errors.Is(attempt.err, tc.want) {
+					t.Fatalf("finalization outcome = %v, want %v", attempt.err, tc.want)
 				}
-				if (len(storage.removed) == 1) != tc.removed || (manager.failed != nil) != tc.removed {
-					t.Fatalf("published archive removals %v, failure %#v; want removed=%t", storage.removed, manager.failed, tc.removed)
+				storage, manager := attempt.storage, attempt.manager
+				removed := len(storage.removed) == 1 && storage.removed[0] == storage.publishedRefs[0]
+				if storage.published != 1 || removed != tc.removed || len(storage.removed) > 1 || (manager.failed != nil) != tc.removed {
+					t.Fatalf("published %v, removed %v, failure %#v; want one archive, removed=%t", storage.publishedRefs, storage.removed, manager.failed, tc.removed)
+				}
+				if attempt.successes != 1 {
+					t.Fatalf("success finalization ran %d times, want once", attempt.successes)
 				}
 			})
 		}
@@ -373,10 +417,11 @@ func TestWorkerResultTransitionsPreservePublicSummaries_Unit(t *testing.T) {
 }
 
 type recordingBundleStorage struct {
-	published   int
-	removed     []BundleStorageRef
-	staged      []byte
-	stagedReads int
+	published     int
+	publishedRefs []BundleStorageRef
+	removed       []BundleStorageRef
+	staged        []byte
+	stagedReads   int
 	// stagedByteReads counts reads of the opened staged archive's bytes.
 	stagedByteReads int
 	stagedRemovals  []BundleStagingRef
@@ -397,9 +442,14 @@ func (*recordingBundleStorage) Stage(context.Context, io.Reader, int64) (StagedB
 	return StagedBundle{}, nil
 }
 
-func (s *recordingBundleStorage) Publish(context.Context, uuid.UUID, int64, func(io.Writer) error) (PublishedBundle, error) {
+func (s *recordingBundleStorage) Publish(_ context.Context, bundleID uuid.UUID, _ int64, _ func(io.Writer) error) (PublishedBundle, error) {
 	s.published++
-	return PublishedBundle{}, nil
+	reference, err := ParseBundleStorageRef("incident-bundles/" + bundleID.String() + ".zip")
+	if err != nil {
+		return PublishedBundle{}, err
+	}
+	s.publishedRefs = append(s.publishedRefs, reference)
+	return PublishedBundle{BundleStorageRef: reference, ArchiveContent: ArchiveContent{ByteSize: 1, SHA256: strings.Repeat("a", 64)}}, nil
 }
 
 func (s *recordingBundleStorage) OpenPublished(context.Context, uuid.UUID, BundleStorageRef, ArchiveContent) (io.ReadCloser, error) {
@@ -433,9 +483,9 @@ type recordingJobOperations struct {
 	failed      *jobs.FailureCompletion
 	canceled    *jobs.CancellationCompletion
 	observeErr  error
-	getErr      error
-	getResource jobs.Resource
-	getJobIDs   []uuid.UUID
+	outcomeErr  error
+	outcome     jobs.Outcome
+	outcomeJobs []uuid.UUID
 	// requestCancellation makes the first cancellation observation see a
 	// cancellation request: it interrupts the observed work, and later
 	// execution reads return cancel_requested.
@@ -444,14 +494,122 @@ type recordingJobOperations struct {
 	observations        int
 }
 
-// finalizeTestExport settles an archive an export attempt published, as the
-// attempt does after its success finalization returns err, and ends the
-// attempt.
-func finalizeTestExport(worker *incidentBundleWorker, published BundleStorageRef, err error) error {
-	ctx := context.Background()
-	run := &exportRun{incidentBundleWorker: worker}
-	run.holdPublished(published)
-	return run.end(ctx, run.finalized(ctx, err))
+// errFinalizerStore is a terminal write's own failure, which no
+// reclassification can change.
+var errFinalizerStore = errors.New("terminal write failed")
+
+// classifyingAbortScope classifies each proven-absent cause it is given with
+// the next of its outcomes, and records the causes.
+type classifyingAbortScope struct {
+	outcomes []string
+	causes   []error
+}
+
+func (s *classifyingAbortScope) ClassifyAbsent(_ context.Context, cause error) (string, string, map[string]any, error) {
+	s.causes = append(s.causes, cause)
+	outcome := s.outcomes[len(s.causes)-1]
+	return outcome, "internal_error", nil, nil
+}
+
+func (*classifyingAbortScope) FinalizationContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithCancel(ctx)
+}
+
+func (*classifyingAbortScope) AbortTx(context.Context, pgx.Tx) error { return nil }
+
+// rejectingImportFinalizer rejects each failure publication with the next of
+// its rejections, and accepts every cancellation.
+type rejectingImportFinalizer struct {
+	JobSuccessFinalizer
+	rejections              []error
+	failures, cancellations int
+}
+
+func (f *rejectingImportFinalizer) FinalizeIncidentBundleJobFailure(context.Context, JobFailureFinalization) (jobs.Resource, error) {
+	f.failures++
+	return jobs.Resource{}, f.rejections[f.failures-1]
+}
+
+func (f *rejectingImportFinalizer) FinalizeIncidentBundleJobCancellation(context.Context, JobCancellationFinalization) (jobs.Resource, error) {
+	f.cancellations++
+	return jobs.Resource{}, nil
+}
+
+// testExportAttempt is what one export attempt run by runTestExportAttempt
+// left: its result, the archives it published and removed, the job outcome it
+// wrote, and how many success finalizations it requested.
+type testExportAttempt struct {
+	err       error
+	storage   *recordingBundleStorage
+	manager   *recordingJobOperations
+	successes int
+}
+
+// runTestExportAttempt runs one export attempt through executeExportJob, as
+// production builds it: the builder seals an archive, the store records the
+// attempt's bundle, storage publishes it, and success finalization returns
+// finalization. The attempt then settles the archive by that outcome.
+func runTestExportAttempt(t *testing.T, finalization error) testExportAttempt {
+	t.Helper()
+	manager := &recordingJobOperations{}
+	storage := &recordingBundleStorage{}
+	finalizer := &exportSuccessFinalizer{recordingJobFinalizer: recordingJobFinalizer{manager: manager}, result: finalization}
+	worker := &incidentBundleWorker{
+		exporter: sealedArchiveBuilder{}, store: newStore(exportIntentDB{}, executionValidator{}, testAttemptOperationTimeout),
+		staging: &portabilityAllocatorFake{}, storage: storage,
+		jobManager: manager, jobFinalizer: finalizer, results: newRecordingResultSink(manager),
+		operationTimeout: testAttemptOperationTimeout, limits: testLimits(), now: time.Now,
+	}
+	payload := exportPayload{JobID: uuid.New(), ActorUserID: uuid.New(), IncidentID: uuid.New(), RequestJSON: json.RawMessage(`{"optional_sections":[],"reference_pack_mode":"refs_only"}`)}
+	err := worker.executeExportJob(context.Background(), jobs.Execution{}, payload)
+	if storage.published != 1 {
+		t.Fatalf("attempt published %d archives before finalization, want 1", storage.published)
+	}
+	return testExportAttempt{err: err, storage: storage, manager: manager, successes: finalizer.calls}
+}
+
+// sealedArchiveBuilder builds an archive with no members.
+type sealedArchiveBuilder struct{}
+
+func (sealedArchiveBuilder) build(_ context.Context, _ *stagedobjects.Scope, _ uuid.UUID, request exportSelection, _ uuid.UUID, _ time.Time) (bundleArchive, error) {
+	return bundleArchive{ManifestSHA256: strings.Repeat("e", 64), Manifest: bundleManifest{ReferencePackMode: request.ReferencePackMode, OptionalSections: []string{}, RequiredCapabilities: []string{}}}, nil
+}
+
+// exportSuccessFinalizer returns result from success finalization without
+// running its mutation, as a finalizer whose transaction committed, failed or
+// lost its COMMIT response does.
+type exportSuccessFinalizer struct {
+	recordingJobFinalizer
+	result error
+	calls  int
+}
+
+func (f *exportSuccessFinalizer) FinalizeIncidentBundleJobSuccess(context.Context, JobSuccessFinalization) (jobs.Resource, error) {
+	f.calls++
+	return jobs.Resource{}, f.result
+}
+
+// exportIntentDB commits every transaction, and each UPDATE it runs
+// changes one row: the export payload an attempt records its bundle on.
+type exportIntentDB struct{ dbport.DB }
+
+func (exportIntentDB) BeginTx(context.Context, pgx.TxOptions) (pgx.Tx, error) {
+	return exportIntentTx{}, nil
+}
+
+type exportIntentTx struct{ pgx.Tx }
+
+func (exportIntentTx) Exec(context.Context, string, ...any) (pgconn.CommandTag, error) {
+	return pgconn.NewCommandTag("UPDATE 1"), nil
+}
+func (exportIntentTx) Commit(context.Context) error   { return nil }
+func (exportIntentTx) Rollback(context.Context) error { return nil }
+
+// executionValidator admits every execution.
+type executionValidator struct{ JobTransactions }
+
+func (executionValidator) ValidateExecutionTx(context.Context, pgx.Tx, jobs.Execution) error {
+	return nil
 }
 
 // recordingJobFinalizer completes failure and timeout finalizations through
@@ -485,8 +643,8 @@ type recordingBlobPortability struct{}
 
 var _ BlobPortability = (*recordingBlobPortability)(nil)
 
-func (*recordingBlobPortability) ExportBlobFiles(context.Context, incidentportability.Queryer, uuid.UUID, incidentportability.MemberWriter) error {
-	return nil
+func (*recordingBlobPortability) ExportBlobFiles(context.Context, incidentportability.Queryer, uuid.UUID) (func(context.Context, incidentportability.MemberWriter) error, error) {
+	return func(context.Context, incidentportability.MemberWriter) error { return nil }, nil
 }
 
 func (*recordingBlobPortability) RewriteAndStageObjectBlobs(ctx context.Context, _ incidentportability.MemberReader, destination incidentportability.MemberWriter, _ uuid.UUID, _ string) (*stagedobjects.PreparedResources, error) {
@@ -501,21 +659,23 @@ func (*recordingBlobPortability) RewriteAndStageObjectBlobs(ctx context.Context,
 	return scope.PrepareResources(nil)
 }
 
-func (o *recordingJobOperations) Get(ctx context.Context, jobID uuid.UUID) (jobs.Resource, error) {
-	o.getJobIDs = append(o.getJobIDs, jobID)
+func (o *recordingJobOperations) Outcomes(ctx context.Context, jobIDs []uuid.UUID) (map[uuid.UUID]jobs.Outcome, error) {
+	o.outcomeJobs = append(o.outcomeJobs, jobIDs...)
 	if err := ctx.Err(); err != nil {
-		return jobs.Resource{}, err
+		return nil, err
 	}
-	if o.getErr != nil {
-		return jobs.Resource{}, o.getErr
+	if o.outcomeErr != nil {
+		return nil, o.outcomeErr
 	}
-	if o.failed != nil {
-		return jobs.Resource{Status: jobs.StatusFailed}, nil
+	outcome := o.outcome
+	if o.failed != nil || o.canceled != nil {
+		outcome = jobs.OutcomeEnded
 	}
-	if o.canceled != nil {
-		return jobs.Resource{Status: jobs.StatusCanceled}, nil
+	outcomes := make(map[uuid.UUID]jobs.Outcome, len(jobIDs))
+	for _, jobID := range jobIDs {
+		outcomes[jobID] = outcome
 	}
-	return o.getResource, nil
+	return outcomes, nil
 }
 
 func (o *recordingJobOperations) ObserveExecution(context.Context, jobs.Execution) (jobs.Resource, error) {

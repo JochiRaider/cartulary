@@ -48,6 +48,9 @@ func TestIncidentBundleTasksDecisionsPreparationPrecedence_Unit(t *testing.T) {
 		apply           func(map[string]any)
 	}{
 		{"shape", "tasks_decisions.envelope_type_scope", false, func(r map[string]any) { r["unknown"] = true }},
+		// An owner the roster lacks is the family's attribution verdict, proven
+		// while preparing (Core 01 REQ-01-641).
+		{"attribution", "tasks_decisions.attribution_exact", false, func(r map[string]any) { r["owner_user_id"] = uuid.NewString() }},
 		{"lifecycle", "tasks_decisions.lifecycle_legal", false, func(r map[string]any) { r["status"] = "invalid-state" }},
 		{"dependent", "tasks_decisions.dependent_fields_legal", false, func(r map[string]any) { r["created_at"] = "invalid-clock" }},
 		{"reference", "tasks_decisions.references_same_incident", true, func(r map[string]any) { r["requester_party_id"] = "invalid-uuid" }},
@@ -82,6 +85,15 @@ func TestIncidentBundleTasksDecisionsPreparationPrecedence_Unit(t *testing.T) {
 		}
 	}
 	for _, kind := range []string{"task_request", "decision"} {
+		t.Run(kind+" unrostered owner before lifecycle in one row", func(t *testing.T) {
+			r := row(kind, 0)
+			r["owner_user_id"], r["status"] = uuid.NewString(), "invalid-state"
+			bundle := taskDecisionBundle([]map[string]any{r}, nil)
+			if kind == "decision" {
+				bundle = taskDecisionBundle(nil, []map[string]any{r})
+			}
+			check(t, bundle, "tasks_decisions.attribution_exact")
+		})
 		t.Run(kind+" lifecycle before stored text in one row", func(t *testing.T) {
 			r := row(kind, 0)
 			r["status"] = "invalid-state"

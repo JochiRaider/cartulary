@@ -125,7 +125,6 @@ func NewModule(dependencies ModuleDependencies) (*Module, error) {
 		referencePacks:     dependencies.ReferencePacks,
 	}
 	exporter := bundleBuilder{
-		staging:            dependencies.Staging,
 		limits:             dependencies.Limits,
 		artifactReferences: dependencies.ArtifactReferences,
 		pool:               dependencies.Postgres,

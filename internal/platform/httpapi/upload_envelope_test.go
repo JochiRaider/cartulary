@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -15,6 +16,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"testing/iotest"
 )
 
 var testUploadEnvelopeFileTypes = []string{
@@ -68,6 +70,86 @@ func TestUploadEnvelopeAcceptsExactMetadataAndFileParts(t *testing.T) {
 		_, shapeErr, receiveErr = ParseStreamingUploadEnvelope(request, UploadEnvelopePolicy{FileContentTypes: testUploadEnvelopeFileTypes}, 64, func(io.Reader) (string, error) { return "", failure })
 		if shapeErr != nil || !errors.Is(receiveErr, failure) {
 			t.Fatalf("operational error became content rejection: %v %v", shapeErr, receiveErr)
+		}
+	})
+	t.Run("a failed read of the file part is the envelope's", func(t *testing.T) {
+		// The parser marks the part's read failures, so a receiver that
+		// reports one, however wrapped or joined with its own failure, gets
+		// the envelope rejection back. So does any receiver failure after the
+		// request's context ended. A receiver failure of its own stays one.
+		metadata := uploadEnvelopeTestPart{Name: "metadata", ContentType: "application/json", Body: []byte(`{"client_txn_id":"cut"}`)}
+		file := uploadEnvelopeTestPart{Name: "file", ContentType: "application/octet-stream", Filename: "pack", Body: bytes.Repeat([]byte("payload"), 10000)}
+		staging := errors.New("staging failed")
+		copyAll := func(source io.Reader) (string, error) {
+			if _, err := io.Copy(io.Discard, source); err != nil {
+				return "", errors.Join(staging, fmt.Errorf("stage upload: %w", err))
+			}
+			return "digest", nil
+		}
+		cut := func() *http.Request {
+			request := uploadEnvelopeRequest(t, []uploadEnvelopeTestPart{metadata, file}, "")
+			full, err := io.ReadAll(request.Body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			request.Body = io.NopCloser(bytes.NewReader(full[:len(full)/2]))
+			return request
+		}
+		reset := func() *http.Request {
+			request := uploadEnvelopeRequest(t, []uploadEnvelopeTestPart{metadata, file}, "")
+			full, err := io.ReadAll(request.Body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			request.Body = io.NopCloser(io.MultiReader(bytes.NewReader(full[:len(full)/2]), iotest.ErrReader(errors.New("connection reset"))))
+			return request
+		}
+		badFinalBoundary := func() *http.Request {
+			// A final delimiter followed by neither "--" nor a line break is
+			// part content, so the part ends without its boundary.
+			request := uploadEnvelopeRequest(t, []uploadEnvelopeTestPart{metadata, file}, "")
+			_, params, err := mime.ParseMediaType(request.Header.Get("Content-Type"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			full, err := io.ReadAll(request.Body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			final := bytes.LastIndex(full, []byte("--"+params["boundary"]+"--"))
+			if final < 0 {
+				t.Fatal("final delimiter not found")
+			}
+			bad := append(append([]byte(nil), full[:final]...), "--"+params["boundary"]+"X"...)
+			request.Body = io.NopCloser(bytes.NewReader(bad))
+			return request
+		}
+		ended := func() *http.Request {
+			ctx, cancel := context.WithCancel(t.Context())
+			cancel()
+			return uploadEnvelopeRequest(t, []uploadEnvelopeTestPart{metadata, file}, "").WithContext(ctx)
+		}
+		for _, tc := range []struct {
+			name    string
+			request func() *http.Request
+			receive func(io.Reader) (string, error)
+		}{
+			{"part cut off before its boundary", cut, copyAll},
+			{"client stopped sending", reset, copyAll},
+			{"bad final boundary", badFinalBoundary, copyAll},
+			{"request ended", ended, func(io.Reader) (string, error) { return "", staging }},
+		} {
+			_, shapeErr, receiveErr := ParseStreamingUploadEnvelope(tc.request(), UploadEnvelopePolicy{FileContentTypes: testUploadEnvelopeFileTypes}, 64, tc.receive)
+			if receiveErr != nil || shapeErr == nil || shapeErr.ReasonCode != UploadEnvelopeReasonUnsupportedUploadEnvelope || shapeErr.PartName != "file" {
+				t.Fatalf("%s: envelope %#v, receiver %v; want unsupported_upload_envelope on the file part", tc.name, shapeErr, receiveErr)
+			}
+		}
+		_, shapeErr, receiveErr := ParseStreamingUploadEnvelope(uploadEnvelopeRequest(t, []uploadEnvelopeTestPart{metadata, file}, ""), UploadEnvelopePolicy{FileContentTypes: testUploadEnvelopeFileTypes}, 64, func(source io.Reader) (string, error) {
+			_, _ = io.Copy(io.Discard, source)
+			return "", staging
+		})
+		if shapeErr != nil || !errors.Is(receiveErr, staging) {
+			t.Fatalf("receiver's own failure after a complete read: %v %v", shapeErr, receiveErr)
 		}
 	})
 

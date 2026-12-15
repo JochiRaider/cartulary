@@ -586,6 +586,18 @@
       "rationale": "Publish the positive one-based inclusive operator-region rectangle."
     },
     {
+      "fingerprint": "13df837242e56b1a4e8e7ec540e815bcde2dd1dd5a7eaaedcfd8955d433f427a",
+      "classification": "breaking",
+      "owner_id": "module.incidentbundles",
+      "rationale": "IB-06 S-032 (REQ-01-484, AC-273): optional_sections drops uniqueItems. The export request coalesces a repeated section, so the schema admits the repeat instead of refusing it."
+    },
+    {
+      "fingerprint": "a38b60661474002de32ca95bcea017e379eb9f0a566bdf21a8a2eb498b264018",
+      "classification": "non_behavioral",
+      "owner_id": "module.incidentbundles",
+      "rationale": "IB-06 S-036 item 8 (REQ-01-686): describe the 65,536-byte bound of the import upload's metadata part and its failure."
+    },
+    {
       "fingerprint": "1e4553a8826b96e06ff6907c0ba2867d9c4d32f8f7b4ae27d5b8b08ec98cfb48",
       "classification": "non_behavioral",
       "owner_id": "module.incidentbundles",
@@ -4246,10 +4258,10 @@
       "rationale": "Document an error status this operation emits, with its declared codes (REQ-01-702)."
     },
     {
-      "fingerprint": "cd41fd1e82544ba32a719909a55f52bf75641cb2bddb81c3291432b6cf4c2cc2",
+      "fingerprint": "c8120355edb6fb38d80dc49fde82329642d36c3f766291436975cb4198a430b9",
       "classification": "additive",
       "owner_id": "module.incidentbundles",
-      "rationale": "REQ-01-686: expose completed ZIP bytes through an authenticated, incident-authorized attachment stream with retained integrity verification and no physical storage disclosure. S-1069 (REQ-01-702): getIncidentBundleContent 403 also declares authorization_denied, which its handler emits: authorization_denied when a visible caller lacks the required role. S-1089 (REQ-01-707): its path parameters now declare their formats and not-found responses. S-1101 (REQ-01-702): getIncidentBundleContent declares 404 extension_profile_not_claimed, 500 internal_error, 503 service_unavailable. extension_profile_not_claimed is implied because the operation belongs to a route family reserved for an extension profile, which answers it while that profile is unclaimed; internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation."
+      "rationale": "REQ-01-686: expose completed ZIP bytes through an authenticated, incident-authorized attachment stream with retained integrity verification and no physical storage disclosure. S-1069 (REQ-01-702): getIncidentBundleContent 403 also declares authorization_denied, which its handler emits: authorization_denied when a visible caller lacks the required role. S-1089 (REQ-01-707): its path parameters now declare their formats and not-found responses. S-1101 (REQ-01-702): getIncidentBundleContent declares 404 extension_profile_not_claimed, 500 internal_error, 503 service_unavailable. extension_profile_not_claimed is implied because the operation belongs to a route family reserved for an extension profile, which answers it while that profile is unclaimed; internal_error is implied by every operation (REQ-01-229); service_unavailable, the admission gate's retryable refusal before publication, while lease ownership is uncertain, or once the process is fatal, is implied by every operation. IB-06 S-032 (REQ-01-686): its 200 response declares the Cache-Control no-store, X-Content-Type-Options nosniff and exact Content-Length headers its handler sends."
     },
     {
       "fingerprint": "14388e9713f30526c28da6b5a560d06620b7f3e70a460f90eae23ad1c370ec64",

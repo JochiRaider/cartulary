@@ -29,7 +29,6 @@ type incidentBundleManifestMirror struct {
 	ReferencePackMode            string                     `json:"reference_pack_mode"`
 	OptionalSections             []string                   `json:"optional_sections"`
 	RequiredCapabilities         []string                   `json:"required_capabilities"`
-	SigningKeyID                 *string                    `json:"signing_key_id,omitempty"`
 	Files                        []incidentBundleFileMirror `json:"files"`
 }
 

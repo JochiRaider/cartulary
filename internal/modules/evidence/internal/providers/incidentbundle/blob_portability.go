@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 
@@ -22,16 +23,30 @@ type blobPortability struct {
 
 var ErrBlobMetadata = errors.New("finalized blob metadata does not describe exported bytes")
 
+// ErrUnreferencedBlob reports a bundle blob member that no available or
+// quarantined object blob row names (Core 01 REQ-01-428).
+var ErrUnreferencedBlob = errors.New("bundle blob member is named by no object blob row")
+
 func NewBlobPortability(store objectstore.TypedStore, staging stagedobjects.ResourceAllocator) *blobPortability {
 	return &blobPortability{store: store, staging: staging}
 }
 
+// blobFile is one distinct blob an export copies.
+type blobFile struct {
+	storageKey, sha string
+	size            int64
+}
+
+// ExportBlobFiles reads the incident's finalized blobs in the caller's
+// snapshot and returns their copy. The copy runs without the snapshot: an
+// absent object is missing_required_blob, any other store failure is the
+// store's, and bytes that differ from the digest or size the snapshot read
+// fail as they did inside it.
 func (portability *blobPortability) ExportBlobFiles(
 	ctx context.Context,
 	queryer incidentportability.Queryer,
 	incidentID uuid.UUID,
-	members incidentportability.MemberWriter,
-) error {
+) (func(context.Context, incidentportability.MemberWriter) error, error) {
 	rows, err := queryer.Query(ctx, `
 SELECT storage_key, observed_sha256_hex, byte_size, observed_size, expected_sha256_hex
   FROM object_blobs
@@ -40,59 +55,74 @@ SELECT storage_key, observed_sha256_hex, byte_size, observed_size, expected_sha2
  ORDER BY observed_sha256_hex
 `, incidentID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer rows.Close()
-	previousDigest := ""
-	var previousSize int64
+	var files []blobFile
 	for rows.Next() {
 		var storageKey string
 		var observedDigest, expectedDigest *string
 		var size int64
 		var observedSize *int64
 		if err := rows.Scan(&storageKey, &observedDigest, &size, &observedSize, &expectedDigest); err != nil {
-			return err
+			return nil, err
 		}
 		if observedDigest == nil || len(*observedDigest) != 64 || strings.ToLower(*observedDigest) != *observedDigest ||
 			size < 0 || observedSize == nil || *observedSize != size ||
 			(expectedDigest != nil && *expectedDigest != *observedDigest) {
-			return ErrBlobMetadata
+			return nil, ErrBlobMetadata
 		}
 		sha := *observedDigest
 		if _, err := hex.DecodeString(sha); err != nil {
-			return ErrBlobMetadata
+			return nil, ErrBlobMetadata
 		}
-		if sha == previousDigest {
-			if size != previousSize {
-				return ErrBlobMetadata
+		if last := len(files) - 1; last >= 0 && files[last].sha == sha {
+			if size != files[last].size {
+				return nil, ErrBlobMetadata
 			}
 			continue
 		}
-		reader, _, err := portability.store.Get(ctx, objectstore.GetObjectRequest{
-			Key:     storageKey,
-			Purpose: objectstore.PurposeMigrationCopy,
-		})
-		if err != nil {
-			return &incidentportability.VerificationFailure{ReasonCode: "missing_required_blob"}
-		}
-		member, writeErr := members.WriteMember(ctx, "blobs/sha256/"+sha, reader)
-		closeErr := reader.Close()
-		if writeErr != nil {
-			return writeErr
-		}
-		if closeErr != nil {
-			return closeErr
-		}
-		if member.SHA256 != sha {
-			return &incidentportability.VerificationFailure{ReasonCode: "blob_hash_mismatch"}
-		}
-		if member.ByteSize != size {
-			return ErrBlobMetadata
-		}
-		previousDigest = sha
-		previousSize = member.ByteSize
+		files = append(files, blobFile{storageKey: storageKey, sha: sha, size: size})
 	}
-	return rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return func(ctx context.Context, members incidentportability.MemberWriter) error {
+		for _, file := range files {
+			if err := portability.copyBlob(ctx, members, file); err != nil {
+				return err
+			}
+		}
+		return nil
+	}, nil
+}
+
+func (portability *blobPortability) copyBlob(ctx context.Context, members incidentportability.MemberWriter, file blobFile) error {
+	reader, _, err := portability.store.Get(ctx, objectstore.GetObjectRequest{
+		Key:     file.storageKey,
+		Purpose: objectstore.PurposeMigrationCopy,
+	})
+	if objectstore.IsObjectNotFound(err) {
+		return &incidentportability.VerificationFailure{ReasonCode: "missing_required_blob"}
+	}
+	if err != nil {
+		return fmt.Errorf("read blob %s: %w", file.sha, err)
+	}
+	member, writeErr := members.WriteMember(ctx, "blobs/sha256/"+file.sha, reader)
+	closeErr := reader.Close()
+	if writeErr != nil {
+		return writeErr
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+	if member.SHA256 != file.sha {
+		return &incidentportability.VerificationFailure{ReasonCode: "blob_hash_mismatch"}
+	}
+	if member.ByteSize != file.size {
+		return ErrBlobMetadata
+	}
+	return nil
 }
 
 func (portability *blobPortability) RewriteAndStageObjectBlobs(
@@ -112,6 +142,8 @@ func (portability *blobPortability) RewriteAndStageObjectBlobs(
 		}
 	}()
 	publications := []stagedobjects.Publication{}
+	// Each digest a row names; after the walk, every blob member must be one.
+	referenced := map[string]struct{}{}
 	// Core 01 REQ-01-695: zero Blob rows stage no rewritten member.
 	_, err = incidentportability.WriteStagedMemberFrom(ctx, destination, "data/object_blobs.ndjson", func(ctx context.Context, output io.Writer) error {
 		return incidentportability.WalkPath(ctx, members, "data/object_blobs.ndjson", func(row map[string]any) error {
@@ -128,6 +160,7 @@ func (portability *blobPortability) RewriteAndStageObjectBlobs(
 			state, _ := row["upload_state"].(string)
 			if state == "available" || state == "quarantined" {
 				sha, _ := row["observed_sha256_hex"].(string)
+				referenced[sha] = struct{}{}
 				bound, err := incidentportability.BindMembers(members, []string{"blobs/sha256/" + sha})
 				if err != nil {
 					return &incidentportability.VerificationFailure{ReasonCode: "missing_required_blob"}
@@ -167,6 +200,12 @@ func (portability *blobPortability) RewriteAndStageObjectBlobs(
 	})
 	if err != nil {
 		return nil, err
+	}
+	for _, member := range members.Members() {
+		digest, isBlob := strings.CutPrefix(member.Path, "blobs/sha256/")
+		if _, named := referenced[digest]; isBlob && !named {
+			return nil, ErrUnreferencedBlob
+		}
 	}
 	return scope.PrepareResources(publications)
 }

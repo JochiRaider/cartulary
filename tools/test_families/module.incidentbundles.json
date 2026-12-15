@@ -147,8 +147,7 @@
       "selector": {
         "package": "./internal/modules/incidentbundles",
         "tests": [
-          "TestIncidentReferenceCatalogSurvivesUnavailablePackRoundTrip_Integration",
-          "TestSupersededTimelineReplacementSurvivesImport_Integration"
+          "TestIncidentReferenceCatalogSurvivesUnavailablePackRoundTrip_Integration"
         ]
       },
       "evidence_class": "integration",
@@ -316,35 +315,6 @@
       },
       "evidence_class": "integration",
       "estimated_work_ms": 2000,
-      "runtime_profile_id": "default",
-      "resource_profile_id": "postgres_heavy",
-      "claim_posture": "implementation",
-      "status": "active",
-      "fixture_capability": "postgres_dedicated",
-      "aggregate_placement": "standard",
-      "service_dependencies": [
-        "object_store",
-        "postgres"
-      ],
-      "postgres_isolation": "exclusive"
-    },
-    {
-      "row_id": "module.incidentbundles.integration.incident_bundle_import_z_evidence_cleanup_a3d619b413",
-      "owner_id": "module.incidentbundles",
-      "family_id": "module.incidentbundles.integration",
-      "collaborator_ids": [],
-      "verification_ids": [
-        "module.incidentbundles.verification.behavior_contract"
-      ],
-      "runner": "go",
-      "selector": {
-        "package": "./internal/modules/incidentbundles",
-        "tests": [
-          "TestIncidentBundlesEvidenceBlobStagingCleanup_Integration"
-        ]
-      },
-      "evidence_class": "integration",
-      "estimated_work_ms": 96000,
       "runtime_profile_id": "default",
       "resource_profile_id": "postgres_heavy",
       "claim_posture": "implementation",
@@ -612,6 +582,64 @@
       "estimated_work_ms": 22000
     },
     {
+      "row_id": "module.incidentbundles.integration.rejection_stages_and_blob_staging",
+      "owner_id": "module.incidentbundles",
+      "family_id": "module.incidentbundles.integration",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.incidentbundles.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/incidentbundles",
+        "tests": [
+          "TestIncidentBundleRejectionStagesAndBlobStaging_Integration"
+        ]
+      },
+      "evidence_class": "integration",
+      "estimated_work_ms": 96000,
+      "runtime_profile_id": "default",
+      "resource_profile_id": "postgres_heavy",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_dedicated",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.incidentbundles.integration.restored_imports_without_uploads",
+      "owner_id": "module.incidentbundles",
+      "family_id": "module.incidentbundles.integration",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.incidentbundles.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/incidentbundles",
+        "tests": [
+          "TestRestoredImportsWithoutTheirUploads_Integration"
+        ]
+      },
+      "evidence_class": "integration",
+      "estimated_work_ms": 2000,
+      "runtime_profile_id": "default",
+      "resource_profile_id": "postgres_heavy",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_dedicated",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.incidentbundles.integration.retired_layout_and_bundle_version_rejection",
       "owner_id": "module.incidentbundles",
       "family_id": "module.incidentbundles.integration",
@@ -632,6 +660,64 @@
       },
       "evidence_class": "integration",
       "estimated_work_ms": 10000,
+      "runtime_profile_id": "default",
+      "resource_profile_id": "postgres_heavy",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_dedicated",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.incidentbundles.integration.storage_reconciliation",
+      "owner_id": "module.incidentbundles",
+      "family_id": "module.incidentbundles.integration",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.incidentbundles.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/incidentbundles",
+        "tests": [
+          "TestStorageReconciliation_Integration"
+        ]
+      },
+      "evidence_class": "integration",
+      "estimated_work_ms": 2000,
+      "runtime_profile_id": "default",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_dedicated",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive"
+    },
+    {
+      "row_id": "module.incidentbundles.integration.superseded_timeline_replacement",
+      "owner_id": "module.incidentbundles",
+      "family_id": "module.incidentbundles.integration",
+      "collaborator_ids": [
+        "module.timeline"
+      ],
+      "verification_ids": [
+        "module.incidentbundles.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/incidentbundles",
+        "tests": [
+          "TestSupersededTimelineReplacementSurvivesImport_Integration"
+        ]
+      },
+      "evidence_class": "integration",
       "runtime_profile_id": "default",
       "resource_profile_id": "postgres_heavy",
       "claim_posture": "implementation",
@@ -751,8 +837,7 @@
       "selector": {
         "package": "./internal/modules/incidentbundles",
         "tests": [
-          "TestCompressionRatioBoundaryUsesThresholdComparison_Unit",
-          "TestDecodeImportMetadataUsesUploadHash_Unit"
+          "TestCompressionRatioBoundaryUsesThresholdComparison_Unit"
         ]
       },
       "evidence_class": "unit",
@@ -770,24 +855,43 @@
       "owner_id": "module.incidentbundles",
       "family_id": "module.incidentbundles.unit",
       "collaborator_ids": [
-        "app.server",
         "module.crossownertransaction"
       ],
       "verification_ids": [
-        "module.incidentbundles.verification.extensions_portability",
-        "module.incidentbundles.verification.source_catalog"
+        "module.incidentbundles.verification.extensions_portability"
       ],
       "runner": "go",
       "selector": {
         "package": "./internal/modules/incidentbundles",
         "tests": [
-          "TestIncidentBundleImportDescriptorIsClosed_Unit",
-          "TestIncidentsSourcePortCurrentFormatCharacterization_Unit",
-          "TestIncidentsSourcePortRejectsUnboundPreparedWithoutPanic_Unit",
-          "TestSourcePortCatalogCurrentOrderAndExactPathAccounting_Unit",
-          "TestSourcePortCatalogRejectsInvalidDescriptors_Unit",
-          "TestSourcePortDescriptorsAreImmutableAndPreparedValuesAreOperationBound_Unit",
-          "TestSourcePortFailuresRequireDeclaredFamilyAndInvariant_Unit"
+          "TestIncidentBundleImportDescriptorIsClosed_Unit"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.incidentbundles.unit.export_snapshot_and_member_index",
+      "owner_id": "module.incidentbundles",
+      "family_id": "module.incidentbundles.unit",
+      "collaborator_ids": [
+        "module.stagedobjects"
+      ],
+      "verification_ids": [
+        "module.incidentbundles.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/incidentbundles",
+        "tests": [
+          "TestExportSnapshotAndMemberIndex_Unit"
         ]
       },
       "evidence_class": "unit",
@@ -832,6 +936,32 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "module.incidentbundles.unit.import_request_identity",
+      "owner_id": "module.incidentbundles",
+      "family_id": "module.incidentbundles.unit",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.incidentbundles.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/incidentbundles",
+        "tests": [
+          "TestDecodeImportMetadataUsesUploadHash_Unit",
+          "TestImportBundleRequestIDIsDeterministic_Unit"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "module.incidentbundles.unit.incident_assembly_source_composition_is_fallible_i3",
       "owner_id": "module.incidentbundles",
       "family_id": "module.incidentbundles.unit",
@@ -865,16 +995,13 @@
       "family_id": "module.incidentbundles.unit",
       "collaborator_ids": [],
       "verification_ids": [
-        "module.incidentbundles.verification.behavior_contract",
-        "module.incidentbundles.verification.compatibility"
+        "module.incidentbundles.verification.behavior_contract"
       ],
       "runner": "go",
       "selector": {
         "package": "./internal/modules/incidentbundles",
         "tests": [
-          "TestBundleManifestChecksumDeterministic_Unit",
-          "TestVerifyBundleRejectsMalformedManifestVersion_Unit",
-          "TestVerifyBundleRejectsUnsupportedAndMixedTimelineVersions_Unit"
+          "TestBundleManifestChecksumDeterministic_Unit"
         ]
       },
       "evidence_class": "unit",
@@ -1026,13 +1153,18 @@
       "family_id": "module.incidentbundles.unit",
       "collaborator_ids": [],
       "verification_ids": [
-        "module.incidentbundles.verification.behavior_contract"
+        "module.incidentbundles.verification.behavior_contract",
+        "module.incidentbundles.verification.compatibility"
       ],
       "runner": "go",
       "selector": {
         "package": "./internal/modules/incidentbundles",
         "tests": [
-          "TestVerifyBundleRejectsUnsafeAndCapabilityFailures_Unit"
+          "TestVerifyBundleAdmitsOnlyTheChecksumLineForm_Unit",
+          "TestVerifyBundleAdmitsOnlyTheClosedManifest_Unit",
+          "TestVerifyBundleRejectsMalformedManifestVersion_Unit",
+          "TestVerifyBundleRejectsUnsafeAndCapabilityFailures_Unit",
+          "TestVerifyBundleRejectsUnsupportedAndMixedTimelineVersions_Unit"
         ]
       },
       "evidence_class": "unit",
@@ -1087,7 +1219,9 @@
         "tests": [
           "TestArchiveStream_Unit_AdmittedUploadDigest",
           "TestArchiveStream_Unit_AllContainersAndRejections",
-          "TestArchiveStream_Unit_BulkExceedsControlCeiling"
+          "TestArchiveStream_Unit_BulkExceedsControlCeiling",
+          "TestArchiveStream_Unit_StreamStopsAtItsReadBound",
+          "TestArchiveStream_Unit_VerdictIgnoresEntryOrder"
         ]
       },
       "evidence_class": "unit",
@@ -1119,31 +1253,6 @@
           "TestNDJSONStreamBoundsReadsAndPreservesValues_Unit",
           "TestNDJSONStreamRejectsAmbiguousOrLossyRecords_Unit",
           "TestPreparedMemberChecksMetadataAndActualBytes_Unit"
-        ]
-      },
-      "evidence_class": "unit",
-      "runtime_profile_id": "none",
-      "resource_profile_id": "standard",
-      "claim_posture": "implementation",
-      "status": "active",
-      "fixture_capability": "none",
-      "aggregate_placement": "fast",
-      "service_dependencies": [],
-      "postgres_isolation": "none"
-    },
-    {
-      "row_id": "module.incidentbundles.unit.named_job_runner_is_required_for_worker_dispatch_09c1f60805",
-      "owner_id": "module.incidentbundles",
-      "family_id": "module.incidentbundles.unit",
-      "collaborator_ids": [],
-      "verification_ids": [
-        "module.incidentbundles.verification.behavior_contract"
-      ],
-      "runner": "go",
-      "selector": {
-        "package": "./internal/modules/incidentbundles",
-        "tests": [
-          "TestImportBundleRequestIDIsDeterministic_Unit"
         ]
       },
       "evidence_class": "unit",
@@ -1248,6 +1357,39 @@
         "package": "./internal/modules/incidentbundles",
         "tests": [
           "TestImportSequenceRepairFollowsAllOwnerValidation_Unit"
+        ]
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.incidentbundles.unit.source_port_catalog",
+      "owner_id": "module.incidentbundles",
+      "family_id": "module.incidentbundles.unit",
+      "collaborator_ids": [
+        "app.server",
+        "module.incidents"
+      ],
+      "verification_ids": [
+        "module.incidentbundles.verification.source_catalog"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/incidentbundles",
+        "tests": [
+          "TestIncidentsSourcePortCurrentFormatCharacterization_Unit",
+          "TestIncidentsSourcePortRejectsUnboundPreparedWithoutPanic_Unit",
+          "TestSourcePortCatalogCurrentOrderAndExactPathAccounting_Unit",
+          "TestSourcePortCatalogRejectsInvalidDescriptors_Unit",
+          "TestSourcePortDescriptorsAreImmutableAndPreparedValuesAreOperationBound_Unit",
+          "TestSourcePortFailuresRequireDeclaredFamilyAndInvariant_Unit"
         ]
       },
       "evidence_class": "unit",

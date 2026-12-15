@@ -69,62 +69,84 @@ func classifyFailure(kind string, operationID uuid.UUID, err error, transactions
 }
 
 // exportRejection returns the details of a verdict on the incident's
-// exportable content, or nil when err is no such verdict. The export registry
-// holds only missing_required_file, missing_required_blob and
-// extension_state_not_portable, so a source family's declared invariant
-// failure or a participant's verdict reports the structured file it left
-// unmaterialized. Every other verification error on export is the server's
-// own fault: a reserved, unsafe or duplicate member path, a seal mismatch while
-// writing the archive, or stored bytes unlike their recorded digest.
+// exportable content, or nil when err is no such verdict (Core 01
+// REQ-01-486). A blocking or unexportable profile names its profile; a source
+// family's invariant, or a participant's bounded or rejected state, is
+// source_family_invalid with the closed details import reports; a referenced
+// blob with no stored object and a bundle over a configured archive limit
+// report their own reasons. Every other error is the server's own fault: a
+// reserved, unsafe or duplicate member path the exporter wrote, a seal mismatch
+// while writing the archive, stored bytes unlike their recorded digest, or
+// state under a profile that declares none.
 func exportRejection(err error) map[string]any {
-	var blocked *portabilityFailure
-	if errors.As(err, &blocked) && errors.Is(err, errPortabilityBlocked) {
-		return map[string]any{"reason_code": "extension_state_not_portable", "profile_id": blocked.ProfileID}
+	var profile *portabilityFailure
+	if errors.As(err, &profile) {
+		switch {
+		case errors.Is(err, errPortabilityBlocked):
+			return map[string]any{"reason_code": "extension_state_not_portable", "profile_id": profile.ProfileID}
+		case errors.Is(err, ErrPortabilityUnavailable):
+			return map[string]any{"reason_code": "extension_state_unavailable_for_portability", "profile_id": profile.ProfileID}
+		}
 	}
 	var rejected *verificationError
 	if errors.As(err, &rejected) {
 		switch rejected.ReasonCode {
-		case "missing_required_blob":
-			return map[string]any{"reason_code": "missing_required_blob"}
+		case "missing_required_blob", "archive_member_count_exceeded", "archive_extracted_bytes_exceeded":
+			return map[string]any{"reason_code": rejected.ReasonCode}
 		case "source_family_invalid":
-			return map[string]any{"reason_code": "missing_required_file"}
-		case "archive_member_count_exceeded", "archive_extracted_bytes_exceeded":
-			// OQ-006: the export registry has no reason for a configured
-			// archive limit, so the export keeps missing_required_file until
-			// the owner registers one.
-			return map[string]any{"reason_code": "missing_required_file"}
+			return sourceFamilyDetails(rejected)
 		}
 		return nil
 	}
-	if extensionPayloadInvariant(err) != "" {
-		return map[string]any{"reason_code": "missing_required_file"}
+	switch {
+	case errors.Is(err, ErrPortabilityLimit):
+		return extensionPayloadDetails("extension_payload.resource_bounded")
+	case errors.Is(err, ErrPortabilityPayload):
+		return extensionPayloadDetails("extension_payload.schema_digest_valid")
 	}
 	return nil
 }
 
 // importRejection returns the details of a verdict on the submitted bundle,
-// or nil when err is no such verdict.
+// or of an admitted upload that is no longer stored, or nil when err is
+// neither.
 func importRejection(err error) map[string]any {
+	if errors.Is(err, errStagedUploadUnavailable) {
+		return map[string]any{"reason_code": "staged_upload_unavailable"}
+	}
 	var rejected *verificationError
 	if errors.As(err, &rejected) {
-		details := map[string]any{"reason_code": rejected.ReasonCode}
-		if rejected.ReasonCode == "source_family_invalid" && rejected.SourceFamilyID != "" && rejected.InvariantID != "" {
-			details["source_family_id"] = rejected.SourceFamilyID
-			details["invariant_id"] = rejected.InvariantID
+		if rejected.ReasonCode == "source_family_invalid" {
+			return sourceFamilyDetails(rejected)
 		}
-		return details
+		return map[string]any{"reason_code": rejected.ReasonCode}
 	}
 	if errors.Is(err, ErrArchiveBytesExceeded) {
 		return map[string]any{"reason_code": "archive_bytes_exceeded"}
 	}
 	if invariant := extensionPayloadInvariant(err); invariant != "" {
-		return map[string]any{
-			"reason_code":      "source_family_invalid",
-			"source_family_id": "extension_payload",
-			"invariant_id":     invariant,
-		}
+		return extensionPayloadDetails(invariant)
 	}
 	return nil
+}
+
+// sourceFamilyDetails is source_family_invalid with the REQ-01-642 details:
+// the family and invariant when the verdict names both.
+func sourceFamilyDetails(rejected *verificationError) map[string]any {
+	details := map[string]any{"reason_code": "source_family_invalid"}
+	if rejected.SourceFamilyID != "" && rejected.InvariantID != "" {
+		details["source_family_id"] = rejected.SourceFamilyID
+		details["invariant_id"] = rejected.InvariantID
+	}
+	return details
+}
+
+func extensionPayloadDetails(invariant string) map[string]any {
+	return map[string]any{
+		"reason_code":      "source_family_invalid",
+		"source_family_id": "extension_payload",
+		"invariant_id":     invariant,
+	}
 }
 
 // extensionPayloadInvariant names the extension_payload invariant a

@@ -39,6 +39,12 @@ func (m *memoryMembers) Members() []Member {
 	}
 	return members
 }
+func (m *memoryMembers) Member(path string) (Member, bool) {
+	if _, ok := m.files[path]; !ok {
+		return Member{}, false
+	}
+	return m.describe(path), true
+}
 func (m *memoryMembers) OpenMember(_ context.Context, path string) (io.ReadCloser, Member, error) {
 	raw, ok := m.files[path]
 	if !ok {

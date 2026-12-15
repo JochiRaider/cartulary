@@ -210,6 +210,13 @@ func (s scopedPreparation) OpenMember(ctx context.Context, path string) (io.Read
 	return s.store.OpenMember(ctx, path)
 }
 
+func (s scopedPreparation) Member(path string) (incidentportability.Member, bool) {
+	if !strings.HasPrefix(path, s.prefix) {
+		return incidentportability.Member{}, false
+	}
+	return s.store.Member(path)
+}
+
 func (s scopedPreparation) Members() []incidentportability.Member {
 	result := []incidentportability.Member{}
 	for _, member := range s.store.Members() {

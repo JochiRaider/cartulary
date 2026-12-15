@@ -381,14 +381,37 @@
           "200": {
             "description": "Exact completed ZIP export; no-store attachment.",
             "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              },
               "Content-Disposition": {
                 "schema": {
                   "type": "string"
                 }
               },
+              "Content-Length": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 1
+                }
+              },
               "ETag": {
                 "schema": {
                   "type": "string"
+                }
+              },
+              "X-Content-Type-Options": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "nosniff"
+                  ]
                 }
               }
             },
@@ -515,8 +538,7 @@
                 "reference_packs",
                 "snapshots"
               ]
-            },
-            "uniqueItems": true
+            }
           },
           "required_capabilities": {
             "type": "array",
@@ -536,6 +558,7 @@
         "additionalProperties": false,
         "properties": {
           "metadata": {
+            "description": "JSON object of at most 65,536 bytes; a longer part fails with invalid_incident_bundle_request and reason_code malformed_metadata_json.",
             "type": "object",
             "additionalProperties": false,
             "properties": {

@@ -8,12 +8,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/modules/evidence"
+	"github.com/JochiRaider/cartulary/internal/modules/stagedobjects"
+	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
 	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
 	"github.com/google/uuid"
 )
@@ -254,4 +257,91 @@ func TestEvidencePortableBlobAdmission_Unit(t *testing.T) {
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancel=%v", err)
 	}
+}
+
+// TestEvidencePortableBlobRewriteAdmitsOnlyNamedBlobs_Unit proves Core 01
+// REQ-01-428 and AC-675: every blob member is named by an available or
+// quarantined object blob row, and a member no row names fails Evidence's
+// declared invariant after the staged blobs are abandoned.
+func TestEvidencePortableBlobRewriteAdmitsOnlyNamedBlobs_Unit(t *testing.T) {
+	t.Parallel()
+	incident := uuid.New()
+	unnamedBytes := []byte("a blob no row names\n")
+	unnamedSum := sha256.Sum256(unnamedBytes)
+	unnamedPath := "blobs/sha256/" + hex.EncodeToString(unnamedSum[:])
+	portableSum := sha256.Sum256(portableBlobTestBytes)
+	portablePath := "blobs/sha256/" + hex.EncodeToString(portableSum[:])
+	rewrite := func(t *testing.T, bundle portabilitysupport.MapBundle) (*stagedobjects.PreparedResources, *portableBlobStaging, error) {
+		t.Helper()
+		staging := &portableBlobStaging{}
+		portability, err := evidence.NewIncidentBundleBlobPortability(unusedPortableBlobStore{}, staging)
+		if err != nil {
+			t.Fatal(err)
+		}
+		prepared, err := portability.RewriteAndStageObjectBlobs(t.Context(), bundle, portabilitysupport.NewPreparationStore(), incident, "named-blobs")
+		return prepared, staging, err
+	}
+	for _, state := range []string{"available", "quarantined"} {
+		t.Run(state+" row names its blob", func(t *testing.T) {
+			prepared, staging, err := rewrite(t, portableBlobTestBundle(t, portableBlobTestRow(incident, 1, state)))
+			if err != nil || prepared == nil || staging.staged != 1 || staging.abandoned != 0 {
+				t.Fatalf("named blob: prepared=%v staged=%d abandoned=%d err=%v", prepared != nil, staging.staged, staging.abandoned, err)
+			}
+		})
+		t.Run(state+" row beside an unnamed blob", func(t *testing.T) {
+			bundle := portableBlobTestBundle(t, portableBlobTestRow(incident, 1, state))
+			bundle[unnamedPath] = bytes.Clone(unnamedBytes)
+			prepared, staging, err := rewrite(t, bundle)
+			requireEvidencePortableFailure(t, err, "object_metadata_agree")
+			if prepared != nil || staging.staged != 1 || staging.abandoned != 1 {
+				t.Fatalf("unnamed blob: prepared=%v staged=%d abandoned=%d", prepared != nil, staging.staged, staging.abandoned)
+			}
+		})
+	}
+	t.Run("no rows beside an unnamed blob", func(t *testing.T) {
+		bundle := portableBlobTestBundle(t)
+		bundle[unnamedPath] = bytes.Clone(unnamedBytes)
+		_, _, err := rewrite(t, bundle)
+		requireEvidencePortableFailure(t, err, "object_metadata_agree")
+	})
+	for _, state := range []string{"pending", "failed"} {
+		t.Run(state+" row names no blob", func(t *testing.T) {
+			bundle := portableBlobTestBundle(t, portableBlobTestRow(incident, 1, state))
+			bundle[portablePath] = bytes.Clone(portableBlobTestBytes)
+			_, _, err := rewrite(t, bundle)
+			requireEvidencePortableFailure(t, err, "object_metadata_agree")
+		})
+	}
+}
+
+// unusedPortableBlobStore satisfies composition; the import rewrite reads only
+// bundle members.
+type unusedPortableBlobStore struct {
+	objectstore.TypedStore
+}
+
+// portableBlobStaging seals each streamed blob in memory and counts the
+// references the rewrite abandons.
+type portableBlobStaging struct {
+	stagedobjects.ResourceAllocator
+	staged, abandoned int
+}
+
+func (s *portableBlobStaging) AllocateResourceStream(_ context.Context, _, _ string, _ stagedobjects.ResourceBinding, source io.Reader, maximumBytes int64) (stagedobjects.SealedReference, string, error) {
+	payload, err := io.ReadAll(io.LimitReader(source, maximumBytes))
+	if err != nil {
+		return stagedobjects.SealedReference{}, "", err
+	}
+	sum := sha256.Sum256(payload)
+	s.staged++
+	stagingID := fmt.Sprintf("staged-%d", s.staged)
+	return stagedobjects.SealedReference{
+		Reference:      stagedobjects.Reference{StagingID: stagingID},
+		ContentBinding: stagedobjects.ContentBinding{ByteSize: int64(len(payload)), SHA256: hex.EncodeToString(sum[:])},
+	}, "identity-" + stagingID, nil
+}
+
+func (s *portableBlobStaging) Abandon(context.Context, stagedobjects.Reference) error {
+	s.abandoned++
+	return nil
 }

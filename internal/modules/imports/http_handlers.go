@@ -122,18 +122,15 @@ func (s *service) handleCreateSession(w http.ResponseWriter, r *http.Request) {
 	envelope, envelopeErr, receiveErr := httpapi.ParseStreamingUploadEnvelope(r,
 		httpapi.UploadEnvelopePolicy{FileContentTypes: importSessionFileContentTypes}, importSessionMetadataByteLimit,
 		func(part io.Reader) (string, error) { return s.receiveUploadedSource(r.Context(), part, &source) })
-	if errors.Is(receiveErr, errSourceStaging) {
-		writeAPIError(w, r, internalAPIError(receiveErr))
-		return
-	}
 	if errors.Is(receiveErr, errSourceOverrun) {
 		writeAPIError(w, r, s.admitUploadedSourceSize(source))
 		return
 	}
+	// The envelope parser reports a failed read of the request body as the
+	// envelope's, so any other receiver failure is the server's.
 	if receiveErr != nil {
-		// Any other receiver failure is a failed read of the request body:
-		// the client's malformed file part, not a server fault.
-		envelopeErr = &httpapi.UploadEnvelopeError{ReasonCode: httpapi.UploadEnvelopeReasonUnsupportedUploadEnvelope, PartName: "file"}
+		writeAPIError(w, r, internalAPIError(receiveErr))
+		return
 	}
 	if envelopeErr != nil {
 		writeAPIError(w, r, uploadEnvelopeAPIError(envelopeErr))

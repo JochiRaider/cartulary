@@ -19,7 +19,10 @@ type Member struct {
 }
 
 type MemberReader interface {
+	// Members lists every member in path order.
 	Members() []Member
+	// Member returns one member's descriptor without listing the others.
+	Member(path string) (Member, bool)
 	OpenMember(context.Context, string) (io.ReadCloser, Member, error)
 }
 

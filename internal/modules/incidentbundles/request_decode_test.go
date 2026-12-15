@@ -114,6 +114,13 @@ func TestDecodeExportRequestCanonicalizesAndRejectsModes_Unit(t *testing.T) {
 			t.Fatalf("forbidden modes must fail with invalid_incident_bundle_request, got %#v", apiErr)
 		}
 	}
+	// Two unknown members: the first in key order is reported every time.
+	for run := range 64 {
+		_, apiErr := decodeExportBody(bytes.NewBufferString(`{"incident_id":"11111111-1111-1111-1111-111111111111","client_txn_id":"txn","zeta":1,"alpha":2}`))
+		if apiErr == nil || apiErr.Details["reason_code"] != "unknown_field" || apiErr.Details["field"] != "alpha" {
+			t.Fatalf("run %d: two unknown members reported %#v, want field alpha", run, apiErr)
+		}
+	}
 }
 
 func TestImportBundleRequestIDIsDeterministic_Unit(t *testing.T) {
@@ -186,6 +193,19 @@ func TestDecodeImportMetadataUsesUploadHash_Unit(t *testing.T) {
 		})
 		if apiErr == nil || apiErr.Code != "invalid_incident_bundle_request" {
 			t.Fatalf("%s must be rejected with invalid_incident_bundle_request, got %#v", field, apiErr)
+		}
+	}
+	for run := range 64 {
+		_, apiErr := decodeImportMetadata(httpapi.UploadEnvelope{
+			Metadata: map[string]json.RawMessage{
+				"client_txn_id": json.RawMessage(`"txn-import"`),
+				"zeta":          json.RawMessage(`true`),
+				"alpha":         json.RawMessage(`true`),
+			},
+			FileSHA256Hex: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		})
+		if apiErr == nil || apiErr.Details["field"] != "alpha" {
+			t.Fatalf("run %d: two unknown metadata members reported %#v, want field alpha", run, apiErr)
 		}
 	}
 }

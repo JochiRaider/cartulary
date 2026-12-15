@@ -76,18 +76,22 @@ func checkPortabilityParticipantDeadlines(t *testing.T) {
 			ignoreCancellation:         ignore, release: make(chan struct{}), returned: make(chan struct{}),
 		}
 	}
-	orchestrate := func(t *testing.T, participant ExtensionParticipant, allocator *portabilityAllocatorFake, grace time.Duration, fatal func(error)) *PortabilityOrchestrator {
+	orchestrateWithin := func(t *testing.T, timeout time.Duration, participant ExtensionParticipant, allocator *portabilityAllocatorFake, grace time.Duration, fatal func(error)) *PortabilityOrchestrator {
 		t.Helper()
 		orchestrator, err := NewPortabilityOrchestrator(PortabilityOptions{
 			Limits:   testLimits(),
 			Policies: []ExtensionPolicy{policy}, Presence: portabilityPresenceFake{present: true},
 			Participants: []ExtensionParticipant{participant}, Allocator: allocator, SnapshotReads: portabilityReadFactoryFake{}, ImportDependencies: portabilityReadFactoryFake{},
-			ParticipantTimeout: budget, CancellationGrace: grace, FatalSink: fatal,
+			ParticipantTimeout: timeout, CancellationGrace: grace, FatalSink: fatal,
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
 		return orchestrator
+	}
+	orchestrate := func(t *testing.T, participant ExtensionParticipant, allocator *portabilityAllocatorFake, grace time.Duration, fatal func(error)) *PortabilityOrchestrator {
+		t.Helper()
+		return orchestrateWithin(t, budget, participant, allocator, grace, fatal)
 	}
 	requireTimeout := func(t *testing.T, err error, operation string) {
 		t.Helper()
@@ -131,7 +135,9 @@ func checkPortabilityParticipantDeadlines(t *testing.T) {
 
 	t.Run("import expiry abandons staged outputs and prepares no participant", func(t *testing.T) {
 		members := newArchiveTestMembers(t, testLimits())
-		exporter := orchestrate(t, &portabilityParticipantFake{id: policy.ParticipantID}, &portabilityAllocatorFake{}, time.Second, func(error) {})
+		// The export only builds the import's input, so the short budget under
+		// test does not bound it.
+		exporter := orchestrateWithin(t, time.Minute, &portabilityParticipantFake{id: policy.ParticipantID}, &portabilityAllocatorFake{}, time.Second, func(error) {})
 		if err := exporter.export(t.Context(), portabilityQueryFake{}, incidentID, members, newActorReferenceSet()); err != nil {
 			t.Fatal(err)
 		}

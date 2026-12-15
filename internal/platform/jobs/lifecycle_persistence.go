@@ -189,6 +189,63 @@ SELECT job_id, scope_kind, incident_id, status, cancelable, submitted_by_user_id
 	return stored.publicResource(), nil
 }
 
+// Outcome is how far a job has come, as an owner that keeps state for its
+// jobs needs it to reconcile that state.
+type Outcome uint8
+
+const (
+	// OutcomePending is a job Jobs shows that has not ended.
+	OutcomePending Outcome = iota + 1
+	// OutcomeEnded is a job Jobs shows with its terminal status.
+	OutcomeEnded
+	// OutcomeExpired is a job Jobs no longer shows. Only an ended job
+	// expires.
+	OutcomeExpired
+)
+
+// Ended reports whether the job has a terminal outcome, shown or expired.
+func (o Outcome) Ended() bool { return o == OutcomeEnded || o == OutcomeExpired }
+
+// Outcomes answers, in one query, how far each given job has come. It reads
+// only a job's status and retention, under Get's visibility rule, and
+// validates neither its definition nor its summaries: a job whose kind is no
+// longer registered still ends and expires. A job Jobs holds no row for is
+// expired, as Get reports it not found. Every given job has an answer.
+func (m *Manager) Outcomes(ctx context.Context, jobIDs []uuid.UUID) (map[uuid.UUID]Outcome, error) {
+	if err := m.ensureConfigured(); err != nil {
+		return nil, err
+	}
+	outcomes := make(map[uuid.UUID]Outcome, len(jobIDs))
+	for _, jobID := range jobIDs {
+		outcomes[jobID] = OutcomeExpired
+	}
+	if len(jobIDs) == 0 {
+		return outcomes, nil
+	}
+	rows, err := m.db.Query(ctx, `
+SELECT job_id, status = ANY($3::text[])
+  FROM jobs
+ WHERE job_id = ANY($1::uuid[])
+   AND (retained_until IS NULL OR retained_until > $2)
+`, jobIDs, m.now().UTC(), []string{StatusSucceeded, StatusFailed, StatusCanceled})
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var jobID uuid.UUID
+		var ended bool
+		if err := rows.Scan(&jobID, &ended); err != nil {
+			return nil, err
+		}
+		outcomes[jobID] = OutcomePending
+		if ended {
+			outcomes[jobID] = OutcomeEnded
+		}
+	}
+	return outcomes, rows.Err()
+}
+
 func (m *Manager) ObserveExecution(ctx context.Context, execution Execution) (Resource, error) {
 	if err := m.ensureConfigured(); err != nil {
 		return Resource{}, err

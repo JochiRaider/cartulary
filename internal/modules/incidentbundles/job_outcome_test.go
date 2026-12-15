@@ -53,20 +53,27 @@ func testFailureClassification(t *testing.T) {
 			{"export missing blob", exportJob, &verificationError{ReasonCode: "missing_required_blob"}, "incident_bundle_export_rejected",
 				map[string]any{"reason_code": "missing_required_blob"}, false, false},
 			{"export family invariant", exportJob, &verificationError{ReasonCode: "source_family_invalid", SourceFamilyID: "evidence", InvariantID: "evidence.byte_size_digest_agree"},
-				"incident_bundle_export_rejected", map[string]any{"reason_code": "missing_required_file"}, false, false},
+				"incident_bundle_export_rejected", map[string]any{"reason_code": "source_family_invalid", "source_family_id": "evidence", "invariant_id": "evidence.byte_size_digest_agree"}, false, false},
 			{"export participant verdict", exportJob, participantError("p", fmt.Errorf("bad state: %w", ErrPortabilityPayload)), "incident_bundle_export_rejected",
-				map[string]any{"reason_code": "missing_required_file"}, false, false},
+				map[string]any{"reason_code": "source_family_invalid", "source_family_id": "extension_payload", "invariant_id": "extension_payload.schema_digest_valid"}, false, false},
+			{"export participant limit", exportJob, ErrPortabilityLimit, "incident_bundle_export_rejected",
+				map[string]any{"reason_code": "source_family_invalid", "source_family_id": "extension_payload", "invariant_id": "extension_payload.resource_bounded"}, false, false},
 			{"export participant fault", exportJob, participantError("p", participantFault), "internal_error", map[string]any{}, false, false},
+			{"export unclaimed participant state", exportJob, newPortabilityFailure(ErrPortabilityUnavailable, "a-profile"), "incident_bundle_export_rejected",
+				map[string]any{"reason_code": "extension_state_unavailable_for_portability", "profile_id": "a-profile"}, false, false},
 			{"export read factory verdict", exportJob, participantError("p", ErrPortabilityUnavailable), "incident_bundle_export_rejected",
-				map[string]any{"reason_code": "missing_required_file"}, false, false},
+				map[string]any{"reason_code": "extension_state_unavailable_for_portability", "profile_id": "p"}, false, false},
+			{"export unavailable without a profile", exportJob, ErrPortabilityUnavailable, "internal_error", map[string]any{}, false, false},
+			{"export state under a stateless profile", exportJob, newPortabilityFailure(errPortabilityResult, "a-profile"), "internal_error", map[string]any{}, false, false},
 			{"export reserved or duplicate member path", exportJob, &verificationError{ReasonCode: "malformed_manifest"}, "internal_error", map[string]any{}, false, false},
 			{"export unsafe member path", exportJob, &verificationError{ReasonCode: "invalid_member_path"}, "internal_error", map[string]any{}, false, false},
 			{"export archive seal mismatch", exportJob, &verificationError{ReasonCode: "checksum_mismatch"}, "internal_error", map[string]any{}, false, false},
 			{"export stored blob unlike its digest", exportJob, &verificationError{ReasonCode: "blob_hash_mismatch"}, "internal_error", map[string]any{}, false, false},
 			{"export over the member limit", exportJob, &verificationError{ReasonCode: "archive_member_count_exceeded"}, "incident_bundle_export_rejected",
-				map[string]any{"reason_code": "missing_required_file"}, false, false},
+				map[string]any{"reason_code": "archive_member_count_exceeded"}, false, false},
 			{"export over the extracted byte limit", exportJob, &verificationError{ReasonCode: "archive_extracted_bytes_exceeded"}, "incident_bundle_export_rejected",
-				map[string]any{"reason_code": "missing_required_file"}, false, false},
+				map[string]any{"reason_code": "archive_extracted_bytes_exceeded"}, false, false},
+			{"export structured file unreadable", exportJob, &verificationError{ReasonCode: "missing_required_file"}, "internal_error", map[string]any{}, false, false},
 			{"export incident absent", exportJob, errNotFound, "internal_error", map[string]any{}, false, false},
 			{"import verdict", importJob, &verificationError{ReasonCode: "checksum_mismatch"}, "incident_bundle_import_rejected",
 				map[string]any{"reason_code": "checksum_mismatch"}, false, false},
@@ -80,6 +87,10 @@ func testFailureClassification(t *testing.T) {
 				map[string]any{"reason_code": "source_family_invalid", "source_family_id": "extension_payload", "invariant_id": "extension_payload.resource_bounded"}, false, false},
 			{"import participant fault", importJob, participantError("p", participantFault), "internal_error", map[string]any{}, false, false},
 			{"import staged read fault", importJob, &stagedReadError{err: errors.New("EIO")}, "internal_error", map[string]any{}, false, false},
+			{"import staged digest mismatch", importJob, errStagedDigestMismatch, "internal_error", map[string]any{}, false, false},
+			{"import upload no longer stored", importJob, errStagedUploadUnavailable, "incident_bundle_import_rejected",
+				map[string]any{"reason_code": "staged_upload_unavailable"}, false, false},
+			{"export never reports a lost upload", exportJob, errStagedUploadUnavailable, "internal_error", map[string]any{}, false, false},
 			{"import sequence fault", importJob, fmt.Errorf("revisions: imported revision sequence begin: %w", errors.New("conn reset")), "internal_error", map[string]any{}, false, false},
 			{"import sequence invariant", importJob, revisionsSequenceError(fmt.Errorf("%w: finish", revisions.ErrImportedRevisionSequenceInvariant)), "incident_bundle_import_rejected",
 				map[string]any{"reason_code": "source_family_invalid", "source_family_id": "revisions", "invariant_id": "revisions.sequence_repair_after_validation"}, false, false},
@@ -176,6 +187,14 @@ func (m alteredMembers) Members() []incidentportability.Member {
 		}
 	}
 	return members
+}
+
+func (m alteredMembers) Member(path string) (incidentportability.Member, bool) {
+	member, ok := m.MemberReader.Member(path)
+	if ok && path == m.path && m.size != 0 {
+		member.ByteSize = m.size
+	}
+	return member, ok
 }
 
 func (m alteredMembers) OpenMember(ctx context.Context, path string) (io.ReadCloser, incidentportability.Member, error) {

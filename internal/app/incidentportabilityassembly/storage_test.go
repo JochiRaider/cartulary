@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -212,6 +213,14 @@ func TestIncidentBundleRootStorageEnforcesReferencesAndLifecycle_Unit(t *testing
 		}
 		if entries, err := os.ReadDir(filepath.Join(exportRoot, "incident-bundles")); err != nil || len(entries) != 0 {
 			t.Fatal("visitor removals left objects", entries, err)
+		}
+		// A removed archive opens as absent, which the content read reports
+		// as a bundle that is not found.
+		if reader, err := storage.OpenPublished(ctx, bundleID, published.BundleStorageRef, content); !errors.Is(err, fs.ErrNotExist) {
+			if reader != nil {
+				reader.Close()
+			}
+			t.Fatal("removed archive did not open as absent", err)
 		}
 		// A foreign entry is skipped, not visited, and named after the walk has
 		// reported every object the storage wrote.

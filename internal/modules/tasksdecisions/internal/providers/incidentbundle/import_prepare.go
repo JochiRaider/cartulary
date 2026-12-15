@@ -46,6 +46,8 @@ func prepareTasksDecisionsImport(ctx context.Context, bundle incidentportability
 		switch failure.InvariantID() {
 		case policy.InvariantEnvelope:
 			rank = 1
+		case policy.InvariantAttribution:
+			rank = 3
 		case policy.InvariantLifecycle:
 			rank = 4
 		case policy.InvariantDependent:
@@ -202,6 +204,9 @@ func preparePortableTaskRequest(raw map[string]any, importContext sourceport.Imp
 	if !ok || incidentID != importContext.IncidentID {
 		return portableTaskRequest{}, tasksDecisionsInvariantFailure("tasks_decisions.envelope_type_scope")
 	}
+	if !rosteredOwner(raw["owner_user_id"], importContext) {
+		return portableTaskRequest{}, tasksDecisionsInvariantFailure(policy.InvariantAttribution)
+	}
 	status, statusOK := portableString(raw["status"])
 	if statusOK && !policy.ValidTaskStatus(status) {
 		return portableTaskRequest{}, tasksDecisionsInvariantFailure("tasks_decisions.lifecycle_legal")
@@ -210,7 +215,7 @@ func preparePortableTaskRequest(raw map[string]any, importContext sourceport.Imp
 		return portableTaskRequest{}, tasksDecisionsInvariantFailure("tasks_decisions.dependent_fields_legal")
 	}
 	title, titleOK := portableString(raw["title"])
-	owner, ownerOK := nullableAdmittedPortableActor(raw["owner_user_id"], importContext)
+	owner, ownerOK := nullableCanonicalPortableUUID(raw["owner_user_id"])
 	priority, priorityOK := portableString(raw["priority"])
 	taskKind, taskKindOK := portableString(raw["task_kind"])
 	createdAt, createdOK := canonicalPortableTime(raw["created_at"])
@@ -298,6 +303,9 @@ func preparePortableDecision(raw map[string]any, importContext sourceport.Import
 	if !ok || incidentID != importContext.IncidentID {
 		return portableDecision{}, tasksDecisionsInvariantFailure("tasks_decisions.envelope_type_scope")
 	}
+	if !rosteredOwner(raw["owner_user_id"], importContext) {
+		return portableDecision{}, tasksDecisionsInvariantFailure(policy.InvariantAttribution)
+	}
 	status, statusOK := portableString(raw["status"])
 	if statusOK && !policy.ValidDecisionStatus(status) {
 		return portableDecision{}, tasksDecisionsInvariantFailure("tasks_decisions.lifecycle_legal")
@@ -306,7 +314,7 @@ func preparePortableDecision(raw map[string]any, importContext sourceport.Import
 		return portableDecision{}, tasksDecisionsInvariantFailure("tasks_decisions.dependent_fields_legal")
 	}
 	summary, summaryOK := portableString(raw["summary"])
-	owner, ownerOK := admittedPortableActor(raw["owner_user_id"], importContext)
+	owner, ownerOK := canonicalPortableUUID(raw["owner_user_id"])
 	decisionType, typeOK := portableString(raw["decision_type"])
 	decidedAt, decidedOK := canonicalPortableTime(raw["decided_at"])
 	rationale, rationaleOK := portableString(raw["rationale"])

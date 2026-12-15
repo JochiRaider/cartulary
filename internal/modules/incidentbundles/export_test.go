@@ -11,7 +11,11 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
 	"github.com/JochiRaider/cartulary/internal/platform/maintenance"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/JochiRaider/cartulary/internal/platform/authn"
+	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
 
 // CompleteFailedImportForTest enters the production failure path with a forbidden
@@ -74,11 +78,10 @@ func (discardReconciliation) BeginReconciliation(ctx context.Context) (context.C
 	return ctx, func(ReconciliationResult) {}
 }
 
-// Startup runs the startup sweep and returns every failure, whether or not
-// it would refuse the start.
+// Startup runs the startup sweep through Module.ReconcileStorage and returns
+// what would refuse the server's start.
 func (r ReconciliationForTest) Startup(ctx context.Context) error {
-	_, failure := r.reconciler.startupSweep(ctx)
-	return failure
+	return (&Module{reconciler: r.reconciler}).ReconcileStorage(ctx)
 }
 func (r ReconciliationForTest) Serving(ctx context.Context) error {
 	return r.reconciler.servingSweep(ctx)
@@ -124,6 +127,103 @@ func AdmitExportForTest(t testing.TB, pool *pgxpool.Pool, transactions JobTransa
 		t.Fatal(err)
 	}
 	return accepted.Job
+}
+
+// LostAdmissionCommit is how an import admission's COMMIT goes wrong in
+// AdmitImportWithLostCommitForTest. The COMMIT applies or rolls back the
+// admission, Between runs after that and before the response, and the response
+// is then lost. With Unresolvable, the resolution that follows cannot begin
+// its transaction.
+type LostAdmissionCommit struct {
+	Applied      bool
+	Between      func()
+	Unresolvable bool
+}
+
+// LostCommitAdmission is what the store's admission returned after a lost
+// COMMIT response.
+type LostCommitAdmission struct {
+	Job           jobs.Resource
+	Replayed      bool
+	Err           error
+	Indeterminate bool
+	Conflict      bool
+}
+
+// AdmitImportWithLostCommitForTest admits an import through the production
+// store, over a database whose first transaction loses its COMMIT response as
+// lost describes. normalized is the admission request the receipt hashes.
+func AdmitImportWithLostCommitForTest(t testing.TB, pool *pgxpool.Pool, transactions JobTransactions, actor uuid.UUID, clientTxnID string, normalized []byte, staged StagedBundle, lost LostAdmissionCommit) LostCommitAdmission {
+	t.Helper()
+	db := &lostCommitDB{DB: pool, lost: lost}
+	accepted, err := newStore(db, transactions, testAttemptOperationTimeout).acceptImport(t.Context(), importAcceptedParams{
+		ActorUserID: actor, Request: importMetadataRequest{ClientTxnID: clientTxnID, Normalized: normalized},
+		UploadedSHA256: staged.SHA256, BundleStagingRef: staged.BundleStagingRef, Now: time.Now(),
+	})
+	if db.begun < 1 || !db.committed {
+		t.Fatal("the admission never reached its COMMIT")
+	}
+	return LostCommitAdmission{
+		Job: accepted.Job, Replayed: accepted.Replayed, Err: err,
+		Indeterminate: errors.Is(err, errJobAdmissionIndeterminate), Conflict: errors.Is(err, authn.ErrClientTxnConflict),
+	}
+}
+
+// AdmitImportRequestForTest admits an import through the production store
+// with the given normalized request.
+func AdmitImportRequestForTest(t testing.TB, pool *pgxpool.Pool, transactions JobTransactions, actor uuid.UUID, clientTxnID string, normalized []byte, staged StagedBundle) jobs.Resource {
+	t.Helper()
+	accepted, err := newStore(pool, transactions, testAttemptOperationTimeout).acceptImport(t.Context(), importAcceptedParams{
+		ActorUserID: actor, Request: importMetadataRequest{ClientTxnID: clientTxnID, Normalized: normalized},
+		UploadedSHA256: staged.SHA256, BundleStagingRef: staged.BundleStagingRef, Now: time.Now(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return accepted.Job
+}
+
+// lostCommitDB loses the COMMIT response of the first transaction it begins,
+// and refuses the second when the resolution is to be unresolvable.
+type lostCommitDB struct {
+	dbport.DB
+	lost      LostAdmissionCommit
+	begun     int
+	committed bool
+}
+
+func (d *lostCommitDB) BeginTx(ctx context.Context, options pgx.TxOptions) (pgx.Tx, error) {
+	d.begun++
+	if d.begun == 2 && d.lost.Unresolvable {
+		return nil, errors.New("connection refused")
+	}
+	tx, err := d.DB.BeginTx(ctx, options)
+	if err != nil || d.begun != 1 {
+		return tx, err
+	}
+	return &lostCommitTx{Tx: tx, db: d}, nil
+}
+
+type lostCommitTx struct {
+	pgx.Tx
+	db *lostCommitDB
+}
+
+func (tx *lostCommitTx) Commit(ctx context.Context) error {
+	tx.db.committed = true
+	var err error
+	if tx.db.lost.Applied {
+		err = tx.Tx.Commit(ctx)
+	} else {
+		err = tx.Tx.Rollback(ctx)
+	}
+	if err != nil {
+		return err
+	}
+	if tx.db.lost.Between != nil {
+		tx.db.lost.Between()
+	}
+	return errors.New("read tcp: connection reset by peer")
 }
 
 // RecordExportIntentForTest records an export attempt's bundle as the attempt

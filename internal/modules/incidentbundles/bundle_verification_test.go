@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -193,6 +194,56 @@ func TestVerifyBundleRejectsUnsafeAndCapabilityFailures_Unit(t *testing.T) {
 			t.Fatalf("verified original source = %q, error=%v", actual, err)
 		}
 	})
+	t.Run("several defects report the first in path order", func(t *testing.T) {
+		// Each bundle has two defects whose reasons differ. Verification
+		// must report the first in path order every time: 64 runs make a
+		// reason chosen by map iteration all but certain to vary.
+		logical := portabilitysupport.ZipFiles(t, archiveBytes(t, validBundle))
+		listed, err := parseChecksumInventory(string(logical["integrity/checksums.sha256"]))
+		if err != nil {
+			t.Fatal(err)
+		}
+		bundleWith := func(files map[string][]byte, listed map[string]string) map[string][]byte {
+			var inventory strings.Builder
+			for _, path := range slices.Sorted(maps.Keys(listed)) {
+				fmt.Fprintf(&inventory, "%s  %s\n", listed[path], path)
+			}
+			files["integrity/checksums.sha256"] = []byte(inventory.String())
+			return files
+		}
+		// A blob named for another digest, and a tampered record member.
+		blob := []byte("blob")
+		blobDigest := fmt.Sprintf("%x", sha256.Sum256(blob))
+		misnamed := "blobs/sha256/" + strings.Repeat("0", 64)
+		tampered := maps.Clone(logical)
+		tampered[misnamed] = blob
+		tampered["data/records.ndjson"] = append(slices.Clone(logical["data/records.ndjson"]), "{}\n"...)
+		tamperedListed := maps.Clone(listed)
+		tamperedListed[misnamed] = blobDigest
+		// A listed blob and a listed source, both absent.
+		absentListed := maps.Clone(listed)
+		absentListed["blobs/sha256/"+blobDigest] = blobDigest
+		absentListed["sources/sha256/"+blobDigest] = blobDigest
+		for _, tc := range []struct {
+			name   string
+			files  map[string][]byte
+			listed map[string]string
+			reason string
+		}{
+			{"misnamed blob before tampered member", tampered, tamperedListed, "blob_hash_mismatch"},
+			{"absent blob before absent source", maps.Clone(logical), absentListed, "missing_required_blob"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				for run := range 64 {
+					members := fixtureMembers(t, bundleWith(maps.Clone(tc.files), tc.listed))
+					members.Seal()
+					if _, err := verifyBundle(t.Context(), members); !isVerificationReason(err, tc.reason) {
+						t.Fatalf("run %d: %v, want %s", run, err, tc.reason)
+					}
+				}
+			})
+		}
+	})
 	for _, unexpectedPath := range []string{"extra.json", "blobs/extra.bin", "sources/extra.bin", "integrity/extra.sha256"} {
 		t.Run("unknown logical member/"+unexpectedPath, func(t *testing.T) {
 			var malformed []byte
@@ -292,7 +343,7 @@ func TestVerifyBundleRejectsUnsafeAndCapabilityFailures_Unit(t *testing.T) {
 	if !isVerificationReason(err, "unsupported_member_type") {
 		t.Fatalf("unsupported ZIP member reason mismatch: %v", err)
 	}
-	withTarDirectories := newTarGzip(t, []string{"data", "integrity/"}, portabilitysupport.ZipFiles(t, archiveBytes(t, validBundle)))
+	withTarDirectories := testStreamContainer(t, "tar.gz", archiveMembers([]string{"data", "integrity/"}, portabilitysupport.ZipFiles(t, archiveBytes(t, validBundle))))
 	if _, err = verifyBundleBytes(t, verificationBytesInput{
 		Bundle: withTarDirectories,
 		Limits: Limits{Archives: ArchiveLimits{MaxMembers: 100, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}},
@@ -422,6 +473,152 @@ func TestVerifyBundleRejectsMalformedManifestVersion_Unit(t *testing.T) {
 	}
 }
 
+// TestVerifyBundleAdmitsOnlyTheClosedManifest_Unit proves Core 01 REQ-01-433
+// and AC-675: the manifest is a closed object with one form per member.
+func TestVerifyBundleAdmitsOnlyTheClosedManifest_Unit(t *testing.T) {
+	bundle, err := buildFixtureBundleArchive(t, manifestInput{
+		BundleID:          "22222222-2222-4222-8222-222222222222",
+		IncidentID:        "11111111-1111-4111-8111-111111111111",
+		IncidentKey:       "INC-CLOSED-MANIFEST",
+		ExportedAt:        "2026-07-27T00:00:00Z",
+		ReferencePackMode: referencePackModeRefsOnly,
+	}, minimalRequiredBundleFiles())
+	if err != nil {
+		t.Fatalf("buildBundleArchive: %v", err)
+	}
+	valid := archiveBytes(t, bundle)
+	limits := Limits{Archives: ArchiveLimits{MaxMembers: 100, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}}
+	verify := func(t *testing.T, archive []byte) error {
+		t.Helper()
+		_, verifyErr := verifyBundleBytes(t, verificationBytesInput{Bundle: archive, Limits: limits})
+		return verifyErr
+	}
+	withManifestBytes := func(t *testing.T, edit func([]byte) []byte) []byte {
+		t.Helper()
+		files := portabilitysupport.ZipFiles(t, valid)
+		files["manifest.json"] = edit(bytes.Clone(files["manifest.json"]))
+		return portabilitysupport.FilesZip(t, files)
+	}
+	if err := verify(t, valid); err != nil {
+		t.Fatalf("the exported manifest form must verify: %v", err)
+	}
+	t.Run("a nonzero fractional second in export's form verifies", func(t *testing.T) {
+		fractional := replaceManifestFields(t, valid, func(manifest map[string]any) { manifest["exported_at"] = "2026-07-27T00:00:00.1234Z" })
+		if err := verify(t, fractional); err != nil {
+			t.Fatalf("export's fractional timestamp form was refused: %v", err)
+		}
+	})
+	malformed := map[string]func(map[string]any){
+		"unknown member":           func(manifest map[string]any) { manifest["exported_by"] = "someone" },
+		"signing key named":        func(manifest map[string]any) { manifest["signing_key_id"] = "key-1" },
+		"member absent":            func(manifest map[string]any) { delete(manifest, "history_mode") },
+		"incident key absent":      func(manifest map[string]any) { delete(manifest, "incident_key") },
+		"incident key not text":    func(manifest map[string]any) { manifest["incident_key"] = 7 },
+		"bundle id uppercase":      func(manifest map[string]any) { manifest["bundle_id"] = "22222222-2222-4222-8222-22222222222A" },
+		"bundle id unhyphenated":   func(manifest map[string]any) { manifest["bundle_id"] = "22222222222242228222222222222222" },
+		"bundle id nil":            func(manifest map[string]any) { manifest["bundle_id"] = "00000000-0000-0000-0000-000000000000" },
+		"bundle id braced":         func(manifest map[string]any) { manifest["bundle_id"] = "{22222222-2222-4222-8222-222222222222}" },
+		"incident id not a uuid":   func(manifest map[string]any) { manifest["incident_id"] = "incident-1" },
+		"exported at offset":       func(manifest map[string]any) { manifest["exported_at"] = "2026-07-27T00:00:00+00:00" },
+		"exported at nonzero zone": func(manifest map[string]any) { manifest["exported_at"] = "2026-07-27T01:00:00+01:00" },
+		"exported at zero fraction": func(manifest map[string]any) {
+			manifest["exported_at"] = "2026-07-27T00:00:00.000Z"
+		},
+		"exported at trailing zero": func(manifest map[string]any) { manifest["exported_at"] = "2026-07-27T00:00:00.10Z" },
+		"exported at no zone":       func(manifest map[string]any) { manifest["exported_at"] = "2026-07-27T00:00:00" },
+		"files entry extra member": func(manifest map[string]any) {
+			manifest["files"].([]any)[0].(map[string]any)["mode"] = "0644"
+		},
+		"files entry member absent": func(manifest map[string]any) {
+			delete(manifest["files"].([]any)[0].(map[string]any), "required")
+		},
+		"files entry not an object": func(manifest map[string]any) {
+			manifest["files"] = append(manifest["files"].([]any), "data/extra.json")
+		},
+	}
+	for name, mutate := range malformed {
+		t.Run("malformed/"+name, func(t *testing.T) {
+			if err := verify(t, replaceManifestFields(t, valid, mutate)); !isVerificationReason(err, "malformed_manifest") {
+				t.Fatalf("manifest form was admitted or misreported: %v", err)
+			}
+		})
+	}
+	for name, edit := range map[string]func([]byte) []byte{
+		"repeated member": func(manifest []byte) []byte {
+			return append([]byte(`{"history_mode":"full",`), manifest[1:]...)
+		},
+		"repeated files entry member": func(manifest []byte) []byte {
+			return bytes.Replace(manifest, []byte(`"required":`), []byte(`"required":true,"required":`), 1)
+		},
+		"invalid utf-8": func(manifest []byte) []byte {
+			return bytes.Replace(manifest, []byte(`"INC-CLOSED-MANIFEST"`), []byte("\"INC-\xff\""), 1)
+		},
+		"two documents": func(manifest []byte) []byte { return append(manifest, []byte("{}")...) },
+	} {
+		t.Run("malformed/"+name, func(t *testing.T) {
+			if err := verify(t, withManifestBytes(t, edit)); !isVerificationReason(err, "malformed_manifest") {
+				t.Fatalf("manifest bytes were admitted or misreported: %v", err)
+			}
+		})
+	}
+	t.Run("a later version reports its version before its members", func(t *testing.T) {
+		later := replaceManifestFields(t, valid, func(manifest map[string]any) {
+			manifest["bundle_version"] = 9
+			manifest["signing_key_id"] = "key-1"
+			delete(manifest, "history_mode")
+		})
+		if err := verify(t, later); !isVerificationReason(err, "unsupported_bundle_version") {
+			t.Fatalf("later version = %v, want unsupported_bundle_version", err)
+		}
+	})
+}
+
+// TestVerifyBundleAdmitsOnlyTheChecksumLineForm_Unit proves Core 01
+// REQ-01-436 and AC-675: the checksum inventory has one line form.
+func TestVerifyBundleAdmitsOnlyTheChecksumLineForm_Unit(t *testing.T) {
+	bundle, err := buildFixtureBundleArchive(t, manifestInput{
+		BundleID:          "22222222-2222-4222-8222-222222222222",
+		IncidentID:        "11111111-1111-4111-8111-111111111111",
+		IncidentKey:       "INC-CHECKSUM-FORM",
+		ExportedAt:        "2026-07-27T00:00:00Z",
+		ReferencePackMode: referencePackModeRefsOnly,
+	}, minimalRequiredBundleFiles())
+	if err != nil {
+		t.Fatalf("buildBundleArchive: %v", err)
+	}
+	valid := archiveBytes(t, bundle)
+	inventory := portabilitysupport.ZipFiles(t, valid)["integrity/checksums.sha256"]
+	if !bytes.HasSuffix(inventory, []byte("\n")) || bytes.Contains(inventory, []byte("\n\n")) {
+		t.Fatalf("export's checksum inventory is not in the line form: %q", inventory)
+	}
+	firstDigest := string(inventory[:64])
+	for name, form := range map[string][]byte{
+		"no final line feed":      bytes.TrimSuffix(inventory, []byte("\n")),
+		"carriage returns":        bytes.ReplaceAll(inventory, []byte("\n"), []byte("\r\n")),
+		"blank line":              bytes.Replace(inventory, []byte("\n"), []byte("\n\n"), 1),
+		"trailing blank line":     append(bytes.Clone(inventory), '\n'),
+		"leading blank line":      append([]byte("\n"), inventory...),
+		"uppercase digest":        bytes.Replace(inventory, []byte(firstDigest), []byte(strings.ToUpper(firstDigest)), 1),
+		"one separating space":    bytes.Replace(inventory, []byte(firstDigest+"  "), []byte(firstDigest+" "), 1),
+		"three separating spaces": bytes.Replace(inventory, []byte(firstDigest+"  "), []byte(firstDigest+"   "), 1),
+		"leading space":           append([]byte(" "), inventory...),
+		"empty path":              append(bytes.Clone(inventory), []byte(firstDigest+"  \n")...),
+		"empty inventory":         {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			files := portabilitysupport.ZipFiles(t, valid)
+			files["integrity/checksums.sha256"] = form
+			_, verifyErr := verifyBundleBytes(t, verificationBytesInput{
+				Bundle: portabilitysupport.FilesZip(t, files),
+				Limits: Limits{Archives: ArchiveLimits{MaxMembers: 100, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}},
+			})
+			if !isVerificationReason(verifyErr, "checksum_mismatch") {
+				t.Fatalf("checksum form was admitted or misreported: %v", verifyErr)
+			}
+		})
+	}
+}
+
 func TestVerifyBundleRejectsUnsupportedAndMixedTimelineVersions_Unit(t *testing.T) {
 	bundle, err := buildFixtureBundleArchive(t, manifestInput{
 		BundleID:          "22222222-2222-4222-8222-222222222223",
@@ -477,13 +674,23 @@ func TestVerifyBundleRejectsUnsupportedAndMixedTimelineVersions_Unit(t *testing.
 }
 
 func TestCompressionRatioBoundaryUsesThresholdComparison_Unit(t *testing.T) {
-	limits := Limits{Archives: ArchiveLimits{MaxCompressionRatio: 3}}
-	if err := checkCompressionRatio(300, 100, limits); err != nil {
+	limits := Limits{Archives: ArchiveLimits{MaxCompressionRatio: 3, MaxMembers: 10}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1 << 20}}
+	entries := newContainerEntries(limits, 100)
+	if err := entries.addEntry(300); err != nil {
 		t.Fatalf("exact compression ratio limit must pass: %v", err)
 	}
-	err := checkCompressionRatio(301, 100, limits)
-	if !isVerificationReason(err, "archive_compression_ratio_exceeded") {
+	if err := entries.addEntry(1); !isVerificationReason(err, "archive_compression_ratio_exceeded") {
 		t.Fatalf("one byte over compression ratio limit reason mismatch: %v", err)
+	}
+	// The lower ceiling is the one any order crosses first; on a tie the
+	// extracted-byte ceiling's reason is reported.
+	limits.IncidentBundles.MaxExtractedBytes = 300
+	if err := newContainerEntries(limits, 100).addEntry(301); !isVerificationReason(err, "archive_extracted_bytes_exceeded") {
+		t.Fatalf("tied ceilings reason mismatch: %v", err)
+	}
+	limits.IncidentBundles.MaxExtractedBytes = 299
+	if err := newContainerEntries(limits, 100).addEntry(300); !isVerificationReason(err, "archive_extracted_bytes_exceeded") {
+		t.Fatalf("lower extracted-byte ceiling reason mismatch: %v", err)
 	}
 }
 

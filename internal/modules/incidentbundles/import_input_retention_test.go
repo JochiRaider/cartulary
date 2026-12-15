@@ -17,21 +17,18 @@ func testImportInputRetention(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		name    string
-		status  string
+		outcome jobs.Outcome
 		readErr error
 		remove  bool
 	}{
-		{"queued", jobs.StatusQueued, nil, false},
-		{"running", jobs.StatusRunning, nil, false},
-		{"cancel requested", jobs.StatusCancelRequested, nil, false},
-		{"succeeded", jobs.StatusSucceeded, nil, true},
-		{"failed", jobs.StatusFailed, nil, true},
-		{"canceled", jobs.StatusCanceled, nil, true},
-		{"unknown read", jobs.StatusSucceeded, errors.New("lost acknowledgement"), false},
+		{"pending", jobs.OutcomePending, nil, false},
+		{"ended", jobs.OutcomeEnded, nil, true},
+		{"expired", jobs.OutcomeExpired, nil, true},
+		{"unknown read", jobs.OutcomeEnded, errors.New("lost acknowledgement"), false},
 	} {
-		t.Run("input retention/"+tc.name, func(t *testing.T) {
+		t.Run(tc.name, func(t *testing.T) {
 			storage := &recordingBundleStorage{staged: []byte("frozen input")}
-			manager := &recordingJobOperations{getResource: jobs.Resource{Status: tc.status}, getErr: tc.readErr}
+			manager := &recordingJobOperations{outcome: tc.outcome, outcomeErr: tc.readErr}
 			worker := &incidentBundleWorker{storage: storage, jobManager: manager, operationTimeout: testAttemptOperationTimeout}
 			ctx, cancel := context.WithCancel(context.Background())
 			cancel()
@@ -41,8 +38,8 @@ func testImportInputRetention(t *testing.T) {
 			if tc.remove {
 				wantRemovals = []BundleStagingRef{reference}
 			}
-			if !slices.Equal(manager.getJobIDs, []uuid.UUID{jobID}) || !slices.Equal(storage.stagedRemovals, wantRemovals) {
-				t.Fatalf("observed Jobs=%v, removed inputs=%v; want Job=%v, inputs=%v", manager.getJobIDs, storage.stagedRemovals, jobID, wantRemovals)
+			if !slices.Equal(manager.outcomeJobs, []uuid.UUID{jobID}) || !slices.Equal(storage.stagedRemovals, wantRemovals) {
+				t.Fatalf("observed Jobs=%v, removed inputs=%v; want Job=%v, inputs=%v", manager.outcomeJobs, storage.stagedRemovals, jobID, wantRemovals)
 			}
 		})
 	}

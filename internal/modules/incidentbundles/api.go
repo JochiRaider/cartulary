@@ -2,7 +2,9 @@ package incidentbundles
 
 import (
 	"encoding/json"
+	"maps"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 
@@ -87,7 +89,9 @@ func decodeExportRequest(raw map[string]json.RawMessage) (exportRequest, *httpap
 		"history_mode":          {},
 		"blob_mode":             {},
 	}
-	for key := range raw {
+	// The first unknown member in key order is reported, whatever the map
+	// iteration.
+	for _, key := range slices.Sorted(maps.Keys(raw)) {
 		if _, ok := allowed[key]; !ok {
 			return exportRequest{}, invalidIncidentBundleRequest(key, "unknown_field")
 		}
@@ -154,7 +158,7 @@ func decodeImportMetadata(envelope httpapi.UploadEnvelope) (importMetadataReques
 	allowed := map[string]struct{}{
 		"client_txn_id": {},
 	}
-	for key := range envelope.Metadata {
+	for _, key := range slices.Sorted(maps.Keys(envelope.Metadata)) {
 		if _, ok := allowed[key]; !ok {
 			return importMetadataRequest{}, invalidIncidentBundleRequest(key, "unknown_field")
 		}

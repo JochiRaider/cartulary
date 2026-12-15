@@ -4,9 +4,12 @@ import (
 	"context"
 	"errors"
 	"io"
+	"io/fs"
 	"net/http"
 	"strconv"
 	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/admission"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
@@ -106,9 +109,9 @@ func (s *service) serveBundle(w http.ResponseWriter, r *http.Request, content bo
 		return
 	}
 	if content {
-		reader, err := s.storage.OpenPublished(r.Context(), record.BundleID, record.BundleStorageRef, ArchiveContent{ByteSize: record.BundleByteSize, SHA256: record.BundleSHA256})
-		if err != nil {
-			writeAPIError(w, r, internalAPIError())
+		reader, apiErr := openContent(r.Context(), s.storage, s.store, record)
+		if apiErr != nil {
+			writeAPIError(w, r, apiErr)
 			return
 		}
 		defer reader.Close()
@@ -214,6 +217,8 @@ func (s *service) handleImport(w http.ResponseWriter, r *http.Request) {
 			staged, err = s.storage.Stage(r.Context(), source, s.worker.limits.storedArchiveBytes())
 			return staged.SHA256, err
 		})
+	// The envelope parser reports a failed read of the request body as the
+	// envelope's, so a receiver failure is the archive ceiling or storage.
 	if receiveErr != nil {
 		if errors.Is(receiveErr, ErrArchiveBytesExceeded) {
 			writeAPIError(w, r, &httpapi.APIError{Status: http.StatusConflict, Code: importRejectedCode, Details: map[string]any{"reason_code": "archive_bytes_exceeded"}})
@@ -273,4 +278,24 @@ func admittedPrincipal(r *http.Request) (httpauth.Principal, *httpapi.APIError) 
 
 func (s *service) slideSessionIfNeeded(ctx context.Context, principal *httpauth.Principal) error {
 	return httpauth.SlideSessionIfNeeded(ctx, s.authStore, principal, s.now)
+}
+
+// openContent opens a described bundle's archive. Retention removes an
+// archive only after deleting its descriptor (REQ-01-685), so an archive that
+// is gone along with its descriptor was removed after this request read the
+// descriptor, and the bundle is not found. An archive gone under a remaining
+// descriptor is a storage fault.
+func openContent(ctx context.Context, storage BundleStorage, descriptors interface {
+	describedBundles(context.Context, []uuid.UUID) (map[uuid.UUID]bool, error)
+}, record descriptorRecord) (io.ReadCloser, *httpapi.APIError) {
+	reader, err := storage.OpenPublished(ctx, record.BundleID, record.BundleStorageRef, ArchiveContent{ByteSize: record.BundleByteSize, SHA256: record.BundleSHA256})
+	if err == nil {
+		return reader, nil
+	}
+	if errors.Is(err, fs.ErrNotExist) {
+		if described, err := descriptors.describedBundles(ctx, []uuid.UUID{record.BundleID}); err == nil && !described[record.BundleID] {
+			return nil, incidentBundleNotFound()
+		}
+	}
+	return nil, internalAPIError()
 }

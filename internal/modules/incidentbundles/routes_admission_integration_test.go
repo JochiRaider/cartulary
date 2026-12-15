@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/evidence/blobref"
@@ -183,8 +185,52 @@ SELECT (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relname
 			t.Fatalf("descriptor read back %#v, want bundle %s of incident %s", descriptor, describedBundle, incidentID)
 		}
 	})
-	t.Run("reconciliation keeps only archives an export can reference", func(t *testing.T) { testArchiveReconciliation(t, runtime) })
-
+	// Migration 00049: each export and payload constraint refuses the row it
+	// names. Every statement edits this export's own rows inside a transaction
+	// that is rolled back.
+	t.Run("each export and payload constraint refuses its bad row", func(t *testing.T) {
+		const asImport = `UPDATE incident_bundle_job_payloads
+   SET job_kind = 'import', incident_id = NULL, uploaded_sha256 = repeat('a', 64), %s
+ WHERE job_id = $1`
+		// A second descriptor of the same archive, and one that omits its
+		// bundle, which has no default to take.
+		const sharedArchive = `INSERT INTO incident_bundle_exports (bundle_id, incident_id, export_job_id, exported_at,
+    manifest_sha256, reference_pack_mode, bundle_sha256, bundle_byte_size, bundle_storage_ref)
+SELECT gen_random_uuid(), incident_id, gen_random_uuid(), exported_at,
+       manifest_sha256, reference_pack_mode, bundle_sha256, bundle_byte_size, bundle_storage_ref
+  FROM incident_bundle_exports WHERE export_job_id = $1`
+		const omittedBundle = `INSERT INTO incident_bundle_exports (incident_id, export_job_id, exported_at,
+    manifest_sha256, reference_pack_mode, bundle_sha256, bundle_byte_size, bundle_storage_ref)
+SELECT incident_id, gen_random_uuid(), exported_at,
+       manifest_sha256, reference_pack_mode, bundle_sha256, bundle_byte_size, bundle_storage_ref || '.other'
+  FROM incident_bundle_exports WHERE export_job_id = $1`
+		for _, tc := range []struct {
+			name, statement, code, constraint, column string
+		}{
+			{"an empty archive", `UPDATE incident_bundle_exports SET bundle_byte_size = 0 WHERE export_job_id = $1`, "23514", "incident_bundle_exports_bundle_byte_size_check", ""},
+			{"a required capability", `UPDATE incident_bundle_exports SET required_capabilities = '{snapshots}' WHERE export_job_id = $1`, "23514", "incident_bundle_exports_required_capabilities_check", ""},
+			{"an unknown optional section", `UPDATE incident_bundle_exports SET optional_sections = '{snapshots,unknown}' WHERE export_job_id = $1`, "23514", "incident_bundle_exports_optional_sections_check", ""},
+			{"a shared archive", sharedArchive, "23505", "incident_bundle_exports_bundle_storage_ref_key", ""},
+			{"an omitted bundle", omittedBundle, "23502", "", "bundle_id"},
+			{"an export holding a staged upload", `UPDATE incident_bundle_job_payloads SET bundle_staging_ref = 'incident-bundles/staged.bundle' WHERE job_id = $1`, "23514", "incident_bundle_payload_kind_ck", ""},
+			{"an export without its request", `UPDATE incident_bundle_job_payloads SET request_json = NULL WHERE job_id = $1`, "23514", "incident_bundle_payload_kind_ck", ""},
+			{"an import naming a bundle", fmt.Sprintf(asImport, "request_json = NULL"), "23514", "incident_bundle_payload_kind_ck", ""},
+			{"an import keeping a request copy", fmt.Sprintf(asImport, "bundle_id = NULL"), "23514", "incident_bundle_payload_kind_ck", ""},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				tx, err := harness.DB.BeginTx(t.Context(), nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer func() { _ = tx.Rollback() }()
+				_, err = tx.ExecContext(t.Context(), tc.statement, job["job_id"].(string))
+				var pgerr *pgconn.PgError
+				if !errors.As(err, &pgerr) || pgerr.Code != tc.code || pgerr.ConstraintName != tc.constraint && tc.constraint != "" || pgerr.ColumnName != tc.column && tc.column != "" {
+					t.Fatalf("got %v, want SQLSTATE %s on %s%s", err, tc.code, tc.constraint, tc.column)
+				}
+			})
+		}
+	})
 	t.Run("queued export recovers through the named runner", func(t *testing.T) {
 		testQueuedExportRecoveryThroughNamedRunner(
 			t,
@@ -391,6 +437,18 @@ func TestImportEnvelopeIdempotencyAndImportedIncidentOpen_Integration(t *testing
 	if countRows(t, targetHarness.DB, `SELECT count(*) FROM incidents`) != 0 {
 		t.Fatalf("target deployment must start empty before incident bundle import")
 	}
+	// Each step builds on the steps before it, so a failed step ends the test.
+	step := func(name string, f func(t *testing.T)) {
+		t.Helper()
+		if !t.Run(name, f) {
+			t.FailNow()
+		}
+	}
+	var (
+		importJob, summary                                      map[string]any
+		importCommitID, importedStorageKey, rollbackChangeSetID string
+		finalization                                            importFinalizationSideEffects
+	)
 	exportJob := httptestx.RequireSuccessEnvelope(t, postExport(t, sourceHarness.Server, sourceAdmin, map[string]any{
 		"incident_id":   incidentID,
 		"client_txn_id": "txn-export-for-import",
@@ -406,74 +464,80 @@ func TestImportEnvelopeIdempotencyAndImportedIncidentOpen_Integration(t *testing
 	if err != nil {
 		t.Fatalf("read exported bundle: %v", err)
 	}
-	secondExportJob := httptestx.RequireSuccessEnvelope(t, postExport(t, sourceHarness.Server, sourceAdmin, map[string]any{
-		"incident_id":   incidentID,
-		"client_txn_id": "txn-export-for-import-determinism",
-	}), http.StatusAccepted)["data"].(map[string]any)
-	secondExportTerminal := waitJob(t, sourceHarness.Server, sourceAdmin, secondExportJob["job_id"].(string))
-	secondExportRef := secondExportTerminal["result_summary"].(map[string]any)["resource_refs"].([]any)[0].(map[string]any)
-	var secondBundleStorageRef string
-	if err := sourceHarness.DB.QueryRow(`SELECT bundle_storage_ref FROM incident_bundle_exports WHERE bundle_id = $1`, secondExportRef["id"].(string)).Scan(&secondBundleStorageRef); err != nil {
-		t.Fatalf("query second exported bundle reference: %v", err)
-	}
-	secondBundleBytes, err := os.ReadFile(exportedBundleTestPath(t, sourceHarness.Server, secondBundleStorageRef))
-	if err != nil {
-		t.Fatalf("read second exported bundle: %v", err)
-	}
-	for _, memberPath := range []string{
-		"integrity/checksums.sha256",
-		"data/record_tags.ndjson",
-		"data/timeline_time_profiles.ndjson",
-		"data/parties.ndjson",
-		"data/entity_preserved_identifiers.ndjson",
-		"data/artifact_findings.ndjson",
-		"data/artifact_investigative_queries.ndjson",
-		"data/artifact_forensic_keywords.ndjson",
-		"data/handoff_risk_refs.ndjson",
-		"data/change_sets.ndjson",
-		"data/record_revisions.ndjson",
-	} {
-		if !bytes.Equal(portabilitysupport.ZipFile(t, bundleBytes, memberPath), portabilitysupport.ZipFile(t, secondBundleBytes, memberPath)) {
-			t.Fatalf("source-state export member %s changed across identical DB exports", memberPath)
+	step("identical source state exports identical members", func(t *testing.T) {
+		secondExportJob := httptestx.RequireSuccessEnvelope(t, postExport(t, sourceHarness.Server, sourceAdmin, map[string]any{
+			"incident_id":   incidentID,
+			"client_txn_id": "txn-export-for-import-determinism",
+		}), http.StatusAccepted)["data"].(map[string]any)
+		secondExportTerminal := waitJob(t, sourceHarness.Server, sourceAdmin, secondExportJob["job_id"].(string))
+		secondExportRef := secondExportTerminal["result_summary"].(map[string]any)["resource_refs"].([]any)[0].(map[string]any)
+		var secondBundleStorageRef string
+		if err := sourceHarness.DB.QueryRow(`SELECT bundle_storage_ref FROM incident_bundle_exports WHERE bundle_id = $1`, secondExportRef["id"].(string)).Scan(&secondBundleStorageRef); err != nil {
+			t.Fatalf("query second exported bundle reference: %v", err)
 		}
-	}
+		secondBundleBytes, err := os.ReadFile(exportedBundleTestPath(t, sourceHarness.Server, secondBundleStorageRef))
+		if err != nil {
+			t.Fatalf("read second exported bundle: %v", err)
+		}
+		for _, memberPath := range []string{
+			"integrity/checksums.sha256",
+			"data/record_tags.ndjson",
+			"data/timeline_time_profiles.ndjson",
+			"data/parties.ndjson",
+			"data/entity_preserved_identifiers.ndjson",
+			"data/artifact_findings.ndjson",
+			"data/artifact_investigative_queries.ndjson",
+			"data/artifact_forensic_keywords.ndjson",
+			"data/handoff_risk_refs.ndjson",
+			"data/change_sets.ndjson",
+			"data/record_revisions.ndjson",
+		} {
+			if !bytes.Equal(portabilitysupport.ZipFile(t, bundleBytes, memberPath), portabilitysupport.ZipFile(t, secondBundleBytes, memberPath)) {
+				t.Fatalf("source-state export member %s changed across identical DB exports", memberPath)
+			}
+		}
 
-	corruptBytes := corruptZipMember(t, bundleBytes, "data/records.ndjson")
-	failed := postImport(t, targetHarness.Server, targetAdmin, `{"client_txn_id":"txn-import-bundle-corrupt"}`, corruptBytes, "bundle-corrupt.zip")
-	failedJob := httptestx.RequireSuccessEnvelope(t, failed, http.StatusAccepted)["data"].(map[string]any)
-	failedTerminal := waitFailedJob(t, targetHarness.Server, targetAdmin, failedJob["job_id"].(string))
-	errorSummary := failedTerminal["error_summary"].(map[string]any)
-	if errorSummary["code"] != "incident_bundle_import_rejected" {
-		t.Fatalf("corrupt import must fail closed with incident_bundle_import_rejected: %#v", errorSummary)
-	}
-	details := errorSummary["details"].(map[string]any)
-	if details["reason_code"] != "checksum_mismatch" {
-		t.Fatalf("corrupt import reason mismatch: %#v", details)
-	}
-	if countRows(t, targetHarness.DB, `SELECT count(*) FROM incidents WHERE id = $1`, incidentID) != 0 {
-		t.Fatalf("failed import must not make incident visible")
-	}
-	awaitImportInputCleanup(t, targetHarness, failedJob["job_id"].(string))
+	})
+	step("a corrupt bundle fails closed", func(t *testing.T) {
+		corruptBytes := corruptZipMember(t, bundleBytes, "data/records.ndjson")
+		failed := postImport(t, targetHarness.Server, targetAdmin, `{"client_txn_id":"txn-import-bundle-corrupt"}`, corruptBytes, "bundle-corrupt.zip")
+		failedJob := httptestx.RequireSuccessEnvelope(t, failed, http.StatusAccepted)["data"].(map[string]any)
+		failedTerminal := waitFailedJob(t, targetHarness.Server, targetAdmin, failedJob["job_id"].(string))
+		errorSummary := failedTerminal["error_summary"].(map[string]any)
+		if errorSummary["code"] != "incident_bundle_import_rejected" {
+			t.Fatalf("corrupt import must fail closed with incident_bundle_import_rejected: %#v", errorSummary)
+		}
+		details := errorSummary["details"].(map[string]any)
+		if details["reason_code"] != "checksum_mismatch" {
+			t.Fatalf("corrupt import reason mismatch: %#v", details)
+		}
+		if countRows(t, targetHarness.DB, `SELECT count(*) FROM incidents WHERE id = $1`, incidentID) != 0 {
+			t.Fatalf("failed import must not make incident visible")
+		}
+		awaitImportInputCleanup(t, targetHarness, failedJob["job_id"].(string))
 
-	first := postImport(t, targetHarness.Server, targetAdmin, `{"client_txn_id":"txn-import-bundle"}`, bundleBytes, "bundle.zip")
-	importJob := httptestx.RequireSuccessEnvelope(t, first, http.StatusAccepted)["data"].(map[string]any)
-	replay := postImport(t, targetHarness.Server, targetAdmin, `{"client_txn_id":"txn-import-bundle"}`, bundleBytes, "bundle-renamed.zip")
-	replayedJob := httptestx.RequireSuccessEnvelope(t, replay, http.StatusAccepted)["data"].(map[string]any)
-	if replayedJob["job_id"] != importJob["job_id"] {
-		t.Fatalf("exact import replay returned different job: first=%v replay=%v", importJob["job_id"], replayedJob["job_id"])
-	}
-	divergent := postImport(t, targetHarness.Server, targetAdmin, `{"client_txn_id":"txn-import-bundle"}`, append(bundleBytes, 0), "bundle.zip")
-	httptestx.RequireErrorEnvelope(t, divergent, http.StatusConflict, "client_txn_conflict")
+	})
+	step("an exact replay returns the job and a divergent one conflicts", func(t *testing.T) {
+		first := postImport(t, targetHarness.Server, targetAdmin, `{"client_txn_id":"txn-import-bundle"}`, bundleBytes, "bundle.zip")
+		importJob = httptestx.RequireSuccessEnvelope(t, first, http.StatusAccepted)["data"].(map[string]any)
+		replay := postImport(t, targetHarness.Server, targetAdmin, `{"client_txn_id":"txn-import-bundle"}`, bundleBytes, "bundle-renamed.zip")
+		replayedJob := httptestx.RequireSuccessEnvelope(t, replay, http.StatusAccepted)["data"].(map[string]any)
+		if replayedJob["job_id"] != importJob["job_id"] {
+			t.Fatalf("exact import replay returned different job: first=%v replay=%v", importJob["job_id"], replayedJob["job_id"])
+		}
+		divergent := postImport(t, targetHarness.Server, targetAdmin, `{"client_txn_id":"txn-import-bundle"}`, append(bundleBytes, 0), "bundle.zip")
+		httptestx.RequireErrorEnvelope(t, divergent, http.StatusConflict, "client_txn_conflict")
 
-	terminal := waitJob(t, targetHarness.Server, targetAdmin, importJob["job_id"].(string))
-	summary := terminal["result_summary"].(map[string]any)
-	if summary["code"] != incidentBundleImportedCode {
-		t.Fatalf("unexpected import summary: %#v", summary)
-	}
-	ref := summary["resource_refs"].([]any)[0].(map[string]any)
-	if ref["kind"] != "incident" || ref["id"] != incidentID {
-		t.Fatalf("import summary must reference imported incident: %#v", ref)
-	}
+		terminal := waitJob(t, targetHarness.Server, targetAdmin, importJob["job_id"].(string))
+		summary = terminal["result_summary"].(map[string]any)
+		if summary["code"] != incidentBundleImportedCode {
+			t.Fatalf("unexpected import summary: %#v", summary)
+		}
+		ref := summary["resource_refs"].([]any)[0].(map[string]any)
+		if ref["kind"] != "incident" || ref["id"] != incidentID {
+			t.Fatalf("import summary must reference imported incident: %#v", ref)
+		}
+	})
 	t.Run("membership audit carries the import's client transaction", func(t *testing.T) {
 		var clientTxnID sql.NullString
 		if err := targetHarness.DB.QueryRow(`
@@ -491,215 +555,223 @@ SELECT client_txn_id
 			t.Fatalf("imported membership audit client_txn_id = %#v, want txn-import-bundle", clientTxnID)
 		}
 	})
-	importCommitID := requireIncidentPortabilityProof(
-		t,
-		targetHarness.DB,
-		importJob["job_id"].(string),
-		"incident_portability.import",
-		summary,
-	)
-	compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM change_sets WHERE incident_id = $1`, incidentID, "change_set count")
-	compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM record_revisions rr JOIN records r ON r.record_id = rr.record_id WHERE r.incident_id = $1`, incidentID, "revision count")
-	if got := collaborationsupport.CountIntents(t, targetHarness.DB, collaborationsupport.IntentSelector{
-		IncidentID: incidentID, EventFamily: "record_changed",
-	}); got != 0 {
-		t.Fatalf("historical revision import emitted %d live record_changed intents, want 0", got)
-	}
-	compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM record_links WHERE incident_id = $1`, incidentID, "record-link count")
-	compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM record_tags WHERE incident_id = $1`, incidentID, "record-tag attachment count")
-	compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM evidence_custody_events WHERE incident_id = $1`, incidentID, "evidence custody count")
-	compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM entity_mentions em JOIN records r ON r.record_id = em.source_record_id WHERE r.incident_id = $1`, incidentID, "entity mention count")
-	compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM timeline_time_conversion_profiles WHERE incident_id = $1`, incidentID, "timeline time conversion profile count")
-	compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM parties WHERE incident_id = $1`, incidentID, "party count")
-	compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM identities WHERE incident_id = $1`, incidentID, "identity count")
-	compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM assessments WHERE incident_id = $1`, incidentID, "assessment count")
-	compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM task_requests WHERE incident_id = $1`, incidentID, "task-request count")
-	compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM decisions WHERE incident_id = $1`, incidentID, "decision count")
-	compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM entity_preserved_identifiers WHERE incident_id = $1`, incidentID, "entity preserved identifier count")
-	compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM artifact_findings WHERE incident_id = $1`, incidentID, "artifact finding count")
-	compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM artifact_investigative_queries WHERE incident_id = $1`, incidentID, "artifact investigative query count")
-	compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM artifact_forensic_keywords WHERE incident_id = $1`, incidentID, "artifact forensic keyword count")
-	compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM handoff_risk_refs WHERE incident_id = $1`, incidentID, "handoff risk ref count")
-	compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM saved_views WHERE incident_id = $1`, incidentID, "saved view count")
-	compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM indicator_observations WHERE incident_id = $1`, incidentID, "indicator observation count")
-	compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM indicator_state_intervals WHERE incident_id = $1`, incidentID, "indicator lifecycle interval count")
-	compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM records WHERE incident_id = $1 AND row_version = 2`, incidentID, "row_version=2 record count")
-	if got := stringScalar(t, targetHarness.DB, `SELECT local_label FROM timeline_time_conversion_profiles WHERE incident_id = $1`, incidentID); got != "America/New_York" {
-		t.Fatalf("imported time conversion profile changed: got %q", got)
-	}
-	if got := stringScalar(t, targetHarness.DB, `SELECT display_name FROM parties WHERE record_id = $1`, seededState.PartyRecordID); got != "Portable Party" {
-		t.Fatalf("imported party display name changed: got %q", got)
-	}
-	if got := stringScalar(t, targetHarness.DB, `SELECT normalized_value FROM entity_preserved_identifiers WHERE record_id = $1`, seededState.HistoryHostRecordID); got != "portable-host" {
-		t.Fatalf("imported preserved identifier changed: got %q", got)
-	}
-	if countRows(t, targetHarness.DB, `SELECT COUNT(*) FROM indicator_observations WHERE incident_id = $1 AND deleted_at IS NOT NULL AND deleted_by_user_id IS NOT NULL`, uuid.MustParse(incidentID)) != 1 {
-		t.Fatal("import did not retain the Indicator observation tombstone")
-	}
-	if countRows(t, targetHarness.DB, `SELECT COUNT(*) FROM indicator_state_intervals WHERE incident_id = $1 AND deleted_at IS NOT NULL AND deleted_by_user_id IS NOT NULL`, uuid.MustParse(incidentID)) != 1 {
-		t.Fatal("import did not retain the Indicator lifecycle tombstone")
-	}
-	if got := stringScalar(t, targetHarness.DB, `SELECT finding_statement FROM artifact_grid_projection WHERE record_id = $1`, seededState.FindingArtifactRecordID); got != "Portable finding statement" {
-		t.Fatalf("imported finding projection changed: got %q", got)
-	}
-	if got := stringScalar(t, targetHarness.DB, `SELECT investigative_query_query_text FROM artifact_grid_projection WHERE record_id = $1`, seededState.QueryArtifactRecordID); got != "SecurityEvent | take 10" {
-		t.Fatalf("imported investigative query projection changed: got %q", got)
-	}
-	if got := stringScalar(t, targetHarness.DB, `SELECT forensic_keyword_pattern FROM artifact_grid_projection WHERE record_id = $1`, seededState.KeywordArtifactRecordID); got != "PortableKeyword" {
-		t.Fatalf("imported forensic keyword projection changed: got %q", got)
-	}
-	if got := stringScalar(t, targetHarness.DB, `SELECT risk_ref_text FROM handoff_risk_refs WHERE handoff_record_id = $1`, seededState.HandoffArtifactRecordID); got != "Portable Risk" {
-		t.Fatalf("imported handoff risk ref changed: got %q", got)
-	}
-	if got := stringScalar(t, targetHarness.DB, `SELECT layout_json->>'frozen_through_field_key' FROM saved_views WHERE saved_view_id=$1`, seededState.SavedViewID); got != "timeline.activity_synopsis_text" {
-		t.Fatalf("current-format import lost frozen configuration: %q", got)
-	}
-	if got := stringScalar(t, targetHarness.DB, `SELECT layout_json->>'layout_schema_id' FROM saved_views WHERE saved_view_id=$1`, seededState.SavedViewID); got != "cartulary.layout.v2" {
-		t.Fatalf("import persisted old layout: %q", got)
-	}
+	step("the import reproduces every family and admits only the importer", func(t *testing.T) {
+		importCommitID = requireIncidentPortabilityProof(
+			t,
+			targetHarness.DB,
+			importJob["job_id"].(string),
+			"incident_portability.import",
+			summary,
+		)
+		compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM change_sets WHERE incident_id = $1`, incidentID, "change_set count")
+		compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM record_revisions rr JOIN records r ON r.record_id = rr.record_id WHERE r.incident_id = $1`, incidentID, "revision count")
+		if got := collaborationsupport.CountIntents(t, targetHarness.DB, collaborationsupport.IntentSelector{
+			IncidentID: incidentID, EventFamily: "record_changed",
+		}); got != 0 {
+			t.Fatalf("historical revision import emitted %d live record_changed intents, want 0", got)
+		}
+		compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM record_links WHERE incident_id = $1`, incidentID, "record-link count")
+		compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM record_tags WHERE incident_id = $1`, incidentID, "record-tag attachment count")
+		compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM evidence_custody_events WHERE incident_id = $1`, incidentID, "evidence custody count")
+		compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM entity_mentions em JOIN records r ON r.record_id = em.source_record_id WHERE r.incident_id = $1`, incidentID, "entity mention count")
+		compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM timeline_time_conversion_profiles WHERE incident_id = $1`, incidentID, "timeline time conversion profile count")
+		compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM parties WHERE incident_id = $1`, incidentID, "party count")
+		compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM identities WHERE incident_id = $1`, incidentID, "identity count")
+		compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM assessments WHERE incident_id = $1`, incidentID, "assessment count")
+		compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM task_requests WHERE incident_id = $1`, incidentID, "task-request count")
+		compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM decisions WHERE incident_id = $1`, incidentID, "decision count")
+		compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM entity_preserved_identifiers WHERE incident_id = $1`, incidentID, "entity preserved identifier count")
+		compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM artifact_findings WHERE incident_id = $1`, incidentID, "artifact finding count")
+		compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM artifact_investigative_queries WHERE incident_id = $1`, incidentID, "artifact investigative query count")
+		compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM artifact_forensic_keywords WHERE incident_id = $1`, incidentID, "artifact forensic keyword count")
+		compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM handoff_risk_refs WHERE incident_id = $1`, incidentID, "handoff risk ref count")
+		compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM saved_views WHERE incident_id = $1`, incidentID, "saved view count")
+		compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM indicator_observations WHERE incident_id = $1`, incidentID, "indicator observation count")
+		compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM indicator_state_intervals WHERE incident_id = $1`, incidentID, "indicator lifecycle interval count")
+		compareSourceTargetCount(t, sourceHarness.DB, targetHarness.DB, `SELECT count(*) FROM records WHERE incident_id = $1 AND row_version = 2`, incidentID, "row_version=2 record count")
+		if got := stringScalar(t, targetHarness.DB, `SELECT local_label FROM timeline_time_conversion_profiles WHERE incident_id = $1`, incidentID); got != "America/New_York" {
+			t.Fatalf("imported time conversion profile changed: got %q", got)
+		}
+		if got := stringScalar(t, targetHarness.DB, `SELECT display_name FROM parties WHERE record_id = $1`, seededState.PartyRecordID); got != "Portable Party" {
+			t.Fatalf("imported party display name changed: got %q", got)
+		}
+		if got := stringScalar(t, targetHarness.DB, `SELECT normalized_value FROM entity_preserved_identifiers WHERE record_id = $1`, seededState.HistoryHostRecordID); got != "portable-host" {
+			t.Fatalf("imported preserved identifier changed: got %q", got)
+		}
+		if countRows(t, targetHarness.DB, `SELECT COUNT(*) FROM indicator_observations WHERE incident_id = $1 AND deleted_at IS NOT NULL AND deleted_by_user_id IS NOT NULL`, uuid.MustParse(incidentID)) != 1 {
+			t.Fatal("import did not retain the Indicator observation tombstone")
+		}
+		if countRows(t, targetHarness.DB, `SELECT COUNT(*) FROM indicator_state_intervals WHERE incident_id = $1 AND deleted_at IS NOT NULL AND deleted_by_user_id IS NOT NULL`, uuid.MustParse(incidentID)) != 1 {
+			t.Fatal("import did not retain the Indicator lifecycle tombstone")
+		}
+		if got := stringScalar(t, targetHarness.DB, `SELECT finding_statement FROM artifact_grid_projection WHERE record_id = $1`, seededState.FindingArtifactRecordID); got != "Portable finding statement" {
+			t.Fatalf("imported finding projection changed: got %q", got)
+		}
+		if got := stringScalar(t, targetHarness.DB, `SELECT investigative_query_query_text FROM artifact_grid_projection WHERE record_id = $1`, seededState.QueryArtifactRecordID); got != "SecurityEvent | take 10" {
+			t.Fatalf("imported investigative query projection changed: got %q", got)
+		}
+		if got := stringScalar(t, targetHarness.DB, `SELECT forensic_keyword_pattern FROM artifact_grid_projection WHERE record_id = $1`, seededState.KeywordArtifactRecordID); got != "PortableKeyword" {
+			t.Fatalf("imported forensic keyword projection changed: got %q", got)
+		}
+		if got := stringScalar(t, targetHarness.DB, `SELECT risk_ref_text FROM handoff_risk_refs WHERE handoff_record_id = $1`, seededState.HandoffArtifactRecordID); got != "Portable Risk" {
+			t.Fatalf("imported handoff risk ref changed: got %q", got)
+		}
+		if got := stringScalar(t, targetHarness.DB, `SELECT layout_json->>'frozen_through_field_key' FROM saved_views WHERE saved_view_id=$1`, seededState.SavedViewID); got != "timeline.activity_synopsis_text" {
+			t.Fatalf("current-format import lost frozen configuration: %q", got)
+		}
+		if got := stringScalar(t, targetHarness.DB, `SELECT layout_json->>'layout_schema_id' FROM saved_views WHERE saved_view_id=$1`, seededState.SavedViewID); got != "cartulary.layout.v2" {
+			t.Fatalf("import persisted old layout: %q", got)
+		}
 
-	if got := stringScalar(t, targetHarness.DB, `SELECT display_name FROM saved_views WHERE saved_view_id = $1 AND owner_user_id = $2`, seededState.SavedViewID, targetAdminID.String()); got != "Portable saved view" {
-		t.Fatalf("imported saved view owner/display changed: got %q", got)
-	}
-	openResp := httptestx.DoJSON(t, http.DefaultClient, http.MethodGet, targetHarness.Server.HTTP.URL+"/api/v1/incidents/"+incidentID+"/workbook-startup", nil, httptestx.WithCookies(targetAdmin.Session))
-	httptestx.RequireSuccessEnvelope(t, openResp, http.StatusOK)
-	var projectionCount int
-	if err := targetHarness.DB.QueryRow(`SELECT count(*) FROM timeline_grid_projection WHERE record_id = $1`, recordID).Scan(&projectionCount); err != nil {
-		t.Fatalf("query imported projection: %v", err)
-	}
-	if projectionCount != 1 {
-		t.Fatalf("imported timeline projection missing, count=%d", projectionCount)
-	}
-	if countRows(t, targetHarness.DB, `SELECT count(*) FROM incident_memberships WHERE incident_id = $1`, incidentID) != 1 {
-		t.Fatalf("import should create only local importer membership")
-	}
-	finalization := snapshotImportFinalizationSideEffects(t, targetHarness.DB, incidentID, targetAdminID.String())
-	if finalization.MembershipRows != 1 || finalization.DefaultPreferenceRows != 1 || finalization.UserPreferenceRows != 1 || finalization.MembershipAuditRows != 1 || finalization.MembershipProjectionRows != 1 {
-		t.Fatalf("import finalization side effects mismatch: %#v", finalization)
-	}
-	if countRows(t, targetHarness.DB, `SELECT count(*) FROM incident_memberships WHERE incident_id = $1 AND user_id = $2`, incidentID, sourceViewerID) != 0 {
-		t.Fatalf("import must not recreate source deployment-local membership")
-	}
-	if countRows(t, targetHarness.DB, `SELECT count(*) FROM incident_bundle_imported_actors WHERE incident_id = $1 AND source_actor_id = $2`, incidentID, sourceAdminID.String()) == 0 {
-		t.Fatalf("import must preserve historical attribution as inert actor descriptors")
-	}
-	if countRows(t, targetHarness.DB, `SELECT count(*) FROM incident_bundle_imported_attributions WHERE incident_id = $1 AND source_table = 'change_sets' AND source_column = 'actor_user_id' AND source_actor_id = $2 AND local_user_id = $3`, incidentID, sourceAdminID.String(), targetAdminID.String()) == 0 {
-		t.Fatalf("import must retain source actor attribution sidecars")
-	}
-	reexportedBundle := exportBundleBytes(
-		t,
-		targetHarness,
-		targetAdmin,
-		incidentID,
-		"txn-reexport-imported-record-attribution",
-	)
-	if !bytes.Equal(
-		portabilitysupport.ZipFile(t, bundleBytes, "data/records.ndjson"),
-		portabilitysupport.ZipFile(t, reexportedBundle, "data/records.ndjson"),
-	) {
-		t.Fatal("re-export changed portable Records source attribution or envelope fields")
-	}
-	for _, exported := range [][]byte{bundleBytes, reexportedBundle} {
-		rows := decodeNDJSONRows(t, portabilitysupport.ZipFile(t, exported, "data/evidence_records.ndjson"))
-		if len(rows) != 1 || rows[0]["record_id"] != seededState.EvidenceRecordID || rows[0]["owner_user_id"] != sourceAdminID.String() {
-			t.Fatalf("portable Evidence assignment=%#v", rows)
+		if got := stringScalar(t, targetHarness.DB, `SELECT display_name FROM saved_views WHERE saved_view_id = $1 AND owner_user_id = $2`, seededState.SavedViewID, targetAdminID.String()); got != "Portable saved view" {
+			t.Fatalf("imported saved view owner/display changed: got %q", got)
 		}
-	}
-	for _, table := range []string{"evidence", "evidence_grid_projection"} {
-		if got := stringScalar(t, targetHarness.DB, "SELECT owner_user_id::text FROM "+table+" WHERE record_id=$1", seededState.EvidenceRecordID); got != targetAdminID.String() {
-			t.Fatalf("%s runtime owner=%q", table, got)
+		openResp := httptestx.DoJSON(t, http.DefaultClient, http.MethodGet, targetHarness.Server.HTTP.URL+"/api/v1/incidents/"+incidentID+"/workbook-startup", nil, httptestx.WithCookies(targetAdmin.Session))
+		httptestx.RequireSuccessEnvelope(t, openResp, http.StatusOK)
+		var projectionCount int
+		if err := targetHarness.DB.QueryRow(`SELECT count(*) FROM timeline_grid_projection WHERE record_id = $1`, recordID).Scan(&projectionCount); err != nil {
+			t.Fatalf("query imported projection: %v", err)
 		}
-	}
-	if countRows(t, targetHarness.DB, `SELECT count(*) FROM incident_bundle_imported_attributions WHERE incident_id=$1 AND source_table='evidence' AND source_column='owner_user_id' AND source_actor_id=$2 AND local_user_id=$3`, incidentID, sourceAdminID.String(), targetAdminID.String()) != 1 {
-		t.Fatal("Evidence owner historical attribution missing")
-	}
-	if countRows(t, targetHarness.DB, `SELECT count(*) FROM users WHERE id=$1`, sourceAdminID.String()) != 0 {
-		t.Fatal("portable Evidence owner created a source user")
-	}
-	if countRows(t, targetHarness.DB, `SELECT count(*) FROM record_tags WHERE incident_id = $1 AND record_id = $2 AND normalized_tag_name = 'extensionprofile portability'`, incidentID, recordID) != 1 {
-		t.Fatalf("import must preserve record tag attachments")
-	}
-	if countRows(t, targetHarness.DB, `SELECT count(*) FROM evidence_custody_events WHERE incident_id = $1 AND evidence_record_id = $2`, incidentID, seededState.EvidenceRecordID) != 1 {
-		t.Fatalf("import must preserve evidence custody events")
-	}
-	var importedStorageKey, importedSHA string
-	if err := targetHarness.DB.QueryRow(`SELECT storage_key, observed_sha256_hex FROM object_blobs WHERE incident_id = $1 AND object_blob_id = $2`, incidentID, seededState.ObjectBlobID).Scan(&importedStorageKey, &importedSHA); err != nil {
-		t.Fatalf("query imported object blob: %v", err)
-	}
-	if importedSHA != seededState.BlobSHA {
-		t.Fatalf("imported blob hash mismatch: got %s want %s", importedSHA, seededState.BlobSHA)
-	}
-	keyParts, err := blobref.ParseObjectBlobStorageKey(importedStorageKey)
-	if err != nil || keyParts.IncidentID.String() != incidentID || keyParts.ObjectBlobID.String() != seededState.ObjectBlobID {
-		t.Fatalf("imported blob has invalid target-owned identity: %s %v", importedStorageKey, err)
-	}
-	if countRows(t, targetHarness.DB, `SELECT count(*) FROM extension_staged_objects s JOIN extension_staged_object_references r USING(staging_id) WHERE s.storage_identity=$1 AND s.state='published' AND s.owner_profile_id='evidence' AND r.owner_resource_kind='object_blob' AND r.owner_resource_id=$2`, importedStorageKey, incidentID+":"+seededState.ObjectBlobID) != 1 {
-		t.Fatal("blob ownership was not published atomically")
-	}
-	rc, _, err := targetHarness.ObjectStore.ReadObject(context.Background(), importedStorageKey, objectstore.ReadOptions{})
-	if err != nil {
-		t.Fatalf("read imported blob: %v", err)
-	}
-	importedBytes, err := io.ReadAll(rc)
-	_ = rc.Close()
-	if err != nil {
-		t.Fatalf("read imported blob bytes: %v", err)
-	}
-	if !bytes.Equal(importedBytes, seededState.BlobBytes) {
-		t.Fatalf("imported blob bytes changed: got %q want %q", importedBytes, seededState.BlobBytes)
-	}
-	historyResp := httptestx.DoJSON(t, http.DefaultClient, http.MethodGet, targetHarness.Server.HTTP.URL+"/api/v1/records/"+recordID+"/history", nil, httptestx.WithCookies(targetAdmin.Session))
-	historyData := httptestx.RequireSuccessEnvelope(t, historyResp, http.StatusOK)["data"].(map[string]any)
-	historyItems := historyData["items"].([]any)
-	foundSourceActor := false
-	for _, raw := range historyItems {
-		item := raw.(map[string]any)
-		if item["source_actor_id"] == sourceAdminID.String() {
-			foundSourceActor = true
-			break
+		if projectionCount != 1 {
+			t.Fatalf("imported timeline projection missing, count=%d", projectionCount)
 		}
-	}
-	if !foundSourceActor {
-		t.Fatalf("imported history must expose source_actor_id=%s, got %#v", sourceAdminID.String(), historyItems)
-	}
-	firstImportedHistory := getRecordHistoryItems(t, targetHarness.Server, targetAdmin, seededState.HistoryHostRecordID)
-	secondImportedHistory := getRecordHistoryItems(t, targetHarness.Server, targetAdmin, seededState.HistoryHostRecordID)
-	if pages := getRecordHistoryPages(t, targetHarness.Server, targetAdmin, seededState.HistoryHostRecordID, 1); !reflect.DeepEqual(pages, firstImportedHistory) {
-		t.Fatal("pagination changed imported semantic events, attribution, selectors or eligibility")
-	}
-
-	reversibleFirst := requireHistoryItemForChangeSet(t, firstImportedHistory, seededState.ReversibleChangeSetID)
-	reversibleSecond := requireHistoryItemForChangeSet(t, secondImportedHistory, seededState.ReversibleChangeSetID)
-	nonreversibleFirst := requireHistoryItemForChangeSet(t, firstImportedHistory, seededState.NonReversibleChangeSetID)
-	nonreversibleSecond := requireHistoryItemForChangeSet(t, secondImportedHistory, seededState.NonReversibleChangeSetID)
-	reversibleRef, _ := reversibleFirst["history_entry_ref"].(string)
-	reversibleSecondRef, _ := reversibleSecond["history_entry_ref"].(string)
-	nonreversibleRef, _ := nonreversibleFirst["history_entry_ref"].(string)
-	nonreversibleSecondRef, _ := nonreversibleSecond["history_entry_ref"].(string)
-	if reversibleRef == "" || reversibleRef != reversibleSecondRef {
-		t.Fatalf("imported reversible history selector must be stable across reads: first=%#v second=%#v", reversibleFirst, reversibleSecond)
-	}
-	if nonreversibleRef == "" || nonreversibleRef != nonreversibleSecondRef {
-		t.Fatalf("imported nonreversible history selector must be stable across reads: first=%#v second=%#v", nonreversibleFirst, nonreversibleSecond)
-	}
-	if actions, _ := nonreversibleFirst["available_rollback_actions"].([]any); len(actions) != 2 || nonreversibleFirst["reversible"] != true {
-		t.Fatalf("canonical imported record-tag create history should remain reversible: %#v", nonreversibleFirst)
-	}
-	reversibleRollback := postRollback(t, targetHarness.Server, targetAdmin, seededState.HistoryHostRecordID, map[string]any{
-		"base_row_version": 2,
-		"client_txn_id":    "txn-imported-reversible-rollback",
-		"target":           map[string]any{"kind": "history_entry", "history_entry_ref": reversibleRef},
+		if countRows(t, targetHarness.DB, `SELECT count(*) FROM incident_memberships WHERE incident_id = $1`, incidentID) != 1 {
+			t.Fatalf("import should create only local importer membership")
+		}
+		finalization = snapshotImportFinalizationSideEffects(t, targetHarness.DB, incidentID, targetAdminID.String())
+		if finalization.MembershipRows != 1 || finalization.DefaultPreferenceRows != 1 || finalization.UserPreferenceRows != 1 || finalization.MembershipAuditRows != 1 || finalization.MembershipProjectionRows != 1 {
+			t.Fatalf("import finalization side effects mismatch: %#v", finalization)
+		}
+		if countRows(t, targetHarness.DB, `SELECT count(*) FROM incident_memberships WHERE incident_id = $1 AND user_id = $2`, incidentID, sourceViewerID) != 0 {
+			t.Fatalf("import must not recreate source deployment-local membership")
+		}
+		if countRows(t, targetHarness.DB, `SELECT count(*) FROM incident_bundle_imported_actors WHERE incident_id = $1 AND source_actor_id = $2`, incidentID, sourceAdminID.String()) == 0 {
+			t.Fatalf("import must preserve historical attribution as inert actor descriptors")
+		}
+		if countRows(t, targetHarness.DB, `SELECT count(*) FROM incident_bundle_imported_attributions WHERE incident_id = $1 AND source_table = 'change_sets' AND source_column = 'actor_user_id' AND source_actor_id = $2 AND local_user_id = $3`, incidentID, sourceAdminID.String(), targetAdminID.String()) == 0 {
+			t.Fatalf("import must retain source actor attribution sidecars")
+		}
 	})
-	if reversibleRollback.StatusCode != http.StatusOK {
-		t.Fatalf("imported reversible rollback failed: status=%d body=%#v", reversibleRollback.StatusCode, httptestx.ReadJSONBody(t, reversibleRollback))
-	}
-	rollbackData := httptestx.RequireSuccessEnvelope(t, reversibleRollback, http.StatusOK)["data"].(map[string]any)
-	rollbackChangeSetID, rollbackIDIsString := rollbackData["rollback_change_set_id"].(string)
-	parsedRollbackID, rollbackIDErr := uuid.Parse(rollbackChangeSetID)
-	if !rollbackIDIsString || rollbackIDErr != nil || parsedRollbackID == uuid.Nil || parsedRollbackID.String() != rollbackChangeSetID {
-		t.Fatalf("rollback change-set identity must be a canonical nonzero UUID: %#v", rollbackData)
-	}
-	committedRollbackID := stringScalar(t, targetHarness.DB, `
+	step("a re-export keeps source attribution", func(t *testing.T) {
+		reexportedBundle := exportBundleBytes(
+			t,
+			targetHarness,
+			targetAdmin,
+			incidentID,
+			"txn-reexport-imported-record-attribution",
+		)
+		if !bytes.Equal(
+			portabilitysupport.ZipFile(t, bundleBytes, "data/records.ndjson"),
+			portabilitysupport.ZipFile(t, reexportedBundle, "data/records.ndjson"),
+		) {
+			t.Fatal("re-export changed portable Records source attribution or envelope fields")
+		}
+		for _, exported := range [][]byte{bundleBytes, reexportedBundle} {
+			rows := decodeNDJSONRows(t, portabilitysupport.ZipFile(t, exported, "data/evidence_records.ndjson"))
+			if len(rows) != 1 || rows[0]["record_id"] != seededState.EvidenceRecordID || rows[0]["owner_user_id"] != sourceAdminID.String() {
+				t.Fatalf("portable Evidence assignment=%#v", rows)
+			}
+		}
+		for _, table := range []string{"evidence", "evidence_grid_projection"} {
+			if got := stringScalar(t, targetHarness.DB, "SELECT owner_user_id::text FROM "+table+" WHERE record_id=$1", seededState.EvidenceRecordID); got != targetAdminID.String() {
+				t.Fatalf("%s runtime owner=%q", table, got)
+			}
+		}
+		if countRows(t, targetHarness.DB, `SELECT count(*) FROM incident_bundle_imported_attributions WHERE incident_id=$1 AND source_table='evidence' AND source_column='owner_user_id' AND source_actor_id=$2 AND local_user_id=$3`, incidentID, sourceAdminID.String(), targetAdminID.String()) != 1 {
+			t.Fatal("Evidence owner historical attribution missing")
+		}
+		if countRows(t, targetHarness.DB, `SELECT count(*) FROM users WHERE id=$1`, sourceAdminID.String()) != 0 {
+			t.Fatal("portable Evidence owner created a source user")
+		}
+	})
+	step("tags, custody and blob bytes import under a target identity", func(t *testing.T) {
+		if countRows(t, targetHarness.DB, `SELECT count(*) FROM record_tags WHERE incident_id = $1 AND record_id = $2 AND normalized_tag_name = 'extensionprofile portability'`, incidentID, recordID) != 1 {
+			t.Fatalf("import must preserve record tag attachments")
+		}
+		if countRows(t, targetHarness.DB, `SELECT count(*) FROM evidence_custody_events WHERE incident_id = $1 AND evidence_record_id = $2`, incidentID, seededState.EvidenceRecordID) != 1 {
+			t.Fatalf("import must preserve evidence custody events")
+		}
+		var importedSHA string
+		if err := targetHarness.DB.QueryRow(`SELECT storage_key, observed_sha256_hex FROM object_blobs WHERE incident_id = $1 AND object_blob_id = $2`, incidentID, seededState.ObjectBlobID).Scan(&importedStorageKey, &importedSHA); err != nil {
+			t.Fatalf("query imported object blob: %v", err)
+		}
+		if importedSHA != seededState.BlobSHA {
+			t.Fatalf("imported blob hash mismatch: got %s want %s", importedSHA, seededState.BlobSHA)
+		}
+		keyParts, err := blobref.ParseObjectBlobStorageKey(importedStorageKey)
+		if err != nil || keyParts.IncidentID.String() != incidentID || keyParts.ObjectBlobID.String() != seededState.ObjectBlobID {
+			t.Fatalf("imported blob has invalid target-owned identity: %s %v", importedStorageKey, err)
+		}
+		if countRows(t, targetHarness.DB, `SELECT count(*) FROM extension_staged_objects s JOIN extension_staged_object_references r USING(staging_id) WHERE s.storage_identity=$1 AND s.state='published' AND s.owner_profile_id='evidence' AND r.owner_resource_kind='object_blob' AND r.owner_resource_id=$2`, importedStorageKey, incidentID+":"+seededState.ObjectBlobID) != 1 {
+			t.Fatal("blob ownership was not published atomically")
+		}
+		rc, _, err := targetHarness.ObjectStore.ReadObject(context.Background(), importedStorageKey, objectstore.ReadOptions{})
+		if err != nil {
+			t.Fatalf("read imported blob: %v", err)
+		}
+		importedBytes, err := io.ReadAll(rc)
+		_ = rc.Close()
+		if err != nil {
+			t.Fatalf("read imported blob bytes: %v", err)
+		}
+		if !bytes.Equal(importedBytes, seededState.BlobBytes) {
+			t.Fatalf("imported blob bytes changed: got %q want %q", importedBytes, seededState.BlobBytes)
+		}
+	})
+	step("imported history reads stably and rolls back", func(t *testing.T) {
+		historyResp := httptestx.DoJSON(t, http.DefaultClient, http.MethodGet, targetHarness.Server.HTTP.URL+"/api/v1/records/"+recordID+"/history", nil, httptestx.WithCookies(targetAdmin.Session))
+		historyData := httptestx.RequireSuccessEnvelope(t, historyResp, http.StatusOK)["data"].(map[string]any)
+		historyItems := historyData["items"].([]any)
+		foundSourceActor := false
+		for _, raw := range historyItems {
+			item := raw.(map[string]any)
+			if item["source_actor_id"] == sourceAdminID.String() {
+				foundSourceActor = true
+				break
+			}
+		}
+		if !foundSourceActor {
+			t.Fatalf("imported history must expose source_actor_id=%s, got %#v", sourceAdminID.String(), historyItems)
+		}
+		firstImportedHistory := getRecordHistoryItems(t, targetHarness.Server, targetAdmin, seededState.HistoryHostRecordID)
+		secondImportedHistory := getRecordHistoryItems(t, targetHarness.Server, targetAdmin, seededState.HistoryHostRecordID)
+		if pages := getRecordHistoryPages(t, targetHarness.Server, targetAdmin, seededState.HistoryHostRecordID, 1); !reflect.DeepEqual(pages, firstImportedHistory) {
+			t.Fatal("pagination changed imported semantic events, attribution, selectors or eligibility")
+		}
+
+		reversibleFirst := requireHistoryItemForChangeSet(t, firstImportedHistory, seededState.ReversibleChangeSetID)
+		reversibleSecond := requireHistoryItemForChangeSet(t, secondImportedHistory, seededState.ReversibleChangeSetID)
+		nonreversibleFirst := requireHistoryItemForChangeSet(t, firstImportedHistory, seededState.NonReversibleChangeSetID)
+		nonreversibleSecond := requireHistoryItemForChangeSet(t, secondImportedHistory, seededState.NonReversibleChangeSetID)
+		reversibleRef, _ := reversibleFirst["history_entry_ref"].(string)
+		reversibleSecondRef, _ := reversibleSecond["history_entry_ref"].(string)
+		nonreversibleRef, _ := nonreversibleFirst["history_entry_ref"].(string)
+		nonreversibleSecondRef, _ := nonreversibleSecond["history_entry_ref"].(string)
+		if reversibleRef == "" || reversibleRef != reversibleSecondRef {
+			t.Fatalf("imported reversible history selector must be stable across reads: first=%#v second=%#v", reversibleFirst, reversibleSecond)
+		}
+		if nonreversibleRef == "" || nonreversibleRef != nonreversibleSecondRef {
+			t.Fatalf("imported nonreversible history selector must be stable across reads: first=%#v second=%#v", nonreversibleFirst, nonreversibleSecond)
+		}
+		if actions, _ := nonreversibleFirst["available_rollback_actions"].([]any); len(actions) != 2 || nonreversibleFirst["reversible"] != true {
+			t.Fatalf("canonical imported record-tag create history should remain reversible: %#v", nonreversibleFirst)
+		}
+		reversibleRollback := postRollback(t, targetHarness.Server, targetAdmin, seededState.HistoryHostRecordID, map[string]any{
+			"base_row_version": 2,
+			"client_txn_id":    "txn-imported-reversible-rollback",
+			"target":           map[string]any{"kind": "history_entry", "history_entry_ref": reversibleRef},
+		})
+		if reversibleRollback.StatusCode != http.StatusOK {
+			t.Fatalf("imported reversible rollback failed: status=%d body=%#v", reversibleRollback.StatusCode, httptestx.ReadJSONBody(t, reversibleRollback))
+		}
+		rollbackData := httptestx.RequireSuccessEnvelope(t, reversibleRollback, http.StatusOK)["data"].(map[string]any)
+		var rollbackIDIsString bool
+		rollbackChangeSetID, rollbackIDIsString = rollbackData["rollback_change_set_id"].(string)
+		parsedRollbackID, rollbackIDErr := uuid.Parse(rollbackChangeSetID)
+		if !rollbackIDIsString || rollbackIDErr != nil || parsedRollbackID == uuid.Nil || parsedRollbackID.String() != rollbackChangeSetID {
+			t.Fatalf("rollback change-set identity must be a canonical nonzero UUID: %#v", rollbackData)
+		}
+		committedRollbackID := stringScalar(t, targetHarness.DB, `
 SELECT cs.change_set_id::text
   FROM change_sets cs
   JOIN record_revisions rr ON rr.change_set_id = cs.change_set_id
@@ -708,66 +780,77 @@ SELECT cs.change_set_id::text
    AND cs.source = 'rollback'
    AND cs.client_txn_id = 'txn-imported-reversible-rollback'
 `, seededState.HistoryHostRecordID, incidentID, targetAdminID.String())
-	if rollbackChangeSetID != committedRollbackID {
-		t.Fatalf("rollback receipt change set=%q committed=%q", rollbackChangeSetID, committedRollbackID)
-	}
-	if rollbackData["row_version"] != float64(3) {
-		t.Fatalf("imported reversible rollback returned unexpected payload: %#v", rollbackData)
-	}
-	if got := stringScalar(t, targetHarness.DB, `SELECT display_name FROM hosts WHERE record_id = $1`, seededState.HistoryHostRecordID); got != "portable host before" {
-		t.Fatalf("imported rollback did not restore host display_name: got %q", got)
-	}
+		if rollbackChangeSetID != committedRollbackID {
+			t.Fatalf("rollback receipt change set=%q committed=%q", rollbackChangeSetID, committedRollbackID)
+		}
+		if rollbackData["row_version"] != float64(3) {
+			t.Fatalf("imported reversible rollback returned unexpected payload: %#v", rollbackData)
+		}
+		if got := stringScalar(t, targetHarness.DB, `SELECT display_name FROM hosts WHERE record_id = $1`, seededState.HistoryHostRecordID); got != "portable host before" {
+			t.Fatalf("imported rollback did not restore host display_name: got %q", got)
+		}
 
-	replayAfterTerminal := postImport(t, targetHarness.Server, targetAdmin, `{"client_txn_id":"txn-import-bundle"}`, bundleBytes, "bundle-replay.zip")
-	replayedTerminalJob := httptestx.RequireSuccessEnvelope(t, replayAfterTerminal, http.StatusAccepted)["data"].(map[string]any)
-	if replayedTerminalJob["job_id"] != importJob["job_id"] {
-		t.Fatalf("terminal import replay returned different job: first=%v replay=%v", importJob["job_id"], replayedTerminalJob["job_id"])
-	}
-	if afterReplay := snapshotImportFinalizationSideEffects(t, targetHarness.DB, incidentID, targetAdminID.String()); !afterReplay.equal(finalization) {
-		t.Fatalf("terminal import replay duplicated finalization side effects: before=%#v after=%#v", finalization, afterReplay)
-	}
-	exerciseImportedInverseActors(t, targetHarness, targetAdmin, targetAdminID, sourceAdminID, incidentID, seededState.HistoryHostRecordID, deletedTagID, deletedTagChangeSet, seededState.NonReversibleChangeSetID, rollbackChangeSetID)
-	duplicateResponse := postImport(t, targetHarness.Server, targetAdmin, `{"client_txn_id":"duplicate-incident-fresh-attempt"}`, bundleBytes, "duplicate.zip")
-	duplicate := httptestx.RequireSuccessEnvelope(t, duplicateResponse, http.StatusAccepted)["data"].(map[string]any)
-	duplicateTerminal := waitFailedJob(t, targetHarness.Server, targetAdmin, duplicate["job_id"].(string))
-	requireFailedJobReason(t, duplicateTerminal, "incident_bundle_import_rejected", "duplicate_incident_id")
-	// A separately admitted failed import must never overwrite the winner's
-	// generation or transfer its ownership to the failed operation.
-	if countRows(t, targetHarness.DB, `SELECT count(*) FROM extension_staged_objects WHERE operation_id=$1 AND owner_profile_id='evidence' AND state='published'`, duplicate["job_id"]) != 0 {
-		t.Fatal("duplicate import published evidence")
-	}
-	if got := stringScalar(t, targetHarness.DB, `SELECT storage_key FROM object_blobs WHERE object_blob_id=$1`, seededState.ObjectBlobID); got != importedStorageKey {
-		t.Fatal("duplicate import changed committed storage identity")
-	}
-	// Job retention is independent of the committed incident and its durable outputs.
-	if _, err := targetHarness.DB.Exec(`
+	})
+	step("a replay after the terminal state changes nothing", func(t *testing.T) {
+		replayAfterTerminal := postImport(t, targetHarness.Server, targetAdmin, `{"client_txn_id":"txn-import-bundle"}`, bundleBytes, "bundle-replay.zip")
+		replayedTerminalJob := httptestx.RequireSuccessEnvelope(t, replayAfterTerminal, http.StatusAccepted)["data"].(map[string]any)
+		if replayedTerminalJob["job_id"] != importJob["job_id"] {
+			t.Fatalf("terminal import replay returned different job: first=%v replay=%v", importJob["job_id"], replayedTerminalJob["job_id"])
+		}
+		if afterReplay := snapshotImportFinalizationSideEffects(t, targetHarness.DB, incidentID, targetAdminID.String()); !afterReplay.equal(finalization) {
+			t.Fatalf("terminal import replay duplicated finalization side effects: before=%#v after=%#v", finalization, afterReplay)
+		}
+	})
+	step("inverse changes keep the imported actors", func(t *testing.T) {
+		exerciseImportedInverseActors(t, targetHarness, targetAdmin, targetAdminID, sourceAdminID, incidentID, seededState.HistoryHostRecordID, deletedTagID, deletedTagChangeSet, seededState.NonReversibleChangeSetID, rollbackChangeSetID)
+	})
+	step("a duplicate import leaves the committed incident", func(t *testing.T) {
+		duplicateResponse := postImport(t, targetHarness.Server, targetAdmin, `{"client_txn_id":"duplicate-incident-fresh-attempt"}`, bundleBytes, "duplicate.zip")
+		duplicate := httptestx.RequireSuccessEnvelope(t, duplicateResponse, http.StatusAccepted)["data"].(map[string]any)
+		duplicateTerminal := waitFailedJob(t, targetHarness.Server, targetAdmin, duplicate["job_id"].(string))
+		requireFailedJobReason(t, duplicateTerminal, "incident_bundle_import_rejected", "duplicate_incident_id")
+		// A separately admitted failed import must never overwrite the winner's
+		// generation or transfer its ownership to the failed operation.
+		if countRows(t, targetHarness.DB, `SELECT count(*) FROM extension_staged_objects WHERE operation_id=$1 AND owner_profile_id='evidence' AND state='published'`, duplicate["job_id"]) != 0 {
+			t.Fatal("duplicate import published evidence")
+		}
+		if got := stringScalar(t, targetHarness.DB, `SELECT storage_key FROM object_blobs WHERE object_blob_id=$1`, seededState.ObjectBlobID); got != importedStorageKey {
+			t.Fatal("duplicate import changed committed storage identity")
+		}
+	})
+	step("job expiry keeps the incident and its outputs", func(t *testing.T) {
+		// Job retention is independent of the committed incident and its durable outputs.
+		if _, err := targetHarness.DB.Exec(`
 UPDATE jobs SET submitted_at = now() - interval '8 days',
        started_at = now() - interval '8 days', finished_at = now() - interval '8 days',
        updated_at = now() - interval '8 days', retained_until = now() - interval '1 second'
  WHERE job_id = $1
 `, importJob["job_id"]); err != nil {
-		t.Fatal(err)
-	}
-	expired := httptestx.DoJSON(t, http.DefaultClient, http.MethodGet, targetHarness.Server.HTTP.URL+"/api/v1/jobs/"+importJob["job_id"].(string), nil, httptestx.WithCookies(targetAdmin.Session))
-	httptestx.RequireErrorEnvelope(t, expired, http.StatusNotFound, "job_not_found")
-	retainedStartup := httptestx.DoJSON(t, http.DefaultClient, http.MethodGet, targetHarness.Server.HTTP.URL+"/api/v1/incidents/"+incidentID+"/workbook-startup", nil, httptestx.WithCookies(targetAdmin.Session))
-	httptestx.RequireSuccessEnvelope(t, retainedStartup, http.StatusOK)
-	if countRows(t, targetHarness.DB, `SELECT count(*) FROM timeline_grid_projection WHERE record_id = $1`, recordID) != 1 {
-		t.Fatal("expiry removed imported projection")
-	}
-	retainedObject, _, err := targetHarness.ObjectStore.ReadObject(context.Background(), importedStorageKey, objectstore.ReadOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	retainedBytes, err := io.ReadAll(retainedObject)
-	_ = retainedObject.Close()
-	if err != nil || !bytes.Equal(retainedBytes, seededState.BlobBytes) {
-		t.Fatal("expiry changed imported object bytes")
-	}
-	if retainedCommitID := requireIncidentPortabilityProof(t, targetHarness.DB, importJob["job_id"].(string), "incident_portability.import", summary); retainedCommitID != importCommitID {
-		t.Fatalf("Job expiry changed commit proof identity: got=%q want=%q", retainedCommitID, importCommitID)
-	}
-	exerciseMutatedImportedHistoryRoundTrip(t, runtime, targetHarness, targetAdmin, incidentID, seededState.HistoryHostRecordID)
+			t.Fatal(err)
+		}
+		expired := httptestx.DoJSON(t, http.DefaultClient, http.MethodGet, targetHarness.Server.HTTP.URL+"/api/v1/jobs/"+importJob["job_id"].(string), nil, httptestx.WithCookies(targetAdmin.Session))
+		httptestx.RequireErrorEnvelope(t, expired, http.StatusNotFound, "job_not_found")
+		retainedStartup := httptestx.DoJSON(t, http.DefaultClient, http.MethodGet, targetHarness.Server.HTTP.URL+"/api/v1/incidents/"+incidentID+"/workbook-startup", nil, httptestx.WithCookies(targetAdmin.Session))
+		httptestx.RequireSuccessEnvelope(t, retainedStartup, http.StatusOK)
+		if countRows(t, targetHarness.DB, `SELECT count(*) FROM timeline_grid_projection WHERE record_id = $1`, recordID) != 1 {
+			t.Fatal("expiry removed imported projection")
+		}
+		retainedObject, _, err := targetHarness.ObjectStore.ReadObject(context.Background(), importedStorageKey, objectstore.ReadOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		retainedBytes, err := io.ReadAll(retainedObject)
+		_ = retainedObject.Close()
+		if err != nil || !bytes.Equal(retainedBytes, seededState.BlobBytes) {
+			t.Fatal("expiry changed imported object bytes")
+		}
+		if retainedCommitID := requireIncidentPortabilityProof(t, targetHarness.DB, importJob["job_id"].(string), "incident_portability.import", summary); retainedCommitID != importCommitID {
+			t.Fatalf("Job expiry changed commit proof identity: got=%q want=%q", retainedCommitID, importCommitID)
+		}
+	})
+	step("a mutated imported history round trips", func(t *testing.T) {
+		exerciseMutatedImportedHistoryRoundTrip(t, runtime, targetHarness, targetAdmin, incidentID, seededState.HistoryHostRecordID)
+	})
 }
 
 // TestIncidentBundleRouteAdmissionOrder_Integration covers Core 01 REQ-01-707
@@ -778,7 +861,8 @@ UPDATE jobs SET submitted_at = now() - interval '8 days',
 // caller who cannot see the bundle's incident still receives that response
 // before the role gate and the singleton-query check (REQ-01-704).
 func TestIncidentBundleRouteAdmissionOrder_Integration(t *testing.T) {
-	harness := appsupport.StartRuntime(t).StartServer(t, appsupport.ServerOptions{Prefix: "incident-bundle-admission-order", TestRouteMode: appserver.TestRouteModeDisabled})
+	runtime := appsupport.StartRuntime(t)
+	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "incident-bundle-admission-order", TestRouteMode: appserver.TestRouteModeDisabled})
 	base := harness.Server.HTTP.URL
 	admin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, base)
 	incident := scenariotest.CreateIncident(t, harness.Server, admin, map[string]any{
@@ -889,9 +973,79 @@ func TestIncidentBundleRouteAdmissionOrder_Integration(t *testing.T) {
 		httptestx.RequireErrorEnvelope(t, get(bundleURL+"?limit=1", memberLogin), http.StatusForbidden, "authorization_denied")
 		httptestx.RequireErrorEnvelope(t, get(bundleURL+"/content?limit=1", admin), http.StatusBadRequest, "invalid_pagination_request")
 	})
+	// Export and import need deployment_admin, decided after visibility
+	// (REQ-01-608, REQ-01-704): an incident admin who is no deployment admin
+	// is denied both, and a deployment admin outside the incident sees no
+	// incident to export. None of them stages an upload.
+	t.Run("export and import need deployment_admin after visibility", func(t *testing.T) {
+		export := map[string]any{"incident_id": incidentID, "client_txn_id": "txn-incident-bundle-admission-role"}
+		requireDeploymentAdminDenied := func(response *http.Response) {
+			t.Helper()
+			body := httptestx.RequireErrorEnvelope(t, response, http.StatusForbidden, "authorization_denied")
+			if details := httptestx.RequireErrorDetails(t, body); !reflect.DeepEqual(details, map[string]any{"required_capability": "deployment_admin"}) {
+				t.Fatalf("denial details = %#v, want the deployment_admin capability", details)
+			}
+		}
+		requireDeploymentAdminDenied(send(http.MethodPost, base+"/api/v1/incident-bundles/export", memberLogin, export))
+		httptestx.RequireErrorEnvelope(t, send(http.MethodPost, base+"/api/v1/incident-bundles/export", outsiderLogin, export), http.StatusNotFound, "incident_bundle_not_found")
+		requireDeploymentAdminDenied(httptestx.Do(t, client, newImportEnvelopeRequest(t, harness.Server, memberLogin, []uploadPart{
+			jsonUploadPart("metadata", "", `{"client_txn_id":"txn-incident-bundle-admission-import"}`),
+			fileUploadPart("file", "bundle.zip", incidentBundleZIPMediaType, []byte("never staged")),
+		})))
+		assertNoIncidentBundleStaging(t, harness.Server)
+	})
 	if after := incidentBundleRouteEffects(t, harness); after != before {
 		t.Fatalf("rejected requests committed an effect: before=%s after=%s", before, after)
 	}
+	// A deployment admin reads an incident's bundles only while a member:
+	// once the membership goes, both reads answer as for a missing bundle.
+	t.Run("bundle reads end with incident membership", func(t *testing.T) {
+		const readerPassword = "BundleAdmissionReader11!"
+		reader := flowtest.SeedLocalUserRecord(t, harness.DB, "incident-bundle-admission-reader@example.test", "Bundle Admission Reader", readerPassword, false, true, true)
+		readerLogin := flowtest.LoginLocalUser(t, http.DefaultClient, base, reader.Email, readerPassword, nil)
+		membership := scenariotest.CreateMembership(t, harness.Server, admin, incidentID, map[string]any{
+			"client_txn_id": "txn-incident-bundle-admission-reader",
+			"user_id":       reader.ID.String(),
+			"role":          "viewer",
+		})
+		httptestx.RequireSuccessEnvelope(t, get(bundleURL, readerLogin), http.StatusOK)
+		if content := httptestx.ReadResponseBody(t, get(bundleURL+"/content", readerLogin), http.StatusOK); len(content) == 0 {
+			t.Fatal("a member's content read returned no archive")
+		}
+		scenariotest.DeleteMembership(t, harness.Server, admin, incidentID, reader.ID.String(), map[string]any{"base_membership_version": membership["membership_version"]})
+		requireIncidentBundleResponsesAlike(t, get(bundleURL, readerLogin), get(missingURL, readerLogin))
+		requireIncidentBundleResponsesAlike(t, get(bundleURL+"/content", readerLogin), get(missingURL+"/content", readerLogin))
+	})
+	// With Incident Portability unclaimed, the runtime reserves its route
+	// family: every bundle route answers that the profile is not claimed, and
+	// nothing is staged or committed.
+	t.Run("an unclaimed profile serves no bundle route", func(t *testing.T) {
+		unclaimed := runtime.StartServer(t, appsupport.ServerOptions{
+			Prefix: "incident-bundle-admission-unclaimed", TestRouteMode: appserver.TestRouteModeDisabled,
+			Env: map[string]string{"CARTULARY__INCIDENT_PORTABILITY__CLAIMED": "false"},
+		})
+		unclaimedBase := unclaimed.Server.HTTP.URL
+		unclaimedAdmin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, unclaimedBase)
+		effects := incidentBundleRouteEffects(t, unclaimed)
+		for _, response := range []*http.Response{
+			send(http.MethodPost, unclaimedBase+"/api/v1/incident-bundles/export", unclaimedAdmin, map[string]any{"incident_id": incidentID, "client_txn_id": "txn-incident-bundle-unclaimed"}),
+			httptestx.Do(t, client, newImportEnvelopeRequest(t, unclaimed.Server, unclaimedAdmin, []uploadPart{
+				jsonUploadPart("metadata", "", `{"client_txn_id":"txn-incident-bundle-unclaimed-import"}`),
+				fileUploadPart("file", "bundle.zip", incidentBundleZIPMediaType, []byte("never staged")),
+			})),
+			get(unclaimedBase+"/api/v1/incident-bundles/"+bundleID, unclaimedAdmin),
+			get(unclaimedBase+"/api/v1/incident-bundles/"+bundleID+"/content", unclaimedAdmin),
+		} {
+			body := httptestx.RequireErrorEnvelope(t, response, http.StatusNotFound, "extension_profile_not_claimed")
+			if details := httptestx.RequireErrorDetails(t, body); details["profile_id"] != incidentPortabilityProfileID {
+				t.Fatalf("unclaimed route details = %#v, want profile %s", details, incidentPortabilityProfileID)
+			}
+		}
+		if after := incidentBundleRouteEffects(t, unclaimed); after != effects {
+			t.Fatalf("an unclaimed route committed an effect: before=%s after=%s", effects, after)
+		}
+		assertNoIncidentBundleStaging(t, unclaimed.Server)
+	})
 }
 
 // requireIncidentBundleResponsesAlike requires a response to match a missing

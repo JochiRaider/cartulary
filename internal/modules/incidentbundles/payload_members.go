@@ -35,7 +35,7 @@ func (p *payloadMembers) AdmitPayload(_ context.Context, path string) (incidentp
 	if p.closed {
 		return incidentportability.Member{}, errPayloadAdmissionClosed
 	}
-	member, ok := p.members.member(path)
+	member, ok := p.members.Member(path)
 	if !ok {
 		return incidentportability.Member{}, &verificationError{ReasonCode: "missing_required_file"}
 	}

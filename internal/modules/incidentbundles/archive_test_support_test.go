@@ -1,12 +1,11 @@
 package incidentbundles
 
 import (
-	"archive/tar"
 	"bytes"
-	"compress/gzip"
 	"context"
 	"encoding/json"
 	"io"
+	"maps"
 	"os"
 	"slices"
 	"sort"
@@ -178,35 +177,15 @@ func appendZipSymlink(t testing.TB, bundle []byte, memberPath string, target str
 	return portabilitysupport.AppendZip(t, bundle, portabilitysupport.ZipMember{Name: memberPath, Data: []byte(target), Mode: os.ModeSymlink | 0o777})
 }
 
-func newTarGzip(t testing.TB, directories []string, files map[string][]byte) []byte {
-	t.Helper()
-	var buf bytes.Buffer
-	gz := gzip.NewWriter(&buf)
-	tw := tar.NewWriter(gz)
-	for _, dir := range directories {
-		if err := tw.WriteHeader(&tar.Header{Name: dir, Typeflag: tar.TypeDir, Mode: 0o700}); err != nil {
-			t.Fatalf("write tar directory %s: %v", dir, err)
-		}
+// archiveMembers lists directories, then files in path order, as container
+// entries for testStreamContainer.
+func archiveMembers(directories []string, files map[string][]byte) []archiveTestMember {
+	members := make([]archiveTestMember, 0, len(directories)+len(files))
+	for _, directory := range directories {
+		members = append(members, archiveTestMember{name: directory, directory: true})
 	}
-	paths := make([]string, 0, len(files))
-	for path := range files {
-		paths = append(paths, path)
+	for _, path := range slices.Sorted(maps.Keys(files)) {
+		members = append(members, archiveTestMember{name: path, value: string(files[path])})
 	}
-	slices.Sort(paths)
-	for _, path := range paths {
-		data := files[path]
-		if err := tw.WriteHeader(&tar.Header{Name: path, Typeflag: tar.TypeReg, Mode: 0o600, Size: int64(len(data))}); err != nil {
-			t.Fatalf("write tar header %s: %v", path, err)
-		}
-		if _, err := tw.Write(data); err != nil {
-			t.Fatalf("write tar member %s: %v", path, err)
-		}
-	}
-	if err := tw.Close(); err != nil {
-		t.Fatalf("close tar: %v", err)
-	}
-	if err := gz.Close(); err != nil {
-		t.Fatalf("close gzip: %v", err)
-	}
-	return buf.Bytes()
+	return members
 }

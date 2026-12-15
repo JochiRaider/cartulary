@@ -1735,6 +1735,9 @@ export interface ImportUnitsEnvelope {
  */
 export interface IncidentBundleImportUploadRequest {
   file: string;
+  /**
+   * JSON object of at most 65,536 bytes; a longer part fails with invalid_incident_bundle_request and reason_code malformed_metadata_json.
+   */
   metadata: {
     client_txn_id: string;
   };

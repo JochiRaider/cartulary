@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
+	"maps"
 	"testing"
 	"time"
 
@@ -64,6 +65,43 @@ func TestPrepareImportEnforcesStrictNDJSONAndExactMembers(t *testing.T) {
 					}); err != nil || count != 1 {
 						t.Fatalf("prepared tag rows=%d error=%v", count, err)
 					}
+				}
+			})
+		}
+	})
+	t.Run("attribution reads each declared actor column and no other", func(t *testing.T) {
+		stateManifest, err := loadManifest()
+		if err != nil {
+			t.Fatal(err)
+		}
+		prepare := func(t *testing.T, files decodedFiles) preparedImport {
+			t.Helper()
+			prepared, err := prepareImport(t.Context(), stateManifest.descriptor(), stateManifest, bundleFromDecoded(t, files), testImportContext(t.Name()))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return prepared
+		}
+		files := validDecodedFiles()
+		files.links[0]["deleted_at"], files.links[0]["deleted_by_user_id"] = testTimestamp(), testActorID.String()
+		prepared := prepare(t, files)
+		if prepared.unadmittedActor || !maps.Equal(prepared.attribution.Tables, map[string]int64{"record_links": 3, "record_tags": 1}) {
+			t.Fatalf("attribution tables = %v, unadmitted %v; want every declared column of every row", prepared.attribution.Tables, prepared.unadmittedActor)
+		}
+		for _, actor := range []struct{ path, column string }{
+			{"record_links", "owner_user_id"}, {"record_links", "created_by_user_id"}, {"record_links", "deleted_by_user_id"},
+			{"record_tags", "created_by_user_id"}, {"record_tags", "deleted_by_user_id"},
+		} {
+			t.Run(actor.path+"."+actor.column, func(t *testing.T) {
+				files := validDecodedFiles()
+				row := files.links[0]
+				if actor.path == "record_tags" {
+					row = files.recordTags[0]
+				}
+				row["deleted_at"], row["deleted_by_user_id"] = testTimestamp(), testActorID.String()
+				row[actor.column] = uuid.NewString()
+				if !prepare(t, files).unadmittedActor {
+					t.Fatal("an actor the roster lacks was admitted")
 				}
 			})
 		}

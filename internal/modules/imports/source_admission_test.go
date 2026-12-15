@@ -106,12 +106,15 @@ func (m *memoryStage) Close() error {
 }
 
 // failingPart is an upload body whose read fails after its content.
+var errConnectionReset = errors.New("connection reset")
+
+// failingPart is a file part whose client stops sending after content.
 type failingPart struct{ content io.Reader }
 
 func (f failingPart) Read(p []byte) (int, error) {
 	n, err := f.content.Read(p)
 	if errors.Is(err, io.EOF) {
-		return n, errors.New("connection reset")
+		return n, errConnectionReset
 	}
 	return n, err
 }
@@ -206,35 +209,31 @@ func TestUploadedSourceRetentionIsBounded(t *testing.T) {
 			t.Fatalf("overrun rejection = %#v", apiErr)
 		}
 	})
-	t.Run("a cancelled request is the client's fault", func(t *testing.T) {
-		ctx, cancel := context.WithCancel(context.Background())
-		cancel()
-		s := &service{limits: limits, sourceStaging: &memorySourceStaging{fail: context.Canceled}}
-		var source uploadedSource
-		if _, err := s.receiveUploadedSource(ctx, strings.NewReader("a,b\n"), &source); err == nil || errors.Is(err, errSourceStaging) || source.Staged != nil {
-			t.Fatalf("cancelled staging = %v", err)
-		}
-	})
 	t.Run("maximum ceiling does not overflow", func(t *testing.T) {
 		source, _, _ := receive(t, strings.NewReader("a,b\n"), Limits{MaxCSVSourceBytes: math.MaxInt64, MaxXLSXSourceBytes: math.MaxInt64})
 		if string(staged(t, &source)) != "a,b\n" || source.ByteSize != 4 {
 			t.Fatalf("maximum ceiling truncated the source: %+v", source)
 		}
 	})
-	t.Run("a staging failure is a server fault", func(t *testing.T) {
-		s := &service{limits: limits, sourceStaging: &memorySourceStaging{fail: errors.New("no space left on device")}}
+	t.Run("a staging failure keeps its cause", func(t *testing.T) {
+		failure := errors.New("no space left on device")
+		s := &service{limits: limits, sourceStaging: &memorySourceStaging{fail: failure}}
 		var source uploadedSource
-		if _, err := s.receiveUploadedSource(context.Background(), strings.NewReader("a,b\n"), &source); !errors.Is(err, errSourceStaging) || source.Staged != nil {
+		if _, err := s.receiveUploadedSource(context.Background(), strings.NewReader("a,b\n"), &source); !errors.Is(err, failure) || errors.Is(err, errConnectionReset) || source.Staged != nil {
 			t.Fatalf("staging failure = %v", err)
 		}
 	})
-	t.Run("a failed body read is the client's fault", func(t *testing.T) {
-		for _, content := range []string{"a,b\n", strings.Repeat("c", 40)} {
+	t.Run("a failed body read keeps its cause", func(t *testing.T) {
+		// The envelope parser marks the part's read failures and finds the
+		// mark in the receiver's error: the receiver must keep it there,
+		// whether the failure comes while staging or while counting bytes
+		// past the ceiling.
+		for _, content := range []string{"a,b\n", strings.Repeat("c", 24)} {
 			staging := &memorySourceStaging{}
 			s := &service{limits: limits, sourceStaging: staging}
 			var source uploadedSource
 			_, err := s.receiveUploadedSource(context.Background(), failingPart{content: strings.NewReader(content)}, &source)
-			if err == nil || errors.Is(err, errSourceStaging) || source.Staged != nil || staging.open != 0 {
+			if !errors.Is(err, errConnectionReset) || source.Staged != nil || staging.open != 0 {
 				t.Fatalf("body read failure after %d bytes = %v, open stages %d", len(content), err, staging.open)
 			}
 		}

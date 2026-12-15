@@ -57,7 +57,7 @@ func (r *exportRun) run(ctx context.Context) error {
 	var archive bundleArchive
 	var published PublishedBundle
 	err := r.observed(ctx, r.execution, func(ctx context.Context) error {
-		scope, err := stagedobjects.NewScope(exportOperationID(bundleID), ProfileID, r.exporter.staging)
+		scope, err := stagedobjects.NewScope(exportOperationID(bundleID), ProfileID, r.staging)
 		if err != nil {
 			return err
 		}

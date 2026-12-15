@@ -75,24 +75,16 @@ func nullableCanonicalPortableUUID(value any) (*uuid.UUID, bool) {
 	return &parsed, true
 }
 
-func admittedPortableActor(value any, importContext sourceport.ImportContext) (uuid.UUID, bool) {
+// rosteredOwner reports whether a well-formed owner names an actor in the
+// admitted roster. A null or malformed owner is not attribution's to judge:
+// the dependent-field check rejects a malformed one.
+func rosteredOwner(value any, importContext sourceport.ImportContext) bool {
 	actorID, ok := canonicalPortableUUID(value)
 	if !ok {
-		return uuid.Nil, false
+		return true
 	}
 	_, admitted := importContext.Actors.Lookup(actorID.String())
-	return actorID, admitted
-}
-
-func nullableAdmittedPortableActor(value any, importContext sourceport.ImportContext) (*uuid.UUID, bool) {
-	if value == nil {
-		return nil, true
-	}
-	actorID, ok := admittedPortableActor(value, importContext)
-	if !ok {
-		return nil, false
-	}
-	return &actorID, true
+	return admitted
 }
 
 func portableString(value any) (string, bool) {

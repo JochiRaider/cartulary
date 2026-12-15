@@ -290,6 +290,12 @@
       "filename": "00048_incident_bundle_dead_state_and_privileges.sql",
       "sha256": "e6f43bbddb451edc7407c73d8e293c0d0fe875a7c7d8c103e8939c49a4a4a527",
       "historical_phase_shaped": false
+    },
+    {
+      "version": 49,
+      "filename": "00049_incident_bundle_export_and_payload_checks.sql",
+      "sha256": "25b146787e2f7ac6a1589f0256e0dc614e8338fe60c62849b9a2ef6cebddf27d",
+      "historical_phase_shaped": false
     }
   ]
 }

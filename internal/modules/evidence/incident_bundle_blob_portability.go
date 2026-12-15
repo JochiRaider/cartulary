@@ -18,7 +18,10 @@ import (
 // IncidentBundleBlobPortability is Evidence's source-owned portability
 // capability. The concrete storage adapter remains private to Evidence.
 type IncidentBundleBlobPortability interface {
-	ExportBlobFiles(context.Context, incidentportability.Queryer, uuid.UUID, incidentportability.MemberWriter) error
+	// ExportBlobFiles reads the incident's blobs in the caller's snapshot and
+	// returns their copy, which needs no snapshot: a blob's bytes never
+	// change, and the copy checks each against what the snapshot read.
+	ExportBlobFiles(context.Context, incidentportability.Queryer, uuid.UUID) (func(context.Context, incidentportability.MemberWriter) error, error)
 	RewriteAndStageObjectBlobs(context.Context, incidentportability.MemberReader, incidentportability.MemberWriter, uuid.UUID, string) (*stagedobjects.PreparedResources, error)
 }
 
@@ -29,16 +32,39 @@ func NewIncidentBundleBlobPortability(store objectstore.TypedStore, staging stag
 	return &incidentBundleBlobPortability{
 		IncidentBundleBlobPortability: incidentbundleprovider.NewBlobPortability(store, staging),
 		metadataFailure:               incidentBundleSourceDescriptor().DeclaredFailure("evidence.byte_size_digest_agree"),
+		unreferencedFailure:           incidentBundleSourceDescriptor().DeclaredFailure("evidence.object_metadata_agree"),
 	}, nil
 }
 
 type incidentBundleBlobPortability struct {
 	IncidentBundleBlobPortability
-	metadataFailure error
+	metadataFailure     error
+	unreferencedFailure error
 }
 
-func (p *incidentBundleBlobPortability) ExportBlobFiles(ctx context.Context, queryer incidentportability.Queryer, incidentID uuid.UUID, members incidentportability.MemberWriter) error {
-	err := p.IncidentBundleBlobPortability.ExportBlobFiles(ctx, queryer, incidentID, members)
+// RewriteAndStageObjectBlobs reports a blob member no object blob row names as
+// Evidence's declared invariant (Core 01 REQ-01-428).
+func (p *incidentBundleBlobPortability) RewriteAndStageObjectBlobs(ctx context.Context, members incidentportability.MemberReader, destination incidentportability.MemberWriter, incidentID uuid.UUID, operationID string) (*stagedobjects.PreparedResources, error) {
+	prepared, err := p.IncidentBundleBlobPortability.RewriteAndStageObjectBlobs(ctx, members, destination, incidentID, operationID)
+	if errors.Is(err, incidentbundleprovider.ErrUnreferencedBlob) {
+		return nil, p.unreferencedFailure
+	}
+	return prepared, err
+}
+
+func (p *incidentBundleBlobPortability) ExportBlobFiles(ctx context.Context, queryer incidentportability.Queryer, incidentID uuid.UUID) (func(context.Context, incidentportability.MemberWriter) error, error) {
+	copyBlobs, err := p.IncidentBundleBlobPortability.ExportBlobFiles(ctx, queryer, incidentID)
+	if err != nil {
+		return nil, p.declared(err)
+	}
+	return func(ctx context.Context, members incidentportability.MemberWriter) error {
+		return p.declared(copyBlobs(ctx, members))
+	}, nil
+}
+
+// declared reports metadata that does not describe the exported bytes as
+// Evidence's declared invariant.
+func (p *incidentBundleBlobPortability) declared(err error) error {
 	if errors.Is(err, incidentbundleprovider.ErrBlobMetadata) {
 		return p.metadataFailure
 	}

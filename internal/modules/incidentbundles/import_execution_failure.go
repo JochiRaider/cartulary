@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
 )
@@ -21,7 +23,17 @@ func (w *incidentBundleWorker) finishImportFailure(ctx context.Context, scope *r
 	})
 }
 
-func (w *incidentBundleWorker) finalizeImportFailure(ctx context.Context, scope *reference_data.IncidentReferenceExecution, execution jobs.Execution, cause error) error {
+// importAbortScope is what failure finalization uses of the import's
+// Reference Data execution scope: the classification of a proven-absent cause,
+// the context its publication runs in, and the abort joined to the terminal
+// transaction. *reference_data.IncidentReferenceExecution is the one scope.
+type importAbortScope interface {
+	ClassifyAbsent(context.Context, error) (outcome, code string, details map[string]any, err error)
+	FinalizationContext(context.Context) (context.Context, context.CancelFunc)
+	AbortTx(context.Context, pgx.Tx) error
+}
+
+func (w *incidentBundleWorker) finalizeImportFailure(ctx context.Context, scope importAbortScope, execution jobs.Execution, cause error) error {
 	finish, cancel := context.WithTimeout(ctx, w.operationTimeout)
 	defer cancel()
 	// One rejected publication may reveal cancellation or a changed frozen

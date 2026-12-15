@@ -1770,16 +1770,28 @@ const value = {
       "error_code": "incident_bundle_export_rejected",
       "reason_codes": [
         {
-          "code": "missing_required_file",
-          "summary": "A required incident-bundle structured file could not be materialized."
+          "code": "missing_required_blob",
+          "summary": "A blob the incident's Evidence references has no stored object."
         },
         {
-          "code": "missing_required_blob",
-          "summary": "A required incident-bundle blob could not be read or verified."
+          "code": "source_family_invalid",
+          "summary": "A source family's declared invariant fails on the incident's stored state, or a claimed participant's export exceeds its declared bounds or rejects its state; safe details contain only source_family_id and invariant_id."
         },
         {
           "code": "extension_state_not_portable",
           "summary": "A recognized blocked_when_present profile has retained authoritative state at the export publication boundary."
+        },
+        {
+          "code": "extension_state_unavailable_for_portability",
+          "summary": "A participant profile holds authoritative incident state that no claimed participant can export; safe details contain only profile_id."
+        },
+        {
+          "code": "archive_extracted_bytes_exceeded",
+          "summary": "The bundle being exported would exceed the configured incident-bundle extracted-byte limit."
+        },
+        {
+          "code": "archive_member_count_exceeded",
+          "summary": "The bundle being exported would exceed the configured archive-member count limit."
         }
       ]
     },
@@ -1792,15 +1804,15 @@ const value = {
         },
         {
           "code": "unsupported_member_type",
-          "summary": "A bundle archive member is not a regular file."
+          "summary": "An archive entry is neither a regular file nor an empty directory, or the upload is not an admitted ZIP, TAR or gzip-compressed TAR container."
         },
         {
           "code": "checksum_mismatch",
-          "summary": "A declared bundle checksum does not match the supplied member bytes."
+          "summary": "A member's bytes differ from the checksum inventory, the inventory is absent or malformed, or a member's encoding inside the container is faulty."
         },
         {
           "code": "signature_mismatch",
-          "summary": "The supplied signature or signed digest does not match the verified checksum inventory."
+          "summary": "The bundle holds a signature member, which no admitted signature scheme can verify."
         },
         {
           "code": "blob_hash_mismatch",
@@ -1811,20 +1823,16 @@ const value = {
           "summary": "The target deployment already contains the incident_id carried by the bundle."
         },
         {
-          "code": "remote_fetch_required",
-          "summary": "The bundle requires a live remote fetch, which incident portability does not allow."
-        },
-        {
           "code": "missing_required_file",
-          "summary": "A required incident-bundle file is absent."
+          "summary": "A required incident-bundle file or a path the checksum inventory lists is absent, or the container holds no entry."
         },
         {
           "code": "missing_required_blob",
-          "summary": "A required incident-bundle blob is absent."
+          "summary": "A blob path the checksum inventory lists is absent."
         },
         {
           "code": "malformed_manifest",
-          "summary": "The incident-bundle manifest is malformed, has a non-integer version, or has a version/path mismatch."
+          "summary": "The incident-bundle manifest is malformed or disagrees with the bundle's members, two archive entries share a path, or a ZIP central directory is malformed or oversized."
         },
         {
           "code": "unsupported_bundle_version",
@@ -1848,7 +1856,7 @@ const value = {
         },
         {
           "code": "archive_member_count_exceeded",
-          "summary": "The bundle exceeds the configured archive-member count limit."
+          "summary": "The archive entry count, directory entries included, exceeds the configured archive-member count limit."
         },
         {
           "code": "archive_bytes_exceeded",
@@ -1857,6 +1865,10 @@ const value = {
         {
           "code": "reversible_change_set_limit_exceeded",
           "summary": "The bundle holds a reversible retained change set above the Core 02 REQ-02-277 safety ceiling."
+        },
+        {
+          "code": "staged_upload_unavailable",
+          "summary": "The upload the import admitted is no longer stored, as after a restore from a backup, which does not capture uploads."
         }
       ]
     },

@@ -14,7 +14,7 @@ import (
 func TestLogicalExpiryMasksReadsAndCancelReplay_Integration(t *testing.T) {
 	ctx := context.Background()
 	now := time.Date(2026, 8, 8, 16, 0, 0, 0, time.UTC)
-	manager, actorID, incidentID, _ := newJobsStoreHarness(t, "jobs-logical-expiry", func() time.Time { return now })
+	manager, actorID, incidentID, db := newJobsStoreHarness(t, "jobs-logical-expiry", func() time.Time { return now })
 	resource, err := enqueueTestJob(t, manager, jobs.EnqueueParams{
 		JobKind:           testJobKind,
 		Scope:             jobs.Scope{Kind: jobs.ScopeKindIncident, IncidentID: &incidentID},
@@ -26,6 +26,23 @@ func TestLogicalExpiryMasksReadsAndCancelReplay_Integration(t *testing.T) {
 		t.Fatal(err)
 	}
 	jobID := uuid.MustParse(resource.JobID)
+	unknown := uuid.New()
+	requireOutcomes := func(when string, want map[uuid.UUID]jobs.Outcome) {
+		t.Helper()
+		got, err := manager.Outcomes(ctx, []uuid.UUID{jobID, unknown})
+		if err != nil || len(got) != len(want) {
+			t.Fatalf("outcomes %s = %v, %v; want %v", when, got, err, want)
+		}
+		for id, outcome := range want {
+			if got[id] != outcome {
+				t.Fatalf("outcomes %s = %v; want %v", when, got, want)
+			}
+		}
+	}
+	requireOutcomes("while queued", map[uuid.UUID]jobs.Outcome{jobID: jobs.OutcomePending, unknown: jobs.OutcomeExpired})
+	if got, err := manager.Outcomes(ctx, nil); err != nil || len(got) != 0 {
+		t.Fatalf("outcomes of no jobs = %v, %v", got, err)
+	}
 	execution := claimTestExecution(t, manager, jobID)
 	cancel := jobs.CancelParams{
 		JobID: jobID, ActorUserID: actorID, ClientTxnID: "expiry-replay",
@@ -48,6 +65,7 @@ func TestLogicalExpiryMasksReadsAndCancelReplay_Integration(t *testing.T) {
 	if replay, err := manager.Cancel(ctx, cancel); err != nil || !replay.Replayed {
 		t.Fatalf("cancel replay immediately before cutoff = %#v, %v", replay, err)
 	}
+	requireOutcomes("immediately before cutoff", map[uuid.UUID]jobs.Outcome{jobID: jobs.OutcomeEnded, unknown: jobs.OutcomeExpired})
 
 	now = cutoff
 	if _, err := manager.Get(ctx, jobID); !errors.Is(err, jobs.ErrNotFound) {
@@ -56,6 +74,20 @@ func TestLogicalExpiryMasksReadsAndCancelReplay_Integration(t *testing.T) {
 	if _, err := manager.Cancel(ctx, cancel); !errors.Is(err, jobs.ErrNotFound) {
 		t.Fatalf("cancel replay at cutoff error = %v; want ErrNotFound", err)
 	}
+	requireOutcomes("at cutoff", map[uuid.UUID]jobs.Outcome{jobID: jobs.OutcomeExpired, unknown: jobs.OutcomeExpired})
+
+	// Outcomes reads no definition: a job whose progress unit no longer
+	// matches its kind still ends and expires, though Get refuses it.
+	now = cutoff.Add(-time.Nanosecond)
+	if _, err := db.Exec(ctx, `UPDATE jobs SET progress_unit_id = 'retired.jobs.unit.v1' WHERE job_id = $1`, jobID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := manager.Get(ctx, jobID); !errors.Is(err, jobs.ErrInvalidJobDefinition) {
+		t.Fatalf("read of a drifted definition = %v; want ErrInvalidJobDefinition", err)
+	}
+	requireOutcomes("with a drifted definition", map[uuid.UUID]jobs.Outcome{jobID: jobs.OutcomeEnded, unknown: jobs.OutcomeExpired})
+	now = cutoff
+	requireOutcomes("with a drifted definition at cutoff", map[uuid.UUID]jobs.Outcome{jobID: jobs.OutcomeExpired, unknown: jobs.OutcomeExpired})
 }
 
 func TestRunnerDelaysFirstExpirySweep_Integration(t *testing.T) {

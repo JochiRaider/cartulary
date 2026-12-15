@@ -132,6 +132,13 @@ func (r factReader) Members() []incidentportability.Member {
 	return result
 }
 
+func (r factReader) Member(path string) (incidentportability.Member, bool) {
+	if !strings.HasPrefix(path, r.prefix) {
+		return incidentportability.Member{}, false
+	}
+	return r.store.Member(path)
+}
+
 func (r factReader) OpenMember(ctx context.Context, path string) (io.ReadCloser, incidentportability.Member, error) {
 	if !strings.HasPrefix(path, r.prefix) {
 		return nil, incidentportability.Member{}, errFactUnavailable

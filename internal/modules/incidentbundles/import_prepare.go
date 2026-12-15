@@ -118,7 +118,7 @@ func (i importer) prepareImport(ctx context.Context, verified verifiedBundle, pa
 		families = append(families, port.Descriptor().FamilyID)
 	}
 	importContext := sourceport.ImportContext{
-		IncidentID: incidentID, ActorUserID: params.ActorUserID,
+		IncidentID: incidentID, IncidentKey: verified.Manifest.IncidentKey, ActorUserID: params.ActorUserID,
 		BundleVersion: verified.Manifest.BundleVersion, OperationID: params.OperationID.String(),
 		Preparation: params.PreparationMembers,
 		Facts:       sourceport.NewImportFacts(params.PreparationMembers, families),

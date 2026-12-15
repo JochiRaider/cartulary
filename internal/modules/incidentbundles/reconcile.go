@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"time"
 
 	"github.com/google/uuid"
@@ -46,11 +47,15 @@ type reconciliationStore interface {
 	deleteJobState(context.Context, uuid.UUID) error
 	describedBundles(context.Context, []uuid.UUID) (map[uuid.UUID]bool, error)
 	exportIntents(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
+	// tryRemovalFence takes the Recovery capture fence for archive removal
+	// without waiting. It reports false while a backup capture holds it.
+	tryRemovalFence(context.Context) (io.Closer, bool, error)
 }
 
-// jobOutcomes is the Jobs read reconciliation needs.
+// jobOutcomes is the Jobs read reconciliation needs: how far each of a page
+// of jobs has come, in one query, whatever their kinds' definitions.
 type jobOutcomes interface {
-	Get(context.Context, uuid.UUID) (jobs.Resource, error)
+	Outcomes(context.Context, []uuid.UUID) (map[uuid.UUID]jobs.Outcome, error)
 }
 
 // startupSweep runs before routes serve and before Jobs dispatch. The process
@@ -93,22 +98,23 @@ func (r *storageReconciler) pass(ctx context.Context, run func(context.Context) 
 }
 
 // withoutUnexpectedObjects returns err without the unexpected-object reports
-// it joins, or nil when nothing else remains.
+// it joins, or nil when nothing else remains. A part whose chain holds such a
+// report is that report, however the storage wrapped it.
 func withoutUnexpectedObjects(err error) error {
-	if _, unexpected := err.(*UnexpectedStoredObjectsError); unexpected {
+	if joined, ok := err.(interface{ Unwrap() []error }); ok {
+		var kept []error
+		for _, part := range joined.Unwrap() {
+			if part = withoutUnexpectedObjects(part); part != nil {
+				kept = append(kept, part)
+			}
+		}
+		return errors.Join(kept...)
+	}
+	var unexpected *UnexpectedStoredObjectsError
+	if errors.As(err, &unexpected) {
 		return nil
 	}
-	joined, ok := err.(interface{ Unwrap() []error })
-	if !ok {
-		return err
-	}
-	var kept []error
-	for _, part := range joined.Unwrap() {
-		if part = withoutUnexpectedObjects(part); part != nil {
-			kept = append(kept, part)
-		}
-	}
-	return errors.Join(kept...)
+	return err
 }
 
 // reclaimTerminalInputs removes the upload of every job that has ended, then
@@ -124,7 +130,21 @@ func (r *storageReconciler) reclaimTerminalInputs(ctx context.Context) error {
 		if err != nil {
 			return errors.Join(result, err)
 		}
+		if len(page) == 0 {
+			return result
+		}
+		jobIDs := make([]uuid.UUID, len(page))
+		for i, input := range page {
+			jobIDs[i] = input.jobID
+		}
+		outcomes, err := r.jobs.Outcomes(ctx, jobIDs)
+		if err != nil {
+			return errors.Join(result, fmt.Errorf("read the jobs of %d staged incident bundles from job %s: %w", len(page), page[0].jobID, err))
+		}
 		for _, input := range page {
+			if !outcomes[input.jobID].Ended() {
+				continue
+			}
 			if err := r.reclaimInput(ctx, input); err != nil {
 				result = errors.Join(result, fmt.Errorf("staged incident bundle %s of job %s: %w", input.ref, input.jobID, err))
 			}
@@ -153,8 +173,18 @@ func (r *storageReconciler) expireJobState(ctx context.Context) error {
 		if err != nil {
 			return errors.Join(result, err)
 		}
+		if len(page) == 0 {
+			return result
+		}
+		outcomes, err := r.jobs.Outcomes(ctx, page)
+		if err != nil {
+			return errors.Join(result, fmt.Errorf("read %d settled jobs from job %s: %w", len(page), page[0], err))
+		}
 		for _, jobID := range page {
-			if err := r.expireJob(ctx, jobID); err != nil {
+			if outcomes[jobID] != jobs.OutcomeExpired {
+				continue
+			}
+			if err := r.store.deleteJobState(ctx, jobID); err != nil {
 				result = errors.Join(result, fmt.Errorf("state of job %s: %w", jobID, err))
 			}
 		}
@@ -165,21 +195,8 @@ func (r *storageReconciler) expireJobState(ctx context.Context) error {
 	}
 }
 
-// expireJob deletes one job's state when Jobs no longer shows the job, and
-// keeps it while Jobs shows the job or cannot say.
-func (r *storageReconciler) expireJob(ctx context.Context, jobID uuid.UUID) error {
-	_, err := r.jobs.Get(ctx, jobID)
-	if !errors.Is(err, jobs.ErrNotFound) {
-		return err
-	}
-	return r.store.deleteJobState(ctx, jobID)
-}
-
+// reclaimInput removes the upload of a job that has ended.
 func (r *storageReconciler) reclaimInput(ctx context.Context, input stagedInput) error {
-	terminal, err := jobTerminal(ctx, r.jobs, input.jobID)
-	if err != nil || !terminal {
-		return err
-	}
 	if err := r.storage.RemoveStaged(ctx, input.ref); err != nil {
 		return err
 	}
@@ -228,13 +245,32 @@ func (r *storageReconciler) collectPublishedBatch(ctx context.Context, objects [
 	if err != nil {
 		return fmt.Errorf("check %d published incident bundles from %s: %w", len(objects), objects[0].Ref, err)
 	}
-	var result error
+	var removable []StoredBundle
 	for _, object := range objects {
 		if unused[object.BundleID] {
-			result = errors.Join(result, r.removePublished(ctx, object))
+			removable = append(removable, object)
 		}
 	}
-	return result
+	if len(removable) == 0 {
+		return nil
+	}
+	// A backup capture whose snapshot listed one of these archives holds the
+	// capture fence until it has copied the archive (Core 04 REQ-04-113).
+	// Removal takes the fence without waiting and, while a capture holds it,
+	// leaves the archives to a later sweep. Being unused is final: an archive
+	// whose descriptor is gone and whose job has ended never gains one.
+	fence, acquired, err := r.store.tryRemovalFence(ctx)
+	if err != nil {
+		return fmt.Errorf("take the capture fence for %d published incident bundles from %s: %w", len(removable), removable[0].Ref, err)
+	}
+	if !acquired {
+		return nil
+	}
+	var result error
+	for _, object := range removable {
+		result = errors.Join(result, r.removePublished(ctx, object))
+	}
+	return errors.Join(result, fence.Close())
 }
 
 func (r *storageReconciler) removePublished(ctx context.Context, object StoredBundle) error {
@@ -270,16 +306,20 @@ func (r *storageReconciler) unusedBundles(ctx context.Context, bundleIDs []uuid.
 	if err != nil {
 		return nil, err
 	}
+	var outcomes map[uuid.UUID]jobs.Outcome
+	if len(intents) > 0 {
+		jobIDs := make([]uuid.UUID, 0, len(intents))
+		for _, jobID := range intents {
+			jobIDs = append(jobIDs, jobID)
+		}
+		if outcomes, err = r.jobs.Outcomes(ctx, jobIDs); err != nil {
+			return nil, fmt.Errorf("read the jobs of %d recorded bundles: %w", len(jobIDs), err)
+		}
+	}
 	ended := candidates[:0]
 	for _, bundleID := range candidates {
-		if jobID, recorded := intents[bundleID]; recorded {
-			terminal, err := jobTerminal(ctx, r.jobs, jobID)
-			if err != nil {
-				return nil, fmt.Errorf("job %s: %w", jobID, err)
-			}
-			if !terminal {
-				continue
-			}
+		if jobID, recorded := intents[bundleID]; recorded && !outcomes[jobID].Ended() {
+			continue
 		}
 		ended = append(ended, bundleID)
 	}
@@ -345,23 +385,15 @@ func (r *storageReconciler) removeStaged(ctx context.Context, reference BundleSt
 	return nil
 }
 
-// jobTerminal reads whether a job has an authoritative terminal outcome.
-// Jobs never deletes a job: expiry compacts it to a tombstone that Jobs no
-// longer shows. Only an ended job expires, so a job Jobs does not show has
-// ended.
-func jobTerminal(ctx context.Context, operations jobOutcomes, jobID uuid.UUID) (bool, error) {
-	resource, err := operations.Get(ctx, jobID)
-	if errors.Is(err, jobs.ErrNotFound) {
-		return true, nil
-	}
+// jobEnded reads whether one job has an authoritative terminal outcome. Jobs
+// never deletes a job: expiry compacts it to a tombstone that Jobs no longer
+// shows. Only an ended job expires, so a job Jobs does not show has ended.
+func jobEnded(ctx context.Context, operations jobOutcomes, jobID uuid.UUID) (bool, error) {
+	outcomes, err := operations.Outcomes(ctx, []uuid.UUID{jobID})
 	if err != nil {
 		return false, err
 	}
-	switch resource.Status {
-	case jobs.StatusSucceeded, jobs.StatusFailed, jobs.StatusCanceled:
-		return true, nil
-	}
-	return false, nil
+	return outcomes[jobID].Ended(), nil
 }
 
 // ReconcileStorage runs the startup sweep. The caller runs it after the

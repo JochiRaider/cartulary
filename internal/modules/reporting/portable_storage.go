@@ -164,12 +164,20 @@ func loadImportedArtifactMembers(ctx context.Context, query incidentportability.
 func (r *retainedArtifactMembers) Members() []incidentportability.Member {
 	return append([]incidentportability.Member(nil), r.members...)
 }
-func (r *retainedArtifactMembers) OpenMember(ctx context.Context, path string) (io.ReadCloser, incidentportability.Member, error) {
+
+// Member finds one member in the path-ordered rows.
+func (r *retainedArtifactMembers) Member(path string) (incidentportability.Member, bool) {
 	i := sort.Search(len(r.members), func(i int) bool { return r.members[i].Path >= path })
 	if i == len(r.members) || r.members[i].Path != path {
+		return incidentportability.Member{}, false
+	}
+	return r.members[i], true
+}
+func (r *retainedArtifactMembers) OpenMember(ctx context.Context, path string) (io.ReadCloser, incidentportability.Member, error) {
+	m, ok := r.Member(path)
+	if !ok {
 		return nil, incidentportability.Member{}, artifactport.ErrInvalid
 	}
-	m := r.members[i]
 	return &retainedArtifactReader{ctx: ctx, owner: r, member: m}, m, nil
 }
 

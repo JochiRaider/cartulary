@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"math"
+
+	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 )
 
 // Limits contains the admitted archive ceilings used by incident portability.
@@ -35,8 +37,15 @@ func (l Limits) validate() error {
 	if l.IncidentBundles.MaxExtractedBytes > math.MaxInt64-archiveOverheadBytes {
 		return fmt.Errorf("incident bundle extracted-byte limit %d leaves no room for the %d bytes of archive overhead", l.IncidentBundles.MaxExtractedBytes, archiveOverheadBytes)
 	}
+	if l.Archives.MaxMembers > (math.MaxInt64-l.IncidentBundles.MaxExtractedBytes-incidentportability.MaxControlMemberBytes-1)/tarMemberFramingBytes {
+		return fmt.Errorf("incident bundle limits of %d members and %d extracted bytes overflow the TAR framing bound", l.Archives.MaxMembers, l.IncidentBundles.MaxExtractedBytes)
+	}
 	return nil
 }
+
+// tarMemberFramingBytes is the TAR framing allowed per member: its header and
+// any PAX header.
+const tarMemberFramingBytes int64 = 1024
 
 // archiveOverheadBytes is the container framing allowed above the extracted
 // byte ceiling when an uploaded or published archive is stored: directory

@@ -4,6 +4,10 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"net/http"
 	"slices"
 	"strings"
 	"testing"
@@ -27,6 +31,13 @@ type reconcileStore struct {
 
 	pageErr, clearErr, recordedErr, describedErr, settledErr, deleteErr error
 	blockPages                                                          bool
+
+	// captureHolds stands for a backup capture holding the capture fence;
+	// fenceErr fails the attempt to take it. fenceHeld is set while
+	// reconciliation holds it.
+	captureHolds bool
+	fenceErr     error
+	fenceHeld    bool
 
 	pages, settledPages int
 	cleared             []stagedInput
@@ -108,6 +119,21 @@ func (s *reconcileStore) exportIntents(context.Context, []uuid.UUID) (map[uuid.U
 	return s.intents, nil
 }
 
+func (s *reconcileStore) tryRemovalFence(context.Context) (io.Closer, bool, error) {
+	if s.fenceErr != nil {
+		return nil, false, s.fenceErr
+	}
+	if s.captureHolds || s.fenceHeld {
+		return nil, false, nil
+	}
+	s.fenceHeld = true
+	return closerFunc(func() error { s.fenceHeld = false; return nil }), true, nil
+}
+
+type closerFunc func() error
+
+func (f closerFunc) Close() error { return f() }
+
 // reconcileStorage holds the two namespaces. A visit reports every object,
 // then the unexpected entries, then visitErr.
 type reconcileStorage struct {
@@ -119,8 +145,10 @@ type reconcileStorage struct {
 	stagedVisitErr      error
 	publishedVisitErr   error
 	removeErr           map[string]error
+	// fence, when set, records each archive removed without its fence held.
+	fence *reconcileStore
 
-	removedStaged, removedPublished []string
+	removedStaged, removedPublished, removedUnfenced []string
 }
 
 func (s *reconcileStorage) RemoveStaged(_ context.Context, reference BundleStagingRef) error {
@@ -136,6 +164,9 @@ func (s *reconcileStorage) RemovePublished(_ context.Context, reference BundleSt
 		return err
 	}
 	s.removedPublished = append(s.removedPublished, reference.String())
+	if s.fence != nil && !s.fence.fenceHeld {
+		s.removedUnfenced = append(s.removedUnfenced, reference.String())
+	}
 	return nil
 }
 
@@ -167,22 +198,33 @@ func visitEnd(unexpected []string, err error) error {
 	return nil
 }
 
-// reconcileJobs answers each job's status; a job it does not hold is hidden,
-// as an expired job is.
+// reconcileJobs answers each job's outcome from its status; a job it does not
+// hold is expired. fail fails every read, and reads records each read's jobs.
 type reconcileJobs struct {
 	status map[uuid.UUID]string
-	err    map[uuid.UUID]error
+	fail   error
+	reads  *[][]uuid.UUID
 }
 
-func (j reconcileJobs) Get(_ context.Context, jobID uuid.UUID) (jobs.Resource, error) {
-	if err := j.err[jobID]; err != nil {
-		return jobs.Resource{}, err
+func (j reconcileJobs) Outcomes(_ context.Context, jobIDs []uuid.UUID) (map[uuid.UUID]jobs.Outcome, error) {
+	if j.reads != nil {
+		*j.reads = append(*j.reads, slices.Clone(jobIDs))
 	}
-	status, shown := j.status[jobID]
-	if !shown {
-		return jobs.Resource{}, jobs.ErrNotFound
+	if j.fail != nil {
+		return nil, j.fail
 	}
-	return jobs.Resource{Status: status}, nil
+	outcomes := make(map[uuid.UUID]jobs.Outcome, len(jobIDs))
+	for _, jobID := range jobIDs {
+		switch status, shown := j.status[jobID]; {
+		case !shown:
+			outcomes[jobID] = jobs.OutcomeExpired
+		case status == jobs.StatusSucceeded || status == jobs.StatusFailed || status == jobs.StatusCanceled:
+			outcomes[jobID] = jobs.OutcomeEnded
+		default:
+			outcomes[jobID] = jobs.OutcomePending
+		}
+	}
+	return outcomes, nil
 }
 
 // sequentialID returns the i-th of an ascending series of IDs.
@@ -256,9 +298,10 @@ func requireErrorNames(t *testing.T, err error, names ...string) {
 // path of reconciliation: what a pass keeps, what its error names, which
 // failures refuse the start, and that every pass has its own budget.
 func TestStorageReconcilerKeepsWhatItCannotProveUnused_Unit(t *testing.T) {
-	t.Run("reclaim reads past a full page and keeps running jobs' inputs", func(t *testing.T) {
+	t.Run("reclaim reads past a full page, one Jobs read per page, and keeps running jobs' inputs", func(t *testing.T) {
 		store := &reconcileStore{}
-		operations := reconcileJobs{status: map[uuid.UUID]string{}}
+		var reads [][]uuid.UUID
+		operations := reconcileJobs{status: map[uuid.UUID]string{}, reads: &reads}
 		running := 0
 		for i := 1; i <= reconciliationBatch+1; i++ {
 			input := stagedInput{jobID: sequentialID(1, i), ref: stagingRef(t, sequentialID(2, i).String())}
@@ -283,24 +326,25 @@ func TestStorageReconcilerKeepsWhatItCannotProveUnused_Unit(t *testing.T) {
 		if slices.Contains(storage.removedStaged, store.inputs[running-1].ref.String()) {
 			t.Fatal("the running job's input was removed")
 		}
+		if len(reads) != 2 || len(reads[0]) != reconciliationBatch || len(reads[1]) != 1 {
+			t.Fatalf("read Jobs %d times; want once per page, %d jobs then 1", len(reads), reconciliationBatch)
+		}
 	})
 
-	t.Run("reclaim keeps an input whose job or removal fails and names it", func(t *testing.T) {
-		jobFails, removalFails, clearFails, reclaimed := sequentialID(1, 1), sequentialID(1, 2), sequentialID(1, 3), sequentialID(1, 4)
+	t.Run("reclaim keeps an input whose removal fails and names it", func(t *testing.T) {
+		removalFails, clearFails, reclaimed := sequentialID(1, 2), sequentialID(1, 3), sequentialID(1, 4)
 		store := &reconcileStore{inputs: []stagedInput{
-			{jobID: jobFails, ref: stagingRef(t, "job-fails")},
 			{jobID: removalFails, ref: stagingRef(t, "removal-fails")},
 			{jobID: clearFails, ref: stagingRef(t, "clear-fails")},
 			{jobID: reclaimed, ref: stagingRef(t, "reclaimed")},
 		}}
 		operations := reconcileJobs{
 			status: map[uuid.UUID]string{removalFails: jobs.StatusFailed, clearFails: jobs.StatusCanceled, reclaimed: jobs.StatusSucceeded},
-			err:    map[uuid.UUID]error{jobFails: errors.New("jobs read failed")},
 		}
 		storage := &reconcileStorage{removeErr: map[string]error{"incident-bundles/imports/removal-fails.bundle": errors.New("removal failed")}}
 		reconciler := newTestReconciler(store, storage, operations)
 		err := reconciler.reclaimTerminalInputs(context.Background())
-		requireErrorNames(t, err, "job-fails.bundle", jobFails.String(), "jobs read failed", "removal-fails.bundle", "removal failed")
+		requireErrorNames(t, err, "removal-fails.bundle", removalFails.String(), "removal failed")
 		if len(store.cleared) != 2 || store.cleared[0].jobID != clearFails || store.cleared[1].jobID != reclaimed {
 			t.Fatalf("cleared %v, want the clear-fails and reclaimed inputs", store.cleared)
 		}
@@ -309,6 +353,35 @@ func TestStorageReconcilerKeepsWhatItCannotProveUnused_Unit(t *testing.T) {
 		store.clearErr = errors.New("clear failed")
 		err = reconciler.reclaimTerminalInputs(context.Background())
 		requireErrorNames(t, err, "clear-fails.bundle", "clear failed")
+	})
+
+	t.Run("a failing Jobs read keeps the page and names its first job", func(t *testing.T) {
+		// Jobs answers a page in one read, so a failed read decides nothing
+		// for the page: every input and every job's state stays.
+		first, second := sequentialID(1, 1), sequentialID(1, 2)
+		store := &reconcileStore{
+			inputs:  []stagedInput{{jobID: first, ref: stagingRef(t, "first")}, {jobID: second, ref: stagingRef(t, "second")}},
+			settled: []uuid.UUID{first, second},
+		}
+		storage := &reconcileStorage{}
+		reconciler := newTestReconciler(store, storage, reconcileJobs{fail: errors.New("jobs read failed")})
+		requireErrorNames(t, reconciler.reclaimTerminalInputs(context.Background()), "2 staged incident bundles", first.String(), "jobs read failed")
+		requireErrorNames(t, reconciler.expireJobState(context.Background()), "2 settled jobs", first.String(), "jobs read failed")
+		if len(storage.removedStaged) != 0 || len(store.cleared) != 0 || len(store.deleted) != 0 {
+			t.Fatalf("removed %v, cleared %v, deleted %v after a failed Jobs read", storage.removedStaged, store.cleared, store.deleted)
+		}
+	})
+
+	t.Run("an unexpected-object report refuses no start, however wrapped", func(t *testing.T) {
+		report := &UnexpectedStoredObjectsError{Keys: []string{"incident-bundles/imports/stray"}}
+		failure := errors.New("removal failed")
+		if err := withoutUnexpectedObjects(fmt.Errorf("visit staged uploads: %w", report)); err != nil {
+			t.Fatalf("a wrapped report alone = %v; want nil", err)
+		}
+		kept := withoutUnexpectedObjects(errors.Join(failure, errors.Join(fmt.Errorf("visit: %w", report), report)))
+		if !errors.Is(kept, failure) || errors.As(kept, new(*UnexpectedStoredObjectsError)) {
+			t.Fatalf("a joined failure and reports = %v; want the failure alone", kept)
+		}
 	})
 
 	t.Run("reclaim stops at a failing page read or a cancelled context", func(t *testing.T) {
@@ -434,9 +507,14 @@ func TestStorageReconcilerKeepsWhatItCannotProveUnused_Unit(t *testing.T) {
 				storage.stagedVisitErr = errors.New("staged walk failed")
 			}},
 		} {
+			// The start is refused by what Module.ReconcileStorage returns;
+			// the sweep's own failure, on fresh fakes, joins every pass.
 			store, storage := &reconcileStore{}, &reconcileStorage{}
 			tc.arrange(store, storage)
-			refusal, failure := newTestReconciler(store, storage, reconcileJobs{}).startupSweep(context.Background())
+			refusal := (&Module{reconciler: newTestReconciler(store, storage, reconcileJobs{})}).ReconcileStorage(context.Background())
+			store, storage = &reconcileStore{}, &reconcileStorage{}
+			tc.arrange(store, storage)
+			_, failure := newTestReconciler(store, storage, reconcileJobs{}).startupSweep(context.Background())
 			if (refusal != nil) != tc.refuses || (failure == nil) != (tc.name == "a clean sweep") {
 				t.Fatalf("%s: refusal %v, failure %v; want refusal %v", tc.name, refusal, failure, tc.refuses)
 			}
@@ -491,30 +569,32 @@ func TestStorageReconcilerKeepsWhatItCannotProveUnused_Unit(t *testing.T) {
 	})
 
 	t.Run("retention deletes the state of jobs Jobs no longer shows, and their archives in the same sweep", func(t *testing.T) {
-		expired, visible, unreadable, expiredImport := sequentialID(1, 1), sequentialID(1, 2), sequentialID(1, 3), sequentialID(1, 4)
-		expiredBundle, visibleBundle, unreadableBundle := sequentialID(3, 1), sequentialID(3, 2), sequentialID(3, 3)
+		expired, visible, pending, expiredImport := sequentialID(1, 1), sequentialID(1, 2), sequentialID(1, 3), sequentialID(1, 4)
+		expiredBundle, visibleBundle, pendingBundle := sequentialID(3, 1), sequentialID(3, 2), sequentialID(3, 3)
 		store := &reconcileStore{
-			settled:   []uuid.UUID{expired, visible, unreadable, expiredImport},
-			described: map[uuid.UUID]bool{expiredBundle: true, visibleBundle: true, unreadableBundle: true},
-			intents:   map[uuid.UUID]uuid.UUID{expiredBundle: expired, visibleBundle: visible, unreadableBundle: unreadable},
+			settled:   []uuid.UUID{expired, visible, pending, expiredImport},
+			described: map[uuid.UUID]bool{expiredBundle: true, visibleBundle: true, pendingBundle: true},
+			intents:   map[uuid.UUID]uuid.UUID{expiredBundle: expired, visibleBundle: visible, pendingBundle: pending},
 		}
 		for i := 5; i <= reconciliationBatch+5; i++ {
 			store.settled = append(store.settled, sequentialID(1, i))
 		}
-		operations := reconcileJobs{
-			status: map[uuid.UUID]string{visible: jobs.StatusSucceeded},
-			err:    map[uuid.UUID]error{unreadable: errors.New("jobs read failed")},
-		}
+		var reads [][]uuid.UUID
+		operations := reconcileJobs{status: map[uuid.UUID]string{visible: jobs.StatusSucceeded, pending: jobs.StatusRunning}, reads: &reads}
 		storage := &reconcileStorage{published: []StoredBundle{
-			publishedObject(t, expiredBundle, false), publishedObject(t, visibleBundle, false), publishedObject(t, unreadableBundle, false),
+			publishedObject(t, expiredBundle, false), publishedObject(t, visibleBundle, false), publishedObject(t, pendingBundle, false),
 		}}
-		err := newTestReconciler(store, storage, operations).servingSweep(context.Background())
-		requireErrorNames(t, err, "state of job "+unreadable.String(), "jobs read failed")
+		if err := newTestReconciler(store, storage, operations).servingSweep(context.Background()); err != nil {
+			t.Fatal(err)
+		}
 		if store.settledPages != 2 || len(store.deleted) != reconciliationBatch+3 || store.deleted[0] != expired || store.deleted[1] != expiredImport {
 			t.Fatalf("read %d pages and deleted %d jobs starting %v; want 2 pages and the expired export, the expired import and the second page", store.settledPages, len(store.deleted), store.deleted[:2])
 		}
-		if slices.Contains(store.deleted, visible) || slices.Contains(store.deleted, unreadable) {
-			t.Fatal("retention deleted the state of a job Jobs shows or could not read")
+		if slices.Contains(store.deleted, visible) || slices.Contains(store.deleted, pending) {
+			t.Fatal("retention deleted the state of a job Jobs shows")
+		}
+		if len(reads) < 2 || len(reads[0]) != reconciliationBatch || len(reads[1]) != 5 {
+			t.Fatalf("retention read Jobs as %d reads; want one per page, %d jobs then 5", len(reads), reconciliationBatch)
 		}
 		if want := []string{publishedObject(t, expiredBundle, false).Ref.String()}; !slices.Equal(storage.removedPublished, want) {
 			t.Fatalf("removed archives %v, want only the expired export's %v", storage.removedPublished, want)
@@ -539,6 +619,81 @@ func TestStorageReconcilerKeepsWhatItCannotProveUnused_Unit(t *testing.T) {
 		}
 		if !slices.Equal(storage.removedPublished, []string{archive.Ref.String()}) {
 			t.Fatalf("the next sweep removed %v, want the unreferenced archive", storage.removedPublished)
+		}
+	})
+
+	t.Run("archive removal waits for a backup capture to release the capture fence", func(t *testing.T) {
+		// Retention deletes the expired export's descriptor, then its archive.
+		// A capture whose snapshot listed the archive holds the fence until
+		// it has copied it: the sweep keeps the archive without failing, and
+		// the next sweep, after the capture, removes it under the fence. An
+		// unfinished write was never described, so no capture lists it.
+		expired, expiredBundle := sequentialID(1, 1), sequentialID(3, 1)
+		archive, unfinished := publishedObject(t, expiredBundle, false), publishedObject(t, sequentialID(6, 1), true)
+		store := &reconcileStore{
+			settled: []uuid.UUID{expired}, described: map[uuid.UUID]bool{expiredBundle: true}, intents: map[uuid.UUID]uuid.UUID{expiredBundle: expired},
+			captureHolds: true,
+		}
+		storage := &reconcileStorage{published: []StoredBundle{archive, unfinished}, fence: store}
+		reconciler := newTestReconciler(store, storage, reconcileJobs{})
+		if err := reconciler.servingSweep(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(store.deleted, []uuid.UUID{expired}) || len(storage.removedPublished) != 0 {
+			t.Fatalf("during the capture deleted %v and removed %v; want the rows gone and the archive kept", store.deleted, storage.removedPublished)
+		}
+		if _, err := reconciler.startupSweep(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(storage.removedPublished, []string{unfinished.Ref.String()}) {
+			t.Fatalf("startup during the capture removed %v, want only the unfinished write", storage.removedPublished)
+		}
+		store.captureHolds = false
+		storage.removedPublished, storage.removedUnfenced = nil, nil
+		storage.published = []StoredBundle{archive}
+		if err := reconciler.servingSweep(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(storage.removedPublished, []string{archive.Ref.String()}) || len(storage.removedUnfenced) != 0 || store.fenceHeld {
+			t.Fatalf("after the capture removed %v, %v without the fence, fence still held %v", storage.removedPublished, storage.removedUnfenced, store.fenceHeld)
+		}
+		store.fenceErr = errors.New("fence unavailable")
+		storage.removedPublished = nil
+		requireErrorNames(t, reconciler.collectPublished(context.Background(), false), archive.Ref.String(), "fence unavailable")
+		if len(storage.removedPublished) != 0 {
+			t.Fatal("removed an archive without the capture fence")
+		}
+	})
+
+	t.Run("a content read that loses its archive to retention answers not found", func(t *testing.T) {
+		// Retention deletes the descriptor before the archive, so an archive
+		// gone along with its descriptor was removed after the read found the
+		// descriptor. One gone under a remaining descriptor is a fault.
+		bundleID := sequentialID(3, 1)
+		record := descriptorRecord{BundleID: bundleID, BundleStorageRef: publishedObject(t, bundleID, false).Ref, BundleByteSize: 1, BundleSHA256: strings.Repeat("a", 64)}
+		absent := fmt.Errorf("open archive: %w", fs.ErrNotExist)
+		for _, tc := range []struct {
+			name      string
+			openErr   error
+			described map[uuid.UUID]bool
+			readErr   error
+			status    int
+		}{
+			{"archive and descriptor gone", absent, nil, nil, http.StatusNotFound},
+			{"archive gone under its descriptor", absent, map[uuid.UUID]bool{bundleID: true}, nil, http.StatusInternalServerError},
+			{"descriptor recheck fails", absent, nil, errors.New("database unavailable"), http.StatusInternalServerError},
+			{"archive unreadable", errors.New("integrity mismatch"), nil, nil, http.StatusInternalServerError},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				storage := &openFailingStorage{err: tc.openErr}
+				_, apiErr := openContent(t.Context(), storage, &reconcileStore{described: tc.described, describedErr: tc.readErr}, record)
+				if apiErr == nil || apiErr.Status != tc.status {
+					t.Fatalf("content open = %#v, want status %d", apiErr, tc.status)
+				}
+				if tc.status == http.StatusNotFound && apiErr.Code != "incident_bundle_not_found" {
+					t.Fatalf("code %q, want incident_bundle_not_found", apiErr.Code)
+				}
+			})
 		}
 	})
 
@@ -585,4 +740,14 @@ func TestStorageReconcilerKeepsWhatItCannotProveUnused_Unit(t *testing.T) {
 			t.Fatalf("startup removed staged %v, published %v; want each pass to finish its own work", storage.removedStaged, storage.removedPublished)
 		}
 	})
+}
+
+// openFailingStorage fails every published-archive open with err.
+type openFailingStorage struct {
+	reconcileStorage
+	err error
+}
+
+func (s *openFailingStorage) OpenPublished(context.Context, uuid.UUID, BundleStorageRef, ArchiveContent) (io.ReadCloser, error) {
+	return nil, s.err
 }

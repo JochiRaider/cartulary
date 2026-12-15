@@ -3,7 +3,6 @@ package incidentbundles_test
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"io"
 	"maps"
 	"net/http"
@@ -232,7 +231,18 @@ func TestSupersededTimelineReplacementSurvivesImport_Integration(t *testing.T) {
 	}
 }
 
-func TestIncidentBundlesEvidenceBlobStagingCleanup_Integration(t *testing.T) {
+// TestIncidentBundleRejectionStagesAndBlobStaging_Integration proves one
+// import rejection per stage end to end, each failing closed and leaving no
+// state: bundle verification, a family's typed preparation, the final
+// transaction's cross-family validation, and its duplicate check. It also
+// proves the export's rejections of stored state and the acceptance of
+// directory entries, an empty blob and quarantined bytes. Each stage's other
+// verdicts are proven where they are decided: bundle verification by
+// TestVerifyBundle*, the archive limits by TestArchiveStream_Unit_*, their
+// settings by app.server's TestModuleSettingsProjection_Unit and the
+// configured ceiling by the envelope failures test, and each family's rows by
+// its source port's unit and transaction tests.
+func TestIncidentBundleRejectionStagesAndBlobStaging_Integration(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
 	sourceHarness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "extension_profile-incident-bundle-failure-source", TestRouteMode: appserver.TestRouteModeDisabled})
 	targetHarness := startIsolatedIncidentBundleServer(t, runtime, "extension_profile-incident-bundle-failure-target")
@@ -291,111 +301,6 @@ func TestIncidentBundlesEvidenceBlobStagingCleanup_Integration(t *testing.T) {
 			}
 		}
 	}
-	// Row legality is proven at Evidence's preparation port and transaction
-	// tests (TestEvidencePortable*Admission_Unit, *Transaction_Integration).
-	// One end-to-end import per invariant proves the job fails closed and
-	// leaves no state.
-	t.Run("typed portable custody history", func(t *testing.T) {
-		for index, tc := range []struct {
-			name, field, invariant, family string
-			value                          any
-			missing                        bool
-		}{
-			{name: "unknown member", field: "unrecognized", invariant: "row_shape_exact", value: true},
-			{name: "lossy occurrence", field: "occurred_at", invariant: "custody_ordered", value: "2024-01-01T00:00:00.1234567Z"},
-			{name: "missing Evidence", field: "evidence_record_id", invariant: "custody_same_incident", value: uuid.NewString()},
-			{name: "missing historical actor", field: "actor_user_id", invariant: "reference_complete", family: "actors", value: uuid.NewString()},
-		} {
-			t.Run(tc.name, func(t *testing.T) {
-				rows := decodeNDJSONRows(t, members["data/evidence_custody_events.ndjson"])
-				if len(rows) != 1 {
-					t.Fatalf("custody fixture rows=%d", len(rows))
-				}
-				if tc.missing {
-					delete(rows[0], tc.field)
-				} else {
-					rows[0][tc.field] = tc.value
-				}
-				candidate := writeStructuredBundle(t, members.withMember("data/evidence_custody_events.ndjson", encodeNDJSONRows(t, rows)))
-				failed := assertImportFailureLeavesState(t, targetHarness, targetAdmin, incidentID, fmt.Sprintf("typed-custody-%d", index), candidate, "source_family_invalid")
-				details := failed["error_summary"].(map[string]any)["details"].(map[string]any)
-				family := tc.family
-				if family == "" {
-					family = "evidence"
-				}
-				if len(details) != 3 || details["reason_code"] != "source_family_invalid" || details["source_family_id"] != family || details["invariant_id"] != family+"."+tc.invariant {
-					t.Fatalf("typed custody failure=%#v", details)
-				}
-			})
-		}
-	})
-
-	t.Run("typed portable blob metadata", func(t *testing.T) {
-		rows := decodeNDJSONRows(t, members["data/object_blobs.ndjson"])
-		rows[0]["upload_state"] = "unknown"
-		candidate := writeStructuredBundle(t, members.withMember("data/object_blobs.ndjson", encodeNDJSONRows(t, rows)))
-		failed := assertImportFailureLeavesState(t, targetHarness, targetAdmin, incidentID, "typed-blob", candidate, "source_family_invalid")
-		details := failed["error_summary"].(map[string]any)["details"].(map[string]any)
-		if len(details) != 3 || details["reason_code"] != "source_family_invalid" || details["source_family_id"] != "evidence" || details["invariant_id"] != "evidence.lifecycle_legal" {
-			t.Fatalf("typed Blob metadata failure=%#v", details)
-		}
-	})
-
-	t.Run("archive cannot supply physical blob keys", func(t *testing.T) {
-		rows := decodeNDJSONRows(t, members["data/object_blobs.ndjson"])
-		rows[0]["storage_key"] = "incidents/source/object-blobs/source/objects/source"
-		candidate := writeStructuredBundle(t, members.withMember("data/object_blobs.ndjson", encodeNDJSONRows(t, rows)))
-		failed := assertImportFailureLeavesState(t, targetHarness, targetAdmin, incidentID, "physical-key", candidate, "source_family_invalid")
-		details := failed["error_summary"].(map[string]any)["details"].(map[string]any)
-		if len(details) != 3 || details["reason_code"] != "source_family_invalid" || details["source_family_id"] != "evidence" || details["invariant_id"] != "evidence.storage_reference_legal" {
-			t.Fatalf("physical key admission lost owner: %#v", details)
-		}
-	})
-
-	t.Run("Evidence record typed admission", func(t *testing.T) {
-		cases := []struct {
-			name, field, invariant, family string
-			value                          any
-			missing                        bool
-		}{
-			{name: "missing collector Party", field: "collector_party_id", value: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", invariant: "references_same_incident"},
-			{name: "nil identity", field: "record_id", value: uuid.Nil.String(), invariant: "source_identity_admitted"},
-			{name: "other incident", field: "incident_id", value: uuid.NewString(), invariant: "envelope_type_scope"},
-		}
-		for index, tc := range cases {
-			t.Run(tc.name, func(t *testing.T) {
-				rows := decodeNDJSONRows(t, members["data/evidence_records.ndjson"])
-				if tc.missing {
-					delete(rows[0], tc.field)
-				} else {
-					rows[0][tc.field] = tc.value
-				}
-				candidate := writeStructuredBundle(t, members.withMember("data/evidence_records.ndjson", encodeNDJSONRows(t, rows)))
-				failed := assertImportFailureLeavesState(t, targetHarness, targetAdmin, incidentID, fmt.Sprintf("typed-evidence-%d", index), candidate, "source_family_invalid")
-				details := failed["error_summary"].(map[string]any)["details"].(map[string]any)
-				family := tc.family
-				if family == "" {
-					family = "evidence"
-				}
-				if len(details) != 3 || details["reason_code"] != "source_family_invalid" || details["source_family_id"] != family || details["invariant_id"] != family+"."+tc.invariant {
-					t.Fatalf("Evidence typed failure=%#v", details)
-				}
-			})
-		}
-	})
-
-	t.Run("Evidence associations use authoritative Blob state", func(t *testing.T) {
-		rows := decodeNDJSONRows(t, members["data/evidence_records.ndjson"])
-		rows[0]["lifecycle_state"], rows[0]["upload_state"] = "available", "available"
-		rows[0]["object_blob_id"], rows[0]["storage_ref"] = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", nil
-		candidate := writeStructuredBundle(t, members.withMember("data/evidence_records.ndjson", encodeNDJSONRows(t, rows)))
-		failed := assertImportFailureLeavesState(t, targetHarness, targetAdmin, incidentID, "blob-association-missing", candidate, "source_family_invalid")
-		details := failed["error_summary"].(map[string]any)["details"].(map[string]any)
-		if len(details) != 3 || details["reason_code"] != "source_family_invalid" || details["source_family_id"] != "evidence" || details["invariant_id"] != "evidence.object_metadata_agree" {
-			t.Fatalf("Blob association failure=%#v", details)
-		}
-	})
-
 	t.Run("export finalized observation disagreement", func(t *testing.T) {
 		// Arrange invalid retained metadata; public commands do not create these
 		// states. Evidence's export test covers every disagreement and state.
@@ -413,12 +318,11 @@ func TestIncidentBundlesEvidenceBlobStagingCleanup_Integration(t *testing.T) {
 		}), http.StatusAccepted)["data"].(map[string]any)
 		jobID := job["job_id"].(string)
 		terminal := waitFailedJob(t, sourceHarness.Server, sourceAdmin, jobID)
-		// The export reason registry holds no source_family_invalid: a family
-		// invariant failure leaves a required file unmaterialized, and the
-		// details carry only the registered reason.
-		requireFailedJobReason(t, terminal, "incident_bundle_export_rejected", "missing_required_file")
+		// A family invariant failing on the stored state is that family's
+		// verdict, with exactly the REQ-01-642 details (Core 01 REQ-01-486).
+		requireFailedJobReason(t, terminal, "incident_bundle_export_rejected", "source_family_invalid")
 		details := terminal["error_summary"].(map[string]any)["details"].(map[string]any)
-		if len(details) != 1 {
+		if len(details) != 3 || details["source_family_id"] != "evidence" || details["invariant_id"] != "evidence.byte_size_digest_agree" {
 			t.Fatalf("export observation disagreement exposed unregistered details: %#v", details)
 		}
 		if countRows(t, sourceHarness.DB, `SELECT count(*) FROM incident_bundle_exports WHERE export_job_id=$1`, jobID) != 0 {
@@ -451,219 +355,58 @@ func TestIncidentBundlesEvidenceBlobStagingCleanup_Integration(t *testing.T) {
 		}
 	})
 
-	manifestVariant := func(field string, value any) []byte {
-		var manifest map[string]any
-		if err := json.Unmarshal(members["manifest.json"], &manifest); err != nil {
-			t.Fatal(err)
-		}
-		manifest[field] = value
-		encoded, err := json.Marshal(manifest)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return portabilitysupport.FilesZip(t, members.withMember("manifest.json", append(encoded, '\n')))
-	}
-	// Keep the manifest intact so this variant reaches the blob identity check.
-	wrongBlob := []byte("extension_profile wrong blob bytes\n")
-	wrongBytes := members.withMember(blobPath, wrongBlob)
-	originalLine := []byte(seeded.BlobSHA + "  " + blobPath + "\n")
-	if bytes.Count(members["integrity/checksums.sha256"], originalLine) != 1 {
-		t.Fatal("expected one checksum for the exported blob")
-	}
-	wrongBytes["integrity/checksums.sha256"] = bytes.Replace(members["integrity/checksums.sha256"], originalLine, []byte(hashHexBytes(wrongBlob)+"  "+blobPath+"\n"), 1)
-	importCases := []struct {
-		name       string
-		txn        string
-		bundle     []byte
-		wantReason string
-	}{
-		{
-			name:       "checksum mismatch",
-			txn:        "txn-import-checksum-mismatch",
-			bundle:     portabilitysupport.FilesZip(t, members.withMember("data/records.ndjson", append(bytes.Clone(members["data/records.ndjson"]), "corrupt\n"...))),
-			wantReason: "checksum_mismatch",
-		},
-		{
-			name:       "missing blob",
-			txn:        "txn-import-missing-blob",
-			bundle:     portabilitysupport.FilesZip(t, members.withoutMember(blobPath)),
-			wantReason: "missing_required_blob",
-		},
-		{
-			name:       "blob hash mismatch",
-			txn:        "txn-import-blob-hash-mismatch",
-			bundle:     portabilitysupport.FilesZip(t, wrongBytes),
-			wantReason: "blob_hash_mismatch",
-		},
-		{
-			name:       "malformed manifest",
-			txn:        "txn-import-malformed-manifest",
-			bundle:     manifestVariant("bundle_version", nil),
-			wantReason: "malformed_manifest",
-		},
-		{
-			name:       "unsupported bundle version",
-			txn:        "txn-import-unsupported-bundle-version",
-			bundle:     manifestVariant("bundle_version", float64(2)),
-			wantReason: "unsupported_bundle_version",
-		},
-		{
-			name:       "unsupported required capability",
-			txn:        "txn-import-unsupported-required-capability",
-			bundle:     manifestVariant("required_capabilities", []any{"snapshots"}),
-			wantReason: "extension_capability_not_supported",
-		},
-		{
-			name:       "signature mismatch",
-			txn:        "txn-import-signature-mismatch",
-			bundle:     portabilitysupport.FilesZip(t, members.withMember("integrity/signature.ed25519", []byte("not-a-supported-signature"))),
-			wantReason: "signature_mismatch",
-		},
-		{
-			name:       "unknown optional section",
-			txn:        "txn-import-unknown-optional-section",
-			bundle:     manifestVariant("optional_sections", []any{"unknown_section"}),
-			wantReason: "malformed_manifest",
-		},
-	}
-	for _, tc := range importCases {
-		t.Run(tc.name, func(t *testing.T) {
-			assertImportFailureLeavesState(t, targetHarness, targetAdmin, incidentID, tc.txn, tc.bundle, tc.wantReason)
-		})
-	}
+	t.Run("bundle verification: a missing blob", func(t *testing.T) {
+		assertImportFailureLeavesState(t, targetHarness, targetAdmin, incidentID, "txn-import-missing-blob", portabilitysupport.FilesZip(t, members.withoutMember(blobPath)), "missing_required_blob")
+	})
 
-	t.Run("blob observations agree before staging", func(t *testing.T) {
-		rows := decodeNDJSONRows(t, members["data/object_blobs.ndjson"])
-		if len(rows) != 1 || rows[0]["upload_state"] != "available" ||
-			rows[0]["byte_size"] != float64(len("extension_profile incident bundle blob\n")) ||
-			rows[0]["observed_size"] != float64(len("extension_profile incident bundle blob\n")) {
-			t.Fatalf("expected one complete available blob observation: %#v", rows)
+	t.Run("family preparation: a hostile records envelope", func(t *testing.T) {
+		const hostile = "SELECT secret FROM records"
+		rows := decodeNDJSONRows(t, members["data/records.ndjson"])
+		if len(rows) == 0 {
+			t.Fatal("the records fixture holds no envelope")
 		}
-		// Every other disagreement is proven at Evidence's preparation port.
-		rows[0]["byte_size"], rows[0]["observed_size"] = 123, 123
-		candidate := writeStructuredBundle(t, members.withMember("data/object_blobs.ndjson", encodeNDJSONRows(t, rows)))
-		terminal := assertImportFailureLeavesState(t, targetHarness, targetAdmin, incidentID, "blob-observation", candidate, "source_family_invalid")
+		rows[0] = maps.Clone(rows[0])
+		rows[0]["hostile_member_name"] = hostile
+		terminal := assertImportFailureLeavesState(t, targetHarness, targetAdmin, incidentID, "txn-import-records-envelope-legal",
+			writeStructuredBundle(t, members.withMember("data/records.ndjson", encodeNDJSONRows(t, rows))), "source_family_invalid")
 		details := terminal["error_summary"].(map[string]any)["details"].(map[string]any)
-		if len(details) != 3 || details["reason_code"] != "source_family_invalid" ||
-			details["source_family_id"] != "evidence" || details["invariant_id"] != "evidence.byte_size_digest_agree" {
-			t.Fatalf("blob observation failure is not exact and redacted: %#v", details)
+		if len(details) != 3 || details["source_family_id"] != "records" || details["invariant_id"] != "records.envelope_legal" {
+			t.Fatalf("records failure details are not closed: %#v", details)
+		}
+		if encoded, err := json.Marshal(terminal); err != nil || strings.Contains(string(encoded), hostile) {
+			t.Fatalf("records failure exposed hostile source content: %s (%v)", encoded, err)
 		}
 	})
 
-	t.Run("records invariant failures are closed and atomic", func(t *testing.T) {
-		recordRows := decodeNDJSONRows(t, members["data/records.ndjson"])
-		if len(recordRows) == 0 {
-			t.Fatal("records invariant fixture requires at least one envelope")
-		}
-		incidentMismatchRows := append([]map[string]any(nil), recordRows...)
-		incidentMismatchRows[0] = maps.Clone(incidentMismatchRows[0])
-		incidentMismatchRows[0]["incident_id"] = uuid.NewString()
-		envelopeRows := append([]map[string]any(nil), recordRows...)
-		envelopeRows[0] = maps.Clone(envelopeRows[0])
-		envelopeRows[0]["hostile_member_name"] = "SELECT secret FROM records"
-		// Isolate Records validation from earlier Revisions Apply reference checks.
-		subtypeIncomplete := members.withMember("data/timeline_records.ndjson", nil)
-		for _, path := range []string{"data/change_sets.ndjson", "data/change_set_mutations.ndjson", "data/record_revisions.ndjson"} {
-			subtypeIncomplete[path] = nil
-		}
-		cases := []struct {
-			name        string
-			txn         string
-			bundle      []byte
-			invariantID string
-			hostile     string
-		}{
-			{
-				name:        "incident scope",
-				txn:         "txn-import-records-incident-scope",
-				bundle:      writeStructuredBundle(t, members.withMember("data/records.ndjson", encodeNDJSONRows(t, incidentMismatchRows))),
-				invariantID: "records.incident_scope",
-			},
-			{
-				name:        "envelope legal",
-				txn:         "txn-import-records-envelope-legal",
-				bundle:      writeStructuredBundle(t, members.withMember("data/records.ndjson", encodeNDJSONRows(t, envelopeRows))),
-				invariantID: "records.envelope_legal",
-				hostile:     "SELECT secret FROM records",
-			},
-			{
-				name:        "subtype complete",
-				txn:         "txn-import-records-subtype-complete",
-				bundle:      writeStructuredBundle(t, subtypeIncomplete),
-				invariantID: "records.subtype_complete",
-			},
-		}
-		for _, testCase := range cases {
-			t.Run(testCase.name, func(t *testing.T) {
-				terminal := assertImportFailureLeavesState(
-					t,
-					targetHarness,
-					targetAdmin,
-					incidentID,
-					testCase.txn,
-					testCase.bundle,
-					"source_family_invalid",
-				)
-				errorSummary := terminal["error_summary"].(map[string]any)
-				details := errorSummary["details"].(map[string]any)
-				if len(details) != 3 ||
-					details["reason_code"] != "source_family_invalid" ||
-					details["source_family_id"] != "records" ||
-					details["invariant_id"] != testCase.invariantID {
-					t.Fatalf("records failure details are not closed: %#v", details)
-				}
-				encoded, err := json.Marshal(terminal)
-				if err != nil {
-					t.Fatalf("encode records failure result: %v", err)
-				}
-				if testCase.hostile != "" &&
-					strings.Contains(string(encoded), testCase.hostile) {
-					t.Fatalf("records failure exposed hostile source content: %s", encoded)
-				}
-			})
+	t.Run("final validation: Evidence naming a missing Party", func(t *testing.T) {
+		rows := decodeNDJSONRows(t, members["data/evidence_records.ndjson"])
+		rows[0]["collector_party_id"] = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+		terminal := assertImportFailureLeavesState(t, targetHarness, targetAdmin, incidentID, "txn-import-missing-party",
+			writeStructuredBundle(t, members.withMember("data/evidence_records.ndjson", encodeNDJSONRows(t, rows))), "source_family_invalid")
+		details := terminal["error_summary"].(map[string]any)["details"].(map[string]any)
+		if len(details) != 3 || details["source_family_id"] != "evidence" || details["invariant_id"] != "evidence.references_same_incident" {
+			t.Fatalf("missing Party failure=%#v", details)
 		}
 	})
 
-	t.Run("safe directory entries import", func(t *testing.T) {
-		directoryHarness := startIsolatedIncidentBundleServer(t, runtime, "extension_profile-incident-bundle-directory-import")
-		directoryAdmin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, directoryHarness.Server.HTTP.URL)
+	// Directory entries are structural and import; a second import of the
+	// incident is then the final transaction's duplicate.
+	t.Run("directory entries import, and a second import is a duplicate", func(t *testing.T) {
 		directories := maps.Clone(members)
 		for _, path := range []string{"data/", "integrity/", "ext/"} {
 			directories[path] = nil
 		}
-		terminal := importBundleAndWait(t, directoryHarness.Server, directoryAdmin, portabilitysupport.FilesZip(t, directories), "txn-import-safe-directories")
-		if terminal["status"] != "succeeded" {
+		terminal := importBundleAndWait(t, targetHarness.Server, targetAdmin, portabilitysupport.FilesZip(t, directories), "txn-import-safe-directories")
+		summary, _ := terminal["result_summary"].(map[string]any)
+		if terminal["status"] != "succeeded" || summary["code"] != "incident_bundle_imported" {
 			encoded, _ := json.MarshalIndent(terminal, "", "  ")
 			t.Fatalf("directory-bearing import did not succeed: %s", encoded)
 		}
-		summary := terminal["result_summary"].(map[string]any)
-		if summary["code"] != "incident_bundle_imported" {
-			t.Fatalf("directory-bearing import summary mismatch: %#v", summary)
-		}
-		refs := summary["resource_refs"].([]any)
-		if len(refs) != 1 || refs[0].(map[string]any)["id"] != incidentID {
+		if refs := summary["resource_refs"].([]any); len(refs) != 1 || refs[0].(map[string]any)["id"] != incidentID {
 			t.Fatalf("directory-bearing import refs mismatch: %#v", refs)
 		}
-		assertNoIncidentBundleStaging(t, directoryHarness.Server)
+		assertImportFailureLeavesState(t, targetHarness, targetAdmin, incidentID, "txn-import-duplicate-incident", bundleBytes, "duplicate_incident_id")
 	})
-
-	t.Run("archive extracted byte limit", func(t *testing.T) {
-		limitHarness := startIsolatedIncidentBundleServerWithEnv(t, runtime, "extension_profile-incident-bundle-extracted-limit", map[string]string{
-			"CARTULARY__LIMITS__INCIDENT_BUNDLES__MAX_EXTRACTED_BYTES": "1",
-		})
-		limitAdmin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, limitHarness.Server.HTTP.URL)
-		assertImportFailureLeavesState(t, limitHarness, limitAdmin, incidentID, "txn-import-extracted-limit", bundleBytes, "archive_extracted_bytes_exceeded")
-	})
-	t.Run("archive member count limit", func(t *testing.T) {
-		limitHarness := startIsolatedIncidentBundleServerWithEnv(t, runtime, "extension_profile-incident-bundle-member-limit", map[string]string{
-			"CARTULARY__LIMITS__ARCHIVES__MAX_MEMBERS": "20",
-		})
-		limitAdmin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, limitHarness.Server.HTTP.URL)
-		assertImportFailureLeavesState(t, limitHarness, limitAdmin, incidentID, "txn-import-member-limit", bundleBytes, "archive_member_count_exceeded")
-	})
-
-	importBundleAndWait(t, targetHarness.Server, targetAdmin, bundleBytes, "txn-import-duplicate-baseline")
-	assertImportFailureLeavesState(t, targetHarness, targetAdmin, incidentID, "txn-import-duplicate-incident", bundleBytes, "duplicate_incident_id")
 
 	t.Run("zero byte blob with no expected digest", func(t *testing.T) {
 		const emptySHA = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"

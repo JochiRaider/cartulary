@@ -7,6 +7,7 @@ import (
 	"compress/gzip"
 	"context"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -15,8 +16,11 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 	"github.com/JochiRaider/cartulary/internal/modules/stagedobjects"
@@ -76,6 +80,7 @@ func (s *archiveTestStaging) OpenSealed(_ context.Context, operation string, ref
 type archiveTestMember struct {
 	name, value string
 	link        bool
+	directory   bool
 	compressed  bool
 }
 
@@ -91,6 +96,9 @@ func testStreamContainer(t testing.TB, kind string, entries []archiveTestMember)
 			}
 			if entry.link {
 				header.SetMode(os.ModeSymlink | 0600)
+			}
+			if entry.directory {
+				header.SetMode(os.ModeDir | 0700)
 			}
 			destination, err := writer.CreateHeader(header)
 			if err != nil {
@@ -118,10 +126,15 @@ func testStreamContainer(t testing.TB, kind string, entries []archiveTestMember)
 				header.Size = 0
 				header.Linkname = "target"
 			}
+			if entry.directory {
+				header.Typeflag = tar.TypeDir
+				header.Size = 0
+				header.Mode = 0700
+			}
 			if err := writer.WriteHeader(header); err != nil {
 				t.Fatal(err)
 			}
-			if !entry.link {
+			if !entry.link && !entry.directory {
 				if _, err := io.WriteString(writer, entry.value); err != nil {
 					t.Fatal(err)
 				}
@@ -140,6 +153,59 @@ func testStreamContainer(t testing.TB, kind string, entries []archiveTestMember)
 }
 
 func TestArchiveStream_Unit_AllContainersAndRejections(t *testing.T) {
+	// A container exactly at the member and extracted-byte limits is admitted
+	// in every format; one entry or one byte more is refused, as
+	// TestArchiveStream_Unit_VerdictIgnoresEntryOrder shows.
+	// Preparation admits the payload members it verified. Admission closes
+	// before the final transaction, which reads only what was admitted
+	// (Core 01 REQ-01-641).
+	t.Run("payload admission closes before the final transaction", func(t *testing.T) {
+		members := newArchiveTestMembers(t, testLimits())
+		for _, path := range []string{"blobs/sha256/admitted", "blobs/sha256/late"} {
+			if _, err := members.WriteMember(t.Context(), path, strings.NewReader(path)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		members.Seal()
+		payloads := newPayloadMembers(members)
+		admitted, err := payloads.AdmitPayload(t.Context(), "blobs/sha256/admitted")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := payloads.AdmitPayload(t.Context(), "blobs/sha256/absent"); !isVerificationReason(err, "missing_required_file") {
+			t.Fatalf("an absent payload was admitted: %v", err)
+		}
+		late, _ := members.Member("blobs/sha256/late")
+		payloads.closeAdmission()
+		if _, err := payloads.AdmitPayload(t.Context(), late.Path); !errors.Is(err, errPayloadAdmissionClosed) {
+			t.Fatalf("admission after closing returned %v", err)
+		}
+		if _, err := payloads.OpenPayload(t.Context(), late); !errors.Is(err, incidentportability.ErrPayloadNotAdmitted) {
+			t.Fatalf("a payload never admitted opened: %v", err)
+		}
+		reader, err := payloads.OpenPayload(t.Context(), admitted)
+		if err != nil {
+			t.Fatal("an admitted payload no longer opens", err)
+		}
+		defer reader.Close()
+		if content, err := io.ReadAll(reader); err != nil || string(content) != admitted.Path {
+			t.Fatalf("admitted payload read %q: %v", content, err)
+		}
+	})
+	t.Run("each format admits a container exactly at its limits", func(t *testing.T) {
+		limits := Limits{Archives: ArchiveLimits{MaxCompressionRatio: 100, MaxMembers: 2}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 5}}
+		entries := []archiveTestMember{{name: "data/a", value: "abc"}, {name: "data/b", value: "de"}}
+		for _, kind := range []string{"zip", "tar", "tar.gz"} {
+			raw := testStreamContainer(t, kind, entries)
+			members := newArchiveTestMembers(t, limits)
+			if err := stageBundleArchive(t.Context(), bytes.NewReader(raw), int64(len(raw)), members); err != nil {
+				t.Fatalf("%s at its limits: %v", kind, err)
+			}
+			if got := members.Members(); len(got) != 2 || got[0].ByteSize+got[1].ByteSize != 5 {
+				t.Fatalf("%s at its limits staged %+v", kind, got)
+			}
+		}
+	})
 	t.Run("preparation shares ceilings and confines profile paths", func(t *testing.T) {
 		budget := &memberBudget{bytes: 5, members: 2}
 		a, b := newArchiveTestMembers(t, testLimits()), newArchiveTestMembers(t, testLimits())
@@ -303,6 +369,92 @@ func TestArchiveStream_Unit_AllContainersAndRejections(t *testing.T) {
 			}
 		})
 	}
+	t.Run("zip_layout", func(t *testing.T) {
+		// Admission accepts only the exporter's ZIP layout, so archive/zip
+		// walks the directory admission counted. Each crafted layout is one
+		// archive/zip would read differently, and admission must refuse it
+		// before archive/zip runs: the post-read count check reports
+		// malformed_manifest instead.
+		valid := testStreamContainer(t, "zip", []archiveTestMember{{name: "data/value.ndjson", value: "{\"value\":1}\n"}})
+		endOffset := len(valid) - 22
+		directoryBytes := int(binary.LittleEndian.Uint32(valid[endOffset+12:]))
+		directoryOffset := int(binary.LittleEndian.Uint32(valid[endOffset+16:]))
+		if directoryOffset+directoryBytes != endOffset {
+			t.Fatal("the exporter's own layout changed")
+		}
+		withComment := func(comment []byte) []byte {
+			raw := slices.Clone(valid)
+			binary.LittleEndian.PutUint16(raw[endOffset+20:], uint16(len(comment)))
+			return append(raw, comment...)
+		}
+		// An end record inside the real one's comment, whose own empty comment
+		// fits: archive/zip takes it and reads the directory it names.
+		inner := make([]byte, 22)
+		binary.LittleEndian.PutUint32(inner, 0x06054b50)
+		// Headers past the declared directory: the end record declares the
+		// one real header and its bytes, and 65,536 more headers follow it.
+		// archive/zip reads headers until the first non-header and compares
+		// the count only modulo 65,536.
+		extra := make([]byte, 0, 65536*47)
+		for range 65536 {
+			header := make([]byte, 47)
+			binary.LittleEndian.PutUint32(header, 0x02014b50)
+			binary.LittleEndian.PutUint16(header[28:], 1)
+			header[46] = 'x'
+			extra = append(extra, header...)
+		}
+		trailing := slices.Concat(valid[:endOffset], extra, valid[endOffset:])
+		gap := slices.Concat(valid[:endOffset], make([]byte, 8), valid[endOffset:])
+		leading := slices.Concat([]byte("PK\x07\x08"), make([]byte, 60), valid)
+		for _, tc := range []struct {
+			name string
+			raw  []byte
+		}{
+			{"comment", withComment([]byte("note"))},
+			{"end record inside the comment", withComment(append(slices.Clone(inner), 0))},
+			{"headers past the declared directory", trailing},
+			{"gap before the end record", gap},
+			{"leading data", leading},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				err := stageBundleArchive(t.Context(), bytes.NewReader(tc.raw), int64(len(tc.raw)), newArchiveTestMembers(t, testLimits()))
+				if !isVerificationReason(err, "unsupported_member_type") {
+					t.Fatalf("layout admission: %v, want unsupported_member_type", err)
+				}
+			})
+		}
+		t.Run("zip64", func(t *testing.T) {
+			// 65,535 entries make archive/zip's writer add the ZIP64 end
+			// record and locator.
+			var out bytes.Buffer
+			writer := zip.NewWriter(&out)
+			for i := range 65535 {
+				if _, err := writer.CreateHeader(&zip.FileHeader{Name: strconv.Itoa(i), Method: zip.Store}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := writer.Close(); err != nil {
+				t.Fatal(err)
+			}
+			raw := out.Bytes()
+			limits := Limits{Archives: ArchiveLimits{MaxCompressionRatio: 100, MaxMembers: 65535}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 64 << 30}}
+			count, err := admitZIPDirectory(bytes.NewReader(raw), int64(len(raw)), limits)
+			if err != nil || count != 65535 {
+				t.Fatalf("ZIP64 admission = %d, %v", count, err)
+			}
+			archive, err := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
+			if err != nil || len(archive.File) != count {
+				t.Fatalf("archive/zip read %v entries: %v", len(archive.File), err)
+			}
+			// Bytes between the ZIP64 end record and its locator: the locator
+			// still names the record, and archive/zip still reads it.
+			locator := len(raw) - 22 - 20
+			apart := slices.Concat(raw[:locator], make([]byte, 8), raw[locator:])
+			if _, err := admitZIPDirectory(bytes.NewReader(apart), int64(len(apart)), limits); !isVerificationReason(err, "unsupported_member_type") {
+				t.Fatalf("separated ZIP64 records: %v, want unsupported_member_type", err)
+			}
+		})
+	})
 }
 
 type boundedZeroSource struct {
@@ -321,6 +473,123 @@ func (s *boundedZeroSource) Read(p []byte) (int, error) {
 	clear(p[:n])
 	s.remaining -= n
 	return int(n), nil
+}
+
+// TestArchiveStream_Unit_VerdictIgnoresEntryOrder proves Core 01
+// REQ-01-642 and Core 04 AC-503 for the container stage: every order of a
+// container's entries gives one reason. Limits come before entry defects, and
+// of the entry defects the one at the smallest path is reported.
+func TestArchiveStream_Unit_VerdictIgnoresEntryOrder(t *testing.T) {
+	unsafe := archiveTestMember{name: "../escape", value: "x"}
+	laterUnsafe := archiveTestMember{name: "data/z/../escape", value: "x"}
+	link := archiveTestMember{name: "data/link", link: true}
+	linkAtValue := archiveTestMember{name: "data/value", link: true}
+	value := archiveTestMember{name: "data/value", value: "a"}
+	repeat := archiveTestMember{name: "data/value", value: "b"}
+	valid := archiveTestMember{name: "data/ok", value: "ok"}
+	large := archiveTestMember{name: "data/large", value: "123456"}
+	twoMembers := Limits{Archives: ArchiveLimits{MaxCompressionRatio: 100, MaxMembers: 2}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 64 << 30}}
+	fiveBytes := Limits{Archives: ArchiveLimits{MaxCompressionRatio: 100, MaxMembers: 10000}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 5}}
+	both := Limits{Archives: ArchiveLimits{MaxCompressionRatio: 100, MaxMembers: 2}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 5}}
+	cases := []struct {
+		name    string
+		entries []archiveTestMember
+		limits  Limits
+		// reasons maps a container kind to its reason; "" is every kind's.
+		reasons map[string]string
+	}{
+		{"an unsafe path at a smaller path than a link", []archiveTestMember{unsafe, link, valid}, testLimits(), map[string]string{"": "invalid_member_path"}},
+		{"a link at a smaller path than an unsafe path", []archiveTestMember{link, laterUnsafe, valid}, testLimits(), map[string]string{"": "unsupported_member_type"}},
+		{"a link at a smaller path than a repeat", []archiveTestMember{link, value, repeat}, testLimits(), map[string]string{"": "unsupported_member_type"}},
+		{"a type defect before a repeat at one path", []archiveTestMember{linkAtValue, value, valid}, testLimits(), map[string]string{"": "unsupported_member_type"}},
+		{"the member count before an entry defect", []archiveTestMember{link, valid, value}, twoMembers, map[string]string{"": "archive_member_count_exceeded"}},
+		{"the extracted bytes before an entry defect", []archiveTestMember{link, large, valid}, fiveBytes, map[string]string{"": "archive_extracted_bytes_exceeded"}},
+		// A ZIP declares its count before its sizes; a TAR declares each size
+		// as its stream reaches the entry.
+		{"each format's limit order", []archiveTestMember{large, valid, value}, both, map[string]string{"zip": "archive_member_count_exceeded", "tar": "archive_extracted_bytes_exceeded", "tar.gz": "archive_extracted_bytes_exceeded"}},
+	}
+	for _, kind := range []string{"zip", "tar", "tar.gz"} {
+		for _, tc := range cases {
+			t.Run(kind+"/"+tc.name, func(t *testing.T) {
+				want, ok := tc.reasons[kind]
+				if !ok {
+					want = tc.reasons[""]
+				}
+				for _, order := range entryOrders(len(tc.entries)) {
+					entries := make([]archiveTestMember, 0, len(order))
+					for _, index := range order {
+						entries = append(entries, tc.entries[index])
+					}
+					raw := testStreamContainer(t, kind, entries)
+					err := stageBundleArchive(t.Context(), bytes.NewReader(raw), int64(len(raw)), newArchiveTestMembers(t, tc.limits))
+					if !isVerificationReason(err, want) {
+						t.Fatalf("entry order %v: %v, want %s", order, err, want)
+					}
+				}
+			})
+		}
+	}
+	t.Run("tar.gz/the stream's end before an entry defect", func(t *testing.T) {
+		raw := append(testStreamContainer(t, "tar.gz", []archiveTestMember{value, repeat}), "trailing"...)
+		err := stageBundleArchive(t.Context(), bytes.NewReader(raw), int64(len(raw)), newArchiveTestMembers(t, testLimits()))
+		if !isVerificationReason(err, "unsupported_member_type") {
+			t.Fatalf("trailing bytes after a repeat: %v, want unsupported_member_type", err)
+		}
+	})
+}
+
+// entryOrders returns every order of n entries.
+func entryOrders(n int) [][]int {
+	if n == 0 {
+		return [][]int{{}}
+	}
+	var orders [][]int
+	for _, shorter := range entryOrders(n - 1) {
+		for at := 0; at <= len(shorter); at++ {
+			order := append(append(append([]int{}, shorter[:at]...), n-1), shorter[at:]...)
+			orders = append(orders, order)
+		}
+	}
+	return orders
+}
+
+// TestArchiveStream_Unit_StreamStopsAtItsReadBound proves that a TAR read on
+// past the member limit stops at the read bound, which no admissible
+// container of its size reaches, and reports the byte ceiling: an endless
+// stream of empty entries is read no further than that bound.
+func TestArchiveStream_Unit_StreamStopsAtItsReadBound(t *testing.T) {
+	limits := Limits{Archives: ArchiveLimits{MaxCompressionRatio: 100, MaxMembers: 2}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024}}
+	reader, writer := io.Pipe()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		archive := tar.NewWriter(writer)
+		for index := 0; ; index++ {
+			if err := archive.WriteHeader(&tar.Header{Name: fmt.Sprintf("data/fill-%d", index), Mode: 0600, Typeflag: tar.TypeReg}); err != nil {
+				return
+			}
+		}
+	}()
+	const containerSize = int64(1) << 40
+	source := &countingArchiveReader{source: reader}
+	err := stageTAR(t.Context(), source, containerSize, newArchiveTestMembers(t, limits), nil)
+	_ = reader.CloseWithError(io.ErrClosedPipe)
+	<-done
+	bound := newContainerEntries(limits, containerSize).readBound()
+	if !isVerificationReason(err, "archive_extracted_bytes_exceeded") || source.read > bound {
+		t.Fatalf("endless stream: %v after %d bytes, want the byte ceiling within %d", err, source.read, bound)
+	}
+}
+
+type countingArchiveReader struct {
+	source io.Reader
+	read   int64
+}
+
+func (r *countingArchiveReader) Read(p []byte) (int, error) {
+	n, err := r.source.Read(p)
+	r.read += int64(n)
+	return n, err
 }
 
 func TestArchiveStream_Unit_BulkExceedsControlCeiling(t *testing.T) {
@@ -394,9 +663,13 @@ func TestArchiveStream_Unit_AdmittedUploadDigest(t *testing.T) {
 				}
 				return
 			}
-			var failure *verificationError
-			if !errors.As(err, &failure) || failure.ReasonCode != "checksum_mismatch" {
+			// The server computed the digest at receipt, so a staged upload
+			// unlike it is a storage fault, not a verdict on the bundle.
+			if !errors.Is(err, errStagedDigestMismatch) {
 				t.Fatalf("invalid upload returned %v", err)
+			}
+			if code := classifyFailure(importJob, uuid.Nil, err, timedCoordinatorFake{}).completion.ErrorSummary.Code; code != "internal_error" {
+				t.Fatalf("staged digest mismatch classified as %s", code)
 			}
 		})
 	}

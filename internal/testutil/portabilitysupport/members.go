@@ -27,6 +27,14 @@ func (b MapBundle) Members() []incidentportability.Member {
 	}
 	return members
 }
+func (b MapBundle) Member(path string) (incidentportability.Member, bool) {
+	raw, ok := b[path]
+	if !ok {
+		return incidentportability.Member{}, false
+	}
+	digest := sha256.Sum256(raw)
+	return incidentportability.Member{Path: path, ByteSize: int64(len(raw)), SHA256: hex.EncodeToString(digest[:])}, true
+}
 func (b MapBundle) OpenMember(ctx context.Context, path string) (io.ReadCloser, incidentportability.Member, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, incidentportability.Member{}, err
@@ -87,6 +95,12 @@ func (s *PreparationStore) Members() []incidentportability.Member {
 	return s.files.Members()
 }
 
+func (s *PreparationStore) Member(path string) (incidentportability.Member, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.files.Member(path)
+}
+
 func (s *PreparationStore) OpenMember(ctx context.Context, path string) (io.ReadCloser, incidentportability.Member, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -140,42 +154,3 @@ func (s *PreparationStore) Tamper(suffix string, payload []byte) bool {
 	}
 	return false
 }
-
-// PayloadMembers is a focused test's opaque-payload view of a bundle (Core 01
-// REQ-01-641). It admits members of the bundle and opens only admitted ones,
-// verifying their digests while read; Opens counts the payload opens.
-type PayloadMembers struct {
-	bundle   incidentportability.MemberReader
-	mu       sync.Mutex
-	admitted map[string]incidentportability.Member
-	opens    atomic.Int64
-}
-
-func NewPayloadMembers(bundle incidentportability.MemberReader) *PayloadMembers {
-	return &PayloadMembers{bundle: bundle, admitted: map[string]incidentportability.Member{}}
-}
-
-func (p *PayloadMembers) AdmitPayload(_ context.Context, path string) (incidentportability.Member, error) {
-	for _, member := range p.bundle.Members() {
-		if member.Path == path {
-			p.mu.Lock()
-			p.admitted[path] = member
-			p.mu.Unlock()
-			return member, nil
-		}
-	}
-	return incidentportability.Member{}, fmt.Errorf("payload %q is not a bundle member", path)
-}
-
-func (p *PayloadMembers) OpenPayload(ctx context.Context, member incidentportability.Member) (io.ReadCloser, error) {
-	p.mu.Lock()
-	admitted, ok := p.admitted[member.Path]
-	p.mu.Unlock()
-	if !ok || admitted != member {
-		return nil, incidentportability.ErrPayloadNotAdmitted
-	}
-	p.opens.Add(1)
-	return incidentportability.OpenVerifiedMember(ctx, p.bundle, member)
-}
-
-func (p *PayloadMembers) Opens() int64 { return p.opens.Load() }

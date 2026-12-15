@@ -98,26 +98,27 @@ type BoundMembers struct {
 	members map[string]Member
 }
 
+// BindMembers binds the given paths of source, one lookup each, without
+// listing the source's other members.
 func BindMembers(source MemberReader, paths []string) (*BoundMembers, error) {
 	if source == nil {
 		return nil, &VerificationFailure{ReasonCode: "missing_required_file"}
 	}
-	catalog := map[string]Member{}
-	for _, member := range source.Members() {
-		if _, duplicate := catalog[member.Path]; duplicate {
-			return nil, &VerificationFailure{ReasonCode: "malformed_manifest"}
-		}
-		catalog[member.Path] = member
-	}
-	bound := &BoundMembers{source: source, members: map[string]Member{}}
+	bound := &BoundMembers{source: source, members: make(map[string]Member, len(paths))}
 	for _, path := range paths {
-		member, ok := catalog[path]
+		member, ok := source.Member(path)
 		if !ok {
 			return nil, &VerificationFailure{ReasonCode: "missing_required_file"}
 		}
 		bound.members[path] = member
 	}
 	return bound, nil
+}
+
+// Member returns one bound member's descriptor.
+func (b *BoundMembers) Member(path string) (Member, bool) {
+	member, ok := b.members[path]
+	return member, ok
 }
 func (b *BoundMembers) Members() []Member {
 	result := make([]Member, 0, len(b.members))

@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
-	"sort"
+	"slices"
 	"strings"
 	"sync/atomic"
 
@@ -23,10 +23,13 @@ type memberBudget struct{ bytes, members int64 }
 // memberStore retains only sealed references. The existing staged-object scope
 // owns all bytes, leases, cleanup and later transfer of publication ownership.
 type memberStore struct {
-	operationID    string
-	staging        memberStaging
-	limits         Limits
-	members        map[string]stagedobjects.SealedReference
+	operationID string
+	staging     memberStaging
+	limits      Limits
+	members     map[string]stagedobjects.SealedReference
+	// index lists members in path order. A write clears it and the next
+	// listing rebuilds it, so a store that has stopped growing sorts once.
+	index          []incidentportability.Member
 	total          int64
 	sealed         bool
 	pathPrefix     string
@@ -110,6 +113,7 @@ func (s *memberStore) WriteMember(ctx context.Context, path string, source io.Re
 		return incidentportability.Member{}, &verificationError{ReasonCode: "archive_extracted_bytes_exceeded"}
 	}
 	s.members[path] = ref
+	s.index = nil
 	s.total += ref.ByteSize
 	if s.remainingItems != nil {
 		(*s.remainingItems)--
@@ -121,12 +125,14 @@ func (s *memberStore) WriteMember(ctx context.Context, path string, source io.Re
 	return incidentportability.Member{Path: path, ByteSize: ref.ByteSize, SHA256: ref.SHA256}, nil
 }
 func (s *memberStore) Members() []incidentportability.Member {
-	result := make([]incidentportability.Member, 0, len(s.members))
-	for path, ref := range s.members {
-		result = append(result, incidentportability.Member{Path: path, ByteSize: ref.ByteSize, SHA256: ref.SHA256})
+	if s.index == nil {
+		s.index = make([]incidentportability.Member, 0, len(s.members))
+		for path, ref := range s.members {
+			s.index = append(s.index, incidentportability.Member{Path: path, ByteSize: ref.ByteSize, SHA256: ref.SHA256})
+		}
+		slices.SortFunc(s.index, func(a, b incidentportability.Member) int { return strings.Compare(a.Path, b.Path) })
 	}
-	sort.Slice(result, func(i, j int) bool { return result[i].Path < result[j].Path })
-	return result
+	return slices.Clone(s.index)
 }
 func (s *memberStore) OpenMember(ctx context.Context, path string) (io.ReadCloser, incidentportability.Member, error) {
 	ref, ok := s.members[path]
@@ -145,8 +151,8 @@ func (s *memberStore) OpenMember(ctx context.Context, path string) (io.ReadClose
 }
 func (s *memberStore) Seal() { s.sealed = true }
 
-// member returns one staged member's sealed descriptor.
-func (s *memberStore) member(path string) (incidentportability.Member, bool) {
+// Member returns one staged member's sealed descriptor.
+func (s *memberStore) Member(path string) (incidentportability.Member, bool) {
 	ref, ok := s.members[path]
 	if !ok {
 		return incidentportability.Member{}, false

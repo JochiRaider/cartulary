@@ -27,7 +27,8 @@ type JobRunner interface {
 
 // JobOperations is the Jobs-owned execution lifecycle capability.
 type JobOperations interface {
-	Get(context.Context, uuid.UUID) (jobs.Resource, error)
+	// Outcomes answers how far each given job has come (jobs.Manager.Outcomes).
+	Outcomes(context.Context, []uuid.UUID) (map[uuid.UUID]jobs.Outcome, error)
 	ObserveExecution(context.Context, jobs.Execution) (jobs.Resource, error)
 	ObserveCancellation(context.Context, jobs.Execution, context.CancelCauseFunc) (stop func())
 	UpdateProgress(context.Context, jobs.Execution, jobs.Progress, *string) (jobs.Resource, error)
@@ -72,7 +73,7 @@ type transactionCoordinator interface {
 // module's single stable assemblies; each job builds only its own operation
 // state: scopes, member stores, readers and parameters.
 type incidentBundleWorker struct {
-	exporter        bundleBuilder
+	exporter        exportBuilder
 	importer        importer
 	staging         stagedobjects.Allocator
 	store           *store
@@ -97,7 +98,7 @@ type incidentBundleWorker struct {
 // workerDependencies are the worker's collaborators. The exporter and importer
 // arrive assembled by NewModule.
 type workerDependencies struct {
-	exporter         bundleBuilder
+	exporter         exportBuilder
 	importer         importer
 	store            *store
 	jobManager       JobOperations

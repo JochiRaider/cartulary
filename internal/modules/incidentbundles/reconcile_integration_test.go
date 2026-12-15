@@ -144,6 +144,15 @@ func requireUnnamed(t testing.TB, root string, uploads []incidentbundles.StagedB
 	requireObjects(t, root, objects)
 }
 
+// TestStorageReconciliation_Integration proves the reconciler's two passes on
+// an isolated database with no server: the in-flight pass over import inputs
+// and the published pass over export archives.
+func TestStorageReconciliation_Integration(t *testing.T) {
+	runtime := appsupport.StartRuntime(t)
+	t.Run("reconciliation reclaims the inputs of ended jobs", func(t *testing.T) { testInputReconciliation(t, runtime) })
+	t.Run("reconciliation keeps only archives an export can reference", func(t *testing.T) { testArchiveReconciliation(t, runtime) })
+}
+
 // testInputReconciliation proves that reconciliation reclaims the input of
 // every ended import, whether or not its handler ran, and keeps the input of
 // a job that can still run. Uploads that no job names, and unfinished
@@ -215,6 +224,26 @@ func testInputReconciliation(t *testing.T, runtime *appsupport.Runtime) {
 		requireObjects(t, f.temporary, map[string]bool{queuedInput.String(): true, runningInput.String(): false})
 		if ref := f.stagedRef(t, running); ref != nil {
 			t.Fatal("the serving loop left the ended job's reference", *ref)
+		}
+	})
+
+	// An import that ended and then expired before any sweep reclaimed its
+	// upload: Jobs no longer shows it, and one serving sweep removes the
+	// upload and then the job's state (Core 01 REQ-01-685).
+	t.Run("an expired import's upload goes, then its state", func(t *testing.T) {
+		input := f.stage(t, "expired")
+		expired := incidentbundles.AdmitImportForTest(t, f.pool, f.transactions, f.actor, "txn-reconcile-expired", input)
+		f.fail(t, f.claim(t, expired))
+		if _, err := f.pool.Exec(ctx, `UPDATE jobs SET retained_until = now() - interval '1 second' WHERE job_id = $1`, expired.JobID); err != nil {
+			t.Fatal("expire job", err)
+		}
+		if err := f.reconcile.Serving(ctx); err != nil {
+			t.Fatal("serving sweep", err)
+		}
+		requireObjects(t, f.temporary, map[string]bool{input.String(): false, queuedInput.String(): true})
+		var payloads int
+		if err := f.pool.QueryRow(ctx, `SELECT count(*) FROM incident_bundle_job_payloads WHERE job_id = $1`, expired.JobID).Scan(&payloads); err != nil || payloads != 0 {
+			t.Fatalf("the expired import kept %d payload rows: %v", payloads, err)
 		}
 	})
 }

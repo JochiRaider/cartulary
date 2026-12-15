@@ -9706,14 +9706,14 @@
       "qualified_name": "public.incident_bundle_exports.incident_bundle_exports_bundle_byte_size_check",
       "management_class": "cartulary_authored",
       "source_owner": "incidentbundles",
-      "migration_version": 25,
-      "migration_file": "00025_incident_bundles.sql",
+      "migration_version": 49,
+      "migration_file": "00049_incident_bundle_export_and_payload_checks.sql",
       "dependency_object_ids": [
         "table.public.incident-bundle-exports"
       ],
       "runtime_access_class": "not_applicable",
       "recovery_access_class": "not_applicable",
-      "extension_profile_id": "incident_portability",
+      "extension_profile_id": null,
       "recovery_classification": "not_applicable",
       "sqlc_input": false,
       "foreign_key_index_status": "not_applicable",
@@ -9733,6 +9733,25 @@
       "runtime_access_class": "not_applicable",
       "recovery_access_class": "not_applicable",
       "extension_profile_id": "incident_portability",
+      "recovery_classification": "not_applicable",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
+      "object_id": "constraint.public.incident-bundle-exports.incident-bundle-exports-bundle-storage-ref-key",
+      "object_kind": "constraint",
+      "qualified_name": "public.incident_bundle_exports.incident_bundle_exports_bundle_storage_ref_key",
+      "management_class": "cartulary_authored",
+      "source_owner": "incidentbundles",
+      "migration_version": 49,
+      "migration_file": "00049_incident_bundle_export_and_payload_checks.sql",
+      "dependency_object_ids": [
+        "table.public.incident-bundle-exports"
+      ],
+      "runtime_access_class": "not_applicable",
+      "recovery_access_class": "not_applicable",
+      "extension_profile_id": null,
       "recovery_classification": "not_applicable",
       "sqlc_input": false,
       "foreign_key_index_status": "not_applicable",
@@ -9836,6 +9855,25 @@
       "approval": null
     },
     {
+      "object_id": "constraint.public.incident-bundle-exports.incident-bundle-exports-optional-sections-check",
+      "object_kind": "constraint",
+      "qualified_name": "public.incident_bundle_exports.incident_bundle_exports_optional_sections_check",
+      "management_class": "cartulary_authored",
+      "source_owner": "incidentbundles",
+      "migration_version": 49,
+      "migration_file": "00049_incident_bundle_export_and_payload_checks.sql",
+      "dependency_object_ids": [
+        "table.public.incident-bundle-exports"
+      ],
+      "runtime_access_class": "not_applicable",
+      "recovery_access_class": "not_applicable",
+      "extension_profile_id": null,
+      "recovery_classification": "not_applicable",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
       "object_id": "constraint.public.incident-bundle-exports.incident-bundle-exports-pkey",
       "object_kind": "constraint",
       "qualified_name": "public.incident_bundle_exports.incident_bundle_exports_pkey",
@@ -9868,6 +9906,25 @@
       "runtime_access_class": "not_applicable",
       "recovery_access_class": "not_applicable",
       "extension_profile_id": "incident_portability",
+      "recovery_classification": "not_applicable",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
+      "object_id": "constraint.public.incident-bundle-exports.incident-bundle-exports-required-capabilities-check",
+      "object_kind": "constraint",
+      "qualified_name": "public.incident_bundle_exports.incident_bundle_exports_required_capabilities_check",
+      "management_class": "cartulary_authored",
+      "source_owner": "incidentbundles",
+      "migration_version": 49,
+      "migration_file": "00049_incident_bundle_export_and_payload_checks.sql",
+      "dependency_object_ids": [
+        "table.public.incident-bundle-exports"
+      ],
+      "runtime_access_class": "not_applicable",
+      "recovery_access_class": "not_applicable",
+      "extension_profile_id": null,
       "recovery_classification": "not_applicable",
       "sqlc_input": false,
       "foreign_key_index_status": "not_applicable",
@@ -10190,14 +10247,14 @@
       "qualified_name": "public.incident_bundle_job_payloads.incident_bundle_payload_kind_ck",
       "management_class": "cartulary_authored",
       "source_owner": "incidentbundles",
-      "migration_version": 25,
-      "migration_file": "00025_incident_bundles.sql",
+      "migration_version": 49,
+      "migration_file": "00049_incident_bundle_export_and_payload_checks.sql",
       "dependency_object_ids": [
         "table.public.incident-bundle-job-payloads"
       ],
       "runtime_access_class": "not_applicable",
       "recovery_access_class": "not_applicable",
-      "extension_profile_id": "incident_portability",
+      "extension_profile_id": null,
       "recovery_classification": "not_applicable",
       "sqlc_input": false,
       "foreign_key_index_status": "not_applicable",
@@ -28722,6 +28779,26 @@
       "runtime_access_class": "not_applicable",
       "recovery_access_class": "not_applicable",
       "extension_profile_id": "import",
+      "recovery_classification": "not_applicable",
+      "sqlc_input": false,
+      "foreign_key_index_status": "not_applicable",
+      "approval": null
+    },
+    {
+      "object_id": "index.public.incident-bundle-exports-bundle-storage-ref-key",
+      "object_kind": "index",
+      "qualified_name": "public.incident_bundle_exports_bundle_storage_ref_key",
+      "management_class": "cartulary_authored",
+      "source_owner": "incidentbundles",
+      "migration_version": 49,
+      "migration_file": "00049_incident_bundle_export_and_payload_checks.sql",
+      "dependency_object_ids": [
+        "constraint.public.incident-bundle-exports.incident-bundle-exports-bundle-storage-ref-key",
+        "table.public.incident-bundle-exports"
+      ],
+      "runtime_access_class": "not_applicable",
+      "recovery_access_class": "not_applicable",
+      "extension_profile_id": null,
       "recovery_classification": "not_applicable",
       "sqlc_input": false,
       "foreign_key_index_status": "not_applicable",

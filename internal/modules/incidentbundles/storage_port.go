@@ -70,7 +70,8 @@ type BundleStorage interface {
 	Publish(context.Context, uuid.UUID, int64, func(io.Writer) error) (PublishedBundle, error)
 	OpenStaged(context.Context, BundleStagingRef, int64) (ArchiveSource, int64, error)
 	// OpenPublished verifies that the reference names the bundle's archive and
-	// that the archive still has the recorded content.
+	// that the archive still has the recorded content. An absent archive is an
+	// error matching fs.ErrNotExist.
 	OpenPublished(context.Context, uuid.UUID, BundleStorageRef, ArchiveContent) (io.ReadCloser, error)
 	// RemoveStaged and RemovePublished succeed when the object is already gone.
 	RemoveStaged(context.Context, BundleStagingRef) error

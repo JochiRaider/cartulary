@@ -9,10 +9,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
+	"time"
 	"unicode"
+
+	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
@@ -103,7 +108,6 @@ type bundleManifest struct {
 	ReferencePackMode            string         `json:"reference_pack_mode"`
 	OptionalSections             []string       `json:"optional_sections"`
 	RequiredCapabilities         []string       `json:"required_capabilities"`
-	SigningKeyID                 *string        `json:"signing_key_id,omitempty"`
 	Files                        []manifestFile `json:"files"`
 }
 
@@ -210,9 +214,13 @@ func buildBundleArchive(ctx context.Context, input manifestInput, members *membe
 	return bundleArchive{members: members, ManifestSHA256: hashHex(encoded), Manifest: manifest}, nil
 }
 
+// verifyBundle checks members and listed paths in path order, so the first
+// defect in path order decides a bundle's reason, whatever the archive order
+// or map iteration (REQ-01-642).
 func verifyBundle(ctx context.Context, members incidentportability.MemberReader) (verifiedBundle, error) {
-	files := make(map[string]incidentportability.Member)
-	for _, member := range members.Members() {
+	ordered := members.Members()
+	files := make(map[string]incidentportability.Member, len(ordered))
+	for _, member := range ordered {
 		if _, duplicate := files[member.Path]; duplicate {
 			return verifiedBundle{}, &verificationError{ReasonCode: "malformed_manifest"}
 		}
@@ -238,8 +246,8 @@ func verifyBundle(ctx context.Context, members incidentportability.MemberReader)
 	if err := validateManifestVocabularies(manifest); err != nil {
 		return verifiedBundle{}, err
 	}
-	// No signature scheme is supported, so any signature member fails
-	// verification. The manifest may still name a signing key (Core 01).
+	// No signature scheme is admitted, so any signature member fails
+	// verification (Core 01 REQ-01-437).
 	if _, ok := files["integrity/signature.ed25519"]; ok {
 		return verifiedBundle{}, &verificationError{ReasonCode: "signature_mismatch"}
 	}
@@ -263,7 +271,8 @@ func verifyBundle(ctx context.Context, members incidentportability.MemberReader)
 	if err != nil {
 		return verifiedBundle{}, &verificationError{ReasonCode: "checksum_mismatch"}
 	}
-	for pathName, content := range files {
+	for _, content := range ordered {
+		pathName := content.Path
 		if pathName == "manifest.json" || strings.HasPrefix(pathName, "integrity/") {
 			continue
 		}
@@ -280,7 +289,7 @@ func verifyBundle(ctx context.Context, members incidentportability.MemberReader)
 			}
 		}
 	}
-	for listedPath := range checksums {
+	for _, listedPath := range slices.Sorted(maps.Keys(checksums)) {
 		if listedPath == "manifest.json" || strings.HasPrefix(listedPath, "integrity/") {
 			return verifiedBundle{}, &verificationError{ReasonCode: "checksum_mismatch"}
 		}
@@ -307,49 +316,101 @@ func verifyBundle(ctx context.Context, members incidentportability.MemberReader)
 	}, nil
 }
 
-// decodeManifest reads manifest.json for verification in two passes and never
-// re-encodes it. The first reads the top-level members by exact key and checks
-// required_capabilities, then bundle_version, as written: each must be present
-// and not null, the capabilities an array of strings and the version the one
-// this reader admits. The second, typed pass reads every other field; the two
-// checked members are shadowed there, so the version comes only from the
-// first pass. It also reports whether the manifest asks for any capability.
+// manifestMembers is the closed member set of a current manifest, and
+// manifestFileMembers that of each files[] entry (Core 01 REQ-01-433).
+var (
+	manifestMembers = []string{
+		"blob_mode", "bundle_format", "bundle_id", "bundle_version", "exported_at", "files", "history_mode",
+		"incident_id", "incident_key", "optional_sections", "reference_pack_mode", "required_capabilities",
+		"source_change_set_high_watermark",
+	}
+	manifestFileMembers = []string{"path", "required", "sha256", "size_bytes"}
+)
+
+// decodeManifest admits manifest.json as a closed object (Core 01
+// REQ-01-433). It decodes strictly, so invalid Unicode and a repeated member at
+// any depth fail, and never re-encodes the manifest. It checks the shape of
+// required_capabilities and then the bundle version before any other member,
+// so a later version's manifest reports its version, whatever else it holds.
+// Then the manifest and each files[] entry must have exactly their members,
+// and bundle_id, incident_id and exported_at their canonical forms. The
+// incident family binds incident_key to data/incident.json. It also reports
+// whether the manifest asks for any capability.
 func decodeManifest(manifestBytes []byte) (bundleManifest, bool, error) {
 	malformed := &verificationError{ReasonCode: "malformed_manifest"}
-	var members map[string]json.RawMessage
-	if err := json.Unmarshal(manifestBytes, &members); err != nil || members == nil {
+	value, err := canonicaljson.DecodeStrict(manifestBytes)
+	members, ok := value.(map[string]any)
+	if err != nil || !ok {
 		return bundleManifest{}, false, malformed
 	}
-	capabilities, ok := members["required_capabilities"]
-	if !ok || bytes.Equal(bytes.TrimSpace(capabilities), []byte("null")) {
+	capabilities, ok := members["required_capabilities"].([]any)
+	if !ok {
 		return bundleManifest{}, false, malformed
 	}
-	var tokens []string
-	if err := json.Unmarshal(capabilities, &tokens); err != nil {
+	for _, capability := range capabilities {
+		if _, ok := capability.(string); !ok {
+			return bundleManifest{}, false, malformed
+		}
+	}
+	versionNumber, ok := members["bundle_version"].(json.Number)
+	if !ok {
 		return bundleManifest{}, false, malformed
 	}
-	versionValue, ok := members["bundle_version"]
-	if !ok || bytes.Equal(bytes.TrimSpace(versionValue), []byte("null")) {
-		return bundleManifest{}, false, malformed
-	}
-	var version int
-	if err := json.Unmarshal(versionValue, &version); err != nil {
+	version, err := strconv.ParseInt(string(versionNumber), 10, 64)
+	if err != nil {
 		return bundleManifest{}, false, malformed
 	}
 	if version != bundleVersion {
 		return bundleManifest{}, false, &verificationError{ReasonCode: "unsupported_bundle_version"}
 	}
-	var typed struct {
-		bundleManifest
-		BundleVersion        json.RawMessage `json:"bundle_version"`
-		RequiredCapabilities json.RawMessage `json:"required_capabilities"`
-	}
-	if err := json.Unmarshal(manifestBytes, &typed); err != nil {
+	if !exactObjectMembers(members, manifestMembers) {
 		return bundleManifest{}, false, malformed
 	}
-	manifest := typed.bundleManifest
-	manifest.BundleVersion = version
-	return manifest, len(tokens) > 0, nil
+	files, ok := members["files"].([]any)
+	if !ok {
+		return bundleManifest{}, false, malformed
+	}
+	for _, file := range files {
+		entry, ok := file.(map[string]any)
+		if !ok || !exactObjectMembers(entry, manifestFileMembers) {
+			return bundleManifest{}, false, malformed
+		}
+	}
+	var manifest bundleManifest
+	if err := json.Unmarshal(manifestBytes, &manifest); err != nil {
+		return bundleManifest{}, false, malformed
+	}
+	if !canonicalUUIDText(manifest.BundleID) || !canonicalUUIDText(manifest.IncidentID) || !canonicalUTCTimestamp(manifest.ExportedAt) {
+		return bundleManifest{}, false, malformed
+	}
+	return manifest, len(capabilities) > 0, nil
+}
+
+func exactObjectMembers(object map[string]any, members []string) bool {
+	if len(object) != len(members) {
+		return false
+	}
+	for _, member := range members {
+		if _, ok := object[member]; !ok {
+			return false
+		}
+	}
+	return true
+}
+
+// canonicalUUIDText reports whether text is a canonical lowercase hyphenated
+// nonzero UUID.
+func canonicalUUIDText(text string) bool {
+	parsed, err := uuid.Parse(text)
+	return err == nil && parsed != uuid.Nil && parsed.String() == text
+}
+
+// canonicalUTCTimestamp reports whether text is an RFC 3339 UTC timestamp in
+// the form export writes: Z, and a fractional second only when it is nonzero,
+// without trailing zeros.
+func canonicalUTCTimestamp(text string) bool {
+	parsed, err := time.Parse(time.RFC3339Nano, text)
+	return err == nil && strings.HasSuffix(text, "Z") && parsed.UTC().Format(time.RFC3339Nano) == text
 }
 
 // RequiredStructuredPathsByVersion is the format owner's registry of the
@@ -474,26 +535,26 @@ func checkMemberCount(count int, limits Limits) error {
 	return nil
 }
 
+// parseChecksumInventory admits only the line form export writes (Core 01
+// REQ-01-436): per line, 64 lowercase hexadecimal digits, two spaces and the
+// path, each line ended by one LF, sorted strictly by path, with no blank line.
 func parseChecksumInventory(content string) (map[string]string, error) {
-	lines := strings.Split(strings.TrimSpace(content), "\n")
-	if len(lines) == 1 && lines[0] == "" {
-		return nil, fmt.Errorf("empty checksum inventory")
+	body, ok := strings.CutSuffix(content, "\n")
+	if !ok || body == "" {
+		return nil, fmt.Errorf("checksum inventory is empty or does not end in LF")
 	}
 	checksums := map[string]string{}
 	previous := ""
-	for _, line := range lines {
-		parts := strings.SplitN(line, "  ", 2)
-		if len(parts) != 2 || len(parts[0]) != sha256.Size*2 {
+	for _, line := range strings.Split(body, "\n") {
+		digest, path, ok := strings.Cut(line, "  ")
+		if !ok || !isLowerHexSHA256(digest) || path == "" {
 			return nil, fmt.Errorf("malformed checksum line")
 		}
-		if _, err := hex.DecodeString(parts[0]); err != nil {
-			return nil, err
-		}
-		if previous != "" && parts[1] <= previous {
+		if previous != "" && path <= previous {
 			return nil, fmt.Errorf("checksum inventory not strictly sorted")
 		}
-		previous = parts[1]
-		checksums[parts[1]] = parts[0]
+		previous = path
+		checksums[path] = digest
 	}
 	return checksums, nil
 }

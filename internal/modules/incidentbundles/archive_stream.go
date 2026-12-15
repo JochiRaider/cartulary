@@ -12,6 +12,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"io"
+	"math"
 	"strings"
 	"time"
 
@@ -44,54 +45,56 @@ func stageBundleArchive(ctx context.Context, source io.ReaderAt, size int64, mem
 		}
 		defer gz.Close()
 		gz.Multistream(false)
-		if err := stageTAR(ctx, gz, size, members); err != nil {
-			return err
-		}
-		if _, err := input.Peek(1); err != io.EOF {
-			return archiveVerdict(err, "unsupported_member_type")
-		}
-		return nil
+		return stageTAR(ctx, gz, size, members, func() error {
+			if _, err := input.Peek(1); err != io.EOF {
+				return archiveVerdict(err, "unsupported_member_type")
+			}
+			return nil
+		})
 	default:
-		return stageTAR(ctx, io.NewSectionReader(source, 0, size), size, members)
+		return stageTAR(ctx, io.NewSectionReader(source, 0, size), size, members, nil)
 	}
 }
 
+// stageZIP judges a ZIP on its central directory before reading any entry:
+// the directory's layout and the member count, then the declared extracted
+// total, then the entry defects. Only a container with none of them is staged,
+// where a faulty member encoding is checksum_mismatch.
 func stageZIP(ctx context.Context, source io.ReaderAt, size int64, members *memberStore) error {
-	if err := admitZIPDirectory(source, size, members.limits); err != nil {
+	count, err := admitZIPDirectory(source, size, members.limits)
+	if err != nil {
 		return err
 	}
 	archive, err := zip.NewReader(source, size)
 	if err != nil {
 		return archiveVerdict(err, "unsupported_member_type")
 	}
-	if err := checkMemberCount(len(archive.File), members.limits); err != nil {
+	// Admission's layout makes the two walks agree. A reader that walked
+	// other headers would be reading another archive.
+	if len(archive.File) != count {
+		return &verificationError{ReasonCode: "malformed_manifest"}
+	}
+	entries := newContainerEntries(members.limits, size)
+	for _, file := range archive.File {
+		if err := entries.addEntry(file.UncompressedSize64); err != nil {
+			return err
+		}
+	}
+	directories := make([]bool, len(archive.File))
+	for index, file := range archive.File {
+		kind, defect := classifyZipMember(file)
+		directories[index] = kind == archiveMemberDirectory
+		entries.noteEntry(file.Name, defect, directories[index] && file.UncompressedSize64 != 0)
+	}
+	if err := entries.verdict(); err != nil {
 		return err
 	}
-	seen := map[string]bool{}
-	for _, file := range archive.File {
+	for index, file := range archive.File {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		kind, err := classifyZipMember(file)
-		if err != nil {
-			return err
-		}
-		name := strings.TrimSuffix(file.Name, "/")
-		if seen[name] {
-			return &verificationError{ReasonCode: "malformed_manifest"}
-		}
-		seen[name] = true
-		if kind == archiveMemberDirectory {
-			if file.UncompressedSize64 != 0 {
-				return &verificationError{ReasonCode: "unsupported_member_type"}
-			}
+		if directories[index] {
 			continue
-		}
-		if file.UncompressedSize64 > uint64(members.limits.IncidentBundles.MaxExtractedBytes-members.total) {
-			return &verificationError{ReasonCode: "archive_extracted_bytes_exceeded"}
-		}
-		if err := checkCompressionRatio(members.total+int64(file.UncompressedSize64), size, members.limits); err != nil {
-			return err
 		}
 		input, err := file.Open()
 		if err != nil {
@@ -112,14 +115,25 @@ func stageZIP(ctx context.Context, source io.ReaderAt, size int64, members *memb
 	return nil
 }
 
-func stageTAR(ctx context.Context, source io.Reader, containerSize int64, members *memberStore) error {
-	// Bound expanded framing too, including hidden PAX headers and trailing zero
-	// blocks. Those bytes do not evade the normal extracted-member ceiling.
-	maxMembers := members.limits.Archives.MaxMembers
-	framing := &io.LimitedReader{R: source, N: members.limits.IncidentBundles.MaxExtractedBytes + maxMembers*1024 + incidentportability.MaxControlMemberBytes + 1}
-	archive := tar.NewReader(framing)
-	seen := map[string]bool{}
-	count := 0
+// stageTAR reads a TAR stream once, to its end. A declared extracted total
+// past the container's byte ceiling, or a stream that expands past its read
+// bound, reports the ceiling at once; a header or stream that cannot be read
+// reports its structure or encoding reason; end, when given, checks the
+// enclosing stream's end. Only then are the member count and the entry
+// defects judged. Entries are staged as they are read until the first defect
+// or the member limit, after which the stream is read on without staging.
+func stageTAR(ctx context.Context, source io.Reader, containerSize int64, members *memberStore, end func() error) error {
+	entries := newContainerEntries(members.limits, containerSize)
+	stream := &io.LimitedReader{R: source, N: entries.readBound()}
+	// streamFault is the reason for a failed read: the ceiling once the read
+	// bound is spent, the given reason otherwise.
+	streamFault := func(err error, reason string) error {
+		if stream.N == 0 {
+			return entries.ceilingVerdict()
+		}
+		return archiveVerdict(err, reason)
+	}
+	archive := tar.NewReader(stream)
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -129,135 +143,249 @@ func stageTAR(ctx context.Context, source io.Reader, containerSize int64, member
 			break
 		}
 		if err != nil {
-			return archiveVerdict(err, "unsupported_member_type")
+			return streamFault(err, "unsupported_member_type")
 		}
-		count++
-		if err := checkMemberCount(count, members.limits); err != nil {
+		if header.Size < 0 {
+			return &verificationError{ReasonCode: "unsupported_member_type"}
+		}
+		if err := entries.addEntry(uint64(header.Size)); err != nil {
 			return err
 		}
-		kind, err := classifyTarMember(header)
-		if err != nil {
-			return err
-		}
-		name := strings.TrimSuffix(header.Name, "/")
-		if seen[name] {
-			return &verificationError{ReasonCode: "malformed_manifest"}
-		}
-		seen[name] = true
-		if kind == archiveMemberDirectory {
-			if header.Size != 0 {
-				return &verificationError{ReasonCode: "unsupported_member_type"}
-			}
+		if entries.countExceeded() {
 			continue
 		}
-		if header.Size < 0 || header.Size > members.limits.IncidentBundles.MaxExtractedBytes-members.total {
-			return &verificationError{ReasonCode: "archive_extracted_bytes_exceeded"}
-		}
-		if err := checkCompressionRatio(members.total+header.Size, containerSize, members.limits); err != nil {
-			return err
+		kind, defect := classifyTarMember(header)
+		directory := kind == archiveMemberDirectory
+		if !entries.noteEntry(header.Name, defect, directory && header.Size != 0) || directory {
+			continue
 		}
 		sealed, err := members.WriteMember(ctx, header.Name, archiveContentReader{source: archive})
 		if err != nil {
+			if stream.N == 0 {
+				return entries.ceilingVerdict()
+			}
 			return memberContentVerdict(err)
 		}
 		if sealed.ByteSize != header.Size {
 			return &verificationError{ReasonCode: "checksum_mismatch"}
 		}
 	}
-	if count == 0 {
-		return &verificationError{ReasonCode: "missing_required_file"}
-	}
 	var buf [copyBufferBytes]byte
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		n, err := framing.Read(buf[:])
+		n, err := stream.Read(buf[:])
 		for _, b := range buf[:n] {
 			if b != 0 {
 				return &verificationError{ReasonCode: "unsupported_member_type"}
 			}
 		}
-		if framing.N == 0 {
-			return &verificationError{ReasonCode: "archive_extracted_bytes_exceeded"}
+		if stream.N == 0 {
+			return entries.ceilingVerdict()
 		}
 		if err == io.EOF {
-			return nil
+			break
 		}
 		if err != nil {
 			return archiveVerdict(err, "checksum_mismatch")
 		}
 	}
-}
-
-// Go's ZIP reader builds central-directory metadata before exposing members.
-// Bound the declared directory count and bytes first, including ZIP64 archives.
-func admitZIPDirectory(source io.ReaderAt, size int64, limits Limits) error {
-	if size < 22 {
-		return &verificationError{ReasonCode: "unsupported_member_type"}
-	}
-	tail := make([]byte, min(size, 65535+22))
-	if _, err := source.ReadAt(tail, size-int64(len(tail))); err != nil {
-		return err
-	}
-	index := -1
-	for i := len(tail) - 22; i >= 0; i-- {
-		if binary.LittleEndian.Uint32(tail[i:]) == 0x06054b50 && i+22+int(binary.LittleEndian.Uint16(tail[i+20:])) == len(tail) {
-			index = i
-			break
+	if end != nil {
+		if err := end(); err != nil {
+			return err
 		}
 	}
-	if index < 0 {
-		return &verificationError{ReasonCode: "unsupported_member_type"}
+	return entries.verdict()
+}
+
+// containerEntries chooses a container's reason independently of its entry
+// order (Core 01 REQ-01-642, Core 04 AC-503). The extracted total is a sum,
+// so it passes the ceiling whatever the order; the member count is a count;
+// and of the entry defects the one at the smallest path is reported, at one
+// path an unsafe path before a type defect before a repeat.
+type containerEntries struct {
+	limits Limits
+	// ceiling is the lower of the extracted-byte ceiling and the compression
+	// ratio ceiling for the container's size, and ceilingReason its reason;
+	// the extracted-byte reason on a tie.
+	ceiling       int64
+	ceilingReason string
+	count         int64
+	extracted     int64
+	paths         map[string]struct{}
+	defect        *verificationError
+	defectPath    string
+}
+
+func newContainerEntries(limits Limits, containerSize int64) *containerEntries {
+	entries := &containerEntries{
+		limits:        limits,
+		ceiling:       limits.IncidentBundles.MaxExtractedBytes,
+		ceilingReason: "archive_extracted_bytes_exceeded",
+		paths:         map[string]struct{}{},
 	}
-	end := tail[index:]
-	offset := size - int64(len(tail)) + int64(index)
+	if ratio := compressionRatioCeiling(containerSize, limits); ratio < entries.ceiling {
+		entries.ceiling, entries.ceilingReason = ratio, "archive_compression_ratio_exceeded"
+	}
+	return entries
+}
+
+// compressionRatioCeiling is the most a container of containerSize bytes may
+// extract to under the ratio limit. An empty container counts as one byte.
+func compressionRatioCeiling(containerSize int64, limits Limits) int64 {
+	compressed := max(containerSize, 1)
+	if compressed > math.MaxInt64/limits.Archives.MaxCompressionRatio {
+		return math.MaxInt64
+	}
+	return compressed * limits.Archives.MaxCompressionRatio
+}
+
+// readBound is the most a TAR stream of the container may expand to: the
+// ceiling, each admissible member's framing, one control member's worth of
+// trailing blocks and the byte that tells an exact end from an overrun.
+// Limits.validate keeps it within int64. A stream that reaches it expands
+// past any admissible container of its size, so it reports the ceiling.
+func (c *containerEntries) readBound() int64 {
+	return c.ceiling + c.limits.Archives.MaxMembers*tarMemberFramingBytes + incidentportability.MaxControlMemberBytes + 1
+}
+
+func (c *containerEntries) ceilingVerdict() error {
+	return &verificationError{ReasonCode: c.ceilingReason}
+}
+
+// addEntry counts one entry and its declared extracted size, and reports the
+// ceiling once the extracted total passes it.
+func (c *containerEntries) addEntry(size uint64) error {
+	c.count++
+	if size > uint64(c.ceiling-c.extracted) {
+		return c.ceilingVerdict()
+	}
+	c.extracted += int64(size)
+	return nil
+}
+
+// countExceeded reports whether the entries outnumber the member limit. No
+// later entry is noted or staged: the count is reported before any defect.
+func (c *containerEntries) countExceeded() bool {
+	return c.count > c.limits.Archives.MaxMembers
+}
+
+// entryDefectRanks orders the defects of entries at one path.
+var entryDefectRanks = map[string]int{"invalid_member_path": 0, "unsupported_member_type": 1, "malformed_manifest": 2}
+
+// noteEntry records an entry's own defect, a directory's content or a repeat
+// of its path, ignoring a directory's final slash, and reports whether the
+// entry may be staged: it has no defect and no entry before it had one.
+func (c *containerEntries) noteEntry(name string, defect error, directoryContent bool) bool {
+	path := strings.TrimSuffix(name, "/")
+	_, repeated := c.paths[path]
+	c.paths[path] = struct{}{}
+	var verdict *verificationError
+	switch {
+	case defect != nil:
+		if !errors.As(defect, &verdict) {
+			verdict = &verificationError{ReasonCode: "unsupported_member_type"}
+		}
+	case directoryContent:
+		verdict = &verificationError{ReasonCode: "unsupported_member_type"}
+	case repeated:
+		verdict = &verificationError{ReasonCode: "malformed_manifest"}
+	default:
+		return c.defect == nil
+	}
+	if c.defect == nil || path < c.defectPath ||
+		(path == c.defectPath && entryDefectRanks[verdict.ReasonCode] < entryDefectRanks[c.defect.ReasonCode]) {
+		c.defect, c.defectPath = verdict, path
+	}
+	return false
+}
+
+// verdict reports, once every entry has been read, the member count, then the
+// defect at the smallest path, then a container with no entry.
+func (c *containerEntries) verdict() error {
+	if c.countExceeded() {
+		return &verificationError{ReasonCode: "archive_member_count_exceeded"}
+	}
+	if c.defect != nil {
+		return c.defect
+	}
+	if c.count == 0 {
+		return &verificationError{ReasonCode: "missing_required_file"}
+	}
+	return nil
+}
+
+// admitZIPDirectory accepts only the layout the exporter writes: no archive
+// comment, the end record in the last 22 bytes, the ZIP64 end record and its
+// locator directly before it when present, and the central directory ending
+// where those records begin. archive/zip takes the last end record whose
+// comment fits, may rebase the directory, and reads directory headers from
+// the directory's offset until the first non-header, comparing their number
+// with the declared count only modulo 65,536. In this layout it walks exactly
+// the headers counted here, so the count bounds what it allocates. It returns
+// that count.
+func admitZIPDirectory(source io.ReaderAt, size int64, limits Limits) (int, error) {
+	const endBytes, locatorBytes, end64Bytes = 22, 20, 56
+	unsupported := &verificationError{ReasonCode: "unsupported_member_type"}
+	if size < endBytes {
+		return 0, unsupported
+	}
+	endOffset := size - endBytes
+	var end [endBytes]byte
+	if _, err := source.ReadAt(end[:], endOffset); err != nil {
+		return 0, err
+	}
+	if binary.LittleEndian.Uint32(end[:]) != 0x06054b50 || binary.LittleEndian.Uint16(end[20:]) != 0 {
+		return 0, unsupported
+	}
 	if binary.LittleEndian.Uint16(end[4:]) != 0 || binary.LittleEndian.Uint16(end[6:]) != 0 {
-		return &verificationError{ReasonCode: "unsupported_member_type"}
+		return 0, unsupported
 	}
 	count := uint64(binary.LittleEndian.Uint16(end[10:]))
 	directoryBytes := uint64(binary.LittleEndian.Uint32(end[12:]))
 	directoryOffset := uint64(binary.LittleEndian.Uint32(end[16:]))
-	if count == 65535 || directoryBytes == 0xffffffff || directoryOffset == 0xffffffff {
-		var locator [20]byte
-		if offset < 20 {
-			return &verificationError{ReasonCode: "unsupported_member_type"}
+	directoryEnd := uint64(endOffset)
+	// archive/zip looks for ZIP64 records under exactly this condition.
+	if count == 0xffff || directoryBytes == 0xffffffff || directoryOffset == 0xffffffff {
+		if endOffset < end64Bytes+locatorBytes {
+			return 0, unsupported
 		}
-		if _, err := source.ReadAt(locator[:], offset-20); err != nil {
-			return err
+		directoryEnd = uint64(endOffset - end64Bytes - locatorBytes)
+		var trailer [end64Bytes + locatorBytes]byte
+		if _, err := source.ReadAt(trailer[:], int64(directoryEnd)); err != nil {
+			return 0, err
 		}
-		if binary.LittleEndian.Uint32(locator[:]) != 0x07064b50 || binary.LittleEndian.Uint32(locator[4:]) != 0 || binary.LittleEndian.Uint32(locator[16:]) != 1 {
-			return &verificationError{ReasonCode: "unsupported_member_type"}
+		record, locator := trailer[:end64Bytes], trailer[end64Bytes:]
+		if binary.LittleEndian.Uint32(locator) != 0x07064b50 || binary.LittleEndian.Uint32(locator[4:]) != 0 ||
+			binary.LittleEndian.Uint64(locator[8:]) != directoryEnd || binary.LittleEndian.Uint32(locator[16:]) != 1 {
+			return 0, unsupported
 		}
-		position := binary.LittleEndian.Uint64(locator[8:])
-		if position > uint64(offset-20) || uint64(offset-20)-position < 56 {
-			return &verificationError{ReasonCode: "unsupported_member_type"}
-		}
-		var record [56]byte
-		if _, err := source.ReadAt(record[:], int64(position)); err != nil {
-			return err
-		}
-		if binary.LittleEndian.Uint32(record[:]) != 0x06064b50 || binary.LittleEndian.Uint64(record[4:]) < 44 || binary.LittleEndian.Uint32(record[16:]) != 0 || binary.LittleEndian.Uint32(record[20:]) != 0 {
-			return &verificationError{ReasonCode: "unsupported_member_type"}
+		if binary.LittleEndian.Uint32(record) != 0x06064b50 || binary.LittleEndian.Uint64(record[4:]) != end64Bytes-12 ||
+			binary.LittleEndian.Uint32(record[16:]) != 0 || binary.LittleEndian.Uint32(record[20:]) != 0 {
+			return 0, unsupported
 		}
 		count = binary.LittleEndian.Uint64(record[32:])
 		directoryBytes = binary.LittleEndian.Uint64(record[40:])
 		directoryOffset = binary.LittleEndian.Uint64(record[48:])
 		if binary.LittleEndian.Uint64(record[24:]) != count {
-			return &verificationError{ReasonCode: "unsupported_member_type"}
+			return 0, unsupported
 		}
 	} else if uint64(binary.LittleEndian.Uint16(end[8:])) != count {
-		return &verificationError{ReasonCode: "unsupported_member_type"}
+		return 0, unsupported
 	}
 	maximum := uint64(limits.Archives.MaxMembers)
 	if count > maximum {
-		return &verificationError{ReasonCode: "archive_member_count_exceeded"}
+		return 0, &verificationError{ReasonCode: "archive_member_count_exceeded"}
 	}
-	if directoryBytes > uint64(incidentportability.MaxControlMemberBytes) || directoryOffset > uint64(size) || directoryBytes > uint64(size)-directoryOffset {
-		return &verificationError{ReasonCode: "malformed_manifest"}
+	if directoryBytes > uint64(incidentportability.MaxControlMemberBytes) {
+		return 0, &verificationError{ReasonCode: "malformed_manifest"}
 	}
-	// Do not trust the EOCD count to bound allocation: count the actual records
-	// with fixed scratch storage before archive/zip constructs its file slice.
+	if directoryOffset > directoryEnd || directoryEnd-directoryOffset != directoryBytes {
+		return 0, unsupported
+	}
+	// Count the records with fixed scratch storage before archive/zip builds
+	// its file slice: the declared count alone does not bound the walk.
 	directory := io.NewSectionReader(source, int64(directoryOffset), int64(directoryBytes))
 	var actual uint64
 	for {
@@ -267,24 +395,24 @@ func admitZIPDirectory(source io.ReaderAt, size int64, limits Limits) error {
 			break
 		}
 		if err != nil {
-			return archiveVerdict(err, "malformed_manifest")
+			return 0, archiveVerdict(err, "malformed_manifest")
 		}
 		if binary.LittleEndian.Uint32(header[:]) != 0x02014b50 {
-			return &verificationError{ReasonCode: "malformed_manifest"}
+			return 0, &verificationError{ReasonCode: "malformed_manifest"}
 		}
 		actual++
 		if actual > maximum {
-			return &verificationError{ReasonCode: "archive_member_count_exceeded"}
+			return 0, &verificationError{ReasonCode: "archive_member_count_exceeded"}
 		}
 		skip := int64(binary.LittleEndian.Uint16(header[28:])) + int64(binary.LittleEndian.Uint16(header[30:])) + int64(binary.LittleEndian.Uint16(header[32:]))
 		if _, err := io.CopyN(io.Discard, directory, skip); err != nil {
-			return archiveVerdict(err, "malformed_manifest")
+			return 0, archiveVerdict(err, "malformed_manifest")
 		}
 	}
 	if actual != count {
-		return &verificationError{ReasonCode: "malformed_manifest"}
+		return 0, &verificationError{ReasonCode: "malformed_manifest"}
 	}
-	return nil
+	return int(count), nil
 }
 
 func writeZIPMembers(ctx context.Context, output io.Writer, members incidentportability.MemberReader) error {
@@ -343,10 +471,15 @@ func verifyStagedArchiveDigest(ctx context.Context, source io.ReaderAt, size int
 		}
 	}
 	if read != size || hex.EncodeToString(digest.Sum(nil)) != expected {
-		return &verificationError{ReasonCode: "checksum_mismatch"}
+		return errStagedDigestMismatch
 	}
 	return nil
 }
+
+// errStagedDigestMismatch reports a staged upload unlike the digest the server
+// computed at its receipt. The server's storage changed the bytes, so it is a
+// fault of the server, never a verdict on the bundle (Core 01 REQ-01-486).
+var errStagedDigestMismatch = errors.New("incident bundle: staged upload differs from the digest computed at its receipt")
 
 // stagedReadError is a failure to read the staged upload itself: a fault of
 // the server's storage, never a verdict on the submitted bundle.
@@ -454,18 +587,6 @@ func classifyTarMember(header *tar.Header) (archiveMemberKind, error) {
 	default:
 		return archiveMemberFile, &verificationError{ReasonCode: "unsupported_member_type"}
 	}
-}
-
-func checkCompressionRatio(extracted int64, compressed int64, limits Limits) error {
-	max := limits.Archives.MaxCompressionRatio
-	if compressed <= 0 {
-		compressed = 1
-	}
-	const maxInt64 = int64(^uint64(0) >> 1)
-	if compressed <= maxInt64/max && extracted > compressed*max {
-		return &verificationError{ReasonCode: "archive_compression_ratio_exceeded"}
-	}
-	return nil
 }
 
 func safeArchiveMemberPath(pathName string, isDirectory bool) bool {

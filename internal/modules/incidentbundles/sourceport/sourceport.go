@@ -44,7 +44,10 @@ type Descriptor struct {
 }
 
 type ImportContext struct {
-	IncidentID           uuid.UUID
+	IncidentID uuid.UUID
+	// IncidentKey is the manifest's incident_key, which the incident family
+	// binds to its own row (Core 01 REQ-01-433).
+	IncidentKey          string
 	ActorUserID          uuid.UUID
 	BundleVersion        int
 	OperationID          string

@@ -74,7 +74,7 @@ func TestIncidentsSourcePortCurrentFormatCharacterization_Unit(t *testing.T) {
 	_, err = port.PrepareImport(context.Background(), portabilitysupport.MapBundle{
 		"data/incident.json": wantPayload,
 	}, sourceport.ImportContext{
-		IncidentID: incidentID, ActorUserID: actorID, BundleVersion: 8,
+		IncidentID: incidentID, IncidentKey: "IR-PORTABLE-1", ActorUserID: actorID, BundleVersion: 8,
 		OperationID: operationID, Actors: actors, Preparation: portabilitysupport.NewPreparationStore(),
 	})
 	if err != nil {

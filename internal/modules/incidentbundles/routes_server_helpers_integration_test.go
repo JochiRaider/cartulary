@@ -5,7 +5,6 @@ package incidentbundles_test
 
 import (
 	"context"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -13,6 +12,7 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/app/extensionassembly"
+	"github.com/JochiRaider/cartulary/internal/app/incidentportabilityassembly"
 	"github.com/JochiRaider/cartulary/internal/app/server"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles"
 	"github.com/JochiRaider/cartulary/internal/modules/stagedobjects"
@@ -111,18 +111,29 @@ func objectKeysWithPrefix(t testing.TB, store objectstore.Store, prefix string) 
 
 func assertNoIncidentBundleStaging(t testing.TB, server *appserver.Server) {
 	t.Helper()
-	stagingDir := filepath.Join(server.Config.Roots.TemporaryWork.Path, "incident-bundles", "imports")
+	// The production storage walks its own staged namespace, so the check
+	// follows that namespace wherever it is kept, and a foreign entry in it
+	// fails the walk.
+	storage, err := incidentportabilityassembly.NewRootStorage(server.Config.Roots.TemporaryWork.Path, server.Config.Roots.ExportOutputs.Path)
+	if err != nil {
+		t.Fatalf("open incident bundle storage: %v", err)
+	}
+	defer storage.Close()
 	deadline := time.Now().Add(30 * time.Second)
 	for {
-		entries, err := os.ReadDir(stagingDir)
-		if os.IsNotExist(err) || err == nil && len(entries) == 0 {
+		var staged []string
+		err := storage.VisitStaged(t.Context(), func(entry incidentbundles.StoredStaging) error {
+			staged = append(staged, entry.Ref.String())
+			return nil
+		})
+		if err == nil && len(staged) == 0 {
 			return
 		}
 		if err != nil {
-			t.Fatalf("read staging dir: %v", err)
+			t.Fatalf("walk staged incident bundles: %v", err)
 		}
 		if !time.Now().Before(deadline) {
-			t.Fatalf("incident bundle input cleanup incomplete: %d entries", len(entries))
+			t.Fatalf("incident bundle input cleanup incomplete: %v", staged)
 		}
 		select {
 		case <-t.Context().Done():

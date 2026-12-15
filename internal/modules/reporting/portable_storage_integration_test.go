@@ -150,6 +150,9 @@ type portablePatternMembers struct {
 func (m *portablePatternMembers) Members() []incidentportability.Member {
 	return []incidentportability.Member{m.member}
 }
+func (m *portablePatternMembers) Member(path string) (incidentportability.Member, bool) {
+	return m.member, path == m.member.Path
+}
 func (m *portablePatternMembers) OpenMember(_ context.Context, path string) (io.ReadCloser, incidentportability.Member, error) {
 	if path != m.member.Path {
 		return nil, incidentportability.Member{}, artifactport.ErrInvalid

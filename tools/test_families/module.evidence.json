@@ -3730,7 +3730,8 @@
       "selector": {
         "package": "./internal/modules/evidence",
         "tests": [
-          "TestEvidencePortableBlobAdmission_Unit"
+          "TestEvidencePortableBlobAdmission_Unit",
+          "TestEvidencePortableBlobRewriteAdmitsOnlyNamedBlobs_Unit"
         ]
       },
       "evidence_class": "unit",

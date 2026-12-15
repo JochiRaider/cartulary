@@ -3,6 +3,7 @@ package incidentbundles
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/modules/crossownertransaction"
@@ -15,6 +16,12 @@ import (
 // stagedInputResource names the import's frozen upload. It is held first, so
 // it is released last, once the job's outcome is durable.
 const stagedInputResource = "staged input"
+
+// errStagedUploadUnavailable reports that the upload an import admitted is no
+// longer stored. Backups do not capture admitted uploads, so a restored import
+// that had not ended meets this on its next attempt (Core 01 REQ-01-448,
+// REQ-01-486 stage (2)).
+var errStagedUploadUnavailable = errors.New("incident bundle: the admitted upload is no longer stored")
 
 const (
 	corePreparationResource      = "core preparation"
@@ -81,6 +88,9 @@ func (r *importRun) run(ctx context.Context) error {
 // verifies its members.
 func (r *importRun) stage(ctx context.Context) error {
 	archive, archiveSize, err := r.storage.OpenStaged(ctx, *r.payload.BundleStagingRef, r.limits.storedArchiveBytes())
+	if errors.Is(err, fs.ErrNotExist) {
+		return errStagedUploadUnavailable
+	}
 	if err != nil {
 		return err
 	}
@@ -176,11 +186,18 @@ func (r *importRun) prepareAndCommit(ctx context.Context, scope *reference_data.
 	// Only the extensions' preparation scratch is left to release.
 	r.held.keep(corePreparationResource, extensionPreparationResource)
 	r.held.hold(extensionScratchResource, preparation.extensions.committed)
+	return true, committedImportResult(result, preparation.core.IncidentID)
+}
+
+// committedImportResult checks that a committed import's core participant
+// reported the incident its preparation wrote. The commit is final either
+// way: a mismatch is reported to the Jobs runner and ends no job.
+func committedImportResult(result crossownertransaction.Result, incidentID uuid.UUID) error {
 	value, ok := result.ParticipantValues[ImportTransactionParticipantID].(importTransactionResult)
-	if !ok || value.IncidentID != preparation.core.IncidentID {
-		return true, errors.New("incident import committed result mismatch")
+	if !ok || value.IncidentID != incidentID {
+		return errors.New("incident import committed result mismatch")
 	}
-	return true, nil
+	return nil
 }
 
 // prepare runs core and extension preparation. Each prepared state is held
@@ -241,8 +258,8 @@ func (r *importRun) prepare(ctx context.Context, scope *reference_data.IncidentR
 func (w *incidentBundleWorker) removeTerminalImportInput(ctx context.Context, jobID uuid.UUID, reference BundleStagingRef) error {
 	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), w.operationTimeout)
 	defer cancel()
-	terminal, err := jobTerminal(cleanupCtx, w.jobManager, jobID)
-	if err != nil || !terminal {
+	ended, err := jobEnded(cleanupCtx, w.jobManager, jobID)
+	if err != nil || !ended {
 		return err
 	}
 	return w.storage.RemoveStaged(cleanupCtx, reference)

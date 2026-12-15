@@ -1,6 +1,7 @@
 package recovery_test
 
 import (
+	"context"
 	"errors"
 	"io/fs"
 	"path/filepath"
@@ -26,6 +27,51 @@ func TestCaptureTargetAdmissionUsesSnapshotAndRejectsBeforeArtifacts_Integration
 	}
 	defer controlDB.Close()
 	repository := recoveryassembly.NewSnapshotRepository(fixture.sourcePool)
+	t.Run("capture holds the capture fence against removal", func(t *testing.T) {
+		// A removal of a store-held member takes the fence without waiting:
+		// it fails from before the snapshot until stored members are copied.
+		requireRemoval := func(want bool) {
+			t.Helper()
+			fence, acquired, err := recovery.TryRemovalFence(ctx, fixture.sourcePool)
+			if err != nil || acquired != want {
+				t.Fatalf("removal fence acquired %v (%v), want %v", acquired, err, want)
+			}
+			if acquired {
+				if err := fence.Close(); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		if err := repository.WithinCapture(ctx, func(recovery.Snapshot, recovery.TargetControl) error {
+			requireRemoval(false)
+			return nil
+		}, func() error {
+			requireRemoval(false)
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		requireRemoval(true)
+		// A capture waits for a removal that holds the fence, and starts its
+		// snapshot once the removal releases it.
+		removal, acquired, err := recovery.TryRemovalFence(ctx, fixture.sourcePool)
+		if err != nil || !acquired {
+			t.Fatalf("removal fence acquired %v: %v", acquired, err)
+		}
+		waiting, cancel := context.WithTimeout(ctx, 200*time.Millisecond)
+		defer cancel()
+		read := false
+		err = repository.WithinCapture(waiting, func(recovery.Snapshot, recovery.TargetControl) error { read = true; return nil }, func() error { return nil })
+		if !errors.Is(err, context.DeadlineExceeded) || read {
+			t.Fatalf("capture during a removal read %v: %v, want it to wait", read, err)
+		}
+		if err := removal.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if err := repository.WithinCapture(ctx, func(recovery.Snapshot, recovery.TargetControl) error { read = true; return nil }, func() error { return nil }); err != nil || !read {
+			t.Fatalf("capture after the removal read %v: %v", read, err)
+		}
+	})
 	err = repository.WithinCapture(ctx, func(snapshot recovery.Snapshot, control recovery.TargetControl) error {
 		if control.State != recovery.TargetInitialized {
 			return errors.New("unexpected initial control state")

@@ -63,6 +63,15 @@ func TestActorExportCombinesNativeAndImportedDescriptorsAndRejectsCollisions_Int
 				}
 			})
 		}
+		t.Run("a family's actor columns are its own to check", func(t *testing.T) {
+			members := fixtureMembers(t, map[string][]byte{
+				"data/actors.ndjson":  []byte(row + "\n"),
+				"data/records.ndjson": []byte(`{"record_id":"r","reviewed_by_user_id":"` + uuid.NewString() + `"}` + "\n"),
+			})
+			if catalog, err := validateImportedActors(ctx, members); err != nil || len(catalog.Descriptors()) != 1 {
+				t.Fatalf("roster admission = %v; want the roster alone admitted", err)
+			}
+		})
 		for _, field := range []string{"email_hint", "provider_subject_hint"} {
 			for _, value := range []string{"null", `""`, "17", "true", "{}", "[]"} {
 				t.Run(field+"/"+value, func(t *testing.T) {

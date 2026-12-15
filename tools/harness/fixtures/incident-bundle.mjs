@@ -87,7 +87,8 @@ export function incidentBundleFixture(status = "active", root = path.resolve(imp
       bundle_id: randomUUID(),
       incident_id: incidentId,
       incident_key: key,
-      exported_at: timestamp,
+      // Core 01 REQ-01-433: export writes UTC with Z.
+      exported_at: "2026-01-02T03:04:05Z",
       source_change_set_high_watermark: `cartulary.source_boundary.v1:${hash(Buffer.from(JSON.stringify(files)))}`,
       history_mode: "full",
       blob_mode: "full",

@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -86,7 +87,9 @@ func testPublicationCollectionAndBackupGuards(t *testing.T, db dbport.DB, storag
 	_ = reader.Close()
 	snapshotDB := &backupSnapshotOrder{DB: db}
 	if err := recoveryassembly.NewSnapshotRepository(snapshotDB).WithinCapture(ctx, func(snapshot recovery.Snapshot, control recovery.TargetControl) error {
-		if len(snapshotDB.levels) != 2 || snapshotDB.levels[0] != pgx.ReadCommitted || snapshotDB.levels[1] != pgx.RepeatableRead {
+		// The Recovery capture fence, then this retention guard, then the
+		// snapshot.
+		if !slices.Equal(snapshotDB.levels, []pgx.TxIsoLevel{pgx.ReadCommitted, pgx.ReadCommitted, pgx.RepeatableRead}) {
 			t.Fatal("backup snapshot preceded retention guard", snapshotDB.levels)
 		}
 		rows, err := snapshot.QueryRows(ctx, sqlshape.Literal(`SELECT count(*) FROM reference_pack_objects`))

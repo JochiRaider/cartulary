@@ -33,6 +33,10 @@ func (m *retiringMembers) retire() { m.retired.Store(true) }
 
 func (m *retiringMembers) Members() []incidentportability.Member { return m.source.Members() }
 
+func (m *retiringMembers) Member(path string) (incidentportability.Member, bool) {
+	return m.source.Member(path)
+}
+
 func (m *retiringMembers) OpenMember(ctx context.Context, path string) (io.ReadCloser, incidentportability.Member, error) {
 	if m.retired.Load() {
 		return nil, incidentportability.Member{}, errBundleMemberRetired

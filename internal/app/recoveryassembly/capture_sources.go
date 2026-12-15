@@ -25,10 +25,10 @@ func NewSnapshotRepository(db dbport.DB) *SnapshotRepository {
 }
 
 // WithinCapture runs read inside one repeatable-read, read-only transaction
-// and, once that transaction has committed, runs stored. The Reference Data
-// byte-retention lease is taken before the transaction begins and held until
-// stored returns, so the object bytes the snapshot listed stay in place while
-// stored streams them.
+// and, once that transaction has committed, runs stored. The Recovery capture
+// fence and the Reference Data byte-retention lease are taken before the
+// transaction begins and held until stored returns, so the object bytes the
+// snapshot listed stay in place while stored streams them.
 func (repository *SnapshotRepository) WithinCapture(
 	ctx context.Context,
 	read func(recovery.Snapshot, recovery.TargetControl) error,
@@ -37,6 +37,11 @@ func (repository *SnapshotRepository) WithinCapture(
 	if repository == nil || repository.db == nil || read == nil || stored == nil {
 		return fmt.Errorf("%w: snapshot repository dependencies are required", recovery.ErrInvalidBackup)
 	}
+	fence, err := recovery.HoldCaptureFence(ctx, repository.db)
+	if err != nil {
+		return err
+	}
+	defer fence.Close()
 	lease, err := reference_data.AcquireBackupRetention(ctx, repository.db)
 	if err != nil {
 		return err

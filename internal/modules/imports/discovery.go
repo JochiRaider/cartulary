@@ -34,10 +34,6 @@ func (source *uploadedSource) Close() error {
 	return err
 }
 
-// errSourceStaging marks a failure to spool an upload into scratch space. It
-// is a server fault, unlike a failed read of the request body.
-var errSourceStaging = errors.New("imports: source staging failed")
-
 // errSourceOverrun marks a file part still arriving at twice its kind's
 // ceiling. The receiver stops reading it, so the envelope cannot be parsed and
 // the size rejection comes before the role check; ByteSize is then a lower
@@ -62,22 +58,16 @@ func (s *service) receiveUploadedSource(ctx context.Context, part io.Reader, sou
 		ceiling = s.limits.MaxXLSXSourceBytes
 	}
 	digest := sha256.New()
-	body := &uploadPartReader{reader: io.LimitReader(reader, ceiling)}
 	var staged int64
+	var copyErr error
 	stage, err := s.sourceStaging.StageSource(ctx, ceiling, func(w io.Writer) error {
-		var copyErr error
-		staged, copyErr = io.Copy(io.MultiWriter(w, digest), body)
+		staged, copyErr = io.Copy(io.MultiWriter(w, digest), io.LimitReader(reader, ceiling))
 		return copyErr
 	})
-	if body.err != nil {
-		return "", body.err
-	}
 	if err != nil {
-		if ctx.Err() != nil {
-			// The request ended mid-upload, which is the client's failure.
-			return "", err
-		}
-		return "", errors.Join(errSourceStaging, err)
+		// The copy's own failure stays in the chain, so the envelope parser
+		// recognizes a failed read of the request body as the client's.
+		return "", errors.Join(copyErr, err)
 	}
 	overrun := max(0, min(ceiling, math.MaxInt64-ceiling-1))
 	discarded, err := io.Copy(io.Discard, io.LimitReader(reader, overrun+1))
@@ -90,21 +80,6 @@ func (s *service) receiveUploadedSource(ctx context.Context, part io.Reader, sou
 	}
 	source.Staged = stage
 	return hex.EncodeToString(digest.Sum(nil)), nil
-}
-
-// uploadPartReader records a failed read of the request body, so the receiver
-// can tell the client's fault from a staging fault.
-type uploadPartReader struct {
-	reader io.Reader
-	err    error
-}
-
-func (r *uploadPartReader) Read(p []byte) (int, error) {
-	n, err := r.reader.Read(p)
-	if err != nil && !errors.Is(err, io.EOF) {
-		r.err = err
-	}
-	return n, err
 }
 
 // admitUploadedSourceSize applies the byte ceiling of the detected kind before

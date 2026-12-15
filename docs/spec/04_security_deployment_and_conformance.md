@@ -597,6 +597,7 @@ For the current profile, `deployment_admin` authorization is exactly:
 | Every reference-pack list, singleton get, import, activate, disable, reverify, and refresh route in Core 01 §17.4 | Required when the extension is claimed; the current profile defines no non-admin raw reference-pack metadata view. |
 | Incident-bundle import | Required when the extension is claimed. |
 | Incident-bundle export | Required and current membership in the exported incident. |
+| Incident-bundle descriptor and content reads | Required and current membership in the bundle's incident. |
 | Poll/cancel a deployment-scoped job admitted under one of these families | Required. |
 | Poll an incident-scoped job that also requires deployment administration | Required plus current incident membership. |
 | Cancel such an incident-scoped job | Required plus submitter status or current incident role `admin`. |
@@ -864,6 +865,14 @@ Recovery MUST capture and restore published Incident Bundle files through the ad
 require their matching release and MUST NOT be read, converted, rewritten or
 accepted as current completion or replay evidence. Current verification
 remains `cartulary.restore_verification.v5`. No old marker, completion or verification basis establishes current target admission. Recovery keeps the marker and its target generation in Recovery-owned recovery metadata of the target database, never in a storage root. Operation scratch, including a portable restore's captured input and every plaintext read spool, uses unnamed private files on the `roots.temporary_work` of the deployment whose recovery-operation exclusion the operation uses. A scratch file has no name, so no other process can open, link or publish it, and it is reclaimed when the operation closes it or the operation's process ends. No Recovery operation leaves scratch that another operation must find or remove.
+
+Backup capture MUST hold the capture fence from before it opens its
+repeatable-read snapshot until it has copied every store-held member that
+snapshot lists. An owner MUST remove a store-held recovery member only while
+it holds that fence exclusively, or a fence of its own that capture holds for
+the same span, and only once no committed row lists the member. A capture
+therefore copies every member its snapshot lists, and a capture that waits
+for a removal opens a snapshot that no longer lists the removed member.
 
 Every application server process MUST acquire and hold the shared counterpart
 of the serving lease before starting HTTP or WebSocket listeners and MUST
@@ -2523,7 +2532,7 @@ The timed or fixture-sensitive criteria below define observable implementation o
   - Claim: `base`
 - **AC-524**: New-record Evidence and Timeline file flows retain the provisional draft and selected file only in client-local state until generic row-create success, use slot then upload then one atomic row-create with `evidence.initial_object_blob_id`, retain the same row-create `client_txn_id` for uncertain transport retry, use the ordinary new-ID workflow after a definitive conflict, keep focus and workbook state continuous, and expose accessible pending, retry, blocked, and error feedback. Before row-create success, no draft row appears in query, collaboration, history, projection, export, backup, or portability state.
   - Claim: `base`
-- **AC-525**: Revisions bundle files for admitted version `6` accept only their exact contract-major-`3` row shapes and deterministic export order. Independent fixtures exercise every Revisions invariant, and multi-defect permutations always select the owner-defined first invariant and stable row identity. Failures expose only the closed source family and invariant IDs, leave no visible state, and never derive attribution from PostgreSQL error text or a descriptor-default invariant.
+- **AC-525**: Revisions bundle files for admitted version `8` accept only their exact contract-major-`3` row shapes and deterministic export order. Independent fixtures exercise every Revisions invariant, and multi-defect permutations always select the owner-defined first invariant and stable row identity. Failures expose only the closed source family and invariant IDs, leave no visible state, and never derive attribution from PostgreSQL error text or a descriptor-default invariant.
   - Claim: `incident_portability`
 - **AC-526**: Deployment configuration v3 requires one secure Revisions conflict-token key-ring v2 manifest before listeners or workers. Exact manifest, path, key, secret, purpose, active/decrypt-only rotation, fresh message salt, module-generated nonce, TTL, skew, opacity, tamper, expiry, retirement, and uniform-error fixtures pass for conflict tokens v4 (`cft4`). Configuration v1/v2, key-ring v1 and conflict tokens v2/v3 reject without an authentication-master or hard-coded fallback; and a client retains its local draft while refreshing an invalidated conflict.
   - Claim: `base`
@@ -3032,13 +3041,13 @@ These criteria provide direct runtime-family verification for substantive base-p
   fallback, or dual comparison exists.
   - Claim: `base`
 
-- **AC-563**: Version `6` is the sole admitted Incident Bundle version;
+- **AC-563**: Version `8` is the sole admitted Incident Bundle version;
   source catalog schema `cartulary.incident_bundle_source_catalog.v6`, every
   source and special-consumer descriptor, and source ports use contract major
-  `3` and admit path version `6` with exactly one current schema binding per path.
-  Integers other than `6` fail before
+  `3` and admit path version `8` with exactly one current schema binding per path.
+  Integers other than `8` fail before
   source preparation. No reader, translator, converter, flag, alias, fallback
-  or dual decoder admits retired bundle v1/v2/v3/v4/v5. Party export emits exactly the ten-member
+  or dual decoder admits retired bundle v1/v2/v3/v4/v5/v6/v7. Party export emits exactly the ten-member
   `cartulary.incident_bundle.parties.row.v1` shape by explicit mapping and
   stable ordering. Direct corpus cases cover an empty Party set, every Party
   kind, null and populated optional fields, and semantic import/re-export byte
@@ -4034,7 +4043,7 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
   - Claim: `base`
 - **AC-260**: `POST /api/v1/jobs/{job_id}/cancel` requires a JSON object with `client_txn_id` and accepts optional `reason`; omission and explicit JSON `null` for `reason` compare equal for normalized request comparison; first success and idempotent replay both return `200 OK` with the current authoritative job resource; same-actor replay of the same normalized request with the same `(job_id, client_txn_id)` creates no second cancel transition; reuse of that scope key with a different normalized request fails with `409 error.code='client_txn_conflict'`; and rejected cancel attempts fail with `409 error.code='job_cancel_rejected'` plus exact `reason_code` equal to `already_cancel_requested`, `already_terminal`, or `not_cancelable`.
   - Claim: `base`
-- **AC-261**: Terminal jobs expose `retained_until >= finished_at + 7 days`; `GET /api/v1/jobs/{job_id}` succeeds for an authorized caller before expiry; at server `now >= retained_until`, GET and every cancellation request, including exact cancellation replay, MUST return `404 error.code='job_not_found'` independently of physical compaction; the same `404 error.code='job_not_found'` behavior is used for absent or unauthorized job reads or cancel requests, including a caller with `deployment_admin=true` but no incident membership attempting to access an incident-scoped job; and expiring the job resource does not delete or mutate durable outputs that the job produced.
+- **AC-261**: Terminal jobs expose `retained_until >= finished_at + 7 days`; `GET /api/v1/jobs/{job_id}` succeeds for an authorized caller before expiry; at server `now >= retained_until`, GET and every cancellation request, including exact cancellation replay, MUST return `404 error.code='job_not_found'` independently of physical compaction; the same `404 error.code='job_not_found'` behavior is used for absent or unauthorized job reads or cancel requests, including a caller with `deployment_admin=true` but no incident membership attempting to access an incident-scoped job; and expiring the job resource does not delete or mutate durable outputs that the job produced, except the outputs that an adopted owner retention contract deletes once Jobs no longer shows the job (Core 01 REQ-01-685 for Incident Bundles).
   - Claim: `base`
 - **AC-130**: A cookie-authenticated state-changing request with missing or invalid CSRF proof fails closed, and the same request succeeds when a valid CSRF proof accompanies an otherwise authorized session.
   - Claim: `base`
@@ -4268,16 +4277,22 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
   `error.details.part_name`, and `invalid_part_content_type` also includes
   `error.details.received_content_type` plus
   `error.details.allowed_content_types[]`; export rejections surface only
-  `missing_required_file`, `missing_required_blob`, or
-  `extension_state_not_portable`, whose details additionally contain only the
-  deterministic safe blocking `profile_id`; and import rejections
+  `missing_required_blob`, `source_family_invalid` with exactly the Core 01
+  REQ-01-642 details, `extension_state_not_portable` or
+  `extension_state_unavailable_for_portability`, whose details additionally
+  contain only the deterministic safe `profile_id`,
+  `archive_extracted_bytes_exceeded`, or `archive_member_count_exceeded`;
+  a failure of the server's own work, including a staged upload that no longer
+  matches the digest computed at its receipt, ends the job with
+  `internal_error`; and import rejections
   surface only `invalid_member_path`, `unsupported_member_type`,
   `checksum_mismatch`, `signature_mismatch`, `blob_hash_mismatch`,
-  `duplicate_incident_id`, `remote_fetch_required`, `missing_required_file`, `missing_required_blob`,
+  `duplicate_incident_id`, `missing_required_file`, `missing_required_blob`,
   `malformed_manifest`, `unsupported_bundle_version`,
   `source_family_invalid`, `archive_extracted_bytes_exceeded`,
-  `archive_compression_ratio_exceeded`, `archive_member_count_exceeded`, or
-  `initial_admin_unavailable`.
+  `archive_compression_ratio_exceeded`, `archive_member_count_exceeded`,
+  `archive_bytes_exceeded`, `initial_admin_unavailable`, or
+  `reversible_change_set_limit_exceeded`.
   - Claim: `incident_portability`
 - **AC-544**: Incident Bundle export re-evaluates every recognized `blocked_when_present` profile after acquiring the incident serialization boundary in the final publication transaction. Absence of blocking state proceeds; presence of a genuinely non-portable profile fails with `incident_bundle_export_rejected` and `reason_code='extension_state_not_portable'`; concurrent state committed before the final guard is observed; multiple blockers disclose only the UTF-8-smallest safe profile ID; and failure leaves no descriptor, public object reference, or residual published object. Network Flow is a participant, including its soft-deleted tables and retired declarations; its presence MUST NOT trigger this generic guard.
   - Claim: `incident_portability`
@@ -4307,18 +4322,18 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
   - Claim: `incident_portability`
 
 - **AC-487**: Two exports from identical authoritative incident state and
-  identical normalized export inputs produce byte-identical version `6`
+  identical normalized export inputs produce byte-identical version `8`
   structured members, canonical manifest bytes, checksum inventory, and
   archive bytes; no new export path emits an earlier version.
   - Claim: `incident_portability`
-- **AC-488**: Importing a valid version `6` export into an empty deployment and
+- **AC-488**: Importing a valid version `8` export into an empty deployment and
   re-exporting it preserves authoritative incident and record identifiers,
   source rows, history, attribution, Timeline state and provenance, blob
   digests, and source-owner invariant results; the imported incident becomes
   visible only through the final proven commit.
   - Claim: `incident_portability`
 - **AC-489**: A structurally valid archive declaring each retired numeric version
-  `1` through `5` is admitted through the ordinary asynchronous job boundary and then
+  `1` through `7` is admitted through the ordinary asynchronous job boundary and then
   fails with `incident_bundle_import_rejected`,
   `reason_code='unsupported_bundle_version'`, and `retryable=false` before
   source preparation, extension preparation, cross-owner transaction
@@ -4329,16 +4344,33 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
   - Claim: `incident_portability`
 - **AC-490**: Before source preparation, import rejects omitted, JSON `null`,
   and non-integer `bundle_version` with `malformed_manifest`; rejects an
-  integer other than `6`, including retired numeric versions `1` through `5`, with
+  integer other than `8`, including retired numeric versions `1` through `7`, with
   `unsupported_bundle_version`; and rejects a retired or mixed Timeline path
-  set under version `6`, an unknown
+  set under version `8`, an unknown
   or duplicate core path, a missing required path, checksum failure, traversal,
   unsupported member, extracted-byte excess, compression-ratio excess, or
   member-count excess with the exact closed import reason and no codec
   fallback.
   - Claim: `incident_portability`
+- **AC-675**: Import rejects with `malformed_manifest` a `manifest.json` that
+  repeats a member, lacks one, holds a member outside Core 01 REQ-01-433's set
+  (`signing_key_id` included), gives a `files[]` entry any other member, or
+  carries a malformed `bundle_id`, `incident_id` or `exported_at`; rejects with
+  `checksum_mismatch` a checksum inventory line in any form but REQ-01-436's;
+  rejects with `source_family_invalid` and `incident.identity_key_lifecycle` a
+  manifest `incident_key` unlike `data/incident.json`'s; and rejects with
+  `source_family_invalid` and `evidence.object_metadata_agree` a
+  `blobs/sha256/` member that no available or quarantined object blob row
+  names. A bundle Cartulary exports passes each check.
+  - Claim: `incident_portability`
+- **AC-676**: An import still queued or running when a backup was taken ends,
+  after that backup is restored, `failed` with `incident_bundle_import_rejected`
+  and `error.details.reason_code='staged_upload_unavailable'`. It leaves no
+  incident, staged object, imported actor or attribution, and an import whose
+  upload is still stored runs as before.
+  - Claim: `incident_portability`
 - **AC-491**: Every imported Timeline row binds to one same-incident
-  `timeline_event` record envelope; version `6` files accept only their closed
+  `timeline_event` record envelope; version `8` files accept only their closed
   row shapes; provenance composite identities are unique and non-orphaned; and
   import loses or duplicates no provenance row.
   - Claim: `incident_portability`
@@ -4370,7 +4402,7 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
   - Claim: `incident_portability`
 - **AC-496**: Catalog construction rejects each closed invalid class in
   REQ-01-639, two valid builds produce the same FK-safe order, and every
-  required version `6` core path has exactly one declared
+  required version `8` core path has exactly one declared
   consumer or validator and one declared stable-identity invariant.
   - Claim: `incident_portability`
 - **AC-497**: For each current source-owner family, at least one fixture that is
@@ -4448,7 +4480,7 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
   closed malformed, duplicate, mismatched, unknown, or unclaimed cases, invoke
   exactly their admitted consumer, and publish no unauthorized state.
   - Claim: `incident_portability`
-- **AC-508**: For admitted version `7`,
+- **AC-508**: For admitted version `8`,
   `data/saved_views.ndjson` is always present and contains only the exact
   eleven-member REQ-01-644 row. Deterministic export covers private, shared,
   system, and zero-row incidents without relation-derived fields. Preparation
@@ -4458,7 +4490,7 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
   private/shared runtime ownership to the target submitter while preserving
   source ownership and actor attribution for re-export, preserves null system
   ownership, applies each row exactly once through fixed SQL, validates all
-  seven invariants against admitted input inside the final transaction, and
+  eight invariants against admitted input inside the final transaction, and
   synthesizes no authorization state. Every forced failure leaves no visible
   incident, membership, preference, audit, projection, attribution, final
   object, or terminal-success artifact.
@@ -4496,7 +4528,7 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
   contended record, and returns no partial protected-set result.
   - Claim: `base`
 - **AC-513**: Legal Records rows import and deterministically re-export for
-  admitted version `6`; exact-shape, identity, type, version,
+  admitted version `8`; exact-shape, identity, type, version,
   timestamp, actor, delete-tuple, duplicate, incident-scope, missing-subtype,
   incompatible-subtype, duplicate-subtype, and reverse-orphan cases each fail
   with the exact closed Records invariant and safe public error, and every
@@ -4575,6 +4607,18 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
   - Claim: `incident_portability`
 - **AC-670**: Importing an Incident Bundle that holds a reversible retained change set above the Core 02 REQ-02-277 safety ceiling, whatever `source` the change set carries, fails closed before publication with `incident_bundle_import_rejected` and `reason_code='reversible_change_set_limit_exceeded'`, and leaves no imported incident.
   - Claim: `incident_portability`
+- **AC-674**: While Jobs shows an Incident Bundle export or import job, the
+  job's Incident Bundles state stays readable, and for an export so do its
+  descriptor and retained archive. Once the job's `retained_until` has passed,
+  a storage reconciliation pass deletes the job's payload state and any export
+  descriptor the job committed, then the archive that no descriptor or running
+  job names, and the descriptor and content reads return
+  `incident_bundle_not_found`. An import job's payload state is deleted only
+  after its admitted input has been cleaned up. No request or job attempt
+  performs the deletion, a failed or interrupted pass leaves the state
+  readable or unreferenced until a later pass completes it, and no Jobs row or
+  imported incident is deleted.
+  - Claim: `incident_portability`
 
 ### 9.12 Additional Base Profile criteria for deployment configuration contract
 
@@ -4623,7 +4667,7 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
   - Claim: `reference_pack`
 - **AC-327**: Whole-incident import of a bundle with `42949672960` extracted bytes succeeds when all other bundle validations pass, because `limits.incident_bundles.max_extracted_bytes=68719476736` is the applicable extracted-bytes ceiling rather than the default archive ceiling.
   - Claim: `incident_portability`
-- **AC-328**: Whole-incident import of a bundle that exceeds `limits.incident_bundles.max_extracted_bytes=68719476736`, `limits.archives.max_compression_ratio=100`, or `limits.archives.max_members=10000` fails closed before structured incident state becomes visible with `409 error.code='incident_bundle_import_rejected'` and the exact corresponding `reason_code`.
+- **AC-328**: Whole-incident import of a bundle that exceeds `limits.incident_bundles.max_extracted_bytes=68719476736`, `limits.archives.max_compression_ratio=100`, or `limits.archives.max_members=10000` is admitted as a job, which fails closed before structured incident state becomes visible with `error_summary.code='incident_bundle_import_rejected'` and the exact corresponding `reason_code`. Only an upload whose bytes exceed the archive transport ceiling of Core 01 REQ-01-686 answers at the route, with `409 error.code='incident_bundle_import_rejected'` and `reason_code='archive_bytes_exceeded'`.
   - Claim: `incident_portability`
 
 

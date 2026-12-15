@@ -72,7 +72,9 @@ func (failure *incidentSourceInvariantFailure) Error() string {
 }
 
 type incidentSourceImportContext struct {
-	incidentID    uuid.UUID
+	incidentID uuid.UUID
+	// incidentKey is the manifest's incident_key; the row must carry it.
+	incidentKey   string
 	actorUserID   uuid.UUID
 	bundleVersion int
 	operationID   string
@@ -180,7 +182,7 @@ func prepareIncidentBundleIncident(
 	payload []byte,
 	importContext incidentSourceImportContext,
 ) (preparedIncidentSource, error) {
-	if len(payload) == 0 || importContext.operationID == "" || importContext.incidentID == uuid.Nil ||
+	if len(payload) == 0 || importContext.operationID == "" || importContext.incidentID == uuid.Nil || importContext.incidentKey == "" ||
 		importContext.actorUserID == uuid.Nil || importContext.bundleVersion != 8 || importContext.actorAdmitted == nil ||
 		len(contract.columns) != 16 {
 		return preparedIncidentSource{}, fmt.Errorf("%w: Incidents source binding is invalid", errIncidentSourceCatalog)
@@ -281,7 +283,7 @@ func decodeIncidentSourceRow(
 		return incidentSourceRow{}, contract.failure(incidentExactShapeInvariant)
 	}
 
-	if !validIncidentKey(row.IncidentKey) || row.IncidentKeyCanonical != row.IncidentKey ||
+	if !validIncidentKey(row.IncidentKey) || row.IncidentKeyCanonical != row.IncidentKey || row.IncidentKey != importContext.incidentKey ||
 		!validSourceText(row.Title, 512, false) || !validOptionalDescription(row.Description) ||
 		!validOptionalMetadata(row.Severity) || !validOptionalMetadata(row.CurrentPhase) ||
 		!validOptionalMetadata(row.PrimaryExternalCaseRef) || !validOptionalTLP(row.TLP) ||

@@ -9,7 +9,6 @@ import (
 	"database/sql"
 	"errors"
 	"sort"
-	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -159,6 +158,9 @@ func mergePortableActorDescriptor(descriptors map[string]portableActorDescriptor
 	return nil
 }
 
+// validateImportedActors admits the bundle's actor roster. It reads only
+// data/actors.ndjson: which columns of a family's rows name actors is that
+// family's declaration, and its own port reports an actor the roster lacks.
 func validateImportedActors(ctx context.Context, members incidentportability.MemberReader) (sourceport.ActorCatalog, error) {
 	descriptors := []sourceport.ActorDescriptor{}
 	var rosterBytes int64
@@ -196,36 +198,6 @@ func validateImportedActors(ctx context.Context, members incidentportability.Mem
 	catalog, err := sourceport.NewActorCatalog(descriptors)
 	if err != nil {
 		return sourceport.ActorCatalog{}, actorReferenceFailure()
-	}
-	for _, member := range members.Members() {
-		if member.Path == "data/actors.ndjson" || !strings.HasPrefix(member.Path, "data/") || !strings.HasSuffix(member.Path, ".ndjson") {
-			continue
-		}
-		missingActor := false
-		err := incidentportability.WalkMember(ctx, members, member, func(row map[string]any) error {
-			for key, value := range row {
-				if !strings.HasSuffix(key, "_user_id") || value == nil {
-					continue
-				}
-				id := strings.TrimSpace(incidentportability.StringFromAny(value))
-				if id != "" {
-					if _, ok := catalog.Lookup(id); !ok {
-						missingActor = true
-						return actorReferenceFailure()
-					}
-				}
-			}
-			return nil
-		})
-		if missingActor {
-			return sourceport.ActorCatalog{}, actorReferenceFailure()
-		}
-		// The source owner supplies its declared row-shape diagnostic. Stream
-		// integrity and cancellation failures must never be swallowed here.
-		var malformed *incidentportability.StrictNDJSONDecodeError
-		if err != nil && !errors.As(err, &malformed) {
-			return sourceport.ActorCatalog{}, err
-		}
 	}
 	return catalog, nil
 }

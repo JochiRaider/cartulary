@@ -211,6 +211,19 @@ func TestIncidentSourcePrepareBindsPortOperationIncidentVersionAndContract_Unit(
 		})
 	}
 
+	t.Run("the row carries the manifest's incident key", func(t *testing.T) {
+		// Core 01 REQ-01-433: the incident family binds the manifest's
+		// incident_key to its own row.
+		otherKey := importContext
+		otherKey.incidentKey = "IR-PORTABLE-2"
+		_, err := prepareIncidentBundleIncident(contract, validIncidentSourcePayload(t), otherKey)
+		requireIncidentSourceInvariant(t, err, "incident.identity_key_lifecycle")
+		noKey := importContext
+		noKey.incidentKey = ""
+		if _, err := prepareIncidentBundleIncident(contract, validIncidentSourcePayload(t), noKey); !errors.Is(err, errIncidentSourceCatalog) {
+			t.Fatalf("an unbound manifest key error = %v", err)
+		}
+	})
 	for _, version := range []int{0, 1, 2, 3, 4, 5, 6, 7, 9} {
 		wrongVersion := importContext
 		wrongVersion.bundleVersion = version
@@ -371,7 +384,7 @@ func newIncidentSourceImportContextForTest(t testing.TB, operationID string) inc
 		incidentSourceUpdatedActor.String(): {},
 	}
 	return incidentSourceImportContext{
-		incidentID: incidentSourceTestID, actorUserID: incidentSourceImportActor,
+		incidentID: incidentSourceTestID, incidentKey: "IR-PORTABLE-1", actorUserID: incidentSourceImportActor,
 		bundleVersion: 8, operationID: operationID,
 		actorAdmitted: func(actorID string) bool {
 			_, admitted := actors[actorID]

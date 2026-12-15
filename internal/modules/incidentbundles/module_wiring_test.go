@@ -131,7 +131,6 @@ func TestModuleLifecycleAndComposition_Unit(t *testing.T) {
 			t.Fatal(err)
 		}
 		want := bundleBuilder{
-			staging:            dependencies.Staging,
 			limits:             dependencies.Limits,
 			artifactReferences: dependencies.ArtifactReferences,
 			pool:               dependencies.Postgres,
@@ -185,6 +184,9 @@ func TestNewModuleRejectsEachMissingDependency_Unit(t *testing.T) {
 		{name: "negative extracted bytes", want: "limits must be positive", mutate: func(dependencies *ModuleDependencies) { dependencies.Limits.IncidentBundles.MaxExtractedBytes = -1 }},
 		{name: "extracted bytes whose stored ceiling overflows", want: "leaves no room for the", mutate: func(dependencies *ModuleDependencies) {
 			dependencies.Limits.IncidentBundles.MaxExtractedBytes = math.MaxInt64 - archiveOverheadBytes + 1
+		}},
+		{name: "members whose TAR framing bound overflows", want: "overflow the TAR framing bound", mutate: func(dependencies *ModuleDependencies) {
+			dependencies.Limits.Archives.MaxMembers = math.MaxInt64 / tarMemberFramingBytes
 		}},
 	}
 	for _, test := range tests {

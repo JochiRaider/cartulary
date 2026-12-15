@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -71,12 +70,9 @@ func exportFiles(
 		if err != nil {
 			return err
 		}
-		switch path.kind {
-		case pathRecordLinks:
-			err = sourceport.ExportAttributedRows(ctx, input, sourceport.AttributedRows{Path: path.logicalPath, Table: "record_links", Identity: "record_link_id", ActorColumns: []string{"owner_user_id", "created_by_user_id", "deleted_by_user_id"}, Query: query})
-		case pathRecordTags:
-			err = sourceport.ExportAttributedRows(ctx, input, sourceport.AttributedRows{Path: path.logicalPath, Table: "record_tags", Identity: "record_tag_id", ActorColumns: []string{"created_by_user_id", "deleted_by_user_id"}, Query: query})
-		default:
+		if table, columns, attributed := attributedTable(path.kind); attributed {
+			err = sourceport.ExportAttributedRows(ctx, input, sourceport.AttributedRows{Path: path.logicalPath, Table: table, Identity: path.stableIdentity[0], ActorColumns: columns, Query: query})
+		} else {
 			err = incidentportability.ExportNDJSONTo(ctx, input.Query, input.IncidentID, path.logicalPath, query, input.Members)
 		}
 		if err != nil {
@@ -158,7 +154,7 @@ func insertStagedRows(ctx context.Context, tx pgx.Tx, prepared preparedImport, i
 		if err := incidentportability.ValidateAllowedColumns(row, path.allowedColumns); err != nil {
 			return nil, err
 		}
-		return runtimeAttributedRow(row, importContext.ActorUserID), nil
+		return runtimeAttributedRow(row, path.kind, importContext.ActorUserID), nil
 	}, func(batch []byte, rows int64) error {
 		var (
 			tag pgconn.CommandTag
@@ -386,11 +382,14 @@ func validatePersistedState(ctx context.Context, tx pgx.Tx, prepared preparedImp
 	return "", nil
 }
 
-func runtimeAttributedRow(row map[string]any, actorUserID uuid.UUID) map[string]any {
+// runtimeAttributedRow rebinds a row's declared actor columns to the
+// importing actor.
+func runtimeAttributedRow(row map[string]any, kind pathKind, actorUserID uuid.UUID) map[string]any {
 	result := cloneRow(row)
-	for key, value := range result {
-		if strings.HasSuffix(key, "_user_id") && value != nil {
-			result[key] = actorUserID.String()
+	_, columns, _ := attributedTable(kind)
+	for _, column := range columns {
+		if result[column] != nil {
+			result[column] = actorUserID.String()
 		}
 	}
 	return result
@@ -426,7 +425,7 @@ func comparePersistedRows(ctx context.Context, tx pgx.Tx, prepared preparedImpor
 				sameIDs = false
 			}
 		}
-		expected, err := incidentportability.CanonicalJSONString(runtimeAttributedRow(source, importContext.ActorUserID))
+		expected, err := incidentportability.CanonicalJSONString(runtimeAttributedRow(source, path.kind, importContext.ActorUserID))
 		if err != nil {
 			return err
 		}

@@ -192,20 +192,15 @@ func assertImportFailureLeavesState(t testing.TB, harness *appsupport.ServerHarn
 	}
 	awaitImportInputCleanup(t, harness, job["job_id"].(string))
 	reclaimAbandonedBundleMembers(t, harness)
-	var requestJSON string
-	if err := harness.DB.QueryRow(`SELECT request_json::text FROM incident_bundle_job_payloads WHERE job_id = $1`, job["job_id"].(string)).Scan(&requestJSON); err != nil {
-		t.Fatalf("query failed import request json: %v", err)
+	// The payload keeps the upload digest and, since migration 00049, no copy
+	// of the import request.
+	var fileSHA string
+	var requestCopy bool
+	if err := harness.DB.QueryRow(`SELECT uploaded_sha256, request_json IS NOT NULL FROM incident_bundle_job_payloads WHERE job_id = $1`, job["job_id"].(string)).Scan(&fileSHA, &requestCopy); err != nil {
+		t.Fatalf("query failed import payload: %v", err)
 	}
-	var normalized map[string]any
-	if err := json.Unmarshal([]byte(requestJSON), &normalized); err != nil {
-		t.Fatalf("decode failed import request json: %v", err)
-	}
-	fileSHA, ok := normalized["file_sha256"].(string)
-	if want := fmt.Sprintf("%x", sha256.Sum256(bundle)); fileSHA != want {
-		t.Fatalf("failed import retained upload SHA-256=%q want=%q", fileSHA, want)
-	}
-	if len(normalized) != 1 || !ok {
-		t.Fatalf("failed import request payload must retain only upload hash, got %s", requestJSON)
+	if want := fmt.Sprintf("%x", sha256.Sum256(bundle)); fileSHA != want || requestCopy {
+		t.Fatalf("failed import payload kept upload SHA-256=%q (want %q) and a request copy %v", fileSHA, want, requestCopy)
 	}
 	assertNoIncidentBundleStaging(t, harness.Server)
 	after := snapshotImportFailureState(t, harness, incidentID)

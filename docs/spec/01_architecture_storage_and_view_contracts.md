@@ -5036,25 +5036,35 @@ When more than one applies, the admission gate reports the first of
 
 | `reason_code` | Canonical meaning |
 | --- | --- |
-| `missing_required_file` | One or more required structured bundle files could not be materialized. |
-| `missing_required_blob` | One or more required blob bytes could not be materialized for export. |
+| `missing_required_blob` | A blob the incident's Evidence references has no stored object. |
+| `source_family_invalid` | A source family's declared invariant fails on the incident's stored state, or a claimed participant's export exceeds its declared bounds or rejects the state it was given. Details are exactly those of REQ-01-642. |
 | `extension_state_not_portable` | A recognized `blocked_when_present` profile has retained authoritative incident state at the publication boundary. Details contain the selected safe `profile_id` and no state-family or physical-storage fact. |
+| `extension_state_unavailable_for_portability` | A `participant` profile holds authoritative incident state that no claimed participant can export (Extensions Table 23-A). Details contain only the safe `profile_id`. |
+| `archive_extracted_bytes_exceeded` | The bundle's regular-file byte total would exceed `limits.incident_bundles.max_extracted_bytes`. |
+| `archive_member_count_exceeded` | The bundle's member count would exceed `limits.archives.max_members`. |
 
 `incident_bundle_import_rejected` `error.details.reason_code` values:
 
 | `reason_code` | Canonical meaning |
 | --- | --- |
-| `invalid_member_path` | A bundle member path is absolute, traverses parents, or otherwise violates the logical bundle path contract. |
-| `unsupported_member_type` | The bundle contains a member type outside regular files and directories. |
-| `checksum_mismatch` | A declared structured-file or bundle checksum did not match the supplied bytes. |
-| `signature_mismatch` | Bundle signature verification failed where supported or required. |
+| `invalid_member_path` | An archive entry's path is absolute, traverses parents, or otherwise violates the logical bundle path contract. |
+| `unsupported_member_type` | An archive entry is neither a regular file nor an empty directory, or the upload is not a container that REQ-01-486 admits: a ZIP in the layout export writes, a TAR, or one gzip member holding a TAR, with nothing after it. |
+| `checksum_mismatch` | A member's bytes differ from the checksum inventory, the inventory is absent, malformed or lists a reserved path, or a member's encoding inside the container is faulty: a corrupt or unsupported compressed stream, a failed CRC, or a length unlike its header. |
+| `signature_mismatch` | The bundle holds `integrity/signature.ed25519`, which no admitted scheme can verify (REQ-01-437). |
 | `blob_hash_mismatch` | One or more blob bytes did not match the required `blobs/sha256/<sha256-lower-hex>` path digest. |
 | `duplicate_incident_id` | The target deployment already contains the exported `incident_id`. |
-| `remote_fetch_required` | Import would require a remote fetch, which the current profile forbids. |
-| `archive_extracted_bytes_exceeded` | The extracted regular-file byte total exceeds `limits.incident_bundles.max_extracted_bytes`. |
+| `missing_required_file` | A required structured file is absent, a path the checksum inventory lists is absent, or the container holds no entry. |
+| `missing_required_blob` | A blob path the checksum inventory lists is absent. |
+| `malformed_manifest` | `manifest.json` is malformed or disagrees with the bundle's members, two archive entries share a path, or a ZIP central directory is malformed or exceeds the 64 MiB control-member bound. |
+| `unsupported_bundle_version` | The manifest carries an integer `bundle_version` this deployment does not admit. Details are exactly those of REQ-01-642. |
+| `source_family_invalid` | A closed source family failed one named invariant. Details are exactly those of REQ-01-642. |
+| `initial_admin_unavailable` | The submitter cannot receive the imported incident's initial administration at final publication (REQ-01-486). |
+| `archive_bytes_exceeded` | The uploaded archive exceeds the archive transport ceiling of REQ-01-686. |
+| `archive_extracted_bytes_exceeded` | The extracted regular-file byte total exceeds `limits.incident_bundles.max_extracted_bytes`, or a TAR's framing exceeds the bound that total implies. |
 | `archive_compression_ratio_exceeded` | The extracted regular-file byte total exceeds `compressed_bytes * limits.archives.max_compression_ratio`. |
-| `archive_member_count_exceeded` | The extracted regular-file member count exceeds `limits.archives.max_members`. |
+| `archive_member_count_exceeded` | The archive entry count, directory entries included, exceeds `limits.archives.max_members`. |
 | `reversible_change_set_limit_exceeded` | The bundle holds a reversible retained change set above the Core 02 REQ-02-277 safety ceiling. |
+| `staged_upload_unavailable` | The upload the import admitted is no longer stored, as after a restore from a backup, which does not capture uploads. Submitting the bundle again starts a new import. |
 
 #### 3.3.7 Pagination and cursor contract
 
@@ -5339,7 +5349,7 @@ replacement; Core terminal-receipt behavior remains as declared by its route.
 - Cancel idempotency is keyed by `(actor_user_id, job_id, client_txn_id)`. If the same authenticated actor replays the same normalized cancel request with the same key, the server MUST return `200 OK` with the current authoritative job resource and MUST create no second cancel transition.
 - A newly accepted cancel request MUST set `cancelable = false` immediately and MUST transition the job through `cancel_requested` before any later `canceled`, `failed`, or `succeeded` terminal state is observed. A conformant server MAY return a terminal state on the successful cancel response when the cancel lost a race to an already committed safe-stop boundary, but it MUST NOT create a second public transition.
 - A fresh cancel request against `cancel_requested`, `succeeded`, `failed`, `canceled`, or any non-terminal resource whose current `cancelable = false` MUST fail with `409`, `error.code = job_cancel_rejected`, and `error.details.reason_code` equal to `already_cancel_requested`, `already_terminal`, or `not_cancelable` from §3.3.6.2. A missing, expired, or unauthorized job lookup or cancel request MUST fail with `404` and `error.code = job_not_found`.
-- Terminal job resources MUST be retained for at least 7 days. After a terminal transition, `retained_until` is required and MUST be greater than or equal to `finished_at + 7 days`. At `now >= retained_until`, `GET /api/v1/jobs/{job_id}` and every cancel request, including an otherwise exact idempotency replay, MUST return `404` with `error.code = job_not_found`. This logical expiry rule applies independently of physical compaction progress. Expiring a terminal job resource MUST NOT delete or mutate durable outputs such as committed incident changes, imports, reports, snapshots, bundles, blob metadata, extension commit proofs, or other cross-owner provenance produced by that job.
+- Terminal job resources MUST be retained for at least 7 days. After a terminal transition, `retained_until` is required and MUST be greater than or equal to `finished_at + 7 days`. At `now >= retained_until`, `GET /api/v1/jobs/{job_id}` and every cancel request, including an otherwise exact idempotency replay, MUST return `404` with `error.code = job_not_found`. This logical expiry rule applies independently of physical compaction progress. Expiring a terminal job resource MUST NOT delete or mutate durable outputs such as committed incident changes, imports, reports, snapshots, bundles, blob metadata, extension commit proofs, or other cross-owner provenance produced by that job, except the outputs that an adopted owner retention contract deletes once Jobs no longer shows the job, as REQ-01-685 does for Incident Bundles exports and job state.
 
 ##### 3.3.9.3 Internal restored-job read projection
 
@@ -10410,11 +10420,16 @@ Verified by: AC-164, AC-166, AC-169
 The logical bundle root MUST contain `manifest.json`,
 `integrity/checksums.sha256`, the version-selected closed core path set in
 §12.3.7, every blob named by authoritative object metadata under
-`blobs/sha256/<sha256-lower-hex>`, the exactly referenced original-source objects
-under `sources/sha256/<sha256-lower-hex>` required by REQ-01-685, and only the optional signature and admitted
-`ext/**` members defined by this Core and claimed extension participants.
+`blobs/sha256/<sha256-lower-hex>` and no other blob, the exactly referenced original-source objects
+under `sources/sha256/<sha256-lower-hex>` required by REQ-01-685, and only the admitted
+`ext/**` members defined by this Core and claimed extension participants. No
+bundle signature scheme is admitted; REQ-01-437 rejects a signature member.
+Import MUST reject a `blobs/sha256/` member that no `data/object_blobs.ndjson`
+row in `upload_state='available'` or `'quarantined'` names, as
+`source_family_invalid` with `evidence.object_metadata_agree`, after every
+Evidence row has been prepared.
 Profiles: incident_portability
-Verified by: AC-164, AC-166, AC-169, AC-487, AC-490, AC-496, AC-507
+Verified by: AC-164, AC-166, AC-169, AC-487, AC-490, AC-496, AC-507, AC-675
 
 Available and quarantined finalized Evidence blobs MUST both retain their exact
 bytes in the full bundle. Quarantine withholds ordinary access; it does not
@@ -10475,7 +10490,7 @@ Reference-pack attestation metadata remains incident-external state. When the In
 **REQ-01-433**
 `manifest.json` MUST be the canonical bundle manifest and MUST include, at minimum:
 Profiles: incident_portability
-Verified by: AC-164, AC-166, AC-487, AC-490
+Verified by: AC-164, AC-166, AC-487, AC-490, AC-675
 
 ```json
 {
@@ -10491,30 +10506,48 @@ Verified by: AC-164, AC-166, AC-487, AC-490
   "reference_pack_mode": "refs_only | embedded",
   "optional_sections": ["snapshots", "reference_packs"],
   "required_capabilities": [],
-  "signing_key_id": "optional key identifier",
   "files": [
     {"path": "data/incident.json", "sha256": "sha256:...", "size_bytes": 123, "required": true}
   ]
 }
 ```
 
+`manifest.json` is a closed object. Import MUST admit it only as one JSON object
+in valid UTF-8 with no repeated member at any depth and with exactly the
+members shown: none may be absent, and no other member, `signing_key_id`
+included, is admitted while REQ-01-437 admits no signature scheme. Each
+`files[]` entry has exactly `path`, `sha256`, `size_bytes` and `required`. The
+member rules are: `bundle_format` is `cartulary.incident_bundle`;
+`required_capabilities[]` is an array of strings and `bundle_version` an
+integer, both checked before any other member, and `bundle_version` admitted
+under REQ-01-642; `bundle_id` and `incident_id` are canonical lowercase
+hyphenated nonzero UUIDs; `incident_key` is a string, which the `incident`
+family requires to equal `data/incident.json`'s `incident_key`, failing
+`incident.identity_key_lifecycle` otherwise; `exported_at` is an RFC 3339 UTC
+timestamp written with `Z`, with a fractional second only when it is nonzero
+and without trailing zeros; `source_change_set_high_watermark`, `history_mode`
+and `blob_mode` follow REQ-01-434; `reference_pack_mode` and
+`optional_sections[]` follow REQ-01-446 and REQ-01-484; and `files[]` follows
+REQ-01-435. Any other form fails `malformed_manifest`. Export writes the
+manifest in `extension_registry_canonical_json_v1` bytes.
+
 **REQ-01-434**
-`manifest.json` MUST describe one immutable export boundary. `source_change_set_high_watermark` MUST identify the frozen source boundary used to build the bundle and MUST use the exact `cartulary.source_boundary.v1:<sha256>` token form. `history_mode` and `blob_mode` MUST each equal `full` for this profile.
+`manifest.json` MUST describe one immutable export boundary. `source_change_set_high_watermark` MUST identify the frozen source boundary used to build the bundle and MUST use the exact `cartulary.source_boundary.v1:<sha256>` token form. Export computes its digest as the lowercase hexadecimal SHA-256 of the `files[]` list encoded as a JSON array of objects whose members are `path`, `sha256`, `size_bytes` and `required` in that order, with no insignificant whitespace and with `<`, `>`, `&`, U+2028 and U+2029 in strings written as `\u003c`, `\u003e`, `\u0026`, `\u2028` and `\u2029`. Import checks the token's form and does not recompute the digest: the checksum inventory and `files[]` already bind every member, and import relies on no other fact the digest carries. `history_mode` and `blob_mode` MUST each equal `full` for this profile.
 Profiles: incident_portability
-Verified by: AC-164, AC-166, AC-487, AC-490
+Verified by: AC-164, AC-166, AC-487, AC-490, AC-675
 
 **REQ-01-435**
-`manifest.json.files[]` MUST enumerate every regular file in the logical bundle except `manifest.json`, `integrity/checksums.sha256`, and `integrity/signature.ed25519`, sorted lexicographically by `path`. `required=true` MUST identify the files required to reconstruct the core incident state. `required=false` MAY be used only for optional embedded sections. Each entry MUST use `path`, `sha256`, `size_bytes`, and `required`; `sha256` MUST be serialized as `sha256:<lowercase-hex-sha256>`, and `size_bytes` MUST be the exact non-negative byte count of that member.
+`manifest.json.files[]` MUST enumerate every regular file in the logical bundle except `manifest.json`, `integrity/checksums.sha256`, and `integrity/signature.ed25519`, sorted lexicographically by `path`. `required` MUST be `true` exactly for the members that reconstruct the core incident state, which are the members outside `ext/**`, and `false` for every `ext/**` member, optional embedded sections included: no `ext/**` member is core incident state. Import MUST reject any other marking as `malformed_manifest`. Each entry MUST use `path`, `sha256`, `size_bytes`, and `required`; `sha256` MUST be serialized as `sha256:<lowercase-hex-sha256>`, and `size_bytes` MUST be the exact non-negative byte count of that member.
 Profiles: incident_portability
 Verified by: AC-164, AC-166, AC-487, AC-490
 
 **REQ-01-436**
-`integrity/checksums.sha256` MUST list one lowercase SHA-256 and relative path per line for every file listed in `manifest.json.files[]`, sorted lexicographically by path, using the exact file bytes carried in the bundle.
+`integrity/checksums.sha256` MUST list one lowercase SHA-256 and relative path per line for every file listed in `manifest.json.files[]`, sorted lexicographically by path, using the exact file bytes carried in the bundle. Each line is the 64 lowercase hexadecimal digits of the digest, two spaces and the path, ended by one LF; the member holds no blank line and no other byte. Import MUST reject any other form with `checksum_mismatch`.
 Profiles: incident_portability
-Verified by: AC-164, AC-166, AC-487, AC-490
+Verified by: AC-164, AC-166, AC-487, AC-490, AC-675
 
 **REQ-01-437**
-If `integrity/signature.ed25519` is present, `manifest.json.signing_key_id` MUST also be present. The signature MUST cover the exact bytes of `integrity/checksums.sha256`. If a deployment supports signature verification for portability bundles, signature failure MUST reject the bundle before any structured data becomes visible.
+The current profile admits no bundle signature scheme. Export MUST NOT write `integrity/signature.ed25519`, and import MUST reject a bundle that holds that member with `signature_mismatch` before any structured data becomes visible, whatever its content: a signature that no admitted scheme can verify proves nothing, and accepting it unverified would present unproven trust. Admitting a scheme requires an explicit owner amendment that names its key material, its covered bytes and its verification failure.
 Profiles: incident_portability
 Verified by: AC-164, AC-166, AC-487, AC-490
 
@@ -10544,8 +10577,8 @@ Verified by: AC-164..AC-165, AC-487
 
 **REQ-01-441**
 NDJSON files whose rows have a stable single-column identity MUST sort ascending
-by that identity. `record_tags.ndjson` MUST sort by
-`(record_id, record_tag_id)`. `change_set_mutations.ndjson` MUST sort by
+by that identity, so `record_tags.ndjson` sorts by `record_tag_id`.
+`change_set_mutations.ndjson` MUST sort by
 `(change_set_id, sequence_no)`. `timeline_source_provenance.ndjson` MUST sort by
 `(record_id, source_row_ordinal, source_column_ordinal,
 source_identity_sha256)`. Files with integer identities such as
@@ -10614,7 +10647,7 @@ Profiles: incident_portability
 Verified by: AC-167..AC-168
 
 **REQ-01-446**
-If `reference_pack_mode='embedded'`, pack payloads MAY be embedded under `ext/reference_packs/**`. The recognized format uses Reference Data's closed `reference_pack_content.v1` inventory at `ext/reference_packs/content.json`, deterministic container paths, and exact `(pack_set_id, pack_key)` requirements. This control manifest may be present in references-only mode without an optional-payload section token, so re-export cannot erase retained requirements. A missing optional container may degrade its references; an unresolved explicitly required member fails the `reference_pack_refs.degradation_bounded` invariant. Neither a capability token nor a source signature grants destination trust. If `optional_sections` contains `snapshots`, Reporting supplies immutable snapshot descriptors and rendered artifacts under `ext/snapshots/**` using Reporting REQ-RPT-046pa and its closed `cartulary.reporting_portable_artifacts.v3` catalog with immutable source captures. A wholly absent optional section does not block core import. A present recognized section MUST satisfy its closed schema and exact inventory; malformed, unsupported-version or contradictory content fails before incident publication. Imported artifacts remain historical source evidence and never manufacture native reporting Jobs, approvals, destination trust or activation. Sensitive reveal maps are private Reporting adjuncts outside the shareable bundle and portability inventories; retired omission-based catalogs are not admitted. Capability tokens MUST NOT alter these rules.
+Export embeds pack payloads under `ext/reference_packs/**` exactly when `reference_pack_mode='embedded'`. The `reference_packs` token of `optional_sections[]` is recorded in the descriptor and manifest and neither adds nor removes pack payloads; import admits `ext/reference_packs/**` members when the token is present or `reference_pack_mode='embedded'`. The recognized format uses Reference Data's closed `reference_pack_content.v1` inventory at `ext/reference_packs/content.json`, deterministic container paths, and exact `(pack_set_id, pack_key)` requirements. This control manifest may be present in references-only mode without an optional-payload section token, so re-export cannot erase retained requirements. A missing optional container may degrade its references; an unresolved explicitly required member fails the `reference_pack_refs.degradation_bounded` invariant. Neither a capability token nor a source signature grants destination trust. If `optional_sections` contains `snapshots`, Reporting supplies immutable snapshot descriptors and rendered artifacts under `ext/snapshots/**` using Reporting REQ-RPT-046pa and its closed `cartulary.reporting_portable_artifacts.v3` catalog with immutable source captures. A wholly absent optional section does not block core import. A present recognized section MUST satisfy its closed schema and exact inventory; malformed, unsupported-version or contradictory content fails before incident publication. Imported artifacts remain historical source evidence and never manufacture native reporting Jobs, approvals, destination trust or activation. Sensitive reveal maps are private Reporting adjuncts outside the shareable bundle and portability inventories; retired omission-based catalogs are not admitted. Capability tokens MUST NOT alter these rules.
 Profiles: incident_portability
 Verified by: AC-167..AC-168
 
@@ -10634,9 +10667,14 @@ bytes or opening the final transaction; and make incident state, final object
 references, projections, initial administration, audit, and terminal success
 visible only through that transaction's one proven commit.
 Profiles: incident_portability
-Verified by: AC-165..AC-167, AC-169, AC-327..AC-328, AC-332, AC-442, AC-488, AC-500
+Verified by: AC-165..AC-167, AC-169, AC-327..AC-328, AC-332, AC-442, AC-488, AC-500, AC-676
 
 The admitted bundle input remains retained while its Job can execute or recover. Returning from a handler, losing its execution lease, process shutdown, cancellation request, or uncertain finalization is not permission to delete it. Cleanup requires an authoritative terminal Job outcome and MUST retain the input on observation failure or indeterminate mutation. Proven terminal completion may clean up the input even if the handler context was subsequently canceled.
+
+Backups do not capture admitted inputs, so a restore can bring back a
+queued, running or cancel-requested import whose input is gone. Restore does
+not repair such an import: its next attempt ends it at REQ-01-486 stage (2),
+before any member is read, and a cancel request still ends it `canceled`.
 
 Each structured source family remains owned by its source-state owner under
 REQ-01-639 and REQ-01-640. The Incident Bundles coordinator owns catalog
@@ -10650,13 +10688,13 @@ The history substrate files `data/change_sets.ndjson`, `data/change_set_mutation
 Import MUST fail closed on any of the following:
 
 - checksum mismatch,
-- signature mismatch when signature verification is supported or required by deployment policy,
+- any `integrity/signature.ed25519` member, as `signature_mismatch` under REQ-01-437,
 - missing required file,
 - missing required blob or blob-hash mismatch,
 - invalid path or unsupported bundle member type,
 - extracted regular-file bytes exceeding `limits.incident_bundles.max_extracted_bytes`,
 - extracted regular-file bytes exceeding `compressed_bytes * limits.archives.max_compression_ratio`,
-- extracted regular-file member count exceeding `limits.archives.max_members`,
+- archive entry count, directory entries included, exceeding `limits.archives.max_members`,
 - any nonempty `required_capabilities[]`, using `extension_capability_not_supported`,
 - malformed, omitted, null, non-integer, unsupported, mixed-path, or
   version/path-mismatched bundle-version input under REQ-01-635,
@@ -12240,6 +12278,18 @@ rank. A family's preparation MAY consume read-only facts that a family earlier
 in the catalog's recorded order published from its own preparation, so a
 cross-family consistency check is proven before step 6 rather than by reading
 another family's rows inside the final transaction.
+
+Each `<family>.attribution_exact` invariant is a bundle-only fact, so steps 4
+and 5 prove it: every non-null actor column of an admitted row names an actor
+in the admitted roster, and preparation stages exactly one attribution row for
+each such column and none for a null one. An actor the roster lacks fails the
+family's `attribution_exact` invariant at the owner's precedence rank. Step 9
+flushes the staged rows and compares the per-table counts with the staged
+expectations; a difference is a server fault, not a bundle verdict. Where an
+owner's text requires Validate import to reject missing, duplicate, altered or
+extra attribution sidecars, this preparation proof and the step 9 count
+comparison satisfy it; Validate import does not read sidecars that step 9 has
+not yet flushed.
 Profiles: incident_portability
 Verified by: AC-488, AC-495, AC-500, AC-503, AC-525, AC-527, AC-530, AC-533, AC-559, AC-563, AC-566
 
@@ -12295,12 +12345,15 @@ admits path version `8` for every required source and special consumer.
 Each version-8 logical path MUST have exactly one source and one admitted shape.
 Retired-version bindings, overlapping bindings, duplicate versions and inconsistent
 identities are invalid. Future format admission requires an explicit owner amendment.
-Each REQ-01-635 through REQ-01-646 requirement MUST map to
+Each Incident Bundles requirement, which is every requirement of §12.3.7 and
+§22 that carries the `incident_portability` profile, MUST map to
 at least one binary Core 04 acceptance criterion, and every such criterion MUST
 map back to an adopted requirement and selected verification owner and test
 family. Active verification rows MUST have exactly one owning row identity and
 MUST NOT infer behavior from documentation or execution evidence. Generated
-projections MUST equal their authored inputs, carry generator provenance where
+projections MUST equal their authored inputs, and the traceability projection
+MUST list exactly the Verified-by pairs of those requirements. Generated
+projections MUST carry generator provenance where
 the generated format requires it, and satisfy the generated-artifact policy;
 generated files and dependency lockfiles MUST NOT be hand-edited.
 Profiles: incident_portability
@@ -12459,7 +12512,7 @@ The Saved Views source-owner port MUST:
    eleven persistence columns, require exactly one affected row per input row,
    and record source-owner attribution through an error-returning capability;
 4. validate inside the supplied transaction that imported state and recorded
-   attribution equal the admitted prepared value and satisfy all seven
+   attribution equal the admitted prepared value and satisfy all eight
    REQ-01-640 Saved Views invariants before coordinator publication.
 
 Apply MUST NOT decode source bytes, use `jsonb_populate_record`,
@@ -14338,7 +14391,7 @@ Verified by: AC-273, AC-274, AC-275
 | `POST /api/v1/incident-bundles/export` | JSON object with required `incident_id` and `client_txn_id`; optional `reference_pack_mode`, `optional_sections[]`, and `required_capabilities[]`; `history_mode` and `blob_mode` are forbidden user inputs | Common job resource; terminal success emits one `incident_bundle` ref; a terminal failure reports `incident_bundle_export_rejected` | Yes | `invalid_incident_bundle_request`, `extension_capability_not_supported`; `incident_bundle_not_found` when the body `incident_id` is missing or not visible (REQ-01-704) |
 | `GET /api/v1/incident-bundles/{bundle_id}` | Singleton read | Durable export descriptor | No | `incident_bundle_not_found`, `invalid_pagination_request` |
 | `GET /api/v1/incident-bundles/{bundle_id}/content` | Singleton authenticated read under the descriptor's current authorization | Exact retained ZIP bytes, streamed with private/no-store caching and nosniff | No | `incident_bundle_not_found`, `invalid_pagination_request` |
-| `POST /api/v1/incident-bundles/import` | Shared upload envelope with required `client_txn_id` in metadata | Common job resource; terminal success emits one imported `incident` ref | Yes | `invalid_incident_bundle_request`, `extension_capability_not_supported`, `incident_bundle_import_rejected` |
+| `POST /api/v1/incident-bundles/import` | Shared upload envelope with required `client_txn_id` in metadata | Common job resource; terminal success emits one imported `incident` ref; a terminal failure reports `incident_bundle_import_rejected`, `extension_capability_not_supported` for a nonempty manifest `required_capabilities[]` under REQ-01-485, or a Reference Data code under REQ-01-486 | Yes | `invalid_incident_bundle_request`; `incident_bundle_import_rejected` only with `archive_bytes_exceeded` |
 
 **Table 17.5-B. Export descriptor and import metadata summary**
 
@@ -14363,7 +14416,7 @@ Verified by: AC-273, AC-274, AC-275
 
 
 **REQ-01-484**
-`POST /api/v1/incident-bundles/export` MUST accept a JSON object with required `incident_id` and required `client_txn_id`. It MAY include optional `reference_pack_mode`, optional `optional_sections[]`, and optional `required_capabilities[]`. For `reference_pack_mode`, omission means `refs_only`, explicit JSON `null` is invalid, omission and explicit `refs_only` MUST compare equal for idempotency and replay, and the allowed current-profile values are exactly `refs_only` and `embedded`. For `optional_sections[]`, omission means `[]`, explicit JSON `null` is invalid, explicit `[]` compares equal to omission, the allowed current-profile tokens are exactly `snapshots` and `reference_packs`, caller order is non-semantic, duplicate members coalesce by exact token equality, and the canonical normalized form is the unique exact-token set sorted ascending. For `required_capabilities[]`, omission means `[]`, explicit JSON `null` is invalid, explicit `[]` compares equal to omission, and every member of a structurally valid array is a string. A structurally valid nonempty value, including an unknown future string, MUST fail without side effects with `extension_capability_not_supported`; no token is admitted, classified, retained, or echoed. A non-array or non-string member instead fails structurally with `invalid_required_capabilities`. The server MUST authenticate the deployment administrator and verify current incident membership before disclosing this shared activation failure, and MUST reject it before idempotency success or job admission. Unknown optional-section tokens or any `reference_pack_mode` value outside the closed current-profile vocabulary are invalid and MUST NOT be silently ignored or dropped at export admission. The current profile MUST NOT expose user-tunable partial-history or partial-blob request modes; if `history_mode` or `blob_mode` is supplied, the route MUST fail closed. Export MUST run as an incident-scoped background job whose job read and cancel authorization re-derives both current `deployment_admin` and current membership in the exported incident; cancel MUST additionally require the submitter relationship or current incident role `admin`. The durable export descriptor under `GET /api/v1/incident-bundles/{bundle_id}` MUST exist only after successful export, MUST reject pagination, and MUST expose at minimum `bundle_id`, `incident_id`, `exported_at`, `manifest_sha256`, `reference_pack_mode`, `optional_sections[]`, `required_capabilities=[]`, fixed `history_mode='full'`, and fixed `blob_mode='full'`. The durable export descriptor and emitted `manifest.json` MUST both serialize the resolved `reference_pack_mode`, canonicalized `optional_sections[]`, and empty `required_capabilities[]`. On successful export, the terminal common-job summary MUST use `result_summary.code='incident_bundle_exported'` and MUST emit exactly one `resource_refs[]` item `{ kind: 'incident_bundle', id: <bundle_id>, route: '/api/v1/incident-bundles/{bundle_id}' }`.
+`POST /api/v1/incident-bundles/export` MUST accept a JSON object with required `incident_id` and required `client_txn_id`. It MAY include optional `reference_pack_mode`, optional `optional_sections[]`, and optional `required_capabilities[]`. For `reference_pack_mode`, omission means `refs_only`, explicit JSON `null` is invalid, omission and explicit `refs_only` MUST compare equal for idempotency and replay, and the allowed current-profile values are exactly `refs_only` and `embedded`. For `optional_sections[]`, omission means `[]`, explicit JSON `null` is invalid, explicit `[]` compares equal to omission, the allowed current-profile tokens are exactly `snapshots` and `reference_packs`, caller order is non-semantic, duplicate members coalesce by exact token equality, and the canonical normalized form is the unique exact-token set sorted ascending. `reference_pack_mode` alone selects whether pack payloads are embedded; the `reference_packs` token has only the effect REQ-01-446 states. For `required_capabilities[]`, omission means `[]`, explicit JSON `null` is invalid, explicit `[]` compares equal to omission, and every member of a structurally valid array is a string. A structurally valid nonempty value, including an unknown future string, MUST fail without side effects with `extension_capability_not_supported`; no token is admitted, classified, retained, or echoed. A non-array or non-string member instead fails structurally with `invalid_required_capabilities`. The server MUST authenticate the deployment administrator and verify current incident membership before disclosing this shared activation failure, and MUST reject it before idempotency success or job admission. Unknown optional-section tokens or any `reference_pack_mode` value outside the closed current-profile vocabulary are invalid and MUST NOT be silently ignored or dropped at export admission. The current profile MUST NOT expose user-tunable partial-history or partial-blob request modes; if `history_mode` or `blob_mode` is supplied, the route MUST fail closed. Export MUST run as an incident-scoped background job whose job read and cancel authorization re-derives both current `deployment_admin` and current membership in the exported incident; cancel MUST additionally require the submitter relationship or current incident role `admin`. The durable export descriptor under `GET /api/v1/incident-bundles/{bundle_id}` MUST exist only after successful export, MUST reject pagination, and MUST expose at minimum `bundle_id`, `incident_id`, `exported_at`, `manifest_sha256`, `reference_pack_mode`, `optional_sections[]`, `required_capabilities=[]`, fixed `history_mode='full'`, and fixed `blob_mode='full'`. The durable export descriptor and emitted `manifest.json` MUST both serialize the resolved `reference_pack_mode`, canonicalized `optional_sections[]`, and empty `required_capabilities[]`. On successful export, the terminal common-job summary MUST use `result_summary.code='incident_bundle_exported'` and MUST emit exactly one `resource_refs[]` item `{ kind: 'incident_bundle', id: <bundle_id>, route: '/api/v1/incident-bundles/{bundle_id}' }`.
 Profiles: incident_portability
 Verified by: AC-273, AC-274
 
@@ -14390,15 +14443,20 @@ only the shared upload-envelope reasons from REQ-01-553 plus
 `blob_mode_not_supported`, and `invalid_value`.
 `incident_bundle_export_rejected` is reported only as the export job's terminal
 `error_summary.code`; the export route itself MUST NOT return it.
-`incident_bundle_export_rejected` MUST use only `missing_required_file`,
-`missing_required_blob`, and `extension_state_not_portable`. The latter MUST
-include exactly `reason_code='extension_state_not_portable'` and the selected
-safe server-derived `profile_id`. When multiple profiles block, the selected
+`incident_bundle_export_rejected` MUST use only `missing_required_blob`,
+`source_family_invalid`, `extension_state_not_portable`,
+`extension_state_unavailable_for_portability`,
+`archive_extracted_bytes_exceeded`, and `archive_member_count_exceeded`.
+`extension_state_not_portable` MUST include exactly
+`reason_code='extension_state_not_portable'` and the selected safe
+server-derived `profile_id`. When multiple profiles block, the selected
 profile MUST be the first after ascending UTF-8 byte ordering.
+`extension_state_unavailable_for_portability` MUST include exactly that
+`reason_code` and the safe `profile_id` of the `participant` profile whose
+authoritative state no claimed participant can export.
 `incident_bundle_import_rejected` MUST use only
 `invalid_member_path`, `unsupported_member_type`, `checksum_mismatch`,
 `signature_mismatch`, `blob_hash_mismatch`, `duplicate_incident_id`,
-`remote_fetch_required`,
 `missing_required_file`, `missing_required_blob`, `malformed_manifest`,
 `unsupported_bundle_version`, `source_family_invalid`,
 `archive_bytes_exceeded`, `archive_extracted_bytes_exceeded`, `archive_compression_ratio_exceeded`,
@@ -14412,6 +14470,76 @@ required initial incident administrator. `reversible_change_set_limit_exceeded`
 means the bundle holds a reversible retained change set above the Core 02
 REQ-02-277 safety ceiling.
 
+`incident_bundle_export_rejected` and `incident_bundle_import_rejected` are
+verdicts about the incident's exportable content or about the submitted
+bundle, and a terminal export or import Job reports them only for such a
+verdict. On export the verdicts are: a referenced blob with no stored object
+(`missing_required_blob`); a source family's declared invariant failing on the
+stored state, or a claimed participant whose export exceeds its declared
+bounds (`extension_payload.resource_bounded`) or rejects the state it was
+given (`extension_payload.schema_digest_valid`), each as `source_family_invalid`
+with the REQ-01-642 details; a blocking or unexportable extension profile; and
+a bundle that would exceed `limits.archives.max_members` or
+`limits.incident_bundles.max_extracted_bytes`. Every other export failure,
+including a member path the exporter itself wrote that is reserved, unsafe or
+duplicated, a mismatch while sealing the archive, stored blob bytes unlike
+their recorded digest, and authoritative state under a profile that declares
+none, is a failure of the server's own work. So is any storage, staging,
+database or participant failure on either Job, and each ends the Job with
+`internal_error` under REQ-01-229. A cross-owner
+transaction that ends with its commit proven absent by a deadlock or
+serialization failure ends the Job with `transaction_conflict` and
+`retryable=true`, and a participant or transaction deadline ends it with
+`service_unavailable` and `retryable=true`, both as Extensions EXT-REQ-219 and
+Table 9-C state. When the bundle's required reference-pack members fail the
+Reference Pack owner's rules under REQ-01-445, the import Job ends with that
+owner's `reference_pack_operation_rejected` and its reason, or, when that
+owner's verification budget expires, with `reference_pack_verification_failed`
+and `reason_code='verification_timeout'`. Table 17.5-A lists each route's
+primary family errors, not every terminal Job outcome.
+
+Import verification runs in stages, and a bundle with defects in several stages
+reports the earliest stage's reason. (1) The route refuses an upload over the
+archive transport ceiling of REQ-01-686 with `archive_bytes_exceeded`. (2) The
+Job re-reads the staged upload and compares it with the digest the server
+computed at receipt; an upload that is no longer stored ends the import with
+`staged_upload_unavailable`; a read failure or a mismatch is a failure of the
+server's storage, not a verdict on the bundle. (3) Container decoding reads a ZIP when
+the upload begins with `PK`, one gzip member holding a TAR when it begins with
+the gzip magic bytes, and a TAR otherwise, and never retries another decoder.
+It reports the container reasons of §3.3.6.2: `unsupported_member_type`,
+`invalid_member_path`, `malformed_manifest` for a repeated entry path or a
+defective ZIP central directory, the three archive limits, `checksum_mismatch`
+for a faulty member encoding, and `missing_required_file` for a container with
+no entry. The reason is chosen independently of entry order under REQ-01-642. A
+ZIP is judged on its central directory before any entry is read: its layout and
+member count, then its declared extracted total, then its entry defects; only a
+ZIP with none of them is read, and a faulty member encoding is then
+`checksum_mismatch`. A TAR, plain or in gzip, is read once to its end. An
+extracted total that passes the byte ceiling, or a stream that expands past that
+ceiling plus the framing each admissible member may carry and one control
+member's worth of trailing blocks, reports the ceiling at once; a header or
+stream that cannot be read reports its structure or encoding reason, and so does
+any byte after the stream's end; then the member count; then the entry defects.
+The byte ceiling is the lower of the extracted-byte limit and the container's
+size times the compression-ratio limit, and it reports that limit's reason, the
+extracted-byte reason when the two are equal. An entry defect is an unsafe path
+(`invalid_member_path`), a member that is neither a regular file nor a directory
+or a directory with content (`unsupported_member_type`), or a path another entry
+has, a directory's final `/` ignored (`malformed_manifest`). The defect at the
+smallest path is reported; at one path an unsafe path comes before a type
+defect, and a type defect before a repeat. (4) Bundle verification decodes the
+manifest, checking the shape of
+`required_capabilities[]` and then admitting the bundle version before any
+other manifest member, then checks the remaining manifest
+members, the signature member, the closed path set, the required files, the
+checksum inventory, the manifest's file list and its optional sections, and
+last the manifest's `required_capabilities[]` under REQ-01-485. (5) Import
+refuses an `incident_id` the deployment already holds, then prepares the source
+families in catalog order under REQ-01-641, each by its owner's precedence.
+(6) The final transaction repeats the `duplicate_incident_id` check under the
+incident serialization lock and reports `initial_admin_unavailable`.
+
 The `blocked_when_present` decision MUST be re-evaluated inside the final
 export publication transaction after acquiring the same per-incident
 serialization boundary used by authoritative writes for every recognized
@@ -14421,29 +14549,7 @@ not authoritative. A final blocking result MUST roll back descriptor and
 success publication and MUST remove any physical bundle object written before
 the final decision; no public or durable reference to that object may remain.
 Profiles: incident_portability
-Verified by: AC-276, AC-327..AC-328, AC-332, AC-442, AC-490, AC-497, AC-502, AC-544, AC-618, AC-670
-
-> **Proposed, not adopted: unit IB-04-S1, incident-bundle job failure codes.**
-> Insert after the paragraph above that closes the
-> `incident_bundle_import_rejected` reason list.
->
-> `incident_bundle_export_rejected` and `incident_bundle_import_rejected` are
-> verdicts about the incident's exportable content or about the submitted
-> bundle. A terminal export or import Job uses them only for those verdicts. A
-> failure of the server's own work that is not such a verdict, such as storage,
-> staging, database or participant failure, ends the Job with `internal_error`
-> under REQ-01-229. A cross-owner transaction that ends with its commit proven
-> absent by a deadlock or serialization failure ends the Job with
-> `transaction_conflict` and `retryable=true`, and a participant or transaction
-> deadline ends it with `service_unavailable` and `retryable=true`, both as
-> Extensions EXT-REQ-219 and Table 9-C state. Table 17.5-A lists each route's
-> primary family errors, not every terminal Job outcome.
->
-> Rationale: Table 17.5-A says an export's terminal failure "reports
-> `incident_bundle_export_rejected`". Read alone, this would make every failure
-> of the server's own work a content verdict. That contradicts REQ-01-229 and
-> EXT-REQ-219, which already govern these outcomes. Adoption changes no route,
-> reason registry or typed contract.
+Verified by: AC-276, AC-327..AC-328, AC-332, AC-442, AC-490, AC-497, AC-502, AC-544, AC-618, AC-670, AC-676
 
 ## 18. Writable-string contract registry
 
@@ -15114,7 +15220,8 @@ attribution owner rather than presenting the destination administrator as author
 A completed export is downloadable at
 `GET /api/v1/incident-bundles/{bundle_id}/content`. This read requires the same
 current deployment-admin and incident-visibility authorization as its descriptor.
-It rejects query parameters under the singleton-read contract and exposes no
+It rejects pagination parameters under the singleton-read contract, ignores
+every other query parameter, and exposes no
 filesystem path or storage reference. Before response headers, storage verifies
 the retained size and SHA-256 from the completed export. Success streams that exact
 ZIP as an attachment named `incident-<bundle_id>.zip`, with `no-store`, `nosniff`,
@@ -15138,7 +15245,7 @@ Bundles-owned state: it deletes no Jobs row, and an imported incident is not
 job state. It is the cross-owner retention contract that the Jobs compaction
 paragraph requires for physical deletion keyed by a job.
 Profiles: import, incident_portability
-Verified by: AC-506, AC-653, AC-655, AC-656
+Verified by: AC-506, AC-653, AC-655, AC-656, AC-674
 
 **REQ-01-686**
 Bundle version 8 exports ZIP and accepts ZIP, TAR and TAR.GZ with the
@@ -15169,8 +15276,12 @@ transferred blobs use the same current key grammar; no old-key reader is retaine
 The encoded archive transport ceiling is the effective extracted-byte ceiling plus 64
 MiB of framing allowance, with overflow-safe arithmetic; omission uses the
 default extracted-byte ceiling. Exceeding it rejects with
-`incident_bundle_import_rejected` / `archive_bytes_exceeded`. Upload metadata
-has the 64 MiB control ceiling. Invalid multipart trailers or later parts
+`incident_bundle_import_rejected` / `archive_bytes_exceeded`. The upload's
+metadata part, which carries only `client_txn_id`, is bounded at 65,536 bytes,
+the Command class of Table 3.3.6-C that the export request body also uses; a
+longer part fails with `invalid_incident_bundle_request` /
+`malformed_metadata_json`. A control member's 64 MiB ceiling does not apply to
+it. Invalid multipart trailers or later parts
 abandon the
 unadmitted upload. Route admission serializes each idempotency identity. After an
 uncertain admission commit, receipt resolution acquires the same serialization lock

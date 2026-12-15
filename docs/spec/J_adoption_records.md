@@ -2658,6 +2658,130 @@ found. The paragraph is additive. No requirement or acceptance-criterion
 identifier, heading, trailer or typed contract changes, and Appendix F is
 unchanged.
 
+The maintainer's 2026-12-15 answer "Capture fence (Recommended)", given to the
+backup-ordering question of
+`docs/handoffs/incidentbundles-module-refactor-tracker.md` (its OQ-011),
+adopts one paragraph of Core 04 REQ-04-113. Backup capture holds the capture
+fence from before its repeatable-read snapshot until it has copied every
+store-held member the snapshot lists, and an owner removes such a member only
+while it holds that fence exclusively, or a fence of its own that capture
+holds for the same span, once no committed row lists it. Before it, Incident
+Bundles retention could remove an archive that a running capture had listed,
+and the backup then failed. Reference Data's byte-retention guard already met
+the rule. The paragraph is additive. No requirement or acceptance-criterion
+identifier, heading, trailer or typed contract changes, and Appendix F is
+unchanged.
+
+The maintainer's 2026-12-15 answers to the two parts of the Core-correction
+question of `docs/handoffs/incidentbundles-module-refactor-tracker.md` (its
+RB-014), "Retention vs Jobs rule, Stale criteria, Order and admin table,
+Traceability" and "Metadata bound, Required flag, signature, Four small rules,
+Attribution exactness", adopt fifteen Incident Bundles corrections, and the
+answer "Item 16: AC-328 status, Item 17: Saved Views count" to its RB-018
+adopts two more. In Core 01, §3.3.9 and in Core 04, AC-261 except from job
+expiry the outputs that an adopted owner retention contract deletes, naming
+REQ-01-685; new Core 04 criterion AC-674 states REQ-01-685's retention and joins
+its trailer. Core 04 AC-487 to AC-491, AC-496, AC-508, AC-513, AC-525 and
+AC-563 say bundle version 8 and list versions 1 to 7 as retired; AC-276 gains
+`archive_bytes_exceeded` and `reversible_change_set_limit_exceeded`; AC-328
+says that the extracted-byte, ratio and member limits fail the import job and
+that only the archive transport ceiling answers at the route; the
+`deployment_admin` table gains the bundle descriptor and content reads.
+REQ-01-441 sorts `record_tags.ndjson` by its single identity `record_tag_id`.
+REQ-01-643 covers every §12.3.7 and §22 requirement under the
+`incident_portability` profile, and its traceability projection lists exactly
+their Verified-by pairs. REQ-01-686 bounds the upload's metadata part at 65,536
+bytes. REQ-01-435 marks every `ext/**` member `required=false` and every other
+member `true`. REQ-01-428, REQ-01-437 and REQ-01-449 admit no signature scheme,
+and a signature member fails `signature_mismatch`. REQ-01-449 counts every
+archive entry against the member limit. REQ-01-446 and REQ-01-484 make
+`reference_pack_mode` alone select embedded pack payloads. Table 17.5-A reports
+`extension_capability_not_supported` from the import job, not the route. The
+bundle content read rejects pagination parameters only. REQ-01-641 proves each
+`<family>.attribution_exact` invariant during preparation and checks the
+flushed counts at step 9. The Saved Views port text of §12.3.7 and AC-508 count
+eight invariants. Before these corrections, Core 04 could not serve as a
+checklist and §3.3.9 contradicted REQ-01-685; the code already behaved as each
+correction states, except that Tasks and Decisions reported an actor the roster
+lacks as `tasks_decisions.dependent_fields_legal`, which it now reports as
+`tasks_decisions.attribution_exact`. The OpenAPI source describes the metadata
+bound and `contracts/incident-bundles/traceability.json` follows the new pairs.
+One acceptance criterion identifier is added; no requirement identifier or
+heading changes. Appendix F follows the trailers.
+
+The maintainer's 2026-12-15 answer "Adopt and implement (Recommended)" to the
+failure-vocabulary question of
+`docs/handoffs/incidentbundles-module-refactor-tracker.md` (its OQ-010, which
+absorbs its OQ-004 and OQ-006) adopts one Core 01 amendment to REQ-01-486 and
+replaces the proposed unit IB-04-S1, whose rule it carries. An export Job now
+reports `source_family_invalid` with the REQ-01-642 details for a source
+family's invariant and for a participant's bounded or rejected state,
+`extension_state_unavailable_for_portability` with the profile for state no
+claimed participant can export (Extensions Table 23-A), and
+`archive_extracted_bytes_exceeded` and `archive_member_count_exceeded` for a
+bundle over those limits; `missing_required_file` leaves the export reasons,
+which it entered only as a stand-in for those verdicts. The import Job's end
+with Reference Data's `reference_pack_operation_rejected` or
+`reference_pack_verification_failed` under REQ-01-445 is stated, and Table
+17.5-A names it. A staged upload unlike the digest computed at its receipt is a
+storage fault and ends the Job with `internal_error`, not `checksum_mismatch`.
+`remote_fetch_required`, which no import could produce, leaves the closed list,
+the §3.3.6.2 table and the error registry. REQ-01-486 states which export
+failures are the server's own, the six import verification stages and which
+stage reports each container reason, and the §3.3.6.2 tables give every reason
+of both codes its meaning. Core 04 AC-276 follows. Before this amendment an
+export failure reported `missing_required_file` for family, participant and
+limit verdicts and the Core named neither the stage order nor the container
+reasons. A client keyed on export reason codes sees the new codes; the web
+client keys on none. No requirement or acceptance criterion identifier
+changes, and no stored data changes.
+
+The maintainer's 2026-12-15 answer "Close both (Recommended)" to the
+closed-bundle question of `docs/handoffs/incidentbundles-module-refactor-tracker.md`
+(its OQ-012) adopts a Core 01 block that closes the Incident Bundle manifest and
+blob set. REQ-01-433 now states that `manifest.json` is a closed object, with no
+repeated member and exactly its listed members, each `files[]` entry exactly
+four, and a rule for every member: canonical UUIDs for `bundle_id` and
+`incident_id`, an `incident_key` the `incident` family binds to
+`data/incident.json` under `incident.identity_key_lifecycle`, and an
+`exported_at` in the UTC form export writes. `signing_key_id` leaves the
+example and is refused while REQ-01-437 admits no signature scheme. REQ-01-434
+states the digest input of `source_change_set_high_watermark`, which import
+checks for form only. REQ-01-436 states the checksum line form. REQ-01-428
+admits no blob that no available or quarantined object blob row names, which
+Evidence reports as `evidence.object_metadata_agree`. New Core 04 criterion
+AC-675 follows AC-490 with an Incident Portability claim and joins the
+trailers of REQ-01-428, REQ-01-433, REQ-01-434 and REQ-01-436. Before this
+block, an unknown, repeated or malformed manifest member, a manifest key unlike
+the incident's and an unreferenced blob all imported, the last silently
+dropped. Cartulary exporters write none of the refused forms, so a bundle any
+Cartulary version 8 export wrote still imports. No stored data changes.
+
+The maintainer's 2026-12-15 answer "Adopt (Recommended)" to RB-019 of
+`docs/handoffs/incidentbundles-module-refactor-tracker.md` adopts the
+container-stage precedence of its S-044. REQ-01-486 stage (3) now states how a
+container with several defects chooses its reason independently of entry
+order, as REQ-01-642 and AC-503 already required: a ZIP is judged on its
+central directory, layout and count, then its declared extracted total, then
+its entry defects, before any entry is read; a TAR, plain or in gzip, is read
+once to its end, the byte ceiling first, then the count, then the entry
+defects. The byte ceiling is the lower of the extracted-byte limit and the
+container's size times the compression-ratio limit. Of the entry defects, the
+one at the smallest path is reported. A bundle with one container defect keeps
+its reason. No stored data changes.
+
+The maintainer's 2026-12-15 answer "Adopt; attempt reports (Recommended)" to
+OQ-013 of the same tracker adopts the block of its S-043 for an import whose
+staged upload is gone. Backups do not capture admitted inputs, so a restore can
+bring back a queued, running or cancel-requested import whose input is gone.
+REQ-01-448 now states that restore does not repair such an import: its next
+attempt ends it at REQ-01-486 stage (2), before any member is read, with the
+new reason `staged_upload_unavailable`, which §3.3.6.2 registers for
+`incident_bundle_import_rejected`; a cancel request still ends it `canceled`.
+Before this block, such an import ended `internal_error`. New Core 04 criterion
+AC-676 follows AC-675 with an Incident Portability claim and joins the
+trailers of REQ-01-448 and REQ-01-486. No stored data changes.
+
 ## J.2 Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -2792,6 +2916,12 @@ records are in §J.1 or in the document the row names.
 | Acceptance criteria topic lists | 2026-12-14 | Part D-7c adopted for eight criteria | Core 04: the sentence or clause that listed topics in AC-414, AC-428, AC-535, AC-542, AC-548, AC-562, AC-571 and AC-593 rewritten as statements drawn from named owner sentences of Core 01, Core 03, Core 04 and the design guide. AC-510, AC-547 and AC-568 keep their topic lists. No identifier, heading, trailer, Claim line or typed contract changes, and Appendix F is unchanged. The record is the 2026-12-14 "Adopt all eight" paragraph of §J.1. | None |
 | Incident Bundles reconciliation telemetry | 2026-12-14 | Amendment adopted; answer "Signal; relax start" | OpenTelemetry Instrumentation NLSpec: the OTEL-REQ-019 Incident Bundles storage reconciliation row, the OTEL-REQ-020 scope `cartulary.incident_bundles`, the two Incident Bundles paragraphs of OTEL-REQ-060, the OTEL-REQ-078 rows `cartulary.incident_bundles.operation.duration` and `cartulary.incident_bundles.reconciliation.last_success.age`, and OTEL-AC-026E. No requirement identifier changes. The record is the 2026-12-14 "Signal; relax start" paragraph of §J.1. | None |
 | Incident Bundles export retention | 2026-12-14 | Paragraph adopted; answer "Adopt and implement" | Core 01 REQ-01-685: one paragraph binding an export descriptor, its archive and each job's Incident Bundles state to the job's visibility in Jobs. No identifier, heading, trailer or typed contract changes, and Appendix F is unchanged. The record is the 2026-12-14 "Adopt and implement" paragraph of §J.1. | None |
+| Recovery capture fence | 2026-12-15 | Paragraph adopted; answer "Capture fence (Recommended)" | Core 04 REQ-04-113: one paragraph ordering backup capture against the removal of store-held recovery members. No identifier, heading, trailer or typed contract changes, and Appendix F is unchanged. The record is the 2026-12-15 "Capture fence (Recommended)" paragraph of §J.1. | None |
+| Incident Bundles Core corrections | 2026-12-15 | Seventeen items adopted; RB-014 answers "Retention vs Jobs rule, Stale criteria, Order and admin table, Traceability" and "Metadata bound, Required flag, signature, Four small rules, Attribution exactness"; RB-018 answer "Item 16: AC-328 status, Item 17: Saved Views count" | Core 01: §3.3.9, REQ-01-428, REQ-01-435, REQ-01-437, REQ-01-441, REQ-01-446, REQ-01-449, REQ-01-484, REQ-01-641, REQ-01-643, the REQ-01-685 content read and trailer, REQ-01-686's metadata bound, Table 17.5-A and the Saved Views port text of §12.3.7. Core 04: AC-261, AC-276, AC-328, AC-487 to AC-491, AC-496, AC-508, AC-513, AC-525, AC-563, the `deployment_admin` table, and new AC-674. Typed contracts: the Incident Bundles OpenAPI source and `contracts/incident-bundles/traceability.json`. Appendix F follows the trailers. The record is the 2026-12-15 paragraph of §J.1 that names RB-014 and RB-018. | None |
+| Incident Bundles failure vocabulary | 2026-12-15 | OQ-010 answer "Adopt and implement (Recommended)"; replaces proposed unit IB-04-S1 | Core 01: REQ-01-486 (closed export and import lists, Job outcome classification, import verification stages), the §3.3.6.2 `incident_bundle_export_rejected` and `incident_bundle_import_rejected` tables, and Table 17.5-A's import row. Core 04: AC-276. Typed contracts: `contracts/errors/index.json`. The record is the 2026-12-15 paragraph of §J.1 that names OQ-010. | None |
+| Incident Bundles closed manifest and blob set | 2026-12-15 | OQ-012 answer "Close both (Recommended)" | Core 01: REQ-01-428, REQ-01-433 (closed manifest and member rules; `signing_key_id` removed from the example), REQ-01-434 (digest input), REQ-01-436 (line form). Core 04: new AC-675. Appendix F follows the trailers. The record is the 2026-12-15 paragraph of §J.1 that names OQ-012. | None |
+| Incident Bundles container precedence | 2026-12-15 | RB-019 answer "Adopt (Recommended)" | Core 01: REQ-01-486 stage (3), the precedence of container reasons. The record is the 2026-12-15 paragraph of §J.1 that names RB-019. | None |
+| Incident Bundles lost staged upload | 2026-12-15 | OQ-013 answer "Adopt; attempt reports (Recommended)" | Core 01: REQ-01-448 (a restored import whose input is gone), REQ-01-486 stage (2), §3.3.6.2 (`staged_upload_unavailable`). Core 04: new AC-676. Appendix F follows the trailers. The record is the 2026-12-15 paragraph of §J.1 that names OQ-013. | None |
 
 ## J.3 Complete incident portability adoption (2026-11-05)
 
