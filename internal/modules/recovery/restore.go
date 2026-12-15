@@ -18,6 +18,7 @@ import (
 
 	graphrestore "github.com/JochiRaider/cartulary/internal/modules/graphprojection/restore"
 	"github.com/JochiRaider/cartulary/internal/modules/recovery/restorecontract"
+	"github.com/JochiRaider/cartulary/internal/platform/jobs"
 	"github.com/JochiRaider/cartulary/internal/platform/maintenancequery"
 	"github.com/JochiRaider/cartulary/internal/platform/objectstore"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
@@ -301,6 +302,9 @@ func (target *atomicRestoreTarget) WithAtomicRestore(
 		tx: tx, proofScratch: target.target.ProofScratch, objects: target.target.ObjectStore, referencePacks: target.target.ReferencePacks, exportOutputs: target.target.ExportOutputs, stateCatalog: stateCatalog,
 	}
 	if err := run(mutation); err != nil {
+		return err
+	}
+	if _, err := jobs.ReleaseRestoredAttemptsTx(ctx, tx); err != nil {
 		return err
 	}
 	if err := target.target.ReferencePacks.AdmitRestoredState(ctx, tx); err != nil {

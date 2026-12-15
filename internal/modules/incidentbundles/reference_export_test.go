@@ -26,7 +26,7 @@ func testBoundedContainerExport(t *testing.T) {
 	if _, err := files.WriteMember(context.Background(), "data/existing", bytes.NewReader([]byte("1234"))); err != nil {
 		t.Fatal(err)
 	}
-	sink := boundedContainerSink(files)
+	sink := boundedContainerSink(files, limits)
 	denied := &unreadableContainer{}
 	if err := sink(context.Background(), "ext/reference_packs/over", 7, denied); err == nil || denied.read {
 		t.Fatal("over-budget container read")
@@ -52,18 +52,18 @@ func testBoundedContainerExport(t *testing.T) {
 	}
 	for _, body := range []string{"12", "1234"} {
 		target := newArchiveTestMembers(t, limits)
-		if err := boundedContainerSink(target)(context.Background(), "ext/reference_packs/length", 3, bytes.NewReader([]byte(body))); err == nil || len(target.members) != 0 {
+		if err := boundedContainerSink(target, limits)(context.Background(), "ext/reference_packs/length", 3, bytes.NewReader([]byte(body))); err == nil || len(target.members) != 0 {
 			t.Fatal("short/long stream published")
 		}
 	}
 	canceled, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := boundedContainerSink(newArchiveTestMembers(t, limits))(canceled, "ext/reference_packs/canceled", 1, denied); !errors.Is(err, context.Canceled) || denied.read {
+	if err := boundedContainerSink(newArchiveTestMembers(t, limits), limits)(canceled, "ext/reference_packs/canceled", 1, denied); !errors.Is(err, context.Canceled) || denied.read {
 		t.Fatal("canceled stream read", err)
 	}
 	memberLimits := limits
 	memberLimits.Archives.MaxMembers = 2
-	if err := boundedContainerSink(newArchiveTestMembers(t, memberLimits))(context.Background(), "ext/reference_packs/member", 1, denied); err == nil || denied.read {
+	if err := boundedContainerSink(newArchiveTestMembers(t, memberLimits), memberLimits)(context.Background(), "ext/reference_packs/member", 1, denied); err == nil || denied.read {
 		t.Fatal("outer metadata members not counted")
 	}
 	// Whole archive construction includes its actual generated manifest and

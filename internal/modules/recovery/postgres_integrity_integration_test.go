@@ -5,6 +5,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -12,6 +13,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/app/projectionassembly"
 	"github.com/JochiRaider/cartulary/internal/modules/networkflow"
 	"github.com/JochiRaider/cartulary/internal/modules/recovery"
+	"github.com/JochiRaider/cartulary/internal/platform/jobs"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
@@ -32,6 +34,67 @@ func TestRestoreRejectsBypassedReferentialIntegrity_Integration(t *testing.T) {
 	if err := target.WithAtomicRestore(t.Context(), nil, func(recovery.RestoreMutation) error { return nil }); err != nil {
 		t.Fatal("empty restore", err)
 	}
+	t.Run("restored jobs lose their copied attempts", func(t *testing.T) {
+		// Core 01 §3.3.9.3: the restore transaction releases every restored
+		// nonterminal Job's copied attempt, for every kind, and keeps its
+		// failure count; a spent failure budget refuses the restore.
+		for _, spent := range []bool{false, true} {
+			name := "jobs-released"
+			failures := jobs.DefaultHandlerMaxAttempts - 1
+			if spent {
+				name, failures = "jobs-spent", jobs.DefaultHandlerMaxAttempts
+			}
+			target, pool := newTarget(t, name)
+			actor, running, canceling := uuid.New(), uuid.New(), uuid.New()
+			err := target.WithAtomicRestore(t.Context(), nil, func(m recovery.RestoreMutation) error {
+				tx := recovery.RestoreMutationTransactionForTest(m)
+				if _, err := tx.Exec(t.Context(), `INSERT INTO users(id,email,display_name,password_hash)
+VALUES ($1,'jobs@example.test','Jobs','unused')`, actor); err != nil {
+					return err
+				}
+				for _, job := range []struct {
+					id       uuid.UUID
+					status   string
+					failures int
+				}{{running, "running", failures}, {canceling, "cancel_requested", 0}} {
+					if _, err := tx.Exec(t.Context(), `INSERT INTO jobs(job_id,scope_kind,status,cancelable,submitted_by_user_id,submitted_at,updated_at,
+ progress_completed,started_at,auth_policy,handler_name,job_kind,progress_unit_id,handler_attempt_id,handler_lease_expires_at,
+ handler_last_attempted_at,handler_failure_count)
+VALUES ($1,'deployment',$2,false,$3,now(),now(),0,now(),'submitter_or_deployment_admin','test.restored','test.restored_attempt',
+ 'cartulary.test.items.v1',gen_random_uuid(),now() - interval '1 minute',now(),$4)`, job.id, job.status, actor, job.failures); err != nil {
+						return err
+					}
+				}
+				return nil
+			})
+			if spent {
+				var committed bool
+				if !errors.Is(err, jobs.ErrInvalidJobDefinition) || pool.QueryRow(t.Context(), `SELECT EXISTS(SELECT 1 FROM jobs WHERE job_id=$1)`, running).Scan(&committed) != nil || committed {
+					t.Fatalf("a restored job with a spent failure budget was admitted: %v committed=%v", err, committed)
+				}
+				continue
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, job := range []struct {
+				id       uuid.UUID
+				status   string
+				failures int
+			}{{running, "running", failures}, {canceling, "cancel_requested", 0}} {
+				var status string
+				var count int
+				var attempt *uuid.UUID
+				var lease *time.Time
+				if err := pool.QueryRow(t.Context(), `SELECT status,handler_failure_count,handler_attempt_id,handler_lease_expires_at FROM jobs WHERE job_id=$1`, job.id).Scan(&status, &count, &attempt, &lease); err != nil {
+					t.Fatal(err)
+				}
+				if status != job.status || count != job.failures || attempt != nil || lease != nil {
+					t.Fatalf("restored %s job: status=%s failures=%d attempt=%v lease=%v; want its attempt released and %d failures", job.status, status, count, attempt, lease, job.failures)
+				}
+			}
+		}
+	})
 	t.Run("Timeline tag labels on a migrated target", func(t *testing.T) {
 		for _, tc := range []struct {
 			name, label string

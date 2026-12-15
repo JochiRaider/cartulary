@@ -94,12 +94,13 @@ func NewGraphRestoreSourceRegistration(db GraphRestoreReadSession) (graphrestore
 	}, nil
 }
 
-// ReconcileGraphRestoreJobsTx makes every restored nonterminal saved-graph
-// materialization job reclaimable after the source runtime was quiesced for
-// backup. Payload ownership and validation remain in Network Flow.
-func ReconcileGraphRestoreJobsTx(ctx context.Context, tx pgx.Tx) (int, error) {
+// ValidateRestoredGraphJobsTx validates the payload of every restored
+// nonterminal saved-graph materialization job and changes nothing. Recovery's
+// restore transaction has already released their copied attempts (Core 01
+// §3.3.9.3); payload ownership and validation remain in Network Flow.
+func ValidateRestoredGraphJobsTx(ctx context.Context, tx pgx.Tx) (int, error) {
 	if ctx == nil || tx == nil {
-		return 0, fmt.Errorf("network flow graph restore job reconciliation requires a transaction")
+		return 0, fmt.Errorf("network flow graph restore job validation requires a transaction")
 	}
 	scope := jobs.RestoredNonterminalScope{JobKind: GraphViewMaterializationJobKind, ExtensionOwnerProfileID: ProfileID}
 	var cursor *uuid.UUID
@@ -119,9 +120,6 @@ func ReconcileGraphRestoreJobsTx(ctx context.Context, tx pgx.Tx) (int, error) {
 			}
 			if _, err := decodeGraphViewMaterializationPayload(restored.HandlerPayloadJSON, expectedIncident); err != nil {
 				return 0, fmt.Errorf("restored Network Flow graph job %s has an invalid payload", restored.JobID)
-			}
-			if err := jobs.ReconcileRestoredNonterminalTx(ctx, tx, restored.JobID, GraphViewMaterializationJobKind); err != nil {
-				return 0, err
 			}
 			count++
 		}

@@ -57,8 +57,19 @@ func cloneRuntimePolicy(policy RuntimePolicy) RuntimePolicy {
 	return policy
 }
 
+// ReservedControlConnections is the number of connections, outside the
+// runtime pool, that the application server reserves for lease renewal and
+// execution observation (Core 04 REQ-04-145).
+const ReservedControlConnections int32 = 2
+
 type ManagerOptions struct {
-	Postgres                dbport.DB
+	Postgres dbport.DB
+	// Control serves lease renewal and execution observation. The application
+	// server passes ReservedControlConnections outside the runtime pool, so a
+	// handler holding pooled connections never delays the supervision of an
+	// attempt. Nil shares Postgres, which only a Manager outside the server's
+	// bounded runtime pool may do.
+	Control                 dbport.DB
 	Transactions            *TransactionService
 	Catalog                 *Catalog
 	Policy                  RuntimePolicy
@@ -70,6 +81,7 @@ type ManagerOptions struct {
 // package concerns; consumers receive narrower interfaces during assembly.
 type Manager struct {
 	db                  dbport.DB
+	control             dbport.DB
 	now                 func() time.Time
 	transactions        *TransactionService
 	serviceVersion      string
@@ -92,8 +104,13 @@ func NewManager(options ManagerOptions) (*Manager, error) {
 	if now == nil {
 		now = func() time.Time { return time.Now().UTC() }
 	}
+	control := options.Control
+	if control == nil {
+		control = options.Postgres
+	}
 	manager := &Manager{
 		db:             options.Postgres,
+		control:        control,
 		transactions:   options.Transactions,
 		catalog:        options.Catalog,
 		policy:         cloneRuntimePolicy(options.Policy),

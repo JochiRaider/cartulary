@@ -18,7 +18,7 @@ implementation boundary. The original 2.2.0 review separated workbook and Graph
 mechanics. Under the current owners, structural Recovery retains independent
 Base rebuild obligations and leaves three derived Graph tables empty. Graph
 owns source registry v5, algorithm/result v5, binding v7 and mandatory Network
-Flow job reconciliation after successful claim. Reporting executes from frozen
+Flow job payload validation after successful claim. Reporting executes from frozen
 admitted input. Its job/input lifecycle is outside Graph reconstruction; no
 live Graph lease remains. The workbook provider registry remains separate.
 

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/JochiRaider/cartulary/internal/app/incidentportabilityassembly"
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
@@ -24,7 +25,8 @@ import (
 // whose uploads are gone. The restore here is the deployment's database kept
 // across a stop and start while the temporary work root loses two of three
 // uploads: one import was queued and one running, its attempt cut off by the
-// stop and its lease since expired. Each ends at REQ-01-486 stage (2) with
+// stop, its lease since expired and its last attempt left, released by the
+// restore as Recovery's restore transaction does. Each ends at REQ-01-486 stage (2) with
 // staged_upload_unavailable and no state; the import whose upload is still
 // stored runs to the stage it reaches anyway.
 func TestRestoredImportsWithoutTheirUploads_Integration(t *testing.T) {
@@ -79,6 +81,24 @@ func TestRestoredImportsWithoutTheirUploads_Integration(t *testing.T) {
 		t.Fatal("claim the running import", claimed, err)
 	}
 	if _, err := first.DB.Exec(`UPDATE jobs SET handler_lease_expires_at = now() - interval '1 minute' WHERE job_id = $1 AND status = 'running'`, running.JobID); err != nil {
+		t.Fatal(err)
+	}
+	// The running import is on its last attempt, as a backup can hold it.
+	// Recovery's restore transaction releases its copied attempt without
+	// consuming that attempt (Core 01 §3.3.9.3), so it still reaches stage (2)
+	// instead of exhausting its attempts.
+	if _, err := first.DB.Exec(`UPDATE jobs SET handler_failure_count = $2 WHERE job_id = $1`, running.JobID, jobs.DefaultHandlerMaxAttempts-1); err != nil {
+		t.Fatal(err)
+	}
+	restoreTx, err := first.Pool.BeginTx(t.Context(), pgx.TxOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if released, err := jobs.ReleaseRestoredAttemptsTx(t.Context(), restoreTx); err != nil || released != 1 {
+		_ = restoreTx.Rollback(t.Context())
+		t.Fatal("release the restored attempt", released, err)
+	}
+	if err := restoreTx.Commit(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	for _, input := range []incidentbundles.StagedBundle{queuedInput, runningInput} {

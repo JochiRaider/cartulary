@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"time"
 )
 
@@ -13,8 +14,10 @@ const cancellationObservationInterval = 250 * time.Millisecond
 // cancellation is requested or the attempt no longer holds its execution.
 // Until stop is called it reads the execution every interval, each read
 // bounded by the manager's attempt-operation timeout, and cancels the work
-// with ErrCancellationRequested, ErrExecutionLost or the read's own error.
-// Observation grants no commit authority: a terminal write still validates
+// with ErrCancellationRequested or ErrExecutionLost. A read that fails is no
+// signal: observation reads again at the next interval, and lease renewal
+// decides execution loss (Core 01 REQ-01-453), so a transient read failure
+// never ends a job. Observation grants no commit authority: a terminal write still validates
 // the execution under the Jobs transaction lock. stop returns once
 // observation has ended.
 func (m *Manager) ObserveCancellation(ctx context.Context, execution Execution, cancelWork context.CancelCauseFunc) (stop func()) {
@@ -32,9 +35,11 @@ func (m *Manager) ObserveCancellation(ctx context.Context, execution Execution, 
 				return
 			}
 			switch {
-			case err != nil:
-				cancelWork(err)
+			case errors.Is(err, ErrExecutionLost):
+				cancelWork(ErrExecutionLost)
 				return
+			case err != nil:
+				// No signal; the next interval reads again.
 			case job.Status == StatusCancelRequested:
 				cancelWork(ErrCancellationRequested)
 				return

@@ -38,7 +38,7 @@ func verifyBundleBytes(t testing.TB, input verificationBytesInput) (verifiedBund
 	t.Helper()
 	members := newArchiveTestMembers(t, input.Limits)
 	ctx := context.Background()
-	if err := stageBundleArchive(ctx, bytes.NewReader(input.Bundle), int64(len(input.Bundle)), members); err != nil {
+	if err := stageBundleArchive(ctx, bytes.NewReader(input.Bundle), int64(len(input.Bundle)), input.Limits, members); err != nil {
 		return verifiedBundle{}, err
 	}
 	members.Seal()

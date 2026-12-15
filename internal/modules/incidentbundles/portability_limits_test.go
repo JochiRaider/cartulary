@@ -42,6 +42,7 @@ type portabilityBudgetParticipant struct {
 	*portabilityParticipantFake
 	exportMembers, preparationMembers, publicationMembers int
 	streamPublication                                     bool
+	preparationBody                                       string
 }
 
 type portabilityBudgetReadFactory struct{ selections [][]string }
@@ -64,7 +65,7 @@ func (p *portabilityBudgetParticipant) Export(ctx context.Context, input ExportI
 func (p *portabilityBudgetParticipant) PrepareImport(ctx context.Context, input ImportInvocation, scope *PortabilityStagedOutputScope) (ImportPreparation, error) {
 	p.importCalls++
 	for index := range p.preparationMembers {
-		if _, err := input.PreparationMembers.WriteMember(ctx, fmt.Sprintf("prepared/profile/%d.ndjson", index), bytes.NewReader(nil)); err != nil {
+		if _, err := input.PreparationMembers.WriteMember(ctx, fmt.Sprintf("prepared/profile/%d.ndjson", index), strings.NewReader(p.preparationBody)); err != nil {
 			return ImportPreparation{}, err
 		}
 	}
@@ -134,7 +135,7 @@ func checkPortabilityExportLimits(t *testing.T) {
 				t.Fatal(err)
 			}
 			output := newArchiveTestMembers(t, testLimits())
-			err = orchestrator.export(t.Context(), portabilityQueryFake{}, incident, output, newActorReferenceSet())
+			err = orchestrator.export(t.Context(), portabilityQueryFake{}, incident, output, newActorReferenceSet(actorRosterControlLimit))
 			if errors.Is(err, ErrPortabilityLimit) != tc.limited || (!tc.limited && err != nil) || participant.exportCalls != tc.wantCalls || len(output.Members()) != tc.wantMembers {
 				t.Fatalf("error=%v calls=%d members=%d; want limit=%v calls=%d members=%d", err, participant.exportCalls, len(output.Members()), tc.limited, tc.wantCalls, tc.wantMembers)
 			}
@@ -195,6 +196,36 @@ func checkPortabilityImportLimits(t *testing.T) {
 			}
 			if len(allocator.disk.refs) != 0 {
 				t.Fatalf("operation retained %d members after rejection/abandon", len(allocator.disk.refs))
+			}
+		})
+	}
+	// A participant's preparation store draws on the allowance every
+	// participant of the import shares; past it, the participant's limit is
+	// reported against its profile, never an archive reason.
+	for _, tc := range []struct {
+		name    string
+		limits  Limits
+		members int
+		body    string
+	}{
+		{"preparation output past the shared member allowance", Limits{Archives: ArchiveLimits{MaxCompressionRatio: 100, MaxMembers: 1}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 64 << 30}}, 2, ""},
+		{"preparation output past the shared byte allowance", Limits{Archives: ArchiveLimits{MaxCompressionRatio: 100, MaxMembers: 10000}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 3}}, 1, "1234"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			policy := portabilityLimitPolicy()
+			participant := &portabilityBudgetParticipant{portabilityParticipantFake: &portabilityParticipantFake{id: policy.ParticipantID}, preparationMembers: tc.members, preparationBody: tc.body}
+			allocator := newWorkerArchiveStaging(t)
+			orchestrator, err := NewPortabilityOrchestrator(PortabilityOptions{Limits: tc.limits, Policies: []ExtensionPolicy{policy}, Presence: portabilityPresenceFake{}, Participants: []ExtensionParticipant{participant}, SnapshotReads: portabilityReadFactoryFake{}, ImportDependencies: portabilityReadFactoryFake{}, Allocator: allocator, ParticipantTimeout: time.Minute, FatalSink: func(error) {}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = orchestrator.prepareImport(t.Context(), input, fixtureMembers(t, map[string][]byte{"ext/extensions/profile/catalog.json": catalog, path: {}}))
+			if !errors.Is(err, ErrPortabilityLimit) || participant.importCalls != 1 {
+				t.Fatalf("error=%v calls=%d; want the participant's limit after one call", err, participant.importCalls)
+			}
+			requireProfileLimit(t, err, true)
+			if len(allocator.disk.refs) != 0 {
+				t.Fatalf("operation retained %d members after rejection", len(allocator.disk.refs))
 			}
 		})
 	}

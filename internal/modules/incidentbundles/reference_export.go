@@ -6,14 +6,15 @@ import (
 	"io"
 )
 
-// Size declarations are checked before reading and at EOF. The member store
+// Size declarations are checked before reading and at EOF, against the
+// archive ceilings the export's member store is bounded by. The member store
 // accounts all source owners together, including generated transport catalogs.
-func boundedContainerSink(members *memberStore) func(context.Context, string, int64, io.Reader) error {
+func boundedContainerSink(members *memberStore, limits Limits) func(context.Context, string, int64, io.Reader) error {
 	return func(ctx context.Context, path string, size int64, source io.Reader) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if size < 0 || size > members.limits.IncidentBundles.MaxExtractedBytes-members.total {
+		if size < 0 || size > limits.IncidentBundles.MaxExtractedBytes-members.total {
 			return &verificationError{ReasonCode: "archive_extracted_bytes_exceeded"}
 		}
 		if _, exists := members.members[path]; exists {
@@ -21,7 +22,7 @@ func boundedContainerSink(members *memberStore) func(context.Context, string, in
 		}
 		// The container is admitted only while the archive keeps room for it
 		// and for the control members the archive adds last.
-		if err := checkMemberCount(len(members.members)+1+archiveControlMembers, members.limits); err != nil {
+		if err := checkMemberCount(len(members.members)+1+archiveControlMembers, limits); err != nil {
 			return err
 		}
 		_, err := members.WriteMember(ctx, path, &exactContainerReader{source: source, remaining: size})

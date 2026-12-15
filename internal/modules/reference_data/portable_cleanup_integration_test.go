@@ -57,7 +57,7 @@ func (r portableClosingReader) Close() error { return r.close() }
 
 func TestPortableRootedCompletion_Integration(t *testing.T) {
 	t.Run("two containers share disposal grace", testPortableDisposalGrace)
-	for _, mode := range []string{"success", "optional rejection", "required rejection", "required rejection with cleanup failure", "cancel", "parent timeout", "owner timeout", "partial write failure", "source close failure"} {
+	for _, mode := range []string{"success", "optional rejection", "required rejection", "required rejection survives cleanup", "cancel", "parent timeout", "owner timeout", "partial write failure", "source close failure"} {
 		t.Run(mode, func(t *testing.T) {
 			f := referencetest.NewPortable(t)
 			request := f.Request()
@@ -90,7 +90,7 @@ func TestPortableRootedCompletion_Integration(t *testing.T) {
 				ctx, stop = context.WithTimeout(ctx, 500*time.Millisecond)
 				defer stop()
 			}
-			if mode == "optional rejection" || mode == "required rejection" || mode == "required rejection with cleanup failure" {
+			if mode == "optional rejection" || mode == "required rejection" || mode == "required rejection survives cleanup" {
 				f.At = f.At.Add(2 * 365 * 24 * time.Hour)
 			}
 			if mode == "optional rejection" {
@@ -134,17 +134,22 @@ func TestPortableRootedCompletion_Integration(t *testing.T) {
 				if err != nil && prepared != nil {
 					t.Error("failed preparation returned content")
 				}
-				if mode == "required rejection with cleanup failure" {
+				if mode == "required rejection survives cleanup" {
 					var rejected *reference_data.IncidentBundleReferenceValidationError
 					if !errors.As(err, &rejected) {
 						t.Error("required rejection was not exercised", err)
 					}
-					cleanupErr := scope.CompleteCleanup(func(context.Context) error { return io.ErrClosedPipe })
-					outcome, _, _, classifyErr := scope.ClassifyAbsent(context.Background(), cleanupErr)
-					if classifyErr != nil || outcome != "execution_failed" {
-						t.Error("cleanup failure authorized content verdict", outcome, classifyErr)
+					// The caller's cleanup reports nothing to the scope, so the
+					// verdict the scope reached stands after it.
+					cleaned := false
+					if cleanupErr := scope.CompleteCleanup(func(context.Context) { cleaned = true }); cleanupErr != nil || !cleaned {
+						t.Error("cleanup did not complete", cleaned, cleanupErr)
 					}
-					return cleanupErr
+					outcome, _, _, classifyErr := scope.ClassifyAbsent(context.Background(), err)
+					if classifyErr != nil || outcome != "content_rejected" {
+						t.Error("cleanup withdrew the content verdict", outcome, classifyErr)
+					}
+					return err
 				}
 				return err
 			})
@@ -155,7 +160,7 @@ func TestPortableRootedCompletion_Integration(t *testing.T) {
 			if !succeeds && err == nil {
 				t.Fatal("interrupted/rejected preparation succeeded")
 			}
-			if mode == "required rejection" {
+			if mode == "required rejection" || mode == "required rejection survives cleanup" {
 				var rejected *reference_data.IncidentBundleReferenceValidationError
 				if !errors.As(err, &rejected) {
 					t.Fatal("missing required verdict", err)
@@ -257,7 +262,7 @@ func testPortableDisposalGrace(t *testing.T) {
 				t.Error("disposal cleared fatal", prepared != nil, err)
 			}
 			// This represents the later source-owner/parent completion stage.
-			if err := scope.CompleteCleanup(func(context.Context) error { return nil }); !errors.Is(err, extensiondeadline.ErrGraceExhausted) {
+			if err := scope.CompleteCleanup(func(context.Context) {}); !errors.Is(err, extensiondeadline.ErrGraceExhausted) {
 				t.Error("later stage renewed grace", err)
 			}
 			return err

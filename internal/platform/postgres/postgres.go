@@ -320,6 +320,21 @@ func OpenDedicatedSession(ctx context.Context, pool *pgxpool.Pool) (*pgx.Conn, e
 	return connection, nil
 }
 
+// OpenReservedPool opens a small pool of at most connections outside pool, with
+// pool's own connection configuration and admission hooks, for work that must
+// never wait behind the holders of pool's connections, such as Jobs lease
+// renewal and execution observation (Core 04 REQ-04-145). It connects lazily;
+// the caller owns and closes it.
+func OpenReservedPool(ctx context.Context, pool *pgxpool.Pool, connections int32) (*pgxpool.Pool, error) {
+	if pool == nil || connections < 1 {
+		return nil, errors.New("reserved pool requires a postgres pool and a positive size")
+	}
+	config := pool.Config()
+	config.MaxConns = connections
+	config.MinConns = 0
+	return pgxpool.NewWithConfig(ctx, config)
+}
+
 func OpenSQL(ctx context.Context, settings Settings) (*sql.DB, error) {
 	if !validSettingsPurpose(settings) {
 		return nil, configurationError(ReasonPurposeUnknown)

@@ -867,8 +867,22 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 	}
 	jobCatalog, jobTransactions := jobRuntime.Catalog, jobRuntime.Transactions
 	jobPolicy := jobRuntimePolicy(options)
+	// Lease renewal and execution observation get their own connections, so
+	// handlers holding the whole runtime pool never starve supervision (Core
+	// 04 REQ-04-145).
+	var jobControl dbport.DB
+	if postgresPool != nil {
+		reserved, err := postgres.OpenReservedPool(ctx, postgresPool, jobs.ReservedControlConnections)
+		if err != nil {
+			runtime.Close()
+			return nil, fmt.Errorf("reserve Jobs supervision connections: %w", err)
+		}
+		runtime.own("postgres jobs control", func(context.Context) error { reserved.Close(); return nil })
+		jobControl = reserved
+	}
 	jobManager, err := dependencies.newJobsManager(jobs.ManagerOptions{
 		Postgres:                postgresPool,
+		Control:                 jobControl,
 		Transactions:            jobTransactions,
 		Catalog:                 jobCatalog,
 		Policy:                  jobPolicy,

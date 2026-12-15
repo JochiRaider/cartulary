@@ -55,7 +55,7 @@ func (r *heldResources) outcomeUnknown() { r.unknown = true }
 // named one, through complete, and returns complete's own errors joined. The
 // named resource and those before it stay held; when none has that name, all
 // are released.
-func (r *heldResources) releaseAfter(name string, complete func(func(context.Context) error) error) error {
+func (r *heldResources) releaseAfter(name string, complete func(func(context.Context)) error) error {
 	floor := slices.IndexFunc(r.held, func(resource heldResource) bool { return resource.name == name }) + 1
 	return r.releaseFrom(floor, complete)
 }
@@ -68,20 +68,23 @@ func (r *heldResources) releaseAfter(name string, complete func(func(context.Con
 func (r *heldResources) release(ctx context.Context, timeout time.Duration) {
 	bounded, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
 	defer cancel()
-	_ = r.releaseFrom(0, func(release func(context.Context) error) error { return release(bounded) })
+	_ = r.releaseFrom(0, func(release func(context.Context)) error {
+		release(bounded)
+		return nil
+	})
 }
 
 // releaseFrom releases, most recent first, each resource from floor on that
 // the attempt may release, through complete, and returns complete's own errors
-// joined. complete never sees a release's error, so an owner that runs the
-// release cannot take it for a fault of its own.
-func (r *heldResources) releaseFrom(floor int, complete func(func(context.Context) error) error) error {
+// joined. A release reports nothing to complete, so an owner that runs it
+// cannot take a release's failure for a fault of its own; reconciliation
+// removes what a failed release leaves (Core 01 REQ-01-486).
+func (r *heldResources) releaseFrom(floor int, complete func(func(context.Context)) error) error {
 	var joined error
 	for index := len(r.held) - 1; index >= floor; index-- {
 		if resource := r.held[index]; !resource.forOutcome || !r.unknown {
-			joined = errors.Join(joined, complete(func(ctx context.Context) error {
+			joined = errors.Join(joined, complete(func(ctx context.Context) {
 				_ = resource.release(ctx)
-				return nil
 			}))
 		}
 	}

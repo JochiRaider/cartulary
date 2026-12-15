@@ -99,10 +99,13 @@ type EnqueueParams struct {
 type Execution struct {
 	jobID     uuid.UUID
 	attemptID uuid.UUID
+	// beganRunning records that the claim found the Job running, so a cancel
+	// request the attempt meets arrived during it (Core 01 REQ-01-453).
+	beganRunning bool
 }
 
-func newExecution(jobID uuid.UUID, attemptID uuid.UUID) Execution {
-	return Execution{jobID: jobID, attemptID: attemptID}
+func newExecution(jobID uuid.UUID, attemptID uuid.UUID, beganRunning bool) Execution {
+	return Execution{jobID: jobID, attemptID: attemptID, beganRunning: beganRunning}
 }
 
 func (execution Execution) JobID() uuid.UUID {

@@ -34,7 +34,7 @@ func (b bundleBuilder) exportActors(ctx context.Context, q incidentportability.Q
 	// The first descriptor of an actor is the one the roster writes: a later
 	// different one fails the merge. So the budget counts each written row once.
 	descriptors := map[string]portableActorDescriptor{}
-	var budget actorRosterBudget
+	budget := references.roster.budget()
 	admitDescriptor := func(descriptor portableActorDescriptor) error {
 		if _, exists := descriptors[descriptor.ActorID]; !exists {
 			row, err := encodeActorRow(descriptor)
@@ -144,14 +144,31 @@ func encodeActorRow(descriptor portableActorDescriptor) ([]byte, error) {
 	return incidentportability.CanonicalJSONString(row)
 }
 
-// actorRosterBudget holds data/actors.ndjson to the 64 MiB control limit of
-// Core 01 REQ-01-686 in both directions: export stops collecting descriptors
-// whose rows would pass it, and import refuses a roster whose rows pass it.
-// Either fails actors.resource_bounded (REQ-01-443).
-type actorRosterBudget struct{ used int64 }
+// actorRosterLimit is the byte bound on data/actors.ndjson. Every rule on the
+// roster's size derives from it: export's cap on collected actors and the row
+// budget of both directions. Past it, export and import fail
+// actors.resource_bounded (Core 01 REQ-01-443).
+type actorRosterLimit int64
+
+// actorRosterControlLimit is the roster's production bound, the 64 MiB control
+// limit of Core 01 REQ-01-686.
+const actorRosterControlLimit = actorRosterLimit(incidentportability.MaxControlMemberBytes)
+
+// maxActors caps the actors export may collect: each one's row holds at least
+// its 36-byte canonical identifier, so more could fit no roster.
+func (l actorRosterLimit) maxActors() int64 { return int64(l) / 36 }
+
+func (l actorRosterLimit) budget() actorRosterBudget {
+	return actorRosterBudget{limit: int64(l)}
+}
+
+// actorRosterBudget counts canonical roster rows against the limit: export
+// stops collecting descriptors whose rows would pass it, and import refuses a
+// roster whose rows pass it.
+type actorRosterBudget struct{ limit, used int64 }
 
 func (b *actorRosterBudget) admit(row []byte) error {
-	if int64(len(row)) > incidentportability.MaxControlMemberBytes-b.used {
+	if int64(len(row)) > b.limit-b.used {
 		return actorRosterBoundFailure()
 	}
 	b.used += int64(len(row))
@@ -179,12 +196,12 @@ func mergePortableActorDescriptor(descriptors map[string]portableActorDescriptor
 // validateImportedActors admits the bundle's actor roster. It reads only
 // data/actors.ndjson: which columns of a family's rows name actors is that
 // family's declaration, and its own port reports an actor the roster lacks.
-func validateImportedActors(ctx context.Context, members incidentportability.MemberReader) (sourceport.ActorCatalog, error) {
-	if roster, listed := members.Member("data/actors.ndjson"); listed && roster.ByteSize > incidentportability.MaxControlMemberBytes {
+func validateImportedActors(ctx context.Context, members incidentportability.MemberReader, limit actorRosterLimit) (sourceport.ActorCatalog, error) {
+	if roster, listed := members.Member("data/actors.ndjson"); listed && roster.ByteSize > int64(limit) {
 		return sourceport.ActorCatalog{}, actorRosterBoundFailure()
 	}
 	descriptors := []sourceport.ActorDescriptor{}
-	var budget actorRosterBudget
+	budget := limit.budget()
 	var previousActorID string
 	err := incidentportability.WalkPath(ctx, members, "data/actors.ndjson", func(row map[string]any) error {
 		encoded, err := incidentportability.CanonicalJSONString(row)

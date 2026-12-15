@@ -34,7 +34,7 @@ func checkParticipantMemberRetirement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := exporter.export(t.Context(), portabilityQueryFake{}, incidentID, members, newActorReferenceSet()); err != nil {
+	if err := exporter.export(t.Context(), portabilityQueryFake{}, incidentID, members, newActorReferenceSet(actorRosterControlLimit)); err != nil {
 		t.Fatal(err)
 	}
 	members.Seal()

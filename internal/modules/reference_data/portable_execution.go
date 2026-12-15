@@ -64,20 +64,19 @@ func (e *IncidentReferenceExecution) run(callback func(context.Context, *Inciden
 	})
 }
 
-// CompleteCleanup detaches semantic cancellation only inside joined completion.
-// The scope's original context still enforces the same first grace deadline.
-func (e *IncidentReferenceExecution) CompleteCleanup(cleanup func(context.Context) error) error {
+// CompleteCleanup runs the caller's cleanup with semantic cancellation
+// detached, inside joined completion. The scope's original context still
+// enforces the same first grace deadline, and the result is only that
+// supervision's error. The caller's cleanup reports nothing to the scope, so
+// it cannot change a verdict the scope already reached.
+func (e *IncidentReferenceExecution) CompleteCleanup(cleanup func(context.Context)) error {
 	if e == nil || !e.active.Load() || cleanup == nil {
 		return errors.New("reference pack: inactive portable completion")
 	}
-	err := e.owner.verifier.lifetime.completeCleanup(e.ctx, cleanup)
-	if err != nil {
-		// Physical teardown failure invalidates any unpublished content verdict.
-		// A caller must classify the operational failure before an ordinary abort.
-		e.requiredRejection = nil
-		e.failure = ""
-	}
-	return err
+	return e.owner.verifier.lifetime.completeCleanup(e.ctx, func(ctx context.Context) error {
+		cleanup(ctx)
+		return nil
+	})
 }
 
 // CompleteFinalization keeps ordinary terminal writes inside the original

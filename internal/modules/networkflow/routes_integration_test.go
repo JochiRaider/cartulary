@@ -1633,11 +1633,25 @@ func TestNetworkFlowSavedGraphLifecycleRoutes_Integration(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer func() { _ = tx.Rollback(ctx) }()
+		// Recovery's restore transaction releases the copied attempt; Network
+		// Flow then validates the payload and changes nothing (Core 01
+		// §3.3.9.3).
+		if released, err := jobs.ReleaseRestoredAttemptsTx(ctx, tx); err != nil || released < 1 {
+			t.Fatalf("release restored attempts: %d %v", released, err)
+		}
+		const whole = `SELECT to_jsonb(jobs)::text FROM jobs WHERE job_id = $1`
+		var releasedRow, validatedRow []byte
+		if err := tx.QueryRow(ctx, whole, networkFlowJobID).Scan(&releasedRow); err != nil {
+			t.Fatal(err)
+		}
 		for range 2 {
-			count, err := ReconcileGraphRestoreJobsTx(ctx, tx)
+			count, err := ValidateRestoredGraphJobsTx(ctx, tx)
 			if err != nil || count != 1 {
-				t.Fatalf("reconcile selected count: %d %v", count, err)
+				t.Fatalf("validated selected count: %d %v", count, err)
 			}
+		}
+		if err := tx.QueryRow(ctx, whole, networkFlowJobID).Scan(&validatedRow); err != nil || string(releasedRow) != string(validatedRow) {
+			t.Fatalf("payload validation changed the job: %s / %s / %v", releasedRow, validatedRow, err)
 		}
 		if err := tx.QueryRow(ctx, snapshot, networkFlowJobID).Scan(&after); err != nil || string(before) != string(after) {
 			t.Fatalf("non-attempt state changed: %s / %s / %v", before, after, err)
@@ -1747,13 +1761,17 @@ SELECT fixture.*
 					assertRejectedRestoreJob(t, tx, count, defect)
 				}
 			case 513:
-				// Each owner can reject the last page after prior pages released attempts.
+				// Validation rejects a defect on the last page, and Jobs refuses a
+				// restored job whose failure budget is spent.
 				assertRejectedRestoreJob(t, tx, count, `handler_payload_json = '{}'::jsonb`)
 				assertRejectedRestoreJob(t, tx, count, `handler_failure_count = 3`)
 			}
 
+			if _, err := jobs.ReleaseRestoredAttemptsTx(ctx, tx); err != nil {
+				t.Fatalf("release restored attempts: %v", err)
+			}
 			for range 2 {
-				got, err := ReconcileGraphRestoreJobsTx(ctx, tx)
+				got, err := ValidateRestoredGraphJobsTx(ctx, tx)
 				if err != nil || got != count {
 					t.Fatalf("selected count=%d want=%d err=%v", got, count, err)
 				}
@@ -1763,7 +1781,7 @@ SELECT fixture.*
 			}
 			var live int
 			if err := tx.QueryRow(ctx, `SELECT count(*) FROM jobs WHERE extension_owner_profile_id = $1 AND job_kind = $2 AND handler_attempt_id IS NOT NULL`, ProfileID, GraphViewMaterializationJobKind).Scan(&live); err != nil || live != 0 {
-				t.Fatalf("unreconciled jobs=%d err=%v", live, err)
+				t.Fatalf("unreleased jobs=%d err=%v", live, err)
 			}
 		})
 	}
@@ -1827,12 +1845,12 @@ SELECT fixture.*
 	if _, err := harness.Pool.Exec(context.Background(), `UPDATE reporting_job_payloads SET request_json=$2 WHERE job_id=$1`, reportingJobID, reportingPayload); err != nil {
 		t.Fatal(err)
 	}
-	// Restore releases the restored attempt and leaves the job resumable. This
-	// server's Jobs runner stays live, so its recovery scan may already have
-	// claimed the job under a fresh attempt; only the restored attempt must be
-	// gone.
-	if err := harness.Pool.QueryRow(context.Background(), `SELECT handler_attempt_id FROM jobs WHERE job_id = $1`, networkFlowJobID).Scan(&restoredAttemptID); err != nil || (restoredAttemptID != nil && *restoredAttemptID == restoredNetworkFlowSeedAttempt) {
-		t.Fatalf("restore did not reconcile Network Flow Common Job attempt: attempt=%v err=%v", restoredAttemptID, err)
+	// Graph reconstruction validates the restored job's payload and changes no
+	// Job: releasing a restored attempt is Recovery's, in its restore
+	// transaction (Core 01 §3.3.9.3), which this fixture does not run. The
+	// seeded lease runs an hour, so the live runner leaves the job alone.
+	if err := harness.Pool.QueryRow(context.Background(), `SELECT handler_attempt_id FROM jobs WHERE job_id = $1`, networkFlowJobID).Scan(&restoredAttemptID); err != nil || restoredAttemptID == nil || *restoredAttemptID != restoredNetworkFlowSeedAttempt {
+		t.Fatalf("Graph reconstruction changed the restored Network Flow job: attempt=%v err=%v", restoredAttemptID, err)
 	}
 	restoredResultResp := httptestx.DoJSON(t, http.DefaultClient, http.MethodGet, resourcePath+"/result", nil, httptestx.WithCookies(adminLogin.Session))
 	restoredProjection := httptestx.RequireSuccessEnvelope(t, restoredResultResp, http.StatusOK)["data"].(map[string]any)["result"].(map[string]any)["graph_projection_result"].(map[string]any)
@@ -1988,7 +2006,9 @@ func restoreContainsExactGraphBinding(views []graphrestore.RestoreRebuiltView, g
 	return false
 }
 
-// assertRejectedRestoreJob injects one defect into the last selected job.
+// assertRejectedRestoreJob injects one defect into the last selected job. The
+// restore path, Recovery's release of copied attempts and then Network Flow's
+// payload validation, refuses it, and rolling back keeps every attempt.
 func assertRejectedRestoreJob(t *testing.T, parent pgx.Tx, count int, defect string) {
 	t.Helper()
 	ctx := t.Context()
@@ -2002,16 +2022,13 @@ func assertRejectedRestoreJob(t *testing.T, parent pgx.Tx, count int, defect str
 	if err != nil || tag.RowsAffected() != 1 {
 		t.Fatalf("inject %s into last job: %v, changed %d", defect, err, tag.RowsAffected())
 	}
-	if got, err := ReconcileGraphRestoreJobsTx(ctx, failedTx); err == nil || got != 0 {
-		t.Fatalf("restore accepted %s: count=%d err=%v", defect, got, err)
+	if _, err := jobs.ReleaseRestoredAttemptsTx(ctx, failedTx); err == nil {
+		if got, err := ValidateRestoredGraphJobsTx(ctx, failedTx); err == nil || got != 0 {
+			t.Fatalf("restore accepted %s: count=%d err=%v", defect, got, err)
+		}
 	}
 	const firstAttempt = `SELECT handler_attempt_id IS NULL FROM jobs WHERE job_id = '00000000-0000-0000-0001-000000000001'`
 	var cleared bool
-	if count > jobs.MaximumRestoredNonterminalPageSize {
-		if err := failedTx.QueryRow(ctx, firstAttempt).Scan(&cleared); err != nil || !cleared {
-			t.Fatalf("earlier page did not release the first attempt before %s: %v", defect, err)
-		}
-	}
 	if err := failedTx.Rollback(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -2085,7 +2102,8 @@ func seedRestoredReportingGraphJob(t testing.TB, harness *appsupport.ServerHarne
 }
 
 // restoredNetworkFlowSeedAttempt is the execution attempt a restored Network
-// Flow job carries from its backup. Restore must release it.
+// Flow job carries from its backup. Recovery's restore transaction releases
+// it; Graph reconstruction leaves it.
 var restoredNetworkFlowSeedAttempt = uuid.MustParse("00000000-0000-0000-0000-000000009105")
 
 func seedRestoredNetworkFlowGraphJob(

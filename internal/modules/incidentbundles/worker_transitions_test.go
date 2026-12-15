@@ -202,8 +202,8 @@ func TestWorkerResultTransitionsPreservePublicSummaries_Unit(t *testing.T) {
 				if tc.want == nil && err != nil || tc.want != nil && (err == nil || err.Error() != tc.want.Error()) {
 					t.Fatalf("settled with %v, want %v", err, tc.want)
 				}
-				if !abandoned || inputReleased || len(scope.faults) != 0 {
-					t.Fatalf("members released %t, staged input released %t, scope teardown faults %v; want the members released, the input still held and no fault", abandoned, inputReleased, scope.faults)
+				if !abandoned || inputReleased || scope.cleanups != 1 {
+					t.Fatalf("members released %t, staged input released %t, scope cleanups %d; want the members released through the scope once and the input still held", abandoned, inputReleased, scope.cleanups)
 				}
 				if tc.code == "" {
 					if manager.failed != nil {
@@ -644,19 +644,16 @@ func (*classifyingAbortScope) FinalizationContext(ctx context.Context) (context.
 
 func (*classifyingAbortScope) AbortTx(context.Context, pgx.Tx) error { return nil }
 
-// teardownScope is a reference scope whose cleanup takes a cleanup error for
-// a teardown fault of its own, as Reference Data's does, and then returns its
-// lifetime error. It leaves every cause to the module to classify.
+// teardownScope is a reference scope that runs each cleanup and then returns
+// its lifetime error. It leaves every cause to the module to classify.
 type teardownScope struct {
 	lifetime error
-	faults   []error
+	cleanups int
 }
 
-func (s *teardownScope) CompleteCleanup(cleanup func(context.Context) error) error {
-	if err := cleanup(context.Background()); err != nil {
-		s.faults = append(s.faults, err)
-		return err
-	}
+func (s *teardownScope) CompleteCleanup(cleanup func(context.Context)) error {
+	cleanup(context.Background())
+	s.cleanups++
 	return s.lifetime
 }
 

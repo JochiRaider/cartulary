@@ -126,7 +126,7 @@ func (i importer) prepareImport(ctx context.Context, verified verifiedBundle, pa
 		Facts:       sourceport.NewImportFacts(params.PreparationMembers, families),
 		Payloads:    params.Payloads,
 	}
-	actorCatalog, err := validateImportedActors(ctx, verified.Members)
+	actorCatalog, err := validateImportedActors(ctx, verified.Members, actorRosterControlLimit)
 	if err != nil {
 		return nil, err
 	}

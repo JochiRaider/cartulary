@@ -25,7 +25,7 @@ func assertMaterializationPayloadAdmission(t *testing.T) {
 	assertStartupPayloadCorpus(t, incident, valid, invalid)
 	for _, raw := range invalid {
 		tx := &payloadRestoreTx{rows: &payloadRestoreRows{incident: incident, raw: json.RawMessage(raw)}}
-		if count, err := ReconcileGraphRestoreJobsTx(context.Background(), tx); err == nil || count != 0 {
+		if count, err := ValidateRestoredGraphJobsTx(context.Background(), tx); err == nil || count != 0 {
 			t.Fatalf("restore accepted malformed payload: %q, count=%d err=%v", raw, count, err)
 		}
 		payload, err := decodeGraphViewMaterializationPayload([]byte(raw), incident)

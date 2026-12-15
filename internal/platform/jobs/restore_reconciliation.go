@@ -2,47 +2,44 @@ package jobs
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
-// ReconcileRestoredNonterminalTx releases an execution attempt copied from a
-// quiesced backup so the restored Common Job can be claimed by the target
-// runtime. The durable job status, retry count, and retry schedule remain
-// authoritative and are not rewritten by an owner-specific restore adapter.
-func ReconcileRestoredNonterminalTx(ctx context.Context, tx pgx.Tx, jobID uuid.UUID, expectedJobKind string) error {
-	if ctx == nil || tx == nil || jobID == uuid.Nil || expectedJobKind == "" {
-		return ErrInvalidJobDefinition
+// ReleaseRestoredAttemptsTx runs inside Recovery's restore transaction. It
+// releases the execution attempt every restored non-terminal Job copied from
+// its backup, for every job kind, so the target claims the Job without
+// consuming a failure: a copied attempt never runs on the target (Core 01
+// §3.3.9.3). Status, failure count and retry schedule stay as the backup
+// holds them. A restored non-terminal Job whose failure budget is already
+// spent is not resumable and refuses the restore.
+func ReleaseRestoredAttemptsTx(ctx context.Context, tx pgx.Tx) (int64, error) {
+	if ctx == nil || tx == nil {
+		return 0, ErrInvalidJobDefinition
 	}
-	var status, jobKind string
-	var failureCount int
-	err := tx.QueryRow(ctx, `
-SELECT status, job_kind, handler_failure_count
-  FROM jobs
- WHERE job_id = $1
- FOR UPDATE
-`, jobID).Scan(&status, &jobKind, &failureCount)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return fmt.Errorf("%w: restored job is missing", ErrInvalidJobDefinition)
+	var spent bool
+	if err := tx.QueryRow(ctx, `
+SELECT EXISTS (
+       SELECT 1
+         FROM jobs
+        WHERE status IN ('queued', 'running', 'cancel_requested')
+          AND handler_failure_count >= $1)
+`, DefaultHandlerMaxAttempts).Scan(&spent); err != nil {
+		return 0, fmt.Errorf("inspect restored Common Jobs: %w", err)
 	}
-	if err != nil {
-		return fmt.Errorf("lock restored Common Job: %w", err)
+	if spent {
+		return 0, fmt.Errorf("%w: a restored nonterminal job has no failure budget left", ErrInvalidJobDefinition)
 	}
-	if jobKind != expectedJobKind ||
-		(status != string(StatusQueued) && status != string(StatusRunning) && status != string(StatusCancelRequested)) ||
-		failureCount < 0 || failureCount >= DefaultHandlerMaxAttempts {
-		return fmt.Errorf("%w: restored nonterminal job state is not resumable", ErrInvalidJobDefinition)
-	}
-	if _, err := tx.Exec(ctx, `
+	tag, err := tx.Exec(ctx, `
 UPDATE jobs
    SET handler_attempt_id = NULL,
        handler_lease_expires_at = NULL
- WHERE job_id = $1
-`, jobID); err != nil {
-		return fmt.Errorf("release restored Common Job execution attempt: %w", err)
+ WHERE status IN ('queued', 'running', 'cancel_requested')
+   AND handler_attempt_id IS NOT NULL
+`)
+	if err != nil {
+		return 0, fmt.Errorf("release restored Common Job execution attempts: %w", err)
 	}
-	return nil
+	return tag.RowsAffected(), nil
 }

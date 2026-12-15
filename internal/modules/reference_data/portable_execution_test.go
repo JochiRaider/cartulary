@@ -159,7 +159,7 @@ func testPortableExecutionCompletion(t *testing.T) {
 		scope := &IncidentReferenceExecution{owner: owner, ctx: ctx, cancel: cancel}
 		err := scope.run(func(context.Context, *IncidentReferenceExecution) error {
 			for _, stage := range []string{"next container", "source owner", "parent completion"} {
-				if err := scope.CompleteCleanup(func(context.Context) error { return nil }); !errors.Is(err, extensiondeadline.ErrGraceExhausted) {
+				if err := scope.CompleteCleanup(func(context.Context) {}); !errors.Is(err, extensiondeadline.ErrGraceExhausted) {
 					t.Error(stage, "renewed grace", err)
 				}
 			}
@@ -208,14 +208,13 @@ func testPortableExecutionCompletion(t *testing.T) {
 						cancel(context.Canceled)
 					}
 					for i := 0; i < 2; i++ {
-						err := e.CompleteCleanup(func(cleanup context.Context) error {
+						err := e.CompleteCleanup(func(cleanup context.Context) {
 							if cleanup.Err() != nil || cleanup.Value(valueKey{}) != "preserved" {
-								return errors.New("cleanup context lost")
+								t.Error("cleanup context lost")
 							}
 							if i == 1 && (mode == "shared grace" || mode == "zero grace") {
 								<-release
 							}
-							return nil
 						})
 						if err != nil {
 							return err
@@ -251,7 +250,7 @@ func testPortableExecutionCompletion(t *testing.T) {
 			if scope.active.Load() {
 				t.Fatal("scope remained active")
 			}
-			if err := scope.CompleteCleanup(func(context.Context) error { t.Fatal("escaped callback ran"); return nil }); err == nil {
+			if err := scope.CompleteCleanup(func(context.Context) { t.Fatal("escaped callback ran") }); err == nil {
 				t.Fatal("escaped completion accepted")
 			}
 		})
@@ -299,7 +298,7 @@ func testPortableFatalPrecedence(t *testing.T) {
 			go func() {
 				result <- scope.run(func(_ context.Context, e *IncidentReferenceExecution) error {
 					cancel(context.Canceled)
-					err := e.CompleteCleanup(func(context.Context) error { <-release; return late })
+					err := e.CompleteCleanup(func(context.Context) { <-release })
 					if !errors.Is(err, extensiondeadline.ErrGraceExhausted) {
 						t.Error("cleanup replaced fatal")
 						return errors.New("cleanup replaced fatal")
@@ -360,6 +359,42 @@ func (f *terminalAfterCommitJobs) Get(context.Context, uuid.UUID) (jobs.Resource
 	return jobs.Resource{Status: jobs.StatusRunning}, nil
 }
 
+// flakyObservationJobs fails the observer's first read, then reports the
+// Job's cancellation.
+type flakyObservationJobs struct{ reads atomic.Int32 }
+
+func (f *flakyObservationJobs) ObserveExecution(context.Context, jobs.Execution) (jobs.Resource, error) {
+	if f.reads.Add(1) == 1 {
+		return jobs.Resource{}, errors.New("observation read failed")
+	}
+	return jobs.Resource{Status: jobs.StatusCancelRequested}, nil
+}
+
+func (*flakyObservationJobs) Get(context.Context, uuid.UUID) (jobs.Resource, error) {
+	return jobs.Resource{Status: jobs.StatusRunning}, nil
+}
+
+// testPortableObservationReadFailure drives the real preparation observer
+// through a failed read: it is no signal, and the cancellation a later read
+// shows still interrupts (Core 01 REQ-01-453).
+func testPortableObservationReadFailure(t *testing.T) {
+	operations := &flakyObservationJobs{}
+	service := &verificationService{operations: operations}
+	ctx, cancel := context.WithCancelCause(t.Context())
+	defer cancel(nil)
+	observation := service.observeDuringPreparation(ctx, jobs.Execution{}, time.Now(), cancel)
+	select {
+	case <-ctx.Done():
+	case <-time.After(10 * time.Second):
+		t.Fatal("the cancellation after a failed read never interrupted")
+	}
+	observation.stop()
+	<-observation.done
+	if cause := context.Cause(ctx); !errors.Is(cause, jobs.ErrCancellationRequested) || operations.reads.Load() != 2 {
+		t.Fatalf("interrupted by %v after %d reads; want the cancellation on the second read", cause, operations.reads.Load())
+	}
+}
+
 // testPortableOwnTerminalObservation drives the real execution observer past
 // the parent's proven commit. The attempt's own terminal Job is neither
 // cancellation nor a lost lease, so completion after it, here a cleanup that
@@ -381,14 +416,13 @@ func testPortableOwnTerminalObservation(t *testing.T) {
 			return err
 		}
 		operations.committed.Store(true)
-		return e.CompleteCleanup(func(context.Context) error {
+		return e.CompleteCleanup(func(context.Context) {
 			select {
 			case <-operations.lost:
 			case <-time.After(5 * time.Second):
 				t.Error("the observer never observed the terminal Job")
 			}
 			time.Sleep(3 * grace)
-			return nil
 		})
 	})
 	select {

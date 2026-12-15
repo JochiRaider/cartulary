@@ -206,32 +206,61 @@ type ExtensionParticipant interface {
 // to participant code. The underlying staging identity remains private to the
 // shared staged-object owner and is retained solely for abandon/transfer.
 type PortabilityStagedOutputScope struct {
-	scope          *stagedobjects.Scope
-	references     []stagedobjects.Reference
-	budget         *memberBudget
-	remainingItems *int
-	publications   []stagedobjects.Publication
+	scope        *stagedobjects.Scope
+	references   []stagedobjects.Reference
+	budget       *participantBudget
+	publications []stagedobjects.Publication
+}
+
+// memberBudget is the byte and member allowance every participant of one
+// import shares.
+type memberBudget struct{ bytes, members int64 }
+
+// participantBudget bounds one participant's import output. What its staged
+// output scope and its preparation store hold together counts against its
+// declared item limit and against the allowance all participants share. Past
+// either, the participant fails ErrPortabilityLimit, which the orchestrator
+// attributes to its profile as extension_payload.resource_bounded (Core 01
+// §3.3.6.2, REQ-01-640).
+type participantBudget struct {
+	shared *memberBudget
+	items  int
+}
+
+// remaining returns the bytes the participant's next output may hold.
+func (b *participantBudget) remaining() (int64, error) {
+	if b.items <= 0 || b.shared.members <= 0 {
+		return 0, ErrPortabilityLimit
+	}
+	return b.shared.bytes, nil
+}
+
+func (b *participantBudget) room(int, int64) (int64, error) { return b.remaining() }
+
+func (b *participantBudget) exceeded() error { return ErrPortabilityLimit }
+
+func (b *participantBudget) took(bytes int64) {
+	b.shared.bytes -= bytes
+	b.shared.members--
+	b.items--
 }
 
 func (s *PortabilityStagedOutputScope) Allocate(ctx context.Context, operationID string, resource stagedobjects.ResourceBinding, payload []byte) (string, error) {
 	if s == nil || s.scope == nil || s.budget == nil || !resource.Valid() {
 		return "", stagedobjects.ErrScopeDenied
 	}
-	if s.remainingItems != nil && *s.remainingItems <= 0 {
-		return "", ErrPortabilityLimit
+	remaining, err := s.budget.remaining()
+	if err != nil {
+		return "", err
 	}
-	if s.budget.members <= 0 || int64(len(payload)) > s.budget.bytes || int64(len(payload)) > incidentportability.MaxControlMemberBytes {
+	if int64(len(payload)) > remaining || int64(len(payload)) > incidentportability.MaxControlMemberBytes {
 		return "", ErrPortabilityLimit
 	}
 	stagingID, err := s.scope.Allocate(ctx, operationID, payload)
 	if err != nil {
 		return "", err
 	}
-	s.budget.bytes -= int64(len(payload))
-	s.budget.members--
-	if s.remainingItems != nil {
-		(*s.remainingItems)--
-	}
+	s.budget.took(int64(len(payload)))
 	s.references = append(s.references, stagedobjects.Reference{StagingID: stagingID})
 	s.publications = append(s.publications, stagedobjects.Publication{StagingID: stagingID, ResourceKind: resource.Kind, ResourceID: resource.ID, ByteSize: int64(len(payload)), SHA256: hashHex(payload)})
 	return stagedOutputLogicalRef(stagingID), nil
@@ -243,21 +272,18 @@ func (s *PortabilityStagedOutputScope) AllocateStream(ctx context.Context, opera
 	if s == nil || s.scope == nil || s.budget == nil || !resource.Valid() {
 		return "", stagedobjects.ContentBinding{}, stagedobjects.ErrScopeDenied
 	}
-	if s.remainingItems != nil && *s.remainingItems <= 0 {
-		return "", stagedobjects.ContentBinding{}, ErrPortabilityLimit
+	remaining, err := s.budget.remaining()
+	if err != nil {
+		return "", stagedobjects.ContentBinding{}, err
 	}
-	if s.budget.members <= 0 || maximumBytes < 0 || maximumBytes > s.budget.bytes {
+	if maximumBytes < 0 || maximumBytes > remaining {
 		return "", stagedobjects.ContentBinding{}, ErrPortabilityLimit
 	}
 	sealed, err := s.scope.AllocateStream(ctx, operationID, source, maximumBytes)
 	if err != nil {
 		return "", stagedobjects.ContentBinding{}, err
 	}
-	s.budget.bytes -= sealed.ByteSize
-	s.budget.members--
-	if s.remainingItems != nil {
-		(*s.remainingItems)--
-	}
+	s.budget.took(sealed.ByteSize)
 	s.references = append(s.references, sealed.Reference)
 	s.publications = append(s.publications, stagedobjects.Publication{StagingID: sealed.StagingID, ResourceKind: resource.Kind, ResourceID: resource.ID, ByteSize: sealed.ByteSize, SHA256: sealed.SHA256})
 	return stagedOutputLogicalRef(sealed.StagingID), sealed.ContentBinding, nil
@@ -635,20 +661,18 @@ func (o *PortabilityOrchestrator) prepareImport(ctx context.Context, input Porta
 			return preparedPortability{}, err
 		}
 		prepared.scopes = append(prepared.scopes, scope)
-		remainingItems := policy.Import.MaximumItems
-		participantScope := &PortabilityStagedOutputScope{scope: scope, budget: &budget, remainingItems: &remainingItems}
+		allowance := &participantBudget{shared: &budget, items: policy.Import.MaximumItems}
+		participantScope := &PortabilityStagedOutputScope{scope: scope, budget: allowance}
 		preparationScope, err := stagedobjects.NewScope(operationID, payload.ProfileID, o.allocator)
 		if err != nil {
 			return preparedPortability{}, err
 		}
 		prepared.preparationScopes = append(prepared.preparationScopes, preparationScope)
-		preparation, err := newMemberStore(operationID, preparationScope, o.limits)
+		preparation, err := newMemberStore(operationID, preparationScope, allowance)
 		if err != nil {
 			return preparedPortability{}, err
 		}
 		preparation.pathPrefix = "prepared/" + payload.ProfileID + "/"
-		preparation.sharedBudget = &budget
-		preparation.remainingItems = &remainingItems
 		dependencies, err := o.dependencies.ForImport(ctx, input, files, payload.ProfileID)
 		if err != nil {
 			return preparedPortability{}, participantError(payload.ProfileID, err)

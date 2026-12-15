@@ -40,11 +40,12 @@ const (
 	defaultExtensionStagedObjectCleanupBatch     int64 = 1000
 	defaultExtensionMaxNonterminalJobsPerProfile int64 = 100000
 
-	// The runtime pool serves requests, job handlers (eight concurrent attempts
-	// by default, each of which may use a second connection for observation),
-	// and the Collaboration replay listener. Process and serving leases use
-	// dedicated sessions outside it. 32 leaves request headroom above that
-	// worst case and replaces the driver's host-dependent max(4, NumCPU).
+	// The runtime pool serves requests and job handlers (eight concurrent
+	// attempts by default). Process and serving leases, the Collaboration
+	// replay listener and Jobs supervision (lease renewal and execution
+	// observation) use connections outside it (Core 04 REQ-04-145). 32 leaves
+	// request headroom above that worst case and replaces the driver's
+	// host-dependent max(4, NumCPU).
 	defaultDatabaseMaxRuntimePoolConnections int64 = 32
 	minimumDatabaseMaxRuntimePoolConnections int64 = 4
 	maximumDatabaseMaxRuntimePoolConnections int64 = 1024

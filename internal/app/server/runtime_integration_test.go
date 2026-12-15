@@ -94,7 +94,13 @@ func TestSingleActiveProcessAndRecoveryServingFencing_Integration(t *testing.T) 
 		t.Fatalf("release restore admission fixture: %v", err)
 	}
 
-	first, err := NewRuntime(ctx, cfg, Options{BrowserBuild: browserbuild.New(t), ReportingRuntime: reportingfixture.Runtime{}, Postgres: admittedPool, ObjectStore: store})
+	supervised := productionRuntimeDependencies()
+	var jobOptions jobs.ManagerOptions
+	supervised.newJobsManager = func(options jobs.ManagerOptions) (*jobs.Manager, error) {
+		jobOptions = options
+		return jobs.NewManager(options)
+	}
+	first, err := newRuntimeWithTestDependencies(t, ctx, cfg, Options{ReportingRuntime: reportingfixture.Runtime{}, Postgres: admittedPool, ObjectStore: store}, supervised)
 	if err != nil {
 		t.Fatalf("start first single-active runtime: %v", err)
 	}
@@ -107,6 +113,11 @@ func TestSingleActiveProcessAndRecoveryServingFencing_Integration(t *testing.T) 
 	}
 	if first.stagedJanitor == nil {
 		t.Fatal("single-active runtime did not compose the lifecycle-owned staged-object janitor")
+	}
+	// Core 04 REQ-04-145: Jobs supervision gets reserved connections outside
+	// the runtime pool.
+	if reserved, ok := jobOptions.Control.(*pgxpool.Pool); !ok || reserved == admittedPool.Pool() || reserved.Config().MaxConns != jobs.ReservedControlConnections {
+		t.Fatalf("runtime did not reserve Jobs supervision connections outside the runtime pool: %T", jobOptions.Control)
 	}
 
 	counters, dependencies := installStartupCounters()

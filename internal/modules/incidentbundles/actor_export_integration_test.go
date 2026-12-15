@@ -45,7 +45,7 @@ func TestActorExportCombinesNativeAndImportedDescriptorsAndRejectsCollisions_Int
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				members := fixtureMembers(t, map[string][]byte{"data/actors.ndjson": []byte(tc.body + "\n")})
-				catalog, err := validateImportedActors(ctx, members)
+				catalog, err := validateImportedActors(ctx, members, actorRosterControlLimit)
 				if tc.invariant != "" {
 					var failure *verificationError
 					if !errors.As(err, &failure) || failure.ReasonCode != "source_family_invalid" || failure.SourceFamilyID != "actors" || failure.InvariantID != tc.invariant {
@@ -68,7 +68,7 @@ func TestActorExportCombinesNativeAndImportedDescriptorsAndRejectsCollisions_Int
 				"data/actors.ndjson":  []byte(row + "\n"),
 				"data/records.ndjson": []byte(`{"record_id":"r","reviewed_by_user_id":"` + uuid.NewString() + `"}` + "\n"),
 			})
-			if catalog, err := validateImportedActors(ctx, members); err != nil || len(catalog.Descriptors()) != 1 {
+			if catalog, err := validateImportedActors(ctx, members, actorRosterControlLimit); err != nil || len(catalog.Descriptors()) != 1 {
 				t.Fatalf("roster admission = %v; want the roster alone admitted", err)
 			}
 		})
@@ -76,7 +76,7 @@ func TestActorExportCombinesNativeAndImportedDescriptorsAndRejectsCollisions_Int
 			for _, value := range []string{"null", `""`, "17", "true", "{}", "[]"} {
 				t.Run(field+"/"+value, func(t *testing.T) {
 					body := strings.TrimSuffix(row, "}") + `,"` + field + `":` + value + "}\n"
-					_, err := validateImportedActors(ctx, fixtureMembers(t, map[string][]byte{"data/actors.ndjson": []byte(body)}))
+					_, err := validateImportedActors(ctx, fixtureMembers(t, map[string][]byte{"data/actors.ndjson": []byte(body)}), actorRosterControlLimit)
 					var failure *verificationError
 					if !errors.As(err, &failure) || failure.ReasonCode != "source_family_invalid" || failure.SourceFamilyID != "actors" || failure.InvariantID != "actors.reference_complete" {
 						t.Fatalf("invalid hint admission = %v", err)
@@ -110,7 +110,7 @@ INSERT INTO incidents (
 	members := fixtureMembers(t, map[string][]byte{
 		"data/actors.ndjson": []byte(`{"actor_id":"00000000-0000-4000-8000-000000110502","display_name":"Imported Actor","email_hint":"imported-actor@example.test","provider_subject_hint":"issuer.example.test/subject-17"}` + "\n"),
 	})
-	catalog, err := validateImportedActors(ctx, members)
+	catalog, err := validateImportedActors(ctx, members, actorRosterControlLimit)
 	if err != nil {
 		t.Fatalf("validate actor descriptor: %v", err)
 	}
@@ -132,7 +132,7 @@ INSERT INTO incidents (
 		t.Fatalf("imported actor descriptors=%d: %v", descriptors, err)
 	}
 
-	references := newActorReferenceSet()
+	references := newActorReferenceSet(actorRosterControlLimit)
 	for _, id := range []uuid.UUID{localActorID, importedActorID} {
 		if err := references.RecordActorReference(id); err != nil {
 			t.Fatal(err)
@@ -166,6 +166,39 @@ INSERT INTO incidents (
 			t.Fatalf("actor descriptor %d = %#v, want %d fields, display_name=%q, email_hint=%q", index, rows[index], wantFields, want.displayName, want.emailHint)
 		}
 	}
+	t.Run("the roster limit bounds the rows export writes", func(t *testing.T) {
+		exportWithin := func(t *testing.T, q incidentportability.Queryer, limit int) ([]byte, error) {
+			t.Helper()
+			bounded := newActorReferenceSet(actorRosterLimit(limit))
+			for _, id := range []uuid.UUID{localActorID, importedActorID} {
+				if err := bounded.RecordActorReference(id); err != nil {
+					t.Fatal(err)
+				}
+			}
+			return (bundleBuilder{}).exportActors(ctx, q, incidentID, bounded)
+		}
+		if exact, err := exportWithin(t, db, len(payload)); err != nil || string(exact) != string(payload) {
+			t.Fatalf("export within exactly the roster's size = %q, %v", exact, err)
+		}
+		var failure *verificationError
+		if _, err := exportWithin(t, db, len(payload)-1); !errors.As(err, &failure) || failure.SourceFamilyID != "actors" || failure.InvariantID != "actors.resource_bounded" {
+			t.Fatalf("export within one byte less than the roster = %T %v", err, err)
+		}
+		// An imported descriptor equal to the native one is written once, so
+		// the budget counts it once.
+		tx, err := db.BeginTx(ctx, pgx.TxOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tx.Rollback(ctx)
+		if _, err := tx.Exec(ctx, `INSERT INTO incident_bundle_imported_actors (incident_id, source_actor_id, display_name, email_hint)
+VALUES ($1, $2, 'Native Actor', 'native-actor@example.test')`, incidentID, localActorID.String()); err != nil {
+			t.Fatal(err)
+		}
+		if repeated, err := exportWithin(t, tx, len(payload)); err != nil || string(repeated) != string(payload) {
+			t.Fatalf("export with a repeated descriptor = %q, %v", repeated, err)
+		}
+	})
 	t.Run("empty display name and opaque hints remain explicit", func(t *testing.T) {
 		tx, err := db.BeginTx(ctx, pgx.TxOptions{})
 		if err != nil {
@@ -178,7 +211,7 @@ INSERT INTO incidents (
 		members := fixtureMembers(t, map[string][]byte{
 			"data/actors.ndjson": []byte(`{"actor_id":"00000000-0000-4000-8000-000000110502","display_name":"","email_hint":" ","provider_subject_hint":"\t"}` + "\n"),
 		})
-		catalog, err := validateImportedActors(ctx, members)
+		catalog, err := validateImportedActors(ctx, members, actorRosterControlLimit)
 		if err != nil {
 			t.Fatal(err)
 		}

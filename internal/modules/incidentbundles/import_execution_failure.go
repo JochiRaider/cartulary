@@ -16,7 +16,7 @@ import (
 // *reference_data.IncidentReferenceExecution is the one scope.
 type importCompletionScope interface {
 	importAbortScope
-	CompleteCleanup(func(context.Context) error) error
+	CompleteCleanup(func(context.Context)) error
 	CompleteFinalization(func(context.Context) error) error
 }
 

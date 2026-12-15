@@ -38,7 +38,9 @@ func (c *verificationService) observeDuringPreparation(ctx context.Context, exec
 			if watchCtx.Err() != nil {
 				return
 			}
-			if errors.Is(err, jobs.ErrExecutionLost) {
+			var sample *int64
+			switch {
+			case errors.Is(err, jobs.ErrExecutionLost):
 				// A terminal parent Job ends observation without interrupting
 				// the scope: it is neither cancellation nor a lost lease, so a
 				// proven commit's remaining completion receives no grace from it
@@ -51,21 +53,24 @@ func (c *verificationService) observeDuringPreparation(ctx context.Context, exec
 				if getErr == nil && terminalJobStatus(current.Status) {
 					return
 				}
-			}
-			var sample *int64
-			if err == nil && job.Status == jobs.StatusCancelRequested {
+			case err != nil:
+				// A failed read is no signal: observation reads again at the
+				// next tick, and lease renewal decides execution loss (Core 01
+				// REQ-01-453).
+				continue
+			case job.Status == jobs.StatusCancelRequested:
 				value := time.Since(started).Nanoseconds()
 				sample = &value
 				err = jobs.ErrCancellationRequested
+			default:
+				continue
 			}
-			if err != nil {
-				o.mu.Lock()
-				o.err = err
-				o.cancellation = sample
-				o.mu.Unlock()
-				cancel(err)
-				return
-			}
+			o.mu.Lock()
+			o.err = err
+			o.cancellation = sample
+			o.mu.Unlock()
+			cancel(err)
+			return
 		}
 	}()
 	return o

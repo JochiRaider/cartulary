@@ -58,7 +58,7 @@ func TestPortableFatalCompletionPreservesParent_Integration(t *testing.T) {
 				return err
 			}
 			close(prepared)
-			err := scope.CompleteCleanup(func(context.Context) error { <-release; return errors.New("late close failure") })
+			err := scope.CompleteCleanup(func(context.Context) { <-release })
 			// Even an ordinary late error cannot clear the tracked fatal selection.
 			incidentbundles.CompleteFailedImportForTest(t, context.Background(), scope, request.Execution, errors.New("late ordinary result"))
 			if abort := scope.AbortTx(context.Background(), nil); !errors.Is(abort, extensiondeadline.ErrGraceExhausted) {

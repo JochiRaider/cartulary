@@ -49,7 +49,7 @@ func TestExportSnapshotAndMemberIndex_Unit(t *testing.T) {
 	})
 
 	t.Run("a member store sorts its listing once per write", func(t *testing.T) {
-		members, err := newMemberStore(exportOperationID(testBundleID), exportScopeForTest(t), testLimits())
+		members, err := newMemberStore(exportOperationID(testBundleID), exportScopeForTest(t), archiveBound{testLimits()})
 		if err != nil {
 			t.Fatal(err)
 		}

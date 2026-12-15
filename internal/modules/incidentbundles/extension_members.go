@@ -185,16 +185,16 @@ func decodeExtensionCatalogs(ctx context.Context, source incidentportability.Mem
 	return result, nil
 }
 
-// actorReferenceSet collects the actors export must describe. Its limit holds
-// the collection under the roster's control limit: past it, no roster could
-// describe them (actors.resource_bounded).
+// actorReferenceSet collects the actors export must describe, under the
+// roster limit their descriptors are written within: past its actor cap, no
+// roster could describe them (actors.resource_bounded).
 type actorReferenceSet struct {
-	ids   map[string]struct{}
-	limit int64
+	ids    map[string]struct{}
+	roster actorRosterLimit
 }
 
-func newActorReferenceSet() *actorReferenceSet {
-	return &actorReferenceSet{ids: map[string]struct{}{}, limit: incidentportability.MaxControlMemberBytes / 36}
+func newActorReferenceSet(roster actorRosterLimit) *actorReferenceSet {
+	return &actorReferenceSet{ids: map[string]struct{}{}, roster: roster}
 }
 func (s *actorReferenceSet) RecordActorReference(id uuid.UUID) error {
 	if s == nil || id == uuid.Nil {
@@ -203,7 +203,7 @@ func (s *actorReferenceSet) RecordActorReference(id uuid.UUID) error {
 	if _, exists := s.ids[id.String()]; exists {
 		return nil
 	}
-	if int64(len(s.ids)) >= s.limit {
+	if int64(len(s.ids)) >= s.roster.maxActors() {
 		return actorRosterBoundFailure()
 	}
 	s.ids[id.String()] = struct{}{}

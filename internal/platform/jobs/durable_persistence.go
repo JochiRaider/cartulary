@@ -52,7 +52,7 @@ func (m *Manager) executionResource(ctx context.Context, execution Execution) (R
 	if !execution.valid() {
 		return Resource{}, ErrExecutionLost
 	}
-	stored, err := scanStoredJob(m.db.QueryRow(ctx, `
+	stored, err := scanStoredJob(m.control.QueryRow(ctx, `
 SELECT job_id, scope_kind, incident_id, status, cancelable, submitted_by_user_id,
        auth_policy,
        submitted_at, updated_at, progress_completed, progress_total, started_at,
@@ -121,7 +121,7 @@ func (m *Manager) RenewExecution(ctx context.Context, execution Execution) error
 		return ErrExecutionLost
 	}
 	now := m.now().UTC()
-	result, err := m.db.Exec(ctx, `
+	result, err := m.control.Exec(ctx, `
 UPDATE jobs
    SET handler_lease_expires_at = $3
  WHERE job_id = $1
@@ -381,7 +381,7 @@ SELECT handler_name, handler_failure_count, handler_attempt_id,
 		if leaseExpiresAt == nil || leaseExpiresAt.After(now) {
 			return Execution{}, false, tx.Commit(ctx)
 		}
-		terminal, err := m.consumeFailureTx(ctx, tx, current, failureCount, HandlerAbandoned, now)
+		terminal, err := m.consumeFailureTx(ctx, tx, current, failureCount, HandlerAbandoned, now, chargeRetry)
 		if err != nil {
 			return Execution{}, false, err
 		}
@@ -436,7 +436,7 @@ RETURNING job_id, scope_kind, incident_id, status, cancelable, submitted_by_user
 		return Execution{}, false, err
 	}
 	m.recordQueueWait(ctx, jobKind, now.Sub(eligibleAt))
-	return newExecution(jobID, newAttemptID), true, nil
+	return newExecution(jobID, newAttemptID, resource.Status == StatusRunning), true, nil
 }
 
 func (m *Manager) RecordExecutionFailure(ctx context.Context, execution Execution, incomplete bool) error {
@@ -468,7 +468,7 @@ func (m *Manager) recordExecutionFailure(ctx context.Context, execution Executio
 			return err
 		}
 	}
-	if err := m.validateExecutionTx(ctx, tx, execution, now); err != nil {
+	if err := m.validateCancellationExecutionTx(ctx, tx, execution, now); err != nil {
 		return err
 	}
 	current, err := getJobTx(ctx, tx, execution.jobID)
@@ -479,10 +479,39 @@ func (m *Manager) recordExecutionFailure(ctx context.Context, execution Executio
 	if err := tx.QueryRow(ctx, `SELECT handler_failure_count FROM jobs WHERE job_id = $1 FOR UPDATE`, execution.jobID).Scan(&failureCount); err != nil {
 		return err
 	}
-	if _, err := m.consumeFailureTx(ctx, tx, current, failureCount, reason, now); err != nil {
+	charge := chargeRetry
+	if current.Status == StatusCancelRequested {
+		charge = cancelRequestedCharge(execution)
+	}
+	if _, err := m.consumeFailureTx(ctx, tx, current, failureCount, reason, now, charge); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)
+}
+
+// failureCharge is what a recorded attempt failure costs its Job (Core 01
+// REQ-01-453).
+type failureCharge int
+
+const (
+	// chargeRetry consumes one failure and waits the policy's retry delay.
+	chargeRetry failureCharge = iota
+	// chargeImmediate consumes one failure; the Job is claimable at once.
+	chargeImmediate
+	// chargeNone consumes no failure; the Job is claimable at once.
+	chargeNone
+)
+
+// cancelRequestedCharge prices a failure recorded on a cancel_requested Job,
+// which its next attempt finalizes through its owner's own path. The failure
+// is free when the cancel request arrived during the attempt; an attempt that
+// began on the request exists to finish the cancellation, so its failure
+// consumes one and a cancellation step that keeps failing still ends.
+func cancelRequestedCharge(execution Execution) failureCharge {
+	if execution.beganRunning {
+		return chargeNone
+	}
+	return chargeImmediate
 }
 
 func (m *Manager) consumeFailureTx(
@@ -492,10 +521,17 @@ func (m *Manager) consumeFailureTx(
 	failureCount int,
 	reason string,
 	now time.Time,
+	charge failureCharge,
 ) (bool, error) {
 	nextFailureCount := failureCount + 1
+	if charge == chargeNone {
+		nextFailureCount = failureCount
+	}
 	if nextFailureCount < m.policy.MaximumFailures {
-		delay := m.policy.RetryDelays[nextFailureCount-1]
+		eligibleAt := now
+		if charge == chargeRetry {
+			eligibleAt = now.Add(m.policy.RetryDelays[nextFailureCount-1])
+		}
 		_, err := tx.Exec(ctx, `
 UPDATE jobs
    SET handler_failure_count = $2,
@@ -505,7 +541,7 @@ UPDATE jobs
        handler_last_error = $4
  WHERE job_id = $1
    AND status IN ('running', 'cancel_requested')
-`, uuid.MustParse(current.JobID), nextFailureCount, now.Add(delay), reason)
+`, uuid.MustParse(current.JobID), nextFailureCount, eligibleAt, reason)
 		return false, err
 	}
 	jobID := uuid.MustParse(current.JobID)
@@ -630,7 +666,7 @@ SELECT handler_failure_count, handler_attempt_id, handler_lease_expires_at
 		(current.Status != StatusRunning && current.Status != StatusCancelRequested) {
 		return tx.Commit(ctx)
 	}
-	if _, err := m.consumeFailureTx(ctx, tx, current, failureCount, HandlerAbandoned, now); err != nil {
+	if _, err := m.consumeFailureTx(ctx, tx, current, failureCount, HandlerAbandoned, now, chargeRetry); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)

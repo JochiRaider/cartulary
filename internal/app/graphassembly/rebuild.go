@@ -14,7 +14,7 @@ import (
 type graphProjectionDerivedStateReconciler struct{}
 
 func (graphProjectionDerivedStateReconciler) ReconcileGraphProjectionDerivedState(ctx context.Context, tx pgx.Tx) (int, error) {
-	return networkflow.ReconcileGraphRestoreJobsTx(ctx, tx)
+	return networkflow.ValidateRestoredGraphJobsTx(ctx, tx)
 }
 
 // RebuildClaimedGraph is invoked once after successful profile admission. All

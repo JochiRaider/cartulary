@@ -64,7 +64,7 @@ func TestIncidentBundlePortabilityStateAndClaimMatrix_Unit(t *testing.T) {
 				t.Fatal(err)
 			}
 			members := newArchiveTestMembers(t, testLimits())
-			err = orchestrator.export(t.Context(), portabilityQueryFake{}, incidentID, members, newActorReferenceSet())
+			err = orchestrator.export(t.Context(), portabilityQueryFake{}, incidentID, members, newActorReferenceSet(actorRosterControlLimit))
 			if !errors.Is(err, test.wantError) {
 				t.Fatalf("error=%v want=%v", err, test.wantError)
 			}
@@ -110,7 +110,7 @@ func TestIncidentBundlePortabilityStateAndClaimMatrix_Unit(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		err = orchestrator.export(t.Context(), portabilityQueryFake{}, incidentID, newArchiveTestMembers(t, testLimits()), newActorReferenceSet())
+		err = orchestrator.export(t.Context(), portabilityQueryFake{}, incidentID, newArchiveTestMembers(t, testLimits()), newActorReferenceSet(actorRosterControlLimit))
 		var failure *portabilityFailure
 		if !errors.As(err, &failure) || !errors.Is(err, errPortabilityBlocked) || failure.ProfileID != "a_profile" {
 			t.Fatalf("blocking order: %v", err)
@@ -143,7 +143,7 @@ func TestIncidentBundlePortabilityImportAdmissionAndCleanup_Unit(t *testing.T) {
 		t.Fatal(err)
 	}
 	members := newArchiveTestMembers(t, testLimits())
-	actors := newActorReferenceSet()
+	actors := newActorReferenceSet(actorRosterControlLimit)
 	if err := orchestrator.export(ctx, portabilityQueryFake{}, incidentID, members, actors); err != nil {
 		t.Fatal(err)
 	}
@@ -165,7 +165,7 @@ func TestIncidentBundlePortabilityImportAdmissionAndCleanup_Unit(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			err = failing.export(ctx, portabilityQueryFake{}, incidentID, newArchiveTestMembers(t, testLimits()), newActorReferenceSet())
+			err = failing.export(ctx, portabilityQueryFake{}, incidentID, newArchiveTestMembers(t, testLimits()), newActorReferenceSet(actorRosterControlLimit))
 			summary := classifyFailure(exportJob, incidentID, err, timedCoordinatorFake{timeout: time.Second}).completion.ErrorSummary
 			if !errors.Is(err, tc.err) || summary.Code != tc.code {
 				t.Fatalf("export over a read factory failing with %v = %v, classified %s; want its cause and %s", tc.err, err, summary.Code, tc.code)
@@ -365,7 +365,7 @@ func TestIncidentBundlePortabilityImportAdmissionAndCleanup_Unit(t *testing.T) {
 	// A bounded bulk member exceeding the old inline ceiling remains streamed.
 	participant.bulkBytes = 65 << 20
 	bulk := newArchiveTestMembers(t, testLimits())
-	if err := orchestrator.export(ctx, portabilityQueryFake{}, incidentID, bulk, newActorReferenceSet()); err != nil {
+	if err := orchestrator.export(ctx, portabilityQueryFake{}, incidentID, bulk, newActorReferenceSet(actorRosterControlLimit)); err != nil {
 		t.Fatal(err)
 	}
 	bulk.Seal()

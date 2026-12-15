@@ -27,7 +27,7 @@ import (
 // copyBufferBytes is the buffer each archive copy and digest loop reads into.
 const copyBufferBytes = 32 * 1024
 
-func stageBundleArchive(ctx context.Context, source io.ReaderAt, size int64, members *memberStore) error {
+func stageBundleArchive(ctx context.Context, source io.ReaderAt, size int64, limits Limits, members *memberStore) error {
 	source = stagedArchive{source: source}
 	var magic [4]byte
 	n, err := source.ReadAt(magic[:], 0)
@@ -36,7 +36,7 @@ func stageBundleArchive(ctx context.Context, source io.ReaderAt, size int64, mem
 	}
 	switch {
 	case n >= 4 && bytes.Equal(magic[:2], []byte("PK")):
-		return stageZIP(ctx, source, size, members)
+		return stageZIP(ctx, source, size, limits, members)
 	case n >= 2 && magic[0] == 0x1f && magic[1] == 0x8b:
 		input := bufio.NewReader(io.NewSectionReader(source, 0, size))
 		gz, err := gzip.NewReader(input)
@@ -45,14 +45,14 @@ func stageBundleArchive(ctx context.Context, source io.ReaderAt, size int64, mem
 		}
 		defer gz.Close()
 		gz.Multistream(false)
-		return stageTAR(ctx, gz, size, members, func() error {
+		return stageTAR(ctx, gz, size, limits, members, func() error {
 			if _, err := input.Peek(1); err != io.EOF {
 				return archiveVerdict(err, "unsupported_member_type")
 			}
 			return nil
 		})
 	default:
-		return stageTAR(ctx, io.NewSectionReader(source, 0, size), size, members, nil)
+		return stageTAR(ctx, io.NewSectionReader(source, 0, size), size, limits, members, nil)
 	}
 }
 
@@ -60,8 +60,8 @@ func stageBundleArchive(ctx context.Context, source io.ReaderAt, size int64, mem
 // the directory's layout and the member count, then the declared extracted
 // total, then the entry defects. Only a container with none of them is staged,
 // where a faulty member encoding is checksum_mismatch.
-func stageZIP(ctx context.Context, source io.ReaderAt, size int64, members *memberStore) error {
-	count, err := admitZIPDirectory(source, size, members.limits)
+func stageZIP(ctx context.Context, source io.ReaderAt, size int64, limits Limits, members *memberStore) error {
+	count, err := admitZIPDirectory(source, size, limits)
 	if err != nil {
 		return err
 	}
@@ -74,7 +74,7 @@ func stageZIP(ctx context.Context, source io.ReaderAt, size int64, members *memb
 	if len(archive.File) != count {
 		return &verificationError{ReasonCode: "malformed_manifest"}
 	}
-	entries := newContainerEntries(members.limits, size)
+	entries := newContainerEntries(limits, size)
 	for _, file := range archive.File {
 		if err := entries.addEntry(file.UncompressedSize64); err != nil {
 			return err
@@ -124,8 +124,8 @@ func stageZIP(ctx context.Context, source io.ReaderAt, size int64, members *memb
 // read until the first defect, the member limit or the catalog's bound, after
 // which the stream is read on without staging. A header's name may share the
 // memory of its whole PAX block, so the catalog keeps a copy of it.
-func stageTAR(ctx context.Context, source io.Reader, containerSize int64, members *memberStore, end func() error) error {
-	entries := newContainerEntries(members.limits, containerSize)
+func stageTAR(ctx context.Context, source io.Reader, containerSize int64, limits Limits, members *memberStore, end func() error) error {
+	entries := newContainerEntries(limits, containerSize)
 	stream := &io.LimitedReader{R: source, N: entries.readBound()}
 	// streamFault is the reason for a failed read: the ceiling once the read
 	// bound is spent, the given reason otherwise.

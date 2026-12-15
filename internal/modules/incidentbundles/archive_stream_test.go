@@ -38,8 +38,13 @@ type archiveTestStaging struct {
 
 func newArchiveTestMembers(t testing.TB, limits Limits) *memberStore {
 	t.Helper()
+	return newBoundTestMembers(t, archiveBound{limits})
+}
+
+func newBoundTestMembers(t testing.TB, bound memberBound) *memberStore {
+	t.Helper()
 	staging := &archiveTestStaging{root: t.TempDir(), refs: map[string]string{}}
-	members, err := newMemberStore("archive-test", staging, limits)
+	members, err := newMemberStore("archive-test", staging, bound)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -226,7 +231,7 @@ func TestArchiveStream_Unit_AllContainersAndRejections(t *testing.T) {
 		for _, kind := range []string{"zip", "tar", "tar.gz"} {
 			raw := testStreamContainer(t, kind, entries)
 			members := newArchiveTestMembers(t, limits)
-			if err := stageBundleArchive(t.Context(), bytes.NewReader(raw), int64(len(raw)), members); err != nil {
+			if err := stageBundleArchive(t.Context(), bytes.NewReader(raw), int64(len(raw)), limits, members); err != nil {
 				t.Fatalf("%s at its limits: %v", kind, err)
 			}
 			if got := members.Members(); len(got) != 2 || got[0].ByteSize+got[1].ByteSize != 5 {
@@ -244,7 +249,7 @@ func TestArchiveStream_Unit_AllContainersAndRejections(t *testing.T) {
 			entries[index] = archiveTestMember{name: fmt.Sprintf("data/%0*d", nameBytes-len("data/"), index)}
 		}
 		raw := testStreamContainer(t, "tar", entries)
-		err := stageBundleArchive(t.Context(), bytes.NewReader(raw), int64(len(raw)), newArchiveTestMembers(t, testLimits()))
+		err := stageBundleArchive(t.Context(), bytes.NewReader(raw), int64(len(raw)), testLimits(), newArchiveTestMembers(t, testLimits()))
 		if !isVerificationReason(err, "malformed_manifest") {
 			t.Fatalf("%d names of %d bytes: %v, want malformed_manifest", len(entries), nameBytes, err)
 		}
@@ -263,7 +268,7 @@ func TestArchiveStream_Unit_AllContainersAndRejections(t *testing.T) {
 				entries[index] = archiveTestMember{name: fmt.Sprintf("data/%0120d", index), value: "x", paxPadding: padding}
 			}
 			raw := testStreamContainer(t, "tar", entries)
-			if err := stageBundleArchive(t.Context(), bytes.NewReader(raw), int64(len(raw)), members); err != nil {
+			if err := stageBundleArchive(t.Context(), bytes.NewReader(raw), int64(len(raw)), testLimits(), members); err != nil {
 				t.Fatal(err)
 			}
 		}()
@@ -275,9 +280,12 @@ func TestArchiveStream_Unit_AllContainersAndRejections(t *testing.T) {
 		}
 	})
 	t.Run("preparation shares ceilings and confines profile paths", func(t *testing.T) {
-		budget := &memberBudget{bytes: 5, members: 2}
-		a, b := newArchiveTestMembers(t, testLimits()), newArchiveTestMembers(t, testLimits())
-		a.sharedBudget, b.sharedBudget = budget, budget
+		// Participants' preparation stores share one allowance and, past it,
+		// fail the participant's limit, which the orchestrator attributes to
+		// the participant's profile.
+		shared := &memberBudget{bytes: 5, members: 2}
+		a := newBoundTestMembers(t, &participantBudget{shared: shared, items: 10})
+		b := newBoundTestMembers(t, &participantBudget{shared: shared, items: 10})
 		a.pathPrefix, b.pathPrefix = "prepared/a/", "prepared/b/"
 		if _, err := a.WriteMember(t.Context(), "prepared/b/foreign", bytes.NewReader(nil)); !errors.Is(err, stagedobjects.ErrScopeDenied) {
 			t.Fatal("foreign preparation path admitted")
@@ -285,21 +293,48 @@ func TestArchiveStream_Unit_AllContainersAndRejections(t *testing.T) {
 		if _, err := a.WriteMember(t.Context(), "prepared/a/first", bytes.NewBufferString("12345")); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := b.WriteMember(t.Context(), "prepared/b/overflow", bytes.NewBufferString("6")); err == nil {
-			t.Fatal("aggregate preparation byte limit bypassed")
+		if _, err := b.WriteMember(t.Context(), "prepared/b/overflow", bytes.NewBufferString("6")); !errors.Is(err, ErrPortabilityLimit) {
+			t.Fatalf("aggregate preparation byte limit: %v", err)
 		}
 		if _, err := b.WriteMember(t.Context(), "prepared/b/empty", bytes.NewReader(nil)); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := a.WriteMember(t.Context(), "prepared/a/third", bytes.NewReader(nil)); err == nil {
-			t.Fatal("aggregate preparation member limit bypassed")
+		if _, err := a.WriteMember(t.Context(), "prepared/a/third", bytes.NewReader(nil)); !errors.Is(err, ErrPortabilityLimit) {
+			t.Fatalf("aggregate preparation member limit: %v", err)
 		}
-		if budget.bytes != 0 || budget.members != 0 {
+		if shared.bytes != 0 || shared.members != 0 {
 			t.Fatal("preparation accounting changed")
 		}
 		a.Seal()
 		if _, err := a.WriteMember(t.Context(), "prepared/a/after", bytes.NewReader(nil)); !errors.Is(err, stagedobjects.ErrScopeDenied) {
 			t.Fatal("sealed preparation accepted writes")
+		}
+	})
+	t.Run("a store derived from the archive keeps the archive reasons", func(t *testing.T) {
+		core := newArchiveTestMembers(t, Limits{Archives: ArchiveLimits{MaxCompressionRatio: 100, MaxMembers: 2}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 5}})
+		core.pathPrefix = "prepared/core/"
+		write := func(path, body string) error {
+			_, err := core.WriteMember(t.Context(), path, strings.NewReader(body))
+			return err
+		}
+		reason := func(err error) string {
+			var verdict *verificationError
+			if errors.As(err, &verdict) {
+				return verdict.ReasonCode
+			}
+			return fmt.Sprint(err)
+		}
+		if err := write("prepared/core/first", "1234"); err != nil {
+			t.Fatal(err)
+		}
+		if got := reason(write("prepared/core/over", "12")); got != "archive_extracted_bytes_exceeded" {
+			t.Fatalf("core preparation past the extracted ceiling = %s", got)
+		}
+		if err := write("prepared/core/second", "5"); err != nil {
+			t.Fatalf("core preparation exactly at both ceilings: %v", err)
+		}
+		if got := reason(write("prepared/core/third", "")); got != "archive_member_count_exceeded" {
+			t.Fatalf("core preparation past the member ceiling = %s", got)
 		}
 	})
 	base, err := buildFixtureBundleArchive(t, manifestInput{BundleID: "33333333-3333-4333-8333-333333333333", IncidentID: "11111111-1111-4111-8111-111111111111", IncidentKey: "CONTAINERS", ExportedAt: "2026-10-03T00:00:00Z", ReferencePackMode: referencePackModeRefsOnly}, minimalRequiredBundleFiles())
@@ -362,7 +397,7 @@ func TestArchiveStream_Unit_AllContainersAndRejections(t *testing.T) {
 				}
 				for _, faultAt := range faultOffsets {
 					source := faultingReaderAt{data: raw, faultAt: faultAt, fault: fault}
-					err := stageBundleArchive(t.Context(), source, size, newArchiveTestMembers(t, testLimits()))
+					err := stageBundleArchive(t.Context(), source, size, testLimits(), newArchiveTestMembers(t, testLimits()))
 					var verdict *verificationError
 					if errors.As(err, &verdict) {
 						t.Fatalf("read fault at %d of %d reported as verdict %q: %v", faultAt, size, verdict.ReasonCode, err)
@@ -386,8 +421,9 @@ func TestArchiveStream_Unit_AllContainersAndRejections(t *testing.T) {
 			})
 			t.Run("compression_limit", func(t *testing.T) {
 				raw := testStreamContainer(t, kind, []archiveTestMember{{name: "data/large", value: strings.Repeat("z", 128*1024), compressed: true}})
-				members := newArchiveTestMembers(t, Limits{Archives: ArchiveLimits{MaxCompressionRatio: 2, MaxMembers: 10000}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 64 << 30}})
-				err := stageBundleArchive(t.Context(), bytes.NewReader(raw), int64(len(raw)), members)
+				ratioLimits := Limits{Archives: ArchiveLimits{MaxCompressionRatio: 2, MaxMembers: 10000}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 64 << 30}}
+				members := newArchiveTestMembers(t, ratioLimits)
+				err := stageBundleArchive(t.Context(), bytes.NewReader(raw), int64(len(raw)), ratioLimits, members)
 				if kind == "tar" {
 					if err != nil {
 						t.Fatal(err)
@@ -414,7 +450,7 @@ func TestArchiveStream_Unit_AllContainersAndRejections(t *testing.T) {
 				t.Run(tc.name, func(t *testing.T) {
 					raw := testStreamContainer(t, kind, tc.entries)
 					members := newArchiveTestMembers(t, tc.limits)
-					err := stageBundleArchive(t.Context(), bytes.NewReader(raw), int64(len(raw)), members)
+					err := stageBundleArchive(t.Context(), bytes.NewReader(raw), int64(len(raw)), tc.limits, members)
 					if tc.reason != "" {
 						var failure *verificationError
 						if !errors.As(err, &failure) || failure.ReasonCode != tc.reason {
@@ -485,7 +521,7 @@ func TestArchiveStream_Unit_AllContainersAndRejections(t *testing.T) {
 			{"leading data", leading},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
-				err := stageBundleArchive(t.Context(), bytes.NewReader(tc.raw), int64(len(tc.raw)), newArchiveTestMembers(t, testLimits()))
+				err := stageBundleArchive(t.Context(), bytes.NewReader(tc.raw), int64(len(tc.raw)), testLimits(), newArchiveTestMembers(t, testLimits()))
 				if !isVerificationReason(err, "unsupported_member_type") {
 					t.Fatalf("layout admission: %v, want unsupported_member_type", err)
 				}
@@ -589,7 +625,7 @@ func TestArchiveStream_Unit_VerdictIgnoresEntryOrder(t *testing.T) {
 						entries = append(entries, tc.entries[index])
 					}
 					raw := testStreamContainer(t, kind, entries)
-					err := stageBundleArchive(t.Context(), bytes.NewReader(raw), int64(len(raw)), newArchiveTestMembers(t, tc.limits))
+					err := stageBundleArchive(t.Context(), bytes.NewReader(raw), int64(len(raw)), tc.limits, newArchiveTestMembers(t, tc.limits))
 					if !isVerificationReason(err, want) {
 						t.Fatalf("entry order %v: %v, want %s", order, err, want)
 					}
@@ -599,7 +635,7 @@ func TestArchiveStream_Unit_VerdictIgnoresEntryOrder(t *testing.T) {
 	}
 	t.Run("tar.gz/the stream's end before an entry defect", func(t *testing.T) {
 		raw := append(testStreamContainer(t, "tar.gz", []archiveTestMember{value, repeat}), "trailing"...)
-		err := stageBundleArchive(t.Context(), bytes.NewReader(raw), int64(len(raw)), newArchiveTestMembers(t, testLimits()))
+		err := stageBundleArchive(t.Context(), bytes.NewReader(raw), int64(len(raw)), testLimits(), newArchiveTestMembers(t, testLimits()))
 		if !isVerificationReason(err, "unsupported_member_type") {
 			t.Fatalf("trailing bytes after a repeat: %v, want unsupported_member_type", err)
 		}
@@ -627,7 +663,7 @@ func TestArchiveStream_Unit_VerdictIgnoresEntryOrder(t *testing.T) {
 						entries = append(entries, tc.entries[index])
 					}
 					raw := testStreamContainer(t, kind, entries)
-					err := stageBundleArchive(t.Context(), bytes.NewReader(raw), int64(len(raw)), newArchiveTestMembers(t, testLimits()))
+					err := stageBundleArchive(t.Context(), bytes.NewReader(raw), int64(len(raw)), testLimits(), newArchiveTestMembers(t, testLimits()))
 					if !isVerificationReason(err, "unsupported_member_type") {
 						t.Fatalf("entry order %v: %v, want unsupported_member_type", order, err)
 					}
@@ -671,7 +707,7 @@ func TestArchiveStream_Unit_StreamStopsAtItsReadBound(t *testing.T) {
 	}()
 	const containerSize = int64(1) << 40
 	source := &countingArchiveReader{source: reader}
-	err := stageTAR(t.Context(), source, containerSize, newArchiveTestMembers(t, limits), nil)
+	err := stageTAR(t.Context(), source, containerSize, limits, newArchiveTestMembers(t, limits), nil)
 	_ = reader.CloseWithError(io.ErrClosedPipe)
 	<-done
 	bound := newContainerEntries(limits, containerSize).readBound()
@@ -713,7 +749,7 @@ func TestArchiveStream_Unit_BulkExceedsControlCeiling(t *testing.T) {
 		t.Fatal(err)
 	}
 	imported := newArchiveTestMembers(t, testLimits())
-	if err := stageBundleArchive(t.Context(), archive, stat.Size(), imported); err != nil {
+	if err := stageBundleArchive(t.Context(), archive, stat.Size(), testLimits(), imported); err != nil {
 		t.Fatal(err)
 	}
 	// Independent SHA-256 of exactly 65 MiB of zero bytes.
@@ -779,7 +815,7 @@ func TestArchiveStream_Unit_AdmittedUploadDigest(t *testing.T) {
 		if err := verifyStagedArchiveDigest(context.Background(), bytes.NewReader(nil), 0, empty); err != nil {
 			t.Fatalf("empty upload digest: %v", err)
 		}
-		err := stageBundleArchive(context.Background(), bytes.NewReader(nil), 0, newArchiveTestMembers(t, testLimits()))
+		err := stageBundleArchive(context.Background(), bytes.NewReader(nil), 0, testLimits(), newArchiveTestMembers(t, testLimits()))
 		var failure *verificationError
 		if !errors.As(err, &failure) || failure.ReasonCode != "missing_required_file" {
 			t.Fatalf("empty upload staging returned %v, want missing_required_file", err)

@@ -104,12 +104,12 @@ func (r *importRun) stage(ctx context.Context) error {
 		return err
 	}
 	r.held.holdForOutcome("members", memberScope.Abandon)
-	members, err := newMemberStore(r.payload.JobID.String(), memberScope, r.limits)
+	members, err := newMemberStore(r.payload.JobID.String(), memberScope, archiveBound{r.limits})
 	if err != nil {
 		return err
 	}
 	members.observeReads("bundle", r.memberReads)
-	if err := stageBundleArchive(ctx, archive, archiveSize, members); err != nil {
+	if err := stageBundleArchive(ctx, archive, archiveSize, r.limits, members); err != nil {
 		return err
 	}
 	members.Seal()
@@ -225,7 +225,7 @@ func (r *importRun) prepare(ctx context.Context, scope *reference_data.IncidentR
 		OperationID:        r.payload.JobID,
 		Payloads:           r.payloads,
 	}
-	rewritten, err := newMemberStore(operationID, r.memberScope, r.limits)
+	rewritten, err := newMemberStore(operationID, r.memberScope, archiveBound{r.limits})
 	if err != nil {
 		return importPreparation{}, err
 	}
@@ -233,7 +233,7 @@ func (r *importRun) prepare(ctx context.Context, scope *reference_data.IncidentR
 	params.RewrittenMembers = rewritten
 	// Core ports stage write-ready rows and attribution here while preparing;
 	// the member scope abandons them after commit or failure.
-	corePreparation, err := newMemberStore(operationID, r.memberScope, r.limits)
+	corePreparation, err := newMemberStore(operationID, r.memberScope, archiveBound{r.limits})
 	if err != nil {
 		return importPreparation{}, err
 	}

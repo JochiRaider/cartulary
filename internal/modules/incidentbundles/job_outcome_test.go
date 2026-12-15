@@ -134,40 +134,45 @@ func testFailureProducers(t *testing.T) {
 	}
 	t.Run("a malformed roster row fails the actors invariant", func(t *testing.T) {
 		members := fixtureMembers(t, map[string][]byte{"data/actors.ndjson": []byte("{\"actor_id\":\n")})
-		_, err := validateImportedActors(ctx, members)
+		_, err := validateImportedActors(ctx, members, actorRosterControlLimit)
 		classify(t, importJob, err, "incident_bundle_import_rejected",
 			map[string]any{"reason_code": "source_family_invalid", "source_family_id": "actors", "invariant_id": "actors.reference_complete"})
 	})
-	t.Run("a roster past the control limit fails actors.resource_bounded", func(t *testing.T) {
+	t.Run("a roster past its limit fails actors.resource_bounded", func(t *testing.T) {
 		bounded := map[string]any{"reason_code": "source_family_invalid", "source_family_id": "actors", "invariant_id": "actors.resource_bounded"}
-		row := []byte(`{"actor_id":"44444444-4444-4444-8444-444444444444","display_name":"A"}` + "\n")
-		for _, size := range []int64{incidentportability.MaxControlMemberBytes, incidentportability.MaxControlMemberBytes + 1} {
-			members := alteredMembers{MemberReader: fixtureMembers(t, map[string][]byte{"data/actors.ndjson": row}), path: "data/actors.ndjson", size: size}
-			_, err := validateImportedActors(ctx, members)
-			if size == incidentportability.MaxControlMemberBytes {
-				var rejected *verificationError
-				if errors.As(err, &rejected) && rejected.InvariantID == "actors.resource_bounded" {
-					t.Fatalf("a roster member at the control limit was refused as oversized: %v", err)
-				}
-				continue
-			}
-			classify(t, importJob, err, "incident_bundle_import_rejected", bounded)
+		first := `{"actor_id":"44444444-4444-4444-8444-444444444444","display_name":"A"}` + "\n"
+		// Canonical JSON escapes < and > to six bytes each, so this row's
+		// canonical form is ten bytes longer than the member holding it.
+		second := `{"actor_id":"55555555-5555-4555-8555-555555555555","display_name":"<B>"}` + "\n"
+		roster := func(rows string) incidentportability.MemberReader {
+			return fixtureMembers(t, map[string][]byte{"data/actors.ndjson": []byte(rows)})
 		}
-		budget := actorRosterBudget{used: incidentportability.MaxControlMemberBytes - int64(len(row))}
-		if err := budget.admit(row); err != nil {
-			t.Fatalf("a row that fills the control limit exactly: %v", err)
+		// A listed member past the limit is refused before it is opened.
+		listed := alteredMembers{MemberReader: roster(first), path: "data/actors.ndjson", size: int64(len(first)) + 1, openErr: errors.New("the roster was opened")}
+		_, err := validateImportedActors(ctx, listed, actorRosterLimit(len(first)))
+		classify(t, importJob, err, "incident_bundle_import_rejected", bounded)
+		if _, err := validateImportedActors(ctx, roster(first), actorRosterLimit(len(first))); err != nil {
+			t.Fatalf("a roster exactly at its limit: %v", err)
 		}
-		classify(t, exportJob, budget.admit([]byte("\n")), "incident_bundle_export_rejected", bounded)
-		references := &actorReferenceSet{ids: map[string]struct{}{}, limit: 1}
-		first := uuid.MustParse("44444444-4444-4444-8444-444444444444")
-		for range 2 {
-			if err := references.RecordActorReference(first); err != nil {
+		// The rows' canonical bytes count, across every row, although the
+		// member itself fits.
+		canonical := len(first) + len(second) + 10
+		if _, err := validateImportedActors(ctx, roster(first+second), actorRosterLimit(canonical)); err != nil {
+			t.Fatalf("canonical rows exactly at the limit: %v", err)
+		}
+		_, err = validateImportedActors(ctx, roster(first+second), actorRosterLimit(canonical-1))
+		classify(t, importJob, err, "incident_bundle_import_rejected", bounded)
+		// Export collects at most limit/36 actors: each row holds a 36-byte
+		// identifier.
+		references := newActorReferenceSet(actorRosterLimit(2*36 + 35))
+		for _, id := range []string{"44444444-4444-4444-8444-444444444444", "55555555-5555-4555-8555-555555555555", "44444444-4444-4444-8444-444444444444"} {
+			if err := references.RecordActorReference(uuid.MustParse(id)); err != nil {
 				t.Fatalf("an actor within the collection limit, or recorded again: %v", err)
 			}
 		}
-		classify(t, exportJob, references.RecordActorReference(uuid.MustParse("55555555-5555-4555-8555-555555555555")), "incident_bundle_export_rejected", bounded)
-		if limit := newActorReferenceSet().limit; limit != incidentportability.MaxControlMemberBytes/36 {
-			t.Fatalf("actor collection limit = %d", limit)
+		classify(t, exportJob, references.RecordActorReference(uuid.MustParse("66666666-6666-4666-8666-666666666666")), "incident_bundle_export_rejected", bounded)
+		if int64(actorRosterControlLimit) != incidentportability.MaxControlMemberBytes {
+			t.Fatalf("production roster limit = %d", actorRosterControlLimit)
 		}
 	})
 	t.Run("an oversized reference member is a verdict on the bundle", func(t *testing.T) {

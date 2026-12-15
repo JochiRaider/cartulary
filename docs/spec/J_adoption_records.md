@@ -2867,6 +2867,75 @@ invariant. Other families already reported row defects under an invariant of
 their own. No identifier, heading, trailer, criterion or typed contract
 changes, and Appendix F is unchanged. No stored data changes.
 
+Item 2 of the maintainer's 2026-12-15 RB-021 answers to the same tracker,
+"2: Derived store bounds", amends two meanings of the §3.3.6.2 import reason
+table. `archive_extracted_bytes_exceeded` and `archive_member_count_exceeded`
+also apply to each store the import derives from the archive, its rewritten
+blobs and its core preparation, each bounded by the archive ceilings on its
+own; a participant's preparation output counts against that participant's
+bounds and fails `extension_payload.resource_bounded`. Before this item the
+table spoke only of the archive's own totals, although the derived stores
+already applied the ceilings, and a participant's preparation store reported
+the archive reasons when the output allowance all participants share ran out.
+No identifier, heading, trailer, criterion or typed contract changes, and
+Appendix F is unchanged. No stored data changes.
+
+Item 1 of the same RB-021 answers, "1: Observation sentence", adopted with the
+OQ-019 answer that brings observation into IB-08, adds one sentence to
+REQ-01-453: a failed execution-observation read is no signal; the observer
+reads again at its next interval and interrupts the attempt only when a read
+shows a cancel request or an expired or superseded execution. Before this item
+Jobs' observer and Reference Data's preparation observer cancelled the work
+with the read's own error, which Incident Bundles reported as `internal_error`
+and Imports passed through, so a transient read failure ended a Job a retry
+would finish. Reporting's and Evidence's observers are handed to their owners
+with the same rule. No identifier, heading, trailer, criterion or typed
+contract changes, and Appendix F is unchanged. No stored data changes.
+
+Item 3 of the same RB-021 answers, "Release for reclaim (Recommended)",
+adopted with the OQ-019 answer that brings the cancel-requested failure into
+IB-08 and bounded by the 2026-12-15 answer "Free only if interrupted
+(Recommended)", amends REQ-01-453's failure budget. A handler failure recorded
+while the Job is `cancel_requested` clears the live execution with eligibility
+at once, and the next attempt finalizes the cancellation through its owner's
+own path. The failure consumes no failure when its attempt began on a `running`
+Job; an attempt that began on a `cancel_requested` Job consumes one. Before
+this item Jobs refused that failure record, so the attempt waited for its lease
+to expire, the expiry consumed a failure, and a cancel that raced the last
+attempt ended the Job `handler_attempts_exhausted`. No identifier, heading,
+trailer, criterion or typed contract changes, and Appendix F is unchanged. No
+stored data changes: whether an attempt began on a running Job is carried by
+its in-memory execution, not stored.
+
+Item 4 of the same RB-021 answers, "Approve (Recommended)", adopted with the
+OQ-019 answer that brings the restored attempt release into IB-08, amends Core
+01 §3.3.9.3 and the Recovery restore text. Recovery's restore transaction
+releases every restored non-terminal Job's copied execution attempt, for every
+job kind, keeping status, failure count and next-attempt eligibility; the
+release consumes no failure, and a restored non-terminal Job whose failure
+budget is spent fails the restore. Network Flow's restored-job step keeps only
+its payload validation, so REQ-01-625A, the Core 04 Graph recovery conformance
+paragraph and Appendix I's boundary summary say payload validation where they
+said reconciliation. Before this item only Network Flow's graph jobs had their
+copied attempts released, after Graph reconstruction; every other kind's
+copied attempt was abandoned at its first claim and consumed a failure, so a
+restored job on its last attempt ended `handler_attempts_exhausted`. No
+identifier, heading, trailer, criterion or typed contract changes, and Appendix
+F is unchanged. Restored rows change as stated; no other stored data changes.
+
+Item 5 of the same RB-021 answers, "Reserved connections (Recommended)",
+adopted with the OQ-019 answer that brings Jobs control connections into
+IB-08, amends Core 04 REQ-04-145 and the `max_runtime_pool_connections` row of
+the resource-limit table. Jobs lease renewal and execution observation use a
+fixed reserve of two connections outside the runtime pool, admitted like pooled
+connections. Before this item they drew on the runtime pool, so handlers
+holding every pooled connection (a four-connection pool and eight attempts
+holding export snapshots, for one) made renewals and observation reads wait
+until the attempt-operation timeout. No configuration key, identifier,
+heading, trailer, criterion or typed contract changes, and Appendix F is
+unchanged. No stored data changes; a deployment opens up to two more database
+connections.
+
 ## J.2 Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -3012,6 +3081,11 @@ records are in §J.1 or in the document the row names.
 | Incident Bundles incident key collision | 2026-12-15 | OQ-015 answer "duplicate_incident_key (Recommended)" | Core 01: §3.3.6.2 (`duplicate_incident_key`), REQ-01-486 (the closed import list, stages (5) and (6), trailer). Core 04: AC-276 and new AC-677. Typed contracts: `contracts/errors/index.json` and `contracts/incident-bundles/traceability.json`. Appendix F follows the trailers. The record is the 2026-12-15 paragraph of §J.1 that names OQ-015. | None |
 | Incident Bundles outcome over cleanup | 2026-12-15 | OQ-017 answer "Outcome stands (Recommended)" | Core 01: REQ-01-486 (one passage on the outcome a failed cleanup leaves). The record is the 2026-12-15 paragraph of §J.1 that names OQ-017. | None |
 | Incident Bundles malformed Links row | 2026-12-15 | RB-020 item 12, "12: Malformed Links row" | Core 01: REQ-01-640 (the Links and Tags invariant meaning). The record is the 2026-12-15 paragraph of §J.1 that names item 12. | None |
+| Incident Bundles derived store bounds | 2026-12-15 | RB-021 item 2, "2: Derived store bounds" | Core 01: §3.3.6.2 (the `archive_extracted_bytes_exceeded` and `archive_member_count_exceeded` meanings of the import table). The record is the 2026-12-15 paragraph of §J.1 that names RB-021 item 2. | None |
+| Jobs observation read failures | 2026-12-15 | RB-021 item 1, "1: Observation sentence", with the OQ-019 answer "Observation reads (Recommended)" | Core 01: REQ-01-453 (one sentence on a failed execution-observation read). The record is the 2026-12-15 paragraph of §J.1 that names RB-021 item 1. | None |
+| Jobs cancel-requested failure | 2026-12-15 | RB-021 item 3, "Release for reclaim (Recommended)", bounded by "Free only if interrupted (Recommended)", with the OQ-019 answer "Cancel-requested failure" | Core 01: REQ-01-453 (failure budget: a failure recorded on a `cancel_requested` Job). The record is the 2026-12-15 paragraph of §J.1 that names RB-021 item 3. | None |
+| Restored job attempt release | 2026-12-15 | RB-021 item 4, "Approve (Recommended)", with the OQ-019 answer "Restored attempt release" | Core 01: §3.3.9.3, the Recovery restore transaction paragraph, REQ-01-625A; Core 04 Graph recovery conformance paragraph; Appendix I boundary summary. The record is the 2026-12-15 paragraph of §J.1 that names RB-021 item 4. | None |
+| Jobs reserved control connections | 2026-12-15 | RB-021 item 5, "Reserved connections (Recommended)", with the OQ-019 answer "Jobs control connections" | Core 04: REQ-04-145 and the `limits.database.max_runtime_pool_connections` row. The record is the 2026-12-15 paragraph of §J.1 that names RB-021 item 5. | None |
 
 ## J.3 Complete incident portability adoption (2026-11-05)
 

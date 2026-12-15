@@ -36,7 +36,7 @@ func TestTypedExecutionContract_Unit(t *testing.T) {
 	})
 	jobID := uuid.MustParse("59000000-0000-4000-8000-000000000001")
 	attemptID := uuid.MustParse("59000000-0000-4000-8000-000000000002")
-	execution := newExecution(jobID, attemptID)
+	execution := newExecution(jobID, attemptID, true)
 	if execution.JobID() != jobID {
 		t.Fatalf("execution job ID = %s want %s", execution.JobID(), jobID)
 	}

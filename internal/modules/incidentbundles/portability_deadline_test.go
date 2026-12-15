@@ -123,7 +123,7 @@ func checkPortabilityParticipantDeadlines(t *testing.T) {
 		participant := newBlocking(false)
 		orchestrator := orchestrate(t, participant, &portabilityAllocatorFake{}, 2*time.Second, func(err error) { t.Errorf("unexpected fatal outcome: %v", err) })
 		members := newArchiveTestMembers(t, testLimits())
-		err := orchestrator.export(t.Context(), portabilityQueryFake{}, incidentID, members, newActorReferenceSet())
+		err := orchestrator.export(t.Context(), portabilityQueryFake{}, incidentID, members, newActorReferenceSet(actorRosterControlLimit))
 		requireTimeout(t, err, "export")
 		<-participant.returned
 		for _, member := range members.Members() {
@@ -138,7 +138,7 @@ func checkPortabilityParticipantDeadlines(t *testing.T) {
 		// The export only builds the import's input, so the short budget under
 		// test does not bound it.
 		exporter := orchestrateWithin(t, time.Minute, &portabilityParticipantFake{id: policy.ParticipantID}, &portabilityAllocatorFake{}, time.Second, func(error) {})
-		if err := exporter.export(t.Context(), portabilityQueryFake{}, incidentID, members, newActorReferenceSet()); err != nil {
+		if err := exporter.export(t.Context(), portabilityQueryFake{}, incidentID, members, newActorReferenceSet(actorRosterControlLimit)); err != nil {
 			t.Fatal(err)
 		}
 		members.Seal()
@@ -165,7 +165,7 @@ func checkPortabilityParticipantDeadlines(t *testing.T) {
 		})
 		done := make(chan error, 1)
 		go func() {
-			done <- orchestrator.export(t.Context(), portabilityQueryFake{}, incidentID, newArchiveTestMembers(t, testLimits()), newActorReferenceSet())
+			done <- orchestrator.export(t.Context(), portabilityQueryFake{}, incidentID, newArchiveTestMembers(t, testLimits()), newActorReferenceSet(actorRosterControlLimit))
 		}()
 		select {
 		case err := <-fatal:

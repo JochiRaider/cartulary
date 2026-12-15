@@ -34,6 +34,7 @@ func TestVerificationLifetimeCleanup_Unit(t *testing.T) {
 	t.Run("portable operation completion", testPortableExecutionCompletion)
 	t.Run("portable fatal precedence", testPortableFatalPrecedence)
 	t.Run("own terminal job is not cancellation", testPortableOwnTerminalObservation)
+	t.Run("a failed observation read is no signal", testPortableObservationReadFailure)
 	for _, mode := range []string{"canceled", "deadline", "live"} {
 		t.Run(mode, func(t *testing.T) {
 			type key struct{}

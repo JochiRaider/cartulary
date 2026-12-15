@@ -17,24 +17,51 @@ type memberStaging interface {
 	OpenSealed(context.Context, string, stagedobjects.SealedReference) (io.ReadCloser, error)
 }
 
-// memberBudget is the byte and member allowance several member stores share.
-type memberBudget struct{ bytes, members int64 }
+// memberBound bounds what one member store may take and names the failure
+// past that bound, so each store's limit and its reason have one owner.
+type memberBound interface {
+	// room returns the bytes the store's next member may hold, given the
+	// members and bytes the store already holds, or the failure that refuses
+	// another member.
+	room(members int, bytes int64) (int64, error)
+	// exceeded is the failure for a member larger than room allowed.
+	exceeded() error
+	// took records a member the store admitted.
+	took(bytes int64)
+}
+
+// archiveBound holds one store the import or export derives from the archive
+// to the archive ceilings on its own, with the archive reasons (Core 01
+// §3.3.6.2): the bundle copy or the bundle export writes, the rewritten blobs
+// and the core preparation.
+type archiveBound struct{ limits Limits }
+
+func (b archiveBound) room(members int, bytes int64) (int64, error) {
+	if err := checkMemberCount(members+1, b.limits); err != nil {
+		return 0, err
+	}
+	return b.limits.IncidentBundles.MaxExtractedBytes - bytes, nil
+}
+
+func (archiveBound) exceeded() error {
+	return &verificationError{ReasonCode: "archive_extracted_bytes_exceeded"}
+}
+
+func (archiveBound) took(int64) {}
 
 // memberStore retains only sealed references. The existing staged-object scope
 // owns all bytes, leases, cleanup and later transfer of publication ownership.
 type memberStore struct {
 	operationID string
 	staging     memberStaging
-	limits      Limits
+	bound       memberBound
 	members     map[string]stagedobjects.SealedReference
 	// index lists members in path order. A write clears it and the next
 	// listing rebuilds it, so a store that has stopped growing sorts once.
-	index          []incidentportability.Member
-	total          int64
-	sealed         bool
-	pathPrefix     string
-	sharedBudget   *memberBudget
-	remainingItems *int
+	index      []incidentportability.Member
+	total      int64
+	sealed     bool
+	pathPrefix string
 	// reads observes member opens by store class and phase for the transfer
 	// evidence recorder. Production composition installs none.
 	reads      MemberReadObserver
@@ -64,11 +91,11 @@ func (s *memberStore) VerifiesSealedContent() bool {
 	return ok && verifier.VerifiesSealedContent()
 }
 
-func newMemberStore(operationID string, staging memberStaging, limits Limits) (*memberStore, error) {
-	if operationID == "" || staging == nil {
+func newMemberStore(operationID string, staging memberStaging, bound memberBound) (*memberStore, error) {
+	if operationID == "" || staging == nil || bound == nil {
 		return nil, stagedobjects.ErrScopeDenied
 	}
-	return &memberStore{operationID: operationID, staging: staging, limits: limits, members: map[string]stagedobjects.SealedReference{}}, nil
+	return &memberStore{operationID: operationID, staging: staging, bound: bound, members: map[string]stagedobjects.SealedReference{}}, nil
 }
 func (s *memberStore) WriteMember(ctx context.Context, path string, source io.Reader) (incidentportability.Member, error) {
 	if s.sealed {
@@ -83,21 +110,9 @@ func (s *memberStore) WriteMember(ctx context.Context, path string, source io.Re
 	if _, exists := s.members[path]; exists {
 		return incidentportability.Member{}, &verificationError{ReasonCode: "malformed_manifest"}
 	}
-	if err := checkMemberCount(len(s.members)+1, s.limits); err != nil {
+	remaining, err := s.bound.room(len(s.members), s.total)
+	if err != nil {
 		return incidentportability.Member{}, err
-	}
-	if s.remainingItems != nil && *s.remainingItems <= 0 {
-		return incidentportability.Member{}, ErrPortabilityLimit
-	}
-	remaining := s.limits.IncidentBundles.MaxExtractedBytes - s.total
-	if s.sharedBudget != nil {
-		if s.sharedBudget.members <= 0 {
-			return incidentportability.Member{}, &verificationError{ReasonCode: "archive_member_count_exceeded"}
-		}
-		remaining = min(remaining, s.sharedBudget.bytes)
-	}
-	if remaining < 0 {
-		return incidentportability.Member{}, &verificationError{ReasonCode: "archive_extracted_bytes_exceeded"}
 	}
 	// A zero-byte member is legal even at the exact cumulative ceiling. A probe
 	// still runs through staging, but no nonempty object can enter the catalog.
@@ -105,23 +120,17 @@ func (s *memberStore) WriteMember(ctx context.Context, path string, source io.Re
 	if err != nil {
 		var failure *stagedobjects.Failure
 		if errors.As(err, &failure) && failure.SafeCode == "member_bytes_exceeded" {
-			return incidentportability.Member{}, &verificationError{ReasonCode: "archive_extracted_bytes_exceeded"}
+			return incidentportability.Member{}, s.bound.exceeded()
 		}
 		return incidentportability.Member{}, err
 	}
 	if ref.ByteSize > remaining {
-		return incidentportability.Member{}, &verificationError{ReasonCode: "archive_extracted_bytes_exceeded"}
+		return incidentportability.Member{}, s.bound.exceeded()
 	}
 	s.members[path] = ref
 	s.index = nil
 	s.total += ref.ByteSize
-	if s.remainingItems != nil {
-		(*s.remainingItems)--
-	}
-	if s.sharedBudget != nil {
-		s.sharedBudget.bytes -= ref.ByteSize
-		s.sharedBudget.members--
-	}
+	s.bound.took(ref.ByteSize)
 	return incidentportability.Member{Path: path, ByteSize: ref.ByteSize, SHA256: ref.SHA256}, nil
 }
 func (s *memberStore) Members() []incidentportability.Member {

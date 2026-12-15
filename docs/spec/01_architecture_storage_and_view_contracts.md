@@ -5062,9 +5062,9 @@ When more than one applies, the admission gate reports the first of
 | `source_family_invalid` | A closed source family failed one named invariant. Details are exactly those of REQ-01-642. |
 | `initial_admin_unavailable` | The submitter cannot receive the imported incident's initial administration at final publication (REQ-01-486). |
 | `archive_bytes_exceeded` | The uploaded archive exceeds the archive transport ceiling of REQ-01-686. |
-| `archive_extracted_bytes_exceeded` | The extracted regular-file byte total exceeds `limits.incident_bundles.max_extracted_bytes`, or a TAR's framing exceeds the bound that total implies. |
+| `archive_extracted_bytes_exceeded` | The extracted regular-file byte total exceeds `limits.incident_bundles.max_extracted_bytes`, or a TAR's framing exceeds the bound that total implies. The same ceiling bounds, on its own, each store the import derives from the archive: its rewritten blobs and its core preparation. A participant's preparation output counts against that participant's bounds instead and fails `extension_payload.resource_bounded` (REQ-01-640). |
 | `archive_compression_ratio_exceeded` | The extracted regular-file byte total exceeds `compressed_bytes * limits.archives.max_compression_ratio`. |
-| `archive_member_count_exceeded` | The archive entry count, directory entries included, exceeds `limits.archives.max_members`. |
+| `archive_member_count_exceeded` | The archive entry count, directory entries included, exceeds `limits.archives.max_members`, or a store the import derives from the archive, its rewritten blobs or its core preparation, would hold more members than that limit. |
 | `reversible_change_set_limit_exceeded` | The bundle holds a reversible retained change set above the Core 02 REQ-02-277 safety ceiling. |
 | `staged_upload_unavailable` | The upload the import admitted is no longer stored, as after a restore from a backup, which does not capture uploads. Submitting the bundle again starts a new import. |
 
@@ -5373,11 +5373,18 @@ Each page is completely consumed and closed before caller writes. The caller
 continues with its last returned ID until an empty page; there is no total cap.
 The operation neither changes transaction isolation nor acquires another
 connection, mutates rows, commits, rolls back, or notifies workers. It runs only
-inside admitted quiescent restore. Existing per-row reconciliation retains its
-locks, resumability checks and exclusive mutation of `handler_attempt_id` and
-`handler_lease_expires_at`; status and ordering keys do not change between pages.
+inside admitted quiescent restore. Its callers validate only their own payloads;
+status and ordering keys do not change between pages.
 Failure on any later page or participant rolls back the enclosing Graph
 transaction under REQ-01-625A. A partial restore never publishes readiness.
+
+Recovery's restore transaction releases every restored non-terminal Job's
+copied execution attempt, for every job kind: it clears `handler_attempt_id`
+and `handler_lease_expires_at` and keeps status, failure count and
+next-attempt eligibility as the backup holds them. A copied attempt never runs
+on the target, so its release consumes no failure. A restored non-terminal Job
+whose failure count already reaches the maximum is not resumable and fails the
+restore.
 
 #### 3.3.10 WebSocket collaboration stream
 
@@ -9744,7 +9751,8 @@ The restoring-state commit is independent of the fenced payload transaction;
 payload rollback cannot reopen the target. Data fencing MUST NOT truncate or
 replace the protected control record.
 The data transaction and lease are mandatory owner capabilities,
-not optional notifications.
+not optional notifications. Before it commits, the data transaction releases
+every restored non-terminal Job's copied execution attempt under §3.3.9.3.
 
 An admitted failure, cancellation, lease loss, interruption or indeterminate
 outcome leaves control state non-complete across process death and restart.
@@ -9938,7 +9946,8 @@ After successful claim compatibility, supported migration, final semantic
 validation and publication admission, application composition invokes the
 Graph-owned current reconstruction for the claimed source under Graph §9.
 Exact selected-result reconstruction, Network Flow materialization-job
-reconciliation and postcondition checks share the caller-controlled transaction.
+payload validation and postcondition checks share the caller-controlled
+transaction.
 Network Flow dependent gates and new Reporting admissions needing live Graph
 results open only after determinate success. Reporting already admitted from
 complete verified frozen inputs executes independently of source availability
@@ -12657,7 +12666,10 @@ live unexpired execution identity under the Jobs transition lock. Handler
 payload reads, execution observation, and lease renewal MUST validate it
 atomically in a single read or conditional update of the Job row and MUST NOT
 take the transition lock, which an attempt's own owner transaction holds until
-it commits. An expired or superseded execution MUST be
+it commits. A failed execution-observation read is no signal: the observer
+reads again at its next interval and interrupts the attempt only when a read
+shows a cancel request or an expired or superseded execution, so a transient
+read failure never ends a Job. An expired or superseded execution MUST be
 unable to read handler payload or mutate Jobs, owner, or Collaboration state,
 even when its handler ignores context cancellation. Lease and execution
 bookkeeping alone MUST NOT change public `updated_at` or publish a public
@@ -12705,12 +12717,24 @@ claim instant and is clamped only by rejecting impossible negative persisted
 state as an invariant violation; it is not inferred from worker start time.
 
 Handler error, recovered panic, incomplete nil return, or expiry of an attempt
-not conditionally released during graceful shutdown consumes one failure. A
-graceful conditional release consumes no failure. Failures one and two clear
-the live execution and persist the corresponding next-attempt eligibility
-time. Failure three atomically completes the job failed with the existing
-closed exhausted summary. Claims themselves do not consume the failure budget.
-Recovery MUST honor persisted eligibility across process restart.
+not conditionally released during graceful shutdown consumes one failure,
+except that a failure the runner records while the Job is `cancel_requested`
+follows the rule below. A graceful conditional release consumes no failure.
+Failures one and two clear the live execution and persist the corresponding
+next-attempt eligibility time. Failure three atomically completes the job
+failed with the existing closed exhausted summary. Claims themselves do not
+consume the failure budget. Recovery MUST honor persisted eligibility across
+process restart.
+
+A handler error, recovered panic or incomplete nil return recorded while the
+Job is `cancel_requested` clears the live execution with eligibility at the
+recording instant, so the Job is claimable at once and its next attempt
+finalizes the cancellation through its owner's own path. When the attempt began
+on a `running` Job, so the cancel request arrived during it, that failure
+consumes no failure, on the last attempt as on any other. When the attempt
+began on a `cancel_requested` Job it exists to finish the cancellation, and its
+failure consumes one, so a cancellation step that keeps failing still ends with
+the exhausted summary.
 
 One long-lived supervisor is authoritative for initial and continuing
 recovery. It MUST perform one synchronous initial scan before startup can be

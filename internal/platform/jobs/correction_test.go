@@ -11,9 +11,12 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
+	"github.com/JochiRaider/cartulary/internal/platform/postgres"
+	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 )
 
@@ -383,6 +386,54 @@ func TestDurableClaimsRecoveryAndDuplicateDispatch_Integration(t *testing.T) {
 		if !errors.Is(cause, jobs.ErrCancellationRequested) {
 			t.Fatalf("cancellation request interruption = %v; want ErrCancellationRequested", cause)
 		}
+		// A failed read is no signal: observation reads again, and a cancel
+		// request a later read shows still interrupts (REQ-01-453).
+		composed, _ := testJobCompositions.Load(manager)
+		composition := composed.(testJobComposition)
+		flaky := &failingReadsDB{DB: pool}
+		observer, err := jobs.NewManager(jobs.ManagerOptions{
+			Postgres: flaky, Transactions: composition.transactions, Catalog: composition.catalog,
+			Policy: jobs.ProductionRuntimePolicy(), Now: composition.now,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		flakyID := createCorrectionJob(t, manager, actorID, incidentID, "test.claim")
+		flakyExecution := claimTestExecution(t, manager, flakyID)
+		flaky.failing.Store(true)
+		work, interrupt := context.WithCancelCause(ctx)
+		defer interrupt(nil)
+		stop := observer.ObserveCancellation(work, flakyExecution, interrupt)
+		defer stop()
+		for deadline := time.Now().Add(30 * time.Second); flaky.failed.Load() < 2; {
+			if work.Err() != nil {
+				t.Fatalf("a failed observation read interrupted the work: %v", context.Cause(work))
+			}
+			if time.Now().After(deadline) {
+				t.Fatal("observation stopped reading")
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		flaky.failing.Store(false)
+		select {
+		case <-work.Done():
+			t.Fatalf("observation after failed reads interrupted the work: %v", context.Cause(work))
+		case <-time.After(time.Second):
+		}
+		if _, err := manager.Cancel(ctx, jobs.CancelParams{
+			JobID: flakyID, ActorUserID: actorID, ClientTxnID: "txn-flaky-observed-cancel",
+			NormalizedRequest: []byte(`{"client_txn_id":"txn-flaky-observed-cancel","reason":null}`),
+		}); err != nil {
+			t.Fatalf("request cancellation: %v", err)
+		}
+		select {
+		case <-work.Done():
+			if cause := context.Cause(work); !errors.Is(cause, jobs.ErrCancellationRequested) {
+				t.Fatalf("cancellation after failed reads interrupted with %v; want ErrCancellationRequested", cause)
+			}
+		case <-time.After(30 * time.Second):
+			t.Fatal("cancellation after failed reads never interrupted")
+		}
 	})
 
 	t.Run("concurrent claim has one winner", func(t *testing.T) {
@@ -409,6 +460,111 @@ func TestDurableClaimsRecoveryAndDuplicateDispatch_Integration(t *testing.T) {
 		}
 	})
 
+	t.Run("supervision never waits for a connection a handler holds", func(t *testing.T) {
+		// Core 04 REQ-04-145: lease renewal and execution observation use
+		// reserved connections outside the runtime pool. Four held
+		// connections stand in for handlers whose snapshots fill a
+		// four-connection pool.
+		config := pool.Config()
+		config.MaxConns = 4
+		small, err := pgxpool.NewWithConfig(ctx, config)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer small.Close()
+		reservedPool, err := postgres.OpenReservedPool(ctx, small, jobs.ReservedControlConnections)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer reservedPool.Close()
+		composed, _ := testJobCompositions.Load(manager)
+		composition := composed.(testJobComposition)
+		supervising := func(control dbport.DB) *jobs.Manager {
+			t.Helper()
+			supervisor, err := jobs.NewManager(jobs.ManagerOptions{
+				Postgres: small, Control: control, Transactions: composition.transactions, Catalog: composition.catalog,
+				Policy: jobs.ProductionRuntimePolicy(), Now: composition.now,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return supervisor
+		}
+		reserved, shared := supervising(reservedPool), supervising(nil)
+		supervisedID := createCorrectionJob(t, manager, actorID, incidentID, "test.claim")
+		execution := claimTestExecution(t, manager, supervisedID)
+		for range 4 {
+			held, err := small.Acquire(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer held.Release()
+		}
+		renewCtx, cancelRenew := context.WithTimeout(ctx, 2*time.Second)
+		defer cancelRenew()
+		if err := reserved.RenewExecution(renewCtx, execution); err != nil {
+			t.Fatalf("renewal under a saturated pool: %v", err)
+		}
+		observeCtx, cancelObserve := context.WithTimeout(ctx, 2*time.Second)
+		defer cancelObserve()
+		if observed, err := reserved.ObserveExecution(observeCtx, execution); err != nil || observed.Status != jobs.StatusRunning {
+			t.Fatalf("observation under a saturated pool: %s %v", observed.Status, err)
+		}
+		// The reproduction: sharing the saturated pool, the same renewal waits
+		// for a connection until its bound runs out.
+		sharedCtx, cancelShared := context.WithTimeout(ctx, 2*time.Second)
+		defer cancelShared()
+		if err := shared.RenewExecution(sharedCtx, execution); err == nil || sharedCtx.Err() == nil {
+			t.Fatalf("renewal sharing a saturated pool = %v; want it to wait out its bound", err)
+		}
+	})
+	t.Run("a restored attempt is released without consuming a failure", func(t *testing.T) {
+		// Core 01 §3.3.9.3: Recovery's restore transaction releases every
+		// restored nonterminal Job's copied attempt, for every kind, and a
+		// spent failure budget is not resumable. This runs last: the release
+		// clears every attempt in the database.
+		restoredID := createCorrectionJob(t, manager, actorID, incidentID, "test.claim")
+		for range jobs.DefaultHandlerMaxAttempts - 1 {
+			if err := manager.RecordExecutionFailure(ctx, claimTestExecution(t, manager, restoredID), false); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := pool.Exec(ctx, `UPDATE jobs SET handler_next_attempt_at = now() - interval '1 second' WHERE job_id = $1`, restoredID); err != nil {
+				t.Fatal(err)
+			}
+		}
+		claimTestExecution(t, manager, restoredID)
+		// The copied attempt's lease ran out while the backup was held.
+		if _, err := pool.Exec(ctx, `UPDATE jobs SET handler_lease_expires_at = now() - interval '1 second' WHERE job_id = $1`, restoredID); err != nil {
+			t.Fatal(err)
+		}
+		restoreTx, err := pool.BeginTx(ctx, pgx.TxOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = restoreTx.Rollback(ctx) }()
+		if released, err := jobs.ReleaseRestoredAttemptsTx(ctx, restoreTx); err != nil || released < 1 {
+			t.Fatalf("release restored attempts: %d %v", released, err)
+		}
+		if err := restoreTx.Commit(ctx); err != nil {
+			t.Fatal(err)
+		}
+		claimTestExecution(t, manager, restoredID)
+		var failures int
+		if err := pool.QueryRow(ctx, `SELECT handler_failure_count FROM jobs WHERE job_id = $1`, restoredID).Scan(&failures); err != nil || failures != jobs.DefaultHandlerMaxAttempts-1 {
+			t.Fatalf("restored claim failure count = %d (%v); want %d", failures, err, jobs.DefaultHandlerMaxAttempts-1)
+		}
+		spentTx, err := pool.BeginTx(ctx, pgx.TxOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = spentTx.Rollback(ctx) }()
+		if _, err := spentTx.Exec(ctx, `UPDATE jobs SET handler_failure_count = $2 WHERE job_id = $1`, restoredID, jobs.DefaultHandlerMaxAttempts); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := jobs.ReleaseRestoredAttemptsTx(ctx, spentTx); !errors.Is(err, jobs.ErrInvalidJobDefinition) {
+			t.Fatalf("a restored job with a spent failure budget was released: %v", err)
+		}
+	})
 }
 
 func TestRunnerFailureSecurity_Integration(t *testing.T) {
@@ -418,6 +574,77 @@ func TestRunnerFailureSecurity_Integration(t *testing.T) {
 		"jobs-runner-failure-security",
 		func() time.Time { return time.Now().UTC() },
 	)
+	t.Run("a failure after a cancel request is reclaimed at once", func(t *testing.T) {
+		// REQ-01-453: a failure recorded on a cancel_requested Job leaves it
+		// claimable at once. It consumes no failure when the cancel request
+		// arrived during the attempt, also on the last attempt, and one when
+		// the attempt began on the request.
+		handlerState := func(jobID uuid.UUID) (int, *uuid.UUID, *time.Time) {
+			t.Helper()
+			var count int
+			var attemptID *uuid.UUID
+			var nextAttemptAt *time.Time
+			if err := pool.QueryRow(ctx, `SELECT handler_failure_count, handler_attempt_id, handler_next_attempt_at FROM jobs WHERE job_id = $1`, jobID).Scan(&count, &attemptID, &nextAttemptAt); err != nil {
+				t.Fatal(err)
+			}
+			return count, attemptID, nextAttemptAt
+		}
+		requestCancel := func(jobID uuid.UUID, txn string) {
+			t.Helper()
+			if _, err := manager.Cancel(ctx, jobs.CancelParams{
+				JobID: jobID, ActorUserID: actorID, ClientTxnID: txn,
+				NormalizedRequest: []byte(`{"client_txn_id":"` + txn + `","reason":null}`),
+			}); err != nil {
+				t.Fatalf("request cancellation: %v", err)
+			}
+		}
+		failCharged := func(jobID uuid.UUID, execution jobs.Execution, want int) {
+			t.Helper()
+			if err := manager.RecordExecutionFailure(ctx, execution, false); err != nil {
+				t.Fatalf("record failure on a cancel_requested job: %v", err)
+			}
+			count, attemptID, nextAttemptAt := handlerState(jobID)
+			if count != want || attemptID != nil || nextAttemptAt == nil || nextAttemptAt.After(time.Now()) {
+				t.Fatalf("after the failure: count=%d attempt=%v next=%v; want count %d, no attempt, claimable at once", count, attemptID, nextAttemptAt, want)
+			}
+		}
+
+		jobID := createCorrectionJob(t, manager, actorID, incidentID, "test.error")
+		interrupted := claimTestExecution(t, manager, jobID)
+		requestCancel(jobID, "txn-cancel-failure-interrupted")
+		failCharged(jobID, interrupted, 0)
+		finishing := claimTestExecution(t, manager, jobID)
+		failCharged(jobID, finishing, 1)
+		finalizing := claimTestExecution(t, manager, jobID)
+		total := 1
+		canceled, err := manager.CompleteCanceled(ctx, finalizing, jobs.CancellationCompletion{Progress: jobs.Progress{Completed: 0, Total: &total}})
+		if err != nil || canceled.Status != jobs.StatusCanceled {
+			t.Fatalf("finalize the cancellation: status=%v err=%v", canceled.Status, err)
+		}
+
+		last := createCorrectionJob(t, manager, actorID, incidentID, "test.error")
+		for range jobs.DefaultHandlerMaxAttempts - 1 {
+			if err := manager.RecordExecutionFailure(ctx, claimTestExecution(t, manager, last), false); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := pool.Exec(ctx, `UPDATE jobs SET handler_next_attempt_at = now() - interval '1 second' WHERE job_id = $1`, last); err != nil {
+				t.Fatal(err)
+			}
+		}
+		onLast := claimTestExecution(t, manager, last)
+		requestCancel(last, "txn-cancel-failure-last")
+		failCharged(last, onLast, jobs.DefaultHandlerMaxAttempts-1)
+		if err := manager.RecordExecutionFailure(ctx, claimTestExecution(t, manager, last), false); err != nil {
+			t.Fatal(err)
+		}
+		exhausted, err := manager.Get(ctx, last)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if exhausted.Status != jobs.StatusFailed || exhausted.ErrorSummary == nil || exhausted.ErrorSummary.Code != jobs.HandlerAttemptsExhausted {
+			t.Fatalf("a cancellation step failing on the last attempt left %#v; want handler_attempts_exhausted", exhausted)
+		}
+	})
 	t.Run("exhaustion publishes fixed safe summary", func(t *testing.T) {
 		// RecordExecutionFailure accepts no handler text, so safety is shown by
 		// pinning the fixed exhaustion summary exactly.
@@ -609,3 +836,23 @@ func waitForHandlerAttemptResult(t testing.TB, pool *pgxpool.Pool, jobID uuid.UU
 		time.Sleep(10 * time.Millisecond)
 	}
 }
+
+// failingReadsDB fails every single-row read while failing is set, as a
+// database that times out would; other statements pass through.
+type failingReadsDB struct {
+	dbport.DB
+	failing atomic.Bool
+	failed  atomic.Int32
+}
+
+func (d *failingReadsDB) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
+	if d.failing.Load() {
+		d.failed.Add(1)
+		return failedRow{}
+	}
+	return d.DB.QueryRow(ctx, sql, args...)
+}
+
+type failedRow struct{}
+
+func (failedRow) Scan(...any) error { return errors.New("observation read failed") }

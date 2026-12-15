@@ -73,7 +73,7 @@ func exportOperationID(bundleID uuid.UUID) string {
 // already holds and releases, and returns the sealed archive. The database
 // reads share one snapshot, which commits before any blob bytes are copied.
 func (b bundleBuilder) build(ctx context.Context, scope *stagedobjects.Scope, incidentID uuid.UUID, request exportSelection, bundleID uuid.UUID, exportedAt time.Time) (bundleArchive, error) {
-	members, err := newMemberStore(exportOperationID(bundleID), scope, b.limits)
+	members, err := newMemberStore(exportOperationID(bundleID), scope, archiveBound{b.limits})
 	if err != nil {
 		return bundleArchive{}, err
 	}
@@ -107,7 +107,7 @@ func (b bundleBuilder) readSnapshot(ctx context.Context, members *memberStore, i
 	}
 	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
 
-	actorReferences := newActorReferenceSet()
+	actorReferences := newActorReferenceSet(actorRosterControlLimit)
 	for _, port := range b.sourceCatalog.Ports() {
 		err := port.Export(ctx, sourceport.ExportContext{
 			Members:              members,
@@ -146,13 +146,13 @@ func (b bundleBuilder) readSnapshot(ctx context.Context, members *memberStore, i
 		return "", nil, err
 	}
 	if slices.Contains(request.OptionalSections, "snapshots") {
-		if err := b.artifactReferences.ExportArtifactsTx(ctx, tx, incidentID, references, boundedContainerSink(members)); err != nil {
+		if err := b.artifactReferences.ExportArtifactsTx(ctx, tx, incidentID, references, boundedContainerSink(members, b.limits)); err != nil {
 			return "", nil, err
 		}
 	}
 	contentManifest, err := b.referencePacks.ExportContentTx(ctx, tx, reference_data.IncidentReferenceExportRequest{
 		IncidentID: incidentID, References: references, Embed: request.ReferencePackMode == referencePackModeEmbedded,
-		WriteContainer: boundedContainerSink(members),
+		WriteContainer: boundedContainerSink(members, b.limits),
 	})
 	if err != nil {
 		return "", nil, err
