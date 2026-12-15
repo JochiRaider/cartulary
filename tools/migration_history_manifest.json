@@ -284,6 +284,12 @@
       "filename": "00047_incident_bundle_job_payload_unread_columns.sql",
       "sha256": "15eb376f675112614010cb542012dcd5196c885b429f4a44717d6ac5e8387326",
       "historical_phase_shaped": false
+    },
+    {
+      "version": 48,
+      "filename": "00048_incident_bundle_dead_state_and_privileges.sql",
+      "sha256": "e6f43bbddb451edc7407c73d8e293c0d0fe875a7c7d8c103e8939c49a4a4a527",
+      "historical_phase_shaped": false
     }
   ]
 }

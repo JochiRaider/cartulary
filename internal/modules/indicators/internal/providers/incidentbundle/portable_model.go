@@ -45,7 +45,6 @@ type portableBinding struct {
 	operationID   string
 	incidentID    uuid.UUID
 	bundleVersion int
-	contractMajor int
 }
 
 type preparedIndicatorImport struct {
@@ -177,8 +176,7 @@ func (binding portableBinding) matches(importContext sourceport.ImportContext) b
 		binding.incidentID != uuid.Nil &&
 		binding.incidentID == importContext.IncidentID &&
 		binding.bundleVersion == importContext.BundleVersion &&
-		binding.bundleVersion == 8 &&
-		binding.contractMajor == sourceport.ContractMajor
+		binding.bundleVersion == 8
 }
 
 func indicatorFailure(invariant string, path string, identity string, value any) indicatorFailureCandidate {

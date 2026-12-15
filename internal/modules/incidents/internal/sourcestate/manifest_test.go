@@ -45,7 +45,6 @@ func TestManifestRejectsMalformedAuthoringMatrix(t *testing.T) {
 		mutate func(*manifestInput)
 	}{
 		{name: "family", mutate: func(input *manifestInput) { input.familyID = "incidents" }},
-		{name: "contract major", mutate: func(input *manifestInput) { input.contractMajor++ }},
 		{name: "owner", mutate: func(input *manifestInput) { input.ownerID = "module.other" }},
 		{name: "owner relation", mutate: func(input *manifestInput) { input.ownerRelationIDs[0] = "other" }},
 		{name: "unsafe path", mutate: func(input *manifestInput) { input.path.logicalPath = "data/../incident.json" }},

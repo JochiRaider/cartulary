@@ -42,6 +42,8 @@ type ModuleDependencies struct {
 	Now                     func() time.Time
 	// MemberReads is test evidence only; production composition passes nil.
 	MemberReads MemberReadObserver
+	// Reconciliation reports each storage reconciliation sweep.
+	Reconciliation ReconciliationObserver
 }
 
 // Module is the sole production construction facade for Incident Bundles.
@@ -96,17 +98,20 @@ func NewModule(dependencies ModuleDependencies) (*Module, error) {
 		return nil, errors.New("incident bundle artifact reference source is required")
 	case dependencies.ReferencePacks == nil:
 		return nil, errors.New("incident bundle Reference Pack retention dependency is required")
+	case dependencies.Now == nil:
+		return nil, errors.New("incident bundle clock is required")
+	case dependencies.Reconciliation == nil:
+		return nil, errors.New("incident bundle reconciliation observer is required")
 	case dependencies.AttemptOperationTimeout <= 0:
 		return nil, errors.New("incident bundle attempt-operation timeout must be positive")
 	}
 	if err := dependencies.Limits.validate(); err != nil {
 		return nil, err
 	}
-
-	now := dependencies.Now
-	if now == nil {
-		now = func() time.Time { return time.Now().UTC() }
+	if err := requireIncidentFirst(dependencies.SourceCatalog); err != nil {
+		return nil, err
 	}
+	now := dependencies.Now
 	store := newStore(dependencies.Postgres, dependencies.JobTransactions, dependencies.AttemptOperationTimeout)
 	// The importer and exporter are assembled once. Import jobs prepare with the
 	// same importer that TransactionCapabilities hands the final writer.
@@ -156,14 +161,25 @@ func NewModule(dependencies ModuleDependencies) (*Module, error) {
 		now:      now,
 		reconciler: &storageReconciler{
 			store: store, storage: dependencies.Storage, jobs: dependencies.JobOperations,
+			passTimeout: reconciliationTimeout, observer: dependencies.Reconciliation,
 		},
 	}, nil
+}
+
+// requireIncidentFirst admits a source catalog whose first family is the
+// incident: the final transaction applies it before every other family.
+func requireIncidentFirst(catalog *sourceport.Catalog) error {
+	ports := catalog.Ports()
+	if len(ports) == 0 || ports[0].Descriptor().FamilyID != incidentSourceFamily {
+		return errors.New("incident bundle source catalog must begin with the incident family")
+	}
+	return nil
 }
 
 // TransactionCapabilities exposes the Incident Bundles logical capability
 // over an application-owned physical transaction.
 func (m *Module) TransactionCapabilities(participantID string, tx pgx.Tx) (crossownertransaction.ReadCapability, crossownertransaction.WriteCapability, error) {
-	if m == nil || m.store == nil || m.jobs == nil || tx == nil || participantID != ImportTransactionParticipantID {
+	if participantID != ImportTransactionParticipantID {
 		return nil, nil, fmt.Errorf("%w: %s", crossownertransaction.ErrParticipantSet, participantID)
 	}
 	return &importTransactionReader{tx: tx, jobs: m.jobs},
@@ -173,7 +189,7 @@ func (m *Module) TransactionCapabilities(participantID string, tx pgx.Tx) (cross
 // InstallCrossOwnerCoordinator completes the application-owned transaction
 // edge exactly once while the module remains unpublished.
 func (m *Module) InstallCrossOwnerCoordinator(coordinator *crossownertransaction.Coordinator) error {
-	if m == nil || coordinator == nil {
+	if coordinator == nil {
 		return errors.New("incident bundle cross-owner transaction coordinator is required")
 	}
 	m.mu.Lock()
@@ -192,9 +208,6 @@ func (m *Module) InstallCrossOwnerCoordinator(coordinator *crossownertransaction
 // RegisterBundleWorker publishes the named worker exactly once and only after
 // the coordinator has been installed.
 func (m *Module) RegisterBundleWorker() error {
-	if m == nil {
-		return errors.New("incident bundle module is unavailable")
-	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.transactions == nil {
@@ -211,9 +224,6 @@ func (m *Module) RegisterBundleWorker() error {
 }
 
 func (m *Module) routeDependenciesReady() error {
-	if m == nil {
-		return errors.New("incident bundle module is unavailable")
-	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.transactions == nil {

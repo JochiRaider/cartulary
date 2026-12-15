@@ -105,9 +105,9 @@ func TestSourcePortPreparedBinding_Unit(t *testing.T) {
 			})
 		}
 	}
-	for _, invalid := range []string{"operation", "incident", "actor", "version", "major_zero", "major_old", "major_future"} {
+	for _, invalid := range []string{"operation", "incident", "actor", "version"} {
 		t.Run("prepare_scope/"+invalid, func(t *testing.T) {
-			input, desc := base, descriptor
+			input := base
 			switch invalid {
 			case "operation":
 				input.OperationID = ""
@@ -117,15 +117,9 @@ func TestSourcePortPreparedBinding_Unit(t *testing.T) {
 				input.ActorUserID = uuid.Nil
 			case "version":
 				input.BundleVersion = 7
-			case "major_zero":
-				desc.ContractMajor = 0
-			case "major_old":
-				desc.ContractMajor = 2
-			case "major_future":
-				desc.ContractMajor = 4
 			}
 			calls := 0
-			port := sourceport.NewAdapter(sourceport.AdapterOptions{Descriptor: desc, Prepare: func(context.Context, incidentportability.MemberReader, sourceport.ImportContext) (any, error) {
+			port := sourceport.NewAdapter(sourceport.AdapterOptions{Descriptor: descriptor, Prepare: func(context.Context, incidentportability.MemberReader, sourceport.ImportContext) (any, error) {
 				calls++
 				return nil, nil
 			}})

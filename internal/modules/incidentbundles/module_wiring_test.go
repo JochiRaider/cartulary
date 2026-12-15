@@ -1,10 +1,10 @@
 package incidentbundles
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"io"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -19,22 +19,24 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/artifactport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/importfinalizerport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
+	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 	referencefixture "github.com/JochiRaider/cartulary/internal/modules/reference_data/testsupport"
 	"github.com/JochiRaider/cartulary/internal/modules/stagedobjects"
-	"github.com/JochiRaider/cartulary/internal/platform/archivepolicy"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 	"github.com/JochiRaider/cartulary/internal/platform/httpauth"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
 	"github.com/JochiRaider/cartulary/internal/testutil/httpapiextensions"
 )
 
-func TestAdmittedRouteSetupRequiresImportFinalizer_Unit(t *testing.T) {
+func TestModuleLifecycleAndComposition_Unit(t *testing.T) {
 	projections := httpapiextensions.New(t, []httpapi.ExtensionProfile{{ProfileID: ProfileID, Claimed: true}})
 	// The routes bind for central admission (Core 01 REQ-01-707), which needs
 	// the injected authenticator.
 	deps := projections.Dependencies(httpapi.DependencySet{Authenticator: httpauth.NewAuthenticator(httpauth.Options{Now: time.Now})})
-	module, err := NewModule(moduleTestDependencies())
+	dependencies := moduleTestDependencies()
+	runner := dependencies.JobRunner.(*registrationRunnerStub)
+	module, err := NewModule(dependencies)
 	if err != nil {
 		t.Fatalf("construct complete module: %v", err)
 	}
@@ -65,6 +67,16 @@ func TestAdmittedRouteSetupRequiresImportFinalizer_Unit(t *testing.T) {
 	}
 	if err := module.RegisterBundleWorker(); err != nil {
 		t.Fatalf("register worker: %v", err)
+	}
+	// The handler registered under the worker's name is the worker's attempt
+	// entry: it observes the execution before anything else.
+	observeErr := errors.New("execution observation failed")
+	module.worker.jobManager = &recordingJobOperations{observeErr: observeErr}
+	if runner.name != bundleWorkerKind || runner.handler == nil {
+		t.Fatalf("registered handler %q (present %t); want %q", runner.name, runner.handler != nil, bundleWorkerKind)
+	}
+	if err := runner.handler(t.Context(), jobs.Execution{}); !errors.Is(err, observeErr) {
+		t.Fatalf("registered handler returned %v; want the worker's observation failure", err)
 	}
 	if err := module.RegisterBundleWorker(); err == nil || !strings.Contains(err.Error(), "already registered") {
 		t.Fatalf("duplicate worker registration error = %v", err)
@@ -134,7 +146,7 @@ func TestAdmittedRouteSetupRequiresImportFinalizer_Unit(t *testing.T) {
 	})
 }
 
-func TestClaimedIncidentPortabilityRejectsMissingJobsBeforePublication_Unit(t *testing.T) {
+func TestNewModuleRejectsEachMissingDependency_Unit(t *testing.T) {
 	baseline := moduleTestDependencies()
 	tests := []struct {
 		name   string
@@ -156,14 +168,24 @@ func TestClaimedIncidentPortabilityRejectsMissingJobsBeforePublication_Unit(t *t
 		{name: "blob portability", want: "blob portability", mutate: func(dependencies *ModuleDependencies) { dependencies.BlobPortability = nil }},
 		{name: "artifact reference source", want: "artifact reference source", mutate: func(dependencies *ModuleDependencies) { dependencies.ArtifactReferences = nil }},
 		{name: "Reference Pack retention", want: "Reference Pack retention", mutate: func(dependencies *ModuleDependencies) { dependencies.ReferencePacks = nil }},
+		{name: "clock", want: "clock is required", mutate: func(dependencies *ModuleDependencies) { dependencies.Now = nil }},
+		// The import applies the incident family before every family that
+		// depends on it, so the catalog order is admitted once here.
+		{name: "catalog not led by incident", want: "must begin with the incident family", mutate: func(dependencies *ModuleDependencies) {
+			dependencies.SourceCatalog = testSourceCatalog("fixture")
+		}},
 		// Construction admits the configured limits and the Jobs timeout once;
 		// no reader substitutes a default for a non-positive value.
+		{name: "no reconciliation observer", want: "reconciliation observer is required", mutate: func(dependencies *ModuleDependencies) { dependencies.Reconciliation = nil }},
 		{name: "zero attempt-operation timeout", want: "attempt-operation timeout", mutate: func(dependencies *ModuleDependencies) { dependencies.AttemptOperationTimeout = 0 }},
 		{name: "negative attempt-operation timeout", want: "attempt-operation timeout", mutate: func(dependencies *ModuleDependencies) { dependencies.AttemptOperationTimeout = -time.Second }},
 		{name: "zero member limit", want: "limits must be positive", mutate: func(dependencies *ModuleDependencies) { dependencies.Limits.Archives.MaxMembers = 0 }},
 		{name: "zero compression ratio", want: "limits must be positive", mutate: func(dependencies *ModuleDependencies) { dependencies.Limits.Archives.MaxCompressionRatio = 0 }},
 		{name: "zero extracted bytes", want: "limits must be positive", mutate: func(dependencies *ModuleDependencies) { dependencies.Limits.IncidentBundles.MaxExtractedBytes = 0 }},
 		{name: "negative extracted bytes", want: "limits must be positive", mutate: func(dependencies *ModuleDependencies) { dependencies.Limits.IncidentBundles.MaxExtractedBytes = -1 }},
+		{name: "extracted bytes whose stored ceiling overflows", want: "leaves no room for the", mutate: func(dependencies *ModuleDependencies) {
+			dependencies.Limits.IncidentBundles.MaxExtractedBytes = math.MaxInt64 - archiveOverheadBytes + 1
+		}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -184,19 +206,48 @@ func moduleTestDependencies() ModuleDependencies {
 		JobTransactions:         jobAdmissionStub{},
 		JobOperations:           &recordingJobOperations{},
 		JobRunner:               &registrationRunnerStub{},
-		Storage:                 bundleStorageStub{},
+		Storage:                 &recordingBundleStorage{},
 		ImportFinalizer:         importFinalizerStub{},
 		JobFinalizer:            jobFinalizerStub{},
 		Portability:             &PortabilityOrchestrator{},
 		IncidentPublicationLock: publicationLockStub{},
 		ProjectionRebuilder:     projectionRebuilderStub{},
-		SourceCatalog:           &sourceport.Catalog{},
+		SourceCatalog:           testSourceCatalog(incidentSourceFamily),
 		BlobPortability:         &recordingBlobPortability{},
 		ReferencePacks:          referenceRetentionStub{},
 		ArtifactReferences:      referenceRetentionStub{},
 		Limits:                  testLimits(),
 		AttemptOperationTimeout: testAttemptOperationTimeout,
+		Now:                     time.Now,
+		Reconciliation:          discardReconciliation{},
 	}
+}
+
+// testSourceCatalog admits one inert source family.
+func testSourceCatalog(family string) *sourceport.Catalog {
+	path := "data/" + family + ".ndjson"
+	catalog, err := sourceport.NewCatalog(sourceport.CatalogOptions{
+		Ports: []sourceport.Port{sourceport.NewAdapter(sourceport.AdapterOptions{
+			Descriptor: sourceport.Descriptor{
+				FamilyID: family, ContractMajor: sourceport.ContractMajor, OwnerID: "module." + family,
+				OwnerRelationIDs: []string{"owner"},
+				Paths:            []sourceport.Path{{LogicalPath: path, ContentRole: "source_rows", Versions: []int{8}, StableIdentity: []string{"id"}, StableIdentityInvariantID: family + ".source_identity_admitted"}},
+				InvariantIDs:     []string{family + ".source_identity_admitted"},
+			},
+			Export: func(context.Context, sourceport.ExportContext) error { return nil },
+			Prepare: func(context.Context, incidentportability.MemberReader, sourceport.ImportContext) (any, error) {
+				return nil, nil
+			},
+			Apply:    func(context.Context, pgx.Tx, any, sourceport.ImportContext) error { return nil },
+			Validate: func(context.Context, pgx.Tx, any, sourceport.ImportContext) error { return nil },
+		})},
+		RequiredPathsByVersion: map[int][]string{8: {path}},
+		AllowedRelationIDs:     map[string]struct{}{"owner": {}},
+	})
+	if err != nil {
+		panic(err)
+	}
+	return catalog
 }
 
 type referenceRetentionStub struct{}
@@ -272,79 +323,20 @@ func (jobAdmissionStub) ExtensionFinalizationContextTx(context.Context, pgx.Tx, 
 	return jobs.ExtensionFinalizationContext{}, nil
 }
 
-type bundleStorageStub struct{}
-
-func (bundleStorageStub) Stage(context.Context, io.Reader, int64) (StagedBundle, error) {
-	return StagedBundle{}, nil
-}
-
-func (bundleStorageStub) Publish(context.Context, uuid.UUID, int64, func(io.Writer) error) (PublishedBundle, error) {
-	return PublishedBundle{}, nil
-}
-
-func (bundleStorageStub) OpenPublished(context.Context, uuid.UUID, BundleStorageRef, ArchiveContent) (io.ReadCloser, error) {
-	return io.NopCloser(bytes.NewReader(nil)), nil
-}
-
-func (bundleStorageStub) OpenStaged(context.Context, BundleStagingRef, int64) (ArchiveSource, int64, error) {
-	return testArchiveSource{bytes.NewReader(nil)}, 0, nil
-}
-
-func (bundleStorageStub) RemoveStaged(context.Context, BundleStagingRef) error {
-	return nil
-}
-
-func (bundleStorageStub) RemovePublished(context.Context, BundleStorageRef) error {
-	return nil
-}
-
-func (bundleStorageStub) VisitStaged(context.Context, func(StoredStaging) error) error {
-	return nil
-}
-
-func (bundleStorageStub) VisitPublished(context.Context, func(StoredBundle) error) error {
-	return nil
-}
-
 type projectionRebuilderStub struct{}
 
 func (projectionRebuilderStub) RebuildImportedIncidentTx(context.Context, pgx.Tx, uuid.UUID) error {
 	return nil
 }
 
-func TestIncidentBundleWorkerRequiresNamedRunner_Unit(t *testing.T) {
-	worker := &incidentBundleWorker{}
-	if err := worker.registerJobHandler(); !errors.Is(err, jobs.ErrNotConfigured) {
-		t.Fatalf("register without named runner error = %v; want ErrNotConfigured", err)
-	}
-	if err := worker.dispatch(uuid.NewString()); !errors.Is(err, jobs.ErrNotConfigured) {
-		t.Fatalf("dispatch without named runner error = %v; want ErrNotConfigured", err)
-	}
-
-	runner := &registrationRunnerStub{}
-	worker.jobRunner = runner
-	if err := worker.registerJobHandler(); err != nil {
-		t.Fatalf("register named handler: %v", err)
-	}
-	if runner.name != bundleWorkerKind {
-		t.Fatalf("registered handler name = %q; want %q", runner.name, bundleWorkerKind)
-	}
-	if err := worker.registerJobHandler(); !errors.Is(err, jobs.ErrHandlerAlreadyRegistered) {
-		t.Fatalf("duplicate named handler error = %v; want ErrHandlerAlreadyRegistered", err)
-	}
-}
-
+// registrationRunnerStub records the handler the module registers.
 type registrationRunnerStub struct {
-	name       string
-	registered bool
+	name    string
+	handler jobs.HandlerFunc
 }
 
-func (runner *registrationRunnerStub) RegisterHandler(name string, _ jobs.HandlerFunc) error {
-	if runner.registered {
-		return jobs.ErrHandlerAlreadyRegistered
-	}
-	runner.name = name
-	runner.registered = true
+func (runner *registrationRunnerStub) RegisterHandler(name string, handler jobs.HandlerFunc) error {
+	runner.name, runner.handler = name, handler
 	return nil
 }
 
@@ -382,7 +374,7 @@ func (moduleStagingStub) OpenSealed(context.Context, string, string, stagedobjec
 // one another, and every test shares testLimits.
 func assemblyParityDependencies() ModuleDependencies {
 	dependencies := moduleTestDependencies()
-	dependencies.Limits = Limits{Archives: archivepolicy.Limits{MaxMembers: 4096, MaxCompressionRatio: 4096}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 4096}}
+	dependencies.Limits = Limits{Archives: ArchiveLimits{MaxMembers: 4096, MaxCompressionRatio: 4096}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 4096}}
 	dependencies.ArtifactReferences = parityReferences{role: "artifact references"}
 	dependencies.ReferencePacks = parityReferences{role: "reference packs"}
 	dependencies.ImportFinalizer = parityImportFinalizer{role: "import finalizer"}

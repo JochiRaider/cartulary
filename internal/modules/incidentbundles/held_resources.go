@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"time"
 )
 
 // heldResources are the resources one job attempt holds, in the order it
@@ -55,11 +56,15 @@ func (r *heldResources) releaseAfter(name string, complete func(func(context.Con
 	return r.releaseFrom(floor, complete)
 }
 
-// release releases every resource still held, most recent first, outside the
-// attempt's cancellation, and joins their errors.
-func (r *heldResources) release(ctx context.Context) error {
-	detached := context.WithoutCancel(ctx)
-	return r.releaseFrom(0, func(release func(context.Context) error) error { return release(detached) })
+// release releases every resource still held, most recent first, and joins
+// their errors. It is the one place cleanup leaves the attempt's cancellation:
+// the releases run on a context detached from it and bounded by timeout, the
+// Jobs attempt-operation timeout, so a storage call that hangs ends at the
+// timeout with the context's error instead of holding the worker slot.
+func (r *heldResources) release(ctx context.Context, timeout time.Duration) error {
+	bounded, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
+	defer cancel()
+	return r.releaseFrom(0, func(release func(context.Context) error) error { return release(bounded) })
 }
 
 func (r *heldResources) releaseFrom(floor int, complete func(func(context.Context) error) error) error {

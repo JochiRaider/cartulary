@@ -78,7 +78,7 @@ func (f *ImportFacts) Publish(ctx context.Context, name string, produce func(add
 	if exists {
 		return fmt.Errorf("%w: %s published twice", errFactUnavailable, key)
 	}
-	stager := incidentportability.NewSortedKeyStager(ctx, registry.store, factPrefix(f.family, name), 0)
+	stager := incidentportability.NewSortedKeyStager(ctx, registry.store, factPrefix(f.family, name))
 	if err := produce(stager.Add); err != nil {
 		return err
 	}

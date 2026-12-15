@@ -14,13 +14,10 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 )
 
-type artifactPreparationBinding struct{ contractMajor int }
-
 // preparedArtifactImport carries bundle members only while preparing; the
 // value the final transaction receives holds staged streams (Core 01
 // REQ-01-641).
 type preparedArtifactImport struct {
-	binding             *artifactPreparationBinding
 	manifest            *sourceStateManifest
 	members             *incidentportability.BoundMembers
 	incidentID, actorID uuid.UUID
@@ -30,11 +27,11 @@ type preparedArtifactImport struct {
 	attribution         incidentportability.AttributionStream
 }
 
-func (p preparedArtifactImport) matches(input sourceport.ImportContext, binding *artifactPreparationBinding) bool {
-	return binding != nil && p.binding == binding && binding.contractMajor == sourceport.ContractMajor && p.manifest != nil && p.members == nil && p.staged != nil && input.Preparation != nil && p.incidentID == input.IncidentID && p.actorID == input.ActorUserID && p.operationID == input.OperationID && p.version == input.BundleVersion
+func (p preparedArtifactImport) matches(input sourceport.ImportContext) bool {
+	return p.manifest != nil && p.members == nil && p.staged != nil && input.Preparation != nil && p.incidentID == input.IncidentID && p.actorID == input.ActorUserID && p.operationID == input.OperationID && p.version == input.BundleVersion
 }
 
-func prepareArtifactImport(ctx context.Context, bundle incidentportability.MemberReader, input sourceport.ImportContext, descriptor sourceport.Descriptor, manifest *sourceStateManifest, binding *artifactPreparationBinding) (preparedArtifactImport, error) {
+func prepareArtifactImport(ctx context.Context, bundle incidentportability.MemberReader, input sourceport.ImportContext, descriptor sourceport.Descriptor, manifest *sourceStateManifest) (preparedArtifactImport, error) {
 	if input.IncidentID == uuid.Nil || input.ActorUserID == uuid.Nil || input.BundleVersion != 8 || input.OperationID == "" {
 		return preparedArtifactImport{}, sourceport.ErrPreparedBinding
 	}
@@ -46,7 +43,7 @@ func prepareArtifactImport(ctx context.Context, bundle incidentportability.Membe
 	if err != nil {
 		return preparedArtifactImport{}, err
 	}
-	p := preparedArtifactImport{binding: binding, manifest: manifest, members: members, incidentID: input.IncidentID, actorID: input.ActorUserID, operationID: input.OperationID, version: input.BundleVersion}
+	p := preparedArtifactImport{manifest: manifest, members: members, incidentID: input.IncidentID, actorID: input.ActorUserID, operationID: input.OperationID, version: input.BundleVersion}
 	// Finish each phase across every member before starting the next phase.
 	// Only the current logical row and one previous identity per path survive.
 	if err := p.raw(ctx, descriptor, func(sourceStateRelation, map[string]any) error { return nil }); err != nil {

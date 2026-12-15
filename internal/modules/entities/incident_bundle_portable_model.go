@@ -67,7 +67,6 @@ type entityPortableBinding struct {
 	operationID   string
 	incidentID    uuid.UUID
 	bundleVersion int
-	contractMajor int
 }
 
 // preparedEntityImport carries bundle members only while preparing; the value
@@ -172,8 +171,7 @@ type entityFailureCandidate struct {
 func (binding entityPortableBinding) matches(importContext sourceport.ImportContext) bool {
 	return binding.operationID != "" && binding.operationID == importContext.OperationID &&
 		binding.incidentID != uuid.Nil && binding.incidentID == importContext.IncidentID &&
-		binding.bundleVersion == 8 && binding.bundleVersion == importContext.BundleVersion &&
-		binding.contractMajor == sourceport.ContractMajor
+		binding.bundleVersion == 8 && binding.bundleVersion == importContext.BundleVersion
 }
 
 func entityFailure(invariant, path, identity string, value any) entityFailureCandidate {

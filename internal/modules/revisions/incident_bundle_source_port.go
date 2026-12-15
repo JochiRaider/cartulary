@@ -70,7 +70,7 @@ func revisionsIncidentBundleDescriptor() sourceport.Descriptor {
 		InvariantIDs: []string{
 			"revisions.references_complete", "revisions.source_state_exact", "revisions.actor_references_complete",
 			"revisions.mutation_sequence_contiguous", "revisions.record_version_unique",
-			"revisions.history_reconstruction", "revisions.sequence_repair_after_validation",
+			"revisions.history_reconstruction", SequenceRepairInvariantID,
 			"revisions.source_identity_admitted",
 		},
 	}

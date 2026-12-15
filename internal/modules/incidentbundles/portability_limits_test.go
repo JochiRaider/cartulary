@@ -115,12 +115,12 @@ func checkPortabilityExportLimits(t *testing.T) {
 			}
 			participant := &portabilityBudgetParticipant{portabilityParticipantFake: &portabilityParticipantFake{id: policy.ParticipantID}, exportMembers: 2}
 			factory := &portabilityBudgetReadFactory{}
-			orchestrator, err := NewPortabilityOrchestrator(PortabilityOptions{Limits: testLimits(), Policies: []ExtensionPolicy{policy}, Presence: portabilityPresenceFake{present: true}, Participants: []ExtensionParticipant{participant}, SnapshotReads: factory, ParticipantTimeout: time.Minute, FatalSink: func(error) {}})
+			orchestrator, err := NewPortabilityOrchestrator(PortabilityOptions{Limits: testLimits(), Policies: []ExtensionPolicy{policy}, Presence: portabilityPresenceFake{present: true}, Participants: []ExtensionParticipant{participant}, Allocator: &portabilityAllocatorFake{}, SnapshotReads: factory, ImportDependencies: portabilityReadFactoryFake{}, ParticipantTimeout: time.Minute, FatalSink: func(error) {}})
 			if err != nil {
 				t.Fatal(err)
 			}
 			output := newArchiveTestMembers(t, testLimits())
-			err = orchestrator.Export(t.Context(), portabilityQueryFake{}, incident, output, newActorReferenceSet())
+			err = orchestrator.export(t.Context(), portabilityQueryFake{}, incident, output, newActorReferenceSet())
 			if errors.Is(err, ErrPortabilityLimit) != tc.limited || (!tc.limited && err != nil) || participant.exportCalls != tc.wantCalls || len(output.Members()) != tc.wantMembers {
 				t.Fatalf("error=%v calls=%d members=%d; want limit=%v calls=%d members=%d", err, participant.exportCalls, len(output.Members()), tc.limited, tc.wantCalls, tc.wantMembers)
 			}
@@ -164,16 +164,16 @@ func checkPortabilityImportLimits(t *testing.T) {
 			policy.Import.MaximumInputBytes, policy.Import.MaximumOutputBytes, policy.Import.MaximumItems = int64(tc.inputBytes), int64(tc.outputBytes), tc.maximumItems
 			participant := &portabilityBudgetParticipant{portabilityParticipantFake: &portabilityParticipantFake{id: policy.ParticipantID}, preparationMembers: tc.preparationMembers, publicationMembers: tc.publicationMembers, streamPublication: tc.streamPublication}
 			allocator := newWorkerArchiveStaging(t)
-			orchestrator, err := NewPortabilityOrchestrator(PortabilityOptions{Limits: testLimits(), Policies: []ExtensionPolicy{policy}, Presence: portabilityPresenceFake{}, Participants: []ExtensionParticipant{participant}, SnapshotReads: portabilityReadFactoryFake{}, Allocator: allocator, ParticipantTimeout: time.Minute, FatalSink: func(error) {}})
+			orchestrator, err := NewPortabilityOrchestrator(PortabilityOptions{Limits: testLimits(), Policies: []ExtensionPolicy{policy}, Presence: portabilityPresenceFake{}, Participants: []ExtensionParticipant{participant}, SnapshotReads: portabilityReadFactoryFake{}, ImportDependencies: portabilityReadFactoryFake{}, Allocator: allocator, ParticipantTimeout: time.Minute, FatalSink: func(error) {}})
 			if err != nil {
 				t.Fatal(err)
 			}
-			prepared, err := orchestrator.PrepareImport(t.Context(), input, fixtureMembers(t, map[string][]byte{"ext/extensions/profile/catalog.json": catalog, path: {}}))
+			prepared, err := orchestrator.prepareImport(t.Context(), input, fixtureMembers(t, map[string][]byte{"ext/extensions/profile/catalog.json": catalog, path: {}}))
 			if errors.Is(err, ErrPortabilityLimit) != tc.limited || (!tc.limited && err != nil) || participant.importCalls != tc.wantCalls || allocator.disk.next != tc.wantAllocations {
 				t.Errorf("error=%v calls=%d allocations=%d; want limit=%v calls=%d allocations=%d", err, participant.importCalls, allocator.disk.next, tc.limited, tc.wantCalls, tc.wantAllocations)
 			}
 			if err == nil {
-				if abandonErr := prepared.Abandon(t.Context()); abandonErr != nil {
+				if abandonErr := prepared.abandon(t.Context()); abandonErr != nil {
 					t.Fatal(abandonErr)
 				}
 			}

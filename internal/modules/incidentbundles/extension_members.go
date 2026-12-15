@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"math"
 	"sort"
 	"strings"
 
@@ -49,7 +50,7 @@ func encodeExtensionCatalog(catalog extensionMemberCatalog, maxMembers int64) ([
 }
 
 func validExtensionCatalog(c extensionMemberCatalog, maxMembers int64) bool {
-	if c.SchemaID != extensionMemberCatalogSchema || !validExtensionProfileID(c.ProfileID) || c.ContractMajor < 1 || c.ContractMajor > 2147483647 || c.StateVersion < 1 || c.StateVersion > 2147483647 || c.ContentSchemaID == "" || len(c.ContentSchemaID) > 160 || len(c.Members) == 0 || int64(len(c.Members)) > maxMembers {
+	if c.SchemaID != extensionMemberCatalogSchema || !validExtensionProfileID(c.ProfileID) || c.ContractMajor < 1 || c.ContractMajor > math.MaxInt32 || c.StateVersion < 1 || c.StateVersion > 2147483647 || c.ContentSchemaID == "" || len(c.ContentSchemaID) > 160 || len(c.Members) == 0 || int64(len(c.Members)) > maxMembers {
 		return false
 	}
 	previous := ""
@@ -119,9 +120,6 @@ func (w *extensionMemberWriter) members() []incidentportability.Member {
 }
 
 func decodeExtensionCatalogs(ctx context.Context, source incidentportability.MemberReader, maxMembers int64) ([]admittedExtensionCatalog, error) {
-	if source == nil {
-		return nil, ErrPortabilityPayload
-	}
 	members := map[string]incidentportability.Member{}
 	paths := []string{}
 	for _, member := range source.Members() {
@@ -149,7 +147,13 @@ func decodeExtensionCatalogs(ctx context.Context, source incidentportability.Mem
 		total += descriptor.ByteSize
 		raw, err := incidentportability.ReadControl(ctx, source, path, incidentportability.MaxControlMemberBytes)
 		if err != nil {
-			return nil, ErrPortabilityPayload
+			// A catalog over the control bound or unlike its descriptor is a
+			// payload verdict; a staged-store or context error is a fault.
+			var verification *incidentportability.VerificationFailure
+			if errors.As(err, &verification) {
+				return nil, ErrPortabilityPayload
+			}
+			return nil, err
 		}
 		if _, err := canonicaljson.DecodeExtension(raw); err != nil {
 			return nil, ErrPortabilityPayload

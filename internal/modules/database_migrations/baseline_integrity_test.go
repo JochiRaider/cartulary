@@ -67,7 +67,7 @@ func TestConsolidatedBaselineIntegrity_Integration(t *testing.T) {
 		args            []any
 	}{
 		{"incident_bundle_job_payloads_staging_ref_ck", `UPDATE public.incident_bundle_job_payloads SET bundle_staging_ref='incident-bundles/../escape.bundle' WHERE job_id=$1`, []any{jobID}},
-		{"incident_bundle_exports_storage_ref_ck", `INSERT INTO public.incident_bundle_exports(incident_id,export_job_id,exported_by_user_id,exported_at,manifest_sha256,reference_pack_mode,bundle_sha256,bundle_byte_size,bundle_storage_ref) VALUES($1,$2,$3,now(),repeat('a',64),'refs_only',repeat('b',64),0,'/host/absolute.zip')`, []any{incident, jobID, actor}},
+		{"incident_bundle_exports_storage_ref_ck", `INSERT INTO public.incident_bundle_exports(incident_id,export_job_id,exported_at,manifest_sha256,reference_pack_mode,bundle_sha256,bundle_byte_size,bundle_storage_ref) VALUES($1,$2,now(),repeat('a',64),'refs_only',repeat('b',64),0,'/host/absolute.zip')`, []any{incident, jobID}},
 	} {
 		_, err := db.ExecContext(ctx, c.sql, c.args...)
 		var pgerr *pgconn.PgError

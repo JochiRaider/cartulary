@@ -12,7 +12,7 @@ import (
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
-	"github.com/JochiRaider/cartulary/internal/platform/archivepolicy"
+	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
 )
 
 func TestBundleManifestChecksumDeterministic_Unit(t *testing.T) {
@@ -51,7 +51,7 @@ func TestBundleManifestChecksumDeterministic_Unit(t *testing.T) {
 	if !bytes.Equal(archiveBytes(t, first), archiveBytes(t, second)) {
 		t.Fatal("repeated construction from the same fixture changed archive bytes")
 	}
-	archiveFiles := zipFilesMap(t, archiveBytes(t, first))
+	archiveFiles := portabilitysupport.ZipFiles(t, archiveBytes(t, first))
 	manifestBytes := archiveFiles["manifest.json"]
 	decoder := json.NewDecoder(bytes.NewReader(manifestBytes))
 	decoder.UseNumber()
@@ -133,10 +133,10 @@ func requireClosedRequiredSourceFileRegistry(t testing.TB) {
 }
 
 func TestVerifyBundleRejectsUnsafeAndCapabilityFailures_Unit(t *testing.T) {
-	unsafe := newZip(t, map[string][]byte{"../manifest.json": []byte("{}")})
+	unsafe := portabilitysupport.FilesZip(t, map[string][]byte{"../manifest.json": []byte("{}")})
 	_, err := verifyBundleBytes(t, verificationBytesInput{
 		Bundle: unsafe,
-		Limits: Limits{Archives: archivepolicy.Limits{MaxMembers: 100, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024}},
+		Limits: Limits{Archives: ArchiveLimits{MaxMembers: 100, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024}},
 	})
 	if !isVerificationReason(err, "invalid_member_path") {
 		t.Fatalf("unsafe path reason mismatch: %v", err)
@@ -156,7 +156,7 @@ func TestVerifyBundleRejectsUnsafeAndCapabilityFailures_Unit(t *testing.T) {
 	}
 	_, err = verifyBundleBytes(t, verificationBytesInput{
 		Bundle: archiveBytes(t, bundle),
-		Limits: Limits{Archives: archivepolicy.Limits{MaxMembers: 100, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}},
+		Limits: Limits{Archives: ArchiveLimits{MaxMembers: 100, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}},
 	})
 	if !errors.Is(err, errExtensionCapabilityNotSupported) {
 		t.Fatalf("required capability reason mismatch: %v", err)
@@ -197,7 +197,7 @@ func TestVerifyBundleRejectsUnsafeAndCapabilityFailures_Unit(t *testing.T) {
 		t.Run("unknown logical member/"+unexpectedPath, func(t *testing.T) {
 			var malformed []byte
 			if strings.HasPrefix(unexpectedPath, "integrity/") {
-				malformed = appendZipMember(t, archiveBytes(t, validBundle), unexpectedPath, []byte("extra"))
+				malformed = portabilitysupport.AppendZipFile(t, archiveBytes(t, validBundle), unexpectedPath, []byte("extra"))
 			} else {
 				unexpectedFiles := minimalRequiredBundleFiles()
 				unexpectedFiles[unexpectedPath] = []byte("extra")
@@ -236,7 +236,7 @@ func TestVerifyBundleRejectsUnsafeAndCapabilityFailures_Unit(t *testing.T) {
 	}
 	for _, conflicting := range []bool{false, true} {
 		t.Run(fmt.Sprintf("duplicate_checksum_path/conflicting=%t", conflicting), func(t *testing.T) {
-			members := zipFilesMap(t, archiveBytes(t, validBundle))
+			members := portabilitysupport.ZipFiles(t, archiveBytes(t, validBundle))
 			inventory := string(members["integrity/checksums.sha256"])
 			firstLine, _, _ := strings.Cut(inventory, "\n")
 			if conflicting {
@@ -245,8 +245,8 @@ func TestVerifyBundleRejectsUnsafeAndCapabilityFailures_Unit(t *testing.T) {
 			}
 			members["integrity/checksums.sha256"] = []byte(firstLine + "\n" + inventory)
 			_, verifyErr := verifyBundleBytes(t, verificationBytesInput{
-				Bundle: newZip(t, members),
-				Limits: Limits{Archives: archivepolicy.Limits{MaxMembers: 100, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}},
+				Bundle: portabilitysupport.FilesZip(t, members),
+				Limits: Limits{Archives: ArchiveLimits{MaxMembers: 100, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}},
 			})
 			if !isVerificationReason(verifyErr, "checksum_mismatch") {
 				t.Fatalf("duplicate checksum paths must fail before digest overwrite: %v", verifyErr)
@@ -256,30 +256,30 @@ func TestVerifyBundleRejectsUnsafeAndCapabilityFailures_Unit(t *testing.T) {
 	missingRequired := removeZipMember(t, archiveBytes(t, validBundle), "data/records.ndjson")
 	_, err = verifyBundleBytes(t, verificationBytesInput{
 		Bundle: missingRequired,
-		Limits: Limits{Archives: archivepolicy.Limits{MaxMembers: 100, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}},
+		Limits: Limits{Archives: ArchiveLimits{MaxMembers: 100, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}},
 	})
 	if !isVerificationReason(err, "missing_required_file") {
 		t.Fatalf("missing required file reason mismatch: %v", err)
 	}
 
-	withZipDirectories := appendZipMember(t, appendZipMember(t, archiveBytes(t, validBundle), "data/", nil), "integrity/", nil)
+	withZipDirectories := portabilitysupport.AppendZipFile(t, portabilitysupport.AppendZipFile(t, archiveBytes(t, validBundle), "data/", nil), "integrity/", nil)
 	if _, err = verifyBundleBytes(t, verificationBytesInput{
 		Bundle: withZipDirectories,
-		Limits: Limits{Archives: archivepolicy.Limits{MaxMembers: 100, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}},
+		Limits: Limits{Archives: ArchiveLimits{MaxMembers: 100, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}},
 	}); err != nil {
 		t.Fatalf("safe ZIP directory members must be ignored as structural entries: %v", err)
 	}
 	_, err = verifyBundleBytes(t, verificationBytesInput{
 		Bundle: withZipDirectories,
-		Limits: Limits{Archives: archivepolicy.Limits{MaxMembers: int64(len(zipFilesMap(t, archiveBytes(t, validBundle))) + 1), MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}},
+		Limits: Limits{Archives: ArchiveLimits{MaxMembers: int64(len(portabilitysupport.ZipFiles(t, archiveBytes(t, validBundle))) + 1), MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}},
 	})
 	if !isVerificationReason(err, "archive_member_count_exceeded") {
 		t.Fatalf("ZIP directory entries must count against member limits: %v", err)
 	}
-	unsafeDirectory := appendZipMember(t, archiveBytes(t, validBundle), "../data/", nil)
+	unsafeDirectory := portabilitysupport.AppendZipFile(t, archiveBytes(t, validBundle), "../data/", nil)
 	_, err = verifyBundleBytes(t, verificationBytesInput{
 		Bundle: unsafeDirectory,
-		Limits: Limits{Archives: archivepolicy.Limits{MaxMembers: 100, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}},
+		Limits: Limits{Archives: ArchiveLimits{MaxMembers: 100, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}},
 	})
 	if !isVerificationReason(err, "invalid_member_path") {
 		t.Fatalf("unsafe ZIP directory reason mismatch: %v", err)
@@ -287,30 +287,30 @@ func TestVerifyBundleRejectsUnsafeAndCapabilityFailures_Unit(t *testing.T) {
 	unsupportedZipMember := appendZipSymlink(t, archiveBytes(t, validBundle), "data/member-link", "manifest.json")
 	_, err = verifyBundleBytes(t, verificationBytesInput{
 		Bundle: unsupportedZipMember,
-		Limits: Limits{Archives: archivepolicy.Limits{MaxMembers: 100, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}},
+		Limits: Limits{Archives: ArchiveLimits{MaxMembers: 100, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}},
 	})
 	if !isVerificationReason(err, "unsupported_member_type") {
 		t.Fatalf("unsupported ZIP member reason mismatch: %v", err)
 	}
-	withTarDirectories := newTarGzip(t, []string{"data", "integrity/"}, zipFilesMap(t, archiveBytes(t, validBundle)))
+	withTarDirectories := newTarGzip(t, []string{"data", "integrity/"}, portabilitysupport.ZipFiles(t, archiveBytes(t, validBundle)))
 	if _, err = verifyBundleBytes(t, verificationBytesInput{
 		Bundle: withTarDirectories,
-		Limits: Limits{Archives: archivepolicy.Limits{MaxMembers: 100, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}},
+		Limits: Limits{Archives: ArchiveLimits{MaxMembers: 100, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}},
 	}); err != nil {
 		t.Fatalf("safe TAR directory members must be ignored as structural entries: %v", err)
 	}
 	_, err = verifyBundleBytes(t, verificationBytesInput{
 		Bundle: withTarDirectories,
-		Limits: Limits{Archives: archivepolicy.Limits{MaxMembers: int64(len(zipFilesMap(t, archiveBytes(t, validBundle))) + 1), MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}},
+		Limits: Limits{Archives: ArchiveLimits{MaxMembers: int64(len(portabilitysupport.ZipFiles(t, archiveBytes(t, validBundle))) + 1), MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}},
 	})
 	if !isVerificationReason(err, "archive_member_count_exceeded") {
 		t.Fatalf("TAR directory entries must count against member limits: %v", err)
 	}
 
-	withSignature := appendZipMember(t, archiveBytes(t, validBundle), "integrity/signature.ed25519", []byte("not-a-supported-signature"))
+	withSignature := portabilitysupport.AppendZipFile(t, archiveBytes(t, validBundle), "integrity/signature.ed25519", []byte("not-a-supported-signature"))
 	_, err = verifyBundleBytes(t, verificationBytesInput{
 		Bundle: withSignature,
-		Limits: Limits{Archives: archivepolicy.Limits{MaxMembers: 100, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}},
+		Limits: Limits{Archives: ArchiveLimits{MaxMembers: 100, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}},
 	})
 	if !isVerificationReason(err, "signature_mismatch") {
 		t.Fatalf("signature reason mismatch: %v", err)
@@ -321,7 +321,7 @@ func TestVerifyBundleRejectsUnsafeAndCapabilityFailures_Unit(t *testing.T) {
 	})
 	_, err = verifyBundleBytes(t, verificationBytesInput{
 		Bundle: malformedMode,
-		Limits: Limits{Archives: archivepolicy.Limits{MaxMembers: 100, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}},
+		Limits: Limits{Archives: ArchiveLimits{MaxMembers: 100, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}},
 	})
 	if !isVerificationReason(err, "malformed_manifest") {
 		t.Fatalf("invalid reference_pack_mode reason mismatch: %v", err)
@@ -332,7 +332,7 @@ func TestVerifyBundleRejectsUnsafeAndCapabilityFailures_Unit(t *testing.T) {
 	})
 	_, err = verifyBundleBytes(t, verificationBytesInput{
 		Bundle: malformedOptionalSection,
-		Limits: Limits{Archives: archivepolicy.Limits{MaxMembers: 100, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}},
+		Limits: Limits{Archives: ArchiveLimits{MaxMembers: 100, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}},
 	})
 	if !isVerificationReason(err, "malformed_manifest") {
 		t.Fatalf("unknown optional_sections token reason mismatch: %v", err)
@@ -343,7 +343,7 @@ func TestVerifyBundleRejectsUnsafeAndCapabilityFailures_Unit(t *testing.T) {
 	})
 	_, err = verifyBundleBytes(t, verificationBytesInput{
 		Bundle: unsupportedRequired,
-		Limits: Limits{Archives: archivepolicy.Limits{MaxMembers: 100, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}},
+		Limits: Limits{Archives: ArchiveLimits{MaxMembers: 100, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}},
 	})
 	if !errors.Is(err, errExtensionCapabilityNotSupported) {
 		t.Fatalf("unsupported required capability reason mismatch: %v", err)
@@ -353,17 +353,17 @@ func TestVerifyBundleRejectsUnsafeAndCapabilityFailures_Unit(t *testing.T) {
 	})
 	_, err = verifyBundleBytes(t, verificationBytesInput{
 		Bundle: malformedRequired,
-		Limits: Limits{Archives: archivepolicy.Limits{MaxMembers: 100, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}},
+		Limits: Limits{Archives: ArchiveLimits{MaxMembers: 100, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}},
 	})
 	if !isVerificationReason(err, "malformed_manifest") {
 		t.Fatalf("structurally invalid required capability reason mismatch: %v", err)
 	}
-	capabilityFiles := zipFilesMap(t, unsupportedRequired)
+	capabilityFiles := portabilitysupport.ZipFiles(t, unsupportedRequired)
 	capabilityFiles["data/records.ndjson"] = append(capabilityFiles["data/records.ndjson"], []byte("{}\n")...)
-	capabilityWithBadChecksum := newZip(t, capabilityFiles)
+	capabilityWithBadChecksum := portabilitysupport.FilesZip(t, capabilityFiles)
 	_, err = verifyBundleBytes(t, verificationBytesInput{
 		Bundle: capabilityWithBadChecksum,
-		Limits: Limits{Archives: archivepolicy.Limits{MaxMembers: 100, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}},
+		Limits: Limits{Archives: ArchiveLimits{MaxMembers: 100, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}},
 	})
 	if !isVerificationReason(err, "checksum_mismatch") {
 		t.Fatalf("archive integrity must precede capability rejection: %v", err)
@@ -385,7 +385,7 @@ func TestVerifyBundleRejectsUnsafeAndCapabilityFailures_Unit(t *testing.T) {
 	}
 	if _, err = verifyBundleBytes(t, verificationBytesInput{
 		Bundle: archiveBytes(t, withKnownOptionalSection),
-		Limits: Limits{Archives: archivepolicy.Limits{MaxMembers: 100, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}},
+		Limits: Limits{Archives: ArchiveLimits{MaxMembers: 100, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}},
 	}); err != nil {
 		t.Fatalf("known unsupported optional embedded section must not block core verification: %v", err)
 	}
@@ -413,7 +413,7 @@ func TestVerifyBundleRejectsMalformedManifestVersion_Unit(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			_, verifyErr := verifyBundleBytes(t, verificationBytesInput{
 				Bundle: replaceManifestFields(t, archiveBytes(t, bundle), mutate),
-				Limits: Limits{Archives: archivepolicy.Limits{MaxMembers: 100, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}},
+				Limits: Limits{Archives: ArchiveLimits{MaxMembers: 100, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}},
 			})
 			if !isVerificationReason(verifyErr, "malformed_manifest") {
 				t.Fatalf("version form must fail as malformed_manifest, got %v", verifyErr)
@@ -435,7 +435,7 @@ func TestVerifyBundleRejectsUnsupportedAndMixedTimelineVersions_Unit(t *testing.
 	}
 	for _, version := range []int{8} {
 		original := replaceManifestFields(t, archiveBytes(t, bundle), func(manifest map[string]any) { manifest["bundle_version"] = version })
-		verified, err := verifyBundleBytes(t, verificationBytesInput{Bundle: original, Limits: Limits{Archives: archivepolicy.Limits{MaxMembers: 100, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}}})
+		verified, err := verifyBundleBytes(t, verificationBytesInput{Bundle: original, Limits: Limits{Archives: ArchiveLimits{MaxMembers: 100, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}}})
 		if err != nil || verified.Manifest.BundleVersion != version {
 			t.Fatalf("original version %d integrity admission: %v", version, err)
 		}
@@ -448,7 +448,7 @@ func TestVerifyBundleRejectsUnsupportedAndMixedTimelineVersions_Unit(t *testing.
 			})
 			if _, verifyErr := verifyBundleBytes(t, verificationBytesInput{
 				Bundle: unsupported,
-				Limits: Limits{Archives: archivepolicy.Limits{MaxMembers: 100, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}},
+				Limits: Limits{Archives: ArchiveLimits{MaxMembers: 100, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}},
 			}); !isVerificationReason(verifyErr, "unsupported_bundle_version") {
 				t.Fatalf("unsupported integer version %d reason mismatch: %v", version, verifyErr)
 			}
@@ -462,13 +462,13 @@ func TestVerifyBundleRejectsUnsupportedAndMixedTimelineVersions_Unit(t *testing.
 		"unknown core member":      {"data/unknown.ndjson"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			mixedFiles := zipFilesMap(t, archiveBytes(t, bundle))
+			mixedFiles := portabilitysupport.ZipFiles(t, archiveBytes(t, bundle))
 			for _, path := range additionalPaths {
 				mixedFiles[path] = []byte{}
 			}
 			if _, verifyErr := verifyBundleBytes(t, verificationBytesInput{
-				Bundle: zipFromFiles(t, mixedFiles),
-				Limits: Limits{Archives: archivepolicy.Limits{MaxMembers: 100, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}},
+				Bundle: portabilitysupport.FilesZip(t, mixedFiles),
+				Limits: Limits{Archives: ArchiveLimits{MaxMembers: 100, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024}},
 			}); !isVerificationReason(verifyErr, "malformed_manifest") {
 				t.Fatalf("closed path classification mismatch: %v", verifyErr)
 			}
@@ -477,7 +477,7 @@ func TestVerifyBundleRejectsUnsupportedAndMixedTimelineVersions_Unit(t *testing.
 }
 
 func TestCompressionRatioBoundaryUsesThresholdComparison_Unit(t *testing.T) {
-	limits := Limits{Archives: archivepolicy.Limits{MaxCompressionRatio: 3}}
+	limits := Limits{Archives: ArchiveLimits{MaxCompressionRatio: 3}}
 	if err := checkCompressionRatio(300, 100, limits); err != nil {
 		t.Fatalf("exact compression ratio limit must pass: %v", err)
 	}

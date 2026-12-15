@@ -2,7 +2,6 @@ package incidentbundles
 
 import (
 	"archive/tar"
-	"archive/zip"
 	"bytes"
 	"compress/gzip"
 	"context"
@@ -15,7 +14,7 @@ import (
 	"time"
 
 	"github.com/JochiRaider/cartulary/internal/modules/stagedobjects"
-	"github.com/JochiRaider/cartulary/internal/platform/archivepolicy"
+	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
 )
 
 // testLimits are the deployment defaults of limits.archives and
@@ -23,7 +22,7 @@ import (
 // positive limits, so a test narrows one ceiling from these values.
 func testLimits() Limits {
 	return Limits{
-		Archives:        archivepolicy.Limits{DefaultMaxExtractedBytes: 1 << 30, MaxCompressionRatio: 100, MaxMembers: 10000},
+		Archives:        ArchiveLimits{MaxCompressionRatio: 100, MaxMembers: 10000},
 		IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 64 << 30},
 	}
 }
@@ -49,7 +48,7 @@ func verifyBundleBytes(t testing.TB, input verificationBytesInput) (verifiedBund
 func archiveBytes(t testing.TB, archive bundleArchive) []byte {
 	t.Helper()
 	var output bytes.Buffer
-	if err := archive.Write(&output); err != nil {
+	if err := writeZIPMembers(context.Background(), &output, archive.members); err != nil {
 		t.Fatal(err)
 	}
 	return output.Bytes()
@@ -147,7 +146,7 @@ func withAdditionalBundleFiles(files map[string][]byte, additional map[string][]
 
 func replaceManifestFields(t testing.TB, bundle []byte, update func(map[string]any)) []byte {
 	t.Helper()
-	files := zipFilesMap(t, bundle)
+	files := portabilitysupport.ZipFiles(t, bundle)
 	var manifest map[string]any
 	if err := json.Unmarshal(files["manifest.json"], &manifest); err != nil {
 		t.Fatalf("decode manifest: %v", err)
@@ -158,173 +157,25 @@ func replaceManifestFields(t testing.TB, bundle []byte, update func(map[string]a
 		t.Fatalf("encode manifest: %v", err)
 	}
 	files["manifest.json"] = manifestBytes
-	return zipFromFiles(t, files)
-}
-
-func zipFilesMap(t testing.TB, bundle []byte) map[string][]byte {
-	t.Helper()
-	reader, err := zip.NewReader(bytes.NewReader(bundle), int64(len(bundle)))
-	if err != nil {
-		t.Fatalf("open zip: %v", err)
-	}
-	files := map[string][]byte{}
-	for _, member := range reader.File {
-		rc, err := member.Open()
-		if err != nil {
-			t.Fatalf("open member %s: %v", member.Name, err)
-		}
-		data, err := io.ReadAll(rc)
-		_ = rc.Close()
-		if err != nil {
-			t.Fatalf("read member %s: %v", member.Name, err)
-		}
-		files[member.Name] = data
-	}
-	return files
-}
-
-func zipFromFiles(t testing.TB, files map[string][]byte) []byte {
-	t.Helper()
-	var buf bytes.Buffer
-	zw := zip.NewWriter(&buf)
-	paths := make([]string, 0, len(files))
-	for path := range files {
-		paths = append(paths, path)
-	}
-	slices.Sort(paths)
-	for _, path := range paths {
-		w, err := zw.Create(path)
-		if err != nil {
-			t.Fatalf("create member %s: %v", path, err)
-		}
-		if _, err := w.Write(files[path]); err != nil {
-			t.Fatalf("write member %s: %v", path, err)
-		}
-	}
-	if err := zw.Close(); err != nil {
-		t.Fatalf("close zip: %v", err)
-	}
-	return buf.Bytes()
+	return portabilitysupport.FilesZip(t, files)
 }
 
 func removeZipMember(t testing.TB, bundle []byte, memberPath string) []byte {
 	t.Helper()
-	reader, err := zip.NewReader(bytes.NewReader(bundle), int64(len(bundle)))
-	if err != nil {
-		t.Fatalf("open zip: %v", err)
-	}
-	var buf bytes.Buffer
-	zw := zip.NewWriter(&buf)
 	found := false
-	for _, member := range reader.File {
-		if member.Name == memberPath {
-			found = true
-			continue
-		}
-		rc, err := member.Open()
-		if err != nil {
-			t.Fatalf("open member %s: %v", member.Name, err)
-		}
-		data, err := io.ReadAll(rc)
-		_ = rc.Close()
-		if err != nil {
-			t.Fatalf("read member %s: %v", member.Name, err)
-		}
-		w, err := zw.Create(member.Name)
-		if err != nil {
-			t.Fatalf("create member %s: %v", member.Name, err)
-		}
-		if _, err := w.Write(data); err != nil {
-			t.Fatalf("write member %s: %v", member.Name, err)
-		}
-	}
+	rewritten := portabilitysupport.RewriteZip(t, bundle, func(name string, data []byte) ([]byte, bool) {
+		found = found || name == memberPath
+		return data, name != memberPath
+	})
 	if !found {
 		t.Fatalf("zip member %s not found", memberPath)
 	}
-	if err := zw.Close(); err != nil {
-		t.Fatalf("close zip: %v", err)
-	}
-	return buf.Bytes()
-}
-
-func appendZipMember(t testing.TB, bundle []byte, memberPath string, payload []byte) []byte {
-	t.Helper()
-	reader, err := zip.NewReader(bytes.NewReader(bundle), int64(len(bundle)))
-	if err != nil {
-		t.Fatalf("open zip: %v", err)
-	}
-	var buf bytes.Buffer
-	zw := zip.NewWriter(&buf)
-	for _, member := range reader.File {
-		rc, err := member.Open()
-		if err != nil {
-			t.Fatalf("open member %s: %v", member.Name, err)
-		}
-		data, err := io.ReadAll(rc)
-		_ = rc.Close()
-		if err != nil {
-			t.Fatalf("read member %s: %v", member.Name, err)
-		}
-		w, err := zw.Create(member.Name)
-		if err != nil {
-			t.Fatalf("create member %s: %v", member.Name, err)
-		}
-		if _, err := w.Write(data); err != nil {
-			t.Fatalf("write member %s: %v", member.Name, err)
-		}
-	}
-	w, err := zw.Create(memberPath)
-	if err != nil {
-		t.Fatalf("create appended member %s: %v", memberPath, err)
-	}
-	if _, err := w.Write(payload); err != nil {
-		t.Fatalf("write appended member %s: %v", memberPath, err)
-	}
-	if err := zw.Close(); err != nil {
-		t.Fatalf("close zip: %v", err)
-	}
-	return buf.Bytes()
+	return rewritten
 }
 
 func appendZipSymlink(t testing.TB, bundle []byte, memberPath string, target string) []byte {
 	t.Helper()
-	reader, err := zip.NewReader(bytes.NewReader(bundle), int64(len(bundle)))
-	if err != nil {
-		t.Fatalf("open zip: %v", err)
-	}
-	var buf bytes.Buffer
-	zw := zip.NewWriter(&buf)
-	for _, member := range reader.File {
-		rc, err := member.Open()
-		if err != nil {
-			t.Fatalf("open member %s: %v", member.Name, err)
-		}
-		data, err := io.ReadAll(rc)
-		_ = rc.Close()
-		if err != nil {
-			t.Fatalf("read member %s: %v", member.Name, err)
-		}
-		w, err := zw.Create(member.Name)
-		if err != nil {
-			t.Fatalf("create member %s: %v", member.Name, err)
-		}
-		if _, err := w.Write(data); err != nil {
-			t.Fatalf("write member %s: %v", member.Name, err)
-		}
-	}
-	header := &zip.FileHeader{Name: memberPath}
-	header.SetMode(os.ModeSymlink | 0o777)
-	w, err := zw.CreateHeader(header)
-	if err != nil {
-		t.Fatalf("create symlink member %s: %v", memberPath, err)
-	}
-	if _, err := w.Write([]byte(target)); err != nil {
-		t.Fatalf("write symlink member %s: %v", memberPath, err)
-	}
-	if err := zw.Close(); err != nil {
-		t.Fatalf("close zip: %v", err)
-	}
-	return buf.Bytes()
+	return portabilitysupport.AppendZip(t, bundle, portabilitysupport.ZipMember{Name: memberPath, Data: []byte(target), Mode: os.ModeSymlink | 0o777})
 }
 
 func newTarGzip(t testing.TB, directories []string, files map[string][]byte) []byte {
@@ -356,25 +207,6 @@ func newTarGzip(t testing.TB, directories []string, files map[string][]byte) []b
 	}
 	if err := gz.Close(); err != nil {
 		t.Fatalf("close gzip: %v", err)
-	}
-	return buf.Bytes()
-}
-
-func newZip(t testing.TB, files map[string][]byte) []byte {
-	t.Helper()
-	var buf bytes.Buffer
-	zw := zip.NewWriter(&buf)
-	for path, data := range files {
-		w, err := zw.Create(path)
-		if err != nil {
-			t.Fatalf("create zip member: %v", err)
-		}
-		if _, err := w.Write(data); err != nil {
-			t.Fatalf("write zip member: %v", err)
-		}
-	}
-	if err := zw.Close(); err != nil {
-		t.Fatalf("close zip: %v", err)
 	}
 	return buf.Bytes()
 }

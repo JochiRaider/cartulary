@@ -108,7 +108,7 @@ func (p *referenceProbe) add(recordType string) uuid.UUID {
 func (p *referenceProbe) check(t *testing.T, keys []string) (referenceOutcome, error) {
 	t.Helper()
 	store := portabilitysupport.NewPreparationStore()
-	stager := incidentportability.NewSortedKeyStager(t.Context(), store, "prepared/references/", 0)
+	stager := incidentportability.NewSortedKeyStager(t.Context(), store, "prepared/references/")
 	for _, key := range keys {
 		if err := stager.Add(key); err != nil {
 			t.Fatal(err)

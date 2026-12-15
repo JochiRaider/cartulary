@@ -2,12 +2,12 @@ package incidentportabilityassembly
 
 import (
 	"context"
-	"errors"
 	"regexp"
 	"strings"
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles"
 	"github.com/JochiRaider/cartulary/internal/platform/rootedfs"
 )
 
@@ -58,8 +58,9 @@ type namespaceEntry struct {
 }
 
 // visitNamespace reports every entry of one namespace; a namespace that was
-// never created is empty. Any other entry fails the visit: something other
-// than this storage writes there.
+// never created is empty. An entry this storage did not write is skipped:
+// the walk goes on, then returns an *incidentbundles.UnexpectedStoredObjectsError
+// naming each one, since something other than this storage writes there.
 func visitNamespace(ctx context.Context, root *rootedfs.Root, namespace rootedfs.Reference, suffix string, visit func(namespaceEntry) error) error {
 	components := strings.Split(namespace.String(), "/")
 	for depth := range components {
@@ -68,12 +69,18 @@ func visitNamespace(ctx context.Context, root *rootedfs.Root, namespace rootedfs
 			return err
 		}
 	}
-	return root.VisitDirectory(ctx, namespace, func(entry rootedfs.DirectoryEntry) error {
+	var unexpected []string
+	err := root.VisitDirectory(ctx, namespace, func(entry rootedfs.DirectoryEntry) error {
 		key := entry.Reference.String()
 		unfinished := unfinishedWrite.MatchString(strings.TrimPrefix(key, namespace.String()+"/"))
 		if _, named := parseKey(key, namespace, suffix); entry.Directory || !named && !unfinished {
-			return errors.New("incident bundle storage holds an unexpected object: " + key)
+			unexpected = append(unexpected, key)
+			return nil
 		}
 		return visit(namespaceEntry{key: key, unfinished: unfinished})
 	})
+	if err != nil || len(unexpected) == 0 {
+		return err
+	}
+	return &incidentbundles.UnexpectedStoredObjectsError{Keys: unexpected}
 }

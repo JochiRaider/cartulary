@@ -59,7 +59,7 @@ func TestRevisionsIncidentBundleExactAttribution(t *testing.T) {
 		bundle[revisionsTestHistoryPath] = encodePortableRows(t, revisionRows)
 		return bundle
 	}
-	want := []incidentportability.ImportedAttribution{
+	want := []portabilitysupport.ImportedAttribution{
 		{SourceTable: "change_sets", SourceRowID: changeSets[0], SourceColumn: "actor_user_id", SourceActorID: portableActors[0].String(), LocalUserID: h.actor.ID},
 		{SourceTable: "change_sets", SourceRowID: changeSets[1], SourceColumn: "actor_user_id", SourceActorID: portableActors[1].String(), LocalUserID: h.actor.ID},
 	}

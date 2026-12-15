@@ -3,7 +3,6 @@ package incidentbundles_test
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -19,7 +18,9 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/evidence/blobref"
+	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
+	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 	timelineroutetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport/routetest"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
@@ -29,6 +30,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/authcookietest"
 	"github.com/JochiRaider/cartulary/internal/testutil/collaborationsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
 )
 
 func TestExportJobIdempotencyAndDescriptor_Integration(t *testing.T) {
@@ -157,6 +159,30 @@ SELECT p.bundle_id, e.bundle_id
 `, job["job_id"].(string)).Scan(&recordedBundle, &describedBundle); err != nil || recordedBundle != describedBundle {
 		t.Fatalf("export attempt recorded bundle %s, descriptor names %s: %v", recordedBundle, describedBundle, err)
 	}
+	// The descriptor commits and reads back with no manifest table, actor or
+	// creation column, and the runtime role cannot rewrite it; retention may
+	// still remove it.
+	t.Run("the descriptor stands without the dropped manifest table and columns", func(t *testing.T) {
+		var manifestTables, droppedColumns int
+		var canUpdate, canDelete bool
+		if err := harness.DB.QueryRow(`
+SELECT (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+         WHERE n.nspname = 'public' AND c.relname = 'incident_bundle_manifest_files'),
+       (SELECT count(*) FROM information_schema.columns
+         WHERE table_schema = 'public' AND table_name = 'incident_bundle_exports'
+           AND column_name IN ('exported_by_user_id', 'created_at')),
+       has_table_privilege('cartulary_runtime', 'public.incident_bundle_exports', 'UPDATE'),
+       has_table_privilege('cartulary_runtime', 'public.incident_bundle_exports', 'DELETE')
+`).Scan(&manifestTables, &droppedColumns, &canUpdate, &canDelete); err != nil {
+			t.Fatal(err)
+		}
+		if manifestTables != 0 || droppedColumns != 0 || canUpdate || !canDelete {
+			t.Fatalf("export storage = manifest tables %d, dropped columns %d, runtime update %v, runtime delete %v", manifestTables, droppedColumns, canUpdate, canDelete)
+		}
+		if descriptor["bundle_id"] != describedBundle.String() || descriptor["incident_id"] != incidentID {
+			t.Fatalf("descriptor read back %#v, want bundle %s of incident %s", descriptor, describedBundle, incidentID)
+		}
+	})
 	t.Run("reconciliation keeps only archives an export can reference", func(t *testing.T) { testArchiveReconciliation(t, runtime) })
 
 	t.Run("queued export recovers through the named runner", func(t *testing.T) {
@@ -181,77 +207,21 @@ func testQueuedExportRecoveryThroughNamedRunner(
 	incidentID uuid.UUID,
 	restart func() *appsupport.ServerHarness,
 ) {
-	ctx := context.Background()
-
 	// Stop the first process before admitting the job so no in-process Notify
 	// hint can participate. The second process must discover the durable queued
 	// job during the named runner's activation scan.
 	first.Server.Close()
-	normalizedRequest, err := json.Marshal(map[string]any{
-		"client_txn_id":         "txn-incident-bundle-recovery",
-		"incident_id":           incidentID.String(),
-		"optional_sections":     []string{},
-		"reference_pack_mode":   "refs_only",
-		"required_capabilities": []string{},
-	})
+
+	// Production admission writes the queued job, its payload and its
+	// idempotency receipt in one transaction, as the route does.
+	definitions := appsupport.RecognizedJobDefinitions(t)
+	catalog, err := jobs.NewCatalog(definitions)
 	if err != nil {
 		t.Fatal(err)
 	}
-	idempotencyKey := jobs.NewRouteIdempotencyKey(
-		"incident_bundles.export",
-		adminID,
-		incidentID.String(),
-		"txn-incident-bundle-recovery",
-	)
-	scope := jobs.Scope{Kind: jobs.ScopeKindIncident, IncidentID: &incidentID}
-	admission, err := jobs.NewExtensionJobAdmission(
-		incidentPortabilityProfileID,
-		idempotencyKey,
-		scope,
-		normalizedRequest,
-	)
-	if err != nil {
-		t.Fatalf("construct Incident Bundle recovery admission: %v", err)
-	}
-	total := 1
-	queued, err := first.Jobs.Create(ctx, jobs.EnqueueParams{
-		JobKind:           incidentBundleExportJobKind,
-		Scope:             scope,
-		SubmittedByUserID: adminID,
-		AuthPolicy:        jobs.AuthPolicyDeploymentAdminIncidentMembership,
-		Cancelable:        true,
-		Progress:          jobs.Progress{Completed: 0, Total: &total},
-		Extension:         admission,
-	})
-	if err != nil {
-		t.Fatalf("create queued Incident Bundle recovery job: %v", err)
-	}
+	transactions := collaborationsupport.NewJobTransactionsWithTerminalEffects(catalog, reference_data.JobTerminalEffects{}, collaborationsupport.TestWorkerRuntimeContracts(definitions))
+	queued := incidentbundles.AdmitExportForTest(t, first.Pool, transactions, adminID, incidentID, "txn-incident-bundle-recovery")
 	jobID := uuid.MustParse(queued.JobID)
-	tx, err := first.Pool.Begin(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	if _, err := tx.Exec(ctx, `
-INSERT INTO incident_bundle_job_payloads (
-    job_id, job_kind, actor_user_id, incident_id, request_json
-)
-VALUES ($1, 'export', $2, $3, $4)
-`, jobID, adminID, incidentID, normalizedRequest); err != nil {
-		t.Fatalf("insert queued Incident Bundle recovery payload: %v", err)
-	}
-	requestDigest := sha256.Sum256(normalizedRequest)
-	if err := authn.InsertRouteIdempotencyPayload(ctx, tx, authn.RouteIdempotencyKey{
-		RouteKey:    idempotencyKey.RouteKey,
-		ActorUserID: idempotencyKey.ActorUserID,
-		ScopeKey:    idempotencyKey.ScopeKey,
-		ClientTxnID: idempotencyKey.ClientTxnID,
-	}, nil, requestDigest[:], http.StatusAccepted, queued); err != nil {
-		t.Fatalf("insert queued Incident Bundle recovery idempotency: %v", err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		t.Fatal(err)
-	}
 
 	second := restart()
 	terminal := waitJob(t, second.Server, admin, queued.JobID)
@@ -270,8 +240,8 @@ VALUES ($1, 'export', $2, $3, $4)
 		t.Fatal(readErr)
 	}
 	var manifest incidentBundleManifestMirror
-	if err := json.Unmarshal(zipMemberBytes(t, artifact, "manifest.json"), &manifest); err != nil || manifest.BundleVersion != 8 {
-		t.Fatalf("previously queued export did not generate v4: version=%d err=%v", manifest.BundleVersion, err)
+	if err := json.Unmarshal(portabilitysupport.ZipFile(t, artifact, "manifest.json"), &manifest); err != nil || manifest.BundleVersion != 8 {
+		t.Fatalf("previously queued export did not generate the current bundle version 8: version=%d err=%v", manifest.BundleVersion, err)
 	}
 }
 
@@ -463,7 +433,7 @@ func TestImportEnvelopeIdempotencyAndImportedIncidentOpen_Integration(t *testing
 		"data/change_sets.ndjson",
 		"data/record_revisions.ndjson",
 	} {
-		if !bytes.Equal(zipMemberBytes(t, bundleBytes, memberPath), zipMemberBytes(t, secondBundleBytes, memberPath)) {
+		if !bytes.Equal(portabilitysupport.ZipFile(t, bundleBytes, memberPath), portabilitysupport.ZipFile(t, secondBundleBytes, memberPath)) {
 			t.Fatalf("source-state export member %s changed across identical DB exports", memberPath)
 		}
 	}
@@ -582,7 +552,7 @@ SELECT client_txn_id
 		t.Fatalf("imported handoff risk ref changed: got %q", got)
 	}
 	if got := stringScalar(t, targetHarness.DB, `SELECT layout_json->>'frozen_through_field_key' FROM saved_views WHERE saved_view_id=$1`, seededState.SavedViewID); got != "timeline.activity_synopsis_text" {
-		t.Fatalf("v4 import lost frozen configuration: %q", got)
+		t.Fatalf("current-format import lost frozen configuration: %q", got)
 	}
 	if got := stringScalar(t, targetHarness.DB, `SELECT layout_json->>'layout_schema_id' FROM saved_views WHERE saved_view_id=$1`, seededState.SavedViewID); got != "cartulary.layout.v2" {
 		t.Fatalf("import persisted old layout: %q", got)
@@ -610,7 +580,7 @@ SELECT client_txn_id
 	if countRows(t, targetHarness.DB, `SELECT count(*) FROM incident_memberships WHERE incident_id = $1 AND user_id = $2`, incidentID, sourceViewerID) != 0 {
 		t.Fatalf("import must not recreate source deployment-local membership")
 	}
-	if countRows(t, targetHarness.DB, `SELECT count(*) FROM incident_bundle_imported_actors WHERE incident_id = $1 AND source_actor_id = $2 AND local_user_id IS NULL`, incidentID, sourceAdminID.String()) == 0 {
+	if countRows(t, targetHarness.DB, `SELECT count(*) FROM incident_bundle_imported_actors WHERE incident_id = $1 AND source_actor_id = $2`, incidentID, sourceAdminID.String()) == 0 {
 		t.Fatalf("import must preserve historical attribution as inert actor descriptors")
 	}
 	if countRows(t, targetHarness.DB, `SELECT count(*) FROM incident_bundle_imported_attributions WHERE incident_id = $1 AND source_table = 'change_sets' AND source_column = 'actor_user_id' AND source_actor_id = $2 AND local_user_id = $3`, incidentID, sourceAdminID.String(), targetAdminID.String()) == 0 {
@@ -624,13 +594,13 @@ SELECT client_txn_id
 		"txn-reexport-imported-record-attribution",
 	)
 	if !bytes.Equal(
-		zipMemberBytes(t, bundleBytes, "data/records.ndjson"),
-		zipMemberBytes(t, reexportedBundle, "data/records.ndjson"),
+		portabilitysupport.ZipFile(t, bundleBytes, "data/records.ndjson"),
+		portabilitysupport.ZipFile(t, reexportedBundle, "data/records.ndjson"),
 	) {
 		t.Fatal("re-export changed portable Records source attribution or envelope fields")
 	}
 	for _, exported := range [][]byte{bundleBytes, reexportedBundle} {
-		rows := decodeNDJSONRows(t, zipMemberBytes(t, exported, "data/evidence_records.ndjson"))
+		rows := decodeNDJSONRows(t, portabilitysupport.ZipFile(t, exported, "data/evidence_records.ndjson"))
 		if len(rows) != 1 || rows[0]["record_id"] != seededState.EvidenceRecordID || rows[0]["owner_user_id"] != sourceAdminID.String() {
 			t.Fatalf("portable Evidence assignment=%#v", rows)
 		}

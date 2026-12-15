@@ -143,6 +143,8 @@ const expectedMetricNames = [
   "cartulary.reference_pack.operation.duration",
   "cartulary.reference_pack.collection.last_success.age",
   "cartulary.reference_pack.integrity_scan.last_success.age",
+  "cartulary.incident_bundles.operation.duration",
+  "cartulary.incident_bundles.reconciliation.last_success.age",
   "cartulary.postgres.operation.duration",
   "cartulary.objectstore.operation.duration",
   "cartulary.objectstore.transfer.bytes",
@@ -475,6 +477,8 @@ function validateCartularySignalRegistry(registry, checks) {
     "cartulary.reference_pack.operation.duration",
     "cartulary.reference_pack.collection.last_success.age",
     "cartulary.reference_pack.integrity_scan.last_success.age",
+    "cartulary.incident_bundles.operation.duration",
+    "cartulary.incident_bundles.reconciliation.last_success.age",
     "cartulary.recovery.operation.duration",
   ];
   // The schema holds the registry's structure; the checks below hold its
@@ -495,13 +499,14 @@ function validateCartularySignalRegistry(registry, checks) {
   const scopes = new Map((registry.scopes ?? []).map((scope) => [scope.scope_name, scope]));
   const metricNames = [...scopes.values()].flatMap((scope) => (scope.metrics ?? []).map((metric) => metric.metric_name));
   assert(
-    scopes.size === 4 &&
+    scopes.size === 5 &&
       scopes.has("cartulary.jobs") &&
       scopes.has("cartulary.network_flow") &&
       scopes.has("cartulary.reference_pack") &&
+      scopes.has("cartulary.incident_bundles") &&
       scopes.has("cartulary.recovery") &&
       JSON.stringify(metricNames) === JSON.stringify(expectedMetrics),
-    "Jobs, Network Flow, Reference Pack and Recovery expose the complete ordered metric registry",
+    "Jobs, Network Flow, Reference Pack, Incident Bundles and Recovery expose the complete ordered metric registry",
     checks,
     "signals.metric_registry",
   );

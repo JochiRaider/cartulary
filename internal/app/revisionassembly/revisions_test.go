@@ -360,8 +360,7 @@ func TestRevisionsRuntimeBuildsCapabilitiesFromOneClonedContributionSet(t *testi
 	if _, err := runtime.fieldResolver.ResolveViewSchema("cartulary.view.hosts.v1"); err != nil {
 		t.Fatalf("caller mutation escaped the retained conflict-field catalog: %v", err)
 	}
-	validator, ok := runtime.IncidentBundleSourcePort().(interface{ ValidateSourcePortContract() error })
-	if !ok || validator.ValidateSourcePortContract() != nil {
+	if runtime.IncidentBundleSourcePort().ValidateSourcePortContract() != nil {
 		t.Fatal("caller mutation escaped the retained Incident Bundle source port")
 	}
 }

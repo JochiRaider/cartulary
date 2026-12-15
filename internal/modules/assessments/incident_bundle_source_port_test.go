@@ -227,7 +227,7 @@ func TestAssessmentIncidentBundleAdmission_Unit(t *testing.T) {
 
 type assessmentAttributions struct {
 	local uuid.UUID
-	rows  []incidentportability.ImportedAttribution
+	rows  []portabilitysupport.ImportedAttribution
 }
 
 func (a *assessmentAttributions) ResolvePortableSourceActors(_ context.Context, _ incidentportability.Queryer, _ uuid.UUID, table, column string, ids []string) (map[string]string, error) {
@@ -308,7 +308,7 @@ func TestAssessmentIncidentBundleTransaction_Integration(t *testing.T) {
 					t.Fatal(err)
 				}
 				for _, row := range staged {
-					attributions.rows = append(attributions.rows, incidentportability.ImportedAttribution{SourceTable: row.SourceTable, SourceRowID: row.SourceRowID, SourceColumn: row.SourceColumn, SourceActorID: row.SourceActorID, LocalUserID: actor})
+					attributions.rows = append(attributions.rows, portabilitysupport.ImportedAttribution{SourceTable: row.SourceTable, SourceRowID: row.SourceRowID, SourceColumn: row.SourceColumn, SourceActorID: row.SourceActorID, LocalUserID: actor})
 				}
 				var raw []byte
 				if err := tx.QueryRow(ctx, `SELECT to_jsonb(a) FROM assessments a WHERE record_id=$1`, record).Scan(&raw); err != nil {
@@ -320,13 +320,13 @@ func TestAssessmentIncidentBundleTransaction_Integration(t *testing.T) {
 				}
 				// Independent complete stored oracle, including explicit NULLs and runtime actor remapping.
 				expected := map[string]any{"record_id": record.String(), "incident_id": incident.String(), "subject_record_id": subject.String(), "subject_type": kind, "assessment_state": "suspected", "confidence_score": json.Number("25"), "assessor_user_id": actor.String(), "assessed_at": "2000-01-01T00:00:00.000001+00:00", "created_at": "2026-01-01T00:00:00.123456+00:00", "updated_at": "2026-01-03T00:00:00+00:00", "deleted_at": nil, "deleted_by_user_id": nil, "rationale": "Evidence\n\tReason"}
-				expectedActors := []incidentportability.ImportedAttribution{{SourceTable: "assessments", SourceRowID: record.String(), SourceColumn: "assessor_user_id", SourceActorID: assessmentHistoricalActor.String(), LocalUserID: actor}}
+				expectedActors := []portabilitysupport.ImportedAttribution{{SourceTable: "assessments", SourceRowID: record.String(), SourceColumn: "assessor_user_id", SourceActorID: assessmentHistoricalActor.String(), LocalUserID: actor}}
 				if kind == "identity" {
 					expected["confidence_score"] = nil
 				}
 				if deleted {
 					expected["deleted_at"], expected["deleted_by_user_id"] = "2026-01-02T00:00:00+00:00", actor.String()
-					expectedActors = append(expectedActors, incidentportability.ImportedAttribution{SourceTable: "assessments", SourceRowID: record.String(), SourceColumn: "deleted_by_user_id", SourceActorID: assessmentHistoricalDeleter.String(), LocalUserID: actor})
+					expectedActors = append(expectedActors, portabilitysupport.ImportedAttribution{SourceTable: "assessments", SourceRowID: record.String(), SourceColumn: "deleted_by_user_id", SourceActorID: assessmentHistoricalDeleter.String(), LocalUserID: actor})
 				}
 				if !reflect.DeepEqual(actual, []map[string]any{expected}) || !reflect.DeepEqual(attributions.rows, expectedActors) {
 					t.Fatalf("stored=%#v, actors=%#v; want %#v / %#v", actual, attributions.rows, expected, expectedActors)

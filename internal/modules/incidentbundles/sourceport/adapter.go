@@ -87,7 +87,7 @@ func (a *Adapter) ValidateSourcePortContract() error {
 }
 
 func (a *Adapter) Export(ctx context.Context, exportContext ExportContext) error {
-	if a == nil || a.export == nil || exportContext.Query == nil || exportContext.Members == nil || exportContext.IncidentID == uuid.Nil {
+	if a == nil || a.export == nil || exportContext.Query == nil || exportContext.Members == nil || exportContext.Actors == nil || exportContext.IncidentID == uuid.Nil {
 		return fmt.Errorf("%w: missing export", ErrInvalidCatalog)
 	}
 	return a.export(ctx, exportContext)
@@ -101,7 +101,7 @@ func QueryExport(export func(context.Context, incidentportability.Queryer, uuid.
 
 func (a *Adapter) PrepareImport(ctx context.Context, bundle incidentportability.MemberReader, importContext ImportContext) (Prepared, error) {
 	if a == nil || a.prepare == nil || importContext.OperationID == "" ||
-		importContext.IncidentID == uuid.Nil || importContext.ActorUserID == uuid.Nil || a.descriptor.ContractMajor != ContractMajor {
+		importContext.IncidentID == uuid.Nil || importContext.ActorUserID == uuid.Nil {
 		return Prepared{}, fmt.Errorf("%w: missing preparation", ErrInvalidCatalog)
 	}
 	admitted := false

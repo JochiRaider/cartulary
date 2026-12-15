@@ -124,7 +124,7 @@ func (storage *RootStorage) OpenStaged(ctx context.Context, reference incidentbu
 // The admitted root owns creation, fsync, exclusive publication and removal on
 // any writer error. Hashes and counts describe acknowledged bytes only.
 func writeArchive(ctx context.Context, root *rootedfs.Root, reference rootedfs.Reference, maximum int64, write func(io.Writer) error) (incidentbundles.ArchiveContent, error) {
-	if maximum < 1 || maximum == int64(1<<63-1) || write == nil {
+	if maximum < 1 || write == nil {
 		return incidentbundles.ArchiveContent{}, errors.New("incident bundle archive write policy is invalid")
 	}
 	digest := sha256.New()

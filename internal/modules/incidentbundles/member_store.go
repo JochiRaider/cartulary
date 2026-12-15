@@ -17,10 +17,11 @@ type memberStaging interface {
 	OpenSealed(context.Context, string, stagedobjects.SealedReference) (io.ReadCloser, error)
 }
 
-// memberStore retains only sealed references. The existing staged-object scope
-// owns all bytes, leases, cleanup and later transfer of publication ownership.
+// memberBudget is the byte and member allowance several member stores share.
 type memberBudget struct{ bytes, members int64 }
 
+// memberStore retains only sealed references. The existing staged-object scope
+// owns all bytes, leases, cleanup and later transfer of publication ownership.
 type memberStore struct {
 	operationID    string
 	staging        memberStaging

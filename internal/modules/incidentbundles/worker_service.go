@@ -2,7 +2,6 @@ package incidentbundles
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"github.com/google/uuid"
@@ -53,12 +52,19 @@ type sourcePortCatalog interface {
 }
 
 type portabilityCoordinator interface {
-	Export(context.Context, ExportSnapshotQuery, uuid.UUID, incidentportability.MemberWriter, incidentportability.ActorReferences) error
-	PrepareImport(context.Context, PortabilityImportContext, incidentportability.MemberReader) (PreparedPortability, error)
-	ValidatePublication(context.Context, StatePresenceQuery, uuid.UUID) error
+	export(context.Context, ExportSnapshotQuery, uuid.UUID, incidentportability.MemberWriter, incidentportability.ActorReferences) error
+	prepareImport(context.Context, PortabilityImportContext, incidentportability.MemberReader) (preparedPortability, error)
+	validatePublication(context.Context, StatePresenceQuery, uuid.UUID) error
+}
+
+// transactionTimeout reports the cross-owner transaction deadline that a
+// transaction timeout's failure details name.
+type transactionTimeout interface {
+	Timeout() time.Duration
 }
 
 type transactionCoordinator interface {
+	transactionTimeout
 	Execute(context.Context, crossownertransaction.Operation) (crossownertransaction.Result, error)
 }
 
@@ -130,16 +136,10 @@ func newIncidentBundleWorker(dependencies workerDependencies) *incidentBundleWor
 }
 
 func (w *incidentBundleWorker) registerJobHandler() error {
-	if w == nil || w.jobRunner == nil {
-		return jobs.ErrNotConfigured
-	}
 	return w.jobRunner.RegisterHandler(bundleWorkerKind, w.executeJobID)
 }
 
 func (w *incidentBundleWorker) dispatch(jobIDText string) error {
-	if w == nil || w.jobRunner == nil {
-		return jobs.ErrNotConfigured
-	}
 	jobID, err := uuid.Parse(jobIDText)
 	if err != nil {
 		return err
@@ -159,17 +159,7 @@ func (w *incidentBundleWorker) executeJobID(ctx context.Context, execution jobs.
 	if err != nil {
 		return w.fail(ctx, execution, "", err)
 	}
-	return w.executePayload(ctx, execution, payload)
-}
-
-func (w *incidentBundleWorker) executePayload(ctx context.Context, execution jobs.Execution, payload jobPayload) error {
-	switch payload.JobKind {
-	case exportJob:
-		return w.executeExportJob(ctx, execution, payload)
-	case importJob:
-		return w.executeImportJob(ctx, execution, payload)
-	}
-	return w.fail(ctx, execution, "", errors.New("incident bundle job kind is not recognized"))
+	return payload.execute(ctx, w, execution)
 }
 
 // fail ends the job with the outcome classifyFailure assigns to cause and

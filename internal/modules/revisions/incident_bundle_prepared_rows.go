@@ -242,9 +242,9 @@ func (c *incidentBundleValidationCatalog) declaredSnapshotType(incidentID, recor
 // stageKeys reads the staged streams once and stages the bounded sorted runs
 // for change-set membership, record versions and record references.
 func (p *preparedRevisionsImport) stageKeys(ctx context.Context, store incidentportability.MemberWriter, reader incidentportability.MemberReader) (membership, versions incidentportability.SortedKeyRuns, err error) {
-	membershipKeys := incidentportability.NewSortedKeyStager(ctx, store, preparedMembershipPath, 0)
-	versionKeys := incidentportability.NewSortedKeyStager(ctx, store, preparedVersionsPath, 0)
-	referenceKeys := incidentportability.NewSortedKeyStager(ctx, store, preparedReferencesPath, 0)
+	membershipKeys := incidentportability.NewSortedKeyStager(ctx, store, preparedMembershipPath)
+	versionKeys := incidentportability.NewSortedKeyStager(ctx, store, preparedVersionsPath)
+	referenceKeys := incidentportability.NewSortedKeyStager(ctx, store, preparedReferencesPath)
 	if err := incidentportability.ReadPreparedRows(ctx, reader, p.changeSets, changeSetRowCodec{}, func(row stagedChangeSet) error {
 		return membershipKeys.Add(membershipKey(row.ChangeSetID, false))
 	}); err != nil {

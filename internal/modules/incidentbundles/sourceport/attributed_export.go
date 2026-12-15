@@ -87,7 +87,7 @@ func ExportAttributedRows(ctx context.Context, input ExportContext, spec Attribu
 						}
 						row[column] = actor
 					}
-					if row[column] != nil && input.Actors != nil {
+					if row[column] != nil {
 						actor, ok := row[column].(string)
 						if !ok {
 							return ErrInvalidCatalog

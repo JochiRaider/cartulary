@@ -88,10 +88,6 @@ func (r *recordingPortableAttributions) FlushImportedAttributions(ctx context.Co
 	return errors.Join(reader.Err(), reader.Close())
 }
 
-func (r *recordingPortableAttributions) CountImportedAttributions(context.Context, []string) (map[string]int64, error) {
-	return nil, errors.New("final write must not count attributions")
-}
-
 // checkPortableWriteOpensNoBundleMember is the WU red test "Apply opens no
 // bundle member after Begin" (Core 01 REQ-01-641): after preparation returns,
 // the final write opens no admitted bundle member and writes only staged rows.

@@ -198,7 +198,7 @@ func TestNetworkFlowPortableMemberAdmission(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			invocation, members := portableAdmissionFixture(t)
 			change := func(path string, edit func(map[string]any)) {
-				rows, err := incidentportability.DecodeStrictNDJSONObjects(members.MapBundle[portabilityMemberPrefix+path], path)
+				rows, err := incidentportability.DecodeNDJSON(members.MapBundle[portabilityMemberPrefix+path])
 				if err != nil {
 					t.Fatal(err)
 				}

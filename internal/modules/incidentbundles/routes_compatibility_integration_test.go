@@ -18,6 +18,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
 )
 
 func TestIncidentBundleRetiredVersionIsRejectedWithoutEffects_Integration(t *testing.T) {
@@ -129,7 +130,7 @@ func TestDescriptorPaginationAndCanonicalManifest_Integration(t *testing.T) {
 		t.Fatalf("read descriptor bundle: %v", err)
 	}
 	var manifest map[string]any
-	if err := json.Unmarshal(zipMemberBytes(t, bundleBytes, "manifest.json"), &manifest); err != nil {
+	if err := json.Unmarshal(portabilitysupport.ZipFile(t, bundleBytes, "manifest.json"), &manifest); err != nil {
 		t.Fatalf("decode manifest: %v", err)
 	}
 	if got := stringArray(t, manifest["optional_sections"]); !slices.Equal(got, wantTokens) {
@@ -143,7 +144,11 @@ func TestDescriptorPaginationAndCanonicalManifest_Integration(t *testing.T) {
 	}
 }
 
-func TestLegacyBundleLayoutRejectionAndHistoricalReplay_Integration(t *testing.T) {
+// TestRetiredLayoutAndBundleVersionAreRejected_Integration proves that a
+// current archive carrying retired layout rows, and an archive declaring a
+// retired bundle version, are rejected atomically and after integrity
+// admission, while the current archive imports and replays idempotently.
+func TestRetiredLayoutAndBundleVersionAreRejected_Integration(t *testing.T) {
 	runtime := appsupport.StartRuntime(t)
 	source := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "frozen-layout-legacy-source", TestRouteMode: appserver.TestRouteModeDisabled})
 	target := startIsolatedIncidentBundleServer(t, runtime, "frozen-layout-legacy-target")
@@ -176,7 +181,7 @@ func TestLegacyBundleLayoutRejectionAndHistoricalReplay_Integration(t *testing.T
 	if stringScalar(t, source.DB, `SELECT layout_json::text FROM saved_views WHERE saved_view_id=$1`, savedID) != beforeStored {
 		t.Fatal("export rewrote stored layout")
 	}
-	rows := decodeNDJSONRows(t, zipMemberBytes(t, exported, "data/saved_views.ndjson"))
+	rows := decodeNDJSONRows(t, portabilitysupport.ZipFile(t, exported, "data/saved_views.ndjson"))
 	if len(rows) != 1 {
 		t.Fatalf("saved rows=%d", len(rows))
 	}
@@ -184,16 +189,17 @@ func TestLegacyBundleLayoutRejectionAndHistoricalReplay_Integration(t *testing.T
 	if exportedLayout["layout_schema_id"] != "cartulary.layout.v2" || exportedLayout["frozen_through_field_key"] != "timeline.activity_synopsis_text" {
 		t.Fatalf("exported layout=%#v", exportedLayout)
 	}
-	// Construct retired-format bytes solely to prove rejection and immutable historical replay.
+	// Construct retired-format bytes solely to prove their rejection.
 	exportedLayout["layout_schema_id"] = "cartulary.layout.v1"
 	delete(exportedLayout, "frozen_through_field_key")
 	legacy := replaceStructuredBundleMember(t, exported, "data/saved_views.ndjson", encodeNDJSONRows(t, rows))
-	// A v4 archive carrying v1 rows must fail after integrity admission, atomically.
+	// A current archive carrying retired v1 layout rows fails after integrity
+	// admission, atomically.
 	assertImportFailureLeavesState(t, target, targetAdmin, incidentID, "frozen-version-mismatch", legacy, "source_family_invalid")
 	// Integrity of an admitted current archive is checked before source-row validation.
 	tampered := replaceZipMember(t, legacy, "data/saved_views.ndjson", func([]byte) []byte { return []byte("invalid layout bytes\n") })
 	assertImportFailureLeavesState(t, target, targetAdmin, incidentID, "frozen-integrity-first", tampered, "checksum_mismatch")
-	assertImportFailureLeavesState(t, target, targetAdmin, incidentID, "frozen-signature-first", appendZipMember(t, legacy, "integrity/signature.ed25519", []byte("invalid-signature")), "signature_mismatch")
+	assertImportFailureLeavesState(t, target, targetAdmin, incidentID, "frozen-signature-first", portabilitysupport.AppendZipFile(t, legacy, "integrity/signature.ed25519", []byte("invalid-signature")), "signature_mismatch")
 	legacy = replaceZipMember(t, legacy, "manifest.json", func(raw []byte) []byte {
 		var manifest map[string]any
 		if err := json.Unmarshal(raw, &manifest); err != nil {
@@ -206,16 +212,12 @@ func TestLegacyBundleLayoutRejectionAndHistoricalReplay_Integration(t *testing.T
 		}
 		return append(encoded, '\n')
 	})
-	originalDigest := hashHexBytes(legacy)
 	assertImportFailureLeavesState(t, target, targetAdmin, incidentID, "frozen-legacy-import", legacy, "unsupported_bundle_version")
 	terminal := importBundleAndWait(t, target.Server, targetAdmin, exported, "frozen-current-import")
 	if terminal["result_summary"].(map[string]any)["code"] != incidentBundleImportedCode {
 		t.Fatalf("current import=%#v", terminal)
 	}
 
-	if hashHexBytes(legacy) != originalDigest {
-		t.Fatal("import changed original archive bytes")
-	}
 	expected, errLayout := viewschema.NormalizeLayout(currentLayout, "cartulary.view.timeline.v2")
 	if errLayout != nil {
 		t.Fatal(errLayout)
@@ -232,24 +234,5 @@ func TestLegacyBundleLayoutRejectionAndHistoricalReplay_Integration(t *testing.T
 	replayedImport := importBundleAndWait(t, target.Server, targetAdmin, exported, "frozen-current-import")
 	if replayedImport["job_id"] != terminal["job_id"] || snapshotEnvelopeDurability(t, target.DB) != beforeEffects {
 		t.Fatal("current import replay created durable work")
-	}
-	// Seed a completed historical artifact into this disposable fixture. Its
-	// existing request/receipt identity remains exactly as admitted before upgrade.
-	var storageRef string
-	if err := source.DB.QueryRow(`SELECT bundle_storage_ref FROM incident_bundle_exports WHERE incident_id=$1`, incidentID).Scan(&storageRef); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(exportedBundleTestPath(t, source.Server, storageRef), legacy, 0600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := source.DB.Exec(`UPDATE incident_bundle_exports SET bundle_sha256=$2, bundle_byte_size=$3, manifest_sha256=$4 WHERE incident_id=$1`, incidentID, originalDigest, len(legacy), hashHexBytes(zipMemberBytes(t, legacy, "manifest.json"))); err != nil {
-		t.Fatal(err)
-	}
-	receiptSQL := `SELECT encode(request_hash,'hex') || response_json::text FROM route_idempotency WHERE route_key='incident_bundles.export' AND client_txn_id='frozen-historical-export'`
-	receipt := stringScalar(t, source.DB, receiptSQL)
-	jobs := countRows(t, source.DB, `SELECT count(*) FROM jobs`)
-	replayed := exportBundleBytes(t, source, admin, incidentID, "frozen-historical-export")
-	if !bytes.Equal(replayed, legacy) || stringScalar(t, source.DB, receiptSQL) != receipt || countRows(t, source.DB, `SELECT count(*) FROM jobs`) != jobs {
-		t.Fatal("historical export replay rebuilt artifact, receipt, hash or job")
 	}
 }

@@ -33,23 +33,22 @@ func incidentBundleSourceDescriptor() sourceport.Descriptor {
 }
 
 func NewIncidentBundleSourcePort() sourceport.Port {
-	binding := &evidencePreparationBinding{contractMajor: sourceport.ContractMajor}
 	descriptor := incidentBundleSourceDescriptor()
 	return sourceport.NewAdapter(sourceport.AdapterOptions{
 		Descriptor: descriptor, Export: exportIncidentBundleFiles,
 		Prepare: func(ctx context.Context, bundle incidentportability.MemberReader, input sourceport.ImportContext) (any, error) {
-			return prepareEvidenceImport(ctx, bundle, input, descriptor, binding)
+			return prepareEvidenceImport(ctx, bundle, input, descriptor)
 		},
 		Apply: func(ctx context.Context, tx pgx.Tx, value any, input sourceport.ImportContext) error {
 			prepared, ok := value.(preparedEvidenceImport)
-			if !ok || !prepared.matches(input, binding) || tx == nil {
+			if !ok || !prepared.matches(input) || tx == nil {
 				return sourceport.ErrPreparedBinding
 			}
 			return prepared.inTransaction(input).apply(ctx, tx, input, descriptor)
 		},
 		Validate: func(ctx context.Context, tx pgx.Tx, value any, importContext sourceport.ImportContext) error {
 			prepared, ok := value.(preparedEvidenceImport)
-			if !ok || !prepared.matches(importContext, binding) || tx == nil {
+			if !ok || !prepared.matches(importContext) || tx == nil {
 				return sourceport.ErrPreparedBinding
 			}
 			prepared = prepared.inTransaction(importContext)

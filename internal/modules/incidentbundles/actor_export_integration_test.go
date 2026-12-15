@@ -116,9 +116,11 @@ INSERT INTO incidents (
 	if err := importTx.Commit(ctx); err != nil {
 		t.Fatal(err)
 	}
-	var inert bool
-	if err := db.QueryRow(ctx, `SELECT local_user_id IS NULL FROM incident_bundle_imported_actors WHERE incident_id=$1 AND source_actor_id=$2`, incidentID, importedActorID.String()).Scan(&inert); err != nil || !inert {
-		t.Fatalf("imported actor inert=%v: %v", inert, err)
+	// An imported actor is a descriptor only: the table has no column that
+	// could bind it to a local user.
+	var descriptors int
+	if err := db.QueryRow(ctx, `SELECT count(*) FROM incident_bundle_imported_actors WHERE incident_id=$1 AND source_actor_id=$2`, incidentID, importedActorID.String()).Scan(&descriptors); err != nil || descriptors != 1 {
+		t.Fatalf("imported actor descriptors=%d: %v", descriptors, err)
 	}
 
 	references := newActorReferenceSet()
@@ -261,8 +263,8 @@ ORDER BY source_table,source_row_id,source_column`, incidentID)
 
 	if _, err := db.Exec(ctx, `
 INSERT INTO incident_bundle_imported_actors (
-    incident_id, source_actor_id, display_name, email_hint, local_user_id
-) VALUES ($1, $2, 'Conflicting Actor', 'conflict@example.test', NULL)
+    incident_id, source_actor_id, display_name, email_hint
+) VALUES ($1, $2, 'Conflicting Actor', 'conflict@example.test')
 `, incidentID, localActorID.String()); err != nil {
 		t.Fatalf("seed colliding actor descriptor: %v", err)
 	}

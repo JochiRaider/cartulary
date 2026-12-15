@@ -60,13 +60,13 @@ func (w *incidentBundleWorker) finalizeImportFailure(ctx context.Context, scope 
 	return cause
 }
 
-func fatalImportFailure(err error) bool {
+func fatalFailure(err error) bool {
 	var fatal interface{ FatalReasonCode() string }
 	return errors.As(err, &fatal) && fatal.FatalReasonCode() != ""
 }
 
 func importCleanupError(primary, cleanup error) error {
-	if fatalImportFailure(primary) {
+	if fatalFailure(primary) {
 		return primary
 	}
 	if cleanup != nil {

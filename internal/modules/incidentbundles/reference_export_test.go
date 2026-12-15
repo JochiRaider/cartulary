@@ -11,7 +11,6 @@ import (
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
-	"github.com/JochiRaider/cartulary/internal/platform/archivepolicy"
 )
 
 type unreadableContainer struct{ read bool }
@@ -23,7 +22,7 @@ func (r *unreadableContainer) Read([]byte) (int, error) {
 
 func testBoundedContainerExport(t *testing.T) {
 	t.Helper()
-	limits := Limits{Archives: archivepolicy.Limits{MaxMembers: 5, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 10}}
+	limits := Limits{Archives: ArchiveLimits{MaxMembers: 5, MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 10}}
 	files := newArchiveTestMembers(t, limits)
 	if _, err := files.WriteMember(context.Background(), "data/existing", bytes.NewReader([]byte("1234"))); err != nil {
 		t.Fatal(err)
@@ -81,7 +80,7 @@ func testBoundedContainerExport(t *testing.T) {
 	for _, member := range members {
 		total += member.ByteSize
 	}
-	boundary := Limits{Archives: archivepolicy.Limits{MaxMembers: int64(len(members)), MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: total}}
+	boundary := Limits{Archives: ArchiveLimits{MaxMembers: int64(len(members)), MaxCompressionRatio: 100}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: total}}
 	if _, err := buildFixtureBundleArchiveWithin(t, boundary, input, source); err != nil {
 		t.Fatal("complete export equality rejected", err)
 	}

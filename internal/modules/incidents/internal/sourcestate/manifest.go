@@ -9,8 +9,6 @@ import (
 	"sync"
 )
 
-const currentContractMajor = 3
-
 var errInvalidCatalog = errors.New("incidents: invalid source-state catalog")
 
 var (
@@ -58,7 +56,6 @@ type pathSpec struct {
 
 type manifestInput struct {
 	familyID          string
-	contractMajor     int
 	ownerID           string
 	ownerRelationIDs  []string
 	path              pathSpec
@@ -68,7 +65,6 @@ type manifestInput struct {
 
 type manifest struct {
 	familyID          string
-	contractMajor     int
 	ownerID           string
 	ownerRelationIDs  []string
 	path              pathSpec
@@ -87,7 +83,6 @@ type SourcePath struct {
 
 type SourceDescriptor struct {
 	FamilyID         string
-	ContractMajor    int
 	OwnerID          string
 	OwnerRelationIDs []string
 	Path             SourcePath
@@ -106,7 +101,6 @@ var loadManifestOnce = sync.OnceValues(func() (manifest, error) {
 func authoredManifestInput() manifestInput {
 	return manifestInput{
 		familyID:         "incident",
-		contractMajor:    currentContractMajor,
 		ownerID:          "module.incidents",
 		ownerRelationIDs: []string{"incident-core"},
 		path: pathSpec{
@@ -128,7 +122,7 @@ func loadManifest() (manifest, error) {
 }
 
 func validateManifest(input manifestInput) (manifest, error) {
-	if input.familyID != "incident" || input.contractMajor != currentContractMajor ||
+	if input.familyID != "incident" ||
 		input.ownerID != "module.incidents" || !slices.Equal(input.ownerRelationIDs, []string{"incident-core"}) {
 		return manifest{}, catalogError("owner or contract identity drift")
 	}
@@ -151,7 +145,6 @@ func validateManifest(input manifestInput) (manifest, error) {
 	}
 	return manifest{
 		familyID:          input.familyID,
-		contractMajor:     input.contractMajor,
 		ownerID:           input.ownerID,
 		ownerRelationIDs:  slices.Clone(input.ownerRelationIDs),
 		path:              clonePath(input.path),
@@ -195,7 +188,6 @@ func Validate() error {
 func (value manifest) descriptor() SourceDescriptor {
 	return SourceDescriptor{
 		FamilyID:         value.familyID,
-		ContractMajor:    value.contractMajor,
 		OwnerID:          value.ownerID,
 		OwnerRelationIDs: slices.Clone(value.ownerRelationIDs),
 		Path: SourcePath{

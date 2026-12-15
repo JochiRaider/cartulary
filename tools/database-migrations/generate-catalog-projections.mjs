@@ -62,6 +62,7 @@ const profileByVersion = new Map([
   [37, "import"],
   [38, "network_flow_activity"],
   [47, "incident_portability"],
+  [48, "incident_portability"],
 ]);
 const recoveryCatalog = JSON.parse(
   readFileSync(path.join(root, "contracts/recovery/fixtures/recovery-state-catalog.v3.json"), "utf8"),
@@ -371,12 +372,15 @@ function toManifestEntry(object) {
   const recoveryReadUpdateTables = new Set(["recovery_target_marker", "recovery_target_state"]);
   const recoveryAppendOnlyTables = new Set(["operator_recovery_journal", "recovery_backup_candidates", "recovery_portable_journal"]);
   const runtimeImmutableTables = new Set([
+    "incident_bundle_exports",
+    "incident_bundle_imported_attributions",
     "import_committed_source_blobs",
     "import_committed_source_chunks",
     "import_committed_sources",
     "reference_pack_indexes",
   ]);
   const runtimeAppendOnlyTables = new Set([
+    "incident_bundle_imported_actors",
     "import_committed_source_records",
     "import_session_source_chunks",
     "import_session_sources",

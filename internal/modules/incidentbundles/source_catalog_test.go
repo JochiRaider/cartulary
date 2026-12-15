@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"os"
 	"reflect"
@@ -99,7 +100,7 @@ func TestSourcePortCatalogCurrentOrderAndExactPathAccounting_Unit(t *testing.T) 
 	assertRevisionsCatalogProjection(t, catalog.Descriptors())
 	assertSavedViewsCatalogProjection(t, catalog.Descriptors())
 	if consumer, ok := catalog.ConsumerFor(8, "data/timeline_source_provenance.ndjson"); !ok || consumer != "timeline" {
-		t.Fatalf("Timeline v7 provenance consumer = %q, %v", consumer, ok)
+		t.Fatalf("bundle version 8 Timeline provenance consumer = %q, %v", consumer, ok)
 	}
 	if consumer, ok := catalog.ConsumerFor(3, "data/timeline_source_provenance.ndjson"); ok || consumer != "" {
 		t.Fatalf("retired bundle-version consumer = %q, %v", consumer, ok)
@@ -151,10 +152,10 @@ func TestSourcePortCatalogCurrentOrderAndExactPathAccounting_Unit(t *testing.T) 
 }
 
 func TestSourcePortCatalogRejectsInvalidDescriptors_Unit(t *testing.T) {
-	completePort := func(family, owner, path, identityInvariant string) sourceport.Port {
+	portWithMajor := func(major int, family, owner, path, identityInvariant string) sourceport.Port {
 		return sourceport.NewAdapter(sourceport.AdapterOptions{
 			Descriptor: sourceport.Descriptor{
-				FamilyID: family, ContractMajor: sourceport.ContractMajor, OwnerID: owner,
+				FamilyID: family, ContractMajor: major, OwnerID: owner,
 				OwnerRelationIDs: []string{"owner"},
 				Paths:            []sourceport.Path{{LogicalPath: path, ContentRole: "source_rows", Versions: []int{8}, StableIdentity: []string{"id"}, StableIdentityInvariantID: identityInvariant}},
 				InvariantIDs:     []string{family + ".source_identity_admitted"},
@@ -165,6 +166,23 @@ func TestSourcePortCatalogRejectsInvalidDescriptors_Unit(t *testing.T) {
 			},
 			Apply:    func(context.Context, pgx.Tx, any, sourceport.ImportContext) error { return nil },
 			Validate: func(context.Context, pgx.Tx, any, sourceport.ImportContext) error { return nil },
+		})
+	}
+	completePort := func(family, owner, path, identityInvariant string) sourceport.Port {
+		return portWithMajor(sourceport.ContractMajor, family, owner, path, identityInvariant)
+	}
+	// The catalog is the one place a port's contract major is checked: a port
+	// of any other major never reaches preparation.
+	for _, major := range []int{0, sourceport.ContractMajor - 1, sourceport.ContractMajor + 1} {
+		t.Run(fmt.Sprintf("contract major %d", major), func(t *testing.T) {
+			_, err := sourceport.NewCatalog(sourceport.CatalogOptions{
+				Ports:                  []sourceport.Port{portWithMajor(major, "fixture", "module.fixture", "data/fixture.ndjson", "fixture.source_identity_admitted")},
+				RequiredPathsByVersion: map[int][]string{8: {"data/fixture.ndjson"}},
+				AllowedRelationIDs:     map[string]struct{}{"owner": {}},
+			})
+			if !errors.Is(err, sourceport.ErrInvalidCatalog) {
+				t.Fatalf("a port of contract major %d was admitted: %v", major, err)
+			}
 		})
 	}
 	for _, secondFamily := range []string{"other", "fixture"} {
@@ -396,16 +414,35 @@ func assertSourcePathIdentityFailuresAreOrderIndependentAndUnknownPathsFailClose
 	}
 }
 
+// sourceCatalogPath decodes one authored path. It converts to
+// sourceport.Path, which carries no wire tags of its own.
+type sourceCatalogPath struct {
+	LogicalPath               string   `json:"logical_path"`
+	ContentRole               string   `json:"content_role"`
+	SchemaID                  string   `json:"schema_id"`
+	Versions                  []int    `json:"versions"`
+	StableIdentity            []string `json:"stable_identity"`
+	StableIdentityInvariantID string   `json:"stable_identity_invariant_id"`
+}
+
+func runtimePaths(paths []sourceCatalogPath) []sourceport.Path {
+	converted := make([]sourceport.Path, 0, len(paths))
+	for _, path := range paths {
+		converted = append(converted, sourceport.Path(path))
+	}
+	return converted
+}
+
 type sourceCatalogProjection struct {
 	SchemaID      string `json:"schema_id"`
 	ContractMajor int    `json:"contract_major"`
 	Families      []struct {
-		FamilyID         string            `json:"family_id"`
-		OwnerID          string            `json:"owner_id"`
-		OwnerRelationIDs []string          `json:"owner_relation_ids"`
-		Dependencies     []string          `json:"dependencies"`
-		Paths            []sourceport.Path `json:"paths"`
-		InvariantIDs     []string          `json:"invariant_ids"`
+		FamilyID         string              `json:"family_id"`
+		OwnerID          string              `json:"owner_id"`
+		OwnerRelationIDs []string            `json:"owner_relation_ids"`
+		Dependencies     []string            `json:"dependencies"`
+		Paths            []sourceCatalogPath `json:"paths"`
+		InvariantIDs     []string            `json:"invariant_ids"`
 	} `json:"families"`
 	SpecialConsumers []struct {
 		FamilyID     string   `json:"family_id"`
@@ -436,7 +473,7 @@ func assertRuntimeSourceCatalogProjection(t *testing.T, runtime []sourceport.Des
 		authoredRelations := append([]string(nil), family.OwnerRelationIDs...)
 		authoredDependencies := append([]string(nil), family.Dependencies...)
 		authoredInvariants := append([]string(nil), family.InvariantIDs...)
-		authoredPaths := append([]sourceport.Path(nil), family.Paths...)
+		authoredPaths := runtimePaths(family.Paths)
 		slices.Sort(authoredRelations)
 		slices.Sort(authoredDependencies)
 		slices.Sort(authoredInvariants)
@@ -538,7 +575,7 @@ func assertRevisionsCatalogProjection(t *testing.T, descriptors []sourceport.Des
 	var authoredPaths []sourceport.Path
 	for _, family := range authored.Families {
 		if family.FamilyID == "revisions" {
-			authoredPaths = family.Paths
+			authoredPaths = runtimePaths(family.Paths)
 			break
 		}
 	}
@@ -601,7 +638,7 @@ func assertSavedViewsCatalogProjection(t *testing.T, descriptors []sourceport.De
 	for _, family := range authored.Families {
 		if family.FamilyID == "saved_views" {
 			projection.FamilyID = family.FamilyID
-			projection.Paths = family.Paths
+			projection.Paths = runtimePaths(family.Paths)
 			projection.InvariantIDs = family.InvariantIDs
 			break
 		}

@@ -22,14 +22,11 @@ type incidentBundleJobSuccessFinalizer struct {
 func NewIncidentBundleJobSuccessFinalizer(
 	finalizer *extensionstore.OwnerFinalizer,
 	now func() time.Time,
-) incidentbundles.JobSuccessFinalizer {
-	if finalizer == nil {
-		return nil
+) (incidentbundles.JobSuccessFinalizer, error) {
+	if finalizer == nil || now == nil {
+		return nil, errors.New("incident bundle: store-backed job finalizer and clock required")
 	}
-	if now == nil {
-		now = func() time.Time { return time.Now().UTC() }
-	}
-	return incidentBundleJobSuccessFinalizer{finalizer: finalizer, now: now}
+	return incidentBundleJobSuccessFinalizer{finalizer: finalizer, now: now}, nil
 }
 
 func (adapter incidentBundleJobSuccessFinalizer) FinalizeIncidentBundleJobSuccess(
@@ -98,7 +95,7 @@ func (adapter incidentBundleJobSuccessFinalizer) FinalizeIncidentBundleJobCancel
 
 func mapIncidentBundleFinalizationError(err error) error {
 	if errors.Is(err, extensionstore.ErrIndeterminateCommit) {
-		return fmt.Errorf("%w: %v", incidentbundles.ErrJobFinalizationIndeterminate, err)
+		return fmt.Errorf("%w: %w", incidentbundles.ErrJobFinalizationIndeterminate, err)
 	}
 	return err
 }

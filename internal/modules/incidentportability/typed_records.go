@@ -55,7 +55,7 @@ func (e *RecordShapeError) Error() string {
 }
 
 // WalkTyped reads one admitted member in a single pass. Its bytes are hashed
-// once by the seal-verifying reader. Each line is framed with the WalkNDJSON
+// once by the seal-verifying reader. Each line is framed with the walkNDJSON
 // rules, scanned once for strict admission (valid Unicode, no duplicate member
 // at any depth, one object, no trailing value), checked against the closed
 // top-level shape and decoded once into T. visit receives the original line

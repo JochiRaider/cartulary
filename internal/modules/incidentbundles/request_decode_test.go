@@ -26,11 +26,15 @@ func TestDecodeExportRequestCanonicalizesAndRejectsModes_Unit(t *testing.T) {
 		normalizedBytes := got.Normalized
 		got.Normalized = nil
 		want := exportRequest{
-			IncidentID:           uuid.MustParse("11111111-1111-1111-1111-111111111111"),
-			ClientTxnID:          txnID,
-			ReferencePackMode:    mode,
-			OptionalSections:     sections,
-			RequiredCapabilities: []string{},
+			exportSelection: exportSelection{
+				BlobMode:             "full",
+				HistoryMode:          "full",
+				IncidentID:           uuid.MustParse("11111111-1111-1111-1111-111111111111"),
+				ReferencePackMode:    mode,
+				OptionalSections:     sections,
+				RequiredCapabilities: []string{},
+			},
+			ClientTxnID: txnID,
 		}
 		if !reflect.DeepEqual(got, want) {
 			t.Fatalf("decoded export request = %#v, want %#v", got, want)

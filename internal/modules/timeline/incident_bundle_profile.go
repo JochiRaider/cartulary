@@ -17,13 +17,10 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/timeline/mutationpolicy"
 )
 
-type timelinePreparationBinding struct{ contractMajor int }
-
 // preparedTimelineImport carries bundle members only while preparing; the
 // value the final transaction receives holds staged streams instead
 // (Core 01 REQ-01-641).
 type preparedTimelineImport struct {
-	binding             *timelinePreparationBinding
 	members             *incidentportability.BoundMembers
 	incidentID, actorID uuid.UUID
 	operationID         string
@@ -45,11 +42,11 @@ type portableTimelineProfile struct {
 	UpdatedByUserID    *uuid.UUID `json:"updated_by_user_id"`
 }
 
-func (p preparedTimelineImport) matches(input sourceport.ImportContext, binding *timelinePreparationBinding) bool {
-	return binding != nil && p.binding == binding && binding.contractMajor == sourceport.ContractMajor && p.staged && p.members == nil && input.Preparation != nil && p.incidentID == input.IncidentID && p.actorID == input.ActorUserID && p.operationID == input.OperationID && p.version == input.BundleVersion
+func (p preparedTimelineImport) matches(input sourceport.ImportContext) bool {
+	return p.staged && p.members == nil && input.Preparation != nil && p.incidentID == input.IncidentID && p.actorID == input.ActorUserID && p.operationID == input.OperationID && p.version == input.BundleVersion
 }
 
-func prepareTimelineImport(ctx context.Context, bundle incidentportability.MemberReader, input sourceport.ImportContext, d sourceport.Descriptor, binding *timelinePreparationBinding) (preparedTimelineImport, error) {
+func prepareTimelineImport(ctx context.Context, bundle incidentportability.MemberReader, input sourceport.ImportContext, d sourceport.Descriptor) (preparedTimelineImport, error) {
 	if input.IncidentID == uuid.Nil || input.ActorUserID == uuid.Nil || input.BundleVersion != 8 || input.OperationID == "" {
 		return preparedTimelineImport{}, sourceport.ErrPreparedBinding
 	}
@@ -70,7 +67,7 @@ func prepareTimelineImport(ctx context.Context, bundle incidentportability.Membe
 			return preparedTimelineImport{}, err
 		}
 	}
-	p := preparedTimelineImport{binding: binding, members: members, incidentID: input.IncidentID, actorID: input.ActorUserID, operationID: input.OperationID, version: input.BundleVersion}
+	p := preparedTimelineImport{members: members, incidentID: input.IncidentID, actorID: input.ActorUserID, operationID: input.OperationID, version: input.BundleVersion}
 	err = incidentportability.WalkPath(ctx, members, timelineBundleProfilesPath, func(raw map[string]any) error {
 		if !portableTimelineUUID(raw["incident_id"]) || p.profile != nil {
 			return d.DeclaredFailure("timeline.source_identity_admitted")

@@ -45,11 +45,11 @@ type participantDeadline struct {
 	operation    string
 }
 
-func (o *PortabilityOrchestrator) startParticipantDeadline(ctx context.Context, profileID, operation string) (*participantDeadline, error) {
-	if o == nil || o.timeout <= 0 || o.grace < 0 || o.fatalSink == nil || o.clock == nil {
-		return nil, newPortabilityFailure(ErrPortabilityUnavailable, profileID)
-	}
-	now := o.clock()
+// startParticipantDeadline starts a participant's deadline. Construction
+// requires the timeout, grace and fatal sink of every orchestrator that has a
+// participant to invoke.
+func (o *PortabilityOrchestrator) startParticipantDeadline(ctx context.Context, profileID, operation string) *participantDeadline {
+	now := monotonicNow()
 	bound := extensiondeadline.Deadline{MonotonicNS: saturatingDeadline(now, o.timeout), Source: extensiondeadline.SourceLocal}
 	if parent, ok := ctx.Deadline(); ok {
 		// Equal deadlines select the inherited parent (EXT-REQ-215).
@@ -65,7 +65,7 @@ func (o *PortabilityOrchestrator) startParticipantDeadline(ctx context.Context, 
 	return &participantDeadline{
 		orchestrator: o, parent: ctx, ctx: extensiondeadline.WithCancellationTracking(callCtx), cancel: cancel,
 		bound: bound, profileID: profileID, operation: operation,
-	}, nil
+	}
 }
 
 func (d *participantDeadline) policy() extensiondeadline.InvocationPolicy {
@@ -73,7 +73,7 @@ func (d *participantDeadline) policy() extensiondeadline.InvocationPolicy {
 	return extensiondeadline.InvocationPolicy{
 		Grace:          d.orchestrator.grace,
 		Deadline:       &d.bound,
-		MonotonicNowNS: d.orchestrator.clock,
+		MonotonicNowNS: monotonicNow,
 		Exhausted:      func(cause error) { sink(cause) },
 	}
 }
@@ -112,7 +112,7 @@ func (d *participantDeadline) interruption(err error) error {
 	if !extensiondeadline.Interrupted(err) {
 		return nil
 	}
-	if errors.Is(err, context.DeadlineExceeded) && d.bound.Source == extensiondeadline.SourceLocal && d.bound.Expired(d.orchestrator.clock()) {
+	if errors.Is(err, context.DeadlineExceeded) && d.bound.Source == extensiondeadline.SourceLocal && d.bound.Expired(monotonicNow()) {
 		return &portabilityTimeoutError{ProfileID: d.profileID, Operation: d.operation, TimeoutSeconds: d.orchestrator.timeoutSeconds()}
 	}
 	if cause := context.Cause(d.parent); cause != nil {
@@ -150,7 +150,9 @@ func saturatingDeadline(now int64, timeout time.Duration) int64 {
 	return now + int64(timeout)
 }
 
-func defaultPortabilityClock() int64 { return time.Since(portabilityMonotonicOrigin).Nanoseconds() }
+// monotonicNow reads the process monotonic clock that participant deadlines
+// are measured on.
+func monotonicNow() int64 { return time.Since(portabilityMonotonicOrigin).Nanoseconds() }
 
 // timeoutSeconds is the effective
 // timeouts.extensions.portability_participant_seconds value (Extensions Table

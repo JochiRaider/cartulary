@@ -30,24 +30,24 @@ func checkParticipantMemberRetirement(t *testing.T) {
 	policy := deadlineTestPolicy()
 	incidentID := uuid.MustParse("22222222-2222-2222-2222-222222222222")
 	members := newArchiveTestMembers(t, testLimits())
-	exporter, err := NewPortabilityOrchestrator(PortabilityOptions{Limits: testLimits(), Policies: []ExtensionPolicy{policy}, Presence: portabilityPresenceFake{present: true}, Participants: []ExtensionParticipant{&portabilityParticipantFake{id: policy.ParticipantID}}, Allocator: &portabilityAllocatorFake{}, SnapshotReads: portabilityReadFactoryFake{}, ParticipantTimeout: time.Minute, FatalSink: func(error) {}})
+	exporter, err := NewPortabilityOrchestrator(PortabilityOptions{Limits: testLimits(), Policies: []ExtensionPolicy{policy}, Presence: portabilityPresenceFake{present: true}, Participants: []ExtensionParticipant{&portabilityParticipantFake{id: policy.ParticipantID}}, Allocator: &portabilityAllocatorFake{}, SnapshotReads: portabilityReadFactoryFake{}, ImportDependencies: portabilityReadFactoryFake{}, ParticipantTimeout: time.Minute, FatalSink: func(error) {}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := exporter.Export(t.Context(), portabilityQueryFake{}, incidentID, members, newActorReferenceSet()); err != nil {
+	if err := exporter.export(t.Context(), portabilityQueryFake{}, incidentID, members, newActorReferenceSet()); err != nil {
 		t.Fatal(err)
 	}
 	members.Seal()
 	participant := &capturingPortabilityParticipant{portabilityParticipantFake: &portabilityParticipantFake{id: policy.ParticipantID}}
-	orchestrator, err := NewPortabilityOrchestrator(PortabilityOptions{Limits: testLimits(), Policies: []ExtensionPolicy{policy}, Presence: portabilityPresenceFake{present: true}, Participants: []ExtensionParticipant{participant}, Allocator: &portabilityAllocatorFake{}, SnapshotReads: portabilityReadFactoryFake{}, ParticipantTimeout: time.Minute, FatalSink: func(error) {}})
+	orchestrator, err := NewPortabilityOrchestrator(PortabilityOptions{Limits: testLimits(), Policies: []ExtensionPolicy{policy}, Presence: portabilityPresenceFake{present: true}, Participants: []ExtensionParticipant{participant}, Allocator: &portabilityAllocatorFake{}, SnapshotReads: portabilityReadFactoryFake{}, ImportDependencies: portabilityReadFactoryFake{}, ParticipantTimeout: time.Minute, FatalSink: func(error) {}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	prepared, err := orchestrator.PrepareImport(t.Context(), PortabilityImportContext{OperationID: "operation", IncidentID: incidentID, ActorUserID: uuid.MustParse("33333333-3333-4333-8333-333333333333")}, members)
+	prepared, err := orchestrator.prepareImport(t.Context(), PortabilityImportContext{OperationID: "operation", IncidentID: incidentID, ActorUserID: uuid.MustParse("33333333-3333-4333-8333-333333333333")}, members)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = prepared.Abandon(context.WithoutCancel(t.Context())) }()
+	defer func() { _ = prepared.abandon(context.WithoutCancel(t.Context())) }()
 	if participant.members == nil || participant.readBytes == 0 || len(participant.members.Members()) == 0 {
 		t.Fatal("participant did not read its declared members during preparation")
 	}

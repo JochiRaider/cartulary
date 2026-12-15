@@ -224,7 +224,7 @@
       "runtime_scan": "excluded",
       "support_scan": "included",
       "service_starting": false,
-      "rationale": "Bounded small-member capture for source-port owner assertions; bulk transport tests use streamed staged members."
+      "rationale": "Bounded small-member capture for source-port owner assertions and in-memory ZIP reads and rewrites for archive-shaping cases; bulk transport tests use streamed staged members."
     },
     {
       "path": "tools",

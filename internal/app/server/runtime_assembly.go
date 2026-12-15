@@ -1236,6 +1236,11 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 		runtime.Close()
 		return nil, fmt.Errorf("validate retained reporting artifacts: %w", err)
 	}
+	incidentBundleJobFinalizer, err := extensionassembly.NewIncidentBundleJobSuccessFinalizer(extensionJobFinalizer, now)
+	if err != nil {
+		runtime.Close()
+		return nil, fmt.Errorf("compose Incident Bundles job finalizer: %w", err)
+	}
 	incidentBundleModule, err := incidentbundles.NewModule(incidentbundles.ModuleDependencies{
 		Staging:                 stagedObjectService,
 		Postgres:                postgresPool,
@@ -1246,7 +1251,7 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 		Limits:                  settingsProjection.IncidentBundles(),
 		AttemptOperationTimeout: jobPolicy.AttemptOperationTimeout,
 		ImportFinalizer:         incidentBundleImportFinalizer,
-		JobFinalizer:            extensionassembly.NewIncidentBundleJobSuccessFinalizer(extensionJobFinalizer, now),
+		JobFinalizer:            incidentBundleJobFinalizer,
 		Portability:             portability,
 		IncidentPublicationLock: incidentTransactionParticipant,
 		ProjectionRebuilder:     projectionRuntime.ImportRebuilder(),
@@ -1255,6 +1260,7 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 		ReferencePacks:          incidentReferences,
 		ArtifactReferences:      reporting.PortableReferenceSource{Outputs: typedObjectStore},
 		Now:                     now,
+		Reconciliation:          incidentportabilityassembly.NewReconciliationObserver(normalizedCfg.Telemetry.Resource.ServiceVersion),
 		MemberReads:             options.ObserveIncidentBundleMemberReads,
 	})
 	if err != nil {

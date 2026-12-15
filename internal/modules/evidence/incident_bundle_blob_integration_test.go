@@ -108,7 +108,7 @@ func TestEvidencePortableBlobTransaction_Integration(t *testing.T) {
 			if err := tx.QueryRow(ctx, `SELECT count(*) FROM object_blobs WHERE incident_id=$1`, incident).Scan(&storedCount); err != nil || storedCount != count {
 				t.Fatalf("stored=%d want=%d err=%v", storedCount, count, err)
 			}
-			expectedAttrs := []incidentportability.ImportedAttribution{}
+			expectedAttrs := []portabilitysupport.ImportedAttribution{}
 			for _, source := range rows {
 				expected := maps.Clone(source)
 				expected["created_by_user_id"] = actor.String()
@@ -126,7 +126,7 @@ func TestEvidencePortableBlobTransaction_Integration(t *testing.T) {
 				if !reflect.DeepEqual(actual, expected) {
 					t.Fatalf("stored blob=%#v want=%#v", actual, expected)
 				}
-				expectedAttrs = append(expectedAttrs, incidentportability.ImportedAttribution{SourceTable: "object_blobs", SourceRowID: source["object_blob_id"].(string), SourceColumn: "created_by_user_id", SourceActorID: evidencePortableActor.String(), LocalUserID: actor})
+				expectedAttrs = append(expectedAttrs, portabilitysupport.ImportedAttribution{SourceTable: "object_blobs", SourceRowID: source["object_blob_id"].(string), SourceColumn: "created_by_user_id", SourceActorID: evidencePortableActor.String(), LocalUserID: actor})
 			}
 			if !reflect.DeepEqual(attrs.rows, expectedAttrs) && !(len(attrs.rows) == 0 && len(expectedAttrs) == 0) {
 				t.Fatalf("attributions=%#v want=%#v", attrs.rows, expectedAttrs)

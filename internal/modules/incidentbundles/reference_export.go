@@ -19,7 +19,9 @@ func boundedContainerSink(members *memberStore) func(context.Context, string, in
 		if _, exists := members.members[path]; exists {
 			return errors.New("incident bundle: duplicate owner container")
 		}
-		if err := checkMemberCount(len(members.members)+3, members.limits); err != nil {
+		// The container is admitted only while the archive keeps room for it
+		// and for the control members the archive adds last.
+		if err := checkMemberCount(len(members.members)+1+archiveControlMembers, members.limits); err != nil {
 			return err
 		}
 		_, err := members.WriteMember(ctx, path, &exactContainerReader{source: source, remaining: size})

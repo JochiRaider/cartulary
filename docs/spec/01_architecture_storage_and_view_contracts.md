@@ -15122,6 +15122,21 @@ exact Content-Length and the quoted `sha256:<digest>` ETag. This route creates n
 job, export or authentication capability; failed or unpublished exports are not
 readable. Missing descriptors use `incident_bundle_not_found`; storage failures
 use the existing opaque internal-error contract.
+
+An export's descriptor and retained archive, and the Incident Bundles state of
+each export or import job, are retained while Jobs shows that job. Once the
+job's retention has passed and Jobs no longer shows it, Incident Bundles MUST
+physically delete the job's payload state and any export descriptor the job
+committed, and then the archive that no descriptor or running job names. The
+descriptor and content reads then answer `incident_bundle_not_found`, as for an
+unknown bundle. An import job's payload state is deleted only after its
+admitted input has been cleaned up under REQ-01-448. Deletion runs as storage
+reconciliation, never inside a request or a job attempt; a failed or
+interrupted deletion leaves the state readable, or unreferenced, until a later
+reconciliation completes it. This retention covers only Incident
+Bundles-owned state: it deletes no Jobs row, and an imported incident is not
+job state. It is the cross-owner retention contract that the Jobs compaction
+paragraph requires for physical deletion keyed by a job.
 Profiles: import, incident_portability
 Verified by: AC-506, AC-653, AC-655, AC-656
 

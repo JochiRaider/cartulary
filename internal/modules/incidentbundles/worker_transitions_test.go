@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -18,7 +19,6 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 	"github.com/JochiRaider/cartulary/internal/modules/stagedobjects"
-	"github.com/JochiRaider/cartulary/internal/platform/archivepolicy"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
 )
 
@@ -51,7 +51,7 @@ func TestWorkerRejectsRetiredVersionBeforePreparationAndTransaction_Unit(t *test
 		operationTimeout: testAttemptOperationTimeout,
 		staging:          newWorkerArchiveStaging(t),
 		limits: Limits{
-			Archives:        archivepolicy.Limits{MaxMembers: 100, MaxCompressionRatio: 100},
+			Archives:        ArchiveLimits{MaxMembers: 100, MaxCompressionRatio: 100},
 			IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 1024 * 1024},
 		},
 		// Each collaborator panics at its first preparation or mutation method.
@@ -61,9 +61,8 @@ func TestWorkerRejectsRetiredVersionBeforePreparationAndTransaction_Unit(t *test
 		transactions: transactionExecutionTripwire{boundaries: boundaries},
 	}
 	uploadedSHA := hashHex(retired)
-	payload := jobPayload{
-		UploadedSHA256:   &uploadedSHA,
-		JobKind:          "import",
+	payload := importPayload{
+		UploadedSHA256:   uploadedSHA,
 		JobID:            uuid.MustParse("44444444-4444-4444-8444-444444444445"),
 		ActorUserID:      uuid.MustParse("55555555-5555-4555-8555-555555555555"),
 		BundleStagingRef: &stagingRef,
@@ -113,16 +112,16 @@ type extensionPreparationTripwire struct {
 	boundaries *importBoundaryTripwires
 }
 
-func (t extensionPreparationTripwire) Export(context.Context, ExportSnapshotQuery, uuid.UUID, incidentportability.MemberWriter, incidentportability.ActorReferences) error {
+func (t extensionPreparationTripwire) export(context.Context, ExportSnapshotQuery, uuid.UUID, incidentportability.MemberWriter, incidentportability.ActorReferences) error {
 	panic("retired bundle reached the export-only extension boundary")
 }
 
-func (t extensionPreparationTripwire) PrepareImport(context.Context, PortabilityImportContext, incidentportability.MemberReader) (PreparedPortability, error) {
+func (t extensionPreparationTripwire) prepareImport(context.Context, PortabilityImportContext, incidentportability.MemberReader) (preparedPortability, error) {
 	t.boundaries.extensionPreparation = true
 	panic("retired bundle reached extension preparation")
 }
 
-func (t extensionPreparationTripwire) ValidatePublication(context.Context, StatePresenceQuery, uuid.UUID) error {
+func (t extensionPreparationTripwire) validatePublication(context.Context, StatePresenceQuery, uuid.UUID) error {
 	t.boundaries.publicationValidation = true
 	panic("retired bundle reached publication validation")
 }
@@ -136,13 +135,15 @@ func (t transactionExecutionTripwire) Execute(context.Context, crossownertransac
 	panic("retired bundle reached transaction execution")
 }
 
+func (transactionExecutionTripwire) Timeout() time.Duration { return time.Minute }
+
 func TestWorkerResultTransitionsPreservePublicSummaries_Unit(t *testing.T) {
 	t.Run("fatal import bypasses ordinary finalization", func(t *testing.T) {
 		worker := &incidentBundleWorker{jobFinalizer: forbiddenImportFinalizer{t: t}, operationTimeout: testAttemptOperationTimeout}
 		fatal := &crossownertransaction.FatalIntegrityError{}
 		for _, cause := range []error{fatal, fmt.Errorf("late owner completion: %w", fatal)} {
 			worker.finalizeImportFailure(t.Context(), &reference_data.IncidentReferenceExecution{}, jobs.Execution{}, cause)
-			if err := importCleanupError(cause, errors.New("late cleanup failure")); !fatalImportFailure(err) {
+			if err := importCleanupError(cause, errors.New("late cleanup failure")); !fatalFailure(err) {
 				t.Fatal("fatal cleanup precedence", err)
 			}
 		}
@@ -151,6 +152,7 @@ func TestWorkerResultTransitionsPreservePublicSummaries_Unit(t *testing.T) {
 	testBoundedContainerExport(t)
 	testDeadlineFailureResults(t)
 	testFailureClassification(t)
+	t.Run("a release that blocks ends at the attempt-operation timeout", testHeldReleaseTimeout)
 	bundleID := uuid.MustParse("22222222-2222-2222-2222-222222222222")
 	incidentID := uuid.MustParse("33333333-3333-3333-3333-333333333333")
 
@@ -179,40 +181,37 @@ func TestWorkerResultTransitionsPreservePublicSummaries_Unit(t *testing.T) {
 	}
 
 	t.Run("internal failures discard dependency values and retain safe diagnostics", func(t *testing.T) {
-		sentinels := map[string]string{
-			"persistence":  "SELECT secret_value FROM incident_bundle_jobs",
-			"storage":      "s3://private-bucket/object?token=storage-secret",
-			"finalization": "constraint incident_bundle_secret_path /private/finalizer",
-			"upstream":     "upstream unauthorized: api_key=credential-secret",
+		// One cause carries a persistence, storage, finalizer and upstream
+		// value; the completion discloses none of them.
+		sentinels := []string{
+			"SELECT secret_value FROM incident_bundle_jobs",
+			"s3://private-bucket/object?token=storage-secret",
+			"constraint incident_bundle_secret_path /private/finalizer",
+			"upstream unauthorized: api_key=credential-secret",
+		}
+		causes := make([]error, 0, len(sentinels))
+		for _, sentinel := range sentinels {
+			causes = append(causes, errors.New(sentinel))
 		}
 		reference, err := ParseBundleStorageRef("incident-bundles/22222222-2222-2222-2222-222222222222.zip")
 		if err != nil {
 			t.Fatal(err)
 		}
-		for source, sentinel := range sentinels {
-			t.Run(source, func(t *testing.T) {
-				manager := &recordingJobOperations{}
-				worker := &incidentBundleWorker{storage: &recordingBundleStorage{}, results: newRecordingResultSink(manager)}
-				if err := finalizeTestExport(worker, reference, errors.New(sentinel)); err != nil {
-					t.Fatal("proven-absent finalization failure was not completed", err)
-				}
-				requireGenericInternalFailure(t, manager.failed, sentinel)
-			})
-		}
-
 		manager := &recordingJobOperations{}
-		worker := &incidentBundleWorker{results: newRecordingResultSink(manager)}
-		if err := worker.executePayload(context.Background(), jobs.Execution{}, jobPayload{JobKind: "credential-shaped-job-kind"}); err != nil {
-			t.Fatal("unknown job kind was not completed", err)
+		worker := &incidentBundleWorker{storage: &recordingBundleStorage{}, results: newRecordingResultSink(manager)}
+		if err := finalizeTestExport(worker, reference, errors.Join(causes...)); err != nil {
+			t.Fatal("proven-absent finalization failure was not completed", err)
 		}
-		requireGenericInternalFailure(t, manager.failed, "credential-shaped-job-kind")
+		for _, sentinel := range sentinels {
+			requireGenericInternalFailure(t, manager.failed, sentinel)
+		}
 
 		// An attempt that cannot observe its execution writes no outcome and
 		// returns the cause to the Jobs runner, which records the attempt.
 		observeErr := errors.New("postgres://operator:password@database/cartulary")
 		observeManager := &recordingJobOperations{observeErr: observeErr}
-		worker = &incidentBundleWorker{jobManager: observeManager, results: newRecordingResultSink(observeManager)}
-		if err := worker.executeJobID(context.Background(), jobs.Execution{}); !errors.Is(err, observeErr) || observeManager.failed != nil {
+		observer := &incidentBundleWorker{jobManager: observeManager, results: newRecordingResultSink(observeManager)}
+		if err := observer.executeJobID(context.Background(), jobs.Execution{}); !errors.Is(err, observeErr) || observeManager.failed != nil {
 			t.Fatalf("observation failure = %v, completion %#v", err, observeManager.failed)
 		}
 	})
@@ -274,6 +273,49 @@ func TestWorkerResultTransitionsPreservePublicSummaries_Unit(t *testing.T) {
 		}
 	})
 
+	// executeExportJob builds the attempt as production does. Before it builds
+	// anything, an attempt that may not run, or cannot read its request or
+	// hold its staging, ends the job and publishes nothing. Only an attempt
+	// that reaches the build observes cancellation.
+	t.Run("an export attempt that cannot start ends its job and publishes nothing", func(t *testing.T) {
+		valid := exportPayload{JobID: uuid.New(), ActorUserID: uuid.New(), IncidentID: incidentID, RequestJSON: json.RawMessage(`{"optional_sections":[],"reference_pack_mode":"refs_only"}`)}
+		malformed := valid
+		malformed.RequestJSON = json.RawMessage(`{"optional_sections":`)
+		for _, tc := range []struct {
+			name            string
+			cancelRequested bool
+			payload         exportPayload
+			canceled        bool
+			failed          bool
+			observations    int
+		}{
+			{name: "cancellation requested before the attempt", cancelRequested: true, payload: valid, canceled: true},
+			{name: "malformed stored request", payload: malformed, failed: true},
+			{name: "staging unavailable", payload: valid, failed: true, observations: 1},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				manager := &recordingJobOperations{cancelRequested: tc.cancelRequested}
+				storage := &recordingBundleStorage{}
+				worker := &incidentBundleWorker{
+					jobManager: manager, jobFinalizer: recordingJobFinalizer{manager: manager}, results: newRecordingResultSink(manager),
+					storage: storage, operationTimeout: testAttemptOperationTimeout, limits: testLimits(), now: time.Now,
+				}
+				if err := worker.executeExportJob(context.Background(), jobs.Execution{}, tc.payload); err != nil {
+					t.Fatalf("attempt returned %v; its outcome belongs to the job", err)
+				}
+				if (manager.canceled != nil) != tc.canceled || (manager.failed != nil) != tc.failed || manager.observations != tc.observations {
+					t.Fatalf("canceled %#v, failed %#v after %d observations; want canceled=%t failed=%t after %d", manager.canceled, manager.failed, manager.observations, tc.canceled, tc.failed, tc.observations)
+				}
+				if tc.failed {
+					requireGenericInternalFailure(t, manager.failed, "")
+				}
+				if storage.published != 0 || len(storage.removed) != 0 {
+					t.Fatalf("published %d and removed %v archives before building", storage.published, storage.removed)
+				}
+			})
+		}
+	})
+
 	// Pre-commit work runs under Jobs cancellation observation: a request
 	// interrupts it, and the job ends canceled rather than with the verdict
 	// the uninterrupted work would reach.
@@ -290,9 +332,9 @@ func TestWorkerResultTransitionsPreservePublicSummaries_Unit(t *testing.T) {
 		}
 		// Uninterrupted, the digest check would reject this upload.
 		mismatched := strings.Repeat("0", 64)
-		err = worker.executeImportJob(context.Background(), jobs.Execution{}, jobPayload{
-			JobKind: importJob, JobID: uuid.New(), ActorUserID: uuid.New(),
-			BundleStagingRef: &input, UploadedSHA256: &mismatched,
+		err = worker.executeImportJob(context.Background(), jobs.Execution{}, importPayload{
+			JobID: uuid.New(), ActorUserID: uuid.New(),
+			BundleStagingRef: &input, UploadedSHA256: mismatched,
 		})
 		if err != nil || manager.observations != 1 || manager.canceled == nil || manager.failed != nil {
 			t.Fatalf("canceled import = %v after %d observations; canceled %#v, failed %#v", err, manager.observations, manager.canceled, manager.failed)
@@ -331,6 +373,7 @@ func TestWorkerResultTransitionsPreservePublicSummaries_Unit(t *testing.T) {
 }
 
 type recordingBundleStorage struct {
+	published   int
 	removed     []BundleStorageRef
 	staged      []byte
 	stagedReads int
@@ -354,7 +397,8 @@ func (*recordingBundleStorage) Stage(context.Context, io.Reader, int64) (StagedB
 	return StagedBundle{}, nil
 }
 
-func (*recordingBundleStorage) Publish(context.Context, uuid.UUID, int64, func(io.Writer) error) (PublishedBundle, error) {
+func (s *recordingBundleStorage) Publish(context.Context, uuid.UUID, int64, func(io.Writer) error) (PublishedBundle, error) {
+	s.published++
 	return PublishedBundle{}, nil
 }
 

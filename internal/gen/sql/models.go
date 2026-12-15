@@ -1080,7 +1080,6 @@ type IncidentBundleExport struct {
 	BundleID             pgtype.UUID        `json:"bundle_id"`
 	IncidentID           pgtype.UUID        `json:"incident_id"`
 	ExportJobID          pgtype.UUID        `json:"export_job_id"`
-	ExportedByUserID     pgtype.UUID        `json:"exported_by_user_id"`
 	ExportedAt           pgtype.Timestamptz `json:"exported_at"`
 	ManifestSha256       string             `json:"manifest_sha256"`
 	ReferencePackMode    string             `json:"reference_pack_mode"`
@@ -1091,7 +1090,6 @@ type IncidentBundleExport struct {
 	BundleSha256         string             `json:"bundle_sha256"`
 	BundleByteSize       int64              `json:"bundle_byte_size"`
 	BundleStorageRef     string             `json:"bundle_storage_ref"`
-	CreatedAt            pgtype.Timestamptz `json:"created_at"`
 }
 
 type IncidentBundleImportedActor struct {
@@ -1100,7 +1098,6 @@ type IncidentBundleImportedActor struct {
 	SourceActorID             string             `json:"source_actor_id"`
 	DisplayName               pgtype.Text        `json:"display_name"`
 	EmailHint                 pgtype.Text        `json:"email_hint"`
-	LocalUserID               pgtype.UUID        `json:"local_user_id"`
 	ImportedAt                pgtype.Timestamptz `json:"imported_at"`
 	ProviderSubjectHint       pgtype.Text        `json:"provider_subject_hint"`
 }
@@ -1125,14 +1122,6 @@ type IncidentBundleJobPayload struct {
 	UploadedSha256   pgtype.Text `json:"uploaded_sha256"`
 	BundleStagingRef pgtype.Text `json:"bundle_staging_ref"`
 	RequestJson      []byte      `json:"request_json"`
-}
-
-type IncidentBundleManifestFile struct {
-	BundleID  pgtype.UUID `json:"bundle_id"`
-	Path      string      `json:"path"`
-	Sha256    string      `json:"sha256"`
-	SizeBytes int64       `json:"size_bytes"`
-	Required  bool        `json:"required"`
 }
 
 type IncidentMembership struct {

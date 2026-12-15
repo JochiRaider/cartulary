@@ -19,31 +19,33 @@ const VersionUnknown = "0.0.0+unknown"
 type Scope string
 
 const (
-	ScopeHTTPAPI       Scope = "cartulary.httpapi"
-	ScopeWorkbook      Scope = "cartulary.workbook"
-	ScopeCollaboration Scope = "cartulary.collaboration"
-	ScopeEvidence      Scope = "cartulary.evidence"
-	ScopeJobs          Scope = "cartulary.jobs"
-	ScopeNetworkFlow   Scope = "cartulary.network_flow"
-	ScopeReferencePack Scope = "cartulary.reference_pack"
-	ScopeRecovery      Scope = "cartulary.recovery"
-	ScopePostgres      Scope = "cartulary.postgres"
-	ScopeObjectStore   Scope = "cartulary.objectstore"
-	ScopeTelemetry     Scope = "cartulary.telemetry"
+	ScopeHTTPAPI         Scope = "cartulary.httpapi"
+	ScopeWorkbook        Scope = "cartulary.workbook"
+	ScopeCollaboration   Scope = "cartulary.collaboration"
+	ScopeEvidence        Scope = "cartulary.evidence"
+	ScopeJobs            Scope = "cartulary.jobs"
+	ScopeNetworkFlow     Scope = "cartulary.network_flow"
+	ScopeReferencePack   Scope = "cartulary.reference_pack"
+	ScopeIncidentBundles Scope = "cartulary.incident_bundles"
+	ScopeRecovery        Scope = "cartulary.recovery"
+	ScopePostgres        Scope = "cartulary.postgres"
+	ScopeObjectStore     Scope = "cartulary.objectstore"
+	ScopeTelemetry       Scope = "cartulary.telemetry"
 )
 
 var registeredScopes = map[Scope]struct{}{
-	ScopeHTTPAPI:       {},
-	ScopeWorkbook:      {},
-	ScopeCollaboration: {},
-	ScopeEvidence:      {},
-	ScopeJobs:          {},
-	ScopeNetworkFlow:   {},
-	ScopeReferencePack: {},
-	ScopeRecovery:      {},
-	ScopePostgres:      {},
-	ScopeObjectStore:   {},
-	ScopeTelemetry:     {},
+	ScopeHTTPAPI:         {},
+	ScopeWorkbook:        {},
+	ScopeCollaboration:   {},
+	ScopeEvidence:        {},
+	ScopeJobs:            {},
+	ScopeNetworkFlow:     {},
+	ScopeReferencePack:   {},
+	ScopeIncidentBundles: {},
+	ScopeRecovery:        {},
+	ScopePostgres:        {},
+	ScopeObjectStore:     {},
+	ScopeTelemetry:       {},
 }
 
 type LoggerHandle struct {

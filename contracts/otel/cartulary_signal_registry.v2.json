@@ -151,6 +151,26 @@
       ]
     },
     {
+      "scope_name": "cartulary.incident_bundles",
+      "metrics": [
+        {
+          "metric_name": "cartulary.incident_bundles.operation.duration",
+          "instrument_kind": "histogram",
+          "unit": "s",
+          "attributes": [
+            "operation",
+            "result"
+          ]
+        },
+        {
+          "metric_name": "cartulary.incident_bundles.reconciliation.last_success.age",
+          "instrument_kind": "observable_gauge",
+          "unit": "s",
+          "attributes": []
+        }
+      ]
+    },
+    {
       "scope_name": "cartulary.recovery",
       "metrics": [
         {
@@ -181,6 +201,7 @@
       "reference_pack.invalidate",
       "reference_pack.lookup",
       "reference_pack.integrity_scan",
+      "incident_bundles.reconciliation",
       "backup_inspect_latest",
       "backup_create",
       "backup_prune",

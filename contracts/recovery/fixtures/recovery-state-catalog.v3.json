@@ -1,6 +1,6 @@
 {
   "schema_id": "cartulary.recovery_state_catalog.v3",
-  "catalog_digest_sha256": "4b674ad4c5a557b9fad2301f5be03b8753afdfa38a248f7493f84e37ca46efd7",
+  "catalog_digest_sha256": "fcf4d33319e1476a189fc7d3e58dbf5fbc901146f19e498fc9a29c9432423c33",
   "contribution_digests": [
     {
       "owner_id": "module.artifacts",
@@ -52,7 +52,7 @@
     },
     {
       "owner_id": "module.incidentbundles",
-      "sha256": "b921bbf05bc827026eb8b3c92c9c1e98abc4294732043addc17807c15c178387"
+      "sha256": "36892e05bbf140ae22bcc1f169ef489a7b0d732acfddd84b2f7b3d7378d2b2ca"
     },
     {
       "owner_id": "module.incidents",
@@ -766,15 +766,6 @@
     {
       "owner_id": "module.incidentbundles",
       "table_name": "incident_bundle_job_payloads",
-      "state_class": "authoritative",
-      "backup_inclusion": "authoritative_required",
-      "restore_action": "restore",
-      "codec_id": "cartulary.postgres_snapshot_unit.v1",
-      "algorithm_id": null
-    },
-    {
-      "owner_id": "module.incidentbundles",
-      "table_name": "incident_bundle_manifest_files",
       "state_class": "authoritative",
       "backup_inclusion": "authoritative_required",
       "restore_action": "restore",

@@ -23,28 +23,10 @@ func CompleteFailedImportForTest(t testing.TB, ctx context.Context, scope *refer
 	worker.finishImportFailure(ctx, scope, execution, cause)
 }
 
-// AdmitPortableFailureForTest uses production admission, payload and receipt
-// writes so the external composition test can use the real common finalizer.
-func AdmitPortableFailureForTest(t testing.TB, pool *pgxpool.Pool, transactions JobTransactions, actor uuid.UUID, digest string) jobs.Resource {
-	t.Helper()
-	s := newStore(pool, transactions, testAttemptOperationTimeout)
-	normalized := []byte(`{"client_txn_id":"portable-fatal"}`)
-	accepted, err := s.acceptImport(t.Context(), importAcceptedParams{ActorUserID: actor, Request: importMetadataRequest{ClientTxnID: "portable-fatal", Normalized: normalized}, UploadedSHA256: digest, BundleStagingRef: BundleStagingRef{value: "portable/input"}, Now: time.Now()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return accepted.Job
-}
-
-func FinalizePortableFailureForTest(ctx context.Context, scope *reference_data.IncidentReferenceExecution, execution jobs.Execution, pool *pgxpool.Pool, finalizer JobSuccessFinalizer, cause error) error {
-	worker := &incidentBundleWorker{store: newStore(pool, nil, testAttemptOperationTimeout), jobFinalizer: finalizer, operationTimeout: testAttemptOperationTimeout, now: time.Now}
-	return worker.finishImportFailure(ctx, scope, execution, cause)
-}
-
-// FinalizeDeadlineFailureForTest enters the production import failure path for
+// FinalizeImportFailureForTest enters the production import failure path for
 // a proven-absent cause, with a coordinator whose effective transaction
 // timeout is transactionTimeout.
-func FinalizeDeadlineFailureForTest(ctx context.Context, scope *reference_data.IncidentReferenceExecution, execution jobs.Execution, pool *pgxpool.Pool, finalizer JobSuccessFinalizer, cause error, transactionTimeout time.Duration) error {
+func FinalizeImportFailureForTest(ctx context.Context, scope *reference_data.IncidentReferenceExecution, execution jobs.Execution, pool *pgxpool.Pool, finalizer JobSuccessFinalizer, cause error, transactionTimeout time.Duration) error {
 	worker := &incidentBundleWorker{store: newStore(pool, nil, testAttemptOperationTimeout), jobFinalizer: finalizer, transactions: timedCoordinatorFake{timeout: transactionTimeout}, operationTimeout: testAttemptOperationTimeout, now: time.Now}
 	return worker.finishImportFailure(ctx, scope, execution, cause)
 }
@@ -82,11 +64,21 @@ func (f forbiddenImportFinalizer) FinalizeIncidentBundleJobCancellation(context.
 type ReconciliationForTest struct{ reconciler *storageReconciler }
 
 func NewReconciliationForTest(pool *pgxpool.Pool, operations JobOperations, storage BundleStorage) ReconciliationForTest {
-	return ReconciliationForTest{&storageReconciler{store: newStore(pool, nil, testAttemptOperationTimeout), storage: storage, jobs: operations}}
+	return ReconciliationForTest{&storageReconciler{store: newStore(pool, nil, testAttemptOperationTimeout), storage: storage, jobs: operations, passTimeout: reconciliationTimeout, observer: discardReconciliation{}}}
 }
 
+// discardReconciliation is a ReconciliationObserver that reports nothing.
+type discardReconciliation struct{}
+
+func (discardReconciliation) BeginReconciliation(ctx context.Context) (context.Context, func(ReconciliationResult)) {
+	return ctx, func(ReconciliationResult) {}
+}
+
+// Startup runs the startup sweep and returns every failure, whether or not
+// it would refuse the start.
 func (r ReconciliationForTest) Startup(ctx context.Context) error {
-	return r.reconciler.startupSweep(ctx)
+	_, failure := r.reconciler.startupSweep(ctx)
+	return failure
 }
 func (r ReconciliationForTest) Serving(ctx context.Context) error {
 	return r.reconciler.servingSweep(ctx)
@@ -126,7 +118,7 @@ func AdmitExportForTest(t testing.TB, pool *pgxpool.Pool, transactions JobTransa
 	t.Helper()
 	normalized := []byte(`{"client_txn_id":"` + clientTxnID + `","incident_id":"` + incidentID.String() + `","optional_sections":[],"reference_pack_mode":"refs_only","required_capabilities":[]}`)
 	accepted, err := newStore(pool, transactions, testAttemptOperationTimeout).acceptExport(t.Context(), exportAcceptedParams{
-		ActorUserID: actor, Request: exportRequest{IncidentID: incidentID, ClientTxnID: clientTxnID, ReferencePackMode: "refs_only", Normalized: normalized}, Now: time.Now(),
+		ActorUserID: actor, Request: exportRequest{exportSelection: exportSelection{IncidentID: incidentID, ReferencePackMode: "refs_only"}, ClientTxnID: clientTxnID, Normalized: normalized}, Now: time.Now(),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -142,7 +134,7 @@ func RecordExportIntentForTest(ctx context.Context, pool *pgxpool.Pool, transact
 
 // DescribeExportForTest commits the descriptor of a published archive as a
 // successful export does, without the job's completion.
-func DescribeExportForTest(t testing.TB, pool *pgxpool.Pool, jobID, incidentID, actor, bundleID uuid.UUID, published PublishedBundle) {
+func DescribeExportForTest(t testing.TB, pool *pgxpool.Pool, jobID, incidentID, bundleID uuid.UUID, published PublishedBundle) {
 	t.Helper()
 	tx, err := pool.Begin(t.Context())
 	if err != nil {
@@ -150,7 +142,7 @@ func DescribeExportForTest(t testing.TB, pool *pgxpool.Pool, jobID, incidentID, 
 	}
 	defer func() { _ = tx.Rollback(context.Background()) }()
 	if err := newStore(pool, nil, testAttemptOperationTimeout).completeExportDescriptorTx(t.Context(), tx, exportCompleteParams{
-		JobID: jobID, ActorUserID: actor, IncidentID: incidentID, BundleID: bundleID, ExportedAt: time.Now().UTC(),
+		JobID: jobID, IncidentID: incidentID, BundleID: bundleID, ExportedAt: time.Now().UTC(),
 		ManifestSHA256: strings.Repeat("0", 64), ReferencePackMode: "refs_only", OptionalSections: []string{}, RequiredCapabilities: []string{},
 		BundleSHA256: published.SHA256, BundleByteSize: published.ByteSize, BundleStorageRef: published.BundleStorageRef,
 	}); err != nil {

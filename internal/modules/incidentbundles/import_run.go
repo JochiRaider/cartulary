@@ -19,13 +19,16 @@ const stagedInputResource = "staged input"
 const (
 	corePreparationResource      = "core preparation"
 	extensionPreparationResource = "extension preparation"
+	// extensionScratchResource is the extensions' preparation scratch, which
+	// the attempt still releases after commit.
+	extensionScratchResource = "extension preparation scratch"
 )
 
 // importRun is one attempt of an import job.
 type importRun struct {
 	*incidentBundleWorker
 	execution jobs.Execution
-	payload   jobPayload
+	payload   importPayload
 	started   time.Time
 	held      heldResources
 
@@ -41,18 +44,18 @@ type importRun struct {
 type importPreparation struct {
 	params     importParams
 	core       *preparedImport
-	extensions *PreparedPortability
+	extensions *preparedPortability
 	// stores enter the final transaction together with the bundle members.
 	stores []*memberStore
 }
 
-func (w *incidentBundleWorker) executeImportJob(ctx context.Context, execution jobs.Execution, payload jobPayload) error {
+func (w *incidentBundleWorker) executeImportJob(ctx context.Context, execution jobs.Execution, payload importPayload) error {
 	run := &importRun{incidentBundleWorker: w, execution: execution, payload: payload, started: time.Now()}
 	err := run.run(ctx)
-	if fatalImportFailure(err) || errors.Is(err, ErrJobFinalizationIndeterminate) {
+	if fatalFailure(err) || errors.Is(err, ErrJobFinalizationIndeterminate) {
 		run.held.outcomeUnknown()
 	}
-	return errors.Join(err, run.held.release(ctx))
+	return errors.Join(err, run.held.release(ctx, w.operationTimeout))
 }
 
 func (r *importRun) run(ctx context.Context) error {
@@ -63,9 +66,6 @@ func (r *importRun) run(ctx context.Context) error {
 	r.held.holdForOutcome(stagedInputResource, func(ctx context.Context) error {
 		return r.removeTerminalImportInput(ctx, r.payload.JobID, input)
 	})
-	if r.payload.UploadedSHA256 == nil {
-		return r.fail(ctx, r.execution, importJob, errors.New("incident bundle import job has no upload digest"))
-	}
 	if claimed, err := r.prepareClaimedJob(ctx, r.execution); !claimed {
 		return err
 	}
@@ -80,12 +80,12 @@ func (r *importRun) run(ctx context.Context) error {
 // stage opens the frozen upload, proves it is the admitted one, and stages and
 // verifies its members.
 func (r *importRun) stage(ctx context.Context) error {
-	archive, archiveSize, err := r.storage.OpenStaged(ctx, *r.payload.BundleStagingRef, incidentBundleArchiveByteLimit(r.limits.IncidentBundles.MaxExtractedBytes))
+	archive, archiveSize, err := r.storage.OpenStaged(ctx, *r.payload.BundleStagingRef, r.limits.storedArchiveBytes())
 	if err != nil {
 		return err
 	}
 	r.held.hold("archive", func(context.Context) error { return archive.Close() })
-	if err := verifyStagedArchiveDigest(ctx, archive, archiveSize, *r.payload.UploadedSHA256); err != nil {
+	if err := verifyStagedArchiveDigest(ctx, archive, archiveSize, r.payload.UploadedSHA256); err != nil {
 		return err
 	}
 	memberScope, err := stagedobjects.NewScope(r.payload.JobID.String(), ProfileID, r.staging)
@@ -127,7 +127,7 @@ func (r *importRun) complete(attemptCtx, ctx context.Context, scope *reference_d
 	if cleanupErr := r.held.releaseAfter(stagedInputResource, scope.CompleteCleanup); cleanupErr != nil {
 		err = importCleanupError(err, cleanupErr)
 	}
-	if err == nil || committed || fatalImportFailure(err) {
+	if err == nil || committed || fatalFailure(err) {
 		return err
 	}
 	if finishErr := r.finishImportFailure(attemptCtx, scope, r.execution, err); finishErr != nil {
@@ -146,10 +146,7 @@ func (r *importRun) prepareAndCommit(ctx context.Context, scope *reference_data.
 	}); err != nil {
 		return false, err
 	}
-	coreParticipant, err := newImportTransactionParticipant(preparation.core, preparation.params, r.execution, r.verified.ManifestSHA256)
-	if err != nil {
-		return false, errors.New("incident import execution failed")
-	}
+	coreParticipant := newImportTransactionParticipant(preparation.core, preparation.params, r.execution, r.verified.ManifestSHA256)
 	participants := append([]crossownertransaction.Participant{coreParticipant}, preparation.extensions.Participants...)
 	// The final-commit protocol starts here (EXT-REQ-219 step 3). Opens after
 	// this point are bundle reopens that REQ-01-641 forbids.
@@ -169,20 +166,21 @@ func (r *importRun) prepareAndCommit(ctx context.Context, scope *reference_data.
 		},
 	})
 	if err != nil {
-		if fatalImportFailure(err) {
+		if fatalFailure(err) {
 			r.held.outcomeUnknown()
 		}
 		return false, err
 	}
 	// Execute has proved commit. The committed incident references the
 	// prepared objects, so output-shape checks cannot authorize deleting them.
+	// Only the extensions' preparation scratch is left to release.
 	r.held.keep(corePreparationResource, extensionPreparationResource)
-	committedErr := preparation.extensions.Committed(ctx)
+	r.held.hold(extensionScratchResource, preparation.extensions.committed)
 	value, ok := result.ParticipantValues[ImportTransactionParticipantID].(importTransactionResult)
 	if !ok || value.IncidentID != preparation.core.IncidentID {
-		return true, errors.Join(errors.New("incident import committed result mismatch"), committedErr)
+		return true, errors.New("incident import committed result mismatch")
 	}
-	return true, committedErr
+	return true, nil
 }
 
 // prepare runs core and extension preparation. Each prepared state is held
@@ -197,7 +195,7 @@ func (r *importRun) prepare(ctx context.Context, scope *reference_data.IncidentR
 		ActorUserID:        r.payload.ActorUserID,
 		PublishedAt:        r.now().UTC(),
 		RequestID:          &requestID,
-		OperationID:        operationID,
+		OperationID:        r.payload.JobID,
 		Payloads:           r.payloads,
 	}
 	rewritten, err := newMemberStore(operationID, r.memberScope, r.limits)
@@ -220,14 +218,14 @@ func (r *importRun) prepare(ctx context.Context, scope *reference_data.IncidentR
 		return importPreparation{}, err
 	}
 	r.held.holdForOutcome(corePreparationResource, core.cleanup)
-	extensions, err := r.portability.PrepareImport(ctx, PortabilityImportContext{
+	extensions, err := r.portability.prepareImport(ctx, PortabilityImportContext{
 		OperationID: operationID, IncidentID: core.IncidentID, ActorUserID: r.payload.ActorUserID,
 		Actors: core.importContext.Actors, PreparedSources: core,
 	}, r.verified.Members)
 	if err != nil {
 		return importPreparation{}, err
 	}
-	r.held.holdForOutcome(extensionPreparationResource, extensions.Abandon)
+	r.held.holdForOutcome(extensionPreparationResource, extensions.abandon)
 	return importPreparation{
 		params: params, core: core, extensions: &extensions,
 		stores: []*memberStore{rewritten, corePreparation},

@@ -20,10 +20,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/strictjson"
 )
 
-const (
-	maxIncidentSourceBytes      = 262144
-	incidentSourceContractMajor = 3
-)
+const maxIncidentSourceBytes = 262144
 
 const (
 	incidentSourceIdentityInvariant = iota
@@ -48,9 +45,6 @@ func newIncidentSourceContract() (incidentSourceContract, error) {
 	source, err := sourcestate.Source()
 	if err != nil {
 		return incidentSourceContract{}, err
-	}
-	if source.ContractMajor != incidentSourceContractMajor {
-		return incidentSourceContract{}, fmt.Errorf("%w: contract generation mismatch", errIncidentSourceCatalog)
 	}
 	columns, err := sourcestate.IncidentColumns()
 	if err != nil {
@@ -111,7 +105,6 @@ type preparedIncidentSource struct {
 	operationID   string
 	incidentID    uuid.UUID
 	bundleVersion int
-	contractMajor int
 	row           incidentSourceRow
 	// attribution is the staged historical creator and updater (Core 01
 	// REQ-01-641); the core flushes it in step 9.
@@ -141,9 +134,7 @@ func (prepared preparedIncidentSource) matches(
 		prepared.schemaID == contract.source.Path.SchemaID &&
 		prepared.operationID != "" && prepared.operationID == importContext.operationID &&
 		prepared.incidentID != uuid.Nil && prepared.incidentID == importContext.incidentID &&
-		prepared.bundleVersion == 8 && prepared.bundleVersion == importContext.bundleVersion &&
-		prepared.contractMajor == incidentSourceContractMajor &&
-		prepared.contractMajor == contract.source.ContractMajor
+		prepared.bundleVersion == 8 && prepared.bundleVersion == importContext.bundleVersion
 }
 
 type incidentSourceDatabase interface {
@@ -191,7 +182,7 @@ func prepareIncidentBundleIncident(
 ) (preparedIncidentSource, error) {
 	if len(payload) == 0 || importContext.operationID == "" || importContext.incidentID == uuid.Nil ||
 		importContext.actorUserID == uuid.Nil || importContext.bundleVersion != 8 || importContext.actorAdmitted == nil ||
-		contract.source.ContractMajor != incidentSourceContractMajor || len(contract.columns) != 16 {
+		len(contract.columns) != 16 {
 		return preparedIncidentSource{}, fmt.Errorf("%w: Incidents source binding is invalid", errIncidentSourceCatalog)
 	}
 	row, err := decodeIncidentSourceRow(contract, payload, importContext)
@@ -205,7 +196,6 @@ func prepareIncidentBundleIncident(
 		operationID:   importContext.operationID,
 		incidentID:    importContext.incidentID,
 		bundleVersion: importContext.bundleVersion,
-		contractMajor: contract.source.ContractMajor,
 		row:           row,
 	}, nil
 }

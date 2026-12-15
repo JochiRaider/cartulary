@@ -20,11 +20,13 @@ import (
 
 // stageBundleArchive accepts one current container without guessing another
 // decoder after a recognized container fails. Logical bundle-version admission
-// follows catalog verification and never enables a legacy format reader.
+// follows catalog verification and never enables a legacy format reader. An
+// empty upload reads as a TAR stream with no members.
+
+// copyBufferBytes is the buffer each archive copy and digest loop reads into.
+const copyBufferBytes = 32 * 1024
+
 func stageBundleArchive(ctx context.Context, source io.ReaderAt, size int64, members *memberStore) error {
-	if source == nil || size < 1 {
-		return &verificationError{ReasonCode: "missing_required_file"}
-	}
 	source = stagedArchive{source: source}
 	var magic [4]byte
 	n, err := source.ReadAt(magic[:], 0)
@@ -165,7 +167,7 @@ func stageTAR(ctx context.Context, source io.Reader, containerSize int64, member
 	if count == 0 {
 		return &verificationError{ReasonCode: "missing_required_file"}
 	}
-	var buf [32 * 1024]byte
+	var buf [copyBufferBytes]byte
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -302,7 +304,7 @@ func writeZIPMembers(ctx context.Context, output io.Writer, members incidentport
 		if err != nil {
 			return err
 		}
-		n, writeErr := io.CopyBuffer(destination, source, make([]byte, 32*1024))
+		n, writeErr := io.CopyBuffer(destination, source, make([]byte, copyBufferBytes))
 		closeErr := source.Close()
 		if writeErr != nil {
 			return writeErr
@@ -320,12 +322,9 @@ func writeZIPMembers(ctx context.Context, output io.Writer, members incidentport
 // Verify the exact admitted upload before container decoding. Archive member
 // checksums do not bind an otherwise valid replacement archive to its receipt.
 func verifyStagedArchiveDigest(ctx context.Context, source io.ReaderAt, size int64, expected string) error {
-	if len(expected) != 64 || size < 1 || source == nil {
-		return &verificationError{ReasonCode: "checksum_mismatch"}
-	}
 	input := io.NewSectionReader(source, 0, size)
 	digest := sha256.New()
-	var buffer [32 * 1024]byte
+	var buffer [copyBufferBytes]byte
 	var read int64
 	for {
 		if err := ctx.Err(); err != nil {
@@ -415,4 +414,63 @@ func memberContentVerdict(err error) error {
 		return &verificationError{ReasonCode: "checksum_mismatch"}
 	}
 	return err
+}
+
+type archiveMemberKind int
+
+const (
+	archiveMemberFile archiveMemberKind = iota
+	archiveMemberDirectory
+)
+
+func classifyZipMember(member *zip.File) (archiveMemberKind, error) {
+	isDirectory := member.FileInfo().IsDir() || strings.HasSuffix(member.Name, "/")
+	if !safeArchiveMemberPath(member.Name, isDirectory) {
+		return archiveMemberFile, &verificationError{ReasonCode: "invalid_member_path"}
+	}
+	modeType := member.FileInfo().Mode().Type()
+	if isDirectory {
+		if modeType != 0 && !member.FileInfo().IsDir() {
+			return archiveMemberFile, &verificationError{ReasonCode: "unsupported_member_type"}
+		}
+		return archiveMemberDirectory, nil
+	}
+	if modeType != 0 {
+		return archiveMemberFile, &verificationError{ReasonCode: "unsupported_member_type"}
+	}
+	return archiveMemberFile, nil
+}
+
+func classifyTarMember(header *tar.Header) (archiveMemberKind, error) {
+	isDirectory := header.Typeflag == tar.TypeDir
+	if !safeArchiveMemberPath(header.Name, isDirectory) {
+		return archiveMemberFile, &verificationError{ReasonCode: "invalid_member_path"}
+	}
+	switch header.Typeflag {
+	case tar.TypeDir:
+		return archiveMemberDirectory, nil
+	case tar.TypeReg:
+		return archiveMemberFile, nil
+	default:
+		return archiveMemberFile, &verificationError{ReasonCode: "unsupported_member_type"}
+	}
+}
+
+func checkCompressionRatio(extracted int64, compressed int64, limits Limits) error {
+	max := limits.Archives.MaxCompressionRatio
+	if compressed <= 0 {
+		compressed = 1
+	}
+	const maxInt64 = int64(^uint64(0) >> 1)
+	if compressed <= maxInt64/max && extracted > compressed*max {
+		return &verificationError{ReasonCode: "archive_compression_ratio_exceeded"}
+	}
+	return nil
+}
+
+func safeArchiveMemberPath(pathName string, isDirectory bool) bool {
+	if !isDirectory {
+		return safeBundlePath(pathName)
+	}
+	return safeBundlePath(strings.TrimSuffix(pathName, "/"))
 }

@@ -85,7 +85,7 @@ func (p flushingEvidencePort) ApplyImportTx(ctx context.Context, tx pgx.Tx, prep
 		return err
 	}
 	for _, row := range staged {
-		recorder.rows = append(recorder.rows, incidentportability.ImportedAttribution{SourceTable: row.SourceTable, SourceRowID: row.SourceRowID, SourceColumn: row.SourceColumn, SourceActorID: row.SourceActorID, LocalUserID: recorder.local})
+		recorder.rows = append(recorder.rows, portabilitysupport.ImportedAttribution{SourceTable: row.SourceTable, SourceRowID: row.SourceRowID, SourceColumn: row.SourceColumn, SourceActorID: row.SourceActorID, LocalUserID: recorder.local})
 	}
 	return nil
 }
@@ -112,7 +112,7 @@ func requireEvidencePortableFailure(t testing.TB, err error, invariant string) {
 
 type evidencePortableAttributions struct {
 	local uuid.UUID
-	rows  []incidentportability.ImportedAttribution
+	rows  []portabilitysupport.ImportedAttribution
 }
 
 func (a *evidencePortableAttributions) ResolvePortableSourceActors(_ context.Context, _ incidentportability.Queryer, _ uuid.UUID, table, column string, ids []string) (map[string]string, error) {

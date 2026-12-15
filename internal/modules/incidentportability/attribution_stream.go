@@ -32,13 +32,6 @@ type AttributionStream struct {
 	Tables map[string]int64
 }
 
-// AttributionSink is implemented only by the attribution owner. It flushes
-// precomputed streams with one COPY and reads set-based aggregates.
-type AttributionSink interface {
-	AttributionRecorder
-	CountImportedAttributions(ctx context.Context, tables []string) (map[string]int64, error)
-}
-
 // attributionGroupRows bounds one grouped line: consecutive rows sharing a
 // source table, column and historical actor share one line.
 const attributionGroupRows = 256

@@ -10,7 +10,6 @@ import (
 )
 
 func NewIncidentBundleSourcePort() sourceport.Port {
-	binding := &timelinePreparationBinding{contractMajor: sourceport.ContractMajor}
 	descriptor := sourceport.Descriptor{
 		FamilyID: "timeline", ContractMajor: sourceport.ContractMajor,
 		OwnerID: "module.timeline", OwnerRelationIDs: []string{"timeline-source"},
@@ -34,11 +33,11 @@ func NewIncidentBundleSourcePort() sourceport.Port {
 	return sourceport.NewAdapter(sourceport.AdapterOptions{
 		Descriptor: descriptor, Export: ExportIncidentBundleFiles,
 		Prepare: func(ctx context.Context, bundle incidentportability.MemberReader, importContext sourceport.ImportContext) (any, error) {
-			return prepareTimelineImport(ctx, bundle, importContext, descriptor, binding)
+			return prepareTimelineImport(ctx, bundle, importContext, descriptor)
 		},
 		Apply: func(ctx context.Context, tx pgx.Tx, value any, importContext sourceport.ImportContext) error {
 			prepared, ok := value.(preparedTimelineImport)
-			if !ok || !prepared.matches(importContext, binding) || tx == nil {
+			if !ok || !prepared.matches(importContext) || tx == nil {
 				return sourceport.ErrPreparedBinding
 			}
 			// Apply reads only the staged preparation streams (Core 01
@@ -57,7 +56,7 @@ func NewIncidentBundleSourcePort() sourceport.Port {
 		},
 		Validate: func(ctx context.Context, tx pgx.Tx, value any, importContext sourceport.ImportContext) error {
 			prepared, ok := value.(preparedTimelineImport)
-			if !ok || !prepared.matches(importContext, binding) || tx == nil {
+			if !ok || !prepared.matches(importContext) || tx == nil {
 				return sourceport.ErrPreparedBinding
 			}
 			store := importContext.Preparation

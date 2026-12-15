@@ -242,7 +242,7 @@ func testArchiveReconciliation(t *testing.T, runtime *appsupport.Runtime) {
 	described := uuid.New()
 	describedArchive := f.publish(t, described)
 	describedJob := incidentbundles.AdmitExportForTest(t, f.pool, f.transactions, f.actor, f.incidentID, "txn-reconcile-described-export")
-	incidentbundles.DescribeExportForTest(t, f.pool, uuid.MustParse(describedJob.JobID), f.incidentID, f.actor, described, describedArchive)
+	incidentbundles.DescribeExportForTest(t, f.pool, uuid.MustParse(describedJob.JobID), f.incidentID, described, describedArchive)
 	unfinished := "incident-bundles/" + f.unfinishedWriteName
 	if err := os.WriteFile(filepath.Join(f.exports, filepath.FromSlash(unfinished)), []byte("partial"), 0o600); err != nil {
 		t.Fatal(err)
@@ -261,8 +261,8 @@ func testArchiveReconciliation(t *testing.T, runtime *appsupport.Runtime) {
 	// The attempt loses its job. It can no longer name another bundle, and its
 	// archive is no longer referenced.
 	f.fail(t, attemptExecution)
-	if err := incidentbundles.RecordExportIntentForTest(ctx, f.pool, f.transactions, attemptExecution, uuid.New()); err == nil {
-		t.Fatal("an attempt that lost its job recorded a bundle")
+	if err := incidentbundles.RecordExportIntentForTest(ctx, f.pool, f.transactions, attemptExecution, uuid.New()); !errors.Is(err, jobs.ErrExecutionLost) {
+		t.Fatal("an attempt that lost its job recorded a bundle, or failed for another reason", err)
 	}
 	var recorded uuid.UUID
 	if err := f.pool.QueryRow(ctx, `SELECT bundle_id FROM incident_bundle_job_payloads WHERE job_id=$1`, attempt.JobID).Scan(&recorded); err != nil || recorded != inFlight {
@@ -284,5 +284,35 @@ func testArchiveReconciliation(t *testing.T, runtime *appsupport.Runtime) {
 	var descriptors int
 	if err := f.pool.QueryRow(ctx, `SELECT count(*) FROM incident_bundle_exports WHERE bundle_id=$1`, described).Scan(&descriptors); err != nil || descriptors != 1 {
 		t.Fatal("descriptor changed", descriptors, err)
+	}
+
+	// Retention (Core 01 REQ-01-685): once Jobs no longer shows an export's
+	// job, the serving sweep deletes its descriptor and payload row and then
+	// its archive. A job Jobs still shows keeps its state, and Jobs keeps
+	// every job row.
+	visible := incidentbundles.AdmitExportForTest(t, f.pool, f.transactions, f.actor, f.incidentID, "txn-reconcile-visible-export")
+	f.fail(t, f.claim(t, describedJob))
+	expiredJobs := []uuid.UUID{uuid.MustParse(describedJob.JobID), uuid.MustParse(attempt.JobID)}
+	if _, err := f.pool.Exec(ctx, `UPDATE jobs SET retained_until = now() - interval '1 second' WHERE job_id = ANY($1::uuid[])`, expiredJobs); err != nil {
+		t.Fatal("expire jobs", err)
+	}
+	if err := f.reconcile.Serving(ctx); err != nil {
+		t.Fatal("serving sweep after expiry", err)
+	}
+	requireObjects(t, f.exports, map[string]bool{describedArchive.String(): false})
+	var expiredDescriptors, expiredPayloads, visiblePayloads, jobRows int
+	var runtimeDeletes bool
+	if err := f.pool.QueryRow(ctx, `
+SELECT (SELECT count(*) FROM incident_bundle_exports WHERE export_job_id = ANY($1::uuid[])),
+       (SELECT count(*) FROM incident_bundle_job_payloads WHERE job_id = ANY($1::uuid[])),
+       (SELECT count(*) FROM incident_bundle_job_payloads WHERE job_id = $2),
+       (SELECT count(*) FROM jobs WHERE job_id = ANY($1::uuid[])),
+       has_table_privilege('cartulary_runtime', 'public.incident_bundle_job_payloads', 'DELETE')
+`, expiredJobs, visible.JobID).Scan(&expiredDescriptors, &expiredPayloads, &visiblePayloads, &jobRows, &runtimeDeletes); err != nil {
+		t.Fatal(err)
+	}
+	if expiredDescriptors != 0 || expiredPayloads != 0 || visiblePayloads != 1 || jobRows != 2 || !runtimeDeletes {
+		t.Fatalf("after expiry: descriptors %d, expired payloads %d, visible payloads %d, job rows %d, runtime payload delete %v; want 0, 0, 1, 2, true",
+			expiredDescriptors, expiredPayloads, visiblePayloads, jobRows, runtimeDeletes)
 	}
 }

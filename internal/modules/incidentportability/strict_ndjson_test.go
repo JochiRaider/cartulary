@@ -30,7 +30,7 @@ func TestNDJSONStreamRejectsAmbiguousOrLossyRecords_Unit(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			count := 0
-			err := WalkNDJSON(context.Background(), strings.NewReader(tc.input), "data/source.ndjson", 128, func(map[string]any) error { count++; return nil })
+			err := walkNDJSON(context.Background(), strings.NewReader(tc.input), "data/source.ndjson", 128, func(map[string]any) error { count++; return nil })
 			var failure *StrictNDJSONDecodeError
 			if !errors.As(err, &failure) || failure.Kind != tc.kind || failure.LogicalPath != "data/source.ndjson" {
 				t.Fatal(err, failure)
@@ -52,7 +52,7 @@ func TestNDJSONStreamBoundsReadsAndPreservesValues_Unit(t *testing.T) {
 	wantText := strings.Repeat("x", 1024) + "\t\r\n雪🚀"
 	source := &repeatedRecordReader{line: line, remaining: records}
 	count := 0
-	err := WalkNDJSON(context.Background(), source, "data/source.ndjson", 2048, func(row map[string]any) error {
+	err := walkNDJSON(context.Background(), source, "data/source.ndjson", 2048, func(row map[string]any) error {
 		count++
 		if len(row) != 2 || row["text"] != wantText {
 			return errors.New("complete source text or key set changed")
@@ -69,14 +69,14 @@ func TestNDJSONStreamBoundsReadsAndPreservesValues_Unit(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		count := 0
-		err := WalkNDJSON(ctx, strings.NewReader("{}\n{}\n"), "data/source.ndjson", 128, func(map[string]any) error { count++; cancel(); return nil })
+		err := walkNDJSON(ctx, strings.NewReader("{}\n{}\n"), "data/source.ndjson", 128, func(map[string]any) error { count++; cancel(); return nil })
 		if !errors.Is(err, context.Canceled) || count != 1 {
 			t.Fatal(count, err)
 		}
 	})
 	t.Run("reader failure is not EOF", func(t *testing.T) {
 		count := 0
-		err := WalkNDJSON(context.Background(), io.MultiReader(strings.NewReader("{}"), brokenRecordReader{}), "data/source.ndjson", 128, func(map[string]any) error { count++; return nil })
+		err := walkNDJSON(context.Background(), io.MultiReader(strings.NewReader("{}"), brokenRecordReader{}), "data/source.ndjson", 128, func(map[string]any) error { count++; return nil })
 		if !errors.Is(err, io.ErrUnexpectedEOF) || count != 0 {
 			t.Fatal(count, err)
 		}
@@ -84,7 +84,7 @@ func TestNDJSONStreamBoundsReadsAndPreservesValues_Unit(t *testing.T) {
 	t.Run("exact record ceiling admits final newline or EOF", func(t *testing.T) {
 		for _, input := range []string{"{}", "{}\n"} {
 			calls := 0
-			if err := WalkNDJSON(context.Background(), strings.NewReader(input), "data/source.ndjson", 2, func(row map[string]any) error {
+			if err := walkNDJSON(context.Background(), strings.NewReader(input), "data/source.ndjson", 2, func(row map[string]any) error {
 				calls++
 				if len(row) != 0 {
 					return errors.New("empty source object changed")

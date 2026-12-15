@@ -121,10 +121,8 @@ SELECT change_set_id, incident_id, actor_user_id, source, reason,
 	rows.Close()
 	for _, row := range changeSets {
 		for _, step := range row.ActorImportContexts {
-			if exportContext.Actors != nil {
-				if err := exportContext.Actors.RecordActorReference(step.ActorID); err != nil {
-					return nil, err
-				}
+			if err := exportContext.Actors.RecordActorReference(step.ActorID); err != nil {
+				return nil, err
 			}
 		}
 		actorID, err := incidentportability.ExportActorID(exportContext.Actors, portableActors[row.ChangeSetID.String()], row.RuntimeActorID)

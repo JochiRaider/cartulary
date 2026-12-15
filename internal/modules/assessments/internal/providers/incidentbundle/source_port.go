@@ -12,7 +12,6 @@ import (
 const assessmentsBundlePath = "data/compromise_assessments.ndjson"
 
 func NewSourcePort() sourceport.Port {
-	binding := &preparationBinding{contractMajor: sourceport.ContractMajor}
 	descriptor := sourceport.Descriptor{
 		FamilyID: "assessments", ContractMajor: sourceport.ContractMajor,
 		OwnerID: "module.assessments", OwnerRelationIDs: []string{"assessment-source"},
@@ -33,18 +32,18 @@ func NewSourcePort() sourceport.Port {
 		Descriptor: descriptor,
 		Export:     exportIncidentBundleFiles,
 		Prepare: func(ctx context.Context, bundle incidentportability.MemberReader, input sourceport.ImportContext) (any, error) {
-			return prepare(ctx, bundle, input, descriptor, binding)
+			return prepare(ctx, bundle, input, descriptor)
 		},
 		Apply: func(ctx context.Context, tx pgx.Tx, value any, input sourceport.ImportContext) error {
 			prepared, ok := value.(preparedImport)
-			if !ok || !prepared.matches(input, binding) || tx == nil {
+			if !ok || !prepared.matches(input) || tx == nil {
 				return sourceport.ErrPreparedBinding
 			}
 			return prepared.apply(ctx, tx, input, descriptor)
 		},
 		Validate: func(ctx context.Context, tx pgx.Tx, value any, input sourceport.ImportContext) error {
 			prepared, ok := value.(preparedImport)
-			if !ok || !prepared.matches(input, binding) || tx == nil {
+			if !ok || !prepared.matches(input) || tx == nil {
 				return sourceport.ErrPreparedBinding
 			}
 			return prepared.validate(ctx, tx, input, descriptor)

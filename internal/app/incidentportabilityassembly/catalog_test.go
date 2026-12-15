@@ -25,12 +25,7 @@ func TestCatalogRequiresTheComposedRevisionsSourcePort_Unit(t *testing.T) {
 	if catalog, err := NewCatalog(nil, referencefixture.IndicatorRegistry{}, referencefixture.IndicatorRegistry{}); catalog != nil || !errors.Is(err, sourceport.ErrInvalidCatalog) {
 		t.Fatalf("nil Revisions source port = catalog %#v, error %v", catalog, err)
 	}
-	port := revisionsupport.MustRuntime(t).IncidentBundleSourcePort()
-	validator, ok := port.(sourceport.ContractValidator)
-	if !ok {
-		t.Fatal("composed Revisions port lacks contract validation")
-	}
-	complete := sourceOwnerOverride{Port: port, ContractValidator: validator, ownerID: "module.revisions"}
+	complete := sourceOwnerOverride{Port: revisionsupport.MustRuntime(t).IncidentBundleSourcePort(), ownerID: "module.revisions"}
 	if catalog, err := NewCatalog(complete, referencefixture.IndicatorRegistry{}, referencefixture.IndicatorRegistry{}); catalog == nil || err != nil {
 		t.Fatalf("complete Revisions source port = catalog %#v, error %v", catalog, err)
 	}
@@ -42,7 +37,6 @@ func TestCatalogRequiresTheComposedRevisionsSourcePort_Unit(t *testing.T) {
 
 type sourceOwnerOverride struct {
 	sourceport.Port
-	sourceport.ContractValidator
 	ownerID string
 }
 

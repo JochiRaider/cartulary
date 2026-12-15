@@ -7,7 +7,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
 )
 
-func TestSourcePortFailuresRequireDeclaredFamilyAndInvariant(t *testing.T) {
+func TestSourcePortFailuresRequireDeclaredFamilyAndInvariant_Unit(t *testing.T) {
 	t.Parallel()
 	descriptor := sourceport.Descriptor{
 		FamilyID: "fixture", ContractMajor: sourceport.ContractMajor,

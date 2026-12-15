@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/modules/stagedobjects"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
 )
 
@@ -18,15 +20,19 @@ import (
 // removes the archive of an attempt that stopped before settling it.
 const publishedBundleResource = "published bundle"
 
+// exportStagingResource names the export attempt's staged member scope, held
+// before the build writes into it and released when the attempt ends.
+const exportStagingResource = "export staging"
+
 // exportRun is one attempt of an export job.
 type exportRun struct {
 	*incidentBundleWorker
 	execution jobs.Execution
-	payload   jobPayload
+	payload   exportPayload
 	held      heldResources
 }
 
-func (w *incidentBundleWorker) executeExportJob(ctx context.Context, execution jobs.Execution, payload jobPayload) error {
+func (w *incidentBundleWorker) executeExportJob(ctx context.Context, execution jobs.Execution, payload exportPayload) error {
 	run := &exportRun{incidentBundleWorker: w, execution: execution, payload: payload}
 	return run.end(ctx, run.run(ctx))
 }
@@ -34,45 +40,37 @@ func (w *incidentBundleWorker) executeExportJob(ctx context.Context, execution j
 // end releases what the attempt still holds and joins the release errors to
 // the attempt's result.
 func (r *exportRun) end(ctx context.Context, err error) error {
-	return errors.Join(err, r.held.release(ctx))
+	return errors.Join(err, r.held.release(ctx, r.operationTimeout))
 }
 
 func (r *exportRun) run(ctx context.Context) error {
-	if r.payload.IncidentID == nil {
-		return r.fail(ctx, r.execution, exportJob, errors.New("incident bundle export job has no incident"))
-	}
-	incidentID := *r.payload.IncidentID
+	incidentID := r.payload.IncidentID
 	if claimed, err := r.prepareClaimedJob(ctx, r.execution); !claimed {
 		return err
 	}
-	var normalized struct {
-		ReferencePackMode    string   `json:"reference_pack_mode"`
-		OptionalSections     []string `json:"optional_sections"`
-		RequiredCapabilities []string `json:"required_capabilities"`
-	}
-	if err := json.Unmarshal(r.payload.RequestJSON, &normalized); err != nil {
+	var selection exportSelection
+	if err := json.Unmarshal(r.payload.RequestJSON, &selection); err != nil {
 		return r.fail(ctx, r.execution, exportJob, err)
-	}
-	request := exportRequest{
-		IncidentID:           incidentID,
-		ReferencePackMode:    normalized.ReferencePackMode,
-		OptionalSections:     normalized.OptionalSections,
-		RequiredCapabilities: normalized.RequiredCapabilities,
 	}
 	bundleID := uuid.New()
 	exportedAt := r.now().UTC()
-	var built builtIncidentBundle
+	var archive bundleArchive
 	var published PublishedBundle
 	err := r.observed(ctx, r.execution, func(ctx context.Context) error {
-		var err error
-		if built, err = r.exporter.build(ctx, incidentID, request, bundleID, exportedAt); err != nil {
+		scope, err := stagedobjects.NewScope(exportOperationID(bundleID), ProfileID, r.exporter.staging)
+		if err != nil {
 			return err
 		}
-		r.held.hold("export staging", built.scope.Abandon)
+		r.held.hold(exportStagingResource, scope.Abandon)
+		if archive, err = r.exporter.build(ctx, scope, incidentID, selection, bundleID, exportedAt); err != nil {
+			return err
+		}
 		if err = r.store.recordExportIntent(ctx, r.execution, r.payload.JobID, bundleID); err != nil {
 			return err
 		}
-		published, err = r.storage.Publish(ctx, bundleID, incidentBundleArchiveByteLimit(r.limits.IncidentBundles.MaxExtractedBytes), built.Archive.Write)
+		published, err = r.storage.Publish(ctx, bundleID, r.limits.storedArchiveBytes(), func(destination io.Writer) error {
+			return writeZIPMembers(ctx, destination, archive.members)
+		})
 		if err != nil {
 			return err
 		}
@@ -80,27 +78,26 @@ func (r *exportRun) run(ctx context.Context) error {
 		return nil
 	})
 	if err != nil {
-		if fatalImportFailure(err) {
+		if fatalFailure(err) {
 			// Grace exhaustion selected process termination; publish nothing.
 			return err
 		}
 		return r.fail(ctx, r.execution, exportJob, err)
 	}
 	completeParams := exportCompleteParams{
-		JobID: r.payload.JobID, ActorUserID: r.payload.ActorUserID,
-		IncidentID: incidentID, BundleID: bundleID, ExportedAt: exportedAt,
-		ManifestSHA256:       built.Archive.ManifestSHA256,
-		ReferencePackMode:    built.Archive.Manifest.ReferencePackMode,
-		OptionalSections:     built.Archive.Manifest.OptionalSections,
-		RequiredCapabilities: built.Archive.Manifest.RequiredCapabilities,
+		JobID: r.payload.JobID, IncidentID: incidentID, BundleID: bundleID, ExportedAt: exportedAt,
+		ManifestSHA256:       archive.ManifestSHA256,
+		ReferencePackMode:    archive.Manifest.ReferencePackMode,
+		OptionalSections:     archive.Manifest.OptionalSections,
+		RequiredCapabilities: archive.Manifest.RequiredCapabilities,
 		BundleSHA256:         published.SHA256, BundleByteSize: published.ByteSize,
-		BundleStorageRef: published.BundleStorageRef, ManifestFiles: built.Archive.Manifest.Files,
+		BundleStorageRef: published.BundleStorageRef,
 	}
 	_, err = r.jobFinalizer.FinalizeIncidentBundleJobSuccess(ctx, JobSuccessFinalization{
 		Execution:  r.execution,
 		Completion: exportSuccessCompletion(bundleID),
 		FinalCommitID: "incident_portability.export:" +
-			bundleID.String() + ":" + built.Archive.ManifestSHA256,
+			bundleID.String() + ":" + archive.ManifestSHA256,
 		Mutate: func(ctx context.Context, tx pgx.Tx) error {
 			found, lockErr := r.publicationLock.LockIncidentTx(ctx, tx, incidentID)
 			if lockErr != nil {
@@ -109,7 +106,7 @@ func (r *exportRun) run(ctx context.Context) error {
 			if !found {
 				return errNotFound
 			}
-			if guardErr := r.portability.ValidatePublication(ctx, tx, incidentID); guardErr != nil {
+			if guardErr := r.portability.validatePublication(ctx, tx, incidentID); guardErr != nil {
 				return guardErr
 			}
 			return r.store.completeExportDescriptorTx(ctx, tx, completeParams)

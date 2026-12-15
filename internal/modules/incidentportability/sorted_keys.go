@@ -9,10 +9,10 @@ import (
 	"strings"
 )
 
-// DefaultSortedKeyRunEntries bounds one in-memory run of owner keys. A run is
+// sortedKeyRunEntries bounds one in-memory run of owner keys. A run is
 // sorted and deduplicated before it is sealed, so preparation memory stays
 // bounded by the run, never by the number of source rows.
-const DefaultSortedKeyRunEntries = 1 << 16
+const sortedKeyRunEntries = 1 << 16
 
 // SortedKeyRuns are sealed preparation members, each holding distinct owner
 // keys in ascending byte order. MergeSortedKeys yields their distinct union in
@@ -20,16 +20,6 @@ const DefaultSortedKeyRunEntries = 1 << 16
 // distinct references) with bounded ordered passes (Core 01 REQ-01-686).
 type SortedKeyRuns struct {
 	Runs []PreparedRowStream
-}
-
-// Keys reports the number of keys staged across runs, before cross-run
-// deduplication.
-func (r SortedKeyRuns) Keys() int64 {
-	var total int64
-	for _, run := range r.Runs {
-		total += run.Rows
-	}
-	return total
 }
 
 // SortedKeyStager buffers owner keys and seals each full buffer as one sorted,
@@ -45,11 +35,13 @@ type SortedKeyStager struct {
 	err         error
 }
 
-// NewSortedKeyStager stages runs at prefix plus a run ordinal.
-func NewSortedKeyStager(ctx context.Context, destination MemberWriter, prefix string, runEntries int) *SortedKeyStager {
-	if runEntries <= 0 {
-		runEntries = DefaultSortedKeyRunEntries
-	}
+// NewSortedKeyStager stages runs of at most sortedKeyRunEntries keys at prefix
+// plus a run ordinal.
+func NewSortedKeyStager(ctx context.Context, destination MemberWriter, prefix string) *SortedKeyStager {
+	return newSortedKeyStager(ctx, destination, prefix, sortedKeyRunEntries)
+}
+
+func newSortedKeyStager(ctx context.Context, destination MemberWriter, prefix string, runEntries int) *SortedKeyStager {
 	stager := &SortedKeyStager{ctx: ctx, destination: destination, prefix: prefix, limit: runEntries}
 	if destination == nil || strings.TrimSpace(prefix) == "" {
 		stager.err = ErrPreparedStream

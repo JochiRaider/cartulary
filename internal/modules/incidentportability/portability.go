@@ -8,21 +8,12 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
 type Queryer interface {
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
-}
-
-type ImportedAttribution struct {
-	SourceTable   string
-	SourceRowID   string
-	SourceColumn  string
-	SourceActorID string
-	LocalUserID   uuid.UUID
 }
 
 // AttributionRecorder is the final transaction's historical-attribution
@@ -33,11 +24,7 @@ type AttributionRecorder interface {
 	FlushImportedAttributions(ctx context.Context, source MemberReader, streams ...AttributionStream) error
 }
 
-type UnexpectedColumnsError struct{}
-
-func (*UnexpectedColumnsError) Error() string {
-	return "incident portability row contains undeclared columns"
-}
+var errUnexpectedColumns = errors.New("incident portability row contains undeclared columns")
 
 type MalformedPayloadError struct {
 	Err error
@@ -86,14 +73,14 @@ func ValidateAllowedColumns(row map[string]any, allowed []string) error {
 	}
 	for column := range row {
 		if _, ok := allowedSet[column]; !ok {
-			return &UnexpectedColumnsError{}
+			return errUnexpectedColumns
 		}
 	}
 	return nil
 }
 
 func DecodeNDJSON(payload []byte) ([]map[string]any, error) {
-	rows, err := DecodeStrictNDJSONObjects(payload, "")
+	rows, err := decodeStrictNDJSONObjects(payload)
 	if err != nil {
 		return nil, &MalformedPayloadError{Err: err}
 	}

@@ -512,10 +512,10 @@ type recordingAttributionRecorder struct {
 	entries     []attributionEntry
 }
 
-func (r *recordingAttributionRecorder) ImportedAttributions() []incidentportability.ImportedAttribution {
-	result := make([]incidentportability.ImportedAttribution, 0, len(r.entries))
+func (r *recordingAttributionRecorder) ImportedAttributions() []portabilitysupport.ImportedAttribution {
+	result := make([]portabilitysupport.ImportedAttribution, 0, len(r.entries))
 	for _, entry := range r.entries {
-		result = append(result, incidentportability.ImportedAttribution{
+		result = append(result, portabilitysupport.ImportedAttribution{
 			SourceTable:   entry.table,
 			SourceRowID:   entry.sourceRowID,
 			SourceColumn:  entry.column,

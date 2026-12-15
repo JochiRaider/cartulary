@@ -2,28 +2,38 @@ package incidentbundles
 
 import (
 	"errors"
+	"fmt"
 	"math"
-
-	"github.com/JochiRaider/cartulary/internal/platform/archivepolicy"
 )
 
 // Limits contains the admitted archive ceilings used by incident portability.
 // Deployment configuration admits each value as at least 1, and construction
 // rejects any other value, so no reader substitutes a default.
 type Limits struct {
-	Archives        archivepolicy.Limits
+	Archives        ArchiveLimits
 	IncidentBundles IncidentBundleLimits
+}
+
+// ArchiveLimits are the deployment-wide archive ceilings incident portability
+// reads; the extracted-byte ceiling is Incident Bundles' own.
+type ArchiveLimits struct {
+	MaxCompressionRatio int64
+	MaxMembers          int64
 }
 
 type IncidentBundleLimits struct {
 	MaxExtractedBytes int64
 }
 
-// validate admits the ceilings Incident Bundles reads. Archives'
-// DefaultMaxExtractedBytes belongs to other archive owners and is not read here.
+// validate admits the ceilings. An extracted-byte ceiling whose stored-archive
+// ceiling would overflow is refused, so the start fails with the reason
+// instead of every upload and export failing.
 func (l Limits) validate() error {
 	if l.Archives.MaxMembers < 1 || l.Archives.MaxCompressionRatio < 1 || l.IncidentBundles.MaxExtractedBytes < 1 {
 		return errors.New("incident bundle archive limits must be positive")
+	}
+	if l.IncidentBundles.MaxExtractedBytes > math.MaxInt64-archiveOverheadBytes {
+		return fmt.Errorf("incident bundle extracted-byte limit %d leaves no room for the %d bytes of archive overhead", l.IncidentBundles.MaxExtractedBytes, archiveOverheadBytes)
 	}
 	return nil
 }
@@ -33,11 +43,8 @@ func (l Limits) validate() error {
 // records, headers and the generated control members.
 const archiveOverheadBytes int64 = 64 << 20
 
-// incidentBundleArchiveByteLimit is the stored-archive ceiling for an admitted
-// extracted-byte ceiling.
-func incidentBundleArchiveByteLimit(maxExtractedBytes int64) int64 {
-	if maxExtractedBytes > math.MaxInt64-archiveOverheadBytes {
-		return math.MaxInt64
-	}
-	return maxExtractedBytes + archiveOverheadBytes
+// storedArchiveBytes is the stored-archive ceiling: the extracted-byte ceiling
+// and the overhead, which validate keeps within int64.
+func (l Limits) storedArchiveBytes() int64 {
+	return l.IncidentBundles.MaxExtractedBytes + archiveOverheadBytes
 }

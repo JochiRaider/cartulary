@@ -20,7 +20,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 	"github.com/JochiRaider/cartulary/internal/modules/stagedobjects"
-	"github.com/JochiRaider/cartulary/internal/platform/archivepolicy"
+	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
 )
 
 // Disk-backed test staging exercises the archive boundary without hiding an
@@ -172,7 +172,7 @@ func TestArchiveStream_Unit_AllContainersAndRejections(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	logical := zipFilesMap(t, archiveBytes(t, base))
+	logical := portabilitysupport.ZipFiles(t, archiveBytes(t, base))
 	for _, kind := range []string{"zip", "tar", "tar.gz"} {
 		t.Run(kind, func(t *testing.T) {
 			for _, variant := range []struct{ name, reason string }{{"valid_bundle", ""}, {"missing_member", "missing_required_file"}, {"tampered_member", "checksum_mismatch"}, {"undeclared_member", "malformed_manifest"}} {
@@ -252,7 +252,7 @@ func TestArchiveStream_Unit_AllContainersAndRejections(t *testing.T) {
 			})
 			t.Run("compression_limit", func(t *testing.T) {
 				raw := testStreamContainer(t, kind, []archiveTestMember{{name: "data/large", value: strings.Repeat("z", 128*1024), compressed: true}})
-				members := newArchiveTestMembers(t, Limits{Archives: archivepolicy.Limits{MaxCompressionRatio: 2, MaxMembers: 10000}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 64 << 30}})
+				members := newArchiveTestMembers(t, Limits{Archives: ArchiveLimits{MaxCompressionRatio: 2, MaxMembers: 10000}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 64 << 30}})
 				err := stageBundleArchive(t.Context(), bytes.NewReader(raw), int64(len(raw)), members)
 				if kind == "tar" {
 					if err != nil {
@@ -274,8 +274,8 @@ func TestArchiveStream_Unit_AllContainersAndRejections(t *testing.T) {
 				{"traversal", []archiveTestMember{{name: "../escape", value: "x"}}, testLimits(), "invalid_member_path"},
 				{"link", []archiveTestMember{{name: "data/link", link: true}}, testLimits(), "unsupported_member_type"},
 				{"duplicate", []archiveTestMember{{name: "data/value", value: "a"}, {name: "data/value", value: "b"}}, testLimits(), "malformed_manifest"},
-				{"extracted bytes", []archiveTestMember{{name: "data/value", value: "123456"}}, Limits{Archives: archivepolicy.Limits{MaxCompressionRatio: 100, MaxMembers: 10000}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 5}}, "archive_extracted_bytes_exceeded"},
-				{"member count", []archiveTestMember{{name: "a", value: "a"}, {name: "b", value: "b"}}, Limits{Archives: archivepolicy.Limits{MaxCompressionRatio: 100, MaxMembers: 1}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 64 << 30}}, "archive_member_count_exceeded"},
+				{"extracted bytes", []archiveTestMember{{name: "data/value", value: "123456"}}, Limits{Archives: ArchiveLimits{MaxCompressionRatio: 100, MaxMembers: 10000}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 5}}, "archive_extracted_bytes_exceeded"},
+				{"member count", []archiveTestMember{{name: "a", value: "a"}, {name: "b", value: "b"}}, Limits{Archives: ArchiveLimits{MaxCompressionRatio: 100, MaxMembers: 1}, IncidentBundles: IncidentBundleLimits{MaxExtractedBytes: 64 << 30}}, "archive_member_count_exceeded"},
 			} {
 				t.Run(tc.name, func(t *testing.T) {
 					raw := testStreamContainer(t, kind, tc.entries)
@@ -400,6 +400,19 @@ func TestArchiveStream_Unit_AdmittedUploadDigest(t *testing.T) {
 			}
 		})
 	}
+	t.Run("empty upload", func(t *testing.T) {
+		// An empty upload matches its admitted digest. Staging then finds no
+		// member, so the verdict names the missing files, not the checksum.
+		empty := fmt.Sprintf("%x", sha256.Sum256(nil))
+		if err := verifyStagedArchiveDigest(context.Background(), bytes.NewReader(nil), 0, empty); err != nil {
+			t.Fatalf("empty upload digest: %v", err)
+		}
+		err := stageBundleArchive(context.Background(), bytes.NewReader(nil), 0, newArchiveTestMembers(t, testLimits()))
+		var failure *verificationError
+		if !errors.As(err, &failure) || failure.ReasonCode != "missing_required_file" {
+			t.Fatalf("empty upload staging returned %v, want missing_required_file", err)
+		}
+	})
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	if err := verifyStagedArchiveDigest(ctx, bytes.NewReader(data), int64(len(data)), digest); !errors.Is(err, context.Canceled) {

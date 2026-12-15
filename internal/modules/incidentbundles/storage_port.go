@@ -54,6 +54,15 @@ func (reference BundleStagingRef) String() string {
 // Application assembly provides an implementation backed by an admitted
 // deployment capability. Only the implementation derives or parses a
 // reference; the module stores and compares references it was given.
+// UnexpectedStoredObjectsError names the entries of a storage namespace that
+// the storage did not write. A visit that returns it still reported every
+// entry it did write.
+type UnexpectedStoredObjectsError struct{ Keys []string }
+
+func (e *UnexpectedStoredObjectsError) Error() string {
+	return fmt.Sprintf("incident bundle storage holds %d unexpected objects, the first %s", len(e.Keys), e.Keys[0])
+}
+
 type BundleStorage interface {
 	Stage(context.Context, io.Reader, int64) (StagedBundle, error)
 	// Publish writes the archive of one export attempt under a name no other
@@ -68,6 +77,8 @@ type BundleStorage interface {
 	RemovePublished(context.Context, BundleStorageRef) error
 	// VisitStaged and VisitPublished report every object in their namespace,
 	// in no particular order. The visitor may remove the object it is given.
+	// An entry the storage did not write is not visited: the walk goes on and
+	// then returns an *UnexpectedStoredObjectsError naming every such entry.
 	VisitStaged(context.Context, func(StoredStaging) error) error
 	VisitPublished(context.Context, func(StoredBundle) error) error
 }

@@ -18,6 +18,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
 )
 
 func testEmbeddedReferenceDestinationVerification(t *testing.T, runtime *appsupport.Runtime, source *appsupport.ServerHarness) {
@@ -53,7 +54,7 @@ func testEmbeddedReferenceDestinationVerification(t *testing.T, runtime *appsupp
 		bundle = replaceStructuredBundleMember(t, bundle, "data/reference_pack_refs.json", fixture.References)
 		bundle = replaceStructuredBundleMember(t, bundle, "ext/reference_packs/content.json", fixture.Content)
 		var manifest incidentBundleManifestMirror
-		if err := json.Unmarshal(zipMemberBytes(t, bundle, "manifest.json"), &manifest); err != nil {
+		if err := json.Unmarshal(portabilitysupport.ZipFile(t, bundle, "manifest.json"), &manifest); err != nil {
 			t.Fatal(err)
 		}
 		manifest.ReferencePackMode = "embedded"
@@ -105,7 +106,7 @@ func testEmbeddedReferenceDestinationVerification(t *testing.T, runtime *appsupp
 	if err != nil {
 		t.Fatal(err)
 	}
-	invalid := writeZipMemberMap(t, files)
+	invalid := portabilitysupport.FilesZip(t, files)
 	for _, required := range []bool{true, false} {
 		name := "optional"
 		key := "EMBEDDED-INVALID-OPTIONAL"
@@ -188,7 +189,7 @@ func testEmbeddedReferenceDestinationVerification(t *testing.T, runtime *appsupp
 		t.Fatal("missing canonical destination side effect", err)
 	}
 	exported := exportBundleBytes(t, target, targetAdmin, id, "embedded-verified-reexport")
-	if !bytes.Equal(zipMemberBytes(t, exported, "data/reference_pack_refs.json"), fixture.References) {
+	if !bytes.Equal(portabilitysupport.ZipFile(t, exported, "data/reference_pack_refs.json"), fixture.References) {
 		t.Fatal("source references changed")
 	}
 	t.Run("exact reuse ignores redundant ineligible bytes", func(t *testing.T) {
@@ -313,7 +314,7 @@ CREATE TRIGGER rp_fixture_abort_catalog BEFORE INSERT ON reference_pack_portable
 					t.Fatal("cohort used multiple freshness instants", instants, err)
 				}
 				exported := exportBundleBytes(t, destination, admin, incidentID, "cohort-reexport")
-				if !bytes.Equal(zipMemberBytes(t, exported, "data/reference_pack_refs.json"), refs) {
+				if !bytes.Equal(portabilitysupport.ZipFile(t, exported, "data/reference_pack_refs.json"), refs) {
 					t.Fatal("multiple historical sets changed on re-export")
 				}
 			}

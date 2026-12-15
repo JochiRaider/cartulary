@@ -67,7 +67,7 @@ type typedTestRow struct {
 }
 
 // checkTypedWalk: one strict scan and one typed decode per line, with the
-// WalkNDJSON framing and error kinds and a closed top-level shape.
+// walkNDJSON framing and error kinds and a closed top-level shape.
 func checkTypedWalk(t *testing.T) {
 	shape := RecordShape{Required: []string{"id", "note", "inner"}, Nullable: []string{"note"}}
 	run := func(input string) ([]string, error) {
@@ -304,7 +304,7 @@ func checkPreparedVerdicts(t *testing.T) {
 	verdicts.Record(2, "row-2", first)
 	verdicts.Record(2, "row-1", second)
 	verdicts.Record(2, "row-3", errors.New("c"))
-	if verdicts.At(2) != second || verdicts.At(1) != nil || verdicts.Empty() {
+	if verdicts.At(2) != second || verdicts.At(1) != nil || len(verdicts.byRank) == 0 {
 		t.Fatal("deferred verdict selection depends on observation order")
 	}
 }
@@ -313,14 +313,14 @@ func checkPreparedVerdicts(t *testing.T) {
 // union in byte order, and a tampered run is rejected by its seal.
 func checkSortedKeyRuns(t *testing.T) {
 	members := newMemoryMembers()
-	stager := NewSortedKeyStager(t.Context(), members, "prepared/keys/", 3)
+	stager := newSortedKeyStager(t.Context(), members, "prepared/keys/", 3)
 	for _, key := range []string{"d", "b", "b", "a", "e", "c", "a", "f", "d"} {
 		if err := stager.Add(key); err != nil {
 			t.Fatal(err)
 		}
 	}
 	runs, err := stager.Finish()
-	if err != nil || len(runs.Runs) != 3 || runs.Keys() != 8 {
+	if err != nil || len(runs.Runs) != 3 || stagedKeys(runs) != 8 {
 		t.Fatalf("runs=%+v err=%v", runs, err)
 	}
 	var merged []string
@@ -333,7 +333,7 @@ func checkSortedKeyRuns(t *testing.T) {
 	if err := stager.Add("x\ny"); err == nil {
 		t.Fatal("multi-line key was staged")
 	}
-	if runs, err := NewSortedKeyStager(t.Context(), members, "prepared/empty/", 3).Finish(); err != nil || len(runs.Runs) != 0 {
+	if runs, err := newSortedKeyStager(t.Context(), members, "prepared/empty/", 3).Finish(); err != nil || len(runs.Runs) != 0 {
 		t.Fatalf("empty runs=%+v err=%v", runs, err)
 	}
 	path := runs.Runs[0].Member.Path
@@ -350,14 +350,14 @@ func checkEmptyStreamsStageNothing(t *testing.T) {
 	members := newMemoryMembers()
 	rows, rowsErr := StagePreparedRows(t.Context(), members, "prepared/test/empty.rows", stagedTestCodec{}, func(func(stagedTestRow) error) error { return nil })
 	attribution, attributionErr := StageAttributions(t.Context(), members, "prepared/test/empty.attribution", func(string) bool { return true }, func(func(AttributionRow) error) error { return nil })
-	runs, runsErr := NewSortedKeyStager(t.Context(), members, "prepared/test/keys/", 4).Finish()
+	runs, runsErr := newSortedKeyStager(t.Context(), members, "prepared/test/keys/", 4).Finish()
 	if err := errors.Join(rowsErr, attributionErr, runsErr); err != nil {
 		t.Fatal(err)
 	}
 	if len(members.files) != 0 {
 		t.Fatalf("empty streams staged %d members", len(members.files))
 	}
-	if rows != (PreparedRowStream{}) || attribution.PreparedRowStream != (PreparedRowStream{}) || len(attribution.Tables) != 0 || runs.Keys() != 0 {
+	if rows != (PreparedRowStream{}) || attribution.PreparedRowStream != (PreparedRowStream{}) || len(attribution.Tables) != 0 || stagedKeys(runs) != 0 {
 		t.Fatalf("empty descriptors = %+v %+v %+v", rows, attribution, runs)
 	}
 	read := 0
@@ -385,4 +385,14 @@ func checkEmptyStreamsStageNothing(t *testing.T) {
 	if _, err := copyRows(t, members, named); !errors.Is(err, ErrPreparedStream) {
 		t.Fatal("a zero-row COPY naming a member was admitted", err)
 	}
+}
+
+// stagedKeys counts the keys staged across runs, before cross-run
+// deduplication.
+func stagedKeys(runs SortedKeyRuns) int64 {
+	var total int64
+	for _, run := range runs.Runs {
+		total += run.Rows
+	}
+	return total
 }

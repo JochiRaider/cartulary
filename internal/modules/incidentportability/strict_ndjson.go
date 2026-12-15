@@ -23,11 +23,11 @@ func (e *StrictNDJSONDecodeError) Error() string {
 	return "strict NDJSON decode failed at admitted path and row"
 }
 
-// WalkNDJSON bounds allocation by one owner's admitted record, independently of
+// walkNDJSON bounds allocation by one owner's admitted record, independently of
 // member size. It rejects invalid Unicode, duplicate fields at every depth,
 // blank records and trailing JSON values before calling the owner. The visitor
 // must not retain rows when processing bulk members.
-func WalkNDJSON(ctx context.Context, source io.Reader, logicalPath string, maximumRecordBytes int, visit func(map[string]any) error) error {
+func walkNDJSON(ctx context.Context, source io.Reader, logicalPath string, maximumRecordBytes int, visit func(map[string]any) error) error {
 	if visit == nil {
 		return strictNDJSONError(logicalPath, 0, "invalid_record_limit")
 	}
@@ -104,11 +104,12 @@ func strictDecodeKind(err error) string {
 	}
 }
 
-// DecodeStrictNDJSONObjects is for owners whose admitted input is already a
-// bounded in-memory document. Bulk member consumers use WalkNDJSON directly.
-func DecodeStrictNDJSONObjects(payload []byte, logicalPath string) ([]map[string]any, error) {
+// decodeStrictNDJSONObjects serves DecodeNDJSON, for owners whose admitted
+// input is already a bounded in-memory document. Bulk member consumers walk
+// the member instead.
+func decodeStrictNDJSONObjects(payload []byte) ([]map[string]any, error) {
 	rows := []map[string]any{}
-	err := WalkNDJSON(context.Background(), bytes.NewReader(payload), logicalPath, MaxNDJSONLogicalLineBytes, func(row map[string]any) error {
+	err := walkNDJSON(context.Background(), bytes.NewReader(payload), "", MaxNDJSONLogicalLineBytes, func(row map[string]any) error {
 		rows = append(rows, row)
 		return nil
 	})

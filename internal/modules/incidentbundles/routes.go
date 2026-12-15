@@ -3,7 +3,6 @@ package incidentbundles
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"strconv"
@@ -34,10 +33,7 @@ func (m *Module) RegisterRoutes() httpapi.RouteRegistrar {
 		if err := m.routeDependenciesReady(); err != nil {
 			return err
 		}
-		service, err := newService(m)
-		if err != nil {
-			return err
-		}
+		service := newService(m)
 		return httpapi.BindAdmittedOwnerRoutes(mux, deps, "module.incidentbundles", map[string]http.HandlerFunc{
 			"exportIncidentBundle":        service.handleExport,
 			"getIncidentBundleDescriptor": service.handleGetDescriptor,
@@ -47,10 +43,7 @@ func (m *Module) RegisterRoutes() httpapi.RouteRegistrar {
 	}
 }
 
-func newService(module *Module) (*service, error) {
-	if module == nil || module.pool == nil || module.store == nil || module.worker == nil || module.storage == nil || module.now == nil {
-		return nil, fmt.Errorf("incident bundle module is incomplete")
-	}
+func newService(module *Module) *service {
 	return &service{
 		store:          module.store,
 		authStore:      authn.NewStore(module.pool),
@@ -58,7 +51,7 @@ func newService(module *Module) (*service, error) {
 		storage:        module.storage,
 		worker:         module.worker,
 		now:            module.now,
-	}, nil
+	}
 }
 
 func (s *service) handleGetDescriptor(w http.ResponseWriter, r *http.Request) {
@@ -119,7 +112,7 @@ func (s *service) serveBundle(w http.ResponseWriter, r *http.Request, content bo
 			return
 		}
 		defer reader.Close()
-		w.Header().Set("Content-Type", "application/zip")
+		w.Header().Set("Content-Type", mediaTypeZip)
 		w.Header().Set("Content-Disposition", `attachment; filename="incident-`+record.BundleID.String()+`.zip"`)
 		w.Header().Set("Content-Length", strconv.FormatInt(record.BundleByteSize, 10))
 		w.Header().Set("Cache-Control", "no-store")
@@ -204,21 +197,26 @@ func (s *service) handleImport(w http.ResponseWriter, r *http.Request) {
 	}
 	var staged StagedBundle
 	accepted := false
+	// A refused upload is removed here, outside the request's cancellation and
+	// within one attempt-operation timeout. A removal that fails is left to the
+	// next startup sweep, which removes staged uploads that no job names.
 	defer func() {
 		if !accepted && staged.BundleStagingRef.String() != "" {
-			_ = s.storage.RemoveStaged(context.WithoutCancel(r.Context()), staged.BundleStagingRef)
+			cleanup, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), s.worker.operationTimeout)
+			defer cancel()
+			_ = s.storage.RemoveStaged(cleanup, staged.BundleStagingRef)
 		}
 	}()
 	envelope, envelopeErr, receiveErr := httpapi.ParseStreamingUploadEnvelope(r,
 		httpapi.UploadEnvelopePolicy{FileContentTypes: acceptedIncidentBundleFileContentTypes()}, importMetadataByteLimit,
 		func(source io.Reader) (string, error) {
 			var err error
-			staged, err = s.storage.Stage(r.Context(), source, incidentBundleArchiveByteLimit(s.worker.limits.IncidentBundles.MaxExtractedBytes))
+			staged, err = s.storage.Stage(r.Context(), source, s.worker.limits.storedArchiveBytes())
 			return staged.SHA256, err
 		})
 	if receiveErr != nil {
 		if errors.Is(receiveErr, ErrArchiveBytesExceeded) {
-			writeAPIError(w, r, &httpapi.APIError{Status: http.StatusConflict, Code: "incident_bundle_import_rejected", Details: map[string]any{"reason_code": "archive_bytes_exceeded"}})
+			writeAPIError(w, r, &httpapi.APIError{Status: http.StatusConflict, Code: importRejectedCode, Details: map[string]any{"reason_code": "archive_bytes_exceeded"}})
 		} else {
 			writeAPIError(w, r, internalAPIError())
 		}

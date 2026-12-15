@@ -49,14 +49,25 @@ func acceptedIncidentBundleFileContentTypes() []string {
 	}
 }
 
+// exportSelection is what an export request selects. Admission normalizes it
+// and stores its encoding on the job; the run reads it back. Its fields are in
+// key order, so the encoding is the canonical request the idempotency hash
+// covers.
+type exportSelection struct {
+	BlobMode             string    `json:"blob_mode"`
+	HistoryMode          string    `json:"history_mode"`
+	IncidentID           uuid.UUID `json:"incident_id"`
+	OptionalSections     []string  `json:"optional_sections"`
+	ReferencePackMode    string    `json:"reference_pack_mode"`
+	RequiredCapabilities []string  `json:"required_capabilities"`
+}
+
 type exportRequest struct {
-	IncidentID                    uuid.UUID
+	exportSelection
 	ClientTxnID                   string
-	ReferencePackMode             string
-	OptionalSections              []string
-	RequiredCapabilities          []string
 	CapabilityActivationRequested bool
-	Normalized                    []byte
+	// Normalized is the selection's encoding.
+	Normalized []byte
 }
 
 type importMetadataRequest struct {
@@ -119,24 +130,21 @@ func decodeExportRequest(raw map[string]json.RawMessage) (exportRequest, *httpap
 	if apiErr != nil {
 		return exportRequest{}, apiErr
 	}
-	requiredCapabilities := []string{}
-	normalized, err := json.Marshal(map[string]any{
-		"blob_mode":             blobModeFull,
-		"history_mode":          historyModeFull,
-		"incident_id":           incidentID.String(),
-		"optional_sections":     optionalSections,
-		"reference_pack_mode":   referencePackMode,
-		"required_capabilities": requiredCapabilities,
-	})
+	selection := exportSelection{
+		BlobMode:             blobModeFull,
+		HistoryMode:          historyModeFull,
+		IncidentID:           incidentID,
+		OptionalSections:     optionalSections,
+		ReferencePackMode:    referencePackMode,
+		RequiredCapabilities: []string{},
+	}
+	normalized, err := json.Marshal(selection)
 	if err != nil {
 		return exportRequest{}, internalAPIError()
 	}
 	return exportRequest{
-		IncidentID:                    incidentID,
+		exportSelection:               selection,
 		ClientTxnID:                   clientTxnID,
-		ReferencePackMode:             referencePackMode,
-		OptionalSections:              optionalSections,
-		RequiredCapabilities:          requiredCapabilities,
 		CapabilityActivationRequested: capabilityActivationRequested,
 		Normalized:                    normalized,
 	}, nil

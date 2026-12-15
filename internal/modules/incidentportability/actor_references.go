@@ -12,7 +12,8 @@ type ActorReferences interface {
 }
 
 // ExportActorID selects the historical attribution, when present, and records
-// the exact portable actor. Owners call it only for declared actor fields.
+// the exact portable actor. Owners call it only for declared actor fields;
+// the source-port adapter admits no export without references.
 func ExportActorID(references ActorReferences, historical string, local uuid.UUID) (string, error) {
 	id := local
 	if historical != "" {
@@ -25,10 +26,8 @@ func ExportActorID(references ActorReferences, historical string, local uuid.UUI
 	if id == uuid.Nil {
 		return "", errors.New("portable actor identity is missing")
 	}
-	if references != nil {
-		if err := references.RecordActorReference(id); err != nil {
-			return "", err
-		}
+	if err := references.RecordActorReference(id); err != nil {
+		return "", err
 	}
 	return id.String(), nil
 }

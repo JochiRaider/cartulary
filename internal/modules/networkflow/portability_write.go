@@ -15,8 +15,7 @@ import (
 )
 
 // PortabilityAttributionFactory binds the attribution owner's adapter to the
-// final transaction. The returned recorder must also be an
-// incidentportability.AttributionSink, which flushes precomputed streams.
+// final transaction; the recorder flushes the staged attribution streams.
 type PortabilityAttributionFactory func(context.Context, uuid.UUID, uuid.UUID) (incidentportability.AttributionRecorder, error)
 
 type portabilityWriteAccess struct {
@@ -62,17 +61,13 @@ func (a *portabilityWriteAccess) WritePortableState(ctx context.Context, p *port
 	if err != nil {
 		return err
 	}
-	sink, ok := recorder.(incidentportability.AttributionSink)
-	if !ok {
-		return crossownertransaction.ErrUnavailable
-	}
 	if err := copyPreparedFamilies(ctx, a.tx, p); err != nil {
 		return err
 	}
 	if err := a.publishPreparedGraphs(ctx, p); err != nil {
 		return err
 	}
-	return sink.FlushImportedAttributions(ctx, p.preparation, p.attribution)
+	return recorder.FlushImportedAttributions(ctx, p.preparation, p.attribution)
 }
 
 // publishPreparedGraphs reads the graph results reconstructed during

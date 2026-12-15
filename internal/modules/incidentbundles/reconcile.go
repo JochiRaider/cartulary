@@ -15,7 +15,9 @@ import (
 const (
 	// reconciliationInterval is the cadence of the serving sweep.
 	reconciliationInterval = time.Minute
-	// reconciliationTimeout bounds one sweep, at startup and on each tick.
+	// reconciliationTimeout bounds each pass of a sweep, at startup and on
+	// each tick. Every pass has its own budget, so a pass that walks a
+	// namespace that only grows cannot starve the others.
 	reconciliationTimeout = 30 * time.Second
 	// reconciliationBatch bounds the payload rows one query returns and the
 	// stored objects one query checks.
@@ -26,9 +28,24 @@ const (
 // keeps an object whose use it cannot prove ended, and names the object in
 // the error it returns.
 type storageReconciler struct {
-	store   *store
+	store   reconciliationStore
 	storage BundleStorage
 	jobs    jobOutcomes
+	// passTimeout is each pass's budget, reconciliationTimeout in production.
+	passTimeout time.Duration
+	observer    ReconciliationObserver
+}
+
+// reconciliationStore is the payload and descriptor reads and the one write
+// reconciliation needs.
+type reconciliationStore interface {
+	stagedInputs(ctx context.Context, after uuid.UUID, limit int) ([]stagedInput, error)
+	clearStagedInput(context.Context, stagedInput) error
+	recordedStagedInputs(context.Context, []BundleStagingRef) (map[BundleStagingRef]bool, error)
+	settledJobs(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
+	deleteJobState(context.Context, uuid.UUID) error
+	describedBundles(context.Context, []uuid.UUID) (map[uuid.UUID]bool, error)
+	exportIntents(context.Context, []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
 }
 
 // jobOutcomes is the Jobs read reconciliation needs.
@@ -40,18 +57,58 @@ type jobOutcomes interface {
 // is the deployment's only server, so no upload or export is writing: it also
 // removes unfinished writes and staged uploads that no job names, which a
 // crash or an indeterminate admission leaves behind.
-func (r *storageReconciler) startupSweep(ctx context.Context) error {
-	ctx, cancel := context.WithTimeout(ctx, reconciliationTimeout)
-	defer cancel()
-	return errors.Join(r.reclaimTerminalInputs(ctx), r.collectPublished(ctx, true), r.collectStaged(ctx))
+//
+// It returns two errors. refusal joins the failures that keep the server from
+// starting: those of the passes bounded by in-flight work, the reclaim of
+// ended jobs' inputs and the staged namespace (OQ-007). failure joins every
+// failure, refusal's included. The published-archive walk covers every bundle
+// the deployment keeps, and a stored object this storage did not write
+// belongs to another writer; neither refuses the start.
+func (r *storageReconciler) startupSweep(ctx context.Context) (refusal, failure error) {
+	ctx, end := r.observer.BeginReconciliation(ctx)
+	defer func() { end(reconciliationResult(ctx, failure)) }()
+	inFlight := errors.Join(r.pass(ctx, r.reclaimTerminalInputs), r.pass(ctx, r.collectStaged))
+	published := r.pass(ctx, func(ctx context.Context) error { return r.collectPublished(ctx, true) })
+	return withoutUnexpectedObjects(inFlight), errors.Join(inFlight, published)
 }
 
 // servingSweep repeats the passes that are safe while uploads and exports
-// write.
-func (r *storageReconciler) servingSweep(ctx context.Context) error {
-	ctx, cancel := context.WithTimeout(ctx, reconciliationTimeout)
+// write, and applies retention. Retention runs before the published-archive
+// pass, so an expired export's archive goes in the same sweep.
+func (r *storageReconciler) servingSweep(ctx context.Context) (err error) {
+	ctx, end := r.observer.BeginReconciliation(ctx)
+	defer func() { end(reconciliationResult(ctx, err)) }()
+	return errors.Join(
+		r.pass(ctx, r.reclaimTerminalInputs),
+		r.pass(ctx, r.expireJobState),
+		r.pass(ctx, func(ctx context.Context) error { return r.collectPublished(ctx, false) }),
+	)
+}
+
+// pass runs one pass within its own budget.
+func (r *storageReconciler) pass(ctx context.Context, run func(context.Context) error) error {
+	ctx, cancel := context.WithTimeout(ctx, r.passTimeout)
 	defer cancel()
-	return errors.Join(r.reclaimTerminalInputs(ctx), r.collectPublished(ctx, false))
+	return run(ctx)
+}
+
+// withoutUnexpectedObjects returns err without the unexpected-object reports
+// it joins, or nil when nothing else remains.
+func withoutUnexpectedObjects(err error) error {
+	if _, unexpected := err.(*UnexpectedStoredObjectsError); unexpected {
+		return nil
+	}
+	joined, ok := err.(interface{ Unwrap() []error })
+	if !ok {
+		return err
+	}
+	var kept []error
+	for _, part := range joined.Unwrap() {
+		if part = withoutUnexpectedObjects(part); part != nil {
+			kept = append(kept, part)
+		}
+	}
+	return errors.Join(kept...)
 }
 
 // reclaimTerminalInputs removes the upload of every job that has ended, then
@@ -77,6 +134,45 @@ func (r *storageReconciler) reclaimTerminalInputs(ctx context.Context) error {
 		}
 		after = page[len(page)-1].jobID
 	}
+}
+
+// expireJobState deletes the state of every job Jobs no longer shows: its
+// payload row and the export descriptor it committed (Core 01 REQ-01-685).
+// The archive that descriptor named is then unreferenced, and
+// collectPublished removes it. A crash between the two leaves exactly that
+// unreferenced archive, so the next sweep converges. A job whose payload still
+// names a staged upload waits for reclaimTerminalInputs.
+func (r *storageReconciler) expireJobState(ctx context.Context) error {
+	var result error
+	after := uuid.Nil
+	for {
+		if err := ctx.Err(); err != nil {
+			return errors.Join(result, err)
+		}
+		page, err := r.store.settledJobs(ctx, after, reconciliationBatch)
+		if err != nil {
+			return errors.Join(result, err)
+		}
+		for _, jobID := range page {
+			if err := r.expireJob(ctx, jobID); err != nil {
+				result = errors.Join(result, fmt.Errorf("state of job %s: %w", jobID, err))
+			}
+		}
+		if len(page) < reconciliationBatch {
+			return result
+		}
+		after = page[len(page)-1]
+	}
+}
+
+// expireJob deletes one job's state when Jobs no longer shows the job, and
+// keeps it while Jobs shows the job or cannot say.
+func (r *storageReconciler) expireJob(ctx context.Context, jobID uuid.UUID) error {
+	_, err := r.jobs.Get(ctx, jobID)
+	if !errors.Is(err, jobs.ErrNotFound) {
+		return err
+	}
+	return r.store.deleteJobState(ctx, jobID)
 }
 
 func (r *storageReconciler) reclaimInput(ctx context.Context, input stagedInput) error {
@@ -115,7 +211,9 @@ func (r *storageReconciler) collectPublished(ctx context.Context, withUnfinished
 		}
 		return nil
 	})
-	if err == nil && len(batch) > 0 {
+	// A visit that failed after reporting objects, or that found entries this
+	// storage did not write, still checks the objects it reported.
+	if len(batch) > 0 && ctx.Err() == nil {
 		collect()
 	}
 	return errors.Join(result, err)
@@ -218,7 +316,9 @@ func (r *storageReconciler) collectStaged(ctx context.Context) error {
 		}
 		return nil
 	})
-	if err == nil && len(batch) > 0 {
+	// A visit that failed after reporting objects, or that found entries this
+	// storage did not write, still checks the objects it reported.
+	if len(batch) > 0 && ctx.Err() == nil {
 		collect()
 	}
 	return errors.Join(result, err)
@@ -246,9 +346,9 @@ func (r *storageReconciler) removeStaged(ctx context.Context, reference BundleSt
 }
 
 // jobTerminal reads whether a job has an authoritative terminal outcome.
-// Jobs hides a job whose retention has passed, and only an ended job has
-// one. A payload row is deleted with its job, so the hidden job of a payload
-// row has ended.
+// Jobs never deletes a job: expiry compacts it to a tombstone that Jobs no
+// longer shows. Only an ended job expires, so a job Jobs does not show has
+// ended.
 func jobTerminal(ctx context.Context, operations jobOutcomes, jobID uuid.UUID) (bool, error) {
 	resource, err := operations.Get(ctx, jobID)
 	if errors.Is(err, jobs.ErrNotFound) {
@@ -266,17 +366,21 @@ func jobTerminal(ctx context.Context, operations jobOutcomes, jobID uuid.UUID) (
 
 // ReconcileStorage runs the startup sweep. The caller runs it after the
 // worker is registered and before routes serve or Jobs dispatch. Its error
-// names each object it failed to remove, or the first object of a batch it
-// could not check; the server does not start.
+// names each object of an in-flight pass it failed to remove, or the first
+// object of a batch it could not check; the server does not start. A failure
+// of the published-archive walk or an unexpected stored object does not
+// refuse the start.
 func (m *Module) ReconcileStorage(ctx context.Context) error {
-	return m.reconciler.startupSweep(ctx)
+	refusal, _ := m.reconciler.startupSweep(ctx)
+	return refusal
 }
 
-// Maintenance builds the serving sweep: terminal inputs and unattributed
-// published archives, every reconciliationInterval once serving starts. A
-// sweep that fails keeps what it could not prove unused, and the next tick
-// runs it again; no telemetry operation reports it. lost reports a loop that
-// panicked or returned unasked.
+// Maintenance builds the serving sweep: terminal inputs, the state of expired
+// jobs and unattributed published archives, every reconciliationInterval once
+// serving starts. A
+// sweep that fails keeps what it could not prove unused, reports its outcome
+// to the ReconciliationObserver, and the next tick runs it again. lost reports
+// a loop that panicked or returned unasked.
 func (m *Module) Maintenance(lost func()) (maintenance.Group, error) {
 	return m.reconciler.maintenance(lost, maintenance.SystemTicker)
 }
@@ -284,9 +388,10 @@ func (m *Module) Maintenance(lost func()) (maintenance.Group, error) {
 func (r *storageReconciler) maintenance(lost func(), ticker maintenance.Ticker) (maintenance.Group, error) {
 	loop, err := maintenance.NewLoop(maintenance.LoopOptions{
 		Interval: reconciliationInterval,
-		Run:      func(ctx context.Context) { _ = r.servingSweep(ctx) },
-		Lost:     lost,
-		Ticker:   ticker,
+		// The sweep reports its own outcome to the observer.
+		Run:    func(ctx context.Context) { _ = r.servingSweep(ctx) },
+		Lost:   lost,
+		Ticker: ticker,
 	})
 	if err != nil {
 		return nil, err

@@ -2625,6 +2625,39 @@ Replaced by D-7c:
 - Core 04 AC-593: "verify exact shell tiers, overlay versus adjacent focus,
   independent scrolling, resize clamps and persistent save status."
 
+The maintainer's 2026-12-14 answer "Signal; relax start", given to the
+reconciler question of `docs/handoffs/incidentbundles-module-refactor-tracker.md`
+(its RB-013 and OQ-007), adopts an amendment to
+`docs/opentelemetry-instrumentation-nlspec.md` for Incident Bundles storage
+reconciliation, modelled on the Reference Pack maintenance entries.
+OTEL-REQ-019 gains an Incident Bundles storage reconciliation row and
+OTEL-REQ-020 the scope `cartulary.incident_bundles`. OTEL-REQ-060 gains two
+paragraphs: the `incident_bundles.reconciliation` span with its four results,
+and the duration histogram and freshness gauge with their privacy rule.
+OTEL-REQ-078 gains the rows `cartulary.incident_bundles.operation.duration`
+and `cartulary.incident_bundles.reconciliation.last_success.age`, and §15.5
+OTEL-AC-026E. Adopted text registered no Incident Bundles scope, so the
+module's only unattended work could emit no telemetry. The amendment is
+additive. No requirement identifier or document version changes, and
+OTEL-AC-026E is new. The same answer decides which startup passes refuse the
+start; no document of this set states that rule, and the tracker records it.
+
+The maintainer's 2026-12-14 answer "Adopt and implement", given to the
+retention question of `docs/handoffs/incidentbundles-module-refactor-tracker.md`
+(its OQ-005), adopts one paragraph of Core 01 REQ-01-685. An export's
+descriptor and archive, and the Incident Bundles state of each export or
+import job, are retained while Jobs shows the job; once Jobs no longer shows
+it, Incident Bundles deletes the job's payload state and descriptor, then the
+archive nothing names, and the descriptor and content reads answer
+`incident_bundle_not_found`. Deletion runs as storage reconciliation, waits for
+an import's input cleanup under REQ-01-448, and deletes no Jobs row. The
+paragraph is the cross-owner retention contract that the Jobs compaction
+paragraph requires for physical deletion keyed by a job; before it, nothing
+removed an export, and after its job's retention the bundle could no longer be
+found. The paragraph is additive. No requirement or acceptance-criterion
+identifier, heading, trailer or typed contract changes, and Appendix F is
+unchanged.
+
 ## J.2 Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -2757,6 +2790,8 @@ records are in §J.1 or in the document the row names.
 | Instructions and operator duties | 2026-12-14 | Parts D-6a to D-6c adopted; Q-D4 answered | Core 00 REQ-00-084: two sentences added, on how an instruction is read and on a duty of the person who operates a deployment. Core 01: REQ-01-679, §3.3.5 and REQ-01-675 reworded so that the product is the subject; one clause of REQ-01-288 removed; one word of REQ-01-635 written as the key word. Core 04: REQ-04-153 reworded; the operator duties of §12.3.5 and §15 written with the operator as subject and the key word. Twenty-six uses of lowercase "must" remain. No identifier, heading, trailer or typed contract changes, and Appendix F is unchanged. The record is the 2026-12-14 "Adopt all three" paragraph of §J.1 that names D-6a to D-6c. | Acceptance criteria wording, for the eight uses of lowercase "must" in acceptance criteria |
 | Acceptance criteria wording | 2026-12-14 | Parts D-7a and D-7b adopted; Q-D5 answered | Core 04: eight uses of lowercase "must" in AC-122, AC-135, AC-152, AC-175, AC-414 and AC-544 written as the key word; AC-570 rewritten as fourteen statements drawn from Core 01 REQ-01-676, Core 03 REQ-03-310 and Core 04 REQ-04-162. Eighteen uses of lowercase "must" remain. No identifier, heading, trailer, Claim line or typed contract changes, and Appendix F is unchanged. The record is the 2026-12-14 "Adopt both" paragraph of §J.1 that names D-7a and D-7b. | None |
 | Acceptance criteria topic lists | 2026-12-14 | Part D-7c adopted for eight criteria | Core 04: the sentence or clause that listed topics in AC-414, AC-428, AC-535, AC-542, AC-548, AC-562, AC-571 and AC-593 rewritten as statements drawn from named owner sentences of Core 01, Core 03, Core 04 and the design guide. AC-510, AC-547 and AC-568 keep their topic lists. No identifier, heading, trailer, Claim line or typed contract changes, and Appendix F is unchanged. The record is the 2026-12-14 "Adopt all eight" paragraph of §J.1. | None |
+| Incident Bundles reconciliation telemetry | 2026-12-14 | Amendment adopted; answer "Signal; relax start" | OpenTelemetry Instrumentation NLSpec: the OTEL-REQ-019 Incident Bundles storage reconciliation row, the OTEL-REQ-020 scope `cartulary.incident_bundles`, the two Incident Bundles paragraphs of OTEL-REQ-060, the OTEL-REQ-078 rows `cartulary.incident_bundles.operation.duration` and `cartulary.incident_bundles.reconciliation.last_success.age`, and OTEL-AC-026E. No requirement identifier changes. The record is the 2026-12-14 "Signal; relax start" paragraph of §J.1. | None |
+| Incident Bundles export retention | 2026-12-14 | Paragraph adopted; answer "Adopt and implement" | Core 01 REQ-01-685: one paragraph binding an export descriptor, its archive and each job's Incident Bundles state to the job's visibility in Jobs. No identifier, heading, trailer or typed contract changes, and Appendix F is unchanged. The record is the 2026-12-14 "Adopt and implement" paragraph of §J.1. | None |
 
 ## J.3 Complete incident portability adoption (2026-11-05)
 

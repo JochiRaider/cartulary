@@ -127,6 +127,7 @@ func TestOpenAPIAndErrorRegistryContainIncidentBundleContracts_Unit(t *testing.T
 
 var incidentBundleExportAllowlist = map[string]struct{}{
 	"ArchiveContent":                   {},
+	"ArchiveLimits":                    {},
 	"ArchiveSource":                    {},
 	"ErrArchiveBytesExceeded":          {},
 	"ImportDependencyAccess":           {},
@@ -139,6 +140,19 @@ var incidentBundleExportAllowlist = map[string]struct{}{
 	"StagedBundle":                     {},
 	"StoredBundle":                     {},
 	"StoredStaging":                    {},
+	// The assembly's telemetry observer implements the reconciliation port
+	// (OpenTelemetry NLSpec OTEL-REQ-060).
+	"ReconciliationObserver":  {},
+	"ReconciliationResult":    {},
+	"ReconciliationResults":   {},
+	"ReconciliationSucceeded": {},
+	"ReconciliationFailed":    {},
+	"ReconciliationTimedOut":  {},
+	"ReconciliationCanceled":  {},
+	// The storage assembly names the entries it did not write; the
+	// reconciler reports them without refusing the start (OQ-007).
+	"UnexpectedStoredObjectsError":       {},
+	"UnexpectedStoredObjectsError.Error": {},
 
 	"ArtifactReferenceSource":                     {},
 	"BlobPortability":                             {},
@@ -184,7 +198,7 @@ var incidentBundleExportAllowlist = map[string]struct{}{
 	"JobRunner":                                   {},
 	"JobSuccessFinalization":                      {},
 	"JobSuccessFinalizer":                         {},
-	"JobSuccessMutation":                          {},
+	"JobFinalizationMutation":                     {},
 	"JobTransactions":                             {},
 	"Limits":                                      {},
 	"Module":                                      {},
@@ -200,16 +214,10 @@ var incidentBundleExportAllowlist = map[string]struct{}{
 	"ParseBundleStagingRef":                       {},
 	"ParseBundleStorageRef":                       {},
 	"PortabilityOrchestrator":                     {},
-	"PortabilityOrchestrator.Export":              {},
-	"PortabilityOrchestrator.PrepareImport":       {},
-	"PortabilityOrchestrator.ValidatePublication": {},
 	"PortabilityOperationPolicy":                  {},
 	"PortabilityStagedOutputScope":                {},
 	"PortabilityStagedOutputScope.Allocate":       {},
 	"PortabilityStagedOutputScope.Refs":           {},
-	"PreparedPortability":                         {},
-	"PreparedPortability.Abandon":                 {},
-	"PreparedPortability.Committed":               {},
 	"ProfileID":                                   {},
 	"RecoveryObjectInventory":                     {},
 	"RecoveryStateContribution":                   {},

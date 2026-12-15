@@ -87,7 +87,7 @@ func WalkMember(ctx context.Context, members MemberReader, expected Member, visi
 	if err != nil {
 		return err
 	}
-	err = WalkNDJSON(ctx, source, expected.Path, MaxNDJSONLogicalLineBytes, visit)
+	err = walkNDJSON(ctx, source, expected.Path, MaxNDJSONLogicalLineBytes, visit)
 	return errors.Join(err, source.Close())
 }
 
@@ -151,7 +151,7 @@ func WalkPath(ctx context.Context, source MemberReader, path string, visit func(
 	if err != nil {
 		return err
 	}
-	err = WalkNDJSON(ctx, stream, path, MaxNDJSONLogicalLineBytes, visit)
+	err = walkNDJSON(ctx, stream, path, MaxNDJSONLogicalLineBytes, visit)
 	return errors.Join(err, stream.Close())
 }
 

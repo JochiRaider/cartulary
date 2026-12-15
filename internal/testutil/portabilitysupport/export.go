@@ -11,6 +11,7 @@ import (
 	"io"
 	"strings"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
@@ -28,13 +29,30 @@ type capture struct {
 	paths map[string]bool
 }
 
+// Export captures a port's members. A caller that names no actor references
+// gets a set that records every actor, as the core's roster does.
 func Export(port sourceport.Port, ctx context.Context, input sourceport.ExportContext) ([]File, error) {
 	destination := &capture{paths: map[string]bool{}}
 	input.Members = destination
+	if input.Actors == nil {
+		input.Actors = recordedActors{}
+	}
 	if err := port.Export(ctx, input); err != nil {
 		return nil, err
 	}
 	return destination.files, nil
+}
+
+// recordedActors accepts every actor an export records, except the nil
+// identity the core's roster refuses.
+type recordedActors map[uuid.UUID]struct{}
+
+func (r recordedActors) RecordActorReference(id uuid.UUID) error {
+	if id == uuid.Nil {
+		return errors.New("portable actor identity is missing")
+	}
+	r[id] = struct{}{}
+	return nil
 }
 
 func (c *capture) WriteMember(ctx context.Context, path string, source io.Reader) (incidentportability.Member, error) {

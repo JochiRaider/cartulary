@@ -151,10 +151,8 @@ func exportCommittedSources(ctx context.Context, input sourceport.ExportContext)
 					return err
 				}
 			}
-			if input.Actors != nil {
-				if err := input.Actors.RecordActorReference(source.CreatedByUserID); err != nil {
-					return err
-				}
+			if err := input.Actors.RecordActorReference(source.CreatedByUserID); err != nil {
+				return err
 			}
 			if err := validateCommittedSource(source, input.IncidentID); err != nil {
 				return err

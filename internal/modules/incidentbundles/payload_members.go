@@ -30,9 +30,6 @@ func newPayloadMembers(members *memberStore) *payloadMembers {
 }
 
 func (p *payloadMembers) AdmitPayload(_ context.Context, path string) (incidentportability.Member, error) {
-	if p == nil || p.members == nil {
-		return incidentportability.Member{}, incidentportability.ErrPayloadNotAdmitted
-	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.closed {
@@ -47,9 +44,6 @@ func (p *payloadMembers) AdmitPayload(_ context.Context, path string) (incidentp
 }
 
 func (p *payloadMembers) OpenPayload(ctx context.Context, member incidentportability.Member) (io.ReadCloser, error) {
-	if p == nil || p.members == nil {
-		return nil, incidentportability.ErrPayloadNotAdmitted
-	}
 	p.mu.Lock()
 	admitted, ok := p.admitted[member.Path]
 	p.mu.Unlock()
@@ -62,9 +56,6 @@ func (p *payloadMembers) OpenPayload(ctx context.Context, member incidentportabi
 // closeAdmission ends preparation's admissions; admitted payloads stay
 // readable.
 func (p *payloadMembers) closeAdmission() {
-	if p == nil {
-		return
-	}
 	p.mu.Lock()
 	p.closed = true
 	p.mu.Unlock()

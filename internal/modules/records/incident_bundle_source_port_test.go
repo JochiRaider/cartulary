@@ -38,11 +38,7 @@ func TestRecordsIncidentBundleSourcePortRejectsDuplicateIdentity_Unit(t *testing
 }
 
 func TestRecordsSourcePortRejectsMissingSubtypeCatalog_Unit(t *testing.T) {
-	validator, ok := NewIncidentBundleSourcePort(nil).(sourceport.ContractValidator)
-	if !ok {
-		t.Fatal("records source port does not expose contract validation")
-	}
-	if err := validator.ValidateSourcePortContract(); !errors.Is(err, sourceport.ErrInvalidCatalog) || !strings.Contains(err.Error(), "source port contract rejected") {
+	if err := NewIncidentBundleSourcePort(nil).ValidateSourcePortContract(); !errors.Is(err, sourceport.ErrInvalidCatalog) || !strings.Contains(err.Error(), "source port contract rejected") {
 		t.Fatalf("missing subtype catalog error = %v; want ErrInvalidCatalog with the contract rejection", err)
 	}
 }
@@ -638,10 +634,7 @@ VALUES ($1, $2, 'timeline_event', $3, $4, $3, $5, 2)
 	if len(files) != 1 || files[0].Path != recordsBundlePath {
 		t.Fatalf("exported files = %#v", files)
 	}
-	rows, err := incidentportability.DecodeStrictNDJSONObjects(
-		files[0].Payload,
-		recordsBundlePath,
-	)
+	rows, err := incidentportability.DecodeNDJSON(files[0].Payload)
 	if err != nil {
 		t.Fatalf("decode exported records: %v", err)
 	}

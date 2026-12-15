@@ -9778,26 +9778,6 @@
       "approval": null
     },
     {
-      "object_id": "constraint.public.incident-bundle-exports.incident-bundle-exports-exported-by-user-id-fkey",
-      "object_kind": "constraint",
-      "qualified_name": "public.incident_bundle_exports.incident_bundle_exports_exported_by_user_id_fkey",
-      "management_class": "cartulary_authored",
-      "source_owner": "incidentbundles",
-      "migration_version": 25,
-      "migration_file": "00025_incident_bundles.sql",
-      "dependency_object_ids": [
-        "table.public.incident-bundle-exports",
-        "table.public.users"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": "incident_portability",
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "covered",
-      "approval": null
-    },
-    {
       "object_id": "constraint.public.incident-bundle-exports.incident-bundle-exports-history-mode-check",
       "object_kind": "constraint",
       "qualified_name": "public.incident_bundle_exports.incident_bundle_exports_history_mode_check",
@@ -9949,26 +9929,6 @@
       "recovery_classification": "not_applicable",
       "sqlc_input": false,
       "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
-      "object_id": "constraint.public.incident-bundle-imported-actors.incident-bundle-imported-actors-local-user-id-fkey",
-      "object_kind": "constraint",
-      "qualified_name": "public.incident_bundle_imported_actors.incident_bundle_imported_actors_local_user_id_fkey",
-      "management_class": "cartulary_authored",
-      "source_owner": "incidentbundles",
-      "migration_version": 25,
-      "migration_file": "00025_incident_bundles.sql",
-      "dependency_object_ids": [
-        "table.public.incident-bundle-imported-actors",
-        "table.public.users"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": "incident_portability",
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "covered",
       "approval": null
     },
     {
@@ -10234,83 +10194,6 @@
       "migration_file": "00025_incident_bundles.sql",
       "dependency_object_ids": [
         "table.public.incident-bundle-job-payloads"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": "incident_portability",
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
-      "object_id": "constraint.public.incident-bundle-manifest-files.incident-bundle-manifest-files-bundle-id-fkey",
-      "object_kind": "constraint",
-      "qualified_name": "public.incident_bundle_manifest_files.incident_bundle_manifest_files_bundle_id_fkey",
-      "management_class": "cartulary_authored",
-      "source_owner": "incidentbundles",
-      "migration_version": 25,
-      "migration_file": "00025_incident_bundles.sql",
-      "dependency_object_ids": [
-        "table.public.incident-bundle-exports",
-        "table.public.incident-bundle-manifest-files"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": "incident_portability",
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "covered",
-      "approval": null
-    },
-    {
-      "object_id": "constraint.public.incident-bundle-manifest-files.incident-bundle-manifest-files-pkey",
-      "object_kind": "constraint",
-      "qualified_name": "public.incident_bundle_manifest_files.incident_bundle_manifest_files_pkey",
-      "management_class": "cartulary_authored",
-      "source_owner": "incidentbundles",
-      "migration_version": 25,
-      "migration_file": "00025_incident_bundles.sql",
-      "dependency_object_ids": [
-        "table.public.incident-bundle-manifest-files"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": "incident_portability",
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
-      "object_id": "constraint.public.incident-bundle-manifest-files.incident-bundle-manifest-files-sha256-check",
-      "object_kind": "constraint",
-      "qualified_name": "public.incident_bundle_manifest_files.incident_bundle_manifest_files_sha256_check",
-      "management_class": "cartulary_authored",
-      "source_owner": "incidentbundles",
-      "migration_version": 25,
-      "migration_file": "00025_incident_bundles.sql",
-      "dependency_object_ids": [
-        "table.public.incident-bundle-manifest-files"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": "incident_portability",
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
-      "object_id": "constraint.public.incident-bundle-manifest-files.incident-bundle-manifest-files-size-bytes-check",
-      "object_kind": "constraint",
-      "qualified_name": "public.incident_bundle_manifest_files.incident_bundle_manifest_files_size_bytes_check",
-      "management_class": "cartulary_authored",
-      "source_owner": "incidentbundles",
-      "migration_version": 25,
-      "migration_file": "00025_incident_bundles.sql",
-      "dependency_object_ids": [
-        "table.public.incident-bundle-manifest-files"
       ],
       "runtime_access_class": "not_applicable",
       "recovery_access_class": "not_applicable",
@@ -28884,44 +28767,6 @@
       "approval": null
     },
     {
-      "object_id": "index.public.incident-bundle-exports-exported-by-user-id-fk-idx",
-      "object_kind": "index",
-      "qualified_name": "public.incident_bundle_exports_exported_by_user_id_fk_idx",
-      "management_class": "cartulary_authored",
-      "source_owner": "incidentbundles",
-      "migration_version": 25,
-      "migration_file": "00025_incident_bundles.sql",
-      "dependency_object_ids": [
-        "table.public.incident-bundle-exports"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": "incident_portability",
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
-      "object_id": "index.public.incident-bundle-exports-incident-lookup-idx",
-      "object_kind": "index",
-      "qualified_name": "public.incident_bundle_exports_incident_lookup_idx",
-      "management_class": "cartulary_authored",
-      "source_owner": "incidentbundles",
-      "migration_version": 25,
-      "migration_file": "00025_incident_bundles.sql",
-      "dependency_object_ids": [
-        "table.public.incident-bundle-exports"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": "incident_portability",
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
       "object_id": "index.public.incident-bundle-exports-pkey",
       "object_kind": "index",
       "qualified_name": "public.incident_bundle_exports_pkey",
@@ -28962,25 +28807,6 @@
       "approval": null
     },
     {
-      "object_id": "index.public.incident-bundle-imported-actors-local-user-id-fk-idx",
-      "object_kind": "index",
-      "qualified_name": "public.incident_bundle_imported_actors_local_user_id_fk_idx",
-      "management_class": "cartulary_authored",
-      "source_owner": "incidentbundles",
-      "migration_version": 25,
-      "migration_file": "00025_incident_bundles.sql",
-      "dependency_object_ids": [
-        "table.public.incident-bundle-imported-actors"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": "incident_portability",
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
       "object_id": "index.public.incident-bundle-imported-actors-pkey",
       "object_kind": "index",
       "qualified_name": "public.incident_bundle_imported_actors_pkey",
@@ -29010,25 +28836,6 @@
       "migration_file": "00025_incident_bundles.sql",
       "dependency_object_ids": [
         "constraint.public.incident-bundle-imported-attributions.incident-bundle-imported-attr-incident-id-source-table-sour-key",
-        "table.public.incident-bundle-imported-attributions"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": "incident_portability",
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
-      "object_id": "index.public.incident-bundle-imported-attributions-actor-idx",
-      "object_kind": "index",
-      "qualified_name": "public.incident_bundle_imported_attributions_actor_idx",
-      "management_class": "cartulary_authored",
-      "source_owner": "incidentbundles",
-      "migration_version": 25,
-      "migration_file": "00025_incident_bundles.sql",
-      "dependency_object_ids": [
         "table.public.incident-bundle-imported-attributions"
       ],
       "runtime_access_class": "not_applicable",
@@ -29098,25 +28905,6 @@
       "approval": null
     },
     {
-      "object_id": "index.public.incident-bundle-job-payloads-incident-id-fk-idx",
-      "object_kind": "index",
-      "qualified_name": "public.incident_bundle_job_payloads_incident_id_fk_idx",
-      "management_class": "cartulary_authored",
-      "source_owner": "incidentbundles",
-      "migration_version": 25,
-      "migration_file": "00025_incident_bundles.sql",
-      "dependency_object_ids": [
-        "table.public.incident-bundle-job-payloads"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": "incident_portability",
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
       "object_id": "index.public.incident-bundle-job-payloads-job-id-scope-idx",
       "object_kind": "index",
       "qualified_name": "public.incident_bundle_job_payloads_job_id_scope_idx",
@@ -29156,16 +28944,15 @@
       "approval": null
     },
     {
-      "object_id": "index.public.incident-bundle-manifest-files-pkey",
+      "object_id": "index.public.incident-bundle-job-payloads-staging-ref-idx",
       "object_kind": "index",
-      "qualified_name": "public.incident_bundle_manifest_files_pkey",
+      "qualified_name": "public.incident_bundle_job_payloads_staging_ref_idx",
       "management_class": "cartulary_authored",
       "source_owner": "incidentbundles",
-      "migration_version": 25,
-      "migration_file": "00025_incident_bundles.sql",
+      "migration_version": 48,
+      "migration_file": "00048_incident_bundle_dead_state_and_privileges.sql",
       "dependency_object_ids": [
-        "constraint.public.incident-bundle-manifest-files.incident-bundle-manifest-files-pkey",
-        "table.public.incident-bundle-manifest-files"
+        "table.public.incident-bundle-job-payloads"
       ],
       "runtime_access_class": "not_applicable",
       "recovery_access_class": "not_applicable",
@@ -37673,7 +37460,7 @@
       "migration_version": 25,
       "migration_file": "00025_incident_bundles.sql",
       "dependency_object_ids": [],
-      "runtime_access_class": "table_read_write",
+      "runtime_access_class": "table_immutable",
       "recovery_access_class": "table_restore",
       "extension_profile_id": "incident_portability",
       "recovery_classification": "authoritative_required",
@@ -37690,7 +37477,7 @@
       "migration_version": 25,
       "migration_file": "00025_incident_bundles.sql",
       "dependency_object_ids": [],
-      "runtime_access_class": "table_read_write",
+      "runtime_access_class": "table_append_only",
       "recovery_access_class": "table_restore",
       "extension_profile_id": "incident_portability",
       "recovery_classification": "authoritative_required",
@@ -37707,7 +37494,7 @@
       "migration_version": 25,
       "migration_file": "00025_incident_bundles.sql",
       "dependency_object_ids": [],
-      "runtime_access_class": "table_read_write",
+      "runtime_access_class": "table_immutable",
       "recovery_access_class": "table_restore",
       "extension_profile_id": "incident_portability",
       "recovery_classification": "authoritative_required",
@@ -37719,23 +37506,6 @@
       "object_id": "table.public.incident-bundle-job-payloads",
       "object_kind": "table",
       "qualified_name": "public.incident_bundle_job_payloads",
-      "management_class": "cartulary_authored",
-      "source_owner": "incidentbundles",
-      "migration_version": 25,
-      "migration_file": "00025_incident_bundles.sql",
-      "dependency_object_ids": [],
-      "runtime_access_class": "table_read_write",
-      "recovery_access_class": "table_restore",
-      "extension_profile_id": "incident_portability",
-      "recovery_classification": "authoritative_required",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
-      "object_id": "table.public.incident-bundle-manifest-files",
-      "object_kind": "table",
-      "qualified_name": "public.incident_bundle_manifest_files",
       "management_class": "cartulary_authored",
       "source_owner": "incidentbundles",
       "migration_version": 25,

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"slices"
 	"sort"
 	"time"
@@ -70,10 +71,14 @@ type PortabilityOperationPolicy struct {
 	MaximumItems       int
 }
 
+// maxPortabilityItems bounds the items a participant policy may admit per
+// operation.
+const maxPortabilityItems = 1 << 20
+
 func validPortabilityOperation(policy PortabilityOperationPolicy) bool {
 	return policy.OutputSchemaID != "" && policy.MaximumInputBytes > 0 &&
 		policy.MaximumInputBytes <= incidentportability.MaxControlMemberBytes && policy.MaximumOutputBytes >= 0 &&
-		policy.MaximumOutputBytes <= incidentportability.MaxControlMemberBytes && policy.MaximumItems >= 0 && policy.MaximumItems <= 1048576
+		policy.MaximumOutputBytes <= incidentportability.MaxControlMemberBytes && policy.MaximumItems >= 0 && policy.MaximumItems <= maxPortabilityItems
 }
 
 // StatePresence is the declarative storage-binding port. Implementations count
@@ -264,31 +269,26 @@ func (s *PortabilityStagedOutputScope) Refs() []string {
 	return result
 }
 
-type PreparedPortability struct {
+type preparedPortability struct {
 	Participants      []crossownertransaction.Participant
 	Publications      []stagedobjects.PublicationPlan
 	scopes            []*stagedobjects.Scope
 	preparationScopes []*stagedobjects.Scope
-	allocator         stagedobjects.Allocator
+	allocator         stagedobjects.StreamAllocator
 	references        []stagedobjects.Reference
 }
 
-func (p *PreparedPortability) Abandon(ctx context.Context) error {
-	if p == nil {
-		return nil
-	}
+func (p *preparedPortability) abandon(ctx context.Context) error {
 	var joined error
 	for _, scope := range p.preparationScopes {
-		joined = errors.Join(joined, scope.Abandon(context.WithoutCancel(ctx)))
+		joined = errors.Join(joined, scope.Abandon(ctx))
 	}
 	p.preparationScopes = nil
 	for _, scope := range p.scopes {
-		joined = errors.Join(joined, scope.Abandon(context.WithoutCancel(ctx)))
+		joined = errors.Join(joined, scope.Abandon(ctx))
 	}
-	if p.allocator != nil {
-		for _, reference := range p.references {
-			joined = errors.Join(joined, p.allocator.Abandon(context.WithoutCancel(ctx), reference))
-		}
+	for _, reference := range p.references {
+		joined = errors.Join(joined, p.allocator.Abandon(ctx, reference))
 	}
 	p.scopes = nil
 	p.Publications = nil
@@ -297,13 +297,10 @@ func (p *PreparedPortability) Abandon(ctx context.Context) error {
 	return joined
 }
 
-func (p *PreparedPortability) Committed(ctx context.Context) error {
-	if p == nil {
-		return nil
-	}
+func (p *preparedPortability) committed(ctx context.Context) error {
 	var joined error
 	for _, scope := range p.preparationScopes {
-		joined = errors.Join(joined, scope.Abandon(context.WithoutCancel(ctx)))
+		joined = errors.Join(joined, scope.Abandon(ctx))
 	}
 	p.preparationScopes = nil
 	p.scopes = nil
@@ -317,35 +314,37 @@ type PortabilityOrchestrator struct {
 	policies     []ExtensionPolicy
 	presence     StatePresence
 	participants map[string]ExtensionParticipant
-	allocator    stagedobjects.Allocator
+	allocator    stagedobjects.StreamAllocator
 	reads        ExportReadFactory
 	dependencies ImportDependencyFactory
 	limits       Limits
 	timeout      time.Duration
 	grace        time.Duration
 	fatalSink    func(error)
-	clock        func() int64
 }
 
 type PortabilityOptions struct {
-	Policies           []ExtensionPolicy
-	Presence           StatePresence
-	Participants       []ExtensionParticipant
-	Allocator          stagedobjects.Allocator
+	Policies     []ExtensionPolicy
+	Presence     StatePresence
+	Participants []ExtensionParticipant
+	// Allocator stages each participant's import preparation and outputs.
+	Allocator          stagedobjects.StreamAllocator
 	SnapshotReads      ExportReadFactory
 	ImportDependencies ImportDependencyFactory
 	Limits             Limits
 	// ParticipantTimeout is timeouts.extensions.portability_participant_seconds.
-	// CancellationGrace, FatalSink and Clock follow EXT-REQ-215; a nil Clock
-	// selects the process monotonic clock.
+	// CancellationGrace and FatalSink follow EXT-REQ-215; deadlines read the
+	// process monotonic clock.
 	ParticipantTimeout time.Duration
 	CancellationGrace  time.Duration
 	FatalSink          func(error)
-	Clock              func() int64
 }
 
 func NewPortabilityOrchestrator(options PortabilityOptions) (*PortabilityOrchestrator, error) {
 	policies, presence, participants, allocator := options.Policies, options.Presence, options.Participants, options.Allocator
+	if allocator == nil || options.ImportDependencies == nil {
+		return nil, errors.New("incident portability requires a stream allocator and import dependencies")
+	}
 	resolved := append([]ExtensionPolicy(nil), policies...)
 	sort.Slice(resolved, func(i, j int) bool {
 		return bytes.Compare([]byte(resolved[i].ProfileID), []byte(resolved[j].ProfileID)) < 0
@@ -370,7 +369,7 @@ func NewPortabilityOrchestrator(options PortabilityOptions) (*PortabilityOrchest
 		policy.Export.StateFamilyIDs = append([]string(nil), policy.Export.StateFamilyIDs...)
 		policy.Import.StateFamilyIDs = append([]string(nil), policy.Import.StateFamilyIDs...)
 		validMajor := policy.ClaimState == ClaimStateRecognizedUnclaimable && policy.ContractMajor == 0 ||
-			policy.ClaimState != ClaimStateRecognizedUnclaimable && policy.ContractMajor >= 1 && policy.ContractMajor <= 2147483647
+			policy.ClaimState != ClaimStateRecognizedUnclaimable && policy.ContractMajor >= 1 && policy.ContractMajor <= math.MaxInt32
 		if policy.ProfileID == "" || policy.ProfileID == previous || !validMajor ||
 			(policy.ClaimState != ClaimStateClaimed && policy.ClaimState != ClaimStateUnclaimed && policy.ClaimState != ClaimStateRecognizedUnclaimable) {
 			return nil, errPortabilityResult
@@ -417,23 +416,16 @@ func NewPortabilityOrchestrator(options PortabilityOptions) (*PortabilityOrchest
 	if err := options.Limits.validate(); err != nil {
 		return nil, err
 	}
-	clock := options.Clock
-	if clock == nil {
-		clock = defaultPortabilityClock
-	}
 	return &PortabilityOrchestrator{
 		policies: resolved, presence: presence, participants: participantMap, allocator: allocator, reads: options.SnapshotReads, dependencies: options.ImportDependencies, limits: options.Limits,
-		timeout: options.ParticipantTimeout, grace: options.CancellationGrace, fatalSink: options.FatalSink, clock: clock,
+		timeout: options.ParticipantTimeout, grace: options.CancellationGrace, fatalSink: options.FatalSink,
 	}, nil
 }
 
-func (o *PortabilityOrchestrator) Export(ctx context.Context, query ExportSnapshotQuery, incidentID uuid.UUID, members incidentportability.MemberWriter, actors incidentportability.ActorReferences) error {
-	if o == nil || query == nil || incidentID == uuid.Nil || members == nil || actors == nil {
-		return ErrPortabilityUnavailable
-	}
+func (o *PortabilityOrchestrator) export(ctx context.Context, query ExportSnapshotQuery, incidentID uuid.UUID, members incidentportability.MemberWriter, actors incidentportability.ActorReferences) error {
 	var inputBytes, metadataBytes int64
 	for _, policy := range o.policies {
-		if err := contextError(ctx); err != nil {
+		if err := ctx.Err(); err != nil {
 			return err
 		}
 		families := policy.AuthoritativeFamilyIDs
@@ -464,7 +456,7 @@ func (o *PortabilityOrchestrator) Export(ctx context.Context, query ExportSnapsh
 			if policy.ClaimState != ClaimStateClaimed {
 				return newPortabilityFailure(ErrPortabilityUnavailable, policy.ProfileID)
 			}
-			contextBytes, err := canonicaljson.MarshalExtension(portabilityContextMetadata(policy, incidentID, "export"))
+			contextBytes, err := canonicaljson.MarshalExtension(portabilityContextMetadata(policy, incidentID, exportJob))
 			if err != nil {
 				return fmt.Errorf("encode extension participant %s export context: %w", policy.ProfileID, err)
 			}
@@ -474,8 +466,11 @@ func (o *PortabilityOrchestrator) Export(ctx context.Context, query ExportSnapsh
 			}
 			inputBytes += contextSize
 			access, err := o.reads.ForSnapshot(snapshotReadOnly{query}, incidentID, policy.ProfileID, append([]string(nil), policy.Export.StateFamilyIDs...))
-			if err != nil || access == nil || access.ProfileScope() != policy.ProfileID || access.IncidentScope() != incidentID {
-				return newPortabilityFailure(ErrPortabilityUnavailable, policy.ProfileID)
+			if err != nil {
+				return participantError(policy.ProfileID, err)
+			}
+			if access == nil || access.ProfileScope() != policy.ProfileID || access.IncidentScope() != incidentID {
+				return fmt.Errorf("extension participant %s received read access of another scope", policy.ProfileID)
 			}
 			emitter := &extensionMemberWriter{destination: members, profileID: policy.ProfileID, paths: map[string]incidentportability.Member{}, maximumItems: policy.Export.MaximumItems, maximumMembers: o.limits.Archives.MaxMembers}
 			encoded, outputSize, err := o.exportParticipant(ctx, policy, incidentID, access, emitter, actors, metadataBytes)
@@ -495,10 +490,7 @@ func (o *PortabilityOrchestrator) Export(ctx context.Context, query ExportSnapsh
 // immediately before the participant invocation and ends after the result,
 // catalog and limits validate. Expiry discards the result and writes no catalog.
 func (o *PortabilityOrchestrator) exportParticipant(ctx context.Context, policy ExtensionPolicy, incidentID uuid.UUID, access ExportReadCapability, emitter *extensionMemberWriter, actors incidentportability.ActorReferences, metadataBytes int64) ([]byte, int64, error) {
-	deadline, err := o.startParticipantDeadline(ctx, policy.ProfileID, "export")
-	if err != nil {
-		return nil, 0, err
-	}
+	deadline := o.startParticipantDeadline(ctx, policy.ProfileID, exportJob)
 	defer deadline.close()
 	result, err := invokeParticipant(deadline, func(callCtx context.Context) (ExportResult, error) {
 		return o.participants[policy.ParticipantID].Export(callCtx, ExportInvocation{
@@ -552,17 +544,14 @@ func portabilityContextMetadata(policy ExtensionPolicy, incidentID uuid.UUID, op
 // caller's concrete transaction before invoking the trusted capability factory.
 type snapshotReadOnly struct{ ExportSnapshotQuery }
 
-// ValidatePublication is the authoritative last-moment guard. It evaluates
+// validatePublication is the authoritative last-moment guard. It evaluates
 // only declarative blockers and never invokes extension participant code.
-func (o *PortabilityOrchestrator) ValidatePublication(ctx context.Context, query StatePresenceQuery, incidentID uuid.UUID) error {
-	if o == nil || query == nil || incidentID == uuid.Nil {
-		return ErrPortabilityUnavailable
-	}
+func (o *PortabilityOrchestrator) validatePublication(ctx context.Context, query StatePresenceQuery, incidentID uuid.UUID) error {
 	for _, policy := range o.policies {
 		if policy.Mode != portabilityModeBlockedWhenPresent {
 			continue
 		}
-		if err := contextError(ctx); err != nil {
+		if err := ctx.Err(); err != nil {
 			return err
 		}
 		present, err := o.presence.AuthoritativeStatePresent(ctx, query, incidentID, policy.ProfileID, policy.BlockingFamilyIDs)
@@ -576,17 +565,14 @@ func (o *PortabilityOrchestrator) ValidatePublication(ctx context.Context, query
 	return nil
 }
 
-func (o *PortabilityOrchestrator) PrepareImport(ctx context.Context, input PortabilityImportContext, files incidentportability.MemberReader) (_ PreparedPortability, resultErr error) {
+func (o *PortabilityOrchestrator) prepareImport(ctx context.Context, input PortabilityImportContext, files incidentportability.MemberReader) (_ preparedPortability, resultErr error) {
 	operationID, incidentID := input.OperationID, input.IncidentID
-	if o == nil || operationID == "" || incidentID == uuid.Nil || input.ActorUserID == uuid.Nil {
-		return PreparedPortability{}, ErrPortabilityPayload
-	}
 	payloads, err := decodeExtensionCatalogs(ctx, files, o.limits.Archives.MaxMembers)
 	if err != nil {
-		return PreparedPortability{}, err
+		return preparedPortability{}, err
 	}
 	if len(payloads) == 0 {
-		return PreparedPortability{Participants: []crossownertransaction.Participant{}, Publications: []stagedobjects.PublicationPlan{}}, nil
+		return preparedPortability{Participants: []crossownertransaction.Participant{}, Publications: []stagedobjects.PublicationPlan{}}, nil
 	}
 	policies := make(map[string]ExtensionPolicy, len(o.policies))
 	for _, policy := range o.policies {
@@ -594,142 +580,132 @@ func (o *PortabilityOrchestrator) PrepareImport(ctx context.Context, input Porta
 	}
 	// prepared owns every scope and reference allocated so far until the
 	// preparation is returned; a failed preparation abandons them all.
-	prepared := PreparedPortability{allocator: o.allocator}
+	prepared := preparedPortability{allocator: o.allocator}
 	defer func() {
 		if resultErr == nil {
 			return
 		}
-		if abandonErr := prepared.Abandon(ctx); abandonErr != nil {
+		// A failed preparation is not yet held by the attempt, so it releases
+		// what it allocated itself, outside the preparation's cancellation and
+		// within one participant timeout.
+		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), o.timeout)
+		defer cancel()
+		if abandonErr := prepared.abandon(cleanup); abandonErr != nil {
 			resultErr = errors.Join(resultErr, abandonErr)
 		}
 	}()
 	var aggregate, preparedBytes int64
 	budget := memberBudget{bytes: o.limits.IncidentBundles.MaxExtractedBytes, members: o.limits.Archives.MaxMembers}
 	for _, payload := range payloads {
-		if err := contextError(ctx); err != nil {
-			return PreparedPortability{}, err
+		if err := ctx.Err(); err != nil {
+			return preparedPortability{}, err
 		}
 		policy, recognized := policies[payload.ProfileID]
 		if !recognized || policy.Mode != portabilityModeParticipant || policy.ClaimState != ClaimStateClaimed {
-			return PreparedPortability{}, newPortabilityFailure(ErrPortabilityUnavailable, payload.ProfileID)
+			return preparedPortability{}, newPortabilityFailure(ErrPortabilityUnavailable, payload.ProfileID)
 		}
 		if payload.ContractMajor != policy.ContractMajor {
-			return PreparedPortability{}, newPortabilityFailure(errPortabilityResult, payload.ProfileID)
+			return preparedPortability{}, newPortabilityFailure(errPortabilityResult, payload.ProfileID)
 		}
 		if payload.ContentSchemaID != policy.Export.OutputSchemaID || payload.StateVersion < 1 {
-			return PreparedPortability{}, newPortabilityFailure(ErrPortabilityPayload, payload.ProfileID)
+			return preparedPortability{}, newPortabilityFailure(ErrPortabilityPayload, payload.ProfileID)
 		}
-		metadata := portabilityContextMetadata(policy, incidentID, "import")
+		metadata := portabilityContextMetadata(policy, incidentID, importJob)
 		metadata["operation_id"], metadata["actor_user_id"] = input.OperationID, input.ActorUserID.String()
 		metadata["state_version"], metadata["catalog_sha256"] = payload.StateVersion, payload.sha256
 		contextBytes, err := canonicaljson.MarshalExtension(metadata)
 		if err != nil {
-			return PreparedPortability{}, fmt.Errorf("encode extension participant %s import context: %w", payload.ProfileID, err)
+			return preparedPortability{}, fmt.Errorf("encode extension participant %s import context: %w", payload.ProfileID, err)
 		}
 		size := payload.byteSize + int64(len(contextBytes))
 		if len(payload.Members) > policy.Import.MaximumItems || size > policy.Import.MaximumInputBytes || aggregate > incidentportability.MaxControlMemberBytes-size {
-			return PreparedPortability{}, ErrPortabilityLimit
+			return preparedPortability{}, ErrPortabilityLimit
 		}
 		aggregate += size
+		// Construction installed the participant of every claimed policy.
 		participant := o.participants[policy.ParticipantID]
-		if participant == nil || o.allocator == nil {
-			return PreparedPortability{}, newPortabilityFailure(ErrPortabilityUnavailable, payload.ProfileID)
-		}
 		scope, err := stagedobjects.NewScope(operationID, payload.ProfileID, o.allocator)
 		if err != nil {
-			return PreparedPortability{}, err
+			return preparedPortability{}, err
 		}
 		prepared.scopes = append(prepared.scopes, scope)
 		remainingItems := policy.Import.MaximumItems
 		participantScope := &PortabilityStagedOutputScope{scope: scope, budget: &budget, remainingItems: &remainingItems}
-		var preparation *memberStore
-		var preparationMembers PreparationMembers
-		if _, ok := o.allocator.(stagedobjects.StreamAllocator); ok {
-			preparationScope, scopeErr := stagedobjects.NewScope(operationID, payload.ProfileID, o.allocator)
-			if scopeErr != nil {
-				return PreparedPortability{}, scopeErr
-			}
-			prepared.preparationScopes = append(prepared.preparationScopes, preparationScope)
-			preparation, err = newMemberStore(operationID, preparationScope, o.limits)
-			if err != nil {
-				return PreparedPortability{}, err
-			}
-			preparation.pathPrefix = "prepared/" + payload.ProfileID + "/"
-			preparation.sharedBudget = &budget
-			preparation.remainingItems = &remainingItems
-			preparationMembers = preparation
+		preparationScope, err := stagedobjects.NewScope(operationID, payload.ProfileID, o.allocator)
+		if err != nil {
+			return preparedPortability{}, err
 		}
-		var dependencies ImportDependencyAccess
-		if o.dependencies != nil {
-			dependencies, err = o.dependencies.ForImport(ctx, input, files, payload.ProfileID)
-			if err != nil {
-				return PreparedPortability{}, participantError(payload.ProfileID, err)
-			}
-			if dependencies == nil || dependencies.ProfileScope() != payload.ProfileID || dependencies.IncidentScope() != incidentID {
-				return PreparedPortability{}, fmt.Errorf("extension participant %s received dependencies of another scope", payload.ProfileID)
-			}
+		prepared.preparationScopes = append(prepared.preparationScopes, preparationScope)
+		preparation, err := newMemberStore(operationID, preparationScope, o.limits)
+		if err != nil {
+			return preparedPortability{}, err
+		}
+		preparation.pathPrefix = "prepared/" + payload.ProfileID + "/"
+		preparation.sharedBudget = &budget
+		preparation.remainingItems = &remainingItems
+		dependencies, err := o.dependencies.ForImport(ctx, input, files, payload.ProfileID)
+		if err != nil {
+			return preparedPortability{}, participantError(payload.ProfileID, err)
+		}
+		if dependencies == nil || dependencies.ProfileScope() != payload.ProfileID || dependencies.IncidentScope() != incidentID {
+			return preparedPortability{}, fmt.Errorf("extension participant %s received dependencies of another scope", payload.ProfileID)
 		}
 		// Table 9-E: the deadline starts immediately before the invocation and
 		// ends after the result, staged references and limits validate.
-		deadline, err := o.startParticipantDeadline(ctx, payload.ProfileID, "import")
-		if err != nil {
-			return PreparedPortability{}, err
-		}
+		deadline := o.startParticipantDeadline(ctx, payload.ProfileID, importJob)
 		// The participant reads its declared bundle members only while it
 		// prepares; the reader retires when preparation returns, so the final
 		// transaction cannot reopen a bundle member (Core 01 REQ-01-641).
 		bundle := newRetiringMembers(payload.bound)
-		result, err := invokeParticipant(deadline, func(callCtx context.Context) (ImportPreparation, error) {
-			return participant.PrepareImport(callCtx, ImportInvocation{
-				PreparationMembers: preparationMembers, Dependencies: dependencies, PortabilityImportContext: input, ProfileID: payload.ProfileID, ContractMajor: policy.ContractMajor,
-				ClaimState: policy.ClaimState, StateVersion: payload.StateVersion,
-				ContentSchemaID: payload.ContentSchemaID, CatalogSHA256: payload.sha256, Members: bundle,
-			}, participantScope)
-		})
-		bundle.retire()
-		if preparation != nil {
+		// The deadline ends after the result, staged references and limits
+		// validate; every earlier return closes it.
+		result, resultSize, err := func() (ImportPreparation, int64, error) {
+			defer deadline.close()
+			result, err := invokeParticipant(deadline, func(callCtx context.Context) (ImportPreparation, error) {
+				return participant.PrepareImport(callCtx, ImportInvocation{
+					PreparationMembers: preparation, Dependencies: dependencies, PortabilityImportContext: input, ProfileID: payload.ProfileID, ContractMajor: policy.ContractMajor,
+					ClaimState: policy.ClaimState, StateVersion: payload.StateVersion,
+					ContentSchemaID: payload.ContentSchemaID, CatalogSHA256: payload.sha256, Members: bundle,
+				}, participantScope)
+			})
+			bundle.retire()
 			preparation.Seal()
-		}
-		if lifetime := participantLifetimeError(ctx, err); lifetime != nil {
-			deadline.close()
-			return PreparedPortability{}, lifetime
-		}
+			if lifetime := participantLifetimeError(ctx, err); lifetime != nil {
+				return ImportPreparation{}, 0, lifetime
+			}
+			if err != nil {
+				return ImportPreparation{}, 0, participantError(payload.ProfileID, err)
+			}
+			if !validImportPreparation(result, participantScope) {
+				return ImportPreparation{}, 0, fmt.Errorf("extension participant %s returned an invalid import preparation", payload.ProfileID)
+			}
+			resultMetadata, err := canonicaljson.MarshalExtension(map[string]any{
+				"schema_id": result.SchemaID, "status": result.Status,
+				"participant_input":        json.RawMessage(result.ParticipantInput),
+				"participant_input_sha256": result.ParticipantInputSHA256,
+				"staged_output_refs":       result.StagedOutputRefs,
+			})
+			if err != nil {
+				return ImportPreparation{}, 0, fmt.Errorf("encode extension participant %s import result: %w", payload.ProfileID, err)
+			}
+			publicationMetadata, err := canonicaljson.MarshalExtension(append([]stagedobjects.Publication{}, participantScope.publications...))
+			if err != nil {
+				return ImportPreparation{}, 0, fmt.Errorf("encode extension participant %s publications: %w", payload.ProfileID, err)
+			}
+			resultSize := int64(len(resultMetadata)) + int64(len(publicationMetadata))
+			if resultSize > policy.Import.MaximumOutputBytes || resultSize > incidentportability.MaxControlMemberBytes-preparedBytes {
+				return ImportPreparation{}, 0, ErrPortabilityLimit
+			}
+			return result, resultSize, deadline.finish()
+		}()
 		if err != nil {
-			deadline.close()
-			return PreparedPortability{}, participantError(payload.ProfileID, err)
-		}
-		if !validImportPreparation(result, participantScope) {
-			deadline.close()
-			return PreparedPortability{}, fmt.Errorf("extension participant %s returned an invalid import preparation", payload.ProfileID)
-		}
-		resultMetadata, err := canonicaljson.MarshalExtension(map[string]any{
-			"schema_id": result.SchemaID, "status": result.Status,
-			"participant_input":        json.RawMessage(result.ParticipantInput),
-			"participant_input_sha256": result.ParticipantInputSHA256,
-			"staged_output_refs":       result.StagedOutputRefs,
-		})
-		if err != nil {
-			deadline.close()
-			return PreparedPortability{}, fmt.Errorf("encode extension participant %s import result: %w", payload.ProfileID, err)
-		}
-		publicationMetadata, err := canonicaljson.MarshalExtension(append([]stagedobjects.Publication{}, participantScope.publications...))
-		if err != nil {
-			deadline.close()
-			return PreparedPortability{}, fmt.Errorf("encode extension participant %s publications: %w", payload.ProfileID, err)
-		}
-		resultSize := int64(len(resultMetadata)) + int64(len(publicationMetadata))
-		if resultSize > policy.Import.MaximumOutputBytes || resultSize > incidentportability.MaxControlMemberBytes-preparedBytes {
-			deadline.close()
-			return PreparedPortability{}, ErrPortabilityLimit
-		}
-		if err := deadline.finish(); err != nil {
-			return PreparedPortability{}, err
+			return preparedPortability{}, err
 		}
 		preparedBytes += resultSize
 		prepared.references = append(prepared.references, participantScope.references...)
 		transfer, transferErr := scope.Transfer(operationID)
 		if transferErr != nil {
-			return PreparedPortability{}, transferErr
+			return preparedPortability{}, transferErr
 		}
 		prepared.Publications = append(prepared.Publications, stagedobjects.PublicationPlan{Transfer: transfer, Publications: participantScope.publications})
 		prepared.Participants = append(prepared.Participants, &preparedPortabilityParticipant{
@@ -765,15 +741,13 @@ type preparedPortabilityParticipant struct {
 	operationID string
 }
 
+// ID names the delegate, which validImportPreparation proved present.
 func (p *preparedPortabilityParticipant) ID() string {
-	if p == nil || p.delegate == nil {
-		return ""
-	}
 	return p.delegate.ID()
 }
 
 func (p *preparedPortabilityParticipant) BuildInput(ctx context.Context, operation crossownertransaction.OperationContext) (crossownertransaction.Input, error) {
-	if p == nil || p.delegate == nil || p.sha256 != hashHex(p.input) || operation.OperationID != p.operationID {
+	if p.sha256 != hashHex(p.input) || operation.OperationID != p.operationID {
 		return crossownertransaction.Input{}, errors.New("prepared extension participant does not match its operation")
 	}
 	input, err := p.delegate.BuildInput(ctx, operation)
@@ -846,11 +820,4 @@ func participantError(profileID string, err error) error {
 		}
 	}
 	return fmt.Errorf("extension participant %s failed: %w", profileID, err)
-}
-
-func contextError(ctx context.Context) error {
-	if ctx == nil {
-		return context.Canceled
-	}
-	return ctx.Err()
 }

@@ -81,7 +81,7 @@ func checkPortabilityParticipantDeadlines(t *testing.T) {
 		orchestrator, err := NewPortabilityOrchestrator(PortabilityOptions{
 			Limits:   testLimits(),
 			Policies: []ExtensionPolicy{policy}, Presence: portabilityPresenceFake{present: true},
-			Participants: []ExtensionParticipant{participant}, Allocator: allocator, SnapshotReads: portabilityReadFactoryFake{},
+			Participants: []ExtensionParticipant{participant}, Allocator: allocator, SnapshotReads: portabilityReadFactoryFake{}, ImportDependencies: portabilityReadFactoryFake{},
 			ParticipantTimeout: budget, CancellationGrace: grace, FatalSink: fatal,
 		})
 		if err != nil {
@@ -95,7 +95,7 @@ func checkPortabilityParticipantDeadlines(t *testing.T) {
 		if !errors.Is(err, errPortabilityTimeout) || !errors.As(err, &timeout) || timeout.ProfileID != "profile" || timeout.Operation != operation {
 			t.Fatalf("%s participant outcome = %v, want extension_participant_timeout", operation, err)
 		}
-		if fatalImportFailure(err) || errors.Is(err, errPortabilityResult) {
+		if fatalFailure(err) || errors.Is(err, errPortabilityResult) {
 			t.Fatalf("%s timeout was classified as a fatal or result failure: %v", operation, err)
 		}
 	}
@@ -104,7 +104,7 @@ func checkPortabilityParticipantDeadlines(t *testing.T) {
 		_, err := NewPortabilityOrchestrator(PortabilityOptions{
 			Limits:   testLimits(),
 			Policies: []ExtensionPolicy{policy}, Presence: portabilityPresenceFake{present: true},
-			Participants: []ExtensionParticipant{&portabilityParticipantFake{id: policy.ParticipantID}}, Allocator: &portabilityAllocatorFake{}, SnapshotReads: portabilityReadFactoryFake{},
+			Participants: []ExtensionParticipant{&portabilityParticipantFake{id: policy.ParticipantID}}, Allocator: &portabilityAllocatorFake{}, SnapshotReads: portabilityReadFactoryFake{}, ImportDependencies: portabilityReadFactoryFake{},
 		})
 		if !errors.Is(err, ErrPortabilityUnavailable) {
 			t.Fatalf("orchestrator without a participant deadline: %v", err)
@@ -119,7 +119,7 @@ func checkPortabilityParticipantDeadlines(t *testing.T) {
 		participant := newBlocking(false)
 		orchestrator := orchestrate(t, participant, &portabilityAllocatorFake{}, 2*time.Second, func(err error) { t.Errorf("unexpected fatal outcome: %v", err) })
 		members := newArchiveTestMembers(t, testLimits())
-		err := orchestrator.Export(t.Context(), portabilityQueryFake{}, incidentID, members, newActorReferenceSet())
+		err := orchestrator.export(t.Context(), portabilityQueryFake{}, incidentID, members, newActorReferenceSet())
 		requireTimeout(t, err, "export")
 		<-participant.returned
 		for _, member := range members.Members() {
@@ -132,14 +132,14 @@ func checkPortabilityParticipantDeadlines(t *testing.T) {
 	t.Run("import expiry abandons staged outputs and prepares no participant", func(t *testing.T) {
 		members := newArchiveTestMembers(t, testLimits())
 		exporter := orchestrate(t, &portabilityParticipantFake{id: policy.ParticipantID}, &portabilityAllocatorFake{}, time.Second, func(error) {})
-		if err := exporter.Export(t.Context(), portabilityQueryFake{}, incidentID, members, newActorReferenceSet()); err != nil {
+		if err := exporter.export(t.Context(), portabilityQueryFake{}, incidentID, members, newActorReferenceSet()); err != nil {
 			t.Fatal(err)
 		}
 		members.Seal()
 		participant := newBlocking(false)
 		allocator := &portabilityAllocatorFake{}
 		orchestrator := orchestrate(t, participant, allocator, 2*time.Second, func(err error) { t.Errorf("unexpected fatal outcome: %v", err) })
-		prepared, err := orchestrator.PrepareImport(t.Context(), input, members)
+		prepared, err := orchestrator.prepareImport(t.Context(), input, members)
 		requireTimeout(t, err, "import")
 		<-participant.returned
 		if len(prepared.Participants) != 0 || len(prepared.Publications) != 0 {
@@ -159,18 +159,18 @@ func checkPortabilityParticipantDeadlines(t *testing.T) {
 		})
 		done := make(chan error, 1)
 		go func() {
-			done <- orchestrator.Export(t.Context(), portabilityQueryFake{}, incidentID, newArchiveTestMembers(t, testLimits()), newActorReferenceSet())
+			done <- orchestrator.export(t.Context(), portabilityQueryFake{}, incidentID, newArchiveTestMembers(t, testLimits()), newActorReferenceSet())
 		}()
 		select {
 		case err := <-fatal:
-			if !fatalImportFailure(err) {
+			if !fatalFailure(err) {
 				t.Fatalf("grace exhaustion reason: %v", err)
 			}
 		case <-time.After(3 * time.Second):
 			t.Fatal("no fatal outcome after the cancellation grace")
 		}
 		close(participant.release)
-		if err := <-done; !fatalImportFailure(err) {
+		if err := <-done; !fatalFailure(err) {
 			t.Fatalf("late completion replaced the fatal outcome: %v", err)
 		}
 	})

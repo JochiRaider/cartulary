@@ -23,12 +23,12 @@
     },
     {
       "subject": "module.extensions.BC-003",
-      "row_id": "module.incidentbundles.integration.extension_portability_matrix_and_atomic_import_1b27fc2d91",
+      "row_id": "module.incidentbundles.unit.extension_portability_matrix_and_atomic_import",
       "verification_id": "module.incidentbundles.verification.extensions_portability",
       "selector": {
         "tests": [
-          "TestIncidentBundlePortabilityImportAdmissionAndCleanup_Integration",
-          "TestIncidentBundlePortabilityStateAndClaimMatrix_Integration"
+          "TestIncidentBundlePortabilityImportAdmissionAndCleanup_Unit",
+          "TestIncidentBundlePortabilityStateAndClaimMatrix_Unit"
         ]
       }
     },

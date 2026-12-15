@@ -1,8 +1,6 @@
 package incidentbundles
 
 import (
-	"archive/tar"
-	"archive/zip"
 	"bytes"
 	"context"
 	"crypto/sha256"
@@ -11,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"path"
 	"slices"
 	"sort"
 	"strings"
@@ -85,9 +82,10 @@ type manifestInput struct {
 	RequiredCapabilities []string
 }
 
+// bundleArchive is a built bundle's sealed members and manifest. It holds no
+// context: whoever writes it passes the context of the phase that writes.
 type bundleArchive struct {
 	members        incidentportability.MemberReader
-	context        context.Context
 	ManifestSHA256 string
 	Manifest       bundleManifest
 }
@@ -134,6 +132,10 @@ func (e *verificationError) Error() string {
 	return "incident bundle verification failed: " + e.ReasonCode
 }
 
+// archiveControlMembers counts the members buildBundleArchive adds after every
+// other: manifest.json and integrity/checksums.sha256.
+const archiveControlMembers = 2
+
 func buildBundleArchive(ctx context.Context, input manifestInput, members *memberStore) (bundleArchive, error) {
 	for _, required := range requiredStructuredFiles {
 		if _, ok := members.members[required]; !ok {
@@ -177,9 +179,6 @@ func buildBundleArchive(ctx context.Context, input manifestInput, members *membe
 		HistoryMode:                  historyModeFull, BlobMode: blobModeFull, ReferencePackMode: input.ReferencePackMode,
 		OptionalSections: canonicalStringSet(input.OptionalSections), RequiredCapabilities: canonicalStringSet(input.RequiredCapabilities), Files: manifestFiles,
 	}
-	if manifest.ReferencePackMode == "" {
-		manifest.ReferencePackMode = referencePackModeRefsOnly
-	}
 	header := manifest
 	header.Files = nil
 	encodedHeader, err := json.Marshal(header)
@@ -208,7 +207,7 @@ func buildBundleArchive(ctx context.Context, input manifestInput, members *membe
 		return bundleArchive{}, err
 	}
 	members.Seal()
-	return bundleArchive{members: members, context: ctx, ManifestSHA256: hashHex(encoded), Manifest: manifest}, nil
+	return bundleArchive{members: members, ManifestSHA256: hashHex(encoded), Manifest: manifest}, nil
 }
 
 func verifyBundle(ctx context.Context, members incidentportability.MemberReader) (verifiedBundle, error) {
@@ -223,19 +222,10 @@ func verifyBundle(ctx context.Context, members incidentportability.MemberReader)
 	if err != nil {
 		return verifiedBundle{}, err
 	}
-	sanitizedManifestBytes, capabilityActivationRequested, err := sanitizeRequiredCapabilities(manifestBytes)
+	manifest, capabilityActivationRequested, err := decodeManifest(manifestBytes)
 	if err != nil {
 		return verifiedBundle{}, err
 	}
-	bundleVersion, err := parseBundleVersion(manifestBytes)
-	if err != nil {
-		return verifiedBundle{}, err
-	}
-	var manifest bundleManifest
-	if err := json.Unmarshal(sanitizedManifestBytes, &manifest); err != nil {
-		return verifiedBundle{}, &verificationError{ReasonCode: "malformed_manifest"}
-	}
-	manifest.BundleVersion = bundleVersion
 	if manifest.BundleFormat != bundleFormat ||
 		manifest.HistoryMode != historyModeFull ||
 		manifest.BlobMode != blobModeFull {
@@ -317,57 +307,49 @@ func verifyBundle(ctx context.Context, members incidentportability.MemberReader)
 	}, nil
 }
 
-func sanitizeRequiredCapabilities(manifestBytes []byte) ([]byte, bool, error) {
-	var raw map[string]json.RawMessage
-	if err := json.Unmarshal(manifestBytes, &raw); err != nil || raw == nil {
-		return nil, false, &verificationError{ReasonCode: "malformed_manifest"}
+// decodeManifest reads manifest.json for verification in two passes and never
+// re-encodes it. The first reads the top-level members by exact key and checks
+// required_capabilities, then bundle_version, as written: each must be present
+// and not null, the capabilities an array of strings and the version the one
+// this reader admits. The second, typed pass reads every other field; the two
+// checked members are shadowed there, so the version comes only from the
+// first pass. It also reports whether the manifest asks for any capability.
+func decodeManifest(manifestBytes []byte) (bundleManifest, bool, error) {
+	malformed := &verificationError{ReasonCode: "malformed_manifest"}
+	var members map[string]json.RawMessage
+	if err := json.Unmarshal(manifestBytes, &members); err != nil || members == nil {
+		return bundleManifest{}, false, malformed
 	}
-	value, ok := raw["required_capabilities"]
-	if !ok || bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
-		return nil, false, &verificationError{ReasonCode: "malformed_manifest"}
+	capabilities, ok := members["required_capabilities"]
+	if !ok || bytes.Equal(bytes.TrimSpace(capabilities), []byte("null")) {
+		return bundleManifest{}, false, malformed
 	}
-	var items []json.RawMessage
-	if err := json.Unmarshal(value, &items); err != nil {
-		return nil, false, &verificationError{ReasonCode: "malformed_manifest"}
+	var tokens []string
+	if err := json.Unmarshal(capabilities, &tokens); err != nil {
+		return bundleManifest{}, false, malformed
 	}
-	for _, item := range items {
-		var token string
-		if err := json.Unmarshal(item, &token); err != nil {
-			return nil, false, &verificationError{ReasonCode: "malformed_manifest"}
-		}
-	}
-	raw["required_capabilities"] = json.RawMessage("[]")
-	sanitized, err := json.Marshal(raw)
-	if err != nil {
-		return nil, false, &verificationError{ReasonCode: "malformed_manifest"}
-	}
-	return sanitized, len(items) > 0, nil
-}
-
-func parseBundleVersion(manifestBytes []byte) (int, error) {
-	var raw map[string]json.RawMessage
-	if err := json.Unmarshal(manifestBytes, &raw); err != nil {
-		return 0, &verificationError{ReasonCode: "malformed_manifest"}
-	}
-	value, ok := raw["bundle_version"]
-	if !ok || bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
-		return 0, &verificationError{ReasonCode: "malformed_manifest"}
+	versionValue, ok := members["bundle_version"]
+	if !ok || bytes.Equal(bytes.TrimSpace(versionValue), []byte("null")) {
+		return bundleManifest{}, false, malformed
 	}
 	var version int
-	decoder := json.NewDecoder(bytes.NewReader(value))
-	if err := decoder.Decode(&version); err != nil {
-		return 0, &verificationError{ReasonCode: "malformed_manifest"}
+	if err := json.Unmarshal(versionValue, &version); err != nil {
+		return bundleManifest{}, false, malformed
 	}
-	var trailing any
-	if err := decoder.Decode(&trailing); err != io.EOF {
-		return 0, &verificationError{ReasonCode: "malformed_manifest"}
+	if version != bundleVersion {
+		return bundleManifest{}, false, &verificationError{ReasonCode: "unsupported_bundle_version"}
 	}
-	switch version {
-	case bundleVersion:
-		return version, nil
-	default:
-		return 0, &verificationError{ReasonCode: "unsupported_bundle_version"}
+	var typed struct {
+		bundleManifest
+		BundleVersion        json.RawMessage `json:"bundle_version"`
+		RequiredCapabilities json.RawMessage `json:"required_capabilities"`
 	}
+	if err := json.Unmarshal(manifestBytes, &typed); err != nil {
+		return bundleManifest{}, false, malformed
+	}
+	manifest := typed.bundleManifest
+	manifest.BundleVersion = version
+	return manifest, len(tokens) > 0, nil
 }
 
 // RequiredStructuredPathsByVersion is the format owner's registry of the
@@ -485,61 +467,9 @@ func bundleOptionalSectionsAllowed(files map[string]incidentportability.Member, 
 	return true
 }
 
-type archiveMemberKind int
-
-const (
-	archiveMemberFile archiveMemberKind = iota
-	archiveMemberDirectory
-)
-
-func classifyZipMember(member *zip.File) (archiveMemberKind, error) {
-	isDirectory := member.FileInfo().IsDir() || strings.HasSuffix(member.Name, "/")
-	if !safeArchiveMemberPath(member.Name, isDirectory) {
-		return archiveMemberFile, &verificationError{ReasonCode: "invalid_member_path"}
-	}
-	modeType := member.FileInfo().Mode().Type()
-	if isDirectory {
-		if modeType != 0 && !member.FileInfo().IsDir() {
-			return archiveMemberFile, &verificationError{ReasonCode: "unsupported_member_type"}
-		}
-		return archiveMemberDirectory, nil
-	}
-	if modeType != 0 {
-		return archiveMemberFile, &verificationError{ReasonCode: "unsupported_member_type"}
-	}
-	return archiveMemberFile, nil
-}
-
-func classifyTarMember(header *tar.Header) (archiveMemberKind, error) {
-	isDirectory := header.Typeflag == tar.TypeDir
-	if !safeArchiveMemberPath(header.Name, isDirectory) {
-		return archiveMemberFile, &verificationError{ReasonCode: "invalid_member_path"}
-	}
-	switch header.Typeflag {
-	case tar.TypeDir:
-		return archiveMemberDirectory, nil
-	case tar.TypeReg:
-		return archiveMemberFile, nil
-	default:
-		return archiveMemberFile, &verificationError{ReasonCode: "unsupported_member_type"}
-	}
-}
-
 func checkMemberCount(count int, limits Limits) error {
 	if int64(count) > limits.Archives.MaxMembers {
 		return &verificationError{ReasonCode: "archive_member_count_exceeded"}
-	}
-	return nil
-}
-
-func checkCompressionRatio(extracted int64, compressed int64, limits Limits) error {
-	max := limits.Archives.MaxCompressionRatio
-	if compressed <= 0 {
-		compressed = 1
-	}
-	const maxInt64 = int64(^uint64(0) >> 1)
-	if compressed <= maxInt64/max && extracted > compressed*max {
-		return &verificationError{ReasonCode: "archive_compression_ratio_exceeded"}
 	}
 	return nil
 }
@@ -568,29 +498,9 @@ func parseChecksumInventory(content string) (map[string]string, error) {
 	return checksums, nil
 }
 
-func (archive bundleArchive) Write(destination io.Writer) error {
-	return writeZIPMembers(archive.context, destination, archive.members)
-}
-
+// safeBundlePath reports whether a member path is a valid storage reference,
+// which is relative, canonical and free of empty, "." and ".." components,
+// and holds no control character.
 func safeBundlePath(pathName string) bool {
-	if validateStorageReference(pathName) != nil || strings.IndexFunc(pathName, unicode.IsControl) >= 0 || strings.HasPrefix(pathName, "/") || strings.Contains(pathName, "\\") {
-		return false
-	}
-	clean := path.Clean(pathName)
-	if clean == "." || clean != pathName {
-		return false
-	}
-	for _, segment := range strings.Split(pathName, "/") {
-		if segment == "" || segment == "." || segment == ".." {
-			return false
-		}
-	}
-	return true
-}
-
-func safeArchiveMemberPath(pathName string, isDirectory bool) bool {
-	if !isDirectory {
-		return safeBundlePath(pathName)
-	}
-	return safeBundlePath(strings.TrimSuffix(pathName, "/"))
+	return validateStorageReference(pathName) == nil && strings.IndexFunc(pathName, unicode.IsControl) < 0
 }

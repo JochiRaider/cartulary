@@ -160,8 +160,9 @@ func TestIncidentBundleRootStorageEnforcesReferencesAndLifecycle_Unit(t *testing
 			t.Fatal("bound reference did not open", err)
 		}
 		reader.Close()
-		if _, err := storage.Publish(ctx, uuid.Nil, 1024, writeTestArchive("no bundle")); err == nil {
-			t.Fatal("published without a bundle")
+		wrote := false
+		if _, err := storage.Publish(ctx, uuid.Nil, 1024, func(w io.Writer) error { wrote = true; return writeTestArchive("no bundle")(w) }); err == nil || wrote {
+			t.Fatal("published without a bundle", wrote, err)
 		}
 		canceled, cancel := context.WithCancel(ctx)
 		cancel()
@@ -212,11 +213,41 @@ func TestIncidentBundleRootStorageEnforcesReferencesAndLifecycle_Unit(t *testing
 		if entries, err := os.ReadDir(filepath.Join(exportRoot, "incident-bundles")); err != nil || len(entries) != 0 {
 			t.Fatal("visitor removals left objects", entries, err)
 		}
-		if err := os.WriteFile(filepath.Join(exportRoot, "incident-bundles", "notes.txt"), []byte("foreign"), 0o600); err != nil {
+		// A foreign entry is skipped, not visited, and named after the walk has
+		// reported every object the storage wrote.
+		second, err := storage.Publish(ctx, uuid.New(), 1024, func(destination io.Writer) error {
+			_, err := destination.Write([]byte("second"))
+			return err
+		})
+		if err != nil {
 			t.Fatal(err)
 		}
-		if err := storage.VisitPublished(ctx, func(incidentbundles.StoredBundle) error { return nil }); err == nil {
-			t.Fatal("a foreign object was visited as a bundle")
+		for _, foreign := range []string{"notes.txt", "nested"} {
+			path := filepath.Join(exportRoot, "incident-bundles", foreign)
+			if foreign == "nested" {
+				err = os.Mkdir(path, 0o700)
+			} else {
+				err = os.WriteFile(path, []byte("foreign"), 0o600)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		var visited []incidentbundles.BundleStorageRef
+		err = storage.VisitPublished(ctx, func(object incidentbundles.StoredBundle) error {
+			visited = append(visited, object.Ref)
+			return nil
+		})
+		var unexpected *incidentbundles.UnexpectedStoredObjectsError
+		if !errors.As(err, &unexpected) {
+			t.Fatalf("visit with foreign entries = %v, want an UnexpectedStoredObjectsError", err)
+		}
+		slices.Sort(unexpected.Keys)
+		if want := []string{"incident-bundles/nested", "incident-bundles/notes.txt"}; !slices.Equal(unexpected.Keys, want) {
+			t.Fatalf("unexpected entries = %v, want %v", unexpected.Keys, want)
+		}
+		if len(visited) != 1 || visited[0] != second.BundleStorageRef {
+			t.Fatalf("visited %v, want only the stored bundle %s", visited, second.BundleStorageRef)
 		}
 	})
 }
@@ -242,8 +273,8 @@ func TestIncidentBundleRootStorageFailsClosedOnCancellationSymlinkAndRootReplace
 		t.Cleanup(storage.Close)
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
-		if _, err := storage.Stage(ctx, strings.NewReader("must not publish"), 1024); err == nil {
-			t.Fatal("canceled Stage succeeded")
+		if _, err := storage.Stage(ctx, strings.NewReader("must not publish"), 1024); !errors.Is(err, context.Canceled) {
+			t.Fatal("canceled Stage did not end with its cancellation", err)
 		}
 		entries, err := os.ReadDir(filepath.Join(temporaryRoot, "incident-bundles", "imports"))
 		if err != nil {

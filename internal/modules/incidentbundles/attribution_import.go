@@ -82,8 +82,5 @@ func (s attributionCopySource) Err() error { return s.reader.Err() }
 // the same final transaction. Only application composition supplies the handle.
 // Actor admission happened when each participant staged its attribution.
 func NewImportedAttributionRecorder(ctx context.Context, tx pgx.Tx, incidentID, actorID uuid.UUID) (incidentportability.AttributionRecorder, error) {
-	if ctx == nil || tx == nil || incidentID == uuid.Nil || actorID == uuid.Nil {
-		return nil, ErrPortabilityUnavailable
-	}
 	return &transactionAttributions{tx: tx, incidentID: incidentID, localUserID: actorID}, nil
 }

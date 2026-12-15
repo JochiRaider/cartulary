@@ -35,6 +35,3 @@ func (v *PreparedVerdicts) At(rank int) error {
 	}
 	return v.byRank[rank].failure
 }
-
-// Empty reports whether preparation recorded no deferred verdict.
-func (v *PreparedVerdicts) Empty() bool { return v == nil || len(v.byRank) == 0 }

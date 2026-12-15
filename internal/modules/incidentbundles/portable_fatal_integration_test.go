@@ -317,7 +317,7 @@ func testPortableFatalAfterAbort(t *testing.T, phase string) {
 		t.Fatal(err)
 	}
 	digest := sha256.Sum256(f.Pack.Container)
-	parent := incidentbundles.AdmitPortableFailureForTest(t, f.Pool, f.Transactions, f.Actor, hex.EncodeToString(digest[:]))
+	parent := incidentbundles.AdmitImportForTest(t, f.Pool, f.Transactions, f.Actor, "portable-fatal", portableFailureInput(t, digest))
 	execution, claimed, err := f.Manager.Claim(t.Context(), uuid.MustParse(parent.JobID))
 	if err != nil || !claimed {
 		t.Fatal("claim parent", claimed, err)
@@ -367,7 +367,10 @@ func testPortableFatalAfterAbort(t *testing.T, phase string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	finalizer := extensionassembly.NewIncidentBundleJobSuccessFinalizer(common, time.Now)
+	finalizer, err := extensionassembly.NewIncidentBundleJobSuccessFinalizer(common, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if phase != "after_receipt" {
 		finalizer = portableMutationBarrier{finalizer, barrier}
 	}
@@ -386,7 +389,7 @@ func testPortableFatalAfterAbort(t *testing.T, phase string) {
 			}
 			close(prepared)
 			<-resume
-			return incidentbundles.FinalizePortableFailureForTest(context.Background(), scope, execution, f.Pool, finalizer, errors.New("ordinary preparation failure"))
+			return incidentbundles.FinalizeImportFailureForTest(context.Background(), scope, execution, f.Pool, finalizer, errors.New("ordinary preparation failure"), 30*time.Second)
 		})
 	}()
 	select {
@@ -518,7 +521,7 @@ func testPortableDeadlineFailure(t *testing.T) {
 				t.Fatal(err)
 			}
 			digest := sha256.Sum256(f.Pack.Container)
-			parent := incidentbundles.AdmitPortableFailureForTest(t, f.Pool, f.Transactions, f.Actor, hex.EncodeToString(digest[:]))
+			parent := incidentbundles.AdmitImportForTest(t, f.Pool, f.Transactions, f.Actor, "portable-fatal", portableFailureInput(t, digest))
 			execution, claimed, err := f.Manager.Claim(t.Context(), uuid.MustParse(parent.JobID))
 			if err != nil || !claimed {
 				t.Fatal("claim parent", claimed, err)
@@ -537,13 +540,17 @@ func testPortableDeadlineFailure(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			finalizer := &portableTimeoutRecorder{JobSuccessFinalizer: extensionassembly.NewIncidentBundleJobSuccessFinalizer(common, time.Now)}
+			jobFinalizer, err := extensionassembly.NewIncidentBundleJobSuccessFinalizer(common, time.Now)
+			if err != nil {
+				t.Fatal(err)
+			}
+			finalizer := &portableTimeoutRecorder{JobSuccessFinalizer: jobFinalizer}
 			err = service.RunImportExecution(t.Context(), execution, request.ExecutionStarted, func(run context.Context, scope *reference_data.IncidentReferenceExecution) error {
 				request.ExecutionScope = scope
 				if _, err := service.PrepareImport(run, request); err != nil {
 					return err
 				}
-				return incidentbundles.FinalizeDeadlineFailureForTest(context.Background(), scope, execution, f.Pool, finalizer, tc.cause, 30*time.Second)
+				return incidentbundles.FinalizeImportFailureForTest(context.Background(), scope, execution, f.Pool, finalizer, tc.cause, 30*time.Second)
 			})
 			if err != nil {
 				t.Fatal("deadline failure finalization", err)
@@ -584,4 +591,15 @@ func (f *portableTimeoutRecorder) FinalizeIncidentBundleJobTimeout(ctx context.C
 func (f *portableTimeoutRecorder) FinalizeIncidentBundleJobFailure(ctx context.Context, request incidentbundles.JobFailureFinalization) (jobs.Resource, error) {
 	f.failures++
 	return f.JobSuccessFinalizer.FinalizeIncidentBundleJobFailure(ctx, request)
+}
+
+// portableFailureInput is the staged input of an import admitted only to
+// enter the portable failure path; its archive is never read.
+func portableFailureInput(t testing.TB, digest [sha256.Size]byte) incidentbundles.StagedBundle {
+	t.Helper()
+	reference, err := incidentbundles.ParseBundleStagingRef("portable/input")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return incidentbundles.StagedBundle{BundleStagingRef: reference, ArchiveContent: incidentbundles.ArchiveContent{SHA256: hex.EncodeToString(digest[:])}}
 }

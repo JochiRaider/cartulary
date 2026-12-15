@@ -14,7 +14,6 @@ func NewIncidentBundleSourcePort() (sourceport.Port, error) {
 	if err != nil {
 		return nil, err
 	}
-	binding := &artifactPreparationBinding{contractMajor: sourceport.ContractMajor}
 	descriptor := sourceport.Descriptor{
 		FamilyID: "artifacts", ContractMajor: sourceport.ContractMajor,
 		OwnerID: "module.artifacts", OwnerRelationIDs: []string{"artifacts-and-optional-surfaces"},
@@ -31,18 +30,18 @@ func NewIncidentBundleSourcePort() (sourceport.Port, error) {
 	return sourceport.NewAdapter(sourceport.AdapterOptions{
 		Descriptor: descriptor, Export: exportIncidentBundleFiles,
 		Prepare: func(ctx context.Context, bundle incidentportability.MemberReader, importContext sourceport.ImportContext) (any, error) {
-			return prepareArtifactImport(ctx, bundle, importContext, descriptor, manifest, binding)
+			return prepareArtifactImport(ctx, bundle, importContext, descriptor, manifest)
 		},
 		Apply: func(ctx context.Context, tx pgx.Tx, value any, importContext sourceport.ImportContext) error {
 			prepared, ok := value.(preparedArtifactImport)
-			if !ok || !prepared.matches(importContext, binding) || tx == nil {
+			if !ok || !prepared.matches(importContext) || tx == nil {
 				return sourceport.ErrPreparedBinding
 			}
 			return prepared.apply(ctx, tx, importContext, descriptor)
 		},
 		Validate: func(ctx context.Context, tx pgx.Tx, value any, importContext sourceport.ImportContext) error {
 			prepared, ok := value.(preparedArtifactImport)
-			if !ok || !prepared.matches(importContext, binding) || tx == nil {
+			if !ok || !prepared.matches(importContext) || tx == nil {
 				return sourceport.ErrPreparedBinding
 			}
 			return prepared.validate(ctx, tx, importContext, descriptor)

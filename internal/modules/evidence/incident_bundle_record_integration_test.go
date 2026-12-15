@@ -317,12 +317,12 @@ func TestEvidencePortableRecordTransaction_Integration(t *testing.T) {
 			if err := tx.QueryRow(ctx, `SELECT count(*) FROM evidence WHERE incident_id=$1`, incident).Scan(&countStored); err != nil || countStored != count {
 				t.Fatalf("rows=%d want=%d err=%v", countStored, count, err)
 			}
-			expectedAttributions := []incidentportability.ImportedAttribution{}
+			expectedAttributions := []portabilitysupport.ImportedAttribution{}
 			for _, source := range rows {
 				expected := maps.Clone(source)
 				if source["owner_user_id"] != nil {
 					expected["owner_user_id"] = actor.String()
-					expectedAttributions = append(expectedAttributions, incidentportability.ImportedAttribution{SourceTable: "evidence", SourceRowID: source["record_id"].(string), SourceColumn: "owner_user_id", SourceActorID: evidencePortableActor.String(), LocalUserID: actor})
+					expectedAttributions = append(expectedAttributions, portabilitysupport.ImportedAttribution{SourceTable: "evidence", SourceRowID: source["record_id"].(string), SourceColumn: "owner_user_id", SourceActorID: evidencePortableActor.String(), LocalUserID: actor})
 				}
 				var raw []byte
 				if err := tx.QueryRow(ctx, `SELECT to_jsonb(e) FROM evidence e WHERE record_id=$1`, source["record_id"]).Scan(&raw); err != nil {

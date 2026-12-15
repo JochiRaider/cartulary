@@ -15,12 +15,9 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 )
 
-type preparationBinding struct{ contractMajor int }
-
 // preparedImport carries bundle members only while preparing; the value the
 // final transaction receives holds staged streams (Core 01 REQ-01-641).
 type preparedImport struct {
-	binding             *preparationBinding
 	members             *incidentportability.BoundMembers
 	incidentID, actorID uuid.UUID
 	operationID         string
@@ -30,10 +27,10 @@ type preparedImport struct {
 	attribution         incidentportability.AttributionStream
 }
 
-func (p preparedImport) matches(input sourceport.ImportContext, binding *preparationBinding) bool {
-	return p.binding == binding && binding.contractMajor == sourceport.ContractMajor && p.members == nil && p.staged && input.Preparation != nil && p.incidentID == input.IncidentID && p.actorID == input.ActorUserID && p.operationID == input.OperationID && p.version == input.BundleVersion
+func (p preparedImport) matches(input sourceport.ImportContext) bool {
+	return p.members == nil && p.staged && input.Preparation != nil && p.incidentID == input.IncidentID && p.actorID == input.ActorUserID && p.operationID == input.OperationID && p.version == input.BundleVersion
 }
-func prepare(ctx context.Context, bundle incidentportability.MemberReader, input sourceport.ImportContext, descriptor sourceport.Descriptor, binding *preparationBinding) (preparedImport, error) {
+func prepare(ctx context.Context, bundle incidentportability.MemberReader, input sourceport.ImportContext, descriptor sourceport.Descriptor) (preparedImport, error) {
 	if input.IncidentID == uuid.Nil || input.ActorUserID == uuid.Nil || input.BundleVersion != 8 {
 		return preparedImport{}, sourceport.ErrPreparedBinding
 	}
@@ -41,7 +38,7 @@ func prepare(ctx context.Context, bundle incidentportability.MemberReader, input
 	if err != nil {
 		return preparedImport{}, err
 	}
-	p := preparedImport{binding: binding, members: members, incidentID: input.IncidentID, actorID: input.ActorUserID, operationID: input.OperationID, version: input.BundleVersion}
+	p := preparedImport{members: members, incidentID: input.IncidentID, actorID: input.ActorUserID, operationID: input.OperationID, version: input.BundleVersion}
 	// Complete framing first, then stable identities, then typed and semantic
 	// passes. Only one bounded logical row is retained at any time.
 	if err := p.raw(ctx, descriptor, func(map[string]any) error { return nil }); err != nil {

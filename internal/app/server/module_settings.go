@@ -12,7 +12,6 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/imports"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
-	"github.com/JochiRaider/cartulary/internal/platform/archivepolicy"
 	"github.com/JochiRaider/cartulary/internal/platform/bootstrap"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
 )
@@ -69,10 +68,9 @@ func (projection applicationSettingsProjection) Imports() (imports.Limits, impor
 func (projection applicationSettingsProjection) IncidentBundles() incidentbundles.Limits {
 	cfg := projection.deployment
 	return incidentbundles.Limits{
-		Archives: archivepolicy.Limits{
-			DefaultMaxExtractedBytes: cfg.Limits.Archives.DefaultMaxExtractedBytes,
-			MaxCompressionRatio:      cfg.Limits.Archives.MaxCompressionRatio,
-			MaxMembers:               cfg.Limits.Archives.MaxMembers,
+		Archives: incidentbundles.ArchiveLimits{
+			MaxCompressionRatio: cfg.Limits.Archives.MaxCompressionRatio,
+			MaxMembers:          cfg.Limits.Archives.MaxMembers,
 		},
 		IncidentBundles: incidentbundles.IncidentBundleLimits{
 			MaxExtractedBytes: cfg.Limits.IncidentBundles.MaxExtractedBytes,

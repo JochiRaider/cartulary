@@ -39,7 +39,7 @@ type jobFailure struct {
 // failure of the server's own work and ends the job with internal_error and
 // no details (Core 01 REQ-01-229). transactions supplies the cross-owner
 // transaction timeout a transaction deadline reports.
-func classifyFailure(kind string, operationID uuid.UUID, err error, transactions any) jobFailure {
+func classifyFailure(kind string, operationID uuid.UUID, err error, transactions transactionTimeout) jobFailure {
 	if deadline, ok := deadlineFailureOf(err, transactions); ok {
 		return jobFailure{completion: deadlineFailureCompletion(operationID, deadline), timedOut: true}
 	}
@@ -71,8 +71,11 @@ func classifyFailure(kind string, operationID uuid.UUID, err error, transactions
 // exportRejection returns the details of a verdict on the incident's
 // exportable content, or nil when err is no such verdict. The export registry
 // holds only missing_required_file, missing_required_blob and
-// extension_state_not_portable, so a source family's invariant failure or a
-// participant's verdict reports the structured file it left unmaterialized.
+// extension_state_not_portable, so a source family's declared invariant
+// failure or a participant's verdict reports the structured file it left
+// unmaterialized. Every other verification error on export is the server's
+// own fault: a reserved, unsafe or duplicate member path, a seal mismatch while
+// writing the archive, or stored bytes unlike their recorded digest.
 func exportRejection(err error) map[string]any {
 	var blocked *portabilityFailure
 	if errors.As(err, &blocked) && errors.Is(err, errPortabilityBlocked) {
@@ -80,10 +83,18 @@ func exportRejection(err error) map[string]any {
 	}
 	var rejected *verificationError
 	if errors.As(err, &rejected) {
-		if rejected.ReasonCode == "missing_required_blob" {
+		switch rejected.ReasonCode {
+		case "missing_required_blob":
 			return map[string]any{"reason_code": "missing_required_blob"}
+		case "source_family_invalid":
+			return map[string]any{"reason_code": "missing_required_file"}
+		case "archive_member_count_exceeded", "archive_extracted_bytes_exceeded":
+			// OQ-006: the export registry has no reason for a configured
+			// archive limit, so the export keeps missing_required_file until
+			// the owner registers one.
+			return map[string]any{"reason_code": "missing_required_file"}
 		}
-		return map[string]any{"reason_code": "missing_required_file"}
+		return nil
 	}
 	if extensionPayloadInvariant(err) != "" {
 		return map[string]any{"reason_code": "missing_required_file"}
@@ -144,17 +155,13 @@ type deadlineFailure struct {
 // participant boundary (Table 9-E) and the cross-owner transaction
 // (EXT-REQ-219). Fatal and cancellation outcomes are classified before this is
 // consulted.
-func deadlineFailureOf(cause error, transactions any) (deadlineFailure, bool) {
+func deadlineFailureOf(cause error, transactions transactionTimeout) (deadlineFailure, bool) {
 	var participant *portabilityTimeoutError
 	if errors.As(cause, &participant) {
 		return deadlineFailure{reasonCode: "extension_participant_timeout", timeoutSeconds: participant.TimeoutSeconds}, true
 	}
 	if errors.Is(cause, crossownertransaction.ErrTimeout) {
-		var seconds int64
-		if timed, ok := transactions.(interface{ Timeout() time.Duration }); ok {
-			seconds = int64(timed.Timeout() / time.Second)
-		}
-		return deadlineFailure{reasonCode: "extension_transaction_timeout", timeoutSeconds: seconds}, true
+		return deadlineFailure{reasonCode: "extension_transaction_timeout", timeoutSeconds: int64(transactions.Timeout() / time.Second)}, true
 	}
 	return deadlineFailure{}, false
 }

@@ -39,7 +39,7 @@ var (
 )
 
 func prepareIndicatorImport(ctx context.Context, evaluate identity.Evaluator, bundle incidentportability.MemberReader, input sourceport.ImportContext) (preparedIndicatorImport, error) {
-	prepared := preparedIndicatorImport{binding: portableBinding{operationID: input.OperationID, incidentID: input.IncidentID, bundleVersion: input.BundleVersion, contractMajor: sourceport.ContractMajor}, evaluate: evaluate}
+	prepared := preparedIndicatorImport{binding: portableBinding{operationID: input.OperationID, incidentID: input.IncidentID, bundleVersion: input.BundleVersion}, evaluate: evaluate}
 	if bundle == nil || input.OperationID == "" || input.IncidentID == uuid.Nil || input.ActorUserID == uuid.Nil || input.BundleVersion != 8 {
 		return preparedIndicatorImport{}, indicatorSourceFailure(representationInvariant)
 	}
@@ -54,7 +54,7 @@ func prepareIndicatorImport(ctx context.Context, evaluate identity.Evaluator, bu
 	}
 	// Expected record attribution keys: a scope key per indicator record and
 	// one key per historical envelope actor.
-	expected := incidentportability.NewSortedKeyStager(ctx, store, recordAttributionExpectedPath, 0)
+	expected := incidentportability.NewSortedKeyStager(ctx, store, recordAttributionExpectedPath)
 	var failures indicatorFailureAccumulator
 	for _, path := range []string{indicatorsBundlePath, observationsBundlePath, intervalsBundlePath} {
 		previous := ""

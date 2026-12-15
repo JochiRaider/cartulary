@@ -33,7 +33,7 @@ SELECT bundle_id::text, bundle_storage_ref, bundle_byte_size, bundle_sha256
 					return nil, fmt.Errorf("scan Incident Bundle file: %w", err)
 				}
 				members = append(members, recovery.StoredObjectMember(
-					source, logicalID, storageKey, "application/zip", size, digest,
+					source, logicalID, storageKey, mediaTypeZip, size, digest,
 				))
 			}
 			if err := rows.Err(); err != nil {

@@ -42,7 +42,7 @@ type revisionsPortabilityHarness struct {
 }
 
 type revisionsPortableAttributionResolver struct {
-	rows []incidentportability.ImportedAttribution
+	rows []portabilitysupport.ImportedAttribution
 }
 
 type revisionsPortabilityEnvelopeReader struct{}
@@ -1151,7 +1151,7 @@ func encodePortableRows(t testing.TB, rows []map[string]any) []byte {
 
 func decodePortableRows(t testing.TB, payload []byte) []map[string]any {
 	t.Helper()
-	rows, err := incidentportability.DecodeStrictNDJSONObjects(payload, "test")
+	rows, err := incidentportability.DecodeNDJSON(payload)
 	if err != nil {
 		t.Fatalf("decode portable rows: %v", err)
 	}
@@ -1201,17 +1201,17 @@ func replacePortableActorIDs(value any, oldActorID string, newActorID string) {
 
 // revisionsStagedAttributions reads the attribution Revisions staged while
 // preparing; the core flushes exactly these rows in step 9.
-func revisionsStagedAttributions(t testing.TB, port sourceport.Port, prepared sourceport.Prepared, input sourceport.ImportContext, localActor uuid.UUID) []incidentportability.ImportedAttribution {
+func revisionsStagedAttributions(t testing.TB, port sourceport.Port, prepared sourceport.Prepared, input sourceport.ImportContext, localActor uuid.UUID) []portabilitysupport.ImportedAttribution {
 	t.Helper()
 	streams, err := port.PreparedAttributions(prepared, input)
 	if err != nil || len(streams) != 1 {
 		t.Fatalf("staged attribution streams=%d err=%v", len(streams), err)
 	}
 	reader := incidentportability.OpenAttributions(context.Background(), input.Preparation, streams...)
-	var rows []incidentportability.ImportedAttribution
+	var rows []portabilitysupport.ImportedAttribution
 	for reader.Next() {
 		row := reader.Row()
-		rows = append(rows, incidentportability.ImportedAttribution{SourceTable: row.SourceTable, SourceRowID: row.SourceRowID, SourceColumn: row.SourceColumn, SourceActorID: row.SourceActorID, LocalUserID: localActor})
+		rows = append(rows, portabilitysupport.ImportedAttribution{SourceTable: row.SourceTable, SourceRowID: row.SourceRowID, SourceColumn: row.SourceColumn, SourceActorID: row.SourceActorID, LocalUserID: localActor})
 	}
 	if err := errors.Join(reader.Err(), reader.Close()); err != nil || reader.Count() != reader.Expected() {
 		t.Fatalf("read staged attribution count=%d expected=%d err=%v", reader.Count(), reader.Expected(), err)

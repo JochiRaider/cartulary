@@ -14,13 +14,12 @@ const (
 	changeSetMutationsPath    = "data/change_set_mutations.ndjson"
 	recordRevisionsBundlePath = "data/record_revisions.ndjson"
 
-	revisionsReferencesInvariant     = "revisions.references_complete"
-	revisionsSourceStateInvariant    = "revisions.source_state_exact"
-	revisionsActorsInvariant         = "revisions.actor_references_complete"
-	revisionsSequenceInvariant       = "revisions.mutation_sequence_contiguous"
-	revisionsRecordVersionInvariant  = "revisions.record_version_unique"
-	revisionsHistoryInvariant        = "revisions.history_reconstruction"
-	revisionsSequenceRepairInvariant = "revisions.sequence_repair_after_validation"
+	revisionsReferencesInvariant    = "revisions.references_complete"
+	revisionsSourceStateInvariant   = "revisions.source_state_exact"
+	revisionsActorsInvariant        = "revisions.actor_references_complete"
+	revisionsSequenceInvariant      = "revisions.mutation_sequence_contiguous"
+	revisionsRecordVersionInvariant = "revisions.record_version_unique"
+	revisionsHistoryInvariant       = "revisions.history_reconstruction"
 )
 
 type portableChangeSet struct {

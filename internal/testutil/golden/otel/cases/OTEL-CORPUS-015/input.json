@@ -33,6 +33,8 @@
       "cartulary.reference_pack.operation.duration",
       "cartulary.reference_pack.collection.last_success.age",
       "cartulary.reference_pack.integrity_scan.last_success.age",
+      "cartulary.incident_bundles.operation.duration",
+      "cartulary.incident_bundles.reconciliation.last_success.age",
       "cartulary.postgres.operation.duration",
       "cartulary.objectstore.operation.duration",
       "cartulary.objectstore.transfer.bytes",

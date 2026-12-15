@@ -201,7 +201,6 @@ func TestIncidentSourcePrepareBindsPortOperationIncidentVersionAndContract_Unit(
 		"operation": func(value *preparedIncidentSource) { value.operationID = "other" },
 		"incident":  func(value *preparedIncidentSource) { value.incidentID = uuid.New() },
 		"version":   func(value *preparedIncidentSource) { value.bundleVersion = 3 },
-		"contract":  func(value *preparedIncidentSource) { value.contractMajor++ },
 	} {
 		t.Run(name, func(t *testing.T) {
 			changed := prepared

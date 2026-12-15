@@ -12,13 +12,10 @@ import (
 
 const evidenceRecordPath = "data/evidence_records.ndjson"
 
-type evidencePreparationBinding struct{ contractMajor int }
-
 // preparedEvidenceImport holds the staged Evidence streams and attribution
 // (Core 01 REQ-01-641). members is the bundle while preparing only; the value
 // the final transaction receives reads store, the port's preparation scope.
 type preparedEvidenceImport struct {
-	binding             *evidencePreparationBinding
 	members             *incidentportability.BoundMembers
 	store               incidentportability.MemberReader
 	incidentID, actorID uuid.UUID
@@ -32,8 +29,8 @@ type preparedEvidenceImport struct {
 	staged              bool
 }
 
-func (p preparedEvidenceImport) matches(input sourceport.ImportContext, binding *evidencePreparationBinding) bool {
-	return binding != nil && p.binding == binding && binding.contractMajor == sourceport.ContractMajor && p.staged && p.members == nil && input.Preparation != nil && p.incidentID == input.IncidentID && p.actorID == input.ActorUserID && p.operationID == input.OperationID && p.version == input.BundleVersion
+func (p preparedEvidenceImport) matches(input sourceport.ImportContext) bool {
+	return p.staged && p.members == nil && input.Preparation != nil && p.incidentID == input.IncidentID && p.actorID == input.ActorUserID && p.operationID == input.OperationID && p.version == input.BundleVersion
 }
 
 // inTransaction binds the prepared value to the port's preparation scope.
@@ -41,7 +38,7 @@ func (p preparedEvidenceImport) inTransaction(input sourceport.ImportContext) pr
 	p.store = input.Preparation
 	return p
 }
-func prepareEvidenceImport(ctx context.Context, bundle incidentportability.MemberReader, input sourceport.ImportContext, d sourceport.Descriptor, binding *evidencePreparationBinding) (preparedEvidenceImport, error) {
+func prepareEvidenceImport(ctx context.Context, bundle incidentportability.MemberReader, input sourceport.ImportContext, d sourceport.Descriptor) (preparedEvidenceImport, error) {
 	if input.IncidentID == uuid.Nil || input.ActorUserID == uuid.Nil || input.BundleVersion != 8 || input.OperationID == "" {
 		return preparedEvidenceImport{}, sourceport.ErrPreparedBinding
 	}
@@ -49,7 +46,7 @@ func prepareEvidenceImport(ctx context.Context, bundle incidentportability.Membe
 	if err != nil {
 		return preparedEvidenceImport{}, err
 	}
-	p := preparedEvidenceImport{binding: binding, members: members, incidentID: input.IncidentID, actorID: input.ActorUserID, operationID: input.OperationID, version: input.BundleVersion, blobRewrite: &portableBlobRewrite{}}
+	p := preparedEvidenceImport{members: members, incidentID: input.IncidentID, actorID: input.ActorUserID, operationID: input.OperationID, version: input.BundleVersion, blobRewrite: &portableBlobRewrite{}}
 	if err := p.bundleRaw(ctx, d, func(map[string]any) error { return nil }); err != nil {
 		return preparedEvidenceImport{}, err
 	}

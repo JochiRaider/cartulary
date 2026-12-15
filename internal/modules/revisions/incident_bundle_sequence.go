@@ -15,6 +15,11 @@ import (
 // sequence calls is an operational failure, returned wrapped.
 var ErrImportedRevisionSequenceInvariant = errors.New("revisions: imported revision sequence invariant failed")
 
+// SequenceRepairInvariantID is the Revisions source-family invariant an
+// ErrImportedRevisionSequenceInvariant failure breaks. The Incident Bundles
+// core reports it as the revisions family's verdict.
+const SequenceRepairInvariantID = "revisions.sequence_repair_after_validation"
+
 // sequenceInvariantSQLState is the SQLSTATE the sequence functions raise for
 // an invariant failure (numeric_value_out_of_range).
 const sequenceInvariantSQLState = "22003"

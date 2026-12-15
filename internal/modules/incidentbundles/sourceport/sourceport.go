@@ -25,12 +25,12 @@ var (
 )
 
 type Path struct {
-	LogicalPath               string   `json:"logical_path"`
-	ContentRole               string   `json:"content_role"`
-	SchemaID                  string   `json:"schema_id,omitempty"`
-	Versions                  []int    `json:"versions"`
-	StableIdentity            []string `json:"stable_identity"`
-	StableIdentityInvariantID string   `json:"stable_identity_invariant_id"`
+	LogicalPath               string
+	ContentRole               string
+	SchemaID                  string
+	Versions                  []int
+	StableIdentity            []string
+	StableIdentityInvariantID string
 }
 
 type Descriptor struct {
@@ -105,23 +105,22 @@ type Prepared struct {
 }
 
 type preparedBinding struct {
-	major       int
 	operationID string
 	incidentID  uuid.UUID
 	actorID     uuid.UUID
 	version     int
 }
 
-func sourceBinding(major int, input ImportContext) preparedBinding {
-	return preparedBinding{major: major, operationID: input.OperationID, incidentID: input.IncidentID, actorID: input.ActorUserID, version: input.BundleVersion}
+func sourceBinding(input ImportContext) preparedBinding {
+	return preparedBinding{operationID: input.OperationID, incidentID: input.IncidentID, actorID: input.ActorUserID, version: input.BundleVersion}
 }
 
 func newPrepared(port *Adapter, input ImportContext, value any, preparation string) Prepared {
-	return Prepared{value: value, port: port, instance: port.instance, binding: sourceBinding(port.descriptor.ContractMajor, input), actors: input.Actors, preparation: preparation}
+	return Prepared{value: value, port: port, instance: port.instance, binding: sourceBinding(input), actors: input.Actors, preparation: preparation}
 }
 
 func (p Prepared) valueFor(port *Adapter, input ImportContext) (any, error) {
-	if port == nil || p.port != port || p.instance == nil || p.instance != port.instance || p.binding != sourceBinding(port.descriptor.ContractMajor, input) ||
+	if port == nil || p.port != port || p.instance == nil || p.instance != port.instance || p.binding != sourceBinding(input) ||
 		!maps.Equal(p.actors.bySourceActorID, input.Actors.bySourceActorID) {
 		return nil, ErrPreparedBinding
 	}
@@ -149,9 +148,8 @@ type Port interface {
 	// staged while preparing. The core flushes every port's streams once, in
 	// step 9 after ValidateImportTx, and checks the database counts.
 	PreparedAttributions(Prepared, ImportContext) ([]incidentportability.AttributionStream, error)
-}
-
-type ContractValidator interface {
+	// ValidateSourcePortContract reports whether the port is complete and its
+	// owner's own contract holds. NewCatalog refuses a port that fails it.
 	ValidateSourcePortContract() error
 }
 
@@ -256,11 +254,7 @@ func NewCatalog(options CatalogOptions) (*Catalog, error) {
 		}
 	}
 	for _, port := range options.Ports {
-		validator, ok := port.(ContractValidator)
-		if !ok {
-			return nil, fmt.Errorf("%w: source port does not expose contract validation", ErrInvalidCatalog)
-		}
-		if err := validator.ValidateSourcePortContract(); err != nil {
+		if err := port.ValidateSourcePortContract(); err != nil {
 			return nil, err
 		}
 	}

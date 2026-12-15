@@ -31,6 +31,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
 	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
+	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
 )
 
 func TestIncidentReferenceCatalogSurvivesUnavailablePackRoundTrip_Integration(t *testing.T) {
@@ -63,7 +64,7 @@ func TestIncidentReferenceCatalogSurvivesUnavailablePackRoundTrip_Integration(t 
 	container = replaceStructuredBundleMember(t, container, "data/reference_pack_refs.json", wantReferences)
 	importBundleAndWait(t, target.Server, targetAdmin, container, "reference-catalog-import")
 	reexported := exportBundleBytes(t, target, targetAdmin, id, "reference-catalog-reexport")
-	if actual := zipMemberBytes(t, reexported, "data/reference_pack_refs.json"); !bytes.Equal(actual, wantReferences) {
+	if actual := portabilitysupport.ZipFile(t, reexported, "data/reference_pack_refs.json"); !bytes.Equal(actual, wantReferences) {
 		t.Fatalf("unavailable references differ from independent fixture: got=%s want=%s", actual, wantReferences)
 	}
 }
@@ -124,7 +125,7 @@ func runNativeSnapshotRoundTripAt(t *testing.T, fixture roundTripPackFixture, em
 	if embedAllowed {
 		container = embedded
 	}
-	exported := zipMemberBytes(t, container, "data/reference_pack_refs.json")
+	exported := portabilitysupport.ZipFile(t, container, "data/reference_pack_refs.json")
 	refs, err := reference_data.DecodeIncidentBundleReferences(exported)
 	if err != nil || len(refs.Sets) != 1 || len(refs.Versions) != 4 {
 		t.Fatal("native snapshot bindings absent or duplicated", string(exported), err)
@@ -138,7 +139,7 @@ func runNativeSnapshotRoundTripAt(t *testing.T, fixture roundTripPackFixture, em
 	}
 
 	var sourceRow map[string]any
-	if err := json.Unmarshal(zipMemberBytes(t, container, "data/incident.json"), &sourceRow); err != nil {
+	if err := json.Unmarshal(portabilitysupport.ZipFile(t, container, "data/incident.json"), &sourceRow); err != nil {
 		t.Fatal(err)
 	}
 	if len(sourceRow) != 16 {
@@ -153,7 +154,7 @@ func runNativeSnapshotRoundTripAt(t *testing.T, fixture roundTripPackFixture, em
 	roundTrip := exportBundleBytes(t, target, targetAdmin, id, "native-reference-reexport")
 	if embedAllowed {
 		roundTrip = exportBundleBytes(t, target, targetAdmin, id, "pack-embedded-reexport", "embedded")
-		if !bytes.Equal(zipMemberBytes(t, roundTrip, fixture.Path), fixture.Container) {
+		if !bytes.Equal(portabilitysupport.ZipFile(t, roundTrip, fixture.Path), fixture.Container) {
 			t.Fatal("destination changed retained pack bytes")
 		}
 		var health, current string
@@ -162,7 +163,7 @@ func runNativeSnapshotRoundTripAt(t *testing.T, fixture roundTripPackFixture, em
 		}
 	}
 	var restoredRow map[string]any
-	if err := json.Unmarshal(zipMemberBytes(t, roundTrip, "data/incident.json"), &restoredRow); err != nil {
+	if err := json.Unmarshal(portabilitysupport.ZipFile(t, roundTrip, "data/incident.json"), &restoredRow); err != nil {
 		t.Fatal(err)
 	}
 	if len(restoredRow) != 16 || restoredRow["title"] != incident["title"] || restoredRow["description"] != incident["description"] || restoredRow["severity"] != incident["severity"] {
@@ -173,7 +174,7 @@ func runNativeSnapshotRoundTripAt(t *testing.T, fixture roundTripPackFixture, em
 		t.Fatalf("import bootstrap history=%d err=%v", histories, err)
 	}
 
-	if !bytes.Equal(zipMemberBytes(t, roundTrip, "data/reference_pack_refs.json"), exported) {
+	if !bytes.Equal(portabilitysupport.ZipFile(t, roundTrip, "data/reference_pack_refs.json"), exported) {
 		t.Fatal("native references changed after import")
 	}
 }
@@ -460,7 +461,7 @@ func TestIncidentBundlesEvidenceBlobStagingCleanup_Integration(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return writeZipMemberMap(t, members.withMember("manifest.json", append(encoded, '\n')))
+		return portabilitysupport.FilesZip(t, members.withMember("manifest.json", append(encoded, '\n')))
 	}
 	// Keep the manifest intact so this variant reaches the blob identity check.
 	wrongBlob := []byte("extension_profile wrong blob bytes\n")
@@ -479,19 +480,19 @@ func TestIncidentBundlesEvidenceBlobStagingCleanup_Integration(t *testing.T) {
 		{
 			name:       "checksum mismatch",
 			txn:        "txn-import-checksum-mismatch",
-			bundle:     writeZipMemberMap(t, members.withMember("data/records.ndjson", append(bytes.Clone(members["data/records.ndjson"]), "corrupt\n"...))),
+			bundle:     portabilitysupport.FilesZip(t, members.withMember("data/records.ndjson", append(bytes.Clone(members["data/records.ndjson"]), "corrupt\n"...))),
 			wantReason: "checksum_mismatch",
 		},
 		{
 			name:       "missing blob",
 			txn:        "txn-import-missing-blob",
-			bundle:     writeZipMemberMap(t, members.withoutMember(blobPath)),
+			bundle:     portabilitysupport.FilesZip(t, members.withoutMember(blobPath)),
 			wantReason: "missing_required_blob",
 		},
 		{
 			name:       "blob hash mismatch",
 			txn:        "txn-import-blob-hash-mismatch",
-			bundle:     writeZipMemberMap(t, wrongBytes),
+			bundle:     portabilitysupport.FilesZip(t, wrongBytes),
 			wantReason: "blob_hash_mismatch",
 		},
 		{
@@ -515,7 +516,7 @@ func TestIncidentBundlesEvidenceBlobStagingCleanup_Integration(t *testing.T) {
 		{
 			name:       "signature mismatch",
 			txn:        "txn-import-signature-mismatch",
-			bundle:     writeZipMemberMap(t, members.withMember("integrity/signature.ed25519", []byte("not-a-supported-signature"))),
+			bundle:     portabilitysupport.FilesZip(t, members.withMember("integrity/signature.ed25519", []byte("not-a-supported-signature"))),
 			wantReason: "signature_mismatch",
 		},
 		{
@@ -630,7 +631,7 @@ func TestIncidentBundlesEvidenceBlobStagingCleanup_Integration(t *testing.T) {
 		for _, path := range []string{"data/", "integrity/", "ext/"} {
 			directories[path] = nil
 		}
-		terminal := importBundleAndWait(t, directoryHarness.Server, directoryAdmin, writeZipMemberMap(t, directories), "txn-import-safe-directories")
+		terminal := importBundleAndWait(t, directoryHarness.Server, directoryAdmin, portabilitysupport.FilesZip(t, directories), "txn-import-safe-directories")
 		if terminal["status"] != "succeeded" {
 			encoded, _ := json.MarshalIndent(terminal, "", "  ")
 			t.Fatalf("directory-bearing import did not succeed: %s", encoded)
@@ -713,7 +714,7 @@ func TestIncidentBundlesEvidenceBlobStagingCleanup_Integration(t *testing.T) {
 		quarantineTarget := startIsolatedIncidentBundleServer(t, runtime, "incident-bundle-quarantined-blob")
 		quarantineAdmin, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, quarantineTarget.Server.HTTP.URL)
 		assertImportFailureLeavesState(t, quarantineTarget, quarantineAdmin, incidentID, "quarantine-missing-blob",
-			writeZipMemberMap(t, quarantinedMembers.withoutMember(blobPath)), "missing_required_blob")
+			portabilitysupport.FilesZip(t, quarantinedMembers.withoutMember(blobPath)), "missing_required_blob")
 		badRow := maps.Clone(blobRows[0])
 		badRow["observed_size"] = 123
 		badMetadata := writeStructuredBundle(t, quarantinedMembers.withMember("data/object_blobs.ndjson", encodeNDJSONRows(t, []map[string]any{badRow})))

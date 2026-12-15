@@ -20,6 +20,7 @@ func TestSpanRegistryClosed(t *testing.T) {
 		"network_flow_graph_phase",
 		"network_flow_cleanup",
 		"reference_pack_operation",
+		"incident_bundles_reconciliation",
 		"recovery_operation",
 		"recovery_phase",
 		"postgres_dependency",
@@ -102,6 +103,8 @@ func TestMetricRegistryClosed(t *testing.T) {
 		ReferencePackOperationDurationMetricName,
 		ReferencePackCollectionAgeMetricName,
 		ReferencePackIntegrityScanAgeMetricName,
+		IncidentBundlesOperationDurationMetricName,
+		IncidentBundlesReconciliationAgeMetricName,
 		RecoveryOperationDurationMetricName,
 		"cartulary.postgres.operation.duration",
 		"cartulary.objectstore.operation.duration",
@@ -141,6 +144,11 @@ func TestMetricRegistryClosed(t *testing.T) {
 	if !slices.Equal(MetricRegistry()[3].Buckets, []float64{0, 1, 5, 10, 25, 50, 100, 250, 500}) {
 		t.Fatalf("workbook rows histogram buckets mismatch: %#v", MetricRegistry()[3].Buckets)
 	}
+	if row := seen[IncidentBundlesOperationDurationMetricName]; row.InstrumentKind != "Histogram" || row.Unit != "s" || row.Aggregation != "explicit_bucket_histogram" ||
+		!slices.Equal(row.AllowedAttributes, []string{"cartulary.operation", "cartulary.result"}) || len(row.OptionalAttributes) != 0 ||
+		!slices.Equal(row.Buckets, seen[ReferencePackOperationDurationMetricName].Buckets) {
+		t.Fatalf("Incident Bundles operation duration metric row mismatch: %#v", row)
+	}
 	if row := seen[RecoveryOperationDurationMetricName]; row.InstrumentKind != "Histogram" || row.Unit != "s" || row.Aggregation != "explicit_bucket_histogram" ||
 		!slices.Equal(row.AllowedAttributes, []string{"cartulary.operation", "cartulary.result"}) || len(row.OptionalAttributes) != 0 ||
 		!slices.Equal(row.Buckets, seen[ReferencePackOperationDurationMetricName].Buckets) {
@@ -179,7 +187,7 @@ func TestMetricRegistryClosed(t *testing.T) {
 			t.Fatalf("Network Flow cleanup gauge row mismatch for %s: %#v", name, row)
 		}
 	}
-	for _, name := range []string{ReferencePackCollectionAgeMetricName, ReferencePackIntegrityScanAgeMetricName} {
+	for _, name := range []string{ReferencePackCollectionAgeMetricName, ReferencePackIntegrityScanAgeMetricName, IncidentBundlesReconciliationAgeMetricName} {
 		if row := seen[name]; row.InstrumentKind != "ObservableGauge" || row.Unit != "s" || len(row.AllowedAttributes) != 0 || len(row.OptionalAttributes) != 0 {
 			t.Fatalf("Reference Pack maintenance gauge row mismatch for %s: %#v", name, row)
 		}

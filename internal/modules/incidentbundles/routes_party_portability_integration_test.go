@@ -11,6 +11,7 @@ import (
 	timelineroutetest "github.com/JochiRaider/cartulary/internal/modules/timeline/testsupport/routetest"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
 	"github.com/JochiRaider/cartulary/internal/testutil/appsupport"
+	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
 )
 
 func TestPartyIncidentBundleFailuresAreClosedAndAtomic_Integration(t *testing.T) {
@@ -32,7 +33,7 @@ func TestPartyIncidentBundleFailuresAreClosedAndAtomic_Integration(t *testing.T)
 	timelineRecordID := timelineRow["row"].(map[string]any)["record_id"].(string)
 	seeded := seedIncidentBundlePortableState(t, sourceHarness, incidentID, timelineRecordID, sourceAdminID.String())
 	bundle := exportBundleBytes(t, sourceHarness, sourceAdmin, incidentID, "txn-party-bundle-current-export")
-	baseRows := decodeNDJSONRows(t, zipMemberBytes(t, bundle, "data/parties.ndjson"))
+	baseRows := decodeNDJSONRows(t, portabilitysupport.ZipFile(t, bundle, "data/parties.ndjson"))
 	if len(baseRows) != 1 {
 		t.Fatalf("Party fixture rows = %d, want 1", len(baseRows))
 	}

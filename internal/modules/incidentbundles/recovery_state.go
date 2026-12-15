@@ -10,7 +10,6 @@ func RecoveryStateContribution() recoverystate.Contribution {
 			"incident_bundle_imported_actors",
 			"incident_bundle_imported_attributions",
 			"incident_bundle_job_payloads",
-			"incident_bundle_manifest_files",
 		),
 		recoverystate.AuthoritativeObjectFamily(
 			"incident_bundles.files",

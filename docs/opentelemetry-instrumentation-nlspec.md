@@ -315,6 +315,7 @@ Instrumentation ownership MUST follow this table:
 | Object storage | Platform/object-store instrumentation | Cartulary object-store dependency spans and byte/duration metrics without bucket names, keys, hashes, filenames, upload IDs, copy sources, or handles. | Object-store implementation details MUST NOT leak into evidence telemetry. |
 | Evidence cleanup | Evidence-owned cleanup observer bound by application assembly | Sweep result/duration, overdue count, oldest eligible age, and bounded static logs. | Incident, record, blob, object-key, filename, hash, capability, and raw-error values MUST NOT enter telemetry. |
 | Network Flow graph materialization and cleanup | Network Flow-owned observer bound by application assembly | Phase duration, bounded volume, cleanup outcome/deletions/progress, and bounded static logs. | Incident, table, declaration, result, selector, digest, label, row, property, SQL, and raw-error values MUST NOT enter telemetry. |
+| Incident Bundles storage reconciliation | Incident Bundles-owned observer bound by application assembly | One span and one duration point per reconciliation sweep, and the time since the last successful sweep. | Incident, job, bundle, export and upload identifiers, storage references and paths, entry names, digests and raw-error values MUST NOT enter telemetry. |
 | Recovery operator commands | Recovery-owned observer bound by operator assembly | One span per operation and one per phase, and operation duration by closed outcome. | Operation, backup-set, attempt, target, incident and object identifiers, storage paths, endpoints, bucket names, object keys, DSNs, recovery-key material, journal payloads, operator message text and raw errors MUST NOT enter telemetry. |
 | Workbook query and mutation | Workbook/projection instrumentation | Query, create, patch, conflict, projection-maintenance, and refresh spans. | Projection table names and visible row positions MUST NOT become telemetry identity. |
 | Browser UI | Browser controller instrumentation | Local performance marks MAY exist. | Browser direct OTLP, vendor-native, or third-party telemetry export is forbidden. |
@@ -334,6 +335,7 @@ Each tracer, meter, or logger MUST be created with one of the following instrume
 | `cartulary.jobs` | Background-job enqueue and execution | traces, metrics, logs |
 | `cartulary.network_flow` | Network Flow graph materialization and result cleanup | traces, metrics, logs |
 | `cartulary.reference_pack` | Reference Pack admission, verification, lifecycle, reconciliation and exact-set consumption | traces, metrics |
+| `cartulary.incident_bundles` | Incident Bundles storage reconciliation | traces, metrics |
 | `cartulary.recovery` | Recovery operator operations and their phases | traces, metrics |
 | `cartulary.postgres` | Postgres dependency spans and pool/dependency metrics | traces, metrics |
 | `cartulary.objectstore` | S3-compatible object storage abstraction | traces, metrics |
@@ -1008,6 +1010,32 @@ an observer or exporter failure changes no maintenance outcome.
 `cartulary.reference_pack.integrity_scan.last_success.age` has the same shape
 and semantics for integrity-scan passes.
 
+Incident Bundles storage reconciliation uses exactly
+`incident_bundles.reconciliation` as operation and span name (amended
+2026-12-14). One internal span covers one sweep: the startup sweep before
+routes serve, or one serving sweep of the maintenance loop. It inherits the
+current local context, has no links or events, and emits only
+`cartulary.operation` and `cartulary.result`. Results are exactly `success`,
+`failed`, `timeout` and `canceled`. A sweep is `success` when every pass
+completed without error, `timeout` when a pass ran out of its budget, and
+`canceled` when process shutdown ended it; any other failure, including a
+storage entry the module did not write, is `failed`. `failed` and `timeout`
+set status `Error` with an empty description and no error attributes;
+`success` and `canceled` leave status unset.
+
+The same boundary emits `cartulary.incident_bundles.operation.duration`, a
+cumulative explicit-bucket histogram in seconds using the standard duration
+buckets and only the two attributes above, measured with monotonic elapsed
+time. It also exposes
+`cartulary.incident_bundles.reconciliation.last_success.age`, with the shape and
+semantics of `cartulary.reference_pack.collection.last_success.age` for
+reconciliation sweeps: absent before the first successful sweep of the
+process, aging through failed sweeps and reset by the next success, the
+startup sweep included. No incident, job, bundle, export or upload
+identifiers, storage references or paths, entry names, digests or raw errors
+may reach this observer. Observation changes no reconciliation outcome and no
+startup decision, and an observer or exporter failure changes neither.
+
 Recovery instrumentation uses exactly `recovery.<operation>` as the operation
 span name, where `<operation>` is one of the eight tokens above, and
 `recovery.phase` as the phase span name. One operation span covers one
@@ -1194,6 +1222,8 @@ When metrics are enabled, the implementation MUST emit only the metric instrumen
 | `cartulary.reference_pack.operation.duration` | Histogram | `s` | Reference Pack operation duration by closed outcome. | `cartulary.operation`, `cartulary.result`. |
 | `cartulary.reference_pack.collection.last_success.age` | ObservableGauge | `s` | Elapsed time since the last successful collection sweep, without database reads. | No attributes. |
 | `cartulary.reference_pack.integrity_scan.last_success.age` | ObservableGauge | `s` | Elapsed time since the last successful integrity-scan pass, without database reads. | No attributes. |
+| `cartulary.incident_bundles.operation.duration` | Histogram | `s` | Incident Bundles storage reconciliation sweep duration by closed outcome. | `cartulary.operation`, `cartulary.result`. |
+| `cartulary.incident_bundles.reconciliation.last_success.age` | ObservableGauge | `s` | Elapsed time since the last successful reconciliation sweep, without database or storage reads. | No attributes. |
 | `cartulary.recovery.operation.duration` | Histogram | `s` | Recovery operator operation duration by closed outcome. | `cartulary.operation`, `cartulary.result`. |
 | `cartulary.postgres.operation.duration` | Histogram | `s` | Postgres dependency operation duration. | `db.system.name`, `cartulary.operation`, `cartulary.result`, optional `cartulary.error_class`. |
 | `cartulary.objectstore.operation.duration` | Histogram | `s` | Object-store dependency operation duration. | `cartulary.operation`, `cartulary.result`, optional `cartulary.error_class`. |
@@ -1707,6 +1737,7 @@ selection; removing or deactivating a declared dependency fails validation.
 - **OTEL-AC-026B:** `OTEL-CORPUS-019` proves exact Jobs queued and queue-wait measurements plus Network Flow phase, volume, cleanup progress, continuation, and last-success age semantics; disabled export, observer failure, exporter failure, cancellation, and timeout leave product state and responses unchanged, and privacy sentinels never enter signals.
 - **OTEL-AC-026C:** Reference Pack maintenance freshness gauges are absent before the first success, age through failures and reset on success, carry no attributes, and read no database or storage state when observed; observer or exporter failure changes no maintenance outcome. `reference_pack.integrity_scan` emits only `cartulary.operation` and `cartulary.result`.
 - **OTEL-AC-026D:** a Recovery operator command emits one `recovery.<operation>` span, one `recovery.phase` child span per phase entered and one `cartulary.recovery.operation.duration` point, carrying only `cartulary.operation`, `cartulary.phase`, `cartulary.result`, `cartulary.error_code`, `cartulary.error_class` and `error.type`; on a span whose result is `rejected`, `conflict`, `timeout` or `failed`, `cartulary.error_class` is the OTEL-REQ-153 class of the result's `code` and `error.type` equals it; a `success` or `canceled` span carries no `cartulary.error_code` or `error.type`, and carries `cartulary.error_class` only as `target_release_failed` on the operation span; the duration point carries only `cartulary.operation` and `cartulary.result`; no identifier, path, endpoint, key or message text appears; a failed bootstrap or export changes no result, exit code, journal record or progress record; with exporter kind `none` no connection is opened.
+- **OTEL-AC-026E:** an Incident Bundles reconciliation sweep emits one `incident_bundles.reconciliation` span and one `cartulary.incident_bundles.operation.duration` point, both carrying only `cartulary.operation` and `cartulary.result`; a sweep with a failed pass reports `failed`, or `timeout` when a pass ran out of its budget, and sets status `Error` with no error attributes; `cartulary.incident_bundles.reconciliation.last_success.age` is absent before the first successful sweep, ages through failures, resets on success, carries no attributes and reads no database or storage state when observed; no identifier, storage reference, path, entry name or error text appears; observer or exporter failure changes no sweep outcome and no startup decision.
 
 ### 15.6 Logs criteria
 

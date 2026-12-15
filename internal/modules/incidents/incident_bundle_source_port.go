@@ -20,12 +20,9 @@ func NewIncidentBundleSourcePort() (sourceport.Port, error) {
 	if err != nil {
 		return nil, fmt.Errorf("incidents source port: %w", err)
 	}
-	if contract.source.ContractMajor != sourceport.ContractMajor {
-		return nil, fmt.Errorf("incidents source port: %w: contract generation mismatch", sourceport.ErrInvalidCatalog)
-	}
 	descriptor := sourceport.Descriptor{
 		FamilyID:         contract.source.FamilyID,
-		ContractMajor:    contract.source.ContractMajor,
+		ContractMajor:    sourceport.ContractMajor,
 		OwnerID:          contract.source.OwnerID,
 		OwnerRelationIDs: contract.source.OwnerRelationIDs,
 		Paths: []sourceport.Path{{

@@ -90,9 +90,6 @@ func (*importTransactionWriter) ParticipantScope() string { return ImportTransac
 // error from Validate with an extension validation failure, which the Job then
 // records as internal_error instead of duplicate_incident_id.
 func (c *importTransactionReader) ValidateIncidentBundleImport(ctx context.Context, execution jobs.Execution) error {
-	if c == nil || c.tx == nil || c.jobs == nil || execution.JobID() == uuid.Nil {
-		return crossownertransaction.ErrUnavailable
-	}
 	return importExecutionError(c.jobs.ValidateExecutionTx(ctx, c.tx, execution))
 }
 
@@ -109,9 +106,6 @@ func importExecutionError(err error) error {
 // membership's audit row carries the request's client transaction identity,
 // which the Job holds as its required idempotency identity.
 func (c *importTransactionWriter) ApplyIncidentBundleImport(ctx context.Context, prepared *preparedImport, params importParams) (importTransactionResult, error) {
-	if c == nil || c.tx == nil || c.jobs == nil || prepared == nil {
-		return importTransactionResult{}, crossownertransaction.ErrUnavailable
-	}
 	job, err := c.jobs.ExtensionFinalizationContextTx(ctx, c.tx, params.Execution)
 	if err != nil {
 		return importTransactionResult{}, importExecutionError(err)
@@ -134,22 +128,15 @@ type importTransactionParticipant struct {
 	manifestSHA string
 }
 
-func newImportTransactionParticipant(prepared *preparedImport, params importParams, execution jobs.Execution, manifestSHA string) (*importTransactionParticipant, error) {
-	if prepared == nil || prepared.IncidentID == uuid.Nil || params.ActorUserID == uuid.Nil ||
-		execution.JobID() == uuid.Nil || manifestSHA == "" {
-		return nil, ErrPortabilityPayload
-	}
+func newImportTransactionParticipant(prepared *preparedImport, params importParams, execution jobs.Execution, manifestSHA string) *importTransactionParticipant {
 	return &importTransactionParticipant{
 		prepared: prepared, params: params, execution: execution, manifestSHA: manifestSHA,
-	}, nil
+	}
 }
 
 func (p *importTransactionParticipant) ID() string { return ImportTransactionParticipantID }
 
 func (p *importTransactionParticipant) BuildInput(context.Context, crossownertransaction.OperationContext) (crossownertransaction.Input, error) {
-	if p == nil || p.prepared == nil {
-		return crossownertransaction.Input{}, ErrPortabilityPayload
-	}
 	payload, err := canonicaljson.MarshalExtension(map[string]any{
 		"schema_id":       importTransactionInputSchema,
 		"incident_id":     p.prepared.IncidentID.String(),
@@ -160,9 +147,6 @@ func (p *importTransactionParticipant) BuildInput(context.Context, crossownertra
 }
 
 func (p *importTransactionParticipant) Prepare(context.Context, crossownertransaction.Invocation) (crossownertransaction.PrepareResult, error) {
-	if p == nil || p.prepared == nil {
-		return crossownertransaction.PrepareResult{}, ErrPortabilityPayload
-	}
 	return crossownertransaction.PrepareResult{SerializationKeys: []crossownertransaction.SerializationKey{{
 		KeyKind: "incident_portability.incident", Key: p.prepared.IncidentID.String(),
 	}}}, nil

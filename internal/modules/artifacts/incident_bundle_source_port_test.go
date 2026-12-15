@@ -477,7 +477,7 @@ func requireArtifactPortableFailurePriority(t *testing.T, base artifactPortableR
 
 type artifactPortAttributions struct {
 	local uuid.UUID
-	rows  []incidentportability.ImportedAttribution
+	rows  []portabilitysupport.ImportedAttribution
 }
 
 func (a *artifactPortAttributions) ResolvePortableSourceActors(_ context.Context, _ incidentportability.Queryer, _ uuid.UUID, table, column string, ids []string) (map[string]string, error) {
@@ -783,7 +783,7 @@ var artifactExpectedActorColumns = map[string][]string{
 
 func requireArtifactPortableStored(t testing.TB, tx pgx.Tx, source artifactPortableRows, actor uuid.UUID, attributions *artifactPortAttributions) {
 	t.Helper()
-	expectedActors := map[incidentportability.ImportedAttribution]bool{}
+	expectedActors := map[portabilitysupport.ImportedAttribution]bool{}
 	for _, path := range artifactPortPaths {
 		table := strings.TrimSuffix(strings.TrimPrefix(path, "data/"), ".ndjson")
 		key := "record_id"
@@ -795,7 +795,7 @@ func requireArtifactPortableStored(t testing.TB, tx pgx.Tx, source artifactPorta
 			for _, field := range artifactExpectedActorColumns[path] {
 				if raw := row[field]; raw != nil {
 					expected[field] = actor.String()
-					expectedActors[incidentportability.ImportedAttribution{SourceTable: table, SourceRowID: row[key].(string), SourceColumn: field, SourceActorID: raw.(string), LocalUserID: actor}] = true
+					expectedActors[portabilitysupport.ImportedAttribution{SourceTable: table, SourceRowID: row[key].(string), SourceColumn: field, SourceActorID: raw.(string), LocalUserID: actor}] = true
 				}
 			}
 			var raw []byte
@@ -921,6 +921,6 @@ func flushArtifactStagedAttribution(t *testing.T, port sourceport.Port, prepared
 		t.Fatal(err)
 	}
 	for _, row := range staged {
-		attributions.rows = append(attributions.rows, incidentportability.ImportedAttribution{SourceTable: row.SourceTable, SourceRowID: row.SourceRowID, SourceColumn: row.SourceColumn, SourceActorID: row.SourceActorID, LocalUserID: input.ActorUserID})
+		attributions.rows = append(attributions.rows, portabilitysupport.ImportedAttribution{SourceTable: row.SourceTable, SourceRowID: row.SourceRowID, SourceColumn: row.SourceColumn, SourceActorID: row.SourceActorID, LocalUserID: input.ActorUserID})
 	}
 }

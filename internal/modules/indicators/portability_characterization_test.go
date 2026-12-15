@@ -87,7 +87,7 @@ func TestIndicatorPortableRowsCharacterization_Integration(t *testing.T) {
 		},
 	}
 	for _, file := range first {
-		rows, err := incidentportability.DecodeStrictNDJSONObjects(file.Payload, file.Path)
+		rows, err := incidentportability.DecodeNDJSON(file.Payload)
 		if err != nil || len(rows) != 1 {
 			t.Fatalf("decode %s: rows=%d err=%v payload=%s", file.Path, len(rows), err, file.Payload)
 		}

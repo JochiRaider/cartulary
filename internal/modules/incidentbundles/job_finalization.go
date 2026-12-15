@@ -14,31 +14,32 @@ import (
 
 var ErrJobFinalizationIndeterminate = errors.New("incident bundle job finalization is indeterminate")
 
-type JobSuccessMutation func(context.Context, pgx.Tx) error
+type JobFinalizationMutation func(context.Context, pgx.Tx) error
 
 type JobSuccessFinalization struct {
 	Publications  []stagedobjects.PublicationPlan
 	Execution     jobs.Execution
 	Completion    jobs.SuccessCompletion
 	FinalCommitID string
-	Mutate        JobSuccessMutation
+	Mutate        JobFinalizationMutation
 }
 
 type JobFailureFinalization struct {
 	Execution  jobs.Execution
 	Completion jobs.FailureCompletion
-	Mutate     JobSuccessMutation
+	Mutate     JobFinalizationMutation
 }
 
 type JobCancellationFinalization struct {
 	Execution  jobs.Execution
 	Completion jobs.CancellationCompletion
-	Mutate     JobSuccessMutation
+	Mutate     JobFinalizationMutation
 }
 
-// JobSuccessFinalizer is the Incident Bundles-owned terminal-success port.
-// Application assembly adapts the shared proof store while keeping physical
-// transaction access out of the module.
+// JobSuccessFinalizer is the Incident Bundles-owned port that writes a job's
+// terminal outcome: success, with or without the cross-owner transaction,
+// failure, timeout or cancellation. Application assembly adapts the shared
+// proof store while keeping physical transaction access out of the module.
 type JobSuccessFinalizer interface {
 	FinalizeIncidentBundleJobSuccess(context.Context, JobSuccessFinalization) (jobs.Resource, error)
 	FinalizeIncidentBundleJobSuccessTx(context.Context, crossownertransaction.FinalizationCapability, JobSuccessFinalization) (jobs.Resource, error)
@@ -59,10 +60,6 @@ func (f importJobTransactionFinalizer) Publish(
 	capability crossownertransaction.FinalizationCapability,
 	values map[string]any,
 ) error {
-	if f.finalizer == nil || f.execution.JobID() == uuid.Nil || f.manifestSHA256 == "" ||
-		len(values) == 0 {
-		return crossownertransaction.ErrWrite
-	}
 	result, ok := values[ImportTransactionParticipantID].(importTransactionResult)
 	if !ok || result.IncidentID == uuid.Nil {
 		return crossownertransaction.ErrWrite
