@@ -71,7 +71,8 @@ func classifyFailure(kind string, operationID uuid.UUID, err error, transactions
 // exportRejection returns the details of a verdict on the incident's
 // exportable content, or nil when err is no such verdict (Core 01
 // REQ-01-486). A blocking or unexportable profile names its profile; a source
-// family's invariant, or a participant's bounded or rejected state, is
+// family's invariant, a participant's rejected state, or a limit the
+// orchestrator or a participant reached on one profile's state, is
 // source_family_invalid with the closed details import reports; a referenced
 // blob with no stored object and a bundle over a configured archive limit
 // report their own reasons. Every other error is the server's own fault: a
@@ -81,11 +82,13 @@ func classifyFailure(kind string, operationID uuid.UUID, err error, transactions
 func exportRejection(err error) map[string]any {
 	var profile *portabilityFailure
 	if errors.As(err, &profile) {
-		switch {
-		case errors.Is(err, errPortabilityBlocked):
+		switch profile.Kind {
+		case errPortabilityBlocked:
 			return map[string]any{"reason_code": "extension_state_not_portable", "profile_id": profile.ProfileID}
-		case errors.Is(err, ErrPortabilityUnavailable):
+		case errPortabilityUnavailable:
 			return map[string]any{"reason_code": "extension_state_unavailable_for_portability", "profile_id": profile.ProfileID}
+		case ErrPortabilityLimit:
+			return extensionPayloadDetails("extension_payload.resource_bounded")
 		}
 	}
 	var rejected *verificationError
@@ -98,10 +101,7 @@ func exportRejection(err error) map[string]any {
 		}
 		return nil
 	}
-	switch {
-	case errors.Is(err, ErrPortabilityLimit):
-		return extensionPayloadDetails("extension_payload.resource_bounded")
-	case errors.Is(err, ErrPortabilityPayload):
+	if errors.Is(err, ErrPortabilityPayload) {
 		return extensionPayloadDetails("extension_payload.schema_digest_valid")
 	}
 	return nil
@@ -150,11 +150,14 @@ func extensionPayloadDetails(invariant string) map[string]any {
 }
 
 // extensionPayloadInvariant names the extension_payload invariant a
-// portability verdict failed, or "" when err is no such verdict.
+// portability verdict failed, or "" when err is no such verdict. Only the
+// orchestrator decides that a bundle's profile has no claimed participant.
 func extensionPayloadInvariant(err error) string {
-	switch {
-	case errors.Is(err, ErrPortabilityUnavailable), errors.Is(err, errPortabilityBlocked):
+	var profile *portabilityFailure
+	if errors.As(err, &profile) && profile.Kind == errPortabilityUnavailable {
 		return "extension_payload.participant_admitted"
+	}
+	switch {
 	case errors.Is(err, ErrPortabilityLimit):
 		return "extension_payload.resource_bounded"
 	case errors.Is(err, ErrPortabilityPayload):

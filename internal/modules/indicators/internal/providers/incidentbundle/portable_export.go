@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 	"time"
@@ -242,19 +243,25 @@ func encodePortableIndicators(
 	exportContext sourceport.ExportContext,
 	rows []portableIndicatorRow,
 	output io.Writer) error {
-	created := portableActorMap(ctx, exportContext, "records", "created_by_user_id", indicatorIDs(rows, false))
-	updated := portableActorMap(ctx, exportContext, "records", "updated_by_user_id", indicatorIDs(rows, false))
-	deleted := portableActorMap(ctx, exportContext, "records", "deleted_by_user_id", indicatorIDs(rows, true))
-	if created.err != nil || updated.err != nil || deleted.err != nil {
-		return errors.New("indicator portability attribution resolution failed")
+	created, err := sourceport.ResolveImportedActors(ctx, exportContext.PortableAttributions, exportContext.Query, exportContext.IncidentID, "records", "created_by_user_id", indicatorIDs(rows, false))
+	if err != nil {
+		return fmt.Errorf("indicator portability attribution resolution failed: %w", err)
+	}
+	updated, err := sourceport.ResolveImportedActors(ctx, exportContext.PortableAttributions, exportContext.Query, exportContext.IncidentID, "records", "updated_by_user_id", indicatorIDs(rows, false))
+	if err != nil {
+		return fmt.Errorf("indicator portability attribution resolution failed: %w", err)
+	}
+	deleted, err := sourceport.ResolveImportedActors(ctx, exportContext.PortableAttributions, exportContext.Query, exportContext.IncidentID, "records", "deleted_by_user_id", indicatorIDs(rows, true))
+	if err != nil {
+		return fmt.Errorf("indicator portability attribution resolution failed: %w", err)
 	}
 	for _, row := range rows {
 		rowID := row.RecordID.String()
-		createdBy, err := incidentportability.ExportActorID(exportContext.Actors, created.values[rowID], row.RuntimeCreatedByID)
+		createdBy, err := incidentportability.ExportActorID(exportContext.Actors, created[rowID], row.RuntimeCreatedByID)
 		if err != nil {
 			return err
 		}
-		updatedBy, err := incidentportability.ExportActorID(exportContext.Actors, updated.values[rowID], row.RuntimeUpdatedByID)
+		updatedBy, err := incidentportability.ExportActorID(exportContext.Actors, updated[rowID], row.RuntimeUpdatedByID)
 		if err != nil {
 			return err
 		}
@@ -265,12 +272,12 @@ func encodePortableIndicators(
 			if row.RuntimeDeletedByID == nil {
 				return errors.New("indicator portability export deletion tuple is invalid")
 			}
-			deletedBy, err = incidentportability.ExportActorID(exportContext.Actors, deleted.values[rowID], *row.RuntimeDeletedByID)
+			deletedBy, err = incidentportability.ExportActorID(exportContext.Actors, deleted[rowID], *row.RuntimeDeletedByID)
 			if err != nil {
 				return err
 			}
 		}
-		if err := appendPortableRow(output, map[string]any{
+		if err := incidentportability.WriteNDJSONRecord(output, map[string]any{
 			"record_id": rowID, "incident_id": row.IncidentID.String(),
 			"indicator_type": row.IndicatorType, "value_kind": row.ValueKind,
 			"display_value": row.DisplayValue, "normalized_value": row.NormalizedValue,
@@ -293,33 +300,39 @@ func encodePortableObservations(
 	exportContext sourceport.ExportContext,
 	rows []portableObservationRow,
 	output io.Writer) error {
-	created := portableActorMap(ctx, exportContext, "indicator_observations", "created_by_user_id", observationIDs(rows, "created"))
-	resolved := portableActorMap(ctx, exportContext, "indicator_observations", "resolved_by_user_id", observationIDs(rows, "resolved"))
-	deleted := portableActorMap(ctx, exportContext, "indicator_observations", "deleted_by_user_id", observationIDs(rows, "deleted"))
-	if created.err != nil || resolved.err != nil || deleted.err != nil {
-		return errors.New("indicator observation portability attribution resolution failed")
+	created, err := sourceport.ResolveImportedActors(ctx, exportContext.PortableAttributions, exportContext.Query, exportContext.IncidentID, "indicator_observations", "created_by_user_id", observationIDs(rows, "created"))
+	if err != nil {
+		return fmt.Errorf("indicator observation portability attribution resolution failed: %w", err)
+	}
+	resolved, err := sourceport.ResolveImportedActors(ctx, exportContext.PortableAttributions, exportContext.Query, exportContext.IncidentID, "indicator_observations", "resolved_by_user_id", observationIDs(rows, "resolved"))
+	if err != nil {
+		return fmt.Errorf("indicator observation portability attribution resolution failed: %w", err)
+	}
+	deleted, err := sourceport.ResolveImportedActors(ctx, exportContext.PortableAttributions, exportContext.Query, exportContext.IncidentID, "indicator_observations", "deleted_by_user_id", observationIDs(rows, "deleted"))
+	if err != nil {
+		return fmt.Errorf("indicator observation portability attribution resolution failed: %w", err)
 	}
 	for _, row := range rows {
 		rowID := row.ObservationID.String()
-		createdBy, err := incidentportability.ExportActorID(exportContext.Actors, created.values[rowID], row.RuntimeCreatedByID)
+		createdBy, err := incidentportability.ExportActorID(exportContext.Actors, created[rowID], row.RuntimeCreatedByID)
 		if err != nil {
 			return err
 		}
 		var resolvedBy any
 		if row.RuntimeResolvedByID != nil {
-			resolvedBy, err = incidentportability.ExportActorID(exportContext.Actors, resolved.values[rowID], *row.RuntimeResolvedByID)
+			resolvedBy, err = incidentportability.ExportActorID(exportContext.Actors, resolved[rowID], *row.RuntimeResolvedByID)
 			if err != nil {
 				return err
 			}
 		}
 		var deletedBy any
 		if row.RuntimeDeletedByID != nil {
-			deletedBy, err = incidentportability.ExportActorID(exportContext.Actors, deleted.values[rowID], *row.RuntimeDeletedByID)
+			deletedBy, err = incidentportability.ExportActorID(exportContext.Actors, deleted[rowID], *row.RuntimeDeletedByID)
 			if err != nil {
 				return err
 			}
 		}
-		if err := appendPortableRow(output, map[string]any{
+		if err := incidentportability.WriteNDJSONRecord(output, map[string]any{
 			"indicator_observation_id": rowID, "incident_id": row.IncidentID.String(),
 			"source_record_id": row.SourceRecordID.String(), "source_field_key": row.SourceFieldKey,
 			"origin_kind": row.OriginKind.String(), "origin_locator": row.OriginLocator,
@@ -342,25 +355,28 @@ func encodePortableIntervals(
 	exportContext sourceport.ExportContext,
 	rows []portableIntervalRow,
 	output io.Writer) error {
-	created := portableActorMap(ctx, exportContext, "indicator_state_intervals", "created_by_user_id", intervalIDs(rows, false))
-	deleted := portableActorMap(ctx, exportContext, "indicator_state_intervals", "deleted_by_user_id", intervalIDs(rows, true))
-	if created.err != nil || deleted.err != nil {
-		return errors.New("indicator interval portability attribution resolution failed")
+	created, err := sourceport.ResolveImportedActors(ctx, exportContext.PortableAttributions, exportContext.Query, exportContext.IncidentID, "indicator_state_intervals", "created_by_user_id", intervalIDs(rows, false))
+	if err != nil {
+		return fmt.Errorf("indicator interval portability attribution resolution failed: %w", err)
+	}
+	deleted, err := sourceport.ResolveImportedActors(ctx, exportContext.PortableAttributions, exportContext.Query, exportContext.IncidentID, "indicator_state_intervals", "deleted_by_user_id", intervalIDs(rows, true))
+	if err != nil {
+		return fmt.Errorf("indicator interval portability attribution resolution failed: %w", err)
 	}
 	for _, row := range rows {
 		rowID := row.IntervalID.String()
-		createdBy, err := incidentportability.ExportActorID(exportContext.Actors, created.values[rowID], row.RuntimeCreatedByID)
+		createdBy, err := incidentportability.ExportActorID(exportContext.Actors, created[rowID], row.RuntimeCreatedByID)
 		if err != nil {
 			return err
 		}
 		var deletedBy any
 		if row.RuntimeDeletedByID != nil {
-			deletedBy, err = incidentportability.ExportActorID(exportContext.Actors, deleted.values[rowID], *row.RuntimeDeletedByID)
+			deletedBy, err = incidentportability.ExportActorID(exportContext.Actors, deleted[rowID], *row.RuntimeDeletedByID)
 			if err != nil {
 				return err
 			}
 		}
-		if err := appendPortableRow(output, map[string]any{
+		if err := incidentportability.WriteNDJSONRecord(output, map[string]any{
 			"indicator_state_interval_id": rowID, "incident_id": row.IncidentID.String(),
 			"indicator_record_id": row.IndicatorRecordID.String(), "lifecycle_state": row.LifecycleState,
 			"valid_from": formatPortableTimestamp(row.ValidFrom), "valid_to": nullableTimestampString(row.ValidTo),
@@ -374,31 +390,6 @@ func encodePortableIntervals(
 		}
 	}
 	return nil
-}
-
-type actorMapResult struct {
-	values map[string]string
-	err    error
-}
-
-func portableActorMap(
-	ctx context.Context,
-	exportContext sourceport.ExportContext,
-	table string,
-	column string,
-	rowIDs []string,
-) actorMapResult {
-	if exportContext.PortableAttributions == nil || len(rowIDs) == 0 {
-		return actorMapResult{values: map[string]string{}}
-	}
-	values, err := exportContext.PortableAttributions.ResolvePortableSourceActors(
-		ctx, exportContext.Query, exportContext.IncidentID, table, column, rowIDs,
-	)
-	return actorMapResult{values: values, err: err}
-}
-
-func appendPortableRow(output io.Writer, row map[string]any) error {
-	return incidentportability.WriteNDJSONRecord(output, row)
 }
 
 func validatePortableIndicatorForExport(evaluate identity.Evaluator, row portableIndicatorRow, incidentID uuid.UUID) error {

@@ -2,7 +2,7 @@ package entities
 
 import (
 	"context"
-	"errors"
+	"fmt"
 	"io"
 	"time"
 
@@ -15,21 +15,24 @@ import (
 
 func encodePortableHosts(ctx context.Context, exportContext sourceport.ExportContext, rows []portableHostRow, output io.Writer) error {
 	ids := entityHostIDs(rows)
-	created := entityPortableActorMap(ctx, exportContext, "hosts", "created_by_user_id", ids)
-	updated := entityPortableActorMap(ctx, exportContext, "hosts", "updated_by_user_id", ids)
-	if created.err != nil || updated.err != nil {
-		return errors.New("entity host portability attribution resolution failed")
+	created, err := sourceport.ResolveImportedActors(ctx, exportContext.PortableAttributions, exportContext.Query, exportContext.IncidentID, "hosts", "created_by_user_id", ids)
+	if err != nil {
+		return fmt.Errorf("entity host portability attribution resolution failed: %w", err)
+	}
+	updated, err := sourceport.ResolveImportedActors(ctx, exportContext.PortableAttributions, exportContext.Query, exportContext.IncidentID, "hosts", "updated_by_user_id", ids)
+	if err != nil {
+		return fmt.Errorf("entity host portability attribution resolution failed: %w", err)
 	}
 	for _, row := range rows {
-		createdBy, err := incidentportability.ExportActorID(exportContext.Actors, created.values[row.RecordID.String()], row.RuntimeCreatedByID)
+		createdBy, err := incidentportability.ExportActorID(exportContext.Actors, created[row.RecordID.String()], row.RuntimeCreatedByID)
 		if err != nil {
 			return err
 		}
-		updatedBy, err := incidentportability.ExportActorID(exportContext.Actors, updated.values[row.RecordID.String()], row.RuntimeUpdatedByID)
+		updatedBy, err := incidentportability.ExportActorID(exportContext.Actors, updated[row.RecordID.String()], row.RuntimeUpdatedByID)
 		if err != nil {
 			return err
 		}
-		if err := appendEntityPortableRow(output, map[string]any{
+		if err := incidentportability.WriteNDJSONRecord(output, map[string]any{
 			"record_id": row.RecordID.String(), "incident_id": row.IncidentID.String(), "display_name": row.DisplayName,
 			"hostname": row.Hostname, "aad_device_id": row.AADDeviceID, "fqdn": row.FQDN, "entity_origin": row.EntityOrigin,
 			"seed_entity_mention_id": entityNullableUUIDString(row.SeedMentionID), "host_state": row.State,
@@ -47,21 +50,24 @@ func encodePortableHosts(ctx context.Context, exportContext sourceport.ExportCon
 
 func encodePortableIdentities(ctx context.Context, exportContext sourceport.ExportContext, rows []portableIdentityRow, output io.Writer) error {
 	ids := entityIdentityIDs(rows)
-	created := entityPortableActorMap(ctx, exportContext, "identities", "created_by_user_id", ids)
-	updated := entityPortableActorMap(ctx, exportContext, "identities", "updated_by_user_id", ids)
-	if created.err != nil || updated.err != nil {
-		return errors.New("entity identity portability attribution resolution failed")
+	created, err := sourceport.ResolveImportedActors(ctx, exportContext.PortableAttributions, exportContext.Query, exportContext.IncidentID, "identities", "created_by_user_id", ids)
+	if err != nil {
+		return fmt.Errorf("entity identity portability attribution resolution failed: %w", err)
+	}
+	updated, err := sourceport.ResolveImportedActors(ctx, exportContext.PortableAttributions, exportContext.Query, exportContext.IncidentID, "identities", "updated_by_user_id", ids)
+	if err != nil {
+		return fmt.Errorf("entity identity portability attribution resolution failed: %w", err)
 	}
 	for _, row := range rows {
-		createdBy, err := incidentportability.ExportActorID(exportContext.Actors, created.values[row.RecordID.String()], row.RuntimeCreatedByID)
+		createdBy, err := incidentportability.ExportActorID(exportContext.Actors, created[row.RecordID.String()], row.RuntimeCreatedByID)
 		if err != nil {
 			return err
 		}
-		updatedBy, err := incidentportability.ExportActorID(exportContext.Actors, updated.values[row.RecordID.String()], row.RuntimeUpdatedByID)
+		updatedBy, err := incidentportability.ExportActorID(exportContext.Actors, updated[row.RecordID.String()], row.RuntimeUpdatedByID)
 		if err != nil {
 			return err
 		}
-		if err := appendEntityPortableRow(output, map[string]any{
+		if err := incidentportability.WriteNDJSONRecord(output, map[string]any{
 			"record_id": row.RecordID.String(), "incident_id": row.IncidentID.String(), "display_name": row.DisplayName,
 			"upn": row.UPN, "email": row.Email, "sam_account_name": row.SAMAccountName, "aad_object_id": row.AADObjectID,
 			"sid": row.SID, "entity_origin": row.EntityOrigin, "seed_entity_mention_id": entityNullableUUIDString(row.SeedMentionID),
@@ -78,24 +84,27 @@ func encodePortableIdentities(ctx context.Context, exportContext sourceport.Expo
 }
 
 func encodePortableMentions(ctx context.Context, exportContext sourceport.ExportContext, rows []portableMentionRow, output io.Writer) error {
-	created := entityPortableActorMap(ctx, exportContext, "entity_mentions", "created_by_user_id", entityMentionIDs(rows, false))
-	resolved := entityPortableActorMap(ctx, exportContext, "entity_mentions", "resolved_by_user_id", entityMentionIDs(rows, true))
-	if created.err != nil || resolved.err != nil {
-		return errors.New("entity mention portability attribution resolution failed")
+	created, err := sourceport.ResolveImportedActors(ctx, exportContext.PortableAttributions, exportContext.Query, exportContext.IncidentID, "entity_mentions", "created_by_user_id", entityMentionIDs(rows, false))
+	if err != nil {
+		return fmt.Errorf("entity mention portability attribution resolution failed: %w", err)
+	}
+	resolved, err := sourceport.ResolveImportedActors(ctx, exportContext.PortableAttributions, exportContext.Query, exportContext.IncidentID, "entity_mentions", "resolved_by_user_id", entityMentionIDs(rows, true))
+	if err != nil {
+		return fmt.Errorf("entity mention portability attribution resolution failed: %w", err)
 	}
 	for _, row := range rows {
-		createdBy, err := incidentportability.ExportActorID(exportContext.Actors, created.values[row.MentionID.String()], row.RuntimeCreatedByID)
+		createdBy, err := incidentportability.ExportActorID(exportContext.Actors, created[row.MentionID.String()], row.RuntimeCreatedByID)
 		if err != nil {
 			return err
 		}
 		var resolvedBy any
 		if row.RuntimeResolvedByID != nil {
-			resolvedBy, err = incidentportability.ExportActorID(exportContext.Actors, resolved.values[row.MentionID.String()], *row.RuntimeResolvedByID)
+			resolvedBy, err = incidentportability.ExportActorID(exportContext.Actors, resolved[row.MentionID.String()], *row.RuntimeResolvedByID)
 			if err != nil {
 				return err
 			}
 		}
-		if err := appendEntityPortableRow(output, map[string]any{
+		if err := incidentportability.WriteNDJSONRecord(output, map[string]any{
 			"entity_mention_id": row.MentionID.String(), "source_record_id": row.SourceRecordID.String(),
 			"entity_type": row.EntityType, "source_field_key": row.SourceFieldKey, "origin_kind": row.OriginKind,
 			"origin_locator": row.OriginLocator, "raw_text": row.RawText, "normalized_text": row.NormalizedText,
@@ -111,16 +120,16 @@ func encodePortableMentions(ctx context.Context, exportContext sourceport.Export
 }
 
 func encodePortablePreserved(ctx context.Context, exportContext sourceport.ExportContext, rows []portablePreservedIdentifierRow, output io.Writer) error {
-	created := entityPortableActorMap(ctx, exportContext, "entity_preserved_identifiers", "created_by_user_id", entityPreservedIDs(rows))
-	if created.err != nil {
-		return errors.New("entity preserved identifier portability attribution resolution failed")
+	created, err := sourceport.ResolveImportedActors(ctx, exportContext.PortableAttributions, exportContext.Query, exportContext.IncidentID, "entity_preserved_identifiers", "created_by_user_id", entityPreservedIDs(rows))
+	if err != nil {
+		return fmt.Errorf("entity preserved identifier portability attribution resolution failed: %w", err)
 	}
 	for _, row := range rows {
-		createdBy, err := incidentportability.ExportActorID(exportContext.Actors, created.values[row.PreservedID.String()], row.RuntimeCreatedByID)
+		createdBy, err := incidentportability.ExportActorID(exportContext.Actors, created[row.PreservedID.String()], row.RuntimeCreatedByID)
 		if err != nil {
 			return err
 		}
-		if err := appendEntityPortableRow(output, map[string]any{
+		if err := incidentportability.WriteNDJSONRecord(output, map[string]any{
 			"entity_preserved_identifier_id": row.PreservedID.String(), "incident_id": row.IncidentID.String(),
 			"record_id": row.RecordID.String(), "entity_type": row.EntityType, "identifier_type": row.IdentifierType,
 			"raw_value": row.RawValue, "normalized_value": row.NormalizedValue, "classification": row.Classification,
@@ -134,16 +143,16 @@ func encodePortablePreserved(ctx context.Context, exportContext sourceport.Expor
 }
 
 func encodePortableAliases(ctx context.Context, exportContext sourceport.ExportContext, rows []portableAliasRow, output io.Writer) error {
-	created := entityPortableActorMap(ctx, exportContext, "entity_aliases", "created_by_user_id", entityAliasIDs(rows))
-	if created.err != nil {
-		return errors.New("entity alias portability attribution resolution failed")
+	created, err := sourceport.ResolveImportedActors(ctx, exportContext.PortableAttributions, exportContext.Query, exportContext.IncidentID, "entity_aliases", "created_by_user_id", entityAliasIDs(rows))
+	if err != nil {
+		return fmt.Errorf("entity alias portability attribution resolution failed: %w", err)
 	}
 	for _, row := range rows {
-		createdBy, err := incidentportability.ExportActorID(exportContext.Actors, created.values[row.AliasID.String()], row.RuntimeCreatedByID)
+		createdBy, err := incidentportability.ExportActorID(exportContext.Actors, created[row.AliasID.String()], row.RuntimeCreatedByID)
 		if err != nil {
 			return err
 		}
-		if err := appendEntityPortableRow(output, map[string]any{
+		if err := incidentportability.WriteNDJSONRecord(output, map[string]any{
 			"entity_alias_id": row.AliasID.String(), "incident_id": row.IncidentID.String(),
 			"record_id": row.RecordID.String(), "entity_type": row.EntityType, "raw_text": row.RawText,
 			"normalized_text": row.NormalizedText, "classification": row.Classification,
@@ -154,25 +163,6 @@ func encodePortableAliases(ctx context.Context, exportContext sourceport.ExportC
 		}
 	}
 	return nil
-}
-
-type entityActorMapResult struct {
-	values map[string]string
-	err    error
-}
-
-func entityPortableActorMap(ctx context.Context, exportContext sourceport.ExportContext, table, column string, rowIDs []string) entityActorMapResult {
-	if exportContext.PortableAttributions == nil || len(rowIDs) == 0 {
-		return entityActorMapResult{values: map[string]string{}}
-	}
-	values, err := exportContext.PortableAttributions.ResolvePortableSourceActors(
-		ctx, exportContext.Query, exportContext.IncidentID, table, column, rowIDs,
-	)
-	return entityActorMapResult{values: values, err: err}
-}
-
-func appendEntityPortableRow(output io.Writer, row map[string]any) error {
-	return incidentportability.WriteNDJSONRecord(output, row)
 }
 
 func entityTextFromPG(value pgtype.Text) *string {

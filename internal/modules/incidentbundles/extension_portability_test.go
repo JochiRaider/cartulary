@@ -47,8 +47,8 @@ func TestIncidentBundlePortabilityStateAndClaimMatrix_Unit(t *testing.T) {
 		{name: "participant absent claimed", policy: base, present: false},
 		{name: "participant absent unclaimed", policy: withClaim(base, ClaimStateUnclaimed), present: false},
 		{name: "participant present claimed", policy: base, present: true, wantPayload: true, wantCalls: 1},
-		{name: "participant present unclaimed", policy: withClaim(base, ClaimStateUnclaimed), present: true, wantError: ErrPortabilityUnavailable},
-		{name: "participant present unclaimable", policy: withClaim(base, ClaimStateRecognizedUnclaimable), present: true, wantError: ErrPortabilityUnavailable},
+		{name: "participant present unclaimed", policy: withClaim(base, ClaimStateUnclaimed), present: true, wantError: errPortabilityUnavailable},
+		{name: "participant present unclaimable", policy: withClaim(base, ClaimStateRecognizedUnclaimable), present: true, wantError: errPortabilityUnavailable},
 		{name: "blocked absent", policy: withPortabilityMode(base, portabilityModeBlockedWhenPresent), present: false},
 		{name: "blocked present", policy: withPortabilityMode(base, portabilityModeBlockedWhenPresent), present: true, wantError: errPortabilityBlocked},
 	}
@@ -153,12 +153,14 @@ func TestIncidentBundlePortabilityImportAdmissionAndCleanup_Unit(t *testing.T) {
 	if _, exists := actors.ids["44444444-4444-4444-8444-444444444444"]; !exists {
 		t.Fatalf("collected actors=%v", actors.ids)
 	}
-	t.Run("a snapshot read factory error keeps its cause and class", func(t *testing.T) {
+	// The orchestrator alone decides that a profile has no claimed
+	// participant; a read factory that returns that verdict is miswired.
+	t.Run("a snapshot read factory error keeps its cause and is a server fault", func(t *testing.T) {
 		fault := errors.New("snapshot read factory unavailable")
 		for _, tc := range []struct {
 			err  error
 			code string
-		}{{fault, "internal_error"}, {ErrPortabilityUnavailable, "incident_bundle_export_rejected"}} {
+		}{{fault, "internal_error"}, {errPortabilityUnavailable, "internal_error"}} {
 			failing, err := NewPortabilityOrchestrator(PortabilityOptions{Limits: testLimits(), Policies: []ExtensionPolicy{policy}, Presence: portabilityPresenceFake{present: true}, Participants: []ExtensionParticipant{participant}, Allocator: allocator, SnapshotReads: failingSnapshotReads{err: tc.err}, ImportDependencies: portabilityReadFactoryFake{}, ParticipantTimeout: time.Minute, FatalSink: func(error) {}})
 			if err != nil {
 				t.Fatal(err)
@@ -230,10 +232,10 @@ func TestIncidentBundlePortabilityImportAdmissionAndCleanup_Unit(t *testing.T) {
 			files[extensionCatalogPath("unknown")] = bytes.ReplaceAll(unknown, []byte(extensionMemberPrefix("profile")), []byte(extensionMemberPrefix("unknown")))
 			files[extensionMemberPrefix("unknown")+"state.ndjson"] = files[dataPath]
 			delete(files, dataPath)
-		}, ErrPortabilityUnavailable, "extension_payload.participant_admitted"},
-		{"recognized unclaimable", withClaim(policy, ClaimStateRecognizedUnclaimable), nil, ErrPortabilityUnavailable, "extension_payload.participant_admitted"},
-		{"unclaimed", withClaim(policy, ClaimStateUnclaimed), nil, ErrPortabilityUnavailable, "extension_payload.participant_admitted"},
-		{"nonparticipant", withPortabilityMode(policy, portabilityModeNoAuthoritativeState), nil, ErrPortabilityUnavailable, "extension_payload.participant_admitted"},
+		}, errPortabilityUnavailable, "extension_payload.participant_admitted"},
+		{"recognized unclaimable", withClaim(policy, ClaimStateRecognizedUnclaimable), nil, errPortabilityUnavailable, "extension_payload.participant_admitted"},
+		{"unclaimed", withClaim(policy, ClaimStateUnclaimed), nil, errPortabilityUnavailable, "extension_payload.participant_admitted"},
+		{"nonparticipant", withPortabilityMode(policy, portabilityModeNoAuthoritativeState), nil, errPortabilityUnavailable, "extension_payload.participant_admitted"},
 		{"incompatible major", policy, func(files map[string][]byte) {
 			files[catalogPath] = bytes.Replace(raw, []byte("\"contract_major\":1"), []byte("\"contract_major\":2"), 1)
 		}, errPortabilityResult, "extension_payload.contract_compatible"},
@@ -469,6 +471,11 @@ func TestIncidentBundleImportDescriptorIsClosed_Unit(t *testing.T) {
 	if !reflect.DeepEqual(descriptor, wantDescriptor) {
 		t.Fatalf("import descriptor = %#v, want %#v", descriptor, wantDescriptor)
 	}
+}
+
+// The module's Recovery contribution names its tables, its file family and its
+// inventory algorithms; Recovery binds backups to exactly these identities.
+func TestIncidentBundleRecoveryContributionIdentity_Unit(t *testing.T) {
 	contribution := RecoveryStateContribution()
 	if contribution.OwnerID != "module.incidentbundles" || len(contribution.Tables) != 4 || len(contribution.ObjectFamilies) != 1 {
 		t.Fatalf("root Recovery contribution identity changed: %#v", contribution)
@@ -753,13 +760,18 @@ func checkExtensionCatalogMemberLimit(t *testing.T) {
 	if _, err := encodeExtensionCatalog(catalog, raised-1); !errors.Is(err, ErrPortabilityPayload) {
 		t.Fatalf("catalog above max_members: %v", err)
 	}
-	writer := &extensionMemberWriter{destination: newArchiveTestMembers(t, testLimits()), profileID: "profile", paths: map[string]incidentportability.Member{}, maximumItems: raised, maximumMembers: 2}
+	// A participant's members count against max_members in the export member
+	// store, with the core members, and past it the bundle exceeds the limit.
+	limits := testLimits()
+	limits.Archives.MaxMembers = 2
+	writer := &extensionMemberWriter{destination: newArchiveTestMembers(t, limits), profileID: "profile", paths: map[string]incidentportability.Member{}, maximumItems: raised}
 	for index := range 2 {
 		if _, err := writer.WriteMember(t.Context(), fmt.Sprintf("%sm%d", extensionMemberPrefix("profile"), index), strings.NewReader("{}\n")); err != nil {
 			t.Fatalf("member %d within max_members: %v", index, err)
 		}
 	}
-	if _, err := writer.WriteMember(t.Context(), extensionMemberPrefix("profile")+"m2", strings.NewReader("{}\n")); !errors.Is(err, ErrPortabilityPayload) {
-		t.Fatalf("member above max_members: %v", err)
+	_, err := writer.WriteMember(t.Context(), extensionMemberPrefix("profile")+"m2", strings.NewReader("{}\n"))
+	if details := exportRejection(participantError("profile", err)); details["reason_code"] != "archive_member_count_exceeded" {
+		t.Fatalf("member above max_members: %v reported %v", err, details)
 	}
 }

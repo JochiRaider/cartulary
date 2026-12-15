@@ -87,13 +87,17 @@ func TestDecodeExportRequestCanonicalizesAndRejectsModes_Unit(t *testing.T) {
 		t.Fatalf("omitted and explicit-empty defaults normalize differently:\n omitted=%s\nexplicit=%s", omitted.Normalized, explicitEmpty.Normalized)
 	}
 
-	_, apiErr = decodeExportBody(bytes.NewBufferString(`{
+	// Each member must be a JSON string; null is not read as "" (Core 01
+	// REQ-01-484).
+	for _, capabilities := range []string{`[1]`, `[null]`, `["capability",null]`, `[{}]`, `[[]]`, `[true]`} {
+		_, apiErr = decodeExportBody(bytes.NewBufferString(`{
 		"incident_id":"11111111-1111-1111-1111-111111111111",
 		"client_txn_id":"txn-export-malformed-capability",
-		"required_capabilities":[1]
+		"required_capabilities":` + capabilities + `
 	}`))
-	if apiErr == nil || apiErr.Status != http.StatusBadRequest || apiErr.Code != "invalid_incident_bundle_request" || apiErr.Details["reason_code"] != "invalid_required_capabilities" {
-		t.Fatalf("non-string capability member must remain a structural request failure: %#v", apiErr)
+		if apiErr == nil || apiErr.Status != http.StatusBadRequest || apiErr.Code != "invalid_incident_bundle_request" || apiErr.Details["reason_code"] != "invalid_required_capabilities" {
+			t.Fatalf("capability list %s must remain a structural request failure: %#v", capabilities, apiErr)
+		}
 	}
 
 	activation, apiErr := decodeExportBody(bytes.NewBufferString(`{

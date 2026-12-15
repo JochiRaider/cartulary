@@ -5,14 +5,17 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
+	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 	"github.com/JochiRaider/cartulary/internal/modules/records/testsupport/envelopetest"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
@@ -117,6 +120,37 @@ func TestEntityIncidentBundleInvariantClosure_Integration(t *testing.T) {
 				t.Fatalf("portable member %s changed across import/export", file.Path)
 			}
 		}
+		// Core 01 REQ-01-443: attribution a bundle import preserved is what
+		// export writes for that column; the rest of the row is unchanged.
+		imported := uuid.New()
+		attributed, err := portabilitysupport.Export(NewIncidentBundleSourcePort(), ctx, sourceport.ExportContext{
+			Query: tx, IncidentID: incidentID,
+			PortableAttributions: portabilitysupport.ImportedActors{{Table: "hosts", Column: "created_by_user_id"}: imported},
+		})
+		if err != nil {
+			t.Fatalf("export imported host attribution: %v", err)
+		}
+		for _, file := range attributed {
+			want, _ := base.File(file.Path)
+			if file.Path != "data/hosts.ndjson" {
+				if !bytes.Equal(file.Payload, want) {
+					t.Fatalf("host attribution changed portable member %s", file.Path)
+				}
+				continue
+			}
+			got, err := incidentportability.DecodeNDJSON(file.Payload)
+			if err != nil || len(got) != 1 {
+				t.Fatalf("decode attributed hosts: rows=%d err=%v", len(got), err)
+			}
+			expected, err := incidentportability.DecodeNDJSON(want)
+			if err != nil || len(expected) != 1 {
+				t.Fatalf("decode fixture hosts: rows=%d err=%v", len(expected), err)
+			}
+			expected[0]["created_by_user_id"] = imported.String()
+			if !reflect.DeepEqual(got[0], expected[0]) {
+				t.Fatalf("attributed host row = %#v; want %#v", got[0], expected[0])
+			}
+		}
 		var claimCount int
 		if err := tx.QueryRow(ctx, "SELECT count(*) FROM entity_active_identifier_claims WHERE incident_id = $1 AND record_id = $2", incidentID, hostRecordID).Scan(&claimCount); err != nil {
 			t.Fatalf("count reconstructed entity claims: %v", err)
@@ -210,6 +244,23 @@ func TestEntityIncidentBundleInvariantClosure_Integration(t *testing.T) {
 		input.Preparation = portabilitysupport.NewPreparationStore()
 		_, err := prepareEntityImport(ctx, bundle, input)
 		requireEntityPortableFailure(t, err, entitySourceIdentity)
+	})
+	// A constraint's refusal is the bundle's defect; a conflict or a fault
+	// keeps its cause, so the coordinator can retry a conflict (EXT-REQ-219).
+	t.Run("apply errors outside a constraint keep their cause", func(t *testing.T) {
+		var failure *sourceport.Failure
+		if err := classifyEntityApplyError(fmt.Errorf("copy aliases: %w", &pgconn.PgError{Code: "23505"}), entityUnique); !errors.As(err, &failure) || failure.InvariantID() != entityUnique {
+			t.Fatalf("unique violation = %v, want %s", err, entityUnique)
+		}
+		for name, cause := range map[string]error{
+			"serialization failure": &pgconn.PgError{Code: "40001"},
+			"deadlock":              &pgconn.PgError{Code: "40P01"},
+			"lost connection":       errors.New("connection reset by peer"),
+		} {
+			if err := classifyEntityApplyError(fmt.Errorf("copy hosts: %w", cause), entityEnvelopeTypeScope); !errors.Is(err, cause) {
+				t.Errorf("%s: %v lost its cause", name, err)
+			}
+		}
 	})
 }
 

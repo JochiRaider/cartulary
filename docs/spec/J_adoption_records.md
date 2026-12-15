@@ -2782,6 +2782,91 @@ Before this block, such an import ended `internal_error`. New Core 04 criterion
 AC-676 follows AC-675 with an Incident Portability claim and joins the
 trailers of REQ-01-448 and REQ-01-486. No stored data changes.
 
+The maintainer's 2026-12-15 answers to the three parts of the Core-correction
+question of `docs/handoffs/incidentbundles-module-refactor-tracker.md` (its
+RB-020), "1: staged_upload_unavailable, 5: Table 17.5-C reasons, 6:
+invalid_value row, 8: Shared route codes", "2: Missing path reason, 3: Member
+count, 4: AC-503 permutation, 9: TAR catalog bound" and "7: Registry placement,
+10: Editorial batch, 11: Traceability range, 12: Malformed Links row", adopt
+twelve Incident Bundles corrections; this record covers the eleven that change
+no code. REQ-01-486 and Core 04 AC-276 list `staged_upload_unavailable` among
+the import reasons, as §3.3.6.2 and AC-676 already did. They name the family's
+five codes as its own and admit the shared platform codes its routes also
+return under the requirements that own them, among them `client_txn_conflict`,
+`invalid_pagination_request` and `request_body_too_large`. REQ-01-635 reports an
+incomplete current path set as `missing_required_file`, as §3.3.6.2 and AC-490
+do. Core 04 REQ-04-080 counts every archive entry of an incident bundle against
+`limits.archives.max_members`, as REQ-01-429 and REQ-01-449 do. AC-503 permutes
+archive-member order only, since REQ-01-686 admits source rows only in
+increasing identity order. Table 17.5-C and the error catalog's
+`incident_bundle_export_rejected` row give the export reasons that OQ-010
+adopted. §3.3.6.2 registers `invalid_value`, and its `malformed_manifest`, like
+REQ-01-486 stage (3), covers a TAR whose distinct member paths together pass the
+64 MiB control bound. The special-input registry returns with its trailer from
+REQ-01-700 to REQ-01-640, whose trailer already held its pairs, and REQ-01-700's
+trailer follows its Tasks and Decisions precedence table. REQ-01-643 covers
+every requirement of §12.3, §17.5 and §22 under the `incident_portability`
+profile, and AC-504 names that set instead of fixed ranges. Editorial: the
+meanings of `request_not_object`, `history_mode_not_supported`,
+`blob_mode_not_supported` and `incident_bundle_not_found`, Table 17.5-A's
+caching of the content read, and the error registry's `archive_bytes_exceeded`
+summary, which export never emits. Before these corrections AC-276 and AC-676
+could not both pass and several criteria contradicted the code; the code
+already behaved as each correction states. `contracts/incident-bundles/traceability.json`
+lists the widened Verified-by pairs. No requirement, criterion or heading
+identifier changes, and Appendix F follows the trailers. Item 12 is recorded
+with the Links change it governs.
+
+The maintainer's 2026-12-15 answer "actors.resource_bounded (Recommended)" to
+OQ-016 of the same tracker adopts one invariant for an actor roster past its
+control limit. REQ-01-443 states that the roster is control metadata under the
+64 MiB control limit of REQ-01-686, and that an export whose roster rows would
+pass it, and an import whose roster member or rows pass it, fail
+`actors.resource_bounded`. The REQ-01-640 special-input registry lists the
+invariant with the two actors invariants it already had, and
+`contracts/incident-bundles/source_catalog.json` declares it. Before this
+answer, export reported the bound as `extension_payload.resource_bounded`,
+blaming extension state an incident might not have, and import as
+`actors.reference_complete`, though the roster was complete. Both directions
+now report the one invariant. No identifier, heading, trailer or criterion
+changes, and Appendix F is unchanged. No stored data changes.
+
+The maintainer's 2026-12-15 answer "duplicate_incident_key (Recommended)" to
+OQ-015 of the same tracker adopts a reason for an imported incident whose key
+another incident holds. §3.3.6.2 registers `duplicate_incident_key` for
+`incident_bundle_import_rejected`, and REQ-01-486 lists it. Its stage (5)
+refuses such a key after the `incident_id` check and before any family
+prepares, and its stage (6) reports it when an incident created after stage
+(5) holds the key as the incident is written. An Incidents key is its own
+canonical form (REQ-01-673), so the bundle's key is the one compared. Core 04
+AC-276 lists the reason, and new AC-677 follows AC-676 with an Incident
+Portability claim and joins REQ-01-486's trailer. Before this answer such an
+import ended `internal_error` with no details. No stored data changes.
+
+The maintainer's 2026-12-15 answer "Outcome stands (Recommended)" to OQ-017 of
+the same tracker adopts one passage of REQ-01-486: a Job's classified outcome
+stands whatever the attempt's cleanup leaves. A failed release ends no Job with
+`internal_error`, makes no retryable outcome permanent and is not reported
+after a proven commit; storage reconciliation and the staged-object janitor
+lifecycle remove what it left, and only `operation_cancellation_grace_exhausted`
+reached during cleanup ends the attempt without its outcome. Before this
+answer an import's cleanup failure replaced its verdict or its retryable
+conflict with `internal_error`, and the failure was returned to the Jobs runner
+after a proven commit. Core 01 already required, for migration apply, that a
+primary failure not be hidden by a cleanup failure. No identifier, heading,
+trailer, criterion or typed contract changes, and Appendix F is unchanged. No
+stored data changes.
+
+Item 12 of the same RB-020 answers, recorded with the Links change it governs,
+amends the Links and Tags meaning of the REQ-01-640 invariant table: a row that
+strict NDJSON decoding refuses admits no identity and fails
+`links_tags.source_identity_admitted`. Links declares no row-shape invariant,
+and before this item it reported such a row as `malformed_manifest`, the
+manifest's and the container's reason under §3.3.6.2, with no family or
+invariant. Other families already reported row defects under an invariant of
+their own. No identifier, heading, trailer, criterion or typed contract
+changes, and Appendix F is unchanged. No stored data changes.
+
 ## J.2 Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -2917,11 +3002,16 @@ records are in §J.1 or in the document the row names.
 | Incident Bundles reconciliation telemetry | 2026-12-14 | Amendment adopted; answer "Signal; relax start" | OpenTelemetry Instrumentation NLSpec: the OTEL-REQ-019 Incident Bundles storage reconciliation row, the OTEL-REQ-020 scope `cartulary.incident_bundles`, the two Incident Bundles paragraphs of OTEL-REQ-060, the OTEL-REQ-078 rows `cartulary.incident_bundles.operation.duration` and `cartulary.incident_bundles.reconciliation.last_success.age`, and OTEL-AC-026E. No requirement identifier changes. The record is the 2026-12-14 "Signal; relax start" paragraph of §J.1. | None |
 | Incident Bundles export retention | 2026-12-14 | Paragraph adopted; answer "Adopt and implement" | Core 01 REQ-01-685: one paragraph binding an export descriptor, its archive and each job's Incident Bundles state to the job's visibility in Jobs. No identifier, heading, trailer or typed contract changes, and Appendix F is unchanged. The record is the 2026-12-14 "Adopt and implement" paragraph of §J.1. | None |
 | Recovery capture fence | 2026-12-15 | Paragraph adopted; answer "Capture fence (Recommended)" | Core 04 REQ-04-113: one paragraph ordering backup capture against the removal of store-held recovery members. No identifier, heading, trailer or typed contract changes, and Appendix F is unchanged. The record is the 2026-12-15 "Capture fence (Recommended)" paragraph of §J.1. | None |
-| Incident Bundles Core corrections | 2026-12-15 | Seventeen items adopted; RB-014 answers "Retention vs Jobs rule, Stale criteria, Order and admin table, Traceability" and "Metadata bound, Required flag, signature, Four small rules, Attribution exactness"; RB-018 answer "Item 16: AC-328 status, Item 17: Saved Views count" | Core 01: §3.3.9, REQ-01-428, REQ-01-435, REQ-01-437, REQ-01-441, REQ-01-446, REQ-01-449, REQ-01-484, REQ-01-641, REQ-01-643, the REQ-01-685 content read and trailer, REQ-01-686's metadata bound, Table 17.5-A and the Saved Views port text of §12.3.7. Core 04: AC-261, AC-276, AC-328, AC-487 to AC-491, AC-496, AC-508, AC-513, AC-525, AC-563, the `deployment_admin` table, and new AC-674. Typed contracts: the Incident Bundles OpenAPI source and `contracts/incident-bundles/traceability.json`. Appendix F follows the trailers. The record is the 2026-12-15 paragraph of §J.1 that names RB-014 and RB-018. | None |
+| Incident Bundles Core corrections | 2026-12-15 | Seventeen items adopted; RB-014 answers "Retention vs Jobs rule, Stale criteria, Order and admin table, Traceability" and "Metadata bound, Required flag, signature, Four small rules, Attribution exactness"; RB-018 answer "Item 16: AC-328 status, Item 17: Saved Views count" | Core 01: §3.3.9, REQ-01-428, REQ-01-435, REQ-01-437, REQ-01-441, REQ-01-446, REQ-01-449, REQ-01-484, REQ-01-641, REQ-01-643, the REQ-01-685 content read and trailer, REQ-01-686's metadata bound, Table 17.5-A and the Saved Views port text of §12.3.7. Core 04: AC-261, AC-276, AC-328, AC-487 to AC-491, AC-496, AC-508, AC-513, AC-525, AC-563, the `deployment_admin` table, and new AC-674. Typed contracts: the Incident Bundles OpenAPI source and `contracts/incident-bundles/traceability.json`. Appendix F follows the trailers. The record is the 2026-12-15 paragraph of §J.1 that names RB-014 and RB-018. | Incident Bundles Core corrections (IB-07): REQ-01-643's traced range |
 | Incident Bundles failure vocabulary | 2026-12-15 | OQ-010 answer "Adopt and implement (Recommended)"; replaces proposed unit IB-04-S1 | Core 01: REQ-01-486 (closed export and import lists, Job outcome classification, import verification stages), the §3.3.6.2 `incident_bundle_export_rejected` and `incident_bundle_import_rejected` tables, and Table 17.5-A's import row. Core 04: AC-276. Typed contracts: `contracts/errors/index.json`. The record is the 2026-12-15 paragraph of §J.1 that names OQ-010. | None |
 | Incident Bundles closed manifest and blob set | 2026-12-15 | OQ-012 answer "Close both (Recommended)" | Core 01: REQ-01-428, REQ-01-433 (closed manifest and member rules; `signing_key_id` removed from the example), REQ-01-434 (digest input), REQ-01-436 (line form). Core 04: new AC-675. Appendix F follows the trailers. The record is the 2026-12-15 paragraph of §J.1 that names OQ-012. | None |
 | Incident Bundles container precedence | 2026-12-15 | RB-019 answer "Adopt (Recommended)" | Core 01: REQ-01-486 stage (3), the precedence of container reasons. The record is the 2026-12-15 paragraph of §J.1 that names RB-019. | None |
 | Incident Bundles lost staged upload | 2026-12-15 | OQ-013 answer "Adopt; attempt reports (Recommended)" | Core 01: REQ-01-448 (a restored import whose input is gone), REQ-01-486 stage (2), §3.3.6.2 (`staged_upload_unavailable`). Core 04: new AC-676. Appendix F follows the trailers. The record is the 2026-12-15 paragraph of §J.1 that names OQ-013. | None |
+| Incident Bundles Core corrections (IB-07) | 2026-12-15 | Eleven of twelve items adopted; RB-020 answers "1: staged_upload_unavailable, 5: Table 17.5-C reasons, 6: invalid_value row, 8: Shared route codes", "2: Missing path reason, 3: Member count, 4: AC-503 permutation, 9: TAR catalog bound" and "7: Registry placement, 10: Editorial batch, 11: Traceability range, 12: Malformed Links row" | Core 01: §3.3.6.2 (`invalid_value`, `malformed_manifest`, three request meanings), the error catalog rows of `incident_bundle_not_found` and `incident_bundle_export_rejected`, REQ-01-486 (own and shared codes, `staged_upload_unavailable`, stage (3)), REQ-01-635, REQ-01-640 and REQ-01-700 (the special-input registry and both trailers), REQ-01-643 (traced range), Tables 17.5-A and 17.5-C. Core 04: REQ-04-080, AC-276, AC-503, AC-504. The error registry's `archive_bytes_exceeded` summary and `contracts/incident-bundles/traceability.json`. Appendix F follows the trailers. The record is the 2026-12-15 paragraph of §J.1 that names RB-020. | None |
+| Incident Bundles actor roster bound | 2026-12-15 | OQ-016 answer "actors.resource_bounded (Recommended)" | Core 01: REQ-01-443 (the roster's control limit and its invariant) and the REQ-01-640 special-input registry's `actors` row. Typed contracts: `contracts/incident-bundles/source_catalog.json`. No identifier, heading, trailer or criterion changes, and Appendix F is unchanged. The record is the 2026-12-15 paragraph of §J.1 that names OQ-016. | None |
+| Incident Bundles incident key collision | 2026-12-15 | OQ-015 answer "duplicate_incident_key (Recommended)" | Core 01: §3.3.6.2 (`duplicate_incident_key`), REQ-01-486 (the closed import list, stages (5) and (6), trailer). Core 04: AC-276 and new AC-677. Typed contracts: `contracts/errors/index.json` and `contracts/incident-bundles/traceability.json`. Appendix F follows the trailers. The record is the 2026-12-15 paragraph of §J.1 that names OQ-015. | None |
+| Incident Bundles outcome over cleanup | 2026-12-15 | OQ-017 answer "Outcome stands (Recommended)" | Core 01: REQ-01-486 (one passage on the outcome a failed cleanup leaves). The record is the 2026-12-15 paragraph of §J.1 that names OQ-017. | None |
+| Incident Bundles malformed Links row | 2026-12-15 | RB-020 item 12, "12: Malformed Links row" | Core 01: REQ-01-640 (the Links and Tags invariant meaning). The record is the 2026-12-15 paragraph of §J.1 that names item 12. | None |
 
 ## J.3 Complete incident portability adoption (2026-11-05)
 

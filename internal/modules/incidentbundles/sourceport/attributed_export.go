@@ -22,6 +22,21 @@ type AttributedRows struct {
 	ActorColumns          []string
 }
 
+// ResolveImportedActors returns, keyed by row identity, the actor a bundle
+// import preserved for column of each listed row of table; a row this
+// deployment attributed itself is absent. Every source export resolves
+// historical attribution through it (Core 01 REQ-01-443), and a missing
+// resolver is an invalid catalog: an export never falls back to local actors.
+func ResolveImportedActors(ctx context.Context, resolver PortableAttributionResolver, query incidentportability.Queryer, incidentID uuid.UUID, table, column string, rowIDs []string) (map[string]string, error) {
+	if resolver == nil || query == nil {
+		return nil, fmt.Errorf("%w: missing portable attribution resolver", ErrInvalidCatalog)
+	}
+	if len(rowIDs) == 0 {
+		return map[string]string{}, nil
+	}
+	return resolver.ResolvePortableSourceActors(ctx, query, incidentID, table, column, rowIDs)
+}
+
 func ExportAttributedRows(ctx context.Context, input ExportContext, spec AttributedRows) error {
 	if input.PortableAttributions == nil || input.Members == nil || input.Query == nil || spec.Identity == "" || spec.Table == "" {
 		return ErrInvalidCatalog
@@ -76,7 +91,7 @@ func ExportAttributedRows(ctx context.Context, input ExportContext, spec Attribu
 			}
 			// Close source rows before querying attribution on the borrowed snapshot.
 			for _, column := range spec.ActorColumns {
-				actors, err := input.PortableAttributions.ResolvePortableSourceActors(ctx, input.Query, input.IncidentID, spec.Table, column, ids)
+				actors, err := ResolveImportedActors(ctx, input.PortableAttributions, input.Query, input.IncidentID, spec.Table, column, ids)
 				if err != nil {
 					return err
 				}

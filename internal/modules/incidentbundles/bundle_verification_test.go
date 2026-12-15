@@ -535,6 +535,22 @@ func TestVerifyBundleAdmitsOnlyTheClosedManifest_Unit(t *testing.T) {
 		"files entry not an object": func(manifest map[string]any) {
 			manifest["files"] = append(manifest["files"].([]any), "data/extra.json")
 		},
+		"files entry size fractional": func(manifest map[string]any) {
+			manifest["files"].([]any)[0].(map[string]any)["size_bytes"] = 1.5
+		},
+		"files entry size negative": func(manifest map[string]any) {
+			manifest["files"].([]any)[0].(map[string]any)["size_bytes"] = -1
+		},
+		"optional section null":    func(manifest map[string]any) { manifest["optional_sections"] = []any{nil} },
+		"required capability null": func(manifest map[string]any) { manifest["required_capabilities"] = []any{nil} },
+	}
+	for _, member := range manifestMembers {
+		malformed["null "+member] = func(manifest map[string]any) { manifest[member] = nil }
+	}
+	for _, member := range manifestFileMembers {
+		malformed["null files entry "+member] = func(manifest map[string]any) {
+			manifest["files"].([]any)[0].(map[string]any)[member] = nil
+		}
 	}
 	for name, mutate := range malformed {
 		t.Run("malformed/"+name, func(t *testing.T) {
@@ -569,6 +585,108 @@ func TestVerifyBundleAdmitsOnlyTheClosedManifest_Unit(t *testing.T) {
 		})
 		if err := verify(t, later); !isVerificationReason(err, "unsupported_bundle_version") {
 			t.Fatalf("later version = %v, want unsupported_bundle_version", err)
+		}
+	})
+	t.Run("null where a zero value would match the archive", func(t *testing.T) {
+		// Decoded as Go zero values, required: null on an ext/ entry reads as
+		// false and size_bytes: null on an empty member as 0, both the true
+		// values, so only the null rule refuses them (Core 01 REQ-01-433).
+		withSnapshot, err := buildFixtureBundleArchive(t, manifestInput{
+			BundleID: "22222222-2222-4222-8222-222222222222", IncidentID: "11111111-1111-4111-8111-111111111111",
+			IncidentKey: "INC-CLOSED-MANIFEST", ExportedAt: "2026-07-27T00:00:00Z",
+			ReferencePackMode: referencePackModeRefsOnly, OptionalSections: []string{"snapshots"},
+		}, withAdditionalBundleFiles(minimalRequiredBundleFiles(), map[string][]byte{
+			"ext/snapshots/snapshot.json": []byte(`{"snapshot_id":"snap-1"}` + "\n"),
+		}))
+		if err != nil {
+			t.Fatalf("buildBundleArchive: %v", err)
+		}
+		archive := archiveBytes(t, withSnapshot)
+		if err := verify(t, archive); err != nil {
+			t.Fatalf("the exported manifest form must verify: %v", err)
+		}
+		for name, match := range map[string]func(map[string]any) (string, bool){
+			"required on an ext entry": func(entry map[string]any) (string, bool) {
+				return "required", strings.HasPrefix(entry["path"].(string), "ext/")
+			},
+			"size of an empty member": func(entry map[string]any) (string, bool) {
+				return "size_bytes", entry["size_bytes"] == float64(0)
+			},
+		} {
+			t.Run(name, func(t *testing.T) {
+				nulled := 0
+				mutated := replaceManifestFields(t, archive, func(manifest map[string]any) {
+					for _, item := range manifest["files"].([]any) {
+						entry := item.(map[string]any)
+						if member, ok := match(entry); ok && nulled == 0 {
+							entry[member] = nil
+							nulled++
+						}
+					}
+				})
+				if nulled != 1 {
+					t.Fatalf("fixture has no entry for %s", name)
+				}
+				if err := verify(t, mutated); !isVerificationReason(err, "malformed_manifest") {
+					t.Fatalf("null %s was admitted or misreported: %v", name, err)
+				}
+			})
+		}
+	})
+	// The capability and version rules decide before any other member
+	// wherever they sit in the manifest's bytes.
+	for name, tc := range map[string]struct{ manifest, want string }{
+		"a later version after a malformed body": {
+			manifest: `{"required_capabilities":[],"incident_key":null,"files":7,"optional_sections":[null],"exported_by":{},"bundle_version":9}`,
+			want:     "unsupported_bundle_version",
+		},
+		"malformed capabilities after a later version": {
+			manifest: `{"bundle_version":9,"files":[],"required_capabilities":[null]}`,
+			want:     "malformed_manifest",
+		},
+		"a version in text after the body": {
+			manifest: `{"required_capabilities":[],"files":[],"bundle_version":"9"}`,
+			want:     "malformed_manifest",
+		},
+		"capabilities absent": {
+			manifest: `{"bundle_version":9}`,
+			want:     "malformed_manifest",
+		},
+	} {
+		t.Run("precedence/"+name, func(t *testing.T) {
+			archive := withManifestBytes(t, func([]byte) []byte { return []byte(tc.manifest) })
+			if err := verify(t, archive); !isVerificationReason(err, tc.want) {
+				t.Fatalf("manifest %s = %v, want %s", tc.manifest, err, tc.want)
+			}
+		})
+	}
+	t.Run("decoding holds only the members version 8 defines", func(t *testing.T) {
+		// Values a manifest may not carry are read and dropped: an unknown
+		// member and files[] entries past the archive's member count leave
+		// nothing behind, so the decoder's memory is bounded by its limits,
+		// not by the manifest's bytes.
+		const maxFiles, elements = 4, 1 << 18
+		var manifest bytes.Buffer
+		manifest.WriteString(`{"required_capabilities":[],"bundle_version":8,"exported_by":[`)
+		manifest.WriteString(strings.Repeat(`{},`, elements-1) + `{}],"files":[`)
+		manifest.WriteString(strings.Repeat(`{},`, elements-1) + `{}]}`)
+		var decoder *manifestDecoder
+		allocations := testing.AllocsPerRun(1, func() {
+			tokens := json.NewDecoder(bytes.NewReader(manifest.Bytes()))
+			tokens.UseNumber()
+			decoder = &manifestDecoder{tokens: tokens, maxFiles: maxFiles, members: map[string]struct{}{}}
+			if err := decoder.decode(); err != nil {
+				t.Fatalf("decode: %v", err)
+			}
+		})
+		if len(decoder.manifest.Files) != maxFiles || !decoder.misshapen {
+			t.Fatalf("decoder kept %d files[] entries (misshapen %t), want %d and misshapen", len(decoder.manifest.Files), decoder.misshapen, maxFiles)
+		}
+		if allocations > 1024 {
+			t.Fatalf("decoding %d dropped values made %.0f allocations, want at most 1024", 2*elements, allocations)
+		}
+		if _, _, err := decodeManifest(manifest.Bytes(), maxFiles); !isVerificationReason(err, "malformed_manifest") {
+			t.Fatalf("manifest past its limits = %v, want malformed_manifest", err)
 		}
 	})
 }

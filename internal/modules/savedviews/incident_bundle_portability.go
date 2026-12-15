@@ -199,19 +199,9 @@ SELECT saved_view_id,
 		return nil, err
 	}
 
-	portableOwners := map[string]string{}
-	if exportContext.PortableAttributions != nil && len(sourceRowIDs) > 0 {
-		portableOwners, err = exportContext.PortableAttributions.ResolvePortableSourceActors(
-			ctx,
-			exportContext.Query,
-			exportContext.IncidentID,
-			"saved_views",
-			"owner_user_id",
-			sourceRowIDs,
-		)
-		if err != nil {
-			return nil, err
-		}
+	portableOwners, err := sourceport.ResolveImportedActors(ctx, exportContext.PortableAttributions, exportContext.Query, exportContext.IncidentID, "saved_views", "owner_user_id", sourceRowIDs)
+	if err != nil {
+		return nil, err
 	}
 
 	rows.Close()

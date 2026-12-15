@@ -148,9 +148,77 @@ func TestWorkerResultTransitionsPreservePublicSummaries_Unit(t *testing.T) {
 		fatal := &crossownertransaction.FatalIntegrityError{}
 		for _, cause := range []error{fatal, fmt.Errorf("late owner completion: %w", fatal)} {
 			worker.finalizeImportFailure(t.Context(), &reference_data.IncidentReferenceExecution{}, jobs.Execution{}, cause)
-			if err := importCleanupError(cause, errors.New("late cleanup failure")); !fatalFailure(err) {
+			run := &importRun{incidentBundleWorker: worker}
+			run.held.hold("members", func(context.Context) error { return errors.New("late cleanup failure") })
+			if err := run.settleOutcome(t.Context(), &teardownScope{}, false, cause); !errors.Is(err, fatal) {
 				t.Fatal("fatal cleanup precedence", err)
 			}
+		}
+	})
+	// An import's classified outcome stands whatever its cleanup leaves, which
+	// reclamation removes (Core 01 REQ-01-486). A release's error reaches
+	// neither the outcome nor the reference scope, which takes a cleanup error
+	// for a teardown fault of its own and withdraws its verdict; only a fatal
+	// cleanup lifetime ends the attempt without an outcome.
+	t.Run("an import's classified outcome stands when its cleanup fails", func(t *testing.T) {
+		verdict := &verificationError{ReasonCode: "malformed_manifest"}
+		mismatch := errors.New("incident import committed result mismatch")
+		for _, tc := range []struct {
+			name      string
+			committed bool
+			cause     error
+			lifetime  error
+			want      error
+			code      string
+			reason    string
+			retryable bool
+		}{
+			{name: "a verdict keeps its reason", cause: verdict, code: importRejectedCode, reason: "malformed_manifest"},
+			{name: "a conflict stays retryable", cause: &crossownertransaction.ConflictError{ReasonCode: "serialization_failure"},
+				code: "transaction_conflict", reason: "serialization_failure", retryable: true},
+			{name: "a committed import returns nothing", committed: true},
+			{name: "a committed import reports only its own result", committed: true, cause: mismatch, want: mismatch},
+			{name: "a fatal cleanup lifetime writes no outcome", cause: verdict, lifetime: &crossownertransaction.FatalIntegrityError{},
+				want: &crossownertransaction.FatalIntegrityError{}},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				manager := &recordingJobOperations{}
+				worker := &incidentBundleWorker{
+					jobManager: manager, jobFinalizer: recordingJobFinalizer{manager: manager}, results: newRecordingResultSink(manager),
+					transactions: timedCoordinatorFake{timeout: time.Minute}, operationTimeout: testAttemptOperationTimeout,
+				}
+				run := &importRun{incidentBundleWorker: worker}
+				var inputReleased, abandoned bool
+				run.held.holdForOutcome(stagedInputResource, func(context.Context) error {
+					inputReleased = true
+					return nil
+				})
+				run.held.holdForOutcome("members", func(context.Context) error {
+					abandoned = true
+					return errors.New("staged objects could not be abandoned")
+				})
+				scope := &teardownScope{lifetime: tc.lifetime}
+				err := run.settleOutcome(t.Context(), scope, tc.committed, tc.cause)
+				if tc.want == nil && err != nil || tc.want != nil && (err == nil || err.Error() != tc.want.Error()) {
+					t.Fatalf("settled with %v, want %v", err, tc.want)
+				}
+				if !abandoned || inputReleased || len(scope.faults) != 0 {
+					t.Fatalf("members released %t, staged input released %t, scope teardown faults %v; want the members released, the input still held and no fault", abandoned, inputReleased, scope.faults)
+				}
+				if tc.code == "" {
+					if manager.failed != nil {
+						t.Fatalf("wrote %#v; want no outcome", manager.failed)
+					}
+					return
+				}
+				if manager.failed == nil {
+					t.Fatalf("wrote no outcome; want %s", tc.code)
+				}
+				summary := manager.failed.ErrorSummary
+				if summary.Code != tc.code || summary.Retryable != tc.retryable || summary.Details["reason_code"] != tc.reason {
+					t.Fatalf("outcome %s retryable=%t details %v; want %s retryable=%t reason %s", summary.Code, summary.Retryable, summary.Details, tc.code, tc.retryable, tc.reason)
+				}
+			})
 		}
 	})
 	// A rejected failure publication may reveal a cancellation request or a
@@ -288,6 +356,21 @@ func TestWorkerResultTransitionsPreservePublicSummaries_Unit(t *testing.T) {
 		}
 	})
 
+	t.Run("export names one instant at the descriptor's precision", func(t *testing.T) {
+		// PostgreSQL keeps exported_at to the microsecond, so the time the
+		// manifest is built with, which the descriptor also records, has no
+		// finer part.
+		clock := time.Date(2026, 12, 15, 10, 0, 0, 123456789, time.FixedZone("x", 3600))
+		attempt := runTestExportAttemptAt(t, nil, func() time.Time { return clock })
+		if attempt.err != nil {
+			t.Fatal(attempt.err)
+		}
+		want := time.Date(2026, 12, 15, 9, 0, 0, 123456000, time.UTC)
+		if !attempt.exportedAt.Equal(want) || attempt.exportedAt.Location() != time.UTC {
+			t.Fatalf("export time = %s, want %s", attempt.exportedAt.Format(time.RFC3339Nano), want.Format(time.RFC3339Nano))
+		}
+	})
+
 	t.Run("export finalization settles the published archive by outcome", func(t *testing.T) {
 		indeterminate := fmt.Errorf("commit acknowledgement lost: %w", ErrJobFinalizationIndeterminate)
 		for _, tc := range []struct {
@@ -355,6 +438,45 @@ func TestWorkerResultTransitionsPreservePublicSummaries_Unit(t *testing.T) {
 				}
 				if storage.published != 0 || len(storage.removed) != 0 {
 					t.Fatalf("published %d and removed %v archives before building", storage.published, storage.removed)
+				}
+			})
+		}
+	})
+
+	// A cancellation request that commits after the attempt last observed its
+	// job makes Jobs refuse the attempt's next write. On every path that
+	// writes before the import's final step, the job then ends canceled at
+	// once, instead of waiting for its lease to expire and spending an attempt.
+	t.Run("a cancellation that races an attempt's write ends the job canceled", func(t *testing.T) {
+		valid := exportPayload{JobID: uuid.New(), ActorUserID: uuid.New(), IncidentID: incidentID, RequestJSON: json.RawMessage(`{"optional_sections":[],"reference_pack_mode":"refs_only"}`)}
+		malformed := valid
+		malformed.RequestJSON = json.RawMessage(`{"optional_sections":`)
+		for _, tc := range []struct {
+			name        string
+			raceAtWrite int
+			attempt     func(*incidentBundleWorker) error
+		}{
+			{name: "claim preparation", raceAtWrite: 1, attempt: func(w *incidentBundleWorker) error {
+				return w.executeExportJob(context.Background(), jobs.Execution{}, valid)
+			}},
+			{name: "export failure", raceAtWrite: 2, attempt: func(w *incidentBundleWorker) error {
+				return w.executeExportJob(context.Background(), jobs.Execution{}, malformed)
+			}},
+			{name: "import failure", raceAtWrite: 1, attempt: func(w *incidentBundleWorker) error {
+				return w.executeImportJob(context.Background(), jobs.Execution{}, importPayload{JobID: uuid.New()})
+			}},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				manager := &recordingJobOperations{cancelAtWrite: tc.raceAtWrite}
+				worker := &incidentBundleWorker{
+					jobManager: manager, jobFinalizer: recordingJobFinalizer{manager: manager}, results: newRecordingResultSink(manager),
+					storage: &recordingBundleStorage{}, operationTimeout: testAttemptOperationTimeout, limits: testLimits(), now: time.Now,
+				}
+				if err := tc.attempt(worker); err != nil {
+					t.Fatalf("attempt returned %v; its outcome belongs to the job", err)
+				}
+				if manager.canceled == nil || manager.failed != nil || manager.writes != tc.raceAtWrite {
+					t.Fatalf("canceled %#v, failed %#v after %d writes; want canceled after the refused write %d", manager.canceled, manager.failed, manager.writes, tc.raceAtWrite)
 				}
 			})
 		}
@@ -492,6 +614,11 @@ type recordingJobOperations struct {
 	requestCancellation bool
 	cancelRequested     bool
 	observations        int
+	// cancelAtWrite makes a cancellation request commit just before the
+	// attempt's n-th progress or failure write, after the attempt last
+	// observed its job; writes counts those writes.
+	cancelAtWrite int
+	writes        int
 }
 
 // errFinalizerStore is a terminal write's own failure, which no
@@ -517,6 +644,36 @@ func (*classifyingAbortScope) FinalizationContext(ctx context.Context) (context.
 
 func (*classifyingAbortScope) AbortTx(context.Context, pgx.Tx) error { return nil }
 
+// teardownScope is a reference scope whose cleanup takes a cleanup error for
+// a teardown fault of its own, as Reference Data's does, and then returns its
+// lifetime error. It leaves every cause to the module to classify.
+type teardownScope struct {
+	lifetime error
+	faults   []error
+}
+
+func (s *teardownScope) CompleteCleanup(cleanup func(context.Context) error) error {
+	if err := cleanup(context.Background()); err != nil {
+		s.faults = append(s.faults, err)
+		return err
+	}
+	return s.lifetime
+}
+
+func (*teardownScope) CompleteFinalization(finalize func(context.Context) error) error {
+	return finalize(context.Background())
+}
+
+func (*teardownScope) ClassifyAbsent(context.Context, error) (string, string, map[string]any, error) {
+	return "failed", "", nil, nil
+}
+
+func (*teardownScope) FinalizationContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithCancel(ctx)
+}
+
+func (*teardownScope) AbortTx(context.Context, pgx.Tx) error { return nil }
+
 // rejectingImportFinalizer rejects each failure publication with the next of
 // its rejections, and accepts every cancellation.
 type rejectingImportFinalizer struct {
@@ -537,12 +694,14 @@ func (f *rejectingImportFinalizer) FinalizeIncidentBundleJobCancellation(context
 
 // testExportAttempt is what one export attempt run by runTestExportAttempt
 // left: its result, the archives it published and removed, the job outcome it
-// wrote, and how many success finalizations it requested.
+// wrote, how many success finalizations it requested, and the export time the
+// builder was given.
 type testExportAttempt struct {
-	err       error
-	storage   *recordingBundleStorage
-	manager   *recordingJobOperations
-	successes int
+	err        error
+	storage    *recordingBundleStorage
+	manager    *recordingJobOperations
+	successes  int
+	exportedAt time.Time
 }
 
 // runTestExportAttempt runs one export attempt through executeExportJob, as
@@ -551,27 +710,36 @@ type testExportAttempt struct {
 // finalization. The attempt then settles the archive by that outcome.
 func runTestExportAttempt(t *testing.T, finalization error) testExportAttempt {
 	t.Helper()
+	return runTestExportAttemptAt(t, finalization, time.Now)
+}
+
+// runTestExportAttemptAt is runTestExportAttempt with the worker's clock.
+func runTestExportAttemptAt(t *testing.T, finalization error, now func() time.Time) testExportAttempt {
+	t.Helper()
+	builder := &sealedArchiveBuilder{}
 	manager := &recordingJobOperations{}
 	storage := &recordingBundleStorage{}
 	finalizer := &exportSuccessFinalizer{recordingJobFinalizer: recordingJobFinalizer{manager: manager}, result: finalization}
 	worker := &incidentBundleWorker{
-		exporter: sealedArchiveBuilder{}, store: newStore(exportIntentDB{}, executionValidator{}, testAttemptOperationTimeout),
+		exporter: builder, store: newStore(exportIntentDB{}, executionValidator{}, testAttemptOperationTimeout),
 		staging: &portabilityAllocatorFake{}, storage: storage,
 		jobManager: manager, jobFinalizer: finalizer, results: newRecordingResultSink(manager),
-		operationTimeout: testAttemptOperationTimeout, limits: testLimits(), now: time.Now,
+		operationTimeout: testAttemptOperationTimeout, limits: testLimits(), now: now,
 	}
 	payload := exportPayload{JobID: uuid.New(), ActorUserID: uuid.New(), IncidentID: uuid.New(), RequestJSON: json.RawMessage(`{"optional_sections":[],"reference_pack_mode":"refs_only"}`)}
 	err := worker.executeExportJob(context.Background(), jobs.Execution{}, payload)
 	if storage.published != 1 {
 		t.Fatalf("attempt published %d archives before finalization, want 1", storage.published)
 	}
-	return testExportAttempt{err: err, storage: storage, manager: manager, successes: finalizer.calls}
+	return testExportAttempt{err: err, storage: storage, manager: manager, successes: finalizer.calls, exportedAt: builder.exportedAt}
 }
 
-// sealedArchiveBuilder builds an archive with no members.
-type sealedArchiveBuilder struct{}
+// sealedArchiveBuilder builds an archive with no members and keeps the export
+// time it was given.
+type sealedArchiveBuilder struct{ exportedAt time.Time }
 
-func (sealedArchiveBuilder) build(_ context.Context, _ *stagedobjects.Scope, _ uuid.UUID, request exportSelection, _ uuid.UUID, _ time.Time) (bundleArchive, error) {
+func (b *sealedArchiveBuilder) build(_ context.Context, _ *stagedobjects.Scope, _ uuid.UUID, request exportSelection, _ uuid.UUID, exportedAt time.Time) (bundleArchive, error) {
+	b.exportedAt = exportedAt
 	return bundleArchive{ManifestSHA256: strings.Repeat("e", 64), Manifest: bundleManifest{ReferencePackMode: request.ReferencePackMode, OptionalSections: []string{}, RequiredCapabilities: []string{}}}, nil
 }
 
@@ -697,11 +865,27 @@ func (o *recordingJobOperations) ObserveCancellation(_ context.Context, _ jobs.E
 	return func() {}
 }
 
-func (*recordingJobOperations) UpdateProgress(context.Context, jobs.Execution, jobs.Progress, *string) (jobs.Resource, error) {
-	return jobs.Resource{}, nil
+// write is the execution check Jobs runs before a progress or failure write:
+// a cancellation request refuses the write.
+func (o *recordingJobOperations) write() error {
+	o.writes++
+	if o.writes == o.cancelAtWrite {
+		o.cancelRequested = true
+	}
+	if o.cancelRequested {
+		return jobs.ErrCancellationRequested
+	}
+	return nil
+}
+
+func (o *recordingJobOperations) UpdateProgress(context.Context, jobs.Execution, jobs.Progress, *string) (jobs.Resource, error) {
+	return jobs.Resource{}, o.write()
 }
 
 func (o *recordingJobOperations) CompleteFailed(_ context.Context, _ jobs.Execution, completion jobs.FailureCompletion) (jobs.Resource, error) {
+	if err := o.write(); err != nil {
+		return jobs.Resource{}, err
+	}
 	o.failed = &completion
 	return jobs.Resource{}, nil
 }

@@ -59,9 +59,10 @@ func prepareImport(ctx context.Context, descriptor sourceport.Descriptor, stateM
 	}
 	members, err := sourceport.PrepareMembers(ctx, descriptor, bundle, importContext.BundleVersion)
 	if err != nil {
+		// A row that cannot be decoded admits no identity (Core 01 REQ-01-640).
 		var malformed *incidentportability.StrictNDJSONDecodeError
 		if errors.As(err, &malformed) {
-			return preparedImport{}, &incidentportability.MalformedPayloadError{Err: err}
+			return preparedImport{}, descriptor.DeclaredFailure("links_tags.source_identity_admitted")
 		}
 		return preparedImport{}, err
 	}
@@ -119,7 +120,7 @@ func (value *preparedImport) stage(ctx context.Context, members *incidentportabi
 				return err
 			}
 			if err := incidentportability.ReadPreparedRows(ctx, store, *stream, incidentportability.RawRowCodec{}, func(row map[string]any) error {
-				rowID := incidentportability.SourceRowID(row, path.stableIdentity)
+				rowID := sourceRowID(row, path.stableIdentity)
 				for _, column := range columns {
 					if row[column] == nil {
 						continue

@@ -110,8 +110,8 @@ func checkPortabilityParticipantDeadlines(t *testing.T) {
 			Policies: []ExtensionPolicy{policy}, Presence: portabilityPresenceFake{present: true},
 			Participants: []ExtensionParticipant{&portabilityParticipantFake{id: policy.ParticipantID}}, Allocator: &portabilityAllocatorFake{}, SnapshotReads: portabilityReadFactoryFake{}, ImportDependencies: portabilityReadFactoryFake{},
 		})
-		if !errors.Is(err, ErrPortabilityUnavailable) {
-			t.Fatalf("orchestrator without a participant deadline: %v", err)
+		if err == nil || errors.Is(err, errPortabilityUnavailable) {
+			t.Fatalf("orchestrator without a participant deadline: %v; want a construction error, not a verdict", err)
 		}
 		orchestrator := orchestrate(t, &portabilityParticipantFake{id: policy.ParticipantID}, &portabilityAllocatorFake{}, time.Second, func(error) {})
 		if orchestrator.timeout != budget || orchestrator.timeoutSeconds() != 0 {

@@ -87,7 +87,9 @@ func (a *Adapter) ValidateSourcePortContract() error {
 }
 
 func (a *Adapter) Export(ctx context.Context, exportContext ExportContext) error {
-	if a == nil || a.export == nil || exportContext.Query == nil || exportContext.Members == nil || exportContext.Actors == nil || exportContext.IncidentID == uuid.Nil {
+	// Every export resolves historical attribution (ResolveImportedActors).
+	if a == nil || a.export == nil || exportContext.Query == nil || exportContext.Members == nil || exportContext.Actors == nil ||
+		exportContext.PortableAttributions == nil || exportContext.IncidentID == uuid.Nil {
 		return fmt.Errorf("%w: missing export", ErrInvalidCatalog)
 	}
 	return a.export(ctx, exportContext)

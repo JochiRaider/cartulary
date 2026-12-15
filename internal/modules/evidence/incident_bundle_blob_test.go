@@ -260,58 +260,60 @@ func TestEvidencePortableBlobAdmission_Unit(t *testing.T) {
 }
 
 // TestEvidencePortableBlobRewriteAdmitsOnlyNamedBlobs_Unit proves Core 01
-// REQ-01-428 and AC-675: every blob member is named by an available or
-// quarantined object blob row, and a member no row names fails Evidence's
-// declared invariant after the staged blobs are abandoned.
+// REQ-01-428 and AC-675: Evidence's preparation admits a blob member only when
+// an available or quarantined object blob row names it, and refuses one no
+// row names with its declared invariant, at Evidence's catalog position and
+// before any blob is staged. The staging rewrite then only stages.
 func TestEvidencePortableBlobRewriteAdmitsOnlyNamedBlobs_Unit(t *testing.T) {
 	t.Parallel()
 	incident := uuid.New()
+	input := evidencePortableInput(t, incident, uuid.New())
+	port := evidence.NewIncidentBundleSourcePort()
 	unnamedBytes := []byte("a blob no row names\n")
 	unnamedSum := sha256.Sum256(unnamedBytes)
 	unnamedPath := "blobs/sha256/" + hex.EncodeToString(unnamedSum[:])
 	portableSum := sha256.Sum256(portableBlobTestBytes)
 	portablePath := "blobs/sha256/" + hex.EncodeToString(portableSum[:])
-	rewrite := func(t *testing.T, bundle portabilitysupport.MapBundle) (*stagedobjects.PreparedResources, *portableBlobStaging, error) {
+	prepare := func(t *testing.T, bundle portabilitysupport.MapBundle) error {
 		t.Helper()
-		staging := &portableBlobStaging{}
-		portability, err := evidence.NewIncidentBundleBlobPortability(unusedPortableBlobStore{}, staging)
-		if err != nil {
-			t.Fatal(err)
-		}
-		prepared, err := portability.RewriteAndStageObjectBlobs(t.Context(), bundle, portabilitysupport.NewPreparationStore(), incident, "named-blobs")
-		return prepared, staging, err
+		_, err := port.PrepareImport(t.Context(), bundle, input)
+		return err
 	}
 	for _, state := range []string{"available", "quarantined"} {
 		t.Run(state+" row names its blob", func(t *testing.T) {
-			prepared, staging, err := rewrite(t, portableBlobTestBundle(t, portableBlobTestRow(incident, 1, state)))
-			if err != nil || prepared == nil || staging.staged != 1 || staging.abandoned != 0 {
-				t.Fatalf("named blob: prepared=%v staged=%d abandoned=%d err=%v", prepared != nil, staging.staged, staging.abandoned, err)
+			if err := prepare(t, portableBlobTestBundle(t, portableBlobTestRow(incident, 1, state))); err != nil {
+				t.Fatalf("named blob: %v", err)
 			}
 		})
 		t.Run(state+" row beside an unnamed blob", func(t *testing.T) {
 			bundle := portableBlobTestBundle(t, portableBlobTestRow(incident, 1, state))
 			bundle[unnamedPath] = bytes.Clone(unnamedBytes)
-			prepared, staging, err := rewrite(t, bundle)
-			requireEvidencePortableFailure(t, err, "object_metadata_agree")
-			if prepared != nil || staging.staged != 1 || staging.abandoned != 1 {
-				t.Fatalf("unnamed blob: prepared=%v staged=%d abandoned=%d", prepared != nil, staging.staged, staging.abandoned)
-			}
+			requireEvidencePortableFailure(t, prepare(t, bundle), "object_metadata_agree")
 		})
 	}
 	t.Run("no rows beside an unnamed blob", func(t *testing.T) {
 		bundle := portableBlobTestBundle(t)
 		bundle[unnamedPath] = bytes.Clone(unnamedBytes)
-		_, _, err := rewrite(t, bundle)
-		requireEvidencePortableFailure(t, err, "object_metadata_agree")
+		requireEvidencePortableFailure(t, prepare(t, bundle), "object_metadata_agree")
 	})
 	for _, state := range []string{"pending", "failed"} {
 		t.Run(state+" row names no blob", func(t *testing.T) {
 			bundle := portableBlobTestBundle(t, portableBlobTestRow(incident, 1, state))
 			bundle[portablePath] = bytes.Clone(portableBlobTestBytes)
-			_, _, err := rewrite(t, bundle)
-			requireEvidencePortableFailure(t, err, "object_metadata_agree")
+			requireEvidencePortableFailure(t, prepare(t, bundle), "object_metadata_agree")
 		})
 	}
+	t.Run("staging stages the blobs rows name", func(t *testing.T) {
+		staging := &portableBlobStaging{}
+		portability, err := evidence.NewIncidentBundleBlobPortability(unusedPortableBlobStore{}, staging)
+		if err != nil {
+			t.Fatal(err)
+		}
+		prepared, err := portability.RewriteAndStageObjectBlobs(t.Context(), portableBlobTestBundle(t, portableBlobTestRow(incident, 1, "available")), portabilitysupport.NewPreparationStore(), incident, "named-blobs")
+		if err != nil || prepared == nil || staging.staged != 1 || staging.abandoned != 0 {
+			t.Fatalf("named blob: prepared=%v staged=%d abandoned=%d err=%v", prepared != nil, staging.staged, staging.abandoned, err)
+		}
+	})
 }
 
 // unusedPortableBlobStore satisfies composition; the import rewrite reads only

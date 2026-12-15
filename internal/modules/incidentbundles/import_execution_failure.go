@@ -10,9 +10,19 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
 )
 
+// importCompletionScope is what the import's completion uses of its
+// Reference Data execution scope: cleanup and terminal publication within the
+// scope's grace, and failure finalization's abort.
+// *reference_data.IncidentReferenceExecution is the one scope.
+type importCompletionScope interface {
+	importAbortScope
+	CompleteCleanup(func(context.Context) error) error
+	CompleteFinalization(func(context.Context) error) error
+}
+
 // The common finalizer has either not begun or proved rollback before this is
 // called. Keep abort publication outside the expired verification context.
-func (w *incidentBundleWorker) finishImportFailure(ctx context.Context, scope *reference_data.IncidentReferenceExecution, execution jobs.Execution, cause error) error {
+func (w *incidentBundleWorker) finishImportFailure(ctx context.Context, scope importCompletionScope, execution jobs.Execution, cause error) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
@@ -75,14 +85,4 @@ func (w *incidentBundleWorker) finalizeImportFailure(ctx context.Context, scope 
 func fatalFailure(err error) bool {
 	var fatal interface{ FatalReasonCode() string }
 	return errors.As(err, &fatal) && fatal.FatalReasonCode() != ""
-}
-
-func importCleanupError(primary, cleanup error) error {
-	if fatalFailure(primary) {
-		return primary
-	}
-	if cleanup != nil {
-		return cleanup
-	}
-	return primary
 }

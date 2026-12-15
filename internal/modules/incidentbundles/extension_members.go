@@ -83,8 +83,6 @@ type extensionMemberWriter struct {
 	paths        map[string]incidentportability.Member
 	closed       bool
 	maximumItems int
-	// maximumMembers is the configured limits.archives.max_members.
-	maximumMembers int64
 }
 
 func (w *extensionMemberWriter) WriteMember(ctx context.Context, path string, source io.Reader) (incidentportability.Member, error) {
@@ -93,9 +91,6 @@ func (w *extensionMemberWriter) WriteMember(ctx context.Context, path string, so
 	}
 	if len(w.paths) >= w.maximumItems {
 		return incidentportability.Member{}, ErrPortabilityLimit
-	}
-	if int64(len(w.paths)) >= w.maximumMembers {
-		return incidentportability.Member{}, ErrPortabilityPayload
 	}
 	if _, duplicate := w.paths[path]; duplicate {
 		return incidentportability.Member{}, ErrPortabilityPayload
@@ -125,9 +120,6 @@ func decodeExtensionCatalogs(ctx context.Context, source incidentportability.Mem
 	for _, member := range source.Members() {
 		if !strings.HasPrefix(member.Path, "ext/extensions/") {
 			continue
-		}
-		if _, duplicate := members[member.Path]; duplicate {
-			return nil, ErrPortabilityPayload
 		}
 		members[member.Path] = member
 		parts := strings.Split(member.Path, "/")
@@ -193,9 +185,17 @@ func decodeExtensionCatalogs(ctx context.Context, source incidentportability.Mem
 	return result, nil
 }
 
-type actorReferenceSet struct{ ids map[string]struct{} }
+// actorReferenceSet collects the actors export must describe. Its limit holds
+// the collection under the roster's control limit: past it, no roster could
+// describe them (actors.resource_bounded).
+type actorReferenceSet struct {
+	ids   map[string]struct{}
+	limit int64
+}
 
-func newActorReferenceSet() *actorReferenceSet { return &actorReferenceSet{ids: map[string]struct{}{}} }
+func newActorReferenceSet() *actorReferenceSet {
+	return &actorReferenceSet{ids: map[string]struct{}{}, limit: incidentportability.MaxControlMemberBytes / 36}
+}
 func (s *actorReferenceSet) RecordActorReference(id uuid.UUID) error {
 	if s == nil || id == uuid.Nil {
 		return actorReferenceFailure()
@@ -203,8 +203,8 @@ func (s *actorReferenceSet) RecordActorReference(id uuid.UUID) error {
 	if _, exists := s.ids[id.String()]; exists {
 		return nil
 	}
-	if int64(len(s.ids)) >= incidentportability.MaxControlMemberBytes/36 {
-		return ErrPortabilityLimit
+	if int64(len(s.ids)) >= s.limit {
+		return actorRosterBoundFailure()
 	}
 	s.ids[id.String()] = struct{}{}
 	return nil

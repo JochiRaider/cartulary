@@ -31,18 +31,19 @@ func (b bundleBuilder) exportActors(ctx context.Context, q incidentportability.Q
 		ids = append(ids, id)
 	}
 	sort.Strings(ids)
+	// The first descriptor of an actor is the one the roster writes: a later
+	// different one fails the merge. So the budget counts each written row once.
 	descriptors := map[string]portableActorDescriptor{}
-	var descriptorBytes int
+	var budget actorRosterBudget
 	admitDescriptor := func(descriptor portableActorDescriptor) error {
 		if _, exists := descriptors[descriptor.ActorID]; !exists {
-			encoded, err := incidentportability.CanonicalJSONString(map[string]any{"actor_id": descriptor.ActorID, "display_name": descriptor.DisplayName, "email_hint": descriptor.EmailHint, "provider_subject_hint": descriptor.ProviderSubjectHint})
+			row, err := encodeActorRow(descriptor)
 			if err != nil {
 				return err
 			}
-			if int64(len(encoded)) > incidentportability.MaxControlMemberBytes-int64(descriptorBytes) {
-				return ErrPortabilityLimit
+			if err := budget.admit(row); err != nil {
+				return err
 			}
-			descriptorBytes += len(encoded)
 		}
 		return mergePortableActorDescriptor(descriptors, descriptor)
 	}
@@ -121,23 +122,40 @@ SELECT source_actor_id,
 		if !ok {
 			return nil, actorReferenceFailure()
 		}
-		row := map[string]any{"actor_id": descriptor.ActorID, "display_name": descriptor.DisplayName}
-		if descriptor.EmailHint != "" {
-			row["email_hint"] = descriptor.EmailHint
-		}
-		if descriptor.ProviderSubjectHint != "" {
-			row["provider_subject_hint"] = descriptor.ProviderSubjectHint
-		}
-		encoded, err := incidentportability.CanonicalJSONString(row)
+		row, err := encodeActorRow(descriptor)
 		if err != nil {
 			return nil, err
 		}
-		if int64(len(encoded)) > incidentportability.MaxControlMemberBytes-int64(payload.Len()) {
-			return nil, ErrPortabilityLimit
-		}
-		payload.Write(encoded)
+		payload.Write(row)
 	}
 	return payload.Bytes(), nil
+}
+
+// encodeActorRow is one data/actors.ndjson row: the closed member set of Core
+// 01 REQ-01-443, with each hint only when present.
+func encodeActorRow(descriptor portableActorDescriptor) ([]byte, error) {
+	row := map[string]any{"actor_id": descriptor.ActorID, "display_name": descriptor.DisplayName}
+	if descriptor.EmailHint != "" {
+		row["email_hint"] = descriptor.EmailHint
+	}
+	if descriptor.ProviderSubjectHint != "" {
+		row["provider_subject_hint"] = descriptor.ProviderSubjectHint
+	}
+	return incidentportability.CanonicalJSONString(row)
+}
+
+// actorRosterBudget holds data/actors.ndjson to the 64 MiB control limit of
+// Core 01 REQ-01-686 in both directions: export stops collecting descriptors
+// whose rows would pass it, and import refuses a roster whose rows pass it.
+// Either fails actors.resource_bounded (REQ-01-443).
+type actorRosterBudget struct{ used int64 }
+
+func (b *actorRosterBudget) admit(row []byte) error {
+	if int64(len(row)) > incidentportability.MaxControlMemberBytes-b.used {
+		return actorRosterBoundFailure()
+	}
+	b.used += int64(len(row))
+	return nil
 }
 
 type portableActorDescriptor struct {
@@ -162,17 +180,19 @@ func mergePortableActorDescriptor(descriptors map[string]portableActorDescriptor
 // data/actors.ndjson: which columns of a family's rows name actors is that
 // family's declaration, and its own port reports an actor the roster lacks.
 func validateImportedActors(ctx context.Context, members incidentportability.MemberReader) (sourceport.ActorCatalog, error) {
+	if roster, listed := members.Member("data/actors.ndjson"); listed && roster.ByteSize > incidentportability.MaxControlMemberBytes {
+		return sourceport.ActorCatalog{}, actorRosterBoundFailure()
+	}
 	descriptors := []sourceport.ActorDescriptor{}
-	var rosterBytes int64
+	var budget actorRosterBudget
 	var previousActorID string
 	err := incidentportability.WalkPath(ctx, members, "data/actors.ndjson", func(row map[string]any) error {
 		encoded, err := incidentportability.CanonicalJSONString(row)
 		if err != nil {
 			return actorReferenceFailure()
 		}
-		rosterBytes += int64(len(encoded))
-		if rosterBytes > incidentportability.MaxControlMemberBytes {
-			return actorReferenceFailure()
+		if err := budget.admit(encoded); err != nil {
+			return err
 		}
 		descriptor, err := decodePortableActorDescriptor(row)
 		if err != nil {
@@ -274,5 +294,13 @@ func actorReferenceFailure() error {
 		ReasonCode:     "source_family_invalid",
 		SourceFamilyID: "actors",
 		InvariantID:    "actors.reference_complete",
+	}
+}
+
+func actorRosterBoundFailure() error {
+	return &verificationError{
+		ReasonCode:     "source_family_invalid",
+		SourceFamilyID: "actors",
+		InvariantID:    "actors.resource_bounded",
 	}
 }

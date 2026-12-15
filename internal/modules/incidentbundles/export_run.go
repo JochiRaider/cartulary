@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -37,10 +38,10 @@ func (w *incidentBundleWorker) executeExportJob(ctx context.Context, execution j
 	return run.end(ctx, run.run(ctx))
 }
 
-// end releases what the attempt still holds and joins the release errors to
-// the attempt's result.
+// end releases what the attempt still holds and returns the attempt's result.
 func (r *exportRun) end(ctx context.Context, err error) error {
-	return errors.Join(err, r.held.release(ctx, r.operationTimeout))
+	r.held.release(ctx, r.operationTimeout)
+	return err
 }
 
 func (r *exportRun) run(ctx context.Context) error {
@@ -53,7 +54,9 @@ func (r *exportRun) run(ctx context.Context) error {
 		return r.fail(ctx, r.execution, exportJob, err)
 	}
 	bundleID := uuid.New()
-	exportedAt := r.now().UTC()
+	// PostgreSQL keeps microseconds, so the manifest and the descriptor name
+	// one instant only at that precision.
+	exportedAt := r.now().UTC().Truncate(time.Microsecond)
 	var archive bundleArchive
 	var published PublishedBundle
 	err := r.observed(ctx, r.execution, func(ctx context.Context) error {

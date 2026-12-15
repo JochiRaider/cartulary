@@ -62,7 +62,8 @@ func (w *incidentBundleWorker) executeImportJob(ctx context.Context, execution j
 	if fatalFailure(err) || errors.Is(err, ErrJobFinalizationIndeterminate) {
 		run.held.outcomeUnknown()
 	}
-	return errors.Join(err, run.held.release(ctx, w.operationTimeout))
+	run.held.release(ctx, w.operationTimeout)
+	return err
 }
 
 func (r *importRun) run(ctx context.Context) error {
@@ -128,22 +129,31 @@ func (r *importRun) stage(ctx context.Context) error {
 	return nil
 }
 
-// complete prepares and commits the import inside the reference scope. The
-// scope completes the release of everything held after the staged input:
-// what staging acquired and what preparation adds. A failure whose commit is
-// proven absent then ends the job with its classified outcome.
+// complete prepares and commits the import inside the reference scope, then
+// settles the attempt's outcome.
 func (r *importRun) complete(attemptCtx, ctx context.Context, scope *reference_data.IncidentReferenceExecution) error {
 	committed, err := r.prepareAndCommit(ctx, scope)
-	if cleanupErr := r.held.releaseAfter(stagedInputResource, scope.CompleteCleanup); cleanupErr != nil {
-		err = importCleanupError(err, cleanupErr)
-	}
-	if err == nil || committed || fatalFailure(err) {
+	return r.settleOutcome(attemptCtx, scope, committed, err)
+}
+
+// settleOutcome has the scope complete the release of everything held after
+// the staged input, what staging acquired and what preparation added, then
+// ends a job whose commit is proven absent with err's classified outcome. The
+// outcome stands whatever a release leaves (Core 01 REQ-01-486): a committed
+// import returns only its own result, and a verdict or a retryable conflict
+// keeps its outcome. Only a fatal cleanup lifetime, which selected process
+// termination, ends the attempt without one.
+func (r *importRun) settleOutcome(attemptCtx context.Context, scope importCompletionScope, committed bool, err error) error {
+	cleanupErr := r.held.releaseAfter(stagedInputResource, scope.CompleteCleanup)
+	switch {
+	case fatalFailure(err):
+		return err
+	case fatalFailure(cleanupErr):
+		return cleanupErr
+	case err == nil || committed:
 		return err
 	}
-	if finishErr := r.finishImportFailure(attemptCtx, scope, r.execution, err); finishErr != nil {
-		return importCleanupError(err, finishErr)
-	}
-	return nil
+	return r.finishImportFailure(attemptCtx, scope, r.execution, err)
 }
 
 // prepareAndCommit reports whether the import committed. A commit whose

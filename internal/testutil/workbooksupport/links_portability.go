@@ -24,7 +24,8 @@ func RequireLinksPortableRoundTrip(t testing.TB, db dbport.DB, incidentID, actor
 	if err != nil {
 		t.Fatal(err)
 	}
-	exported, err := portabilitysupport.Export(port, ctx, sourceport.ExportContext{Query: db, IncidentID: incidentID, PortableAttributions: incidentbundles.PortableSourceAttributions()})
+	roster := portabilitysupport.ActorRoster{}
+	exported, err := portabilitysupport.Export(port, ctx, sourceport.ExportContext{Query: db, IncidentID: incidentID, PortableAttributions: incidentbundles.PortableSourceAttributions(), Actors: roster})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +33,7 @@ func RequireLinksPortableRoundTrip(t testing.TB, db dbport.DB, incidentID, actor
 	for _, file := range exported {
 		bundle[file.Path] = file.Payload
 	}
-	actors, err := portabilitysupport.ReferencedActors(bundle)
+	actors, err := roster.Catalog()
 	if err != nil {
 		t.Fatal(err)
 	}

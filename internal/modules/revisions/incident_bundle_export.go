@@ -104,19 +104,9 @@ SELECT change_set_id, incident_id, actor_user_id, source, reason,
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	portableActors := map[string]string{}
-	if exportContext.PortableAttributions != nil && len(rowIDs) > 0 {
-		portableActors, err = exportContext.PortableAttributions.ResolvePortableSourceActors(
-			ctx,
-			exportContext.Query,
-			exportContext.IncidentID,
-			"change_sets",
-			"actor_user_id",
-			rowIDs,
-		)
-		if err != nil {
-			return nil, err
-		}
+	portableActors, err := sourceport.ResolveImportedActors(ctx, exportContext.PortableAttributions, exportContext.Query, exportContext.IncidentID, "change_sets", "actor_user_id", rowIDs)
+	if err != nil {
+		return nil, err
 	}
 	rows.Close()
 	for _, row := range changeSets {

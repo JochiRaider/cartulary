@@ -9,7 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"strings"
+	"slices"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -30,12 +30,17 @@ type capture struct {
 }
 
 // Export captures a port's members. A caller that names no actor references
-// gets a set that records every actor, as the core's roster does.
+// gets a set that records every actor, as the core's roster does, and one
+// that names no attribution resolver gets one that reports no imported actor,
+// as for state this deployment wrote itself.
 func Export(port sourceport.Port, ctx context.Context, input sourceport.ExportContext) ([]File, error) {
 	destination := &capture{paths: map[string]bool{}}
 	input.Members = destination
 	if input.Actors == nil {
-		input.Actors = recordedActors{}
+		input.Actors = ActorRoster{}
+	}
+	if input.PortableAttributions == nil {
+		input.PortableAttributions = ImportedActors{}
 	}
 	if err := port.Export(ctx, input); err != nil {
 		return nil, err
@@ -43,16 +48,50 @@ func Export(port sourceport.Port, ctx context.Context, input sourceport.ExportCo
 	return destination.files, nil
 }
 
-// recordedActors accepts every actor an export records, except the nil
-// identity the core's roster refuses.
-type recordedActors map[uuid.UUID]struct{}
+// ImportedActors is a focused export's attribution resolver: each listed
+// table column reports, for every row an export asks about, the actor a
+// bundle import preserved, as the production resolver reports imported rows.
+type ImportedActors map[ImportedColumn]uuid.UUID
 
-func (r recordedActors) RecordActorReference(id uuid.UUID) error {
+// ImportedColumn names one actor column of a source table.
+type ImportedColumn struct{ Table, Column string }
+
+func (a ImportedActors) ResolvePortableSourceActors(_ context.Context, _ incidentportability.Queryer, _ uuid.UUID, table, column string, rowIDs []string) (map[string]string, error) {
+	resolved := map[string]string{}
+	if actor, ok := a[ImportedColumn{Table: table, Column: column}]; ok {
+		for _, rowID := range rowIDs {
+			resolved[rowID] = actor.String()
+		}
+	}
+	return resolved, nil
+}
+
+// ActorRoster records every actor an export reports, except the nil identity
+// the core's roster refuses. Its catalog admits exactly those actors, as the
+// bundle's actor roster does for the import that reads it (Core 01
+// REQ-01-443); no actor is inferred from a column name.
+type ActorRoster map[uuid.UUID]struct{}
+
+func (r ActorRoster) RecordActorReference(id uuid.UUID) error {
 	if id == uuid.Nil {
 		return errors.New("portable actor identity is missing")
 	}
 	r[id] = struct{}{}
 	return nil
+}
+
+// Catalog returns the recorded actors as a focused import's actor catalog.
+func (r ActorRoster) Catalog() (sourceport.ActorCatalog, error) {
+	ids := make([]string, 0, len(r))
+	for id := range r {
+		ids = append(ids, id.String())
+	}
+	slices.Sort(ids)
+	descriptors := make([]sourceport.ActorDescriptor, 0, len(ids))
+	for _, id := range ids {
+		descriptors = append(descriptors, sourceport.ActorDescriptor{SourceActorID: id, DisplayName: "Actor " + id})
+	}
+	return sourceport.NewActorCatalog(descriptors)
 }
 
 func (c *capture) WriteMember(ctx context.Context, path string, source io.Reader) (incidentportability.Member, error) {
@@ -130,31 +169,4 @@ func PublishFact(ctx context.Context, input sourceport.ImportContext, order []st
 		return input, err
 	}
 	return input, nil
-}
-
-// ReferencedActors admits every source actor a bundle's rows name in a
-// top-level "*_user_id" member, as a focused test's actor catalog.
-func ReferencedActors(bundle MapBundle) (sourceport.ActorCatalog, error) {
-	seen := map[string]bool{}
-	var descriptors []sourceport.ActorDescriptor
-	for _, path := range bundle.Paths() {
-		if !strings.HasSuffix(path, ".ndjson") || len(bundle[path]) == 0 {
-			continue
-		}
-		rows, err := incidentportability.DecodeNDJSON(bundle[path])
-		if err != nil {
-			return sourceport.ActorCatalog{}, err
-		}
-		for _, row := range rows {
-			for column, value := range row {
-				actor, ok := value.(string)
-				if !strings.HasSuffix(column, "_user_id") || !ok || seen[actor] {
-					continue
-				}
-				seen[actor] = true
-				descriptors = append(descriptors, sourceport.ActorDescriptor{SourceActorID: actor, DisplayName: "Actor " + actor})
-			}
-		}
-	}
-	return sourceport.NewActorCatalog(descriptors)
 }

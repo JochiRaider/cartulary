@@ -1,6 +1,7 @@
 package extensionassembly
 
 import (
+	"errors"
 	"reflect"
 	"testing"
 
@@ -59,4 +60,22 @@ func checkIncidentPortabilityPolicies(t *testing.T) {
 			}
 		})
 	}
+	// A profile these capabilities do not serve, and a missing or mistyped
+	// committed-source preparation, are wiring faults: plain errors that the
+	// orchestrator reports as the server's own failure.
+	_, foreignSnapshot := (IncidentPortabilityReads{}).ForSnapshot(&portabilityScopeQuery{}, incident, "another_profile", families)
+	_, foreignImport := (IncidentPortabilityReads{}).ForImport(t.Context(), incidentbundles.PortabilityImportContext{IncidentID: incident}, nil, "another_profile")
+	_, unprepared := (IncidentPortabilityReads{}).ForImport(t.Context(), incidentbundles.PortabilityImportContext{IncidentID: incident}, nil, "network_flow_activity")
+	_, mistyped := (IncidentPortabilityReads{}).ForImport(t.Context(), incidentbundles.PortabilityImportContext{IncidentID: incident, PreparedSources: preparedSourcesFake{}}, nil, "network_flow_activity")
+	for name, err := range map[string]error{"foreign snapshot profile": foreignSnapshot, "foreign import profile": foreignImport, "missing preparation": unprepared, "mistyped preparation": mistyped} {
+		if err == nil || errors.Is(err, incidentbundles.ErrPortabilityLimit) || errors.Is(err, incidentbundles.ErrPortabilityPayload) {
+			t.Errorf("%s: %v; want a plain wiring error", name, err)
+		}
+	}
+}
+
+type preparedSourcesFake struct{}
+
+func (preparedSourcesFake) PreparedSourceValue(string) (any, bool) {
+	return "not a committed-source preparation", true
 }

@@ -714,6 +714,7 @@
     "module.incidentbundles.unit.open_api_and_error_registries_expose_incident_bu_25db0a5cae": [20,20,10],
     "module.incidentbundles.unit.prepared_source_binding": [1,1,1],
     "module.incidentbundles.unit.reconciliation_telemetry": [1],
+    "module.incidentbundles.unit.recovery_contribution_identity": [1],
     "module.incidentbundles.unit.sequence_repair_order": [1,1,1],
     "module.incidentbundles.unit.source_port_catalog": [1,1],
     "module.incidentbundles.unit.storage_reconciliation_failure_paths": [60,60],

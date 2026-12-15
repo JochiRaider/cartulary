@@ -168,7 +168,6 @@ var incidentBundleExportAllowlist = map[string]struct{}{
 	"ErrJobFinalizationIndeterminate":             {},
 	"ErrPortabilityLimit":                         {},
 	"ErrPortabilityPayload":                       {},
-	"ErrPortabilityUnavailable":                   {},
 	"ExportInvocation":                            {},
 	"ExportResult":                                {},
 	"ExtensionExportResultSchema":                 {},
@@ -369,6 +368,7 @@ func TestErrorRegistryUsesExactClosedIncidentBundleSets_Unit(t *testing.T) {
 			"blob_hash_mismatch",
 			"checksum_mismatch",
 			"duplicate_incident_id",
+			"duplicate_incident_key",
 			"initial_admin_unavailable",
 			"invalid_member_path",
 			"malformed_manifest",
@@ -405,8 +405,7 @@ func TestIncidentBundlePortabilityFailuresUseClosedRedactedDetails_Unit(t *testi
 		err           error
 		wantInvariant string
 	}{
-		{name: "participant admission", err: newPortabilityFailure(ErrPortabilityUnavailable, "secret-profile"), wantInvariant: "extension_payload.participant_admitted"},
-		{name: "blocked participant", err: newPortabilityFailure(errPortabilityBlocked, "secret-profile"), wantInvariant: "extension_payload.participant_admitted"},
+		{name: "participant admission", err: newPortabilityFailure(errPortabilityUnavailable, "secret-profile"), wantInvariant: "extension_payload.participant_admitted"},
 		{name: "resource bound", err: newPortabilityFailure(ErrPortabilityLimit, "secret-profile"), wantInvariant: "extension_payload.resource_bounded"},
 		{name: "schema digest", err: newPortabilityFailure(ErrPortabilityPayload, "secret-profile"), wantInvariant: "extension_payload.schema_digest_valid"},
 		{name: "contract", err: newPortabilityFailure(errPortabilityResult, "secret-profile"), wantInvariant: "extension_payload.contract_compatible"},

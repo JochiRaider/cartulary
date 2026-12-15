@@ -15,10 +15,6 @@ func verificationErrorFromPort(err error) error {
 	if errors.Is(err, artifactport.ErrInvalid) {
 		return &verificationError{ReasonCode: "malformed_manifest"}
 	}
-	var malformed *incidentportability.MalformedPayloadError
-	if errors.As(err, &malformed) {
-		return &verificationError{ReasonCode: "malformed_manifest"}
-	}
 	var verification *incidentportability.VerificationFailure
 	if errors.As(err, &verification) {
 		return &verificationError{ReasonCode: verification.ReasonCode}

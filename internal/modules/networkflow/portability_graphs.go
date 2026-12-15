@@ -124,7 +124,7 @@ func (p *preparedNetworkFlow) prepareGraphs(ctx context.Context, preparation inc
 		prepared := preparedPortableGraph{declaration: d}
 		if d.SelectedResult != nil {
 			if preparation == nil {
-				return incidentbundles.ErrPortabilityUnavailable
+				return errPortabilityWiring
 			}
 			composition, _, err := composer.composeSelectedSource(ctx, d)
 			if err != nil {

@@ -713,7 +713,8 @@
       ],
       "invariant_ids": [
         "actors.reference_complete",
-        "actors.inert"
+        "actors.inert",
+        "actors.resource_bounded"
       ]
     },
     {

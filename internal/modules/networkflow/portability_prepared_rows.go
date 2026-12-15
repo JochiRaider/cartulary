@@ -227,7 +227,7 @@ func (c bindingCodec) Values(b preparedBinding) ([]any, error) {
 // in identity order with the importing actor and a destination-keyed digest.
 func (p *preparedNetworkFlow) stageTables(ctx context.Context, preparation incidentportability.MemberWriter, digester safeDigester) (incidentportability.PreparedRowStream, error) {
 	if digester == nil {
-		return incidentportability.PreparedRowStream{}, incidentbundles.ErrPortabilityUnavailable
+		return incidentportability.PreparedRowStream{}, errPortabilityWiring
 	}
 	ids := make([]string, 0, len(p.tables))
 	for id := range p.tables {
@@ -345,7 +345,7 @@ func copyPreparedFamilies(ctx context.Context, tx pgx.Tx, p *portableImportPlan)
 // state. Preparation-time bundle access ends here.
 func (p *preparedNetworkFlow) plan(ctx context.Context, digester safeDigester) (*portableImportPlan, error) {
 	if p == nil || p.preparation == nil {
-		return nil, incidentbundles.ErrPortabilityUnavailable
+		return nil, errPortabilityWiring
 	}
 	tables, err := p.stageTables(ctx, p.preparation, digester)
 	if err != nil {

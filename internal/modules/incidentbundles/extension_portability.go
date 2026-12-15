@@ -36,8 +36,14 @@ const (
 	extensionMemberCatalogSchema = "cartulary.incident_bundle_extension_members.v2"
 )
 
+// The portability verdicts. A participant, or the provider of its
+// dependencies, reports only ErrPortabilityLimit and ErrPortabilityPayload; the
+// unexported verdicts are the orchestrator's own, so no other package can
+// create one. errPortabilityUnavailable is a profile with portable state and
+// no claimed participant; a capability that cannot serve a claimed profile is
+// a wiring fault and returns a plain error.
 var (
-	ErrPortabilityUnavailable = errors.New("extension_state_unavailable_for_portability")
+	errPortabilityUnavailable = errors.New("extension_state_unavailable_for_portability")
 	errPortabilityBlocked     = errors.New("extension_portability_blocked")
 	ErrPortabilityPayload     = errors.New("extension_portability_payload_invalid")
 	ErrPortabilityLimit       = errors.New("extension_portability_input_limit")
@@ -390,7 +396,7 @@ func NewPortabilityOrchestrator(options PortabilityOptions) (*PortabilityOrchest
 			if policy.ClaimState == ClaimStateClaimed {
 				participant, installed := participantMap[policy.ParticipantID]
 				if !installed {
-					return nil, ErrPortabilityUnavailable
+					return nil, fmt.Errorf("claimed extension profile %s has no installed participant %s", policy.ProfileID, policy.ParticipantID)
 				}
 				if participant.ContractSHA256() != policy.ParticipantSHA256 ||
 					participant.SpecializationSchemaID() != policy.ParticipantSchemaID {
@@ -411,7 +417,7 @@ func NewPortabilityOrchestrator(options PortabilityOptions) (*PortabilityOrchest
 	}
 	// Every admitted participant invocation runs under the Table 9-C deadline.
 	if len(participantMap) > 0 && (options.ParticipantTimeout <= 0 || options.CancellationGrace < 0 || options.FatalSink == nil) {
-		return nil, ErrPortabilityUnavailable
+		return nil, errors.New("extension participants require a participant timeout, a cancellation grace and a fatal sink")
 	}
 	if err := options.Limits.validate(); err != nil {
 		return nil, err
@@ -454,7 +460,7 @@ func (o *PortabilityOrchestrator) export(ctx context.Context, query ExportSnapsh
 				continue
 			}
 			if policy.ClaimState != ClaimStateClaimed {
-				return newPortabilityFailure(ErrPortabilityUnavailable, policy.ProfileID)
+				return newPortabilityFailure(errPortabilityUnavailable, policy.ProfileID)
 			}
 			contextBytes, err := canonicaljson.MarshalExtension(portabilityContextMetadata(policy, incidentID, exportJob))
 			if err != nil {
@@ -462,7 +468,7 @@ func (o *PortabilityOrchestrator) export(ctx context.Context, query ExportSnapsh
 			}
 			contextSize := int64(len(contextBytes))
 			if len(policy.Export.StateFamilyIDs) > policy.Export.MaximumItems || contextSize > policy.Export.MaximumInputBytes || contextSize > incidentportability.MaxControlMemberBytes-inputBytes {
-				return ErrPortabilityLimit
+				return newPortabilityFailure(ErrPortabilityLimit, policy.ProfileID)
 			}
 			inputBytes += contextSize
 			access, err := o.reads.ForSnapshot(snapshotReadOnly{query}, incidentID, policy.ProfileID, append([]string(nil), policy.Export.StateFamilyIDs...))
@@ -472,7 +478,7 @@ func (o *PortabilityOrchestrator) export(ctx context.Context, query ExportSnapsh
 			if access == nil || access.ProfileScope() != policy.ProfileID || access.IncidentScope() != incidentID {
 				return fmt.Errorf("extension participant %s received read access of another scope", policy.ProfileID)
 			}
-			emitter := &extensionMemberWriter{destination: members, profileID: policy.ProfileID, paths: map[string]incidentportability.Member{}, maximumItems: policy.Export.MaximumItems, maximumMembers: o.limits.Archives.MaxMembers}
+			emitter := &extensionMemberWriter{destination: members, profileID: policy.ProfileID, paths: map[string]incidentportability.Member{}, maximumItems: policy.Export.MaximumItems}
 			encoded, outputSize, err := o.exportParticipant(ctx, policy, incidentID, access, emitter, actors, metadataBytes)
 			if err != nil {
 				return err
@@ -524,7 +530,7 @@ func (o *PortabilityOrchestrator) exportParticipant(ctx context.Context, policy 
 	}
 	outputSize := int64(len(encoded)) + int64(len(resultBytes))
 	if outputSize > policy.Export.MaximumOutputBytes || outputSize > incidentportability.MaxControlMemberBytes-metadataBytes {
-		return nil, 0, ErrPortabilityLimit
+		return nil, 0, newPortabilityFailure(ErrPortabilityLimit, policy.ProfileID)
 	}
 	if err := deadline.finish(); err != nil {
 		return nil, 0, err
@@ -602,7 +608,7 @@ func (o *PortabilityOrchestrator) prepareImport(ctx context.Context, input Porta
 		}
 		policy, recognized := policies[payload.ProfileID]
 		if !recognized || policy.Mode != portabilityModeParticipant || policy.ClaimState != ClaimStateClaimed {
-			return preparedPortability{}, newPortabilityFailure(ErrPortabilityUnavailable, payload.ProfileID)
+			return preparedPortability{}, newPortabilityFailure(errPortabilityUnavailable, payload.ProfileID)
 		}
 		if payload.ContractMajor != policy.ContractMajor {
 			return preparedPortability{}, newPortabilityFailure(errPortabilityResult, payload.ProfileID)
@@ -619,7 +625,7 @@ func (o *PortabilityOrchestrator) prepareImport(ctx context.Context, input Porta
 		}
 		size := payload.byteSize + int64(len(contextBytes))
 		if len(payload.Members) > policy.Import.MaximumItems || size > policy.Import.MaximumInputBytes || aggregate > incidentportability.MaxControlMemberBytes-size {
-			return preparedPortability{}, ErrPortabilityLimit
+			return preparedPortability{}, newPortabilityFailure(ErrPortabilityLimit, payload.ProfileID)
 		}
 		aggregate += size
 		// Construction installed the participant of every claimed policy.
@@ -694,7 +700,7 @@ func (o *PortabilityOrchestrator) prepareImport(ctx context.Context, input Porta
 			}
 			resultSize := int64(len(resultMetadata)) + int64(len(publicationMetadata))
 			if resultSize > policy.Import.MaximumOutputBytes || resultSize > incidentportability.MaxControlMemberBytes-preparedBytes {
-				return ImportPreparation{}, 0, ErrPortabilityLimit
+				return ImportPreparation{}, 0, newPortabilityFailure(ErrPortabilityLimit, payload.ProfileID)
 			}
 			return result, resultSize, deadline.finish()
 		}()
@@ -806,7 +812,7 @@ func newPortabilityFailure(kind error, profileID string) error {
 
 // participantVerdicts is the closed vocabulary in which a participant, or its
 // dependency provider, rejects the state it was given.
-var participantVerdicts = []error{ErrPortabilityUnavailable, ErrPortabilityLimit, ErrPortabilityPayload}
+var participantVerdicts = []error{ErrPortabilityLimit, ErrPortabilityPayload}
 
 // participantError classifies an error a participant or its dependency
 // provider returned. An error in the participant vocabulary is that verdict,

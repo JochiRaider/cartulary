@@ -32,24 +32,12 @@ func NewIncidentBundleBlobPortability(store objectstore.TypedStore, staging stag
 	return &incidentBundleBlobPortability{
 		IncidentBundleBlobPortability: incidentbundleprovider.NewBlobPortability(store, staging),
 		metadataFailure:               incidentBundleSourceDescriptor().DeclaredFailure("evidence.byte_size_digest_agree"),
-		unreferencedFailure:           incidentBundleSourceDescriptor().DeclaredFailure("evidence.object_metadata_agree"),
 	}, nil
 }
 
 type incidentBundleBlobPortability struct {
 	IncidentBundleBlobPortability
-	metadataFailure     error
-	unreferencedFailure error
-}
-
-// RewriteAndStageObjectBlobs reports a blob member no object blob row names as
-// Evidence's declared invariant (Core 01 REQ-01-428).
-func (p *incidentBundleBlobPortability) RewriteAndStageObjectBlobs(ctx context.Context, members incidentportability.MemberReader, destination incidentportability.MemberWriter, incidentID uuid.UUID, operationID string) (*stagedobjects.PreparedResources, error) {
-	prepared, err := p.IncidentBundleBlobPortability.RewriteAndStageObjectBlobs(ctx, members, destination, incidentID, operationID)
-	if errors.Is(err, incidentbundleprovider.ErrUnreferencedBlob) {
-		return nil, p.unreferencedFailure
-	}
-	return prepared, err
+	metadataFailure error
 }
 
 func (p *incidentBundleBlobPortability) ExportBlobFiles(ctx context.Context, queryer incidentportability.Queryer, incidentID uuid.UUID) (func(context.Context, incidentportability.MemberWriter) error, error) {

@@ -3,10 +3,13 @@ package indicators_test
 import (
 	"bytes"
 	"context"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
 
 	authstoretest "github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/storetest"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
@@ -116,6 +119,38 @@ func TestIndicatorPortableRowsCharacterization_Integration(t *testing.T) {
 		}
 		if !strings.HasSuffix(createdAt, "+00:00") {
 			t.Fatalf("%s created_at = %q, want canonical +00:00", file.Path, createdAt)
+		}
+	}
+
+	// Core 01 REQ-01-443: attribution a bundle import preserved is what export
+	// writes for each attributed column; the runtime actor stays elsewhere.
+	imported := uuid.New()
+	attributed, err := portabilitysupport.Export(contribution.SourcePort, ctx, sourceport.ExportContext{
+		Query: harness.DB, IncidentID: incident.ID,
+		PortableAttributions: portabilitysupport.ImportedActors{
+			{Table: "records", Column: "created_by_user_id"}:                   imported,
+			{Table: "indicator_observations", Column: "created_by_user_id"}:    imported,
+			{Table: "indicator_state_intervals", Column: "created_by_user_id"}: imported,
+		},
+	})
+	if err != nil {
+		t.Fatalf("export imported attribution: %v", err)
+	}
+	for index, file := range attributed {
+		got, err := incidentportability.DecodeNDJSON(file.Payload)
+		if err != nil || len(got) != 1 {
+			t.Fatalf("decode attributed %s: rows=%d err=%v", file.Path, len(got), err)
+		}
+		expected, err := incidentportability.DecodeNDJSON(first[index].Payload)
+		if err != nil || len(expected) != 1 {
+			t.Fatalf("decode %s: rows=%d err=%v", first[index].Path, len(expected), err)
+		}
+		if expected[0]["created_by_user_id"] != actor.ID.String() {
+			t.Fatalf("%s runtime attribution = %#v; want %s", file.Path, expected[0]["created_by_user_id"], actor.ID)
+		}
+		expected[0]["created_by_user_id"] = imported.String()
+		if file.Path != first[index].Path || !reflect.DeepEqual(got[0], expected[0]) {
+			t.Fatalf("attributed %s row = %#v; want %#v", file.Path, got[0], expected[0])
 		}
 	}
 

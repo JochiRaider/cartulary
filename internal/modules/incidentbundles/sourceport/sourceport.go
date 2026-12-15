@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 )
@@ -191,6 +192,17 @@ func (d Descriptor) DeclaredFailure(invariantID string) error {
 		}
 	}
 	return fmt.Errorf("%w: invariant %s is undeclared for family %s", ErrInvalidCatalog, invariantID, d.FamilyID)
+}
+
+// IntegrityViolation reports whether err is a PostgreSQL integrity constraint
+// violation (SQLSTATE class 23). Raised while a port writes rows it admitted,
+// one is a defect of the bundle, which the port reports as the declared
+// invariant the write checks. Every other error, a serialization failure, a
+// deadlock or a lost connection included, keeps its cause, so the
+// coordinator can classify it (Extensions EXT-REQ-219).
+func IntegrityViolation(err error) bool {
+	var postgresError *pgconn.PgError
+	return errors.As(err, &postgresError) && strings.HasPrefix(postgresError.Code, "23")
 }
 
 type Catalog struct {

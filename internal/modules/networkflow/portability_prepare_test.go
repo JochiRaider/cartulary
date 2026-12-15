@@ -131,6 +131,29 @@ func portableAdmissionFixture(t *testing.T) (incidentbundles.ImportInvocation, p
 
 func TestNetworkFlowPortableMemberAdmission(t *testing.T) {
 	t.Run("apply opens no bundle member after Begin", checkPortableWriteOpensNoBundleMember)
+	t.Run("a capability reached without its wiring is a server fault", func(t *testing.T) {
+		invocation, _ := portableAdmissionFixture(t)
+		invocation.PreparationMembers = nil
+		_, preparation := prepareNetworkFlow(t.Context(), invocation, defaultLimits())
+		_, dependencies := NewPortabilityDependencies(uuid.Nil, nil, nil)
+		_, access := NewPortabilityExportAccess(nil, uuid.Nil, nil, nil)
+		_, scope := (&portabilityParticipant{}).Export(t.Context(), incidentbundles.ExportInvocation{})
+		_, plan := (*preparedNetworkFlow)(nil).plan(t.Context(), nil)
+		_, tables := (&preparedNetworkFlow{}).stageTables(t.Context(), nil, nil)
+		for name, err := range map[string]error{
+			"preparation without its member store":   preparation,
+			"dependencies without their sources":     dependencies,
+			"export access without its snapshot":     access,
+			"export retention without its writer":    (&portabilityExportAccess{}).ExportRetained(t.Context(), nil, nil),
+			"export without its snapshot capability": scope,
+			"plan without its preparation":           plan,
+			"tables without their digester":          tables,
+		} {
+			if !errors.Is(err, errPortabilityWiring) || errors.Is(err, incidentbundles.ErrPortabilityLimit) || errors.Is(err, incidentbundles.ErrPortabilityPayload) {
+				t.Errorf("%s: %v; want the wiring fault and no portability verdict", name, err)
+			}
+		}
+	})
 	t.Run("prepared descriptor binds closed owner members", func(t *testing.T) {
 		invocation, _ := portableAdmissionFixture(t)
 		result, err := (&portabilityParticipant{limits: defaultLimits(), digester: &queryCompletionProbe{}}).PrepareImport(t.Context(), invocation, nil)

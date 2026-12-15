@@ -31,7 +31,7 @@ func (r *portabilityExportAccess) ProfileScope() string     { return ProfileID }
 func (r *portabilityExportAccess) IncidentScope() uuid.UUID { return r.incidentID }
 func NewPortabilityExportAccess(query incidentbundles.ExportSnapshotQuery, incidentID uuid.UUID, familyIDs []string, attributions sourceport.PortableAttributionResolver) (incidentbundles.ExportReadCapability, error) {
 	if query == nil || incidentID == uuid.Nil || attributions == nil || !slices.Equal(familyIDs, networkFlowExtensionFamilies) {
-		return nil, incidentbundles.ErrPortabilityUnavailable
+		return nil, errPortabilityWiring
 	}
 	return &portabilityExportAccess{query: query, incidentID: incidentID, attributions: attributions}, nil
 }
@@ -119,7 +119,7 @@ func portabilityPage[T any](rows pgx.Rows, scan func(pgx.Row) (T, error)) ([]T, 
 
 func (r *portabilityExportAccess) ExportRetained(ctx context.Context, members incidentportability.MemberWriter, actors incidentportability.ActorReferences) error {
 	if r == nil || members == nil || actors == nil {
-		return incidentbundles.ErrPortabilityUnavailable
+		return errPortabilityWiring
 	}
 	// Tables export first; their columns rebuild the rows' public objects.
 	tables := map[string]tableRecord{}
@@ -237,7 +237,7 @@ func requirePortabilityExportAccess(invocation incidentbundles.ExportInvocation)
 		ExportRetained(context.Context, incidentportability.MemberWriter, incidentportability.ActorReferences) error
 	})
 	if !ok || invocation.ProfileID != ProfileID || invocation.ContractMajor != contractMajor || invocation.ClaimState != incidentbundles.ClaimStateClaimed || invocation.ReadAccess.IncidentScope() != invocation.IncidentID {
-		return nil, fmt.Errorf("%w: Network Flow snapshot scope", incidentbundles.ErrPortabilityUnavailable)
+		return nil, fmt.Errorf("%w: Network Flow snapshot scope", errPortabilityWiring)
 	}
 	return access, nil
 }

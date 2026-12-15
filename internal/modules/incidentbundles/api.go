@@ -228,9 +228,17 @@ func decodeRequiredCapabilities(raw map[string]json.RawMessage) (bool, *httpapi.
 	if bytesEqualJSONNull(value) {
 		return false, invalidIncidentBundleRequest(field, "field_not_nullable")
 	}
-	var items []string
+	// Each member must be a JSON string: decoding into []string would read
+	// null as "" (Core 01 REQ-01-484).
+	var items []json.RawMessage
 	if err := json.Unmarshal(value, &items); err != nil {
 		return false, invalidIncidentBundleRequest(field, "invalid_required_capabilities")
+	}
+	for _, item := range items {
+		var capability string
+		if len(item) == 0 || item[0] != '"' || json.Unmarshal(item, &capability) != nil {
+			return false, invalidIncidentBundleRequest(field, "invalid_required_capabilities")
+		}
 	}
 	return len(items) > 0, nil
 }

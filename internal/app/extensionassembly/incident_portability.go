@@ -3,6 +3,7 @@ package extensionassembly
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sort"
 
 	"github.com/google/uuid"
@@ -85,24 +86,24 @@ type IncidentPortabilityReads struct{}
 
 func (IncidentPortabilityReads) ForSnapshot(query incidentbundles.ExportSnapshotQuery, incidentID uuid.UUID, profileID string, familyIDs []string) (incidentbundles.ExportReadCapability, error) {
 	if profileID != networkflow.ProfileID {
-		return nil, incidentbundles.ErrPortabilityUnavailable
+		return nil, fmt.Errorf("incident portability reads do not serve profile %s", profileID)
 	}
 	return networkflow.NewPortabilityExportAccess(query, incidentID, familyIDs, incidentbundles.PortableSourceAttributions())
 }
 func (IncidentPortabilityReads) ForImport(ctx context.Context, input incidentbundles.PortabilityImportContext, members incidentportability.MemberReader, profileID string) (incidentbundles.ImportDependencyAccess, error) {
 	if profileID != networkflow.ProfileID {
-		return nil, incidentbundles.ErrPortabilityUnavailable
+		return nil, fmt.Errorf("incident portability dependencies do not serve profile %s", profileID)
 	}
 	// Reuse the core committed-source preparation of this same operation. It
 	// already proved these admitted members; preparing them again is unbounded
 	// duplicate work inside the participant deadline.
 	if input.PreparedSources == nil {
-		return nil, incidentbundles.ErrPortabilityUnavailable
+		return nil, errors.New("incident portability dependencies require the committed-source preparation")
 	}
 	value, ok := input.PreparedSources.PreparedSourceValue(imports.CommittedSourcesFamilyID)
 	sources, typed := value.(*imports.PreparedCommittedSources)
 	if !ok || !typed || sources == nil {
-		return nil, incidentbundles.ErrPortabilityUnavailable
+		return nil, errors.New("incident portability dependencies found no typed committed-source preparation")
 	}
 	indicatorReferences, err := indicators.NewPortableReferences(members, input.IncidentID)
 	if err != nil {

@@ -24,20 +24,6 @@ type AttributionRecorder interface {
 	FlushImportedAttributions(ctx context.Context, source MemberReader, streams ...AttributionStream) error
 }
 
-var errUnexpectedColumns = errors.New("incident portability row contains undeclared columns")
-
-type MalformedPayloadError struct {
-	Err error
-}
-
-func (e *MalformedPayloadError) Error() string {
-	return "incident portability payload malformed: " + e.Err.Error()
-}
-
-func (e *MalformedPayloadError) Unwrap() error {
-	return e.Err
-}
-
 type VerificationFailure struct {
 	ReasonCode string
 }
@@ -66,49 +52,10 @@ func FixedImportFailurePath(err error) (string, bool) {
 	return failure.logicalPath, true
 }
 
-func ValidateAllowedColumns(row map[string]any, allowed []string) error {
-	allowedSet := make(map[string]struct{}, len(allowed))
-	for _, column := range allowed {
-		allowedSet[column] = struct{}{}
-	}
-	for column := range row {
-		if _, ok := allowedSet[column]; !ok {
-			return errUnexpectedColumns
-		}
-	}
-	return nil
-}
-
+// DecodeNDJSON decodes a whole strict NDJSON payload into its objects. Each
+// owner reports a payload it refuses under its own declared invariant.
 func DecodeNDJSON(payload []byte) ([]map[string]any, error) {
-	rows, err := decodeStrictNDJSONObjects(payload)
-	if err != nil {
-		return nil, &MalformedPayloadError{Err: err}
-	}
-	return rows, nil
-}
-
-func ValidateRequiredColumns(row map[string]any, required []string, identity []string) error {
-	for _, column := range required {
-		if _, ok := row[column]; !ok {
-			return &VerificationFailure{ReasonCode: "malformed_manifest"}
-		}
-	}
-	if SourceRowID(row, identity) == "" {
-		return &VerificationFailure{ReasonCode: "malformed_manifest"}
-	}
-	return nil
-}
-
-func SourceRowID(row map[string]any, identity []string) string {
-	parts := make([]string, 0, len(identity))
-	for _, column := range identity {
-		value := StringFromAny(row[column])
-		if strings.TrimSpace(value) == "" {
-			return ""
-		}
-		parts = append(parts, value)
-	}
-	return strings.Join(parts, ":")
+	return decodeStrictNDJSONObjects(payload)
 }
 
 func CanonicalRawJSON(raw []byte) ([]byte, error) {

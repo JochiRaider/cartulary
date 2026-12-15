@@ -2,6 +2,8 @@ package incidentbundles_test
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"io"
 	"maps"
@@ -375,6 +377,32 @@ func TestIncidentBundleRejectionStagesAndBlobStaging_Integration(t *testing.T) {
 		}
 		if encoded, err := json.Marshal(terminal); err != nil || strings.Contains(string(encoded), hostile) {
 			t.Fatalf("records failure exposed hostile source content: %s (%v)", encoded, err)
+		}
+	})
+
+	// Evidence precedes Revisions in the catalog (Core 01 REQ-01-641), so a
+	// bundle holding a blob no row names and a Revisions defect reports
+	// Evidence's verdict. The defect alone fails Revisions first.
+	t.Run("family order: an unreferenced blob before a later family's defect", func(t *testing.T) {
+		rows := decodeNDJSONRows(t, members["data/record_revisions.ndjson"])
+		if len(rows) == 0 {
+			t.Fatal("the revisions fixture holds no row")
+		}
+		rows[0] = maps.Clone(rows[0])
+		rows[0]["unknown_member"] = true
+		defect := members.withMember("data/record_revisions.ndjson", encodeNDJSONRows(t, rows))
+		terminal := assertImportFailureLeavesState(t, targetHarness, targetAdmin, incidentID, "txn-import-revisions-defect",
+			writeStructuredBundle(t, defect), "source_family_invalid")
+		if family := terminal["error_summary"].(map[string]any)["details"].(map[string]any)["source_family_id"]; family != "revisions" {
+			t.Fatalf("the Revisions defect alone failed family %v, want revisions", family)
+		}
+		unnamed := []byte("a blob no object blob row names\n")
+		sum := sha256.Sum256(unnamed)
+		terminal = assertImportFailureLeavesState(t, targetHarness, targetAdmin, incidentID, "txn-import-unreferenced-blob-first",
+			writeStructuredBundle(t, defect.withMember("blobs/sha256/"+hex.EncodeToString(sum[:]), unnamed)), "source_family_invalid")
+		details := terminal["error_summary"].(map[string]any)["details"].(map[string]any)
+		if len(details) != 3 || details["source_family_id"] != "evidence" || details["invariant_id"] != "evidence.object_metadata_agree" {
+			t.Fatalf("an unreferenced blob beside a Revisions defect failed %#v", details)
 		}
 	})
 

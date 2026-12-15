@@ -44,7 +44,8 @@ func TestLinksSourceStateStrictRoundTripAndAtomicFailure_Integration(t *testing.
 	)
 	linktest.SeedRecordTag(t, harness.DB, incident.ID, actor.ID, tagID, sourceID, "urgent")
 
-	exported, err := portabilitysupport.Export(port, ctx, sourceport.ExportContext{Query: harness.DB, IncidentID: incident.ID, PortableAttributions: incidentbundles.PortableSourceAttributions()})
+	roster := portabilitysupport.ActorRoster{}
+	exported, err := portabilitysupport.Export(port, ctx, sourceport.ExportContext{Query: harness.DB, IncidentID: incident.ID, PortableAttributions: incidentbundles.PortableSourceAttributions(), Actors: roster})
 	if err != nil {
 		t.Fatalf("export source state: %v", err)
 	}
@@ -52,7 +53,7 @@ func TestLinksSourceStateStrictRoundTripAndAtomicFailure_Integration(t *testing.
 	for _, file := range exported {
 		bundle[file.Path] = append([]byte(nil), file.Payload...)
 	}
-	actors, err := portabilitysupport.ReferencedActors(bundle)
+	actors, err := roster.Catalog()
 	if err != nil {
 		t.Fatalf("admit exported actors: %v", err)
 	}

@@ -20,8 +20,9 @@ func RequireTagExportImportRoundTrip(t *testing.T, db *pgxpool.Pool, incident, a
 	if err != nil {
 		t.Fatal(err)
 	}
+	roster := portabilitysupport.ActorRoster{}
 	files, err := portabilitysupport.Export(port, ctx, sourceport.ExportContext{
-		Query: db, IncidentID: incident, PortableAttributions: incidentbundles.PortableSourceAttributions(),
+		Query: db, IncidentID: incident, PortableAttributions: incidentbundles.PortableSourceAttributions(), Actors: roster,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -30,7 +31,7 @@ func RequireTagExportImportRoundTrip(t *testing.T, db *pgxpool.Pool, incident, a
 	for _, file := range files {
 		bundle[file.Path] = file.Payload
 	}
-	actors, err := portabilitysupport.ReferencedActors(bundle)
+	actors, err := roster.Catalog()
 	if err != nil {
 		t.Fatal(err)
 	}

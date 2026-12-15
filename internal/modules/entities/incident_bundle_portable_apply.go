@@ -167,8 +167,11 @@ func linkEntitySeeds(ctx context.Context, tx pgx.Tx, kind string, ids, seeds []u
 	} else {
 		tag, err = tx.Exec(ctx, `UPDATE identities AS target SET seed_entity_mention_id = link.seed FROM unnest($1::uuid[],$2::uuid[]) AS link(id,seed) WHERE target.record_id = link.id`, ids, seeds)
 	}
-	if err != nil || tag.RowsAffected() != int64(len(ids)) {
+	if err != nil {
 		return classifyEntityApplyError(err, entitySourceIdentity)
+	}
+	if tag.RowsAffected() != int64(len(ids)) {
+		return entitySourceFailure(entitySourceIdentity)
 	}
 	return nil
 }
@@ -199,13 +202,12 @@ func identityMatchesPortableEnvelope(row portableIdentityRow, envelope entityPor
 		envelope.createdByUserID == row.RuntimeCreatedByID && envelope.updatedByUserID == row.RuntimeUpdatedByID
 }
 
+// classifyEntityApplyError reports a row a constraint refuses as the declared
+// invariant the write checks. Every other error, a conflict, a lost
+// connection or a staged stream that fails its seal, keeps its cause.
 func classifyEntityApplyError(err error, invariant string) error {
-	if err == nil {
+	if sourceport.IntegrityViolation(err) {
 		return entitySourceFailure(invariant)
 	}
-	var postgresFailure *pgconn.PgError
-	if errors.As(err, &postgresFailure) {
-		return entitySourceFailure(invariant)
-	}
-	return entitySourceFailure(invariant)
+	return err
 }

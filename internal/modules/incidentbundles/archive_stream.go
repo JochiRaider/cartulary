@@ -119,9 +119,11 @@ func stageZIP(ctx context.Context, source io.ReaderAt, size int64, members *memb
 // past the container's byte ceiling, or a stream that expands past its read
 // bound, reports the ceiling at once; a header or stream that cannot be read
 // reports its structure or encoding reason; end, when given, checks the
-// enclosing stream's end. Only then are the member count and the entry
-// defects judged. Entries are staged as they are read until the first defect
-// or the member limit, after which the stream is read on without staging.
+// enclosing stream's end. Only then are the member count, the member
+// catalog's bound and the entry defects judged. Entries are staged as they are
+// read until the first defect, the member limit or the catalog's bound, after
+// which the stream is read on without staging. A header's name may share the
+// memory of its whole PAX block, so the catalog keeps a copy of it.
 func stageTAR(ctx context.Context, source io.Reader, containerSize int64, members *memberStore, end func() error) error {
 	entries := newContainerEntries(members.limits, containerSize)
 	stream := &io.LimitedReader{R: source, N: entries.readBound()}
@@ -156,10 +158,11 @@ func stageTAR(ctx context.Context, source io.Reader, containerSize int64, member
 		}
 		kind, defect := classifyTarMember(header)
 		directory := kind == archiveMemberDirectory
-		if !entries.noteEntry(header.Name, defect, directory && header.Size != 0) || directory {
+		name := strings.Clone(header.Name)
+		if !entries.noteEntry(name, defect, directory && header.Size != 0) || directory {
 			continue
 		}
-		sealed, err := members.WriteMember(ctx, header.Name, archiveContentReader{source: archive})
+		sealed, err := members.WriteMember(ctx, name, archiveContentReader{source: archive})
 		if err != nil {
 			if stream.N == 0 {
 				return entries.ceilingVerdict()
@@ -202,8 +205,9 @@ func stageTAR(ctx context.Context, source io.Reader, containerSize int64, member
 // containerEntries chooses a container's reason independently of its entry
 // order (Core 01 REQ-01-642, Core 04 AC-503). The extracted total is a sum,
 // so it passes the ceiling whatever the order; the member count is a count;
-// and of the entry defects the one at the smallest path is reported, at one
-// path an unsafe path before a type defect before a repeat.
+// the member catalog's name bytes are a sum; and of the entry defects the one
+// at the smallest path is reported, at one path an unsafe path before a type
+// defect before a repeat.
 type containerEntries struct {
 	limits Limits
 	// ceiling is the lower of the extracted-byte ceiling and the compression
@@ -214,8 +218,13 @@ type containerEntries struct {
 	count         int64
 	extracted     int64
 	paths         map[string]struct{}
-	defect        *verificationError
-	defectPath    string
+	// nameBytes counts the bytes of the distinct paths in paths. The member
+	// catalog holds them for the whole attempt, so they share one control
+	// bound, the one a ZIP central directory has (Core 01 REQ-01-686).
+	nameBytes       int64
+	catalogExceeded bool
+	defect          *verificationError
+	defectPath      string
 }
 
 func newContainerEntries(limits Limits, containerSize int64) *containerEntries {
@@ -276,11 +285,23 @@ var entryDefectRanks = map[string]int{"invalid_member_path": 0, "unsupported_mem
 
 // noteEntry records an entry's own defect, a directory's content or a repeat
 // of its path, ignoring a directory's final slash, and reports whether the
-// entry may be staged: it has no defect and no entry before it had one.
+// entry may be staged: it has no defect and no entry before it had one. Once
+// the catalog's names pass their bound, no entry is noted or staged: the
+// bound is reported before any defect.
 func (c *containerEntries) noteEntry(name string, defect error, directoryContent bool) bool {
+	if c.catalogExceeded {
+		return false
+	}
 	path := strings.TrimSuffix(name, "/")
 	_, repeated := c.paths[path]
-	c.paths[path] = struct{}{}
+	if !repeated {
+		c.nameBytes += int64(len(path))
+		if c.nameBytes > incidentportability.MaxControlMemberBytes {
+			c.catalogExceeded = true
+			return false
+		}
+		c.paths[path] = struct{}{}
+	}
 	var verdict *verificationError
 	switch {
 	case defect != nil:
@@ -302,10 +323,14 @@ func (c *containerEntries) noteEntry(name string, defect error, directoryContent
 }
 
 // verdict reports, once every entry has been read, the member count, then the
-// defect at the smallest path, then a container with no entry.
+// member catalog's bound, then the defect at the smallest path, then a
+// container with no entry.
 func (c *containerEntries) verdict() error {
 	if c.countExceeded() {
 		return &verificationError{ReasonCode: "archive_member_count_exceeded"}
+	}
+	if c.catalogExceeded {
+		return &verificationError{ReasonCode: "malformed_manifest"}
 	}
 	if c.defect != nil {
 		return c.defect
@@ -579,14 +604,27 @@ func classifyTarMember(header *tar.Header) (archiveMemberKind, error) {
 	if !safeArchiveMemberPath(header.Name, isDirectory) {
 		return archiveMemberFile, &verificationError{ReasonCode: "invalid_member_path"}
 	}
-	switch header.Typeflag {
-	case tar.TypeDir:
+	switch {
+	case header.Typeflag == tar.TypeDir:
 		return archiveMemberDirectory, nil
-	case tar.TypeReg:
+	case header.Typeflag == tar.TypeReg && !gnuSparseMember(header):
 		return archiveMemberFile, nil
 	default:
 		return archiveMemberFile, &verificationError{ReasonCode: "unsupported_member_type"}
 	}
+}
+
+// gnuSparseMember reports a PAX GNU sparse member. archive/tar keeps its type
+// regular, takes its name and size from its sparse records and raises its
+// data faults only when it is read, so it is refused by its records, as an
+// old GNU sparse member is by its type.
+func gnuSparseMember(header *tar.Header) bool {
+	for key := range header.PAXRecords {
+		if strings.HasPrefix(key, "GNU.sparse.") {
+			return true
+		}
+	}
+	return false
 }
 
 func safeArchiveMemberPath(pathName string, isDirectory bool) bool {

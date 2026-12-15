@@ -56,14 +56,18 @@ func testFailureClassification(t *testing.T) {
 				"incident_bundle_export_rejected", map[string]any{"reason_code": "source_family_invalid", "source_family_id": "evidence", "invariant_id": "evidence.byte_size_digest_agree"}, false, false},
 			{"export participant verdict", exportJob, participantError("p", fmt.Errorf("bad state: %w", ErrPortabilityPayload)), "incident_bundle_export_rejected",
 				map[string]any{"reason_code": "source_family_invalid", "source_family_id": "extension_payload", "invariant_id": "extension_payload.schema_digest_valid"}, false, false},
-			{"export participant limit", exportJob, ErrPortabilityLimit, "incident_bundle_export_rejected",
+			{"export participant limit", exportJob, participantError("p", fmt.Errorf("too many rows: %w", ErrPortabilityLimit)), "incident_bundle_export_rejected",
 				map[string]any{"reason_code": "source_family_invalid", "source_family_id": "extension_payload", "invariant_id": "extension_payload.resource_bounded"}, false, false},
+			{"export orchestrator limit on one profile", exportJob, newPortabilityFailure(ErrPortabilityLimit, "a-profile"), "incident_bundle_export_rejected",
+				map[string]any{"reason_code": "source_family_invalid", "source_family_id": "extension_payload", "invariant_id": "extension_payload.resource_bounded"}, false, false},
+			{"export limit that names no profile", exportJob, ErrPortabilityLimit, "internal_error", map[string]any{}, false, false},
+			{"export actor roster past the control limit", exportJob, actorRosterBoundFailure(), "incident_bundle_export_rejected",
+				map[string]any{"reason_code": "source_family_invalid", "source_family_id": "actors", "invariant_id": "actors.resource_bounded"}, false, false},
 			{"export participant fault", exportJob, participantError("p", participantFault), "internal_error", map[string]any{}, false, false},
-			{"export unclaimed participant state", exportJob, newPortabilityFailure(ErrPortabilityUnavailable, "a-profile"), "incident_bundle_export_rejected",
+			{"export unclaimed participant state", exportJob, newPortabilityFailure(errPortabilityUnavailable, "a-profile"), "incident_bundle_export_rejected",
 				map[string]any{"reason_code": "extension_state_unavailable_for_portability", "profile_id": "a-profile"}, false, false},
-			{"export read factory verdict", exportJob, participantError("p", ErrPortabilityUnavailable), "incident_bundle_export_rejected",
-				map[string]any{"reason_code": "extension_state_unavailable_for_portability", "profile_id": "p"}, false, false},
-			{"export unavailable without a profile", exportJob, ErrPortabilityUnavailable, "internal_error", map[string]any{}, false, false},
+			{"export read factory unavailability", exportJob, participantError("p", errPortabilityUnavailable), "internal_error", map[string]any{}, false, false},
+			{"export unavailable without a profile", exportJob, errPortabilityUnavailable, "internal_error", map[string]any{}, false, false},
 			{"export state under a stateless profile", exportJob, newPortabilityFailure(errPortabilityResult, "a-profile"), "internal_error", map[string]any{}, false, false},
 			{"export reserved or duplicate member path", exportJob, &verificationError{ReasonCode: "malformed_manifest"}, "internal_error", map[string]any{}, false, false},
 			{"export unsafe member path", exportJob, &verificationError{ReasonCode: "invalid_member_path"}, "internal_error", map[string]any{}, false, false},
@@ -83,6 +87,9 @@ func testFailureClassification(t *testing.T) {
 				map[string]any{"reason_code": "archive_bytes_exceeded"}, false, false},
 			{"import participant verdict", importJob, participantError("p", fmt.Errorf("bad state: %w", ErrPortabilityPayload)), "incident_bundle_import_rejected",
 				map[string]any{"reason_code": "source_family_invalid", "source_family_id": "extension_payload", "invariant_id": "extension_payload.schema_digest_valid"}, false, false},
+			{"import incident key held by another incident", importJob, verificationErrorFromPort(fmt.Errorf("apply incident: %w", &incidentportability.VerificationFailure{ReasonCode: "duplicate_incident_key"})), "incident_bundle_import_rejected",
+				map[string]any{"reason_code": "duplicate_incident_key"}, false, false},
+			{"import read factory unavailability", importJob, participantError("p", errPortabilityUnavailable), "internal_error", map[string]any{}, false, false},
 			{"import participant limit", importJob, participantError("p", ErrPortabilityLimit), "incident_bundle_import_rejected",
 				map[string]any{"reason_code": "source_family_invalid", "source_family_id": "extension_payload", "invariant_id": "extension_payload.resource_bounded"}, false, false},
 			{"import participant fault", importJob, participantError("p", participantFault), "internal_error", map[string]any{}, false, false},
@@ -130,6 +137,38 @@ func testFailureProducers(t *testing.T) {
 		_, err := validateImportedActors(ctx, members)
 		classify(t, importJob, err, "incident_bundle_import_rejected",
 			map[string]any{"reason_code": "source_family_invalid", "source_family_id": "actors", "invariant_id": "actors.reference_complete"})
+	})
+	t.Run("a roster past the control limit fails actors.resource_bounded", func(t *testing.T) {
+		bounded := map[string]any{"reason_code": "source_family_invalid", "source_family_id": "actors", "invariant_id": "actors.resource_bounded"}
+		row := []byte(`{"actor_id":"44444444-4444-4444-8444-444444444444","display_name":"A"}` + "\n")
+		for _, size := range []int64{incidentportability.MaxControlMemberBytes, incidentportability.MaxControlMemberBytes + 1} {
+			members := alteredMembers{MemberReader: fixtureMembers(t, map[string][]byte{"data/actors.ndjson": row}), path: "data/actors.ndjson", size: size}
+			_, err := validateImportedActors(ctx, members)
+			if size == incidentportability.MaxControlMemberBytes {
+				var rejected *verificationError
+				if errors.As(err, &rejected) && rejected.InvariantID == "actors.resource_bounded" {
+					t.Fatalf("a roster member at the control limit was refused as oversized: %v", err)
+				}
+				continue
+			}
+			classify(t, importJob, err, "incident_bundle_import_rejected", bounded)
+		}
+		budget := actorRosterBudget{used: incidentportability.MaxControlMemberBytes - int64(len(row))}
+		if err := budget.admit(row); err != nil {
+			t.Fatalf("a row that fills the control limit exactly: %v", err)
+		}
+		classify(t, exportJob, budget.admit([]byte("\n")), "incident_bundle_export_rejected", bounded)
+		references := &actorReferenceSet{ids: map[string]struct{}{}, limit: 1}
+		first := uuid.MustParse("44444444-4444-4444-8444-444444444444")
+		for range 2 {
+			if err := references.RecordActorReference(first); err != nil {
+				t.Fatalf("an actor within the collection limit, or recorded again: %v", err)
+			}
+		}
+		classify(t, exportJob, references.RecordActorReference(uuid.MustParse("55555555-5555-4555-8555-555555555555")), "incident_bundle_export_rejected", bounded)
+		if limit := newActorReferenceSet().limit; limit != incidentportability.MaxControlMemberBytes/36 {
+			t.Fatalf("actor collection limit = %d", limit)
+		}
 	})
 	t.Run("an oversized reference member is a verdict on the bundle", func(t *testing.T) {
 		refs := []byte(`{"schema_id":"reference_pack_refs.v3","sets":[],"versions":[]}` + "\n")

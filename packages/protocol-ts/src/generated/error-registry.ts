@@ -1823,6 +1823,10 @@ const value = {
           "summary": "The target deployment already contains the incident_id carried by the bundle."
         },
         {
+          "code": "duplicate_incident_key",
+          "summary": "Another incident of the target deployment holds the incident_key carried by the bundle."
+        },
+        {
           "code": "missing_required_file",
           "summary": "A required incident-bundle file or a path the checksum inventory lists is absent, or the container holds no entry."
         },
@@ -1860,7 +1864,7 @@ const value = {
         },
         {
           "code": "archive_bytes_exceeded",
-          "summary": "The uploaded or emitted archive exceeds the admitted transport byte ceiling."
+          "summary": "The uploaded archive exceeds the archive transport ceiling of Core 01 REQ-01-686."
         },
         {
           "code": "reversible_change_set_limit_exceeded",

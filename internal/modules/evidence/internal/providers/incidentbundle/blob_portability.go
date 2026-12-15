@@ -23,10 +23,6 @@ type blobPortability struct {
 
 var ErrBlobMetadata = errors.New("finalized blob metadata does not describe exported bytes")
 
-// ErrUnreferencedBlob reports a bundle blob member that no available or
-// quarantined object blob row names (Core 01 REQ-01-428).
-var ErrUnreferencedBlob = errors.New("bundle blob member is named by no object blob row")
-
 func NewBlobPortability(store objectstore.TypedStore, staging stagedobjects.ResourceAllocator) *blobPortability {
 	return &blobPortability{store: store, staging: staging}
 }
@@ -142,8 +138,6 @@ func (portability *blobPortability) RewriteAndStageObjectBlobs(
 		}
 	}()
 	publications := []stagedobjects.Publication{}
-	// Each digest a row names; after the walk, every blob member must be one.
-	referenced := map[string]struct{}{}
 	// Core 01 REQ-01-695: zero Blob rows stage no rewritten member.
 	_, err = incidentportability.WriteStagedMemberFrom(ctx, destination, "data/object_blobs.ndjson", func(ctx context.Context, output io.Writer) error {
 		return incidentportability.WalkPath(ctx, members, "data/object_blobs.ndjson", func(row map[string]any) error {
@@ -160,7 +154,6 @@ func (portability *blobPortability) RewriteAndStageObjectBlobs(
 			state, _ := row["upload_state"].(string)
 			if state == "available" || state == "quarantined" {
 				sha, _ := row["observed_sha256_hex"].(string)
-				referenced[sha] = struct{}{}
 				bound, err := incidentportability.BindMembers(members, []string{"blobs/sha256/" + sha})
 				if err != nil {
 					return &incidentportability.VerificationFailure{ReasonCode: "missing_required_blob"}
@@ -200,12 +193,6 @@ func (portability *blobPortability) RewriteAndStageObjectBlobs(
 	})
 	if err != nil {
 		return nil, err
-	}
-	for _, member := range members.Members() {
-		digest, isBlob := strings.CutPrefix(member.Path, "blobs/sha256/")
-		if _, named := referenced[digest]; isBlob && !named {
-			return nil, ErrUnreferencedBlob
-		}
 	}
 	return scope.PrepareResources(publications)
 }

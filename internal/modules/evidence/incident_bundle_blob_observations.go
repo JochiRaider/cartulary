@@ -2,16 +2,21 @@ package evidence
 
 import (
 	"context"
+	"strings"
 
 	evidenceblob "github.com/JochiRaider/cartulary/internal/modules/evidence/internal/blob"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 )
 
-// Source metadata must describe the immutable member before staging begins.
-// The staging capability separately verifies the actual bytes it consumes.
+// Source metadata must describe the immutable member before staging begins,
+// and every blob member must be one an available or quarantined row names
+// (Core 01 REQ-01-428): Evidence reaches that verdict here, at its catalog
+// position, so a later family's defect cannot precede it. The staging
+// capability separately verifies the actual bytes it consumes.
 func validateIncidentBundleBlobObservations(ctx context.Context, rows, bundle incidentportability.MemberReader, descriptor sourceport.Descriptor) error {
-	return incidentportability.WalkPath(ctx, rows, "data/object_blobs.ndjson", func(row map[string]any) error {
+	named := map[string]struct{}{}
+	err := incidentportability.WalkPath(ctx, rows, "data/object_blobs.ndjson", func(row map[string]any) error {
 		if row["upload_state"] != "available" && row["upload_state"] != "quarantined" {
 			return nil
 		}
@@ -39,6 +44,18 @@ func validateIncidentBundleBlobObservations(ctx context.Context, rows, bundle in
 		if member.ByteSize != size {
 			return descriptor.DeclaredFailure("evidence.byte_size_digest_agree")
 		}
+		named[digest] = struct{}{}
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+	for _, member := range bundle.Members() {
+		if digest, isBlob := strings.CutPrefix(member.Path, "blobs/sha256/"); isBlob {
+			if _, ok := named[digest]; !ok {
+				return descriptor.DeclaredFailure("evidence.object_metadata_agree")
+			}
+		}
+	}
+	return nil
 }

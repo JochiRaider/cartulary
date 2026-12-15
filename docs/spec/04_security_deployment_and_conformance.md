@@ -4260,10 +4260,11 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
   - Claim: `incident_portability`
 - **AC-275**: `POST /api/v1/incident-bundles/import` accepts only `multipart/form-data` with a required `boundary`, exactly two leaf parts named `metadata` and `file`, and no alternate upload framing; part order is non-semantic; the `metadata` part uses `Content-Type: application/json` or `application/json; charset=utf-8`, is UTF-8 and BOM-free, parses as one JSON object, and contains required `client_txn_id`; the `file` part media type is exactly one of `application/zip`, `application/x-tar`, `application/gzip`, `application/x-gzip`, or `application/octet-stream`; duplicate or unexpected parts, malformed metadata JSON, duplicate metadata keys, a metadata JSON value that is not an object, invalid part content type, or any envelope failure create no idempotency commit and no import job; replaying the same normalized metadata and file bytes by the same actor with the same `client_txn_id` returns the original accepted `202` result even when boundary text, part order, or advisory filename differ; the route returns `202` with the common job resource, uses `result_summary.code='incident_bundle_imported'` plus exactly one `resource_refs[]` item `{ kind='incident', id=<incident_id>, route='/api/v1/incidents/{incident_id}' }` on terminal success, and rejects clone, merge, identifier-remap, or remote-fetch modes.
   - Claim: `incident_portability`
-- **AC-276**: Incident-bundle routes use only
+- **AC-276**: Incident-bundle routes use as their own codes only
   `invalid_incident_bundle_request`, `incident_bundle_not_found`,
   `extension_capability_not_supported`, `incident_bundle_export_rejected`, and
-  `incident_bundle_import_rejected`; `invalid_incident_bundle_request` uses
+  `incident_bundle_import_rejected`, and otherwise only the shared platform
+  codes Core 01 REQ-01-486 admits; `invalid_incident_bundle_request` uses
   only `unsupported_upload_envelope`, `missing_required_part`,
   `duplicate_part`, `unexpected_part`, `invalid_part_content_type`,
   `invalid_metadata_encoding`, `malformed_metadata_json`,
@@ -4287,12 +4288,12 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
   `internal_error`; and import rejections
   surface only `invalid_member_path`, `unsupported_member_type`,
   `checksum_mismatch`, `signature_mismatch`, `blob_hash_mismatch`,
-  `duplicate_incident_id`, `missing_required_file`, `missing_required_blob`,
-  `malformed_manifest`, `unsupported_bundle_version`,
+  `duplicate_incident_id`, `duplicate_incident_key`, `missing_required_file`,
+  `missing_required_blob`, `malformed_manifest`, `unsupported_bundle_version`,
   `source_family_invalid`, `archive_extracted_bytes_exceeded`,
   `archive_compression_ratio_exceeded`, `archive_member_count_exceeded`,
-  `archive_bytes_exceeded`, `initial_admin_unavailable`, or
-  `reversible_change_set_limit_exceeded`.
+  `archive_bytes_exceeded`, `initial_admin_unavailable`,
+  `reversible_change_set_limit_exceeded`, or `staged_upload_unavailable`.
   - Claim: `incident_portability`
 - **AC-544**: Incident Bundle export re-evaluates every recognized `blocked_when_present` profile after acquiring the incident serialization boundary in the final publication transaction. Absence of blocking state proceeds; presence of a genuinely non-portable profile fails with `incident_bundle_export_rejected` and `reason_code='extension_state_not_portable'`; concurrent state committed before the final guard is observed; multiple blockers disclose only the UTF-8-smallest safe profile ID; and failure leaves no descriptor, public object reference, or residual published object. Network Flow is a participant, including its soft-deleted tables and retired declarations; its presence MUST NOT trigger this generic guard.
   - Claim: `incident_portability`
@@ -4368,6 +4369,15 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
   and `error.details.reason_code='staged_upload_unavailable'`. It leaves no
   incident, staged object, imported actor or attribution, and an import whose
   upload is still stored runs as before.
+  - Claim: `incident_portability`
+- **AC-677**: An import whose `incident_key` another incident of the target
+  deployment holds ends `failed` with `incident_bundle_import_rejected` and
+  `error.details.reason_code='duplicate_incident_key'`, whether that incident
+  existed before the import began, when the import fails before preparing any
+  source family, or was created while the import waited for its final
+  transaction. An `incident_id` the deployment holds reports
+  `duplicate_incident_id` first. The import leaves no incident, staged object,
+  imported actor or attribution.
   - Claim: `incident_portability`
 - **AC-491**: Every imported Timeline row binds to one same-incident
   `timeline_event` record envelope; version `8` files accept only their closed
@@ -4448,15 +4458,17 @@ These matrices are normative for AC-108 and AC-110. Only rows whose `profiles` a
   error tuple and contain no injected SQL, path, storage reference, credential,
   constraint, or upstream message.
   - Claim: `incident_portability`
-- **AC-503**: Permuting archive-member order or source-row order without
-  changing semantic content produces the same selected codec, catalog order,
-  invariant outcome, public reason, visibility result, and deterministic
-  export.
+- **AC-503**: Permuting archive-member order without changing semantic
+  content produces the same selected codec, catalog order, invariant outcome,
+  public reason, visibility result, and deterministic export. Source rows are
+  admitted only in increasing stable-identity order (Core 01 REQ-01-686), so a
+  permuted source-row order fails admission instead of importing.
   - Claim: `incident_portability`
-- **AC-504**: The typed traceability projection contains every
-  REQ-01-635..REQ-01-646-to-AC mapping and every AC-487..AC-508-to-verification
-  mapping with no orphan requirement, ungrounded criterion, missing owner, or
-  duplicate active verification row.
+- **AC-504**: The typed traceability projection contains exactly the
+  Verified-by pairs of every Incident Bundles requirement Core 01 REQ-01-643
+  names and each of their criteria's verification mappings, with no orphan
+  requirement, ungrounded criterion, missing owner, or duplicate active
+  verification row.
   - Claim: `incident_portability`
 - **AC-505**: Make-owned generation and drift checks prove that every affected
   generated artifact equals its authored input, carries required generator
@@ -5091,7 +5103,7 @@ All resource-limit keys above MUST use integer values only. Human-readable unit 
 - count keys are integer counts,
 - `extracted_bytes` means the sum of extracted regular-file byte lengths after archive or workbook expansion,
 - `compressed_bytes` means the byte length of the uploaded or staged container before extraction,
-- a workflow breaches the extracted-bytes ceiling when `extracted_bytes > configured_limit`, breaches the compression-ratio ceiling when `extracted_bytes > compressed_bytes * limits.archives.max_compression_ratio`, and breaches the member ceiling when extracted regular-file member count exceeds `limits.archives.max_members`,
+- a workflow breaches the extracted-bytes ceiling when `extracted_bytes > configured_limit`, breaches the compression-ratio ceiling when `extracted_bytes > compressed_bytes * limits.archives.max_compression_ratio`, and breaches the member ceiling when extracted regular-file member count exceeds `limits.archives.max_members`, except that whole-incident bundle export and import count every archive entry, directories included, under Core 01 REQ-01-429 and REQ-01-449,
 - structured import MUST use `limits.archives.default_max_extracted_bytes`, reference-pack flows MUST use `limits.reference_packs.max_extracted_bytes`, and whole-incident bundle import MUST use `limits.incident_bundles.max_extracted_bytes`,
 - XLSX MUST be treated as a ZIP-backed workbook input for extracted-bytes, compression-ratio, and member-count checks,
 - preview ceilings are independent from storage ceilings, so a blob MAY be storable or downloadable while still non-previewable,

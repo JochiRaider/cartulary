@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"os"
 	"reflect"
@@ -234,12 +235,12 @@ func TestSourcePortCatalogRejectsInvalidDescriptors_Unit(t *testing.T) {
 		for _, tc := range []struct {
 			name  string
 			paths []sourceport.Path
-			valid bool
+			want  string
 		}{
-			{"disjoint", []sourceport.Path{path, current}, true},
-			{"overlap", []sourceport.Path{path, path, current}, false},
-			{"duplicate version", []sourceport.Path{func() sourceport.Path { p := path; p.Versions = []int{6, 6, 8}; return p }()}, false},
-			{"changed identity", []sourceport.Path{path, func() sourceport.Path { p := current; p.StableIdentity = []string{"other"}; return p }()}, false},
+			{"disjoint", []sourceport.Path{path, current}, ""},
+			{"overlap", []sourceport.Path{path, path, current}, "duplicate path version data/fixture.ndjson"},
+			{"duplicate version", []sourceport.Path{func() sourceport.Path { p := path; p.Versions = []int{6, 6, 8}; return p }()}, "duplicate path version data/fixture.ndjson"},
+			{"changed identity", []sourceport.Path{path, func() sourceport.Path { p := current; p.StableIdentity = []string{"other"}; return p }()}, "inconsistent path identity data/fixture.ndjson"},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				_, err := sourceport.NewCatalog(sourceport.CatalogOptions{
@@ -253,8 +254,12 @@ func TestSourcePortCatalogRejectsInvalidDescriptors_Unit(t *testing.T) {
 					})},
 					RequiredPathsByVersion: map[int][]string{6: {path.LogicalPath}, 8: {path.LogicalPath}}, AllowedRelationIDs: map[string]struct{}{"owner": {}},
 				})
-				if (err == nil) != tc.valid {
-					t.Fatalf("valid=%v error=%v", tc.valid, err)
+				if tc.want == "" {
+					if err != nil {
+						t.Fatalf("valid path grammar refused: %v", err)
+					}
+				} else if !errors.Is(err, sourceport.ErrInvalidCatalog) || !strings.Contains(err.Error(), tc.want) {
+					t.Fatalf("path grammar error = %v; want ErrInvalidCatalog naming %q", err, tc.want)
 				}
 			})
 		}
@@ -348,7 +353,46 @@ func TestSourcePortDescriptorsAreImmutableAndPreparedValuesAreOperationBound_Uni
 	if !errors.Is(err, sourceport.ErrPreparedBinding) {
 		t.Fatalf("cross-operation validation error = %v; want ErrPreparedBinding", err)
 	}
+
+	// Core 01 REQ-01-443: every export resolves historical attribution, so an
+	// export context without a resolver is an invalid catalog; it never
+	// reaches the owner's export and never falls back to local actors.
+	exports := 0
+	exporting := sourceport.NewAdapter(sourceport.AdapterOptions{
+		Descriptor: descriptor,
+		Export: func(context.Context, sourceport.ExportContext) error {
+			exports++
+			return nil
+		},
+	})
+	exportContext := sourceport.ExportContext{Query: exportProbe{}, Members: exportProbe{}, Actors: exportProbe{}, IncidentID: uuid.New()}
+	if err := exporting.Export(context.Background(), exportContext); !errors.Is(err, sourceport.ErrInvalidCatalog) || exports != 0 {
+		t.Fatalf("export without an attribution resolver: calls=%d error=%v; want ErrInvalidCatalog", exports, err)
+	}
+	if _, err := sourceport.ResolveImportedActors(context.Background(), nil, exportProbe{}, exportContext.IncidentID, "fixture", "created_by_user_id", []string{uuid.NewString()}); !errors.Is(err, sourceport.ErrInvalidCatalog) {
+		t.Fatalf("resolving without a resolver: %v; want ErrInvalidCatalog", err)
+	}
+	exportContext.PortableAttributions = portabilitysupport.ImportedActors{}
+	if err := exporting.Export(context.Background(), exportContext); err != nil || exports != 1 {
+		t.Fatalf("export with an attribution resolver: calls=%d error=%v", exports, err)
+	}
 }
+
+// exportProbe is an export context's query, member writer and actor set for an
+// export that must not use them.
+type exportProbe struct{}
+
+func (exportProbe) Query(context.Context, string, ...any) (pgx.Rows, error) {
+	return nil, errors.New("unexpected export query")
+}
+
+func (exportProbe) QueryRow(context.Context, string, ...any) pgx.Row { return nil }
+
+func (exportProbe) WriteMember(context.Context, string, io.Reader) (incidentportability.Member, error) {
+	return incidentportability.Member{}, errors.New("unexpected export member")
+}
+
+func (exportProbe) RecordActorReference(uuid.UUID) error { return nil }
 
 func newSourcePortCatalog(t testing.TB) (*sourceport.Catalog, sourceport.Port) {
 	t.Helper()
@@ -524,7 +568,7 @@ func assertAuthoredSourceCatalog(t *testing.T) {
 		owner, path, schema string
 		invariants          []string
 	}{
-		"actors":              {"module.incidentbundles", "data/actors.ndjson", "", []string{"actors.inert", "actors.reference_complete"}},
+		"actors":              {"module.incidentbundles", "data/actors.ndjson", "", []string{"actors.inert", "actors.reference_complete", "actors.resource_bounded"}},
 		"reference_pack_refs": {"module.reference_data", "data/reference_pack_refs.json", "reference_pack_refs.v3", []string{"reference_pack_refs.degradation_bounded", "reference_pack_refs.exact_shape", "reference_pack_refs.identity_exact"}},
 		"extension_payload":   {"module.extensions", "ext/**", "", []string{"extension_payload.contract_compatible", "extension_payload.participant_admitted", "extension_payload.resource_bounded", "extension_payload.schema_digest_valid"}},
 		"committed_sources":   {"module.imports", "sources/sha256/**", "", []string{"committed_sources.blob_exact"}},
@@ -557,50 +601,15 @@ type rowSchemaProjection struct {
 	Required             []string `json:"required"`
 }
 
+// assertRevisionsCatalogProjection adds to the all-family projection that each
+// Revisions row schema is a closed object under its path's schema id.
 func assertRevisionsCatalogProjection(t *testing.T, descriptors []sourceport.Descriptor) {
 	t.Helper()
-	var runtime sourceport.Descriptor
-	for _, descriptor := range descriptors {
-		if descriptor.FamilyID == "revisions" {
-			runtime = descriptor
-			break
-		}
-	}
-	if runtime.FamilyID == "" || len(runtime.Paths) != 3 {
+	runtime := sourceCatalogFamily(descriptors, "revisions")
+	if len(runtime.Paths) != 3 {
 		t.Fatal("runtime source catalog must expose the three Revisions paths")
 	}
-
-	var authored sourceCatalogProjection
-	readContractJSON(t, "source_catalog.json", &authored)
-	var authoredPaths []sourceport.Path
-	for _, family := range authored.Families {
-		if family.FamilyID == "revisions" {
-			authoredPaths = runtimePaths(family.Paths)
-			break
-		}
-	}
-	if len(authoredPaths) != len(runtime.Paths) {
-		t.Fatalf("authored Revisions paths = %d, runtime = %d", len(authoredPaths), len(runtime.Paths))
-	}
-	slices.SortFunc(authoredPaths, func(left, right sourceport.Path) int {
-		if left.LogicalPath < right.LogicalPath {
-			return -1
-		}
-		if left.LogicalPath > right.LogicalPath {
-			return 1
-		}
-		return 0
-	})
-	for index, authoredPath := range authoredPaths {
-		runtimePath := runtime.Paths[index]
-		if authoredPath.LogicalPath != runtimePath.LogicalPath ||
-			authoredPath.ContentRole != runtimePath.ContentRole ||
-			authoredPath.SchemaID != runtimePath.SchemaID ||
-			authoredPath.StableIdentityInvariantID != runtimePath.StableIdentityInvariantID ||
-			!slices.Equal(authoredPath.Versions, runtimePath.Versions) ||
-			!slices.Equal(authoredPath.StableIdentity, runtimePath.StableIdentity) {
-			t.Fatalf("Revisions path projection drift:\nauthored=%#v\nruntime=%#v", authoredPath, runtimePath)
-		}
+	for _, runtimePath := range runtime.Paths {
 		var rowSchema rowSchemaProjection
 		schemaFile := map[string]string{
 			"data/change_sets.ndjson":          "change_sets.row.v3.schema.json",
@@ -615,92 +624,60 @@ func assertRevisionsCatalogProjection(t *testing.T, descriptors []sourceport.Des
 	}
 }
 
+// assertSavedViewsCatalogProjection adds to the all-family projection the
+// Saved Views row schema's exact required members and its clock grammar.
 func assertSavedViewsCatalogProjection(t *testing.T, descriptors []sourceport.Descriptor) {
 	t.Helper()
-	var runtime sourceport.Descriptor
+	runtime := sourceCatalogFamily(descriptors, "saved_views")
+	if len(runtime.Paths) != 1 {
+		t.Fatal("runtime saved_views catalog must expose one current-format path")
+	}
+	var rowSchema struct {
+		rowSchemaProjection
+		Definitions map[string]struct {
+			Pattern string `json:"pattern"`
+		} `json:"$defs"`
+	}
+	readContractJSON(t, "saved_views.row.v2.schema.json", &rowSchema)
+	required := []string{
+		"saved_view_id", "incident_id", "view_schema_id", "scope", "display_name",
+		"query_json", "layout_json", "owner_user_id", "created_at", "updated_at",
+		"saved_view_version",
+	}
+	if rowSchema.ID != runtime.Paths[0].SchemaID || rowSchema.Type != "object" ||
+		rowSchema.AdditionalProperties || !slices.Equal(rowSchema.Required, required) {
+		t.Fatalf("saved_views row schema is not the exact closed runtime projection: %#v", rowSchema)
+	}
+	clock, err := regexp.Compile(rowSchema.Definitions["timestamp"].Pattern)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		value string
+		valid bool
+	}{
+		{"2026-07-02T00:00:00Z", true},
+		{"2026-07-02T00:00:00.1Z", true},
+		{"2026-07-02T00:00:00.000001Z", true},
+		{"2026-07-02T00:00:00.999999Z", true},
+		{"2026-07-02T00:00:00.1234567Z", false},
+		{"2026-07-02T00:00:00.000000001Z", false},
+		{"2026-07-02T00:00:00x123456Z", false},
+		{`2026-07-02T00:00:00\.123456Z`, false},
+	} {
+		if clock.MatchString(test.value) != test.valid {
+			t.Errorf("Saved Views clock projection admits %q = %t, want %t", test.value, !test.valid, test.valid)
+		}
+	}
+}
+
+func sourceCatalogFamily(descriptors []sourceport.Descriptor, familyID string) sourceport.Descriptor {
 	for _, descriptor := range descriptors {
-		if descriptor.FamilyID == "saved_views" {
-			runtime = descriptor
-			break
+		if descriptor.FamilyID == familyID {
+			return descriptor
 		}
 	}
-	if runtime.FamilyID == "" {
-		t.Fatal("runtime source catalog is missing saved_views")
-	}
-
-	var authored sourceCatalogProjection
-	readContractJSON(t, "source_catalog.json", &authored)
-	var projection struct {
-		FamilyID     string
-		Paths        []sourceport.Path
-		InvariantIDs []string
-	}
-	for _, family := range authored.Families {
-		if family.FamilyID == "saved_views" {
-			projection.FamilyID = family.FamilyID
-			projection.Paths = runtimePaths(family.Paths)
-			projection.InvariantIDs = family.InvariantIDs
-			break
-		}
-	}
-	if projection.FamilyID == "" || len(projection.Paths) != 1 || len(runtime.Paths) != 1 {
-		t.Fatal("authored and runtime saved_views catalogs must each expose one current-format path")
-	}
-	for index := range runtime.Paths {
-		authoredPath := projection.Paths[index]
-		runtimePath := runtime.Paths[index]
-		if authoredPath.LogicalPath != runtimePath.LogicalPath ||
-			authoredPath.ContentRole != runtimePath.ContentRole ||
-			authoredPath.SchemaID != runtimePath.SchemaID ||
-			authoredPath.StableIdentityInvariantID != runtimePath.StableIdentityInvariantID ||
-			!slices.Equal(authoredPath.Versions, runtimePath.Versions) ||
-			!slices.Equal(authoredPath.StableIdentity, runtimePath.StableIdentity) {
-			t.Fatalf("saved_views path projection drift:\nauthored=%#v\nruntime=%#v", authoredPath, runtimePath)
-		}
-		authoredInvariants := append([]string(nil), projection.InvariantIDs...)
-		slices.Sort(authoredInvariants)
-		if !slices.Equal(authoredInvariants, runtime.InvariantIDs) {
-			t.Fatalf("saved_views invariant projection drift:\nauthored=%#v\nruntime=%#v", authoredInvariants, runtime.InvariantIDs)
-		}
-
-		var rowSchema struct {
-			rowSchemaProjection
-			Definitions map[string]struct {
-				Pattern string `json:"pattern"`
-			} `json:"$defs"`
-		}
-		readContractJSON(t, "saved_views.row.v2.schema.json", &rowSchema)
-		required := []string{
-			"saved_view_id", "incident_id", "view_schema_id", "scope", "display_name",
-			"query_json", "layout_json", "owner_user_id", "created_at", "updated_at",
-			"saved_view_version",
-		}
-		if rowSchema.ID != runtimePath.SchemaID || rowSchema.Type != "object" ||
-			rowSchema.AdditionalProperties || !slices.Equal(rowSchema.Required, required) {
-			t.Fatalf("saved_views row schema is not the exact closed runtime projection: %#v", rowSchema)
-		}
-		clock, err := regexp.Compile(rowSchema.Definitions["timestamp"].Pattern)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, test := range []struct {
-			value string
-			valid bool
-		}{
-			{"2026-07-02T00:00:00Z", true},
-			{"2026-07-02T00:00:00.1Z", true},
-			{"2026-07-02T00:00:00.000001Z", true},
-			{"2026-07-02T00:00:00.999999Z", true},
-			{"2026-07-02T00:00:00.1234567Z", false},
-			{"2026-07-02T00:00:00.000000001Z", false},
-			{"2026-07-02T00:00:00x123456Z", false},
-			{`2026-07-02T00:00:00\.123456Z`, false},
-		} {
-			if clock.MatchString(test.value) != test.valid {
-				t.Errorf("Saved Views clock projection admits %q = %t, want %t", test.value, !test.valid, test.valid)
-			}
-		}
-	}
+	return sourceport.Descriptor{}
 }
 
 func readContractJSON(t *testing.T, name string, target any) {

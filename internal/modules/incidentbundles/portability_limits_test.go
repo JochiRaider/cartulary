@@ -83,6 +83,20 @@ func (p *portabilityBudgetParticipant) PrepareImport(ctx context.Context, input 
 		ParticipantInputSHA256: fmt.Sprintf("%x", sha256.Sum256(raw)), StagedOutputRefs: scope.Refs(), TransactionParticipant: portabilityTransactionParticipantFake{}}, nil
 }
 
+// requireProfileLimit: a limit reached on one profile's state, by the
+// orchestrator or by the participant, names that profile, so export reports it
+// as extension_payload.resource_bounded and no other limit is mistaken for it.
+func requireProfileLimit(t *testing.T, err error, limited bool) {
+	t.Helper()
+	if !limited {
+		return
+	}
+	var failure *portabilityFailure
+	if !errors.As(err, &failure) || failure.Kind != ErrPortabilityLimit || failure.ProfileID != "profile" {
+		t.Errorf("limit %v does not name its profile", err)
+	}
+}
+
 func checkPortabilityExportLimits(t *testing.T) {
 	incident := uuid.MustParse("11111111-1111-4111-8111-111111111111")
 	contextBytes := portabilityLimitJSON(t, map[string]any{"schema_id": "cartulary.extension_portability_participant_context.v2", "operation_kind": "export", "profile_id": "profile", "contract_major": 1, "claim_state": "claimed", "incident_id": incident.String(), "content_schema_id": "profile.state.v1"})
@@ -124,6 +138,7 @@ func checkPortabilityExportLimits(t *testing.T) {
 			if errors.Is(err, ErrPortabilityLimit) != tc.limited || (!tc.limited && err != nil) || participant.exportCalls != tc.wantCalls || len(output.Members()) != tc.wantMembers {
 				t.Fatalf("error=%v calls=%d members=%d; want limit=%v calls=%d members=%d", err, participant.exportCalls, len(output.Members()), tc.limited, tc.wantCalls, tc.wantMembers)
 			}
+			requireProfileLimit(t, err, tc.limited)
 			wantFamilies := []string{"profile.state"}
 			if tc.families == 2 {
 				wantFamilies = []string{"profile.first", "profile.second"}
@@ -172,6 +187,7 @@ func checkPortabilityImportLimits(t *testing.T) {
 			if errors.Is(err, ErrPortabilityLimit) != tc.limited || (!tc.limited && err != nil) || participant.importCalls != tc.wantCalls || allocator.disk.next != tc.wantAllocations {
 				t.Errorf("error=%v calls=%d allocations=%d; want limit=%v calls=%d allocations=%d", err, participant.importCalls, allocator.disk.next, tc.limited, tc.wantCalls, tc.wantAllocations)
 			}
+			requireProfileLimit(t, err, tc.limited)
 			if err == nil {
 				if abandonErr := prepared.abandon(t.Context()); abandonErr != nil {
 					t.Fatal(abandonErr)

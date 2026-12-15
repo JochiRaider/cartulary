@@ -88,7 +88,7 @@ func prepareNetworkFlow(ctx context.Context, invocation incidentbundles.ImportIn
 		IndicatorReferences() portableIndicatorReferences
 	})
 	if !ok || invocation.Dependencies.IncidentScope() != invocation.IncidentID {
-		return nil, incidentbundles.ErrPortabilityUnavailable
+		return nil, errPortabilityWiring
 	}
 	paths := make([]string, 0, len(portabilityFamilyPaths))
 	for _, path := range portabilityFamilyPaths {
@@ -98,7 +98,7 @@ func prepareNetworkFlow(ctx context.Context, invocation incidentbundles.ImportIn
 		return nil, errPortableNetworkFlow
 	}
 	if invocation.PreparationMembers == nil {
-		return nil, incidentbundles.ErrPortabilityUnavailable
+		return nil, errPortabilityWiring
 	}
 	members, err := incidentportability.BindMembers(invocation.Members, paths)
 	if err != nil {

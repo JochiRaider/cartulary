@@ -12,7 +12,6 @@ import (
 	"maps"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -221,16 +220,13 @@ func verifyBundle(ctx context.Context, members incidentportability.MemberReader)
 	ordered := members.Members()
 	files := make(map[string]incidentportability.Member, len(ordered))
 	for _, member := range ordered {
-		if _, duplicate := files[member.Path]; duplicate {
-			return verifiedBundle{}, &verificationError{ReasonCode: "malformed_manifest"}
-		}
 		files[member.Path] = member
 	}
 	manifestBytes, err := readControl(ctx, members, "manifest.json")
 	if err != nil {
 		return verifiedBundle{}, err
 	}
-	manifest, capabilityActivationRequested, err := decodeManifest(manifestBytes)
+	manifest, capabilityActivationRequested, err := decodeManifest(manifestBytes, len(files))
 	if err != nil {
 		return verifiedBundle{}, err
 	}
@@ -326,77 +322,6 @@ var (
 	}
 	manifestFileMembers = []string{"path", "required", "sha256", "size_bytes"}
 )
-
-// decodeManifest admits manifest.json as a closed object (Core 01
-// REQ-01-433). It decodes strictly, so invalid Unicode and a repeated member at
-// any depth fail, and never re-encodes the manifest. It checks the shape of
-// required_capabilities and then the bundle version before any other member,
-// so a later version's manifest reports its version, whatever else it holds.
-// Then the manifest and each files[] entry must have exactly their members,
-// and bundle_id, incident_id and exported_at their canonical forms. The
-// incident family binds incident_key to data/incident.json. It also reports
-// whether the manifest asks for any capability.
-func decodeManifest(manifestBytes []byte) (bundleManifest, bool, error) {
-	malformed := &verificationError{ReasonCode: "malformed_manifest"}
-	value, err := canonicaljson.DecodeStrict(manifestBytes)
-	members, ok := value.(map[string]any)
-	if err != nil || !ok {
-		return bundleManifest{}, false, malformed
-	}
-	capabilities, ok := members["required_capabilities"].([]any)
-	if !ok {
-		return bundleManifest{}, false, malformed
-	}
-	for _, capability := range capabilities {
-		if _, ok := capability.(string); !ok {
-			return bundleManifest{}, false, malformed
-		}
-	}
-	versionNumber, ok := members["bundle_version"].(json.Number)
-	if !ok {
-		return bundleManifest{}, false, malformed
-	}
-	version, err := strconv.ParseInt(string(versionNumber), 10, 64)
-	if err != nil {
-		return bundleManifest{}, false, malformed
-	}
-	if version != bundleVersion {
-		return bundleManifest{}, false, &verificationError{ReasonCode: "unsupported_bundle_version"}
-	}
-	if !exactObjectMembers(members, manifestMembers) {
-		return bundleManifest{}, false, malformed
-	}
-	files, ok := members["files"].([]any)
-	if !ok {
-		return bundleManifest{}, false, malformed
-	}
-	for _, file := range files {
-		entry, ok := file.(map[string]any)
-		if !ok || !exactObjectMembers(entry, manifestFileMembers) {
-			return bundleManifest{}, false, malformed
-		}
-	}
-	var manifest bundleManifest
-	if err := json.Unmarshal(manifestBytes, &manifest); err != nil {
-		return bundleManifest{}, false, malformed
-	}
-	if !canonicalUUIDText(manifest.BundleID) || !canonicalUUIDText(manifest.IncidentID) || !canonicalUTCTimestamp(manifest.ExportedAt) {
-		return bundleManifest{}, false, malformed
-	}
-	return manifest, len(capabilities) > 0, nil
-}
-
-func exactObjectMembers(object map[string]any, members []string) bool {
-	if len(object) != len(members) {
-		return false
-	}
-	for _, member := range members {
-		if _, ok := object[member]; !ok {
-			return false
-		}
-	}
-	return true
-}
 
 // canonicalUUIDText reports whether text is a canonical lowercase hyphenated
 // nonzero UUID.

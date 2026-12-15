@@ -507,6 +507,11 @@ func applyIncidentBundleIncidentTx(
 		row.IncidentVersion,
 		nullableSourceTimeArgument(row.ClosedAt),
 	)
+	if isIncidentKeyConflict(err) {
+		// Another incident took the key after the import's early check: the
+		// import's verdict on the target, not a fault (Core 01 REQ-01-486).
+		return &incidentportability.VerificationFailure{ReasonCode: "duplicate_incident_key"}
+	}
 	if err != nil {
 		return err
 	}

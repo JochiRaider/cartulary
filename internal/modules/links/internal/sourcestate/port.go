@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -134,13 +136,62 @@ func applyPreparedTx(
 			continue
 		}
 		if err := insertStagedRows(ctx, tx, prepared, importContext, path); err != nil {
-			if _, fixed := incidentportability.FixedImportFailurePath(err); fixed {
-				return err
-			}
-			return descriptor.DeclaredFailure("links_tags.link_tuple_legal")
+			return classifyApplyError(descriptor, err)
 		}
 	}
 	return nil
+}
+
+// rowShapeError is a staged row that lacks a required column or carries one
+// its path does not allow: a defect of the bundle, found as the row is
+// written.
+type rowShapeError struct{ cause error }
+
+func (e *rowShapeError) Error() string { return "links staged row shape: " + e.cause.Error() }
+
+// validateRowShape refuses a staged row that lacks a required column or its
+// stable identity, or carries a column its path does not allow.
+func validateRowShape(row map[string]any, path pathSpec) error {
+	for _, column := range path.requiredColumns {
+		if _, ok := row[column]; !ok {
+			return &rowShapeError{cause: errors.New("missing column " + column)}
+		}
+	}
+	if sourceRowID(row, path.stableIdentity) == "" {
+		return &rowShapeError{cause: errors.New("missing stable identity")}
+	}
+	for column := range row {
+		if !slices.Contains(path.allowedColumns, column) {
+			return &rowShapeError{cause: errors.New("undeclared column " + column)}
+		}
+	}
+	return nil
+}
+
+// sourceRowID joins a row's stable identity values, or is empty when one is
+// missing or blank.
+func sourceRowID(row map[string]any, identity []string) string {
+	parts := make([]string, 0, len(identity))
+	for _, column := range identity {
+		value := incidentportability.StringFromAny(row[column])
+		if strings.TrimSpace(value) == "" {
+			return ""
+		}
+		parts = append(parts, value)
+	}
+	return strings.Join(parts, ":")
+}
+
+// classifyApplyError reports a row the bundle shaped wrongly, or one a
+// constraint refuses, as the declared tuple invariant. Every other error, a
+// fixed import failure, a conflict, a lost connection or a staged stream that
+// fails its seal, keeps its cause.
+func classifyApplyError(descriptor sourceport.Descriptor, err error) error {
+	var shape *rowShapeError
+	if errors.As(err, &shape) || sourceport.IntegrityViolation(err) {
+		return descriptor.DeclaredFailure("links_tags.link_tuple_legal")
+	}
+	return err
 }
 
 // insertStagedRows writes one staged stream, rebound to the importing actor,
@@ -148,10 +199,7 @@ func applyPreparedTx(
 // preparing.
 func insertStagedRows(ctx context.Context, tx pgx.Tx, prepared preparedImport, importContext sourceport.ImportContext, path pathSpec) error {
 	return prepared.batches(ctx, importContext, path.kind, func(row map[string]any) (map[string]any, error) {
-		if err := incidentportability.ValidateRequiredColumns(row, path.requiredColumns, path.stableIdentity); err != nil {
-			return nil, err
-		}
-		if err := incidentportability.ValidateAllowedColumns(row, path.allowedColumns); err != nil {
+		if err := validateRowShape(row, path); err != nil {
 			return nil, err
 		}
 		return runtimeAttributedRow(row, path.kind, importContext.ActorUserID), nil

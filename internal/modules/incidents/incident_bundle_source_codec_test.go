@@ -272,6 +272,16 @@ func TestIncidentSourceApplyUsesExplicitColumnsAndPreservesBothAttributions_Unit
 		t.Fatal("staged an unadmitted source actor")
 	}
 
+	// The incidents key constraint is the authority for a key another incident
+	// took after the import's early check; any other constraint is a fault.
+	for constraint, want := range map[string]string{"incidents_incident_key_canonical_key": "duplicate_incident_key", "incidents_pkey": ""} {
+		violation := &pgconn.PgError{Code: "23505", ConstraintName: constraint}
+		err := applyIncidentBundleIncidentTx(context.Background(), &incidentSourceDatabaseFake{execErr: violation}, prepared, importContext, contract)
+		var failure *incidentportability.VerificationFailure
+		if verdict := errors.As(err, &failure); verdict != (want != "") || verdict && failure.ReasonCode != want || !verdict && !errors.Is(err, violation) {
+			t.Fatalf("%s violation = %v; want reason %q", constraint, err, want)
+		}
+	}
 	zeroRows := &incidentSourceDatabaseFake{execTag: pgconn.NewCommandTag("INSERT 0 0")}
 	err = applyIncidentBundleIncidentTx(context.Background(), zeroRows, prepared, importContext, contract)
 	if path, ok := incidentportability.FixedImportFailurePath(err); !ok || path != contract.source.Path.LogicalPath {

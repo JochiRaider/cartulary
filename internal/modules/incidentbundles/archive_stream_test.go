@@ -14,6 +14,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"sort"
 	"strconv"
@@ -82,7 +83,19 @@ type archiveTestMember struct {
 	link        bool
 	directory   bool
 	compressed  bool
+	// sparseSize, when set, makes a TAR entry a PAX GNU sparse 0.1 member
+	// whose one data fragment spans sparseSize logical bytes: equal to the
+	// value's length it reads back whole, longer it reads short.
+	sparseSize int
+	// paxPadding, when set, adds a PAX record of that many bytes to a TAR
+	// entry's extended header.
+	paxPadding int
 }
+
+// sparseTestKey is written in place of "GNU.sparse.", which archive/tar's
+// writer drops from caller records, and renamed in the finished stream. The
+// two have the same length, so the records' length prefixes stay exact.
+const sparseTestKey = "GNU.sparsX."
 
 func testStreamContainer(t testing.TB, kind string, entries []archiveTestMember) []byte {
 	t.Helper()
@@ -112,15 +125,24 @@ func testStreamContainer(t testing.TB, kind string, entries []archiveTestMember)
 			t.Fatal(err)
 		}
 	} else {
-		var destination io.Writer = &out
-		var gz *gzip.Writer
-		if kind == "tar.gz" {
-			gz = gzip.NewWriter(&out)
-			destination = gz
-		}
-		writer := tar.NewWriter(destination)
+		var stream bytes.Buffer
+		writer := tar.NewWriter(&stream)
 		for _, entry := range entries {
 			header := &tar.Header{Name: entry.name, Size: int64(len(entry.value)), Mode: 0600, Typeflag: tar.TypeReg}
+			if entry.sparseSize > 0 || entry.paxPadding > 0 {
+				header.Format = tar.FormatPAX
+				header.PAXRecords = map[string]string{}
+			}
+			if entry.sparseSize > 0 {
+				header.PAXRecords[sparseTestKey+"major"] = "0"
+				header.PAXRecords[sparseTestKey+"minor"] = "1"
+				header.PAXRecords[sparseTestKey+"numblocks"] = "1"
+				header.PAXRecords[sparseTestKey+"map"] = fmt.Sprintf("0,%d", entry.sparseSize)
+				header.PAXRecords[sparseTestKey+"realsize"] = fmt.Sprint(entry.sparseSize)
+			}
+			if entry.paxPadding > 0 {
+				header.PAXRecords["cartulary.padding"] = strings.Repeat("p", entry.paxPadding)
+			}
 			if entry.link {
 				header.Typeflag = tar.TypeSymlink
 				header.Size = 0
@@ -143,10 +165,16 @@ func testStreamContainer(t testing.TB, kind string, entries []archiveTestMember)
 		if err := writer.Close(); err != nil {
 			t.Fatal(err)
 		}
-		if gz != nil {
-			if err := gz.Close(); err != nil {
-				t.Fatal(err)
-			}
+		raw := bytes.ReplaceAll(stream.Bytes(), []byte(sparseTestKey), []byte("GNU.sparse."))
+		if kind != "tar.gz" {
+			return raw
+		}
+		gz := gzip.NewWriter(&out)
+		if _, err := gz.Write(raw); err != nil {
+			t.Fatal(err)
+		}
+		if err := gz.Close(); err != nil {
+			t.Fatal(err)
 		}
 	}
 	return out.Bytes()
@@ -204,6 +232,46 @@ func TestArchiveStream_Unit_AllContainersAndRejections(t *testing.T) {
 			if got := members.Members(); len(got) != 2 || got[0].ByteSize+got[1].ByteSize != 5 {
 				t.Fatalf("%s at its limits staged %+v", kind, got)
 			}
+		}
+	})
+	// A TAR's names reach the member catalog through PAX records of up to
+	// 1 MiB each. Their bytes share the control bound a ZIP's central
+	// directory has, so the catalog never holds more (Core 01 REQ-01-686).
+	t.Run("a TAR member catalog past its control bound", func(t *testing.T) {
+		const nameBytes = 1_000_000
+		entries := make([]archiveTestMember, incidentportability.MaxControlMemberBytes/nameBytes+1)
+		for index := range entries {
+			entries[index] = archiveTestMember{name: fmt.Sprintf("data/%0*d", nameBytes-len("data/"), index)}
+		}
+		raw := testStreamContainer(t, "tar", entries)
+		err := stageBundleArchive(t.Context(), bytes.NewReader(raw), int64(len(raw)), newArchiveTestMembers(t, testLimits()))
+		if !isVerificationReason(err, "malformed_manifest") {
+			t.Fatalf("%d names of %d bytes: %v, want malformed_manifest", len(entries), nameBytes, err)
+		}
+	})
+	// archive/tar may return a name that shares the memory of its entry's
+	// whole PAX block. The catalog keeps copies, so no staged member keeps
+	// its block alive.
+	t.Run("the TAR member catalog keeps no PAX block", func(t *testing.T) {
+		const count, padding = 32, 1_000_000
+		members := newArchiveTestMembers(t, testLimits())
+		before := liveHeapBytes()
+		func() {
+			entries := make([]archiveTestMember, count)
+			for index := range entries {
+				// A name longer than 100 bytes travels in the PAX block.
+				entries[index] = archiveTestMember{name: fmt.Sprintf("data/%0120d", index), value: "x", paxPadding: padding}
+			}
+			raw := testStreamContainer(t, "tar", entries)
+			if err := stageBundleArchive(t.Context(), bytes.NewReader(raw), int64(len(raw)), members); err != nil {
+				t.Fatal(err)
+			}
+		}()
+		if retained := liveHeapBytes() - before; retained > count*padding/4 {
+			t.Fatalf("%d staged members retain %d heap bytes", count, retained)
+		}
+		if got := len(members.Members()); got != count {
+			t.Fatalf("staged %d members, want %d", got, count)
 		}
 	})
 	t.Run("preparation shares ceilings and confines profile paths", func(t *testing.T) {
@@ -536,6 +604,37 @@ func TestArchiveStream_Unit_VerdictIgnoresEntryOrder(t *testing.T) {
 			t.Fatalf("trailing bytes after a repeat: %v, want unsupported_member_type", err)
 		}
 	})
+	// archive/tar reads a PAX GNU sparse member as a regular file and raises
+	// its data faults only when the member is read. Refused by its records, a
+	// sparse member that reads whole is a type defect, and one that reads
+	// short is the same defect at its path whether or not an entry with a
+	// defect at a larger path comes first.
+	whole := archiveTestMember{name: "data/sparse", value: "abc", sparseSize: 3}
+	short := archiveTestMember{name: "data/sparse", value: "abc", sparseSize: 9}
+	laterLink := archiveTestMember{name: "data/z", link: true}
+	for _, kind := range []string{"tar", "tar.gz"} {
+		for _, tc := range []struct {
+			name    string
+			entries []archiveTestMember
+		}{
+			{"a sparse member that reads whole", []archiveTestMember{whole, valid}},
+			{"a sparse member that reads short, with a later link", []archiveTestMember{short, laterLink, valid}},
+		} {
+			t.Run(kind+"/"+tc.name, func(t *testing.T) {
+				for _, order := range entryOrders(len(tc.entries)) {
+					entries := make([]archiveTestMember, 0, len(order))
+					for _, index := range order {
+						entries = append(entries, tc.entries[index])
+					}
+					raw := testStreamContainer(t, kind, entries)
+					err := stageBundleArchive(t.Context(), bytes.NewReader(raw), int64(len(raw)), newArchiveTestMembers(t, testLimits()))
+					if !isVerificationReason(err, "unsupported_member_type") {
+						t.Fatalf("entry order %v: %v, want unsupported_member_type", order, err)
+					}
+				}
+			})
+		}
+	}
 }
 
 // entryOrders returns every order of n entries.
@@ -715,4 +814,12 @@ func (r faultingReaderAt) ReadAt(p []byte, offset int64) (int, error) {
 		return n, io.EOF
 	}
 	return n, nil
+}
+
+// liveHeapBytes is the heap still reachable after a full collection.
+func liveHeapBytes() int64 {
+	runtime.GC()
+	var stats runtime.MemStats
+	runtime.ReadMemStats(&stats)
+	return int64(stats.HeapAlloc)
 }

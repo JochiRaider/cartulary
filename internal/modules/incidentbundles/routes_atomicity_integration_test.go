@@ -47,6 +47,7 @@ func TestImportFinalPublicationRechecksSubmitterAvailability_Integration(t *test
 	incidentID, bundleBytes := exportIncident("BUNDLE-FINALIZE")
 	twiceID, twiceBundle := exportIncident("BUNDLE-FINALIZE-TWICE")
 	duringID, duringBundle := exportIncident("BUNDLE-FINALIZE-DURING")
+	keyID, keyBundle := exportIncident("BUNDLE-FINALIZE-KEY")
 	target := startIsolatedIncidentBundleServer(t, runtime, "extension_profile-incident-bundle-finalize-target")
 	observer, _ := flowtest.ProvisionBootstrapAdmin(t, http.DefaultClient, target.Server.HTTP.URL)
 	submitter := func(t *testing.T, name string) (authcookietest.AuthCookies, uuid.UUID) {
@@ -162,6 +163,89 @@ INSERT INTO incidents (
 		requireFailedJobReason(t, terminal, "incident_bundle_import_rejected", "duplicate_incident_id")
 		if countRows(t, targetHarness.DB, `SELECT count(*) FROM incidents WHERE id = $1 AND incident_key = 'BUNDLE-RACE'`, incidentID) != 1 {
 			t.Fatal("the rejected import changed the incident created during its wait")
+		}
+		assertNoIncidentBundleStaging(t, targetHarness.Server)
+	})
+
+	// A key another incident holds collides as an ID does. Taken while the
+	// import waits for its final transaction, the incident family finds it
+	// when it writes the incident, through the incidents key constraint.
+	t.Run("an incident key taken while the import waits fails in the final transaction", func(t *testing.T) {
+		targetHarness := target
+		targetAdmin, targetAdminID := submitter(t, "key-race")
+		barrierCtx, stopBarrier := context.WithTimeout(t.Context(), 20*time.Second)
+		defer stopBarrier()
+		gate, err := targetHarness.DB.BeginTx(barrierCtx, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer gate.Rollback()
+		blockerPID := holdImportSerialization(t, barrierCtx, gate, keyID)
+		resp, err := http.DefaultClient.Do(newImportEnvelopeRequest(t, targetHarness.Server, targetAdmin, []uploadPart{
+			jsonUploadPart("metadata", "", `{"client_txn_id":"txn-import-finalize-key-race"}`),
+			fileUploadPart("file", "bundle.zip", incidentBundleZIPMediaType, keyBundle),
+		}).WithContext(barrierCtx))
+		if err != nil {
+			t.Fatalf("admit import while the incident lock is held: %v", err)
+		}
+		job := httptestx.RequireSuccessEnvelope(t, resp, http.StatusAccepted)["data"].(map[string]any)
+		waitImportsAtGate(t, barrierCtx, targetHarness.DB, blockerPID, keyID, false, 1)
+		if _, err := gate.ExecContext(barrierCtx, `
+INSERT INTO incidents (
+    id, incident_key, incident_key_canonical, title, status,
+    created_by_user_id, updated_by_user_id, created_at, updated_at
+) VALUES (
+    $1, 'BUNDLE-FINALIZE-KEY', 'BUNDLE-FINALIZE-KEY', 'Took the key during import', 'active',
+    $2, $2, '2026-07-02T09:30:00Z', '2026-07-02T09:30:00Z'
+)`, uuid.NewString(), targetAdminID); err != nil {
+			t.Fatalf("take the incident key while the import waits: %v", err)
+		}
+		if err := gate.Commit(); err != nil {
+			t.Fatal(err)
+		}
+		stopBarrier()
+		terminal := waitFailedJob(t, targetHarness.Server, targetAdmin, job["job_id"].(string))
+		requireFailedJobReason(t, terminal, "incident_bundle_import_rejected", "duplicate_incident_key")
+		if countRows(t, targetHarness.DB, `SELECT count(*) FROM incidents WHERE id = $1`, keyID) != 0 {
+			t.Fatal("the rejected import created its incident")
+		}
+		assertNoIncidentBundleStaging(t, targetHarness.Server)
+	})
+
+	// A key already held fails at the early check, before preparation. The
+	// gate holds the incident lock throughout, so an import that reached its
+	// final transaction would wait on it: a job that fails while the gate is
+	// still open failed early.
+	t.Run("an incident key already held fails before preparation", func(t *testing.T) {
+		targetHarness := target
+		targetAdmin, _ := submitter(t, "key-held")
+		barrierCtx, stopBarrier := context.WithTimeout(t.Context(), 20*time.Second)
+		defer stopBarrier()
+		gate, err := targetHarness.DB.BeginTx(barrierCtx, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer gate.Rollback()
+		holdImportSerialization(t, barrierCtx, gate, keyID)
+		resp, err := http.DefaultClient.Do(newImportEnvelopeRequest(t, targetHarness.Server, targetAdmin, []uploadPart{
+			jsonUploadPart("metadata", "", `{"client_txn_id":"txn-import-finalize-key-held"}`),
+			fileUploadPart("file", "bundle.zip", incidentBundleZIPMediaType, keyBundle),
+		}).WithContext(barrierCtx))
+		if err != nil {
+			t.Fatalf("admit import while the incident lock is held: %v", err)
+		}
+		job := httptestx.RequireSuccessEnvelope(t, resp, http.StatusAccepted)["data"].(map[string]any)
+		terminal := waitFailedJob(t, targetHarness.Server, targetAdmin, job["job_id"].(string))
+		requireFailedJobReason(t, terminal, "incident_bundle_import_rejected", "duplicate_incident_key")
+		var open int
+		if err := gate.QueryRowContext(barrierCtx, `SELECT 1`).Scan(&open); err != nil {
+			t.Fatalf("the import failed only once the incident lock was released: %v", err)
+		}
+		if err := gate.Rollback(); err != nil {
+			t.Fatal(err)
+		}
+		if countRows(t, targetHarness.DB, `SELECT count(*) FROM incidents WHERE id = $1`, keyID) != 0 {
+			t.Fatal("the rejected import created its incident")
 		}
 		assertNoIncidentBundleStaging(t, targetHarness.Server)
 	})

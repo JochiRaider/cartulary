@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
 	"github.com/JochiRaider/cartulary/internal/modules/records/subtypepresence"
 )
@@ -290,17 +291,7 @@ func resolvePortableActors(
 	sourceColumn string,
 	sourceRowIDs []string,
 ) (map[string]string, error) {
-	if exportContext.PortableAttributions == nil || len(sourceRowIDs) == 0 {
-		return map[string]string{}, nil
-	}
-	return exportContext.PortableAttributions.ResolvePortableSourceActors(
-		ctx,
-		exportContext.Query,
-		exportContext.IncidentID,
-		"records",
-		sourceColumn,
-		sourceRowIDs,
-	)
+	return sourceport.ResolveImportedActors(ctx, exportContext.PortableAttributions, exportContext.Query, exportContext.IncidentID, "records", sourceColumn, sourceRowIDs)
 }
 
 func validateRuntimePortableRow(row recordsPortableRow, incidentID uuid.UUID) error {

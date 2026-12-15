@@ -2,6 +2,7 @@ package incidentbundles
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
@@ -183,22 +184,25 @@ func (w *incidentBundleWorker) observed(ctx context.Context, execution jobs.Exec
 }
 
 // prepareClaimedJob reports whether the attempt may run its job. A
-// cancellation requested before the attempt began ends the job canceled.
+// cancellation requested before the attempt began, or before its first
+// progress write, ends the job canceled.
 func (w *incidentBundleWorker) prepareClaimedJob(ctx context.Context, execution jobs.Execution) (bool, error) {
 	job, err := w.jobManager.ObserveExecution(ctx, execution)
 	if err != nil {
 		return false, err
 	}
+	started := jobs.Progress{Completed: 0, Total: intPtr(1)}
 	switch job.Status {
 	case jobs.StatusRunning:
-		_, err := w.jobManager.UpdateProgress(ctx, execution, jobs.Progress{Completed: 0, Total: intPtr(1)}, nil)
-		return err == nil, err
-	case jobs.StatusCancelRequested:
-		_, err := w.jobFinalizer.FinalizeIncidentBundleJobCancellation(ctx, JobCancellationFinalization{
-			Execution:  execution,
-			Completion: jobs.CancellationCompletion{Progress: jobs.Progress{Completed: 0, Total: intPtr(1)}},
+		var claimed bool
+		err := w.results.settle(ctx, execution, started, func(ctx context.Context) error {
+			_, err := w.jobManager.UpdateProgress(ctx, execution, started, nil)
+			claimed = err == nil
+			return err
 		})
-		return false, err
+		return claimed, err
+	case jobs.StatusCancelRequested:
+		return false, w.results.cancel(ctx, execution, started)
 	}
 	return false, nil
 }
@@ -219,18 +223,38 @@ func (s incidentBundleJobResultSink) complete(ctx context.Context, execution job
 		return err
 	}
 	if resource.Status == jobs.StatusCancelRequested {
-		_, err = s.finalizer.FinalizeIncidentBundleJobCancellation(ctx, JobCancellationFinalization{
-			Execution:  execution,
-			Completion: jobs.CancellationCompletion{Progress: failure.completion.Progress},
-		})
+		return s.cancel(ctx, execution, failure.completion.Progress)
+	}
+	return s.settle(ctx, execution, failure.completion.Progress, func(ctx context.Context) error {
+		request := JobFailureFinalization{Execution: execution, Completion: failure.completion}
+		var err error
+		if failure.timedOut {
+			_, err = s.finalizer.FinalizeIncidentBundleJobTimeout(ctx, request)
+		} else {
+			_, err = s.finalizer.FinalizeIncidentBundleJobFailure(ctx, request)
+		}
 		return err
+	})
+}
+
+// settle runs one write of the attempt's job. Jobs refuses it with
+// ErrCancellationRequested when a cancellation request arrived after the
+// attempt last observed the job; the job then ends canceled at once, with the
+// same progress, instead of waiting for its lease to expire, which would spend
+// an attempt and could end the job with its attempts exhausted.
+func (s incidentBundleJobResultSink) settle(ctx context.Context, execution jobs.Execution, progress jobs.Progress, write func(context.Context) error) error {
+	err := write(ctx)
+	if errors.Is(err, jobs.ErrCancellationRequested) {
+		return s.cancel(ctx, execution, progress)
 	}
-	request := JobFailureFinalization{Execution: execution, Completion: failure.completion}
-	if failure.timedOut {
-		_, err = s.finalizer.FinalizeIncidentBundleJobTimeout(ctx, request)
-	} else {
-		_, err = s.finalizer.FinalizeIncidentBundleJobFailure(ctx, request)
-	}
+	return err
+}
+
+func (s incidentBundleJobResultSink) cancel(ctx context.Context, execution jobs.Execution, progress jobs.Progress) error {
+	_, err := s.finalizer.FinalizeIncidentBundleJobCancellation(ctx, JobCancellationFinalization{
+		Execution:  execution,
+		Completion: jobs.CancellationCompletion{Progress: progress},
+	})
 	return err
 }
 

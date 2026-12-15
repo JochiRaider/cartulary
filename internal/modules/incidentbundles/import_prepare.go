@@ -101,14 +101,16 @@ func (i importer) prepareImport(ctx context.Context, verified verifiedBundle, pa
 	if err != nil {
 		return nil, &verificationError{ReasonCode: "malformed_manifest"}
 	}
-	// Fail fast before costly preparation. The final transaction's Write repeats
-	// the check under the incident serialization lock and is the authority.
-	exists, err := incidentExists(ctx, i.pool, incidentID)
+	// Fail fast before costly preparation. The final transaction is the
+	// authority: Write repeats the identity check under the incident
+	// serialization lock, and the incident family reports a key another
+	// incident took meanwhile when it writes the incident.
+	collision, err := incidentCollision(ctx, i.pool, incidentID, verified.Manifest.IncidentKey)
 	if err != nil {
 		return nil, err
 	}
-	if exists {
-		return nil, &verificationError{ReasonCode: "duplicate_incident_id"}
+	if collision != "" {
+		return nil, &verificationError{ReasonCode: collision}
 	}
 	// Families prepare in the catalog's recorded order; a family's published
 	// facts are readable by later families' preparation only.
@@ -175,6 +177,25 @@ func (i importer) prepareImport(ctx context.Context, verified verifiedBundle, pa
 
 // incidentExists reports whether the target already holds incidentID. The
 // pre-preparation fail-fast and the final transaction's Write share it.
+// incidentCollision names the target state an imported incident collides
+// with, or "": an incident with its ID, then one holding its key (Core 01
+// REQ-01-486). An Incidents key is its own canonical form (REQ-01-673), so the
+// bundle's key matches a stored canonical key exactly when the two incidents
+// would share it; a key preparation would refuse matches none.
+func incidentCollision(ctx context.Context, q incidentportability.Queryer, incidentID uuid.UUID, incidentKey string) (string, error) {
+	var idHeld, keyHeld bool
+	err := q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM incidents WHERE id = $1), EXISTS (SELECT 1 FROM incidents WHERE incident_key_canonical = $2)`, incidentID, incidentKey).Scan(&idHeld, &keyHeld)
+	switch {
+	case err != nil:
+		return "", err
+	case idHeld:
+		return "duplicate_incident_id", nil
+	case keyHeld:
+		return "duplicate_incident_key", nil
+	}
+	return "", nil
+}
+
 func incidentExists(ctx context.Context, q incidentportability.Queryer, incidentID uuid.UUID) (bool, error) {
 	var exists bool
 	err := q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM incidents WHERE id = $1)`, incidentID).Scan(&exists)

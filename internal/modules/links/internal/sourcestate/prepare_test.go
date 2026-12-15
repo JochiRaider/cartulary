@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"github.com/JochiRaider/cartulary/internal/testutil/portabilitysupport"
 	"maps"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/JochiRaider/cartulary/internal/modules/incidentbundles/sourceport"
 	"github.com/JochiRaider/cartulary/internal/modules/incidentportability"
@@ -129,8 +131,7 @@ func TestPrepareImportEnforcesStrictNDJSONAndExactMembers(t *testing.T) {
 				return bundle
 			}(),
 			check: func(err error) bool {
-				var malformed *incidentportability.MalformedPayloadError
-				return errors.As(err, &malformed)
+				return failureInvariant(err) == "links_tags.source_identity_admitted"
 			},
 		},
 		{
@@ -141,8 +142,7 @@ func TestPrepareImportEnforcesStrictNDJSONAndExactMembers(t *testing.T) {
 				"data/record_tags.ndjson":  {},
 			},
 			check: func(err error) bool {
-				var malformed *incidentportability.MalformedPayloadError
-				return errors.As(err, &malformed)
+				return failureInvariant(err) == "links_tags.source_identity_admitted"
 			},
 		},
 		{
@@ -236,6 +236,55 @@ func TestValidationPriorityIsFixedAcrossMultipleDefects(t *testing.T) {
 			}
 		})
 	}
+	// Writing staged rows reports a row the bundle shaped wrongly, or one a
+	// constraint refuses, as the tuple invariant; any other error keeps its
+	// cause for the coordinator (EXT-REQ-219).
+	t.Run("apply reports only the bundle's defects", func(t *testing.T) {
+		descriptor := stateManifest.descriptor()
+		var links pathSpec
+		for _, path := range stateManifest.pathSpecs() {
+			if path.kind == pathRecordLinks {
+				links = path
+			}
+		}
+		valid := validDecodedFiles().links[0]
+		if err := validateRowShape(valid, links); err != nil {
+			t.Fatalf("valid link row refused: %v", err)
+		}
+		for name, mutate := range map[string]func(map[string]any){
+			"missing column":    func(row map[string]any) { delete(row, "incident_id") },
+			"blank identity":    func(row map[string]any) { row["record_link_id"] = " " },
+			"undeclared column": func(row map[string]any) { row["unexpected"] = true },
+		} {
+			row := map[string]any{}
+			for column, value := range valid {
+				row[column] = value
+			}
+			mutate(row)
+			var shape *rowShapeError
+			if err := validateRowShape(row, links); !errors.As(err, &shape) {
+				t.Errorf("%s: row shape error = %v, want rowShapeError", name, err)
+			}
+		}
+		for name, err := range map[string]error{
+			"missing column":   &rowShapeError{cause: errors.New("missing")},
+			"unique violation": fmt.Errorf("insert: %w", &pgconn.PgError{Code: "23505"}),
+		} {
+			if got := failureInvariant(classifyApplyError(descriptor, err)); got != "links_tags.link_tuple_legal" {
+				t.Errorf("%s: invariant %q, want links_tags.link_tuple_legal", name, got)
+			}
+		}
+		for name, cause := range map[string]error{
+			"serialization failure": &pgconn.PgError{Code: "40001"},
+			"deadlock":              &pgconn.PgError{Code: "40P01"},
+			"fixed import failure":  incidentportability.FixedImportFailure("data/links/record_links.ndjson"),
+			"lost connection":       errors.New("connection reset by peer"),
+		} {
+			if err := classifyApplyError(descriptor, fmt.Errorf("insert: %w", cause)); !errors.Is(err, cause) {
+				t.Errorf("%s: %v lost its cause", name, err)
+			}
+		}
+	})
 }
 
 func TestPreparedValueIsOpaqueCopiedAndWrongTypesDoNotPanic(t *testing.T) {
