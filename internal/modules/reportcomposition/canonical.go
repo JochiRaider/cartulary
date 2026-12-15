@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -73,12 +72,7 @@ func canonicalComposition(record ResourceRecord, compositionVersion int64) (json
 	if err != nil {
 		return nil, "", err
 	}
-	if recomputed, err := CompositionDigest(canonicalBytes); err != nil || recomputed != digest {
-		if err != nil {
-			return nil, "", err
-		}
-		return nil, "", fmt.Errorf("composition digest mismatch")
-	}
+	// Freeze verifies these bytes once they are persisted (REQ-RC-042).
 	return json.RawMessage(canonicalBytes), digest, nil
 }
 
@@ -182,17 +176,23 @@ func previewSource(resource ResourceRecord, version *VersionRecord, request Prev
 }
 
 func validateDraft(deckOps json.RawMessage, diagramDecls json.RawMessage, authoredTexts json.RawMessage) map[string]any {
-	authoredRoles := map[string]string{}
-	diagramIDs := map[string]struct{}{}
-	findings := validateAuthoredTexts(authoredTexts, authoredRoles)
-	findings = append(findings, validateDiagramDecls(diagramDecls, diagramIDs)...)
-	findings = append(findings, validateCompositionOps(deckOps, authoredRoles, diagramIDs)...)
-	issues, stage := orderedCompositionFindings(findings)
+	issues, stage := publicCompositionFindings(draftFindings(deckOps, diagramDecls, authoredTexts))
 	return map[string]any{
 		"validation_scope": "local_authoring", "valid": len(issues) == 0,
 		"stage": stage, "issues": issues,
 		"composition_id": nil, "composition_version": nil, "composition_sha256": nil,
 	}
+}
+
+// draftFindings lists a draft's findings in Table 12-D1 order.
+func draftFindings(deckOps json.RawMessage, diagramDecls json.RawMessage, authoredTexts json.RawMessage) []compositionFinding {
+	authoredRoles := map[string]string{}
+	diagramIDs := map[string]struct{}{}
+	findings := validateAuthoredTexts(authoredTexts, authoredRoles)
+	findings = append(findings, validateDiagramDecls(diagramDecls, diagramIDs)...)
+	findings = append(findings, validateCompositionOps(deckOps, authoredRoles, diagramIDs)...)
+	sortCompositionFindings(findings)
+	return findings
 }
 
 func validateCompositionOps(raw json.RawMessage, authoredRoles map[string]string, diagramIDs map[string]struct{}) []compositionFinding {
@@ -222,48 +222,48 @@ func validateCompositionOps(raw json.RawMessage, authoredRoles map[string]string
 	for index, item := range items {
 		issue := compositionIssueAt(0, index)
 		if !objectHasOnly(item, "op_id", "op_kind", "on_unresolved", "payload") {
-			issues = append(issues, issue("composition_schema_invalid", map[string]any{"field": "deck_ops"}))
+			issues = append(issues, issue(codeSchemaInvalid, map[string]any{"field": "deck_ops"}))
 			continue
 		}
 		opID, _ := item["op_id"].(string)
 		opKind, ok := item["op_kind"].(string)
 		if !validCompositionIdentifier(opID) || !ok || opKind == "" {
-			issues = append(issues, issue("composition_schema_invalid", map[string]any{"composition_op_id": opID}))
+			issues = append(issues, issue(codeSchemaInvalid, map[string]any{"composition_op_id": opID}))
 			continue
 		}
 		if onUnresolved, ok := item["on_unresolved"]; ok && onUnresolved != "fail" && onUnresolved != "drop" {
-			issues = append(issues, issue("composition_schema_invalid", map[string]any{"composition_op_id": opID, "field": "on_unresolved"}))
+			issues = append(issues, issue(codeSchemaInvalid, map[string]any{"composition_op_id": opID, "field": "on_unresolved"}))
 		}
 		required, ok := payloadRules[opKind]
 		if !ok {
-			issues = append(issues, issue("composition_schema_invalid", map[string]any{"composition_op_id": opID, "field": "op_kind"}))
+			issues = append(issues, issue(codeSchemaInvalid, map[string]any{"composition_op_id": opID, "field": "op_kind"}))
 			continue
 		}
 		payload, ok := item["payload"].(map[string]any)
 		if !ok || !objectHasOnly(payload, required...) || !objectHasRequired(payload, required...) {
-			issues = append(issues, issue("composition_schema_invalid", map[string]any{"composition_op_id": opID, "field": "payload"}))
+			issues = append(issues, issue(codeSchemaInvalid, map[string]any{"composition_op_id": opID, "field": "payload"}))
 			continue
 		}
 		for key, value := range payload {
 			switch key {
 			case "section_anchor", "block_anchor", "diagram_anchor":
-				if code := validateAnchorObject(value); code != "" {
+				if code := validateAnchorObject(value); code != codeNone {
 					issues = append(issues, issue(code, map[string]any{"composition_op_id": opID, "field": key}))
 				}
 			case "section_anchors":
 				anchors, ok := value.([]any)
 				if !ok || len(anchors) == 0 {
-					issues = append(issues, issue("composition_schema_invalid", map[string]any{"composition_op_id": opID, "field": key}))
+					issues = append(issues, issue(codeSchemaInvalid, map[string]any{"composition_op_id": opID, "field": key}))
 					continue
 				}
 				seen := map[string]struct{}{}
 				for _, anchor := range anchors {
-					if code := validateAnchorObject(anchor); code != "" {
+					if code := validateAnchorObject(anchor); code != codeNone {
 						issues = append(issues, issue(code, map[string]any{"composition_op_id": opID, "field": key}))
 					}
 					canonical, _ := canonicalJSON(anchor)
 					if _, ok := seen[string(canonical)]; ok {
-						issues = append(issues, issue("composition_schema_invalid", map[string]any{"composition_op_id": opID, "field": key}))
+						issues = append(issues, issue(codeSchemaInvalid, map[string]any{"composition_op_id": opID, "field": key}))
 					}
 					seen[string(canonical)] = struct{}{}
 				}
@@ -271,15 +271,15 @@ func validateCompositionOps(raw json.RawMessage, authoredRoles map[string]string
 				ref, ok := value.(string)
 				wantRole := textRoles[opKind]
 				if !ok || ref == "" || authoredRoles[ref] != wantRole {
-					issues = append(issues, issue("composition_schema_invalid", map[string]any{"composition_op_id": opID, "authored_text_id": ref}))
+					issues = append(issues, issue(codeSchemaInvalid, map[string]any{"composition_op_id": opID, "authored_text_id": ref}))
 				}
 			case "position":
 				if value != "before" && value != "after" {
-					issues = append(issues, issue("composition_schema_invalid", map[string]any{"composition_op_id": opID, "field": key}))
+					issues = append(issues, issue(codeSchemaInvalid, map[string]any{"composition_op_id": opID, "field": key}))
 				}
 			case "click_profile":
 				if value != "none" && value != "reveal_blocks" && value != "reveal_list_items" {
-					issues = append(issues, issue("composition_schema_invalid", map[string]any{"composition_op_id": opID, "field": key}))
+					issues = append(issues, issue(codeSchemaInvalid, map[string]any{"composition_op_id": opID, "field": key}))
 				}
 			case "label_overrides":
 				if labelIssues := validateLabelOverrides(value, opID); len(labelIssues) > 0 {
@@ -287,7 +287,7 @@ func validateCompositionOps(raw json.RawMessage, authoredRoles map[string]string
 				}
 			case "layout_id":
 				if !validCompositionIdentifier(value) {
-					issues = append(issues, issue("composition_schema_invalid", map[string]any{"composition_op_id": opID, "field": key}))
+					issues = append(issues, issue(codeSchemaInvalid, map[string]any{"composition_op_id": opID, "field": key}))
 				}
 			}
 		}
@@ -295,7 +295,7 @@ func validateCompositionOps(raw json.RawMessage, authoredRoles map[string]string
 			if anchor, ok := payload["diagram_anchor"].(map[string]any); ok {
 				if declID, _ := anchor["decl_id"].(string); declID != "" {
 					if _, ok := diagramIDs[declID]; !ok {
-						issues = append(issues, issue("composition_schema_invalid", map[string]any{"composition_op_id": opID, "diagram_id": declID}))
+						issues = append(issues, issue(codeSchemaInvalid, map[string]any{"composition_op_id": opID, "diagram_id": declID}))
 					}
 				}
 			}
@@ -313,7 +313,7 @@ func validateAuthoredTexts(raw json.RawMessage, roles map[string]string) []compo
 	for index, item := range items {
 		issue := compositionIssueAt(2, index)
 		if !objectHasOnly(item, "authored_text_id", "text_role", "body", "disclosure_partition_ref") {
-			issues = append(issues, issue("composition_schema_invalid", map[string]any{"field": "authored_texts"}))
+			issues = append(issues, issue(codeSchemaInvalid, map[string]any{"field": "authored_texts"}))
 			continue
 		}
 		id, _ := item["authored_text_id"].(string)
@@ -321,11 +321,11 @@ func validateAuthoredTexts(raw json.RawMessage, roles map[string]string) []compo
 		body, bodyOK := item["body"].(string)
 		partition, _ := item["disclosure_partition_ref"].(string)
 		if !validCompositionIdentifier(id) || !bodyOK || !validAuthoredDisclosurePartition(partition) || !validTextRole(role) {
-			issues = append(issues, issue("composition_schema_invalid", map[string]any{"authored_text_id": id}))
+			issues = append(issues, issue(codeSchemaInvalid, map[string]any{"authored_text_id": id}))
 			continue
 		}
 		roles[id] = role
-		if code := validateAuthoredBody(role, body); code != "" {
+		if code := validateAuthoredBody(role, body); code != codeNone {
 			issues = append(issues, issue(code, map[string]any{"authored_text_id": id}))
 		}
 	}
@@ -359,50 +359,50 @@ func validateDiagramDecls(raw json.RawMessage, ids map[string]struct{}) []compos
 	for index, item := range items {
 		issue := compositionIssueAt(1, index)
 		if !objectHasOnly(item, "decl_id", "replaces_decl_id", "diagram_kind", "diagram_source_kind", "source_graph_view_id", "selection_rule", "label_overrides", "layout_mode", "layout") {
-			issues = append(issues, issue("composition_schema_invalid", map[string]any{"field": "diagram_decls"}))
+			issues = append(issues, issue(codeSchemaInvalid, map[string]any{"field": "diagram_decls"}))
 			continue
 		}
 		id, _ := item["decl_id"].(string)
 		if !validCompositionIdentifier(id) {
-			issues = append(issues, issue("composition_schema_invalid", map[string]any{"diagram_id": id}))
+			issues = append(issues, issue(codeSchemaInvalid, map[string]any{"diagram_id": id}))
 			continue
 		}
 		ids[id] = struct{}{}
 		if !objectHasRequired(item, "diagram_kind", "diagram_source_kind", "selection_rule") {
-			issues = append(issues, issue("composition_schema_invalid", map[string]any{"diagram_id": id}))
+			issues = append(issues, issue(codeSchemaInvalid, map[string]any{"diagram_id": id}))
 		}
 		if _, present := item["source_graph_view_id"]; !present {
-			issues = append(issues, issue("composition_schema_invalid", map[string]any{"diagram_id": id, "field": "source_graph_view_id"}))
+			issues = append(issues, issue(codeSchemaInvalid, map[string]any{"diagram_id": id, "field": "source_graph_view_id"}))
 		}
 		if replacement, present := item["replaces_decl_id"]; present && replacement != nil && replacement != id {
-			issues = append(issues, issue("composition_replacement_target_missing", map[string]any{"diagram_id": id}))
+			issues = append(issues, issue(codeReplacementTargetMissing, map[string]any{"diagram_id": id}))
 		}
 		sourceKind, _ := item["diagram_source_kind"].(string)
 		sourceGraph, graphIsString := item["source_graph_view_id"].(string)
 		if sourceKind == "graph" {
 			if !graphIsString || !validCompositionIdentifier(sourceGraph) {
-				issues = append(issues, issue("composition_schema_invalid", map[string]any{"diagram_id": id, "field": "source_graph_view_id"}))
+				issues = append(issues, issue(codeSchemaInvalid, map[string]any{"diagram_id": id, "field": "source_graph_view_id"}))
 			}
 		} else if sourceKind == "timeline" {
 			if value, ok := item["source_graph_view_id"]; ok && value != nil {
-				issues = append(issues, issue("composition_schema_invalid", map[string]any{"diagram_id": id, "field": "source_graph_view_id"}))
+				issues = append(issues, issue(codeSchemaInvalid, map[string]any{"diagram_id": id, "field": "source_graph_view_id"}))
 			}
 		} else {
-			issues = append(issues, issue("composition_schema_invalid", map[string]any{"diagram_id": id, "field": "diagram_source_kind"}))
+			issues = append(issues, issue(codeSchemaInvalid, map[string]any{"diagram_id": id, "field": "diagram_source_kind"}))
 		}
 		if hasRawGeneratedSource(item) {
-			issues = append(issues, issue("raw_generated_source_invalid", map[string]any{"diagram_id": id}))
+			issues = append(issues, issue(codeRawGeneratedSourceInvalid, map[string]any{"diagram_id": id}))
 		}
 		if selectionRule, ok := item["selection_rule"].(map[string]any); !ok || hasRawGeneratedSource(selectionRule) {
-			issues = append(issues, issue("raw_generated_source_invalid", map[string]any{"diagram_id": id, "field": "selection_rule"}))
+			issues = append(issues, issue(codeRawGeneratedSourceInvalid, map[string]any{"diagram_id": id, "field": "selection_rule"}))
 		}
 		var selection diagramcontract.SelectionRule
 		selectionBytes, selectionErr := canonicalJSON(item["selection_rule"])
 		if selectionErr != nil || json.Unmarshal(selectionBytes, &selection) != nil || !selection.CompatibleSource(sourceKind) {
-			issues = append(issues, issue("composition_schema_invalid", map[string]any{"diagram_id": id, "field": "selection_rule"}))
+			issues = append(issues, issue(codeSchemaInvalid, map[string]any{"diagram_id": id, "field": "selection_rule"}))
 		}
 		if item["diagram_kind"] != "flowchart" && item["diagram_kind"] != "sequence" {
-			issues = append(issues, issue("composition_schema_invalid", map[string]any{"diagram_id": id, "field": "diagram_kind"}))
+			issues = append(issues, issue(codeSchemaInvalid, map[string]any{"diagram_id": id, "field": "diagram_kind"}))
 		}
 		if labelOverrides, ok := item["label_overrides"]; ok {
 			issues = append(issues, attributeCompositionFindings(validateLabelOverrides(labelOverrides, id), 1, index)...)
@@ -418,20 +418,20 @@ func validateDiagramDecls(raw json.RawMessage, ids map[string]struct{}) []compos
 		switch layoutMode {
 		case "auto":
 			if layout, ok := item["layout"]; ok && layout != nil {
-				issues = append(issues, issue("diagram_layout_invalid", map[string]any{"diagram_id": id, "layout_mode": layoutMode}))
+				issues = append(issues, issue(codeDiagramLayoutInvalid, map[string]any{"diagram_id": id, "layout_mode": layoutMode}))
 			}
 		case "manual":
 			if item["diagram_kind"] != "flowchart" {
-				issues = append(issues, issue("diagram_layout_invalid", map[string]any{"diagram_id": id, "layout_mode": layoutMode}))
+				issues = append(issues, issue(codeDiagramLayoutInvalid, map[string]any{"diagram_id": id, "layout_mode": layoutMode}))
 			}
 			layout, ok := item["layout"].(map[string]any)
 			if !ok {
-				issues = append(issues, issue("diagram_layout_invalid", map[string]any{"diagram_id": id, "layout_mode": layoutMode}))
+				issues = append(issues, issue(codeDiagramLayoutInvalid, map[string]any{"diagram_id": id, "layout_mode": layoutMode}))
 				continue
 			}
 			issues = append(issues, attributeCompositionFindings(validateDiagramLayout(id, layout), 1, index)...)
 		default:
-			issues = append(issues, issue("composition_schema_invalid", map[string]any{"diagram_id": id, "field": "layout_mode"}))
+			issues = append(issues, issue(codeSchemaInvalid, map[string]any{"diagram_id": id, "field": "layout_mode"}))
 		}
 	}
 	return issues
@@ -440,16 +440,16 @@ func validateDiagramDecls(raw json.RawMessage, ids map[string]struct{}) []compos
 func validateDiagramLayout(diagramID string, layout map[string]any) []compositionFinding {
 	issues := []compositionFinding{}
 	if !objectHasOnly(layout, "schema_id", "coordinate_space", "node_positions", "edge_routes") || layout["schema_id"] != "composition_diagram_layout.v1" {
-		return []compositionFinding{issue("diagram_layout_invalid", map[string]any{"diagram_id": diagramID})}
+		return []compositionFinding{issue(codeDiagramLayoutInvalid, map[string]any{"diagram_id": diagramID})}
 	}
 	space, ok := layout["coordinate_space"].(map[string]any)
 	if !ok || !objectHasOnly(space, "unit", "origin", "width", "height") || space["unit"] != "css_px" || space["origin"] != "top_left" {
-		issues = append(issues, issue("diagram_layout_invalid", map[string]any{"diagram_id": diagramID, "field": "coordinate_space"}))
+		issues = append(issues, issue(codeDiagramLayoutInvalid, map[string]any{"diagram_id": diagramID, "field": "coordinate_space"}))
 	}
 	width, widthOK := int64Value(space["width"])
 	height, heightOK := int64Value(space["height"])
 	if !widthOK || !heightOK || width < 1 || height < 1 || width > 10000 || height > 10000 {
-		issues = append(issues, issue("diagram_layout_invalid", map[string]any{"diagram_id": diagramID, "field": "coordinate_space"}))
+		issues = append(issues, issue(codeDiagramLayoutInvalid, map[string]any{"diagram_id": diagramID, "field": "coordinate_space"}))
 	}
 	issues = append(issues, validateNodePositions(diagramID, layout["node_positions"], width, height)...)
 	issues = append(issues, validateEdgeRoutes(diagramID, layout["edge_routes"], width, height)...)
@@ -459,7 +459,7 @@ func validateDiagramLayout(diagramID string, layout map[string]any) []compositio
 func validateNodePositions(diagramID string, raw any, maxWidth int64, maxHeight int64) []compositionFinding {
 	items, ok := raw.([]any)
 	if !ok {
-		return []compositionFinding{compositionIssueAt(3, -1)("diagram_layout_invalid", map[string]any{"diagram_id": diagramID, "field": "node_positions"})}
+		return []compositionFinding{compositionIssueAt(3, -1)(codeDiagramLayoutInvalid, map[string]any{"diagram_id": diagramID, "field": "node_positions"})}
 	}
 	issues := []compositionFinding{}
 	seen := map[string]struct{}{}
@@ -468,19 +468,19 @@ func validateNodePositions(diagramID string, raw any, maxWidth int64, maxHeight 
 		issue := compositionIssueAt(3, index)
 		item, ok := rawItem.(map[string]any)
 		if !ok || !objectHasOnly(item, "target_ref", "x", "y", "width", "height") {
-			issues = append(issues, issue("diagram_layout_invalid", map[string]any{"diagram_id": diagramID, "field": "node_positions"}))
+			issues = append(issues, issue(codeDiagramLayoutInvalid, map[string]any{"diagram_id": diagramID, "field": "node_positions"}))
 			continue
 		}
 		target, _ := item["target_ref"].(string)
 		if target == "" {
-			issues = append(issues, issue("diagram_layout_unknown_target", map[string]any{"diagram_id": diagramID, "target_ref": target}))
+			issues = append(issues, issue(codeDiagramLayoutUnknownTarget, map[string]any{"diagram_id": diagramID, "target_ref": target}))
 		}
 		if previous != "" && target < previous {
-			issues = append(issues, issue("diagram_layout_invalid", map[string]any{"diagram_id": diagramID, "target_ref": target}))
+			issues = append(issues, issue(codeDiagramLayoutInvalid, map[string]any{"diagram_id": diagramID, "target_ref": target}))
 		}
 		previous = target
 		if _, ok := seen[target]; ok {
-			issues = append(issues, issue("diagram_layout_duplicate_target", map[string]any{"diagram_id": diagramID, "target_ref": target}))
+			issues = append(issues, issue(codeDiagramLayoutDuplicateTarget, map[string]any{"diagram_id": diagramID, "target_ref": target}))
 		}
 		seen[target] = struct{}{}
 		x, xOK := int64Value(item["x"])
@@ -488,7 +488,7 @@ func validateNodePositions(diagramID string, raw any, maxWidth int64, maxHeight 
 		w, wOK := int64Value(item["width"])
 		h, hOK := int64Value(item["height"])
 		if !xOK || !yOK || !wOK || !hOK || x < 0 || y < 0 || w < 1 || h < 1 || x+w > maxWidth || y+h > maxHeight {
-			issues = append(issues, issue("diagram_layout_invalid", map[string]any{"diagram_id": diagramID, "target_ref": target}))
+			issues = append(issues, issue(codeDiagramLayoutInvalid, map[string]any{"diagram_id": diagramID, "target_ref": target}))
 		}
 	}
 	return issues
@@ -497,7 +497,7 @@ func validateNodePositions(diagramID string, raw any, maxWidth int64, maxHeight 
 func validateEdgeRoutes(diagramID string, raw any, maxWidth int64, maxHeight int64) []compositionFinding {
 	items, ok := raw.([]any)
 	if !ok {
-		return []compositionFinding{compositionIssueAt(4, -1)("diagram_layout_invalid", map[string]any{"diagram_id": diagramID, "field": "edge_routes"})}
+		return []compositionFinding{compositionIssueAt(4, -1)(codeDiagramLayoutInvalid, map[string]any{"diagram_id": diagramID, "field": "edge_routes"})}
 	}
 	issues := []compositionFinding{}
 	seen := map[string]struct{}{}
@@ -506,24 +506,24 @@ func validateEdgeRoutes(diagramID string, raw any, maxWidth int64, maxHeight int
 		issue := compositionIssueAt(4, index)
 		item, ok := rawItem.(map[string]any)
 		if !ok || !objectHasOnly(item, "target_ref", "route_kind", "waypoints") || item["route_kind"] != "polyline" {
-			issues = append(issues, issue("diagram_layout_invalid", map[string]any{"diagram_id": diagramID, "field": "edge_routes"}))
+			issues = append(issues, issue(codeDiagramLayoutInvalid, map[string]any{"diagram_id": diagramID, "field": "edge_routes"}))
 			continue
 		}
 		target, _ := item["target_ref"].(string)
 		if target == "" {
-			issues = append(issues, issue("diagram_layout_unknown_target", map[string]any{"diagram_id": diagramID, "target_ref": target}))
+			issues = append(issues, issue(codeDiagramLayoutUnknownTarget, map[string]any{"diagram_id": diagramID, "target_ref": target}))
 		}
 		if previous != "" && target < previous {
-			issues = append(issues, issue("diagram_layout_invalid", map[string]any{"diagram_id": diagramID, "target_ref": target}))
+			issues = append(issues, issue(codeDiagramLayoutInvalid, map[string]any{"diagram_id": diagramID, "target_ref": target}))
 		}
 		previous = target
 		if _, ok := seen[target]; ok {
-			issues = append(issues, issue("diagram_layout_duplicate_target", map[string]any{"diagram_id": diagramID, "target_ref": target}))
+			issues = append(issues, issue(codeDiagramLayoutDuplicateTarget, map[string]any{"diagram_id": diagramID, "target_ref": target}))
 		}
 		seen[target] = struct{}{}
 		waypoints, ok := item["waypoints"].([]any)
 		if !ok || len(waypoints) > 32 {
-			issues = append(issues, issue("diagram_layout_invalid", map[string]any{"diagram_id": diagramID, "target_ref": target}))
+			issues = append(issues, issue(codeDiagramLayoutInvalid, map[string]any{"diagram_id": diagramID, "target_ref": target}))
 			continue
 		}
 		for _, waypoint := range waypoints {
@@ -531,53 +531,11 @@ func validateEdgeRoutes(diagramID string, raw any, maxWidth int64, maxHeight int
 			x, xOK := int64Value(point["x"])
 			y, yOK := int64Value(point["y"])
 			if !ok || !objectHasOnly(point, "x", "y") || !xOK || !yOK || x < 0 || y < 0 || x > maxWidth || y > maxHeight {
-				issues = append(issues, issue("diagram_layout_invalid", map[string]any{"diagram_id": diagramID, "target_ref": target}))
+				issues = append(issues, issue(codeDiagramLayoutInvalid, map[string]any{"diagram_id": diagramID, "target_ref": target}))
 			}
 		}
 	}
 	return issues
-}
-
-func validationSummaryForResource(record ResourceRecord) map[string]any {
-	summary := validateDraft(record.DeckOps, record.DiagramDecls, record.AuthoredTexts)
-	summary["composition_id"] = record.CompositionID.String()
-	return summary
-}
-
-func validationSummaryForVersion(record ResourceRecord, version VersionRecord) map[string]any {
-	source, err := decodeBoundRenderSource(version.CanonicalComposition, func(source RenderSource) string {
-		if code := compositionResourceBinding(record, source); code != "" {
-			return code
-		}
-		if source.CompositionID != version.CompositionID.String() || source.CompositionVersion == nil || *source.CompositionVersion != formatCompositionVersion(version.CompositionVersion) {
-			return "composition_id_mismatch"
-		}
-		return ""
-	})
-	summary := map[string]any{"validation_scope": "local_authoring", "valid": true, "stage": nil, "issues": []map[string]any{}}
-	code := ""
-	if err != nil {
-		var invalid *RenderSourceError
-		if errors.As(err, &invalid) {
-			code = invalid.ReasonCode
-		} else {
-			code = "composition_schema_invalid"
-		}
-	} else if source.CompositionSHA256 == nil || *source.CompositionSHA256 != version.CompositionSHA256 {
-		code = "composition_digest_mismatch"
-	}
-	if code != "" {
-		summary = invalidInlineSummary(ResourceRecord{CompositionID: version.CompositionID}, code)
-	}
-	summary["composition_id"] = version.CompositionID.String()
-	summary["composition_version"] = formatCompositionVersion(version.CompositionVersion)
-	summary["composition_sha256"] = version.CompositionSHA256
-	return summary
-}
-
-func summaryValid(summary map[string]any) bool {
-	valid, _ := summary["valid"].(bool)
-	return valid
 }
 
 func duplicateIDIssuesFromItems(items []map[string]any, idField string, detailKey string, sourceArray int) []compositionFinding {
@@ -586,10 +544,10 @@ func duplicateIDIssuesFromItems(items []map[string]any, idField string, detailKe
 		issue := compositionIssueAt(sourceArray, index)
 		id, ok := item[idField].(string)
 		if !ok || id == "" {
-			return []compositionFinding{issue("composition_schema_invalid", map[string]any{"field": idField})}
+			return []compositionFinding{issue(codeSchemaInvalid, map[string]any{"field": idField})}
 		}
 		if _, ok := seen[id]; ok {
-			return []compositionFinding{issue("composition_duplicate_id", map[string]any{detailKey: id})}
+			return []compositionFinding{issue(codeDuplicateID, map[string]any{detailKey: id})}
 		}
 		seen[id] = struct{}{}
 	}
@@ -604,7 +562,7 @@ func decodeObjectArray(raw json.RawMessage, field string) ([]map[string]any, []c
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.UseNumber()
 	if err := decoder.Decode(&items); err != nil {
-		return nil, []compositionFinding{issue("composition_schema_invalid", map[string]any{"field": field})}
+		return nil, []compositionFinding{issue(codeSchemaInvalid, map[string]any{"field": field})}
 	}
 	return items, nil
 }
@@ -640,37 +598,37 @@ func validTextRole(role string) bool {
 	}
 }
 
-func validateAuthoredBody(role string, body string) string {
+func validateAuthoredBody(role string, body string) validationCode {
 	if !utf8.ValidString(body) || strings.TrimSpace(body) == "" {
 		if role == "title_override" {
-			return "authored_title_limit_exceeded"
+			return codeAuthoredTitleLimitExceeded
 		}
-		return "authored_text_limit_exceeded"
+		return codeAuthoredTextLimitExceeded
 	}
 	for _, r := range body {
 		if r == '\r' || r == '\t' || r == 0 || (r < 0x20 && r != '\n') || (r >= 0x7f && r <= 0x9f) {
 			if role == "title_override" {
-				return "authored_title_limit_exceeded"
+				return codeAuthoredTitleLimitExceeded
 			}
-			return "authored_text_limit_exceeded"
+			return codeAuthoredTextLimitExceeded
 		}
 		if role == "title_override" && r == '\n' {
-			return "authored_title_limit_exceeded"
+			return codeAuthoredTitleLimitExceeded
 		}
 	}
 	if role == "title_override" && len([]rune(body)) > 120 {
-		return "authored_title_limit_exceeded"
+		return codeAuthoredTitleLimitExceeded
 	}
 	if role == "authored_text" && len([]rune(body)) > 5000 {
-		return "authored_text_limit_exceeded"
+		return codeAuthoredTextLimitExceeded
 	}
 	if role == "speaker_notes" && len([]rune(body)) > 5000 {
-		return "authored_text_limit_exceeded"
+		return codeAuthoredTextLimitExceeded
 	}
 	if malformedSubjectPlaceholder(body) {
-		return "authored_subject_ref_unresolved"
+		return codeAuthoredSubjectRefUnresolved
 	}
-	return ""
+	return codeNone
 }
 
 func malformedSubjectPlaceholder(body string) bool {
@@ -693,102 +651,102 @@ func malformedSubjectPlaceholder(body string) bool {
 	}
 }
 
-func validateAnchorObject(value any) string {
+func validateAnchorObject(value any) validationCode {
 	anchor, ok := value.(map[string]any)
 	if !ok {
-		return "composition_schema_invalid"
+		return codeSchemaInvalid
 	}
 	kind, _ := anchor["anchor_kind"].(string)
 	switch kind {
 	case "section_anchor":
 		if !objectHasOnly(anchor, "anchor_kind", "template_section_decl_id", "expansion_key") || !objectHasRequired(anchor, "anchor_kind", "template_section_decl_id") {
-			return "composition_schema_invalid"
+			return codeSchemaInvalid
 		}
 		if !validCompositionIdentifier(anchor["template_section_decl_id"]) {
-			return "composition_schema_invalid"
+			return codeSchemaInvalid
 		}
 		key, present := anchor["expansion_key"]
 		if !present {
-			return "composition_schema_invalid"
+			return codeSchemaInvalid
 		}
 		if key != nil {
 			if value, ok := key.(string); !ok || value == "" {
-				return "composition_schema_invalid"
+				return codeSchemaInvalid
 			}
 		}
 	case "record_anchor":
 		if !objectHasOnly(anchor, "anchor_kind", "record_id") || !objectHasRequired(anchor, "anchor_kind", "record_id") {
-			return "composition_schema_invalid"
+			return codeSchemaInvalid
 		}
 		if !validCompositionIdentifier(anchor["record_id"]) {
-			return "composition_schema_invalid"
+			return codeSchemaInvalid
 		}
 	case "block_anchor":
 		if !objectHasOnly(anchor, "anchor_kind", "section_anchor", "block_kind", "record_anchor") || !objectHasRequired(anchor, "anchor_kind", "section_anchor", "block_kind") {
-			return "composition_schema_invalid"
+			return codeSchemaInvalid
 		}
 		if !validCompositionIdentifier(anchor["block_kind"]) {
-			return "composition_schema_invalid"
+			return codeSchemaInvalid
 		}
 		if _, present := anchor["record_anchor"]; !present {
-			return "composition_schema_invalid"
+			return codeSchemaInvalid
 		}
 		if section, ok := anchor["section_anchor"].(map[string]any); !ok || section["anchor_kind"] != "section_anchor" {
-			return "composition_schema_invalid"
+			return codeSchemaInvalid
 		}
-		if code := validateAnchorObject(anchor["section_anchor"]); code != "" {
+		if code := validateAnchorObject(anchor["section_anchor"]); code != codeNone {
 			return code
 		}
 		if recordAnchor, ok := anchor["record_anchor"]; ok && recordAnchor != nil {
 			if record, ok := recordAnchor.(map[string]any); !ok || record["anchor_kind"] != "record_anchor" {
-				return "composition_schema_invalid"
+				return codeSchemaInvalid
 			}
-			if code := validateAnchorObject(recordAnchor); code != "" {
+			if code := validateAnchorObject(recordAnchor); code != codeNone {
 				return code
 			}
 		}
 	case "diagram_anchor":
 		if !objectHasOnly(anchor, "anchor_kind", "decl_id") || !objectHasRequired(anchor, "anchor_kind", "decl_id") {
-			return "composition_schema_invalid"
+			return codeSchemaInvalid
 		}
 		if !validCompositionIdentifier(anchor["decl_id"]) {
-			return "composition_schema_invalid"
+			return codeSchemaInvalid
 		}
 	default:
-		return "composition_schema_invalid"
+		return codeSchemaInvalid
 	}
-	return ""
+	return codeNone
 }
 
 func validateLabelOverrides(raw any, ownerID string) []compositionFinding {
 	items, ok := raw.([]any)
 	if !ok {
-		return []compositionFinding{issue("composition_schema_invalid", map[string]any{"diagram_id": ownerID, "field": "label_overrides"})}
+		return []compositionFinding{issue(codeSchemaInvalid, map[string]any{"diagram_id": ownerID, "field": "label_overrides"})}
 	}
 	issues := []compositionFinding{}
 	seen := map[string]struct{}{}
 	for _, rawItem := range items {
 		item, ok := rawItem.(map[string]any)
 		if !ok || !objectHasOnly(item, "target", "label") || !objectHasRequired(item, "target", "label") {
-			issues = append(issues, issue("composition_schema_invalid", map[string]any{"diagram_id": ownerID, "field": "label_overrides"}))
+			issues = append(issues, issue(codeSchemaInvalid, map[string]any{"diagram_id": ownerID, "field": "label_overrides"}))
 			continue
 		}
 		target, ok := item["target"].(map[string]any)
 		label, labelOK := item["label"].(string)
 		if !ok || !objectHasOnly(target, "target_kind", "ref") || !objectHasRequired(target, "target_kind", "ref") || !labelOK || strings.Contains(label, "\n") {
-			issues = append(issues, issue("diagram_label_override_invalid", map[string]any{"diagram_id": ownerID}))
+			issues = append(issues, issue(codeDiagramLabelOverrideInvalid, map[string]any{"diagram_id": ownerID}))
 			continue
 		}
 		if target["target_kind"] != "vertex" && target["target_kind"] != "edge" {
-			issues = append(issues, issue("diagram_label_override_invalid", map[string]any{"diagram_id": ownerID}))
+			issues = append(issues, issue(codeDiagramLabelOverrideInvalid, map[string]any{"diagram_id": ownerID}))
 		}
 		ref, _ := target["ref"].(string)
 		if ref == "" {
-			issues = append(issues, issue("diagram_selection_missing_ref", map[string]any{"diagram_id": ownerID, "target_ref": ref}))
+			issues = append(issues, issue(codeDiagramSelectionMissingRef, map[string]any{"diagram_id": ownerID, "target_ref": ref}))
 		}
 		canonical, _ := canonicalJSON(target)
 		if _, ok := seen[string(canonical)]; ok {
-			issues = append(issues, issue("diagram_label_override_invalid", map[string]any{"diagram_id": ownerID, "target_ref": ref}))
+			issues = append(issues, issue(codeDiagramLabelOverrideInvalid, map[string]any{"diagram_id": ownerID, "target_ref": ref}))
 		}
 		seen[string(canonical)] = struct{}{}
 	}

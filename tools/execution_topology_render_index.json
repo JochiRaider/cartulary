@@ -2,7 +2,7 @@
   "schema_id": "cartulary.execution_topology_render_index.v1",
   "generator": "tools/harness/generated-artifacts/render-execution-topology-artifacts.mjs",
   "generator_version": 3,
-  "input_digest": "sha256:72dc9aae24cdfb024a728c7d98dd16d2ba5ef0f081bb2ea38e83bc3b495a9a33",
+  "input_digest": "sha256:01431fe0bf7b46b41609de92e046b7d7d7a6a78741846d3d12e08123820f86ec",
   "inputs": [
     {
       "path": "contracts/performance/ac003.v2.json",
@@ -1382,7 +1382,7 @@
     {
       "path": "tools/postgres_fixture_policy_registry.json",
       "role": "postgres_fixture_policy_registry",
-      "hash": "sha256:f894955845f691415f5e30414359e488eeb138363c419585fc211af02d822502"
+      "hash": "sha256:6ca85fced0f63d86f063e0e0c7c476f1e9f4c8fec60781cda3aa11f6fa931820"
     },
     {
       "path": "tools/scheduler_resource_registry.json",
@@ -1557,7 +1557,7 @@
     {
       "path": "tools/test_families/module.reportcomposition.json",
       "role": "test_family_manifest",
-      "hash": "sha256:5b6ce2227d24f99a01a387a5569019c0584ea0ba224dd2bd4c0dffebd63aecf2"
+      "hash": "sha256:20613db1293a90e360342f88473582d0a3f64f5858b6fc89187612ba639c6a4a"
     },
     {
       "path": "tools/test_families/module.reporting.json",

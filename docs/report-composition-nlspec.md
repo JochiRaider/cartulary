@@ -3,7 +3,7 @@ title: Cartulary Report Composition NLSpec
 status: adopted/current
 document_class: nlspec
 profile: snapshot_reporting
-document_version: 1.3.1
+document_version: 1.4.0
 schema_id: cartulary.report_composition_nlspec.v1
 ---
 
@@ -12,6 +12,8 @@ schema_id: cartulary.report_composition_nlspec.v1
 The generic Reference Pack cutover binds preview admission and replay to Reference Pack subsystem major 4, pack contract v3, and immutable pack-set v3. The existing preview identity and Reporting owner interfaces remain unchanged. Incompatible retained bindings fail before mutation or readiness; no current-set substitution or legacy conversion is permitted.
 
 Version 1.3.1 additionally declares the selected preview Job terminal-success contract in REQ-RC-035a under Core 00 §1.7.
+
+Version 1.4.0 places the exact-replay check of a route that addresses an existing resource after the resource binding (REQ-RC-033a), states the failure status of persisted-version verification at freeze (REQ-RC-042), and makes Table 12-E the closed registry of composition validation conditions (REQ-RC-076a, `RC-AC-VALID-004`). Appendix J §J.1 records the adoption.
 
 This 1.3.0 cutover amendment is adopted with Reporting 1.4.0. The human-reviewed source candidate is repository commit `6d3472ff6758100c963d8dafc20eb03189188885` at this document path; Core 00 §1.2 records the coordinated adoption, behavior scope and companion dependencies. An authoritative preview supplies its existing immutable `preview_attempt_id` and microsecond admission instant to Reporting 1.4.0. Reporting derives preview-specific model, deck and token IDs; it must not allocate a synthetic release identity for a preview. The same admitted attempt replays with the same identity, time, exact snapshot and Reference Pack binding.
 
@@ -290,12 +292,14 @@ Core-owned rejections, such as authentication, authorization,
 | Authenticated actor lacks the minimum Table 6-A role, including deployment-admin-only access | Core authorization envelope | None required | No state mutation and no existence leak beyond Core 04 rules. |
 | Route resource not found inside the incident | `404` / `not_found` | `composition_not_found` | No state mutation. |
 | `base_draft_version` differs from current server `draft_version` and no prior exact idempotency hit exists | `409` / `conflict` | `composition_draft_version_conflict` | No state mutation. |
-| Exact replay of a previously committed mutating request with the same route idempotency scope and normalized body | Core idempotent replay success status | Original validation result when one was present | Return the original committed logical response before fresh validation or conflict checks; do not mutate again. |
+| Exact replay of a previously committed mutating request with the same route idempotency scope and normalized body | Core idempotent replay success status | Original validation result when one was present | After the REQ-RC-033 resource binding, return the original committed logical response before fresh validation or conflict checks; do not mutate again. |
 | Same route idempotency scope and `client_txn_id` reused with a different normalized body | `409` / `client_txn_conflict` | None required | No state mutation; this is a Core idempotency failure, not a composition validation failure. |
 | Preview selects an unavailable incident-scoped snapshot or an unsupported template/profile/environment/output/Graph input | `400` / `invalid_request` | `composition_preview_input_invalid` | No Job, preview source or success receipt commits. Do not distinguish another incident's snapshot from an unavailable input. Operational storage failures remain internal errors. |
 | First successful create, update, retire, freeze, or preview request | Route-specific success status from Core 01 | None | Persist exactly the Table 6-A1 transition, then record the idempotency result for mutating routes. |
 
 For idempotency comparison, omitted members that materialize to defaults compare equal to explicit default values, and request bodies compare after this NLSpec's scalar validation and default materialization. A failed request MUST NOT create a committed idempotency success result.
+
+For a route that addresses an existing composition resource, the exact-replay and `client_txn_conflict` checks follow the incident visibility gate (Core 01 REQ-01-704), the route's minimum role, the request-body checks of the first Table 6-A2 row and the REQ-RC-033 resource binding. They precede every check of the resource's current state or of a preview's inputs, including retirement, `base_draft_version`, template binding, draft validation and preview input availability. A committed result is replayed only through the incident that owns its resource; any other route incident receives the REQ-RC-033 not-found response and no part of the committed result.
 
 **Table 6-B. Create Draft Body**
 
@@ -517,7 +521,7 @@ Canonical JSON serialization for composition bytes MUST use `reporting_canonical
 `composition_sha256` MUST be computed over the canonical JSON serialization of the composition document after deleting the `composition_sha256` member and leaving every other member unchanged. The stored digest MUST be exactly 64 lowercase hexadecimal characters.
 
 **REQ-RC-042**
-A server MUST verify the digest immediately after immutable version creation by recomputing REQ-RC-041 from persisted canonical bytes. A mismatch MUST fail version creation with validation code `composition_digest_mismatch` and MUST NOT persist the version.
+A server MUST verify an immutable version inside the transaction that creates it, before commit. The canonical bytes and digest read back from storage MUST equal those it computed, and recomputing REQ-RC-041 from the persisted bytes MUST reproduce the persisted digest. A mismatch MUST fail version creation with `409`, `error.code='conflict'` and validation code `composition_digest_mismatch`. The version, its `latest_composition_version` change and an idempotency success result MUST NOT persist.
 
 # 8. Semantic Anchors
 
@@ -926,16 +930,14 @@ composition owner MUST NOT invoke the extension participant, renderer, or
 common-job store directly. A preview source MUST never be admitted as approval,
 external-release, publication, or release-bundle evidence.
 
-Every composition schema-validation rule MUST nevertheless carry its
-complete condition annotation, and every procedural composition validator MUST
-publish a closed decision table for the generated Extensions
-validation-condition registry. A reachable undeclared condition, an extra or
-stale declaration, or an emitted condition absent from that registry is a
-conformance failure. When a composition validator is invoked through a shared
-validation boundary, result selection uses invocation failure, structural
-invalidity, overflow at `4097+` findings, remaining schema defects, valid
-findings, then valid empty result; `257..4096` is the ordinary 256-item bound
-violation.
+No Extensions admission, preflight, migration, state-validation or participant
+phase invokes a composition validator, so composition validation conditions
+have no rows in the generated Extensions validation-condition registry. Table
+12-E is the closed condition registry for composition validation. Every code a
+composition validator emits MUST be a Table 12-E code, or an `x_` warning under
+REQ-RC-076, and wherever it is reported with a stage, that stage MUST be the
+one Table 12-E assigns it. A reachable code outside Table 12-E, or a code
+reported under another stage, is a conformance failure.
 
 **Table 12-E. Validation Codes**
 
@@ -1086,7 +1088,7 @@ revised before that behavior is removed or moved to a future profile.
 | `RC-AC-VALID-001` | Validation output is machine-testable. | §12 | Validation summaries use declared stages, issue codes, and safe details only. | Validation emits raw sensitive values or undocumented codes. |
 | `RC-AC-VALID-002` | Local validation source semantics are closed. | §12 | Draft, immutable version and inline sources validate their actual bodies and bindings without persistence; retired context inputs reject. | A request silently ignores context or treats a local result as release evidence. |
 | `RC-AC-VALID-003` | Validation scope and issue ordering are explicit. | §12 | Summary v2 always declares `local_authoring`, and issues sort by Table 12-D1; Reporting owns contextual checks. | Local success implies release readiness, or issue order depends on traversal or map order. |
-| `RC-AC-VALID-004` | Extension validation-condition accounting is complete without adding a generic participant. | §12 | Every reachable schema/procedural condition is declared and registered, result precedence and finding bounds are exact, and all generic participant surfaces remain unconsumed. | A validator emits an undeclared condition, classifies an ambiguous result differently, or Composition acquires an implicit generic participant. |
+| `RC-AC-VALID-004` | Composition validation conditions are closed by Table 12-E. | §12 | Every emitted composition validation code is a Table 12-E code, any stage reported with it is its Table 12-E stage, and Composition consumes no Extensions validation surface or generic participant. | A validator emits a code outside Table 12-E or reports one under another stage, or Composition acquires an Extensions validation surface or an implicit generic participant. |
 | `RC-AC-BUILDER-001` | Builder UI is a composition-data author. | §13 | Builder emits route requests, validation requests, and preview requests only. | Builder edits generated source, workbook records, templates, or release bytes. |
 | `RC-AC-PREVIEW-001` | Preview boundary is Reporting-owned. | §13 | Authoritative preview creates an `internal_draft` Reporting attempt, not approvable release bytes. | Client preview or builder bytes are treated as reviewable output. |
 | `RC-AC-PREVIEW-002` | Preview source digest bytes are closed. | §6 | `cartulary.report_composition_preview_source.v1` contains materialized draft/version arrays and binds by `preview_source_sha256`; immutable preview keeps `composition_sha256` separate. | Draft previews reuse release `composition_sha256` or omit materialized source arrays from the digest input. |

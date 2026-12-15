@@ -236,6 +236,30 @@ func TestCompositionPublicLifecycleAndAuthority_Integration(t *testing.T) {
 	if replay := data(do("editor", http.MethodPatch, resource, update), http.StatusOK); !reflect.DeepEqual(replay, originalUpdate) {
 		t.Fatal("exact replay was changed by retirement", replay)
 	}
+	// REQ-RC-033: a committed result is replayed only through the incident
+	// that owns its composition. Through another incident the editor can see,
+	// the same requests find no composition and disclose no committed result.
+	otherIncident := scenariotest.CreateIncident(t, harness.Server, admin, map[string]any{
+		"client_txn_id": "composition-lifecycle-other-incident", "incident_key": "IR-COMPOSITION-OTHER", "title": "Other composition incident",
+	})
+	otherIncidentID := otherIncident["incident_id"].(string)
+	scenariotest.CreateMembership(t, harness.Server, admin, otherIncidentID, map[string]any{
+		"client_txn_id": "composition-membership-other-editor", "user_id": userIDs["editor"], "role": "editor",
+	})
+	foreign := harness.Server.HTTP.URL + "/api/v1/incidents/" + otherIncidentID + "/report-compositions/" + created["composition_id"].(string)
+	beforeForeign := retainedCounts()
+	for _, committed := range []struct {
+		method, suffix string
+		body           map[string]any
+	}{{http.MethodPatch, "", update}, {http.MethodPost, "/versions", freeze}, {http.MethodDelete, "", retire}} {
+		denied(do("editor", committed.method, foreign+committed.suffix, committed.body), http.StatusNotFound, "not_found", "composition_not_found")
+	}
+	if retainedCounts() != beforeForeign {
+		t.Fatal("a cross-incident replay created state")
+	}
+	if read := data(do("viewer", http.MethodGet, resource, nil), http.StatusOK); !reflect.DeepEqual(retired, read) {
+		t.Fatal("a cross-incident replay changed the composition", read)
+	}
 	// A committed replay is not authority: a removed member cannot retrieve it.
 	scenariotest.DeleteMembershipVersion(t, harness.Server, admin, incidentID, userIDs["editor"], 1)
 	denied(do("editor", http.MethodPatch, resource, update), http.StatusNotFound, "incident_not_found", "")

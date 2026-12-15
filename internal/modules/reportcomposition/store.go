@@ -97,7 +97,7 @@ func (s *Store) CreateDraft(ctx context.Context, incidentID uuid.UUID, actorUser
 		return MutationResult{}, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if replay, ok, err := replayMutation(ctx, tx, key, requestHash); ok || err != nil {
+	if replay, ok, err := openCreateMutation(ctx, tx, key, requestHash); ok || err != nil {
 		return replay, err
 	}
 	row := tx.QueryRow(ctx, `
@@ -137,12 +137,9 @@ func (s *Store) UpdateDraft(ctx context.Context, incidentID uuid.UUID, compositi
 		return MutationResult{}, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if replay, ok, err := replayMutation(ctx, tx, key, requestHash); ok || err != nil {
+	record, replay, ok, err := openResourceMutation(ctx, tx, incidentID, compositionID, key, requestHash)
+	if ok || err != nil {
 		return replay, err
-	}
-	record, err := getResourceForUpdateTx(ctx, tx, incidentID, compositionID)
-	if err != nil {
-		return MutationResult{}, err
 	}
 	if record.RetiredAt != nil {
 		return MutationResult{}, ErrResourceRetired
@@ -211,12 +208,9 @@ func (s *Store) RetireResource(ctx context.Context, incidentID uuid.UUID, compos
 		return MutationResult{}, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if replay, ok, err := replayMutation(ctx, tx, key, requestHash); ok || err != nil {
+	record, replay, ok, err := openResourceMutation(ctx, tx, incidentID, compositionID, key, requestHash)
+	if ok || err != nil {
 		return replay, err
-	}
-	record, err := getResourceForUpdateTx(ctx, tx, incidentID, compositionID)
-	if err != nil {
-		return MutationResult{}, err
 	}
 	if record.RetiredAt != nil {
 		return MutationResult{}, ErrResourceRetired
@@ -268,12 +262,9 @@ func (s *Store) FreezeVersion(ctx context.Context, incidentID uuid.UUID, composi
 		return MutationResult{}, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if replay, ok, err := replayMutation(ctx, tx, key, requestHash); ok || err != nil {
+	record, replay, ok, err := openResourceMutation(ctx, tx, incidentID, compositionID, key, requestHash)
+	if ok || err != nil {
 		return replay, err
-	}
-	record, err := getResourceForUpdateTx(ctx, tx, incidentID, compositionID)
-	if err != nil {
-		return MutationResult{}, err
 	}
 	if record.RetiredAt != nil {
 		return MutationResult{}, ErrResourceRetired
@@ -306,6 +297,9 @@ RETURNING composition_id, composition_version, composition_sha256, canonical_com
 `, compositionID, versionNumber, digest, []byte(canonicalBytes), []byte(canonicalBytes), actorUserID, now.UTC())
 	version, err := scanVersion(row)
 	if err != nil {
+		return MutationResult{}, err
+	}
+	if err := verifyPersistedVersion(version, canonicalBytes, digest); err != nil {
 		return MutationResult{}, err
 	}
 	if _, err := tx.Exec(ctx, `
@@ -344,18 +338,15 @@ func (s *Store) CreatePreviewAttempt(ctx context.Context, incidentID uuid.UUID, 
 		return PreviewResult{}, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if mutation, ok, err := replayMutation(ctx, tx, key, requestHash); ok || err != nil {
+	resource, mutation, ok, err := openResourceMutation(ctx, tx, incidentID, compositionID, key, requestHash)
+	if ok || err != nil {
 		return PreviewResult(mutation), err
-	}
-	resource, err := getResourceForUpdateTx(ctx, tx, incidentID, compositionID)
-	if err != nil {
-		return PreviewResult{}, err
 	}
 	if resource.RetiredAt != nil {
 		return PreviewResult{}, ErrResourceRetired
 	}
 	if resource.TemplateID != request.TemplateID || resource.TemplateVersion != request.TemplateVersion {
-		return PreviewResult{}, &validationStoreError{Status: http.StatusBadRequest, Code: "invalid_request", ValidationCode: "composition_template_mismatch"}
+		return PreviewResult{}, &validationStoreError{Status: http.StatusBadRequest, Code: "invalid_request", ValidationCode: codeTemplateMismatch}
 	}
 	var version *VersionRecord
 	if request.SourceKind == SourceKindVersion {
@@ -494,7 +485,7 @@ func decodePreviewRenderSourceRow(row pgx.Row) (PreviewRenderSource, error) {
 		return PreviewRenderSource{}, err
 	}
 	if document.SchemaID != PreviewSourceSchemaID || document.IncidentID != source.IncidentID.String() || document.CompositionID != source.CompositionID.String() || document.TemplateID != source.TemplateID || document.TemplateVersion != source.TemplateVersion || document.SourceKind != source.SourceKind || document.PreviewSourceSHA256 != source.PreviewSourceSHA256 || !sameOptionalString(document.CompositionSHA256, source.CompositionSHA256) || !sameOptionalInt64(document.DraftVersion, source.DraftVersion) {
-		return PreviewRenderSource{}, &RenderSourceError{ReasonCode: "composition_digest_mismatch"}
+		return PreviewRenderSource{}, newRenderSourceError(codeDigestMismatch)
 	}
 	var version *string
 	if source.CompositionVersion != nil {
@@ -502,7 +493,7 @@ func decodePreviewRenderSourceRow(row pgx.Row) (PreviewRenderSource, error) {
 		version = &value
 	}
 	if !sameOptionalString(document.CompositionVersion, version) {
-		return PreviewRenderSource{}, &RenderSourceError{ReasonCode: "composition_digest_mismatch"}
+		return PreviewRenderSource{}, newRenderSourceError(codeDigestMismatch)
 	}
 	source.PreviewSourceJSON = cloneRaw(source.PreviewSourceJSON)
 	source.OutputOptions = cloneRaw(source.OutputOptions)
@@ -595,11 +586,38 @@ SELECT DISTINCT composition_version
 	return scanInt64Rows(rows)
 }
 
-func replayMutation(ctx context.Context, tx pgx.Tx, key authn.RouteIdempotencyKey, requestHash []byte) (MutationResult, bool, error) {
+// openCreateMutation starts a create. Its receipt is scoped by the route
+// incident, whose visibility the route has already decided.
+func openCreateMutation(ctx context.Context, tx pgx.Tx, key authn.RouteIdempotencyKey, requestHash []byte) (MutationResult, bool, error) {
 	if err := authn.LockRouteIdempotencyTx(ctx, tx, key); err != nil {
 		return MutationResult{}, false, err
 	}
-	existing, err := lookupRouteIdempotencyTx(ctx, tx, key)
+	return committedResult(ctx, tx, key, requestHash)
+}
+
+// openResourceMutation starts every mutation that addresses an existing
+// composition: update, retire, freeze and preview. Their receipts are scoped
+// by the composition, so the route incident must own it (REQ-RC-033) before
+// any receipt is read; a committed result is then replayed only through the
+// incident that owns its resource. Locks follow the order every mutation
+// takes: the receipt key, then the resource row.
+func openResourceMutation(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, compositionID uuid.UUID, key authn.RouteIdempotencyKey, requestHash []byte) (ResourceRecord, MutationResult, bool, error) {
+	if err := authn.LockRouteIdempotencyTx(ctx, tx, key); err != nil {
+		return ResourceRecord{}, MutationResult{}, false, err
+	}
+	record, err := getResourceForUpdateTx(ctx, tx, incidentID, compositionID)
+	if err != nil {
+		return ResourceRecord{}, MutationResult{}, false, err
+	}
+	replay, ok, err := committedResult(ctx, tx, key, requestHash)
+	return record, replay, ok, err
+}
+
+// committedResult returns the result a committed request under key recorded:
+// an exact replay when the normalized request matches, and
+// client_txn_conflict when it differs.
+func committedResult(ctx context.Context, tx pgx.Tx, key authn.RouteIdempotencyKey, requestHash []byte) (MutationResult, bool, error) {
+	existing, err := authn.GetRouteIdempotencyTx(ctx, tx, key)
 	if errors.Is(err, authn.ErrNotFound) {
 		return MutationResult{}, false, nil
 	}
@@ -616,35 +634,29 @@ func replayMutation(ctx context.Context, tx pgx.Tx, key authn.RouteIdempotencyKe
 	return MutationResult{Payload: payload, StatusCode: existing.StatusCode, Replayed: true}, true, nil
 }
 
-func lookupRouteIdempotencyTx(ctx context.Context, tx pgx.Tx, key authn.RouteIdempotencyKey) (authn.RouteIdempotencyRecord, error) {
-	row := tx.QueryRow(ctx, `
-SELECT route_key, scope_key, client_txn_id, actor_user_id, request_hash, status_code, response_json
-  FROM route_idempotency
- WHERE route_key = $1
-   AND actor_user_id = $2
-   AND scope_key = $3
-   AND client_txn_id = $4
-`, key.RouteKey, key.ActorUserID, key.ScopeKey, key.ClientTxnID)
-	var record authn.RouteIdempotencyRecord
-	if err := row.Scan(&record.RouteKey, &record.ScopeKey, &record.ClientTxnID, &record.ActorUserID, &record.RequestHash, &record.StatusCode, &record.ResponseJSON); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return authn.RouteIdempotencyRecord{}, authn.ErrNotFound
-		}
-		return authn.RouteIdempotencyRecord{}, err
+// verifyPersistedVersion is REQ-RC-042's check of a version inside the
+// transaction that creates it. The version is acknowledged only when storage
+// returned exactly the bytes and digest freeze computed, and REQ-RC-041
+// recomputed from the persisted bytes reproduces that digest. A mismatch
+// rolls back the version, the resource's latest version and the receipt.
+func verifyPersistedVersion(persisted VersionRecord, computed json.RawMessage, digest string) error {
+	recomputed, err := CompositionDigest(persisted.CanonicalComposition)
+	if err != nil || recomputed != digest || persisted.CompositionSHA256 != digest || !bytes.Equal(persisted.CanonicalComposition, computed) {
+		return &validationStoreError{Status: http.StatusConflict, Code: "conflict", ValidationCode: codeDigestMismatch}
 	}
-	return record, nil
+	return nil
 }
 
 type validationStoreError struct {
 	Status         int
 	Code           string
-	ValidationCode string
+	ValidationCode validationCode
 	Summary        map[string]any
 }
 
 func (e *validationStoreError) Error() string {
-	if e.ValidationCode != "" {
-		return e.ValidationCode
+	if e.ValidationCode != codeNone {
+		return e.ValidationCode.String()
 	}
 	return "composition validation failed"
 }

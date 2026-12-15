@@ -2936,6 +2936,34 @@ heading, trailer, criterion or typed contract changes, and Appendix F is
 unchanged. No stored data changes; a deployment opens up to two more database
 connections.
 
+The maintainer's 2026-12-15 answers "Adopt as 1.4.0" and "Adopt corrected SP-1
+(Recommended)" adopt units SP-1, SP-2 and SP-3 of the Report Composition
+remediation iteration RC-R1 as Report Composition 1.4.0. SP-1 adds a paragraph
+after Table 6-A2 and changes the side-effect cell of its exact-replay row. For
+a route that addresses an existing composition resource, the exact-replay and
+`client_txn_conflict` checks follow the incident visibility gate, the route's
+minimum role, the request-body checks and the REQ-RC-033 resource binding, and
+precede every check of the resource's current state or of a preview's inputs; a
+committed result replays only through the incident that owns its resource. This
+is the placement Core 01 REQ-01-718 leaves to each route. The approved draft
+said the replay checks precede every other route check; it was corrected before
+adoption, because request bodies are compared after their scalar validation and
+default materialization, and the corrected text is the one adopted. SP-2
+replaces REQ-RC-042: a freeze verifies the persisted bytes and digest inside
+its transaction before commit, and a mismatch fails with `409` `conflict` and
+`composition_digest_mismatch`, with no version, version advance or idempotency
+success persisted. SP-3 replaces the second paragraph of REQ-RC-076a and the
+`RC-AC-VALID-004` row. No Extensions phase invokes a composition validator, so
+Table 12-E is the closed registry of composition validation conditions, and a
+code reported with a stage carries its Table 12-E stage. The replaced paragraph
+required composition rows in the generated Extensions validation-condition
+registry, whose rows need an Extensions phase, and restated Core 04
+REQ-04-144's result precedence for a shared boundary that never invokes a
+composition validator. The status paragraph and the document version name
+1.4.0. No route, wire contract, validation code, stored data, requirement
+identifier or acceptance-criterion identifier changes, and Reporting,
+Extensions and the Core are unchanged. The implementation already conforms.
+
 ## J.2 Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -3086,6 +3114,7 @@ records are in §J.1 or in the document the row names.
 | Jobs cancel-requested failure | 2026-12-15 | RB-021 item 3, "Release for reclaim (Recommended)", bounded by "Free only if interrupted (Recommended)", with the OQ-019 answer "Cancel-requested failure" | Core 01: REQ-01-453 (failure budget: a failure recorded on a `cancel_requested` Job). The record is the 2026-12-15 paragraph of §J.1 that names RB-021 item 3. | None |
 | Restored job attempt release | 2026-12-15 | RB-021 item 4, "Approve (Recommended)", with the OQ-019 answer "Restored attempt release" | Core 01: §3.3.9.3, the Recovery restore transaction paragraph, REQ-01-625A; Core 04 Graph recovery conformance paragraph; Appendix I boundary summary. The record is the 2026-12-15 paragraph of §J.1 that names RB-021 item 4. | None |
 | Jobs reserved control connections | 2026-12-15 | RB-021 item 5, "Reserved connections (Recommended)", with the OQ-019 answer "Jobs control connections" | Core 04: REQ-04-145 and the `limits.database.max_runtime_pool_connections` row. The record is the 2026-12-15 paragraph of §J.1 that names RB-021 item 5. | None |
+| Report Composition 1.4.0 | 2026-12-15 | "Adopt as 1.4.0" for units SP-1, SP-2 and SP-3, with "Adopt corrected SP-1 (Recommended)" | Report Composition 1.4.0: the status paragraph, a paragraph after Table 6-A2 and the side-effect cell of its exact-replay row (SP-1), REQ-RC-042 (SP-2), the second paragraph of REQ-RC-076a and the `RC-AC-VALID-004` row (SP-3). No route, wire contract, validation code, stored data, requirement or acceptance-criterion identifier changes. The record is the "Adopt as 1.4.0" paragraph of §J.1. | None |
 
 ## J.3 Complete incident portability adoption (2026-11-05)
 

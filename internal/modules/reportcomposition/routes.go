@@ -1,7 +1,6 @@
 package reportcomposition
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -184,7 +183,7 @@ func (s *Service) handleCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	result, err := s.store.CreateDraft(r.Context(), incidentID, principal.User.ID, request, s.now())
-	s.writeMutationResult(w, r, &principal, request.ClientTxnID, result, err, "composition_not_found")
+	s.writeMutationResult(w, r, &principal, request.ClientTxnID, result, err, codeNotFound)
 }
 
 func (s *Service) handleGet(w http.ResponseWriter, r *http.Request) {
@@ -205,7 +204,7 @@ func (s *Service) handleGet(w http.ResponseWriter, r *http.Request) {
 	}
 	_, payload, err := s.store.GetResource(r.Context(), incidentID, compositionID)
 	if err != nil {
-		s.writeReadError(w, r, err, "composition_not_found")
+		s.writeReadError(w, r, err, codeNotFound)
 		return
 	}
 	if err := s.slideSessionIfNeeded(r, &principal); err != nil {
@@ -236,7 +235,7 @@ func (s *Service) handleUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	result, err := s.store.UpdateDraft(r.Context(), incidentID, compositionID, principal.User.ID, request, s.now())
-	s.writeMutationResult(w, r, &principal, request.ClientTxnID, result, err, "composition_not_found")
+	s.writeMutationResult(w, r, &principal, request.ClientTxnID, result, err, codeNotFound)
 }
 
 func (s *Service) handleRetire(w http.ResponseWriter, r *http.Request) {
@@ -260,7 +259,7 @@ func (s *Service) handleRetire(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	result, err := s.store.RetireResource(r.Context(), incidentID, compositionID, principal.User.ID, request, s.now())
-	s.writeMutationResult(w, r, &principal, request.ClientTxnID, result, err, "composition_not_found")
+	s.writeMutationResult(w, r, &principal, request.ClientTxnID, result, err, codeNotFound)
 }
 
 func (s *Service) handleFreeze(w http.ResponseWriter, r *http.Request) {
@@ -284,7 +283,7 @@ func (s *Service) handleFreeze(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	result, err := s.store.FreezeVersion(r.Context(), incidentID, compositionID, principal.User.ID, request, s.now())
-	s.writeMutationResult(w, r, &principal, request.ClientTxnID, result, err, "composition_not_found")
+	s.writeMutationResult(w, r, &principal, request.ClientTxnID, result, err, codeNotFound)
 }
 
 func (s *Service) handleVersion(w http.ResponseWriter, r *http.Request) {
@@ -312,12 +311,12 @@ func (s *Service) handleVersion(w http.ResponseWriter, r *http.Request) {
 	// representable range names no version, so it is the missing version.
 	version, ok := parseCompositionVersion(versionText)
 	if !ok {
-		writeAPIError(w, r, validationCodeError(http.StatusNotFound, "not_found", "composition_version_not_found"))
+		writeAPIError(w, r, validationCodeError(http.StatusNotFound, "not_found", codeVersionNotFound))
 		return
 	}
 	_, payload, err := s.store.GetVersion(r.Context(), incidentID, compositionID, version)
 	if err != nil {
-		s.writeReadError(w, r, err, "composition_version_not_found")
+		s.writeReadError(w, r, err, codeVersionNotFound)
 		return
 	}
 	if err := s.slideSessionIfNeeded(r, &principal); err != nil {
@@ -349,7 +348,7 @@ func (s *Service) handleValidate(w http.ResponseWriter, r *http.Request) {
 	}
 	record, _, err := s.store.GetResource(r.Context(), incidentID, compositionID)
 	if err != nil {
-		s.writeReadError(w, r, err, "composition_not_found")
+		s.writeReadError(w, r, err, codeNotFound)
 		return
 	}
 	var summary map[string]any
@@ -359,14 +358,14 @@ func (s *Service) handleValidate(w http.ResponseWriter, r *http.Request) {
 	case SourceKindVersion:
 		version, _, err := s.store.GetVersion(r.Context(), incidentID, compositionID, *request.CompositionVersion)
 		if err != nil {
-			s.writeReadError(w, r, err, "composition_version_not_found")
+			s.writeReadError(w, r, err, codeVersionNotFound)
 			return
 		}
 		summary = validationSummaryForVersion(record, version)
 	case SourceKindInline:
 		summary = validateInlineComposition(record, *request.InlineComposition)
 	default:
-		writeAPIError(w, r, validationCodeError(http.StatusBadRequest, "invalid_request", "composition_source_invalid"))
+		writeAPIError(w, r, validationCodeError(http.StatusBadRequest, "invalid_request", codeSourceInvalid))
 		return
 	}
 	if err := s.slideSessionIfNeeded(r, &principal); err != nil {
@@ -438,8 +437,8 @@ func (s *Service) slideSessionIfNeeded(r *http.Request, principal *httpauth.Prin
 	return httpauth.SlideSessionIfNeeded(r.Context(), s.authStore, principal, s.now)
 }
 
-func (s *Service) writeMutationResult(w http.ResponseWriter, r *http.Request, principal *httpauth.Principal, clientTxnID string, result MutationResult, err error, notFoundCode string) {
-	if s.writeStoreError(w, r, err, clientTxnID, notFoundCode) {
+func (s *Service) writeMutationResult(w http.ResponseWriter, r *http.Request, principal *httpauth.Principal, clientTxnID string, result MutationResult, err error, notFound validationCode) {
+	if s.writeStoreError(w, r, err, clientTxnID, notFound) {
 		return
 	}
 	if err := s.slideSessionIfNeeded(r, principal); err != nil {
@@ -450,7 +449,7 @@ func (s *Service) writeMutationResult(w http.ResponseWriter, r *http.Request, pr
 }
 
 func (s *Service) writePreviewResult(w http.ResponseWriter, r *http.Request, principal *httpauth.Principal, clientTxnID string, result PreviewResult, err error) {
-	if s.writeStoreError(w, r, err, clientTxnID, "composition_not_found") {
+	if s.writeStoreError(w, r, err, clientTxnID, codeNotFound) {
 		return
 	}
 	if err := s.slideSessionIfNeeded(r, principal); err != nil {
@@ -460,15 +459,15 @@ func (s *Service) writePreviewResult(w http.ResponseWriter, r *http.Request, pri
 	_ = httpapi.WriteSuccess(w, r, result.StatusCode, result.Payload)
 }
 
-func (s *Service) writeReadError(w http.ResponseWriter, r *http.Request, err error, validationCode string) {
+func (s *Service) writeReadError(w http.ResponseWriter, r *http.Request, err error, notFound validationCode) {
 	if errors.Is(err, ErrNotFound) {
-		writeAPIError(w, r, validationCodeError(http.StatusNotFound, "not_found", validationCode))
+		writeAPIError(w, r, validationCodeError(http.StatusNotFound, "not_found", notFound))
 		return
 	}
 	writeAPIError(w, r, internalAPIError(err))
 }
 
-func (s *Service) writeStoreError(w http.ResponseWriter, r *http.Request, err error, clientTxnID string, notFoundCode string) bool {
+func (s *Service) writeStoreError(w http.ResponseWriter, r *http.Request, err error, clientTxnID string, notFound validationCode) bool {
 	if err == nil {
 		return false
 	}
@@ -477,23 +476,23 @@ func (s *Service) writeStoreError(w http.ResponseWriter, r *http.Request, err er
 		return true
 	}
 	if errors.Is(err, ErrNotFound) {
-		writeAPIError(w, r, validationCodeError(http.StatusNotFound, "not_found", notFoundCode))
+		writeAPIError(w, r, validationCodeError(http.StatusNotFound, "not_found", notFound))
 		return true
 	}
 	if errors.Is(err, ErrDraftVersionConflict) {
-		writeAPIError(w, r, validationCodeError(http.StatusConflict, "conflict", "composition_draft_version_conflict"))
+		writeAPIError(w, r, validationCodeError(http.StatusConflict, "conflict", codeDraftVersionConflict))
 		return true
 	}
 	if errors.Is(err, ErrResourceRetired) {
-		writeAPIError(w, r, validationCodeError(http.StatusConflict, "conflict", "composition_resource_retired"))
+		writeAPIError(w, r, validationCodeError(http.StatusConflict, "conflict", codeResourceRetired))
 		return true
 	}
 	if errors.Is(err, ErrVersionBound) {
-		writeAPIError(w, r, validationCodeError(http.StatusConflict, "conflict", "composition_version_bound"))
+		writeAPIError(w, r, validationCodeError(http.StatusConflict, "conflict", codeVersionBound))
 		return true
 	}
 	if errors.Is(err, ErrPreviewInputRejected) {
-		writeAPIError(w, r, validationCodeError(http.StatusBadRequest, "invalid_request", "composition_preview_input_invalid"))
+		writeAPIError(w, r, validationCodeError(http.StatusBadRequest, "invalid_request", codePreviewInputInvalid))
 		return true
 	}
 	var validationErr *validationStoreError
@@ -507,42 +506,6 @@ func (s *Service) writeStoreError(w http.ResponseWriter, r *http.Request, err er
 	}
 	writeAPIError(w, r, internalAPIError(err))
 	return true
-}
-
-func validateInlineComposition(record ResourceRecord, raw json.RawMessage) map[string]any {
-	source, err := decodeBoundRenderSource(raw, func(source RenderSource) string {
-		return compositionResourceBinding(record, source)
-	})
-	if err != nil {
-		var sourceErr *RenderSourceError
-		if errors.As(err, &sourceErr) {
-			return invalidInlineSummary(record, sourceErr.ReasonCode)
-		}
-		return invalidInlineSummary(record, "composition_schema_invalid")
-	}
-	summary := map[string]any{
-		"validation_scope":    "local_authoring",
-		"valid":               true,
-		"stage":               nil,
-		"issues":              []map[string]any{},
-		"composition_id":      record.CompositionID.String(),
-		"composition_version": *source.CompositionVersion,
-		"composition_sha256":  *source.CompositionSHA256,
-	}
-	return summary
-}
-
-func invalidInlineSummary(record ResourceRecord, code string) map[string]any {
-	stage := compositionStages[compositionFindingStage(code)]
-	return map[string]any{
-		"validation_scope":    "local_authoring",
-		"valid":               false,
-		"stage":               stage,
-		"issues":              []map[string]any{issue(code, map[string]any{"composition_id": record.CompositionID.String()}).public()},
-		"composition_id":      record.CompositionID.String(),
-		"composition_version": nil,
-		"composition_sha256":  nil,
-	}
 }
 
 func validateCompositionListQuery(r *http.Request) *httpapi.APIError {

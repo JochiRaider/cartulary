@@ -26,7 +26,17 @@ type RenderSource struct {
 	AuthoredTexts       json.RawMessage
 }
 
-type RenderSourceError struct{ ReasonCode string }
+// RenderSourceError reports a source that failed admission. ReasonCode is the
+// Table 12-E token that Reporting reads; code is the same value, kept closed
+// for Composition's own summaries.
+type RenderSourceError struct {
+	ReasonCode string
+	code       validationCode
+}
+
+func newRenderSourceError(code validationCode) *RenderSourceError {
+	return &RenderSourceError{ReasonCode: code.String(), code: code}
+}
 
 func (e *RenderSourceError) Error() string { return "reportcomposition: " + e.ReasonCode }
 
@@ -38,47 +48,47 @@ func DecodeRenderSource(raw []byte) (RenderSource, error) {
 
 // Binding is checked after schema admission and before digest or semantic checks.
 // All consumers share this decoder so local validation cannot admit a different body.
-func decodeBoundRenderSource(raw []byte, binding func(RenderSource) string) (RenderSource, error) {
-	invalid := func(reason string) (RenderSource, error) {
-		return RenderSource{}, &RenderSourceError{ReasonCode: reason}
+func decodeBoundRenderSource(raw []byte, binding func(RenderSource) validationCode) (RenderSource, error) {
+	invalid := func(code validationCode) (RenderSource, error) {
+		return RenderSource{}, newRenderSourceError(code)
 	}
 	object, err := decodeCompositionObject(raw)
 	if err != nil {
-		return invalid("composition_schema_invalid")
+		return invalid(codeSchemaInvalid)
 	}
 	canonical, err := canonicalJSON(object)
 	if err != nil || !bytes.Equal(raw, canonical) {
-		return invalid("composition_schema_invalid")
+		return invalid(codeSchemaInvalid)
 	}
 	schema, _ := object["schema_id"].(string)
 	keys := []string{"schema_id", "composition_id", "composition_version", "composition_sha256", "incident_id", "template_id", "template_version", "authored_against_snapshot_id", "deck_ops", "diagram_decls", "authored_texts"}
 	if schema == PreviewSourceSchemaID {
 		keys = append(keys, "source_kind", "draft_version", "preview_source_sha256")
 	} else if schema != CompositionSchemaID {
-		return invalid("composition_schema_invalid")
+		return invalid(codeSchemaInvalid)
 	}
 	if len(object) != len(keys) || !objectHasOnly(object, keys...) {
-		return invalid("composition_schema_invalid")
+		return invalid(codeSchemaInvalid)
 	}
 	for _, key := range []string{"composition_id", "incident_id", "template_id", "template_version"} {
 		if !validCompositionIdentifier(object[key]) {
-			return invalid("composition_schema_invalid")
+			return invalid(codeSchemaInvalid)
 		}
 	}
 	if object["authored_against_snapshot_id"] != nil && !validCompositionIdentifier(object["authored_against_snapshot_id"]) {
-		return invalid("composition_schema_invalid")
+		return invalid(codeSchemaInvalid)
 	}
 	for _, key := range []string{"deck_ops", "diagram_decls", "authored_texts"} {
 		if _, ok := object[key].([]any); !ok {
-			return invalid("composition_schema_invalid")
+			return invalid(codeSchemaInvalid)
 		}
 		original, err := canonicalJSON(object[key])
 		if err != nil {
-			return invalid("composition_schema_invalid")
+			return invalid(codeSchemaInvalid)
 		}
 		materialized, err := materializeCompositionArray(original, key)
 		if err != nil || !bytes.Equal(original, materialized) {
-			return invalid("composition_schema_invalid")
+			return invalid(codeSchemaInvalid)
 		}
 	}
 	result := RenderSource{
@@ -94,33 +104,33 @@ func decodeBoundRenderSource(raw []byte, binding func(RenderSource) string) (Ren
 		if result.SourceKind == "draft" {
 			version, ok := int64Value(object["draft_version"])
 			if !ok || version < 1 || version > 9007199254740991 || object["composition_version"] != nil || object["composition_sha256"] != nil {
-				return invalid("composition_source_invalid")
+				return invalid(codeSourceInvalid)
 			}
 			result.DraftVersion = &version
 		} else if result.SourceKind != "version" || object["draft_version"] != nil {
-			return invalid("composition_source_invalid")
+			return invalid(codeSourceInvalid)
 		}
 	}
 	if schema == CompositionSchemaID || result.SourceKind == "version" {
 		version, ok := object["composition_version"].(string)
 		sha, shaOK := object["composition_sha256"].(string)
 		if !ok || !validCompositionIdentifier(version) || !compositionVersionPattern.MatchString(version) || !shaOK || !sha256HexPattern.MatchString(sha) {
-			return invalid("composition_schema_invalid")
+			return invalid(codeSchemaInvalid)
 		}
 		result.CompositionVersion, result.CompositionSHA256 = &version, &sha
 	}
-	summary := validateDraft(result.DeckOps, result.DiagramDecls, result.AuthoredTexts)
-	if summary["stage"] == "schema_validation" {
-		return invalid(firstCompositionIssueCode(summary))
+	findings := draftFindings(result.DeckOps, result.DiagramDecls, result.AuthoredTexts)
+	if len(findings) > 0 && findings[0].code.stage() == stageSchema {
+		return invalid(findings[0].code)
 	}
 	if binding != nil {
-		if code := binding(result); code != "" {
+		if code := binding(result); code != codeNone {
 			return invalid(code)
 		}
 	}
 	digest, err := compositionDocumentDigest(raw, digestMember)
 	if err != nil || object[digestMember] != digest {
-		return invalid("composition_digest_mismatch")
+		return invalid(codeDigestMismatch)
 	}
 	if result.SourceKind == "version" {
 		// A version preview must bind the immutable document, not merely a
@@ -135,11 +145,11 @@ func decodeBoundRenderSource(raw []byte, binding func(RenderSource) string) (Ren
 		delete(base, "composition_sha256")
 		encoded, err := canonicalJSON(base)
 		if err != nil || hashHex(encoded) != *result.CompositionSHA256 {
-			return invalid("composition_digest_mismatch")
+			return invalid(codeDigestMismatch)
 		}
 	}
-	if !summaryValid(summary) {
-		return invalid(firstCompositionIssueCode(summary))
+	if len(findings) > 0 {
+		return invalid(findings[0].code)
 	}
 	return result, nil
 }
@@ -164,28 +174,18 @@ func sameOptionalInt64(a, b *int64) bool {
 	return (a == nil && b == nil) || (a != nil && b != nil && *a == *b)
 }
 
-func firstCompositionIssueCode(summary map[string]any) string {
-	issues, _ := summary["issues"].([]map[string]any)
-	if len(issues) > 0 {
-		if code, ok := issues[0]["code"].(string); ok {
-			return code
-		}
-	}
-	return "composition_schema_invalid"
-}
-
-func compositionResourceBinding(record ResourceRecord, source RenderSource) string {
+func compositionResourceBinding(record ResourceRecord, source RenderSource) validationCode {
 	if source.SchemaID != CompositionSchemaID {
-		return "composition_source_invalid"
+		return codeSourceInvalid
 	}
 	if source.IncidentID != record.IncidentID.String() {
-		return "composition_incident_mismatch"
+		return codeIncidentMismatch
 	}
 	if source.CompositionID != record.CompositionID.String() {
-		return "composition_id_mismatch"
+		return codeIDMismatch
 	}
 	if source.TemplateID != record.TemplateID || source.TemplateVersion != record.TemplateVersion {
-		return "composition_template_mismatch"
+		return codeTemplateMismatch
 	}
-	return ""
+	return codeNone
 }

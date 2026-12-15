@@ -55,18 +55,54 @@ func TestCompositionLocalValidationScopeAndOrdering(t *testing.T) {
 	if result := validateInlineComposition(record, raw); result["stage"] != "resource_binding_validation" {
 		t.Fatal("digest masked a binding defect", result)
 	}
+	// Each source states its own metadata. An inline document names a version
+	// only once it is admitted; a retained version always names its stored
+	// version and digest, valid or not.
+	metadata := func(summary map[string]any) [3]any {
+		t.Helper()
+		for _, key := range []string{"composition_id", "composition_version", "composition_sha256"} {
+			if _, present := summary[key]; !present {
+				t.Fatalf("summary omits %s: %#v", key, summary)
+			}
+		}
+		return [3]any{summary["composition_id"], summary["composition_version"], summary["composition_sha256"]}
+	}
+	id := record.CompositionID.String()
+	if got := metadata(validateInlineComposition(record, raw)); got != [3]any{id, nil, nil} {
+		t.Fatal("invalid inline summary named a version", got)
+	}
+	canonical, digest, err := canonicalComposition(record, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := metadata(validateInlineComposition(record, canonical)); got != [3]any{id, "v1", digest} {
+		t.Fatal("valid inline summary lost its declared version", got)
+	}
+	retained := VersionRecord{CompositionID: record.CompositionID, CompositionVersion: 1, CompositionSHA256: digest, CanonicalComposition: canonical}
+	if got := metadata(validationSummaryForVersion(record, retained)); got != [3]any{id, "v1", digest} {
+		t.Fatal("valid retained summary lost its stored identity", got)
+	}
+	retained.CompositionSHA256 = strings.Repeat("0", 64)
+	if summary := validationSummaryForVersion(record, retained); summaryValid(summary) || metadata(summary) != [3]any{id, "v1", retained.CompositionSHA256} {
+		t.Fatal("invalid retained summary lost its stored identity", summary)
+	}
+	if got := metadata(validationSummaryForResource(record)); got != [3]any{id, nil, nil} {
+		t.Fatal("draft summary named a version", got)
+	}
 	// Nested source positions and field details stay independent of append order.
 	findings := []compositionFinding{
-		compositionIssueAt(4, 0)("diagram_layout_invalid", map[string]any{"diagram_id": "d", "target_ref": "edge"}),
-		compositionIssueAt(3, 1)("diagram_layout_invalid", map[string]any{"diagram_id": "d", "target_ref": "a"}),
-		compositionIssueAt(3, 0)("diagram_layout_unknown_target", map[string]any{"diagram_id": "d", "target_ref": "z"}),
+		compositionIssueAt(4, 0)(codeDiagramLayoutInvalid, map[string]any{"diagram_id": "d", "target_ref": "edge"}),
+		compositionIssueAt(3, 1)(codeDiagramLayoutInvalid, map[string]any{"diagram_id": "d", "target_ref": "a"}),
+		compositionIssueAt(3, 0)(codeDiagramLayoutUnknownTarget, map[string]any{"diagram_id": "d", "target_ref": "z"}),
 	}
-	first, stage := orderedCompositionFindings(findings)
+	sortCompositionFindings(findings)
+	first, stage := publicCompositionFindings(findings)
 	if stage != "diagram_validation" || first[0]["safe_details"].(map[string]any)["target_ref"] != "z" || first[2]["safe_details"].(map[string]any)["target_ref"] != "edge" {
 		t.Fatal("nested source order changed", first)
 	}
 	reverse := []compositionFinding{findings[2], findings[1], findings[0]}
-	second, _ := orderedCompositionFindings(reverse)
+	sortCompositionFindings(reverse)
+	second, _ := publicCompositionFindings(reverse)
 	if !reflect.DeepEqual(first, second) {
 		t.Fatal("diagnostics depend on append order")
 	}
@@ -113,7 +149,7 @@ func TestCompositionLocalValidationScopeAndOrdering(t *testing.T) {
 			t.Fatalf("%s anchor: %#v", name, summary)
 		}
 	}
-	unsafe := issue("composition_schema_invalid", map[string]any{"composition_op_id": "secret/value", "target_ref": "https://private.invalid", "unexpected": "raw payload", "field": "deck_ops"}).public()
+	unsafe := issue(codeSchemaInvalid, map[string]any{"composition_op_id": "secret/value", "target_ref": "https://private.invalid", "unexpected": "raw payload", "field": "deck_ops"}).public()
 	if details := unsafe["safe_details"].(map[string]any); len(details) != 1 || details["field"] != "deck_ops" {
 		t.Fatal("unsafe diagnostic values escaped", unsafe)
 	}

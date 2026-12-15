@@ -223,7 +223,7 @@ func TestBindReleaseTupleTxRecordsReleaseBoundVersion(t *testing.T) {
 		t.Fatalf("rejected retirement changed the resource: retired=%v err=%v", retired, err)
 	}
 	recorder := httptest.NewRecorder()
-	if !(&Service{}).writeStoreError(recorder, httptest.NewRequest(http.MethodDelete, "/", nil), ErrVersionBound, "retire-bound", "composition_not_found") {
+	if !(&Service{}).writeStoreError(recorder, httptest.NewRequest(http.MethodDelete, "/", nil), ErrVersionBound, "retire-bound", codeNotFound) {
 		t.Fatal("version-bound store error was not written")
 	}
 	var envelope struct {

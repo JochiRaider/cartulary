@@ -176,7 +176,7 @@ export async function createPortableInvestigation(
     ],
   });
   const version = await post<{
-    composition_version: number;
+    composition_version: string;
     composition_sha256: string;
   }>(`${compositions}/${composition.composition_id}/versions`, {
     client_txn_id: uniqueTxn("portable-freeze"),

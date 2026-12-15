@@ -224,7 +224,7 @@ func DecodeValidateRequest(raw map[string]json.RawMessage) (ValidateRequest, *ht
 		request.InlineComposition = &parsed
 	}
 	if !validValidateSourceSelection(request) {
-		return ValidateRequest{}, validationCodeError(http.StatusBadRequest, "invalid_request", "composition_source_invalid")
+		return ValidateRequest{}, validationCodeError(http.StatusBadRequest, "invalid_request", codeSourceInvalid)
 	}
 	return request, nil
 }
@@ -302,7 +302,7 @@ func DecodePreviewRequest(raw map[string]json.RawMessage) (PreviewRequest, *http
 		request.CompositionVersion = &version
 	}
 	if !validPreviewSourceSelection(request) {
-		return PreviewRequest{}, validationCodeError(http.StatusBadRequest, "invalid_request", "composition_source_invalid")
+		return PreviewRequest{}, validationCodeError(http.StatusBadRequest, "invalid_request", codeSourceInvalid)
 	}
 	options, optionsErr := outputcontract.Materialize(raw["output_options"], request.OutputKind, outputcontract.ReleaseScopeInternalDraft)
 	if optionsErr != nil {
@@ -316,7 +316,7 @@ func DecodePreviewRequest(raw map[string]json.RawMessage) (PreviewRequest, *http
 		}
 	}
 	if !rawArrayEmpty(request.RecipientPartitionRefs) {
-		return PreviewRequest{}, validationCodeError(http.StatusBadRequest, "invalid_request", "composition_schema_invalid")
+		return PreviewRequest{}, validationCodeError(http.StatusBadRequest, "invalid_request", codeSchemaInvalid)
 	}
 	if value, ok := raw["graph_projection_refs"]; ok {
 		request.GraphProjectionRefs, apiErr = requiredArray(value, "graph_projection_refs")
@@ -496,16 +496,16 @@ func validateGraphRefs(raw json.RawMessage) *httpapi.APIError {
 	for _, ref := range refs {
 		value, ok := ref["graph_view_id"].(string)
 		if !ok || strings.TrimSpace(value) == "" {
-			return validationCodeError(http.StatusBadRequest, "invalid_request", "composition_validation_context_invalid")
+			return validationCodeError(http.StatusBadRequest, "invalid_request", codeValidationContextInvalid)
 		}
 		if _, ok := seen[value]; ok {
-			return validationCodeError(http.StatusBadRequest, "invalid_request", "composition_validation_context_invalid")
+			return validationCodeError(http.StatusBadRequest, "invalid_request", codeValidationContextInvalid)
 		}
 		seen[value] = struct{}{}
 		ids = append(ids, value)
 	}
 	if !sort.StringsAreSorted(ids) {
-		return validationCodeError(http.StatusBadRequest, "invalid_request", "composition_validation_context_invalid")
+		return validationCodeError(http.StatusBadRequest, "invalid_request", codeValidationContextInvalid)
 	}
 	return nil
 }
@@ -554,7 +554,7 @@ func optionalRawJSONValue(raw *json.RawMessage) any {
 
 func schemaFieldError(field string, reasonCode string) *httpapi.APIError {
 	details := map[string]any{
-		"validation_code": "composition_schema_invalid",
+		"validation_code": codeSchemaInvalid.String(),
 		"reason_code":     reasonCode,
 	}
 	if field != "" {
@@ -563,8 +563,8 @@ func schemaFieldError(field string, reasonCode string) *httpapi.APIError {
 	return &httpapi.APIError{Status: http.StatusBadRequest, Code: "invalid_request", Details: details}
 }
 
-func validationCodeError(status int, code string, validationCode string) *httpapi.APIError {
-	return &httpapi.APIError{Status: status, Code: code, Details: map[string]any{"validation_code": validationCode}}
+func validationCodeError(status int, apiCode string, code validationCode) *httpapi.APIError {
+	return &httpapi.APIError{Status: status, Code: apiCode, Details: map[string]any{"validation_code": code.String()}}
 }
 
 func validationSummaryError(status int, code string, summary map[string]any) *httpapi.APIError {

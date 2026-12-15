@@ -3,6 +3,34 @@
   "owner_id": "module.reportcomposition",
   "rows": [
     {
+      "row_id": "module.reportcomposition.integration.composition_store_mutations_replay_committed_res_255a291e09",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.integration",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "module.reportcomposition.verification.behavior_contract"
+      ],
+      "runner": "go",
+      "selector": {
+        "package": "./internal/modules/reportcomposition",
+        "tests": [
+          "TestCompositionFreezeVerifiesPersistedVersion_Integration",
+          "TestCompositionReceiptsReplayOnlyThroughOwningIncident_Integration"
+        ]
+      },
+      "evidence_class": "integration",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "postgres_transaction",
+      "aggregate_placement": "standard",
+      "service_dependencies": [
+        "postgres"
+      ],
+      "postgres_isolation": "shared"
+    },
+    {
       "row_id": "module.reportcomposition.integration.preview_reporting_delegation_ecdd2bc64a",
       "owner_id": "module.reportcomposition",
       "family_id": "module.reportcomposition.integration",
@@ -137,7 +165,8 @@
           "TestCompositionCanonicalDigests_Unit",
           "TestCompositionLocalValidationScopeAndOrdering",
           "TestCompositionPreviewOutputOptionsAdmission",
-          "TestCompositionRenderSourceAdmission_Unit"
+          "TestCompositionRenderSourceAdmission_Unit",
+          "TestCompositionValidationCodesFollowTable12E_Unit"
         ]
       },
       "evidence_class": "unit",
