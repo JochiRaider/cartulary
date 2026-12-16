@@ -13,6 +13,7 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
+	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 	"github.com/JochiRaider/cartulary/internal/modules/reporting"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/testutil/appserver"
@@ -53,11 +54,27 @@ func TestCompositionPublicLifecycleAndAuthority_Integration(t *testing.T) {
 		t.Helper()
 		return httptestx.RequireSuccessEnvelope(t, response, status)["data"].(map[string]any)
 	}
-	denied := func(response *http.Response, status int, code, validation string) {
+	// denied checks an error answer and, when field is given, the member it
+	// names: the summary's first issue for a refused document, the details
+	// otherwise.
+	denied := func(response *http.Response, status int, code, validation string, field ...string) {
 		t.Helper()
 		body := httptestx.RequireErrorEnvelope(t, response, status, code)
-		if validation != "" && body["error"].(map[string]any)["details"].(map[string]any)["validation_code"] != validation {
+		details, _ := body["error"].(map[string]any)["details"].(map[string]any)
+		if validation != "" && details["validation_code"] != validation {
 			t.Fatalf("wrong Composition failure: %#v", body)
+		}
+		if len(field) == 0 {
+			return
+		}
+		named := details["field"]
+		if summary, ok := details["validation_summary"].(map[string]any); ok {
+			if issues, _ := summary["issues"].([]any); len(issues) > 0 {
+				named = issues[0].(map[string]any)["safe_details"].(map[string]any)["field"]
+			}
+		}
+		if named != field[0] {
+			t.Fatalf("Composition failure names %v, want %s: %#v", named, field[0], body)
 		}
 	}
 	create := map[string]any{"client_txn_id": "create", "template_id": reporting.DefaultTemplateID, "template_version": reporting.DefaultTemplateVersion}
@@ -86,6 +103,9 @@ func TestCompositionPublicLifecycleAndAuthority_Integration(t *testing.T) {
 	if replay := data(do("editor", http.MethodPost, collection, create), http.StatusCreated); !reflect.DeepEqual(created, replay) {
 		t.Fatal("create replay changed the committed resource")
 	}
+	// Table 6-A2: a committed key with a different normalized body is a Core
+	// conflict on every mutating route; update's case follows below.
+	denied(do("editor", http.MethodPost, collection, map[string]any{"client_txn_id": "create", "template_id": reporting.DefaultTemplateID, "template_version": "2"}), http.StatusConflict, "client_txn_conflict", "")
 	for _, role := range []string{"viewer", "editor", "reviewer", "admin"} {
 		if read := data(do(role, http.MethodGet, resource, nil), http.StatusOK); !reflect.DeepEqual(created, read) {
 			t.Fatal("member read changed the resource", role)
@@ -148,6 +168,10 @@ func TestCompositionPublicLifecycleAndAuthority_Integration(t *testing.T) {
 		}
 		return ref
 	}
+	withMember := func(body map[string]any, member string, value any) map[string]any {
+		body[member] = value
+		return body
+	}
 	previewWithRefs := func(clientTxnID string, refs ...map[string]any) map[string]any {
 		body := previewBody(clientTxnID)
 		items := make([]any, len(refs))
@@ -170,9 +194,15 @@ func TestCompositionPublicLifecycleAndAuthority_Integration(t *testing.T) {
 		{"viewer", http.MethodPost, resource + "/preview", previewWithRefs("preview-ref-type", graphRef("view-a", func(ref map[string]any) { ref["projection_version"] = 2 })), "composition_schema_invalid"},
 		{"viewer", http.MethodPost, resource + "/preview", previewWithRefs("preview-ref-duplicate", graphRef("view-a", nil), graphRef("view-a", nil)), "composition_validation_context_invalid"},
 		{"viewer", http.MethodPost, resource + "/preview", previewWithRefs("preview-ref-order", graphRef("view-b", nil), graphRef("view-a", nil)), "composition_validation_context_invalid"},
+		// A preview's template must be the composition's.
+		{"viewer", http.MethodPost, resource + "/preview", withMember(previewBody("preview-other-template"), "template_id", "cartulary.report.other"), "composition_template_mismatch"},
 	} {
 		denied(do(rejected.role, rejected.method, rejected.url, rejected.body), http.StatusBadRequest, "invalid_request", rejected.code)
 	}
+	// A preview delegates as internal_draft, so its recipient partitions stay
+	// empty.
+	denied(do("viewer", http.MethodPost, resource+"/preview", withMember(previewBody("preview-recipients"), "recipient_partition_refs", []any{"party:recipient"})),
+		http.StatusBadRequest, "invalid_request", "composition_schema_invalid", "recipient_partition_refs")
 	// REQ-RC-019b: a document item carries every member. One that omits a
 	// member is refused with its summary; nothing fills it in.
 	partial := map[string]any{
@@ -237,6 +267,12 @@ func TestCompositionPublicLifecycleAndAuthority_Integration(t *testing.T) {
 	if v2["composition_version"] != "v2" || v2["composition_sha256"] == v1["composition_sha256"] {
 		t.Fatal("gapless versions lost distinct canonical content")
 	}
+	// Table 6-A2: freeze and retire refuse a stale base as update does, and a
+	// committed freeze key with another body is a Core conflict.
+	for _, stale := range []struct{ method, suffix string }{{http.MethodPost, "/versions"}, {http.MethodDelete, ""}} {
+		denied(do("editor", stale.method, resource+stale.suffix, map[string]any{"client_txn_id": "stale-" + stale.method, "base_draft_version": 2}), http.StatusConflict, "conflict", "composition_draft_version_conflict")
+	}
+	denied(do("editor", http.MethodPost, resource+"/versions", map[string]any{"client_txn_id": "freeze", "base_draft_version": 3}), http.StatusConflict, "client_txn_conflict", "")
 	beforeValidation := data(do("viewer", http.MethodGet, resource, nil), http.StatusOK)
 	retainedCounts := func() [8]int64 {
 		t.Helper()
@@ -308,6 +344,10 @@ func TestCompositionPublicLifecycleAndAuthority_Integration(t *testing.T) {
 		{http.MethodPost, resource + "/validate", map[string]any{"source_kind": "inline", "inline_composition": map[string]any{"deck_ops": []any{map[string]any{"label\u0000": "x"}}}}, "inline_composition"},
 		{http.MethodPost, resource + "/preview", nulPreview, "client_txn_id"},
 		{http.MethodPost, resource + "/versions", map[string]any{"client_txn_id": "freeze-nul", "base_draft_version": 1, "zeta\u0000": true}, ""},
+		{http.MethodDelete, resource, map[string]any{"client_txn_id": "retire\u0000nul", "base_draft_version": 1}, "client_txn_id"},
+		// A committed key does not reach its replay or conflict check: the
+		// refusal comes first.
+		{http.MethodPatch, resource, map[string]any{"client_txn_id": "update", "base_draft_version": 1, "authored_texts": []any{withMember(maps.Clone(text), "body", "Review\u0000title")}}, "authored_texts"},
 	} {
 		body := httptestx.RequireErrorEnvelope(t, do("editor", refused.method, refused.url, refused.body), http.StatusBadRequest, "invalid_request")
 		details := body["error"].(map[string]any)["details"].(map[string]any)
@@ -318,6 +358,20 @@ func TestCompositionPublicLifecycleAndAuthority_Integration(t *testing.T) {
 	}
 	if retainedCounts() != beforeNUL || nulCounts() != beforeNULRows {
 		t.Fatal("a body holding U+0000 created state")
+	}
+	// G-38: a document array nested 6,000 levels deep is within body
+	// admission's 10,000 levels. It reaches the document reader and is a
+	// schema failure, not a fault in encoding the idempotency form.
+	deep := strings.Repeat("[", 6000) + strings.Repeat("]", 6000)
+	draftVersion := data(do("viewer", http.MethodGet, resource, nil), http.StatusOK)["draft_version"]
+	for _, nested := range []struct{ method, url, body, field string }{
+		{http.MethodPost, collection, `{"client_txn_id":"create-deep","template_id":"` + reporting.DefaultTemplateID + `","template_version":"` + reporting.DefaultTemplateVersion + `","deck_ops":` + deep + `}`, "deck_ops"},
+		{http.MethodPatch, resource, `{"client_txn_id":"update-deep","base_draft_version":` + fmt.Sprint(draftVersion) + `,"diagram_decls":` + deep + `}`, "diagram_decls"},
+	} {
+		denied(do("editor", nested.method, nested.url, json.RawMessage(nested.body)), http.StatusBadRequest, "invalid_request", "composition_schema_invalid", nested.field)
+	}
+	if retainedCounts() != beforeNUL || nulCounts() != beforeNULRows {
+		t.Fatal("a deeply nested body created state")
 	}
 	for _, retiredInput := range []map[string]any{{"validation_context": nil}, {"validation_context": map[string]any{}}, {"release_scope": "external_release"}, {"release_scope": nil}} {
 		denied(do("viewer", http.MethodPost, resource+"/validate", retiredInput), http.StatusBadRequest, "invalid_request", "composition_schema_invalid")
@@ -353,6 +407,26 @@ func TestCompositionPublicLifecycleAndAuthority_Integration(t *testing.T) {
 			t.Fatal("inline binding/digest validation lost first-stage precedence or an issue", invalid.member, result)
 		}
 	}
+	// Table 12-B: an inline source is a composition document. One carrying
+	// the preview-source schema fails at its schema (G-40), not at the
+	// source-kind matrix.
+	{
+		encoded, err := json.Marshal(v1["canonical_composition"])
+		if err != nil {
+			t.Fatal(err)
+		}
+		var inline map[string]any
+		if err := json.Unmarshal(encoded, &inline); err != nil {
+			t.Fatal(err)
+		}
+		inline["schema_id"] = reportcomposition.PreviewSourceSchemaID
+		result := data(do("viewer", http.MethodPost, resource+"/validate", map[string]any{"source_kind": "inline", "inline_composition": inline}), http.StatusOK)
+		issues := result["issues"].([]any)
+		if result["valid"] != false || result["stage"] != "schema_validation" || len(issues) != 1 ||
+			issues[0].(map[string]any)["code"] != "composition_schema_invalid" || issues[0].(map[string]any)["safe_details"].(map[string]any)["field"] != "schema_id" {
+			t.Fatal("an inline preview source was not refused at its schema", result)
+		}
+	}
 	if after := data(do("viewer", http.MethodGet, resource, nil), http.StatusOK); !reflect.DeepEqual(beforeValidation, after) || retainedCounts() != beforeCounts {
 		t.Fatal("local validation mutated the resource or allocated execution state")
 	}
@@ -367,6 +441,7 @@ func TestCompositionPublicLifecycleAndAuthority_Integration(t *testing.T) {
 	for _, operation := range []struct{ method, suffix string }{{http.MethodPatch, ""}, {http.MethodPost, "/versions"}, {http.MethodDelete, ""}} {
 		denied(do("editor", operation.method, resource+operation.suffix, map[string]any{"client_txn_id": "after-retire", "base_draft_version": 3}), http.StatusConflict, "conflict", "composition_resource_retired")
 	}
+	denied(do("editor", http.MethodDelete, resource, map[string]any{"client_txn_id": "retire", "base_draft_version": 2}), http.StatusConflict, "client_txn_conflict", "")
 	// RC-FIX-014: preview of a retired resource fails before any render state.
 	beforeRetiredPreview := retainedCounts()
 	denied(do("editor", http.MethodPost, resource+"/preview", previewBody("preview-after-retire")), http.StatusConflict, "conflict", "composition_resource_retired")

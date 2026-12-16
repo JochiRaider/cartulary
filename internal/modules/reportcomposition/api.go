@@ -14,7 +14,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/reporting/outputcontract"
 	"github.com/JochiRaider/cartulary/internal/modules/reporting/projectionrefcontract"
 	"github.com/JochiRaider/cartulary/internal/modules/reporting/textcontract"
-	strictjson "github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
+	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 )
 
 var sha256HexPattern = regexp.MustCompile(`^[a-f0-9]{64}$`)
@@ -186,7 +186,7 @@ func decodeValidateRequest(raw map[string]json.RawMessage) (validateRequest, err
 		}
 		// requiredObject admitted a canonical object. Should the strict
 		// decoder still refuse it, the inline validator reports the defect.
-		inline, _ := strictjson.DecodeStrict(parsed)
+		inline, _ := canonicaljson.DecodeStrict(parsed)
 		document, _ := inline.(map[string]any)
 		if r := documentBounds("inline_composition.", document["deck_ops"], document["diagram_decls"], document["authored_texts"]); r != nil {
 			return validateRequest{}, r
@@ -511,8 +511,9 @@ func sourceKind(value json.RawMessage) (string, *rejection) {
 }
 
 // normalizedRequest is the canonical idempotency form of a decoded request.
-// Its members were admitted as canonical JSON, so a failure here is a
-// server fault, not a client error.
+// Its members were admitted as canonical JSON and sit at the depth they had
+// in the body, and the encoder admits every nesting the decoder admits, so a
+// failure here is a server fault, not a client error.
 func normalizedRequest(members map[string]any) ([]byte, error) {
 	return canonicalJSON(members)
 }
@@ -548,7 +549,7 @@ func decodeDocumentArrays(raw map[string]json.RawMessage, arrays *documentArrays
 		if bytesEqualJSONNull(value) {
 			return schemaRejection(member.field, "field_not_nullable")
 		}
-		decoded, err := strictjson.DecodeStrict(value)
+		decoded, err := canonicaljson.DecodeStrict(value)
 		items, isArray := decoded.([]any)
 		if err != nil || !isArray {
 			return schemaRejection(member.field, "invalid_value")

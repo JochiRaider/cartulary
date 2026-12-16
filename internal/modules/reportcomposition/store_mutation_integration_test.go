@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"testing"
 
 	"github.com/google/uuid"
@@ -70,17 +71,19 @@ func TestCompositionReceiptsReplayOnlyThroughOwningIncident_Integration(t *testi
 			return store.retireResource(ctx, incidentID, compositionID, actor, retire, now)
 		}},
 	}
+	// The database is shared with other units, so each count covers only
+	// this test's actor and incidents.
 	state := func() string {
 		t.Helper()
 		var snapshot string
 		if err := db.QueryRow(ctx, `
 SELECT jsonb_build_object(
-    'receipts', (SELECT count(*) FROM route_idempotency),
+    'receipts', (SELECT count(*) FROM route_idempotency WHERE actor_user_id = $2),
     'versions', (SELECT count(*) FROM report_composition_versions WHERE composition_id = $1),
-    'previews', (SELECT count(*) FROM report_composition_preview_attempts),
-    'jobs', (SELECT count(*) FROM jobs),
+    'previews', (SELECT count(*) FROM report_composition_preview_attempts WHERE incident_id IN ($3, $4)),
+    'jobs', (SELECT count(*) FROM jobs WHERE incident_id IN ($3, $4)),
     'resource', (SELECT to_jsonb(c) FROM report_compositions c WHERE composition_id = $1)
-)::text`, compositionID).Scan(&snapshot); err != nil {
+)::text`, compositionID, actor, owning, other).Scan(&snapshot); err != nil {
 			t.Fatal(err)
 		}
 		return snapshot
@@ -376,6 +379,53 @@ SELECT jsonb_build_object(
 	if err != nil || frozen.status != http.StatusCreated || frozen.payload.(versionView).CompositionVersion != "v1" {
 		t.Fatalf("freeze of the conforming draft = %#v, %v", frozen, err)
 	}
+	// A preview of a stored version its reader refuses is refused the same
+	// way (Table 6-A2), even though the version's digest still matches it.
+	var versionBytes []byte
+	if err := db.QueryRow(ctx, `SELECT canonical_composition_bytes FROM report_composition_versions WHERE composition_id = $1 AND composition_version = 1`, compositionID).Scan(&versionBytes); err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := decodeCanonical(versionBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	document := decoded.(map[string]any)
+	for member, items := range map[string]string{
+		"deck_ops":      `[` + fmt.Sprintf(insertOwned, "first") + `,` + fmt.Sprintf(insertOwned, "second") + `]`,
+		"diagram_decls": `[` + ownedDiagram + `]`,
+	} {
+		if document[member], err = decodeCanonical([]byte(items)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	unsealed, err := canonicalJSON(document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	digest, err := compositionDigest(unsealed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	document["composition_sha256"] = digest
+	defective, err := canonicalJSON(document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `UPDATE report_composition_versions SET canonical_composition_bytes = $2, composition_sha256 = $3 WHERE composition_id = $1 AND composition_version = 1`, compositionID, defective, digest); err != nil {
+		t.Fatal(err)
+	}
+	versionPreview, apiErr := decodePreviewRequest(testMembers(`{"client_txn_id":"readable-version-preview","source_kind":"version","composition_version":"v1","snapshot_id":"snapshot","derivation_version":"cartulary.reporting_derivation_profile.v2","template_id":"cartulary.report.default","template_version":"1","redaction_profile_id":"profile","redaction_profile_version":"1","redaction_profile_sha256":"` + fixture.digest + `","render_environment_profile_id":"local","output_kind":"slidev"}`))
+	if apiErr != nil {
+		t.Fatal(apiErr)
+	}
+	before := state()
+	_, admitted, err := store.createPreviewAttempt(ctx, owning, compositionID, actor, versionPreview, refusingPreviewPort{t: t}, now)
+	if answer := answerOf(err); answer == nil || answer.Status != http.StatusConflict || answer.Code != "conflict" || answer.Details["validation_code"] != "composition_duplicate_diagram_insert" || admitted != uuid.Nil {
+		t.Fatalf("version preview of a refused stored version = %v, %s", err, admitted)
+	}
+	if after := state(); after != before {
+		t.Fatalf("a refused version preview kept state:\n%s\n%s", before, after)
+	}
 }
 
 // G-19: one list page is one statement. The rollback database is a single
@@ -417,6 +467,14 @@ func TestCompositionListPageReadsOneConnection_Integration(t *testing.T) {
 	}
 	if bound := views[0].ReleaseBoundVersions; len(bound) != 1 || bound[0] != "v2" || len(views[1].ReleaseBoundVersions) != 0 {
 		t.Fatalf("release-bound versions %v and %v", bound, views[1].ReleaseBoundVersions)
+	}
+	// G-43 (d): the resource read takes the row and its release-bound versions
+	// in one statement with the same aggregate, so both come from one
+	// snapshot.
+	for id, want := range map[uuid.UUID][]string{fixture.compositionID: {"v2"}, second: {}} {
+		if view, err := store.readResourceView(ctx, fixture.incidentID, id); err != nil || !slices.Equal(view.ReleaseBoundVersions, want) {
+			t.Fatalf("resource view of %s = %v, %v; want release-bound versions %v", id, view.ReleaseBoundVersions, err, want)
+		}
 	}
 	rest, _, err := store.listResourcePage(ctx, fixture.incidentID, &positions[0], 10)
 	if err != nil || len(rest) != 1 || rest[0].CompositionID != second {

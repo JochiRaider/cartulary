@@ -166,19 +166,20 @@ func decodePreviewRenderSourceRow(row pgx.Row) (PreviewRenderSource, error) {
 
 // verifyPreviewRenderSource is the preview reader's check: the descriptor
 // decodes through the shared decoder and states exactly the identity, source
-// selection and digests of the attempt it is stored with. The writer applies
-// it before admission, so every acknowledged preview can be read back.
+// selection and digests of the attempt it is stored with. The writer encodes
+// the descriptor from the document that decoder produced, so every preview it
+// admits passes (TestCompositionWritersAdmitOnlyReadableSources_Integration).
 func verifyPreviewRenderSource(source PreviewRenderSource) error {
-	document, err := DecodeRenderSource(source.PreviewSourceJSON)
+	document, err := DecodePreviewSource(source.PreviewSourceJSON)
 	if err != nil {
 		return err
 	}
-	if document.SchemaID != PreviewSourceSchemaID || document.IncidentID != source.IncidentID.String() || document.CompositionID != source.CompositionID.String() || document.TemplateID != source.TemplateID || document.TemplateVersion != source.TemplateVersion || document.SourceKind != source.SourceKind || document.PreviewSourceSHA256 != source.PreviewSourceSHA256 || !sameOptionalString(document.CompositionSHA256, source.CompositionSHA256) || !sameOptionalInt64(document.DraftVersion, source.DraftVersion) {
+	if document.IncidentID != source.IncidentID.String() || document.CompositionID != source.CompositionID.String() || document.TemplateID != source.TemplateID || document.TemplateVersion != source.TemplateVersion || document.SourceKind != source.SourceKind || document.PreviewSourceSHA256 != source.PreviewSourceSHA256 || !sameOptionalString(document.CompositionSHA256, source.CompositionSHA256) || !sameOptionalInt64(document.DraftVersion, source.DraftVersion) {
 		return newRenderSourceError(CodeDigestMismatch)
 	}
 	var version *string
 	if source.CompositionVersion != nil {
-		value := formatCompositionVersion(*source.CompositionVersion)
+		value := FormatCompositionVersion(*source.CompositionVersion)
 		version = &value
 	}
 	if !sameOptionalString(document.CompositionVersion, version) {

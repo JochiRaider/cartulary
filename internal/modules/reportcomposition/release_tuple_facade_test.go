@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -45,22 +46,65 @@ func TestResolveReleaseTupleTxReasonMatrix_Integration(t *testing.T) {
 	if digest, err := compositionDigest(resolved); err != nil || digest != fixture.digest {
 		t.Fatal("release tuple and created composition disagree", digest, err)
 	}
+	// A stored version is read as every stored version is (Table 6-A2): one
+	// its reader refuses fails with the reader's error and first code, as
+	// freeze and preview answer it (G-39).
+	refusedAs := func(t *testing.T, stored []byte, digest string, want ValidationCode) {
+		t.Helper()
+		store := func(stored []byte, digest string) {
+			t.Helper()
+			if _, err := tx.Exec(ctx, `UPDATE report_composition_versions SET canonical_composition_bytes=$1, composition_sha256=$2 WHERE composition_id=$3 AND composition_version=2`, stored, digest, fixture.compositionID); err != nil {
+				t.Fatal(err)
+			}
+		}
+		store(stored, digest)
+		_, err := ResolveReleaseTupleTx(ctx, tx, fixture.incidentID, "cartulary.report.default", "1", ReleaseTuple{CompositionID: fixture.compositionID, CompositionVersion: "v2", CompositionSHA256: digest})
+		// The fixture's version comes back before any verdict, so a failure
+		// here leaves the later cases their version.
+		store(fixture.canonical, fixture.digest)
+		var refused *RenderSourceError
+		if !errors.As(err, &refused) || refused.Code != want {
+			t.Fatalf("stored version resolved as %v, want the reader's %s", err, want)
+		}
+	}
 	t.Run("retained bytes are revalidated independently of the stored digest column", func(t *testing.T) {
 		altered := bytes.Replace(fixture.canonical, []byte(`"template_version":"1"`), []byte(`"template_version":"2"`), 1)
 		if bytes.Equal(altered, fixture.canonical) {
 			t.Fatal("tamper fixture did not change bytes")
 		}
-		if _, err := tx.Exec(ctx, `UPDATE report_composition_versions SET canonical_composition_bytes=$1 WHERE composition_id=$2 AND composition_version=2`, altered, fixture.compositionID); err != nil {
+		// The bytes now name another template and no longer match their
+		// digest; the binding stage leads.
+		refusedAs(t, altered, fixture.digest, CodeTemplateMismatch)
+	})
+	t.Run("a stored version its reader refuses keeps the reader's code", func(t *testing.T) {
+		const (
+			owned  = `{"decl_id":"owned","replaces_decl_id":null,"diagram_kind":"flowchart","diagram_source_kind":"graph","source_graph_view_id":"mermaid-view","selection_rule":{"schema_id":"diagram_selection_rule.v1","rule_id":"explicit_refs","vertex_refs":["vx_opaque-mermaid"],"edge_refs":[],"seed_vertex_refs":[],"depth":null,"edge_kind_filter":[],"timeline_record_ids":[],"overflow_policy":"fail"},"label_overrides":[],"layout_mode":"auto","layout":null}`
+			insert = `{"op_id":"%s","op_kind":"insert_diagram_slide","on_unresolved":"fail","payload":{"diagram_anchor":{"anchor_kind":"diagram_anchor","decl_id":"owned"},"section_anchor":{"anchor_kind":"section_anchor","template_section_decl_id":"summary","expansion_key":null},"position":"after"}}`
+		)
+		decoded, err := decodeCanonical(fixture.canonical)
+		if err != nil {
 			t.Fatal(err)
 		}
-		_, err := ResolveReleaseTupleTx(ctx, tx, fixture.incidentID, "cartulary.report.default", "1", ReleaseTuple{CompositionID: fixture.compositionID, CompositionVersion: "v2", CompositionSHA256: fixture.digest})
-		var invalid *ReleaseTupleError
-		if !errors.As(err, &invalid) || invalid.Code != CodeDigestMismatch {
-			t.Fatalf("tampered retained source admitted: %v", err)
+		document := decoded.(map[string]any)
+		for member, items := range map[string]string{"deck_ops": `[` + fmt.Sprintf(insert, "first") + `,` + fmt.Sprintf(insert, "second") + `]`, "diagram_decls": `[` + owned + `]`} {
+			if document[member], err = decodeCanonical([]byte(items)); err != nil {
+				t.Fatal(err)
+			}
 		}
-		if _, err := tx.Exec(ctx, `UPDATE report_composition_versions SET canonical_composition_bytes=$1 WHERE composition_id=$2 AND composition_version=2`, fixture.canonical, fixture.compositionID); err != nil {
+		unsealed, err := canonicalJSON(document)
+		if err != nil {
 			t.Fatal(err)
 		}
+		digest, err := compositionDigest(unsealed)
+		if err != nil {
+			t.Fatal(err)
+		}
+		document["composition_sha256"] = digest
+		defective, err := canonicalJSON(document)
+		if err != nil {
+			t.Fatal(err)
+		}
+		refusedAs(t, defective, digest, CodeDuplicateDiagramInsert)
 	})
 
 	cases := []struct {
@@ -123,6 +167,21 @@ func TestResolveReleaseTupleTxReasonMatrix_Integration(t *testing.T) {
 			},
 			wantField: "composition_id",
 			wantCode:  CodeTemplateMismatch,
+		},
+		{
+			// A grammatical version beyond the representable range names no
+			// version, as on every Composition route (G-39).
+			name:            "version beyond 64 bits",
+			incidentID:      fixture.incidentID,
+			templateID:      "cartulary.report.default",
+			templateVersion: "1",
+			tuple: ReleaseTuple{
+				CompositionID:      fixture.compositionID,
+				CompositionVersion: "v9223372036854775808",
+				CompositionSHA256:  fixture.digest,
+			},
+			wantField: "composition_version",
+			wantCode:  CodeVersionNotFound,
 		},
 		{
 			name:            "missing version",
@@ -188,11 +247,41 @@ func TestBindReleaseTupleTxRecordsReleaseBoundVersion_Integration(t *testing.T) 
 	if err := ValidateRetainedReleaseBindingTx(ctx, tx, releaseID, outputcontract.ReleaseScopeInternalDraft, nil); err != nil {
 		t.Fatal("absent optional binding rejected", err)
 	}
+	// A version beyond 64 bits is grammatical but names no stored version:
+	// the binding refuses it before it writes anything.
+	beyond := tuple
+	beyond.CompositionVersion = "v9223372036854775808"
+	savepoint, err := tx.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pgErr *pgconn.PgError
+	if err := BindReleaseTupleTx(ctx, savepoint, releaseID, beyond, outputcontract.ReleaseScopeInternalDraft, fixture.now); err == nil || errors.As(err, &pgErr) {
+		t.Fatalf("binding a version beyond 64 bits = %v, want a refusal before the insert", err)
+	}
+	if err := savepoint.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
 	if err := BindReleaseTupleTx(ctx, tx, releaseID, tuple, outputcontract.ReleaseScopeInternalDraft, fixture.now); err != nil {
 		t.Fatalf("bind release tuple: %v", err)
 	}
 	if err := ValidateRetainedReleaseBindingTx(ctx, tx, releaseID, outputcontract.ReleaseScopeInternalDraft, &tuple); err != nil {
 		t.Fatal("valid retained binding rejected", err)
+	}
+	// Every member of the retained pin is compared: a tuple or scope that
+	// differs in any one of them is refused.
+	for name, differing := range map[string]struct {
+		tuple ReleaseTuple
+		scope string
+	}{
+		"another composition": {ReleaseTuple{CompositionID: uuid.New(), CompositionVersion: tuple.CompositionVersion, CompositionSHA256: tuple.CompositionSHA256}, outputcontract.ReleaseScopeInternalDraft},
+		"another version":     {ReleaseTuple{CompositionID: tuple.CompositionID, CompositionVersion: "v1", CompositionSHA256: tuple.CompositionSHA256}, outputcontract.ReleaseScopeInternalDraft},
+		"another digest":      {ReleaseTuple{CompositionID: tuple.CompositionID, CompositionVersion: tuple.CompositionVersion, CompositionSHA256: strings.Repeat("0", 64)}, outputcontract.ReleaseScopeInternalDraft},
+		"another scope":       {tuple, "external_release"},
+	} {
+		if ValidateRetainedReleaseBindingTx(ctx, tx, releaseID, differing.scope, &differing.tuple) == nil {
+			t.Fatalf("a retained binding accepted %s", name)
+		}
 	}
 	if ValidateRetainedReleaseBindingTx(ctx, tx, releaseID, outputcontract.ReleaseScopeInternalDraft, nil) == nil {
 		t.Fatal("unclaimed retained binding accepted")

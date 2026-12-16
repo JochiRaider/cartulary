@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"slices"
 	"time"
 
@@ -175,14 +174,14 @@ func validateRenderAdmissionRequest(a renderAdmission) error {
 	}
 	var requestedVersion *string
 	if request.CompositionVersion != nil {
-		value := fmt.Sprintf("v%d", *request.CompositionVersion)
+		value := reportcomposition.FormatCompositionVersion(*request.CompositionVersion)
 		requestedVersion = &value
 	}
 	if !equalOptionalString(requestedVersion, a.CompositionVersion) {
 		return invalid
 	}
-	source, err := reportcomposition.DecodeRenderSource(a.CompositionJSON)
-	if err != nil || source.SchemaID != reportcomposition.PreviewSourceSchemaID || a.CompositionID == nil || source.CompositionID != *a.CompositionID ||
+	source, err := reportcomposition.DecodePreviewSource(a.CompositionJSON)
+	if err != nil || a.CompositionID == nil || source.CompositionID != *a.CompositionID ||
 		source.IncidentID != a.IncidentID || source.TemplateID != a.TemplateContract.TemplateID || source.TemplateVersion != a.TemplateContract.TemplateVersion ||
 		source.SourceKind != request.SourceKind || !equalOptionalString(source.CompositionVersion, a.CompositionVersion) ||
 		!equalOptionalString(source.CompositionSHA256, a.CompositionSHA256) {

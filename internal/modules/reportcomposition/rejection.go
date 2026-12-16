@@ -85,19 +85,19 @@ func refusedDraft(findings []compositionFinding) *rejection {
 	return &rejection{class: classInvalid, code: findings[0].code, summary: &summary}
 }
 
-// unreadableSource refuses a freeze or preview whose stored draft or version
-// its readers would reject. The request is well formed; the state it selects
-// is not, so the route answers 409 with the source's first validation code,
-// as REQ-RC-042 does for a version storage altered, and commits nothing
-// (Table 6-A2). The document readers are pure, so any other error they
-// return comes from the stored content and is a schema defect.
-func unreadableSource(err error) *rejection {
-	code := CodeSchemaInvalid
+// unreadableSource answers a freeze or preview whose stored draft or version
+// its readers reject. The request is well formed; the state it selects is
+// not, so the route answers 409 with the source's first validation code, as
+// REQ-RC-042 does for a version storage altered, and commits nothing
+// (Table 6-A2). The readers report every content defect as a
+// *RenderSourceError; any other error, such as an encoding failure, is a
+// server fault and stays one.
+func unreadableSource(err error) error {
 	var invalid *RenderSourceError
 	if errors.As(err, &invalid) && invalid.Code != codeNone {
-		code = invalid.Code
+		return reject(classConflict, invalid.Code)
 	}
-	return reject(classConflict, code)
+	return err
 }
 
 func (r *rejection) apiError() *httpapi.APIError {

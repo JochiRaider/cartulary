@@ -3,6 +3,7 @@ package reportcomposition
 import (
 	"bytes"
 	"encoding/json"
+	"net/http"
 	"strings"
 	"testing"
 
@@ -45,7 +46,7 @@ func TestCompositionCanonicalDigests_Unit(t *testing.T) {
 	if string(data) != expectedComposition {
 		t.Fatalf("immutable canonical bytes = %s", data)
 	}
-	if summary := validateInlineComposition(record, data); !summary.Valid || summary.CompositionSHA256 == nil || *summary.CompositionSHA256 != sha {
+	if summary := inlineSummary(t, record, data); !summary.Valid || summary.CompositionSHA256 == nil || *summary.CompositionSHA256 != sha {
 		t.Fatal("inline digest disagrees with version creation", summary)
 	}
 	// A schema-valid, record-bound content change under the stale declared
@@ -57,14 +58,14 @@ func TestCompositionCanonicalDigests_Unit(t *testing.T) {
 		if bytes.Equal(altered, data) {
 			t.Fatalf("%s alteration did not change the bytes", name)
 		}
-		summary := validateInlineComposition(record, altered)
+		summary := inlineSummary(t, record, altered)
 		issues := summary.Issues
 		if summary.Valid || summaryStage(summary) != "canonical_digest_validation" || len(issues) != 1 || issues[0].Code != "composition_digest_mismatch" {
 			t.Fatalf("%s alteration: %v, want only composition_digest_mismatch", name, summary)
 		}
 	}
 	version := &versionRecord{CompositionID: record.CompositionID, CanonicalComposition: data, CompositionSHA256: sha, CompositionVersion: 1}
-	if !validationSummaryForVersion(record, *version).Valid {
+	if !versionSummary(t, record, *version).Valid {
 		t.Fatal("valid retained version rejected")
 	}
 	// The version lookup reads a version under its resource, so a row of
@@ -82,7 +83,7 @@ func TestCompositionCanonicalDigests_Unit(t *testing.T) {
 	} {
 		altered := *version
 		change(&altered)
-		if validationSummaryForVersion(record, altered).Valid {
+		if versionSummary(t, record, altered).Valid {
 			t.Fatal("retained version validation accepted changed identity or a rehashed invalid body")
 		}
 	}
@@ -121,5 +122,39 @@ func TestCompositionCanonicalDigests_Unit(t *testing.T) {
 	explicit, e2 := decodeCreateDraftRequest(testMembers(`{"client_txn_id":"same","template_id":"template","template_version":"1","deck_ops":[],"diagram_decls":[],"authored_texts":[]}`))
 	if e1 != nil || e2 != nil || !bytes.Equal(omitted.Normalized, explicit.Normalized) {
 		t.Fatal("default materialization drift", e1, e2)
+	}
+}
+
+// TestCompositionFreezeVerifiesPersistedBytes_Unit is REQ-RC-042's check
+// condition by condition: freeze acknowledges a version only when storage
+// returned the bytes and digest it computed, and the digest recomputes from
+// those bytes. Each case breaks one condition and keeps the others, except
+// that stored bytes no reader accepts also have no digest to recompute, so
+// that case breaks the read and the recomputation together: no input
+// isolates the read. The integration test proves that a refusal rolls the
+// version back.
+func TestCompositionFreezeVerifiesPersistedBytes_Unit(t *testing.T) {
+	computed := []byte(goldenComposition)
+	zeros := strings.Repeat("0", 64)
+	if err := verifyPersistedVersion(versionRecord{CompositionSHA256: goldenCompositionSHA256, CanonicalComposition: computed}, computed, goldenCompositionSHA256); err != nil {
+		t.Fatal("the version freeze computed was refused", err)
+	}
+	// The digest excludes its own member, so these bytes recompute to the
+	// same digest and differ from what freeze computed only in that member.
+	resealed := []byte(strings.Replace(goldenComposition, goldenCompositionSHA256, zeros, 1))
+	for name, broken := range map[string]struct {
+		persisted versionRecord
+		computed  []byte
+		digest    string
+	}{
+		"stored bytes differ":       {versionRecord{CompositionSHA256: goldenCompositionSHA256, CanonicalComposition: resealed}, computed, goldenCompositionSHA256},
+		"stored digest differs":     {versionRecord{CompositionSHA256: zeros, CanonicalComposition: computed}, computed, goldenCompositionSHA256},
+		"digest does not recompute": {versionRecord{CompositionSHA256: zeros, CanonicalComposition: computed}, computed, zeros},
+		"stored bytes unreadable":   {versionRecord{CompositionSHA256: goldenCompositionSHA256, CanonicalComposition: []byte(`{"x":1,"x":2}`)}, []byte(`{"x":1,"x":2}`), goldenCompositionSHA256},
+	} {
+		err := verifyPersistedVersion(broken.persisted, broken.computed, broken.digest)
+		if answer := answerOf(err); answer == nil || answer.Status != http.StatusConflict || answer.Details["validation_code"] != "composition_digest_mismatch" {
+			t.Errorf("%s: %v, want 409 composition_digest_mismatch", name, err)
+		}
 	}
 }

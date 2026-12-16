@@ -7,26 +7,56 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 )
 
+// decodeCompositionRenderInput reads a retained composition document. A
+// document Composition's reader refuses fails with its Table 23-F pair; any
+// other error is a server fault and is returned as one.
 func decodeCompositionRenderInput(raw json.RawMessage) (reportcomposition.RenderSource, error) {
 	source, err := reportcomposition.DecodeRenderSource(raw)
 	if err == nil {
 		return source, nil
 	}
-	var invalid *reportcomposition.RenderSourceError
-	reason := "invalid_scalar_value"
-	if errors.As(err, &invalid) {
-		switch invalid.Code {
-		case reportcomposition.CodeDigestMismatch, reportcomposition.CodeTemplateMismatch,
-			reportcomposition.CodeAuthoredTitleLimitExceeded, reportcomposition.CodeAuthoredTextLimitExceeded,
-			reportcomposition.CodeDiagramLabelOverrideInvalid, reportcomposition.CodeDiagramLayoutInvalid,
-			reportcomposition.CodeDiagramLayoutDuplicateTarget, reportcomposition.CodeDiagramLayoutUnknownTarget,
-			reportcomposition.CodeDuplicateDiagramInsert:
-			reason = invalid.Code.String()
-		case reportcomposition.CodeSchemaInvalid, reportcomposition.CodeSourceInvalid:
-			reason = "invalid_schema_id"
-		}
+	if refusal := compositionRefusal(err); refusal != nil {
+		return reportcomposition.RenderSource{}, refusal
 	}
-	return reportcomposition.RenderSource{}, newRenderValidationError("composition_invalid", reason)
+	return reportcomposition.RenderSource{}, err
+}
+
+// compositionRegisteredReasons are the Table 12-E codes Reporting's closed
+// reason-code registry (Table 23-F) lists, each with its registered failure
+// code.
+var compositionRegisteredReasons = map[reportcomposition.ValidationCode]string{
+	reportcomposition.CodeTemplateMismatch:             "composition_invalid",
+	reportcomposition.CodeDigestMismatch:               "composition_invalid",
+	reportcomposition.CodeAuthoredTitleLimitExceeded:   "composition_invalid",
+	reportcomposition.CodeAuthoredTextLimitExceeded:    "composition_invalid",
+	reportcomposition.CodeAuthoredSubjectRefUnresolved: "composition_invalid",
+	reportcomposition.CodeDiagramLabelOverrideInvalid:  "composition_invalid",
+	reportcomposition.CodeDiagramSelectionMissingRef:   "graph_projection_unavailable",
+	reportcomposition.CodeReplacementTargetMissing:     "composition_invalid",
+	reportcomposition.CodeDiagramLayoutInvalid:         "composition_invalid",
+	reportcomposition.CodeDiagramLayoutDuplicateTarget: "composition_invalid",
+	reportcomposition.CodeDiagramLayoutUnknownTarget:   "composition_invalid",
+	reportcomposition.CodeDuplicateDiagramInsert:       "composition_invalid",
+}
+
+// compositionRefusal names, in Table 23-F, a composition document
+// Composition's reader refused, or is nil when err is not such a refusal. A
+// code the registry lists keeps its token and its registered failure code; a
+// schema or source-kind defect is invalid_schema_id, and any other code
+// invalid_scalar_value, both under composition_invalid.
+func compositionRefusal(err error) *renderValidationError {
+	var invalid *reportcomposition.RenderSourceError
+	if !errors.As(err, &invalid) {
+		return nil
+	}
+	if failure, listed := compositionRegisteredReasons[invalid.Code]; listed {
+		return newRenderValidationError(failure, invalid.Code.String())
+	}
+	switch invalid.Code {
+	case reportcomposition.CodeSchemaInvalid, reportcomposition.CodeSourceInvalid:
+		return newRenderValidationError("composition_invalid", "invalid_schema_id")
+	}
+	return newRenderValidationError("composition_invalid", "invalid_scalar_value")
 }
 
 func validateCompositionRenderBinding(source *reportcomposition.RenderSource, contract TemplateContract, model RedactedExportModel, scope string, profile RedactionProfileView) error {

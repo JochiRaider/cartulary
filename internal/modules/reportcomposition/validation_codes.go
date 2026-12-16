@@ -5,7 +5,8 @@ package reportcomposition
 // error, store error or error envelope names one of the constants below, never
 // a free string, and each constant carries the token and stage Table 12-E
 // assigns it. Reporting switches on these constants, not on their tokens.
-// Codes that only Reporting emits are not declared here.
+// Table 12-E also lists codes that only Reporting emits, at render time,
+// under its own reason-code registry; they are not declared here.
 type ValidationCode uint8
 
 const (

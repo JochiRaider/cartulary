@@ -2,6 +2,7 @@ package reportcomposition
 
 import (
 	"encoding/json"
+	"fmt"
 	"github.com/google/uuid"
 	"reflect"
 	"strings"
@@ -23,16 +24,20 @@ func TestCompositionLocalValidationScopeAndOrdering_Unit(t *testing.T) {
 		t.Fatal("ambiguous validation scope", summary)
 	}
 	issues := summary.Issues
-	if len(issues) != 4 || issues[0].SafeDetails["composition_op_id"] != "z" || issues[1].SafeDetails["composition_op_id"] != "a" || issues[2].SafeDetails["field"] != "diagram_decls" || issues[3].SafeDetails["field"] != "authored_texts" {
+	if len(issues) != 4 || issues[0].SafeDetails["composition_op_id"] != "z" || issues[1].SafeDetails["composition_op_id"] != "a" || issues[2].SafeDetails["field"] != "replaces_decl_id" || issues[3].SafeDetails["field"] != "text_role" {
 		t.Fatal("issue order depended on traversal or ID spelling", issues)
 	}
-	// A later stage in an earlier source array cannot precede a schema defect.
-	badTitle := json.RawMessage(`[{"authored_text_id":"title","text_role":"title_override","body":"bad\nline","disclosure_partition_ref":"internal_only"}]`)
-	summary = validateDraft(ops, json.RawMessage(`[]`), badTitle)
+	// A later stage in an earlier source array cannot precede a schema
+	// defect in a later one: the second insert of one diagram (operation
+	// validation, in deck_ops) follows an authored text missing its members.
+	insert := `{"op_id":"%s","op_kind":"insert_diagram_slide","on_unresolved":"fail","payload":{"diagram_anchor":{"anchor_kind":"diagram_anchor","decl_id":"diagram"},"section_anchor":{"anchor_kind":"section_anchor","template_section_decl_id":"summary","expansion_key":null},"position":"after"}}`
+	twice := json.RawMessage(`[` + fmt.Sprintf(insert, "first") + `,` + fmt.Sprintf(insert, "second") + `]`)
+	summary = validateDraft(twice, json.RawMessage(`[`+testGraphDecl+`]`), texts)
 	issues = summary.Issues
-	if issues[len(issues)-1].Code != "authored_title_limit_exceeded" {
-		t.Fatal("authored validation ran before schema errors", issues)
+	if len(issues) < 2 || issues[0].Code != "composition_schema_invalid" || issues[0].SafeDetails["field"] != "text_role" || issues[len(issues)-1].Code != "composition_duplicate_diagram_insert" {
+		t.Fatal("a later stage in an earlier source array preceded a schema defect", issues)
 	}
+	badTitle := json.RawMessage(`[{"authored_text_id":"title","text_role":"title_override","body":"bad\nline","disclosure_partition_ref":"internal_only"}]`)
 	if only := validateDraft(json.RawMessage(`[]`), json.RawMessage(`[]`), badTitle); summaryStage(only) != "authored_text_validation" {
 		t.Fatal("first failing stage was mislabeled", only)
 	}
@@ -46,13 +51,13 @@ func TestCompositionLocalValidationScopeAndOrdering_Unit(t *testing.T) {
 	object["composition_sha256"] = strings.Repeat("0", 64)
 	object["deck_ops"] = []any{map[string]any{"op_id": "bad", "op_kind": "unknown", "on_unresolved": "fail", "payload": map[string]any{}}}
 	raw, _ = canonicalJSON(object)
-	if result := validateInlineComposition(record, raw); summaryStage(result) != "schema_validation" {
+	if result := inlineSummary(t, record, raw); summaryStage(result) != "schema_validation" {
 		t.Fatal("digest masked a schema defect", result)
 	}
 	object["deck_ops"] = []any{}
 	object["incident_id"] = uuid.NewString()
 	raw, _ = canonicalJSON(object)
-	if result := validateInlineComposition(record, raw); summaryStage(result) != "resource_binding_validation" {
+	if result := inlineSummary(t, record, raw); summaryStage(result) != "resource_binding_validation" {
 		t.Fatal("digest masked a binding defect", result)
 	}
 	// Each source states its own metadata. An inline document names a version
@@ -72,22 +77,22 @@ func TestCompositionLocalValidationScopeAndOrdering_Unit(t *testing.T) {
 		return [3]any{id, version, digest}
 	}
 	id := record.CompositionID.String()
-	if got := metadata(validateInlineComposition(record, raw)); got != [3]any{id, nil, nil} {
+	if got := metadata(inlineSummary(t, record, raw)); got != [3]any{id, nil, nil} {
 		t.Fatal("invalid inline summary named a version", got)
 	}
 	canonical, digest, err := canonicalComposition(record, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := metadata(validateInlineComposition(record, canonical)); got != [3]any{id, "v1", digest} {
+	if got := metadata(inlineSummary(t, record, canonical)); got != [3]any{id, "v1", digest} {
 		t.Fatal("valid inline summary lost its declared version", got)
 	}
 	retained := versionRecord{CompositionID: record.CompositionID, CompositionVersion: 1, CompositionSHA256: digest, CanonicalComposition: canonical}
-	if got := metadata(validationSummaryForVersion(record, retained)); got != [3]any{id, "v1", digest} {
+	if got := metadata(versionSummary(t, record, retained)); got != [3]any{id, "v1", digest} {
 		t.Fatal("valid retained summary lost its stored identity", got)
 	}
 	retained.CompositionSHA256 = strings.Repeat("0", 64)
-	if summary := validationSummaryForVersion(record, retained); summary.Valid || metadata(summary) != [3]any{id, "v1", retained.CompositionSHA256} {
+	if summary := versionSummary(t, record, retained); summary.Valid || metadata(summary) != [3]any{id, "v1", retained.CompositionSHA256} {
 		t.Fatal("invalid retained summary lost its stored identity", summary)
 	}
 	if got := metadata(validationSummaryForResource(record)); got != [3]any{id, nil, nil} {
@@ -164,4 +169,26 @@ func summaryStage(summary validationSummary) any {
 		return nil
 	}
 	return *summary.Stage
+}
+
+// inlineSummary is validateInlineComposition for a source that cannot cause
+// a server fault.
+func inlineSummary(t *testing.T, record resourceRecord, raw json.RawMessage) validationSummary {
+	t.Helper()
+	summary, err := validateInlineComposition(record, raw)
+	if err != nil {
+		t.Fatal("inline validation answered a server fault", err)
+	}
+	return summary
+}
+
+// versionSummary is validationSummaryForVersion for a version that cannot
+// cause a server fault.
+func versionSummary(t *testing.T, record resourceRecord, version versionRecord) validationSummary {
+	t.Helper()
+	summary, err := validationSummaryForVersion(record, version)
+	if err != nil {
+		t.Fatal("version validation answered a server fault", err)
+	}
+	return summary
 }

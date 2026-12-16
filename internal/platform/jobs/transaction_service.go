@@ -103,16 +103,49 @@ func (s *TransactionService) CreateQueuedTx(ctx context.Context, tx pgx.Tx, para
 	return resource, nil
 }
 
+// incidentJobCapacityLockSeed namespaces the advisory locks that serialize
+// admissions under a per-incident Job cap.
+const incidentJobCapacityLockSeed int64 = 49006007
+
+// HoldIncidentJobCapacityTx is the admission step under a per-incident Job
+// cap. It locks the incident's admissions of jobKind until tx ends, then
+// counts the incident's non-terminal Jobs of that kind, at most maximum+1.
+// Every admission that takes this step counts after the Jobs queued by the
+// admissions before it have committed or rolled back, so a producer that
+// queues its Job in tx only when the count is below its cap keeps the cap
+// under concurrent requests. Admissions for other incidents or kinds do not
+// wait. The count must see the Jobs committed while the step waited, which
+// only a read committed transaction does: in repeatable read it would read
+// the snapshot of tx's first statement. The step refuses any other level.
+func (s *TransactionService) HoldIncidentJobCapacityTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, jobKind string, maximum int64) (int64, error) {
+	if err := s.checkIncidentJobCount(tx, incidentID, jobKind, maximum); err != nil {
+		return 0, err
+	}
+	var isolation string
+	if err := tx.QueryRow(ctx, `SELECT current_setting('transaction_isolation')`).Scan(&isolation); err != nil {
+		return 0, fmt.Errorf("read incident job capacity isolation: %w", err)
+	}
+	if isolation != "read committed" {
+		return 0, fmt.Errorf("jobs: incident job capacity needs a read committed transaction, not %s", isolation)
+	}
+	if _, err := tx.Exec(ctx, `
+SELECT pg_advisory_xact_lock(hashtextextended($1::text, $2))
+`, incidentID.String()+"/"+jobKind, incidentJobCapacityLockSeed); err != nil {
+		return 0, fmt.Errorf("lock incident job capacity: %w", err)
+	}
+	return s.CountNonterminalIncidentJobsTx(ctx, tx, incidentID, jobKind, maximum)
+}
+
 // CountNonterminalIncidentJobsTx is the bounded admission view exposed to
 // incident-scoped job producers. It keeps Jobs lifecycle state behind a narrow
 // port while allowing the producer's declaration mutation and quota decision
-// to share one transaction.
+// to share one transaction. It reads committed Jobs and takes no lock: a cap
+// decided on it holds only for a producer that serializes its admissions
+// another way, as Network Flow does by locking the incident row first.
+// HoldIncidentJobCapacityTx is the step that serializes them itself.
 func (s *TransactionService) CountNonterminalIncidentJobsTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, jobKind string, maximum int64) (int64, error) {
-	if s == nil || tx == nil || incidentID == uuid.Nil || jobKind == "" || maximum < 1 {
-		return 0, ErrNotConfigured
-	}
-	if !s.selection.containsJobKind(jobKind) {
-		return 0, fmt.Errorf("%w: job kind is not admitted", ErrInvalidJobDefinition)
+	if err := s.checkIncidentJobCount(tx, incidentID, jobKind, maximum); err != nil {
+		return 0, err
 	}
 	var count int64
 	err := tx.QueryRow(ctx, `
@@ -131,6 +164,16 @@ SELECT COUNT(*)
 		return 0, fmt.Errorf("count nonterminal incident jobs: %w", err)
 	}
 	return count, nil
+}
+
+func (s *TransactionService) checkIncidentJobCount(tx pgx.Tx, incidentID uuid.UUID, jobKind string, maximum int64) error {
+	if s == nil || tx == nil || incidentID == uuid.Nil || jobKind == "" || maximum < 1 {
+		return ErrNotConfigured
+	}
+	if !s.selection.containsJobKind(jobKind) {
+		return fmt.Errorf("%w: job kind is not admitted", ErrInvalidJobDefinition)
+	}
+	return nil
 }
 
 func (s *TransactionService) CompleteSucceededTx(ctx context.Context, tx pgx.Tx, execution Execution, completion SuccessCompletion, now time.Time) (Resource, error) {

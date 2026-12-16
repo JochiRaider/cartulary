@@ -1,7 +1,6 @@
 package reportcomposition
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"time"
@@ -33,29 +32,28 @@ type resourceView struct {
 	TemplateVersion           string          `json:"template_version"`
 }
 
-// newResourceView returns the stored draft's arrays as stored, without
-// decoding them. Its error is a stored draft that is not one object of the
-// three arrays.
+// newResourceView returns the stored draft's arrays as storedDraftArrays
+// reads them, in their canonical encoding, which is how they are stored. Its
+// error is a stored draft that is not one object of the three arrays.
 func newResourceView(record resourceRecord, bound []int64) (resourceView, error) {
-	var draft struct {
-		AuthoredTexts json.RawMessage `json:"authored_texts"`
-		DeckOps       json.RawMessage `json:"deck_ops"`
-		DiagramDecls  json.RawMessage `json:"diagram_decls"`
-	}
-	decoder := json.NewDecoder(bytes.NewReader(record.Draft))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&draft); err != nil {
-		return resourceView{}, fmt.Errorf("reportcomposition: stored draft of %s: %w", record.CompositionID, err)
-	}
-	if draft.AuthoredTexts == nil || draft.DeckOps == nil || draft.DiagramDecls == nil {
-		return resourceView{}, fmt.Errorf("reportcomposition: stored draft of %s lacks an array", record.CompositionID)
+	var arrays [3]json.RawMessage
+	deckOps, diagramDecls, authoredTexts := storedDraftArrays(record.Draft)
+	for i, value := range []any{deckOps, diagramDecls, authoredTexts} {
+		if _, ok := value.([]any); !ok {
+			return resourceView{}, fmt.Errorf("reportcomposition: stored draft of %s is not one object of the three arrays", record.CompositionID)
+		}
+		encoded, err := canonicalJSON(value)
+		if err != nil {
+			return resourceView{}, err
+		}
+		arrays[i] = encoded
 	}
 	return resourceView{
 		AuthoredAgainstSnapshotID: record.AuthoredAgainstSnapshotID,
-		AuthoredTexts:             draft.AuthoredTexts,
+		AuthoredTexts:             arrays[2],
 		CompositionID:             record.CompositionID,
-		DeckOps:                   draft.DeckOps,
-		DiagramDecls:              draft.DiagramDecls,
+		DeckOps:                   arrays[0],
+		DiagramDecls:              arrays[1],
 		DraftVersion:              record.DraftVersion,
 		IncidentID:                record.IncidentID,
 		LatestCompositionVersion:  optionalCompositionVersion(record.LatestCompositionVersion),
@@ -99,7 +97,7 @@ func newListItemView(record resourceRecord, bound []int64) listItemView {
 func boundVersionIDs(bound []int64) []string {
 	versions := make([]string, 0, len(bound))
 	for _, version := range bound {
-		versions = append(versions, formatCompositionVersion(version))
+		versions = append(versions, FormatCompositionVersion(version))
 	}
 	return versions
 }
@@ -128,7 +126,7 @@ func newVersionView(version versionRecord, bound bool) versionView {
 		CanonicalComposition: version.CanonicalComposition,
 		CompositionID:        version.CompositionID,
 		CompositionSHA256:    version.CompositionSHA256,
-		CompositionVersion:   formatCompositionVersion(version.CompositionVersion),
+		CompositionVersion:   FormatCompositionVersion(version.CompositionVersion),
 		CreatedAt:            version.CreatedAt.UTC(),
 		ReleaseBound:         bound,
 	}
@@ -213,6 +211,6 @@ func optionalCompositionVersion(value *int64) *string {
 	if value == nil {
 		return nil
 	}
-	formatted := formatCompositionVersion(*value)
+	formatted := FormatCompositionVersion(*value)
 	return &formatted
 }

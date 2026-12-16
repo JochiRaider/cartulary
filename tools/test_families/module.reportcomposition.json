@@ -166,6 +166,7 @@
         "tests": [
           "TestCompositionCanonicalDigests_Unit",
           "TestCompositionCanonicalVectors_Unit",
+          "TestCompositionFreezeVerifiesPersistedBytes_Unit",
           "TestCompositionRenderSourceAdmission_Unit"
         ]
       },
@@ -193,6 +194,7 @@
       "selector": {
         "package": "./internal/modules/reportcomposition",
         "tests": [
+          "TestCompositionClosedObjectsNameOmittedMembers_Unit",
           "TestCompositionDocumentRules_Unit",
           "TestCompositionLocalValidationScopeAndOrdering_Unit",
           "TestCompositionOperationMatrix_Unit",

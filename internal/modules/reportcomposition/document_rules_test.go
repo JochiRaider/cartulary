@@ -191,8 +191,8 @@ func TestCompositionSourcesReportAlike_Unit(t *testing.T) {
 	_, object["diagram_decls"], object["authored_texts"] = storedDraftArrays(record.Draft)
 	raw := resealRenderSource(t, object, "composition_sha256")
 	digest, _ := compositionDigest(raw)
-	version := validationSummaryForVersion(record, versionRecord{CompositionID: record.CompositionID, CompositionVersion: 1, CompositionSHA256: digest, CanonicalComposition: raw})
-	inline := validateInlineComposition(record, raw)
+	version := versionSummary(t, record, versionRecord{CompositionID: record.CompositionID, CompositionVersion: 1, CompositionSHA256: digest, CanonicalComposition: raw})
+	inline := inlineSummary(t, record, raw)
 	for name, summary := range map[string]validationSummary{"version": version, "inline": inline} {
 		if !reflect.DeepEqual(summary.Issues, draft.Issues) || !reflect.DeepEqual(summary.Stage, draft.Stage) || summary.Valid {
 			t.Errorf("%s summary differs from the draft's:\n%#v\n%#v", name, summary.Issues, draft.Issues)

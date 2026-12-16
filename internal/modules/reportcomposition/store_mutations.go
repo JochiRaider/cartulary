@@ -249,20 +249,22 @@ UPDATE report_compositions
 	return mutationResult{payload: payload, status: http.StatusCreated}, nil
 }
 
-// admitDraft validates a draft's arrays and encodes the draft for storage:
-// the canonical form of its Document. A draft with findings is refused with
-// its summary, and one above its byte bound as REQ-RC-034b requires.
+// admitDraft encodes a draft's arrays as the draft a create or update would
+// store and admits it. REQ-RC-034b bounds that document before any other
+// validation of it, so the bound is measured first, on the arrays as the
+// request left them after their Table 6-G1 bounds and §9's NFC rewrite. Items
+// have no defaults to materialize (REQ-RC-019b), so the bytes measured are
+// the bytes stored. A draft with findings is then refused with its summary.
 func admitDraft(deckOps, diagramDecls, authoredTexts any) (json.RawMessage, error) {
-	document, findings := decodeDocument(deckOps, diagramDecls, authoredTexts)
-	if len(findings) > 0 {
-		return nil, refusedDraft(findings)
-	}
-	draft, err := canonicalJSON(document)
+	draft, err := canonicalJSON(map[string]any{"deck_ops": deckOps, "diagram_decls": diagramDecls, "authored_texts": authoredTexts})
 	if err != nil {
 		return nil, err
 	}
 	if len(draft) > maxDraftBytes {
 		return nil, limitRejection("draft", maxDraftBytes)
+	}
+	if _, findings := decodeDocument(deckOps, diagramDecls, authoredTexts); len(findings) > 0 {
+		return nil, refusedDraft(findings)
 	}
 	return draft, nil
 }

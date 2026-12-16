@@ -8398,12 +8398,6 @@
       "rationale": "RC-R2 G-21: CompositionIssue.code is one Table 12-E code or an x_ warning (REQ-RC-076), and safe_details holds only Table 12-F keys with their types (Table 12-D). The server emits nothing outside these sets."
     },
     {
-      "fingerprint": "5aab8dce1edc0231aeb9cff94062230ec6ee4e490558a937a526a8c283911f2e",
-      "classification": "additive",
-      "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
-    },
-    {
       "fingerprint": "052a668fa6d82fbc8a2e7f0e3da1f68daa028d3588355ecb7f863f799cae32c8",
       "classification": "breaking",
       "owner_id": "module.reportcomposition",
@@ -8942,6 +8936,30 @@
       "classification": "breaking",
       "owner_id": "module.reportcomposition",
       "rationale": "RC-R3 SP-4 (REQ-RC-034a): list items no longer carry deck_ops, diagram_decls or authored_texts, so a page cannot hold full drafts; a client reads a draft through the resource route. No client of the list route reads those members."
+    },
+    {
+      "fingerprint": "8cda1783302172800477641a98fe06d36a72fb1ad0213f89c663969f66ce2639",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R4 G-46: diagram_kind declares its closed values, flowchart and sequence, which the server already enforced (Table 10-A)."
+    },
+    {
+      "fingerprint": "9e82ece0eb6aefd868e06fd6e242cc832230d0d88eff6734c439e82ba746af0c",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R4 G-46: base_draft_version on update is a Table 4-C positive_integer; its maximum, 9007199254740991, which the server already enforced, is declared."
+    },
+    {
+      "fingerprint": "58faf849ee885be7c11a3903dca6f7ada14b4e91664a84acdcbc13e051e3d818",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R4 G-46: base_draft_version on retire and freeze is a Table 4-C positive_integer; its maximum, 9007199254740991, which the server already enforced, is declared."
+    },
+    {
+      "fingerprint": "7aad1fad412c5cc4567b032bda8e88f7daba6cff31b7d54ba0d5d10d7a0c7513",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R4 G-46: the preview request's recipient_partition_refs must be empty (the rule after Table 6-F), which the server already enforced; it declares maxItems 0."
     }
   ]
 }

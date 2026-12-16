@@ -18591,6 +18591,10 @@
             "$ref": "#/components/schemas/CompositionIdentifier"
           },
           "diagram_kind": {
+            "enum": [
+              "flowchart",
+              "sequence"
+            ],
             "type": "string"
           },
           "diagram_source_kind": {
@@ -18860,7 +18864,6 @@
         "additionalProperties": false,
         "properties": {
           "ref": {
-            "minLength": 1,
             "type": "string"
           },
           "target_kind": {
@@ -27232,6 +27235,7 @@
         "additionalProperties": false,
         "properties": {
           "base_draft_version": {
+            "maximum": 9007199254740991,
             "minimum": 1,
             "type": "integer"
           },
@@ -27513,6 +27517,7 @@
             "items": {
               "type": "string"
             },
+            "maxItems": 0,
             "type": "array"
           },
           "redaction_profile_id": {
@@ -27673,6 +27678,7 @@
             "$ref": "#/components/schemas/CompositionAuthoredTexts"
           },
           "base_draft_version": {
+            "maximum": 9007199254740991,
             "minimum": 1,
             "type": "integer"
           },

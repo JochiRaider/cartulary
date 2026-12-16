@@ -1,6 +1,8 @@
 package reporting_test
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"os"
@@ -48,11 +50,12 @@ func TestCompositionPreviewDelegatesToReportingAndRemainsInternalDraft_Integrati
 	var manager *jobs.Manager
 	var transactions *jobs.TransactionService
 	var runner *jobs.Runner
+	var jobsPool *pgxpool.Pool
 	harness := runtime.StartServer(t, appsupport.ServerOptions{Prefix: "extension-profile-reporting-composition-preview", Env: map[string]string{"CARTULARY__REFERENCE_PACKS__TRUST_BOOTSTRAP_PATH": bootstrap, "CARTULARY__REFERENCE_PACKS__CLOCK_TRUSTED": "true"}, TestRouteMode: appserver.TestRouteModeDisabled, ConfigureRuntime: func(options *server.Options) {
 		options.ReportingTemplatePacks = templates
 		observeJobs := options.ObserveJobs
 		options.ObserveJobs = func(m *jobs.Manager, txs *jobs.TransactionService, r *jobs.Runner, pool *pgxpool.Pool) {
-			manager, transactions, runner = m, txs, r
+			manager, transactions, runner, jobsPool = m, txs, r, pool
 			if observeJobs != nil {
 				observeJobs(m, txs, r, pool)
 			}
@@ -251,6 +254,17 @@ SELECT jsonb_build_object('attempt', to_jsonb(a), 'bundle', o.bundle_manifest_js
 	if retainedBinding(draftJobID) != draftBinding {
 		t.Fatal("preview replay changed admitted identity, time or snapshot binding")
 	}
+	// Table 6-A2: the committed key with another normalized body is a Core
+	// conflict, decided before any Reporting admission.
+	conflicting := previewRequest("txn-preview-draft", "draft", nil)
+	conflicting["snapshot_id"] = "71000000-0000-4000-8000-000000000999"
+	beforeConflictJobs := dbassert.CountSQL(t, harness.DB, `SELECT count(*) FROM jobs`)
+	beforeConflictSources := dbassert.CountSQL(t, harness.DB, `SELECT count(*) FROM report_composition_preview_attempts`)
+	httptestx.RequireErrorEnvelope(t, httptestx.DoJSON(t, http.DefaultClient, http.MethodPost, previewURL, conflicting,
+		httptestx.WithCookies(adminLogin.Session, adminLogin.CSRF), httptestx.WithHeader(authn.CSRFHeaderName, adminLogin.CSRF.Value)), http.StatusConflict, "client_txn_conflict")
+	if dbassert.CountSQL(t, harness.DB, `SELECT count(*) FROM jobs`) != beforeConflictJobs || dbassert.CountSQL(t, harness.DB, `SELECT count(*) FROM report_composition_preview_attempts`) != beforeConflictSources {
+		t.Fatal("a conflicting preview key admitted state")
+	}
 
 	version := httptestx.RequireSuccessEnvelope(t, httptestx.DoJSON(
 		t, http.DefaultClient,
@@ -372,10 +386,17 @@ SELECT count(*)
 			httptestx.WithCookies(adminLogin.Session, adminLogin.CSRF), httptestx.WithHeader(authn.CSRFHeaderName, adminLogin.CSRF.Value),
 		), http.StatusAccepted)["data"].(map[string]any)
 	})
-	// REQ-RC-034b: the runner is closed, so the previews still queued or
+	// REQ-RC-034b: with the runner closed, the previews still queued or
 	// running count against the incident's cap. Fill it, and the next preview
-	// is refused with nothing admitted.
+	// is refused with nothing admitted. Closing is idempotent, so this case
+	// holds whatever ran before it.
+	closeCtx, cancelClose := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancelClose()
+	if err := runner.Close(closeCtx); err != nil {
+		t.Fatal(err)
+	}
 	nonterminal := `SELECT count(*) FROM jobs WHERE scope_kind='incident' AND incident_id::text=$1 AND job_kind=$2 AND status IN ('queued','running','cancel_requested')`
+	assertConcurrentPreviewsKeepTheCap(t, harness, jobsPool, incidentID, compositionID, nonterminal, previewURL, adminLogin.Session, adminLogin.CSRF, previewRequest, createPreview)
 	for held := dbassert.CountSQL(t, harness.DB, nonterminal, incidentID, reporting.CompositionPreviewJobKind); held < reportcomposition.DefaultPreviewJobLimit; held++ {
 		createPreview("txn-preview-cap-"+strconv.Itoa(held), "draft", nil)
 	}
@@ -390,5 +411,113 @@ SELECT count(*)
 	if dbassert.CountSQL(t, harness.DB, `SELECT count(*) FROM jobs`) != beforeJobs || dbassert.CountSQL(t, harness.DB, `SELECT count(*) FROM report_composition_preview_attempts`) != beforeSources ||
 		dbassert.CountSQL(t, harness.DB, `SELECT count(*) FROM route_idempotency`) != beforeReceipts {
 		t.Fatal("a preview over the cap admitted state")
+	}
+}
+
+// assertConcurrentPreviewsKeepTheCap shows that REQ-RC-034b's cap holds for
+// previews admitted at the same moment. With one place left under the cap,
+// the test holds the composition row FOR UPDATE while two previews arrive.
+// Each takes that row FOR SHARE before the incident's admission step, so both
+// wait there and are released together. With the step, one counts after the
+// other has committed: exactly one is admitted and the other refused. Without
+// it, both count the same committed Jobs at once and both are admitted.
+func assertConcurrentPreviewsKeepTheCap(
+	t *testing.T,
+	harness *appsupport.ServerHarness,
+	pool *pgxpool.Pool,
+	incidentID string,
+	compositionID string,
+	nonterminal string,
+	previewURL string,
+	session *http.Cookie,
+	csrf *http.Cookie,
+	previewRequest func(string, string, any) map[string]any,
+	createPreview func(string, string, any) map[string]any,
+) {
+	t.Helper()
+	ctx := context.Background()
+	for held := dbassert.CountSQL(t, harness.DB, nonterminal, incidentID, reporting.CompositionPreviewJobKind); held < reportcomposition.DefaultPreviewJobLimit-1; held++ {
+		createPreview("txn-preview-race-fill-"+strconv.Itoa(held), "draft", nil)
+	}
+	holder, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = holder.Rollback(ctx) }()
+	var holderPID int
+	if err := holder.QueryRow(ctx, `SELECT pg_backend_pid() FROM report_compositions WHERE composition_id=$1 FOR UPDATE`, compositionID).Scan(&holderPID); err != nil {
+		t.Fatal(err)
+	}
+	type answer struct {
+		status int
+		code   any
+		err    error
+	}
+	answers := make(chan answer, 2)
+	for _, clientTxnID := range []string{"txn-preview-race-a", "txn-preview-race-b"} {
+		body, err := json.Marshal(previewRequest(clientTxnID, "draft", nil))
+		if err != nil {
+			t.Fatal(err)
+		}
+		go func() {
+			request, err := http.NewRequestWithContext(ctx, http.MethodPost, previewURL, bytes.NewReader(body))
+			if err != nil {
+				answers <- answer{err: err}
+				return
+			}
+			request.Header.Set("Content-Type", "application/json")
+			request.Header.Set(authn.CSRFHeaderName, csrf.Value)
+			request.AddCookie(session)
+			request.AddCookie(csrf)
+			response, err := http.DefaultClient.Do(request)
+			if err != nil {
+				answers <- answer{err: err}
+				return
+			}
+			defer func() { _ = response.Body.Close() }()
+			var envelope map[string]any
+			if err := json.NewDecoder(response.Body).Decode(&envelope); err != nil {
+				answers <- answer{status: response.StatusCode, err: err}
+				return
+			}
+			var code any
+			if failure, ok := envelope["error"].(map[string]any); ok {
+				if details, ok := failure["details"].(map[string]any); ok {
+					code = details["validation_code"]
+				}
+			}
+			answers <- answer{status: response.StatusCode, code: code}
+		}()
+	}
+	// Both previews wait on the held row. Neither can answer first: each
+	// takes the row before anything it could answer with.
+	waiting := `SELECT count(*) FROM pg_stat_activity WHERE $1::int = ANY(pg_blocking_pids(pid))`
+	for deadline := time.Now().Add(15 * time.Second); dbassert.CountSQL(t, harness.DB, waiting, holderPID) < 2; time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(deadline) || len(answers) > 0 {
+			t.Fatal("two concurrent previews did not both wait on the held composition row")
+		}
+	}
+	if err := holder.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+	admitted, refused := 0, 0
+	for range 2 {
+		got := <-answers
+		switch {
+		case got.err != nil:
+			t.Fatal("concurrent preview", got.err)
+		case got.status == http.StatusAccepted:
+			admitted++
+		case got.status == http.StatusConflict && got.code == "composition_preview_limit_exceeded":
+			refused++
+		default:
+			t.Fatalf("concurrent preview answered %d %v", got.status, got.code)
+		}
+	}
+	if admitted != 1 || refused != 1 {
+		t.Fatalf("two previews for the last place under the cap: %d admitted, %d refused; want 1 and 1", admitted, refused)
+	}
+	if held := dbassert.CountSQL(t, harness.DB, nonterminal, incidentID, reporting.CompositionPreviewJobKind); held != reportcomposition.DefaultPreviewJobLimit {
+		t.Fatalf("incident holds %d non-terminal previews; want the cap, %d", held, reportcomposition.DefaultPreviewJobLimit)
 	}
 }

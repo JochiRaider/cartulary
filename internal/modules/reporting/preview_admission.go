@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
 	"github.com/google/uuid"
@@ -62,7 +61,7 @@ func buildPreviewAdmissionTx(ctx context.Context, jobReader jobs.RetainedJobRead
 	compositionID, previewID := source.CompositionID.String(), source.PreviewAttemptID.String()
 	var version *string
 	if source.CompositionVersion != nil {
-		value := fmt.Sprintf("v%d", *source.CompositionVersion)
+		value := reportcomposition.FormatCompositionVersion(*source.CompositionVersion)
 		version = &value
 	}
 	stamp, err := normalizedReportingTimestamp(source.CreatedAt)

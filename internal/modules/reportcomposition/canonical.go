@@ -43,33 +43,33 @@ func hashHex(data []byte) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func formatCompositionVersion(version int64) string {
+// FormatCompositionVersion is the Table 4-C vN spelling of an immutable
+// version number. Reporting names a version with it.
+func FormatCompositionVersion(version int64) string {
 	return "v" + strconv.FormatInt(version, 10)
 }
 
-// selectedCompositionVersion reads a route's choice of an immutable version,
-// in its path or its body (Table 4-C vN). ok is false only outside the
-// grammar. Versions start at 1, so a grammatical vN beyond the representable
-// range selects 0, which names no version: the version lookup answers
-// composition_version_not_found once it knows the composition exists.
-func selectedCompositionVersion(value string) (version int64, ok bool) {
-	if !compositionVersionPattern.MatchString(value) {
-		return 0, false
-	}
-	version, _ = parseCompositionVersion(value)
-	return version, true
+// ValidCompositionVersion reports whether value is in the Table 4-C vN
+// grammar. A grammatical value may still name no stored version.
+func ValidCompositionVersion(value string) bool {
+	return compositionVersionPattern.MatchString(value)
 }
 
-func parseCompositionVersion(value string) (int64, bool) {
+// selectedCompositionVersion reads a choice of an immutable version, by a
+// route's path or body or by a release tuple (Table 4-C vN). ok is false only
+// outside the grammar. Versions start at 1, so a grammatical vN beyond the
+// representable range selects 0, which names no version: the version lookup
+// answers composition_version_not_found once it knows the composition exists.
+func selectedCompositionVersion(value string) (version int64, ok bool) {
 	matches := compositionVersionPattern.FindStringSubmatch(value)
-	if len(matches) != 2 {
+	if matches == nil {
 		return 0, false
 	}
-	parsed, err := strconv.ParseInt(matches[1], 10, 64)
-	if err != nil || parsed <= 0 {
-		return 0, false
+	version, err := strconv.ParseInt(matches[1], 10, 64)
+	if err != nil {
+		return 0, true
 	}
-	return parsed, true
+	return version, true
 }
 
 // versionDocument is cartulary.report_composition.v1 (REQ-RC-040). Its
@@ -160,7 +160,7 @@ func canonicalComposition(record resourceRecord, compositionVersion int64) (json
 	version := versionDocument{
 		SchemaID:                  CompositionSchemaID,
 		CompositionID:             record.CompositionID.String(),
-		CompositionVersion:        formatCompositionVersion(compositionVersion),
+		CompositionVersion:        FormatCompositionVersion(compositionVersion),
 		IncidentID:                record.IncidentID.String(),
 		TemplateID:                record.TemplateID,
 		TemplateVersion:           record.TemplateVersion,
@@ -242,7 +242,7 @@ func previewSource(resource resourceRecord, version *versionRecord, request Prev
 		draftVersion := resource.DraftVersion
 		source.DraftVersion, source.AuthoredAgainstSnapshotID, source.Document = &draftVersion, resource.AuthoredAgainstSnapshotID, document
 	} else {
-		retained, err := decodeBoundRenderSource(version.CanonicalComposition, versionSourceBinding(resource, version.CompositionVersion, version.CompositionSHA256))
+		retained, err := decodeVersionSource(version.CanonicalComposition, versionSourceBinding(resource, version.CompositionVersion, version.CompositionSHA256))
 		if err != nil {
 			return nil, "", nil, nil, err
 		}

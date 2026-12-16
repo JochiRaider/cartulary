@@ -48,9 +48,8 @@ func (position listPosition) cursorPosition() map[string]string {
 	}
 }
 
-// listPositionFromCursor reads a keyset cursor's position. Any other mode,
-// including an offset cursor of the earlier list, or a position with other
-// members, is not a list position.
+// listPositionFromCursor reads a keyset cursor's position. A cursor of any
+// other mode, or a position with other members, is not a list position.
 func listPositionFromCursor(cursor pagination.Cursor) (listPosition, bool) {
 	if cursor.Mode != pagination.ModeKeyset || len(cursor.Position) != 4 {
 		return listPosition{}, false

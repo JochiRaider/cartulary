@@ -17,13 +17,7 @@ import (
 // "$n IS NULL OR" form would turn into a filter over every earlier row.
 const (
 	listPageSelect = `
-SELECT ` + metadataColumns + `,
-       ARRAY(
-           SELECT DISTINCT b.composition_version
-             FROM report_composition_release_bindings b
-            WHERE b.composition_id = c.composition_id
-            ORDER BY b.composition_version
-       ) AS release_bound_versions
+SELECT ` + metadataColumns + `,` + releaseBoundColumn + `
   FROM report_compositions c
  WHERE c.incident_id = $1`
 	listPageOrder = `
@@ -68,14 +62,26 @@ func (s *compositionStore) readResource(ctx context.Context, incidentID uuid.UUI
 	return selectResource(ctx, s.db, incidentID, compositionID)
 }
 
+// releaseBoundColumn is the release-bound versions of the composition row
+// aliased c, read in the statement that reads the row, so a binding that
+// commits meanwhile is in both or in neither.
+const releaseBoundColumn = `
+       ARRAY(
+           SELECT DISTINCT b.composition_version
+             FROM report_composition_release_bindings b
+            WHERE b.composition_id = c.composition_id
+            ORDER BY b.composition_version
+       ) AS release_bound_versions`
+
 // readResourceView is the resource read route's view: the resource in the
-// incident and the versions a release binds.
+// incident and the versions a release binds, in one statement (G-43 (d)).
 func (s *compositionStore) readResourceView(ctx context.Context, incidentID uuid.UUID, compositionID uuid.UUID) (resourceView, error) {
-	record, err := selectResource(ctx, s.db, incidentID, compositionID)
-	if err != nil {
-		return resourceView{}, err
-	}
-	bound, err := releaseBoundVersions(ctx, s.db, compositionID)
+	var bound []int64
+	record, err := scanResource(s.db.QueryRow(ctx, `
+SELECT `+resourceColumns+`,`+releaseBoundColumn+`
+  FROM report_compositions c
+ WHERE c.incident_id = $1
+   AND c.composition_id = $2`, incidentID, compositionID), &bound)
 	if err != nil {
 		return resourceView{}, err
 	}

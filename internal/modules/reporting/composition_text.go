@@ -7,8 +7,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"golang.org/x/text/unicode/norm"
-
 	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 	"github.com/JochiRaider/cartulary/internal/modules/reporting/textcontract"
 )
@@ -73,26 +71,30 @@ func redactComposedRenderInput(ctx context.Context, input renderInput, compositi
 	return assembleRenderModel(ctx, input, composition, result, graphs.diagrams)
 }
 
-func compositionTextPolicy(role string, limits renderLimits) (int64, string, bool, error) {
-	key, reason, multiline := "composition.authored_text_chars", "authored_text_limit_exceeded", true
+func compositionTextPolicy(role string, limits renderLimits) (int64, string, error) {
+	key, reason := "composition.authored_text_chars", "authored_text_limit_exceeded"
 	switch role {
 	case "title_override":
-		key, reason, multiline = "composition.authored_title_chars", "authored_title_limit_exceeded", false
+		key, reason = "composition.authored_title_chars", "authored_title_limit_exceeded"
 	case "speaker_notes":
 		key = "speaker_notes_chars_per_slide"
 	case "authored_text":
 	default:
-		return 0, "", false, compositionFailure("invalid_schema_id")
+		return 0, "", compositionFailure("invalid_schema_id")
 	}
-	return limits[key], reason, multiline, nil
+	return limits[key], reason, nil
 }
 
+// validateCompositionTextBody is Reporting's render rule for an authored body:
+// Composition's body grammar under the template's operative limit for the
+// role, which only render time knows. It applies before and after subject
+// substitution and redaction (REQ-RC-053 to 055).
 func validateCompositionTextBody(text reportcomposition.AuthoredText, limits renderLimits) error {
-	limit, reason, multiline, err := compositionTextPolicy(text.TextRole, limits)
+	limit, reason, err := compositionTextPolicy(text.TextRole, limits)
 	if err != nil {
 		return err
 	}
-	if !norm.NFC.IsNormalString(text.Body) || !validReportingText(text.Body, multiline) || strings.TrimSpace(text.Body) == "" || int64(utf8.RuneCountInString(text.Body)) > limit {
+	if !reportcomposition.ValidAuthoredBody(text.TextRole, text.Body, int(limit)) {
 		return compositionFailure(reason)
 	}
 	return nil
@@ -188,7 +190,7 @@ func prepareCompositionTextFields(input renderSelectionInput, model ExportModel,
 			return nil, nil, newRenderValidationError("export_model_invalid", "duplicate_stable_id")
 		}
 		refs := map[string]TokenizableSubject{}
-		limit, reason, _, _ := compositionTextPolicy(text.TextRole, input.limits)
+		limit, reason, _ := compositionTextPolicy(text.TextRole, input.limits)
 		_, err = substituteAuthoredSubjects(text.Body, limit, reason, func(ref string) (string, error) {
 			subject, exists := eligible[ref]
 			if !exists {
@@ -257,7 +259,7 @@ func resolveCompositionTextValues(input renderSelectionInput, model ExportModel,
 		if !exists {
 			continue
 		}
-		limit, reason, _, _ := compositionTextPolicy(item.text.TextRole, input.limits)
+		limit, reason, _ := compositionTextPolicy(item.text.TextRole, input.limits)
 		body, err := substituteAuthoredSubjects(item.text.Body, limit, reason, func(ref string) (string, error) {
 			if token, exists := tokenDisplays[ref]; exists {
 				return token, nil

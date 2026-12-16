@@ -82,6 +82,7 @@
       "selector": {
         "package": "./internal/platform/jobs",
         "tests": [
+          "TestIncidentJobCapacityNeedsReadCommitted_Integration",
           "TestManagerCancellationUsesCanonicalTransitionLockOrder_Integration"
         ]
       },

@@ -124,7 +124,9 @@ func TestCompositionOperationMatrix_Unit(t *testing.T) {
 	expect("insert of a template-owned diagram", "composition_schema_invalid", op("op", "insert_diagram_slide", `"diagram_anchor":`+templated+`,"section_anchor":`+section+`,"position":"before"`))
 	expect("exclude of a composition-owned diagram", "composition_schema_invalid", op("op", "exclude_diagram", `"diagram_anchor":`+owned))
 	expect("empty label overrides", "composition_schema_invalid", op("op", "override_diagram_labels", `"diagram_anchor":`+templated+`,"label_overrides":[]`))
-	expect("duplicate label targets", "diagram_label_override_invalid", op("op", "override_diagram_labels", `"diagram_anchor":`+templated+`,"label_overrides":[`+override+`,`+strings.Replace(override, "Renamed", "Other", 1)+`]`))
+	// Table 11-C and REQ-RC-065a: distinct targets are schema; no narrower
+	// code of Table 12-E covers them.
+	expect("duplicate label targets", "composition_schema_invalid", op("op", "override_diagram_labels", `"diagram_anchor":`+templated+`,"label_overrides":[`+override+`,`+strings.Replace(override, "Renamed", "Other", 1)+`]`))
 
 	// REQ-RC-063: labels follow Reporting's normalization and hard limit.
 	label := func(text string) string {

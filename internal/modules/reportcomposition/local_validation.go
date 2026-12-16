@@ -24,26 +24,36 @@ func validationSummaryForResource(record resourceRecord) validationSummary {
 }
 
 // validationSummaryForVersion validates a version the version lookup read
-// under this resource.
-func validationSummaryForVersion(record resourceRecord, version versionRecord) validationSummary {
-	_, err := decodeBoundRenderSource(version.CanonicalComposition, versionSourceBinding(record, version.CompositionVersion, version.CompositionSHA256))
-	summary := findingsSummary(&record.CompositionID, sourceFindings(record.CompositionID, err))
+// under this resource. An error is a server fault, never a finding.
+func validationSummaryForVersion(record resourceRecord, version versionRecord) (validationSummary, error) {
+	_, err := decodeVersionSource(version.CanonicalComposition, versionSourceBinding(record, version.CompositionVersion, version.CompositionSHA256))
+	findings, err := sourceFindings(record.CompositionID, err)
+	if err != nil {
+		return validationSummary{}, err
+	}
+	summary := findingsSummary(&record.CompositionID, findings)
 	summary.CompositionVersion = optionalCompositionVersion(&version.CompositionVersion)
 	summary.CompositionSHA256 = &version.CompositionSHA256
-	return summary
+	return summary, nil
 }
 
-func validateInlineComposition(record resourceRecord, raw json.RawMessage) validationSummary {
-	source, err := decodeBoundRenderSource(raw, func(source RenderSource) ValidationCode {
+// validateInlineComposition validates an inline source against this
+// resource. An error is a server fault, never a finding.
+func validateInlineComposition(record resourceRecord, raw json.RawMessage) (validationSummary, error) {
+	source, decodeErr := decodeVersionSource(raw, func(source RenderSource) ValidationCode {
 		return compositionResourceBinding(record, source)
 	})
-	summary := findingsSummary(&record.CompositionID, sourceFindings(record.CompositionID, err))
-	if err == nil {
+	findings, err := sourceFindings(record.CompositionID, decodeErr)
+	if err != nil {
+		return validationSummary{}, err
+	}
+	summary := findingsSummary(&record.CompositionID, findings)
+	if decodeErr == nil {
 		// Only an admitted inline document names a version or digest.
 		summary.CompositionVersion = source.CompositionVersion
 		summary.CompositionSHA256 = source.CompositionSHA256
 	}
-	return summary
+	return summary, nil
 }
 
 // findingsSummary is the summary of sorted findings.
@@ -60,17 +70,23 @@ func findingsSummary(compositionID *uuid.UUID, findings []compositionFinding) va
 
 // sourceFindings are the findings of a source admission: none when it
 // succeeded, every finding when the source was read far enough to judge its
-// document, and otherwise the one code its envelope failed at.
-func sourceFindings(compositionID uuid.UUID, err error) []compositionFinding {
+// document, and otherwise the one code its envelope failed at. The readers
+// report every content defect as a *RenderSourceError; any other error is a
+// server fault and is returned as one.
+func sourceFindings(compositionID uuid.UUID, err error) ([]compositionFinding, error) {
 	if err == nil {
-		return nil
+		return nil, nil
 	}
 	var invalid *RenderSourceError
 	if !errors.As(err, &invalid) || invalid.Code == codeNone {
-		invalid = newRenderSourceError(CodeSchemaInvalid)
+		return nil, err
 	}
 	if len(invalid.findings) > 0 {
-		return invalid.findings
+		return invalid.findings, nil
 	}
-	return []compositionFinding{issue(invalid.Code, map[string]any{"composition_id": compositionID.String()})}
+	details := map[string]any{"composition_id": compositionID.String()}
+	if invalid.field != "" {
+		details["field"] = invalid.field
+	}
+	return []compositionFinding{issue(invalid.Code, details)}, nil
 }

@@ -19,6 +19,20 @@ import (
 
 var errCanonicalReportingJSON = errors.New("reporting: invalid canonical JSON")
 
+// maxNesting is the number of arrays and objects one value may nest. It is
+// encoding/json's own bound, which Canonicalize applies through the
+// platform's strict decoder, so a value Canonicalize admits always encodes.
+const maxNesting = 10000
+
+// maxIndirections bounds a chain of interfaces and pointers between two
+// arrays or objects. Such a chain adds no nesting, and no producer builds one
+// this long, so a longer chain is refused as the cycle it almost always is.
+// The depth this validator counts matches the decoder's for every value the
+// decoder produces; a Go struct may count a level its encoding omits, an
+// embedded struct or an omitted empty member, which no producer nests near
+// the bound.
+const maxIndirections = 64
+
 // Reporting owns UTF-8 byte ordering and integer-only number tokens. This is
 // deliberately separate from the Reference Pack RFC 8785 canonicalizer, whose
 // UTF-16 ordering and number admission have different contracts.
@@ -31,7 +45,7 @@ func Canonicalize(raw []byte) ([]byte, error) {
 }
 
 func Marshal(value any) ([]byte, error) {
-	if err := validateReportingValue(reflect.ValueOf(value), 0); err != nil {
+	if err := validateReportingValue(reflect.ValueOf(value), 0, 0); err != nil {
 		return nil, err
 	}
 	raw, err := json.Marshal(value)
@@ -43,13 +57,12 @@ func Marshal(value any) ([]byte, error) {
 
 // Check producer values before encoding/json can repair malformed strings or
 // encode a binary slice as an ordinary string. RawMessage is JSON admission,
-// never permission to skip duplicate, Unicode or number checks.
-func validateReportingValue(v reflect.Value, depth int) error {
+// never permission to skip duplicate, Unicode or number checks. depth counts
+// the arrays and objects that enclose v, as the decoder does; indirections
+// counts the interfaces and pointers since the last of them.
+func validateReportingValue(v reflect.Value, depth int, indirections int) error {
 	if !v.IsValid() {
 		return nil
-	}
-	if depth > 10000 {
-		return errCanonicalReportingJSON
 	}
 	if v.Type() == reflect.TypeFor[json.RawMessage]() {
 		if v.IsNil() {
@@ -72,7 +85,10 @@ func validateReportingValue(v reflect.Value, depth int) error {
 		if v.IsNil() {
 			return nil
 		}
-		return validateReportingValue(v.Elem(), depth+1)
+		if indirections == maxIndirections {
+			return errCanonicalReportingJSON
+		}
+		return validateReportingValue(v.Elem(), depth, indirections+1)
 	case reflect.String:
 		if !utf8.ValidString(v.String()) {
 			return errCanonicalReportingJSON
@@ -86,8 +102,14 @@ func validateReportingValue(v reflect.Value, depth int) error {
 		if v.Type().Elem().Kind() == reflect.Uint8 {
 			return errCanonicalReportingJSON
 		}
+		if v.Kind() == reflect.Slice && v.IsNil() {
+			return nil
+		}
+		if depth == maxNesting {
+			return errCanonicalReportingJSON
+		}
 		for i := 0; i < v.Len(); i++ {
-			if err := validateReportingValue(v.Index(i), depth+1); err != nil {
+			if err := validateReportingValue(v.Index(i), depth+1, 0); err != nil {
 				return err
 			}
 		}
@@ -95,22 +117,31 @@ func validateReportingValue(v reflect.Value, depth int) error {
 		if v.Type().Key().Kind() != reflect.String {
 			return errCanonicalReportingJSON
 		}
+		if v.IsNil() {
+			return nil
+		}
+		if depth == maxNesting {
+			return errCanonicalReportingJSON
+		}
 		iter := v.MapRange()
 		for iter.Next() {
 			if !utf8.ValidString(iter.Key().String()) {
 				return errCanonicalReportingJSON
 			}
-			if err := validateReportingValue(iter.Value(), depth+1); err != nil {
+			if err := validateReportingValue(iter.Value(), depth+1, 0); err != nil {
 				return err
 			}
 		}
 	case reflect.Struct:
+		if depth == maxNesting {
+			return errCanonicalReportingJSON
+		}
 		for i := 0; i < v.NumField(); i++ {
 			field := v.Type().Field(i)
 			if !field.IsExported() || strings.Split(field.Tag.Get("json"), ",")[0] == "-" {
 				continue
 			}
-			if err := validateReportingValue(v.Field(i), depth+1); err != nil {
+			if err := validateReportingValue(v.Field(i), depth+1, 0); err != nil {
 				return err
 			}
 		}

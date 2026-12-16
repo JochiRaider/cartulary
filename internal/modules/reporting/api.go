@@ -15,6 +15,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 	"github.com/JochiRaider/cartulary/internal/modules/reporting/outputcontract"
 	"github.com/JochiRaider/cartulary/internal/modules/reporting/projectionrefcontract"
 
@@ -64,7 +65,6 @@ const (
 var (
 	ErrRequiredReferencePackUnavailable = errors.New("required_reference_pack_unavailable")
 	sha256HexPattern                    = regexp.MustCompile(`^[a-f0-9]{64}$`)
-	compositionVersionPattern           = regexp.MustCompile(`^v[1-9][0-9]*$`)
 	outputKindVocabulary                = []string{
 		OutputKindSlidev,
 		OutputKindMermaid,
@@ -481,7 +481,7 @@ func optionalCompositionVersionField(raw map[string]json.RawMessage, field strin
 	if apiErr != nil {
 		return nil, false, apiErr
 	}
-	if !compositionVersionPattern.MatchString(parsed) {
+	if !reportcomposition.ValidCompositionVersion(parsed) {
 		return nil, false, invalidRequest(errorCode, field, "invalid_value")
 	}
 	return &parsed, true, nil

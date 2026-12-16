@@ -2,7 +2,7 @@
   "schema_id": "cartulary.execution_topology_render_index.v1",
   "generator": "tools/harness/generated-artifacts/render-execution-topology-artifacts.mjs",
   "generator_version": 3,
-  "input_digest": "sha256:df19c6cab10a867c070b5fdd9981508ff3e2a3568e079c67aaab44c58b1e0ecb",
+  "input_digest": "sha256:413a1435962a2d4afc94f3f7a5cb3ebe2da16dca5f35feb46b738ab5476a0cbe",
   "inputs": [
     {
       "path": "contracts/performance/ac003.v2.json",
@@ -1557,12 +1557,12 @@
     {
       "path": "tools/test_families/module.reportcomposition.json",
       "role": "test_family_manifest",
-      "hash": "sha256:23e84822b33841252055cf3c5b6f97a9950ccbd45a30d2cad226a90756bbe852"
+      "hash": "sha256:2f797168349bf508ba9cc0e66bae06adf0d073060730052b5b2285b0bd4cbd0b"
     },
     {
       "path": "tools/test_families/module.reporting.json",
       "role": "test_family_manifest",
-      "hash": "sha256:bca9fee91ad37f2a89f725c85f0e425d0a9e5d24f9e09361a0759141f937ae45"
+      "hash": "sha256:a7f07d4dbce463d4e00ae98f2173922f5ce1afaf6c6206ff208bb842306c9bb2"
     },
     {
       "path": "tools/test_families/module.revisions.json",
@@ -1657,7 +1657,7 @@
     {
       "path": "tools/test_families/platform.jobs.json",
       "role": "test_family_manifest",
-      "hash": "sha256:55eacd230fdb73906cfcd0fa955dd1edcb615aed02b6150153759da7557d7f85"
+      "hash": "sha256:32bca635b3daa436a4e6ce1dbd3b4036e181815ef28cb51f4b3e8c7b2890198f"
     },
     {
       "path": "tools/test_families/platform.objectstore.json",

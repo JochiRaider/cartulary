@@ -144,9 +144,7 @@ type scanner interface {
 	Scan(dest ...any) error
 }
 
-// scanResource scans a resource row; columns after the resource's own go to
-// trailing, in order.
-// scanResource scans resourceColumns, then any trailing columns.
+// scanResource scans resourceColumns, then any trailing columns, in order.
 func scanResource(row scanner, trailing ...any) (resourceRecord, error) {
 	return scanRecord(row, true, trailing)
 }

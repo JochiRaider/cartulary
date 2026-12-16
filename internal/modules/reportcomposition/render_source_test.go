@@ -58,6 +58,24 @@ func TestCompositionRenderSourceAdmission_Unit(t *testing.T) {
 		}
 		assertRenderSourceRejects(t, resealRenderSource(t, object, "preview_source_sha256"), want)
 	}
+	// Each entry point reads only its own schema (G-40): a preview source is
+	// no composition document, and a composition document no preview source.
+	preview, _, _, _, err := previewSource(record, nil, PreviewRequest{SourceKind: "draft"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, err := range map[string]error{
+		"version reader on a preview source": func() error { _, err := decodeVersionSource(preview, nil); return err }(),
+		"preview reader on a version":        func() error { _, err := DecodePreviewSource(raw); return err }(),
+	} {
+		var invalid *RenderSourceError
+		if !errors.As(err, &invalid) || invalid.Code != CodeSchemaInvalid || invalid.field != "schema_id" {
+			t.Errorf("%s: %v, want composition_schema_invalid at schema_id", name, err)
+		}
+	}
+	if _, err := DecodePreviewSource(preview); err != nil {
+		t.Fatalf("preview reader on a preview source: %v", err)
+	}
 	for name, change := range map[string]func(map[string]any){
 		"unknown member":            func(o map[string]any) { o["future"] = true },
 		"missing schema":            func(o map[string]any) { delete(o, "schema_id") },
@@ -97,7 +115,7 @@ func TestCompositionRenderSourceAdmission_Unit(t *testing.T) {
 	t.Run("every member NFC bodies and opaque identifiers", func(t *testing.T) {
 		draft := record
 		draft.Draft = storedDraft(`[{"op_id":"op","op_kind":"override_title","on_unresolved":"fail","payload":{"section_anchor":{"anchor_kind":"section_anchor","template_section_decl_id":"mermaid-section","expansion_key":null},"authored_text_ref":"text"}}]`,
-			`[{"decl_id":"diagram","replaces_decl_id":null,"diagram_kind":"flowchart","diagram_source_kind":"graph","source_graph_view_id":"mermaid-view","selection_rule":{"schema_id":"diagram_selection_rule.v1","rule_id":"explicit_refs","vertex_refs":["vx_opaque-mermaid"],"edge_refs":[],"seed_vertex_refs":[],"depth":null,"edge_kind_filter":[],"timeline_record_ids":[],"overflow_policy":"fail"},"label_overrides":[],"layout_mode":"auto","layout":null}]`,
+			`[`+testGraphDecl+`]`,
 			`[{"authored_text_id":"text","text_role":"title_override","body":"Café","disclosure_partition_ref":"internal_only"}]`)
 		first, _, err := canonicalComposition(draft, 2)
 		if err != nil {

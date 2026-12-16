@@ -889,6 +889,12 @@ func resolveReleaseCompositionTupleTx(ctx context.Context, tx pgx.Tx, incidentID
 			}
 			return nil, &InvalidReleaseRequestError{Field: tupleErr.Field, ReasonCode: reason}
 		}
+		if refusal := compositionRefusal(err); refusal != nil {
+			// The stored version is one Composition's reader refuses; it is
+			// named as any refused composition document is, in the envelope
+			// the digest and template mismatches use.
+			return nil, &InvalidReleaseRequestError{Field: "composition_version", ReasonCode: refusal.ReasonCode}
+		}
 		return nil, err
 	}
 	return resolved, nil

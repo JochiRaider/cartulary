@@ -10,11 +10,11 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/modules/reporting/diagramcontract"
 	"github.com/JochiRaider/cartulary/internal/modules/reporting/textcontract"
-	strictjson "github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
+	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 )
 
 // decodeDocument is the one reader of composition content. It reads the
-// three arrays of a document, given as values strictjson.DecodeStrict
+// three arrays of a document, given as values canonicaljson.DecodeStrict
 // produced, into a Document and applies the local rules of §§9 to 11. It
 // returns every finding in Table 12-D1 order; the Document is usable only
 // when there are none. Requests, stored drafts and retained sources all pass
@@ -34,11 +34,12 @@ func decodeDocument(deckOps, diagramDecls, authoredTexts any) (Document, []compo
 	return document, d.findings
 }
 
-// storedDraftArrays reads a stored draft's three arrays for the document
-// reader. A draft that is not an object of exactly those members yields at
-// least one nil array, which the reader reports as malformed.
+// storedDraftArrays is the one reader of a stored draft, the canonical bytes
+// admitDraft wrote: one object of exactly the three document arrays. A draft
+// that is not such an object yields at least one nil array, which the
+// document reader reports as malformed and the resource view refuses.
 func storedDraftArrays(draft json.RawMessage) (deckOps, diagramDecls, authoredTexts any) {
-	value, err := strictjson.DecodeStrict(draft)
+	value, err := canonicaljson.DecodeStrict(draft)
 	object, ok := value.(map[string]any)
 	if err != nil || !ok || len(object) != 3 {
 		return nil, nil, nil
@@ -87,30 +88,39 @@ func (d *documentDecoder) authoredTexts(value any) []AuthoredText {
 	items := d.items(value, sourceAuthoredTexts, "authored_texts")
 	texts := make([]AuthoredText, 0, len(items))
 	for index, item := range items {
-		object, _ := item.(map[string]any)
-		id, idOK := identifier(object["authored_text_id"])
-		report := func(code ValidationCode, details map[string]any) {
-			details["authored_text_id"] = id
+		attributed, _ := item.(map[string]any)
+		id, idOK := identifier(attributed["authored_text_id"])
+		report := func(code ValidationCode, field string) {
+			details := map[string]any{"authored_text_id": id}
+			if field != "" {
+				details["field"] = field
+			}
 			d.report(sourceAuthoredTexts, index, code, details)
 		}
-		if !hasMembers(object, authoredTextMembers...) {
-			report(CodeSchemaInvalid, map[string]any{"field": "authored_texts"})
+		object, violation := closedObject(item, "", authoredTextMembers...)
+		if violation != nil {
+			report(CodeSchemaInvalid, violation.fieldOr("authored_texts"))
 			continue
 		}
 		role, _ := object["text_role"].(string)
 		body, bodyOK := object["body"].(string)
 		partition, _ := object["disclosure_partition_ref"].(string)
-		if !idOK || !validTextRole(role) || !bodyOK || !norm.NFC.IsNormalString(body) || !textcontract.ValidAuthoredPartitionRef(partition) {
-			report(CodeSchemaInvalid, map[string]any{})
+		if field := firstFailing(
+			memberCheck{"authored_text_id", idOK},
+			memberCheck{"text_role", validTextRole(role)},
+			memberCheck{"body", bodyOK && norm.NFC.IsNormalString(body)},
+			memberCheck{"disclosure_partition_ref", textcontract.ValidAuthoredPartitionRef(partition)},
+		); field != "" {
+			report(CodeSchemaInvalid, field)
 			continue
 		}
 		if _, repeated := d.roles[id]; repeated {
-			report(CodeDuplicateID, map[string]any{})
+			report(CodeDuplicateID, "")
 		} else {
 			d.roles[id] = role
 		}
 		if code := authoredBodyCode(role, body); code != codeNone {
-			report(code, map[string]any{})
+			report(code, "")
 		}
 		texts = append(texts, AuthoredText{AuthoredTextID: id, TextRole: role, Body: body, DisclosurePartitionRef: partition})
 	}
@@ -121,9 +131,25 @@ func validTextRole(role string) bool {
 	return role == textRoleTitle || role == textRoleSpeakerNotes || role == textRoleAuthored
 }
 
-// authoredBodyCode applies §9 to an NFC body: it is not blank, holds no
-// control character but LF (and none in a title), stays within Reporting's
-// hard limit for its role, and every subject placeholder is well formed
+// ValidAuthoredBody is §9's body grammar for a text role (REQ-RC-053 to 055):
+// valid UTF-8 in NFC, not blank, no control character but LF and no LF in a
+// title, and at most limit Unicode scalar values. Composition applies it with
+// Reporting's hard limit for the role; Reporting applies it with the
+// template's operative limit, before and after subject substitution.
+func ValidAuthoredBody(role, body string, limit int) bool {
+	if !utf8.ValidString(body) || !norm.NFC.IsNormalString(body) || strings.TrimSpace(body) == "" || utf8.RuneCountInString(body) > limit {
+		return false
+	}
+	for _, r := range body {
+		if r < 0x20 && (r != '\n' || role == textRoleTitle) || r >= 0x7f && r <= 0x9f {
+			return false
+		}
+	}
+	return true
+}
+
+// authoredBodyCode applies §9 to a body: the body grammar under Reporting's
+// hard limit for its role, then the subject placeholder grammar
 // (REQ-RC-057). Reporting applies the operative limit its template declares.
 func authoredBodyCode(role string, body string) ValidationCode {
 	code, limit := CodeAuthoredTextLimitExceeded, textcontract.AuthoredTextHardLimit
@@ -133,13 +159,8 @@ func authoredBodyCode(role string, body string) ValidationCode {
 	case textRoleSpeakerNotes:
 		limit = textcontract.SpeakerNotesHardLimit
 	}
-	if strings.TrimSpace(body) == "" || utf8.RuneCountInString(body) > limit {
+	if !ValidAuthoredBody(role, body, limit) {
 		return code
-	}
-	for _, r := range body {
-		if r < 0x20 && (r != '\n' || role == textRoleTitle) || r >= 0x7f && r <= 0x9f {
-			return code
-		}
 	}
 	if textcontract.ScanSubjectPlaceholders(body, nil, nil) != nil {
 		return CodeAuthoredSubjectRefUnresolved
@@ -173,8 +194,8 @@ func (d *documentDecoder) diagramDecls(value any) []DiagramDecl {
 }
 
 func (d *documentDecoder) diagramDecl(index int, item any) (DiagramDecl, bool) {
-	object, _ := item.(map[string]any)
-	id, idOK := identifier(object["decl_id"])
+	attributed, _ := item.(map[string]any)
+	id, idOK := identifier(attributed["decl_id"])
 	owner := map[string]any{"diagram_id": id}
 	report := func(code ValidationCode, field string) {
 		details := map[string]any{"diagram_id": id}
@@ -189,12 +210,13 @@ func (d *documentDecoder) diagramDecl(index int, item any) (DiagramDecl, bool) {
 		}
 		d.declIDs[id] = struct{}{}
 	}
-	if hasRawSourceMember(object) {
+	if hasRawSourceMember(attributed) {
 		report(CodeRawGeneratedSourceInvalid, "")
 		return DiagramDecl{}, false
 	}
-	if !hasMembers(object, diagramDeclMembers...) {
-		report(CodeSchemaInvalid, "diagram_decls")
+	object, violation := closedObject(item, "", diagramDeclMembers...)
+	if violation != nil {
+		report(CodeSchemaInvalid, violation.fieldOr("diagram_decls"))
 		return DiagramDecl{}, false
 	}
 	decl := DiagramDecl{DeclID: id}
@@ -205,32 +227,28 @@ func (d *documentDecoder) diagramDecl(index int, item any) (DiagramDecl, bool) {
 	replaces, replacesOK := nullableString(object["replaces_decl_id"])
 	rule, ruleErr := diagramcontract.DecodeSelectionRule(object["selection_rule"])
 	decl.SourceGraphViewID, decl.ReplacesDeclID, decl.SelectionRule = graphView, replaces, rule
-	switch {
-	case !idOK:
-		report(CodeSchemaInvalid, "decl_id")
-	case decl.DiagramKind != diagramKindFlowchart && decl.DiagramKind != diagramKindSequence:
-		report(CodeSchemaInvalid, "diagram_kind")
-	case decl.DiagramSourceKind != diagramSourceGraph && decl.DiagramSourceKind != diagramSourceTimeline:
-		report(CodeSchemaInvalid, "diagram_source_kind")
-	case !graphViewOK || (decl.DiagramSourceKind == diagramSourceGraph) != (graphView != nil) || graphView != nil && !textcontract.ValidIdentifier(*graphView):
-		report(CodeSchemaInvalid, "source_graph_view_id")
-	case !replacesOK:
-		report(CodeSchemaInvalid, "replaces_decl_id")
-	case ruleErr != nil || !rule.CompatibleSource(decl.DiagramSourceKind):
-		report(CodeSchemaInvalid, "selection_rule")
-	case decl.LayoutMode != layoutModeAuto && decl.LayoutMode != layoutModeManual:
-		report(CodeSchemaInvalid, "layout_mode")
-	default:
-		decl.LabelOverrides = d.labelOverrides(object["label_overrides"], sourceDiagramDecls, index, owner)
-		// REQ-RC-061: a declaration replaces only the template declaration
-		// of its own id.
-		if replaces != nil && *replaces != id {
-			report(CodeReplacementTargetMissing, "")
-		}
-		decl.Layout = d.layout(index, id, decl, object["layout"])
-		return decl, true
+	// Table 10-A, in its member order. A replaced declaration is named by
+	// an identifier; whether it exists is REQ-RC-061's question.
+	if field := firstFailing(
+		memberCheck{"decl_id", idOK},
+		memberCheck{"replaces_decl_id", replacesOK && (replaces == nil || textcontract.ValidIdentifier(*replaces))},
+		memberCheck{"diagram_kind", decl.DiagramKind == diagramKindFlowchart || decl.DiagramKind == diagramKindSequence},
+		memberCheck{"diagram_source_kind", decl.DiagramSourceKind == diagramSourceGraph || decl.DiagramSourceKind == diagramSourceTimeline},
+		memberCheck{"source_graph_view_id", graphViewOK && (decl.DiagramSourceKind == diagramSourceGraph) == (graphView != nil) && (graphView == nil || textcontract.ValidIdentifier(*graphView))},
+		memberCheck{"selection_rule", ruleErr == nil && rule.CompatibleSource(decl.DiagramSourceKind)},
+		memberCheck{"layout_mode", decl.LayoutMode == layoutModeAuto || decl.LayoutMode == layoutModeManual},
+	); field != "" {
+		report(CodeSchemaInvalid, field)
+		return DiagramDecl{}, false
 	}
-	return DiagramDecl{}, false
+	decl.LabelOverrides = d.labelOverrides(object["label_overrides"], "label_overrides", sourceDiagramDecls, index, owner)
+	// REQ-RC-061: a declaration replaces only the template declaration of its
+	// own id.
+	if replaces != nil && *replaces != id {
+		report(CodeReplacementTargetMissing, "")
+	}
+	decl.Layout = d.layout(index, id, decl, object["layout"])
+	return decl, true
 }
 
 // hasRawSourceMember reports a raw-source member name at any depth.
@@ -252,9 +270,12 @@ func hasRawSourceMember(value any) bool {
 	return false
 }
 
-// labelOverrides reads the label overrides of a declaration or of an
-// override_diagram_labels operation (Tables 10-B and 10-C).
-func (d *documentDecoder) labelOverrides(value any, array sourceArray, index int, owner map[string]any) []LabelOverride {
+// labelOverrides reads the label overrides at path in a declaration or an
+// override_diagram_labels operation (Tables 10-B and 10-C, REQ-RC-071). The
+// closed objects, their tokens and the distinct targets Table 11-C requires
+// are schema; the label's own constraints and an empty reference are the
+// narrower codes of REQ-RC-063 and REQ-RC-063a.
+func (d *documentDecoder) labelOverrides(value any, path string, array sourceArray, index int, owner map[string]any) []LabelOverride {
 	report := func(code ValidationCode, extra ...string) {
 		details := map[string]any{}
 		for key, value := range owner {
@@ -267,40 +288,43 @@ func (d *documentDecoder) labelOverrides(value any, array sourceArray, index int
 	}
 	items, ok := value.([]any)
 	if !ok {
-		report(CodeSchemaInvalid, "field", "label_overrides")
+		report(CodeSchemaInvalid, "field", path)
 		return nil
 	}
 	overrides := make([]LabelOverride, 0, len(items))
 	seen := map[LabelTarget]struct{}{}
 	for _, item := range items {
-		object, _ := item.(map[string]any)
-		if !hasMembers(object, "target", "label") {
-			report(CodeSchemaInvalid, "field", "label_overrides")
+		object, violation := closedObject(item, path, "target", "label")
+		if violation == nil {
+			_, violation = closedObject(object["target"], path+".target", "target_kind", "ref")
+		}
+		if violation != nil {
+			report(CodeSchemaInvalid, "field", violation.field)
 			continue
 		}
-		// The target's shape and closed tokens are schema (Table 6-A2's first
-		// row); the label's own constraints are the override's.
 		target, _ := object["target"].(map[string]any)
 		kind, _ := target["target_kind"].(string)
 		ref, refOK := target["ref"].(string)
 		label, labelOK := object["label"].(string)
-		if !hasMembers(target, "target_kind", "ref") || (kind != "vertex" && kind != "edge") || !refOK || !labelOK {
-			report(CodeSchemaInvalid, "field", "label_overrides")
-			continue
-		}
-		if !validOverrideLabel(label) {
-			report(CodeDiagramLabelOverrideInvalid)
+		if field := firstFailing(
+			memberCheck{path + ".target.target_kind", kind == "vertex" || kind == "edge"},
+			memberCheck{path + ".target.ref", refOK},
+			memberCheck{path + ".label", labelOK},
+		); field != "" {
+			report(CodeSchemaInvalid, "field", field)
 			continue
 		}
 		override := LabelOverride{Target: LabelTarget{Kind: kind, Ref: ref}, Label: label}
 		_, repeated := seen[override.Target]
+		seen[override.Target] = struct{}{}
 		switch {
+		case repeated:
+			report(CodeSchemaInvalid, "field", path, "target_ref", ref)
+		case !validOverrideLabel(label):
+			report(CodeDiagramLabelOverrideInvalid)
 		case ref == "":
 			report(CodeDiagramSelectionMissingRef)
-		case repeated:
-			report(CodeDiagramLabelOverrideInvalid, "target_ref", ref)
 		}
-		seen[override.Target] = struct{}{}
 		overrides = append(overrides, override)
 	}
 	return overrides
@@ -319,46 +343,118 @@ func validOverrideLabel(label string) bool {
 // layout reads a declaration's layout (Tables 10-D to 10-G): null in auto
 // mode, and in manual mode, which only a flowchart has, a layout whose
 // positions and routes are each sorted by target, unique, and inside the
-// coordinate space.
+// coordinate space. A layout's whole tree passes the closed-object check
+// before any rule judges a value in it, the rules on mode and kind included,
+// so an omission anywhere in it answers composition_schema_invalid
+// (REQ-RC-019b) whatever else is wrong.
 func (d *documentDecoder) layout(index int, id string, decl DiagramDecl, value any) *Layout {
 	invalid := func(details map[string]any) {
 		details["diagram_id"] = id
 		d.report(sourceDiagramDecls, index, CodeDiagramLayoutInvalid, details)
 	}
-	if decl.LayoutMode == layoutModeAuto {
-		if value != nil {
-			invalid(map[string]any{"layout_mode": layoutModeAuto})
+	if value == nil {
+		if decl.LayoutMode == layoutModeManual {
+			invalid(map[string]any{"layout_mode": layoutModeManual})
 		}
 		return nil
 	}
-	if decl.DiagramKind != diagramKindFlowchart {
+	tree, ok := d.layoutShape(index, id, value)
+	switch {
+	case !ok:
+		return nil
+	case decl.LayoutMode == layoutModeAuto:
+		invalid(map[string]any{"layout_mode": layoutModeAuto})
+		return nil
+	case decl.DiagramKind != diagramKindFlowchart:
 		invalid(map[string]any{"layout_mode": layoutModeManual})
 		return nil
-	}
-	object, _ := value.(map[string]any)
-	if !hasMembers(object, "schema_id", "coordinate_space", "node_positions", "edge_routes") || object["schema_id"] != layoutSchemaID {
-		invalid(map[string]any{"layout_mode": layoutModeManual})
+	case tree.layout["schema_id"] != layoutSchemaID:
+		invalid(map[string]any{"field": "layout.schema_id"})
 		return nil
 	}
-	space, ok := coordinateSpace(object["coordinate_space"])
+	space, ok := coordinateSpace(tree.space)
 	if !ok {
-		invalid(map[string]any{"field": "coordinate_space"})
+		invalid(map[string]any{"field": "layout.coordinate_space"})
 		return nil
 	}
 	return &Layout{
 		SchemaID:        layoutSchemaID,
 		CoordinateSpace: space,
-		NodePositions:   d.nodePositions(id, space, object["node_positions"]),
-		EdgeRoutes:      d.edgeRoutes(id, space, object["edge_routes"]),
+		NodePositions:   d.nodePositions(id, space, tree.nodes),
+		EdgeRoutes:      d.edgeRoutes(id, space, tree.routes),
 	}
 }
 
-func coordinateSpace(value any) (CoordinateSpace, bool) {
+// layoutTree is a layout whose every object passed the closed-object check.
+type layoutTree struct {
+	layout, space map[string]any
+	nodes, routes []map[string]any
+}
+
+// layoutShape is the closed-object check of a layout's tree: the layout, its
+// coordinate space (Table 10-E), each node position (10-F) and each edge
+// route (10-G). It reports every violation in the tree, checking each
+// member that is present even when its parent failed, and returns the tree
+// only when all of it passed. A member already reported as omitted is not
+// reported again.
+func (d *documentDecoder) layoutShape(index int, id string, value any) (layoutTree, bool) {
+	passed := true
+	check := func(array sourceArray, item int, value any, path string, members ...string) map[string]any {
+		object, ok := d.layoutObject(array, item, id, value, path, members...)
+		passed = passed && ok
+		return object
+	}
+	list := func(array sourceArray, value any, present bool, path string, members ...string) []map[string]any {
+		if !present {
+			return nil
+		}
+		items, ok := value.([]any)
+		if !ok {
+			d.report(array, -1, CodeDiagramLayoutInvalid, map[string]any{"diagram_id": id, "field": path})
+			passed = false
+			return nil
+		}
+		objects := make([]map[string]any, len(items))
+		for item, value := range items {
+			objects[item] = check(array, item, value, path, members...)
+		}
+		return objects
+	}
+	var tree layoutTree
+	tree.layout = check(sourceDiagramDecls, index, value, "layout", "schema_id", "coordinate_space", "node_positions", "edge_routes")
 	object, _ := value.(map[string]any)
+	if space, present := object["coordinate_space"]; present {
+		tree.space = check(sourceDiagramDecls, index, space, "layout.coordinate_space", "unit", "origin", "width", "height")
+	}
+	nodes, present := object["node_positions"]
+	tree.nodes = list(sourceNodePositions, nodes, present, "layout.node_positions", "target_ref", "x", "y", "width", "height")
+	routes, present := object["edge_routes"]
+	tree.routes = list(sourceEdgeRoutes, routes, present, "layout.edge_routes", "target_ref", "route_kind", "waypoints")
+	return tree, passed
+}
+
+// layoutObject applies the closed-object check to a layout object at path.
+// An omitted member is a schema failure (REQ-RC-019b); any other defect of
+// its shape, an unknown member included, is the layout's own (REQ-RC-063d).
+func (d *documentDecoder) layoutObject(array sourceArray, index int, id string, value any, path string, members ...string) (map[string]any, bool) {
+	object, violation := closedObject(value, path, members...)
+	switch {
+	case violation == nil:
+		return object, true
+	case violation.missing:
+		d.report(array, index, CodeSchemaInvalid, map[string]any{"diagram_id": id, "field": violation.field})
+	default:
+		d.report(array, index, CodeDiagramLayoutInvalid, map[string]any{"diagram_id": id, "field": path})
+	}
+	return nil, false
+}
+
+// coordinateSpace reads a closed Table 10-E object.
+func coordinateSpace(object map[string]any) (CoordinateSpace, bool) {
 	width, widthOK := integer(object["width"])
 	height, heightOK := integer(object["height"])
 	space := CoordinateSpace{Unit: layoutUnit, Origin: layoutOrigin, Width: width, Height: height}
-	return space, hasMembers(object, "unit", "origin", "width", "height") && object["unit"] == layoutUnit && object["origin"] == layoutOrigin &&
+	return space, object["unit"] == layoutUnit && object["origin"] == layoutOrigin &&
 		widthOK && heightOK && width >= 1 && height >= 1 && width <= layoutMaxCoordinate && height <= layoutMaxCoordinate
 }
 
@@ -384,23 +480,20 @@ func (t *layoutTargets) check(target string) ValidationCode {
 	return codeNone
 }
 
-func (d *documentDecoder) nodePositions(id string, space CoordinateSpace, value any) []NodePosition {
-	items, ok := value.([]any)
-	if !ok {
-		d.report(sourceNodePositions, -1, CodeDiagramLayoutInvalid, map[string]any{"diagram_id": id, "field": "node_positions"})
-		return nil
-	}
-	positions := make([]NodePosition, 0, len(items))
+// nodePositions applies the value rules to node positions that passed the
+// closed-object check.
+func (d *documentDecoder) nodePositions(id string, space CoordinateSpace, objects []map[string]any) []NodePosition {
+	const path = "layout.node_positions"
+	positions := make([]NodePosition, 0, len(objects))
 	targets := layoutTargets{seen: map[string]struct{}{}}
-	for index, item := range items {
-		object, _ := item.(map[string]any)
+	for index, object := range objects {
 		target, targetOK := object["target_ref"].(string)
 		x, xOK := integer(object["x"])
 		y, yOK := integer(object["y"])
 		width, widthOK := integer(object["width"])
 		height, heightOK := integer(object["height"])
-		if !hasMembers(object, "target_ref", "x", "y", "width", "height") || !targetOK || !xOK || !yOK || !widthOK || !heightOK {
-			d.report(sourceNodePositions, index, CodeDiagramLayoutInvalid, map[string]any{"diagram_id": id, "field": "node_positions"})
+		if !targetOK || !xOK || !yOK || !widthOK || !heightOK {
+			d.report(sourceNodePositions, index, CodeDiagramLayoutInvalid, map[string]any{"diagram_id": id, "field": path})
 			continue
 		}
 		position := NodePosition{TargetRef: target, X: x, Y: y, Width: width, Height: height}
@@ -425,20 +518,17 @@ func (p Point) within(space CoordinateSpace) bool {
 	return p.X >= 0 && p.Y >= 0 && p.X <= space.Width && p.Y <= space.Height
 }
 
-func (d *documentDecoder) edgeRoutes(id string, space CoordinateSpace, value any) []EdgeRoute {
-	items, ok := value.([]any)
-	if !ok {
-		d.report(sourceEdgeRoutes, -1, CodeDiagramLayoutInvalid, map[string]any{"diagram_id": id, "field": "edge_routes"})
-		return nil
-	}
-	routes := make([]EdgeRoute, 0, len(items))
+// edgeRoutes applies the value rules to edge routes that passed the
+// closed-object check.
+func (d *documentDecoder) edgeRoutes(id string, space CoordinateSpace, objects []map[string]any) []EdgeRoute {
+	const path = "layout.edge_routes"
+	routes := make([]EdgeRoute, 0, len(objects))
 	targets := layoutTargets{seen: map[string]struct{}{}}
-	for index, item := range items {
-		object, _ := item.(map[string]any)
+	for index, object := range objects {
 		target, targetOK := object["target_ref"].(string)
 		waypoints, waypointsOK := points(object["waypoints"])
-		if !hasMembers(object, "target_ref", "route_kind", "waypoints") || !targetOK || object["route_kind"] != layoutRouteKind || !waypointsOK {
-			d.report(sourceEdgeRoutes, index, CodeDiagramLayoutInvalid, map[string]any{"diagram_id": id, "field": "edge_routes"})
+		if !targetOK || object["route_kind"] != layoutRouteKind || !waypointsOK {
+			d.report(sourceEdgeRoutes, index, CodeDiagramLayoutInvalid, map[string]any{"diagram_id": id, "field": path})
 			continue
 		}
 		code := targets.check(target)
@@ -458,6 +548,9 @@ func (d *documentDecoder) edgeRoutes(id string, space CoordinateSpace, value any
 	return routes
 }
 
+// points reads an edge route's waypoints. Table 10-H lies outside REQ-RC-019b's
+// tables, so any defect of a waypoint, an omitted member included, is the
+// layout's own.
 func points(value any) ([]Point, bool) {
 	items, ok := value.([]any)
 	if !ok {
@@ -465,10 +558,10 @@ func points(value any) ([]Point, bool) {
 	}
 	out := make([]Point, 0, len(items))
 	for _, item := range items {
-		object, _ := item.(map[string]any)
+		object, violation := closedObject(item, "", "x", "y")
 		x, xOK := integer(object["x"])
 		y, yOK := integer(object["y"])
-		if !hasMembers(object, "x", "y") || !xOK || !yOK {
+		if violation != nil || !xOK || !yOK {
 			return nil, false
 		}
 		out = append(out, Point{X: x, Y: y})
@@ -494,60 +587,66 @@ func (d *documentDecoder) operations(value any) []Operation {
 }
 
 func (d *documentDecoder) operation(index int, item any, ids, inserted map[string]struct{}) (Operation, bool) {
-	object, _ := item.(map[string]any)
-	id, idOK := identifier(object["op_id"])
+	attributed, _ := item.(map[string]any)
+	id, idOK := identifier(attributed["op_id"])
 	owner := map[string]any{"composition_op_id": id}
-	report := func(code ValidationCode, key, value string) {
-		details := map[string]any{"composition_op_id": id}
-		if key != "" {
-			details[key] = value
-		}
+	report := func(code ValidationCode, details map[string]any) {
+		details["composition_op_id"] = id
 		d.report(sourceDeckOps, index, code, details)
 	}
-	if !hasMembers(object, operationMembers...) {
-		report(CodeSchemaInvalid, "field", "deck_ops")
+	schema := func(field string) {
+		report(CodeSchemaInvalid, map[string]any{"field": field})
+	}
+	object, violation := closedObject(item, "", operationMembers...)
+	if violation != nil {
+		schema(violation.fieldOr("deck_ops"))
 		return Operation{}, false
 	}
 	op := Operation{OpID: id}
 	op.OpKind, _ = object["op_kind"].(string)
 	op.OnUnresolved, _ = object["on_unresolved"].(string)
 	members, known := operationPayloadMembers[op.OpKind]
-	payload, _ := object["payload"].(map[string]any)
-	switch {
-	case !idOK:
-		report(CodeSchemaInvalid, "field", "op_id")
+	if field := firstFailing(
+		memberCheck{"op_id", idOK},
+		memberCheck{"op_kind", known},
+		memberCheck{"on_unresolved", op.OnUnresolved == "fail" || op.OnUnresolved == "drop"},
+	); field != "" {
+		schema(field)
 		return Operation{}, false
-	case !known:
-		report(CodeSchemaInvalid, "field", "op_kind")
-		return Operation{}, false
-	case op.OnUnresolved != "fail" && op.OnUnresolved != "drop":
-		report(CodeSchemaInvalid, "field", "on_unresolved")
-		return Operation{}, false
-	case !hasMembers(payload, members...):
-		report(CodeSchemaInvalid, "field", "payload")
+	}
+	// Table 11-B: each op_kind's payload is its own closed object.
+	payload, violation := closedObject(object["payload"], "payload", members...)
+	if violation != nil {
+		schema(violation.field)
 		return Operation{}, false
 	}
 	if _, repeated := ids[id]; repeated {
-		report(CodeDuplicateID, "", "")
+		report(CodeDuplicateID, map[string]any{})
 	}
 	ids[id] = struct{}{}
 	for _, member := range members {
 		value := payload[member]
+		path := "payload." + member
 		ok := true
+		field := ""
 		switch member {
 		case "section_anchor":
-			anchor, valid := sectionAnchor(value)
-			op.Payload.SectionAnchor, ok = &anchor, valid
+			var anchor SectionAnchor
+			if anchor, field = sectionAnchor(value, path); field == "" {
+				op.Payload.SectionAnchor = &anchor
+			}
 		case "block_anchor":
-			anchor, valid := blockAnchor(value)
-			op.Payload.BlockAnchor, ok = &anchor, valid
+			var anchor BlockAnchor
+			if anchor, field = blockAnchor(value, path); field == "" {
+				op.Payload.BlockAnchor = &anchor
+			}
 		case "diagram_anchor":
 			var anchor DiagramAnchor
-			if anchor, ok = diagramAnchor(value); ok {
+			if anchor, field = diagramAnchor(value, path); field == "" {
 				op.Payload.DiagramAnchor = &anchor
 			}
 		case "section_anchors":
-			op.Payload.SectionAnchors, ok = sectionAnchors(value)
+			op.Payload.SectionAnchors, field = sectionAnchors(value, path)
 		case "layout_id":
 			op.Payload.LayoutID, ok = identifier(value)
 		case "position":
@@ -562,7 +661,7 @@ func (d *documentDecoder) operation(index int, item any, ids, inserted map[strin
 			ref, _ := value.(string)
 			op.Payload.AuthoredTextRef = ref
 			if ref == "" || d.roles[ref] != operationTextRoles[op.OpKind] {
-				report(CodeSchemaInvalid, "authored_text_id", ref)
+				report(CodeSchemaInvalid, map[string]any{"authored_text_id": ref, "field": "payload.authored_text_ref"})
 			}
 		case "label_overrides":
 			// Table 11-C: an override operation overrides at least one label.
@@ -570,10 +669,13 @@ func (d *documentDecoder) operation(index int, item any, ids, inserted map[strin
 				ok = false
 				break
 			}
-			op.Payload.LabelOverrides = d.labelOverrides(value, sourceDeckOps, index, owner)
+			op.Payload.LabelOverrides = d.labelOverrides(value, path, sourceDeckOps, index, owner)
 		}
 		if !ok {
-			report(CodeSchemaInvalid, "field", member)
+			field = path
+		}
+		if field != "" {
+			schema(field)
 		}
 	}
 	// REQ-RC-071a and Table 11-D: insert_diagram_slide names a
@@ -584,9 +686,9 @@ func (d *documentDecoder) operation(index int, item any, ids, inserted map[strin
 		_, repeated := inserted[anchor.DeclarationID]
 		switch {
 		case op.OpKind == "insert_diagram_slide" && !owned, op.OpKind == "exclude_diagram" && owned:
-			report(CodeSchemaInvalid, "diagram_id", anchor.DeclarationID)
+			report(CodeSchemaInvalid, map[string]any{"diagram_id": anchor.DeclarationID, "field": "payload.diagram_anchor"})
 		case op.OpKind == "insert_diagram_slide" && repeated:
-			report(CodeDuplicateDiagramInsert, "diagram_id", anchor.DeclarationID)
+			report(CodeDuplicateDiagramInsert, map[string]any{"diagram_id": anchor.DeclarationID})
 		}
 		if op.OpKind == "insert_diagram_slide" {
 			inserted[anchor.DeclarationID] = struct{}{}
@@ -595,22 +697,31 @@ func (d *documentDecoder) operation(index int, item any, ids, inserted map[strin
 	return op, true
 }
 
-// Anchors (Table 8-A). Each anchor field holds its own anchor kind.
+// Anchors (Table 8-A). Each anchor field holds its own anchor kind. A reader
+// returns the anchor and the path of its first failing member, "" when it
+// passed: the closed-object check first, then the members' values in table
+// order.
 
-func sectionAnchor(value any) (SectionAnchor, bool) {
-	object, _ := value.(map[string]any)
+func sectionAnchor(value any, path string) (SectionAnchor, string) {
+	object, violation := closedObject(value, path, "anchor_kind", "template_section_decl_id", "expansion_key")
+	if violation != nil {
+		return SectionAnchor{}, violation.field
+	}
 	decl, declOK := identifier(object["template_section_decl_id"])
 	key, keyOK := nullableString(object["expansion_key"])
-	anchor := SectionAnchor{AnchorKind: "section_anchor", DeclarationID: decl, ExpansionKey: key}
-	return anchor, hasMembers(object, "anchor_kind", "template_section_decl_id", "expansion_key") && object["anchor_kind"] == "section_anchor" &&
-		declOK && keyOK && (key == nil || *key != "")
+	return SectionAnchor{AnchorKind: "section_anchor", DeclarationID: decl, ExpansionKey: key}, firstFailing(
+		memberCheck{path + ".anchor_kind", object["anchor_kind"] == "section_anchor"},
+		memberCheck{path + ".template_section_decl_id", declOK},
+		memberCheck{path + ".expansion_key", keyOK && (key == nil || *key != "")},
+	)
 }
 
 // sectionAnchors reads reorder_sections' non-empty list of distinct anchors.
-func sectionAnchors(value any) ([]SectionAnchor, bool) {
+// An empty or repeating list is named by its own path.
+func sectionAnchors(value any, path string) ([]SectionAnchor, string) {
 	items, ok := value.([]any)
 	if !ok || len(items) == 0 {
-		return nil, false
+		return nil, path
 	}
 	type identity struct {
 		decl  string
@@ -620,61 +731,135 @@ func sectionAnchors(value any) ([]SectionAnchor, bool) {
 	anchors := make([]SectionAnchor, 0, len(items))
 	seen := map[identity]struct{}{}
 	for _, item := range items {
-		anchor, valid := sectionAnchor(item)
+		anchor, field := sectionAnchor(item, path)
+		if field != "" {
+			return nil, field
+		}
 		key := identity{decl: anchor.DeclarationID, keyed: anchor.ExpansionKey != nil}
 		if anchor.ExpansionKey != nil {
 			key.key = *anchor.ExpansionKey
 		}
-		if _, repeated := seen[key]; !valid || repeated {
-			return nil, false
+		if _, repeated := seen[key]; repeated {
+			return nil, path
 		}
 		seen[key] = struct{}{}
 		anchors = append(anchors, anchor)
 	}
-	return anchors, true
+	return anchors, ""
 }
 
-func recordAnchor(value any) (RecordAnchor, bool) {
-	object, _ := value.(map[string]any)
-	record, recordOK := identifier(object["record_id"])
-	return RecordAnchor{AnchorKind: "record_anchor", RecordID: record},
-		hasMembers(object, "anchor_kind", "record_id") && object["anchor_kind"] == "record_anchor" && recordOK
-}
-
-func blockAnchor(value any) (BlockAnchor, bool) {
-	object, _ := value.(map[string]any)
-	section, sectionOK := sectionAnchor(object["section_anchor"])
-	kind, kindOK := identifier(object["block_kind"])
-	anchor := BlockAnchor{AnchorKind: "block_anchor", SectionAnchor: section, BlockKind: kind}
-	recordOK := true
-	if object["record_anchor"] != nil {
-		record, valid := recordAnchor(object["record_anchor"])
-		anchor.RecordAnchor, recordOK = &record, valid
+func recordAnchor(value any, path string) (RecordAnchor, string) {
+	object, violation := closedObject(value, path, "anchor_kind", "record_id")
+	if violation != nil {
+		return RecordAnchor{}, violation.field
 	}
-	return anchor, hasMembers(object, "anchor_kind", "section_anchor", "block_kind", "record_anchor") && object["anchor_kind"] == "block_anchor" &&
-		sectionOK && kindOK && recordOK
+	record, recordOK := identifier(object["record_id"])
+	return RecordAnchor{AnchorKind: "record_anchor", RecordID: record}, firstFailing(
+		memberCheck{path + ".anchor_kind", object["anchor_kind"] == "record_anchor"},
+		memberCheck{path + ".record_id", recordOK},
+	)
 }
 
-func diagramAnchor(value any) (DiagramAnchor, bool) {
-	object, _ := value.(map[string]any)
+func blockAnchor(value any, path string) (BlockAnchor, string) {
+	object, violation := closedObject(value, path, "anchor_kind", "section_anchor", "block_kind", "record_anchor")
+	if violation != nil {
+		return BlockAnchor{}, violation.field
+	}
+	if object["anchor_kind"] != "block_anchor" {
+		return BlockAnchor{}, path + ".anchor_kind"
+	}
+	section, field := sectionAnchor(object["section_anchor"], path+".section_anchor")
+	if field != "" {
+		return BlockAnchor{}, field
+	}
+	kind, kindOK := identifier(object["block_kind"])
+	if !kindOK {
+		return BlockAnchor{}, path + ".block_kind"
+	}
+	anchor := BlockAnchor{AnchorKind: "block_anchor", SectionAnchor: section, BlockKind: kind}
+	if object["record_anchor"] != nil {
+		record, field := recordAnchor(object["record_anchor"], path+".record_anchor")
+		if field != "" {
+			return BlockAnchor{}, field
+		}
+		anchor.RecordAnchor = &record
+	}
+	return anchor, ""
+}
+
+func diagramAnchor(value any, path string) (DiagramAnchor, string) {
+	object, violation := closedObject(value, path, "anchor_kind", "decl_id")
+	if violation != nil {
+		return DiagramAnchor{}, violation.field
+	}
 	decl, declOK := identifier(object["decl_id"])
-	return DiagramAnchor{AnchorKind: "diagram_anchor", DeclarationID: decl},
-		hasMembers(object, "anchor_kind", "decl_id") && object["anchor_kind"] == "diagram_anchor" && declOK
+	return DiagramAnchor{AnchorKind: "diagram_anchor", DeclarationID: decl}, firstFailing(
+		memberCheck{path + ".anchor_kind", object["anchor_kind"] == "diagram_anchor"},
+		memberCheck{path + ".decl_id", declOK},
+	)
 }
 
 // Member readers.
 
-// hasMembers reports whether object holds exactly the named members.
-func hasMembers(object map[string]any, names ...string) bool {
-	if object == nil || len(object) != len(names) {
-		return false
+// memberViolation is a closed-object check failure. field is the member path
+// to name: the missing member's, or, for a value that is not an object or
+// holds a member outside its table, the value's own. An unknown member's name
+// is the client's text, never a schema path, so it is not named.
+type memberViolation struct {
+	field   string
+	missing bool // a required member is absent (REQ-RC-019b)
+}
+
+// fieldOr names whole when the violation is the item itself, which has no
+// path of its own inside the item.
+func (v *memberViolation) fieldOr(whole string) string {
+	if v.field == "" {
+		return whole
 	}
-	for _, name := range names {
-		if _, ok := object[name]; !ok {
-			return false
+	return v.field
+}
+
+// closedObject is the closed-object check of every object in Tables 7-A,
+// 8-A, 10-A to 10-H and 11-A and every Table 11-B payload (REQ-RC-019b, 044,
+// 060, 064, 065): value is an object holding exactly the named members. path
+// is the value's member path inside its item, "" for the item itself. The
+// first missing member, in the order given, is named before an unknown one.
+// Rules that judge member values run only on an object that passed.
+func closedObject(value any, path string, members ...string) (map[string]any, *memberViolation) {
+	object, ok := value.(map[string]any)
+	if !ok {
+		return nil, &memberViolation{field: path}
+	}
+	for _, member := range members {
+		if _, present := object[member]; !present {
+			field := member
+			if path != "" {
+				field = path + "." + member
+			}
+			return nil, &memberViolation{field: field, missing: true}
 		}
 	}
-	return true
+	if len(object) != len(members) {
+		return nil, &memberViolation{field: path}
+	}
+	return object, nil
+}
+
+// memberCheck is one member's value rule after the closed-object check.
+type memberCheck struct {
+	field string
+	ok    bool
+}
+
+// firstFailing names the first member, in table order, whose value fails
+// its rule, or "" when every one passes.
+func firstFailing(checks ...memberCheck) string {
+	for _, check := range checks {
+		if !check.ok {
+			return check.field
+		}
+	}
+	return ""
 }
 
 // identifier reads a string in Reporting's identifier grammar (Table 4-C).

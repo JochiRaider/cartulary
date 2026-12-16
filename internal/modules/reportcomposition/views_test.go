@@ -11,7 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
-	strictjson "github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
+	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 )
 
 // TestCompositionViewsFollowTheirTables_Unit holds each route view to its
@@ -76,7 +76,7 @@ func TestCompositionViewsFollowTheirTables_Unit(t *testing.T) {
 	digest := strings.Repeat("a", 64)
 	digestComposition := uuid.New()
 	retired := time.Date(2026, 12, 15, 1, 2, 3, 4000, time.UTC)
-	decl, err := strictjson.DecodeStrict([]byte(testGraphDecl))
+	decl, err := canonicaljson.DecodeStrict([]byte(testGraphDecl))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +94,10 @@ func TestCompositionViewsFollowTheirTables_Unit(t *testing.T) {
 	}
 	// G-36: a stored draft that is not one object of the three arrays has no
 	// view.
-	for _, stored := range []string{`[]`, `{"deck_ops":[],"diagram_decls":[]}`, `{"authored_texts":[],"deck_ops":[],"diagram_decls":[],"other":[]}`, `{"authored_texts":[]`} {
+	// G-43 (a): the view reads it with the one strict reader, so a repeated
+	// member or a member that is not an array has no view either.
+	for _, stored := range []string{`[]`, `{"deck_ops":[],"diagram_decls":[]}`, `{"authored_texts":[],"deck_ops":[],"diagram_decls":[],"other":[]}`, `{"authored_texts":[]`,
+		`{"authored_texts":[],"authored_texts":[],"deck_ops":[],"diagram_decls":[]}`, `{"authored_texts":{},"deck_ops":[],"diagram_decls":[]}`, `{"authored_texts":[-0],"deck_ops":[],"diagram_decls":[]}`} {
 		unreadable := record
 		unreadable.Draft = json.RawMessage(stored)
 		if _, err := newResourceView(unreadable, nil); err == nil {

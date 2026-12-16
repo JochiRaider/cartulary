@@ -213,7 +213,7 @@ func selectCompositionSourceFields(model ExportModel, input renderSelectionInput
 	}
 	sources := reportingFieldSources(model.SnapshotContent)
 	for _, text := range input.composition.AuthoredTexts {
-		limit, reason, _, err := compositionTextPolicy(text.TextRole, input.limits)
+		limit, reason, err := compositionTextPolicy(text.TextRole, input.limits)
 		if err != nil {
 			return err
 		}

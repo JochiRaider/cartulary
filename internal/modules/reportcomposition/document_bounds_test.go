@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	strictjson "github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
+	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 )
 
@@ -73,7 +73,7 @@ func TestCompositionDocumentBounds_Unit(t *testing.T) {
 			for i := range parts {
 				parts[i] = `{"authored_text_id":"notes-` + strconv.Itoa(i) + `","text_role":"speaker_notes","body":"` + body + `","disclosure_partition_ref":"internal_only"}`
 			}
-			value, err := strictjson.DecodeStrict([]byte("[" + strings.Join(parts, ",") + "]"))
+			value, err := canonicaljson.DecodeStrict([]byte("[" + strings.Join(parts, ",") + "]"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -85,5 +85,20 @@ func TestCompositionDocumentBounds_Unit(t *testing.T) {
 		}
 		_, err := admitDraft([]any{}, []any{}, texts(210))
 		refused(t, answerOf(err), "draft", maxDraftBytes)
+		// The bound is measured before the reader judges any item: an
+		// oversized draft whose first item is defective is still refused by
+		// its size, and the same defect under the bound is reported.
+		// SP-16, not adopted, would drop the field "draft" names; until then
+		// the field stays (RB-019).
+		defective := func(n int) any {
+			value := texts(n).([]any)
+			value[0].(map[string]any)["text_role"] = "unknown_role"
+			return value
+		}
+		_, err = admitDraft([]any{}, []any{}, defective(210))
+		refused(t, answerOf(err), "draft", maxDraftBytes)
+		if _, err := admitDraft([]any{}, []any{}, defective(200)); answerOf(err) == nil || answerOf(err).Details["validation_code"] == "composition_limit_exceeded" {
+			t.Fatalf("a defective draft under the byte bound: %v", err)
+		}
 	})
 }

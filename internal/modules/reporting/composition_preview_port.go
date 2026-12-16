@@ -13,11 +13,11 @@ import (
 )
 
 // previewJobAdmission is what the preview port needs of Jobs, in the caller's
-// transaction: queue a Job, and count the incident's non-terminal Jobs of a
-// kind up to a maximum.
+// transaction: queue a Job, and take the admission step under a per-incident
+// Job cap.
 type previewJobAdmission interface {
 	reportingJobAdmission
-	CountNonterminalIncidentJobsTx(context.Context, pgx.Tx, uuid.UUID, string, int64) (int64, error)
+	HoldIncidentJobCapacityTx(context.Context, pgx.Tx, uuid.UUID, string, int64) (int64, error)
 }
 
 type compositionPreviewJobPort struct {
@@ -49,9 +49,9 @@ func NewCompositionPreviewJobPort(runner reportingJobRunner, transactions previe
 // AdmitPreviewJob queues a preview Job scoped to the source's incident,
 // submitted by its creator at its creation time. It first refuses a preview
 // when the incident already holds the configured number of non-terminal
-// preview Jobs. The count reads committed Jobs, so admissions that run at the
-// same moment can each pass it; the cap bounds what one incident can queue
-// without serializing every preview of the incident behind one lock.
+// preview Jobs (REQ-RC-034b). The count is taken under the incident's
+// admission lock, so previews of one incident admitted at the same moment
+// count one after another, and the cap holds.
 func (port compositionPreviewJobPort) AdmitPreviewJob(
 	ctx context.Context,
 	tx pgx.Tx,
@@ -63,7 +63,7 @@ func (port compositionPreviewJobPort) AdmitPreviewJob(
 	if apiErr != nil || key.RouteKey != reportcomposition.PreviewRouteKey || key.ActorUserID != source.CreatedByUserID || key.ScopeKey != source.CompositionID.String() || key.ClientTxnID != normalized.ClientTxnID {
 		return uuid.Nil, errors.New("reporting: inconsistent preview idempotency")
 	}
-	held, err := port.transactions.CountNonterminalIncidentJobsTx(ctx, tx, source.IncidentID, CompositionPreviewJobKind, port.jobLimit)
+	held, err := port.transactions.HoldIncidentJobCapacityTx(ctx, tx, source.IncidentID, CompositionPreviewJobKind, port.jobLimit)
 	if err != nil {
 		return uuid.Nil, err
 	}

@@ -1418,8 +1418,7 @@
             ]
           },
           "ref": {
-            "type": "string",
-            "minLength": 1
+            "type": "string"
           }
         },
         "required": [
@@ -1583,7 +1582,11 @@
             ]
           },
           "diagram_kind": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "flowchart",
+              "sequence"
+            ]
           },
           "diagram_source_kind": {
             "type": "string",
@@ -1752,7 +1755,8 @@
           },
           "base_draft_version": {
             "type": "integer",
-            "minimum": 1
+            "minimum": 1,
+            "maximum": 9007199254740991
           },
           "authored_against_snapshot_id": {
             "oneOf": [
@@ -1788,7 +1792,8 @@
           },
           "base_draft_version": {
             "type": "integer",
-            "minimum": 1
+            "minimum": 1,
+            "maximum": 9007199254740991
           }
         },
         "required": [
@@ -1850,6 +1855,7 @@
             "items": {
               "type": "string"
             },
+            "maxItems": 0,
             "default": []
           },
           "graph_projection_refs": {

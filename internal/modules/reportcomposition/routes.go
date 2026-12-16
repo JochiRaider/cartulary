@@ -339,9 +339,13 @@ func (s *routeService) validate(c *call) (answer, error) {
 		if err != nil {
 			return answer{}, err
 		}
-		summary = validationSummaryForVersion(record, version)
+		if summary, err = validationSummaryForVersion(record, version); err != nil {
+			return answer{}, err
+		}
 	case sourceKindInline:
-		summary = validateInlineComposition(record, *request.InlineComposition)
+		if summary, err = validateInlineComposition(record, *request.InlineComposition); err != nil {
+			return answer{}, err
+		}
 	}
 	return answer{status: http.StatusOK, payload: summary}, nil
 }

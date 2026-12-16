@@ -81,6 +81,7 @@ func TestCompositionRenderBinding_Unit(t *testing.T) {
 	})
 	t.Run("semantic operations", testCompositionDeckOperations)
 	t.Run("record-qualified anchors", testCompositionRecordAnchors)
+	t.Run("refusal reasons", testCompositionRefusalReasons)
 	contract := TemplateContract{TemplateID: "template", TemplateVersion: "1"}
 	model := RedactedExportModel{ExportModel: ExportModel{SnapshotContent: SnapshotContent{IncidentID: "incident"}}}
 	raw := sealedReportingCompositionFixture(t, []byte(`{"schema_id":"cartulary.report_composition.v1","deck_ops":[],"diagram_decls":[],"authored_texts":[]}`), model.IncidentID, contract)
@@ -146,5 +147,57 @@ func testCompositionAuthoredTextPermission(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// testCompositionRefusalReasons pins the Table 23-F pair of each refusal
+// Composition's reader can report: a listed code keeps its token and its
+// registered failure code, a schema or source-kind defect is
+// invalid_schema_id, and any other code invalid_scalar_value. An error that
+// is not a refusal is a server fault and gets no pair.
+func testCompositionRefusalReasons(t *testing.T) {
+	type pair struct{ failure, reason string }
+	listed := func(code reportcomposition.ValidationCode) pair { return pair{"composition_invalid", code.String()} }
+	for code, want := range map[reportcomposition.ValidationCode]pair{
+		reportcomposition.CodeTemplateMismatch:             listed(reportcomposition.CodeTemplateMismatch),
+		reportcomposition.CodeDigestMismatch:               listed(reportcomposition.CodeDigestMismatch),
+		reportcomposition.CodeAuthoredTitleLimitExceeded:   listed(reportcomposition.CodeAuthoredTitleLimitExceeded),
+		reportcomposition.CodeAuthoredTextLimitExceeded:    listed(reportcomposition.CodeAuthoredTextLimitExceeded),
+		reportcomposition.CodeAuthoredSubjectRefUnresolved: {"composition_invalid", "authored_subject_ref_unresolved"},
+		reportcomposition.CodeDiagramLabelOverrideInvalid:  listed(reportcomposition.CodeDiagramLabelOverrideInvalid),
+		reportcomposition.CodeDiagramSelectionMissingRef:   {"graph_projection_unavailable", "diagram_selection_missing_ref"},
+		reportcomposition.CodeReplacementTargetMissing:     {"composition_invalid", "composition_replacement_target_missing"},
+		reportcomposition.CodeDiagramLayoutInvalid:         listed(reportcomposition.CodeDiagramLayoutInvalid),
+		reportcomposition.CodeDiagramLayoutDuplicateTarget: listed(reportcomposition.CodeDiagramLayoutDuplicateTarget),
+		reportcomposition.CodeDiagramLayoutUnknownTarget:   listed(reportcomposition.CodeDiagramLayoutUnknownTarget),
+		reportcomposition.CodeDuplicateDiagramInsert:       listed(reportcomposition.CodeDuplicateDiagramInsert),
+		reportcomposition.CodeSchemaInvalid:                {"composition_invalid", "invalid_schema_id"},
+		reportcomposition.CodeSourceInvalid:                {"composition_invalid", "invalid_schema_id"},
+		reportcomposition.CodeDuplicateID:                  {"composition_invalid", "invalid_scalar_value"},
+		reportcomposition.CodeLimitExceeded:                {"composition_invalid", "invalid_scalar_value"},
+		reportcomposition.CodeIncidentMismatch:             {"composition_invalid", "invalid_scalar_value"},
+		reportcomposition.CodeIDMismatch:                   {"composition_invalid", "invalid_scalar_value"},
+	} {
+		refusal := compositionRefusal(&reportcomposition.RenderSourceError{Code: code})
+		if refusal == nil || (pair{refusal.FailureCode, refusal.ReasonCode}) != want {
+			t.Errorf("%s: %+v, want %+v", code, refusal, want)
+		}
+	}
+	if refusal := compositionRefusal(errors.New("encoding failed")); refusal != nil {
+		t.Fatal("a server fault was named as a refused composition", refusal)
+	}
+	// End to end: retained bytes whose placeholder is malformed fail under
+	// their own registered reason (Reporting §17).
+	body, err := json.Marshal(map[string]any{
+		"schema_id": "cartulary.report_composition.v1", "deck_ops": []any{}, "diagram_decls": []any{},
+		"authored_texts": []any{map[string]any{"authored_text_id": "text", "text_role": "authored_text", "body": "Seen by {{subject:}}", "disclosure_partition_ref": "public"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := sealedReportingCompositionFixture(t, body, "incident", TemplateContract{TemplateID: "template", TemplateVersion: "1"})
+	var failure *renderValidationError
+	if _, err := readRenderComposition(raw); !errors.As(err, &failure) || failure.FailureCode != "composition_invalid" || failure.ReasonCode != "authored_subject_ref_unresolved" {
+		t.Fatal("a malformed placeholder was not named authored_subject_ref_unresolved", err)
 	}
 }
