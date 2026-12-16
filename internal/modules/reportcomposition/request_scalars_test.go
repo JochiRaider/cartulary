@@ -76,7 +76,7 @@ func TestCompositionRequestScalars_Unit(t *testing.T) {
 	}
 	badPositive := []any{0, -1, 9007199254740992, 1.5, "1", nil}
 	positives := map[string][]string{"update": {"base_draft_version"}, "freeze": {"base_draft_version"}}
-	badVersions := []any{"v0", "v01", "1", "v", "latest", "V1", "v9223372036854775808", 1, nil}
+	badVersions := []any{"v0", "v01", "1", "v", "latest", "V1", 1, nil}
 	versions := map[string][]string{"validate": {"composition_version"}, "preview": {"composition_version"}}
 	badDigests := []any{strings.Repeat("A", 64), strings.Repeat("a", 63), strings.Repeat("g", 64), nil}
 	digests := map[string][]string{"preview": {"redaction_profile_sha256"}}
@@ -105,6 +105,11 @@ func TestCompositionRequestScalars_Unit(t *testing.T) {
 		{"create", "authored_against_snapshot_id", nil},
 		{"update", "base_draft_version", 9007199254740991},
 		{"validate", "composition_version", "v9007199254740991"},
+		// Table 4-C bounds vN by its grammar alone. A version beyond the
+		// representable range is a valid scalar that names no version, so
+		// the route answers composition_version_not_found (G-23).
+		{"validate", "composition_version", "v9223372036854775808"},
+		{"preview", "composition_version", "v9223372036854775808"},
 	} {
 		if apiErr := decode(accepted.route, with(accepted.route, accepted.member, accepted.value)); apiErr != nil {
 			t.Errorf("%s %s=%#v rejected: %#v", accepted.route, accepted.member, accepted.value, apiErr)

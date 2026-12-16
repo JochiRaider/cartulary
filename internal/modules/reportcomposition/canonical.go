@@ -46,6 +46,19 @@ func formatCompositionVersion(version int64) string {
 	return "v" + strconv.FormatInt(version, 10)
 }
 
+// selectedCompositionVersion reads a route's choice of an immutable version,
+// in its path or its body (Table 4-C vN). ok is false only outside the
+// grammar. Versions start at 1, so a grammatical vN beyond the representable
+// range selects 0, which names no version: the version lookup answers
+// composition_version_not_found once it knows the composition exists.
+func selectedCompositionVersion(value string) (version int64, ok bool) {
+	if !compositionVersionPattern.MatchString(value) {
+		return 0, false
+	}
+	version, _ = parseCompositionVersion(value)
+	return version, true
+}
+
 func parseCompositionVersion(value string) (int64, bool) {
 	matches := compositionVersionPattern.FindStringSubmatch(value)
 	if len(matches) != 2 {

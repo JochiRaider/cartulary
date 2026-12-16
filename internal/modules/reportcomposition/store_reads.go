@@ -78,7 +78,13 @@ func (s *compositionStore) readResourceView(ctx context.Context, incidentID uuid
 // (REQ-RC-033); errVersionNotFound means the composition holds no such
 // version. Versions start at 1, so 0 names none.
 func (s *compositionStore) readIncidentVersion(ctx context.Context, incidentID uuid.UUID, compositionID uuid.UUID, compositionVersion int64) (versionRecord, error) {
-	record, err := scanVersion(s.db.QueryRow(ctx, versionSelectSQL()+`
+	return selectIncidentVersion(ctx, s.db, incidentID, compositionID, compositionVersion)
+}
+
+// selectIncidentVersion is the one version lookup: the version route,
+// validate and preview (in its transaction) all read a version through it.
+func selectIncidentVersion(ctx context.Context, q queryer, incidentID uuid.UUID, compositionID uuid.UUID, compositionVersion int64) (versionRecord, error) {
+	record, err := scanVersion(q.QueryRow(ctx, versionSelectSQL()+`
   JOIN report_compositions c ON c.composition_id = v.composition_id
  WHERE c.incident_id = $1
    AND v.composition_id = $2
@@ -88,7 +94,7 @@ func (s *compositionStore) readIncidentVersion(ctx context.Context, incidentID u
 		return record, err
 	}
 	var held bool
-	if err := s.db.QueryRow(ctx, `
+	if err := q.QueryRow(ctx, `
 SELECT EXISTS (
     SELECT 1
       FROM report_compositions

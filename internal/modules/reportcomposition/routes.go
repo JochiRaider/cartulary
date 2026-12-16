@@ -204,7 +204,7 @@ func (s *routeService) handleGet(w http.ResponseWriter, r *http.Request) {
 	}
 	payload, err := s.store.readResourceView(r.Context(), incidentID, compositionID)
 	if err != nil {
-		s.writeReadError(w, r, err, CodeNotFound)
+		s.writeReadError(w, r, err)
 		return
 	}
 	if err := s.slideSessionIfNeeded(r, &principal); err != nil {
@@ -307,17 +307,11 @@ func (s *routeService) handleVersion(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, r, apiErr)
 		return
 	}
-	// Central admission checked the declared syntax; a version beyond the
-	// representable range names no version, which the read reports once it
-	// knows the composition exists (REQ-RC-033).
-	version, _ := parseCompositionVersion(versionText)
+	// Central admission checked the declared syntax (REQ-RC-033).
+	version, _ := selectedCompositionVersion(versionText)
 	record, err := s.store.readIncidentVersion(r.Context(), incidentID, compositionID, version)
-	if errors.Is(err, errVersionNotFound) {
-		writeAPIError(w, r, validationCodeError(http.StatusNotFound, "not_found", CodeVersionNotFound))
-		return
-	}
 	if err != nil {
-		s.writeReadError(w, r, err, CodeNotFound)
+		s.writeReadError(w, r, err)
 		return
 	}
 	if err := s.slideSessionIfNeeded(r, &principal); err != nil {
@@ -349,7 +343,7 @@ func (s *routeService) handleValidate(w http.ResponseWriter, r *http.Request) {
 	}
 	record, err := s.store.readResource(r.Context(), incidentID, compositionID)
 	if err != nil {
-		s.writeReadError(w, r, err, CodeNotFound)
+		s.writeReadError(w, r, err)
 		return
 	}
 	var summary validationSummary
@@ -359,7 +353,7 @@ func (s *routeService) handleValidate(w http.ResponseWriter, r *http.Request) {
 	case sourceKindVersion:
 		version, err := s.store.readIncidentVersion(r.Context(), incidentID, compositionID, *request.CompositionVersion)
 		if err != nil {
-			s.writeReadError(w, r, err, CodeVersionNotFound)
+			s.writeReadError(w, r, err)
 			return
 		}
 		summary = validationSummaryForVersion(record, version)
@@ -444,9 +438,22 @@ func (s *routeService) writeMutationResult(w http.ResponseWriter, r *http.Reques
 	_ = httpapi.WriteSuccess(w, r, result.status, result.payload)
 }
 
-func (s *routeService) writeReadError(w http.ResponseWriter, r *http.Request, err error, notFound ValidationCode) {
-	if errors.Is(err, ErrNotFound) {
-		writeAPIError(w, r, validationCodeError(http.StatusNotFound, "not_found", notFound))
+// notFoundError is the one mapping of the store's two misses (Table 12-E):
+// a composition the incident does not hold, and a version its composition
+// does not hold. It is nil for any other error.
+func notFoundError(err error) *httpapi.APIError {
+	switch {
+	case errors.Is(err, errVersionNotFound):
+		return validationCodeError(http.StatusNotFound, "not_found", CodeVersionNotFound)
+	case errors.Is(err, ErrNotFound):
+		return validationCodeError(http.StatusNotFound, "not_found", CodeNotFound)
+	}
+	return nil
+}
+
+func (s *routeService) writeReadError(w http.ResponseWriter, r *http.Request, err error) {
+	if apiErr := notFoundError(err); apiErr != nil {
+		writeAPIError(w, r, apiErr)
 		return
 	}
 	writeAPIError(w, r, httpapi.InternalAPIError(err))
@@ -460,8 +467,8 @@ func (s *routeService) writeStoreError(w http.ResponseWriter, r *http.Request, e
 		writeAPIError(w, r, httpapi.ClientTxnConflictError(clientTxnID))
 		return true
 	}
-	if errors.Is(err, ErrNotFound) {
-		writeAPIError(w, r, validationCodeError(http.StatusNotFound, "not_found", CodeNotFound))
+	if apiErr := notFoundError(err); apiErr != nil {
+		writeAPIError(w, r, apiErr)
 		return true
 	}
 	if errors.Is(err, errDraftVersionConflict) {

@@ -477,7 +477,7 @@ func compositionVersionValue(value json.RawMessage, field string) (int64, *httpa
 	if apiErr != nil {
 		return 0, apiErr
 	}
-	version, ok := parseCompositionVersion(parsed)
+	version, ok := selectedCompositionVersion(parsed)
 	if !ok {
 		return 0, schemaFieldError(field, "invalid_value")
 	}

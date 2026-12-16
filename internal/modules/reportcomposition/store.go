@@ -63,14 +63,6 @@ SELECT composition_id, incident_id, created_by_user_id, template_id, template_ve
 	return scanResource(row)
 }
 
-func getVersionTx(ctx context.Context, tx pgx.Tx, compositionID uuid.UUID, compositionVersion int64) (versionRecord, error) {
-	row := tx.QueryRow(ctx, versionSelectSQL()+`
- WHERE v.composition_id = $1
-   AND v.composition_version = $2
-`, compositionID, compositionVersion)
-	return scanVersion(row)
-}
-
 func versionSelectSQL() string {
 	return `
 SELECT v.composition_id, v.composition_version, v.composition_sha256, v.canonical_composition_bytes,

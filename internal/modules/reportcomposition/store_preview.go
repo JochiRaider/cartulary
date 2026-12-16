@@ -44,7 +44,7 @@ func (s *compositionStore) createPreviewAttempt(ctx context.Context, incidentID 
 	}
 	var version *versionRecord
 	if request.SourceKind == sourceKindVersion {
-		selected, err := getVersionTx(ctx, tx, compositionID, *request.CompositionVersion)
+		selected, err := selectIncidentVersion(ctx, tx, incidentID, compositionID, *request.CompositionVersion)
 		if err != nil {
 			return mutationResult{}, uuid.Nil, err
 		}

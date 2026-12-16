@@ -24,6 +24,8 @@
 
 **RC-R2 status at handoff, 2026-12-15 ET (21:26).** WS-9 to WS-18 are done and committed as `cbab2574b` on `main`, on top of `308987dcc` (§2 lists the files); this tracker's record of that hash is a later commit. RC-017 to RC-027, RC-030 and RC-032 are done. RC-028 and RC-029 are done except the metadata-only list item, held by RB-006. RC-031 (G-22, the legacy NLSpec text) is held by RB-008. Migration 00051 spent the RB-005 and RB-009 authorizations. Effort-end validation passed: the six Composition rows, the Reporting, database-migration, Recovery and shared-fixture slices, five `ci`-only selections with a concrete risk, the generated-source, schema and OpenAPI compatibility checks, Markdown lint, and one `make check` (§10, 21:26). Owner decisions still open: adopt SP-4 (RB-006), which would let WS-16 serve the metadata-only list item and its OpenAPI change; adopt SP-5 to SP-8 (RB-008); a Core 01 grammar for `client_txn_id` (RB-010); and a Table 6-A2 row for a stored source that fails validation (RB-011). One finding for anyone revoking runtime grants later: `LOCK TABLE … IN SHARE MODE` needs UPDATE, DELETE or TRUNCATE, so a test barrier on the runtime pool breaks when those are revoked (§7 G-20).
 
+**Iteration RC-R3, planned 2026-12-15 ET (21:51).** The owner asked for the next iteration to remove legacy and dead code and move the module toward production readiness, as a documentation step. RC-R3 is planned here and not started: **implementation needs the owner's go-ahead.** Source baseline: `main` at `66cedcce5` (RC-R2 at `cbab2574b` plus its tracker commit), clean worktree. IDs continue: gaps G-23 to G-36, work items RC-033 to RC-045, workstreams WS-19 to WS-27, specification units SP-9 to SP-12, blockers RB-012 to RB-015. The findings come from three independent read-only audits of the source (HTTP surface; persistence and the Reporting boundary; document core and tests). Each finding was checked against the source before it was recorded; no test, build or lint was run. **One finding is a defect in committed RC-R2 work:** since WS-16, validating a missing version answers `500` (G-23), so WS-19 may run on its own before the rest is approved. RC-R2's open questions stay open: RB-006, RB-008 and RB-010. RB-011 moves into SP-9. The plan is in §7 under "RC-R3 plan", its validation in §8, its work items in §9, its gates in §11 and its completion criteria in §12.
+
 **Owner documents inspected.** Composition 1.3.1 Table 1-A and §§4–13 allocate authoring, routes, local validation, canonical bytes, and the builder boundary. Reporting 1.5.0 owns rendering, release admission, and worker authority under REQ-RPT-130. Core 00 allocates precedence, Core 01 owns envelopes and route admission, Core 02 distinguishes source and history, Core 03 governs workbook interaction, and Core 04 governs incident authority. The current headers establish revision status. Appendix J records adoption history. [Composition NLSpec](../report-composition-nlspec.md) · [Reporting NLSpec](../reporting-subsystem-nlspec.md) · [Core 00](../spec/00_document_set_status_and_precedence.md) · [Core 01](../spec/01_architecture_storage_and_view_contracts.md) · [Core 02](../spec/02_domain_model_schema_and_history.md) · [Core 03](../spec/03_workbook_interaction_collaboration_and_workflows.md) · [Core 04](../spec/04_security_deployment_and_conformance.md) · [Core 05](../spec/05_claim_publication_and_benchmark_reproducibility.md) · [Adoption records](../spec/J_adoption_records.md)
 
 **Repository files inspected.** §2 lists the entire target. The following repository-relative locations identify the other evidence used in the tables. Paths grouped under a directory share that prefix.
@@ -525,6 +527,343 @@ The Table 12-E meaning of `composition_incident_mismatch`, "Route/body/resource 
 - *Schema changes beyond those authorized in RB-005 and RB-009,* including a list index that matches the retired half and a narrower grant on `report_compositions`.
 - *A compatibility period for offset cursors or full list items.* No client uses either.
 
+### RC-R3 plan
+
+**Approach.** RC-R2 gave each rule one owner at the module's edge. What remains falls into three classes. Some answers still depend on the path a request takes: a missing version, a list-query mistake and a closed-token violation each get different responses on different routes. One composition document is handled as untyped maps, rebuilt and re-parsed many times per request, with item defaults applied in three places; most of the remaining dead branches, the copied Reporting grammars and the per-request cost come from that. Nothing bounds what one request makes the server compute, hold in memory or store, and the database still permits a composition delete and a second binding per release that the module never performs. Five rules order the work. Fix the regression first, alone. Add the missing rejecting cases and pin the canonical bytes before restructuring, so the rewrite is checked by tests that predate it. Decode each document once into types and build every later step on them. Enforce a bound where the value is admitted. Change the schema last. The findings come from three independent read-only audits of the source at `66cedcce5` (HTTP surface; persistence and the Reporting boundary; document core and tests). Each finding recorded below was checked against the source, and audit line numbers that did not match were corrected. No test, build or lint was run.
+
+#### RC-R3 gap register
+
+**G-23 — A missing version gets three different answers (regression in RC-R2 WS-16).**
+
+- *Remediation.* One version lookup serves the version read, validate and preview (inside preview's transaction). It returns `errVersionNotFound` once the composition is known to exist, and one mapping turns that into `404 not_found` with `composition_version_not_found`. A body `composition_version` that is `vN` but beyond 64 bits is not representable and gets the same `404`, as the path form already does.
+- *Area.* Implementation and tests.
+- *Evidence.* WS-16 made `readIncidentVersion` return `errVersionNotFound` (`store_reads.go:101`), and only the version route maps it. `handleValidate` passes the same error to `writeReadError` (`routes.go:362`), which recognises only `ErrNotFound` (`routes.go:448`), so validating a missing version answers `500 internal_error`. At `308987dcc` it answered `404 composition_version_not_found`. Preview reads the version through `getVersionTx` (`store_preview.go:47`), which returns `ErrNotFound`, so it answers `404 composition_not_found`, a mismatch with Table 12-E that predates RC-R2. A body version beyond 64 bits fails `compositionVersionValue` with `400`, while the path form gets `404`. No test covers validate or preview with a missing version.
+- *Rationale.* A client mistake must not answer `500`, and `composition_not_found` tells the client the composition is missing when it exists. Table 12-E defines `composition_version_not_found` ("Requested immutable version does not exist under the resource") with no route exception.
+- *Long-term benefit.* One lookup and one mapping; any later route that selects a version gets the same answer.
+- *Compatibility.* Validate: `500` becomes `404`, which is the fix. Preview: the code becomes `composition_version_not_found`. Body overflow: `400` becomes `404`. No client calls these routes.
+- *Risk if unresolved.* Every mistyped version on validate surfaces as an internal error, and a preview client cannot tell which identifier was wrong.
+- *Validation.* New L cases for validate and preview with `v99` and with a version beyond 64 bits; the version-route cases stay. A mutation run that restores the old mapping fails L. SP-9 records the outcome in Table 6-A2.
+- *Execution note (WS-19, run ahead of the rest of RC-R3 at the owner's request).*
+  - **Parsing.** `selectedCompositionVersion` (`canonical.go`) reads a version selection in a path or a body. It refuses only a value outside the `v[1-9][0-9]*` grammar; a grammatical value beyond 64 bits selects 0, which no version holds. The version route and both body decoders use it, and `parseCompositionVersion` stays for the release tuple, whose answers do not change.
+  - **Lookup.** `selectIncidentVersion` (`store_reads.go`) is the one lookup, over a pool or a transaction. The version route and validate reach it through `readIncidentVersion`, and preview calls it inside its transaction; `getVersionTx` is gone.
+  - **Mapping.** `notFoundError` (`routes.go`) maps both misses, and `writeReadError` and `writeStoreError` both use it. `writeReadError` no longer takes a code.
+  - **A WS-12 test was wrong.** `TestCompositionRequestScalars_Unit` listed `v9223372036854775808` among the refused body versions. Table 4-C bounds `composition_version` by its grammar alone, so the value is a valid scalar that names no version. It moved to the accepted boundary values, for validate and for preview.
+
+**G-24 — Rules without a rejecting case, and one row holding unrelated tests.**
+
+- *Remediation.* Add rejecting cases for:
+  - manual layout: `validateDiagramLayout`, `validateNodePositions` and `validateEdgeRoutes`, covering `diagram_layout_invalid`, `diagram_layout_duplicate_target`, `diagram_layout_unknown_target`, the 32-waypoint cap, order and bounds;
+  - the subject placeholder grammar (REQ-RC-057);
+  - timeline declarations;
+  - an accepted `replaces_decl_id` equal to `decl_id`;
+  - empty and whitespace-only bodies, and CR, TAB and C1 characters in bodies;
+  - a draft whose opaque member holds `\u0000`, to characterize G-36.
+
+  Make `assertRenderSourceRejects` (`render_source_test.go:143`) require the expected code. Pin canonical bytes with golden vectors: documents that exercise every member, default and escape, with their bytes and SHA-256 written in the test file. They are computed once from the current implementation and checked by hand against REQ-RC-040, never recomputed by the code under test. Keep one valid-diagram fixture instead of three copies. Split row U by concern (canonical bytes, request admission, document validation, views and codes) so a failure names its area. Give every test its `_Unit` or `_Integration` suffix (`TestCompositionLocalValidationScopeAndOrdering`, `TestCompositionPreviewOutputOptionsAdmission` and the two release-tuple tests lack one).
+- *Area.* Tests and the row catalog (`tools/test_families/module.reportcomposition.json`).
+- *Evidence.* The module's tests have no case for the three layout codes, the placeholder grammar or timeline declarations. `assertRenderSourceRejects` accepts any code. The valid-diagram fixture is copied into three files. Row U runs nine tests of five concerns.
+- *Rationale.* G-25 rewrites every validator and the canonical encoder. Without a rejecting case per rule and fixed byte vectors, the rewrite could change behaviour or bytes and still pass.
+- *Long-term benefit.* Each rule has a witness, and a byte change fails a test that does not use the encoder.
+- *Compatibility.* None; tests only. Renamed tests and split rows need `make generate`.
+- *Risk if unresolved.* G-25 cannot be shown equivalent.
+- *Validation.* The new cases pass against the current code. A case whose NLSpec answer differs from the current behaviour is recorded in its gap and lands with that gap's workstream. A mutation of each validator fails its case. Every test is selected by a row (`make generate`, `make source-check CHECK=generated`).
+
+**G-25 — One document, handled as untyped maps and parsed many times.**
+
+- *Remediation.*
+  - Decode a composition document once, strictly, into types: `compositionDocument`, with one Go type per `op_kind` variant (Table 11-B) and one each for the diagram declaration, layout, label override and authored text.
+  - The decoder collects findings as it goes, and validators take the typed values.
+  - Canonical bytes are encoded from the types. A retained reader checks canonical form by re-encoding and comparing bytes, which replaces the current "materialized equals original" check.
+  - `RenderSource` carries the typed document. Reporting decodes a retained source once per Job and consumes the types, and its duplicate model goes (`render_bundle.go:1011-1090`, the array decoding in `composition_render_input.go`).
+  - Delete `body_materialization.go`, `decodeObjectArray`, `objectHasOnly`, `objectHasRequired`, `mustRawFromAny`, `stringPtrFromAny` and `int64Value`, along with the validators' fallbacks for missing defaults and the second report of a missing item id (`draft_validation.go:32` and the item grammar check).
+  - Replace the deep raw-source scan: an unknown member whose name is on the closed raw-source list becomes one `raw_generated_source_invalid` finding instead of `composition_schema_invalid` (SP-12 names the list).
+  - Bound findings by construction: at most one per (array, index, member), and each finding's sort key is computed once.
+- *Area.* Implementation in Composition and Reporting. No wire or byte change.
+- *Evidence.*
+  - Validators walk `map[string]any` from a lenient `json.Decoder` (`draft_validation.go:42`).
+  - A freeze parses the document about 25 times and encodes it about 12 times:
+    - `canonicalComposition` re-materializes each array (`body_materialization.go:51`) and canonicalizes the whole document twice (`canonical.go:77`, `:83`);
+    - `decodeBoundRenderSource` decodes, compares, re-materializes, re-encodes, validates and digests again (`render_source.go:86-143`);
+    - `verifyPersistedVersion` digests once more;
+    - each selection rule adds four passes (`diagram_validation.go:58`).
+  - Reporting decodes the retained source at four call sites (`decodeCompositionRenderInput`, with three callers, and `render_admission.go:184`), then decodes the raw arrays again into its own model.
+  - Findings and their sort:
+    - `section_anchors` adds a finding for each bad element and each duplicate (`operation_validation.go:70-80`);
+    - the sort's last key re-encodes both findings' details on every comparison (`validation_findings.go:96`).
+  - Raw-source members: one at the top level of a declaration is reported only as `composition_schema_invalid`, and one nested in `selection_rule` is reported twice.
+- *Rationale.* Most of the remaining dead code exists because types are not enforced: fallbacks for members that are always present, helpers that convert `any`, and checks a typed decoder would make. One typed decode is the full form of RC-R2's rule "one parser per fact".
+- *Long-term benefit.* A new `op_kind` is one type and one validator, and a request costs one parse. Composition and Reporting read one model, so they cannot disagree on a member. The audit estimates about 400 lines removed for about 200 added.
+- *Compatibility.* Canonical bytes and digests must not change, and G-24's golden vectors prove it. Retained versions decode as before; in any case no stored data needs keeping (RB-007).
+- *Risk if unresolved.* Every rule change touches maps in several places. Request cost grows with document size and with the number of findings (G-34). Composition and Reporting can drift on a member.
+- *Validation.* G-24's golden vectors, U, L, P, T, S and the `module.reporting` slice pass. No validator takes `map[string]any`, and the strict decoder's only callers are the request decoders and the retained reader. A unit benchmark records parses per freeze before and after.
+
+**G-26 — Stored and inline sources report only their first issue.**
+
+- *Remediation.* The shared decoder's error carries all its findings, and the draft, version and inline sources build their summaries the same way. *Confirm at implementation* that the `CodeIDMismatch` branch of `validationSummaryForVersion` (`local_validation.go:27`) is unreachable, since `readIncidentVersion` filters by `composition_id`, and delete it if so.
+- *Area.* Implementation.
+- *Evidence.* `decodeBoundRenderSource` computes the full findings and returns the first code. `invalidLocalSummary` (`local_validation.go:69-77`) then emits one issue whose only detail is `composition_id`. A draft source returns the full sorted list.
+- *Rationale.* RC-AC-VALID-002 says draft, version and inline sources validate their actual bodies. A summary that differs by source is the same document getting a different answer.
+- *Long-term benefit.* A client fixes all of a document's problems in one round trip, whatever its source.
+- *Compatibility.* Version and inline summaries gain the issues they used to drop. No client.
+- *Risk if unresolved.* Clients fix one issue per round trip, and the three sources keep separate summary code.
+- *Validation.* U compares one defective document's summary across the three sources; L covers one of them over HTTP.
+
+**G-27 — Item defaults are applied in three places, and the NLSpec contradicts itself on them.**
+
+- *Remediation.* Preferred, with SP-11: document items carry every member. The item defaults of Tables 10-A, 10-D, 10-E, 10-G and 11-A go, and the typed decoder (G-25) requires each member. Request-envelope defaults (Tables 6-B, 6-F, 12-B) stay; they are top-level and need no walk of the document. Without SP-11: the typed decoder applies the item defaults once at the request boundary, and every stored or retained reader requires the materialized form.
+- *Area.* Specification (SP-11) and implementation.
+- *Evidence.*
+  - Defaults are applied at the request (`api.go:511`), again at freeze and preview (`canonical.go:74`, `:174`), and checked at read (`render_source.go:86`).
+  - Validators still tolerate their absence (`diagram_validation.go:65`, `:68`; `operation_validation.go:47`), and unit fixtures depend on that.
+  - Table 10-A marks `replaces_decl_id` Required with a default of `null`. The code fills it when absent (`body_materialization.go:37`), although the OpenAPI schema requires it.
+  - Tables 10-D, 10-E and 10-G list defaults for six required members, which the code correctly never fills.
+- *Rationale.* A default inside a document item forces every reader and the idempotency comparison to materialize identically; REQ-RC-019b exists to manage that burden. There is no client and no data to keep (RB-007), so one form costs nothing to adopt.
+- *Long-term benefit.* What a client sends is what is stored and digested, and the materialization code disappears.
+- *Compatibility.* With SP-11, a request item that omits a defaulted member fails with `composition_schema_invalid`. The only caller that builds items is the Recovery browser fixture (`apps/web/e2e/support/extensions/network_flow_activity/portableInvestigation.ts`), which must then send them. Canonical bytes do not change, because they already include every member.
+- *Risk if unresolved.* Three copies of the defaults can drift, and the NLSpec gives two answers for `replaces_decl_id`.
+- *Validation.* With SP-11: U and L reject an omitted item member, and the fixture's browser rows pass. Without it: materialization happens in one place only.
+
+**G-28 — Composition still copies three Reporting grammars.**
+
+- *Remediation.* Move the disclosure-partition grammar, the subject-placeholder scanner and the manual-layout shape and bounds into Reporting's contract packages (`textcontract`, `diagramcontract`). The layout becomes a closed type with a strict `UnmarshalJSON`, as `SelectionRule` already is. Both modules call the one copy.
+- *Area.* Implementation in Composition and Reporting.
+- *Evidence.*
+  - Disclosure partition: `text_validation.go:42` and `reporting/api.go:591`.
+  - Placeholder scanner: `text_validation.go:103` and `reporting/composition_text.go:105`. They already disagree on a whitespace-only interior: Composition trims it (`text_validation.go:116`) and Reporting does not (`composition_text.go:117`).
+  - Layout: `diagram_validation.go:97-196` works on maps, and `reporting/diagram_layout.go:41-90` on types.
+- *Rationale.* RC-R2 G-15 shared text limits for the same reason: a local copy of another owner's rule drifts, as the placeholder pair already has.
+- *Long-term benefit.* One grammar per fact across the two modules.
+- *Compatibility.* The whitespace-only interior gets one answer, set by SP-12.
+- *Risk if unresolved.* A draft passes Composition's validation and fails Reporting's, or the reverse.
+- *Validation.* U calls the contract functions directly; the `module.reporting` slice and `make lint CHECK=backend-boundary` pass.
+
+**G-29 — Rejections are classified in two layers, and create validates before replay.**
+
+- *Remediation.*
+  - One domain rejection type: a class (invalid, not found, conflict), a `ValidationCode` and an optional summary. The store and the decoders return it.
+  - One mapper derives the HTTP status and `error.code` from the class (REQ-RC-033a) and writes the envelope. Delete `validationStoreError` and its HTTP fields, the `apiCode` parameter of `validationCodeError`, and the seven-branch `errors.Is` chain in `writeStoreError`.
+  - Create validates its draft after `openCreateMutation`, as update does, so an exact replay precedes fresh validation (Table 6-A2).
+  - Closed-token violations get `composition_schema_invalid`, as Table 6-A2's first row requires:
+    - an unknown `source_kind` value, today `composition_source_invalid` (`api.go:542`, `:553`);
+    - a label-override target with an unknown member, a missing `ref` or an unknown `target_kind`, today `diagram_label_override_invalid` (`diagram_validation.go:225`, `:229`).
+
+  *Confirm at implementation* whether REQ-RC-033a requires `details.validation_code` beside `details.validation_summary` on a draft-validation rejection, which today carries only the summary.
+- *Area.* Implementation; the two code changes are visible on the wire.
+- *Evidence.* The store builds HTTP statuses (`store.go:174`, `store_mutations.go:93`, `:267`, `store_preview.go:43`). `validationSummaryError` is always called with `(400, "invalid_request")`. Create validates in its decoder (`api.go:77`), before the replay lookup.
+- *Rationale.* The status follows from the class; recording both lets them disagree. Validating before replay means a validator change can refuse the replay of a request the server already accepted.
+- *Long-term benefit.* A new rejection is one value, and the mapping lives in one place.
+- *Compatibility.* Two codes change for malformed input. A committed create now replays even after a validator change. No client.
+- *Risk if unresolved.* Status and class drift apart, and the replay contract depends on the validator's version.
+- *Validation.* L and A pass. New L cases for the two codes. An S case replays a committed create whose stored draft the current validator rejects.
+
+**G-30 — The list query departs from Core REQ-01-583.**
+
+- *Remediation.* Parse the list query with the platform's `listquery.Parse(rawQuery, listquery.Config{})`, as Incidents, Auth and Reference Data do, and delete `validateCompositionListQuery`.
+- *Area.* Implementation. The error codes change, and the OpenAPI list responses follow, with change-set entries.
+- *Evidence.* `validateCompositionListQuery` (`routes.go:496`) does three things Core 01 forbids:
+  - It lets the pagination aliases through to `pagination.ParseQuery`, which answers `pagination_not_supported`. Core reserves that reason for routes that do not page and requires `invalid_pagination_request` with `invalid_limit`.
+  - It answers an unknown member with `invalid_request` and `composition_schema_invalid`. Core requires `invalid_list_query` with `unknown_query_member`.
+  - It accepts a repeated member, and the first value wins because `r.URL.Query()` merges duplicates. Core requires `duplicate_query_member`, checked first.
+- *Rationale.* Core 01 governs list routes. A module-local parser re-implements it and gets three answers wrong.
+- *Long-term benefit.* If the route later gains search or filters (REQ-01-584), the platform parser already handles them.
+- *Compatibility.* Three error answers change. No client.
+- *Risk if unresolved.* A Core sweep of list routes fails on this one, and a repeated member is silently dropped.
+- *Validation.* New L cases for each step of Core's order; A and the contract checks pass.
+
+**G-31 — Handlers and store reads repeat themselves, and dead code remains.**
+
+- *Remediation.*
+  - **Operations.** Describe each operation once, in a table built from Table 6-A (minimum role, body decoder, store call, success status), and serve them all with one function. `requireIncidentRole` loses its always-equal arguments and the `admission.Grant` every caller discards.
+  - **Store reads.** Keep one column list and scanner per record, holding only the members that are used:
+    - drop the scanned-and-unused `created_by_user_id`, `created_at` and `updated_at` from `resourceRecord`, and `created_by_user_id` from `versionRecord` (the columns stay);
+    - compute release-bound versions only for the views that show them, not in preview's and validate's reads, and not in the freeze's `RETURNING`, where the value is always false.
+  - **Constants.** Export one constant for the route key `report_compositions.preview`, which is typed out in five places (twice in Composition, plus `composition_preview_port.go:44`, `render_admission_store.go:109` and `extensionassembly/reporting_receipts.go:19`). Export Reporting's output-kind check and delete Composition's copy of the list (`api.go:282`). Make Table 12-D1's source arrays a typed enumeration instead of the bare integers 0 to 5.
+  - **Preview port.** Require it in `RegisterRoutes`, and build the registrar inside the `snapshotReportingRoutesAdmitted` branch (`runtime_assembly.go:1511`). Delete the per-request nil check (`store_preview.go:20`), which cannot fire.
+  - **Dead code.** Delete `mutationResult.replayed`, which only tests read. Remove `utf8.ValidString` after a strict decode (`text_validation.go:68`), and the control-character terms that `r < 0x20` already covers.
+- *Area.* Implementation.
+- *Evidence.* As cited. The resource column list appears six times (`store.go:43`, `:55`; `store_reads.go:22`; `store_mutations.go:142`, `:209`, `:267`).
+- *Rationale.* Each copy is a place where a change can be missed.
+- *Long-term benefit.* A new operation is one table entry, and a new column is one edit.
+- *Compatibility.* None on the wire.
+- *Risk if unresolved.* The copies drift.
+- *Validation.* All six rows pass, along with `make lint CHECK=go` and `CHECK=backend-boundary`. The route key literal appears once.
+
+**G-32 — Preview holds an exclusive row lock across Reporting's admission.**
+
+- *Remediation.* Preview locks the composition `FOR SHARE`; update, retire and freeze keep `FOR UPDATE`. The lock order stays the same: receipt advisory lock, then the row. *Confirm at implementation* that preview never takes a later `FOR UPDATE` on the same row, since upgrading a share lock invites deadlock.
+- *Area.* Implementation.
+- *Evidence.* Preview opens through `openResourceMutation` (`store_preview.go:35`), whose `getResourceForUpdateTx` takes `FOR UPDATE` (`store.go:54-62`). It then calls `AdmitPreviewJob` while still holding the lock (`composition_preview_port.go:47-95`). That call:
+  - reads the snapshot descriptor;
+  - validates reference bindings;
+  - creates the Job;
+  - freezes graph results up to the projection caps;
+  - writes the render admission.
+
+  Preview never changes the composition row.
+- *Rationale.* A share lock is all preview needs: it must see the draft unchanged and keep a concurrent retire out, not exclude other previews.
+- *Long-term benefit.* Previews of one composition run in parallel, and edits wait only for previews that are reading the row.
+- *Compatibility.* None on the wire. A retire still waits for in-flight previews, and Read Committed re-reads `retired_at` once it gets the lock.
+- *Risk if unresolved.* Slow graph work serializes every preview of a composition and blocks its edits.
+- *Validation.* An S case holds a preview's lock in one session and shows that a second preview proceeds while an update waits. P passes.
+
+**G-33 — Retained enumeration reads one row at a time, and reads each row twice.**
+
+- *Remediation.* Enumerate retained previews and release bindings in keyset pages, with a non-null cursor and two statement forms (first page, next page), as `ReadRouteIdempotencyPage` does. Pass the decoded source to Reporting's admission reader instead of having it re-read the row by `render_attempt_id`, and read the retained Job once.
+- *Area.* Implementation in Composition and Reporting.
+- *Evidence.*
+  - `NextRetainedPreviewTx` returns one row per call, filtered by `($1::uuid IS NULL OR render_attempt_id>$1)` (`store_preview.go:124`).
+  - `ValidateRetainedPreviews` (`preview_recovery.go:30`) then calls `readRenderAdmissionTx`, which reads the attempt again through `PreviewSourceForRenderTx` (`render_admission_store.go:57`).
+  - It reads the retained Job again at `preview_recovery.go:48`.
+  - Release recovery uses the same cursor (`release_recovery.go:30`).
+
+  The `IS NULL OR` form may stop an index range scan under a generic cached plan. *Confirm at implementation* with `EXPLAIN` under `plan_cache_mode=force_generic_plan`, and confirm that the Job is read twice.
+- *Rationale.* Readiness reads every retained admission in one transaction, and that set only grows (G-34, RB-015).
+- *Long-term benefit.* Readiness cost is linear in the number of rows, and round trips fall by the page size.
+- *Compatibility.* None.
+- *Risk if unresolved.* At least two reads per row, and quadratic startup time if the plan scans from the start.
+- *Validation.* P and the Reporting recovery rows pass. A case seeds more rows than one page and checks that each row is visited exactly once.
+
+**G-34 — Nothing bounds what one request makes the server compute, hold or store.**
+
+- *Remediation.*
+  - **With SP-10.** Item bounds for each array and a byte bound for each draft, declared in the NLSpec and as OpenAPI `maxItems`, and enforced by the typed decoder (G-25) before validation.
+    - Count bounds come from Reporting's hard maxima through a contract package, as RC-R2 G-15 did for text limits. For example, `diagrams.count` has a hard maximum of 100, so a draft gains nothing from more than 100 `diagram_decls`.
+    - A per-incident cap on non-terminal preview Jobs, admitted in `AdmitPreviewJob`, as Network Flow caps graph-view Jobs (`CountNonterminalIncidentJobsTx`, `networkflow/saved_graph_application.go:358`, with a configured limit).
+  - **With SP-4 (RB-006).** List items carry metadata only.
+  - **Independent of both.** G-25's one finding per (array, index, member) and its precomputed sort keys.
+  - **Not included.** Retention of finished previews and receipts is RB-015.
+- *Area.* Specification (SP-10, SP-4), OpenAPI and implementation.
+- *Evidence.*
+  - Create, update and validate admit 8 MiB bodies.
+  - No array in the NLSpec or the OpenAPI has an item bound, except the 32 waypoints (`diagram_validation.go:183`).
+  - The list returns full drafts at up to `pagination.MaxLimit` = 500 per page. An editor can create such drafts, and any viewer can then request a page that holds several GiB in memory.
+  - A `section_anchors` array of about four million identical elements yields about eight million findings and a summary of hundreds of MB.
+  - Each preview copies the full draft into append-only `preview_source_bytes`, along with a Reporting payload, a Job and a receipt, and there is no quota.
+- *Rationale.* A bound belongs where the value is admitted. Reporting already refuses documents above its hard maxima at render time, so accepting them while authoring only defers the failure.
+- *Long-term benefit.* Memory and CPU per request have a known ceiling, and authoring refuses what rendering would refuse.
+- *Compatibility.* Documents above a bound are refused. No stored data needs keeping (RB-007).
+- *Risk if unresolved.* One editor request can exhaust memory or occupy a CPU for minutes, and any viewer can force multi-GiB list pages.
+- *Validation.* U cases at each bound and one item over it. An L case for a preview over the incident cap. A and the contract checks pass.
+
+**G-35 — The database permits what the module never does.**
+
+- *Remediation.* Migration 00052, on the owner's DDL authorization (RB-014), item by item:
+  - **(a)** Key `report_composition_release_bindings` by `release_id` alone, so a release has at most one binding, and drop `report_composition_release_bindings_release_lookup_idx`, which the new key covers. `BindReleaseTupleTx` becomes a plain INSERT without its post-insert validation, and `ValidateRetainedReleaseBindingTx` reads one row.
+  - **(b)** Revoke the runtime's DELETE on `report_compositions` (access class `table_read_insert_update`).
+  - **(c)** Drop `report_composition_preview_attempts_incident_id_fkey`. The composite foreign key to `report_compositions` (`incident_id`, `composition_id`) already implies it.
+  - **(d)** Replace `report_compositions_incident_lookup_idx` with an index that matches the list's order: (`incident_id`, (`retired_at IS NOT NULL`), `template_id COLLATE "C"`, `template_version COLLATE "C"`, `composition_id`).
+- *Area.* Schema (DDL) and implementation.
+- *Evidence.*
+  - **(a)** The key is (`composition_id`, `composition_version`, `release_id`) (00024:62). Go enforces "one binding per release" with `LIMIT 2` and a counter (`release_tuple_facade.go:117-140`). Both callers insert the binding right after a new `reporting_releases` row (`reporting/store.go:562`, `:652`), so `ON CONFLICT … DO NOTHING` never fires.
+  - **(b)** The runtime holds DELETE on `report_compositions` (00024:126). Versions and preview attempts reference it `ON DELETE CASCADE` (00024:152, :164), and cascade actions run with the table owner's rights. One runtime DELETE would therefore remove a composition's unbound versions and every preview attempt, contrary to REQ-RC-027 and to the aim of 00051. No runtime statement deletes a composition; retirement is an UPDATE. The cascades stay, because they serve incident deletion, which the Incidents owner governs.
+  - **(c)** It is implied by the composite key together with `report_compositions_incident_id_fkey`.
+  - **(d)** The list orders by the expression `(retired_at IS NOT NULL)` and by `COLLATE "C"`, while the index holds `retired_at` and the database collation. An index orders a query only when the expression and the collation match. So it serves only the incident equality, which `report_compositions_incident_identity_key` already serves.
+  - **Correction to RC-R2.** §7 G-19's "Known limit" says this index serves the active half in order. On this reading it serves neither half. *Confirm at entry* with `EXPLAIN` on a seeded incident.
+- *Rationale.* RB-005's aim was a database that refuses what the module never does, and (a) and (b) finish it. (c) and (d) remove write cost that buys nothing, and (d) lets keyset paging use an index.
+- *Long-term benefit.* The invariants hold even for code that bypasses the module, and each write maintains one fewer foreign key.
+- *Compatibility.* No wire change. The Down restores each object. *Confirm at implementation* who else deletes compositions: the test fixture `internal/testutil/networkflowsupport/authorization.go:90` deletes incidents, which cascades through the owner's rights and is unaffected by (b).
+- *Risk if unresolved.* A future runtime DELETE silently destroys immutable versions, only Go refuses a second binding for a release, and every write maintains an index no query uses.
+- *Validation.* As for WS-17:
+  - migration checks;
+  - a one-off Up/Down probe showing that two bindings for one release and a runtime DELETE of a composition are refused after the Up;
+  - the owner slices and the Recovery catalog rows;
+  - `EXPLAIN` showing the list served in order by the new index.
+
+**G-36 — Drafts are stored as three jsonb columns.**
+
+- *Remediation.* Store a draft as one canonical byte document, as versions already are: `report_compositions` gains a `bytea` draft column and loses `deck_ops`, `diagram_decls` and `authored_texts`. Readers decode with the typed decoder (G-25) and no longer re-canonicalize. Once SP-4 is adopted, the list reads no draft bytes.
+- *Area.* Schema (DDL, RB-014) and implementation.
+- *Evidence.*
+  - `jsonb` reorders members and cannot store `\u0000`.
+  - Opaque members are checked only for being non-empty: `expansion_key` (`operation_validation.go:153`), selection refs, `target_ref` and label `ref`. A draft holding `\u0000` therefore reaches the INSERT, which PostgreSQL refuses with SQLSTATE 22P05, and the client sees `500`. This is *suspected*; G-24 adds the case that settles it.
+  - Every draft read re-canonicalizes.
+- *Rationale.* The hazard comes from the storage type, so a guard on each member would be a tactical patch. Versions use bytes for the same reason.
+- *Long-term benefit.* Drafts and versions share one storage form and one reader, and no value the JSON grammar admits can fail at the database.
+- *Compatibility.* No stored data needs keeping (RB-007), so the Up may convert or drop drafts; the Down restores the columns. Recovery's catalog lists tables, not columns.
+- *Risk if unresolved.* A draft that looks valid gets `500`, and every draft read pays for a re-encode.
+- *Validation.* G-24's NUL case no longer answers `500`. The probe proves Up and Down, and every row passes.
+
+#### RC-R3 workstreams
+
+One at a time, in this order. Each ends with a tracker update before the next starts. Because G-23 is a defect in committed work, WS-19 may run on its own before the rest of RC-R3 is approved.
+
+| Workstream | Gap | Depends on | Work | Phase risks | Exit criterion |
+| --- | --- | --- | --- | --- | --- |
+| WS-19 | Baseline, G-23 | Owner's go-ahead (for WS-19 alone, or for RC-R3) | Run the six rows at the starting commit; one version lookup and one mapping; L cases | A stale finding if the source moved | Baseline passes; G-23 cases pass; a mutation run fails L |
+| WS-20 | G-24 | WS-19 | Rejecting cases, golden vectors, row split, test renames | A case that pins a defect instead of the NLSpec answer | New cases pass against the current code or are recorded in their gap; every test is selected |
+| WS-21 | G-25 (Composition), G-26, G-27, G-28 | WS-20; SP-11 and SP-12 decide two details | Typed document and decoder; canonical encoder from types; shared grammars; bounded findings | Byte drift; a retained document that no longer decodes | Golden vectors unchanged; U, L, P, T, S and the Reporting slice pass |
+| WS-22 | G-25 (Reporting) | WS-21 | Reporting decodes once per Job and drops its own model | A render stage that relied on raw arrays | The Reporting slice and P pass |
+| WS-23 | G-29, G-30, G-31 | WS-21 | One rejection type and mapper; platform list query; operation table; store columns; constants | A response member or status silently changed | All six rows and the contract checks pass |
+| WS-24 | G-32, G-33 | WS-22, WS-23 | Share lock; paged enumeration | A lock upgrade; a row missed at a page edge | S, P and the Reporting recovery rows pass with the new cases |
+| WS-25 | G-34, SP-4 list item | WS-21, WS-23; RB-013 for the bounds, RB-006 for the item | Bounds in the decoder and OpenAPI; preview cap; metadata list items | Change-set fingerprints; a fixture above a bound | U, L, A and the contract checks pass |
+| WS-26 | G-35, G-36 | WS-24; WS-25 if SP-4 is adopted; RB-014 | Migration 00052 | A writer, fixture or grant user of a changed object | Migration checks, the probe and the owner slices pass |
+| WS-27 | Validation and handoff | WS-19 to WS-26, each done or held at its gate | Affected-set sizing, `ci`-only rows with a concrete risk, one `make check`, final tracker | A failure found only by the broad run | Selected checks pass; §§1, 2 and 9–12 current |
+
+If RB-013 is still open when WS-25 starts, ship nothing there but the SP-4 item (if adopted) and hold the bounds; G-25's bounded findings already landed in WS-21. If RB-006 is open, hold the list item. If RB-014 is open when WS-26 starts, hold the migration and record G-35 and G-36 as held.
+
+#### RC-R3 proposed specification units
+
+Proposed, not adopted. Each changes the Composition NLSpec only on the owner's explicit adoption of that unit, followed by an Appendix J §J.1 record, a §J.2 row and `make lint-markdown`. SP-4 to SP-8 (RC-R2) remain open alongside these. Proposed version action for any of SP-9 to SP-12 together with SP-4 to SP-8: 1.5.0.
+
+**SP-9 — Table 6-A2 names the binding outcomes (absorbs RB-011).** Gate RB-012. Insert after the row "Route resource not found inside the incident":
+
+| Condition | HTTP status / Core error | Composition validation code | Side effect rule |
+| --- | --- | --- | --- |
+| A route selects, in its path or its body, an immutable version that does not exist under the resource | `404` / `not_found` | `composition_version_not_found` | No state mutation. |
+| Freeze or preview reads a stored draft or version that fails validation | `409` / `conflict` | The source's first validation code in Table 12-D1 order | No state mutation, no idempotency success record, no Reporting invocation. |
+
+**SP-10 — Bounds on documents and previews (new Table 6-J, REQ-RC-034b, Table 12-E row).** Gate RB-013. The values below are proposals; the owner sets each one. Inserted after Table 6-G (and after SP-4's REQ-RC-034a if adopted):
+
+> **REQ-RC-034b**
+> A composition document MUST NOT exceed the bounds in Table 6-J, and its canonical draft document MUST NOT exceed 4 MiB. A request that exceeds a bound MUST fail with `400`, `error.code=invalid_request` and validation code `composition_limit_exceeded`, whose details name the member in `field` and the bound in `limit`, before any other validation of that member. A preview request MUST fail with `409`, `error.code=conflict` and validation code `composition_preview_limit_exceeded` when the incident already holds the configured number of non-terminal preview Jobs.
+
+| Member | Maximum items | Basis |
+| --- | --- | --- |
+| `deck_ops` | 1,000 | Proposed. |
+| `diagram_decls` | 100 | Reporting `diagrams.count` hard maximum. |
+| `authored_texts` | 1,000 | Proposed. |
+| `section_anchors` of one operation | 500 | Reporting `sections.count` hard maximum. |
+| `label_overrides`, `node_positions`, `edge_routes` of one declaration | 1,000 each | Proposed. |
+| `waypoints` of one edge route | 32 | Unchanged (Table 10-G). |
+
+Table 12-E gains `composition_limit_exceeded` (`error`, `schema_validation`, "A document member exceeds its Table 6-J bound or the canonical draft exceeds its byte bound.") and `composition_preview_limit_exceeded` (`error`, `resource_binding_validation`, as `composition_preview_input_invalid`; "The incident holds the maximum number of non-terminal preview Jobs."). The `validation_codes_test.go` table gains both on adoption.
+
+**SP-11 — Document items carry every member (Tables 10-A, 10-D, 10-E, 10-G, 11-A; REQ-RC-019b).** Gate RB-012.
+
+- In Table 10-A:
+  - `replaces_decl_id`: Default `null` becomes None.
+  - `label_overrides`: Required No becomes Yes, and Default `[]` becomes None.
+  - `layout_mode`: Required No becomes Yes, and Default `auto` becomes None.
+  - `layout`: Required No becomes Yes, and Default `null` becomes None. The Rule cell is unchanged.
+- In Tables 10-D, 10-E and 10-G, the Default cells of `node_positions`, `edge_routes`, `unit`, `origin`, `route_kind` and `waypoints` become None.
+- In Table 11-A, `on_unresolved`: Required No becomes Yes, and Default `fail` becomes None.
+- REQ-RC-019b reads:
+
+> Every request-envelope member with a declared default in Tables 6-B, 6-F and 12-B MUST materialize to that default before validation. Members of composition document items have no defaults: every member of Tables 10-A to 10-G and 11-A MUST be present, and an omitted member fails with validation code `composition_schema_invalid`. Immutable `cartulary.report_composition.v1` bytes MUST include every materialized envelope member. Omitted envelope defaults and explicit default values MUST canonicalize to byte-identical immutable composition documents.
+
+The fixture `portableInvestigation.ts` must send the members on adoption.
+
+**SP-12 — The placeholder interior and the raw-source names (REQ-RC-057, REQ-RC-062).** Gate RB-012.
+
+- In REQ-RC-057, "or whose interior is empty" becomes "or whose interior is empty or consists only of Unicode whitespace".
+- After REQ-RC-062, insert:
+
+> **REQ-RC-062a**
+> An unknown member of a composition diagram declaration, or of any object it contains, whose name is `raw_mermaid`, `mermaid`, `mermaid_source`, `generated_source`, `raw_generated_source`, `raw_graph_query`, `renderer_syntax`, `mmd`, `raw_markdown`, `raw_html`, `nodes`, `edges` or `vertices` MUST fail with validation code `raw_generated_source_invalid` instead of `composition_schema_invalid`, once for that object.
+
+*Confirm at drafting:* RC-FIX-027 says "raw Mermaid text or fragments fail with `raw_generated_source_invalid`". The code detects member names, not string content, and REQ-RC-058 says authored text is not scanned. If the fixture means content, the owner decides between narrowing the fixture to member names and adding a content rule.
+
+#### RC-R3 considered and not taken
+
+- *Dropping the stored `recipient_partition_refs`.* The HTTP audit raised it again, citing `release_scope`, which the view already emits as a constant. The NLSpec makes `release_scope` a Composition constant; `recipient_partition_refs` is a member of Reporting's contract. The RC-R2 decision stands.
+- *Logging and error context on `500`.* `httpapi.InternalAPIError` discards the cause in every module, and no module logs. This is a platform change, recorded for the platform's owner.
+- *A builder UI.* REQ-RC-079 makes it optional, so it is product scope, not refactoring.
+- *A typed composition error-details schema in OpenAPI.* It is a wire contract change with no consumer yet. Revisit it with SP-10's new codes.
+- *A unit test in place of `TestCompositionFreezeVerifiesPersistedVersion_Integration`.* The rollback half needs PostgreSQL. Revisit once G-25 makes the verification a pure function over types.
+- *Making the versions' and preview attempts' foreign keys `ON DELETE RESTRICT`.* That would block incident deletion, which the Incidents owner governs. G-35 (b) removes the runtime's DELETE instead.
+- *Retention of previews and receipts.* It needs a Core 01 and Reporting decision (RB-015).
+- *Revoking UPDATE on `report_compositions`.* Drafts mutate.
+
 ## 8. Validation Plan
 
 The implementation checks below are planned. The sessions recorded here gathered source and selector evidence only for product behavior. Use the exact owner rows below, from the repository root, when a later change affects their scope. [Composition family selectors](../../tools/test_families/module.reportcomposition.json) · [Verification contracts](../../contracts/verification/owners/module.reportcomposition.json)
@@ -581,6 +920,22 @@ Nothing below has been run. Each workstream uses a fresh `CARTULARY_TEST_RUN_ID`
 
 WS-17 registration, for the implementer: add `[51, "reportcomposition"]` to `owner-allocation.mjs` and `[51, "snapshot_reporting"]` to `profileByVersion`, and add the three append-only tables to `runtimeAppendOnlyTables`, all under `tools/database-migrations/`. Migration 00048 is the precedent for grants and index removal.
 
+### RC-R3 planned validation
+
+Nothing below has been run. Each workstream uses a fresh `CARTULARY_TEST_RUN_ID` and runs from the repository root. U, L, A, P, T and S are the six Composition rows in the table above; WS-20 splits U, and later workstreams use the split rows. New Go tests join a row's selector, followed by `make generate`. A mutation run proves each new case by failing it once against a deliberately broken source, which is then restored byte for byte.
+
+| Workstream | Rows and checks | Why these |
+| --- | --- | --- |
+| WS-19 | `make test-slice OWNER=module.reportcomposition` at the starting commit; then L, A and P with the G-23 cases; one mutation run on L | Baseline; version reads cross validate, preview and the version route |
+| WS-20 | U (then its split rows), L, T, S; `make generate`; `make source-check CHECK=generated`; mutation runs on the new layout and placeholder cases | New cases and renamed or regrouped tests |
+| WS-21 | All six rows; `make test-slice OWNER=module.reporting`; `make lint CHECK=go` and `CHECK=backend-boundary` | Every validator and the encoder change; the shared grammars move into Reporting contract packages |
+| WS-22 | P, T; `make test-slice OWNER=module.reporting`; the Reporting recovery rows | Render input, admission and recovery consume the typed source |
+| WS-23 | All six rows; `make generate`; `make source-check CHECK=generated` and `CHECK=schema`; `make openapi-compatibility-check`; `make lint CHECK=types`, `CHECK=go` and `CHECK=backend-boundary` | Error mapping, list-query codes, OpenAPI responses and generated client types |
+| WS-24 | S, P; `make test-slice OWNER=module.reporting`; an `EXPLAIN` of the enumeration under `plan_cache_mode=force_generic_plan` inside a one-off probe, removed afterwards | Locking and readiness enumeration |
+| WS-25 | U, L, A; the contract checks of WS-23; the Recovery browser rows if SP-11 changed the fixture | Bounds, the preview cap, the list item and their OpenAPI projections |
+| WS-26 | `make generate`; `make migration-drift`; `make source-check CHECK=migration-input`, `CHECK=generated` and `CHECK=schema`; a one-off Up/Down probe inside a registered migration test, removed afterwards; owner slices for `module.reportcomposition`, `module.database_migrations` and `module.reporting`; the Recovery catalog rows and the two `reference_pack_retained_admission` rows | As WS-17: no registered test rolls back a recent migration, and grants, keys and indexes are projected into the ownership manifest |
+| WS-27 | `make test-affected TARGET=check` and `TARGET=ci` over the changed paths; the three `ci`-only Recovery browser rows; any other `ci`-only row with a concrete risk; one `make check`; `make lint-markdown` | Effort-end acceptance under the owner's standing practice. `ci` and `release-check` are not run. |
+
 ## 9. Top-Level Work Tracker
 
 | ID | Work item | Workstream | Status | Depends on | Evidence or artifact | Exit condition |
@@ -617,6 +972,19 @@ WS-17 registration, for the implementer: add `[51, "reportcomposition"]` to `own
 | RC-030 | Apply migration 00051 (G-20) | RC-R2 WS-17 | DONE | RC-027, RB-005, RB-009 | §7 G-20 | The authorized items are applied, the Down is proved once, and no other DDL is present. |
 | RC-031 | Remove legacy NLSpec text (G-22) | SP-5 to SP-8 | HELD | RB-008 | §7 G-22 | Each unit is adopted and recorded in Appendix J, or declined. |
 | RC-032 | Validate RC-R2 and hand off | RC-R2 WS-18 | DONE | RC-018 to RC-030 | §8 RC-R2 planned validation | The selected checks pass and §§2 and 9–12 describe the final state. |
+| RC-033 | Run the RC-R3 baseline and answer every missing version alike (G-23) | RC-R3 WS-19 | DONE (not committed) | Owner's go-ahead | §7 G-23 | The six rows pass; validate and preview answer `404 composition_version_not_found`. |
+| RC-034 | Add the missing rejecting cases and pin canonical bytes (G-24) | RC-R3 WS-20 | PLANNED | RC-033 | §7 G-24 | Each rule named in G-24 has a rejecting case, and golden vectors sit in the test file. |
+| RC-035 | Decode each document once into types (G-25, Composition) | RC-R3 WS-21 | PLANNED | RC-034 | §7 G-25 | No validator takes `map[string]any`, and the golden vectors are unchanged. |
+| RC-036 | Report every issue for every source (G-26) | RC-R3 WS-21 | PLANNED | RC-035 | §7 G-26 | One defective document gets the same issues from all three sources. |
+| RC-037 | Remove item defaults, or apply them once (G-27) | RC-R3 WS-21, SP-11 | PLANNED | RC-035; RB-012 decides which | §7 G-27 | Defaults live in one place, or nowhere if SP-11 is adopted. |
+| RC-038 | Share the three Reporting grammars (G-28) | RC-R3 WS-21 | PLANNED | RC-035 | §7 G-28 | Composition holds no copy of a Reporting grammar. |
+| RC-039 | Reporting consumes the typed source (G-25, Reporting) | RC-R3 WS-22 | PLANNED | RC-035 | §7 G-25 | Reporting decodes a source once per Job and keeps no model of its own. |
+| RC-040 | One rejection type, the Core list query and one operation table (G-29, G-30, G-31) | RC-R3 WS-23 | PLANNED | RC-035 | §7 G-29 to G-31 | Each rejection is classified once, and each list query follows Core REQ-01-583. |
+| RC-041 | Share-lock previews and page the retained enumeration (G-32, G-33) | RC-R3 WS-24 | PLANNED | RC-039, RC-040 | §7 G-32, G-33 | Two previews of one composition proceed together, and every retained row is read once. |
+| RC-042 | Bound documents, previews and list items (G-34, SP-10, SP-4) | RC-R3 WS-25 | PLANNED; bounds gated by RB-013, item by RB-006 | RC-035, RC-040 | §7 G-34 | Each bound is refused one item over, or held at its gate. |
+| RC-043 | Apply migration 00052 (G-35, G-36) | RC-R3 WS-26 | PLANNED; gated by RB-014 | RC-041; RC-042 if SP-4 is adopted | §7 G-35, G-36 | The authorized items are applied and the Down is proved once, or the migration is held. |
+| RC-044 | Adopt SP-9, SP-11 and SP-12 | SP-9, SP-11, SP-12 | HELD | RB-012 | §7 RC-R3 proposed specification units | Each unit is adopted and recorded in Appendix J, or declined. |
+| RC-045 | Validate RC-R3 and hand off | RC-R3 WS-27 | PLANNED | RC-033 to RC-043 | §8 RC-R3 planned validation | The selected checks pass, and §§1, 2 and 9–12 describe the final state. |
 
 ## 10. Session Handoff Log
 
@@ -713,9 +1081,21 @@ Times are Eastern Standard Time on December 13, 2026. The 22:33 discovery checkp
 | 21:26 | Claude / RC-R2 WS-18 | RC-R2 validated and handed off, not committed | Every changed path of RC-R2 (68 files). **Wrote this tracker only:** §1 status paragraph, §2 inventory (38 files), §9 RC-032, §11 summary, §12 RC-R2 criteria and the inventory criterion, this row. | `make test-affected TARGET=check` and `TARGET=ci` over the changed paths; `ci`-only selections `rc2-ws18-recbrowser-20261215a` (the three Recovery browser rows RC-R1 WS-8 used), `rc2-ws18-genhist-20261215a` (`harness.generated_artifacts.support.migration_history_checker`), `rc2-ws18-dbm-20261215a` (`module.database_migrations.unit.schema_bootstrap_guard`), `rc2-ws18-openapi-20261215a` (`platform.openapi.unit.deterministic_assembly_742e38b57c`), `rc2-ws18-webarch-20261215a` (`web.architecture.support.fallow_static_and_protocol_analyzer_assurance_0794130901`); `make check` run `rc2-ws18-check-20261215a`; `make lint-markdown` | All pass. The affected sets are 266 units and 1,694 rows for `check` and 356 units and 2,413 rows for `ci`, because the migration and the generated OpenAPI artifacts are in most PostgreSQL units' keys. Of the 719 `ci`-only rows, the five selections above carry a concrete risk from this change (the Recovery browser flows create, freeze and release a composition; the migration history, bootstrap guard and OpenAPI assembly read the changed inputs; the protocol analyzer reads the regenerated TypeScript). The rest are browser and process rows of other owners, reached only through harness-wide keys, so they were not run. `make check`: 397 of 397 units pass (242 executed, 124 exact-cache hits, 31 bypasses), no contract-evidence violation, 423 s. `ci` and `release-check` were not run. | RB-006, RB-008, RB-010, RB-011 (owner decisions; none blocks the delivered work) | Owner: review and commit the uncommitted RC-R2 change; answer RB-006 and RB-008 |
 | 21:31 | Claude / RC-R2 commit | RC-R2 committed | The owner asked to commit the working tree, then to record the hash. Committed all 68 RC-R2 paths as `cbab2574b` ("Tighten Report Composition and pin its retained rows (RC-R2)"). **Wrote this tracker only:** §1 status paragraph, §2 intro, §11 RB-005 and this row. | `git status`, `git commit`, `make lint-markdown` | The working tree was clean after the commit; nothing is pushed. The "not committed" entries in the WS-10 to WS-18 rows were true when written and are left as recorded. | RB-006, RB-008, RB-010, RB-011 (owner decisions) | Owner: answer RB-006 and RB-008 |
 
+### RC-R3 planning (2026-12-15 ET)
+
+| Time | Agent/session | Current state | Files inspected or touched | Commands run | Result | Blockers | Next action |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 21:51 | Claude / RC-R3 planning | RC-R3 planned, not started | Three read-only audit agents read the package, its tests and row catalog, the Composition OpenAPI fragment, migrations 00024, 00048, 00050 and 00051, Reporting's Composition consumers (`composition_preview_port.go`, `composition_render_input.go`, `render_admission*.go`, `preview_recovery.go`, `release_recovery.go`, `render_limits.go`, `store.go`), server assembly and the NLSpec. The session then checked each recorded finding in the source: `routes.go` validate and error writers, `store_reads.go`, `store_preview.go`, `store.go`, `release_tuple_facade.go`, `validation_findings.go`, `operation_validation.go`, `draft_validation.go`, `local_validation.go`, `diagram_validation.go`, `render_limits.go`, 00024's keys, grants and cascades, Core 01 REQ-01-583, and NLSpec Tables 6-A2, 10-A to 10-G, 11-A, 12-E and REQ-RC-019b, -057 and -062. **Wrote this tracker only:** §1, §7 "RC-R3 plan", §8 "RC-R3 planned validation", §9 RC-033 to RC-045, §11, §12 and this table. | `git grep`, `sed`, read-only Python over the NLSpec and the OpenAPI fragment, `make lint-markdown` | Gaps G-23 to G-36, WS-19 to WS-27 and SP-9 to SP-12 recorded. One regression in committed work (G-23: validate answers `500` for a missing version since WS-16). One correction to RC-R2 (the list index serves neither half of the list; G-35). Audit line numbers that did not match were corrected, and claims the session could not settle from the source are marked *confirm at implementation* or *suspected*. | RB-006, RB-008, RB-010, RB-012 to RB-015 | The owner's go-ahead for WS-19 alone or for RC-R3; answers to RB-012 to RB-014 |
+
+### RC-R3 execution (2026-12-15 ET)
+
+| Time | Agent/session | Current state | Files inspected or touched | Commands run | Result | Blockers | Next action |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 22:03 | Claude / RC-R3 WS-19 | G-23 done, not committed; the rest of RC-R3 not started | The owner answered "Fix it now", which covers WS-19 only. Composition: `canonical.go`, `api.go`, `routes.go`, `store.go`, `store_reads.go`, `store_preview.go`, `routes_integration_test.go`, `request_scalars_test.go`. **Wrote** those files and this tracker (§7 G-23 note, §9 RC-033, §12, this table). | Baseline reused from `make check` run `rc2-ws18-check-20261215a`: the source has not changed since `cbab2574b` (`66cedcce5` changed only this tracker). `CARTULARY_TEST_RUN_ID=rc3-ws19-rc-20261215a` and `…b make test-slice OWNER=module.reportcomposition`; mutation run `rc3-ws19-mut-20261215a` (L only); `make lint CHECK=go` and `CHECK=backend-boundary`; `CARTULARY_TEST_RUN_ID=rc3-ws19-rpt-20261215a make test-slice OWNER=module.reporting` | The first slice failed only the WS-12 unit case above. After the correction, `…b` passes six of six, and Reporting passes 22 of 22, with no contract-evidence violation. The mutation run restored the old `routes.go`, and L failed at the new validate case with `500 internal_error`, reproducing the regression. The fixed file was then restored byte for byte. Both lints pass. | RB-006, RB-008, RB-010, RB-012 to RB-015 | The owner's go-ahead for WS-20 onward |
+
 ## 11. Open Questions and Blockers
 
-Stable ID RB-001 recorded the earlier Plan Mode file-write restriction. It was resolved when this tracker was created. There is no open blocker to the documentation handoff. RC-R2 closed with four open questions, none of which blocks the delivered work: RB-006 and RB-008 wait for the owner's adoption of proposed NLSpec text, RB-010 needs a Core 01 decision, and RB-011 is informational.
+Stable ID RB-001 recorded the earlier Plan Mode file-write restriction. It was resolved when this tracker was created. There is no open blocker to the documentation handoff. RC-R2 closed with four open questions, none of which blocks the delivered work: RB-006 and RB-008 wait for the owner's adoption of proposed NLSpec text, RB-010 needs a Core 01 decision, and RB-011 is informational. RC-R3 adds RB-012 to RB-015 and carries RB-011 into SP-9.
 
 | ID | Question or blocker | Why it matters | Needed authority or evidence | Current status |
 | --- | --- | --- | --- | --- |
@@ -728,7 +1108,11 @@ Stable ID RB-001 recorded the earlier Plan Mode file-write restriction. It was r
 | RB-008 | Does the owner adopt SP-5, SP-6, SP-7 and SP-8? | They remove legacy NLSpec text and one contradiction. | Explicit adoption of each unit, and for SP-8 the location of the two live rules. | **OPEN.** No implementation work depends on it. |
 | RB-009 | Does the 00051 authorization include one supporting index for the digest foreign key? | The repository's foreign-key check (`tools/database-migrations/foreign-key-coverage.mjs`) refuses a foreign key whose columns do not lead an index. The bindings' primary key covers `composition_id` and `composition_version` but not the digest, so item 4 needs an index on (`composition_id`, `composition_version`, `composition_sha256`). The authorization does not name it. | The owner's answer. | **CLOSED 2026-12-15.** The owner answered "Include the index". Migration 00051 adds exactly that one index with item 4 (`report_composition_release_bindings_version_digest_fk_idx`, WS-17). |
 | RB-010 | Should `client_txn_id` have one grammar on every route that writes `route_idempotency`? | A key longer than the unique index's btree limit (about 2.7 KB) would likely fail with `500`. Core 01 bounds the key at 128 bytes only for the Incidents bodies; Composition's Table 6-B names no bound. Found in WS-12, not verified by a test. | A Core 01 decision on a shared key grammar; then each owner applies it. | **OPEN.** Outside RC-R2; no RC-R2 work depends on it. |
-| RB-011 | Should Table 6-A2 name the outcome of a freeze or preview whose stored source fails validation? | WS-14 answers `409 conflict` with the source's first validation code and commits nothing. A stored draft fails only when it was written outside route validation or before a validator change, so the row is rare, but the NLSpec names no status. | The owner's decision; a Table 6-A2 row if adopted. | **OPEN.** Informational; no RC-R2 work depends on it. |
+| RB-011 | Should Table 6-A2 name the outcome of a freeze or preview whose stored source fails validation? | WS-14 answers `409 conflict` with the source's first validation code and commits nothing. A stored draft fails only when it was written outside route validation or before a validator change, so the row is rare, but the NLSpec names no status. | The owner's decision; a Table 6-A2 row if adopted. | **OPEN; carried into SP-9 by RC-R3.** Informational; no RC-R2 work depends on it. SP-9 (§7, RC-R3) drafts the row, so adopting SP-9 closes this question. |
+| RB-012 | Does the owner adopt SP-9, SP-11 and SP-12, and with which version action? | They name two route outcomes, remove the item defaults and settle two grammar points (G-23, G-27, G-28). | The owner's explicit adoption of each unit; an Appendix J record. | **OPEN.** WS-19 and WS-21 proceed without them. SP-11 decides whether WS-21 removes the item defaults or applies them once. |
+| RB-013 | Does the owner adopt SP-10, and with which values? | Bounds change what clients may send (G-34). | Adoption of SP-10 with a value for each bound and for the preview cap. | **OPEN.** Gates the bounds of WS-25. The implementation-only bound on findings lands in WS-21 regardless. |
+| RB-014 | Does the owner authorize migration 00052 for G-35 items (a) to (d) and G-36? | Schema changes need explicit owner authorization. | DDL authorization, item by item. | **OPEN.** Gates WS-26. |
+| RB-015 | Should finished preview attempts, their Reporting rows and route receipts have a retention rule? | They grow without bound (G-34), and neither NLSpec nor Core 01 sets retention. | A Core 01 and Reporting decision. | **OPEN.** Outside RC-R3; recorded so it is not lost. |
 
 ## 12. Binary Completion Criteria
 
@@ -768,3 +1152,17 @@ Completion here covers the planning document. Production implementation, product
 | Migration 00051 holds only authorized items, and its Down is proved once | Met | RB-005, RB-009; probe run `rc2-ws17-probe-20261215a` |
 | No NLSpec text changes without its own adoption record | Met | RC-R2 changed no file under `docs/` except this tracker (`git status`); SP-4 to SP-8 stay unadopted, RB-006 and RB-008 |
 | The effort-end validation passes and the handoff describes the final state | Met | RC-032; `make check` run `rc2-ws18-check-20261215a`; §10 row 21:26; §§1, 2 and 9–12 updated |
+
+**RC-R3 completion criteria.**
+
+| Criterion | Result | Evidence |
+| --- | --- | --- |
+| No route answers `500` for a client mistake in a version, a list query or a document value | Partly met: versions done (WS-19); list query and document values pending | G-23 L cases and mutation run `rc3-ws19-mut-20261215a`; G-30 L cases; G-36's NUL case |
+| Each rule named in G-24 has a rejecting case, and canonical bytes are pinned by vectors the encoder does not compute | Not started | Split U rows |
+| A document is decoded once per request and once per Reporting Job, and no validator takes `map[string]any` | Not started | G-25 search and benchmark |
+| Composition holds no copy of a Reporting grammar | Not started | G-28 |
+| Each rejection is classified once, and the list query follows Core REQ-01-583 | Not started | G-29 and G-30 cases |
+| Every document array and draft has a declared bound and previews have a cap, or the bounds are held at RB-013 | Not started | G-34 |
+| The database refuses a second binding per release and a runtime composition delete, or the migration is held at RB-014 | Not started | G-35 probe |
+| No NLSpec text changes without its own adoption record | Not started | Appendix J |
+| The effort-end validation passes and the handoff describes the final state | Not started | RC-045 |

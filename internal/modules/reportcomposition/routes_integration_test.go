@@ -2,6 +2,7 @@ package reportcomposition_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"reflect"
@@ -236,6 +237,19 @@ func TestCompositionPublicLifecycleAndAuthority_Integration(t *testing.T) {
 	}
 	for _, source := range []map[string]any{{"source_kind": "draft", "composition_version": "v1"}, {"source_kind": "version"}, {"source_kind": "inline"}} {
 		denied(do("viewer", http.MethodPost, resource+"/validate", source), http.StatusBadRequest, "invalid_request", "composition_source_invalid")
+	}
+	// Table 12-E: a version the composition does not hold is a missing
+	// version on every route that selects one, in its path or its body, even
+	// beyond the representable range; it creates nothing.
+	beforeMissingVersion := retainedCounts()
+	for i, missing := range []string{"v99", "v99999999999999999999"} {
+		denied(do("viewer", http.MethodPost, resource+"/validate", map[string]any{"source_kind": "version", "composition_version": missing}), http.StatusNotFound, "not_found", "composition_version_not_found")
+		body := previewBody(fmt.Sprintf("preview-missing-version-%d", i))
+		body["source_kind"], body["composition_version"] = "version", missing
+		denied(do("viewer", http.MethodPost, resource+"/preview", body), http.StatusNotFound, "not_found", "composition_version_not_found")
+	}
+	if retainedCounts() != beforeMissingVersion {
+		t.Fatal("a missing-version request created state")
 	}
 	for _, retiredInput := range []map[string]any{{"validation_context": nil}, {"validation_context": map[string]any{}}, {"release_scope": "external_release"}, {"release_scope": nil}} {
 		denied(do("viewer", http.MethodPost, resource+"/validate", retiredInput), http.StatusBadRequest, "invalid_request", "composition_schema_invalid")
