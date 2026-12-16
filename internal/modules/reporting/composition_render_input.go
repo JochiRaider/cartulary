@@ -22,41 +22,43 @@ func decodeCompositionRenderInput(raw json.RawMessage) (reportcomposition.Render
 }
 
 // compositionRegisteredReasons are the Table 12-E codes Reporting's closed
-// reason-code registry (Table 23-F) lists, each with its registered failure
-// code.
-var compositionRegisteredReasons = map[reportcomposition.ValidationCode]string{
-	reportcomposition.CodeTemplateMismatch:             "composition_invalid",
-	reportcomposition.CodeDigestMismatch:               "composition_invalid",
-	reportcomposition.CodeAuthoredTitleLimitExceeded:   "composition_invalid",
-	reportcomposition.CodeAuthoredTextLimitExceeded:    "composition_invalid",
-	reportcomposition.CodeAuthoredSubjectRefUnresolved: "composition_invalid",
-	reportcomposition.CodeDiagramLabelOverrideInvalid:  "composition_invalid",
-	reportcomposition.CodeDiagramSelectionMissingRef:   "graph_projection_unavailable",
-	reportcomposition.CodeReplacementTargetMissing:     "composition_invalid",
-	reportcomposition.CodeDiagramLayoutInvalid:         "composition_invalid",
-	reportcomposition.CodeDiagramLayoutDuplicateTarget: "composition_invalid",
-	reportcomposition.CodeDiagramLayoutUnknownTarget:   "composition_invalid",
-	reportcomposition.CodeDuplicateDiagramInsert:       "composition_invalid",
+// reason-code registry (Table 23-F) lists for a composition input.
+var compositionRegisteredReasons = map[reportcomposition.ValidationCode]bool{
+	reportcomposition.CodeTemplateMismatch:             true,
+	reportcomposition.CodeDigestMismatch:               true,
+	reportcomposition.CodeAuthoredTitleLimitExceeded:   true,
+	reportcomposition.CodeAuthoredTextLimitExceeded:    true,
+	reportcomposition.CodeAuthoredSubjectRefUnresolved: true,
+	reportcomposition.CodeDiagramLabelOverrideInvalid:  true,
+	reportcomposition.CodeDiagramSelectionMissingRef:   true,
+	reportcomposition.CodeReplacementTargetMissing:     true,
+	reportcomposition.CodeDiagramLayoutInvalid:         true,
+	reportcomposition.CodeDiagramLayoutDuplicateTarget: true,
+	reportcomposition.CodeDiagramLayoutUnknownTarget:   true,
+	reportcomposition.CodeDuplicateDiagramInsert:       true,
 }
 
 // compositionRefusal names, in Table 23-F, a composition document
-// Composition's reader refused, or is nil when err is not such a refusal. A
-// code the registry lists keeps its token and its registered failure code; a
-// schema or source-kind defect is invalid_schema_id, and any other code
-// invalid_scalar_value, both under composition_invalid.
+// Composition's reader refused, or is nil when err is not such a refusal.
+// Every such refusal is the composition input's defect, so its failure code is
+// composition_invalid (REQ-RPT-079e): a code the registry lists keeps its
+// token, a schema or source-kind defect is invalid_schema_id, and any other
+// code invalid_scalar_value. Composition reports a missing selection reference
+// only for a label override's target, the case Table 23-F pairs with
+// composition_invalid (Reporting 1.6.0).
 func compositionRefusal(err error) *renderValidationError {
 	var invalid *reportcomposition.RenderSourceError
 	if !errors.As(err, &invalid) {
 		return nil
 	}
-	if failure, listed := compositionRegisteredReasons[invalid.Code]; listed {
-		return newRenderValidationError(failure, invalid.Code.String())
+	reason := "invalid_scalar_value"
+	switch {
+	case compositionRegisteredReasons[invalid.Code]:
+		reason = invalid.Code.String()
+	case invalid.Code == reportcomposition.CodeSchemaInvalid, invalid.Code == reportcomposition.CodeSourceInvalid:
+		reason = "invalid_schema_id"
 	}
-	switch invalid.Code {
-	case reportcomposition.CodeSchemaInvalid, reportcomposition.CodeSourceInvalid:
-		return newRenderValidationError("composition_invalid", "invalid_schema_id")
-	}
-	return newRenderValidationError("composition_invalid", "invalid_scalar_value")
+	return newRenderValidationError("composition_invalid", reason)
 }
 
 func validateCompositionRenderBinding(source *reportcomposition.RenderSource, contract TemplateContract, model RedactedExportModel, scope string, profile RedactionProfileView) error {

@@ -33,3 +33,14 @@ func answerOf(err error) *httpapi.APIError {
 	}
 	return failure(err)
 }
+
+// decodeBody admits raw as serve does and then decodes it: the answer a
+// route gives a body before its store runs.
+func decodeBody[T any](raw map[string]json.RawMessage, decode func(requestBody) (T, error)) (T, error) {
+	body, rejected := admitBody(raw)
+	if rejected != nil {
+		var zero T
+		return zero, rejected
+	}
+	return decode(body)
+}

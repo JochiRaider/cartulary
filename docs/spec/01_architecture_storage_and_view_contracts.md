@@ -4956,6 +4956,13 @@ Boundary values that are syntactically valid but do not equal the current commit
 | `unsupported_output_kind` | The requested `output_kind` is outside the current Snapshot and Reporting profile. |
 | `unsupported_release_scope` | The requested `release_scope` is outside the current Snapshot and Reporting profile. |
 | `recipient_partitions_not_allowed` | `recipient_partition_refs[]` is non-empty for a non-external release scope. |
+| `composition_tuple_incomplete` | The composition tuple members `composition_id`, `composition_version`, and `composition_sha256` are neither all `null` nor all non-null (Reporting NLSpec REQ-RPT-027f). |
+| `composition_not_found` | The composition tuple names no composition resource in the release's incident. |
+| `composition_version_not_found` | The composition tuple names no immutable version of an in-incident composition resource. |
+| `composition_digest_mismatch` | The tuple's `composition_sha256` differs from the digest of the named composition version. |
+| `composition_template_mismatch` | The named composition's template id or version differs from the release's. |
+
+A stored composition version that the Report Composition reader refuses at release creation fails with the reason code Reporting NLSpec Table 23-F pairs with the refusal: one of `authored_title_limit_exceeded`, `authored_text_limit_exceeded`, `authored_subject_ref_unresolved`, `diagram_label_override_invalid`, `diagram_selection_missing_ref`, `composition_replacement_target_missing`, `diagram_layout_invalid`, `diagram_layout_duplicate_target`, `diagram_layout_unknown_target`, `composition_duplicate_diagram_insert`, `composition_digest_mismatch`, `composition_template_mismatch`, `invalid_schema_id`, or `invalid_scalar_value`.
 
 `release_render_failed` `error.details.reason_code` values:
 

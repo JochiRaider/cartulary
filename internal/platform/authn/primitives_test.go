@@ -87,6 +87,32 @@ func TestWritableStringContractsRejectOnlyC0C1Controls(t *testing.T) {
 			}
 		})
 	}
+
+	// A client_txn_id is bounded in UTF-8 bytes, not scalars, and is never
+	// normalized: surrounding spaces and format characters are its own.
+	for _, tc := range []struct {
+		name, raw string
+		ok        bool
+	}{
+		{"at the byte bound", strings.Repeat("k", ClientTxnIDMaxBytes), true},
+		{"a two-byte scalar ending at the bound", strings.Repeat("k", ClientTxnIDMaxBytes-2) + "é", true},
+		{"a two-byte scalar crossing the bound", strings.Repeat("k", ClientTxnIDMaxBytes-1) + "é", false},
+		{"one byte over", strings.Repeat("k", ClientTxnIDMaxBytes+1), false},
+		{"surrounding spaces and ZWJ", " key\u200Dpart ", true},
+		{"empty", "", false},
+		{"whitespace only", " \u2003\t ", false},
+		{"C0 NUL", "a\u0000b", false},
+		{"C0 BEL", "a\u0007b", false},
+		{"DEL", "a\u007Fb", false},
+		{"C1 NEL", "a\u0085b", false},
+		{"invalid UTF-8", "a\xffb", false},
+	} {
+		t.Run("client_txn_id "+tc.name, func(t *testing.T) {
+			if ok := ValidClientTxnID(tc.raw); ok != tc.ok {
+				t.Fatalf("ValidClientTxnID(%q) = %v, want %v", tc.raw, ok, tc.ok)
+			}
+		})
+	}
 }
 
 func TestSessionTiming(t *testing.T) {

@@ -73,7 +73,7 @@ func readRetainedRenderTx(ctx context.Context, jobReader jobs.RetainedJobReader,
 			source.TemplateID != a.TemplateContract.TemplateID || source.TemplateVersion != a.TemplateContract.TemplateVersion ||
 			source.RedactionProfileID != a.Profile.ProfileID || source.RedactionProfileVersion != a.Profile.Version ||
 			a.ExpectedProfileSHA256 == nil || source.RedactionProfileSHA256 != *a.ExpectedProfileSHA256 ||
-			source.OutputKind != a.OutputKind || source.RenderEnvironmentProfile != "cartulary.reporting.local.v1" ||
+			source.OutputKind != a.OutputKind || source.RenderEnvironmentProfile != localRenderEnvironmentProfileID ||
 			!equalFrozenJSON(source.OutputOptions, a.OutputOptions) || !equalFrozenJSON(source.GraphProjectionRefs, a.GraphProjectionRefs) ||
 			!equalFrozenJSON(source.RecipientPartitionRefs, []byte(`[]`)) || !equalFrozenJSON(source.PreviewSourceJSON, a.CompositionJSON) ||
 			!equalOptionalString(source.CompositionSHA256, a.CompositionSHA256) {
@@ -93,43 +93,6 @@ func readRetainedRenderTx(ctx context.Context, jobReader jobs.RetainedJobReader,
 		}
 	}
 	return a, digest, retained, nil
-}
-
-// retainedRenderPageSize is how many render Jobs readiness reads per page.
-const retainedRenderPageSize = 128
-
-// forEachRetainedRenderJobTx visits every retained render Job of one kind in
-// Job order, reading keyset pages of pageSize (G-33). The first page and every
-// later page have their own statement, so each is a plain range on the primary
-// key under a generic plan. A page's rows are closed before any is visited, so
-// visit may read through the same transaction.
-func forEachRetainedRenderJobTx(ctx context.Context, tx pgx.Tx, kind string, pageSize int, visit func(uuid.UUID) error) error {
-	var after *uuid.UUID
-	for {
-		var rows pgx.Rows
-		var err error
-		if after == nil {
-			rows, err = tx.Query(ctx, `SELECT job_id FROM reporting_job_payloads WHERE job_kind=$1 ORDER BY job_id LIMIT $2`, kind, pageSize)
-		} else {
-			rows, err = tx.Query(ctx, `SELECT job_id FROM reporting_job_payloads WHERE job_kind=$1 AND job_id>$3 ORDER BY job_id LIMIT $2`, kind, pageSize, *after)
-		}
-		if err != nil {
-			return err
-		}
-		page, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
-		if err != nil {
-			return err
-		}
-		for _, id := range page {
-			if err := visit(id); err != nil {
-				return err
-			}
-		}
-		if len(page) < pageSize {
-			return nil
-		}
-		after = &page[len(page)-1]
-	}
 }
 
 func validateRenderJobAdmission(a renderAdmission, id uuid.UUID, retained jobs.RetainedExtensionJob) error {

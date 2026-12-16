@@ -29,7 +29,7 @@ func TestCompositionReceiptsReplayOnlyThroughOwningIncident_Integration(t *testi
 	store := newCompositionStore(db)
 	owning, other, actor, now := fixture.incidentID, fixture.otherIncidentID, fixture.userID, fixture.now
 
-	create, apiErr := decodeCreateDraftRequest(testMembers(`{"client_txn_id":"receipt-create","template_id":"cartulary.report.default","template_version":"1"}`))
+	create, apiErr := decodeBody(testMembers(`{"client_txn_id":"receipt-create","template_id":"cartulary.report.default","template_version":"1"}`), decodeCreateDraftRequest)
 	if apiErr != nil {
 		t.Fatal(apiErr)
 	}
@@ -40,17 +40,17 @@ func TestCompositionReceiptsReplayOnlyThroughOwningIncident_Integration(t *testi
 	compositionID := created.payload.(resourceView).CompositionID
 	decode := func(body string) draftVersionRequest {
 		t.Helper()
-		request, apiErr := decodeDraftVersionRequest(testMembers(body))
+		request, apiErr := decodeBody(testMembers(body), decodeDraftVersionRequest)
 		if apiErr != nil {
 			t.Fatal(apiErr)
 		}
 		return request
 	}
-	update, apiErr := decodeUpdateDraftRequest(testMembers(`{"client_txn_id":"receipt-update","base_draft_version":1,"authored_texts":[]}`))
+	update, apiErr := decodeBody(testMembers(`{"client_txn_id":"receipt-update","base_draft_version":1,"authored_texts":[]}`), decodeUpdateDraftRequest)
 	if apiErr != nil {
 		t.Fatal(apiErr)
 	}
-	changedUpdate, apiErr := decodeUpdateDraftRequest(testMembers(`{"client_txn_id":"receipt-update","base_draft_version":9}`))
+	changedUpdate, apiErr := decodeBody(testMembers(`{"client_txn_id":"receipt-update","base_draft_version":9}`), decodeUpdateDraftRequest)
 	if apiErr != nil {
 		t.Fatal(apiErr)
 	}
@@ -139,7 +139,7 @@ SELECT jsonb_build_object(
 
 	// Preview: a committed acknowledgment replays without a second admission,
 	// and another incident reaches neither the receipt nor Reporting.
-	preview, apiErr := decodePreviewRequest(testMembers(`{"client_txn_id":"receipt-preview","source_kind":"draft","snapshot_id":"snapshot","derivation_version":"cartulary.reporting_derivation_profile.v2","template_id":"cartulary.report.default","template_version":"1","redaction_profile_id":"profile","redaction_profile_version":"1","redaction_profile_sha256":"` + fixture.digest + `","render_environment_profile_id":"local","output_kind":"slidev"}`))
+	preview, apiErr := decodeBody(testMembers(`{"client_txn_id":"receipt-preview","source_kind":"draft","snapshot_id":"snapshot","derivation_version":"cartulary.reporting_derivation_profile.v2","template_id":"cartulary.report.default","template_version":"1","redaction_profile_id":"profile","redaction_profile_version":"1","redaction_profile_sha256":"`+fixture.digest+`","render_environment_profile_id":"local","output_kind":"slidev"}`), decodePreviewRequest)
 	if apiErr != nil {
 		t.Fatal(apiErr)
 	}
@@ -149,7 +149,7 @@ SELECT jsonb_build_object(
 		t.Fatal(err)
 	}
 	previewKey := authn.RouteIdempotencyKey{RouteKey: "report_compositions.preview", ActorUserID: actor, ScopeKey: compositionID.String(), ClientTxnID: preview.ClientTxnID}
-	if err := authn.InsertRouteIdempotencyPayload(ctx, tx, previewKey, nil, hashRequest(preview.Normalized), http.StatusAccepted, acknowledgment); err != nil {
+	if err := authn.InsertRouteIdempotencyPayload(ctx, tx, previewKey, nil, sha256Sum(preview.Normalized), http.StatusAccepted, acknowledgment); err != nil {
 		t.Fatal(err)
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -173,7 +173,7 @@ SELECT jsonb_build_object(
 
 	// Table 6-A2: an exact replay precedes fresh validation, so a committed
 	// create replays even when the current validator rejects its draft (G-29).
-	stale, err := decodeCreateDraftRequest(testMembers(`{"client_txn_id":"receipt-stale-create","template_id":"cartulary.report.default","template_version":"1","deck_ops":[{"op_id":"stale"}]}`))
+	stale, err := decodeBody(testMembers(`{"client_txn_id":"receipt-stale-create","template_id":"cartulary.report.default","template_version":"1","deck_ops":[{"op_id":"stale"}]}`), decodeCreateDraftRequest)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,7 +186,7 @@ SELECT jsonb_build_object(
 		t.Fatal(err)
 	}
 	staleKey := authn.RouteIdempotencyKey{RouteKey: routeKeyCreate, ActorUserID: actor, ScopeKey: owning.String(), ClientTxnID: stale.ClientTxnID}
-	if err := authn.InsertRouteIdempotencyPayload(ctx, tx, staleKey, nil, hashRequest(stale.Normalized), http.StatusCreated, staleReceipt); err != nil {
+	if err := authn.InsertRouteIdempotencyPayload(ctx, tx, staleKey, nil, sha256Sum(stale.Normalized), http.StatusCreated, staleReceipt); err != nil {
 		t.Fatal(err)
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -224,7 +224,7 @@ func TestCompositionFreezeVerifiesPersistedVersion_Integration(t *testing.T) {
 	store := newCompositionStore(db)
 	owning, actor, now := fixture.incidentID, fixture.userID, fixture.now
 
-	create, apiErr := decodeCreateDraftRequest(testMembers(`{"client_txn_id":"persisted-create","template_id":"cartulary.report.default","template_version":"1"}`))
+	create, apiErr := decodeBody(testMembers(`{"client_txn_id":"persisted-create","template_id":"cartulary.report.default","template_version":"1"}`), decodeCreateDraftRequest)
 	if apiErr != nil {
 		t.Fatal(apiErr)
 	}
@@ -233,7 +233,7 @@ func TestCompositionFreezeVerifiesPersistedVersion_Integration(t *testing.T) {
 		t.Fatal(err)
 	}
 	compositionID := created.payload.(resourceView).CompositionID
-	freeze, apiErr := decodeDraftVersionRequest(testMembers(`{"client_txn_id":"persisted-freeze","base_draft_version":1}`))
+	freeze, apiErr := decodeBody(testMembers(`{"client_txn_id":"persisted-freeze","base_draft_version":1}`), decodeDraftVersionRequest)
 	if apiErr != nil {
 		t.Fatal(apiErr)
 	}
@@ -305,7 +305,7 @@ func TestCompositionWritersAdmitOnlyReadableSources_Integration(t *testing.T) {
 	store := newCompositionStore(db)
 	owning, actor, now := fixture.incidentID, fixture.userID, fixture.now
 
-	create, apiErr := decodeCreateDraftRequest(testMembers(`{"client_txn_id":"readable-create","template_id":"cartulary.report.default","template_version":"1"}`))
+	create, apiErr := decodeBody(testMembers(`{"client_txn_id":"readable-create","template_id":"cartulary.report.default","template_version":"1"}`), decodeCreateDraftRequest)
 	if apiErr != nil {
 		t.Fatal(apiErr)
 	}
@@ -314,11 +314,11 @@ func TestCompositionWritersAdmitOnlyReadableSources_Integration(t *testing.T) {
 		t.Fatal(err)
 	}
 	compositionID := created.payload.(resourceView).CompositionID
-	freeze, apiErr := decodeDraftVersionRequest(testMembers(`{"client_txn_id":"readable-freeze","base_draft_version":1}`))
+	freeze, apiErr := decodeBody(testMembers(`{"client_txn_id":"readable-freeze","base_draft_version":1}`), decodeDraftVersionRequest)
 	if apiErr != nil {
 		t.Fatal(apiErr)
 	}
-	preview, apiErr := decodePreviewRequest(testMembers(`{"client_txn_id":"readable-preview","source_kind":"draft","snapshot_id":"snapshot","derivation_version":"cartulary.reporting_derivation_profile.v2","template_id":"cartulary.report.default","template_version":"1","redaction_profile_id":"profile","redaction_profile_version":"1","redaction_profile_sha256":"` + fixture.digest + `","render_environment_profile_id":"local","output_kind":"slidev"}`))
+	preview, apiErr := decodeBody(testMembers(`{"client_txn_id":"readable-preview","source_kind":"draft","snapshot_id":"snapshot","derivation_version":"cartulary.reporting_derivation_profile.v2","template_id":"cartulary.report.default","template_version":"1","redaction_profile_id":"profile","redaction_profile_version":"1","redaction_profile_sha256":"`+fixture.digest+`","render_environment_profile_id":"local","output_kind":"slidev"}`), decodePreviewRequest)
 	if apiErr != nil {
 		t.Fatal(apiErr)
 	}
@@ -414,7 +414,7 @@ SELECT jsonb_build_object(
 	if _, err := db.Exec(ctx, `UPDATE report_composition_versions SET canonical_composition_bytes = $2, composition_sha256 = $3 WHERE composition_id = $1 AND composition_version = 1`, compositionID, defective, digest); err != nil {
 		t.Fatal(err)
 	}
-	versionPreview, apiErr := decodePreviewRequest(testMembers(`{"client_txn_id":"readable-version-preview","source_kind":"version","composition_version":"v1","snapshot_id":"snapshot","derivation_version":"cartulary.reporting_derivation_profile.v2","template_id":"cartulary.report.default","template_version":"1","redaction_profile_id":"profile","redaction_profile_version":"1","redaction_profile_sha256":"` + fixture.digest + `","render_environment_profile_id":"local","output_kind":"slidev"}`))
+	versionPreview, apiErr := decodeBody(testMembers(`{"client_txn_id":"readable-version-preview","source_kind":"version","composition_version":"v1","snapshot_id":"snapshot","derivation_version":"cartulary.reporting_derivation_profile.v2","template_id":"cartulary.report.default","template_version":"1","redaction_profile_id":"profile","redaction_profile_version":"1","redaction_profile_sha256":"`+fixture.digest+`","render_environment_profile_id":"local","output_kind":"slidev"}`), decodePreviewRequest)
 	if apiErr != nil {
 		t.Fatal(apiErr)
 	}
@@ -449,7 +449,7 @@ func TestCompositionListPageReadsOneConnection_Integration(t *testing.T) {
 		t.Fatal(err)
 	}
 	store := newCompositionStore(db)
-	create, apiErr := decodeCreateDraftRequest(testMembers(`{"client_txn_id":"list-page-create","template_id":"cartulary.report.default","template_version":"2"}`))
+	create, apiErr := decodeBody(testMembers(`{"client_txn_id":"list-page-create","template_id":"cartulary.report.default","template_version":"2"}`), decodeCreateDraftRequest)
 	if apiErr != nil {
 		t.Fatal(apiErr)
 	}

@@ -25,7 +25,7 @@ func ValidateRetainedPreviews(ctx context.Context, jobReader jobs.RetainedJobRea
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	var admissions, outputs int64
-	err = forEachRetainedRenderJobTx(ctx, tx, reportingJobKindCompositionPreview, retainedRenderPageSize, func(id uuid.UUID) error {
+	err = eachRetainedKeyTx(ctx, tx, compositionPreviewJobs, retainedPageSize, func(id uuid.UUID) error {
 		output, err := validateRetainedPreviewTx(ctx, jobReader, tx, references, id)
 		if err != nil {
 			return err

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -19,14 +20,35 @@ import (
 )
 
 // Extends the owner-routed real preview scenario, including tokenized output.
-// assertRetainedRenderPages walks the render Jobs readiness reads in pages of
-// several sizes (G-33): each Job is visited once and in Job order, also when a
-// page ends exactly at the last Job.
-func assertRetainedRenderPages(t *testing.T, harness *appsupport.ServerHarness) {
+// assertRetainedReadinessPaging walks every key readiness reads in pages of
+// several sizes (G-33, G-60): each key is visited once and in key order, also
+// when a page ends exactly at the last key. Each walk named in spanning must
+// hold at least two keys, so pages of one span several pages. For a spanning
+// walk whose readiness check takes a page size, its greatest key is corrupted
+// and the check runs in pages of one, where that key is never on the first
+// page: the check must refuse the row, so it read the last page, and accept
+// it restored.
+func assertRetainedReadinessPaging(t *testing.T, harness *appsupport.ServerHarness, spanning ...string) {
 	t.Helper()
 	ctx := context.Background()
-	for _, kind := range []string{"composition_preview", "release_create"} {
-		rows, err := harness.Pool.Query(ctx, `SELECT job_id FROM reporting_job_payloads WHERE job_kind=$1 ORDER BY job_id`, kind)
+	type walk struct {
+		name, keys string
+		args       []any
+		read       func(pgx.Tx, int) ([]uuid.UUID, error)
+	}
+	var walks []walk
+	for _, kind := range []string{"composition_preview", "release_create", "snapshot_create"} {
+		walks = append(walks, walk{kind, `SELECT job_id FROM reporting_job_payloads WHERE job_kind=$1 ORDER BY job_id`, []any{kind}, func(tx pgx.Tx, size int) ([]uuid.UUID, error) {
+			return reporting.RetainedKeysForTest(ctx, tx, kind, size)
+		}})
+	}
+	for _, table := range []struct{ name, key string }{{"reporting_snapshots", "snapshot_id"}, {"reporting_composition_preview_outputs", "preview_attempt_id"}, {"reporting_render_bundles", "release_id"}} {
+		walks = append(walks, walk{table.name, `SELECT ` + table.key + ` FROM ` + table.name + ` ORDER BY ` + table.key, nil, func(tx pgx.Tx, size int) ([]uuid.UUID, error) {
+			return reporting.RetainedKeysForTest(ctx, tx, table.name, size)
+		}})
+	}
+	for _, w := range walks {
+		rows, err := harness.Pool.Query(ctx, w.keys, w.args...)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -34,19 +56,63 @@ func assertRetainedRenderPages(t *testing.T, harness *appsupport.ServerHarness) 
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(want) < 3 {
-			t.Fatalf("%s: %d retained Jobs cannot span pages", kind, len(want))
+		if slices.Contains(spanning, w.name) && len(want) < 2 {
+			t.Fatalf("%s: %d retained keys cannot span pages", w.name, len(want))
 		}
 		for _, size := range []int{1, 2, 3, len(want), len(want) + 1} {
+			if size < 1 {
+				continue
+			}
 			tx, err := harness.Pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, err := reporting.RetainedRenderJobsForTest(ctx, tx, kind, size)
+			got, err := w.read(tx, size)
 			_ = tx.Rollback(ctx)
 			if err != nil || !slices.Equal(got, want) {
-				t.Fatalf("%s in pages of %d visited %v, want %v (%v)", kind, size, got, want, err)
+				t.Fatalf("%s in pages of %d visited %v, want %v (%v)", w.name, size, got, want, err)
 			}
+		}
+	}
+	references := reportingReadinessReferences(t, harness)
+	snapshots := func() error {
+		return reporting.ValidateRetainedSnapshotModelsInPagesForTest(ctx, harness.Jobs, harness.Pool, references, 1)
+	}
+	sensitive := func() error { return reporting.ValidateRetainedSensitiveArtifactsInPagesForTest(ctx, harness.Pool, 1) }
+	corruptions := map[string]struct {
+		last, set string
+		check     func() error
+	}{
+		"snapshot_create":                       {`SELECT job_id,snapshot_admission_sha256 FROM reporting_job_payloads WHERE job_kind='snapshot_create' ORDER BY job_id DESC LIMIT 1`, `UPDATE reporting_job_payloads SET snapshot_admission_sha256=$2 WHERE job_id=$1`, snapshots},
+		"reporting_snapshots":                   {`SELECT snapshot_id,source_capture_sha256 FROM reporting_snapshots ORDER BY snapshot_id DESC LIMIT 1`, `UPDATE reporting_snapshots SET source_capture_sha256=$2 WHERE snapshot_id=$1`, snapshots},
+		"reporting_composition_preview_outputs": {`SELECT preview_attempt_id,bundle_manifest_sha256 FROM reporting_composition_preview_outputs ORDER BY preview_attempt_id DESC LIMIT 1`, `UPDATE reporting_composition_preview_outputs SET bundle_manifest_sha256=$2 WHERE preview_attempt_id=$1`, sensitive},
+		"reporting_render_bundles":              {`SELECT release_id,bundle_manifest_sha256 FROM reporting_render_bundles ORDER BY release_id DESC LIMIT 1`, `UPDATE reporting_render_bundles SET bundle_manifest_sha256=$2 WHERE release_id=$1`, sensitive},
+	}
+	for _, name := range spanning {
+		corruption, ok := corruptions[name]
+		if !ok {
+			continue
+		}
+		if err := corruption.check(); err != nil {
+			t.Fatalf("%s: valid retained state rejected in pages of one: %v", name, err)
+		}
+		var id uuid.UUID
+		var digest string
+		if err := harness.DB.QueryRow(corruption.last).Scan(&id, &digest); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := harness.DB.Exec(corruption.set, id, strings.Repeat("0", 64)); err != nil {
+			t.Fatal(err)
+		}
+		err := corruption.check()
+		if _, restoreErr := harness.DB.Exec(corruption.set, id, digest); restoreErr != nil {
+			t.Fatal(restoreErr)
+		}
+		if err == nil {
+			t.Fatalf("%s: readiness in pages of one accepted a corrupted last key", name)
+		}
+		if err := corruption.check(); err != nil {
+			t.Fatalf("%s: restored last key rejected: %v", name, err)
 		}
 	}
 }

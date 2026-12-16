@@ -2,7 +2,6 @@ package reportcomposition
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"time"
@@ -69,7 +68,7 @@ type call struct {
 	actor         uuid.UUID
 	incidentID    uuid.UUID
 	compositionID uuid.UUID
-	body          map[string]json.RawMessage
+	body          requestBody
 	// clientTxnID is a mutation's idempotency key, which its decoder sets,
 	// for a client_txn_conflict answer.
 	clientTxnID string
@@ -170,10 +169,11 @@ func (s *routeService) serve(r *http.Request, op operation) (answer, error) {
 		if apiErr != nil {
 			return answer{}, core(apiErr)
 		}
-		if rejected := nulFreeBody(raw); rejected != nil {
+		body, rejected := admitBody(raw)
+		if rejected != nil {
 			return answer{}, rejected
 		}
-		c.body = raw
+		c.body = body
 	}
 	result, err := op.run(s, c)
 	if errors.Is(err, authn.ErrClientTxnConflict) {
@@ -258,7 +258,7 @@ func (s *routeService) list(c *call) (answer, error) {
 	}
 	return answer{
 		status:  http.StatusOK,
-		payload: map[string]any{"composition_resources": views},
+		payload: listView{CompositionResources: views},
 		paging:  &httpapi.PagingMeta{Limit: binding.Limit, HasMore: nextToken != nil, NextCursor: nextToken},
 	}, nil
 }
@@ -326,26 +326,9 @@ func (s *routeService) validate(c *call) (answer, error) {
 	if err != nil {
 		return answer{}, err
 	}
-	record, err := s.store.readResource(c.context(), c.incidentID, c.compositionID)
+	summary, err := s.store.validateSource(c.context(), c.incidentID, c.compositionID, request)
 	if err != nil {
 		return answer{}, err
-	}
-	var summary validationSummary
-	switch request.SourceKind {
-	case sourceKindDraft:
-		summary = validationSummaryForResource(record)
-	case sourceKindVersion:
-		version, err := s.store.readIncidentVersion(c.context(), c.incidentID, c.compositionID, *request.CompositionVersion)
-		if err != nil {
-			return answer{}, err
-		}
-		if summary, err = validationSummaryForVersion(record, version); err != nil {
-			return answer{}, err
-		}
-	case sourceKindInline:
-		if summary, err = validateInlineComposition(record, *request.InlineComposition); err != nil {
-			return answer{}, err
-		}
 	}
 	return answer{status: http.StatusOK, payload: summary}, nil
 }

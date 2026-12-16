@@ -1486,10 +1486,10 @@
       "rationale": "Cut over to explicit local-authoring validation v2 under coordinated Composition 1.3. Retire ignored validation_context and ambiguous v1 summary contracts; require validation_scope=local_authoring. Exact snapshot, template, redaction, graph and release-context admission remain mandatory in Reporting preview/release jobs. No legacy reader or compatibility fallback."
     },
     {
-      "fingerprint": "1a65130e399fd48abcd6a1f820ad2d3780fe530c963a98942557a55fb387ce49",
+      "fingerprint": "5c4e246c5e956a1882d12dc2998b313fb6640cf515dc6d81dfad4b77de055f27",
       "classification": "additive",
       "owner_id": "module.reportcomposition",
-      "rationale": "Cut over to explicit local-authoring validation v2 under coordinated Composition 1.3. Retire ignored validation_context and ambiguous v1 summary contracts; require validation_scope=local_authoring. Exact snapshot, template, redaction, graph and release-context admission remain mandatory in Reporting preview/release jobs. No legacy reader or compatibility fallback."
+      "rationale": "Cut over to explicit local-authoring validation v2 under coordinated Composition 1.3. Retire ignored validation_context and ambiguous v1 summary contracts; require validation_scope=local_authoring. Exact snapshot, template, redaction, graph and release-context admission remain mandatory in Reporting preview/release jobs. No legacy reader or compatibility fallback. Report Composition 1.6.0 (SP-18) moves the summary to v3: at most 500 distinct issues in Table 12-D1 order plus issue_count, the number of all distinct issues."
     },
     {
       "fingerprint": "3ac5301e2f18c3b929edbb776d9e2359079006f85f1f579414d05f77021b567d",
@@ -1498,10 +1498,10 @@
       "rationale": "Cut over to explicit local-authoring validation v2 under coordinated Composition 1.3. Retire ignored validation_context and ambiguous v1 summary contracts; require validation_scope=local_authoring. Exact snapshot, template, redaction, graph and release-context admission remain mandatory in Reporting preview/release jobs. No legacy reader or compatibility fallback."
     },
     {
-      "fingerprint": "2552a8e0f2322f8409422a2eff2693845b9fd8c2a6b31d892a4f1e52aae5b7e8",
+      "fingerprint": "6aa8594003edcbbb651d0359dedd0a59e9d29825367ba1d6090dd7bef486844b",
       "classification": "additive",
       "owner_id": "module.reportcomposition",
-      "rationale": "Cut over to explicit local-authoring validation v2 under coordinated Composition 1.3. Retire ignored validation_context and ambiguous v1 summary contracts; require validation_scope=local_authoring. Exact snapshot, template, redaction, graph and release-context admission remain mandatory in Reporting preview/release jobs. No legacy reader or compatibility fallback."
+      "rationale": "Cut over to explicit local-authoring validation v2 under coordinated Composition 1.3. Retire ignored validation_context and ambiguous v1 summary contracts; require validation_scope=local_authoring. Exact snapshot, template, redaction, graph and release-context admission remain mandatory in Reporting preview/release jobs. No legacy reader or compatibility fallback. Report Composition 1.6.0 (SP-18) moves the summary to v3: at most 500 distinct issues in Table 12-D1 order plus issue_count, the number of all distinct issues."
     },
     {
       "fingerprint": "065b5fb13b3b430fc553c00c52a2eb005426369ef0f312fbdae30af2161d82e0",
@@ -2578,10 +2578,10 @@
       "rationale": "Cut over to explicit local-authoring validation v2 under coordinated Composition 1.3. Retire ignored validation_context and ambiguous v1 summary contracts; require validation_scope=local_authoring. Exact snapshot, template, redaction, graph and release-context admission remain mandatory in Reporting preview/release jobs. No legacy reader or compatibility fallback."
     },
     {
-      "fingerprint": "d366fc0e3eca6f20d1450feaeaacdf61ed7542c88556b188030e0d9ca4733041",
+      "fingerprint": "4e1a1190f3e0caa707074029ac76d875e2e5c06afb1828060bd52ac2ec466a4b",
       "classification": "breaking",
       "owner_id": "module.reportcomposition",
-      "rationale": "Cut over to explicit local-authoring validation v2 under coordinated Composition 1.3. Retire ignored validation_context and ambiguous v1 summary contracts; require validation_scope=local_authoring. Exact snapshot, template, redaction, graph and release-context admission remain mandatory in Reporting preview/release jobs. No legacy reader or compatibility fallback."
+      "rationale": "Cut over to explicit local-authoring validation v2 under coordinated Composition 1.3. Retire ignored validation_context and ambiguous v1 summary contracts; require validation_scope=local_authoring. Exact snapshot, template, redaction, graph and release-context admission remain mandatory in Reporting preview/release jobs. No legacy reader or compatibility fallback. Report Composition 1.6.0 (SP-18) moves the summary to v3: at most 500 distinct issues in Table 12-D1 order plus issue_count, the number of all distinct issues."
     },
     {
       "fingerprint": "b425b1832f19c18a9e2c8012de8a50b8d3f63d547e7d99dcb4048493168a0665",
@@ -8470,10 +8470,10 @@
       "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
     },
     {
-      "fingerprint": "ebcf4c358ea08e77962157af36665eaa19baeea5925ee625e70dc461b0d50696",
+      "fingerprint": "98d43112da44091116b7712b01de50561a667ec4ffaf757e11cfcf3cdfdfd93e",
       "classification": "additive",
       "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader. Report Composition 1.6.0 (SP-15) bounds an override_diagram_labels operation's label_overrides at 1,000, as a declaration's already are."
     },
     {
       "fingerprint": "7a9a43c0e5972b9aa8b0d37fdf8eb5763d8f0c36593b69199db19d3e18d71152",
@@ -8512,10 +8512,58 @@
       "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
     },
     {
-      "fingerprint": "2832185d9644e3fc760ffacfcc706c6d0d60ff6e746406804e1e53c4341125ed",
+      "fingerprint": "9288951f1eaca04bf6d856024c6909595cc2de46a953411a35174a39096a7140",
       "classification": "additive",
       "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: CompositionIssue.code is one Table 12-E code or an x_ warning (REQ-RC-076), and safe_details holds only Table 12-F keys with their types (Table 12-D). The server emits nothing outside these sets."
+      "rationale": "RC-R2 G-21: CompositionIssue.code is one Table 12-E code or an x_ warning (REQ-RC-076), and safe_details holds only Table 12-F keys with their types (Table 12-D). The server emits nothing outside these sets. Report Composition 1.6.0 (SP-21) removes the eight keys no validator emits: composition_version, composition_anchor_kind, template_id, template_version, source_kind, release_scope, graph_view_id and output_kind."
+    },
+    {
+      "fingerprint": "dfebf731fbcc9d3efdeaa6828373a85182146c8f1c5e07bd1ac5d9e86b42a9bb",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 1.6.0 (SP-19): client_txn_id is Table 4-C client_txn_id, the grammar Core 01 REQ-01-166b gives Incidents and Auth's ValidClientTxnID enforces for both: nonblank, at most 128 UTF-8 bytes, no C0 or C1 control. The server refused a blank key already; an overlong or control-bearing key, which reached the receipt store, is now refused with 400 composition_schema_invalid naming client_txn_id."
+    },
+    {
+      "fingerprint": "cdd3781a2b8ec948ee3306b95e6b67b84f802ed2ad48845e260d5cee58d4370c",
+      "classification": "non_behavioral",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 1.6.0 (SP-19): client_txn_id is Table 4-C client_txn_id, the grammar Core 01 REQ-01-166b gives Incidents and Auth's ValidClientTxnID enforces for both: nonblank, at most 128 UTF-8 bytes, no C0 or C1 control. The server refused a blank key already; an overlong or control-bearing key, which reached the receipt store, is now refused with 400 composition_schema_invalid naming client_txn_id."
+    },
+    {
+      "fingerprint": "3cb38f523bcac7292854dec3dbc3c61ad50cb2ae678c76725623cff9121193fe",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 1.6.0 (SP-19): client_txn_id is Table 4-C client_txn_id, the grammar Core 01 REQ-01-166b gives Incidents and Auth's ValidClientTxnID enforces for both: nonblank, at most 128 UTF-8 bytes, no C0 or C1 control. The server refused a blank key already; an overlong or control-bearing key, which reached the receipt store, is now refused with 400 composition_schema_invalid naming client_txn_id."
+    },
+    {
+      "fingerprint": "d17f8e81cda1102e54b8a3aedeba849c674493b61301bf4dc76aa15e887fc307",
+      "classification": "non_behavioral",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 1.6.0 (SP-19): client_txn_id is Table 4-C client_txn_id, the grammar Core 01 REQ-01-166b gives Incidents and Auth's ValidClientTxnID enforces for both: nonblank, at most 128 UTF-8 bytes, no C0 or C1 control. The server refused a blank key already; an overlong or control-bearing key, which reached the receipt store, is now refused with 400 composition_schema_invalid naming client_txn_id."
+    },
+    {
+      "fingerprint": "13287ea0a0cb0c1bf154ab3d5de5e9ede1ff7b66d62999aa88840aa4c89b5c05",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 1.6.0 (SP-19): client_txn_id is Table 4-C client_txn_id, the grammar Core 01 REQ-01-166b gives Incidents and Auth's ValidClientTxnID enforces for both: nonblank, at most 128 UTF-8 bytes, no C0 or C1 control. The server refused a blank key already; an overlong or control-bearing key, which reached the receipt store, is now refused with 400 composition_schema_invalid naming client_txn_id."
+    },
+    {
+      "fingerprint": "706d32b2354e227a37833ee927250e26924ffb115c310754a539fa078195ae2a",
+      "classification": "non_behavioral",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 1.6.0 (SP-19): client_txn_id is Table 4-C client_txn_id, the grammar Core 01 REQ-01-166b gives Incidents and Auth's ValidClientTxnID enforces for both: nonblank, at most 128 UTF-8 bytes, no C0 or C1 control. The server refused a blank key already; an overlong or control-bearing key, which reached the receipt store, is now refused with 400 composition_schema_invalid naming client_txn_id."
+    },
+    {
+      "fingerprint": "0bac5fe2c73e2e17cf5bb0ea2d7df1ff30ceb17d4d594761b287d3f96e2b40d3",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 1.6.0 (SP-19): client_txn_id is Table 4-C client_txn_id, the grammar Core 01 REQ-01-166b gives Incidents and Auth's ValidClientTxnID enforces for both: nonblank, at most 128 UTF-8 bytes, no C0 or C1 control. The server refused a blank key already; an overlong or control-bearing key, which reached the receipt store, is now refused with 400 composition_schema_invalid naming client_txn_id."
+    },
+    {
+      "fingerprint": "44bc825769114e59c41e609e2abf73791f49423895550dd8020f7f26398dc2f2",
+      "classification": "non_behavioral",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 1.6.0 (SP-19): client_txn_id is Table 4-C client_txn_id, the grammar Core 01 REQ-01-166b gives Incidents and Auth's ValidClientTxnID enforces for both: nonblank, at most 128 UTF-8 bytes, no C0 or C1 control. The server refused a blank key already; an overlong or control-bearing key, which reached the receipt store, is now refused with 400 composition_schema_invalid naming client_txn_id."
     },
     {
       "fingerprint": "aa06aee0bbd4615a562fe42a90ac3cbcd59bfc70af57bc80b3520d044329cd37",
@@ -8524,10 +8572,10 @@
       "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
     },
     {
-      "fingerprint": "57f22ebcd1e58c1f5f7a4a6da4ccb8940718998e823d88fba7902c3de6fe6786",
+      "fingerprint": "bb72aa7f0805eca6812da28ef7ad03ea3c837bf829fa6dd4911ce921564e5dcb",
       "classification": "additive",
       "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: CompositionIssue.code is one Table 12-E code or an x_ warning (REQ-RC-076), and safe_details holds only Table 12-F keys with their types (Table 12-D). The server emits nothing outside these sets. RC-R3 WS-23 (SP-5): composition_delete_not_supported leaves the enum; no route emits it. RC-R3 SP-10 adds composition_limit_exceeded and composition_preview_limit_exceeded (Table 12-E, REQ-RC-034b)."
+      "rationale": "RC-R2 G-21: CompositionIssue.code is one Table 12-E code or an x_ warning (REQ-RC-076), and safe_details holds only Table 12-F keys with their types (Table 12-D). The server emits nothing outside these sets. RC-R3 WS-23 (SP-5): composition_delete_not_supported leaves the enum; no route emits it. RC-R3 SP-10 adds composition_limit_exceeded and composition_preview_limit_exceeded (Table 12-E, REQ-RC-034b). Report Composition 1.6.0 (SP-17): composition_version_bound leaves the enum; a release binding no longer prevents retirement, and no route emits it."
     },
     {
       "fingerprint": "c3669be57871cec3ba514af7761fb720fd42e62b3f693faad52b6958777b108c",

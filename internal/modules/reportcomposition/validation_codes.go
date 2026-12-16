@@ -23,7 +23,6 @@ const (
 	CodeNotFound
 	CodeVersionNotFound
 	CodeDraftVersionConflict
-	CodeVersionBound
 	CodeValidationContextInvalid
 	CodeResourceRetired
 	CodeDigestMismatch
@@ -83,7 +82,6 @@ var validationCodes = [...]struct {
 	CodeNotFound:                     {"composition_not_found", stageResourceBinding},
 	CodeVersionNotFound:              {"composition_version_not_found", stageResourceBinding},
 	CodeDraftVersionConflict:         {"composition_draft_version_conflict", stageResourceBinding},
-	CodeVersionBound:                 {"composition_version_bound", stageResourceBinding},
 	CodeValidationContextInvalid:     {"composition_validation_context_invalid", stageResourceBinding},
 	CodeResourceRetired:              {"composition_resource_retired", stageResourceBinding},
 	CodeDigestMismatch:               {"composition_digest_mismatch", stageCanonicalDigest},

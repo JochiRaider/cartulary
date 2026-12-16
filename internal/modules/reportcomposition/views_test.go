@@ -28,6 +28,7 @@ func TestCompositionViewsFollowTheirTables_Unit(t *testing.T) {
 			"authored_against_snapshot_id", "deck_ops", "diagram_decls", "authored_texts",
 			"latest_composition_version", "release_bound_versions", "retired_at",
 		}},
+		{"REQ-RC-034a list page", listView{}, []string{"composition_resources"}},
 		{"REQ-RC-034a list item", listItemView{}, []string{
 			"composition_id", "incident_id", "template_id", "template_version", "draft_version",
 			"authored_against_snapshot_id", "latest_composition_version", "release_bound_versions", "retired_at",
@@ -44,8 +45,8 @@ func TestCompositionViewsFollowTheirTables_Unit(t *testing.T) {
 			"output_kind", "output_options", "recipient_partition_refs", "graph_projection_refs", "release_scope",
 		}},
 		{"Table 12-C validation summary", validationSummary{}, []string{
-			"validation_scope", "valid", "stage", "issues", "composition_id", "composition_version",
-			"composition_sha256",
+			"validation_scope", "valid", "stage", "issues", "issue_count", "composition_id",
+			"composition_version", "composition_sha256",
 		}},
 		{"Table 12-D validation issue", compositionIssue{}, []string{
 			"severity", "code", "message_key", "safe_details",
@@ -112,7 +113,7 @@ func TestCompositionViewsFollowTheirTables_Unit(t *testing.T) {
 			SourceKind: sourceKindVersion, CompositionVersion: &version, CompositionSHA256: &digest, PreviewSourceSHA256: digest,
 			OutputKind: "slidev", OutputOptions: json.RawMessage(`{}`), RecipientPartitionRefs: json.RawMessage(`[]`), GraphProjectionRefs: json.RawMessage(`[]`),
 		}),
-		findingsSummary(&digestComposition, []compositionFinding{issue(CodeDigestMismatch, map[string]any{"composition_id": digestComposition.String()})}),
+		findingsSummary(&digestComposition, []compositionFinding{issue(CodeDigestMismatch, safeDetails{compositionID: digestComposition.String()})}),
 	}
 	for _, view := range views {
 		fresh, err := json.Marshal(view)

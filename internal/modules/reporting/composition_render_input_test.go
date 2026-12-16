@@ -151,9 +151,9 @@ func testCompositionAuthoredTextPermission(t *testing.T) {
 }
 
 // testCompositionRefusalReasons pins the Table 23-F pair of each refusal
-// Composition's reader can report: a listed code keeps its token and its
-// registered failure code, a schema or source-kind defect is
-// invalid_schema_id, and any other code invalid_scalar_value. An error that
+// Composition's reader can report, always under composition_invalid: a listed
+// code keeps its token, a schema or source-kind defect is invalid_schema_id,
+// and any other code invalid_scalar_value. An error that
 // is not a refusal is a server fault and gets no pair.
 func testCompositionRefusalReasons(t *testing.T) {
 	type pair struct{ failure, reason string }
@@ -165,7 +165,7 @@ func testCompositionRefusalReasons(t *testing.T) {
 		reportcomposition.CodeAuthoredTextLimitExceeded:    listed(reportcomposition.CodeAuthoredTextLimitExceeded),
 		reportcomposition.CodeAuthoredSubjectRefUnresolved: {"composition_invalid", "authored_subject_ref_unresolved"},
 		reportcomposition.CodeDiagramLabelOverrideInvalid:  listed(reportcomposition.CodeDiagramLabelOverrideInvalid),
-		reportcomposition.CodeDiagramSelectionMissingRef:   {"graph_projection_unavailable", "diagram_selection_missing_ref"},
+		reportcomposition.CodeDiagramSelectionMissingRef:   listed(reportcomposition.CodeDiagramSelectionMissingRef),
 		reportcomposition.CodeReplacementTargetMissing:     {"composition_invalid", "composition_replacement_target_missing"},
 		reportcomposition.CodeDiagramLayoutInvalid:         listed(reportcomposition.CodeDiagramLayoutInvalid),
 		reportcomposition.CodeDiagramLayoutDuplicateTarget: listed(reportcomposition.CodeDiagramLayoutDuplicateTarget),
@@ -181,6 +181,12 @@ func testCompositionRefusalReasons(t *testing.T) {
 		refusal := compositionRefusal(&reportcomposition.RenderSourceError{Code: code})
 		if refusal == nil || (pair{refusal.FailureCode, refusal.ReasonCode}) != want {
 			t.Errorf("%s: %+v, want %+v", code, refusal, want)
+			continue
+		}
+		// Each pair is one Reporting's failure registry admits, so the
+		// refused render can end its Job with it (G-62).
+		if err := validateRenderFailure(renderFailureDetails(refusal)); err != nil {
+			t.Errorf("%s: %+v cannot cross the terminal Job boundary: %v", code, want, err)
 		}
 	}
 	if refusal := compositionRefusal(errors.New("encoding failed")); refusal != nil {

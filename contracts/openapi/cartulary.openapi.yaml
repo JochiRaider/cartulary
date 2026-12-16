@@ -6798,7 +6798,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReportCompositionValidationEnvelopeV2"
+                  "$ref": "#/components/schemas/ReportCompositionValidationEnvelopeV3"
                 }
               }
             },
@@ -19214,6 +19214,7 @@
                 "items": {
                   "$ref": "#/components/schemas/CompositionLabelOverride"
                 },
+                "maxItems": 1000,
                 "minItems": 1,
                 "type": "array"
               }
@@ -19421,32 +19422,17 @@
           "authored_text_id": {
             "$ref": "#/components/schemas/CompositionIdentifier"
           },
-          "composition_anchor_kind": {
-            "enum": [
-              "section_anchor",
-              "record_anchor",
-              "block_anchor",
-              "diagram_anchor"
-            ],
-            "type": "string"
-          },
           "composition_id": {
             "$ref": "#/components/schemas/CompositionIdentifier"
           },
           "composition_op_id": {
             "$ref": "#/components/schemas/CompositionIdentifier"
           },
-          "composition_version": {
-            "$ref": "#/components/schemas/CompositionVersion"
-          },
           "diagram_id": {
             "$ref": "#/components/schemas/CompositionIdentifier"
           },
           "field": {
             "type": "string"
-          },
-          "graph_view_id": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
           },
           "layout_mode": {
             "enum": [
@@ -19458,33 +19444,8 @@
           "limit": {
             "type": "integer"
           },
-          "output_kind": {
-            "$ref": "#/components/schemas/ReleaseOutputKind"
-          },
-          "release_scope": {
-            "enum": [
-              "internal_draft",
-              "internal_review",
-              "external_release"
-            ],
-            "type": "string"
-          },
-          "source_kind": {
-            "enum": [
-              "draft",
-              "version",
-              "inline"
-            ],
-            "type": "string"
-          },
           "target_ref": {
             "type": "string"
-          },
-          "template_id": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
-          },
-          "template_version": {
-            "$ref": "#/components/schemas/CompositionIdentifier"
           }
         },
         "type": "object"
@@ -19528,7 +19489,6 @@
               "composition_not_found",
               "composition_version_not_found",
               "composition_draft_version_conflict",
-              "composition_version_bound",
               "composition_digest_mismatch",
               "composition_source_invalid",
               "composition_validation_context_invalid",
@@ -27209,6 +27169,8 @@
             "$ref": "#/components/schemas/CompositionAuthoredTexts"
           },
           "client_txn_id": {
+            "description": "Opaque, nonblank, control-free UTF-8 string of at most 128 bytes; exact bytes are retained without normalization.",
+            "minLength": 1,
             "type": "string"
           },
           "deck_ops": {
@@ -27240,6 +27202,8 @@
             "type": "integer"
           },
           "client_txn_id": {
+            "description": "Opaque, nonblank, control-free UTF-8 string of at most 128 bytes; exact bytes are retained without normalization.",
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -27491,6 +27455,8 @@
         "additionalProperties": false,
         "properties": {
           "client_txn_id": {
+            "description": "Opaque, nonblank, control-free UTF-8 string of at most 128 bytes; exact bytes are retained without normalization.",
+            "minLength": 1,
             "type": "string"
           },
           "composition_version": {
@@ -27683,6 +27649,8 @@
             "type": "integer"
           },
           "client_txn_id": {
+            "description": "Opaque, nonblank, control-free UTF-8 string of at most 128 bytes; exact bytes are retained without normalization.",
+            "minLength": 1,
             "type": "string"
           },
           "deck_ops": {
@@ -27719,11 +27687,11 @@
         },
         "type": "object"
       },
-      "ReportCompositionValidationEnvelopeV2": {
+      "ReportCompositionValidationEnvelopeV3": {
         "additionalProperties": false,
         "properties": {
           "data": {
-            "$ref": "#/components/schemas/ReportCompositionValidationSummaryV2"
+            "$ref": "#/components/schemas/ReportCompositionValidationSummaryV3"
           },
           "meta": {
             "$ref": "#/components/schemas/EnvelopeMeta"
@@ -27735,7 +27703,7 @@
         ],
         "type": "object"
       },
-      "ReportCompositionValidationSummaryV2": {
+      "ReportCompositionValidationSummaryV3": {
         "additionalProperties": false,
         "properties": {
           "composition_id": {
@@ -27761,10 +27729,15 @@
               }
             ]
           },
+          "issue_count": {
+            "minimum": 0,
+            "type": "integer"
+          },
           "issues": {
             "items": {
               "$ref": "#/components/schemas/CompositionIssue"
             },
+            "maxItems": 500,
             "type": "array"
           },
           "stage": {
@@ -27786,6 +27759,7 @@
           "valid",
           "stage",
           "issues",
+          "issue_count",
           "composition_id",
           "composition_version",
           "composition_sha256"

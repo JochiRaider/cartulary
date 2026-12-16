@@ -5,6 +5,7 @@ import (
 
 	reportingjson "github.com/JochiRaider/cartulary/internal/modules/reporting/canonicaljson"
 	"github.com/JochiRaider/cartulary/internal/modules/reporting/textcontract"
+	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 )
 
 // RenderSource is the companion-owned, validated input projection consumed by
@@ -74,34 +75,41 @@ func DecodePreviewSource(raw []byte) (RenderSource, error) {
 	return decodeSource(raw, previewSchema, nil)
 }
 
-// decodeVersionSource reads an immutable composition document, and only one:
-// an inline validation source, a stored version or a release's version
-// (Table 12-B, Table 7-A). binding, when given, judges the document against
-// the resource that holds it.
+// decodeVersionSource reads retained bytes of an immutable composition
+// document, and only one: a stored version or a release's version (Table
+// 12-B, Table 7-A). binding, when given, judges the document against the
+// resource that holds it. An inline validation source, which request
+// admission has already decoded, goes to readSource directly.
 func decodeVersionSource(raw []byte, binding func(RenderSource) ValidationCode) (RenderSource, error) {
 	return decodeSource(raw, versionSchema, binding)
 }
 
-// decodeSource is the one reader of a retained source. Its envelope must be
-// one of the entry point's schemas, in canonical form (REQ-RC-040), and pass
-// the closed-object check; a defect there stops it with one code, naming the
+// decodeSource is the reader of retained bytes: they must be one object in
+// canonical form (REQ-RC-040), which it decodes once and hands to readSource.
+func decodeSource(raw []byte, schemas sourceSchemas, binding func(RenderSource) ValidationCode) (RenderSource, error) {
+	decoded, err := canonicaljson.DecodeStrict(raw)
+	if err != nil {
+		return RenderSource{}, &RenderSourceError{Code: CodeSchemaInvalid}
+	}
+	canonical, err := reportingjson.Encode(decoded)
+	object, isObject := decoded.(map[string]any)
+	if err != nil || !bytes.Equal(raw, canonical) || !isObject {
+		return RenderSource{}, &RenderSourceError{Code: CodeSchemaInvalid}
+	}
+	return readSource(object, schemas, binding)
+}
+
+// readSource is the one reader of a source object, retained or inline. Its
+// envelope must be one of the entry point's schemas and pass the
+// closed-object check; a defect there stops it with one code, naming the
 // envelope member when one is at fault. Otherwise it reports every finding of
 // the document, the binding to the resource that holds it, and its digests,
 // so the binding and digest checks follow schema admission but never hide a
 // later stage. Every defect of the source is a *RenderSourceError; any other
 // error is a server fault.
-func decodeSource(raw []byte, schemas sourceSchemas, binding func(RenderSource) ValidationCode) (RenderSource, error) {
+func readSource(object map[string]any, schemas sourceSchemas, binding func(RenderSource) ValidationCode) (RenderSource, error) {
 	invalid := func(code ValidationCode, field string) (RenderSource, error) {
 		return RenderSource{}, &RenderSourceError{Code: code, field: field}
-	}
-	canonical, err := reportingjson.Canonicalize(raw)
-	if err != nil || !bytes.Equal(raw, canonical) {
-		return invalid(CodeSchemaInvalid, "")
-	}
-	decoded, err := decodeCanonical(raw)
-	object, isObject := decoded.(map[string]any)
-	if err != nil || !isObject {
-		return invalid(CodeSchemaInvalid, "")
 	}
 	schema, _ := object["schema_id"].(string)
 	var members []string
@@ -165,15 +173,16 @@ func decodeSource(raw []byte, schemas sourceSchemas, binding func(RenderSource) 
 	}
 	result.Document = document
 	sourceIssue := func(code ValidationCode) {
-		findings = append(findings, issue(code, map[string]any{"composition_id": result.CompositionID}))
+		findings = append(findings, issue(code, safeDetails{compositionID: result.CompositionID}))
 	}
 	if binding != nil {
 		if code := binding(result); code != codeNone {
 			sourceIssue(code)
 		}
 	}
-	// The object decoded from canonical bytes, so encoding it again cannot
-	// fail; if it does, that is a server fault, not a defect of the source.
+	// The object holds decoded values whose numbers were admitted, so encoding
+	// it cannot fail; if it does, that is a server fault, not a defect of the
+	// source.
 	digest, err := objectDigest(object, digestMember)
 	if err != nil {
 		return RenderSource{}, err
@@ -213,8 +222,9 @@ func sameOptionalInt64(a, b *int64) bool {
 }
 
 // versionSourceBinding binds a version document to the resource, version
-// number and digest it is stored under. Freeze applies it to the bytes it is
-// about to acknowledge and local validation to the bytes it reads back.
+// number and digest it is stored under. Every reader of a stored version
+// applies it: preview, local validation and the release tuple. Freeze checks
+// the bytes it writes with verifyPersistedVersion.
 func versionSourceBinding(record resourceRecord, version int64, digest string) func(RenderSource) ValidationCode {
 	return func(source RenderSource) ValidationCode {
 		if code := compositionResourceBinding(record, source); code != codeNone {

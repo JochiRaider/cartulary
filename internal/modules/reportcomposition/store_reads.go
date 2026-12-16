@@ -57,9 +57,34 @@ func (s *compositionStore) listResourcePage(ctx context.Context, incidentID uuid
 	return views, positions, rows.Err()
 }
 
-// readResource reads a composition resource in the incident.
-func (s *compositionStore) readResource(ctx context.Context, incidentID uuid.UUID, compositionID uuid.UUID) (resourceRecord, error) {
-	return selectResource(ctx, s.db, incidentID, compositionID)
+// validateSource answers a validate request (Table 12-B). It reads what the
+// request's source needs and nothing more: the resource with its draft for a
+// draft source; for a version or an inline source, the resource's metadata,
+// which binds the source, and for a version the selected version.
+func (s *compositionStore) validateSource(ctx context.Context, incidentID uuid.UUID, compositionID uuid.UUID, request validateRequest) (validationSummary, error) {
+	if request.SourceKind == sourceKindDraft {
+		record, err := selectResource(ctx, s.db, incidentID, compositionID)
+		if err != nil {
+			return validationSummary{}, err
+		}
+		return validationSummaryForResource(record), nil
+	}
+	record, err := scanMetadata(s.db.QueryRow(ctx, `
+SELECT `+metadataColumns+`
+  FROM report_compositions
+ WHERE incident_id = $1
+   AND composition_id = $2`, incidentID, compositionID))
+	if err != nil {
+		return validationSummary{}, err
+	}
+	if request.SourceKind == sourceKindInline {
+		return validateInlineComposition(record, request.InlineComposition)
+	}
+	version, err := selectIncidentVersion(ctx, s.db, incidentID, compositionID, *request.CompositionVersion)
+	if err != nil {
+		return validationSummary{}, err
+	}
+	return validationSummaryForVersion(record, version)
 }
 
 // releaseBoundColumn is the release-bound versions of the composition row
@@ -88,14 +113,6 @@ SELECT `+resourceColumns+`,`+releaseBoundColumn+`
 	return newResourceView(record, bound)
 }
 
-// readIncidentVersion reads an immutable version of a composition in the
-// incident. ErrNotFound means the incident holds no such composition
-// (REQ-RC-033); errVersionNotFound means the composition holds no such
-// version. Versions start at 1, so 0 names none.
-func (s *compositionStore) readIncidentVersion(ctx context.Context, incidentID uuid.UUID, compositionID uuid.UUID, compositionVersion int64) (versionRecord, error) {
-	return selectIncidentVersion(ctx, s.db, incidentID, compositionID, compositionVersion)
-}
-
 // readVersionView is the version route's view: the version in the incident
 // and whether a release binds it.
 func (s *compositionStore) readVersionView(ctx context.Context, incidentID uuid.UUID, compositionID uuid.UUID, compositionVersion int64) (versionView, error) {
@@ -119,6 +136,9 @@ SELECT EXISTS (
 
 // selectIncidentVersion is the one version lookup: the version route,
 // validate and preview (in its transaction) all read a version through it.
+// ErrNotFound means the incident holds no such composition (REQ-RC-033);
+// errVersionNotFound means the composition holds no such version. Versions
+// start at 1, so 0 names none.
 func selectIncidentVersion(ctx context.Context, q queryer, incidentID uuid.UUID, compositionID uuid.UUID, compositionVersion int64) (versionRecord, error) {
 	record, err := scanVersion(q.QueryRow(ctx, `
 SELECT `+versionColumns+`

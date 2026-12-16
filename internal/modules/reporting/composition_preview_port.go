@@ -59,8 +59,7 @@ func (port compositionPreviewJobPort) AdmitPreviewJob(
 ) (uuid.UUID, error) {
 	source := request.Source
 	key := request.IdempotencyKey
-	normalized, apiErr := reportcomposition.DecodeNormalizedPreviewRequest(request.Normalized)
-	if apiErr != nil || key.RouteKey != reportcomposition.PreviewRouteKey || key.ActorUserID != source.CreatedByUserID || key.ScopeKey != source.CompositionID.String() || key.ClientTxnID != normalized.ClientTxnID {
+	if key.RouteKey != reportcomposition.PreviewRouteKey || key.ActorUserID != source.CreatedByUserID || key.ScopeKey != source.CompositionID.String() || key.ClientTxnID != request.Request.ClientTxnID {
 		return uuid.Nil, errors.New("reporting: inconsistent preview idempotency")
 	}
 	held, err := port.transactions.HoldIncidentJobCapacityTx(ctx, tx, source.IncidentID, CompositionPreviewJobKind, port.jobLimit)
@@ -70,7 +69,7 @@ func (port compositionPreviewJobPort) AdmitPreviewJob(
 	if held >= port.jobLimit {
 		return uuid.Nil, reportcomposition.ErrPreviewLimitExceeded
 	}
-	payload, err := buildPreviewAdmissionTx(ctx, port.transactions, tx, source, request.Normalized, port.templates)
+	payload, err := buildPreviewAdmissionTx(ctx, port.transactions, tx, source, request.Request, port.templates)
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -82,7 +81,7 @@ func (port compositionPreviewJobPort) AdmitPreviewJob(
 		ProfileID,
 		jobs.NewRouteIdempotencyKey(key.RouteKey, key.ActorUserID, key.ScopeKey, key.ClientTxnID),
 		scope,
-		request.Normalized,
+		request.Request.Normalized,
 	)
 	if err != nil {
 		return uuid.Nil, err

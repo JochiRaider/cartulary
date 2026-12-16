@@ -16,7 +16,7 @@ func TestCompositionPreviewOutputOptionsAdmission_Unit(t *testing.T) {
 		if options != "" {
 			raw += `,"output_options":` + options
 		}
-		request, err := decodePreviewRequest(testMembers(raw + `}`))
+		request, err := decodeBody(testMembers(raw+`}`), decodePreviewRequest)
 		return request, err == nil
 	}
 	omitted, ok := decode("")
@@ -39,11 +39,11 @@ func TestCompositionPreviewOutputOptionsAdmission_Unit(t *testing.T) {
 		if err != nil || !bytes.Equal(decoded.Normalized, retained.Normalized) {
 			t.Fatal("private draft normalization did not round trip", err)
 		}
-		if _, err := decodePreviewRequest(testMembers(retained.Normalized)); err == nil {
+		if _, err := decodeBody(testMembers(retained.Normalized), decodePreviewRequest); err == nil {
 			t.Fatal("private null version weakened public admission")
 		}
 	}
-	version, apiErr := decodePreviewRequest(testMembers(base + `,"source_kind":"version","composition_version":"v1"}`))
+	version, apiErr := decodeBody(testMembers(base+`,"source_kind":"version","composition_version":"v1"}`), decodePreviewRequest)
 	if apiErr != nil {
 		t.Fatal(apiErr)
 	}

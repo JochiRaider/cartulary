@@ -64,6 +64,12 @@ func newResourceView(record resourceRecord, bound []int64) (resourceView, error)
 	}, nil
 }
 
+// listView is the list route's data member (REQ-RC-034a): one page of
+// resources.
+type listView struct {
+	CompositionResources []listItemView `json:"composition_resources"`
+}
+
 // listItemView is cartulary.report_composition_list_item.v1 (REQ-RC-034a):
 // the Table 6-G members without the draft arrays, which a client reads
 // through the resource route.
@@ -185,13 +191,15 @@ func newPreviewView(source PreviewRenderSource) previewView {
 	}
 }
 
-// validationSummary is cartulary.report_composition_validation_summary.v2
-// (Table 12-C). A draft names no version; see local_validation.go for what
+// validationSummary is cartulary.report_composition_validation_summary.v3
+// (Table 12-C): the first maxSummaryIssues distinct issues and the count of
+// all of them. A draft names no version; see local_validation.go for what
 // each source states.
 type validationSummary struct {
 	CompositionID      *uuid.UUID         `json:"composition_id"`
 	CompositionSHA256  *string            `json:"composition_sha256"`
 	CompositionVersion *string            `json:"composition_version"`
+	IssueCount         int                `json:"issue_count"`
 	Issues             []compositionIssue `json:"issues"`
 	Stage              *string            `json:"stage"`
 	Valid              bool               `json:"valid"`
@@ -199,7 +207,7 @@ type validationSummary struct {
 }
 
 // compositionIssue is composition_issue.v1 (Table 12-D). SafeDetails holds
-// only Table 12-F keys; issue() admits them.
+// only the Table 12-F keys safeDetails carries.
 type compositionIssue struct {
 	Code        string            `json:"code"`
 	MessageKey  string            `json:"message_key"`

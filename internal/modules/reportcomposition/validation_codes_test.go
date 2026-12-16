@@ -34,7 +34,6 @@ func TestCompositionValidationCodesFollowTable12E_Unit(t *testing.T) {
 		"composition_not_found":                         "resource_binding_validation",
 		"composition_version_not_found":                 "resource_binding_validation",
 		"composition_draft_version_conflict":            "resource_binding_validation",
-		"composition_version_bound":                     "resource_binding_validation",
 		"composition_digest_mismatch":                   "canonical_digest_validation",
 		"composition_source_invalid":                    "schema_validation",
 		"composition_validation_context_invalid":        "resource_binding_validation",
@@ -89,7 +88,7 @@ func TestCompositionValidationCodesFollowTable12E_Unit(t *testing.T) {
 			t.Errorf("Table 12-E defines %q, which no code declares and Reporting does not own", token)
 		}
 	}
-	public := issue(CodeDiagramLayoutInvalid, nil).public()
+	public := issue(CodeDiagramLayoutInvalid, safeDetails{}).public()
 	if public.Code != "diagram_layout_invalid" || public.MessageKey != "report_composition.diagram_layout_invalid" || public.Severity != "error" {
 		t.Fatalf("issue does not carry its table token: %#v", public)
 	}

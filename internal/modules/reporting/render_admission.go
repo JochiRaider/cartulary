@@ -167,7 +167,7 @@ func validateRenderAdmissionRequest(a renderAdmission) error {
 		request.TemplateID != a.TemplateContract.TemplateID || request.TemplateVersion != a.TemplateContract.TemplateVersion ||
 		request.RedactionProfileID != a.Profile.ProfileID || request.RedactionProfileVersion != a.Profile.Version ||
 		a.ExpectedProfileSHA256 == nil || request.RedactionProfileSHA256 != *a.ExpectedProfileSHA256 ||
-		request.OutputKind != a.OutputKind || request.RenderEnvironmentProfile != "cartulary.reporting.local.v1" ||
+		request.OutputKind != a.OutputKind || request.RenderEnvironmentProfile != localRenderEnvironmentProfileID ||
 		!equalFrozenJSON(request.OutputOptions, a.OutputOptions) || !equalFrozenJSON(request.GraphProjectionRefs, a.GraphProjectionRefs) ||
 		!equalFrozenJSON(request.RecipientPartitionRefs, []byte(`[]`)) {
 		return invalid

@@ -12,13 +12,17 @@ import (
 
 // Admission freezes selectors and owner bytes without expanding source content.
 // The worker verifies the requested materialized profile digest during preparation.
-func buildPreviewAdmissionTx(ctx context.Context, jobReader jobs.RetainedJobReader, tx pgx.Tx, source reportcomposition.PreviewRenderSource, normalized []byte, templates *TemplatePackRegistry) (renderAdmission, error) {
+// The source and request are what Composition admitted in this transaction:
+// the request decoder already refused recipients, and the admission's own
+// decoder, which insertRenderAdmissionTx runs before it writes, reads the
+// source descriptor and the normalized request back and checks both against
+// the admission, the source's digest included.
+func buildPreviewAdmissionTx(ctx context.Context, jobReader jobs.RetainedJobReader, tx pgx.Tx, source reportcomposition.PreviewRenderSource, request reportcomposition.PreviewRequest, templates *TemplatePackRegistry) (renderAdmission, error) {
 	var empty renderAdmission
-	if source.RenderEnvironmentProfile != "cartulary.reporting.local.v1" {
+	if source.RenderEnvironmentProfile != localRenderEnvironmentProfileID {
 		return empty, reportcomposition.ErrPreviewInputRejected
 	}
-	digest, err := reportcomposition.PreviewSourceDigest(source.PreviewSourceJSON)
-	if err != nil || source.PreviewAttemptID == uuid.Nil || digest != source.PreviewSourceSHA256 || source.DerivationVersion != DerivationVersion {
+	if source.PreviewAttemptID == uuid.Nil || source.DerivationVersion != DerivationVersion {
 		return empty, errors.New("reporting: invalid preview source binding")
 	}
 	snapshotID, err := uuid.Parse(source.SnapshotID)
@@ -33,10 +37,6 @@ func buildPreviewAdmissionTx(ctx context.Context, jobReader jobs.RetainedJobRead
 		return empty, err
 	}
 	if snapshot.Incident != source.IncidentID || snapshot.Derivation != source.DerivationVersion {
-		return empty, reportcomposition.ErrPreviewInputRejected
-	}
-	var recipients []string
-	if json.Unmarshal(source.RecipientPartitionRefs, &recipients) != nil || recipients == nil || len(recipients) != 0 {
 		return empty, reportcomposition.ErrPreviewInputRejected
 	}
 	pack, ok := templates.resolve(source.TemplateID, source.TemplateVersion)
@@ -68,10 +68,6 @@ func buildPreviewAdmissionTx(ctx context.Context, jobReader jobs.RetainedJobRead
 	if err != nil {
 		return empty, err
 	}
-	request, apiErr := reportcomposition.DecodeNormalizedPreviewRequest(normalized)
-	if apiErr != nil {
-		return empty, reportcomposition.ErrPreviewInputRejected
-	}
 	return renderAdmission{
 		SchemaID: renderAdmissionSchema, Algorithm: renderPreparationAlgorithm,
 		Identity:    RenderIdentity{PreviewAttemptID: &previewID, RenderAdmittedAt: stamp},
@@ -82,6 +78,6 @@ func buildPreviewAdmissionTx(ctx context.Context, jobReader jobs.RetainedJobRead
 		ReleaseScope: ReleaseScopeInternalDraft, RecipientPartitionRefs: []string{}, OutputKind: source.OutputKind,
 		OutputOptions: append(json.RawMessage(nil), source.OutputOptions...), GraphProjectionRefs: append(json.RawMessage(nil), source.GraphProjectionRefs...),
 		CompositionJSON: append(json.RawMessage(nil), source.PreviewSourceJSON...), CompositionID: &compositionID, CompositionVersion: version, CompositionSHA256: cloneStringPtr(source.CompositionSHA256),
-		ClientTxnID: request.ClientTxnID, NormalizedRequest: append([]byte(nil), normalized...),
+		ClientTxnID: request.ClientTxnID, NormalizedRequest: append([]byte(nil), request.Normalized...),
 	}, nil
 }

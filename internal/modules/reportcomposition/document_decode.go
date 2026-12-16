@@ -16,13 +16,14 @@ import (
 // decodeDocument is the one reader of composition content. It reads the
 // three arrays of a document, given as values canonicaljson.DecodeStrict
 // produced, into a Document and applies the local rules of §§9 to 11. It
-// returns every finding in Table 12-D1 order; the Document is usable only
-// when there are none. Requests, stored drafts and retained sources all pass
-// through it.
+// returns every distinct finding in Table 12-D1 order; the Document is usable
+// only when there are none. Requests, stored drafts and retained sources all
+// pass through it.
 //
 // An item whose own members are malformed gets one schema finding and is not
-// read further. Rules then report at most one finding per item member, so the
-// number of findings is bounded by the size of the document.
+// read further. Rules then report at most one finding per item member, and a
+// repeat of a finding already held is the same issue, so the findings kept
+// are bounded by the document's Table 6-G1 bounds, not by repetition.
 func decodeDocument(deckOps, diagramDecls, authoredTexts any) (Document, []compositionFinding) {
 	d := documentDecoder{roles: map[string]string{}, declIDs: map[string]struct{}{}}
 	document := Document{
@@ -30,8 +31,8 @@ func decodeDocument(deckOps, diagramDecls, authoredTexts any) (Document, []compo
 		DiagramDecls:  d.diagramDecls(diagramDecls),
 	}
 	document.DeckOps = d.operations(deckOps)
-	sortCompositionFindings(d.findings)
-	return document, d.findings
+	sortCompositionFindings(d.findings.findings)
+	return document, d.findings.findings
 }
 
 // storedDraftArrays is the one reader of a stored draft, the canonical bytes
@@ -60,22 +61,22 @@ func normalizeAuthoredBodies(items []any) {
 }
 
 type documentDecoder struct {
-	findings []compositionFinding
+	findings findingSet
 	roles    map[string]string   // text_role of each admitted authored text, by id
 	declIDs  map[string]struct{} // every declaration id that is a valid identifier
 }
 
 // report records a finding at a source array position; index -1 is the
 // array itself.
-func (d *documentDecoder) report(array sourceArray, index int, code ValidationCode, details map[string]any) {
-	d.findings = append(d.findings, compositionIssueAt(array, index)(code, details))
+func (d *documentDecoder) report(array sourceArray, index int, code ValidationCode, details safeDetails) {
+	d.findings.add(issueAt(array, index, code, details))
 }
 
 // items reads one of the document's arrays.
 func (d *documentDecoder) items(value any, array sourceArray, field string) []any {
 	items, ok := value.([]any)
 	if !ok {
-		d.report(array, -1, CodeSchemaInvalid, map[string]any{"field": field})
+		d.report(array, -1, CodeSchemaInvalid, safeDetails{field: field})
 	}
 	return items
 }
@@ -91,11 +92,7 @@ func (d *documentDecoder) authoredTexts(value any) []AuthoredText {
 		attributed, _ := item.(map[string]any)
 		id, idOK := identifier(attributed["authored_text_id"])
 		report := func(code ValidationCode, field string) {
-			details := map[string]any{"authored_text_id": id}
-			if field != "" {
-				details["field"] = field
-			}
-			d.report(sourceAuthoredTexts, index, code, details)
+			d.report(sourceAuthoredTexts, index, code, safeDetails{authoredTextID: id, field: field})
 		}
 		object, violation := closedObject(item, "", authoredTextMembers...)
 		if violation != nil {
@@ -196,13 +193,9 @@ func (d *documentDecoder) diagramDecls(value any) []DiagramDecl {
 func (d *documentDecoder) diagramDecl(index int, item any) (DiagramDecl, bool) {
 	attributed, _ := item.(map[string]any)
 	id, idOK := identifier(attributed["decl_id"])
-	owner := map[string]any{"diagram_id": id}
+	owner := safeDetails{diagramID: id}
 	report := func(code ValidationCode, field string) {
-		details := map[string]any{"diagram_id": id}
-		if field != "" {
-			details["field"] = field
-		}
-		d.report(sourceDiagramDecls, index, code, details)
+		d.report(sourceDiagramDecls, index, code, safeDetails{diagramID: id, field: field})
 	}
 	if idOK {
 		if _, repeated := d.declIDs[id]; repeated {
@@ -275,20 +268,15 @@ func hasRawSourceMember(value any) bool {
 // closed objects, their tokens and the distinct targets Table 11-C requires
 // are schema; the label's own constraints and an empty reference are the
 // narrower codes of REQ-RC-063 and REQ-RC-063a.
-func (d *documentDecoder) labelOverrides(value any, path string, array sourceArray, index int, owner map[string]any) []LabelOverride {
-	report := func(code ValidationCode, extra ...string) {
-		details := map[string]any{}
-		for key, value := range owner {
-			details[key] = value
-		}
-		for i := 0; i+1 < len(extra); i += 2 {
-			details[extra[i]] = extra[i+1]
-		}
+func (d *documentDecoder) labelOverrides(value any, path string, array sourceArray, index int, owner safeDetails) []LabelOverride {
+	report := func(code ValidationCode, field, targetRef string) {
+		details := owner
+		details.field, details.targetRef = field, targetRef
 		d.report(array, index, code, details)
 	}
 	items, ok := value.([]any)
 	if !ok {
-		report(CodeSchemaInvalid, "field", path)
+		report(CodeSchemaInvalid, path, "")
 		return nil
 	}
 	overrides := make([]LabelOverride, 0, len(items))
@@ -299,7 +287,7 @@ func (d *documentDecoder) labelOverrides(value any, path string, array sourceArr
 			_, violation = closedObject(object["target"], path+".target", "target_kind", "ref")
 		}
 		if violation != nil {
-			report(CodeSchemaInvalid, "field", violation.field)
+			report(CodeSchemaInvalid, violation.field, "")
 			continue
 		}
 		target, _ := object["target"].(map[string]any)
@@ -311,7 +299,7 @@ func (d *documentDecoder) labelOverrides(value any, path string, array sourceArr
 			memberCheck{path + ".target.ref", refOK},
 			memberCheck{path + ".label", labelOK},
 		); field != "" {
-			report(CodeSchemaInvalid, "field", field)
+			report(CodeSchemaInvalid, field, "")
 			continue
 		}
 		override := LabelOverride{Target: LabelTarget{Kind: kind, Ref: ref}, Label: label}
@@ -319,11 +307,11 @@ func (d *documentDecoder) labelOverrides(value any, path string, array sourceArr
 		seen[override.Target] = struct{}{}
 		switch {
 		case repeated:
-			report(CodeSchemaInvalid, "field", path, "target_ref", ref)
+			report(CodeSchemaInvalid, path, ref)
 		case !validOverrideLabel(label):
-			report(CodeDiagramLabelOverrideInvalid)
+			report(CodeDiagramLabelOverrideInvalid, "", "")
 		case ref == "":
-			report(CodeDiagramSelectionMissingRef)
+			report(CodeDiagramSelectionMissingRef, "", "")
 		}
 		overrides = append(overrides, override)
 	}
@@ -348,13 +336,13 @@ func validOverrideLabel(label string) bool {
 // so an omission anywhere in it answers composition_schema_invalid
 // (REQ-RC-019b) whatever else is wrong.
 func (d *documentDecoder) layout(index int, id string, decl DiagramDecl, value any) *Layout {
-	invalid := func(details map[string]any) {
-		details["diagram_id"] = id
+	invalid := func(details safeDetails) {
+		details.diagramID = id
 		d.report(sourceDiagramDecls, index, CodeDiagramLayoutInvalid, details)
 	}
 	if value == nil {
 		if decl.LayoutMode == layoutModeManual {
-			invalid(map[string]any{"layout_mode": layoutModeManual})
+			invalid(safeDetails{layoutMode: layoutModeManual})
 		}
 		return nil
 	}
@@ -363,18 +351,18 @@ func (d *documentDecoder) layout(index int, id string, decl DiagramDecl, value a
 	case !ok:
 		return nil
 	case decl.LayoutMode == layoutModeAuto:
-		invalid(map[string]any{"layout_mode": layoutModeAuto})
+		invalid(safeDetails{layoutMode: layoutModeAuto})
 		return nil
 	case decl.DiagramKind != diagramKindFlowchart:
-		invalid(map[string]any{"layout_mode": layoutModeManual})
+		invalid(safeDetails{layoutMode: layoutModeManual})
 		return nil
 	case tree.layout["schema_id"] != layoutSchemaID:
-		invalid(map[string]any{"field": "layout.schema_id"})
+		invalid(safeDetails{field: "layout.schema_id"})
 		return nil
 	}
 	space, ok := coordinateSpace(tree.space)
 	if !ok {
-		invalid(map[string]any{"field": "layout.coordinate_space"})
+		invalid(safeDetails{field: "layout.coordinate_space"})
 		return nil
 	}
 	return &Layout{
@@ -410,7 +398,7 @@ func (d *documentDecoder) layoutShape(index int, id string, value any) (layoutTr
 		}
 		items, ok := value.([]any)
 		if !ok {
-			d.report(array, -1, CodeDiagramLayoutInvalid, map[string]any{"diagram_id": id, "field": path})
+			d.report(array, -1, CodeDiagramLayoutInvalid, safeDetails{diagramID: id, field: path})
 			passed = false
 			return nil
 		}
@@ -430,6 +418,15 @@ func (d *documentDecoder) layoutShape(index int, id string, value any) (layoutTr
 	tree.nodes = list(sourceNodePositions, nodes, present, "layout.node_positions", "target_ref", "x", "y", "width", "height")
 	routes, present := object["edge_routes"]
 	tree.routes = list(sourceEdgeRoutes, routes, present, "layout.edge_routes", "target_ref", "route_kind", "waypoints")
+	// Table 10-H: each waypoint of a route is a closed object too. A
+	// waypoints member that is not an array is a value defect the route's
+	// rules report.
+	for item, route := range tree.routes {
+		waypoints, _ := route["waypoints"].([]any)
+		for _, waypoint := range waypoints {
+			check(sourceEdgeRoutes, item, waypoint, "layout.edge_routes.waypoints", "x", "y")
+		}
+	}
 	return tree, passed
 }
 
@@ -442,9 +439,9 @@ func (d *documentDecoder) layoutObject(array sourceArray, index int, id string, 
 	case violation == nil:
 		return object, true
 	case violation.missing:
-		d.report(array, index, CodeSchemaInvalid, map[string]any{"diagram_id": id, "field": violation.field})
+		d.report(array, index, CodeSchemaInvalid, safeDetails{diagramID: id, field: violation.field})
 	default:
-		d.report(array, index, CodeDiagramLayoutInvalid, map[string]any{"diagram_id": id, "field": path})
+		d.report(array, index, CodeDiagramLayoutInvalid, safeDetails{diagramID: id, field: path})
 	}
 	return nil, false
 }
@@ -493,7 +490,7 @@ func (d *documentDecoder) nodePositions(id string, space CoordinateSpace, object
 		width, widthOK := integer(object["width"])
 		height, heightOK := integer(object["height"])
 		if !targetOK || !xOK || !yOK || !widthOK || !heightOK {
-			d.report(sourceNodePositions, index, CodeDiagramLayoutInvalid, map[string]any{"diagram_id": id, "field": path})
+			d.report(sourceNodePositions, index, CodeDiagramLayoutInvalid, safeDetails{diagramID: id, field: path})
 			continue
 		}
 		position := NodePosition{TargetRef: target, X: x, Y: y, Width: width, Height: height}
@@ -502,7 +499,7 @@ func (d *documentDecoder) nodePositions(id string, space CoordinateSpace, object
 			code = CodeDiagramLayoutInvalid
 		}
 		if code != codeNone {
-			d.report(sourceNodePositions, index, code, map[string]any{"diagram_id": id, "target_ref": target})
+			d.report(sourceNodePositions, index, code, safeDetails{diagramID: id, targetRef: target})
 		}
 		positions = append(positions, position)
 	}
@@ -528,7 +525,7 @@ func (d *documentDecoder) edgeRoutes(id string, space CoordinateSpace, objects [
 		target, targetOK := object["target_ref"].(string)
 		waypoints, waypointsOK := points(object["waypoints"])
 		if !targetOK || object["route_kind"] != layoutRouteKind || !waypointsOK {
-			d.report(sourceEdgeRoutes, index, CodeDiagramLayoutInvalid, map[string]any{"diagram_id": id, "field": path})
+			d.report(sourceEdgeRoutes, index, CodeDiagramLayoutInvalid, safeDetails{diagramID: id, field: path})
 			continue
 		}
 		code := targets.check(target)
@@ -541,16 +538,17 @@ func (d *documentDecoder) edgeRoutes(id string, space CoordinateSpace, objects [
 			}
 		}
 		if code != codeNone {
-			d.report(sourceEdgeRoutes, index, code, map[string]any{"diagram_id": id, "target_ref": target})
+			d.report(sourceEdgeRoutes, index, code, safeDetails{diagramID: id, targetRef: target})
 		}
 		routes = append(routes, EdgeRoute{TargetRef: target, RouteKind: layoutRouteKind, Waypoints: waypoints})
 	}
 	return routes
 }
 
-// points reads an edge route's waypoints. Table 10-H lies outside REQ-RC-019b's
-// tables, so any defect of a waypoint, an omitted member included, is the
-// layout's own.
+// points reads the waypoints of an edge route whose tree passed the
+// closed-object check, so each waypoint holds exactly x and y (Table 10-H).
+// A waypoints member that is not an array, or a coordinate that is not an
+// integer, is the layout's own defect.
 func points(value any) ([]Point, bool) {
 	items, ok := value.([]any)
 	if !ok {
@@ -558,10 +556,10 @@ func points(value any) ([]Point, bool) {
 	}
 	out := make([]Point, 0, len(items))
 	for _, item := range items {
-		object, violation := closedObject(item, "", "x", "y")
+		object, _ := item.(map[string]any)
 		x, xOK := integer(object["x"])
 		y, yOK := integer(object["y"])
-		if violation != nil || !xOK || !yOK {
+		if !xOK || !yOK {
 			return nil, false
 		}
 		out = append(out, Point{X: x, Y: y})
@@ -589,13 +587,13 @@ func (d *documentDecoder) operations(value any) []Operation {
 func (d *documentDecoder) operation(index int, item any, ids, inserted map[string]struct{}) (Operation, bool) {
 	attributed, _ := item.(map[string]any)
 	id, idOK := identifier(attributed["op_id"])
-	owner := map[string]any{"composition_op_id": id}
-	report := func(code ValidationCode, details map[string]any) {
-		details["composition_op_id"] = id
+	owner := safeDetails{compositionOpID: id}
+	report := func(code ValidationCode, details safeDetails) {
+		details.compositionOpID = id
 		d.report(sourceDeckOps, index, code, details)
 	}
 	schema := func(field string) {
-		report(CodeSchemaInvalid, map[string]any{"field": field})
+		report(CodeSchemaInvalid, safeDetails{field: field})
 	}
 	object, violation := closedObject(item, "", operationMembers...)
 	if violation != nil {
@@ -621,7 +619,7 @@ func (d *documentDecoder) operation(index int, item any, ids, inserted map[strin
 		return Operation{}, false
 	}
 	if _, repeated := ids[id]; repeated {
-		report(CodeDuplicateID, map[string]any{})
+		report(CodeDuplicateID, safeDetails{})
 	}
 	ids[id] = struct{}{}
 	for _, member := range members {
@@ -661,7 +659,7 @@ func (d *documentDecoder) operation(index int, item any, ids, inserted map[strin
 			ref, _ := value.(string)
 			op.Payload.AuthoredTextRef = ref
 			if ref == "" || d.roles[ref] != operationTextRoles[op.OpKind] {
-				report(CodeSchemaInvalid, map[string]any{"authored_text_id": ref, "field": "payload.authored_text_ref"})
+				report(CodeSchemaInvalid, safeDetails{authoredTextID: ref, field: "payload.authored_text_ref"})
 			}
 		case "label_overrides":
 			// Table 11-C: an override operation overrides at least one label.
@@ -686,9 +684,9 @@ func (d *documentDecoder) operation(index int, item any, ids, inserted map[strin
 		_, repeated := inserted[anchor.DeclarationID]
 		switch {
 		case op.OpKind == "insert_diagram_slide" && !owned, op.OpKind == "exclude_diagram" && owned:
-			report(CodeSchemaInvalid, map[string]any{"diagram_id": anchor.DeclarationID, "field": "payload.diagram_anchor"})
+			report(CodeSchemaInvalid, safeDetails{diagramID: anchor.DeclarationID, field: "payload.diagram_anchor"})
 		case op.OpKind == "insert_diagram_slide" && repeated:
-			report(CodeDuplicateDiagramInsert, map[string]any{"diagram_id": anchor.DeclarationID})
+			report(CodeDuplicateDiagramInsert, safeDetails{diagramID: anchor.DeclarationID})
 		}
 		if op.OpKind == "insert_diagram_slide" {
 			inserted[anchor.DeclarationID] = struct{}{}

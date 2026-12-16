@@ -209,9 +209,14 @@ func TestCompositionClosedObjectsNameOmittedMembers_Unit(t *testing.T) {
 	expect("unknown payload member", validate(asOp(edit(op("exclude_section", payloads["exclude_section"]), func(item map[string]any) { unknown(at(item, []string{"payload"})) }))), "composition_schema_invalid", "payload")
 	expect("unknown layout member", validate(asDecl(edit(overriding, func(item map[string]any) { unknown(at(item, []string{"layout"})) }))), "diagram_layout_invalid", "layout")
 	expect("unknown node position member", validate(asDecl(edit(overriding, func(item map[string]any) { unknown(at(item, []string{"layout", "node_positions"})) }))), "diagram_layout_invalid", "layout.node_positions")
+	// Table 10-H is one of REQ-RC-019b's tables (SP-22): an omitted waypoint
+	// member is a schema defect, and an unknown one the layout's own.
 	expect("omitted waypoint member", validate(asDecl(edit(overriding, func(item map[string]any) {
 		delete(at(item, []string{"layout", "edge_routes", "waypoints"}), "y")
-	}))), "diagram_layout_invalid", "layout.edge_routes")
+	}))), "composition_schema_invalid", "layout.edge_routes.waypoints.y")
+	expect("unknown waypoint member", validate(asDecl(edit(overriding, func(item map[string]any) {
+		unknown(at(item, []string{"layout", "edge_routes", "waypoints"}))
+	}))), "diagram_layout_invalid", "layout.edge_routes.waypoints")
 
 	// Table 11-C and REQ-RC-071: no two overrides share a target, in a
 	// declaration or a payload; Table 10-A: a replaced declaration is named by

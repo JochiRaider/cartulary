@@ -4,6 +4,10 @@ import "encoding/json"
 
 const templateManifestSchema = "cartulary.reporting_template_pack_manifest.v3"
 
+// localRenderEnvironmentProfileID is the one render environment profile the
+// built-in template declares and every preview and render admission requires.
+const localRenderEnvironmentProfileID = "cartulary.reporting.local.v1"
+
 // The admitted template is the manifest itself. No private binding inventory or
 // undeclared assets are projected beside it under the same schema identity.
 type TemplateContract struct {
@@ -121,7 +125,7 @@ func ResolveTemplateContract(id string, version string) (TemplateContract, bool)
 			{LayoutID: "section", SlidevLayout: "section", AllowedBlockKinds: append([]string{}, blocks...)},
 		},
 		NarrativeSlots: []TemplateNarrativeSlot{}, Assets: []TemplateAsset{},
-		RenderProfiles: []TemplateRenderProfile{{RenderEnvironmentProfileID: "cartulary.reporting.local.v1", ViewportCSSPX: "1280x720", DeviceScaleFactor: 1, ColorScheme: "light", Locale: "C.UTF-8"}},
+		RenderProfiles: []TemplateRenderProfile{{RenderEnvironmentProfileID: localRenderEnvironmentProfileID, ViewportCSSPX: "1280x720", DeviceScaleFactor: 1, ColorScheme: "light", Locale: "C.UTF-8"}},
 		SupportedOutputOptions: []TemplateOutputOptions{
 			{SchemaID: "template_output_option_support.v1", OutputKind: OutputKindMermaid, SVG: true, RenderedDiagrams: true},
 			{SchemaID: "template_output_option_support.v1", OutputKind: OutputKindSlidev, PDF: true, RenderedDiagrams: true},

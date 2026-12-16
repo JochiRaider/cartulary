@@ -16,6 +16,10 @@ import (
 // Keep this separate from incident portability: deployment history has no
 // portable-catalog cardinality bound and needs no exported reference catalog.
 func ValidateRetainedSnapshotModels(ctx context.Context, jobReader jobs.RetainedJobReader, pool *pgxpool.Pool, references reference_data.RetainedBindingValidator) error {
+	return validateRetainedSnapshotModels(ctx, jobReader, pool, references, retainedPageSize)
+}
+
+func validateRetainedSnapshotModels(ctx context.Context, jobReader jobs.RetainedJobReader, pool *pgxpool.Pool, references reference_data.RetainedBindingValidator, pageSize int) error {
 	if jobReader == nil || pool == nil || references == nil {
 		return errors.New("reporting: incomplete snapshot recovery dependencies")
 	}
@@ -26,15 +30,9 @@ func ValidateRetainedSnapshotModels(ctx context.Context, jobReader jobs.Retained
 	defer func() { _ = tx.Rollback(ctx) }()
 	// Pending, interrupted and captured requests are authoritative recovery
 	// state too. Validate them before a restored worker can be dispatched.
-	var lastJob *uuid.UUID
-	for {
-		var id uuid.UUID
+	err = eachRetainedKeyTx(ctx, tx, snapshotCreateJobs, pageSize, func(id uuid.UUID) error {
 		var captured bool
-		err := tx.QueryRow(ctx, `SELECT job_id,request_json IS NOT NULL FROM reporting_job_payloads WHERE job_kind='snapshot_create' AND ($1::uuid IS NULL OR job_id>$1) ORDER BY job_id LIMIT 1`, lastJob).Scan(&id, &captured)
-		if errors.Is(err, pgx.ErrNoRows) {
-			break
-		}
-		if err != nil {
+		if err := tx.QueryRow(ctx, `SELECT request_json IS NOT NULL FROM reporting_job_payloads WHERE job_id=$1`, id).Scan(&captured); err != nil {
 			return err
 		}
 		admission, err := readSnapshotAdmissionTx(ctx, jobReader, tx, id)
@@ -56,18 +54,12 @@ func ValidateRetainedSnapshotModels(ctx context.Context, jobReader jobs.Retained
 		if retained.Resource.Status == jobs.StatusSucceeded && !captured {
 			return errors.New("reporting: successful snapshot Job has no capture")
 		}
-		lastJob = &id
+		return nil
+	})
+	if err != nil {
+		return err
 	}
-	var last *uuid.UUID
-	for {
-		var id uuid.UUID
-		err := tx.QueryRow(ctx, `SELECT snapshot_id FROM reporting_snapshots WHERE ($1::uuid IS NULL OR snapshot_id>$1) ORDER BY snapshot_id LIMIT 1`, last).Scan(&id)
-		if errors.Is(err, pgx.ErrNoRows) {
-			break
-		}
-		if err != nil {
-			return err
-		}
+	err = eachRetainedKeyTx(ctx, tx, retainedSnapshots, pageSize, func(id uuid.UUID) error {
 		record, err := getSnapshotRecordTx(ctx, tx, id)
 		if err != nil {
 			return err
@@ -83,10 +75,10 @@ func ValidateRetainedSnapshotModels(ctx context.Context, jobReader jobs.Retained
 		if err := validateSnapshotAdmissionBinding(payload, record.CreateJobID, record); err != nil {
 			return err
 		}
-		if err := references.ValidateBindingTx(ctx, tx, model.ReferencePacks); err != nil {
-			return err
-		}
-		last = &id
+		return references.ValidateBindingTx(ctx, tx, model.ReferencePacks)
+	})
+	if err != nil {
+		return err
 	}
 	return tx.Commit(ctx)
 }

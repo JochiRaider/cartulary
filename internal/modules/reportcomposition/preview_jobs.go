@@ -16,13 +16,14 @@ const DefaultPreviewJobLimit = 4
 
 // PreviewJobAdmission is what Reporting needs to admit a preview Job: the
 // immutable source Composition persists in the same transaction, the route's
-// idempotency key and the normalized request replays compare with. The Job's
-// scope, submitter and admission time are the source's incident, creator and
-// creation time, so they are not repeated here.
+// idempotency key and the admitted request, whose normalized bytes replays
+// compare with. The Job's scope, submitter and admission time are the
+// source's incident, creator and creation time, so they are not repeated
+// here.
 type PreviewJobAdmission struct {
 	Source         PreviewRenderSource
 	IdempotencyKey authn.RouteIdempotencyKey
-	Normalized     []byte
+	Request        PreviewRequest
 }
 
 // PreviewJobPort is Report Composition's narrow transactional handoff to the

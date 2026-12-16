@@ -1,13 +1,12 @@
 package reportcomposition
 
 import (
-	"encoding/json"
 	"errors"
 
 	"github.com/google/uuid"
 )
 
-// Local-authoring summaries (summary v2) for the three validate sources. Each
+// Local-authoring summaries (summary v3) for the three validate sources. Each
 // reports every finding of its source, so one defective document gets the
 // same issues whichever source holds it (RC-AC-VALID-002). Each source
 // states its own composition metadata: a draft names no version, an inline
@@ -37,10 +36,11 @@ func validationSummaryForVersion(record resourceRecord, version versionRecord) (
 	return summary, nil
 }
 
-// validateInlineComposition validates an inline source against this
-// resource. An error is a server fault, never a finding.
-func validateInlineComposition(record resourceRecord, raw json.RawMessage) (validationSummary, error) {
-	source, decodeErr := decodeVersionSource(raw, func(source RenderSource) ValidationCode {
+// validateInlineComposition validates an inline source, the object request
+// admission decoded, against this resource. An error is a server fault, never
+// a finding.
+func validateInlineComposition(record resourceRecord, document map[string]any) (validationSummary, error) {
+	source, decodeErr := readSource(document, versionSchema, func(source RenderSource) ValidationCode {
 		return compositionResourceBinding(record, source)
 	})
 	findings, err := sourceFindings(record.CompositionID, decodeErr)
@@ -56,11 +56,13 @@ func validateInlineComposition(record resourceRecord, raw json.RawMessage) (vali
 	return summary, nil
 }
 
-// findingsSummary is the summary of sorted findings.
+// findingsSummary is the summary of sorted distinct findings: the first
+// maxSummaryIssues of them, and their count.
 func findingsSummary(compositionID *uuid.UUID, findings []compositionFinding) validationSummary {
 	issues, stage := publicCompositionFindings(findings)
 	return validationSummary{
 		CompositionID:   compositionID,
+		IssueCount:      len(findings),
 		Issues:          issues,
 		Stage:           stage,
 		Valid:           len(issues) == 0,
@@ -78,15 +80,11 @@ func sourceFindings(compositionID uuid.UUID, err error) ([]compositionFinding, e
 		return nil, nil
 	}
 	var invalid *RenderSourceError
-	if !errors.As(err, &invalid) || invalid.Code == codeNone {
+	if !errors.As(err, &invalid) {
 		return nil, err
 	}
 	if len(invalid.findings) > 0 {
 		return invalid.findings, nil
 	}
-	details := map[string]any{"composition_id": compositionID.String()}
-	if invalid.field != "" {
-		details["field"] = invalid.field
-	}
-	return []compositionFinding{issue(invalid.Code, details)}, nil
+	return []compositionFinding{issue(invalid.Code, safeDetails{compositionID: compositionID.String(), field: invalid.field})}, nil
 }

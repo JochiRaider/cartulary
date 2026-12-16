@@ -24,7 +24,7 @@ func ValidateRetainedReleases(ctx context.Context, jobReader jobs.RetainedJobRea
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	var materialized int64
-	err = forEachRetainedRenderJobTx(ctx, tx, reportingJobKindReleaseCreate, retainedRenderPageSize, func(id uuid.UUID) error {
+	err = eachRetainedKeyTx(ctx, tx, releaseCreateJobs, retainedPageSize, func(id uuid.UUID) error {
 		released, err := validateRetainedReleaseTx(ctx, jobReader, tx, references, id)
 		if released {
 			materialized++

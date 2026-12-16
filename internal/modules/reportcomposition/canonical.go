@@ -39,8 +39,14 @@ func decodeCanonical(canonical []byte) (any, error) {
 const maxPositiveInteger = 9007199254740991
 
 func hashHex(data []byte) string {
+	return hex.EncodeToString(sha256Sum(data))
+}
+
+// sha256Sum is the one SHA-256 step: a request hash as the receipt stores it,
+// and in hex every composition digest.
+func sha256Sum(data []byte) []byte {
 	sum := sha256.Sum256(data)
-	return hex.EncodeToString(sum[:])
+	return sum[:]
 }
 
 // FormatCompositionVersion is the Table 4-C vN spelling of an immutable
@@ -133,7 +139,7 @@ func draftFindings(record resourceRecord) (Document, []compositionFinding) {
 		{"authored_against_snapshot_id", record.AuthoredAgainstSnapshotID == nil || textcontract.ValidIdentifier(*record.AuthoredAgainstSnapshotID)},
 	} {
 		if !member.valid {
-			findings = append(findings, issue(CodeSchemaInvalid, map[string]any{"composition_id": record.CompositionID.String(), "field": member.field}))
+			findings = append(findings, issue(CodeSchemaInvalid, safeDetails{compositionID: record.CompositionID.String(), field: member.field}))
 		}
 	}
 	sortCompositionFindings(findings)
@@ -177,8 +183,9 @@ func compositionDigest(data []byte) (string, error) {
 	return compositionDocumentDigest(data, "composition_sha256")
 }
 
-// PreviewSourceDigest hashes the immutable preview descriptor, not a release.
-func PreviewSourceDigest(data []byte) (string, error) {
+// previewSourceDigest hashes the immutable preview descriptor, not a release.
+// Only Composition's own preview reader and writer apply it.
+func previewSourceDigest(data []byte) (string, error) {
 	return compositionDocumentDigest(data, "preview_source_sha256")
 }
 
@@ -207,7 +214,8 @@ func compositionDocumentDigest(data []byte, member string) (string, error) {
 }
 
 // objectDigest hashes the canonical encoding of a decoded document without
-// its digest member.
+// its digest member. The document holds the strict decoder's values, which
+// Reporting's encoder takes directly.
 func objectDigest(object map[string]any, member string) (string, error) {
 	without := make(map[string]any, len(object))
 	for key, value := range object {
@@ -215,7 +223,7 @@ func objectDigest(object map[string]any, member string) (string, error) {
 			without[key] = value
 		}
 	}
-	canonical, err := canonicalJSON(without)
+	canonical, err := reportingjson.Encode(without)
 	if err != nil {
 		return "", err
 	}

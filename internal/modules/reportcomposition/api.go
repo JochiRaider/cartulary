@@ -1,7 +1,6 @@
 package reportcomposition
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"maps"
@@ -14,52 +13,177 @@ import (
 	"github.com/JochiRaider/cartulary/internal/modules/reporting/outputcontract"
 	"github.com/JochiRaider/cartulary/internal/modules/reporting/projectionrefcontract"
 	"github.com/JochiRaider/cartulary/internal/modules/reporting/textcontract"
+	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 )
 
 var sha256HexPattern = regexp.MustCompile(`^[a-f0-9]{64}$`)
 
-func decodeCreateDraftRequest(raw map[string]json.RawMessage) (createDraftRequest, error) {
-	apiErr := admitCanonicalMembers(raw)
-	if apiErr != nil {
-		return createDraftRequest{}, apiErr
+// requestBody is a route body admitted once by admitBody: each top-level
+// member decoded by the platform's strict decoder. Every reader takes these
+// values; raw keeps the member bytes for the one Reporting contract reader
+// that takes bytes, output options.
+type requestBody struct {
+	values map[string]any
+	raw    map[string]json.RawMessage
+}
+
+// admitBody admits the members platform admission split (Core 01
+// REQ-01-715) with one walk over each member's decoded value. U+0000 in a
+// member name or string at any depth refuses the body before any other
+// member validation (REQ-RC-019d), naming the first top-level member in name
+// order that holds it; a top-level name that holds it is not attributable.
+// Only then is a member Reporting canonical JSON refuses, a number outside
+// its integer grammar, refused, naming the first in name order.
+func admitBody(raw map[string]json.RawMessage) (requestBody, *rejection) {
+	body := requestBody{values: make(map[string]any, len(raw)), raw: raw}
+	var inadmissible *rejection
+	for _, name := range slices.Sorted(maps.Keys(raw)) {
+		if strings.IndexByte(name, 0) >= 0 {
+			return requestBody{}, schemaRejection("", "invalid_value")
+		}
+		value, err := canonicaljson.DecodeStrict(raw[name])
+		holdsNUL, canonical := scanMember(value)
+		if holdsNUL {
+			return requestBody{}, schemaRejection(name, "invalid_value")
+		}
+		// Platform admission of these routes (strict Unicode, no duplicate
+		// member at any depth) refuses every body the strict decoder would;
+		// a member it refuses is inadmissible all the same.
+		if (err != nil || !canonical) && inadmissible == nil {
+			inadmissible = schemaRejection(name, "invalid_value")
+		}
+		body.values[name] = value
 	}
-	allowed := map[string]struct{}{
-		"client_txn_id":                {},
-		"template_id":                  {},
-		"template_version":             {},
-		"authored_against_snapshot_id": {},
-		"deck_ops":                     {},
-		"diagram_decls":                {},
-		"authored_texts":               {},
+	if inadmissible != nil {
+		return requestBody{}, inadmissible
 	}
-	if apiErr := rejectUnknown(raw, allowed); apiErr != nil {
-		return createDraftRequest{}, apiErr
+	return body, nil
+}
+
+// scanMember walks a decoded member value once. holdsNUL reports U+0000 in
+// a string or member name, which ends the walk; canonical reports whether
+// every number the walk met is a Reporting canonical integer.
+func scanMember(value any) (holdsNUL bool, canonical bool) {
+	canonical = true
+	var walk func(any) bool
+	walk = func(value any) bool {
+		switch value := value.(type) {
+		case string:
+			return strings.IndexByte(value, 0) >= 0
+		case json.Number:
+			canonical = canonical && reportingjson.ValidNumber(value)
+		case []any:
+			for _, item := range value {
+				if walk(item) {
+					return true
+				}
+			}
+		case map[string]any:
+			for name, item := range value {
+				if strings.IndexByte(name, 0) >= 0 || walk(item) {
+					return true
+				}
+			}
+		}
+		return false
 	}
-	request := createDraftRequest{Arrays: documentArrays{DeckOps: []any{}, DiagramDecls: []any{}, AuthoredTexts: []any{}}}
-	if request.ClientTxnID, apiErr = requiredString(raw, "client_txn_id", clientTxnIDScalar); apiErr != nil {
-		return createDraftRequest{}, apiErr
-	}
-	if request.TemplateID, apiErr = requiredString(raw, "template_id", identifierScalar); apiErr != nil {
-		return createDraftRequest{}, apiErr
-	}
-	if request.TemplateVersion, apiErr = requiredString(raw, "template_version", identifierScalar); apiErr != nil {
-		return createDraftRequest{}, apiErr
-	}
-	if value, ok := raw["authored_against_snapshot_id"]; ok {
-		request.AuthoredAgainstSnapshotID, apiErr = nullableIdentifierValue(value, "authored_against_snapshot_id")
-		if apiErr != nil {
-			return createDraftRequest{}, apiErr
+	return walk(value), canonical
+}
+
+// rejectUnknown names the first member not in allowed, in byte order, so a
+// request with several reports the same one every time.
+func (body requestBody) rejectUnknown(allowed ...string) *rejection {
+	for _, name := range slices.Sorted(maps.Keys(body.values)) {
+		if !slices.Contains(allowed, name) {
+			return schemaRejection(name, "unknown_field")
 		}
 	}
-	if apiErr := decodeDocumentArrays(raw, &request.Arrays); apiErr != nil {
-		return createDraftRequest{}, apiErr
+	return nil
+}
+
+// required is a member that must be present and not null.
+func (body requestBody) required(field string) (any, *rejection) {
+	value, ok := body.values[field]
+	if !ok {
+		return nil, schemaRejection(field, "missing_required_field")
 	}
-	normalized, err := normalizedRequest(map[string]any{
+	if value == nil {
+		return nil, schemaRejection(field, "field_not_nullable")
+	}
+	return value, nil
+}
+
+func (body requestBody) requiredString(field string, grammar scalar) (string, *rejection) {
+	value, rejected := body.required(field)
+	if rejected != nil {
+		return "", rejected
+	}
+	return grammar.decode(value, field)
+}
+
+func (body requestBody) requiredPositiveInteger(field string) (int64, *rejection) {
+	value, rejected := body.required(field)
+	if rejected != nil {
+		return 0, rejected
+	}
+	return positiveIntegerValue(value, field)
+}
+
+// documentArrays decodes the document arrays a create or update body
+// supplies, leaving absent ones as they are. Each must be a non-null array;
+// its items are the document reader's to judge, and the one rewrite here is
+// §9's NFC of authored bodies.
+func (body requestBody) documentArrays(arrays *documentArrays) *rejection {
+	for _, member := range []struct {
+		field  string
+		target *[]any
+	}{{"deck_ops", &arrays.DeckOps}, {"diagram_decls", &arrays.DiagramDecls}, {"authored_texts", &arrays.AuthoredTexts}} {
+		value, ok := body.values[member.field]
+		if !ok {
+			continue
+		}
+		items, rejected := arrayValue(value, member.field)
+		if rejected != nil {
+			return rejected
+		}
+		*member.target = items
+	}
+	if r := documentBounds("", arrays.DeckOps, arrays.DiagramDecls, arrays.AuthoredTexts); r != nil {
+		return r
+	}
+	normalizeAuthoredBodies(arrays.AuthoredTexts)
+	return nil
+}
+
+func decodeCreateDraftRequest(body requestBody) (createDraftRequest, error) {
+	if rejected := body.rejectUnknown("client_txn_id", "template_id", "template_version", "authored_against_snapshot_id", "deck_ops", "diagram_decls", "authored_texts"); rejected != nil {
+		return createDraftRequest{}, rejected
+	}
+	request := createDraftRequest{Arrays: documentArrays{DeckOps: []any{}, DiagramDecls: []any{}, AuthoredTexts: []any{}}}
+	var rejected *rejection
+	if request.ClientTxnID, rejected = body.requiredString("client_txn_id", clientTxnIDScalar); rejected != nil {
+		return createDraftRequest{}, rejected
+	}
+	if request.TemplateID, rejected = body.requiredString("template_id", identifierScalar); rejected != nil {
+		return createDraftRequest{}, rejected
+	}
+	if request.TemplateVersion, rejected = body.requiredString("template_version", identifierScalar); rejected != nil {
+		return createDraftRequest{}, rejected
+	}
+	if value, ok := body.values["authored_against_snapshot_id"]; ok {
+		if request.AuthoredAgainstSnapshotID, rejected = nullableIdentifierValue(value, "authored_against_snapshot_id"); rejected != nil {
+			return createDraftRequest{}, rejected
+		}
+	}
+	if rejected := body.documentArrays(&request.Arrays); rejected != nil {
+		return createDraftRequest{}, rejected
+	}
+	normalized, err := reportingjson.Encode(map[string]any{
 		"client_txn_id":                request.ClientTxnID,
 		"template_id":                  request.TemplateID,
 		"template_version":             request.TemplateVersion,
-		"authored_against_snapshot_id": request.AuthoredAgainstSnapshotID,
+		"authored_against_snapshot_id": optionalString(request.AuthoredAgainstSnapshotID),
 		"deck_ops":                     request.Arrays.DeckOps,
 		"diagram_decls":                request.Arrays.DiagramDecls,
 		"authored_texts":               request.Arrays.AuthoredTexts,
@@ -71,47 +195,36 @@ func decodeCreateDraftRequest(raw map[string]json.RawMessage) (createDraftReques
 	return request, nil
 }
 
-func decodeUpdateDraftRequest(raw map[string]json.RawMessage) (updateDraftRequest, error) {
-	apiErr := admitCanonicalMembers(raw)
-	if apiErr != nil {
-		return updateDraftRequest{}, apiErr
-	}
-	allowed := map[string]struct{}{
-		"client_txn_id":                {},
-		"base_draft_version":           {},
-		"authored_against_snapshot_id": {},
-		"deck_ops":                     {},
-		"diagram_decls":                {},
-		"authored_texts":               {},
-	}
-	if apiErr := rejectUnknown(raw, allowed); apiErr != nil {
-		return updateDraftRequest{}, apiErr
+func decodeUpdateDraftRequest(body requestBody) (updateDraftRequest, error) {
+	if rejected := body.rejectUnknown("client_txn_id", "base_draft_version", "authored_against_snapshot_id", "deck_ops", "diagram_decls", "authored_texts"); rejected != nil {
+		return updateDraftRequest{}, rejected
 	}
 	var request updateDraftRequest
-	if request.ClientTxnID, apiErr = requiredString(raw, "client_txn_id", clientTxnIDScalar); apiErr != nil {
-		return updateDraftRequest{}, apiErr
+	var rejected *rejection
+	if request.ClientTxnID, rejected = body.requiredString("client_txn_id", clientTxnIDScalar); rejected != nil {
+		return updateDraftRequest{}, rejected
 	}
-	if request.BaseDraftVersion, apiErr = requiredPositiveInteger(raw, "base_draft_version"); apiErr != nil {
-		return updateDraftRequest{}, apiErr
+	if request.BaseDraftVersion, rejected = body.requiredPositiveInteger("base_draft_version"); rejected != nil {
+		return updateDraftRequest{}, rejected
 	}
-	if value, ok := raw["authored_against_snapshot_id"]; ok {
+	if value, ok := body.values["authored_against_snapshot_id"]; ok {
 		request.AuthoredAgainstPresent = true
-		request.AuthoredAgainstSnapshotID, apiErr = nullableIdentifierValue(value, "authored_against_snapshot_id")
-		if apiErr != nil {
-			return updateDraftRequest{}, apiErr
+		if request.AuthoredAgainstSnapshotID, rejected = nullableIdentifierValue(value, "authored_against_snapshot_id"); rejected != nil {
+			return updateDraftRequest{}, rejected
 		}
 	}
-	if apiErr := decodeDocumentArrays(raw, &request.Arrays); apiErr != nil {
-		return updateDraftRequest{}, apiErr
+	if rejected := body.documentArrays(&request.Arrays); rejected != nil {
+		return updateDraftRequest{}, rejected
 	}
-	normalized, err := normalizedRequest(map[string]any{
+	// An array the update leaves unchanged is null in the normalized form.
+	normalized, err := reportingjson.Encode(map[string]any{
 		"client_txn_id":                request.ClientTxnID,
-		"base_draft_version":           request.BaseDraftVersion,
-		"authored_against_snapshot_id": request.AuthoredAgainstSnapshotID,
+		"base_draft_version":           integerValue(request.BaseDraftVersion),
+		"authored_against_snapshot_id": optionalString(request.AuthoredAgainstSnapshotID),
 		"authored_against_present":     request.AuthoredAgainstPresent,
-		"deck_ops":                     request.Arrays.DeckOps,
-		"diagram_decls":                request.Arrays.DiagramDecls,
-		"authored_texts":               request.Arrays.AuthoredTexts,
+		"deck_ops":                     optionalArray(request.Arrays.DeckOps),
+		"diagram_decls":                optionalArray(request.Arrays.DiagramDecls),
+		"authored_texts":               optionalArray(request.Arrays.AuthoredTexts),
 	})
 	if err != nil {
 		return updateDraftRequest{}, err
@@ -120,28 +233,21 @@ func decodeUpdateDraftRequest(raw map[string]json.RawMessage) (updateDraftReques
 	return request, nil
 }
 
-func decodeDraftVersionRequest(raw map[string]json.RawMessage) (draftVersionRequest, error) {
-	apiErr := admitCanonicalMembers(raw)
-	if apiErr != nil {
-		return draftVersionRequest{}, apiErr
-	}
-	allowed := map[string]struct{}{
-		"client_txn_id":      {},
-		"base_draft_version": {},
-	}
-	if apiErr := rejectUnknown(raw, allowed); apiErr != nil {
-		return draftVersionRequest{}, apiErr
+func decodeDraftVersionRequest(body requestBody) (draftVersionRequest, error) {
+	if rejected := body.rejectUnknown("client_txn_id", "base_draft_version"); rejected != nil {
+		return draftVersionRequest{}, rejected
 	}
 	var request draftVersionRequest
-	if request.ClientTxnID, apiErr = requiredString(raw, "client_txn_id", clientTxnIDScalar); apiErr != nil {
-		return draftVersionRequest{}, apiErr
+	var rejected *rejection
+	if request.ClientTxnID, rejected = body.requiredString("client_txn_id", clientTxnIDScalar); rejected != nil {
+		return draftVersionRequest{}, rejected
 	}
-	if request.BaseDraftVersion, apiErr = requiredPositiveInteger(raw, "base_draft_version"); apiErr != nil {
-		return draftVersionRequest{}, apiErr
+	if request.BaseDraftVersion, rejected = body.requiredPositiveInteger("base_draft_version"); rejected != nil {
+		return draftVersionRequest{}, rejected
 	}
-	normalized, err := normalizedRequest(map[string]any{
+	normalized, err := reportingjson.Encode(map[string]any{
 		"client_txn_id":      request.ClientTxnID,
-		"base_draft_version": request.BaseDraftVersion,
+		"base_draft_version": integerValue(request.BaseDraftVersion),
 	})
 	if err != nil {
 		return draftVersionRequest{}, err
@@ -150,48 +256,36 @@ func decodeDraftVersionRequest(raw map[string]json.RawMessage) (draftVersionRequ
 	return request, nil
 }
 
-func decodeValidateRequest(raw map[string]json.RawMessage) (validateRequest, error) {
-	apiErr := admitCanonicalMembers(raw)
-	if apiErr != nil {
-		return validateRequest{}, apiErr
-	}
-	allowed := map[string]struct{}{
-		"source_kind":         {},
-		"composition_version": {},
-		"inline_composition":  {},
-	}
-	if apiErr := rejectUnknown(raw, allowed); apiErr != nil {
-		return validateRequest{}, apiErr
+func decodeValidateRequest(body requestBody) (validateRequest, error) {
+	if rejected := body.rejectUnknown("source_kind", "composition_version", "inline_composition"); rejected != nil {
+		return validateRequest{}, rejected
 	}
 	request := validateRequest{SourceKind: sourceKindDraft}
-	if value, ok := raw["source_kind"]; ok {
-		if request.SourceKind, apiErr = sourceKind(value); apiErr != nil {
-			return validateRequest{}, apiErr
+	var rejected *rejection
+	if value, ok := body.values["source_kind"]; ok {
+		if request.SourceKind, rejected = sourceKind(value); rejected != nil {
+			return validateRequest{}, rejected
 		}
 	}
-	if value, ok := raw["composition_version"]; ok {
-		version, apiErr := compositionVersionValue(value, "composition_version")
-		if apiErr != nil {
-			return validateRequest{}, apiErr
+	if value, ok := body.values["composition_version"]; ok {
+		version, rejected := compositionVersionValue(value, "composition_version")
+		if rejected != nil {
+			return validateRequest{}, rejected
 		}
 		request.CompositionVersion = &version
 	}
-	if value, ok := raw["inline_composition"]; ok {
-		if bytesEqualJSONNull(value) {
+	if value, ok := body.values["inline_composition"]; ok {
+		if value == nil {
 			return validateRequest{}, schemaRejection("inline_composition", "field_not_nullable")
 		}
-		parsed, apiErr := requiredObject(value, "inline_composition")
-		if apiErr != nil {
-			return validateRequest{}, apiErr
+		document, isObject := value.(map[string]any)
+		if !isObject {
+			return validateRequest{}, schemaRejection("inline_composition", "invalid_value")
 		}
-		// requiredObject admitted a canonical object. Should the strict
-		// decoder still refuse it, the inline validator reports the defect.
-		inline, _ := canonicaljson.DecodeStrict(parsed)
-		document, _ := inline.(map[string]any)
-		if r := documentBounds("inline_composition.", document["deck_ops"], document["diagram_decls"], document["authored_texts"]); r != nil {
-			return validateRequest{}, r
+		if rejected := documentBounds("inline_composition.", document["deck_ops"], document["diagram_decls"], document["authored_texts"]); rejected != nil {
+			return validateRequest{}, rejected
 		}
-		request.InlineComposition = &parsed
+		request.InlineComposition = document
 	}
 	if !validValidateSourceSelection(request) {
 		return validateRequest{}, reject(classInvalid, CodeSourceInvalid)
@@ -199,36 +293,16 @@ func decodeValidateRequest(raw map[string]json.RawMessage) (validateRequest, err
 	return request, nil
 }
 
-func decodePreviewRequest(raw map[string]json.RawMessage) (PreviewRequest, error) {
-	apiErr := admitCanonicalMembers(raw)
-	if apiErr != nil {
-		return PreviewRequest{}, apiErr
+func decodePreviewRequest(body requestBody) (PreviewRequest, error) {
+	if rejected := body.rejectUnknown(
+		"client_txn_id", "source_kind", "composition_version", "snapshot_id", "derivation_version",
+		"template_id", "template_version", "redaction_profile_id", "redaction_profile_version",
+		"redaction_profile_sha256", "render_environment_profile_id", "output_kind", "output_options",
+		"recipient_partition_refs", "graph_projection_refs",
+	); rejected != nil {
+		return PreviewRequest{}, rejected
 	}
-	allowed := map[string]struct{}{
-		"client_txn_id":                 {},
-		"source_kind":                   {},
-		"composition_version":           {},
-		"snapshot_id":                   {},
-		"derivation_version":            {},
-		"template_id":                   {},
-		"template_version":              {},
-		"redaction_profile_id":          {},
-		"redaction_profile_version":     {},
-		"redaction_profile_sha256":      {},
-		"render_environment_profile_id": {},
-		"output_kind":                   {},
-		"output_options":                {},
-		"recipient_partition_refs":      {},
-		"graph_projection_refs":         {},
-	}
-	if apiErr := rejectUnknown(raw, allowed); apiErr != nil {
-		return PreviewRequest{}, apiErr
-	}
-	request := PreviewRequest{
-		SourceKind:             sourceKindDraft,
-		RecipientPartitionRefs: cloneRaw(emptyJSONArray),
-		GraphProjectionRefs:    cloneRaw(emptyJSONArray),
-	}
+	request := PreviewRequest{SourceKind: sourceKindDraft}
 	members := []struct {
 		name    string
 		grammar scalar
@@ -245,56 +319,71 @@ func decodePreviewRequest(raw map[string]json.RawMessage) (PreviewRequest, error
 		{"render_environment_profile_id", identifierScalar, &request.RenderEnvironmentProfile},
 		{"output_kind", nonblankScalar, &request.OutputKind},
 	}
+	var rejected *rejection
 	for _, member := range members {
-		if *member.target, apiErr = requiredString(raw, member.name, member.grammar); apiErr != nil {
-			return PreviewRequest{}, apiErr
+		if *member.target, rejected = body.requiredString(member.name, member.grammar); rejected != nil {
+			return PreviewRequest{}, rejected
 		}
 	}
 	if !outputcontract.ValidOutputKind(request.OutputKind) {
 		return PreviewRequest{}, schemaRejection("output_kind", "unsupported_output_kind")
 	}
-	if value, ok := raw["source_kind"]; ok {
-		if request.SourceKind, apiErr = sourceKind(value); apiErr != nil {
-			return PreviewRequest{}, apiErr
+	if value, ok := body.values["source_kind"]; ok {
+		if request.SourceKind, rejected = sourceKind(value); rejected != nil {
+			return PreviewRequest{}, rejected
 		}
 	}
-	if value, ok := raw["composition_version"]; ok {
-		version, apiErr := compositionVersionValue(value, "composition_version")
-		if apiErr != nil {
-			return PreviewRequest{}, apiErr
+	if value, ok := body.values["composition_version"]; ok {
+		version, rejected := compositionVersionValue(value, "composition_version")
+		if rejected != nil {
+			return PreviewRequest{}, rejected
 		}
 		request.CompositionVersion = &version
 	}
 	if !validPreviewSourceSelection(request) {
 		return PreviewRequest{}, reject(classInvalid, CodeSourceInvalid)
 	}
-	options, optionsErr := outputcontract.Materialize(raw["output_options"], request.OutputKind, outputcontract.ReleaseScopeInternalDraft)
+	options, optionsErr := outputcontract.Materialize(body.raw["output_options"], request.OutputKind, outputcontract.ReleaseScopeInternalDraft)
 	if optionsErr != nil {
 		return PreviewRequest{}, schemaRejection("output_options", optionsErr.ReasonCode)
 	}
 	request.OutputOptions = options
-	if value, ok := raw["recipient_partition_refs"]; ok {
-		request.RecipientPartitionRefs, apiErr = requiredArray(value, "recipient_partition_refs")
-		if apiErr != nil {
-			return PreviewRequest{}, apiErr
+	// An internal-draft preview names no recipient partition.
+	if value, ok := body.values["recipient_partition_refs"]; ok {
+		refs, rejected := arrayValue(value, "recipient_partition_refs")
+		if rejected != nil {
+			return PreviewRequest{}, rejected
+		}
+		if len(refs) != 0 {
+			return PreviewRequest{}, schemaRejection("recipient_partition_refs", "invalid_value")
 		}
 	}
-	if !rawArrayEmpty(request.RecipientPartitionRefs) {
-		return PreviewRequest{}, schemaRejection("recipient_partition_refs", "invalid_value")
-	}
-	if value, ok := raw["graph_projection_refs"]; ok {
-		request.GraphProjectionRefs, apiErr = requiredArray(value, "graph_projection_refs")
-		if apiErr != nil {
-			return PreviewRequest{}, apiErr
+	graphRefs := []any{}
+	if value, ok := body.values["graph_projection_refs"]; ok {
+		if graphRefs, rejected = arrayValue(value, "graph_projection_refs"); rejected != nil {
+			return PreviewRequest{}, rejected
 		}
 	}
-	if apiErr := validateGraphRefs(request.GraphProjectionRefs); apiErr != nil {
-		return PreviewRequest{}, apiErr
+	// Admitted values encode, so a failure is a server fault.
+	encodedRefs, err := reportingjson.Encode(graphRefs)
+	if err != nil {
+		return PreviewRequest{}, err
 	}
-	normalized, err := normalizedRequest(map[string]any{
+	if rejected := validateGraphRefs(encodedRefs); rejected != nil {
+		return PreviewRequest{}, rejected
+	}
+	request.RecipientPartitionRefs = json.RawMessage(`[]`)
+	request.GraphProjectionRefs = encodedRefs
+	// Reporting's output contract encodes the options it materializes; they
+	// enter the normalized form as values.
+	optionsValue, err := canonicaljson.DecodeStrict(options)
+	if err != nil {
+		return PreviewRequest{}, err
+	}
+	normalized, err := reportingjson.Encode(map[string]any{
 		"client_txn_id":                 request.ClientTxnID,
 		"source_kind":                   request.SourceKind,
-		"composition_version":           optionalCompositionVersion(request.CompositionVersion),
+		"composition_version":           optionalString(optionalCompositionVersion(request.CompositionVersion)),
 		"snapshot_id":                   request.SnapshotID,
 		"derivation_version":            request.DerivationVersion,
 		"template_id":                   request.TemplateID,
@@ -304,9 +393,9 @@ func decodePreviewRequest(raw map[string]json.RawMessage) (PreviewRequest, error
 		"redaction_profile_sha256":      request.RedactionProfileSHA256,
 		"render_environment_profile_id": request.RenderEnvironmentProfile,
 		"output_kind":                   request.OutputKind,
-		"output_options":                request.OutputOptions,
-		"recipient_partition_refs":      request.RecipientPartitionRefs,
-		"graph_projection_refs":         request.GraphProjectionRefs,
+		"output_options":                optionsValue,
+		"recipient_partition_refs":      []any{},
+		"graph_projection_refs":         graphRefs,
 	})
 	if err != nil {
 		return PreviewRequest{}, err
@@ -315,67 +404,25 @@ func decodePreviewRequest(raw map[string]json.RawMessage) (PreviewRequest, error
 	return request, nil
 }
 
-// admitCanonicalMembers admits each member value of a body that platform
-// admission admitted (Core 01 REQ-01-715) as Reporting canonical JSON, before
-// encoding/json can normalize a forbidden numeric spelling. Members are checked
-// in name order, so the first failure is deterministic.
-func admitCanonicalMembers(raw map[string]json.RawMessage) *rejection {
-	for _, field := range slices.Sorted(maps.Keys(raw)) {
-		if _, err := reportingjson.Canonicalize(raw[field]); err != nil {
-			return schemaRejection(field, "invalid_value")
-		}
+// optionalString is a nullable string member as a decoded value.
+func optionalString(value *string) any {
+	if value == nil {
+		return nil
 	}
-	return nil
+	return *value
 }
 
-// rejectUnknown names the first unknown member in byte order, so a request
-// with several reports the same one every time.
-func rejectUnknown(raw map[string]json.RawMessage, allowed map[string]struct{}) *rejection {
-	for _, key := range slices.Sorted(maps.Keys(raw)) {
-		if _, ok := allowed[key]; !ok {
-			return schemaRejection(key, "unknown_field")
-		}
+// optionalArray is an array an update may leave unchanged: null when absent.
+func optionalArray(items []any) any {
+	if items == nil {
+		return nil
 	}
-	return nil
+	return items
 }
 
-// nulFreeBody applies REQ-RC-019d to an admitted body: no member name or
-// string value at any depth holds U+0000, which no draft, route receipt or
-// response can store. It runs before any other member validation and names
-// the first top-level member, in name order, whose value holds one; U+0000 in
-// a top-level member name is not attributable.
-func nulFreeBody(body map[string]json.RawMessage) *rejection {
-	for _, name := range slices.Sorted(maps.Keys(body)) {
-		if strings.ContainsRune(name, 0) {
-			return schemaRejection("", "invalid_value")
-		}
-		if holdsNUL(body[name]) {
-			return schemaRejection(name, "invalid_value")
-		}
-	}
-	return nil
-}
-
-// holdsNUL reports whether a member name or string in an admitted JSON value
-// holds U+0000. JSON text can carry U+0000 only as the escape \u0000, so a
-// value without that byte sequence is read no further.
-func holdsNUL(value json.RawMessage) bool {
-	if !bytes.Contains(value, []byte(`\u0000`)) {
-		return false
-	}
-	decoder := json.NewDecoder(bytes.NewReader(value))
-	decoder.UseNumber()
-	for {
-		token, err := decoder.Token()
-		if err != nil {
-			// The body was admitted as one JSON object, so the only error is
-			// the end of the value.
-			return false
-		}
-		if text, ok := token.(string); ok && strings.ContainsRune(text, 0) {
-			return true
-		}
-	}
+// integerValue is an admitted integer as a decoded number.
+func integerValue(value int64) json.Number {
+	return json.Number(strconv.FormatInt(value, 10))
 }
 
 // Request scalars. Each member decodes through the grammar its table's type
@@ -391,22 +438,25 @@ const (
 	// nonblankScalar holds a non-whitespace character; a closed value set,
 	// where a member has one, is checked by its caller.
 	nonblankScalar scalar = iota
-	// clientTxnIDScalar is the Core 01 idempotency key, kept exactly as sent.
+	// clientTxnIDScalar is Table 4-C client_txn_id, the Core 01 idempotency
+	// key: Auth's one grammar, kept exactly as sent.
 	clientTxnIDScalar
 	identifierScalar
 	sha256HexScalar
 )
 
-func (grammar scalar) decode(value json.RawMessage, field string) (string, *rejection) {
-	if bytesEqualJSONNull(value) {
+func (grammar scalar) decode(value any, field string) (string, *rejection) {
+	if value == nil {
 		return "", schemaRejection(field, "field_not_nullable")
 	}
-	var parsed string
-	if err := json.Unmarshal(value, &parsed); err != nil {
+	parsed, isString := value.(string)
+	if !isString {
 		return "", schemaRejection(field, "invalid_value")
 	}
 	valid := strings.TrimSpace(parsed) != ""
 	switch grammar {
+	case clientTxnIDScalar:
+		valid = authn.ValidClientTxnID(parsed)
 	case identifierScalar:
 		valid = textcontract.ValidIdentifier(parsed)
 	case sha256HexScalar:
@@ -418,61 +468,27 @@ func (grammar scalar) decode(value json.RawMessage, field string) (string, *reje
 	return parsed, nil
 }
 
-// requiredMember is a member that must be present and not null.
-func requiredMember(raw map[string]json.RawMessage, field string) (json.RawMessage, *rejection) {
-	value, ok := raw[field]
-	if !ok {
-		return nil, schemaRejection(field, "missing_required_field")
-	}
-	if bytesEqualJSONNull(value) {
-		return nil, schemaRejection(field, "field_not_nullable")
-	}
-	return value, nil
-}
-
-func requiredString(raw map[string]json.RawMessage, field string, grammar scalar) (string, *rejection) {
-	value, apiErr := requiredMember(raw, field)
-	if apiErr != nil {
-		return "", apiErr
-	}
-	return grammar.decode(value, field)
-}
-
-func requiredPositiveInteger(raw map[string]json.RawMessage, field string) (int64, *rejection) {
-	value, apiErr := requiredMember(raw, field)
-	if apiErr != nil {
-		return 0, apiErr
-	}
-	return positiveIntegerValue(value, field)
-}
-
-func nullableIdentifierValue(value json.RawMessage, field string) (*string, *rejection) {
-	if bytesEqualJSONNull(value) {
+func nullableIdentifierValue(value any, field string) (*string, *rejection) {
+	if value == nil {
 		return nil, nil
 	}
-	parsed, apiErr := identifierScalar.decode(value, field)
-	if apiErr != nil {
-		return nil, apiErr
+	parsed, rejected := identifierScalar.decode(value, field)
+	if rejected != nil {
+		return nil, rejected
 	}
 	return &parsed, nil
 }
 
-// positiveIntegerValue is Table 4-C positive_integer: a JSON number that is
-// an integer in [1, maxPositiveInteger], spelled without a fraction or
-// exponent.
-func positiveIntegerValue(value json.RawMessage, field string) (int64, *rejection) {
-	invalid := schemaRejection(field, "invalid_positive_integer")
-	if bytesEqualJSONNull(value) {
+// positiveIntegerValue is Table 4-C positive_integer: an admitted integer in
+// [1, maxPositiveInteger]. Admission has already refused a fraction, an
+// exponent and any spelling Reporting canonical JSON does not hold.
+func positiveIntegerValue(value any, field string) (int64, *rejection) {
+	if value == nil {
 		return 0, schemaRejection(field, "field_not_nullable")
 	}
-	decoder := json.NewDecoder(bytes.NewReader(value))
-	decoder.UseNumber()
-	var decoded any
-	if err := decoder.Decode(&decoded); err != nil {
-		return 0, invalid
-	}
-	number, ok := decoded.(json.Number)
-	if !ok {
+	invalid := schemaRejection(field, "invalid_positive_integer")
+	number, isNumber := value.(json.Number)
+	if !isNumber {
 		return 0, invalid
 	}
 	parsed, err := strconv.ParseInt(number.String(), 10, 64)
@@ -483,10 +499,10 @@ func positiveIntegerValue(value json.RawMessage, field string) (int64, *rejectio
 }
 
 // compositionVersionValue is Table 4-C composition_version, vN.
-func compositionVersionValue(value json.RawMessage, field string) (int64, *rejection) {
-	parsed, apiErr := nonblankScalar.decode(value, field)
-	if apiErr != nil {
-		return 0, apiErr
+func compositionVersionValue(value any, field string) (int64, *rejection) {
+	parsed, rejected := nonblankScalar.decode(value, field)
+	if rejected != nil {
+		return 0, rejected
 	}
 	version, ok := selectedCompositionVersion(parsed)
 	if !ok {
@@ -495,87 +511,31 @@ func compositionVersionValue(value json.RawMessage, field string) (int64, *rejec
 	return version, nil
 }
 
+// arrayValue is a member that must be a JSON array.
+func arrayValue(value any, field string) ([]any, *rejection) {
+	if value == nil {
+		return nil, schemaRejection(field, "field_not_nullable")
+	}
+	items, isArray := value.([]any)
+	if !isArray {
+		return nil, schemaRejection(field, "invalid_value")
+	}
+	return items, nil
+}
+
 // sourceKind is a Table 12-B1 source kind. An unknown kind is a closed-token
 // violation (Table 6-A2's first row); a known kind with the wrong members, or
 // inline on preview, is the caller's composition_source_invalid.
-func sourceKind(value json.RawMessage) (string, *rejection) {
-	kind, apiErr := nonblankScalar.decode(value, "source_kind")
-	if apiErr != nil {
-		return "", apiErr
+func sourceKind(value any) (string, *rejection) {
+	kind, rejected := nonblankScalar.decode(value, "source_kind")
+	if rejected != nil {
+		return "", rejected
 	}
 	switch kind {
 	case sourceKindDraft, sourceKindVersion, sourceKindInline:
 		return kind, nil
 	}
 	return "", schemaRejection("source_kind", "invalid_value")
-}
-
-// normalizedRequest is the canonical idempotency form of a decoded request.
-// Its members were admitted as canonical JSON and sit at the depth they had
-// in the body, and the encoder admits every nesting the decoder admits, so a
-// failure here is a server fault, not a client error.
-func normalizedRequest(members map[string]any) ([]byte, error) {
-	return canonicalJSON(members)
-}
-
-func requiredArray(value json.RawMessage, field string) (json.RawMessage, *rejection) {
-	if bytesEqualJSONNull(value) {
-		return nil, schemaRejection(field, "field_not_nullable")
-	}
-	var parsed []any
-	if err := json.Unmarshal(value, &parsed); err != nil {
-		return nil, schemaRejection(field, "invalid_value")
-	}
-	canonical, err := reportingjson.Canonicalize(value)
-	if err != nil {
-		return nil, schemaRejection(field, "invalid_value")
-	}
-	return json.RawMessage(canonical), nil
-}
-
-// decodeDocumentArrays decodes the document arrays a create or update body
-// supplies, leaving absent ones as they are. Each must be a non-null array;
-// its items are the document reader's to judge, and the one rewrite here is
-// §9's NFC of authored bodies.
-func decodeDocumentArrays(raw map[string]json.RawMessage, arrays *documentArrays) *rejection {
-	for _, member := range []struct {
-		field  string
-		target *[]any
-	}{{"deck_ops", &arrays.DeckOps}, {"diagram_decls", &arrays.DiagramDecls}, {"authored_texts", &arrays.AuthoredTexts}} {
-		value, ok := raw[member.field]
-		if !ok {
-			continue
-		}
-		if bytesEqualJSONNull(value) {
-			return schemaRejection(member.field, "field_not_nullable")
-		}
-		decoded, err := canonicaljson.DecodeStrict(value)
-		items, isArray := decoded.([]any)
-		if err != nil || !isArray {
-			return schemaRejection(member.field, "invalid_value")
-		}
-		*member.target = items
-	}
-	if r := documentBounds("", arrays.DeckOps, arrays.DiagramDecls, arrays.AuthoredTexts); r != nil {
-		return r
-	}
-	normalizeAuthoredBodies(arrays.AuthoredTexts)
-	return nil
-}
-
-func requiredObject(value json.RawMessage, field string) (json.RawMessage, *rejection) {
-	if bytesEqualJSONNull(value) {
-		return nil, schemaRejection(field, "field_not_nullable")
-	}
-	var parsed map[string]any
-	if err := json.Unmarshal(value, &parsed); err != nil || parsed == nil {
-		return nil, schemaRejection(field, "invalid_value")
-	}
-	canonical, err := reportingjson.Canonicalize(value)
-	if err != nil {
-		return nil, schemaRejection(field, "invalid_value")
-	}
-	return json.RawMessage(canonical), nil
 }
 
 func validValidateSourceSelection(request validateRequest) bool {
@@ -616,20 +576,4 @@ func validateGraphRefs(raw json.RawMessage) *rejection {
 	default:
 		return reject(classInvalid, CodeValidationContextInvalid)
 	}
-}
-
-func bytesEqualJSONNull(value json.RawMessage) bool {
-	return strings.TrimSpace(string(value)) == "null"
-}
-
-func rawArrayEmpty(value json.RawMessage) bool {
-	var parsed []any
-	if err := json.Unmarshal(value, &parsed); err != nil {
-		return false
-	}
-	return len(parsed) == 0
-}
-
-func cloneRaw(value json.RawMessage) json.RawMessage {
-	return append(json.RawMessage(nil), value...)
 }

@@ -18,7 +18,7 @@ func TestCompositionCanonicalDigests_Unit(t *testing.T) {
 		raw := append(append([]byte(nil), canonical[:len(canonical)-1]...), []byte(",\""+member+"\":\"ignored\"}")...)
 		digest := compositionDigest
 		if member == "preview_source_sha256" {
-			digest = PreviewSourceDigest
+			digest = previewSourceDigest
 		}
 		got, err := digest(raw)
 		if err != nil || got != expected {
@@ -96,7 +96,7 @@ func TestCompositionCanonicalDigests_Unit(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, err := PreviewSourceDigest(source); err != nil || got != expected {
+		if got, err := previewSourceDigest(source); err != nil || got != expected {
 			t.Fatal("preview digest", got, err)
 		}
 		if (kind == "draft") != (compositionSHA == nil) {
@@ -114,12 +114,12 @@ func TestCompositionCanonicalDigests_Unit(t *testing.T) {
 		}
 		// The member map holds the raw token, as one a body reader passed on.
 		members := map[string]json.RawMessage{"client_txn_id": json.RawMessage(`"c"`), "template_id": json.RawMessage(`"t"`), "template_version": json.RawMessage(`"1"`), "authored_texts": json.RawMessage(raw)}
-		if _, err := decodeCreateDraftRequest(members); err == nil || answerOf(err).Status != 400 {
+		if _, err := decodeBody(members, decodeCreateDraftRequest); err == nil || answerOf(err).Status != 400 {
 			t.Errorf("invalid raw input response: %#v", err)
 		}
 	}
-	omitted, e1 := decodeCreateDraftRequest(testMembers(`{"client_txn_id":"same","template_id":"template","template_version":"1"}`))
-	explicit, e2 := decodeCreateDraftRequest(testMembers(`{"client_txn_id":"same","template_id":"template","template_version":"1","deck_ops":[],"diagram_decls":[],"authored_texts":[]}`))
+	omitted, e1 := decodeBody(testMembers(`{"client_txn_id":"same","template_id":"template","template_version":"1"}`), decodeCreateDraftRequest)
+	explicit, e2 := decodeBody(testMembers(`{"client_txn_id":"same","template_id":"template","template_version":"1","deck_ops":[],"diagram_decls":[],"authored_texts":[]}`), decodeCreateDraftRequest)
 	if e1 != nil || e2 != nil || !bytes.Equal(omitted.Normalized, explicit.Normalized) {
 		t.Fatal("default materialization drift", e1, e2)
 	}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -22,15 +23,40 @@ func CommitRenderFailureForTest(ctx context.Context, tx pgx.Tx, candidate render
 	return candidate.owner.completeRenderFailureTx(ctx, tx, candidate.jobID, candidate, now)
 }
 
-// RetainedRenderJobsForTest visits the retained render Jobs of one payload kind
-// through the page walker readiness uses, in pages of pageSize.
-func RetainedRenderJobsForTest(ctx context.Context, tx pgx.Tx, kind string, pageSize int) ([]uuid.UUID, error) {
+// RetainedKeysForTest lists the keys of one readiness walk, in pages of
+// pageSize. A walk is named by its Job payload kind (snapshot_create,
+// composition_preview, release_create) or its table (reporting_snapshots,
+// reporting_composition_preview_outputs, reporting_render_bundles).
+func RetainedKeysForTest(ctx context.Context, tx pgx.Tx, walk string, pageSize int) ([]uuid.UUID, error) {
+	named, known := map[string]retainedWalk{
+		reportingJobKindSnapshotCreate:          snapshotCreateJobs,
+		reportingJobKindCompositionPreview:      compositionPreviewJobs,
+		reportingJobKindReleaseCreate:           releaseCreateJobs,
+		"reporting_snapshots":                   retainedSnapshots,
+		"reporting_composition_preview_outputs": retainedPreviewOutputs,
+		"reporting_render_bundles":              retainedReleaseBundles,
+	}[walk]
+	if !known {
+		return nil, errors.New("no readiness walk named " + walk)
+	}
 	var visited []uuid.UUID
-	err := forEachRetainedRenderJobTx(ctx, tx, kind, pageSize, func(id uuid.UUID) error {
+	err := eachRetainedKeyTx(ctx, tx, named, pageSize, func(id uuid.UUID) error {
 		visited = append(visited, id)
 		return nil
 	})
 	return visited, err
+}
+
+// ValidateRetainedSnapshotModelsInPagesForTest is snapshot readiness reading
+// pages of pageSize.
+func ValidateRetainedSnapshotModelsInPagesForTest(ctx context.Context, jobReader jobs.RetainedJobReader, pool *pgxpool.Pool, references reference_data.RetainedBindingValidator, pageSize int) error {
+	return validateRetainedSnapshotModels(ctx, jobReader, pool, references, pageSize)
+}
+
+// ValidateRetainedSensitiveArtifactsInPagesForTest is sensitive-adjunct
+// readiness reading pages of pageSize.
+func ValidateRetainedSensitiveArtifactsInPagesForTest(ctx context.Context, pool *pgxpool.Pool, pageSize int) error {
+	return validateRetainedSensitiveArtifacts(ctx, pool, pageSize)
 }
 
 // Replay publication reads the actual composed Core contract. These fixtures

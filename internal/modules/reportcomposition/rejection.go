@@ -56,14 +56,13 @@ var (
 	// another incident's snapshot nor private renderer details.
 	ErrPreviewInputRejected error = reject(classInvalid, CodePreviewInputInvalid)
 	// ErrPreviewLimitExceeded is composition_preview_limit_exceeded: the
-	// incident already holds its configured number of non-terminal preview
-	// Jobs (REQ-RC-034b). The preview port returns it.
+	// incident already holds four non-terminal preview Jobs (REQ-RC-034b).
+	// The preview port returns it.
 	ErrPreviewLimitExceeded error = reject(classConflict, CodePreviewLimitExceeded)
 
 	errVersionNotFound      error = reject(classNotFound, CodeVersionNotFound)
 	errDraftVersionConflict error = reject(classConflict, CodeDraftVersionConflict)
 	errResourceRetired      error = reject(classConflict, CodeResourceRetired)
-	errVersionBound         error = reject(classConflict, CodeVersionBound)
 )
 
 // schemaRejection is composition_schema_invalid for a member a decoder can
@@ -73,7 +72,8 @@ func schemaRejection(field string, reason string) *rejection {
 }
 
 // limitRejection is composition_limit_exceeded: the member at field holds
-// more than its bound (REQ-RC-034b).
+// more than its bound, or, with no field, the canonical draft exceeds its
+// own (REQ-RC-034b).
 func limitRejection(field string, limit int) *rejection {
 	return &rejection{class: classInvalid, code: CodeLimitExceeded, field: field, limit: limit}
 }
@@ -94,7 +94,7 @@ func refusedDraft(findings []compositionFinding) *rejection {
 // server fault and stays one.
 func unreadableSource(err error) error {
 	var invalid *RenderSourceError
-	if errors.As(err, &invalid) && invalid.Code != codeNone {
+	if errors.As(err, &invalid) {
 		return reject(classConflict, invalid.Code)
 	}
 	return err

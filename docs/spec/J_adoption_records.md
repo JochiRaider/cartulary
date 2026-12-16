@@ -3016,6 +3016,74 @@ over the cap is refused, and a request string holding U+0000 is refused. No
 stored data needs keeping. Reporting,
 Extensions and the Core are unchanged.
 
+The maintainer's 2026-12-16 answers adopt the units of the Report Composition
+remediation iteration RC-R5 as Report Composition 1.6.0. Asked which proposed
+units to adopt, the maintainer selected all four groups: "SP-17 retirement",
+"SP-15/16/18 output bound", "SP-19 client_txn_id" and "SP-20/21/22 text
+cleanup". SP-17 replaces the retirement condition of REQ-RC-026 and REQ-RC-027:
+retiring a resource ends its authoring, a release binding of one of its
+versions, made before or after retirement, neither prevents retirement nor is
+changed by it, and no route deletes or rewrites an immutable version. It removes
+the binding condition from the Table 6-A1 retire row, the
+`composition_version_bound` row of Table 12-E and the last clause of
+`RC-FIX-005`, and the Table 6-A retire row no longer says "when allowed". SP-15
+adds a Table 6-G1 row bounding the `label_overrides` of one
+`override_diagram_labels` operation at 1,000, as a declaration's are. SP-16 adds
+to REQ-RC-034b where the 4 MiB canonical draft bound applies, after each array's
+Table 6-G1 bound and before any item validation, and that its failure details
+carry `limit` and no `field`. SP-18 replaces the validation summary schema with
+`cartulary.report_composition_validation_summary.v3` (Tables 4-B and 6-A,
+REQ-RC-072, REQ-RC-074, §13 and `RC-AC-VALID-003`): Table 12-C gains `issue_count`, and `issues`
+holds the first 500 distinct issues in Table 12-D1 order, two issues being the
+same when every member is equal and they arise from the same source item. SP-19
+adds the `client_txn_id` grammar to Table 4-C, a nonblank string of at most 128
+UTF-8 bytes without C0 or C1 controls as Core 01 REQ-01-166b defines it for
+Incidents, and Tables 6-B to 6-F type the member with it. SP-20 states the
+preview cap of REQ-RC-034b as four instead of a configured number. SP-21 removes
+text no rule uses or that contradicts an adopted rule: the `ref_segment`
+grammar, the default materialization in REQ-RC-023, Table 6-A1, Table 11-C and
+Table 12-A, and the eight Table 12-F keys no issue carries
+(`composition_version`, `composition_anchor_kind`, `template_id`,
+`template_version`, `source_kind`, `release_scope`, `graph_view_id` and
+`output_kind`). It also adds a Table 6-A2 row answering a preview that names a
+template other than the resource's with `400` `invalid_request` and
+`composition_template_mismatch`, narrows the preview-input row to a template
+Reporting does not support, names Composition as the allocator of
+`preview_attempt_id` in Table 6-I, widens the Table 6-A validate row to an
+inline document, and corrects `RC-FIX-002` to request-envelope defaults. SP-22
+corrects REQ-RC-019b to Tables 10-A to 10-H, so an omitted waypoint member is a
+schema defect like every other omission. The document version names 1.6.0. Wire
+changes: retiring a resource with a release-bound version answers `200` where it
+answered `409`, and `composition_version_bound` is removed; more than 1,000
+label overrides in one operation are refused; a validation summary carries
+`issue_count` and at most 500 distinct issues; a `client_txn_id` over 128 bytes
+or holding a control character answers `400`; and eight optional safe-detail
+keys leave the schema. No stored data needs keeping. Extensions are unchanged;
+the Reporting and Core changes adopted the same day are the next paragraph's.
+
+The maintainer's 2026-12-16 answer "Adopt as Reporting 1.6.0 (Recommended)"
+adopts unit SP-23 of the same iteration as Reporting 1.6.0, with a Core 01
+registry change. At release creation, a composition digest mismatch, a template
+mismatch, or a stored version that the Report Composition reader refuses fails
+before admission with `error.code='invalid_release_request'`, `failure_code=null`
+and the mismatch's or the refusal's reason code. This replaces the sentences
+after REQ-RPT-027f that required `release_render_failed` with
+`failure_code='composition_invalid'`; the same mismatches found after admission
+keep `composition_invalid`, and Table 23-F names both contexts for the two
+mismatch tokens. Table 23-F's `diagram_selection_missing_ref` row names
+`composition_invalid` when a composition label override names the missing
+reference, as REQ-RPT-079e already required, and `graph_projection_unavailable`
+otherwise. Core 01's `invalid_release_request` registry gains
+`composition_tuple_incomplete`, `composition_not_found`,
+`composition_version_not_found`, `composition_digest_mismatch` and
+`composition_template_mismatch`, and a sentence naming the reason codes a
+refused stored version can carry. Reporting §1 names 1.6.0 and keeps its
+history. The release-creation answer does not change on the wire, because the
+implementation already answered `400 invalid_release_request`; a stored label
+override naming a missing reference fails with `composition_invalid` instead of
+`graph_projection_unavailable`. No requirement or acceptance-criterion
+identifier changes, no stored data needs keeping, and Extensions are unchanged.
+
 ## J.2 Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -3029,7 +3097,7 @@ records are in §J.1 or in the document the row names.
 | Record | Date | Adoption decision | Scope adopted on that date | Later records that amend it |
 | --- | --- | --- | --- | --- |
 | §1.1 | 2026-10-06 | Investigation workbench amendment | Core 00 REQ-00-077; Core 01 REQ-01-680 through REQ-01-684 and §3.3.1; Core 03 REQ-03-311 through REQ-03-318, §2 and §14.9; Core 04 REQ-04-169, REQ-04-170 and AC-572 through AC-597; Design 0.6.0. Source baseline commit `886750d965278a32452dbbeced77f55910f758f5`. | Editorial patch of 2026-12-03 (normalization wording and trailers), for the REQ-03-318 trailer; Core amendment sections and history sentences, for the locate-route paragraph and REQ-03-311; Core 03 and Core 04 history and difference wording, for two sentences of REQ-03-311; Criteria that tested a one-time change, for one sentence of AC-596; Slogans and hedges, for one sentence of Core 03 §14.9 |
-| §1.2 | 2026-10-28 | Incident hard cutover and coordinated Reporting adoption | Reporting 1.4.0 and Report Composition 1.3.0 with the reviewed incident amendments in Core 00 through Core 04. Reviewed candidate commit `6d3472ff6758100c963d8dafc20eb03189188885`. | §1.7 for the Reporting source and render boundaries; Core 01 history and difference wording, for the removed §10.4 paragraph that cited it; Reporting job-control companion, for the two Reporting blocks that kept their proposed mark; Editorial patch of 2026-12-15 (Reporting Table 5-C history), for the Report Composition and Reporting derivation profile rows of Reporting Table 5-C |
+| §1.2 | 2026-10-28 | Incident hard cutover and coordinated Reporting adoption | Reporting 1.4.0 and Report Composition 1.3.0 with the reviewed incident amendments in Core 00 through Core 04. Reviewed candidate commit `6d3472ff6758100c963d8dafc20eb03189188885`. | §1.7 for the Reporting source and render boundaries; Core 01 history and difference wording, for the removed §10.4 paragraph that cited it; Reporting job-control companion, for the two Reporting blocks that kept their proposed mark; Editorial patch of 2026-12-15 (Reporting Table 5-C history), for the Report Composition and Reporting derivation profile rows of Reporting Table 5-C; Reporting 1.6.0, for the composition mismatch sentences after REQ-RPT-027f and Table 23-F |
 | §1.3 | 2026-10-29 | Network Flow bounded-import adoption | Network Flow 8.0.0 (major 8, state 5), Extensions 0.13.0, and their coordinated amendments in Core 00, Core 01, Core 03 and Core 04. Candidate prepared from commit `b6d073974802489edfeb892d39f48b128b9d00c4`. | §1.5, §1.5.1, complete incident portability |
 | §1.4 | 2026-10-29 | Target-neutral CSV source admission | Core 01 §17.2, Core 03 §11, Core 04 AC-262 through AC-264A, Network Flow §10.1, and the Extensions §1 coordination statement. | §1.5; Core amendment sections and history sentences, for REQ-03-170 |
 | §1.5 | 2026-10-29 | Approval integrity and pre-production compatibility retirement | The fresh-environment boundary and the Core 01 Imports inventory with its mutation classification. It supersedes the predecessor-plan preservation, registry translation and migrated-workflow commitments of §1.3 and §1.4. | None |
@@ -3168,7 +3236,9 @@ records are in §J.1 or in the document the row names.
 | Jobs reserved control connections | 2026-12-15 | RB-021 item 5, "Reserved connections (Recommended)", with the OQ-019 answer "Jobs control connections" | Core 04: REQ-04-145 and the `limits.database.max_runtime_pool_connections` row. The record is the 2026-12-15 paragraph of §J.1 that names RB-021 item 5. | None |
 | Report Composition 1.4.0 | 2026-12-15 | "Adopt as 1.4.0" for units SP-1, SP-2 and SP-3, with "Adopt corrected SP-1 (Recommended)" | Report Composition 1.4.0: the status paragraph, a paragraph after Table 6-A2 and the side-effect cell of its exact-replay row (SP-1), REQ-RC-042 (SP-2), the second paragraph of REQ-RC-076a and the `RC-AC-VALID-004` row (SP-3). No route, wire contract, validation code, stored data, requirement or acceptance-criterion identifier changes. The record is the "Adopt as 1.4.0" paragraph of §J.1. | None |
 | Editorial patch | 2026-12-15 | Reporting Table 5-C history removed | The Report Composition and Reporting derivation profile rows of Reporting Table 5-C state the closed dependency without the revision that adopted it. Each had named the Reporting 1.4.0 adoption under §1.2 and had gone stale as Report Composition and Reporting moved on. REQ-RPT-019 already treats a `closed` row as current owner input, and Reporting §1 and this appendix keep the adoption history. No behavior, requirement, acceptance criterion, trailer or document version changes. The maintainer approved the correction with "clean this up", choosing "Both rows (Recommended)" and "No version change". | None |
-| Report Composition 1.5.0 | 2026-12-15 | "SP-4 metadata list (Recommended)", "SP-9 outcome rows (Recommended)", "SP-11 no item defaults (Recommended)", "Adopt proposed values (Recommended)" for SP-10 and "Adopt all four (Recommended)" for SP-5 to SP-8; on 2026-12-16 "SP-14 into 1.5.0 (Recommended)" | Report Composition 1.5.0: §1 (SP-8), Table 4-B, the Table 6-A list row and REQ-RC-034a (SP-4), REQ-RC-019b, REQ-RC-049 and Tables 10-A, 10-D, 10-E, 10-G and 11-A (SP-11), REQ-RC-027 and Table 12-E (SP-5), REQ-RC-032 and Table 12-E (SP-6), REQ-RC-073c and `RC-FIX-020` (SP-7), Table 6-A2 (SP-9), REQ-RC-034b, Table 6-G1 and Table 12-E (SP-10), REQ-RC-019d (SP-14); §15 and §16 removed (SP-8). The record is the 2026-12-15 paragraph of §J.1 that names SP-4 to SP-11 and SP-14. | None |
+| Report Composition 1.5.0 | 2026-12-15 | "SP-4 metadata list (Recommended)", "SP-9 outcome rows (Recommended)", "SP-11 no item defaults (Recommended)", "Adopt proposed values (Recommended)" for SP-10 and "Adopt all four (Recommended)" for SP-5 to SP-8; on 2026-12-16 "SP-14 into 1.5.0 (Recommended)" | Report Composition 1.5.0: §1 (SP-8), Table 4-B, the Table 6-A list row and REQ-RC-034a (SP-4), REQ-RC-019b, REQ-RC-049 and Tables 10-A, 10-D, 10-E, 10-G and 11-A (SP-11), REQ-RC-027 and Table 12-E (SP-5), REQ-RC-032 and Table 12-E (SP-6), REQ-RC-073c and `RC-FIX-020` (SP-7), Table 6-A2 (SP-9), REQ-RC-034b, Table 6-G1 and Table 12-E (SP-10), REQ-RC-019d (SP-14); §15 and §16 removed (SP-8). The record is the 2026-12-15 paragraph of §J.1 that names SP-4 to SP-11 and SP-14. | Report Composition 1.6.0, for REQ-RC-019b, REQ-RC-027, REQ-RC-034b and Tables 6-G1 and 12-E |
+| Report Composition 1.6.0 | 2026-12-16 | "SP-17 retirement", "SP-15/16/18 output bound", "SP-19 client_txn_id" and "SP-20/21/22 text cleanup" | Report Composition 1.6.0: REQ-RC-026, REQ-RC-027, Tables 6-A, 6-A1 and 12-E and `RC-FIX-005` (SP-17); Table 6-G1 (SP-15); REQ-RC-034b (SP-16, SP-20); Tables 4-B, 6-A and 12-C, REQ-RC-072, REQ-RC-074, §13 and `RC-AC-VALID-003` (SP-18); Tables 4-C and 6-B to 6-F (SP-19); Table 4-C, REQ-RC-023, Tables 6-A, 6-A1, 6-A2, 6-I, 11-C, 12-A and 12-F and `RC-FIX-002` (SP-21); REQ-RC-019b (SP-22). The record is the 2026-12-16 paragraph of §J.1 that names SP-15 to SP-22. | None |
+| Reporting 1.6.0 | 2026-12-16 | "Adopt as Reporting 1.6.0 (Recommended)" for SP-23 | Reporting 1.6.0: §1, the paragraph after REQ-RPT-027f and Table 23-F; Core 01: the `invalid_release_request` reason registry. The record is the 2026-12-16 paragraph of §J.1 that names SP-23. | None |
 
 ## J.3 Complete incident portability adoption (2026-11-05)
 

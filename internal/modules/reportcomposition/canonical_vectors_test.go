@@ -44,7 +44,7 @@ func TestCompositionCanonicalVectors_Unit(t *testing.T) {
 		if err != nil || string(raw) != source.golden || digest != source.sha {
 			t.Fatalf("%s preview source drifted: %s %s %v", source.kind, raw, digest, err)
 		}
-		if digest, err := PreviewSourceDigest([]byte(source.golden)); err != nil || digest != source.sha {
+		if digest, err := previewSourceDigest([]byte(source.golden)); err != nil || digest != source.sha {
 			t.Fatalf("%s preview digest = %s, %v", source.kind, digest, err)
 		}
 		if _, err := DecodeRenderSource([]byte(source.golden)); err != nil {
@@ -54,8 +54,8 @@ func TestCompositionCanonicalVectors_Unit(t *testing.T) {
 	// Member order and Unicode composition of a request do not reach the
 	// bytes: the same draft with reversed item members and NFD bodies is
 	// stored as the vector draft. A stored body must already be NFC.
-	request, apiErr := decodeCreateDraftRequest(testMembers(`{"client_txn_id":"vector","template_id":"cartulary.report.default","template_version":"1","deck_ops":` +
-		reverseMembers(t, vectorDeckOps) + `,"diagram_decls":` + reverseMembers(t, vectorDiagramDecls) + `,"authored_texts":` + norm.NFD.String(reverseMembers(t, vectorAuthoredTexts)) + `}`))
+	request, apiErr := decodeBody(testMembers(`{"client_txn_id":"vector","template_id":"cartulary.report.default","template_version":"1","deck_ops":`+
+		reverseMembers(t, vectorDeckOps)+`,"diagram_decls":`+reverseMembers(t, vectorDiagramDecls)+`,"authored_texts":`+norm.NFD.String(reverseMembers(t, vectorAuthoredTexts))+`}`), decodeCreateDraftRequest)
 	if apiErr != nil {
 		t.Fatal(apiErr)
 	}

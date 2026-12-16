@@ -11,7 +11,7 @@ import (
 
 func TestCompositionLocalValidationScopeAndOrdering_Unit(t *testing.T) {
 	for _, raw := range []string{`{"validation_context":null}`, `{"validation_context":{}}`, `{"release_scope":"external_release"}`, `{"release_scope":null}`, `{"snapshot_id":"ignored"}`} {
-		if _, err := decodeValidateRequest(testMembers(raw)); err == nil || answerOf(err).Status != 400 {
+		if _, err := decodeBody(testMembers(raw), decodeValidateRequest); err == nil || answerOf(err).Status != 400 {
 			t.Fatal("retired contextual validation input was accepted", raw, err)
 		}
 	}
@@ -100,9 +100,9 @@ func TestCompositionLocalValidationScopeAndOrdering_Unit(t *testing.T) {
 	}
 	// Nested source positions and field details stay independent of append order.
 	findings := []compositionFinding{
-		compositionIssueAt(sourceEdgeRoutes, 0)(CodeDiagramLayoutInvalid, map[string]any{"diagram_id": "d", "target_ref": "edge"}),
-		compositionIssueAt(sourceNodePositions, 1)(CodeDiagramLayoutInvalid, map[string]any{"diagram_id": "d", "target_ref": "a"}),
-		compositionIssueAt(sourceNodePositions, 0)(CodeDiagramLayoutUnknownTarget, map[string]any{"diagram_id": "d", "target_ref": "z"}),
+		issueAt(sourceEdgeRoutes, 0, CodeDiagramLayoutInvalid, safeDetails{diagramID: "d", targetRef: "edge"}),
+		issueAt(sourceNodePositions, 1, CodeDiagramLayoutInvalid, safeDetails{diagramID: "d", targetRef: "a"}),
+		issueAt(sourceNodePositions, 0, CodeDiagramLayoutUnknownTarget, safeDetails{diagramID: "d", targetRef: "z"}),
 	}
 	sortCompositionFindings(findings)
 	first, stage := publicCompositionFindings(findings)
@@ -157,10 +157,61 @@ func TestCompositionLocalValidationScopeAndOrdering_Unit(t *testing.T) {
 			t.Fatalf("%s anchor: %#v", name, summary)
 		}
 	}
-	unsafe := issue(CodeSchemaInvalid, map[string]any{"composition_op_id": "secret/value", "target_ref": "https://private.invalid", "unexpected": "raw payload", "field": "deck_ops"}).public()
+	// An identity that is not a safe identifier is dropped; the details type
+	// holds no key outside Table 12-F.
+	unsafe := issue(CodeSchemaInvalid, safeDetails{compositionOpID: "secret/value", targetRef: "https://private.invalid", field: "deck_ops"}).public()
 	if details := unsafe.SafeDetails; len(details) != 1 || details["field"] != "deck_ops" {
 		t.Fatal("unsafe diagnostic values escaped", unsafe)
 	}
+	// Table 12-C: equal findings of one source item are one issue, and a
+	// summary lists the first 500 distinct issues in Table 12-D1 order while
+	// issue_count counts every one (SP-18, G-54).
+	t.Run("distinct and bounded issues", func(t *testing.T) {
+		withOverrides := func(id string, overrides ...string) string {
+			decl := strings.Replace(testGraphDecl, `"decl_id":"diagram"`, `"decl_id":"`+id+`"`, 1)
+			return strings.Replace(decl, `"label_overrides":[]`, `"label_overrides":[`+strings.Join(overrides, ",")+`]`, 1)
+		}
+		override := func(ref, label string) string {
+			return `{"target":{"target_kind":"vertex","ref":"` + ref + `"},"label":"` + label + `"}`
+		}
+		// One defect repeated by every override of a declaration is one issue.
+		repeated := make([]string, maxDeclItems)
+		for i := range repeated {
+			repeated[i] = `{}`
+		}
+		summary := validateDraft(json.RawMessage(`[]`), json.RawMessage(`[`+withOverrides("d1", repeated...)+`]`), json.RawMessage(`[]`))
+		if summary.IssueCount != 1 || len(summary.Issues) != 1 || summary.Issues[0].SafeDetails["field"] != "label_overrides.target" {
+			t.Fatalf("a repeated finding was listed more than once: count %d, %d issues", summary.IssueCount, len(summary.Issues))
+		}
+		// Different defects of one member stay apart, and the same defect of
+		// two declarations is two issues.
+		mixed := withOverrides("d1", override("a", `bad\nlabel`), override("b", `bad\nlabel`), override("", "fine"))
+		summary = validateDraft(json.RawMessage(`[]`), json.RawMessage(`[`+mixed+`,`+strings.Replace(mixed, `"decl_id":"d1"`, `"decl_id":"d2"`, 1)+`]`), json.RawMessage(`[]`))
+		codes := make([]string, 0, len(summary.Issues))
+		for _, listed := range summary.Issues {
+			codes = append(codes, listed.SafeDetails["diagram_id"]+":"+listed.Code)
+		}
+		if want := []string{"d1:diagram_label_override_invalid", "d1:diagram_selection_missing_ref", "d2:diagram_label_override_invalid", "d2:diagram_selection_missing_ref"}; summary.IssueCount != 4 || !reflect.DeepEqual(codes, want) {
+			t.Fatalf("distinct issues = %d %v, want %v", summary.IssueCount, codes, want)
+		}
+		// More than 500 distinct issues: the first 500 in order are listed.
+		ops := make([]string, maxDeckOps)
+		for i := range ops {
+			ops[i] = fmt.Sprintf(`{"op_id":"op-%04d","op_kind":"unknown","on_unresolved":"fail","payload":{}}`, i)
+		}
+		summary = validateDraft(json.RawMessage(`[`+strings.Join(ops, ",")+`]`), json.RawMessage(`[]`), json.RawMessage(`[]`))
+		if summary.IssueCount != maxDeckOps || len(summary.Issues) != maxSummaryIssues || summary.Valid || summaryStage(summary) != "schema_validation" {
+			t.Fatalf("bounded summary: count %d, %d issues", summary.IssueCount, len(summary.Issues))
+		}
+		for i, listed := range summary.Issues {
+			if listed.SafeDetails["composition_op_id"] != fmt.Sprintf("op-%04d", i) {
+				t.Fatalf("issue %d is %v, not the %dth in order", i, listed.SafeDetails, i)
+			}
+		}
+		if encoded, err := json.Marshal(summary); err != nil || len(encoded) > 128<<10 {
+			t.Fatalf("bounded summary encodes to %d bytes: %v", len(encoded), err)
+		}
+	})
 }
 
 // summaryStage is the summary's stage token, or nil when it has none.
@@ -171,11 +222,16 @@ func summaryStage(summary validationSummary) any {
 	return *summary.Stage
 }
 
-// inlineSummary is validateInlineComposition for a source that cannot cause
-// a server fault.
+// inlineSummary is validateInlineComposition for an inline document a route
+// body admitted, one that cannot cause a server fault.
 func inlineSummary(t *testing.T, record resourceRecord, raw json.RawMessage) validationSummary {
 	t.Helper()
-	summary, err := validateInlineComposition(record, raw)
+	body, rejected := admitBody(map[string]json.RawMessage{"inline_composition": raw})
+	document, isObject := body.values["inline_composition"].(map[string]any)
+	if rejected != nil || !isObject {
+		t.Fatal("inline document is not an admissible object", rejected)
+	}
+	summary, err := validateInlineComposition(record, document)
 	if err != nil {
 		t.Fatal("inline validation answered a server fault", err)
 	}

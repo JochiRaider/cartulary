@@ -242,6 +242,7 @@ func TestSnapshotReplayAndReleaseProvenanceAreStable_Integration(t *testing.T) {
 	tokenArtifact, revealArtifact := requireReleaseTokenArtifacts(t, harness.DB, tokenizedReleaseID)
 	assertPrivateRevealReadiness(t, harness, tokenizedReleaseID, false)
 	assertNativeReleaseReadiness(t, harness, tokenizedReleaseID)
+	assertRetainedReadinessPaging(t, harness, "snapshot_create", "reporting_snapshots", "reporting_render_bundles")
 	tokenManifestSHA := tokenArtifact.objectSHA
 	tokenManifest, revealMap := tokenArtifact.object, revealArtifact.object
 	if tokenManifest["redaction_manifest_sha256"] != tokenizedBundleManifest["redaction_manifest_sha256"] || tokenManifest["redaction_manifest_sha256"] != tokenizedRelease["redaction_manifest_sha256"] {

@@ -4,13 +4,16 @@ status: adopted/current
 document_class: nlspec
 profile: snapshot_reporting
 schema_id: cartulary.reporting_subsystem_nlspec.v1
-document_version: 1.5.0
+document_version: 1.6.0
 ---
 
 # 1. Status, scope, and authority
 
-Version `1.5.0` is adopted/current by the maintainer’s 2026-11-04 instruction
-to implement the coordinated orientation-aware Network Flow remediation.
+Version `1.6.0` is adopted/current by the maintainer’s 2026-12-16 answer
+adopting the composition release-creation envelope and its reason-code
+correction, recorded in Appendix J. Version `1.5.0` was adopted by the
+maintainer’s 2026-11-04 instruction to implement the coordinated
+orientation-aware Network Flow remediation.
 The prior version `1.4.1` was adopted on 2026-10-31 under Core 00 §1.7. The frozen-input amendment adopted on 2026-11-02 makes admitted render
 execution independent of source availability and derived reconstruction. New
 Graph input admission requires current source readiness; retained-input fidelity
@@ -798,7 +801,7 @@ A render operation MUST bind to one immutable source tuple with at least the mem
 **REQ-RPT-027f**
 The composition tuple fields `composition_id`, `composition_version`, and `composition_sha256` MUST be all `null` or all non-null. All-null means the render has no composition input, `derive_deck_v1` remains the only deck derivation algorithm, and existing no-composition canonical bytes MUST remain unchanged. A partial-null tuple MUST fail before render output bytes with `error.code='invalid_release_request'`, `failure_code=null`, and `reason_code='composition_tuple_incomplete'`.
 
-When the composition tuple is non-null, Reporting MUST resolve it through the companion-owned Report Composition consumer interface and load exactly the companion-owned `cartulary.report_composition.v1` canonical bytes named by the tuple. An absent composition, including a composition that exists only in a different incident, MUST fail before render output bytes with `reason_code='composition_not_found'`. An absent immutable version under an otherwise valid in-incident composition MUST fail with `reason_code='composition_version_not_found'`. A digest mismatch MUST fail with `error.code='release_render_failed'`, `failure_code='composition_invalid'`, and `reason_code='composition_digest_mismatch'`. A composition whose `template_id` or `template_version` differs from the release tuple MUST fail with `failure_code='composition_invalid'` and `reason_code='composition_template_mismatch'`. A non-null composition tuple is valid only after the Core 01 and `docs/report-composition-nlspec.md` dependencies in §5 are adopted.
+When the composition tuple is non-null, Reporting MUST resolve it through the companion-owned Report Composition consumer interface and load exactly the companion-owned `cartulary.report_composition.v1` canonical bytes named by the tuple. An absent composition, including a composition that exists only in a different incident, MUST fail before render output bytes with `reason_code='composition_not_found'`. An absent immutable version under an otherwise valid in-incident composition MUST fail with `reason_code='composition_version_not_found'`. At release creation, a digest mismatch MUST fail before admission with `error.code='invalid_release_request'`, `failure_code=null`, and `reason_code='composition_digest_mismatch'`; a composition whose `template_id` or `template_version` differs from the release tuple MUST fail the same way with `reason_code='composition_template_mismatch'`; and a stored version that the Report Composition reader refuses MUST fail the same way with the reason code Table 23-F pairs with the refusal. The same mismatches found after admission fail with `failure_code='composition_invalid'`. A non-null composition tuple is valid only after the Core 01 and `docs/report-composition-nlspec.md` dependencies in §5 are adopted.
 
 **REQ-RPT-027a**
 `derivation_version` MUST resolve to exactly one adopted `cartulary.reporting_derivation_profile.v2`. That profile is the versioned owner of every snapshot-to-export-model content-derivation decision that an export-model schema in §9 does not itself fix, and it MUST close each obligation in Table 7-A1 deterministically. The Reporting-owned derivations `derive_section_ordering_key_v1` (REQ-RPT-040a), `derive_display_token_v1` (REQ-RPT-063a), `filter_disclosure_partitions_v1` (REQ-RPT-059a), and `select_timeline_rows_v1` (REQ-RPT-073) are fixed by this NLSpec and MUST NOT be redefined by a derivation profile. An unresolved or unsupported derivation profile MUST fail before render output bytes with `error.code='release_render_failed'`, `failure_code='export_model_invalid'`, and `reason_code='unsupported_derivation_algorithm'`.
@@ -4267,8 +4270,8 @@ Reason codes MUST use the closed registry in Table 23-F. A later revision MAY ad
 | `composition_tuple_incomplete` | null before admission |
 | `composition_not_found` | null before admission |
 | `composition_version_not_found` | null before admission |
-| `composition_digest_mismatch` | `composition_invalid` |
-| `composition_template_mismatch` | `composition_invalid` |
+| `composition_digest_mismatch` | null before admission; `composition_invalid` after admission |
+| `composition_template_mismatch` | null before admission; `composition_invalid` after admission |
 | `composition_anchor_unresolved` | `composition_invalid` |
 | `composition_anchor_ambiguous` | `composition_invalid` |
 | `composition_drop_invalid_for_external_release` | `composition_invalid` |
@@ -4319,7 +4322,7 @@ Reason codes MUST use the closed registry in Table 23-F. A later revision MAY ad
 | `graph_projection_ambiguous` | `graph_projection_unavailable` |
 | `graph_projection_selection_unresolved` | `graph_projection_unavailable` |
 | `graph_projection_digest_mismatch` | `graph_projection_unavailable` |
-| `diagram_selection_missing_ref` | `graph_projection_unavailable` |
+| `diagram_selection_missing_ref` | `composition_invalid` when a composition label override names the reference; otherwise `graph_projection_unavailable` |
 | `diagram_selection_duplicate_ref` | `graph_projection_unavailable` |
 | `diagram_hard_limit_exceeded` | `mermaid_invalid` |
 | `template_static_future_only` | null before admission; `composition_invalid` after admission |

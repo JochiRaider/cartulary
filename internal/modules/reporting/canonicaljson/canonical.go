@@ -41,7 +41,25 @@ func Canonicalize(raw []byte) ([]byte, error) {
 	if err != nil {
 		return nil, errCanonicalReportingJSON
 	}
+	return Encode(value)
+}
+
+// Encode returns the canonical bytes of a value in the domain the platform's
+// strict decoder produces: nil, bool, string, json.Number, []any and
+// map[string]any. It refuses a number ValidNumber refuses and any other type,
+// so Canonicalize is DecodeStrict followed by Encode, and a caller holding
+// decoded values encodes them without a second decode.
+func Encode(value any) ([]byte, error) {
 	return appendReportingJSON(nil, value)
+}
+
+// ValidNumber reports whether a number token the strict decoder kept is a
+// reporting_canonical_json_v1 number: an integer of at most 2^53-1 in
+// magnitude, spelled in its shortest decimal form.
+func ValidNumber(number json.Number) bool {
+	s := number.String()
+	n, err := strconv.ParseInt(s, 10, 64)
+	return err == nil && n >= -9007199254740991 && n <= 9007199254740991 && strconv.FormatInt(n, 10) == s
 }
 
 func Marshal(value any) ([]byte, error) {
@@ -161,12 +179,10 @@ func appendReportingJSON(out []byte, value any) ([]byte, error) {
 	case string:
 		return appendReportingString(out, v), nil
 	case json.Number:
-		s := v.String()
-		n, err := strconv.ParseInt(s, 10, 64)
-		if err != nil || n < -9007199254740991 || n > 9007199254740991 || strconv.FormatInt(n, 10) != s {
+		if !ValidNumber(v) {
 			return nil, errCanonicalReportingJSON
 		}
-		return append(out, s...), nil
+		return append(out, v...), nil
 	case []any:
 		out = append(out, '[')
 		for i, item := range v {

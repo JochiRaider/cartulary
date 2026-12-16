@@ -16,8 +16,6 @@ const (
 	sourceKindInline  = "inline"
 )
 
-var emptyJSONArray = json.RawMessage(`[]`)
-
 type resourceRecord struct {
 	CompositionID             uuid.UUID
 	IncidentID                uuid.UUID
@@ -49,6 +47,10 @@ type documentArrays struct {
 	AuthoredTexts []any
 }
 
+// A request's Normalized member is its canonical idempotency form: the
+// values its readers admitted, in the strict decoder's value domain, encoded
+// by Reporting's encoder. Encoding admitted values fails only on a server
+// fault.
 type createDraftRequest struct {
 	ClientTxnID               string
 	TemplateID                string
@@ -76,7 +78,9 @@ type draftVersionRequest struct {
 type validateRequest struct {
 	SourceKind         string
 	CompositionVersion *int64
-	InlineComposition  *json.RawMessage
+	// InlineComposition is the inline document as admission decoded it, or
+	// nil when the source is not inline.
+	InlineComposition map[string]any
 }
 
 type PreviewRequest struct {

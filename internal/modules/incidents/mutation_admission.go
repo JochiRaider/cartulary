@@ -17,7 +17,6 @@ import (
 )
 
 const (
-	clientTxnIDMaxBytes      = 128
 	incidentKeyMaxBytes      = 128
 	singleLineTitleMaxRunes  = 512
 	incidentMetadataMaxRunes = 128
@@ -160,7 +159,7 @@ func AdmitIncidentCreateJSON(raw map[string]json.RawMessage) (IncidentCreateAdmi
 	admission := IncidentCreateAdmission{admitted: true}
 	if value, ok := raw["client_txn_id"]; !ok {
 		return IncidentCreateAdmission{}, invalidAdmission("client_txn_id", "missing_required_field")
-	} else if json.Unmarshal(value, &admission.clientTxnID) != nil || !validClientTxnID(admission.clientTxnID) {
+	} else if json.Unmarshal(value, &admission.clientTxnID) != nil || !authn.ValidClientTxnID(admission.clientTxnID) {
 		return IncidentCreateAdmission{}, invalidAdmission("client_txn_id", "invalid_client_txn_id")
 	}
 	if value, ok := raw["incident_key"]; !ok {
@@ -262,7 +261,7 @@ func AdmitIncidentLifecycleJSON(action LifecycleAction, raw map[string]json.RawM
 		return IncidentLifecycleAdmission{}, invalidAdmission("client_txn_id", "missing_required_field")
 	} else if isJSONNull(value) {
 		return IncidentLifecycleAdmission{}, invalidAdmission("client_txn_id", "field_not_nullable")
-	} else if json.Unmarshal(value, &admission.clientTxnID) != nil || !validClientTxnID(admission.clientTxnID) {
+	} else if json.Unmarshal(value, &admission.clientTxnID) != nil || !authn.ValidClientTxnID(admission.clientTxnID) {
 		return IncidentLifecycleAdmission{}, invalidAdmission("client_txn_id", "invalid_client_txn_id")
 	}
 	if value, ok := raw["reason"]; !ok {
@@ -295,7 +294,7 @@ func AdmitMembershipCreateJSON(raw map[string]json.RawMessage) (MembershipCreate
 	admission := MembershipCreateAdmission{admitted: true}
 	if value, ok := raw["client_txn_id"]; !ok {
 		return MembershipCreateAdmission{}, invalidAdmission("client_txn_id", "missing_required_field")
-	} else if json.Unmarshal(value, &admission.clientTxnID) != nil || !validClientTxnID(admission.clientTxnID) {
+	} else if json.Unmarshal(value, &admission.clientTxnID) != nil || !authn.ValidClientTxnID(admission.clientTxnID) {
 		return MembershipCreateAdmission{}, invalidAdmission("client_txn_id", "invalid_client_txn_id")
 	}
 	if value, ok := raw["user_id"]; ok {
@@ -599,16 +598,4 @@ func normalizeLifecycleReason(raw string) (string, string) {
 
 func isJSONNull(value json.RawMessage) bool {
 	return bytes.Equal(bytes.TrimSpace(value), []byte("null"))
-}
-
-func validClientTxnID(value string) bool {
-	if !utf8.ValidString(value) || strings.TrimSpace(value) == "" || len(value) > clientTxnIDMaxBytes {
-		return false
-	}
-	for _, r := range value {
-		if unicode.Is(unicode.Cc, r) {
-			return false
-		}
-	}
-	return true
 }

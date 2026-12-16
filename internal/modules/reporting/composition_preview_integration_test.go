@@ -3,6 +3,8 @@ package reporting_test
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"os"
@@ -251,6 +253,21 @@ SELECT jsonb_build_object('attempt', to_jsonb(a), 'bundle', o.bundle_manifest_js
 		t.Fatal("preview replay changed the original committed preview view")
 	}
 	assertPreviewReceiptIntegrity(t, harness, draftJobID, "txn-preview-draft")
+	// G-58: the retained admission takes its client_txn_id and normalized
+	// request from the request Composition admitted, the bytes the receipt's
+	// request hash covers.
+	var admittedTxn, admittedNormalized string
+	if err := harness.DB.QueryRow(`SELECT request_json->>'client_txn_id', request_json->>'normalized_request' FROM reporting_job_payloads WHERE job_id::text = $1`, draftJobID).Scan(&admittedTxn, &admittedNormalized); err != nil {
+		t.Fatal("read the retained preview admission", err)
+	}
+	var receiptHash []byte
+	if err := harness.DB.QueryRow(`SELECT request_hash FROM route_idempotency WHERE route_key = $1 AND scope_key = $2 AND client_txn_id = $3`, reportcomposition.PreviewRouteKey, compositionID, "txn-preview-draft").Scan(&receiptHash); err != nil {
+		t.Fatal("read the preview receipt", err)
+	}
+	normalized, err := base64.StdEncoding.DecodeString(admittedNormalized)
+	if sum := sha256.Sum256(normalized); err != nil || admittedTxn != "txn-preview-draft" || !bytes.Equal(sum[:], receiptHash) {
+		t.Fatalf("retained admission %q with normalized request %s is not the admitted request", admittedTxn, normalized)
+	}
 	if retainedBinding(draftJobID) != draftBinding {
 		t.Fatal("preview replay changed admitted identity, time or snapshot binding")
 	}
@@ -375,7 +392,7 @@ SELECT count(*)
 	), http.StatusAccepted)["data"].(map[string]any)
 	tokenReleaseID := requireSucceededJobResourceID(t, harness, adminLogin, tokenReleaseJob, "release")
 	assertConcurrentReportingAdmissions(t, harness, adminLogin, incidentID)
-	assertRetainedRenderPages(t, harness)
+	assertRetainedReadinessPaging(t, harness, "composition_preview", "release_create", "reporting_composition_preview_outputs")
 	assertDeclaredTemplateImageAdmissions(t, harness, adminLogin, snapshotID, incidentID, assetPack)
 	assertReportingPrivateBackupRestore(t, runtime, harness, tokenReleaseID, tokenizedID)
 	assertUnfinishedPreviewReadiness(t, harness, manager, transactions, runner, adminUserID.String(), func(txn string) map[string]any { return createPreview(txn, "draft", nil) })

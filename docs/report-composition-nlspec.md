@@ -3,7 +3,7 @@ title: Cartulary Report Composition NLSpec
 status: adopted/current
 document_class: nlspec
 profile: snapshot_reporting
-document_version: 1.5.0
+document_version: 1.6.0
 schema_id: cartulary.report_composition_nlspec.v1
 ---
 
@@ -131,7 +131,7 @@ This revision defines the identifiers in Table 4-B. Each identifier MUST have th
 | `cartulary.report_composition_preview_view.v1` | route schema | §6 | Server view of one authoritative preview request. |
 | `cartulary.report_composition_preview_source.v1` | route schema | §6 | Internal Reporting preview source descriptor for a draft or immutable version. |
 | `cartulary.report_composition_validate_request.v2` | route schema | §12 | Server validation request. |
-| `cartulary.report_composition_validation_summary.v2` | route schema | §12 | Server validation result. |
+| `cartulary.report_composition_validation_summary.v3` | route schema | §12 | Server validation result. |
 | `composition_issue.v1` | route schema | §12 | One validation issue. |
 | `composition_op.v1` | composition schema | §11 | Closed operation object. |
 | `section_anchor` | anchor grammar | §8 | Section target. |
@@ -165,10 +165,10 @@ Composition route requests, route responses, draft state, immutable composition 
 | `op_id` | Reporting `identifier`; unique in `deck_ops[]`. |
 | `decl_id` | Reporting `identifier`; unique in `diagram_decls[]` and used as `diagram_id` when Reporting admits a composition-owned diagram. |
 | `authored_text_id` | Reporting `identifier`; unique in `authored_texts[]`. |
-| `ref_segment` | JSON string containing 1 to 128 Unicode scalar values and no colon, slash, backslash, hash, Unicode whitespace, C0 controls, C1 controls, NUL, or surrogate code points. |
+| `client_txn_id` | Nonblank JSON string of at most 128 UTF-8 bytes without C0 or C1 controls, as Core 01 REQ-01-166b defines it for Incidents. Its identity is exact: never trimmed, case-folded or normalized. |
 
 **REQ-RC-019b**
-Every request-envelope member with a declared default in Tables 6-B, 6-F and 12-B MUST materialize to that default before validation. Members of composition document items have no defaults: every member of Tables 10-A to 10-G and 11-A MUST be present, and an omitted member fails with validation code `composition_schema_invalid`. Immutable `cartulary.report_composition.v1` bytes MUST include every materialized envelope member. Omitted envelope defaults and explicit default values MUST canonicalize to byte-identical immutable composition documents.
+Every request-envelope member with a declared default in Tables 6-B, 6-F and 12-B MUST materialize to that default before validation. Members of composition document items have no defaults: every member of Tables 10-A to 10-H and 11-A MUST be present, and an omitted member fails with validation code `composition_schema_invalid`. Immutable `cartulary.report_composition.v1` bytes MUST include every materialized envelope member. Omitted envelope defaults and explicit default values MUST canonicalize to byte-identical immutable composition documents.
 
 **REQ-RC-019c**
 Canonical JSON for composition remains imported from Reporting until a Core owner adopts a shared canonical JSON profile. A later Core-owned profile MAY replace the owner document only if it preserves all v1 canonical bytes for conforming documents.
@@ -188,7 +188,7 @@ Every composition resource MUST have at most one active draft. A draft is mutabl
 Every mutable draft MUST carry a server-emitted `draft_version` `positive_integer`. Mutating requests MUST carry `base_draft_version`. If `base_draft_version` does not equal the current server `draft_version`, the request MUST fail with `error.code='conflict'` and validation code `composition_draft_version_conflict`.
 
 **REQ-RC-023**
-Creating an immutable composition version MUST copy the current draft body, materialize all defaults, compute canonical bytes, compute `composition_sha256`, assign the next `composition_version`, and persist the resulting `cartulary.report_composition.v1` document atomically.
+Creating an immutable composition version MUST copy the current draft body, compute canonical bytes, compute `composition_sha256`, assign the next `composition_version`, and persist the resulting `cartulary.report_composition.v1` document atomically.
 
 **REQ-RC-024**
 Immutable composition versions MUST NOT be modified, reserialized with different canonical bytes, deleted while release-bound, or assigned a new digest. Table 6-A defines no route that modifies, reserializes, or deletes an immutable version. A request with any other method on an immutable-version path is not a composition operation: it MUST be rejected without a state change, and the version MUST remain readable with the same `composition_sha256`.
@@ -206,10 +206,10 @@ retained version through the Composition owner. Validation MUST NOT recreate
 missing pins, select a later version or use the mutable draft as historical input.
 
 **REQ-RC-026**
-A release-bound composition version MUST NOT be deleted or rewritten. A request that attempts to delete or rewrite a release-bound version MUST fail with `409`, `error.code='conflict'` and validation code `composition_version_bound`.
+A release-bound composition version MUST NOT be deleted or rewritten. No route of this NLSpec deletes or rewrites an immutable version.
 
 **REQ-RC-027**
-Retiring a composition resource is permitted only when no immutable version under that resource is release-bound. Retirement MUST preserve immutable versions for audit and digest validation. A retired resource MUST remain readable through `GET /report-compositions/{composition_id}` and immutable-version reads.
+Retiring a composition resource ends its authoring. A release binding of one of its versions, made before or after retirement, neither prevents retirement nor is changed by it. Retirement MUST preserve immutable versions for audit and digest validation. A retired resource MUST remain readable through `GET /report-compositions/{composition_id}` and immutable-version reads.
 
 **REQ-RC-027a**
 When a resource is retired, `retired_at` MUST be the route-time timestamp assigned by the server and MUST remain immutable. A retired resource MUST reject draft update, version freeze, and preview with `409`, `error.code='conflict'` and validation code `composition_resource_retired`. Repeating the same successful retire request through Core 01 idempotency MUST return the same logical retired resource view and MUST NOT change `retired_at`.
@@ -241,10 +241,10 @@ Routes MUST use the minimum incident roles in Table 6-A.
 | `POST /report-compositions` | Create draft resource. | `editor` | `client_txn_id` | Table 6-B create body | `cartulary.report_composition_resource_view.v1` |
 | `GET /report-compositions/{composition_id}` | Read resource and current draft metadata. | `viewer` | No | None | `cartulary.report_composition_resource_view.v1` |
 | `PATCH /report-compositions/{composition_id}` | Update active draft. | `editor` | `client_txn_id` | Table 6-C update body | `cartulary.report_composition_resource_view.v1` |
-| `DELETE /report-compositions/{composition_id}` | Retire resource when allowed. | `editor` | `client_txn_id` | Table 6-D delete body | `cartulary.report_composition_resource_view.v1` |
+| `DELETE /report-compositions/{composition_id}` | Retire resource. | `editor` | `client_txn_id` | Table 6-D delete body | `cartulary.report_composition_resource_view.v1` |
 | `POST /report-compositions/{composition_id}/versions` | Freeze immutable version. | `editor` | `client_txn_id` | Table 6-E freeze body | `cartulary.report_composition_version_view.v1` |
 | `GET /report-compositions/{composition_id}/versions/{composition_version}` | Read immutable version. | `viewer` | No | None | `cartulary.report_composition_version_view.v1` |
-| `POST /report-compositions/{composition_id}/validate` | Validate draft or version. | `viewer` | No | `cartulary.report_composition_validate_request.v2` | `cartulary.report_composition_validation_summary.v2` |
+| `POST /report-compositions/{composition_id}/validate` | Validate a draft, a version or an inline document. | `viewer` | No | `cartulary.report_composition_validate_request.v2` | `cartulary.report_composition_validation_summary.v3` |
 | `POST /report-compositions/{composition_id}/preview` | Request authoritative `internal_draft` preview through Reporting. | `viewer` | `client_txn_id` | Table 6-F preview body | `cartulary.report_composition_preview_view.v1` |
 
 **REQ-RC-031a**
@@ -258,9 +258,9 @@ The algorithms in Table 6-A1 define the route-visible lifecycle effects. Route i
 | Operation | Required state transition |
 | --- | --- |
 | Create draft resource | Allocate a new opaque `composition_id`; set fixed incident/template binding; set `draft_version=1`; materialize omitted arrays to `[]`; set `latest_composition_version=null`, `release_bound_versions=[]`, and `retired_at=null`; validate the materialized draft before persisting. |
-| Update active draft | Require active resource and matching `base_draft_version`; replace each present draft array as a whole; leave omitted draft members unchanged; materialize defaults; validate the resulting draft; persist and increment `draft_version` exactly once only after validation succeeds. |
-| Retire resource | Require active resource, matching `base_draft_version`, and no release-bound immutable version; set immutable `retired_at`; preserve draft and immutable versions for audit. |
-| Freeze version | Require active resource and matching `base_draft_version`; copy current draft after defaults; assign the next gapless `composition_version`; compute and verify `composition_sha256`; persist the immutable document atomically; set `latest_composition_version` to the new version. |
+| Update active draft | Require active resource and matching `base_draft_version`; replace each present draft array as a whole; leave omitted draft members unchanged; validate the resulting draft; persist and increment `draft_version` exactly once only after validation succeeds. |
+| Retire resource | Require active resource and matching `base_draft_version`; set immutable `retired_at`; preserve draft and immutable versions for audit. |
+| Freeze version | Require active resource and matching `base_draft_version`; copy current draft; assign the next gapless `composition_version`; compute and verify `composition_sha256`; persist the immutable document atomically; set `latest_composition_version` to the new version. |
 | Read resource | Return the current draft arrays, immutable version metadata, release-bound versions, and `retired_at`; reading a retired resource is valid. |
 | Validate | Select the source by Table 12-B1; run Table 12-A stages; do not mutate resource state. |
 | Preview | Select the source by Table 6-F and Table 6-J; materialize a `cartulary.report_composition_preview_source.v1`; delegate to Reporting as `internal_draft`; do not create immutable release bytes. |
@@ -292,7 +292,8 @@ Core-owned rejections, such as authentication, authorization,
 | `base_draft_version` differs from current server `draft_version` and no prior exact idempotency hit exists | `409` / `conflict` | `composition_draft_version_conflict` | No state mutation. |
 | Exact replay of a previously committed mutating request with the same route idempotency scope and normalized body | Core idempotent replay success status | Original validation result when one was present | After the REQ-RC-033 resource binding, return the original committed logical response before fresh validation or conflict checks; do not mutate again. |
 | Same route idempotency scope and `client_txn_id` reused with a different normalized body | `409` / `client_txn_conflict` | None required | No state mutation; this is a Core idempotency failure, not a composition validation failure. |
-| Preview selects an unavailable incident-scoped snapshot or an unsupported template/profile/environment/output/Graph input | `400` / `invalid_request` | `composition_preview_input_invalid` | No Job, preview source or success receipt commits. Do not distinguish another incident's snapshot from an unavailable input. Operational storage failures remain internal errors. |
+| Preview names a template other than the resource's | `400` / `invalid_request` | `composition_template_mismatch` | No Job, preview source or success receipt commits. |
+| Preview selects an unavailable incident-scoped snapshot, a template Reporting does not support, or an unsupported profile/environment/output/Graph input | `400` / `invalid_request` | `composition_preview_input_invalid` | No Job, preview source or success receipt commits. Do not distinguish another incident's snapshot from an unavailable input. Operational storage failures remain internal errors. |
 | First successful create, update, retire, freeze, or preview request | Route-specific success status from Core 01 | None | Persist exactly the Table 6-A1 transition, then record the idempotency result for mutating routes. |
 
 For idempotency comparison, omitted members that materialize to defaults compare equal to explicit default values, and request bodies compare after this NLSpec's scalar validation and default materialization. A failed request MUST NOT create a committed idempotency success result.
@@ -303,7 +304,7 @@ For a route that addresses an existing composition resource, the exact-replay an
 
 | Member | Type | Required | Nullable | Default | Rule |
 | --- | --- | ---: | ---: | --- | --- |
-| `client_txn_id` | string | Yes | No | None | Core 01 idempotency key. |
+| `client_txn_id` | `client_txn_id` | Yes | No | None | Core 01 idempotency key. |
 | `template_id` | identifier | Yes | No | None | Fixed for resource lifetime. |
 | `template_version` | identifier | Yes | No | None | Fixed for resource lifetime. |
 | `authored_against_snapshot_id` | identifier | No | Yes | `null` | Advisory only. |
@@ -315,7 +316,7 @@ For a route that addresses an existing composition resource, the exact-replay an
 
 | Member | Type | Required | Nullable | Default | Rule |
 | --- | --- | ---: | ---: | --- | --- |
-| `client_txn_id` | string | Yes | No | None | Core 01 idempotency key. |
+| `client_txn_id` | `client_txn_id` | Yes | No | None | Core 01 idempotency key. |
 | `base_draft_version` | `positive_integer` | Yes | No | None | Must equal current `draft_version`. |
 | `authored_against_snapshot_id` | identifier | No | Yes | no change | Advisory only. |
 | `deck_ops` | array of `composition_op.v1` | No | No | no change | Replaces the full draft array when present. |
@@ -326,21 +327,21 @@ For a route that addresses an existing composition resource, the exact-replay an
 
 | Member | Type | Required | Nullable | Default | Rule |
 | --- | --- | ---: | ---: | --- | --- |
-| `client_txn_id` | string | Yes | No | None | Core 01 idempotency key. |
+| `client_txn_id` | `client_txn_id` | Yes | No | None | Core 01 idempotency key. |
 | `base_draft_version` | `positive_integer` | Yes | No | None | Must equal current `draft_version` unless the resource is already retired by the same idempotent request. |
 
 **Table 6-E. Freeze Version Body**
 
 | Member | Type | Required | Nullable | Default | Rule |
 | --- | --- | ---: | ---: | --- | --- |
-| `client_txn_id` | string | Yes | No | None | Core 01 idempotency key. |
+| `client_txn_id` | `client_txn_id` | Yes | No | None | Core 01 idempotency key. |
 | `base_draft_version` | `positive_integer` | Yes | No | None | Must equal current `draft_version`. |
 
 **Table 6-F. Preview Body**
 
 | Member | Type | Required | Nullable | Default | Rule |
 | --- | --- | ---: | ---: | --- | --- |
-| `client_txn_id` | string | Yes | No | None | Core 01 idempotency key. |
+| `client_txn_id` | `client_txn_id` | Yes | No | None | Core 01 idempotency key. |
 | `source_kind` | string | No | No | `draft` | Closed values: `draft`, `version`. |
 | `composition_version` | identifier | Required when `source_kind='version'` | No | None | Must name an immutable version under the resource. |
 | `snapshot_id` | identifier | Yes | No | None | Passed to Reporting as preview input. |
@@ -382,7 +383,7 @@ The success schema `cartulary.report_composition_resource_view.v1` MUST contain 
 Each item of the list route's `composition_resources[]` MUST use the schema `cartulary.report_composition_list_item.v1`. It contains exactly the Table 6-G members except `deck_ops`, `diagram_decls` and `authored_texts`, each with its Table 6-G type, nullability and rule, and MUST NOT contain unknown members. A client reads a draft's arrays through `GET /report-compositions/{composition_id}`.
 
 **REQ-RC-034b**
-A composition document MUST NOT exceed the bounds in Table 6-G1, and its canonical draft document MUST NOT exceed 4 MiB. A request that exceeds a bound MUST fail with `400`, `error.code=invalid_request` and validation code `composition_limit_exceeded`, whose details name the member in `field` and the bound in `limit`, before any other validation of that member. A preview request MUST fail with `409`, `error.code=conflict` and validation code `composition_preview_limit_exceeded` when the incident already holds the configured number of non-terminal preview Jobs.
+A composition document MUST NOT exceed the bounds in Table 6-G1, and its canonical draft document MUST NOT exceed 4 MiB. The canonical draft bound applies to the draft a create or update would store, after each array's Table 6-G1 bound and before any validation of the document's items. Its failure details carry `limit` and no `field`, because no single member holds the excess. A request that exceeds a bound MUST fail with `400`, `error.code=invalid_request` and validation code `composition_limit_exceeded`, whose details name the member in `field` and the bound in `limit`, before any other validation of that member. A preview request MUST fail with `409`, `error.code=conflict` and validation code `composition_preview_limit_exceeded` when the incident already holds four non-terminal preview Jobs.
 
 **Table 6-G1. Composition document bounds**
 
@@ -393,6 +394,7 @@ A composition document MUST NOT exceed the bounds in Table 6-G1, and its canonic
 | `authored_texts` | 1,000 | Owner-set bound. |
 | `section_anchors` of one operation | 500 | Reporting `sections.count` hard maximum. |
 | `label_overrides`, `node_positions`, `edge_routes` of one declaration | 1,000 each | Owner-set bound. |
+| `label_overrides` of one `override_diagram_labels` operation | 1,000 | Owner-set bound, as a declaration's. |
 | `waypoints` of one edge route | 32 | Table 10-G. |
 
 **REQ-RC-035**
@@ -422,7 +424,7 @@ draft. The render attempt's ordinary job route owns current execution status. A 
 
 | Member | Type | Required | Nullable | Rule |
 | --- | --- | ---: | ---: | --- |
-| `preview_attempt_id` | identifier | Yes | No | Opaque Core job or attempt identity for this preview request. |
+| `preview_attempt_id` | identifier | Yes | No | Preview attempt identity that Composition allocates (REQ-RC-035c). |
 | `render_attempt_id` | identifier | Yes | No | Reporting-owned internal-draft render attempt identity created during successful preview admission. |
 | `incident_id` | identifier | Yes | No | Route incident. |
 | `composition_id` | identifier | Yes | No | Resource identity. |
@@ -763,7 +765,7 @@ Operation payload validation MUST use Table 11-C after closed-object and require
 | `op_kind` | Additional payload rules |
 | --- | --- |
 | `exclude_section` | `section_anchor` MUST resolve to one emitted section. Required template sections still use Reporting required-section behavior after removal. |
-| `reorder_sections` | `section_anchors[]` MUST be non-empty. Duplicate anchors are detected by canonical anchor JSON after defaults materialize and are invalid. Unlisted sections retain derived relative order. |
+| `reorder_sections` | `section_anchors[]` MUST be non-empty. Duplicate anchors are detected by canonical anchor JSON and are invalid. Unlisted sections retain derived relative order. |
 | `override_slide_layout` | `layout_id` MUST be a layout token declared by the bound template version. |
 | `override_title` | `authored_text_ref` MUST resolve to one `authored_text.v1` with `text_role='title_override'`. |
 | `set_speaker_notes` | `authored_text_ref` MUST resolve to one `authored_text.v1` with `text_role='speaker_notes'`. |
@@ -822,13 +824,13 @@ Composition operations MUST be interpreted in `deck_ops[]` array order against t
 # 12. Validation And Error Registry
 
 **REQ-RC-072**
-The local authoring algorithm `validate_report_composition_local_v2` MUST execute the applicable stages in Table 12-A in order and MUST report the first failing stage in `cartulary.report_composition_validation_summary.v2.stage`. It MUST emit `validation_scope=local_authoring` for every result. Reporting owns snapshot-dependent validation through ordinary preview and release Jobs; this route MUST NOT create a Job, snapshot, render identity or output artifact.
+The local authoring algorithm `validate_report_composition_local_v2` MUST execute the applicable stages in Table 12-A in order and MUST report the first failing stage in `cartulary.report_composition_validation_summary.v3.stage`. It MUST emit `validation_scope=local_authoring` for every result. Reporting owns snapshot-dependent validation through ordinary preview and release Jobs; this route MUST NOT create a Job, snapshot, render identity or output artifact.
 
 **Table 12-A. Validation Stages**
 
 | Stage | Required checks |
 | --- | --- |
-| `schema_validation` | Closed object schemas, required members, nullable rules, exact tokens, duplicate IDs, local references, and defaults. |
+| `schema_validation` | Closed object schemas, required members, nullable rules, exact tokens, duplicate IDs, and local references. |
 | `resource_binding_validation` | `incident_id`, `composition_id`, `template_id`, and `template_version` consistency with route resource and immutable version metadata. |
 | `canonical_digest_validation` | Canonical serialization and `composition_sha256` recomputation for immutable versions. |
 | `template_vocab_validation` | Reserved for Reporting execution against the exact retained template; the local authoring route does not claim template availability or vocabulary resolution. |
@@ -882,7 +884,7 @@ no local validation result may bypass them. Only successfully validated retained
 release bytes can enter the existing Core approval/publication workflow.
 
 **REQ-RC-074**
-The summary schema `cartulary.report_composition_validation_summary.v2` MUST contain exactly the members in Table 12-C. Unknown members are invalid.
+The summary schema `cartulary.report_composition_validation_summary.v3` MUST contain exactly the members in Table 12-C. Unknown members are invalid.
 
 **Table 12-C. Validation Summary**
 
@@ -891,7 +893,8 @@ The summary schema `cartulary.report_composition_validation_summary.v2` MUST con
 | `validation_scope` | string | Yes | No | Exact `local_authoring`; never release qualification. |
 | `valid` | boolean | Yes | No | True only when no local authoring `error` issue exists. |
 | `stage` | string | Yes | Yes | First failing stage or `null` when valid. |
-| `issues` | array of `composition_issue.v1` | Yes | No | Sorted by stage order, then source array order, then code. |
+| `issues` | array of `composition_issue.v1` | Yes | No | The first 500 distinct issues in Table 12-D1 order. Two issues are the same when every member is equal and they arise from the same source item. |
+| `issue_count` | `finite_integer` | Yes | No | Number of distinct issues found, including those `issues` omits. |
 | `composition_id` | identifier | Yes | Yes | Safe resource identity when attributable. |
 | `composition_version` | identifier | Yes | Yes | Safe version identity when attributable. |
 | `composition_sha256` | sha256_hex | Yes | Yes | Safe digest when attributable. |
@@ -963,7 +966,6 @@ reported under another stage, is a conformance failure.
 | `composition_not_found` | `error` | `resource_binding_validation` | Requested composition resource does not exist in the incident. |
 | `composition_version_not_found` | `error` | `resource_binding_validation` | Requested immutable version does not exist under the resource. |
 | `composition_draft_version_conflict` | `error` | `resource_binding_validation` | `base_draft_version` differs from current `draft_version`. |
-| `composition_version_bound` | `error` | `resource_binding_validation` | Request attempts to delete or rewrite a release-bound version. |
 | `composition_digest_mismatch` | `error` | `canonical_digest_validation` | Stored or supplied digest differs from canonical bytes. |
 | `composition_source_invalid` | `error` | `schema_validation` | Validation or preview source-kind members violate the closed source-kind matrix. |
 | `composition_validation_context_invalid` | `error` | `resource_binding_validation` | Preview render context is malformed, mismatched to the resource, or has invalid tuple ordering or duplicate graph bindings. |
@@ -991,21 +993,13 @@ reported under another stage, is a conformance failure.
 | Key | Type | Rule |
 | --- | --- | --- |
 | `composition_id` | identifier | Safe resource identity. |
-| `composition_version` | identifier | Safe immutable version identity. |
 | `composition_op_id` | identifier | Safe operation identity when attributable. |
-| `composition_anchor_kind` | string | `section_anchor`, `record_anchor`, `block_anchor`, or `diagram_anchor`. |
 | `diagram_id` | identifier | Diagram declaration identity. |
 | `authored_text_id` | identifier | Authored text identity. |
-| `template_id` | identifier | Template identity. |
-| `template_version` | identifier | Template version. |
 | `field` | string | Schema member path without raw values. |
 | `limit` | `finite_integer` | Numeric limit that was exceeded. |
-| `source_kind` | string | `draft`, `version`, or `inline` when a source-kind rule is attributable. |
-| `release_scope` | string | `internal_draft`, `internal_review`, or `external_release` when a release-scope rule is attributable. |
-| `graph_view_id` | identifier | Safe graph view identity when a validation-context graph binding issue is attributable. |
 | `layout_mode` | string | `auto` or `manual` when a diagram-layout rule is attributable. |
 | `target_ref` | string | Safe opaque vertex or edge reference when a diagram-layout target issue is attributable. |
-| `output_kind` | string | Reporting output kind when a layout/output compatibility issue is attributable. |
 
 # 13. Builder UI Boundary
 
@@ -1019,7 +1013,7 @@ When a builder UI offers a control for a composition effect, the control MUST ma
 A conforming builder UI for this revision MUST provide authoring paths for every `op_kind` in Table 11-B, `authored_text.v1` objects, composition diagram declarations, server validation, and authoritative preview requests. Omission behavior: an implementation without a builder UI may still implement the route family, but it MUST NOT claim builder UI conformance.
 
 **REQ-RC-080**
-The builder UI MUST present `cartulary.report_composition_validation_summary.v2` as authoritative local authoring validation and identify its `local_authoring` scope. Client-side linting MAY run earlier. Neither result may mark a composition valid for release or approval; the exact Reporting Job and Core release workflow remain authoritative.
+The builder UI MUST present `cartulary.report_composition_validation_summary.v3` as authoritative local authoring validation and identify its `local_authoring` scope. Client-side linting MAY run earlier. Neither result may mark a composition valid for release or approval; the exact Reporting Job and Core release workflow remain authoritative.
 
 **REQ-RC-081**
 The builder UI MAY render a local live approximation. Such an approximation is non-normative, is not reviewable or approvable output, and MUST NOT be used as evidence that Reporting bytes will pass validation.
@@ -1047,10 +1041,10 @@ revised before that behavior is removed or moved to a future profile.
 | Scenario label | Scenario | Pass condition |
 | --- | --- | --- |
 | `RC-FIX-001` | Empty valid composition with no operations, no diagrams, and no authored text. | Canonical bytes are deterministic and digest excludes only `composition_sha256`. |
-| `RC-FIX-002` | Same composition serialized with non-canonical member ordering and with omitted defaults versus explicit defaults. | Server canonicalization produces the same digest as the canonical fixture. |
+| `RC-FIX-002` | Same composition serialized with non-canonical member ordering and with omitted request-envelope defaults versus explicit ones. | Server canonicalization produces the same digest as the canonical fixture. |
 | `RC-FIX-003` | Duplicate `op_id`, `decl_id`, and `authored_text_id` cases. | Each duplicate fails with `composition_duplicate_id`. |
 | `RC-FIX-004` | Draft update with stale `base_draft_version`. | Request fails with `composition_draft_version_conflict` and does not mutate draft state. |
-| `RC-FIX-005` | Immutable version mutation and release-bound delete attempts. | A non-`GET` request on an immutable-version path is rejected without a state change and the version keeps its digest; retiring a resource with a release-bound version fails with `composition_version_bound`. |
+| `RC-FIX-005` | Immutable version mutation and release-bound delete attempts. | A non-`GET` request on an immutable-version path is rejected without a state change and the version keeps its digest. |
 | `RC-FIX-006` | Every `op_kind` with valid payload and one closed-schema violation. | Valid payloads pass schema validation; extra or missing payload fields fail with `composition_schema_invalid`. |
 | `RC-FIX-007` | Semantic anchors for resolved, unresolved, ambiguous, and generated-ID targets. | Anchors carrying generated-ID members or unknown kinds fail with `composition_schema_invalid`; generated IDs in semantic identifier members resolve to zero targets; unresolved and ambiguous anchors use exact codes. |
 | `RC-FIX-008` | `on_unresolved='drop'` internal draft and external release validation. | Internal draft may drop zero-match operations; external release fails with `composition_drop_invalid_for_external_release`. |
@@ -1097,7 +1091,7 @@ revised before that behavior is removed or moved to a future profile.
 | `RC-AC-OPS-002` | Operation conflicts are closed. | §11 | Repeated operations, inserts, scalar overrides, duplicate label targets, ambiguous anchors, and duplicate diagram inserts follow Table 11-D. | Operation results depend on storage order, UI grouping, or implementation-local conflict rules. |
 | `RC-AC-VALID-001` | Validation output is machine-testable. | §12 | Validation summaries use declared stages, issue codes, and safe details only. | Validation emits raw sensitive values or undocumented codes. |
 | `RC-AC-VALID-002` | Local validation source semantics are closed. | §12 | Draft, immutable version and inline sources validate their actual bodies and bindings without persistence; retired context inputs reject. | A request silently ignores context or treats a local result as release evidence. |
-| `RC-AC-VALID-003` | Validation scope and issue ordering are explicit. | §12 | Summary v2 always declares `local_authoring`, and issues sort by Table 12-D1; Reporting owns contextual checks. | Local success implies release readiness, or issue order depends on traversal or map order. |
+| `RC-AC-VALID-003` | Validation scope and issue ordering are explicit. | §12 | Summary v3 always declares `local_authoring`, and issues sort by Table 12-D1; Reporting owns contextual checks. | Local success implies release readiness, or issue order depends on traversal or map order. |
 | `RC-AC-VALID-004` | Composition validation conditions are closed by Table 12-E. | §12 | Every emitted composition validation code is a Table 12-E code, any stage reported with it is its Table 12-E stage, and Composition consumes no Extensions validation surface or generic participant. | A validator emits a code outside Table 12-E or reports one under another stage, or Composition acquires an Extensions validation surface or an implicit generic participant. |
 | `RC-AC-BUILDER-001` | Builder UI is a composition-data author. | §13 | Builder emits route requests, validation requests, and preview requests only. | Builder edits generated source, workbook records, templates, or release bytes. |
 | `RC-AC-PREVIEW-001` | Preview boundary is Reporting-owned. | §13 | Authoritative preview creates an `internal_draft` Reporting attempt, not approvable release bytes. | Client preview or builder bytes are treated as reviewable output. |

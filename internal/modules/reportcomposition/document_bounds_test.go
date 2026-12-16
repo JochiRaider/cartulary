@@ -13,16 +13,21 @@ import (
 // canonical draft bound (REQ-RC-034b). A request at a bound passes the
 // bounds; one item over it is refused with composition_limit_exceeded,
 // naming the member's path and the bound, before the document reader judges
-// that member: the items here are empty objects the reader would refuse.
+// that member: the items here are empty objects the reader would refuse. The
+// canonical draft bound names no member, only the bound (SP-16).
 func TestCompositionDocumentBounds_Unit(t *testing.T) {
 	items := func(n int) string {
 		return "[" + strings.TrimSuffix(strings.Repeat("{},", n), ",") + "]"
 	}
 	refused := func(t *testing.T, answer *httpapi.APIError, field string, limit int) {
 		t.Helper()
-		if answer == nil || answer.Status != 400 || answer.Code != "invalid_request" ||
-			answer.Details["validation_code"] != "composition_limit_exceeded" || answer.Details["field"] != field || answer.Details["limit"] != limit {
-			t.Fatalf("over the bound of %s: %#v", field, answer)
+		if answer == nil {
+			t.Fatalf("over the bound of %q: admitted", field)
+		}
+		named, hasField := answer.Details["field"]
+		if answer.Status != 400 || answer.Code != "invalid_request" || answer.Details["validation_code"] != "composition_limit_exceeded" ||
+			hasField != (field != "") || (hasField && named != field) || answer.Details["limit"] != limit {
+			t.Fatalf("over the bound of %q: %#v", field, answer)
 		}
 	}
 	for _, bound := range []struct {
@@ -34,6 +39,7 @@ func TestCompositionDocumentBounds_Unit(t *testing.T) {
 		{"diagram_decls", 100, func(a string) string { return `"diagram_decls":` + a }},
 		{"authored_texts", 1000, func(a string) string { return `"authored_texts":` + a }},
 		{"deck_ops[0].payload.section_anchors", 500, func(a string) string { return `"deck_ops":[{"payload":{"section_anchors":` + a + `}}]` }},
+		{"deck_ops[0].payload.label_overrides", 1000, func(a string) string { return `"deck_ops":[{"payload":{"label_overrides":` + a + `}}]` }},
 		{"diagram_decls[0].label_overrides", 1000, func(a string) string { return `"diagram_decls":[{"label_overrides":` + a + `}]` }},
 		{"diagram_decls[0].layout.node_positions", 1000, func(a string) string { return `"diagram_decls":[{"layout":{"node_positions":` + a + `}}]` }},
 		{"diagram_decls[0].layout.edge_routes", 1000, func(a string) string { return `"diagram_decls":[{"layout":{"edge_routes":` + a + `}}]` }},
@@ -43,15 +49,15 @@ func TestCompositionDocumentBounds_Unit(t *testing.T) {
 	} {
 		t.Run(bound.field, func(t *testing.T) {
 			create := func(n int) *httpapi.APIError {
-				_, err := decodeCreateDraftRequest(testMembers(`{"client_txn_id":"bounds","template_id":"cartulary.report.default","template_version":"1",` + bound.document(items(n)) + `}`))
+				_, err := decodeBody(testMembers(`{"client_txn_id":"bounds","template_id":"cartulary.report.default","template_version":"1",`+bound.document(items(n))+`}`), decodeCreateDraftRequest)
 				return answerOf(err)
 			}
 			update := func(n int) *httpapi.APIError {
-				_, err := decodeUpdateDraftRequest(testMembers(`{"client_txn_id":"bounds","base_draft_version":1,` + bound.document(items(n)) + `}`))
+				_, err := decodeBody(testMembers(`{"client_txn_id":"bounds","base_draft_version":1,`+bound.document(items(n))+`}`), decodeUpdateDraftRequest)
 				return answerOf(err)
 			}
 			validate := func(n int) *httpapi.APIError {
-				_, err := decodeValidateRequest(testMembers(`{"source_kind":"inline","inline_composition":{` + bound.document(items(n)) + `}}`))
+				_, err := decodeBody(testMembers(`{"source_kind":"inline","inline_composition":{`+bound.document(items(n))+`}}`), decodeValidateRequest)
 				return answerOf(err)
 			}
 			for _, route := range []struct {
@@ -84,19 +90,17 @@ func TestCompositionDocumentBounds_Unit(t *testing.T) {
 			t.Fatalf("a draft under the byte bound: %v", err)
 		}
 		_, err := admitDraft([]any{}, []any{}, texts(210))
-		refused(t, answerOf(err), "draft", maxDraftBytes)
+		refused(t, answerOf(err), "", maxDraftBytes)
 		// The bound is measured before the reader judges any item: an
 		// oversized draft whose first item is defective is still refused by
 		// its size, and the same defect under the bound is reported.
-		// SP-16, not adopted, would drop the field "draft" names; until then
-		// the field stays (RB-019).
 		defective := func(n int) any {
 			value := texts(n).([]any)
 			value[0].(map[string]any)["text_role"] = "unknown_role"
 			return value
 		}
 		_, err = admitDraft([]any{}, []any{}, defective(210))
-		refused(t, answerOf(err), "draft", maxDraftBytes)
+		refused(t, answerOf(err), "", maxDraftBytes)
 		if _, err := admitDraft([]any{}, []any{}, defective(200)); answerOf(err) == nil || answerOf(err).Details["validation_code"] == "composition_limit_exceeded" {
 			t.Fatalf("a defective draft under the byte bound: %v", err)
 		}

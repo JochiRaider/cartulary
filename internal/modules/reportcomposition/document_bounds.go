@@ -15,7 +15,8 @@ const (
 	maxAuthoredTexts  = 1000
 	maxSectionAnchors = limitcontract.SectionsCountHardLimit
 	// maxDeclItems bounds each of label_overrides, node_positions and
-	// edge_routes of one declaration.
+	// edge_routes of one declaration, and the label_overrides of one
+	// override_diagram_labels operation.
 	maxDeclItems = 1000
 	// maxDraftBytes bounds a draft's canonical document: the canonical JSON
 	// object of its three arrays.
@@ -44,7 +45,11 @@ func documentBounds(prefix string, deckOps, diagramDecls, authoredTexts any) *re
 	for index, op := range ops {
 		object, _ := op.(map[string]any)
 		payload, _ := object["payload"].(map[string]any)
-		if r := boundedArray(itemPath(prefix+"deck_ops", index)+".payload.section_anchors", payload["section_anchors"], maxSectionAnchors); r != nil {
+		path := itemPath(prefix+"deck_ops", index)
+		if r := boundedArray(path+".payload.section_anchors", payload["section_anchors"], maxSectionAnchors); r != nil {
+			return r
+		}
+		if r := boundedArray(path+".payload.label_overrides", payload["label_overrides"], maxDeclItems); r != nil {
 			return r
 		}
 	}

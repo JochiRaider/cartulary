@@ -8,70 +8,56 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-
-	"github.com/JochiRaider/cartulary/internal/platform/authn"
 )
 
 // createPreviewAttempt admits a preview and returns its response and the
 // render attempt the caller dispatches after commit. A replay returns the
-// receipt and uuid.Nil, because its attempt was dispatched when admitted.
+// receipt and uuid.Nil: its step does not run, because its attempt was
+// dispatched when admitted.
 func (s *compositionStore) createPreviewAttempt(ctx context.Context, incidentID uuid.UUID, compositionID uuid.UUID, actorUserID uuid.UUID, request PreviewRequest, previewJobs PreviewJobPort, now time.Time) (mutationResult, uuid.UUID, error) {
 	now = now.UTC().Truncate(time.Microsecond)
-	requestHash := hashRequest(request.Normalized)
-	key := authn.RouteIdempotencyKey{
-		RouteKey:    PreviewRouteKey,
-		ActorUserID: actorUserID,
-		ScopeKey:    compositionID.String(),
-		ClientTxnID: request.ClientTxnID,
-	}
-	tx, err := s.db.BeginTx(ctx, pgx.TxOptions{})
-	if err != nil {
-		return mutationResult{}, uuid.Nil, err
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	resource, mutation, ok, err := openResourceMutation(ctx, tx, incidentID, compositionID, lockForShare, key, requestHash)
-	if ok || err != nil {
-		return mutation, uuid.Nil, err
-	}
-	if resource.RetiredAt != nil {
-		return mutationResult{}, uuid.Nil, errResourceRetired
-	}
-	if resource.TemplateID != request.TemplateID || resource.TemplateVersion != request.TemplateVersion {
-		return mutationResult{}, uuid.Nil, reject(classInvalid, CodeTemplateMismatch)
-	}
-	var version *versionRecord
-	if request.SourceKind == sourceKindVersion {
-		selected, err := selectIncidentVersion(ctx, tx, incidentID, compositionID, *request.CompositionVersion)
-		if err != nil {
-			return mutationResult{}, uuid.Nil, err
-		}
-		version = &selected
-	}
-	sourceJSON, sourceSHA, draftVersion, compositionSHA, err := previewSource(resource, version, request)
-	if err != nil {
-		return mutationResult{}, uuid.Nil, unreadableSource(err)
-	}
-	previewAttemptID := uuid.New()
-	source := PreviewRenderSource{
-		PreviewAttemptID: previewAttemptID, IncidentID: incidentID, CompositionID: compositionID,
-		SourceKind: request.SourceKind, DraftVersion: draftVersion, CompositionVersion: request.CompositionVersion,
-		PreviewSourceSHA256: sourceSHA, CompositionSHA256: compositionSHA, PreviewSourceJSON: sourceJSON,
-		SnapshotID: request.SnapshotID, DerivationVersion: request.DerivationVersion,
-		TemplateID: request.TemplateID, TemplateVersion: request.TemplateVersion,
-		RedactionProfileID: request.RedactionProfileID, RedactionProfileVersion: request.RedactionProfileVersion,
-		RedactionProfileSHA256: request.RedactionProfileSHA256, RenderEnvironmentProfile: request.RenderEnvironmentProfile,
-		OutputKind: request.OutputKind, OutputOptions: request.OutputOptions, RecipientPartitionRefs: request.RecipientPartitionRefs,
-		GraphProjectionRefs: request.GraphProjectionRefs, CreatedByUserID: actorUserID, CreatedAt: now,
-	}
-	renderAttemptID, err := previewJobs.AdmitPreviewJob(ctx, tx, PreviewJobAdmission{
-		Source:         source,
-		IdempotencyKey: key,
-		Normalized:     request.Normalized,
-	})
-	if err != nil {
-		return mutationResult{}, uuid.Nil, err
-	}
-	if _, err := tx.Exec(ctx, `
+	var admitted uuid.UUID
+	result, err := s.mutate(ctx, incidentID, actorUserID, mutation{
+		routeKey: PreviewRouteKey, clientTxnID: request.ClientTxnID, normalized: request.Normalized,
+		addressed: &addressedResource{compositionID: compositionID, lock: lockForShare},
+		step: func(ctx context.Context, fresh freshMutation) (mutationResult, error) {
+			resource := fresh.record
+			if resource.TemplateID != request.TemplateID || resource.TemplateVersion != request.TemplateVersion {
+				return mutationResult{}, reject(classInvalid, CodeTemplateMismatch)
+			}
+			var version *versionRecord
+			if request.SourceKind == sourceKindVersion {
+				selected, err := selectIncidentVersion(ctx, fresh.tx, incidentID, compositionID, *request.CompositionVersion)
+				if err != nil {
+					return mutationResult{}, err
+				}
+				version = &selected
+			}
+			sourceJSON, sourceSHA, draftVersion, compositionSHA, err := previewSource(resource, version, request)
+			if err != nil {
+				return mutationResult{}, unreadableSource(err)
+			}
+			previewAttemptID := uuid.New()
+			source := PreviewRenderSource{
+				PreviewAttemptID: previewAttemptID, IncidentID: incidentID, CompositionID: compositionID,
+				SourceKind: request.SourceKind, DraftVersion: draftVersion, CompositionVersion: request.CompositionVersion,
+				PreviewSourceSHA256: sourceSHA, CompositionSHA256: compositionSHA, PreviewSourceJSON: sourceJSON,
+				SnapshotID: request.SnapshotID, DerivationVersion: request.DerivationVersion,
+				TemplateID: request.TemplateID, TemplateVersion: request.TemplateVersion,
+				RedactionProfileID: request.RedactionProfileID, RedactionProfileVersion: request.RedactionProfileVersion,
+				RedactionProfileSHA256: request.RedactionProfileSHA256, RenderEnvironmentProfile: request.RenderEnvironmentProfile,
+				OutputKind: request.OutputKind, OutputOptions: request.OutputOptions, RecipientPartitionRefs: request.RecipientPartitionRefs,
+				GraphProjectionRefs: request.GraphProjectionRefs, CreatedByUserID: actorUserID, CreatedAt: now,
+			}
+			renderAttemptID, err := previewJobs.AdmitPreviewJob(ctx, fresh.tx, PreviewJobAdmission{
+				Source:         source,
+				IdempotencyKey: fresh.key,
+				Request:        request,
+			})
+			if err != nil {
+				return mutationResult{}, err
+			}
+			if _, err := fresh.tx.Exec(ctx, `
 INSERT INTO report_composition_preview_attempts (
     incident_id, composition_id, source_kind, draft_version, composition_version,
     preview_source_sha256, composition_sha256, preview_source_bytes, snapshot_id, derivation_version,
@@ -80,18 +66,18 @@ INSERT INTO report_composition_preview_attempts (
     render_attempt_id, created_by_user_id, created_at, preview_attempt_id
 )
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)
-`, incidentID, compositionID, request.SourceKind, draftVersion, request.CompositionVersion, sourceSHA, compositionSHA, []byte(sourceJSON), request.SnapshotID, request.DerivationVersion, request.TemplateID, request.TemplateVersion, request.RedactionProfileID, request.RedactionProfileVersion, request.RedactionProfileSHA256, request.RenderEnvironmentProfile, request.OutputKind, []byte(request.OutputOptions), []byte(request.RecipientPartitionRefs), []byte(request.GraphProjectionRefs), renderAttemptID, actorUserID, now.UTC(), previewAttemptID); err != nil {
+`, incidentID, compositionID, request.SourceKind, draftVersion, request.CompositionVersion, sourceSHA, compositionSHA, []byte(sourceJSON), request.SnapshotID, request.DerivationVersion, request.TemplateID, request.TemplateVersion, request.RedactionProfileID, request.RedactionProfileVersion, request.RedactionProfileSHA256, request.RenderEnvironmentProfile, request.OutputKind, []byte(request.OutputOptions), []byte(request.RecipientPartitionRefs), []byte(request.GraphProjectionRefs), renderAttemptID, actorUserID, now, previewAttemptID); err != nil {
+				return mutationResult{}, err
+			}
+			source.RenderAttemptID = renderAttemptID
+			admitted = renderAttemptID
+			return mutationResult{payload: newPreviewView(source), status: http.StatusAccepted}, nil
+		},
+	})
+	if err != nil {
 		return mutationResult{}, uuid.Nil, err
 	}
-	source.RenderAttemptID = renderAttemptID
-	payload := newPreviewView(source)
-	if err := authn.InsertRouteIdempotencyPayload(ctx, tx, key, nil, requestHash, http.StatusAccepted, payload); err != nil {
-		return mutationResult{}, uuid.Nil, err
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return mutationResult{}, uuid.Nil, err
-	}
-	return mutationResult{payload: payload, status: http.StatusAccepted}, renderAttemptID, nil
+	return result, admitted, nil
 }
 
 const previewRenderSourceQuery = `
@@ -153,13 +139,10 @@ func decodePreviewRenderSourceRow(row pgx.Row) (PreviewRenderSource, error) {
 		}
 		return PreviewRenderSource{}, err
 	}
+	// pgx copies each scanned column into memory the source owns.
 	if err := verifyPreviewRenderSource(source); err != nil {
 		return PreviewRenderSource{}, err
 	}
-	source.PreviewSourceJSON = cloneRaw(source.PreviewSourceJSON)
-	source.OutputOptions = cloneRaw(source.OutputOptions)
-	source.RecipientPartitionRefs = cloneRaw(source.RecipientPartitionRefs)
-	source.GraphProjectionRefs = cloneRaw(source.GraphProjectionRefs)
 	source.CreatedAt = source.CreatedAt.UTC()
 	return source, nil
 }

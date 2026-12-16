@@ -1,6 +1,8 @@
 package reportcomposition_test
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -358,6 +360,38 @@ func TestCompositionPublicLifecycleAndAuthority_Integration(t *testing.T) {
 	}
 	if retainedCounts() != beforeNUL || nulCounts() != beforeNULRows {
 		t.Fatal("a body holding U+0000 created state")
+	}
+	// SP-19 (G-55): a client_txn_id over its 128-byte bound is the request's
+	// defect on every mutating route, refused before any receipt is read or
+	// written, never a fault of the receipt store. The key is incompressible:
+	// PostgreSQL compresses an index entry before it applies its size limit,
+	// so a repeating key would not reach the store's own failure.
+	var longKey strings.Builder
+	for i := 0; longKey.Len() < 4096; i++ {
+		sum := sha256.Sum256([]byte(strconv.Itoa(i)))
+		longKey.WriteString(hex.EncodeToString(sum[:]))
+	}
+	long := longKey.String()
+	longPreview := previewBody("preview-long")
+	longPreview["client_txn_id"] = long
+	for _, refused := range []struct {
+		method, url string
+		body        map[string]any
+	}{
+		{http.MethodPost, collection, map[string]any{"client_txn_id": long, "template_id": reporting.DefaultTemplateID, "template_version": reporting.DefaultTemplateVersion}},
+		{http.MethodPatch, resource, map[string]any{"client_txn_id": long, "base_draft_version": 1}},
+		{http.MethodPost, resource + "/versions", map[string]any{"client_txn_id": long, "base_draft_version": 1}},
+		{http.MethodDelete, resource, map[string]any{"client_txn_id": long, "base_draft_version": 1}},
+		{http.MethodPost, resource + "/preview", longPreview},
+	} {
+		body := httptestx.RequireErrorEnvelope(t, do("editor", refused.method, refused.url, refused.body), http.StatusBadRequest, "invalid_request")
+		details := body["error"].(map[string]any)["details"].(map[string]any)
+		if details["validation_code"] != "composition_schema_invalid" || details["reason_code"] != "invalid_value" || details["field"] != "client_txn_id" {
+			t.Fatalf("%s %s with a 4,096-byte client_txn_id: %#v", refused.method, refused.url, details)
+		}
+	}
+	if retainedCounts() != beforeNUL || nulCounts() != beforeNULRows {
+		t.Fatal("a body with an overlong client_txn_id created state")
 	}
 	// G-38: a document array nested 6,000 levels deep is within body
 	// admission's 10,000 levels. It reaches the document reader and is a

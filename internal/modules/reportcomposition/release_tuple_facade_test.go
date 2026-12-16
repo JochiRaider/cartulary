@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -17,7 +16,6 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/JochiRaider/cartulary/internal/modules/reporting/outputcontract"
-	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 )
 
@@ -321,26 +319,49 @@ func TestBindReleaseTupleTxRecordsReleaseBoundVersion_Integration(t *testing.T) 
 	if len(bound) != 1 || bound[0] != 2 {
 		t.Fatalf("bound versions = %#v want [2]", bound)
 	}
-	// REQ-RC-026/027: a resource with a release-bound version cannot be
-	// retired; the route reports composition_version_bound.
-	retire := draftVersionRequest{ClientTxnID: "retire-bound", BaseDraftVersion: 1, Normalized: []byte(`{"base_draft_version":1,"client_txn_id":"retire-bound"}`)}
-	if _, err := newCompositionStore(db).retireResource(ctx, fixture.incidentID, fixture.compositionID, fixture.userID, retire, fixture.now.Add(time.Minute)); !errors.Is(err, errVersionBound) {
-		t.Fatalf("retiring a release-bound resource = %v, want errVersionBound", err)
-	}
-	var retired bool
-	if err := tx.QueryRow(ctx, `SELECT retired_at IS NOT NULL FROM report_compositions WHERE composition_id = $1`, fixture.compositionID).Scan(&retired); err != nil || retired {
-		t.Fatalf("rejected retirement changed the resource: retired=%v err=%v", retired, err)
-	}
-	recorder := httptest.NewRecorder()
-	httpapi.WriteAPIError(recorder, httptest.NewRequest(http.MethodDelete, "/", nil), failure(errVersionBound))
-	var envelope struct {
-		Error struct {
-			Code    string
-			Details map[string]any
+	// REQ-RC-027 (SP-17): retirement ends authoring and nothing else. A
+	// release-bound composition retires, its response lists the bound
+	// version, and neither the version nor its binding changes. A release
+	// then resolves and binds a version of the retired resource, as one
+	// admitted before the retirement does when its render completes. The
+	// retirement reads no release state, so a failed release's binding, which
+	// Reporting also records, is the same case.
+	stored := func() string {
+		t.Helper()
+		var digest string
+		var canonical []byte
+		if err := tx.QueryRow(ctx, `SELECT composition_sha256, canonical_composition_bytes FROM report_composition_versions WHERE composition_id = $1 AND composition_version = 2`, fixture.compositionID).Scan(&digest, &canonical); err != nil {
+			t.Fatal(err)
 		}
+		return digest + string(canonical)
 	}
-	if recorder.Code != http.StatusConflict || json.Unmarshal(recorder.Body.Bytes(), &envelope) != nil || envelope.Error.Code != "conflict" || envelope.Error.Details["validation_code"] != "composition_version_bound" {
-		t.Fatalf("version-bound response = %d %s", recorder.Code, recorder.Body.String())
+	before := stored()
+	retire := draftVersionRequest{ClientTxnID: "retire-bound", BaseDraftVersion: 1, Normalized: []byte(`{"base_draft_version":1,"client_txn_id":"retire-bound"}`)}
+	retired, err := newCompositionStore(db).retireResource(ctx, fixture.incidentID, fixture.compositionID, fixture.userID, retire, fixture.now.Add(time.Minute))
+	if err != nil {
+		t.Fatalf("retiring a release-bound resource: %v", err)
+	}
+	if view, ok := retired.payload.(resourceView); !ok || retired.status != http.StatusOK || view.RetiredAt == nil || len(view.ReleaseBoundVersions) != 1 || view.ReleaseBoundVersions[0] != "v2" {
+		t.Fatalf("retirement of a release-bound resource answered %d %#v", retired.status, retired.payload)
+	}
+	if after := stored(); after != before {
+		t.Fatal("retirement changed a release-bound version")
+	}
+	if err := ValidateRetainedReleaseBindingTx(ctx, tx, releaseID, outputcontract.ReleaseScopeInternalDraft, &tuple); err != nil {
+		t.Fatal("retirement changed a release binding", err)
+	}
+	later := seedReportingReleaseForTuple(t, ctx, db, fixture)
+	if _, err := ResolveReleaseTupleTx(ctx, tx, fixture.incidentID, "cartulary.report.default", "1", tuple); err != nil {
+		t.Fatalf("resolving a version of a retired resource: %v", err)
+	}
+	if err := BindReleaseTupleTx(ctx, tx, later, tuple, outputcontract.ReleaseScopeInternalDraft, fixture.now.Add(2*time.Minute)); err != nil {
+		t.Fatalf("binding a version of a retired resource: %v", err)
+	}
+	if err := ValidateRetainedReleaseBindingTx(ctx, tx, later, outputcontract.ReleaseScopeInternalDraft, &tuple); err != nil {
+		t.Fatal("the later binding was not retained", err)
+	}
+	if after := stored(); after != before {
+		t.Fatal("a later binding changed the version")
 	}
 }
 
@@ -421,6 +442,7 @@ func seedReportingReleaseForTuple(t testing.TB, ctx context.Context, db *pgtest.
 	t.Helper()
 	// Minimal relational fixture for the Composition binding facade. It is
 	// not a rendered release or evidence of Reporting artifact conformance.
+	// Each call seeds another snapshot and release.
 	jobID := uuid.New()
 	snapshotID := uuid.New()
 	releaseID := uuid.New()
@@ -437,9 +459,9 @@ INSERT INTO reporting_snapshots (
     snapshot_id, incident_id, created_by_user_id, client_txn_id, snapshot_at, source_change_set_high_watermark,
     source_boundary_json, derivation_version, source_capture_sha256, create_job_id, created_at
 )
-VALUES ($1, $2, $3, 'txn-snapshot', $4, 'cartulary.source_boundary.v1:test',
+VALUES ($1, $2, $3, $7, $4, 'cartulary.source_boundary.v1:test',
         '{}'::jsonb, 'cartulary.reporting_derivation_profile.v2', $5, $6, $4)
-`, snapshotID, fixture.incidentID, fixture.userID, fixture.now, strings.Repeat("c", 64), jobID); err != nil {
+`, snapshotID, fixture.incidentID, fixture.userID, fixture.now, strings.Repeat("c", 64), jobID, "txn-snapshot-"+snapshotID.String()); err != nil {
 		t.Fatalf("seed snapshot: %v", err)
 	}
 	if _, err := db.Exec(ctx, `
@@ -451,13 +473,13 @@ INSERT INTO reporting_releases (
     create_job_id, recipient_partition_refs, output_options, graph_projection_refs,
     render_admitted_at, created_at, updated_at
 )
-VALUES ($1, $2, $3, $4, 'txn-release', 'internal_draft', 'approved',
+VALUES ($1, $2, $3, $4, $11, 'internal_draft', 'approved',
         $5, 'cartulary.source_boundary.v1:test', 'cartulary.reporting_derivation_profile.v2', $6,
         'cartulary.report.default', '1', 'cartulary.redaction.internal', '1', $7,
         'slidev', 'text/html', $8, $9, '{"schema_id":"cartulary.redaction_manifest.v5","container_decisions":[]}'::jsonb,
         $10, '[]'::jsonb, '{}'::jsonb, '[]'::jsonb,
         $5, $5, $5)
-`, releaseID, fixture.incidentID, snapshotID, fixture.userID, fixture.now, strings.Repeat("c", 64), strings.Repeat("d", 64), strings.Repeat("e", 64), strings.Repeat("f", 64), jobID); err != nil {
+`, releaseID, fixture.incidentID, snapshotID, fixture.userID, fixture.now, strings.Repeat("c", 64), strings.Repeat("d", 64), strings.Repeat("e", 64), strings.Repeat("f", 64), jobID, "txn-release-"+releaseID.String()); err != nil {
 		t.Fatalf("seed release: %v", err)
 	}
 	return releaseID
