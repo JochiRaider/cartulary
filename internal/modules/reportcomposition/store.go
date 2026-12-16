@@ -282,10 +282,10 @@ func (s *Store) FreezeVersion(ctx context.Context, incidentID uuid.UUID, composi
 	}
 	row := tx.QueryRow(ctx, `
 INSERT INTO report_composition_versions (
-    composition_id, composition_version, composition_sha256, canonical_composition,
-    canonical_composition_bytes, created_by_user_id, created_at
+    composition_id, composition_version, composition_sha256, canonical_composition_bytes,
+    created_by_user_id, created_at
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING composition_id, composition_version, composition_sha256, canonical_composition_bytes, created_by_user_id, created_at,
           EXISTS (
               SELECT 1
@@ -294,7 +294,7 @@ RETURNING composition_id, composition_version, composition_sha256, canonical_com
                  AND b.composition_version = report_composition_versions.composition_version
                  AND b.composition_sha256 = report_composition_versions.composition_sha256
           ) AS release_bound
-`, compositionID, versionNumber, digest, []byte(canonicalBytes), []byte(canonicalBytes), actorUserID, now.UTC())
+`, compositionID, versionNumber, digest, []byte(canonicalBytes), actorUserID, now.UTC())
 	version, err := scanVersion(row)
 	if err != nil {
 		return MutationResult{}, err
@@ -391,14 +391,14 @@ func (s *Store) CreatePreviewAttempt(ctx context.Context, incidentID uuid.UUID, 
 	row := tx.QueryRow(ctx, `
 INSERT INTO report_composition_preview_attempts (
     incident_id, composition_id, source_kind, draft_version, composition_version,
-    preview_source_sha256, composition_sha256, preview_source_json, preview_source_bytes, snapshot_id, derivation_version,
+    preview_source_sha256, composition_sha256, preview_source_bytes, snapshot_id, derivation_version,
     template_id, template_version, redaction_profile_id, redaction_profile_version, redaction_profile_sha256,
     render_environment_profile_id, output_kind, output_options, recipient_partition_refs, graph_projection_refs,
     render_attempt_id, created_by_user_id, created_at, preview_attempt_id
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)
 RETURNING preview_attempt_id
-`, incidentID, compositionID, request.SourceKind, draftVersion, request.CompositionVersion, sourceSHA, compositionSHA, []byte(sourceJSON), []byte(sourceJSON), request.SnapshotID, request.DerivationVersion, request.TemplateID, request.TemplateVersion, request.RedactionProfileID, request.RedactionProfileVersion, request.RedactionProfileSHA256, request.RenderEnvironmentProfile, request.OutputKind, []byte(request.OutputOptions), []byte(request.RecipientPartitionRefs), []byte(request.GraphProjectionRefs), renderAttemptID, actorUserID, now.UTC(), previewAttemptID)
+`, incidentID, compositionID, request.SourceKind, draftVersion, request.CompositionVersion, sourceSHA, compositionSHA, []byte(sourceJSON), request.SnapshotID, request.DerivationVersion, request.TemplateID, request.TemplateVersion, request.RedactionProfileID, request.RedactionProfileVersion, request.RedactionProfileSHA256, request.RenderEnvironmentProfile, request.OutputKind, []byte(request.OutputOptions), []byte(request.RecipientPartitionRefs), []byte(request.GraphProjectionRefs), renderAttemptID, actorUserID, now.UTC(), previewAttemptID)
 	var persistedPreviewID uuid.UUID
 	if err := row.Scan(&persistedPreviewID); err != nil {
 		return PreviewResult{}, err

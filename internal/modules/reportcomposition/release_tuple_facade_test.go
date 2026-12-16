@@ -294,10 +294,10 @@ VALUES ($1, $2, $3, 'txn-tuple', 'cartulary.report.default', '1', 1, '[]'::jsonb
 	}
 	if _, err := db.Exec(ctx, `
 INSERT INTO report_composition_versions (
-    composition_id, composition_version, composition_sha256, canonical_composition, canonical_composition_bytes, created_by_user_id, created_at
+    composition_id, composition_version, composition_sha256, canonical_composition_bytes, created_by_user_id, created_at
 )
-VALUES ($1, 2, $2, $3::jsonb, $4, $5, $6)
-`, compositionID, digest, string(canonical), []byte(canonical), userID, now); err != nil {
+VALUES ($1, 2, $2, $3, $4, $5)
+`, compositionID, digest, []byte(canonical), userID, now); err != nil {
 		t.Fatalf("seed composition version: %v", err)
 	}
 	return releaseTupleFixture{

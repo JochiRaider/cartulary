@@ -63,6 +63,8 @@ const profileByVersion = new Map([
   [38, "network_flow_activity"],
   [47, "incident_portability"],
   [48, "incident_portability"],
+  [49, "incident_portability"],
+  [50, "snapshot_reporting"],
 ]);
 const recoveryCatalog = JSON.parse(
   readFileSync(path.join(root, "contracts/recovery/fixtures/recovery-state-catalog.v3.json"), "utf8"),

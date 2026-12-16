@@ -194,9 +194,9 @@ The companion edits in Table 5-C record the owner status required for this NLSpe
 | Core 02 | `closed` | `record_party_assignment.v1`, stable Party partition segments, Party public-directory eligibility, immutable timeline `record_created_at`, and source/export metadata needed for current snapshot derivation. |
 | Core 03 | `closed` | Workbook and inspector interaction boundary for Core-owned party assignment source state without creating a hot-path recipient-visibility workflow. |
 | Core 04 | `closed` | Reveal-map sensitive-artifact authorization and retention, render sandbox boundary, authored-presentation-text default, superseded-record external-release default, `neutral_token_family` default, recipient partition validation boundary, and public Party-label permission default. |
-| Report Composition NLSpec | `closed` | Report Composition 1.3.0 is adopted with this revision under Core 00 §1.2 for `cartulary.report_composition.v1` authoring and schema ownership, satisfying REQ-RPT-027f, REQ-RPT-053..054 and REQ-RPT-087d..087h. |
+| Report Composition NLSpec | `closed` | The adopted Report Composition NLSpec owns `cartulary.report_composition.v1` authoring and schema, satisfying REQ-RPT-027f, REQ-RPT-053..054 and REQ-RPT-087d..087h. |
 | Graph Projection NLSpec | `closed` | Completed digest-bound graph projection output lifecycle and consumer validation. |
-| Reporting derivation profile | `closed` | Adoption of this 1.4.0 revision under Core 00 §1.2 includes §7, `cartulary.reporting_derivation_profile.v2`, its algorithm vocabulary and Table 7-A1 obligations, satisfying REQ-RPT-027a. |
+| Reporting derivation profile | `closed` | §7 of this NLSpec adopts `cartulary.reporting_derivation_profile.v2`, its algorithm vocabulary and Table 7-A1 obligations, satisfying REQ-RPT-027a. |
 
 **REQ-RPT-019a**
 The Core-managed `snapshot_reporting` profile selects

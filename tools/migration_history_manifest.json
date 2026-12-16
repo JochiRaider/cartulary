@@ -296,6 +296,12 @@
       "filename": "00049_incident_bundle_export_and_payload_checks.sql",
       "sha256": "25b146787e2f7ac6a1589f0256e0dc614e8338fe60c62849b9a2ef6cebddf27d",
       "historical_phase_shaped": false
+    },
+    {
+      "version": 50,
+      "filename": "00050_report_composition_single_retained_copy.sql",
+      "sha256": "4d0913faff051843a33471202a15f5d9c43a7cbd1c035593fc92e4e1535011f1",
+      "historical_phase_shaped": false
     }
   ]
 }

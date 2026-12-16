@@ -1944,7 +1944,6 @@ type ReportCompositionPreviewAttempt struct {
 	CompositionVersion         pgtype.Int8        `json:"composition_version"`
 	PreviewSourceSha256        string             `json:"preview_source_sha256"`
 	CompositionSha256          pgtype.Text        `json:"composition_sha256"`
-	PreviewSourceJson          []byte             `json:"preview_source_json"`
 	SnapshotID                 string             `json:"snapshot_id"`
 	DerivationVersion          string             `json:"derivation_version"`
 	TemplateID                 string             `json:"template_id"`
@@ -1976,7 +1975,6 @@ type ReportCompositionVersion struct {
 	CompositionID             pgtype.UUID        `json:"composition_id"`
 	CompositionVersion        int64              `json:"composition_version"`
 	CompositionSha256         string             `json:"composition_sha256"`
-	CanonicalComposition      []byte             `json:"canonical_composition"`
 	CreatedByUserID           pgtype.UUID        `json:"created_by_user_id"`
 	CreatedAt                 pgtype.Timestamptz `json:"created_at"`
 	CanonicalCompositionBytes []byte             `json:"canonical_composition_bytes"`
