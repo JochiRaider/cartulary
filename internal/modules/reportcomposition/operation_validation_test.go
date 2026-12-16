@@ -27,7 +27,7 @@ func TestCompositionOperationMatrix_Unit(t *testing.T) {
 		`{"authored_text_id":"title","text_role":"title_override","body":"Title","disclosure_partition_ref":"internal_only"},` +
 		`{"authored_text_id":"notes","text_role":"speaker_notes","body":"Notes","disclosure_partition_ref":"internal_only"},` +
 		`{"authored_text_id":"text","text_role":"authored_text","body":"Text","disclosure_partition_ref":"internal_only"}]`
-	decls := `[{"decl_id":"owned","diagram_kind":"flowchart","diagram_source_kind":"graph","source_graph_view_id":"mermaid-view","selection_rule":{"schema_id":"diagram_selection_rule.v1","rule_id":"explicit_refs","vertex_refs":["vx_opaque-mermaid"],"edge_refs":[],"seed_vertex_refs":[],"depth":null,"edge_kind_filter":[],"timeline_record_ids":[],"overflow_policy":"fail"}}]`
+	decls := `[` + strings.Replace(testGraphDecl, `"decl_id":"diagram"`, `"decl_id":"owned"`, 1) + `]`
 	validate := func(ops ...string) validationSummary {
 		return validateDraft(json.RawMessage(`[`+strings.Join(ops, ",")+`]`), json.RawMessage(decls), json.RawMessage(texts))
 	}

@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 )
 
 func sealedReportingCompositionFixture(t *testing.T, body []byte, incidentID string, contract TemplateContract) json.RawMessage {
@@ -34,17 +36,43 @@ func sealedReportingCompositionFixture(t *testing.T, body []byte, incidentID str
 	return sealed
 }
 
+// testDocument is a composition source holding only a document, for tests of
+// the stages that read one.
+func testDocument(document reportcomposition.Document) *reportcomposition.RenderSource {
+	return &reportcomposition.RenderSource{Document: document}
+}
+
+// unboundDeck binds a test source's texts with no retained body, for deck
+// tests that apply operations to template slides directly.
+func unboundDeck(source *reportcomposition.RenderSource) boundComposition {
+	bound := boundComposition{RenderSource: source, texts: map[string]boundAuthoredText{}}
+	for _, text := range source.AuthoredTexts {
+		bound.texts[text.AuthoredTextID] = boundAuthoredText{AuthoredText: text}
+	}
+	return bound
+}
+
+// readTestComposition reads retained composition bytes as a render does.
+func readTestComposition(t *testing.T, raw json.RawMessage) *reportcomposition.RenderSource {
+	t.Helper()
+	composition, err := readRenderComposition(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return composition
+}
+
 func TestCompositionRenderBinding_Unit(t *testing.T) {
 	t.Run("presentation text redaction", testCompositionTextRedaction)
 	t.Run("external authored text permission", testCompositionAuthoredTextPermission)
 	t.Run("authored prose is presentation text", func(t *testing.T) {
 		blocks := []ReportingBlock{{BlockID: "derived", BlockKind: "paragraph", Fields: []ReportingField{{Value: "source"}}}}
 		slides := []reportingDeckSlide{{Blocks: blocks, sectionOrigin: &deckSectionOrigin{DeclarationID: "summary"}, derivedBlockIDs: derivedDeckBlockIDs(blocks)}}
-		composition := &renderComposition{
-			AuthoredTexts: []compositionAuthoredText{{AuthoredTextID: "prose", TextRole: "authored_text", Body: "Presenter context", DisclosurePartitionRef: "public"}},
-			DeckOps:       []compositionDeckOp{{OpKind: "insert_authored_block", Payload: compositionOpPayload{AuthoredTextRef: "prose", Position: "after", BlockAnchor: &compositionBlockAnchor{AnchorKind: "block_anchor", SectionAnchor: compositionSectionAnchor{AnchorKind: "section_anchor", DeclarationID: "summary"}, BlockKind: "paragraph"}}}},
-		}
-		if err := applyCompositionToDeck(&slides, composition, TemplateContract{}, ReleaseScopeInternalDraft); err != nil {
+		composition := testDocument(reportcomposition.Document{
+			AuthoredTexts: []reportcomposition.AuthoredText{{AuthoredTextID: "prose", TextRole: "authored_text", Body: "Presenter context", DisclosurePartitionRef: "public"}},
+			DeckOps:       []reportcomposition.Operation{{OpKind: "insert_authored_block", Payload: reportcomposition.OperationPayload{AuthoredTextRef: "prose", Position: "after", BlockAnchor: &reportcomposition.BlockAnchor{AnchorKind: "block_anchor", SectionAnchor: reportcomposition.SectionAnchor{AnchorKind: "section_anchor", DeclarationID: "summary"}, BlockKind: "paragraph"}}}},
+		})
+		if err := applyCompositionToDeck(&slides, unboundDeck(composition), TemplateContract{}); err != nil {
 			t.Fatal(err)
 		}
 		if len(slides[0].Blocks) != 2 || slides[0].Blocks[1].BlockKind != "paragraph" || slides[0].Blocks[1].ContentClass != "presentation_text" {
@@ -56,7 +84,8 @@ func TestCompositionRenderBinding_Unit(t *testing.T) {
 	contract := TemplateContract{TemplateID: "template", TemplateVersion: "1"}
 	model := RedactedExportModel{ExportModel: ExportModel{SnapshotContent: SnapshotContent{IncidentID: "incident"}}}
 	raw := sealedReportingCompositionFixture(t, []byte(`{"schema_id":"cartulary.report_composition.v1","deck_ops":[],"diagram_decls":[],"authored_texts":[]}`), model.IncidentID, contract)
-	if err := validateCompositionRenderBinding(raw, contract, model, ReleaseScopeInternalReview, RedactionProfileView{}); err != nil {
+	source := readTestComposition(t, raw)
+	if err := validateCompositionRenderBinding(source, contract, model, ReleaseScopeInternalReview, RedactionProfileView{}); err != nil {
 		t.Fatal(err)
 	}
 	for name, change := range map[string]func(*TemplateContract, *RedactedExportModel){
@@ -68,19 +97,19 @@ func TestCompositionRenderBinding_Unit(t *testing.T) {
 			c, m := contract, model
 			change(&c, &m)
 			var invalid *renderValidationError
-			if err := validateCompositionRenderBinding(raw, c, m, ReleaseScopeInternalReview, RedactionProfileView{}); !errors.As(err, &invalid) || invalid.FailureCode != "composition_invalid" {
+			if err := validateCompositionRenderBinding(source, c, m, ReleaseScopeInternalReview, RedactionProfileView{}); !errors.As(err, &invalid) || invalid.FailureCode != "composition_invalid" {
 				t.Fatalf("binding admitted: %v", err)
 			}
 		})
 	}
 	for _, invalid := range []json.RawMessage{json.RawMessage(`{}`), json.RawMessage(`null`), append(json.RawMessage(" "), raw...)} {
-		if _, err := parseRenderComposition(invalid); err == nil {
+		if _, err := readRenderComposition(invalid); err == nil {
 			t.Fatal("unvalidated composition projection")
 		}
 	}
 	drop := sealedReportingCompositionFixture(t, []byte(`{"schema_id":"cartulary.report_composition.v1","deck_ops":[{"op_id":"drop","op_kind":"exclude_section","on_unresolved":"drop","payload":{"section_anchor":{"anchor_kind":"section_anchor","template_section_decl_id":"missing","expansion_key":null}}}],"diagram_decls":[],"authored_texts":[]}`), model.IncidentID, contract)
 	var failure *renderValidationError
-	if err := validateCompositionRenderBinding(drop, contract, model, ReleaseScopeExternal, RedactionProfileView{}); !errors.As(err, &failure) || failure.ReasonCode != "composition_drop_invalid_for_external_release" {
+	if err := validateCompositionRenderBinding(readTestComposition(t, drop), contract, model, ReleaseScopeExternal, RedactionProfileView{}); !errors.As(err, &failure) || failure.ReasonCode != "composition_drop_invalid_for_external_release" {
 		t.Fatal("external drop escaped common output-kind boundary", err)
 	}
 }
@@ -107,11 +136,12 @@ func testCompositionAuthoredTextPermission(t *testing.T) {
 			}
 			// These assertions cover this permission gate only. Partition,
 			// redaction, anchors and publication remain independent obligations.
-			if err := validateCompositionRenderBinding(raw, contract, model, ReleaseScopeExternal, RedactionProfileView{AllowAuthoredPresentationText: true}); err != nil {
+			source := readTestComposition(t, raw)
+			if err := validateCompositionRenderBinding(source, contract, model, ReleaseScopeExternal, RedactionProfileView{AllowAuthoredPresentationText: true}); err != nil {
 				t.Fatal("explicit permission rejected by the permission gate", err)
 			}
 			for _, scope := range []string{ReleaseScopeInternalDraft, ReleaseScopeInternalReview} {
-				if err := validateCompositionRenderBinding(raw, contract, model, scope, RedactionProfileView{}); err != nil {
+				if err := validateCompositionRenderBinding(source, contract, model, scope, RedactionProfileView{}); err != nil {
 					t.Fatal("external control changed internal applicability", err)
 				}
 			}

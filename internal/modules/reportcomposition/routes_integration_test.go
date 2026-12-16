@@ -3,6 +3,7 @@ package reportcomposition_test
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"reflect"
@@ -172,8 +173,34 @@ func TestCompositionPublicLifecycleAndAuthority_Integration(t *testing.T) {
 	} {
 		denied(do(rejected.role, rejected.method, rejected.url, rejected.body), http.StatusBadRequest, "invalid_request", rejected.code)
 	}
-	if listed := data(do("viewer", http.MethodGet, collection, nil), http.StatusOK); len(listed["composition_resources"].([]any)) != 1 {
-		t.Fatal("a rejected create stored a resource", listed)
+	// REQ-RC-019b: a document item carries every member. One that omits a
+	// member is refused with its summary; nothing fills it in.
+	partial := map[string]any{
+		"decl_id": "partial", "replaces_decl_id": nil, "diagram_kind": "flowchart", "diagram_source_kind": "graph", "source_graph_view_id": "view",
+		"selection_rule":  map[string]any{"schema_id": "diagram_selection_rule.v1", "rule_id": "explicit_refs", "vertex_refs": []any{"a"}, "edge_refs": []any{}, "seed_vertex_refs": []any{}, "depth": nil, "edge_kind_filter": []any{}, "timeline_record_ids": []any{}, "overflow_policy": "fail"},
+		"label_overrides": []any{}, "layout": nil,
+	}
+	omitted := httptestx.RequireErrorEnvelope(t, do("editor", http.MethodPost, collection, map[string]any{
+		"client_txn_id": "create-omitted-member", "template_id": reporting.DefaultTemplateID, "template_version": reporting.DefaultTemplateVersion,
+		"diagram_decls": []any{partial},
+	}), http.StatusBadRequest, "invalid_request")
+	// REQ-RC-033a: the validation code identifies the condition, and the
+	// summary lists every finding.
+	omittedDetails := omitted["error"].(map[string]any)["details"].(map[string]any)
+	if summary := omittedDetails["validation_summary"].(map[string]any); omittedDetails["validation_code"] != "composition_schema_invalid" || summary["issues"].([]any)[0].(map[string]any)["code"] != "composition_schema_invalid" {
+		t.Fatal("an item without a member was not refused as a schema defect", omitted)
+	}
+	resources := data(do("viewer", http.MethodGet, collection, nil), http.StatusOK)["composition_resources"].([]any)
+	if len(resources) != 1 {
+		t.Fatal("a rejected create stored a resource", resources)
+	}
+	// REQ-RC-034a: a list item is the resource view without its draft arrays.
+	item := maps.Clone(updated)
+	for _, member := range []string{"deck_ops", "diagram_decls", "authored_texts"} {
+		delete(item, member)
+	}
+	if !reflect.DeepEqual(resources[0], item) {
+		t.Fatal("a list item is not the resource's metadata view", resources[0])
 	}
 	if read := data(do("viewer", http.MethodGet, resource, nil), http.StatusOK); !reflect.DeepEqual(updated, read) {
 		t.Fatal("rejected mutations changed the resource")
@@ -238,6 +265,8 @@ func TestCompositionPublicLifecycleAndAuthority_Integration(t *testing.T) {
 	for _, source := range []map[string]any{{"source_kind": "draft", "composition_version": "v1"}, {"source_kind": "version"}, {"source_kind": "inline"}} {
 		denied(do("viewer", http.MethodPost, resource+"/validate", source), http.StatusBadRequest, "invalid_request", "composition_source_invalid")
 	}
+	// A kind outside Table 12-B1 is a closed-token violation (Table 6-A2).
+	denied(do("viewer", http.MethodPost, resource+"/validate", map[string]any{"source_kind": "latest"}), http.StatusBadRequest, "invalid_request", "composition_schema_invalid")
 	// Table 12-E: a version the composition does not hold is a missing
 	// version on every route that selects one, in its path or its body, even
 	// beyond the representable range; it creates nothing.
@@ -250,6 +279,45 @@ func TestCompositionPublicLifecycleAndAuthority_Integration(t *testing.T) {
 	}
 	if retainedCounts() != beforeMissingVersion {
 		t.Fatal("a missing-version request created state")
+	}
+	// REQ-RC-019d: U+0000 anywhere in a body, as a value or a member name,
+	// is refused with 400 before any other validation, on every route that
+	// takes a body. It creates nothing and writes no receipt.
+	nulOp := map[string]any{"op_id": "nul-op", "op_kind": "exclude_section", "on_unresolved": "drop", "payload": map[string]any{
+		"section_anchor": map[string]any{"anchor_kind": "section_anchor", "template_section_decl_id": "findings", "expansion_key": "nul\u0000key"},
+	}}
+	nulCounts := func() [2]int64 {
+		t.Helper()
+		var counts [2]int64
+		if err := harness.DB.QueryRowContext(t.Context(), `SELECT (SELECT count(*) FROM report_compositions), (SELECT count(*) FROM route_idempotency)`).Scan(&counts[0], &counts[1]); err != nil {
+			t.Fatal(err)
+		}
+		return counts
+	}
+	beforeNUL, beforeNULRows := retainedCounts(), nulCounts()
+	nulPreview := previewBody("preview-nul")
+	nulPreview["client_txn_id"] = "preview\u0000nul"
+	for _, refused := range []struct {
+		method, url string
+		body        map[string]any
+		field       string
+	}{
+		{http.MethodPost, collection, map[string]any{"client_txn_id": "create-nul", "template_id": reporting.DefaultTemplateID, "template_version": reporting.DefaultTemplateVersion, "deck_ops": []any{nulOp}}, "deck_ops"},
+		{http.MethodPost, collection, map[string]any{"client_txn_id": "create\u0000nul", "template_id": reporting.DefaultTemplateID, "template_version": reporting.DefaultTemplateVersion}, "client_txn_id"},
+		{http.MethodPatch, resource, map[string]any{"client_txn_id": "update-nul", "base_draft_version": 1, "diagram_decls": []any{map[string]any{"selection_rule": map[string]any{"vertex_refs": []any{"vx\u0000"}}}}}, "diagram_decls"},
+		{http.MethodPost, resource + "/validate", map[string]any{"source_kind": "inline", "inline_composition": map[string]any{"deck_ops": []any{map[string]any{"label\u0000": "x"}}}}, "inline_composition"},
+		{http.MethodPost, resource + "/preview", nulPreview, "client_txn_id"},
+		{http.MethodPost, resource + "/versions", map[string]any{"client_txn_id": "freeze-nul", "base_draft_version": 1, "zeta\u0000": true}, ""},
+	} {
+		body := httptestx.RequireErrorEnvelope(t, do("editor", refused.method, refused.url, refused.body), http.StatusBadRequest, "invalid_request")
+		details := body["error"].(map[string]any)["details"].(map[string]any)
+		field, named := details["field"]
+		if details["validation_code"] != "composition_schema_invalid" || details["reason_code"] != "invalid_value" || named != (refused.field != "") || (named && field != refused.field) {
+			t.Fatalf("%s %s with U+0000: %#v", refused.method, refused.url, details)
+		}
+	}
+	if retainedCounts() != beforeNUL || nulCounts() != beforeNULRows {
+		t.Fatal("a body holding U+0000 created state")
 	}
 	for _, retiredInput := range []map[string]any{{"validation_context": nil}, {"validation_context": map[string]any{}}, {"release_scope": "external_release"}, {"release_scope": nil}} {
 		denied(do("viewer", http.MethodPost, resource+"/validate", retiredInput), http.StatusBadRequest, "invalid_request", "composition_schema_invalid")
@@ -271,8 +339,18 @@ func TestCompositionPublicLifecycleAndAuthority_Integration(t *testing.T) {
 		inline[invalid.member] = invalid.value
 		result := data(do("viewer", http.MethodPost, resource+"/validate", map[string]any{"source_kind": "inline", "inline_composition": inline}), http.StatusOK)
 		issues := result["issues"].([]any)
-		if result["valid"] != false || result["stage"] != invalid.stage || len(issues) != 1 || issues[0].(map[string]any)["code"] != invalid.code {
-			t.Fatal("inline binding/digest validation lost first-stage precedence", invalid.member, result)
+		// Every issue is reported (G-26), the first stage leading: a changed
+		// binding member also breaks the digest it was sealed under.
+		want := []any{invalid.code, "composition_digest_mismatch"}
+		if invalid.member == "composition_sha256" {
+			want = want[:1]
+		}
+		codes := []any{}
+		for _, issue := range issues {
+			codes = append(codes, issue.(map[string]any)["code"])
+		}
+		if result["valid"] != false || result["stage"] != invalid.stage || !reflect.DeepEqual(codes, want) {
+			t.Fatal("inline binding/digest validation lost first-stage precedence or an issue", invalid.member, result)
 		}
 	}
 	if after := data(do("viewer", http.MethodGet, resource, nil), http.StatusOK); !reflect.DeepEqual(beforeValidation, after) || retainedCounts() != beforeCounts {
@@ -388,6 +466,21 @@ func TestCompositionPublicLifecycleAndAuthority_Integration(t *testing.T) {
 	for _, limit := range []int{1, 2, 5} {
 		if got := walk("editor", limit, nil); !reflect.DeepEqual(got, order) {
 			t.Fatalf("limit %d listed %v, want %v", limit, got, order)
+		}
+	}
+	// Core 01 REQ-01-583: the list query is the platform's. A repeated member
+	// is refused before any other check, an unknown member is a list-query
+	// error, and a pagination alias is a pagination error.
+	for _, query := range []struct{ query, code, reason string }{
+		{"?limit=1&limit=2", "invalid_list_query", "duplicate_query_member"},
+		{"?zeta=1&zeta=2", "invalid_list_query", "duplicate_query_member"},
+		{"?zeta=1", "invalid_list_query", "unknown_query_member"},
+		{"?page_size=1", "invalid_pagination_request", "invalid_limit"},
+		{"?offset=1", "invalid_pagination_request", "invalid_limit"},
+	} {
+		refused := httptestx.RequireErrorEnvelope(t, do("viewer", http.MethodGet, collection+query.query, nil), http.StatusBadRequest, query.code)
+		if reason := refused["error"].(map[string]any)["details"].(map[string]any)["reason_code"]; reason != query.reason {
+			t.Fatalf("list query %s: reason %v, want %s", query.query, reason, query.reason)
 		}
 	}
 	// Another actor's cursor and a cursor of another incident are refused.

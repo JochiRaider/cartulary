@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 )
 
 func testCompositionRecordAnchors(t *testing.T) {
@@ -18,10 +20,10 @@ func testCompositionRecordAnchors(t *testing.T) {
 	for _, instance := range instances {
 		base.Slides = append(base.Slides, reportingDeckSlide{Blocks: instance.Section.Blocks, sectionOrigin: &deckSectionOrigin{DeclarationID: instance.Declaration.DeclID}, derivedBlockIDs: derivedDeckBlockIDs(instance.Section.Blocks), recordAnchors: recordAnchors})
 	}
-	anchor := func(id string) *compositionBlockAnchor {
-		return &compositionBlockAnchor{AnchorKind: "block_anchor", SectionAnchor: compositionSectionAnchor{AnchorKind: "section_anchor", DeclarationID: contract.Sections[0].DeclID}, BlockKind: "paragraph", RecordAnchor: &compositionRecordAnchor{AnchorKind: "record_anchor", RecordID: id}}
+	anchor := func(id string) *reportcomposition.BlockAnchor {
+		return &reportcomposition.BlockAnchor{AnchorKind: "block_anchor", SectionAnchor: reportcomposition.SectionAnchor{AnchorKind: "section_anchor", DeclarationID: contract.Sections[0].DeclID}, BlockKind: "paragraph", RecordAnchor: &reportcomposition.RecordAnchor{AnchorKind: "record_anchor", RecordID: id}}
 	}
-	check := func(slides []reportingDeckSlide, a *compositionBlockAnchor, reason string) {
+	check := func(slides []reportingDeckSlide, a *reportcomposition.BlockAnchor, reason string) {
 		t.Helper()
 		_, err := resolveCompositionBlock(slides, a)
 		var failure *renderValidationError
@@ -40,9 +42,6 @@ func testCompositionRecordAnchors(t *testing.T) {
 	bare := anchor("one")
 	bare.RecordAnchor = nil
 	check(base.Slides, bare, "composition_anchor_ambiguous")
-	bad := anchor("one")
-	bad.RecordAnchor.AnchorKind = "block_anchor"
-	check(base.Slides, bad, "invalid_scalar_value")
 	// Exercise the digest-bound wire operation through the actual redaction
 	// projection and deck derivation, before chunking changes structural IDs.
 	composition := sealedReportingCompositionFixture(t, []byte(`{"schema_id":"cartulary.report_composition.v1","deck_ops":[{"op_id":"remove","op_kind":"exclude_block","on_unresolved":"fail","payload":{"block_anchor":{"anchor_kind":"block_anchor","section_anchor":{"anchor_kind":"section_anchor","template_section_decl_id":"`+contract.Sections[0].DeclID+`","expansion_key":null},"block_kind":"paragraph","record_anchor":{"anchor_kind":"record_anchor","record_id":"one"}}}}],"diagram_decls":[],"authored_texts":[]}`), source.IncidentID, contract)
@@ -78,8 +77,8 @@ func testCompositionRecordAnchors(t *testing.T) {
 	base.Slides[0].derivedBlockIDs[second.BlockID] = true
 	check(base.Slides, anchor("one"), "composition_anchor_ambiguous")
 	base.Slides[0].Blocks = base.Slides[0].Blocks[:len(base.Slides[0].Blocks)-1]
-	remove := compositionDeckOp{OpKind: "exclude_block", Payload: compositionOpPayload{BlockAnchor: anchor("one")}}
-	if err := applyCompositionToDeck(&base.Slides, &renderComposition{DeckOps: []compositionDeckOp{remove, remove}}, contract, ReleaseScopeInternalReview); err == nil {
+	remove := reportcomposition.Operation{OpKind: "exclude_block", Payload: reportcomposition.OperationPayload{BlockAnchor: anchor("one")}}
+	if err := applyCompositionToDeck(&base.Slides, unboundDeck(testDocument(reportcomposition.Document{DeckOps: []reportcomposition.Operation{remove, remove}})), contract); err == nil {
 		t.Fatal("removed record block survived as a target")
 	}
 	testCompositionRecordSubtree(t, recordAnchors)

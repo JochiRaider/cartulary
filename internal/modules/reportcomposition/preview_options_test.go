@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestCompositionPreviewOutputOptionsAdmission(t *testing.T) {
+func TestCompositionPreviewOutputOptionsAdmission_Unit(t *testing.T) {
 	const defaults = `{"pdf":true,"png":false,"pptx":false,"rendered_diagrams":true,"schema_id":"cartulary.reporting_render_request_options.v1","source_only":false,"svg":false}`
 	const prefix = `{"client_txn_id":"preview-options","snapshot_id":"snapshot","derivation_version":"cartulary.reporting_derivation_profile.v2","template_id":"cartulary.report.default","template_version":"1","redaction_profile_id":"profile","redaction_profile_version":"1","redaction_profile_sha256":"`
 	base := prefix + strings.Repeat("a", 64) + `","render_environment_profile_id":"local","output_kind":"slidev"`

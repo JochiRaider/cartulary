@@ -6,7 +6,6 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
-	"net/http"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -14,14 +13,6 @@ import (
 
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/postgres/dbport"
-)
-
-var (
-	ErrNotFound             = errors.New("reportcomposition: not found")
-	errDraftVersionConflict = errors.New("reportcomposition: draft version conflict")
-	errResourceRetired      = errors.New("reportcomposition: resource retired")
-	errVersionBound         = errors.New("reportcomposition: version bound")
-	errVersionNotFound      = errors.New("reportcomposition: version not found")
 )
 
 type compositionStore struct {
@@ -38,43 +29,48 @@ type queryer interface {
 	QueryRow(context.Context, string, ...any) pgx.Row
 }
 
+// metadataColumns are the report_compositions columns of a resource without
+// its draft, in scanMetadata's order; resourceColumns add the draft, in
+// scanResource's order.
+const (
+	metadataColumns = `composition_id, incident_id, template_id, template_version, draft_version,
+       authored_against_snapshot_id, latest_composition_version, retired_at`
+	resourceColumns = metadataColumns + `, canonical_draft_bytes`
+)
+
+// versionColumns are the report_composition_versions columns a versionRecord
+// holds, in scanVersion's order.
+const versionColumns = `composition_id, composition_version, composition_sha256, canonical_composition_bytes, created_at`
+
+const resourceQuery = `SELECT ` + resourceColumns + `
+  FROM report_compositions
+ WHERE incident_id = $1
+   AND composition_id = $2`
+
 func selectResource(ctx context.Context, q queryer, incidentID uuid.UUID, compositionID uuid.UUID) (resourceRecord, error) {
-	row := q.QueryRow(ctx, `
-SELECT composition_id, incident_id, created_by_user_id, template_id, template_version,
-       draft_version, authored_against_snapshot_id, deck_ops, diagram_decls, authored_texts,
-       latest_composition_version, retired_at, created_at, updated_at
-  FROM report_compositions
- WHERE incident_id = $1
-   AND composition_id = $2
-`, incidentID, compositionID)
-	return scanResource(row)
+	return scanResource(q.QueryRow(ctx, resourceQuery, incidentID, compositionID))
 }
 
-func getResourceForUpdateTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, compositionID uuid.UUID) (resourceRecord, error) {
-	row := tx.QueryRow(ctx, `
-SELECT composition_id, incident_id, created_by_user_id, template_id, template_version,
-       draft_version, authored_against_snapshot_id, deck_ops, diagram_decls, authored_texts,
-       latest_composition_version, retired_at, created_at, updated_at
-  FROM report_compositions
- WHERE incident_id = $1
-   AND composition_id = $2
- FOR UPDATE
-`, incidentID, compositionID)
-	return scanResource(row)
-}
+// rowLock is the lock a mutation takes on its composition row (G-32). Update,
+// retire and freeze change the row and take FOR UPDATE. Preview needs only
+// the draft unchanged and a retirement kept out, so it takes FOR SHARE, and
+// previews of one composition proceed together. A preview never asks for a
+// stronger lock on the row later: its only other use of the row is the
+// preview attempt's foreign key check, whose KEY SHARE the share lock covers.
+type rowLock uint8
 
-func versionSelectSQL() string {
-	return `
-SELECT v.composition_id, v.composition_version, v.composition_sha256, v.canonical_composition_bytes,
-       v.created_by_user_id, v.created_at,
-       EXISTS (
-           SELECT 1
-             FROM report_composition_release_bindings b
-            WHERE b.composition_id = v.composition_id
-              AND b.composition_version = v.composition_version
-              AND b.composition_sha256 = v.composition_sha256
-       ) AS release_bound
-  FROM report_composition_versions v`
+const (
+	lockForUpdate rowLock = iota
+	lockForShare
+)
+
+func lockResourceTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, compositionID uuid.UUID, lock rowLock) (resourceRecord, error) {
+	if lock == lockForShare {
+		return scanResource(tx.QueryRow(ctx, resourceQuery+`
+ FOR SHARE`, incidentID, compositionID))
+	}
+	return scanResource(tx.QueryRow(ctx, resourceQuery+`
+ FOR UPDATE`, incidentID, compositionID))
 }
 
 func releaseBoundVersions(ctx context.Context, q queryer, compositionID uuid.UUID) ([]int64, error) {
@@ -105,12 +101,12 @@ func openCreateMutation(ctx context.Context, tx pgx.Tx, key authn.RouteIdempoten
 // by the composition, so the route incident must own it (REQ-RC-033) before
 // any receipt is read; a committed result is then replayed only through the
 // incident that owns its resource. Locks follow the order every mutation
-// takes: the receipt key, then the resource row.
-func openResourceMutation(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, compositionID uuid.UUID, key authn.RouteIdempotencyKey, requestHash []byte) (resourceRecord, mutationResult, bool, error) {
+// takes: the receipt key, then the resource row, in the mode lock names.
+func openResourceMutation(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, compositionID uuid.UUID, lock rowLock, key authn.RouteIdempotencyKey, requestHash []byte) (resourceRecord, mutationResult, bool, error) {
 	if err := authn.LockRouteIdempotencyTx(ctx, tx, key); err != nil {
 		return resourceRecord{}, mutationResult{}, false, err
 	}
-	record, err := getResourceForUpdateTx(ctx, tx, incidentID, compositionID)
+	record, err := lockResourceTx(ctx, tx, incidentID, compositionID, lock)
 	if err != nil {
 		return resourceRecord{}, mutationResult{}, false, err
 	}
@@ -141,36 +137,7 @@ func committedResult(ctx context.Context, tx pgx.Tx, key authn.RouteIdempotencyK
 	if err := decoder.Decode(&payload); err != nil {
 		return mutationResult{}, true, err
 	}
-	return mutationResult{payload: payload, status: existing.StatusCode, replayed: true}, true, nil
-}
-
-type validationStoreError struct {
-	Status         int
-	Code           string
-	ValidationCode ValidationCode
-	Summary        *validationSummary
-}
-
-// unreadableSourceError refuses a freeze or preview whose stored draft or
-// version its readers would reject. The request is well formed; the state it
-// selects is not, so the route answers 409 with the source's first
-// validation code, as REQ-RC-042 does for a version storage altered, and
-// commits nothing. The document builders are pure, so any other error they
-// return comes from the stored content and is a schema defect.
-func unreadableSourceError(err error) error {
-	code := CodeSchemaInvalid
-	var invalid *RenderSourceError
-	if errors.As(err, &invalid) {
-		code = invalid.Code
-	}
-	return &validationStoreError{Status: http.StatusConflict, Code: "conflict", ValidationCode: code}
-}
-
-func (e *validationStoreError) Error() string {
-	if e.ValidationCode != codeNone {
-		return e.ValidationCode.String()
-	}
-	return "composition validation failed"
+	return mutationResult{payload: payload, status: existing.StatusCode}, true, nil
 }
 
 type scanner interface {
@@ -179,27 +146,36 @@ type scanner interface {
 
 // scanResource scans a resource row; columns after the resource's own go to
 // trailing, in order.
+// scanResource scans resourceColumns, then any trailing columns.
 func scanResource(row scanner, trailing ...any) (resourceRecord, error) {
+	return scanRecord(row, true, trailing)
+}
+
+// scanMetadata scans metadataColumns, then any trailing columns; the record
+// holds no draft.
+func scanMetadata(row scanner, trailing ...any) (resourceRecord, error) {
+	return scanRecord(row, false, trailing)
+}
+
+func scanRecord(row scanner, draft bool, trailing []any) (resourceRecord, error) {
 	var record resourceRecord
 	var authored pgtype.Text
 	var latest pgtype.Int8
 	var retired pgtype.Timestamptz
-	if err := row.Scan(append([]any{
+	destinations := []any{
 		&record.CompositionID,
 		&record.IncidentID,
-		&record.CreatedByUserID,
 		&record.TemplateID,
 		&record.TemplateVersion,
 		&record.DraftVersion,
 		&authored,
-		&record.DeckOps,
-		&record.DiagramDecls,
-		&record.AuthoredTexts,
 		&latest,
 		&retired,
-		&record.CreatedAt,
-		&record.UpdatedAt,
-	}, trailing...)...); err != nil {
+	}
+	if draft {
+		destinations = append(destinations, &record.Draft)
+	}
+	if err := row.Scan(append(destinations, trailing...)...); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return resourceRecord{}, ErrNotFound
 		}
@@ -217,8 +193,6 @@ func scanResource(row scanner, trailing ...any) (resourceRecord, error) {
 		value := retired.Time.UTC()
 		record.RetiredAt = &value
 	}
-	record.CreatedAt = record.CreatedAt.UTC()
-	record.UpdatedAt = record.UpdatedAt.UTC()
 	return record, nil
 }
 
@@ -229,9 +203,7 @@ func scanVersion(row scanner) (versionRecord, error) {
 		&version.CompositionVersion,
 		&version.CompositionSHA256,
 		&version.CanonicalComposition,
-		&version.CreatedByUserID,
 		&version.CreatedAt,
-		&version.ReleaseBound,
 	); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return versionRecord{}, ErrNotFound

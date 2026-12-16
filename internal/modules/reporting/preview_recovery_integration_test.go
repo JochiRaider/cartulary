@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"slices"
 	"testing"
 	"time"
 
@@ -18,6 +19,38 @@ import (
 )
 
 // Extends the owner-routed real preview scenario, including tokenized output.
+// assertRetainedRenderPages walks the render Jobs readiness reads in pages of
+// several sizes (G-33): each Job is visited once and in Job order, also when a
+// page ends exactly at the last Job.
+func assertRetainedRenderPages(t *testing.T, harness *appsupport.ServerHarness) {
+	t.Helper()
+	ctx := context.Background()
+	for _, kind := range []string{"composition_preview", "release_create"} {
+		rows, err := harness.Pool.Query(ctx, `SELECT job_id FROM reporting_job_payloads WHERE job_kind=$1 ORDER BY job_id`, kind)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(want) < 3 {
+			t.Fatalf("%s: %d retained Jobs cannot span pages", kind, len(want))
+		}
+		for _, size := range []int{1, 2, 3, len(want), len(want) + 1} {
+			tx, err := harness.Pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := reporting.RetainedRenderJobsForTest(ctx, tx, kind, size)
+			_ = tx.Rollback(ctx)
+			if err != nil || !slices.Equal(got, want) {
+				t.Fatalf("%s in pages of %d visited %v, want %v (%v)", kind, size, got, want, err)
+			}
+		}
+	}
+}
+
 func assertNativePreviewReadiness(t *testing.T, harness *appsupport.ServerHarness, preview string) {
 	t.Helper()
 	ctx := context.Background()

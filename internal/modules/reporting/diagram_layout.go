@@ -4,49 +4,21 @@ import (
 	"fmt"
 	"html"
 	"strings"
+
+	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 )
 
-// The companion owns admission of the closed wire shape. Reporting retains its
-// typed projection and resolves opaque refs only against the selected diagram.
-type compositionDiagramLayout struct {
-	SchemaID        string                 `json:"schema_id"`
-	CoordinateSpace diagramCoordinateSpace `json:"coordinate_space"`
-	NodePositions   []diagramNodePosition  `json:"node_positions"`
-	EdgeRoutes      []diagramEdgeRoute     `json:"edge_routes"`
-}
-type diagramCoordinateSpace struct {
-	Unit   string `json:"unit"`
-	Origin string `json:"origin"`
-	Width  int    `json:"width"`
-	Height int    `json:"height"`
-}
-type diagramPoint struct {
-	X int `json:"x"`
-	Y int `json:"y"`
-}
-type diagramNodePosition struct {
-	TargetRef string `json:"target_ref"`
-	X         int    `json:"x"`
-	Y         int    `json:"y"`
-	Width     int    `json:"width"`
-	Height    int    `json:"height"`
-}
-type diagramEdgeRoute struct {
-	TargetRef string         `json:"target_ref"`
-	RouteKind string         `json:"route_kind"`
-	Waypoints []diagramPoint `json:"waypoints"`
-}
-
-func resolveDiagramLayout(d reportingDiagramModel) (map[string]diagramNodePosition, map[string][]diagramPoint, error) {
-	invalid := func(reason string) (map[string]diagramNodePosition, map[string][]diagramPoint, error) {
+// resolveDiagramLayout places a manual layout on the selected diagram.
+// Composition's reader admitted the layout itself: its shape, bounds, target
+// order and distinct targets (Tables 10-D to 10-G). What is left needs the
+// selection: each target names an included vertex or edge, and every node
+// has a position.
+func resolveDiagramLayout(d reportingDiagramModel) (map[string]reportcomposition.NodePosition, map[string][]reportcomposition.Point, error) {
+	invalid := func(reason string) (map[string]reportcomposition.NodePosition, map[string][]reportcomposition.Point, error) {
 		return nil, nil, compositionFailure(reason)
 	}
 	l := d.CompositionLayout
-	if d.LayoutMode != "manual" || d.DiagramKind != "flowchart" || l == nil || l.SchemaID != "composition_diagram_layout.v1" || l.NodePositions == nil || l.EdgeRoutes == nil {
-		return invalid("diagram_layout_invalid")
-	}
-	s := l.CoordinateSpace
-	if s.Unit != "css_px" || s.Origin != "top_left" || s.Width < 1 || s.Width > 10000 || s.Height < 1 || s.Height > 10000 || len(d.Nodes) == 0 || len(d.Nodes) != len(d.IncludedVertexRefs) || len(d.Edges) != len(d.IncludedEdgeRefs) {
+	if l == nil || len(d.Nodes) == 0 || len(d.Nodes) != len(d.IncludedVertexRefs) || len(d.Edges) != len(d.IncludedEdgeRefs) {
 		return invalid("diagram_layout_invalid")
 	}
 	vertices, edges := map[string]string{}, map[string]string{}
@@ -62,52 +34,35 @@ func resolveDiagramLayout(d reportingDiagramModel) (map[string]diagramNodePositi
 		}
 		edges[ref] = d.Edges[i].EdgeID
 	}
-	positions, routes := map[string]diagramNodePosition{}, map[string][]diagramPoint{}
-	for i, p := range l.NodePositions {
+	positions, routes := map[string]reportcomposition.NodePosition{}, map[string][]reportcomposition.Point{}
+	for _, p := range l.NodePositions {
 		id := vertices[p.TargetRef]
 		if id == "" {
 			return invalid("diagram_layout_unknown_target")
-		}
-		if _, exists := positions[id]; exists {
-			return invalid("diagram_layout_duplicate_target")
-		}
-		if i > 0 && l.NodePositions[i-1].TargetRef >= p.TargetRef || p.X < 0 || p.Y < 0 || p.Width <= 0 || p.Height <= 0 || p.Width > s.Width || p.Height > s.Height || p.X > s.Width-p.Width || p.Y > s.Height-p.Height {
-			return invalid("diagram_layout_invalid")
 		}
 		positions[id] = p
 	}
 	if len(positions) != len(d.Nodes) {
 		return invalid("diagram_layout_missing_node_position")
 	}
-	for i, r := range l.EdgeRoutes {
+	for _, r := range l.EdgeRoutes {
 		id := edges[r.TargetRef]
 		if id == "" {
 			return invalid("diagram_layout_unknown_target")
 		}
-		if _, exists := routes[id]; exists {
-			return invalid("diagram_layout_duplicate_target")
-		}
-		if i > 0 && l.EdgeRoutes[i-1].TargetRef >= r.TargetRef || r.RouteKind != "polyline" || r.Waypoints == nil || len(r.Waypoints) > 32 {
-			return invalid("diagram_layout_invalid")
-		}
-		for _, p := range r.Waypoints {
-			if p.X < 0 || p.Y < 0 || p.X > s.Width || p.Y > s.Height {
-				return invalid("diagram_layout_invalid")
-			}
-		}
-		routes[id] = append([]diagramPoint{}, r.Waypoints...)
+		routes[id] = append([]reportcomposition.Point{}, r.Waypoints...)
 	}
 	return positions, routes, nil
 }
 
-func diagramNodeCenter(p diagramNodePosition) diagramPoint {
-	return diagramPoint{p.X + p.Width/2, p.Y + p.Height/2}
+func diagramNodeCenter(p reportcomposition.NodePosition) reportcomposition.Point {
+	return reportcomposition.Point{X: p.X + p.Width/2, Y: p.Y + p.Height/2}
 }
-func diagramEdgeEndpoint(p diagramNodePosition, toward diagramPoint) (diagramPoint, error) {
+func diagramEdgeEndpoint(p reportcomposition.NodePosition, toward reportcomposition.Point) (reportcomposition.Point, error) {
 	c := diagramNodeCenter(p)
 	dx, dy := toward.X-c.X, toward.Y-c.Y
 	if dx == 0 && dy == 0 {
-		return diagramPoint{}, compositionFailure("diagram_layout_invalid")
+		return reportcomposition.Point{}, compositionFailure("diagram_layout_invalid")
 	}
 	abs := func(v int) int {
 		if v < 0 {
@@ -145,7 +100,7 @@ func serializeManualDiagramSVG(d reportingDiagramModel) ([]byte, error) {
 			return nil, compositionFailure("diagram_layout_invalid")
 		}
 		seen[e.EdgeID] = true
-		points := append([]diagramPoint{diagramNodeCenter(from)}, routes[e.EdgeID]...)
+		points := append([]reportcomposition.Point{diagramNodeCenter(from)}, routes[e.EdgeID]...)
 		points = append(points, diagramNodeCenter(to))
 		start, err := diagramEdgeEndpoint(from, points[1])
 		if err != nil {

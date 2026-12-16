@@ -24,77 +24,83 @@ func ValidateRetainedPreviews(ctx context.Context, jobReader jobs.RetainedJobRea
 		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	var last *uuid.UUID
 	var admissions, outputs int64
-	for {
-		source, present, err := reportcomposition.NextRetainedPreviewTx(ctx, tx, last)
+	err = forEachRetainedRenderJobTx(ctx, tx, reportingJobKindCompositionPreview, retainedRenderPageSize, func(id uuid.UUID) error {
+		output, err := validateRetainedPreviewTx(ctx, jobReader, tx, references, id)
 		if err != nil {
 			return err
-		}
-		if !present {
-			break
-		}
-		a, digest, err := readRenderAdmissionTx(ctx, jobReader, tx, source.RenderAttemptID)
-		if err != nil {
-			return err
-		}
-		seal, _, err := readRenderPreparationTx(ctx, tx, source.RenderAttemptID, a, digest)
-		if err != nil {
-			return err
-		}
-		if err := references.ValidateBindingTx(ctx, tx, a.ReferencePacks); err != nil {
-			return err
-		}
-		retained, err := jobReader.ReadRetainedExtensionJob(ctx, tx, source.RenderAttemptID)
-		if err != nil {
-			return err
-		}
-		metadata, err := renderAdmissionMetadata(a, seal)
-		if err != nil {
-			return err
-		}
-		payload, err := previewPayloadFromPrepared(a, metadata)
-		if err != nil {
-			return err
-		}
-		if seal != nil {
-			payload, err = getPreviewPayloadTx(ctx, jobReader, tx, source.RenderAttemptID)
-			if err != nil {
-				return err
-			}
-		}
-		if seal == nil && retained.Resource.Status == jobs.StatusSucceeded {
-			return errors.New("reporting: successful preview lacks preparation")
-		}
-		if err := validateRetainedPreviewFailureTx(ctx, jobReader, tx, source.RenderAttemptID, payload.renderInput, retained); err != nil {
-			return err
-		}
-		_, err = loadRetainedPreviewOutputTx(ctx, tx, payload, source.RenderAttemptID)
-		if retained.Resource.Status == jobs.StatusSucceeded {
-			if err != nil {
-				return err
-			}
-			if err := validatePreviewJobOutcome(retained); err != nil {
-				return err
-			}
-			outputs++
-		} else if !errors.Is(err, pgx.ErrNoRows) {
-			return errors.New("reporting: unfinished preview has output or invalid retained output")
 		}
 		admissions++
-		id := source.RenderAttemptID
-		last = &id
-	}
-	// Every Composition admission already matched a unique private Job input.
-	// Extra owner rows indicate orphaned inputs/outputs, not additional coverage.
-	var storedInputs, storedOutputs int64
-	if err := tx.QueryRow(ctx, `SELECT (SELECT count(*) FROM reporting_job_payloads WHERE job_kind='composition_preview'),(SELECT count(*) FROM reporting_composition_preview_outputs)`).Scan(&storedInputs, &storedOutputs); err != nil {
+		if output {
+			outputs++
+		}
+		return nil
+	})
+	if err != nil {
 		return err
 	}
-	if storedInputs != admissions || storedOutputs != outputs {
-		return errors.New("reporting: orphaned preview input or output")
+	// Every preview Job matched its own Composition admission (render attempt
+	// IDs are unique there). More admissions or outputs than the Jobs reached
+	// are orphans, not additional coverage.
+	storedAdmissions, err := reportcomposition.CountRetainedPreviewsTx(ctx, tx)
+	if err != nil {
+		return err
+	}
+	var storedOutputs int64
+	if err := tx.QueryRow(ctx, `SELECT count(*) FROM reporting_composition_preview_outputs`).Scan(&storedOutputs); err != nil {
+		return err
+	}
+	if storedAdmissions != admissions || storedOutputs != outputs {
+		return errors.New("reporting: orphaned preview admission or output")
 	}
 	return tx.Commit(ctx)
+}
+
+// validateRetainedPreviewTx validates one retained preview Job against its
+// Composition admission and reports whether the preview has retained output.
+func validateRetainedPreviewTx(ctx context.Context, jobReader jobs.RetainedJobReader, tx pgx.Tx, references reference_data.RetainedBindingValidator, id uuid.UUID) (bool, error) {
+	a, digest, retained, err := readRetainedRenderTx(ctx, jobReader, tx, id)
+	if err != nil {
+		return false, err
+	}
+	seal, _, err := readRenderPreparationTx(ctx, tx, id, a, digest)
+	if err != nil {
+		return false, err
+	}
+	if err := references.ValidateBindingTx(ctx, tx, a.ReferencePacks); err != nil {
+		return false, err
+	}
+	metadata, err := renderAdmissionMetadata(a, seal)
+	if err != nil {
+		return false, err
+	}
+	payload, err := previewPayloadFromPrepared(a, metadata)
+	if err != nil {
+		return false, err
+	}
+	if seal != nil {
+		payload, err = getPreviewPayloadTx(ctx, jobReader, tx, id)
+		if err != nil {
+			return false, err
+		}
+	}
+	if seal == nil && retained.Resource.Status == jobs.StatusSucceeded {
+		return false, errors.New("reporting: successful preview lacks preparation")
+	}
+	if err := validateRetainedPreviewFailureTx(ctx, jobReader, tx, id, payload.renderInput, retained); err != nil {
+		return false, err
+	}
+	_, err = loadRetainedPreviewOutputTx(ctx, tx, payload, id)
+	if retained.Resource.Status != jobs.StatusSucceeded {
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return false, errors.New("reporting: unfinished preview has output or invalid retained output")
+		}
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, validatePreviewJobOutcome(retained)
 }
 
 func validatePreviewJobOutcome(retained jobs.RetainedExtensionJob) error {

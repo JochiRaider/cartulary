@@ -29,13 +29,9 @@ func decodeCompositionRenderInput(raw json.RawMessage) (reportcomposition.Render
 	return reportcomposition.RenderSource{}, newRenderValidationError("composition_invalid", reason)
 }
 
-func validateCompositionRenderBinding(raw json.RawMessage, contract TemplateContract, model RedactedExportModel, scope string, profile RedactionProfileView) error {
-	if len(raw) == 0 {
+func validateCompositionRenderBinding(source *reportcomposition.RenderSource, contract TemplateContract, model RedactedExportModel, scope string, profile RedactionProfileView) error {
+	if source == nil {
 		return nil
-	}
-	source, err := decodeCompositionRenderInput(raw)
-	if err != nil {
-		return err
 	}
 	if source.TemplateID != contract.TemplateID || source.TemplateVersion != contract.TemplateVersion {
 		return newRenderValidationError("composition_invalid", "composition_template_mismatch")
@@ -48,22 +44,12 @@ func validateCompositionRenderBinding(raw json.RawMessage, contract TemplateCont
 		return newRenderValidationError("composition_invalid", "invalid_schema_id")
 	}
 	if scope == ReleaseScopeExternal {
-		var ops []compositionDeckOp
-		if err := json.Unmarshal(source.DeckOps, &ops); err != nil {
-			return compositionFailure("invalid_schema_id")
-		}
-		for _, op := range ops {
+		for _, op := range source.DeckOps {
 			if op.OnUnresolved == "drop" {
 				return compositionFailure("composition_drop_invalid_for_external_release")
 			}
 		}
-	}
-	if scope == ReleaseScopeExternal && !profile.AllowAuthoredPresentationText {
-		var authored []json.RawMessage
-		if err := json.Unmarshal(source.AuthoredTexts, &authored); err != nil {
-			return newRenderValidationError("composition_invalid", "invalid_schema_id")
-		}
-		if len(authored) != 0 {
+		if !profile.AllowAuthoredPresentationText && len(source.AuthoredTexts) != 0 {
 			return newRenderValidationError("composition_invalid", "authored_text_not_permitted")
 		}
 	}

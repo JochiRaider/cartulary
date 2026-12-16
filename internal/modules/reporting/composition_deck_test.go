@@ -7,15 +7,17 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 )
 
 func testCompositionDeckOperations(t *testing.T) {
 	contract, _ := ResolveTemplateContract(DefaultTemplateID, DefaultTemplateVersion)
-	anchor := func(id string) *compositionSectionAnchor {
-		return &compositionSectionAnchor{AnchorKind: "section_anchor", DeclarationID: id}
+	anchor := func(id string) *reportcomposition.SectionAnchor {
+		return &reportcomposition.SectionAnchor{AnchorKind: "section_anchor", DeclarationID: id}
 	}
-	blockAnchor := func(id, kind string) *compositionBlockAnchor {
-		return &compositionBlockAnchor{AnchorKind: "block_anchor", SectionAnchor: *anchor(id), BlockKind: kind}
+	blockAnchor := func(id, kind string) *reportcomposition.BlockAnchor {
+		return &reportcomposition.BlockAnchor{AnchorKind: "block_anchor", SectionAnchor: *anchor(id), BlockKind: kind}
 	}
 	fixture := func() []reportingDeckSlide {
 		result := []reportingDeckSlide{}
@@ -25,18 +27,18 @@ func testCompositionDeckOperations(t *testing.T) {
 		}
 		return result
 	}
-	texts := []compositionAuthoredText{
+	texts := []reportcomposition.AuthoredText{
 		{AuthoredTextID: "title", TextRole: "title_override", Body: "Changed second", DisclosurePartitionRef: "public"},
 		{AuthoredTextID: "note", TextRole: "speaker_notes", Body: "Presenter note", DisclosurePartitionRef: "internal_only"},
 		{AuthoredTextID: "one", TextRole: "authored_text", Body: "One", DisclosurePartitionRef: "public"},
 		{AuthoredTextID: "two", TextRole: "authored_text", Body: "Two", DisclosurePartitionRef: "public"},
 	}
-	op := func(kind string, p compositionOpPayload) compositionDeckOp {
-		return compositionDeckOp{OpKind: kind, Payload: p}
+	op := func(kind string, p reportcomposition.OperationPayload) reportcomposition.Operation {
+		return reportcomposition.Operation{OpKind: kind, Payload: p}
 	}
-	checkReason := func(slides []reportingDeckSlide, ops []compositionDeckOp, scope, want string) {
+	checkReason := func(slides []reportingDeckSlide, ops []reportcomposition.Operation, want string) {
 		t.Helper()
-		err := applyCompositionToDeck(&slides, &renderComposition{DeckOps: ops, AuthoredTexts: texts}, contract, scope)
+		err := applyCompositionToDeck(&slides, unboundDeck(testDocument(reportcomposition.Document{DeckOps: ops, AuthoredTexts: texts})), contract)
 		var failure *renderValidationError
 		if !errors.As(err, &failure) || failure.ReasonCode != want {
 			t.Fatalf("want %s, got %v", want, err)
@@ -44,15 +46,15 @@ func testCompositionDeckOperations(t *testing.T) {
 	}
 	t.Run("ordered effects and actual target", func(t *testing.T) {
 		slides := fixture()
-		ops := []compositionDeckOp{
-			op("override_title", compositionOpPayload{SectionAnchor: anchor("second"), AuthoredTextRef: "title"}),
-			op("set_speaker_notes", compositionOpPayload{SectionAnchor: anchor("second"), AuthoredTextRef: "note"}),
-			op("override_slide_layout", compositionOpPayload{SectionAnchor: anchor("second"), LayoutID: "section"}),
-			op("reorder_sections", compositionOpPayload{SectionAnchors: []compositionSectionAnchor{*anchor("third"), *anchor("second")}}),
-			op("insert_authored_block", compositionOpPayload{BlockAnchor: blockAnchor("second", "paragraph"), Position: "after", AuthoredTextRef: "one"}),
-			op("insert_authored_block", compositionOpPayload{BlockAnchor: blockAnchor("second", "paragraph"), Position: "after", AuthoredTextRef: "two"}),
+		ops := []reportcomposition.Operation{
+			op("override_title", reportcomposition.OperationPayload{SectionAnchor: anchor("second"), AuthoredTextRef: "title"}),
+			op("set_speaker_notes", reportcomposition.OperationPayload{SectionAnchor: anchor("second"), AuthoredTextRef: "note"}),
+			op("override_slide_layout", reportcomposition.OperationPayload{SectionAnchor: anchor("second"), LayoutID: "section"}),
+			op("reorder_sections", reportcomposition.OperationPayload{SectionAnchors: []reportcomposition.SectionAnchor{*anchor("third"), *anchor("second")}}),
+			op("insert_authored_block", reportcomposition.OperationPayload{BlockAnchor: blockAnchor("second", "paragraph"), Position: "after", AuthoredTextRef: "one"}),
+			op("insert_authored_block", reportcomposition.OperationPayload{BlockAnchor: blockAnchor("second", "paragraph"), Position: "after", AuthoredTextRef: "two"}),
 		}
-		if err := applyCompositionToDeck(&slides, &renderComposition{DeckOps: ops, AuthoredTexts: texts}, contract, ReleaseScopeInternalDraft); err != nil {
+		if err := applyCompositionToDeck(&slides, unboundDeck(testDocument(reportcomposition.Document{DeckOps: ops, AuthoredTexts: texts})), contract); err != nil {
 			t.Fatal(err)
 		}
 		if slides[0].Title != "third" || slides[1].Title != "Changed second" || slides[2].Title != "first" || slides[1].Layout != "section" || *slides[1].SpeakerNotes != "Presenter note" {
@@ -70,51 +72,50 @@ func testCompositionDeckOperations(t *testing.T) {
 		}
 	})
 	t.Run("removals and drop policy", func(t *testing.T) {
-		remove := op("exclude_section", compositionOpPayload{SectionAnchor: anchor("second")})
-		checkReason(fixture(), []compositionDeckOp{remove, remove}, ReleaseScopeInternalDraft, "composition_anchor_unresolved")
+		remove := op("exclude_section", reportcomposition.OperationPayload{SectionAnchor: anchor("second")})
+		checkReason(fixture(), []reportcomposition.Operation{remove, remove}, "composition_anchor_unresolved")
 		dropped := remove
 		dropped.OnUnresolved = "drop"
 		slides := fixture()
-		if err := applyCompositionToDeck(&slides, &renderComposition{DeckOps: []compositionDeckOp{remove, dropped}}, contract, ReleaseScopeInternalDraft); err != nil || len(slides) != 2 {
+		if err := applyCompositionToDeck(&slides, unboundDeck(testDocument(reportcomposition.Document{DeckOps: []reportcomposition.Operation{remove, dropped}})), contract); err != nil || len(slides) != 2 {
 			t.Fatal(err)
 		}
-		checkReason(fixture(), []compositionDeckOp{dropped}, ReleaseScopeExternal, "composition_drop_invalid_for_external_release")
 		slides = fixture()
 		slides[1].sectionOrigin.Required = true
-		checkReason(slides, []compositionDeckOp{remove}, ReleaseScopeInternalDraft, "required_section_empty")
+		checkReason(slides, []reportcomposition.Operation{remove}, "required_section_empty")
 		slides = fixture()
 		slides = append(slides, slides[1])
-		checkReason(slides, []compositionDeckOp{dropped}, ReleaseScopeInternalDraft, "composition_anchor_ambiguous")
-		bad := op("override_slide_layout", compositionOpPayload{SectionAnchor: anchor("missing"), LayoutID: "unknown"})
+		checkReason(slides, []reportcomposition.Operation{dropped}, "composition_anchor_ambiguous")
+		bad := op("override_slide_layout", reportcomposition.OperationPayload{SectionAnchor: anchor("missing"), LayoutID: "unknown"})
 		bad.OnUnresolved = "drop"
-		checkReason(fixture(), []compositionDeckOp{bad}, ReleaseScopeInternalDraft, "invalid_scalar_value")
+		checkReason(fixture(), []reportcomposition.Operation{bad}, "invalid_scalar_value")
 	})
 	t.Run("block uniqueness and current membership", func(t *testing.T) {
-		remove := op("exclude_block", compositionOpPayload{BlockAnchor: blockAnchor("second", "paragraph")})
+		remove := op("exclude_block", reportcomposition.OperationPayload{BlockAnchor: blockAnchor("second", "paragraph")})
 		slides := fixture()
 		slides[1].Blocks = append(slides[1].Blocks, ReportingBlock{BlockID: "other", BlockKind: "paragraph"})
 		slides[1].derivedBlockIDs["other"] = true
 		remove.OnUnresolved = "drop"
-		checkReason(slides, []compositionDeckOp{remove}, ReleaseScopeInternalDraft, "composition_anchor_ambiguous")
+		checkReason(slides, []reportcomposition.Operation{remove}, "composition_anchor_ambiguous")
 		remove.OnUnresolved = "fail"
-		checkReason(fixture(), []compositionDeckOp{remove, remove}, ReleaseScopeInternalDraft, "composition_anchor_unresolved")
+		checkReason(fixture(), []reportcomposition.Operation{remove, remove}, "composition_anchor_unresolved")
 		slides = fixture()
 		slides[1].sectionOrigin.Required = true
-		checkReason(slides, []compositionDeckOp{remove}, ReleaseScopeInternalDraft, "required_section_empty")
-		remove.Payload.BlockAnchor.RecordAnchor = &compositionRecordAnchor{AnchorKind: "record_anchor", RecordID: "unretained"}
-		checkReason(fixture(), []compositionDeckOp{remove}, ReleaseScopeInternalDraft, "composition_anchor_unresolved")
+		checkReason(slides, []reportcomposition.Operation{remove}, "required_section_empty")
+		remove.Payload.BlockAnchor.RecordAnchor = &reportcomposition.RecordAnchor{AnchorKind: "record_anchor", RecordID: "unretained"}
+		checkReason(fixture(), []reportcomposition.Operation{remove}, "composition_anchor_unresolved")
 	})
 	t.Run("atomic dropped reorder and repeated reorder", func(t *testing.T) {
-		reorder := op("reorder_sections", compositionOpPayload{SectionAnchors: []compositionSectionAnchor{*anchor("third"), *anchor("missing")}})
+		reorder := op("reorder_sections", reportcomposition.OperationPayload{SectionAnchors: []reportcomposition.SectionAnchor{*anchor("third"), *anchor("missing")}})
 		reorder.OnUnresolved = "drop"
 		slides := fixture()
-		if err := applyCompositionToDeck(&slides, &renderComposition{DeckOps: []compositionDeckOp{reorder}}, contract, ReleaseScopeInternalDraft); err != nil || slides[0].Title != "first" {
+		if err := applyCompositionToDeck(&slides, unboundDeck(testDocument(reportcomposition.Document{DeckOps: []reportcomposition.Operation{reorder}})), contract); err != nil || slides[0].Title != "first" {
 			t.Fatal("partial reorder", err)
 		}
-		reorder.Payload.SectionAnchors = []compositionSectionAnchor{*anchor("third")}
+		reorder.Payload.SectionAnchors = []reportcomposition.SectionAnchor{*anchor("third")}
 		other := reorder
-		other.Payload.SectionAnchors = []compositionSectionAnchor{*anchor("second")}
-		if err := applyCompositionToDeck(&slides, &renderComposition{DeckOps: []compositionDeckOp{reorder, other}}, contract, ReleaseScopeInternalDraft); err != nil || slides[0].Title != "second" || slides[1].Title != "third" || slides[2].Title != "first" {
+		other.Payload.SectionAnchors = []reportcomposition.SectionAnchor{*anchor("second")}
+		if err := applyCompositionToDeck(&slides, unboundDeck(testDocument(reportcomposition.Document{DeckOps: []reportcomposition.Operation{reorder, other}})), contract); err != nil || slides[0].Title != "second" || slides[1].Title != "third" || slides[2].Title != "first" {
 			t.Fatal(err)
 		}
 	})
@@ -123,8 +124,8 @@ func testCompositionDeckOperations(t *testing.T) {
 		leaf := slides[1].Blocks[0]
 		slides[1].Blocks = []ReportingBlock{{BlockID: "list", BlockKind: "bullet_list", Children: []ReportingBlock{leaf}}, {BlockID: "metric", BlockKind: "metric", Fields: []ReportingField{{FieldKey: "count", Value: 1, SourceRefs: []string{"metric-source"}, DisclosurePartitionRefs: []string{"public"}}}}}
 		slides[1].derivedBlockIDs = derivedDeckBlockIDs(slides[1].Blocks)
-		remove := op("exclude_block", compositionOpPayload{BlockAnchor: blockAnchor("second", "paragraph")})
-		if err := applyCompositionToDeck(&slides, &renderComposition{DeckOps: []compositionDeckOp{remove}}, contract, ReleaseScopeInternalDraft); err != nil {
+		remove := op("exclude_block", reportcomposition.OperationPayload{BlockAnchor: blockAnchor("second", "paragraph")})
+		if err := applyCompositionToDeck(&slides, unboundDeck(testDocument(reportcomposition.Document{DeckOps: []reportcomposition.Operation{remove}})), contract); err != nil {
 			t.Fatal(err)
 		}
 		if len(slides[1].Blocks) != 1 || slides[1].Blocks[0].BlockKind != "metric" || !reflect.DeepEqual(slides[1].Blocks[0].SourceRefs, []string{"metric-source"}) {
@@ -133,12 +134,12 @@ func testCompositionDeckOperations(t *testing.T) {
 	})
 	t.Run("notes and title partitions follow their chunks", func(t *testing.T) {
 		slides := fixture()
-		ops := []compositionDeckOp{
-			op("set_speaker_notes", compositionOpPayload{SectionAnchor: anchor("second"), AuthoredTextRef: "note"}),
-			op("insert_authored_block", compositionOpPayload{BlockAnchor: blockAnchor("second", "paragraph"), Position: "before", AuthoredTextRef: "one"}),
-			op("insert_authored_block", compositionOpPayload{BlockAnchor: blockAnchor("second", "paragraph"), Position: "before", AuthoredTextRef: "two"}),
+		ops := []reportcomposition.Operation{
+			op("set_speaker_notes", reportcomposition.OperationPayload{SectionAnchor: anchor("second"), AuthoredTextRef: "note"}),
+			op("insert_authored_block", reportcomposition.OperationPayload{BlockAnchor: blockAnchor("second", "paragraph"), Position: "before", AuthoredTextRef: "one"}),
+			op("insert_authored_block", reportcomposition.OperationPayload{BlockAnchor: blockAnchor("second", "paragraph"), Position: "before", AuthoredTextRef: "two"}),
 		}
-		if err := applyCompositionToDeck(&slides, &renderComposition{DeckOps: ops, AuthoredTexts: texts}, contract, ReleaseScopeInternalDraft); err != nil {
+		if err := applyCompositionToDeck(&slides, unboundDeck(testDocument(reportcomposition.Document{DeckOps: ops, AuthoredTexts: texts})), contract); err != nil {
 			t.Fatal(err)
 		}
 		if slides[1].Blocks[0].Fields[0].Value != "One" || slides[1].Blocks[1].Fields[0].Value != "Two" {
@@ -157,7 +158,7 @@ func testCompositionDeckOperations(t *testing.T) {
 		}
 	})
 	t.Run("wire anchors survive projection and chunking", func(t *testing.T) {
-		input := compositionTextFixture(t, []compositionAuthoredText{}, []compositionDeckOp{})
+		input := compositionTextFixture(t, []reportcomposition.AuthoredText{}, []reportcomposition.Operation{})
 		input.ExportModel = fixtureStructuredRenderModel(t, []ExportField{{Path: "/incident/status", Value: "A", ContentClass: ContentClassDerivedAnalytic}, {Path: "/incident/title", Value: "B", ContentClass: ContentClassDerivedAnalytic}})
 		encoded, _ := canonicalJSON(input.ExportModel)
 		input.ExportModelSHA256 = reportingObjectDigest(ExportModelSchemaID, encoded)
@@ -170,13 +171,13 @@ func testCompositionDeckOperations(t *testing.T) {
 			t.Fatal(err)
 		}
 		model := redacted.Model
-		deck, err := deriveDeckModel(contract, model, renderOutputOptions{}, raw)
+		deck, err := deriveDeckModel(contract, model, renderOutputOptions{}, readTestComposition(t, raw))
 		if err != nil || len(deck.Slides) != 2 || deck.Slides[0].Title != "Semantic title (1/2)" || deck.Slides[1].Title != "Semantic title (2/2)" {
 			t.Fatal("anchor projection or chunk order", err)
 		}
 		broken := strings.ReplaceAll(string(raw), `"named"`, `"sld-0001"`)
 		brokenRaw := sealedReportingCompositionFixture(t, []byte(broken), model.IncidentID, contract)
-		if _, err := deriveDeckModel(contract, model, renderOutputOptions{}, brokenRaw); err == nil {
+		if _, err := deriveDeckModel(contract, model, renderOutputOptions{}, readTestComposition(t, brokenRaw)); err == nil {
 			t.Fatal("structural identifier became semantic target")
 		}
 	})

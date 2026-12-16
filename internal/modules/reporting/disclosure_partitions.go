@@ -1,6 +1,10 @@
 package reporting
 
-import "sort"
+import (
+	"sort"
+
+	"github.com/JochiRaider/cartulary/internal/modules/reporting/textcontract"
+)
 
 // Party membership comes from frozen source-record identity. Display strings,
 // authored profile permissions and field partition claims cannot create a Party.
@@ -12,7 +16,7 @@ func snapshotPartyPartitions(snapshot SnapshotContent) ([]string, error) {
 			continue
 		}
 		ref := "party:" + record.SourceRecordRef.SourceRecordID
-		if !validPartyPartitionRef(ref) || seen[ref] {
+		if !textcontract.ValidPartyPartitionRef(ref) || seen[ref] {
 			return nil, newRenderValidationError("export_model_invalid", "invalid_scalar_value")
 		}
 		seen[ref] = true
@@ -40,7 +44,7 @@ func effectiveDisclosurePartitions(snapshot SnapshotContent, scope string, recip
 			known[ref] = true
 		}
 		for _, ref := range recipients {
-			if !validPartyPartitionRef(ref) || seen[ref] {
+			if !textcontract.ValidPartyPartitionRef(ref) || seen[ref] {
 				return nil, newRenderValidationError("invalid_release_request", "invalid_recipient_partition_ref")
 			}
 			if !known[ref] {
@@ -63,7 +67,7 @@ func disclosurePartitionOrder(ref string) int {
 	case "blocked":
 		return 99
 	default:
-		if validPartyPartitionRef(ref) {
+		if textcontract.ValidPartyPartitionRef(ref) {
 			return 10
 		}
 		return -1

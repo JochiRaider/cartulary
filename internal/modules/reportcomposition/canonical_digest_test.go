@@ -33,7 +33,7 @@ func TestCompositionCanonicalDigests_Unit(t *testing.T) {
 			}
 		}
 	}
-	record := resourceRecord{CompositionID: uuid.MustParse("10000000-0000-4000-8000-000000000001"), IncidentID: uuid.MustParse("20000000-0000-4000-8000-000000000002"), TemplateID: "template", TemplateVersion: "1", DraftVersion: 1, DeckOps: json.RawMessage(`[]`), DiagramDecls: json.RawMessage(`[]`), AuthoredTexts: json.RawMessage(`[]`)}
+	record := resourceRecord{CompositionID: uuid.MustParse("10000000-0000-4000-8000-000000000001"), IncidentID: uuid.MustParse("20000000-0000-4000-8000-000000000002"), TemplateID: "template", TemplateVersion: "1", DraftVersion: 1, Draft: storedDraft(`[]`, `[]`, `[]`)}
 	data, sha, err := canonicalComposition(record, 1)
 	if err != nil {
 		t.Fatal(err)
@@ -67,8 +67,10 @@ func TestCompositionCanonicalDigests_Unit(t *testing.T) {
 	if !validationSummaryForVersion(record, *version).Valid {
 		t.Fatal("valid retained version rejected")
 	}
+	// The version lookup reads a version under its resource, so a row of
+	// another composition never reaches validation; the bytes' own identity
+	// is bound instead.
 	for _, change := range []func(*versionRecord){
-		func(v *versionRecord) { v.CompositionID = uuid.New() },
 		func(v *versionRecord) { v.CompositionVersion++ },
 		func(v *versionRecord) { v.CompositionSHA256 = strings.Repeat("0", 64) },
 		func(v *versionRecord) {
@@ -102,15 +104,17 @@ func TestCompositionCanonicalDigests_Unit(t *testing.T) {
 	}
 	// Original raw tokens must survive until strict admission, including persisted data.
 	for _, raw := range []string{`[{"n":1.0}]`, `[{"n":1,"n":2}]`, `[{"x":"\ud800"}]`} {
-		record.AuthoredTexts = json.RawMessage(raw)
+		record.Draft = storedDraft(`[]`, `[]`, raw)
 		if _, _, err := canonicalComposition(record, 1); err == nil {
 			t.Errorf("composition repaired %s", raw)
 		}
 		if _, _, _, _, err := previewSource(record, nil, PreviewRequest{SourceKind: "draft"}); err == nil {
 			t.Errorf("preview repaired %s", raw)
 		}
-		if _, apiErr := requiredArray(json.RawMessage(raw), "authored_texts"); apiErr == nil || apiErr.Status != 400 {
-			t.Errorf("invalid raw input response: %#v", apiErr)
+		// The member map holds the raw token, as one a body reader passed on.
+		members := map[string]json.RawMessage{"client_txn_id": json.RawMessage(`"c"`), "template_id": json.RawMessage(`"t"`), "template_version": json.RawMessage(`"1"`), "authored_texts": json.RawMessage(raw)}
+		if _, err := decodeCreateDraftRequest(members); err == nil || answerOf(err).Status != 400 {
+			t.Errorf("invalid raw input response: %#v", err)
 		}
 	}
 	omitted, e1 := decodeCreateDraftRequest(testMembers(`{"client_txn_id":"same","template_id":"template","template_version":"1"}`))

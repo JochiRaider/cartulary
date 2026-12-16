@@ -5,6 +5,7 @@ import (
 	"io"
 	"strings"
 
+	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 	"github.com/JochiRaider/cartulary/internal/platform/strictjson"
 )
 
@@ -22,4 +23,13 @@ func testReaderMembers(body io.Reader) map[string]json.RawMessage {
 		panic("fixture body is not one JSON object: " + err.Error())
 	}
 	return members
+}
+
+// answerOf is the response a route writes for a decoder or store error, so a
+// test holds the error and its mapping together; nil is no error.
+func answerOf(err error) *httpapi.APIError {
+	if err == nil {
+		return nil
+	}
+	return failure(err)
 }

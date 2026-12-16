@@ -132,10 +132,13 @@ func testCanonicalRenderModelAssembly(t *testing.T) {
 // Low-level serializer fixtures intentionally enter after admission. They may
 // contain invalid values whose rejection belongs to the serializer under test.
 // Production never uses this fixture adapter or accepts unassembled content.
-func fixtureAssembledModel(ctx context.Context, contract TemplateContract, model RedactedExportModel, kind string, composition json.RawMessage) (RedactedExportModel, error) {
+func fixtureAssembledModel(ctx context.Context, contract TemplateContract, model RedactedExportModel, kind string, raw json.RawMessage) (RedactedExportModel, error) {
+	composition, err := readRenderComposition(raw)
+	if err != nil {
+		return RedactedExportModel{}, err
+	}
 	instances := []templateSectionInstance{}
 	if kind == OutputKindSlidev {
-		var err error
 		instances, err = deriveTemplateSections(ctx, contract, model)
 		if err != nil {
 			return RedactedExportModel{}, err
@@ -180,20 +183,28 @@ func fixtureAssembledModel(ctx context.Context, contract TemplateContract, model
 	return model, nil
 }
 
-func fixtureDerivedDeck(contract TemplateContract, model RedactedExportModel, options renderOutputOptions, composition json.RawMessage) (reportingDeckModel, error) {
-	model, err := fixtureAssembledModel(context.Background(), contract, model, OutputKindSlidev, composition)
+func fixtureDerivedDeck(contract TemplateContract, model RedactedExportModel, options renderOutputOptions, raw json.RawMessage) (reportingDeckModel, error) {
+	model, err := fixtureAssembledModel(context.Background(), contract, model, OutputKindSlidev, raw)
+	if err != nil {
+		return reportingDeckModel{}, err
+	}
+	composition, err := readRenderComposition(raw)
 	if err != nil {
 		return reportingDeckModel{}, err
 	}
 	return deriveDeckModel(contract, model, options, composition)
 }
 
-func (renderer *Renderer) fixtureRenderReportBundle(ctx context.Context, contract TemplateContract, kind string, model RedactedExportModel, profile RedactionProfileView, manifestSHA, scope string, options, composition json.RawMessage, artifacts RedactionBundleArtifacts) (RenderBundle, error) {
+func (renderer *Renderer) fixtureRenderReportBundle(ctx context.Context, contract TemplateContract, kind string, model RedactedExportModel, profile RedactionProfileView, manifestSHA, scope string, options, raw json.RawMessage, artifacts RedactionBundleArtifacts) (RenderBundle, error) {
+	composition, err := readRenderComposition(raw)
+	if err != nil {
+		return RenderBundle{}, err
+	}
 	if err := validateCompositionRenderBinding(composition, contract, model, scope, profile); err != nil {
 		return RenderBundle{}, err
 	}
 	model.ReleaseScope = scope
-	model, err := fixtureAssembledModel(ctx, contract, model, kind, composition)
+	model, err = fixtureAssembledModel(ctx, contract, model, kind, raw)
 	if err != nil {
 		return RenderBundle{}, err
 	}

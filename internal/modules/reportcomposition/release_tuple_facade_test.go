@@ -13,12 +13,14 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/JochiRaider/cartulary/internal/modules/reporting/outputcontract"
+	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 )
 
-func TestResolveReleaseTupleTxReasonMatrix(t *testing.T) {
+func TestResolveReleaseTupleTxReasonMatrix_Integration(t *testing.T) {
 	db := pgtest.Start(t).BeginRollbackDBT(t, "reportcomposition-release-tuple")
 	ctx := context.Background()
 	fixture := seedReleaseTupleFixture(t, ctx, db)
@@ -163,7 +165,7 @@ func TestResolveReleaseTupleTxReasonMatrix(t *testing.T) {
 	}
 }
 
-func TestBindReleaseTupleTxRecordsReleaseBoundVersion(t *testing.T) {
+func TestBindReleaseTupleTxRecordsReleaseBoundVersion_Integration(t *testing.T) {
 	db := pgtest.Start(t).BeginRollbackDBT(t, "reportcomposition-release-bind")
 	ctx := context.Background()
 	fixture := seedReleaseTupleFixture(t, ctx, db)
@@ -189,22 +191,39 @@ func TestBindReleaseTupleTxRecordsReleaseBoundVersion(t *testing.T) {
 	if err := BindReleaseTupleTx(ctx, tx, releaseID, tuple, outputcontract.ReleaseScopeInternalDraft, fixture.now); err != nil {
 		t.Fatalf("bind release tuple: %v", err)
 	}
-	if err := BindReleaseTupleTx(ctx, tx, releaseID, tuple, outputcontract.ReleaseScopeInternalDraft, fixture.now); err != nil {
-		t.Fatalf("rebind release tuple: %v", err)
-	}
 	if err := ValidateRetainedReleaseBindingTx(ctx, tx, releaseID, outputcontract.ReleaseScopeInternalDraft, &tuple); err != nil {
 		t.Fatal("valid retained binding rejected", err)
 	}
 	if ValidateRetainedReleaseBindingTx(ctx, tx, releaseID, outputcontract.ReleaseScopeInternalDraft, nil) == nil {
 		t.Fatal("unclaimed retained binding accepted")
 	}
-	if BindReleaseTupleTx(ctx, tx, releaseID, tuple, "external_release", fixture.now) == nil {
-		t.Fatal("conflicting scope ignored by duplicate insert")
-	}
+	// G-35: the release is the binding's key. The database refuses a second
+	// binding of one release, the same tuple included, and the first stays.
 	changed := tuple
 	changed.CompositionSHA256 = strings.Repeat("0", 64)
-	if BindReleaseTupleTx(ctx, tx, releaseID, changed, outputcontract.ReleaseScopeInternalDraft, fixture.now) == nil {
-		t.Fatal("conflicting digest ignored by duplicate insert")
+	for name, second := range map[string]struct {
+		tuple ReleaseTuple
+		scope string
+	}{
+		"the same tuple": {tuple, outputcontract.ReleaseScopeInternalDraft},
+		"another scope":  {tuple, "external_release"},
+		"another digest": {changed, outputcontract.ReleaseScopeInternalDraft},
+	} {
+		savepoint, err := tx.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = BindReleaseTupleTx(ctx, savepoint, releaseID, second.tuple, second.scope, fixture.now)
+		var pgErr *pgconn.PgError
+		if !errors.As(err, &pgErr) || pgErr.Code != "23505" || pgErr.ConstraintName != "report_composition_release_bindings_pkey" {
+			t.Fatalf("a second binding of one release with %s = %v, want the release key to refuse it", name, err)
+		}
+		if err := savepoint.Rollback(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := ValidateRetainedReleaseBindingTx(ctx, tx, releaseID, outputcontract.ReleaseScopeInternalDraft, &tuple); err != nil {
+		t.Fatal("refused rebinds changed the retained binding", err)
 	}
 	bound, err := releaseBoundVersions(ctx, tx, fixture.compositionID)
 	if err != nil {
@@ -224,9 +243,7 @@ func TestBindReleaseTupleTxRecordsReleaseBoundVersion(t *testing.T) {
 		t.Fatalf("rejected retirement changed the resource: retired=%v err=%v", retired, err)
 	}
 	recorder := httptest.NewRecorder()
-	if !(&routeService{}).writeStoreError(recorder, httptest.NewRequest(http.MethodDelete, "/", nil), errVersionBound, "retire-bound") {
-		t.Fatal("version-bound store error was not written")
-	}
+	httpapi.WriteAPIError(recorder, httptest.NewRequest(http.MethodDelete, "/", nil), failure(errVersionBound))
 	var envelope struct {
 		Error struct {
 			Code    string
@@ -258,8 +275,7 @@ func seedReleaseTupleFixture(t testing.TB, ctx context.Context, db *pgtest.Rollb
 	canonical, digest, err := canonicalComposition(resourceRecord{
 		CompositionID: compositionID, IncidentID: incidentID,
 		TemplateID: "cartulary.report.default", TemplateVersion: "1",
-		DeckOps: json.RawMessage(`[]`), DiagramDecls: json.RawMessage(`[]`),
-		AuthoredTexts: json.RawMessage("[{\"authored_text_id\":\"text\",\"text_role\":\"authored_text\",\"body\":\"R&D <review>\u2028\u2029\",\"disclosure_partition_ref\":\"internal_only\"}]"),
+		Draft: storedDraft(`[]`, `[]`, "[{\"authored_text_id\":\"text\",\"text_role\":\"authored_text\",\"body\":\"R&D <review>\u2028\u2029\",\"disclosure_partition_ref\":\"internal_only\"}]"),
 	}, 2)
 	if err != nil {
 		t.Fatal(err)
@@ -287,10 +303,10 @@ VALUES ($1, $2, $2, $3, 'active', $4, $4, $5, $5)
 	if _, err := db.Exec(ctx, `
 INSERT INTO report_compositions (
     composition_id, incident_id, created_by_user_id, template_id, template_version,
-    draft_version, deck_ops, diagram_decls, authored_texts, latest_composition_version, created_at, updated_at
+    draft_version, canonical_draft_bytes, latest_composition_version, created_at, updated_at
 )
-VALUES ($1, $2, $3, 'cartulary.report.default', '1', 1, '[]'::jsonb, '[]'::jsonb, '[]'::jsonb, 2, $4, $4)
-`, compositionID, incidentID, userID, now); err != nil {
+VALUES ($1, $2, $3, 'cartulary.report.default', '1', 1, $5, 2, $4, $4)
+`, compositionID, incidentID, userID, now, []byte(storedDraft(`[]`, `[]`, `[]`))); err != nil {
 		t.Fatalf("seed composition: %v", err)
 	}
 	if _, err := db.Exec(ctx, `

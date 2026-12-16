@@ -17,12 +17,9 @@ import (
 // receipt and uuid.Nil, because its attempt was dispatched when admitted.
 func (s *compositionStore) createPreviewAttempt(ctx context.Context, incidentID uuid.UUID, compositionID uuid.UUID, actorUserID uuid.UUID, request PreviewRequest, previewJobs PreviewJobPort, now time.Time) (mutationResult, uuid.UUID, error) {
 	now = now.UTC().Truncate(time.Microsecond)
-	if previewJobs == nil {
-		return mutationResult{}, uuid.Nil, errors.New("reportcomposition: preview job port is unavailable")
-	}
 	requestHash := hashRequest(request.Normalized)
 	key := authn.RouteIdempotencyKey{
-		RouteKey:    "report_compositions.preview",
+		RouteKey:    PreviewRouteKey,
 		ActorUserID: actorUserID,
 		ScopeKey:    compositionID.String(),
 		ClientTxnID: request.ClientTxnID,
@@ -32,7 +29,7 @@ func (s *compositionStore) createPreviewAttempt(ctx context.Context, incidentID 
 		return mutationResult{}, uuid.Nil, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	resource, mutation, ok, err := openResourceMutation(ctx, tx, incidentID, compositionID, key, requestHash)
+	resource, mutation, ok, err := openResourceMutation(ctx, tx, incidentID, compositionID, lockForShare, key, requestHash)
 	if ok || err != nil {
 		return mutation, uuid.Nil, err
 	}
@@ -40,7 +37,7 @@ func (s *compositionStore) createPreviewAttempt(ctx context.Context, incidentID 
 		return mutationResult{}, uuid.Nil, errResourceRetired
 	}
 	if resource.TemplateID != request.TemplateID || resource.TemplateVersion != request.TemplateVersion {
-		return mutationResult{}, uuid.Nil, &validationStoreError{Status: http.StatusBadRequest, Code: "invalid_request", ValidationCode: CodeTemplateMismatch}
+		return mutationResult{}, uuid.Nil, reject(classInvalid, CodeTemplateMismatch)
 	}
 	var version *versionRecord
 	if request.SourceKind == sourceKindVersion {
@@ -52,7 +49,7 @@ func (s *compositionStore) createPreviewAttempt(ctx context.Context, incidentID 
 	}
 	sourceJSON, sourceSHA, draftVersion, compositionSHA, err := previewSource(resource, version, request)
 	if err != nil {
-		return mutationResult{}, uuid.Nil, unreadableSourceError(err)
+		return mutationResult{}, uuid.Nil, unreadableSource(err)
 	}
 	previewAttemptID := uuid.New()
 	source := PreviewRenderSource{
@@ -65,11 +62,6 @@ func (s *compositionStore) createPreviewAttempt(ctx context.Context, incidentID 
 		RedactionProfileSHA256: request.RedactionProfileSHA256, RenderEnvironmentProfile: request.RenderEnvironmentProfile,
 		OutputKind: request.OutputKind, OutputOptions: request.OutputOptions, RecipientPartitionRefs: request.RecipientPartitionRefs,
 		GraphProjectionRefs: request.GraphProjectionRefs, CreatedByUserID: actorUserID, CreatedAt: now,
-	}
-	// Admit only a source the preview reader accepts, before Reporting is
-	// asked for a Job.
-	if err := verifyPreviewRenderSource(source); err != nil {
-		return mutationResult{}, uuid.Nil, unreadableSourceError(err)
 	}
 	renderAttemptID, err := previewJobs.AdmitPreviewJob(ctx, tx, PreviewJobAdmission{
 		Source:         source,
@@ -118,14 +110,14 @@ func PreviewSourceForRenderTx(ctx context.Context, tx pgx.Tx, renderAttemptID uu
 	return decodePreviewRenderSourceRow(tx.QueryRow(ctx, previewRenderSourceQuery+" WHERE render_attempt_id=$1", renderAttemptID))
 }
 
-// NextRetainedPreviewTx enumerates Composition-owned immutable admissions in a
-// bounded caller-owned read. Missing payloads must not hide an admitted source.
-func NextRetainedPreviewTx(ctx context.Context, tx pgx.Tx, after *uuid.UUID) (PreviewRenderSource, bool, error) {
-	source, err := decodePreviewRenderSourceRow(tx.QueryRow(ctx, previewRenderSourceQuery+" WHERE ($1::uuid IS NULL OR render_attempt_id>$1) ORDER BY render_attempt_id LIMIT 1", after))
-	if errors.Is(err, ErrNotFound) {
-		return PreviewRenderSource{}, false, nil
-	}
-	return source, err == nil, err
+// CountRetainedPreviewsTx counts the immutable preview admissions Composition
+// retains, in the caller's consistent read. Readiness reads each admission
+// through the render Job that admitted it (PreviewSourceForRenderTx) and
+// compares its tally with this count, so an admission no Job reaches is found.
+func CountRetainedPreviewsTx(ctx context.Context, tx pgx.Tx) (int64, error) {
+	var count int64
+	err := tx.QueryRow(ctx, `SELECT count(*) FROM report_composition_preview_attempts`).Scan(&count)
+	return count, err
 }
 
 func decodePreviewRenderSourceRow(row pgx.Row) (PreviewRenderSource, error) {

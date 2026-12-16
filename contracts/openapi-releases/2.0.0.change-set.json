@@ -4300,10 +4300,10 @@
       "rationale": "Declare the error codes this response can emit; a superset of the earlier declaration (REQ-01-702)."
     },
     {
-      "fingerprint": "21c1f1e2cebed8ffb449c91d8ebd5aa5a48beb1f3d9e4c634480386df1ff3973",
+      "fingerprint": "d815d5a6694609a9370ecc5de1221685fc8441a6e5bd3e37cccecaf831a8f936",
       "classification": "additive",
       "owner_id": "module.reportcomposition",
-      "rationale": "Declare the error codes this response can emit (REQ-01-702)."
+      "rationale": "Declare the error codes this response can emit (REQ-01-702). RC-R3 WS-23 G-30: the list parses its query with the platform parser (Core 01 REQ-01-583), so it answers invalid_list_query and invalid_pagination_request, never invalid_request."
     },
     {
       "fingerprint": "19c04f6700a62611db8fb0472bb61f7b273a5fc3c063e80cb50f30569cb35cf7",
@@ -8260,10 +8260,10 @@
       "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
     },
     {
-      "fingerprint": "7d619549fa441ea908abeadb9f2e107202cf2cd8b25691948c4e7d6421d25c77",
+      "fingerprint": "8c8fc45dc010e7e081ce09eda3ed9522a1ee42239837016c4a53b3111493e5a1",
       "classification": "additive",
       "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader. RC-R3 G-34 (SP-10, Table 6-G1): a document holds at most 1,000 authored texts (maxItems)."
     },
     {
       "fingerprint": "a2038829b0248d81d9a71afd338a7a60b721b00c1c49c238c9a06066d68cf490",
@@ -8272,10 +8272,10 @@
       "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
     },
     {
-      "fingerprint": "ae5aba7173d94e422b20a4e41380cc9a0d99865d83d7cd347dad741b8d65d418",
+      "fingerprint": "cfaf456576040d652c99bf1b61690ce971373ad37c0f5d01dc5d9167e1823952",
       "classification": "additive",
       "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader. RC-R3 G-34 (SP-10, Table 6-G1): a document holds at most 1,000 operations (maxItems)."
     },
     {
       "fingerprint": "7cb9c9e688ef6a209a27a4fa436d2902b53051352e62fa5dbdd95c2ba5d04155",
@@ -8350,10 +8350,10 @@
       "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
     },
     {
-      "fingerprint": "c2723241857823e501c19f297adf8e39bd2eaaedaedad7cbea060aac4b9dd4bd",
+      "fingerprint": "f9d8c48ab375be9ed3905dd8dba88e92252d33766a91c0b2eb6c95cde38472c9",
       "classification": "additive",
       "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader. RC-R3 G-34 (SP-10, Table 6-G1): a document holds at most 100 diagram declarations, Reporting's diagrams.count hard maximum (maxItems)."
     },
     {
       "fingerprint": "8aa7c46248924820e351d3399e0bdc6baf5158949d13252b1ce9142fbf0041fb",
@@ -8440,55 +8440,55 @@
       "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
     },
     {
-      "fingerprint": "ae90e6ca091bb0c3edaba44998e7fbb351425fb295ec0098bd3fbb03885bd2b6",
+      "fingerprint": "e901b6677830f285e3bff46071fcbd1d33f37a3c65dc9d4eb6648bcd5a17697b",
       "classification": "additive",
       "owner_id": "module.reportcomposition",
       "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
     },
     {
-      "fingerprint": "a3e1853064e3e340d52b9b9582d9c9cc44327de97d069db66cb03353c9b67ea8",
+      "fingerprint": "bfebd9f5d0fba54088bbfb485243688974e9338de335ebf0c0550c39feb76a6f",
       "classification": "additive",
       "owner_id": "module.reportcomposition",
       "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
     },
     {
-      "fingerprint": "6ea7c25ea2272969ccfa6f41718b9ab5ad709b0f40f159a5f3e7789a89d67e56",
+      "fingerprint": "a6546fa2bdd3aff55f84f07553113ab55fdf2861f7a83de101c0ac62257846ed",
       "classification": "additive",
       "owner_id": "module.reportcomposition",
       "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
     },
     {
-      "fingerprint": "e16ad62bcb4265582e5787b798b43e1cfb8b097e48be55ad57bae2feeb96c057",
+      "fingerprint": "db4cd2937a3d8f9e7a016777a3a598eb8869d74a7941d7e077d46d65f7d43783",
       "classification": "additive",
       "owner_id": "module.reportcomposition",
       "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
     },
     {
-      "fingerprint": "7aafb3694c96044fa305879d28f3d9fe9e584008c18a2f197045e0a6977f3dd3",
+      "fingerprint": "2513eb555f48f480fee94dd41ef380a7c22157f550934a425dbc0ced58a071ad",
       "classification": "additive",
       "owner_id": "module.reportcomposition",
       "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
     },
     {
-      "fingerprint": "dbaf5f3f6cb58932af2518c15920db4046afa19047de8c52ac2913dd7a3e6290",
+      "fingerprint": "49c2472c4ed5ae64bb2e09e1637ab0ac4c713242780a889308e3ea2bca49521a",
       "classification": "additive",
       "owner_id": "module.reportcomposition",
       "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
     },
     {
-      "fingerprint": "ff0f7adf79e52d55a16c609a9a77a12f3a347e5ee21538251deb14334530e662",
+      "fingerprint": "ebcf4c358ea08e77962157af36665eaa19baeea5925ee625e70dc461b0d50696",
       "classification": "additive",
       "owner_id": "module.reportcomposition",
       "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
     },
     {
-      "fingerprint": "0ae8eda38b697ee9bc5df3b69e475b19f33003352d4d30857e4f9bf1cc866543",
+      "fingerprint": "7a9a43c0e5972b9aa8b0d37fdf8eb5763d8f0c36593b69199db19d3e18d71152",
       "classification": "additive",
       "owner_id": "module.reportcomposition",
       "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
     },
     {
-      "fingerprint": "f5613c40193c7753a91c93fbc49ea3e01df80bea1f03f44a4daf277dcbdd901f",
+      "fingerprint": "7c84439e476c6aac65c43c3876d6a0e5e8be9ea47ed7a11efe7b8cfcca1dc385",
       "classification": "additive",
       "owner_id": "module.reportcomposition",
       "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
@@ -8500,13 +8500,13 @@
       "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
     },
     {
-      "fingerprint": "371addeab32aa76671ad4395c6aae3d78de32f7af6d66f68d954dba741f35cfe",
+      "fingerprint": "465274a2e6f3c6b4eba49a3fbbc16cf23533d1196cd99b19932f9a5008381ced",
       "classification": "additive",
       "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader. RC-R3 G-34 (SP-10, Table 6-G1): reorder_sections names at most 500 section anchors, Reporting's sections.count hard maximum (maxItems)."
     },
     {
-      "fingerprint": "e1f12d2e78eb9f33d21a7873b0817d7f8f58d7bdc33ea4f4cf05d321f88027b4",
+      "fingerprint": "ce12315e83bceb8a1dc05c9e73f7cf9ab46f169c2389152b4723aa690f4c6d03",
       "classification": "additive",
       "owner_id": "module.reportcomposition",
       "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
@@ -8530,10 +8530,10 @@
       "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
     },
     {
-      "fingerprint": "e7ee9b54b9a004636535f8b7ab8fe3023770a8053842677f24c073815b9be625",
+      "fingerprint": "57f22ebcd1e58c1f5f7a4a6da4ccb8940718998e823d88fba7902c3de6fe6786",
       "classification": "additive",
       "owner_id": "module.reportcomposition",
-      "rationale": "RC-R2 G-21: CompositionIssue.code is one Table 12-E code or an x_ warning (REQ-RC-076), and safe_details holds only Table 12-F keys with their types (Table 12-D). The server emits nothing outside these sets."
+      "rationale": "RC-R2 G-21: CompositionIssue.code is one Table 12-E code or an x_ warning (REQ-RC-076), and safe_details holds only Table 12-F keys with their types (Table 12-D). The server emits nothing outside these sets. RC-R3 WS-23 (SP-5): composition_delete_not_supported leaves the enum; no route emits it. RC-R3 SP-10 adds composition_limit_exceeded and composition_preview_limit_exceeded (Table 12-E, REQ-RC-034b)."
     },
     {
       "fingerprint": "c3669be57871cec3ba514af7761fb720fd42e62b3f693faad52b6958777b108c",
@@ -8882,6 +8882,66 @@
       "classification": "breaking",
       "owner_id": "module.reportcomposition",
       "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "e8700b600bac42a07c3778f7600962acd7eac3afece5d7b3dbc57ef767d3ec18",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 1.5.0 SP-11 (REQ-RC-019b): a diagram declaration carries every member. label_overrides, layout_mode and layout become required and lose their defaults, as on_unresolved does in each operation variant; the server no longer fills an omitted member, so the wire form is the canonical form."
+    },
+    {
+      "fingerprint": "51b813e9cc6b9fb2f8a88473ad33e1e92b8034fd6eceb7bdabe2631f85cfefa3",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 1.5.0 SP-11 (REQ-RC-019b): a diagram declaration carries every member. label_overrides, layout_mode and layout become required and lose their defaults, as on_unresolved does in each operation variant; the server no longer fills an omitted member, so the wire form is the canonical form."
+    },
+    {
+      "fingerprint": "28e7f657657ba83d99260819474db336695dd47733a60df1c96044db3a8d6c69",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "Report Composition 1.5.0 SP-11 (REQ-RC-019b): a diagram declaration carries every member. label_overrides, layout_mode and layout become required and lose their defaults, as on_unresolved does in each operation variant; the server no longer fills an omitted member, so the wire form is the canonical form."
+    },
+    {
+      "fingerprint": "5321196b18b3710847d6bae53933a1e2afab961d2c693170275841c963237ce1",
+      "classification": "non_behavioral",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R3 WS-23 G-30: the list route's 400 description names both Core list-query refusals."
+    },
+    {
+      "fingerprint": "c5040532a69c8d4d20cd44484127d578aacb1d2f7123fbff07e18f40b677b3f3",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R3 G-34 (SP-10, Table 6-G1): a diagram declaration holds at most 1,000 label overrides (maxItems)."
+    },
+    {
+      "fingerprint": "d39792240713300a03208d7591c286a6fad96b28a5088d02961bfffb3a697b0b",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R3 G-34 (SP-10, Table 6-G1): a manual layout holds at most 1,000 node positions (maxItems)."
+    },
+    {
+      "fingerprint": "dbcccdc15e9ae6d23b9441fa92506fedee4f0bb98d4ce4df4dd19f17d1657c2c",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R3 G-34 (SP-10, Table 6-G1): a manual layout holds at most 1,000 edge routes (maxItems)."
+    },
+    {
+      "fingerprint": "be8db21b9ef7c913c296cb2ef1f989bfafea347dfcb4745f927d027281461519",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R3 G-34: the 32-waypoint maximum of Table 10-G, which the server already enforced, is declared as maxItems."
+    },
+    {
+      "fingerprint": "f82711076c715f175537c9f8ef51eaa6cd14561fa8030acddfc6a7715bd6f4e2",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R3 SP-4 (REQ-RC-034a): ReportCompositionListItem is cartulary.report_composition_list_item.v1, the resource view without its three draft arrays."
+    },
+    {
+      "fingerprint": "97354775f161bd32605708de95d597e14f03484833ad5146a2ecd4665ebe543f",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R3 SP-4 (REQ-RC-034a): list items no longer carry deck_ops, diagram_decls or authored_texts, so a page cannot hold full drafts; a client reads a draft through the resource route. No client of the list route reads those members."
     }
   ]
 }

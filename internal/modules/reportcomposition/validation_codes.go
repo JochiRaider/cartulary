@@ -13,8 +13,10 @@ const (
 	CodeSchemaInvalid
 	CodeDuplicateID
 	CodeSourceInvalid
+	CodeLimitExceeded
 	CodeIncidentMismatch
 	CodePreviewInputInvalid
+	CodePreviewLimitExceeded
 	CodeTemplateMismatch
 	CodeIDMismatch
 	CodeNotFound
@@ -71,8 +73,10 @@ var validationCodes = [...]struct {
 	CodeSchemaInvalid:                {"composition_schema_invalid", stageSchema},
 	CodeDuplicateID:                  {"composition_duplicate_id", stageSchema},
 	CodeSourceInvalid:                {"composition_source_invalid", stageSchema},
+	CodeLimitExceeded:                {"composition_limit_exceeded", stageSchema},
 	CodeIncidentMismatch:             {"composition_incident_mismatch", stageResourceBinding},
 	CodePreviewInputInvalid:          {"composition_preview_input_invalid", stageResourceBinding},
+	CodePreviewLimitExceeded:         {"composition_preview_limit_exceeded", stageResourceBinding},
 	CodeTemplateMismatch:             {"composition_template_mismatch", stageResourceBinding},
 	CodeIDMismatch:                   {"composition_id_mismatch", stageResourceBinding},
 	CodeNotFound:                     {"composition_not_found", stageResourceBinding},

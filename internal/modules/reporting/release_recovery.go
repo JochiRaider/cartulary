@@ -23,88 +23,16 @@ func ValidateRetainedReleases(ctx context.Context, jobReader jobs.RetainedJobRea
 		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	var last *uuid.UUID
 	var materialized int64
-	for {
-		var id uuid.UUID
-		err := tx.QueryRow(ctx, `SELECT job_id FROM reporting_job_payloads WHERE job_kind='release_create' AND ($1::uuid IS NULL OR job_id>$1) ORDER BY job_id LIMIT 1`, last).Scan(&id)
-		if errors.Is(err, pgx.ErrNoRows) {
-			break
+	err = forEachRetainedRenderJobTx(ctx, tx, reportingJobKindReleaseCreate, retainedRenderPageSize, func(id uuid.UUID) error {
+		released, err := validateRetainedReleaseTx(ctx, jobReader, tx, references, id)
+		if released {
+			materialized++
 		}
-		if err != nil {
-			return err
-		}
-		a, digest, err := readRenderAdmissionTx(ctx, jobReader, tx, id)
-		if err != nil {
-			return err
-		}
-		seal, _, err := readRenderPreparationTx(ctx, tx, id, a, digest)
-		if err != nil {
-			return err
-		}
-		retained, err := jobReader.ReadRetainedExtensionJob(ctx, tx, id)
-		if err != nil {
-			return err
-		}
-		if err := references.ValidateBindingTx(ctx, tx, a.ReferencePacks); err != nil {
-			return err
-		}
-		metadata, err := renderAdmissionMetadata(a, seal)
-		if err != nil {
-			return err
-		}
-		unboundFailure := false
-		if retained.Resource.Status == jobs.StatusFailed || retained.Resource.Status == jobs.StatusCanceled {
-			failureRecord, _, err := readRenderFailureRecordTx(ctx, jobReader, tx, id)
-			if err != nil {
-				return err
-			}
-			unboundFailure = failureRecord.InputBinding == nil || failureRecord.InputBinding.PreparationSHA256 == nil
-		}
-		if seal == nil || unboundFailure {
-			if _, err := getReleaseRecordByCreateJobIDTx(ctx, tx, id); !errors.Is(err, ErrNotFound) {
-				return errors.New("reporting: unprepared render has release output")
-			}
-			if retained.Resource.Status == jobs.StatusSucceeded {
-				return errors.New("reporting: successful render lacks preparation")
-			}
-			if err := validateRetainedPreviewFailureTx(ctx, jobReader, tx, id, metadata, retained); err != nil {
-				return err
-			}
-			last = &id
-			continue
-		}
-		payload, err := getReleasePayloadTx(ctx, jobReader, tx, id)
-		if err != nil {
-			return err
-		}
-		record, err := getReleaseRecordByCreateJobIDTx(ctx, tx, id)
-		if errors.Is(err, ErrNotFound) {
-			switch retained.Resource.Status {
-			case jobs.StatusQueued, jobs.StatusRunning, jobs.StatusCancelRequested:
-			default:
-				return errors.New("reporting: terminal admitted render has no release outcome")
-			}
-			if err := validateRetainedRenderFailureTx(ctx, jobReader, tx, id, payload.renderInput, nil); err != nil {
-				return err
-			}
-			last = &id
-			continue
-		}
-		if err != nil {
-			return err
-		}
-		if err := validateReleaseAdmissionBinding(payload, id, record); err != nil {
-			return err
-		}
-		if err := validateReleaseJobOutcome(record, retained); err != nil {
-			return err
-		}
-		if _, err := validateStoredReleaseOutputTx(ctx, jobReader, tx, payload, record); err != nil {
-			return err
-		}
-		materialized++
-		last = &id
+		return err
+	})
+	if err != nil {
+		return err
 	}
 	var stored int64
 	if err := tx.QueryRow(ctx, `SELECT count(*) FROM reporting_releases`).Scan(&stored); err != nil {
@@ -114,6 +42,75 @@ func ValidateRetainedReleases(ctx context.Context, jobReader jobs.RetainedJobRea
 		return errors.New("reporting: orphaned release outcome")
 	}
 	return tx.Commit(ctx)
+}
+
+// validateRetainedReleaseTx validates one retained release Job and reports
+// whether it materialized a release.
+func validateRetainedReleaseTx(ctx context.Context, jobReader jobs.RetainedJobReader, tx pgx.Tx, references reference_data.RetainedBindingValidator, id uuid.UUID) (bool, error) {
+	a, digest, retained, err := readRetainedRenderTx(ctx, jobReader, tx, id)
+	if err != nil {
+		return false, err
+	}
+	seal, _, err := readRenderPreparationTx(ctx, tx, id, a, digest)
+	if err != nil {
+		return false, err
+	}
+	if err := references.ValidateBindingTx(ctx, tx, a.ReferencePacks); err != nil {
+		return false, err
+	}
+	metadata, err := renderAdmissionMetadata(a, seal)
+	if err != nil {
+		return false, err
+	}
+	unboundFailure := false
+	if retained.Resource.Status == jobs.StatusFailed || retained.Resource.Status == jobs.StatusCanceled {
+		failureRecord, _, err := readRenderFailureRecordTx(ctx, jobReader, tx, id)
+		if err != nil {
+			return false, err
+		}
+		unboundFailure = failureRecord.InputBinding == nil || failureRecord.InputBinding.PreparationSHA256 == nil
+	}
+	if seal == nil || unboundFailure {
+		if _, err := getReleaseRecordByCreateJobIDTx(ctx, tx, id); !errors.Is(err, ErrNotFound) {
+			return false, errors.New("reporting: unprepared render has release output")
+		}
+		if retained.Resource.Status == jobs.StatusSucceeded {
+			return false, errors.New("reporting: successful render lacks preparation")
+		}
+		if err := validateRetainedPreviewFailureTx(ctx, jobReader, tx, id, metadata, retained); err != nil {
+			return false, err
+		}
+		return false, nil
+	}
+	payload, err := getReleasePayloadTx(ctx, jobReader, tx, id)
+	if err != nil {
+		return false, err
+	}
+	record, err := getReleaseRecordByCreateJobIDTx(ctx, tx, id)
+	if errors.Is(err, ErrNotFound) {
+		switch retained.Resource.Status {
+		case jobs.StatusQueued, jobs.StatusRunning, jobs.StatusCancelRequested:
+		default:
+			return false, errors.New("reporting: terminal admitted render has no release outcome")
+		}
+		if err := validateRetainedRenderFailureTx(ctx, jobReader, tx, id, payload.renderInput, nil); err != nil {
+			return false, err
+		}
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if err := validateReleaseAdmissionBinding(payload, id, record); err != nil {
+		return false, err
+	}
+	if err := validateReleaseJobOutcome(record, retained); err != nil {
+		return false, err
+	}
+	if _, err := validateStoredReleaseOutputTx(ctx, jobReader, tx, payload, record); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 func validateStoredReleaseOutputTx(ctx context.Context, jobReader jobs.RetainedJobReader, tx pgx.Tx, payload releaseCreateJobPayload, record ReleaseRecord) (RenderedRelease, error) {

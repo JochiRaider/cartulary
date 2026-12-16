@@ -3,6 +3,8 @@ package reporting
 import (
 	"fmt"
 	"strings"
+
+	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 )
 
 func diagramEdgeConnector(direction string) (string, bool) {
@@ -19,7 +21,7 @@ func diagramEdgeConnector(direction string) (string, bool) {
 }
 
 // Passive SVG uses explicit geometry, never URL markers or external resources.
-func writeDiagramArrow(out *strings.Builder, tip, previous diagramPoint) {
+func writeDiagramArrow(out *strings.Builder, tip, previous reportcomposition.Point) {
 	dx, dy := previous.X-tip.X, previous.Y-tip.Y
 	abs := func(v int) int {
 		if v < 0 {
@@ -39,7 +41,7 @@ func writeDiagramArrow(out *strings.Builder, tip, previous diagramPoint) {
 			uy = -1
 		}
 	}
-	base := diagramPoint{tip.X + 6*ux, tip.Y + 6*uy}
+	base := reportcomposition.Point{X: tip.X + 6*ux, Y: tip.Y + 6*uy}
 	fmt.Fprintf(out, "  <polygon points=\"%d %d %d %d %d %d\" fill=\"#334155\"/>\n", tip.X, tip.Y, base.X-3*uy, base.Y+3*ux, base.X+3*uy, base.Y-3*ux)
 }
 

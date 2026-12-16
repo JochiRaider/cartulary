@@ -308,6 +308,12 @@
       "filename": "00051_report_composition_append_only_pins.sql",
       "sha256": "2434543e571bf9401655f0773f83d5f7f6c770ed75797255be7c79efa07bec7c",
       "historical_phase_shaped": false
+    },
+    {
+      "version": 52,
+      "filename": "00052_report_composition_keys_and_draft_bytes.sql",
+      "sha256": "f4c256f3099e446afaef3e029d9e85512a482179ef5d0f6f911ca5e0fb677ff0",
+      "historical_phase_shaped": false
     }
   ]
 }

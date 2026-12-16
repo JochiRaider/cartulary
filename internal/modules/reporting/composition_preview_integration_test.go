@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -18,6 +19,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/app/server"
 	"github.com/JochiRaider/cartulary/internal/modules/auth/testsupport/flowtest"
 	"github.com/JochiRaider/cartulary/internal/modules/incidents/testsupport/scenariotest"
+	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 	"github.com/JochiRaider/cartulary/internal/modules/reporting"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
@@ -359,6 +361,7 @@ SELECT count(*)
 	), http.StatusAccepted)["data"].(map[string]any)
 	tokenReleaseID := requireSucceededJobResourceID(t, harness, adminLogin, tokenReleaseJob, "release")
 	assertConcurrentReportingAdmissions(t, harness, adminLogin, incidentID)
+	assertRetainedRenderPages(t, harness)
 	assertDeclaredTemplateImageAdmissions(t, harness, adminLogin, snapshotID, incidentID, assetPack)
 	assertReportingPrivateBackupRestore(t, runtime, harness, tokenReleaseID, tokenizedID)
 	assertUnfinishedPreviewReadiness(t, harness, manager, transactions, runner, adminUserID.String(), func(txn string) map[string]any { return createPreview(txn, "draft", nil) })
@@ -369,4 +372,23 @@ SELECT count(*)
 			httptestx.WithCookies(adminLogin.Session, adminLogin.CSRF), httptestx.WithHeader(authn.CSRFHeaderName, adminLogin.CSRF.Value),
 		), http.StatusAccepted)["data"].(map[string]any)
 	})
+	// REQ-RC-034b: the runner is closed, so the previews still queued or
+	// running count against the incident's cap. Fill it, and the next preview
+	// is refused with nothing admitted.
+	nonterminal := `SELECT count(*) FROM jobs WHERE scope_kind='incident' AND incident_id::text=$1 AND job_kind=$2 AND status IN ('queued','running','cancel_requested')`
+	for held := dbassert.CountSQL(t, harness.DB, nonterminal, incidentID, reporting.CompositionPreviewJobKind); held < reportcomposition.DefaultPreviewJobLimit; held++ {
+		createPreview("txn-preview-cap-"+strconv.Itoa(held), "draft", nil)
+	}
+	beforeJobs := dbassert.CountSQL(t, harness.DB, `SELECT count(*) FROM jobs`)
+	beforeSources := dbassert.CountSQL(t, harness.DB, `SELECT count(*) FROM report_composition_preview_attempts`)
+	beforeReceipts := dbassert.CountSQL(t, harness.DB, `SELECT count(*) FROM route_idempotency`)
+	overCap := httptestx.RequireErrorEnvelope(t, httptestx.DoJSON(t, http.DefaultClient, http.MethodPost, previewURL, previewRequest("txn-preview-over-cap", "draft", nil),
+		httptestx.WithCookies(adminLogin.Session, adminLogin.CSRF), httptestx.WithHeader(authn.CSRFHeaderName, adminLogin.CSRF.Value)), http.StatusConflict, "conflict")
+	if overCap["error"].(map[string]any)["details"].(map[string]any)["validation_code"] != "composition_preview_limit_exceeded" {
+		t.Fatal("a preview over the cap", overCap)
+	}
+	if dbassert.CountSQL(t, harness.DB, `SELECT count(*) FROM jobs`) != beforeJobs || dbassert.CountSQL(t, harness.DB, `SELECT count(*) FROM report_composition_preview_attempts`) != beforeSources ||
+		dbassert.CountSQL(t, harness.DB, `SELECT count(*) FROM route_idempotency`) != beforeReceipts {
+		t.Fatal("a preview over the cap admitted state")
+	}
 }

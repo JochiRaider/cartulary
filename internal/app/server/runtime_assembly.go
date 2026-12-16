@@ -1500,17 +1500,17 @@ func (assembly runtimeAssembly) build(ctx context.Context) (_ *Runtime, resultEr
 		},
 	}, jobTransactions, jobManager, runtime.jobRunner)
 	reportingRoutes := reporting.RegisterRoutes(reportingRouteOptions)
-	var compositionPreviewJobs reportcomposition.PreviewJobPort
+	// The composition routes exist only with Snapshot Reporting, whose
+	// preview Jobs they admit; unadmitted, the binding below is skipped.
+	var reportCompositionRoutes httpapi.RouteRegistrar
 	if snapshotReportingRoutesAdmitted {
-		compositionPreviewJobs, err = reporting.NewCompositionPreviewJobPort(runtime.jobRunner, jobTransactions, referenceRetention, templatePacks, reportingRouteOptions.GraphSourceProviders...)
+		compositionPreviewJobs, err := reporting.NewCompositionPreviewJobPort(runtime.jobRunner, jobTransactions, referenceRetention, templatePacks, reportcomposition.DefaultPreviewJobLimit, reportingRouteOptions.GraphSourceProviders...)
 		if err != nil {
 			runtime.Close()
 			return nil, fmt.Errorf("compose Report Composition preview job port: %w", err)
 		}
+		reportCompositionRoutes = reportcomposition.RegisterRoutes(compositionPreviewJobs)
 	}
-	reportCompositionRoutes := reportcomposition.RegisterRoutes(reportcomposition.RouteOptions{
-		PreviewJobs: compositionPreviewJobs,
-	})
 	moduleOverrides := maps.Clone(testRuntimeDeps.ModuleOverrides)
 	delete(moduleOverrides, networkflow.KeyRingsOverrideKey)
 	authRouteOptions := []auth.RouteOption{}

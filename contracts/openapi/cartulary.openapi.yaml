@@ -5904,10 +5904,10 @@
                 }
               }
             },
-            "description": "Invalid list request",
+            "description": "Invalid list query or pagination request",
             "x-cartulary-error-codes": [
-              "invalid_pagination_request",
-              "invalid_request"
+              "invalid_list_query",
+              "invalid_pagination_request"
             ]
           },
           "401": {
@@ -18527,6 +18527,7 @@
         "items": {
           "$ref": "#/components/schemas/AuthoredText"
         },
+        "maxItems": 1000,
         "type": "array"
       },
       "CompositionBlockAnchor": {
@@ -18564,6 +18565,7 @@
         "items": {
           "$ref": "#/components/schemas/CompositionOp"
         },
+        "maxItems": 1000,
         "type": "array"
       },
       "CompositionDiagramAnchor": {
@@ -18599,10 +18601,10 @@
             "type": "string"
           },
           "label_overrides": {
-            "default": [],
             "items": {
               "$ref": "#/components/schemas/CompositionLabelOverride"
             },
+            "maxItems": 1000,
             "type": "array"
           },
           "layout": {
@@ -18616,7 +18618,6 @@
             ]
           },
           "layout_mode": {
-            "default": "auto",
             "enum": [
               "auto",
               "manual"
@@ -18653,7 +18654,10 @@
           "diagram_kind",
           "diagram_source_kind",
           "source_graph_view_id",
-          "selection_rule"
+          "selection_rule",
+          "label_overrides",
+          "layout_mode",
+          "layout"
         ],
         "type": "object"
       },
@@ -18661,6 +18665,7 @@
         "items": {
           "$ref": "#/components/schemas/CompositionDiagramDecl"
         },
+        "maxItems": 100,
         "type": "array"
       },
       "CompositionDiagramLayout": {
@@ -18723,6 +18728,7 @@
                     ],
                     "type": "object"
                   },
+                  "maxItems": 32,
                   "type": "array"
                 }
               },
@@ -18733,6 +18739,7 @@
               ],
               "type": "object"
             },
+            "maxItems": 1000,
             "type": "array"
           },
           "node_positions": {
@@ -18768,6 +18775,7 @@
               ],
               "type": "object"
             },
+            "maxItems": 1000,
             "type": "array"
           },
           "schema_id": {
@@ -18926,7 +18934,6 @@
         "additionalProperties": false,
         "properties": {
           "on_unresolved": {
-            "default": "fail",
             "enum": [
               "fail",
               "drop"
@@ -18955,7 +18962,8 @@
         "required": [
           "op_id",
           "op_kind",
-          "payload"
+          "payload",
+          "on_unresolved"
         ],
         "type": "object"
       },
@@ -18963,7 +18971,6 @@
         "additionalProperties": false,
         "properties": {
           "on_unresolved": {
-            "default": "fail",
             "enum": [
               "fail",
               "drop"
@@ -18992,7 +18999,8 @@
         "required": [
           "op_id",
           "op_kind",
-          "payload"
+          "payload",
+          "on_unresolved"
         ],
         "type": "object"
       },
@@ -19000,7 +19008,6 @@
         "additionalProperties": false,
         "properties": {
           "on_unresolved": {
-            "default": "fail",
             "enum": [
               "fail",
               "drop"
@@ -19029,7 +19036,8 @@
         "required": [
           "op_id",
           "op_kind",
-          "payload"
+          "payload",
+          "on_unresolved"
         ],
         "type": "object"
       },
@@ -19037,7 +19045,6 @@
         "additionalProperties": false,
         "properties": {
           "on_unresolved": {
-            "default": "fail",
             "enum": [
               "fail",
               "drop"
@@ -19078,7 +19085,8 @@
         "required": [
           "op_id",
           "op_kind",
-          "payload"
+          "payload",
+          "on_unresolved"
         ],
         "type": "object"
       },
@@ -19086,7 +19094,6 @@
         "additionalProperties": false,
         "properties": {
           "on_unresolved": {
-            "default": "fail",
             "enum": [
               "fail",
               "drop"
@@ -19127,7 +19134,8 @@
         "required": [
           "op_id",
           "op_kind",
-          "payload"
+          "payload",
+          "on_unresolved"
         ],
         "type": "object"
       },
@@ -19135,7 +19143,6 @@
         "additionalProperties": false,
         "properties": {
           "on_unresolved": {
-            "default": "fail",
             "enum": [
               "fail",
               "drop"
@@ -19173,7 +19180,8 @@
         "required": [
           "op_id",
           "op_kind",
-          "payload"
+          "payload",
+          "on_unresolved"
         ],
         "type": "object"
       },
@@ -19181,7 +19189,6 @@
         "additionalProperties": false,
         "properties": {
           "on_unresolved": {
-            "default": "fail",
             "enum": [
               "fail",
               "drop"
@@ -19218,7 +19225,8 @@
         "required": [
           "op_id",
           "op_kind",
-          "payload"
+          "payload",
+          "on_unresolved"
         ],
         "type": "object"
       },
@@ -19226,7 +19234,6 @@
         "additionalProperties": false,
         "properties": {
           "on_unresolved": {
-            "default": "fail",
             "enum": [
               "fail",
               "drop"
@@ -19259,7 +19266,8 @@
         "required": [
           "op_id",
           "op_kind",
-          "payload"
+          "payload",
+          "on_unresolved"
         ],
         "type": "object"
       },
@@ -19267,7 +19275,6 @@
         "additionalProperties": false,
         "properties": {
           "on_unresolved": {
-            "default": "fail",
             "enum": [
               "fail",
               "drop"
@@ -19300,7 +19307,8 @@
         "required": [
           "op_id",
           "op_kind",
-          "payload"
+          "payload",
+          "on_unresolved"
         ],
         "type": "object"
       },
@@ -19308,7 +19316,6 @@
         "additionalProperties": false,
         "properties": {
           "on_unresolved": {
-            "default": "fail",
             "enum": [
               "fail",
               "drop"
@@ -19328,6 +19335,7 @@
                 "items": {
                   "$ref": "#/components/schemas/CompositionSectionAnchor"
                 },
+                "maxItems": 500,
                 "minItems": 1,
                 "type": "array",
                 "uniqueItems": true
@@ -19342,7 +19350,8 @@
         "required": [
           "op_id",
           "op_kind",
-          "payload"
+          "payload",
+          "on_unresolved"
         ],
         "type": "object"
       },
@@ -19350,7 +19359,6 @@
         "additionalProperties": false,
         "properties": {
           "on_unresolved": {
-            "default": "fail",
             "enum": [
               "fail",
               "drop"
@@ -19383,7 +19391,8 @@
         "required": [
           "op_id",
           "op_kind",
-          "payload"
+          "payload",
+          "on_unresolved"
         ],
         "type": "object"
       },
@@ -19507,15 +19516,16 @@
             "enum": [
               "composition_schema_invalid",
               "composition_duplicate_id",
+              "composition_limit_exceeded",
               "composition_incident_mismatch",
               "composition_preview_input_invalid",
+              "composition_preview_limit_exceeded",
               "composition_template_mismatch",
               "composition_id_mismatch",
               "composition_not_found",
               "composition_version_not_found",
               "composition_draft_version_conflict",
               "composition_version_bound",
-              "composition_delete_not_supported",
               "composition_digest_mismatch",
               "composition_source_invalid",
               "composition_validation_context_invalid",
@@ -27243,7 +27253,7 @@
             "properties": {
               "composition_resources": {
                 "items": {
-                  "$ref": "#/components/schemas/ReportCompositionResource"
+                  "$ref": "#/components/schemas/ReportCompositionListItem"
                 },
                 "type": "array"
               }
@@ -27260,6 +27270,74 @@
         "required": [
           "data",
           "meta"
+        ],
+        "type": "object"
+      },
+      "ReportCompositionListItem": {
+        "additionalProperties": false,
+        "properties": {
+          "authored_against_snapshot_id": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CompositionIdentifier"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "composition_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "draft_version": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "incident_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "latest_composition_version": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CompositionVersion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "release_bound_versions": {
+            "items": {
+              "$ref": "#/components/schemas/CompositionVersion"
+            },
+            "type": "array"
+          },
+          "retired_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "template_id": {
+            "$ref": "#/components/schemas/CompositionIdentifier"
+          },
+          "template_version": {
+            "$ref": "#/components/schemas/CompositionIdentifier"
+          }
+        },
+        "required": [
+          "composition_id",
+          "incident_id",
+          "template_id",
+          "template_version",
+          "draft_version",
+          "authored_against_snapshot_id",
+          "latest_composition_version",
+          "release_bound_versions",
+          "retired_at"
         ],
         "type": "object"
       },

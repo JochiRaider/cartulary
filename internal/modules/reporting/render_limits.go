@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/JochiRaider/cartulary/internal/modules/reporting/limitcontract"
 	"github.com/JochiRaider/cartulary/internal/modules/reporting/textcontract"
 	"github.com/JochiRaider/cartulary/internal/platform/renderprocess"
 )
@@ -34,12 +35,12 @@ var renderLimitRules = map[string]renderLimitRule{
 	"timeout.determinism_rerender":     {0, 900, "seconds", "", ""},
 	"timeout.total_attempt":            {900, 1800, "seconds", "", ""},
 	"export_model.canonical_bytes":     {64 << 20, 128 << 20, "bytes", "export_model_resource_limit_exceeded", "export_model_canonical_bytes_exceeded"},
-	"sections.count":                   {100, 500, "count", "export_model_resource_limit_exceeded", "sections_count_exceeded"},
+	"sections.count":                   {100, limitcontract.SectionsCountHardLimit, "count", "export_model_resource_limit_exceeded", "sections_count_exceeded"},
 	"blocks.count":                     {10000, 50000, "count", "export_model_resource_limit_exceeded", "blocks_count_exceeded"},
 	"fields.count":                     {100000, 250000, "count", "export_model_resource_limit_exceeded", "fields_count_exceeded"},
 	"records.count":                    {50000, 100000, "count", "export_model_resource_limit_exceeded", "records_count_exceeded"},
 	"relationships.count":              {100000, 250000, "count", "export_model_resource_limit_exceeded", "relationships_count_exceeded"},
-	"diagrams.count":                   {50, 100, "count", "export_model_resource_limit_exceeded", "diagrams_count_exceeded"},
+	"diagrams.count":                   {50, limitcontract.DiagramsCountHardLimit, "count", "export_model_resource_limit_exceeded", "diagrams_count_exceeded"},
 	"subjects.count":                   {25000, 50000, "count", "token_manifest_invalid", "subject_limit_exceeded"},
 	"support_refs.count":               {100000, 250000, "count", "support_ref_limit_exceeded", "support_ref_limit_exceeded"},
 	"composition.authored_title_chars": {textcontract.AuthoredTitleDefaultLimit, textcontract.AuthoredTitleHardLimit, "count", "composition_invalid", "authored_title_limit_exceeded"},

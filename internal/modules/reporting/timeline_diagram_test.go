@@ -8,6 +8,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 )
 
 func fixtureTimelineComposition(t *testing.T, contract TemplateContract, incidentID, kind string, ids []string) json.RawMessage {
@@ -27,8 +29,8 @@ func fixtureTimelineComposition(t *testing.T, contract TemplateContract, inciden
 	return sealedReportingCompositionFixture(t, raw, incidentID, contract)
 }
 
-func fixtureTimelineDeclaration(kind string, ids []string) compositionDiagramDecl {
-	return compositionDiagramDecl{
+func fixtureTimelineDeclaration(kind string, ids []string) reportcomposition.DiagramDecl {
+	return reportcomposition.DiagramDecl{
 		DeclID: "timeline", DiagramKind: kind, DiagramSourceKind: "timeline", LayoutMode: "auto",
 		SelectionRule: diagramSelectionRule{SchemaID: "diagram_selection_rule.v1", RuleID: "timeline_sequence",
 			VertexRefs: []string{}, EdgeRefs: []string{}, SeedVertexRefs: []string{}, EdgeKindFilter: []string{},
@@ -104,13 +106,13 @@ func testTimelineDiagramSelection(t *testing.T) {
 			t.Fatal("composition authorized external truncation")
 		}
 	}
-	override := diagramLabelOverride{Label: "Presentation"}
+	override := reportcomposition.LabelOverride{Label: "Presentation"}
 	override.Target.Kind, override.Target.Ref = "vertex", "event-early"
-	if err := applyDiagramLabelOverrides(&diagram, []diagramLabelOverride{override}); err != nil || diagram.Nodes[0].Label != "Presentation" {
+	if err := applyDiagramLabelOverrides(&diagram, []reportcomposition.LabelOverride{override}); err != nil || diagram.Nodes[0].Label != "Presentation" {
 		t.Fatal("exact label target unresolved", err)
 	}
 	override.Target.Ref = "n0001"
-	if err := applyDiagramLabelOverrides(&diagram, []diagramLabelOverride{override}); err == nil {
+	if err := applyDiagramLabelOverrides(&diagram, []reportcomposition.LabelOverride{override}); err == nil {
 		t.Fatal("renderer identity used as source ref")
 	}
 }

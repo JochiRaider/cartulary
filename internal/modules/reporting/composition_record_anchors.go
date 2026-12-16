@@ -1,5 +1,7 @@
 package reporting
 
+import "github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
+
 // This is a private lookup over admitted provenance, not an alternative record
 // identity. Auxiliary sources never become Core records through a shared ID.
 type deckRecordAnchors struct {
@@ -21,10 +23,7 @@ func newDeckRecordAnchors(records []ReportingRecordSummary, sources []ReportingS
 	return index
 }
 
-func (index *deckRecordAnchors) resolve(anchor *compositionRecordAnchor) error {
-	if anchor.AnchorKind != "record_anchor" || anchor.RecordID == "" {
-		return compositionFailure("invalid_scalar_value")
-	}
+func (index *deckRecordAnchors) resolve(anchor *reportcomposition.RecordAnchor) error {
 	if index == nil || index.counts[anchor.RecordID] == 0 {
 		return compositionFailure("composition_anchor_unresolved")
 	}

@@ -22,7 +22,7 @@ type PreviewReceiptReconciler struct{}
 func (PreviewReceiptReconciler) ReconcileFinalIdempotencyOutcomeTx(ctx context.Context, tx pgx.Tx, key jobs.RouteIdempotencyKey, requestHash []byte, job jobs.Resource) (bool, error) {
 	invalid := errors.New("reportcomposition: incompatible preview admission receipt")
 	jobID, err := uuid.Parse(job.JobID)
-	if err != nil || key.RouteKey != "report_compositions.preview" || key.ActorUserID == uuid.Nil || key.ClientTxnID == "" {
+	if err != nil || key.RouteKey != PreviewRouteKey || key.ActorUserID == uuid.Nil || key.ClientTxnID == "" {
 		return false, invalid
 	}
 	source, err := PreviewSourceForRenderTx(ctx, tx, jobID)

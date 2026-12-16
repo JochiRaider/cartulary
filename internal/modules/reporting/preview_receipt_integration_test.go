@@ -24,7 +24,7 @@ func assertPreviewReceiptIntegrity(t *testing.T, harness *appsupport.ServerHarne
 	if err != nil {
 		t.Fatal(err)
 	}
-	key := jobs.NewRouteIdempotencyKey("report_compositions.preview", source.CreatedByUserID, source.CompositionID.String(), clientTxn)
+	key := jobs.NewRouteIdempotencyKey(reportcomposition.PreviewRouteKey, source.CreatedByUserID, source.CompositionID.String(), clientTxn)
 	actor := source.CreatedByUserID.String()
 	job := jobs.Resource{JobID: jobText, Scope: jobs.Scope{Kind: jobs.ScopeKindIncident, IncidentID: &source.IncidentID}, SubmittedByUserID: &actor}
 	var original, digest []byte

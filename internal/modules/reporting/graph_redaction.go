@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 	"github.com/JochiRaider/cartulary/internal/modules/reporting/graphsourcecontract"
 )
 
@@ -25,7 +26,7 @@ type graphRedactionSelection struct {
 	sources  map[string]reportingFieldSource
 }
 
-func prepareGraphRedaction(ctx context.Context, input renderInput, composition *renderComposition) (graphRedactionSelection, error) {
+func prepareGraphRedaction(ctx context.Context, input renderInput, composition *reportcomposition.RenderSource) (graphRedactionSelection, error) {
 	selection := graphRedactionSelection{diagrams: map[string]selectedGraphDiagram{}, sources: map[string]reportingFieldSource{}}
 	decls, _, err := resolveDiagramDeclarations(input.TemplateContract, composition)
 	if err != nil {
@@ -57,7 +58,7 @@ func prepareGraphRedaction(ctx context.Context, input renderInput, composition *
 	return selection, nil
 }
 
-func (selection *graphRedactionSelection) include(decl compositionDiagramDecl, ref sourceProjectionRef, resolved resolvedGraphResult, scope string) error {
+func (selection *graphRedactionSelection) include(decl reportcomposition.DiagramDecl, ref sourceProjectionRef, resolved resolvedGraphResult, scope string) error {
 	invalid := newRenderValidationError("graph_projection_unavailable", "graph_projection_digest_mismatch")
 	if resolved.Ref != ref || resolved.Result.Binding != ref.binding() || !validGraphLabelCandidates(graphsourcecontract.Result{Projection: resolved.Result, LabelCandidates: resolved.LabelCandidates}) {
 		return invalid
@@ -166,7 +167,7 @@ func (selection *graphRedactionSelection) component(diagramID, collection, id st
 	return path, nil
 }
 
-func graphDiagramFromSelection(decl compositionDiagramDecl, selected selectedGraphDiagram, model RedactedExportModel) (reportingDiagramModel, error) {
+func graphDiagramFromSelection(decl reportcomposition.DiagramDecl, selected selectedGraphDiagram, model RedactedExportModel) (reportingDiagramModel, error) {
 	fields := map[string]RedactedField{}
 	for _, field := range model.Fields {
 		fields[field.Path] = field

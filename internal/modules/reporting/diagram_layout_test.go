@@ -7,6 +7,8 @@ import (
 	"errors"
 	"strings"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 )
 
 func manualDiagramFixture() reportingDiagramModel {
@@ -14,8 +16,8 @@ func manualDiagramFixture() reportingDiagramModel {
 		IncludedVertexRefs: []string{"opaque:b:ref", "opaque:a:ref"}, IncludedEdgeRefs: []string{"opaque:edge"},
 		Nodes: []reportingDiagramNode{{NodeID: "n0001", Label: "B & literal"}, {NodeID: "n0002", Label: "A"}},
 		Edges: []reportingDiagramEdge{{Direction: "forward", EdgeID: "e0001", From: "n0001", To: "n0002", Label: "next"}},
-		CompositionLayout: &compositionDiagramLayout{SchemaID: "composition_diagram_layout.v1", CoordinateSpace: diagramCoordinateSpace{Unit: "css_px", Origin: "top_left", Width: 400, Height: 300},
-			NodePositions: []diagramNodePosition{{TargetRef: "opaque:a:ref", X: 200, Y: 100, Width: 60, Height: 40}, {TargetRef: "opaque:b:ref", X: 10, Y: 20, Width: 80, Height: 40}}, EdgeRoutes: []diagramEdgeRoute{}},
+		CompositionLayout: &reportcomposition.Layout{SchemaID: "composition_diagram_layout.v1", CoordinateSpace: reportcomposition.CoordinateSpace{Unit: "css_px", Origin: "top_left", Width: 400, Height: 300},
+			NodePositions: []reportcomposition.NodePosition{{TargetRef: "opaque:a:ref", X: 200, Y: 100, Width: 60, Height: 40}, {TargetRef: "opaque:b:ref", X: 10, Y: 20, Width: 80, Height: 40}}, EdgeRoutes: []reportcomposition.EdgeRoute{}},
 	}
 }
 
@@ -46,21 +48,24 @@ func testManualDiagramLayout(t *testing.T) {
 	if err != nil || !bytes.Equal(before, after) {
 		t.Fatal("layout mutated admitted input")
 	}
-	for _, example := range []struct{ toward, want diagramPoint }{
-		{diagramPoint{200, 40}, diagramPoint{90, 40}}, {diagramPoint{0, 40}, diagramPoint{10, 40}},
-		{diagramPoint{50, 200}, diagramPoint{50, 60}}, {diagramPoint{50, 0}, diagramPoint{50, 20}},
-		{diagramPoint{70, 60}, diagramPoint{90, 40}}, {diagramPoint{30, 20}, diagramPoint{10, 40}},
+	for _, example := range []struct{ toward, want reportcomposition.Point }{
+		{reportcomposition.Point{X: 200, Y: 40}, reportcomposition.Point{X: 90, Y: 40}}, {reportcomposition.Point{X: 0, Y: 40}, reportcomposition.Point{X: 10, Y: 40}},
+		{reportcomposition.Point{X: 50, Y: 200}, reportcomposition.Point{X: 50, Y: 60}}, {reportcomposition.Point{X: 50, Y: 0}, reportcomposition.Point{X: 50, Y: 20}},
+		{reportcomposition.Point{X: 70, Y: 60}, reportcomposition.Point{X: 90, Y: 40}}, {reportcomposition.Point{X: 30, Y: 20}, reportcomposition.Point{X: 10, Y: 40}},
 	} {
 		got, err := diagramEdgeEndpoint(d.CompositionLayout.NodePositions[1], example.toward)
 		if err != nil || got != example.want {
 			t.Fatal("endpoint side/tie rule", got, err)
 		}
 	}
-	d.CompositionLayout.EdgeRoutes = []diagramEdgeRoute{{TargetRef: "opaque:edge", RouteKind: "polyline", Waypoints: []diagramPoint{{X: 50, Y: 150}, {X: 230, Y: 150}}}}
+	d.CompositionLayout.EdgeRoutes = []reportcomposition.EdgeRoute{{TargetRef: "opaque:edge", RouteKind: "polyline", Waypoints: []reportcomposition.Point{{X: 50, Y: 150}, {X: 230, Y: 150}}}}
 	data, err = serializeManualDiagramSVG(d)
 	if err != nil || !bytes.Contains(data, []byte(`d="M50 60 L50 150 L230 150 L230 140"`)) {
 		t.Fatal("authored route/endpoint order", err)
 	}
+	// The layout's shape, bounds, target order and distinct targets are
+	// Composition's rules (Tables 10-D to 10-G), witnessed by its document
+	// tests. What Reporting checks needs the selected diagram.
 	for name, test := range map[string]struct {
 		change func(*reportingDiagramModel)
 		reason string
@@ -68,22 +73,13 @@ func testManualDiagramLayout(t *testing.T) {
 		"missing position": {func(d *reportingDiagramModel) {
 			d.CompositionLayout.NodePositions = d.CompositionLayout.NodePositions[:1]
 		}, "diagram_layout_missing_node_position"},
-		"duplicate position": {func(d *reportingDiagramModel) {
-			d.CompositionLayout.NodePositions = append(d.CompositionLayout.NodePositions, d.CompositionLayout.NodePositions[0])
-		}, "diagram_layout_duplicate_target"},
 		"unknown position": {func(d *reportingDiagramModel) { d.CompositionLayout.NodePositions[0].TargetRef = "n0001" }, "diagram_layout_unknown_target"},
-		"bounds":           {func(d *reportingDiagramModel) { d.CompositionLayout.NodePositions[0].Width = 401 }, "diagram_layout_invalid"},
-		"negative":         {func(d *reportingDiagramModel) { d.CompositionLayout.NodePositions[0].X = -1 }, "diagram_layout_invalid"},
-		"order": {func(d *reportingDiagramModel) {
-			d.CompositionLayout.NodePositions[0], d.CompositionLayout.NodePositions[1] = d.CompositionLayout.NodePositions[1], d.CompositionLayout.NodePositions[0]
-		}, "diagram_layout_invalid"},
 		"unknown route": {func(d *reportingDiagramModel) {
-			d.CompositionLayout.EdgeRoutes = []diagramEdgeRoute{{TargetRef: "n0001"}}
+			d.CompositionLayout.EdgeRoutes = []reportcomposition.EdgeRoute{{TargetRef: "n0001"}}
 		}, "diagram_layout_unknown_target"},
 		"zero vector": {func(d *reportingDiagramModel) {
-			d.CompositionLayout.EdgeRoutes = []diagramEdgeRoute{{TargetRef: "opaque:edge", RouteKind: "polyline", Waypoints: []diagramPoint{{X: 50, Y: 40}}}}
+			d.CompositionLayout.EdgeRoutes = []reportcomposition.EdgeRoute{{TargetRef: "opaque:edge", RouteKind: "polyline", Waypoints: []reportcomposition.Point{{X: 50, Y: 40}}}}
 		}, "diagram_layout_invalid"},
-		"wrong kind": {func(d *reportingDiagramModel) { d.DiagramKind = "sequence" }, "diagram_layout_invalid"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			candidate := manualDiagramFixture()
@@ -144,52 +140,51 @@ func testCompositionDiagramOperations(t *testing.T) {
 	contract, _ := ResolveTemplateContract(DefaultTemplateID, DefaultTemplateVersion)
 	contract.Sections[0].DiagramDecls = []TemplateDiagramDeclaration{{DeclID: "original", DiagramKind: "flowchart", DiagramSourceKind: "timeline"}}
 	replacement := "original"
-	composition := &renderComposition{DiagramDecls: []compositionDiagramDecl{{DeclID: replacement, ReplacesDeclID: &replacement, DiagramKind: "sequence", DiagramSourceKind: "timeline", LayoutMode: "auto"}}}
+	composition := testDocument(reportcomposition.Document{DiagramDecls: []reportcomposition.DiagramDecl{{DeclID: replacement, ReplacesDeclID: &replacement, DiagramKind: "sequence", DiagramSourceKind: "timeline", LayoutMode: "auto"}}})
 	decls, owned, err := resolveDiagramDeclarations(contract, composition)
 	if err != nil || len(decls) != 1 || !owned[replacement] || decls[0].DiagramKind != "sequence" {
 		t.Fatal("replacement did not precede uniqueness check", err)
 	}
 	missing := "missing"
-	for _, d := range []compositionDiagramDecl{{DeclID: "original"}, {DeclID: "missing", ReplacesDeclID: &missing}, {DeclID: "renamed", ReplacesDeclID: &replacement}} {
-		if _, _, err := resolveDiagramDeclarations(contract, &renderComposition{DiagramDecls: []compositionDiagramDecl{d}}); err == nil {
+	// A replacement under another id is Composition's rule (Table 10-A).
+	for _, d := range []reportcomposition.DiagramDecl{{DeclID: "original"}, {DeclID: "missing", ReplacesDeclID: &missing}} {
+		if _, _, err := resolveDiagramDeclarations(contract, testDocument(reportcomposition.Document{DiagramDecls: []reportcomposition.DiagramDecl{d}})); err == nil {
 			t.Fatal("invalid replacement/collision accepted")
 		}
 	}
-	anchor := &compositionDiagramAnchor{AnchorKind: "diagram_anchor", DeclarationID: "manual"}
+	anchor := &reportcomposition.DiagramAnchor{AnchorKind: "diagram_anchor", DeclarationID: "manual"}
 	d := manualDiagramFixture()
-	override := diagramLabelOverride{Label: "First"}
+	override := reportcomposition.LabelOverride{Label: "First"}
 	override.Target.Kind = "vertex"
 	override.Target.Ref = d.IncludedVertexRefs[0]
-	op := compositionDeckOp{OpKind: "override_diagram_labels", OnUnresolved: "fail", Payload: compositionOpPayload{DiagramAnchor: anchor, LabelOverrides: []diagramLabelOverride{override}}}
+	op := reportcomposition.Operation{OpKind: "override_diagram_labels", OnUnresolved: "fail", Payload: reportcomposition.OperationPayload{DiagramAnchor: anchor, LabelOverrides: []reportcomposition.LabelOverride{override}}}
 	later := op
-	later.Payload.LabelOverrides = []diagramLabelOverride{override}
+	later.Payload.LabelOverrides = []reportcomposition.LabelOverride{override}
 	later.Payload.LabelOverrides[0].Label = "Later"
 	diagrams := []reportingDiagramModel{d}
-	if err := applyCompositionDiagramOps(&diagrams, &renderComposition{DeckOps: []compositionDeckOp{op, later}}, ReleaseScopeInternalReview); err != nil || diagrams[0].Nodes[0].Label != "Later" {
+	if err := applyCompositionDiagramOps(&diagrams, testDocument(reportcomposition.Document{DeckOps: []reportcomposition.Operation{op, later}})); err != nil || diagrams[0].Nodes[0].Label != "Later" {
 		t.Fatal("later diagram label does not win", err)
 	}
-	exclude := compositionDeckOp{OpKind: "exclude_diagram", OnUnresolved: "fail", Payload: compositionOpPayload{DiagramAnchor: anchor}}
+	exclude := reportcomposition.Operation{OpKind: "exclude_diagram", OnUnresolved: "fail", Payload: reportcomposition.OperationPayload{DiagramAnchor: anchor}}
 	for _, drop := range []bool{false, true} {
 		diagrams = []reportingDiagramModel{manualDiagramFixture()}
 		next := op
 		if drop {
 			next.OnUnresolved = "drop"
 		}
-		err := applyCompositionDiagramOps(&diagrams, &renderComposition{DeckOps: []compositionDeckOp{exclude, next}}, ReleaseScopeInternalReview)
+		err := applyCompositionDiagramOps(&diagrams, testDocument(reportcomposition.Document{DeckOps: []reportcomposition.Operation{exclude, next}}))
 		if drop && (err != nil || len(diagrams) != 0) || !drop && err == nil {
 			t.Fatal("removed diagram target remained resolvable", err)
 		}
 	}
+	// Excluding a composition-owned diagram and inserting one twice are
+	// Composition's rules (REQ-RC-071a), witnessed by its operation tests.
 	d.compositionOwned = true
 	diagrams = []reportingDiagramModel{d}
-	if applyCompositionDiagramOps(&diagrams, &renderComposition{DeckOps: []compositionDeckOp{exclude}}, ReleaseScopeInternalReview) == nil {
-		t.Fatal("template exclusion removed composition declaration")
-	}
 	slides := []reportingDeckSlide{{SlideID: "base", Title: "Base", Blocks: []ReportingBlock{}, sectionOrigin: &deckSectionOrigin{DeclarationID: "base"}}}
-	insert := compositionDeckOp{OpKind: "insert_diagram_slide", Payload: compositionOpPayload{DiagramAnchor: anchor, SectionAnchor: &compositionSectionAnchor{AnchorKind: "section_anchor", DeclarationID: "base"}, Position: "before"}}
-	var duplicate *renderValidationError
-	if err := applyCompositionToDeck(&slides, &renderComposition{DeckOps: []compositionDeckOp{insert, insert}}, contract, ReleaseScopeInternalReview, diagrams...); !errors.As(err, &duplicate) || duplicate.ReasonCode != "composition_duplicate_diagram_insert" {
-		t.Fatal("duplicate diagram insertion was not rejected as a duplicate", err)
+	insert := reportcomposition.Operation{OpKind: "insert_diagram_slide", Payload: reportcomposition.OperationPayload{DiagramAnchor: anchor, SectionAnchor: &reportcomposition.SectionAnchor{AnchorKind: "section_anchor", DeclarationID: "base"}, Position: "before"}}
+	if err := applyCompositionToDeck(&slides, unboundDeck(testDocument(reportcomposition.Document{DeckOps: []reportcomposition.Operation{insert}})), contract, diagrams...); err != nil || len(slides) != 2 || slides[0].Title != d.DiagramID {
+		t.Fatal("composition diagram was not inserted before its anchor", err)
 	}
 }
 
@@ -200,17 +195,17 @@ func manualDiagramRenderInput(t *testing.T) renderInput {
 	rule := diagramSelectionRule{SchemaID: "diagram_selection_rule.v1", RuleID: "timeline_sequence", VertexRefs: []string{}, EdgeRefs: []string{}, SeedVertexRefs: []string{}, EdgeKindFilter: []string{}, TimelineRecordIDs: []string{"event-a", "event-b"}, OverflowPolicy: "fail"}
 	layout := manualDiagramFixture().CompositionLayout
 	layout.NodePositions[0].TargetRef, layout.NodePositions[1].TargetRef = "event-a", "event-b"
-	decl := compositionDiagramDecl{DeclID: "manual", DiagramKind: "flowchart", DiagramSourceKind: "timeline", SelectionRule: rule, LayoutMode: "manual", Layout: layout, LabelOverrides: []diagramLabelOverride{}}
+	decl := reportcomposition.DiagramDecl{DeclID: "manual", DiagramKind: "flowchart", DiagramSourceKind: "timeline", SelectionRule: rule, LayoutMode: "manual", Layout: layout, LabelOverrides: []reportcomposition.LabelOverride{}}
 	auto := decl
 	auto.DeclID = "automatic"
 	auto.LayoutMode = "auto"
 	auto.Layout = nil
-	anchor := &compositionSectionAnchor{AnchorKind: "section_anchor", DeclarationID: "snapshot"}
-	ops := []compositionDeckOp{}
+	anchor := &reportcomposition.SectionAnchor{AnchorKind: "section_anchor", DeclarationID: "snapshot"}
+	ops := []reportcomposition.Operation{}
 	for _, id := range []string{"manual", "automatic"} {
-		ops = append(ops, compositionDeckOp{OpID: id, OpKind: "insert_diagram_slide", OnUnresolved: "fail", Payload: compositionOpPayload{SectionAnchor: anchor, DiagramAnchor: &compositionDiagramAnchor{AnchorKind: "diagram_anchor", DeclarationID: id}, Position: "after"}})
+		ops = append(ops, reportcomposition.Operation{OpID: id, OpKind: "insert_diagram_slide", OnUnresolved: "fail", Payload: reportcomposition.OperationPayload{SectionAnchor: anchor, DiagramAnchor: &reportcomposition.DiagramAnchor{AnchorKind: "diagram_anchor", DeclarationID: id}, Position: "after"}})
 	}
-	raw, err := json.Marshal(renderComposition{SchemaID: "cartulary.report_composition.v1", DeckOps: ops, DiagramDecls: []compositionDiagramDecl{decl, auto}, AuthoredTexts: []compositionAuthoredText{}})
+	raw, err := json.Marshal(map[string]any{"schema_id": "cartulary.report_composition.v1", "deck_ops": ops, "diagram_decls": []reportcomposition.DiagramDecl{decl, auto}, "authored_texts": []reportcomposition.AuthoredText{}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -35,7 +35,10 @@ type Error struct{ ReasonCode string }
 func (e *Error) Error() string { return "reporting output options: " + e.ReasonCode }
 
 func bytesEqualJSONNull(raw []byte) bool { return bytes.Equal(bytes.TrimSpace(raw), []byte("null")) }
-func validOutputKind(kind string) bool   { return kind == OutputKindSlidev || kind == OutputKindMermaid }
+
+// ValidOutputKind reports a Reporting output kind.
+func ValidOutputKind(kind string) bool { return kind == OutputKindSlidev || kind == OutputKindMermaid }
+
 func validReleaseScope(scope string) bool {
 	return scope == ReleaseScopeInternalDraft || scope == ReleaseScopeInternalReview || scope == ReleaseScopeExternal
 }
@@ -101,7 +104,7 @@ func Materialize(raw json.RawMessage, outputKind string, releaseScope string) (j
 		}
 	}
 	sourceOnly, _ := options["source_only"].(bool)
-	topLevelSelectorsValid := validOutputKind(outputKind) && validReleaseScope(releaseScope)
+	topLevelSelectorsValid := ValidOutputKind(outputKind) && validReleaseScope(releaseScope)
 	if sourceOnly {
 		if topLevelSelectorsValid && releaseScope == ReleaseScopeExternal {
 			return nil, &Error{ReasonCode: "source_only_external_release_invalid"}
@@ -176,7 +179,7 @@ func DecodeAdmitted(raw json.RawMessage, kind string, releaseScope string) (Opti
 	if options.SchemaID != SchemaID {
 		return fail("invalid_schema_id")
 	}
-	if !validOutputKind(kind) || !validReleaseScope(releaseScope) {
+	if !ValidOutputKind(kind) || !validReleaseScope(releaseScope) {
 		return fail("invalid_scalar_value")
 	}
 	validated, apiErr := Materialize(canonical, kind, releaseScope)

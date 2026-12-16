@@ -7,9 +7,11 @@ import (
 	"errors"
 	"strings"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 )
 
-func compositionTextFixture(t *testing.T, texts []compositionAuthoredText, ops []compositionDeckOp) renderInput {
+func compositionTextFixture(t *testing.T, texts []reportcomposition.AuthoredText, ops []reportcomposition.Operation) renderInput {
 	t.Helper()
 	model := fixtureStructuredRenderModel(t, []ExportField{{Path: "/hosts/host-one", SourceFamily: "host", ContentClass: ContentClassSourceEvidence, Value: map[string]any{"display_name": "Sensitive host"}}})
 	contract, _ := ResolveTemplateContract(DefaultTemplateID, DefaultTemplateVersion)
@@ -36,16 +38,16 @@ func setCompositionFixtureProfile(t *testing.T, input *renderInput, profile Reda
 
 func testCompositionTextRedaction(t *testing.T) {
 	subject := "{{subject:subject:host:record:host-one}}"
-	anchor := &compositionSectionAnchor{AnchorKind: "section_anchor", DeclarationID: "snapshot"}
-	texts := []compositionAuthoredText{
+	anchor := &reportcomposition.SectionAnchor{AnchorKind: "section_anchor", DeclarationID: "snapshot"}
+	texts := []reportcomposition.AuthoredText{
 		{AuthoredTextID: "title", TextRole: "title_override", Body: "Review " + subject, DisclosurePartitionRef: "public"},
 		{AuthoredTextID: "notes", TextRole: "speaker_notes", Body: "Discuss\n" + subject, DisclosurePartitionRef: "internal_only"},
 		{AuthoredTextID: "prose", TextRole: "authored_text", Body: "Context " + subject, DisclosurePartitionRef: "public"},
 	}
-	ops := []compositionDeckOp{
-		{OpID: "title", OpKind: "override_title", OnUnresolved: "fail", Payload: compositionOpPayload{SectionAnchor: anchor, AuthoredTextRef: "title"}},
-		{OpID: "notes", OpKind: "set_speaker_notes", OnUnresolved: "fail", Payload: compositionOpPayload{SectionAnchor: anchor, AuthoredTextRef: "notes"}},
-		{OpID: "prose", OpKind: "insert_authored_block", OnUnresolved: "fail", Payload: compositionOpPayload{BlockAnchor: &compositionBlockAnchor{AnchorKind: "block_anchor", SectionAnchor: *anchor, BlockKind: "paragraph"}, Position: "after", AuthoredTextRef: "prose"}},
+	ops := []reportcomposition.Operation{
+		{OpID: "title", OpKind: "override_title", OnUnresolved: "fail", Payload: reportcomposition.OperationPayload{SectionAnchor: anchor, AuthoredTextRef: "title"}},
+		{OpID: "notes", OpKind: "set_speaker_notes", OnUnresolved: "fail", Payload: reportcomposition.OperationPayload{SectionAnchor: anchor, AuthoredTextRef: "notes"}},
+		{OpID: "prose", OpKind: "insert_authored_block", OnUnresolved: "fail", Payload: reportcomposition.OperationPayload{BlockAnchor: &reportcomposition.BlockAnchor{AnchorKind: "block_anchor", SectionAnchor: *anchor, BlockKind: "paragraph"}, Position: "after", AuthoredTextRef: "prose"}},
 	}
 	input := compositionTextFixture(t, texts, ops)
 	class, sourceClass, literal := ContentClassPresentationText, ContentClassSourceEvidence, "Safe presentation"
@@ -70,7 +72,7 @@ func testCompositionTextRedaction(t *testing.T) {
 			if !bytes.Equal(before, after) {
 				t.Fatal("redaction mutated admission")
 			}
-			deck, err := deriveDeckModel(candidate.TemplateContract, rendered.Redaction.Model, renderOutputOptions{}, candidate.CompositionJSON)
+			deck, err := deriveDeckModel(candidate.TemplateContract, rendered.Redaction.Model, renderOutputOptions{}, readTestComposition(t, candidate.CompositionJSON))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -172,7 +174,7 @@ func testCompositionTextRedaction(t *testing.T) {
 	}
 	t.Run("malformed and unknown placeholders", func(t *testing.T) {
 		for _, body := range []string{"{{subject:", "{{subject:}}", "{{subject:not-selected}}", "{{subject:subject:host:record:unknown}}"} {
-			candidate := compositionTextFixture(t, []compositionAuthoredText{{AuthoredTextID: "text", TextRole: "authored_text", Body: body, DisclosurePartitionRef: "public"}}, []compositionDeckOp{})
+			candidate := compositionTextFixture(t, []reportcomposition.AuthoredText{{AuthoredTextID: "text", TextRole: "authored_text", Body: body, DisclosurePartitionRef: "public"}}, []reportcomposition.Operation{})
 			if _, err := redactRenderInput(context.Background(), candidate); err == nil {
 				t.Fatal("invalid placeholder admitted")
 			}
@@ -183,15 +185,15 @@ func testCompositionTextRedaction(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		composition, _ := parseRenderComposition(input.CompositionJSON)
+		composition := readTestComposition(t, input.CompositionJSON)
 		composition.AuthoredTexts[0].Body = "Changed after redaction"
-		if bindCompositionPresentation(composition, result.Model) == nil {
+		if _, err := bindCompositionPresentation(composition, result.Model); err == nil {
 			t.Fatal("changed composition bypassed redaction")
 		}
 	})
 	t.Run("external permission does not allow a forbidden partition", func(t *testing.T) {
 		for _, partition := range []string{"public", "internal_only", "party:unknown"} {
-			candidate := compositionTextFixture(t, []compositionAuthoredText{{AuthoredTextID: "text", TextRole: "authored_text", Body: "Ordinary presentation", DisclosurePartitionRef: partition}}, []compositionDeckOp{})
+			candidate := compositionTextFixture(t, []reportcomposition.AuthoredText{{AuthoredTextID: "text", TextRole: "authored_text", Body: "Ordinary presentation", DisclosurePartitionRef: partition}}, []reportcomposition.Operation{})
 			// This policy test intentionally drops all source content; an empty
 			// optional section must not mask the authored-text partition result.
 			candidate.TemplateContract.Sections[0].Required = false
@@ -215,7 +217,7 @@ func testCompositionTextRedaction(t *testing.T) {
 		}
 	})
 	t.Run("substitution and replacement obey role limits", func(t *testing.T) {
-		candidate := compositionTextFixture(t, []compositionAuthoredText{{AuthoredTextID: "title", TextRole: "title_override", Body: subject, DisclosurePartitionRef: "public"}}, []compositionDeckOp{})
+		candidate := compositionTextFixture(t, []reportcomposition.AuthoredText{{AuthoredTextID: "title", TextRole: "title_override", Body: subject, DisclosurePartitionRef: "public"}}, []reportcomposition.Operation{})
 		candidate.ExportModel = fixtureStructuredRenderModel(t, []ExportField{{Path: "/hosts/host-one", SourceFamily: "host", ContentClass: sourceClass, Value: map[string]any{"display_name": strings.Repeat("x", 121)}}})
 		var failure *renderValidationError
 		if _, err := redactRenderInput(context.Background(), candidate); !errors.As(err, &failure) || failure.ReasonCode != "authored_title_limit_exceeded" {
@@ -231,7 +233,7 @@ func testCompositionTextRedaction(t *testing.T) {
 		}
 	})
 	t.Run("dropped text still resolves its anchor", func(t *testing.T) {
-		candidate := compositionTextFixture(t, []compositionAuthoredText{{AuthoredTextID: "title", TextRole: "title_override", Body: "Dropped", DisclosurePartitionRef: "public"}}, []compositionDeckOp{{OpID: "title", OpKind: "override_title", OnUnresolved: "fail", Payload: compositionOpPayload{AuthoredTextRef: "title", SectionAnchor: &compositionSectionAnchor{AnchorKind: "section_anchor", DeclarationID: "absent"}}}})
+		candidate := compositionTextFixture(t, []reportcomposition.AuthoredText{{AuthoredTextID: "title", TextRole: "title_override", Body: "Dropped", DisclosurePartitionRef: "public"}}, []reportcomposition.Operation{{OpID: "title", OpKind: "override_title", OnUnresolved: "fail", Payload: reportcomposition.OperationPayload{AuthoredTextRef: "title", SectionAnchor: &reportcomposition.SectionAnchor{AnchorKind: "section_anchor", DeclarationID: "absent"}}}})
 		profile := candidate.RedactionProfile
 		profile.Rules = []RedactionRule{{RuleID: "drop-text", ContentClass: &class, Action: RedactionActionSpec{Type: ActionDrop}}}
 		setCompositionFixtureProfile(t, &candidate, profile)
@@ -240,7 +242,7 @@ func testCompositionTextRedaction(t *testing.T) {
 			t.Fatal(err)
 		}
 		var failure *renderValidationError
-		if _, err := deriveDeckModel(candidate.TemplateContract, result.Model, renderOutputOptions{}, candidate.CompositionJSON); !errors.As(err, &failure) || failure.ReasonCode != "composition_anchor_unresolved" {
+		if _, err := deriveDeckModel(candidate.TemplateContract, result.Model, renderOutputOptions{}, readTestComposition(t, candidate.CompositionJSON)); !errors.As(err, &failure) || failure.ReasonCode != "composition_anchor_unresolved" {
 			t.Fatal("redaction concealed invalid anchor", err)
 		}
 	})
@@ -250,7 +252,7 @@ func testCompositionTextRedaction(t *testing.T) {
 		path := "$.presentation_texts['title'].body"
 		profile.Rules = []RedactionRule{{RuleID: "only-title", Path: &path, Action: RedactionActionSpec{Type: ActionAllow}}, {RuleID: "drop-prose", ContentClass: &class, Action: RedactionActionSpec{Type: ActionDrop}}}
 		setCompositionFixtureProfile(t, &candidate, profile)
-		if err := validateFrozenRenderProfile(candidate); err != nil {
+		if err := validateFrozenRenderProfile(candidate, readTestComposition(t, candidate.CompositionJSON)); err != nil {
 			t.Fatal("frozen profile lost authored path", err)
 		}
 		result, err := redactRenderInput(context.Background(), candidate)
@@ -266,7 +268,7 @@ func testCompositionTextRedaction(t *testing.T) {
 		}
 	})
 	t.Run("unbound literal cannot receive a subject token", func(t *testing.T) {
-		candidate := compositionTextFixture(t, []compositionAuthoredText{{AuthoredTextID: "text", TextRole: "authored_text", Body: "Literal prose", DisclosurePartitionRef: "public"}}, []compositionDeckOp{})
+		candidate := compositionTextFixture(t, []reportcomposition.AuthoredText{{AuthoredTextID: "text", TextRole: "authored_text", Body: "Literal prose", DisclosurePartitionRef: "public"}}, []reportcomposition.Operation{})
 		profile := candidate.RedactionProfile
 		profile.Rules = []RedactionRule{{RuleID: "text-token", ContentClass: &class, Action: RedactionActionSpec{Type: ActionMask, TokenBacked: true}}}
 		setCompositionFixtureProfile(t, &candidate, profile)

@@ -1,6 +1,10 @@
 package reporting
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/JochiRaider/cartulary/internal/modules/reporting/textcontract"
+)
 
 // Validate against the policy retained by admission. A worker must not resolve
 // the selector again and substitute a current registry policy during replay.
@@ -20,7 +24,7 @@ func validateRenderRecipientPartitions(releaseScope string, recipients []string,
 		knownPartyPartitions[ref] = struct{}{}
 	}
 	for _, ref := range recipients {
-		if !validPartyPartitionRef(ref) {
+		if !textcontract.ValidPartyPartitionRef(ref) {
 			return newRenderValidationError("redaction_manifest_invalid", "invalid_recipient_partition_ref")
 		}
 		if _, ok := knownPartyPartitions[ref]; !ok {

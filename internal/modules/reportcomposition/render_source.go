@@ -2,37 +2,45 @@ package reportcomposition
 
 import (
 	"bytes"
-	"encoding/json"
 
+	reportingjson "github.com/JochiRaider/cartulary/internal/modules/reporting/canonicaljson"
 	"github.com/JochiRaider/cartulary/internal/modules/reporting/textcontract"
 )
 
 // RenderSource is the companion-owned, validated input projection consumed by
 // Reporting. A preview descriptor and an immutable version remain distinct.
 type RenderSource struct {
-	SchemaID            string
-	IncidentID          string
-	CompositionID       string
-	CompositionVersion  *string
-	CompositionSHA256   *string
-	TemplateID          string
-	TemplateVersion     string
-	SourceKind          string
-	DraftVersion        *int64
-	PreviewSourceSHA256 string
-	DeckOps             json.RawMessage
-	DiagramDecls        json.RawMessage
-	AuthoredTexts       json.RawMessage
+	SchemaID                  string
+	IncidentID                string
+	CompositionID             string
+	CompositionVersion        *string
+	CompositionSHA256         *string
+	TemplateID                string
+	TemplateVersion           string
+	AuthoredAgainstSnapshotID *string
+	SourceKind                string
+	DraftVersion              *int64
+	PreviewSourceSHA256       string
+	// Document is the source's body, decoded once by the reader. Reporting
+	// reads its arrays directly.
+	Document
 }
 
-// RenderSourceError reports a source that failed admission with its first
-// Table 12-E code.
+// RenderSourceError reports a source that failed admission. Code is its first
+// Table 12-E code. When the source was read far enough to judge its document,
+// the error also holds every finding, in Table 12-D1 order.
 type RenderSourceError struct {
-	Code ValidationCode
+	Code     ValidationCode
+	findings []compositionFinding
 }
 
 func newRenderSourceError(code ValidationCode) *RenderSourceError {
 	return &RenderSourceError{Code: code}
+}
+
+// findingsError reports sorted, non-empty findings.
+func findingsError(findings []compositionFinding) *RenderSourceError {
+	return &RenderSourceError{Code: findings[0].code, findings: findings}
 }
 
 func (e *RenderSourceError) Error() string { return "reportcomposition: " + e.Code.String() }
@@ -43,18 +51,23 @@ func DecodeRenderSource(raw []byte) (RenderSource, error) {
 	return decodeBoundRenderSource(raw, nil)
 }
 
-// Binding is checked after schema admission and before digest or semantic checks.
-// All consumers share this decoder so local validation cannot admit a different body.
+// decodeBoundRenderSource is the one reader of a retained source: an
+// immutable version or a preview source. Its envelope must be exactly the
+// schema's closed member set in canonical form (REQ-RC-040); a defect there
+// stops it with one code. Otherwise it reports every finding of the document,
+// the binding to the resource that holds it, and its digests, so the binding
+// and digest checks follow schema admission but never hide a later stage.
 func decodeBoundRenderSource(raw []byte, binding func(RenderSource) ValidationCode) (RenderSource, error) {
 	invalid := func(code ValidationCode) (RenderSource, error) {
 		return RenderSource{}, newRenderSourceError(code)
 	}
-	object, err := decodeCompositionObject(raw)
-	if err != nil {
+	canonical, err := reportingjson.Canonicalize(raw)
+	if err != nil || !bytes.Equal(raw, canonical) {
 		return invalid(CodeSchemaInvalid)
 	}
-	canonical, err := canonicalJSON(object)
-	if err != nil || !bytes.Equal(raw, canonical) {
+	decoded, err := decodeCanonical(raw)
+	object, isObject := decoded.(map[string]any)
+	if err != nil || !isObject {
 		return invalid(CodeSchemaInvalid)
 	}
 	schema, _ := object["schema_id"].(string)
@@ -64,72 +77,62 @@ func decodeBoundRenderSource(raw []byte, binding func(RenderSource) ValidationCo
 	} else if schema != CompositionSchemaID {
 		return invalid(CodeSchemaInvalid)
 	}
-	if len(object) != len(keys) || !objectHasOnly(object, keys...) {
+	if !hasMembers(object, keys...) {
 		return invalid(CodeSchemaInvalid)
 	}
-	for _, key := range []string{"composition_id", "incident_id", "template_id", "template_version"} {
-		if !validCompositionIdentifier(object[key]) {
+	result := RenderSource{SchemaID: schema}
+	for key, target := range map[string]*string{"composition_id": &result.CompositionID, "incident_id": &result.IncidentID, "template_id": &result.TemplateID, "template_version": &result.TemplateVersion} {
+		value, ok := identifier(object[key])
+		if !ok {
 			return invalid(CodeSchemaInvalid)
 		}
+		*target = value
 	}
-	if object["authored_against_snapshot_id"] != nil && !validCompositionIdentifier(object["authored_against_snapshot_id"]) {
+	authoredAgainst, ok := nullableString(object["authored_against_snapshot_id"])
+	if !ok || authoredAgainst != nil && !textcontract.ValidIdentifier(*authoredAgainst) {
 		return invalid(CodeSchemaInvalid)
 	}
-	for _, key := range []string{"deck_ops", "diagram_decls", "authored_texts"} {
-		if _, ok := object[key].([]any); !ok {
-			return invalid(CodeSchemaInvalid)
-		}
-		original, err := canonicalJSON(object[key])
-		if err != nil {
-			return invalid(CodeSchemaInvalid)
-		}
-		materialized, err := materializeCompositionArray(original, key)
-		if err != nil || !bytes.Equal(original, materialized) {
-			return invalid(CodeSchemaInvalid)
-		}
-	}
-	result := RenderSource{
-		SchemaID: schema, IncidentID: object["incident_id"].(string), CompositionID: object["composition_id"].(string),
-		TemplateID: object["template_id"].(string), TemplateVersion: object["template_version"].(string),
-		DeckOps: mustRawFromAny(object["deck_ops"]), DiagramDecls: mustRawFromAny(object["diagram_decls"]), AuthoredTexts: mustRawFromAny(object["authored_texts"]),
-	}
+	result.AuthoredAgainstSnapshotID = authoredAgainst
 	digestMember := "composition_sha256"
 	if schema == PreviewSourceSchemaID {
 		digestMember = "preview_source_sha256"
 		result.SourceKind, _ = object["source_kind"].(string)
 		result.PreviewSourceSHA256, _ = object[digestMember].(string)
-		if result.SourceKind == "draft" {
-			version, ok := int64Value(object["draft_version"])
+		if result.SourceKind == sourceKindDraft {
+			version, ok := integer(object["draft_version"])
 			if !ok || version < 1 || version > maxPositiveInteger || object["composition_version"] != nil || object["composition_sha256"] != nil {
 				return invalid(CodeSourceInvalid)
 			}
-			result.DraftVersion = &version
-		} else if result.SourceKind != "version" || object["draft_version"] != nil {
+			draft := int64(version)
+			result.DraftVersion = &draft
+		} else if result.SourceKind != sourceKindVersion || object["draft_version"] != nil {
 			return invalid(CodeSourceInvalid)
 		}
 	}
-	if schema == CompositionSchemaID || result.SourceKind == "version" {
+	if schema == CompositionSchemaID || result.SourceKind == sourceKindVersion {
 		version, ok := object["composition_version"].(string)
 		sha, shaOK := object["composition_sha256"].(string)
-		if !ok || !validCompositionIdentifier(version) || !compositionVersionPattern.MatchString(version) || !shaOK || !sha256HexPattern.MatchString(sha) {
+		if !ok || !compositionVersionPattern.MatchString(version) || !shaOK || !sha256HexPattern.MatchString(sha) {
 			return invalid(CodeSchemaInvalid)
 		}
 		result.CompositionVersion, result.CompositionSHA256 = &version, &sha
 	}
-	findings := draftFindings(result.DeckOps, result.DiagramDecls, result.AuthoredTexts)
+	document, findings := decodeDocument(object["deck_ops"], object["diagram_decls"], object["authored_texts"])
 	if len(findings) > 0 && findings[0].code.stage() == stageSchema {
-		return invalid(findings[0].code)
+		return RenderSource{}, findingsError(findings)
+	}
+	result.Document = document
+	sourceIssue := func(code ValidationCode) {
+		findings = append(findings, issue(code, map[string]any{"composition_id": result.CompositionID}))
 	}
 	if binding != nil {
 		if code := binding(result); code != codeNone {
-			return invalid(code)
+			sourceIssue(code)
 		}
 	}
-	digest, err := compositionDocumentDigest(raw, digestMember)
-	if err != nil || object[digestMember] != digest {
-		return invalid(CodeDigestMismatch)
-	}
-	if result.SourceKind == "version" {
+	if digest, err := objectDigest(object, digestMember); err != nil || object[digestMember] != digest {
+		sourceIssue(CodeDigestMismatch)
+	} else if result.SourceKind == sourceKindVersion {
 		// A version preview must bind the immutable document, not merely a
 		// self-consistent preview containing an unrelated composition digest.
 		base := make(map[string]any, len(object)-3)
@@ -139,23 +142,15 @@ func decodeBoundRenderSource(raw []byte, binding func(RenderSource) ValidationCo
 			}
 		}
 		base["schema_id"] = CompositionSchemaID
-		delete(base, "composition_sha256")
-		encoded, err := canonicalJSON(base)
-		if err != nil || hashHex(encoded) != *result.CompositionSHA256 {
-			return invalid(CodeDigestMismatch)
+		if digest, err := objectDigest(base, "composition_sha256"); err != nil || digest != *result.CompositionSHA256 {
+			sourceIssue(CodeDigestMismatch)
 		}
 	}
 	if len(findings) > 0 {
-		return invalid(findings[0].code)
+		sortCompositionFindings(findings)
+		return RenderSource{}, findingsError(findings)
 	}
 	return result, nil
-}
-
-// validCompositionIdentifier is Reporting's identifier grammar, which Table
-// 4-C imports, applied to a decoded JSON value.
-func validCompositionIdentifier(value any) bool {
-	text, ok := value.(string)
-	return ok && textcontract.ValidIdentifier(text)
 }
 
 func sameOptionalString(a, b *string) bool {

@@ -5,23 +5,19 @@ import (
 	"errors"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
-// listResourcePage reads at most limit resources of the incident after the
-// position, in REQ-RC-031a order, each with its release-bound versions, in one
-// statement on one connection. Text keys compare in code point order whatever
-// the database's default collation.
-func (s *compositionStore) listResourcePage(ctx context.Context, incidentID uuid.UUID, after *listPosition, limit int) ([]resourceView, []listPosition, error) {
-	var retired *bool
-	var templateID, templateVersion *string
-	var compositionID *uuid.UUID
-	if after != nil {
-		retired, templateID, templateVersion, compositionID = &after.Retired, &after.TemplateID, &after.TemplateVersion, &after.CompositionID
-	}
-	rows, err := s.db.Query(ctx, `
-SELECT c.composition_id, c.incident_id, c.created_by_user_id, c.template_id, c.template_version,
-       c.draft_version, c.authored_against_snapshot_id, c.deck_ops, c.diagram_decls, c.authored_texts,
-       c.latest_composition_version, c.retired_at, c.created_at, c.updated_at,
+// The list page statements. Each reads resources of the incident in
+// REQ-RC-031a order, each with its release-bound versions, in one statement
+// on one connection. Text keys compare in code point order whatever the
+// database's default collation. The order is the key of
+// report_compositions_list_order_idx, so a page reads the index from its
+// position: the next page's position is an index condition, which a
+// "$n IS NULL OR" form would turn into a filter over every earlier row.
+const (
+	listPageSelect = `
+SELECT ` + metadataColumns + `,
        ARRAY(
            SELECT DISTINCT b.composition_version
              FROM report_composition_release_bindings b
@@ -29,26 +25,39 @@ SELECT c.composition_id, c.incident_id, c.created_by_user_id, c.template_id, c.t
             ORDER BY b.composition_version
        ) AS release_bound_versions
   FROM report_compositions c
- WHERE c.incident_id = $1
-   AND ($2::boolean IS NULL
-        OR ((c.retired_at IS NOT NULL), c.template_id COLLATE "C", c.template_version COLLATE "C", c.composition_id)
-           > ($2::boolean, $3::text COLLATE "C", $4::text COLLATE "C", $5::uuid))
- ORDER BY (c.retired_at IS NOT NULL) ASC, c.template_id COLLATE "C" ASC, c.template_version COLLATE "C" ASC, c.composition_id ASC
- LIMIT $6
-`, incidentID, retired, templateID, templateVersion, compositionID, limit)
+ WHERE c.incident_id = $1`
+	listPageOrder = `
+ ORDER BY (c.retired_at IS NOT NULL), c.template_id COLLATE "C", c.template_version COLLATE "C", c.composition_id
+ LIMIT $2`
+	listFirstPageQuery = listPageSelect + listPageOrder
+	listNextPageQuery  = listPageSelect + `
+   AND ((c.retired_at IS NOT NULL), c.template_id COLLATE "C", c.template_version COLLATE "C", c.composition_id)
+       > ($3::boolean, $4::text COLLATE "C", $5::text COLLATE "C", $6::uuid)` + listPageOrder
+)
+
+// listResourcePage reads at most limit resources of the incident after the
+// position, or from the start when it is nil.
+func (s *compositionStore) listResourcePage(ctx context.Context, incidentID uuid.UUID, after *listPosition, limit int) ([]listItemView, []listPosition, error) {
+	var rows pgx.Rows
+	var err error
+	if after == nil {
+		rows, err = s.db.Query(ctx, listFirstPageQuery, incidentID, limit)
+	} else {
+		rows, err = s.db.Query(ctx, listNextPageQuery, incidentID, limit, after.Retired, after.TemplateID, after.TemplateVersion, after.CompositionID)
+	}
 	if err != nil {
 		return nil, nil, err
 	}
 	defer rows.Close()
-	views := []resourceView{}
+	views := []listItemView{}
 	positions := []listPosition{}
 	for rows.Next() {
 		var bound []int64
-		record, err := scanResource(rows, &bound)
+		record, err := scanMetadata(rows, &bound)
 		if err != nil {
 			return nil, nil, err
 		}
-		views = append(views, newResourceView(record, bound))
+		views = append(views, newListItemView(record, bound))
 		positions = append(positions, listPositionOf(record))
 	}
 	return views, positions, rows.Err()
@@ -70,7 +79,7 @@ func (s *compositionStore) readResourceView(ctx context.Context, incidentID uuid
 	if err != nil {
 		return resourceView{}, err
 	}
-	return newResourceView(record, bound), nil
+	return newResourceView(record, bound)
 }
 
 // readIncidentVersion reads an immutable version of a composition in the
@@ -81,14 +90,41 @@ func (s *compositionStore) readIncidentVersion(ctx context.Context, incidentID u
 	return selectIncidentVersion(ctx, s.db, incidentID, compositionID, compositionVersion)
 }
 
+// readVersionView is the version route's view: the version in the incident
+// and whether a release binds it.
+func (s *compositionStore) readVersionView(ctx context.Context, incidentID uuid.UUID, compositionID uuid.UUID, compositionVersion int64) (versionView, error) {
+	version, err := selectIncidentVersion(ctx, s.db, incidentID, compositionID, compositionVersion)
+	if err != nil {
+		return versionView{}, err
+	}
+	var bound bool
+	if err := s.db.QueryRow(ctx, `
+SELECT EXISTS (
+    SELECT 1
+      FROM report_composition_release_bindings
+     WHERE composition_id = $1
+       AND composition_version = $2
+       AND composition_sha256 = $3
+)`, version.CompositionID, version.CompositionVersion, version.CompositionSHA256).Scan(&bound); err != nil {
+		return versionView{}, err
+	}
+	return newVersionView(version, bound), nil
+}
+
 // selectIncidentVersion is the one version lookup: the version route,
 // validate and preview (in its transaction) all read a version through it.
 func selectIncidentVersion(ctx context.Context, q queryer, incidentID uuid.UUID, compositionID uuid.UUID, compositionVersion int64) (versionRecord, error) {
-	record, err := scanVersion(q.QueryRow(ctx, versionSelectSQL()+`
-  JOIN report_compositions c ON c.composition_id = v.composition_id
- WHERE c.incident_id = $1
-   AND v.composition_id = $2
-   AND v.composition_version = $3
+	record, err := scanVersion(q.QueryRow(ctx, `
+SELECT `+versionColumns+`
+  FROM report_composition_versions
+ WHERE composition_id = $2
+   AND composition_version = $3
+   AND EXISTS (
+       SELECT 1
+         FROM report_compositions
+        WHERE incident_id = $1
+          AND composition_id = $2
+   )
 `, incidentID, compositionID, compositionVersion))
 	if !errors.Is(err, ErrNotFound) {
 		return record, err

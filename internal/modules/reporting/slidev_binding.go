@@ -3,11 +3,13 @@ package reporting
 import (
 	"bytes"
 	"errors"
+
+	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 )
 
 // Content hashes establish internal consistency, not fidelity to the frozen
 // source. Recompute deterministic presentation artifacts without a renderer.
-func validateSlidevCandidateBinding(payload renderInput, retained RedactedExportModel, bundle RenderBundle) error {
+func validateSlidevCandidateBinding(payload renderInput, composition *reportcomposition.RenderSource, retained RedactedExportModel, bundle RenderBundle) error {
 	invalid := errors.New("reporting: retained presentation differs from admission")
 	options, err := parseRenderOutputOptions(payload.OutputOptions, payload.OutputKind, payload.ReleaseScope)
 	if err != nil {
@@ -21,7 +23,7 @@ func validateSlidevCandidateBinding(payload renderInput, retained RedactedExport
 	if err != nil || validateFrozenGraphSources(payload.GraphSources, refs) != nil {
 		return invalid
 	}
-	prepared, err := prepareSlidev(payload.TemplateContract, retained, options, payload.CompositionJSON, limits)
+	prepared, err := prepareSlidev(payload.TemplateContract, retained, options, composition, limits)
 	if err != nil {
 		return invalid
 	}

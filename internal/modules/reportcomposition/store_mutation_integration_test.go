@@ -104,13 +104,17 @@ SELECT jsonb_build_object(
 			t.Fatalf("%s through another incident changed state:\n%s\n%s", op.name, before, after)
 		}
 		replay, err := op.run(owning)
-		if err != nil || !replay.replayed || replay.status != committed[op.name].status || encoded(replay) != encoded(committed[op.name]) {
+		if err != nil || replay.status != committed[op.name].status || encoded(replay) != encoded(committed[op.name]) {
 			t.Fatalf("%s replay through the owning incident = %#v, %v", op.name, replay, err)
+		}
+		if after := state(); after != before {
+			t.Fatalf("%s replay changed state:\n%s\n%s", op.name, before, after)
 		}
 	}
 	for _, op := range operations {
+		before := state()
 		result, err := op.run(owning)
-		if err != nil || result.replayed {
+		if err != nil || state() == before {
 			t.Fatalf("%s: %#v, %v", op.name, result, err)
 		}
 		committed[op.name] = result
@@ -157,8 +161,41 @@ SELECT jsonb_build_object(
 		t.Fatalf("preview through another incident changed state:\n%s\n%s", before, after)
 	}
 	replayed, admitted, err := store.createPreviewAttempt(ctx, owning, compositionID, actor, preview, port, now)
-	if err != nil || !replayed.replayed || admitted != uuid.Nil || replayed.status != http.StatusAccepted || replayed.payload.(map[string]any)["preview_attempt_id"] != acknowledgment["preview_attempt_id"] {
+	if err != nil || admitted != uuid.Nil || replayed.status != http.StatusAccepted || replayed.payload.(map[string]any)["preview_attempt_id"] != acknowledgment["preview_attempt_id"] {
 		t.Fatalf("preview replay through the owning incident = %#v, %v", replayed, err)
+	}
+	if after := state(); after != before {
+		t.Fatalf("preview replay changed state:\n%s\n%s", before, after)
+	}
+
+	// Table 6-A2: an exact replay precedes fresh validation, so a committed
+	// create replays even when the current validator rejects its draft (G-29).
+	stale, err := decodeCreateDraftRequest(testMembers(`{"client_txn_id":"receipt-stale-create","template_id":"cartulary.report.default","template_version":"1","deck_ops":[{"op_id":"stale"}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.createDraft(ctx, owning, actor, stale, now); answerOf(err) == nil || answerOf(err).Status != http.StatusBadRequest {
+		t.Fatalf("the current validator accepted the stale draft: %v", err)
+	}
+	staleReceipt := map[string]any{"composition_id": uuid.NewString()}
+	tx, err = db.BeginTx(ctx, pgx.TxOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	staleKey := authn.RouteIdempotencyKey{RouteKey: routeKeyCreate, ActorUserID: actor, ScopeKey: owning.String(), ClientTxnID: stale.ClientTxnID}
+	if err := authn.InsertRouteIdempotencyPayload(ctx, tx, staleKey, nil, hashRequest(stale.Normalized), http.StatusCreated, staleReceipt); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	beforeCreate := state()
+	created, err = store.createDraft(ctx, owning, actor, stale, now)
+	if err != nil || created.status != http.StatusCreated || created.payload.(map[string]any)["composition_id"] != staleReceipt["composition_id"] {
+		t.Fatalf("committed create replay = %#v, %v", created, err)
+	}
+	if after := state(); after != beforeCreate {
+		t.Fatalf("committed create replay changed state:\n%s\n%s", beforeCreate, after)
 	}
 }
 
@@ -226,8 +263,7 @@ CREATE TRIGGER alter_persisted_composition_version BEFORE INSERT ON report_compo
 		}
 		before := state()
 		_, err := store.freezeVersion(ctx, owning, compositionID, actor, freeze, now)
-		var invalid *validationStoreError
-		if !errors.As(err, &invalid) || invalid.Status != http.StatusConflict || invalid.Code != "conflict" || invalid.ValidationCode.String() != "composition_digest_mismatch" {
+		if answer := answerOf(err); answer == nil || answer.Status != http.StatusConflict || answer.Code != "conflict" || answer.Details["validation_code"] != "composition_digest_mismatch" {
 			t.Fatalf("%s: freeze error = %v, want 409 conflict composition_digest_mismatch", alteration.name, err)
 		}
 		if after := state(); after != before {
@@ -242,7 +278,7 @@ DROP FUNCTION alter_persisted_composition_version();`); err != nil {
 	// The failed attempts recorded no receipt, so the same request now
 	// creates v1, and storage holds exactly what its digest covers.
 	frozen, err := store.freezeVersion(ctx, owning, compositionID, actor, freeze, now)
-	if err != nil || frozen.replayed || frozen.status != http.StatusCreated || frozen.payload.(versionView).CompositionVersion != "v1" {
+	if err != nil || frozen.status != http.StatusCreated || frozen.payload.(versionView).CompositionVersion != "v1" {
 		t.Fatalf("freeze with unaltered storage = %#v, %v", frozen, err)
 	}
 	var stored []byte
@@ -297,22 +333,27 @@ SELECT jsonb_build_object(
 		}
 		return snapshot
 	}
-	const ownedDiagram = `{"decl_id":"owned","diagram_kind":"flowchart","diagram_source_kind":"graph","source_graph_view_id":"mermaid-view","selection_rule":{"schema_id":"diagram_selection_rule.v1","rule_id":"explicit_refs","vertex_refs":["vx_opaque-mermaid"],"edge_refs":[],"seed_vertex_refs":[],"depth":null,"edge_kind_filter":[],"timeline_record_ids":[],"overflow_policy":"fail"}}`
+	const ownedDiagram = `{"decl_id":"owned","replaces_decl_id":null,"label_overrides":[],"layout_mode":"auto","layout":null,"diagram_kind":"flowchart","diagram_source_kind":"graph","source_graph_view_id":"mermaid-view","selection_rule":{"schema_id":"diagram_selection_rule.v1","rule_id":"explicit_refs","vertex_refs":["vx_opaque-mermaid"],"edge_refs":[],"seed_vertex_refs":[],"depth":null,"edge_kind_filter":[],"timeline_record_ids":[],"overflow_policy":"fail"}}`
 	const insertOwned = `{"op_id":"%s","op_kind":"insert_diagram_slide","on_unresolved":"fail","payload":{"diagram_anchor":{"anchor_kind":"diagram_anchor","decl_id":"owned"},"section_anchor":{"anchor_kind":"section_anchor","template_section_decl_id":"summary","expansion_key":null},"position":"after"}}`
+	empty := []byte(storedDraft(`[]`, `[]`, `[]`))
 	for _, stored := range []struct {
-		name, assignment, code string
+		name, snapshot string
+		draft          []byte
+		code           string
 	}{
-		{"snapshot outside the identifier grammar", `authored_against_snapshot_id = 'a/b'`, "composition_schema_invalid"},
-		{"second insert of one diagram", `diagram_decls = '[` + ownedDiagram + `]'::jsonb, deck_ops = '[` + fmt.Sprintf(insertOwned, "first") + `,` + fmt.Sprintf(insertOwned, "second") + `]'::jsonb`, "composition_duplicate_diagram_insert"},
+		{"snapshot outside the identifier grammar", "a/b", empty, "composition_schema_invalid"},
+		{"second insert of one diagram", "", []byte(storedDraft(`[`+fmt.Sprintf(insertOwned, "first")+`,`+fmt.Sprintf(insertOwned, "second")+`]`, `[`+ownedDiagram+`]`, `[]`)), "composition_duplicate_diagram_insert"},
+		{"a draft without its arrays", "", []byte(`{"deck_ops":[]}`), "composition_schema_invalid"},
+		{"a draft with another member", "", []byte(`{"authored_texts":[],"deck_ops":[],"diagram_decls":[],"other":[]}`), "composition_schema_invalid"},
+		{"bytes that are not JSON", "", []byte(`{"authored_texts":[]`), "composition_schema_invalid"},
 	} {
-		if _, err := db.Exec(ctx, `UPDATE report_compositions SET `+stored.assignment+` WHERE composition_id = $1`, compositionID); err != nil {
+		if _, err := db.Exec(ctx, `UPDATE report_compositions SET authored_against_snapshot_id = NULLIF($2, ''), canonical_draft_bytes = $3 WHERE composition_id = $1`, compositionID, stored.snapshot, stored.draft); err != nil {
 			t.Fatalf("%s: %v", stored.name, err)
 		}
 		before := state()
 		refused := func(route string, err error) {
 			t.Helper()
-			var invalid *validationStoreError
-			if !errors.As(err, &invalid) || invalid.Status != http.StatusConflict || invalid.Code != "conflict" || invalid.ValidationCode.String() != stored.code {
+			if answer := answerOf(err); answer == nil || answer.Status != http.StatusConflict || answer.Code != "conflict" || answer.Details["validation_code"] != stored.code {
 				t.Fatalf("%s: %s error = %v, want 409 conflict %s", stored.name, route, err, stored.code)
 			}
 		}
@@ -326,7 +367,7 @@ SELECT jsonb_build_object(
 		if after := state(); after != before {
 			t.Fatalf("%s: a refused write kept state:\n%s\n%s", stored.name, before, after)
 		}
-		if _, err := db.Exec(ctx, `UPDATE report_compositions SET authored_against_snapshot_id = NULL, deck_ops = '[]', diagram_decls = '[]' WHERE composition_id = $1`, compositionID); err != nil {
+		if _, err := db.Exec(ctx, `UPDATE report_compositions SET authored_against_snapshot_id = NULL, canonical_draft_bytes = $2 WHERE composition_id = $1`, compositionID, empty); err != nil {
 			t.Fatal(err)
 		}
 	}

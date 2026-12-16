@@ -2964,6 +2964,58 @@ composition validator. The status paragraph and the document version name
 identifier or acceptance-criterion identifier changes, and Reporting,
 Extensions and the Core are unchanged. The implementation already conforms.
 
+The maintainer's 2026-12-15 answers adopt units of the Report Composition
+remediation iterations RC-R2 and RC-R3 as Report Composition 1.5.0. Asked which
+proposed units to adopt, the maintainer selected "SP-4 metadata list
+(Recommended)", "SP-9 outcome rows (Recommended)" and "SP-11 no item defaults
+(Recommended)", answered "Adopt proposed values (Recommended)" for SP-10 and
+"Adopt all four (Recommended)" for SP-5 to SP-8; SP-12 was not selected and is
+not adopted. SP-4 adds the `cartulary.report_composition_list_item.v1` route
+schema (Table 4-B, the Table 6-A list row and REQ-RC-034a): each list item holds
+the Table 6-G members except the three draft arrays, which a client reads from
+the resource. SP-5 removes the omission sentence of REQ-RC-027 and the
+`composition_delete_not_supported` row of Table 12-E, because the retire route
+is required. SP-6 replaces REQ-RC-032: the path incident selects the incident, a
+resource outside it is not found under REQ-RC-033, and a body `incident_id` is
+an unknown member; the Table 12-E meaning of `composition_incident_mismatch`
+names a supplied or retained document that names another incident. SP-7 removes
+the retired contract names and the cutover paragraph from REQ-RC-073c and
+renames the subject of `RC-FIX-020`; the rejection is unchanged. SP-8 removes
+the four version-history paragraphs of §1 together with §15 (REQ-RC-085 and its
+table) and §16. The two live rules those paragraphs restated remain in adopted
+text: preview identity in REQ-RC-035c and Reporting's preview-identity rule, and
+the refusal to rebind an incompatible retained Reference Pack binding in
+Reporting's Reference Pack amendment and the Reference Pack NLSpec. SP-9 adds
+two Table 6-A2 rows: a selected immutable version that does not exist answers
+`404` `not_found` with `composition_version_not_found`, and a stored draft or
+version that fails validation at freeze or preview answers `409` `conflict` with
+its first Table 12-D1 code. SP-10 adds REQ-RC-034b, the item bounds of a new
+Table 6-G1 (1,000 operations, 100 diagram declarations, 1,000 authored texts,
+500 section anchors per operation, 1,000 label overrides, node positions and
+edge routes per declaration, and the existing 32 waypoints), a 4 MiB canonical
+draft and a configured cap on non-terminal preview Jobs per incident, with the
+Table 12-E codes `composition_limit_exceeded` and
+`composition_preview_limit_exceeded`. The proposal named the bounds table 6-J;
+it is Table 6-G1 because Table 6-J already names the preview composition source.
+SP-11 replaces REQ-RC-019b: request-envelope defaults remain, and composition
+document items have none, so the Default cells of Tables 10-A, 10-D, 10-E,
+10-G and 11-A become None, the three optional Table 10-A members and
+`on_unresolved` become required, and REQ-RC-049 requires `on_unresolved`
+instead of defaulting it. On 2026-12-16, asked how Composition should close
+RB-018, where U+0000 in a request string reached PostgreSQL and answered `500`,
+the maintainer answered "SP-14 into 1.5.0 (Recommended)", adding SP-14 to this
+revision: REQ-RC-019d refuses a route request body that holds U+0000 in any
+member name or string value with `400` and `composition_schema_invalid`, before
+any other member validation, idempotency lookup or effect, because no draft,
+receipt or response can hold it. Proposed unit SP-13, which would have typed
+three members instead, is withdrawn. The status paragraph history is replaced
+by this record, and the document version names 1.5.0. Wire changes: list items
+lose the draft arrays, an omitted document-item member fails with
+`composition_schema_invalid`, documents above a bound are refused, a preview
+over the cap is refused, and a request string holding U+0000 is refused. No
+stored data needs keeping. Reporting,
+Extensions and the Core are unchanged.
+
 ## J.2 Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -3116,6 +3168,7 @@ records are in §J.1 or in the document the row names.
 | Jobs reserved control connections | 2026-12-15 | RB-021 item 5, "Reserved connections (Recommended)", with the OQ-019 answer "Jobs control connections" | Core 04: REQ-04-145 and the `limits.database.max_runtime_pool_connections` row. The record is the 2026-12-15 paragraph of §J.1 that names RB-021 item 5. | None |
 | Report Composition 1.4.0 | 2026-12-15 | "Adopt as 1.4.0" for units SP-1, SP-2 and SP-3, with "Adopt corrected SP-1 (Recommended)" | Report Composition 1.4.0: the status paragraph, a paragraph after Table 6-A2 and the side-effect cell of its exact-replay row (SP-1), REQ-RC-042 (SP-2), the second paragraph of REQ-RC-076a and the `RC-AC-VALID-004` row (SP-3). No route, wire contract, validation code, stored data, requirement or acceptance-criterion identifier changes. The record is the "Adopt as 1.4.0" paragraph of §J.1. | None |
 | Editorial patch | 2026-12-15 | Reporting Table 5-C history removed | The Report Composition and Reporting derivation profile rows of Reporting Table 5-C state the closed dependency without the revision that adopted it. Each had named the Reporting 1.4.0 adoption under §1.2 and had gone stale as Report Composition and Reporting moved on. REQ-RPT-019 already treats a `closed` row as current owner input, and Reporting §1 and this appendix keep the adoption history. No behavior, requirement, acceptance criterion, trailer or document version changes. The maintainer approved the correction with "clean this up", choosing "Both rows (Recommended)" and "No version change". | None |
+| Report Composition 1.5.0 | 2026-12-15 | "SP-4 metadata list (Recommended)", "SP-9 outcome rows (Recommended)", "SP-11 no item defaults (Recommended)", "Adopt proposed values (Recommended)" for SP-10 and "Adopt all four (Recommended)" for SP-5 to SP-8; on 2026-12-16 "SP-14 into 1.5.0 (Recommended)" | Report Composition 1.5.0: §1 (SP-8), Table 4-B, the Table 6-A list row and REQ-RC-034a (SP-4), REQ-RC-019b, REQ-RC-049 and Tables 10-A, 10-D, 10-E, 10-G and 11-A (SP-11), REQ-RC-027 and Table 12-E (SP-5), REQ-RC-032 and Table 12-E (SP-6), REQ-RC-073c and `RC-FIX-020` (SP-7), Table 6-A2 (SP-9), REQ-RC-034b, Table 6-G1 and Table 12-E (SP-10), REQ-RC-019d (SP-14); §15 and §16 removed (SP-8). The record is the 2026-12-15 paragraph of §J.1 that names SP-4 to SP-11 and SP-14. | None |
 
 ## J.3 Complete incident portability adoption (2026-11-05)
 

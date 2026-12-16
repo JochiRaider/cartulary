@@ -1,7 +1,9 @@
 package reportcomposition
 
 import (
+	"bytes"
 	"encoding/json"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -31,30 +33,83 @@ type resourceView struct {
 	TemplateVersion           string          `json:"template_version"`
 }
 
-func newResourceView(record resourceRecord, bound []int64) resourceView {
+// newResourceView returns the stored draft's arrays as stored, without
+// decoding them. Its error is a stored draft that is not one object of the
+// three arrays.
+func newResourceView(record resourceRecord, bound []int64) (resourceView, error) {
+	var draft struct {
+		AuthoredTexts json.RawMessage `json:"authored_texts"`
+		DeckOps       json.RawMessage `json:"deck_ops"`
+		DiagramDecls  json.RawMessage `json:"diagram_decls"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(record.Draft))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&draft); err != nil {
+		return resourceView{}, fmt.Errorf("reportcomposition: stored draft of %s: %w", record.CompositionID, err)
+	}
+	if draft.AuthoredTexts == nil || draft.DeckOps == nil || draft.DiagramDecls == nil {
+		return resourceView{}, fmt.Errorf("reportcomposition: stored draft of %s lacks an array", record.CompositionID)
+	}
+	return resourceView{
+		AuthoredAgainstSnapshotID: record.AuthoredAgainstSnapshotID,
+		AuthoredTexts:             draft.AuthoredTexts,
+		CompositionID:             record.CompositionID,
+		DeckOps:                   draft.DeckOps,
+		DiagramDecls:              draft.DiagramDecls,
+		DraftVersion:              record.DraftVersion,
+		IncidentID:                record.IncidentID,
+		LatestCompositionVersion:  optionalCompositionVersion(record.LatestCompositionVersion),
+		ReleaseBoundVersions:      boundVersionIDs(bound),
+		RetiredAt:                 utcTime(record.RetiredAt),
+		TemplateID:                record.TemplateID,
+		TemplateVersion:           record.TemplateVersion,
+	}, nil
+}
+
+// listItemView is cartulary.report_composition_list_item.v1 (REQ-RC-034a):
+// the Table 6-G members without the draft arrays, which a client reads
+// through the resource route.
+type listItemView struct {
+	AuthoredAgainstSnapshotID *string    `json:"authored_against_snapshot_id"`
+	CompositionID             uuid.UUID  `json:"composition_id"`
+	DraftVersion              int64      `json:"draft_version"`
+	IncidentID                uuid.UUID  `json:"incident_id"`
+	LatestCompositionVersion  *string    `json:"latest_composition_version"`
+	ReleaseBoundVersions      []string   `json:"release_bound_versions"`
+	RetiredAt                 *time.Time `json:"retired_at"`
+	TemplateID                string     `json:"template_id"`
+	TemplateVersion           string     `json:"template_version"`
+}
+
+func newListItemView(record resourceRecord, bound []int64) listItemView {
+	return listItemView{
+		AuthoredAgainstSnapshotID: record.AuthoredAgainstSnapshotID,
+		CompositionID:             record.CompositionID,
+		DraftVersion:              record.DraftVersion,
+		IncidentID:                record.IncidentID,
+		LatestCompositionVersion:  optionalCompositionVersion(record.LatestCompositionVersion),
+		ReleaseBoundVersions:      boundVersionIDs(bound),
+		RetiredAt:                 utcTime(record.RetiredAt),
+		TemplateID:                record.TemplateID,
+		TemplateVersion:           record.TemplateVersion,
+	}
+}
+
+// boundVersionIDs names the release-bound versions, never null.
+func boundVersionIDs(bound []int64) []string {
 	versions := make([]string, 0, len(bound))
 	for _, version := range bound {
 		versions = append(versions, formatCompositionVersion(version))
 	}
-	var retiredAt *time.Time
-	if record.RetiredAt != nil {
-		value := record.RetiredAt.UTC()
-		retiredAt = &value
+	return versions
+}
+
+func utcTime(at *time.Time) *time.Time {
+	if at == nil {
+		return nil
 	}
-	return resourceView{
-		AuthoredAgainstSnapshotID: record.AuthoredAgainstSnapshotID,
-		AuthoredTexts:             record.AuthoredTexts,
-		CompositionID:             record.CompositionID,
-		DeckOps:                   record.DeckOps,
-		DiagramDecls:              record.DiagramDecls,
-		DraftVersion:              record.DraftVersion,
-		IncidentID:                record.IncidentID,
-		LatestCompositionVersion:  optionalCompositionVersion(record.LatestCompositionVersion),
-		ReleaseBoundVersions:      versions,
-		RetiredAt:                 retiredAt,
-		TemplateID:                record.TemplateID,
-		TemplateVersion:           record.TemplateVersion,
-	}
+	value := at.UTC()
+	return &value
 }
 
 // versionView is cartulary.report_composition_version_view.v1 (Table 6-H).
@@ -67,14 +122,15 @@ type versionView struct {
 	ReleaseBound         bool            `json:"release_bound"`
 }
 
-func newVersionView(version versionRecord) versionView {
+// newVersionView is a version's view; bound says a release binds it.
+func newVersionView(version versionRecord, bound bool) versionView {
 	return versionView{
 		CanonicalComposition: version.CanonicalComposition,
 		CompositionID:        version.CompositionID,
 		CompositionSHA256:    version.CompositionSHA256,
 		CompositionVersion:   formatCompositionVersion(version.CompositionVersion),
 		CreatedAt:            version.CreatedAt.UTC(),
-		ReleaseBound:         version.ReleaseBound,
+		ReleaseBound:         bound,
 	}
 }
 

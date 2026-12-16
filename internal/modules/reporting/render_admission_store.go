@@ -12,51 +12,59 @@ import (
 )
 
 func readRenderAdmissionTx(ctx context.Context, jobReader jobs.RetainedJobReader, tx pgx.Tx, jobID uuid.UUID) (renderAdmission, string, error) {
+	a, digest, _, err := readRetainedRenderTx(ctx, jobReader, tx, jobID)
+	return a, digest, err
+}
+
+// readRetainedRenderTx reads and validates one render admission, and returns
+// the retained Job it validated the admission against, so readiness reads that
+// Job once (G-33).
+func readRetainedRenderTx(ctx context.Context, jobReader jobs.RetainedJobReader, tx pgx.Tx, jobID uuid.UUID) (renderAdmission, string, jobs.RetainedExtensionJob, error) {
 	var raw []byte
 	var digest, kind, profileSHA, templateSHA, graphSHA string
 	var incident, actor uuid.UUID
 	var at time.Time
 	err := tx.QueryRow(ctx, `SELECT request_json,render_admission_sha256,job_kind,incident_id,actor_user_id,created_at,admitted_profile_sha256,admitted_template_manifest_sha256,admitted_graph_sources_sha256 FROM reporting_job_payloads WHERE job_id=$1 AND job_kind IN ('release_create','composition_preview')`, jobID).Scan(&raw, &digest, &kind, &incident, &actor, &at, &profileSHA, &templateSHA, &graphSHA)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return renderAdmission{}, "", retainedRenderInputMissing()
+		return renderAdmission{}, "", jobs.RetainedExtensionJob{}, retainedRenderInputMissing()
 	}
 	if err != nil {
-		return renderAdmission{}, "", err
+		return renderAdmission{}, "", jobs.RetainedExtensionJob{}, err
 	}
 	a, err := decodeRenderAdmission(raw, digest, jobID, incident, actor, at)
 	if err != nil {
-		return a, "", retainedRenderInputMismatch()
+		return a, "", jobs.RetainedExtensionJob{}, retainedRenderInputMismatch()
 	}
 	if a.ProfileSHA256 != profileSHA || a.TemplateSHA256 != templateSHA || a.GraphSourcesSHA256 != graphSHA ||
 		(kind == "release_create") != (a.Identity.ReleaseID != nil) {
-		return a, "", retainedRenderInputMismatch()
+		return a, "", jobs.RetainedExtensionJob{}, retainedRenderInputMismatch()
 	}
 	retained, err := jobReader.ReadRetainedExtensionJob(ctx, tx, jobID)
 	if err != nil {
-		return a, "", err
+		return a, "", jobs.RetainedExtensionJob{}, err
 	}
 	if err := validateRenderJobAdmission(a, jobID, retained); err != nil {
-		return a, "", retainedRenderInputMismatch()
+		return a, "", jobs.RetainedExtensionJob{}, retainedRenderInputMismatch()
 	}
 	d, err := readSnapshotDescriptorTx(ctx, jobReader, tx, uuid.MustParse(a.SnapshotID))
 	if errors.Is(err, ErrNotFound) {
-		return a, "", retainedRenderInputMissing()
+		return a, "", jobs.RetainedExtensionJob{}, retainedRenderInputMissing()
 	}
 	var unsupported *UnsupportedSnapshotDerivationError
 	if errors.As(err, &unsupported) {
-		return a, "", retainedRenderInputMismatch()
+		return a, "", jobs.RetainedExtensionJob{}, retainedRenderInputMismatch()
 	}
 	if err != nil {
-		return a, "", err
+		return a, "", jobs.RetainedExtensionJob{}, err
 	}
 	if d.Incident.String() != a.IncidentID || !d.At.Equal(a.SnapshotAt) || d.Boundary != a.SourceChangeSetHighWatermark ||
 		d.Derivation != a.DerivationVersion || d.CaptureSHA256 != a.SourceCaptureSHA256 || !sameReportingValue(d.ReferencePacks, a.ReferencePacks) {
-		return a, "", retainedRenderInputMismatch()
+		return a, "", jobs.RetainedExtensionJob{}, retainedRenderInputMismatch()
 	}
 	if a.Identity.PreviewAttemptID != nil {
 		source, err := reportcomposition.PreviewSourceForRenderTx(ctx, tx, jobID)
 		if err != nil {
-			return a, "", retainedCompositionInputError(err)
+			return a, "", jobs.RetainedExtensionJob{}, retainedCompositionInputError(err)
 		}
 		if source.PreviewAttemptID.String() != *a.Identity.PreviewAttemptID || source.RenderAttemptID != jobID ||
 			source.IncidentID != incident || source.CreatedByUserID != actor || !source.CreatedAt.Equal(at) ||
@@ -69,22 +77,59 @@ func readRenderAdmissionTx(ctx context.Context, jobReader jobs.RetainedJobReader
 			!equalFrozenJSON(source.OutputOptions, a.OutputOptions) || !equalFrozenJSON(source.GraphProjectionRefs, a.GraphProjectionRefs) ||
 			!equalFrozenJSON(source.RecipientPartitionRefs, []byte(`[]`)) || !equalFrozenJSON(source.PreviewSourceJSON, a.CompositionJSON) ||
 			!equalOptionalString(source.CompositionSHA256, a.CompositionSHA256) {
-			return a, "", retainedRenderInputMismatch()
+			return a, "", jobs.RetainedExtensionJob{}, retainedRenderInputMismatch()
 		}
 	} else if a.CompositionID != nil {
 		compositionID, err := uuid.Parse(*a.CompositionID)
 		if err != nil {
-			return a, "", retainedRenderInputMismatch()
+			return a, "", jobs.RetainedExtensionJob{}, retainedRenderInputMismatch()
 		}
 		composition, err := reportcomposition.ResolveReleaseTupleTx(ctx, tx, incident, a.TemplateContract.TemplateID, a.TemplateContract.TemplateVersion, reportcomposition.ReleaseTuple{CompositionID: compositionID, CompositionVersion: derefString(a.CompositionVersion), CompositionSHA256: derefString(a.CompositionSHA256)})
 		if err != nil {
-			return a, "", retainedCompositionInputError(err)
+			return a, "", jobs.RetainedExtensionJob{}, retainedCompositionInputError(err)
 		}
 		if !equalFrozenJSON(composition, a.CompositionJSON) {
-			return a, "", retainedRenderInputMismatch()
+			return a, "", jobs.RetainedExtensionJob{}, retainedRenderInputMismatch()
 		}
 	}
-	return a, digest, nil
+	return a, digest, retained, nil
+}
+
+// retainedRenderPageSize is how many render Jobs readiness reads per page.
+const retainedRenderPageSize = 128
+
+// forEachRetainedRenderJobTx visits every retained render Job of one kind in
+// Job order, reading keyset pages of pageSize (G-33). The first page and every
+// later page have their own statement, so each is a plain range on the primary
+// key under a generic plan. A page's rows are closed before any is visited, so
+// visit may read through the same transaction.
+func forEachRetainedRenderJobTx(ctx context.Context, tx pgx.Tx, kind string, pageSize int, visit func(uuid.UUID) error) error {
+	var after *uuid.UUID
+	for {
+		var rows pgx.Rows
+		var err error
+		if after == nil {
+			rows, err = tx.Query(ctx, `SELECT job_id FROM reporting_job_payloads WHERE job_kind=$1 ORDER BY job_id LIMIT $2`, kind, pageSize)
+		} else {
+			rows, err = tx.Query(ctx, `SELECT job_id FROM reporting_job_payloads WHERE job_kind=$1 AND job_id>$3 ORDER BY job_id LIMIT $2`, kind, pageSize, *after)
+		}
+		if err != nil {
+			return err
+		}
+		page, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+		if err != nil {
+			return err
+		}
+		for _, id := range page {
+			if err := visit(id); err != nil {
+				return err
+			}
+		}
+		if len(page) < pageSize {
+			return nil
+		}
+		after = &page[len(page)-1]
+	}
 }
 
 func validateRenderJobAdmission(a renderAdmission, id uuid.UUID, retained jobs.RetainedExtensionJob) error {
@@ -106,7 +151,7 @@ func validateRenderJobAdmission(a renderAdmission, id uuid.UUID, retained jobs.R
 		if a.CompositionID == nil {
 			return invalid
 		}
-		kind, route, scopeKey = CompositionPreviewJobKind, "report_compositions.preview", *a.CompositionID
+		kind, route, scopeKey = CompositionPreviewJobKind, reportcomposition.PreviewRouteKey, *a.CompositionID
 	}
 	r := retained.Resource
 	if r.JobID != id.String() || retained.JobKind != kind || retained.HandlerName != JobWorkerKind || retained.OwnerProfileID != ProfileID ||

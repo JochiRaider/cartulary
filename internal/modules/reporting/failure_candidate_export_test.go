@@ -22,6 +22,17 @@ func CommitRenderFailureForTest(ctx context.Context, tx pgx.Tx, candidate render
 	return candidate.owner.completeRenderFailureTx(ctx, tx, candidate.jobID, candidate, now)
 }
 
+// RetainedRenderJobsForTest visits the retained render Jobs of one payload kind
+// through the page walker readiness uses, in pages of pageSize.
+func RetainedRenderJobsForTest(ctx context.Context, tx pgx.Tx, kind string, pageSize int) ([]uuid.UUID, error) {
+	var visited []uuid.UUID
+	err := forEachRetainedRenderJobTx(ctx, tx, kind, pageSize, func(id uuid.UUID) error {
+		visited = append(visited, id)
+		return nil
+	})
+	return visited, err
+}
+
 // Replay publication reads the actual composed Core contract. These fixtures
 // deliberately provide no Jobs mutation port: that belongs to the finalizer.
 func ReplayStoreForTest(reader jobs.RetainedJobReader) *Store {

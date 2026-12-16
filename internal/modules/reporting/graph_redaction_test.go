@@ -8,6 +8,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 )
 
 func testGraphProfileRedaction(t *testing.T) {
@@ -84,11 +86,11 @@ func testGraphProfileRedaction(t *testing.T) {
 		graph := diagram
 		graph.Nodes = append([]reportingDiagramNode{}, diagram.Nodes...)
 		graph.LayoutMode = "manual"
-		graph.CompositionLayout = &compositionDiagramLayout{SchemaID: "composition_diagram_layout.v1", CoordinateSpace: diagramCoordinateSpace{Unit: "css_px", Origin: "top_left", Width: 400, Height: 300},
-			NodePositions: []diagramNodePosition{{TargetRef: "v1", X: 10, Y: 20, Width: 80, Height: 40}, {TargetRef: "v2", X: 200, Y: 100, Width: 60, Height: 40}}, EdgeRoutes: []diagramEdgeRoute{}}
-		override := diagramLabelOverride{Label: "Reviewed endpoint"}
+		graph.CompositionLayout = &reportcomposition.Layout{SchemaID: "composition_diagram_layout.v1", CoordinateSpace: reportcomposition.CoordinateSpace{Unit: "css_px", Origin: "top_left", Width: 400, Height: 300},
+			NodePositions: []reportcomposition.NodePosition{{TargetRef: "v1", X: 10, Y: 20, Width: 80, Height: 40}, {TargetRef: "v2", X: 200, Y: 100, Width: 60, Height: 40}}, EdgeRoutes: []reportcomposition.EdgeRoute{}}
+		override := reportcomposition.LabelOverride{Label: "Reviewed endpoint"}
 		override.Target.Kind, override.Target.Ref = "vertex", "v1"
-		if err := applyDiagramLabelOverrides(&graph, []diagramLabelOverride{override}); err != nil {
+		if err := applyDiagramLabelOverrides(&graph, []reportcomposition.LabelOverride{override}); err != nil {
 			t.Fatal(err)
 		}
 		wire, err := serializeManualDiagramSVG(graph)
@@ -96,7 +98,7 @@ func testGraphProfileRedaction(t *testing.T) {
 			t.Fatal("manual render lost retained graph binding", err)
 		}
 		override.Target.Ref = "n0001"
-		if err := applyDiagramLabelOverrides(&graph, []diagramLabelOverride{override}); err == nil {
+		if err := applyDiagramLabelOverrides(&graph, []reportcomposition.LabelOverride{override}); err == nil {
 			t.Fatal("renderer-local override target admitted")
 		}
 	})

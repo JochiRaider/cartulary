@@ -2,12 +2,15 @@ package reporting
 
 import (
 	"context"
-	"encoding/json"
+	"errors"
 	"sort"
 	"strings"
 	"unicode/utf8"
 
 	"golang.org/x/text/unicode/norm"
+
+	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
+	"github.com/JochiRaider/cartulary/internal/modules/reporting/textcontract"
 )
 
 // Presentation text is a derived value, not a fabricated source record. Its
@@ -22,17 +25,28 @@ type ReportingPresentationText struct {
 
 type renderSelectionInput struct {
 	template    *TemplateContract
-	composition *renderComposition
+	composition *reportcomposition.RenderSource
 	limits      renderLimits
 	graphs      graphRedactionSelection
 }
 
 type compositionTextSelection struct {
-	text     compositionAuthoredText
+	text     reportcomposition.AuthoredText
 	subjects []TokenizableSubject
 }
 
+// redactRenderInput reads the input's composition and redacts the input.
 func redactRenderInput(ctx context.Context, input renderInput) (RedactionResult, error) {
+	composition, err := readRenderComposition(input.CompositionJSON)
+	if err != nil {
+		return RedactionResult{}, err
+	}
+	return redactComposedRenderInput(ctx, input, composition)
+}
+
+// redactComposedRenderInput redacts an input whose composition the caller has
+// already read, so a render reads it once.
+func redactComposedRenderInput(ctx context.Context, input renderInput, composition *reportcomposition.RenderSource) (RedactionResult, error) {
 	if err := validateTemplateContract(input.TemplateContract, input.OutputKind, input.ReleaseScope); err != nil {
 		return RedactionResult{}, classifyBundleFailure(err)
 	}
@@ -41,11 +55,7 @@ func redactRenderInput(ctx context.Context, input renderInput) (RedactionResult,
 		return RedactionResult{}, err
 	}
 	identity := RedactedExportModel{ExportModel: ExportModel{SnapshotContent: SnapshotContent{IncidentID: input.ExportModel.IncidentID}, RenderIdentity: input.ExportModel.RenderIdentity}}
-	if err := validateCompositionRenderBinding(input.CompositionJSON, input.TemplateContract, identity, input.ReleaseScope, view); err != nil {
-		return RedactionResult{}, err
-	}
-	composition, err := parseRenderComposition(input.CompositionJSON)
-	if err != nil {
+	if err := validateCompositionRenderBinding(composition, input.TemplateContract, identity, input.ReleaseScope, view); err != nil {
 		return RedactionResult{}, err
 	}
 	limits, err := resolveRenderLimits(input.TemplateContract.DeclaredLimits)
@@ -60,7 +70,7 @@ func redactRenderInput(ctx context.Context, input renderInput) (RedactionResult,
 	if err != nil {
 		return RedactionResult{}, err
 	}
-	return assembleRenderModel(ctx, input, result, graphs.diagrams)
+	return assembleRenderModel(ctx, input, composition, result, graphs.diagrams)
 }
 
 func compositionTextPolicy(role string, limits renderLimits) (int64, string, bool, error) {
@@ -77,7 +87,7 @@ func compositionTextPolicy(role string, limits renderLimits) (int64, string, boo
 	return limits[key], reason, multiline, nil
 }
 
-func validateCompositionTextBody(text compositionAuthoredText, limits renderLimits) error {
+func validateCompositionTextBody(text reportcomposition.AuthoredText, limits renderLimits) error {
 	limit, reason, multiline, err := compositionTextPolicy(text.TextRole, limits)
 	if err != nil {
 		return err
@@ -102,31 +112,20 @@ func substituteAuthoredSubjects(body string, limit int64, reason string, resolve
 		result.WriteString(part)
 		return nil
 	}
-	for {
-		start := strings.Index(body, "{{subject:")
-		if start < 0 {
-			if err := appendBounded(body); err != nil {
-				return "", err
-			}
-			return result.String(), nil
-		}
-		if err := appendBounded(body[:start]); err != nil {
-			return "", err
-		}
-		rest := body[start+len("{{subject:"):]
-		end := strings.Index(rest, "}}")
-		if end <= 0 {
-			return "", compositionFailure("authored_subject_ref_unresolved")
-		}
-		value, err := resolve(rest[:end])
+	err := textcontract.ScanSubjectPlaceholders(body, appendBounded, func(ref string) error {
+		value, err := resolve(ref)
 		if err != nil {
-			return "", err
+			return err
 		}
-		if err := appendBounded(value); err != nil {
-			return "", err
-		}
-		body = rest[end+2:]
+		return appendBounded(value)
+	})
+	if errors.Is(err, textcontract.ErrSubjectPlaceholder) {
+		return "", compositionFailure("authored_subject_ref_unresolved")
 	}
+	if err != nil {
+		return "", err
+	}
+	return result.String(), nil
 }
 
 func presentationTextPath(id string) (string, error) {
@@ -137,11 +136,7 @@ func presentationTextPath(id string) (string, error) {
 	return path + ".body", nil
 }
 
-func addCompositionTextDecisionPaths(raw json.RawMessage, paths map[string]string) error {
-	composition, err := parseRenderComposition(raw)
-	if err != nil {
-		return err
-	}
+func addCompositionTextDecisionPaths(composition *reportcomposition.RenderSource, paths map[string]string) error {
 	if composition == nil {
 		return nil
 	}
@@ -304,38 +299,56 @@ func resolveCompositionTextValues(input renderSelectionInput, model ExportModel,
 	return nil
 }
 
+// boundAuthoredText is an authored text as the deck places it: its body is
+// the one redaction retained, or the text is omitted.
+type boundAuthoredText struct {
+	reportcomposition.AuthoredText
+	omitted      bool
+	retainedBody *ReportingField
+}
+
+// boundComposition is a composition source whose authored texts are bound for
+// the deck. The source itself is shared and never changed.
+type boundComposition struct {
+	*reportcomposition.RenderSource
+	texts map[string]boundAuthoredText
+}
+
 // Deck derivation receives only the retained projection. Keeping a removed ID
 // privately allows its operation to have no effect without restoring raw text.
-func bindCompositionPresentation(composition *renderComposition, model RedactedExportModel) error {
-	if composition == nil || len(composition.AuthoredTexts) == 0 {
-		return nil
+func bindCompositionPresentation(composition *reportcomposition.RenderSource, model RedactedExportModel) (boundComposition, error) {
+	bound := boundComposition{RenderSource: composition, texts: map[string]boundAuthoredText{}}
+	if composition == nil {
+		return bound, nil
 	}
 	retained := map[string]ReportingPresentationText{}
 	for _, text := range model.PresentationTexts {
 		retained[text.AuthoredTextID] = text
 	}
-	for i, raw := range composition.AuthoredTexts {
+	for _, raw := range composition.AuthoredTexts {
 		path, err := presentationTextPath(raw.AuthoredTextID)
 		if err != nil {
-			return err
+			return boundComposition{}, err
 		}
 		encoded, err := canonicalJSON(raw)
 		if err != nil || model.admittedPresentationTexts[path] != hashHex(encoded) {
-			return compositionFailure("authored_subject_ref_unresolved")
+			return boundComposition{}, compositionFailure("authored_subject_ref_unresolved")
 		}
 		text, exists := retained[raw.AuthoredTextID]
 		if !exists {
-			composition.AuthoredTexts[i].omitted = true
-			composition.AuthoredTexts[i].Body = ""
+			omitted := boundAuthoredText{AuthoredText: raw, omitted: true}
+			omitted.Body = ""
+			bound.texts[raw.AuthoredTextID] = omitted
 			continue
 		}
 		value, ok := text.Body.Value.(string)
 		if !ok || text.TextRole != raw.TextRole {
-			return compositionFailure("authored_subject_ref_unresolved")
+			return boundComposition{}, compositionFailure("authored_subject_ref_unresolved")
 		}
-		composition.AuthoredTexts[i].Body = value
 		body := text.Body
-		composition.AuthoredTexts[i].retainedBody = &body
+		kept := boundAuthoredText{AuthoredText: raw, retainedBody: &body}
+		kept.Body = value
+		bound.texts[raw.AuthoredTextID] = kept
 	}
-	return nil
+	return bound, nil
 }

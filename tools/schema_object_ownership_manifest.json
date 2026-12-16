@@ -19426,26 +19426,6 @@
       "approval": null
     },
     {
-      "object_id": "constraint.public.report-composition-preview-attempts.report-composition-preview-attempts-incident-id-fkey",
-      "object_kind": "constraint",
-      "qualified_name": "public.report_composition_preview_attempts.report_composition_preview_attempts_incident_id_fkey",
-      "management_class": "cartulary_authored",
-      "source_owner": "reportcomposition",
-      "migration_version": 24,
-      "migration_file": "00024_report_composition.sql",
-      "dependency_object_ids": [
-        "table.public.incidents",
-        "table.public.report-composition-preview-attempts"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": "snapshot_reporting",
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "covered",
-      "approval": null
-    },
-    {
       "object_id": "constraint.public.report-composition-preview-attempts.report-composition-preview-attempts-output-kind-check",
       "object_kind": "constraint",
       "qualified_name": "public.report_composition_preview_attempts.report_composition_preview_attempts_output_kind_check",
@@ -19604,8 +19584,8 @@
       "qualified_name": "public.report_composition_release_bindings.report_composition_release_bindings_pkey",
       "management_class": "cartulary_authored",
       "source_owner": "reportcomposition",
-      "migration_version": 24,
-      "migration_file": "00024_report_composition.sql",
+      "migration_version": 52,
+      "migration_file": "00052_report_composition_keys_and_draft_bytes.sql",
       "dependency_object_ids": [
         "table.public.report-composition-release-bindings"
       ],
@@ -19793,13 +19773,13 @@
       "approval": null
     },
     {
-      "object_id": "constraint.public.report-compositions.report-compositions-authored-texts-array-ck",
+      "object_id": "constraint.public.report-compositions.report-compositions-canonical-draft-bytes-ck",
       "object_kind": "constraint",
-      "qualified_name": "public.report_compositions.report_compositions_authored_texts_array_ck",
+      "qualified_name": "public.report_compositions.report_compositions_canonical_draft_bytes_ck",
       "management_class": "cartulary_authored",
       "source_owner": "reportcomposition",
-      "migration_version": 24,
-      "migration_file": "00024_report_composition.sql",
+      "migration_version": 52,
+      "migration_file": "00052_report_composition_keys_and_draft_bytes.sql",
       "dependency_object_ids": [
         "table.public.report-compositions"
       ],
@@ -19829,44 +19809,6 @@
       "recovery_classification": "not_applicable",
       "sqlc_input": false,
       "foreign_key_index_status": "covered",
-      "approval": null
-    },
-    {
-      "object_id": "constraint.public.report-compositions.report-compositions-deck-ops-array-ck",
-      "object_kind": "constraint",
-      "qualified_name": "public.report_compositions.report_compositions_deck_ops_array_ck",
-      "management_class": "cartulary_authored",
-      "source_owner": "reportcomposition",
-      "migration_version": 24,
-      "migration_file": "00024_report_composition.sql",
-      "dependency_object_ids": [
-        "table.public.report-compositions"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": "snapshot_reporting",
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
-      "object_id": "constraint.public.report-compositions.report-compositions-diagram-decls-array-ck",
-      "object_kind": "constraint",
-      "qualified_name": "public.report_compositions.report_compositions_diagram_decls_array_ck",
-      "management_class": "cartulary_authored",
-      "source_owner": "reportcomposition",
-      "migration_version": 24,
-      "migration_file": "00024_report_composition.sql",
-      "dependency_object_ids": [
-        "table.public.report-compositions"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": "snapshot_reporting",
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
       "approval": null
     },
     {
@@ -32101,29 +32043,10 @@
       "qualified_name": "public.report_composition_release_bindings_pkey",
       "management_class": "cartulary_authored",
       "source_owner": "reportcomposition",
-      "migration_version": 24,
-      "migration_file": "00024_report_composition.sql",
+      "migration_version": 52,
+      "migration_file": "00052_report_composition_keys_and_draft_bytes.sql",
       "dependency_object_ids": [
         "constraint.public.report-composition-release-bindings.report-composition-release-bindings-pkey",
-        "table.public.report-composition-release-bindings"
-      ],
-      "runtime_access_class": "not_applicable",
-      "recovery_access_class": "not_applicable",
-      "extension_profile_id": "snapshot_reporting",
-      "recovery_classification": "not_applicable",
-      "sqlc_input": false,
-      "foreign_key_index_status": "not_applicable",
-      "approval": null
-    },
-    {
-      "object_id": "index.public.report-composition-release-bindings-release-lookup-idx",
-      "object_kind": "index",
-      "qualified_name": "public.report_composition_release_bindings_release_lookup_idx",
-      "management_class": "cartulary_authored",
-      "source_owner": "reportcomposition",
-      "migration_version": 24,
-      "migration_file": "00024_report_composition.sql",
-      "dependency_object_ids": [
         "table.public.report-composition-release-bindings"
       ],
       "runtime_access_class": "not_applicable",
@@ -32251,13 +32174,13 @@
       "approval": null
     },
     {
-      "object_id": "index.public.report-compositions-incident-lookup-idx",
+      "object_id": "index.public.report-compositions-list-order-idx",
       "object_kind": "index",
-      "qualified_name": "public.report_compositions_incident_lookup_idx",
+      "qualified_name": "public.report_compositions_list_order_idx",
       "management_class": "cartulary_authored",
       "source_owner": "reportcomposition",
-      "migration_version": 24,
-      "migration_file": "00024_report_composition.sql",
+      "migration_version": 52,
+      "migration_file": "00052_report_composition_keys_and_draft_bytes.sql",
       "dependency_object_ids": [
         "table.public.report-compositions"
       ],
@@ -38704,7 +38627,7 @@
       "migration_version": 24,
       "migration_file": "00024_report_composition.sql",
       "dependency_object_ids": [],
-      "runtime_access_class": "table_read_write",
+      "runtime_access_class": "table_read_insert_update",
       "recovery_access_class": "table_restore",
       "extension_profile_id": "snapshot_reporting",
       "recovery_classification": "authoritative_required",

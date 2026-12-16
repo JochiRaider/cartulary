@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 )
 
 func testTemplateReachability(t *testing.T) {
@@ -63,7 +65,7 @@ func testTemplateReachability(t *testing.T) {
 
 	// The independently bound composition may add a subject display use.
 	limits, _ := resolveRenderLimits(nil)
-	composition := &renderComposition{AuthoredTexts: []compositionAuthoredText{{AuthoredTextID: "text", TextRole: "authored_text", Body: "Host {{subject:" + canonicalSubjectRef("host", "b") + "}}", DisclosurePartitionRef: "internal_only"}}}
+	composition := testDocument(reportcomposition.Document{AuthoredTexts: []reportcomposition.AuthoredText{{AuthoredTextID: "text", TextRole: "authored_text", Body: "Host {{subject:" + canonicalSubjectRef("host", "b") + "}}", DisclosurePartitionRef: "internal_only"}}})
 	profile, digest, err := ResolveRedactionProfile(InternalRedactionProfileID, DefaultRedactionProfileVersion, nil, model.SnapshotContent)
 	if err != nil {
 		t.Fatal(err)

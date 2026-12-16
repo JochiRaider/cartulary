@@ -1,6 +1,10 @@
 package reporting
 
-import "github.com/JochiRaider/cartulary/internal/modules/reporting/exportprovider"
+import (
+	"github.com/JochiRaider/cartulary/internal/modules/reporting/exportprovider"
+
+	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
+)
 
 type lifecycleRestriction uint8
 
@@ -62,7 +66,7 @@ func validateDeletedRecordBindings(facts exportprovider.SourceFacts, input rende
 // A standalone composition diagram has no template opt-in. Template-owned
 // diagrams inherit their declaration; inserted diagrams must also satisfy every
 // explicit placement. An opt-in elsewhere in the deck cannot grant permission.
-func diagramAllowsSuperseded(contract TemplateContract, composition *renderComposition, id string) bool {
+func diagramAllowsSuperseded(contract TemplateContract, composition *reportcomposition.RenderSource, id string) bool {
 	allowed, bound := true, false
 	sections := map[string]bool{}
 	for _, section := range contract.Sections {

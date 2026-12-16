@@ -16,7 +16,7 @@ type ReportingReceiptReconciler struct{}
 
 func (ReportingReceiptReconciler) ReconcileFinalIdempotencyOutcomeTx(ctx context.Context, tx pgx.Tx, key jobs.RouteIdempotencyKey, requestHash []byte, resource jobs.Resource) (bool, error) {
 	switch key.RouteKey {
-	case "report_compositions.preview":
+	case reportcomposition.PreviewRouteKey:
 		return (reportcomposition.PreviewReceiptReconciler{}).ReconcileFinalIdempotencyOutcomeTx(ctx, tx, key, requestHash, resource)
 	case "snapshots.create", "releases.create":
 		return (JobOwnerTransactionAdapters{}).ReconcileFinalIdempotencyOutcomeTx(ctx, tx, key, requestHash, resource)

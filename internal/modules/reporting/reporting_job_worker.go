@@ -542,7 +542,11 @@ func admitFrozenRenderInput(ctx context.Context, payload renderInput) (renderInp
 	if ctx.Err() != nil {
 		return renderInput{}, classifyRenderContextError(ctx, ctx.Err())
 	}
-	if err := validateFrozenRenderProfile(payload); err != nil {
+	composition, err := readRenderComposition(payload.CompositionJSON)
+	if err == nil {
+		err = validateFrozenRenderProfile(payload, composition)
+	}
+	if err != nil {
 		return renderInput{}, renderFailureAt(err, "redaction", "redaction_manifest_invalid", "redaction_profile_invalid")
 	}
 	model, err := admitFrozenExportModel(ctx, payload.ExportModel, payload.ExportModelSHA256)

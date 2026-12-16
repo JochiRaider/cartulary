@@ -2,7 +2,6 @@ package reportcomposition
 
 import (
 	"context"
-	"errors"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -10,9 +9,10 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
 )
 
-// ErrPreviewInputRejected denotes an unsupported or unavailable requested input,
-// without disclosing another incident's snapshot or private renderer details.
-var ErrPreviewInputRejected = errors.New("reportcomposition: preview input rejected")
+// DefaultPreviewJobLimit is the adopted number of non-terminal preview Jobs
+// one incident may hold (REQ-RC-034b). The server assembly configures the
+// preview port with it; a preview over it is ErrPreviewLimitExceeded.
+const DefaultPreviewJobLimit = 4
 
 // PreviewJobAdmission is what Reporting needs to admit a preview Job: the
 // immutable source Composition persists in the same transaction, the route's

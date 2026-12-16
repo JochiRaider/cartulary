@@ -84,6 +84,9 @@ SELECT composition_sha256, canonical_composition_bytes
 	return canonicalComposition, nil
 }
 
+// BindReleaseTupleTx records the version a release Reporting is creating in
+// tx binds. The release is the binding's key, so the database refuses a
+// second binding of one release.
 func BindReleaseTupleTx(ctx context.Context, tx pgx.Tx, releaseID uuid.UUID, tuple ReleaseTuple, releaseScope string, now time.Time) error {
 	versionNumber, ok := parseCompositionVersion(tuple.CompositionVersion)
 	if !ok {
@@ -94,12 +97,8 @@ INSERT INTO report_composition_release_bindings (
     composition_id, composition_version, composition_sha256, release_id, release_scope, created_at
 )
 VALUES ($1, $2, $3, $4, $5, $6)
-ON CONFLICT (composition_id, composition_version, release_id) DO NOTHING
 `, tuple.CompositionID, versionNumber, tuple.CompositionSHA256, releaseID, releaseScope, now.UTC())
-	if err != nil {
-		return err
-	}
-	return ValidateRetainedReleaseBindingTx(ctx, tx, releaseID, releaseScope, &tuple)
+	return err
 }
 
 // ValidateRetainedReleaseBindingTx checks the companion's own retained pin.
@@ -114,28 +113,20 @@ func ValidateRetainedReleaseBindingTx(ctx context.Context, tx pgx.Tx, releaseID 
 			return invalid
 		}
 	}
-	rows, err := tx.Query(ctx, `SELECT composition_id,composition_version,composition_sha256,release_scope FROM report_composition_release_bindings WHERE release_id=$1 ORDER BY composition_id,composition_version LIMIT 2`, releaseID)
+	var id uuid.UUID
+	var retainedVersion int64
+	var digest, retainedScope string
+	err := tx.QueryRow(ctx, `SELECT composition_id,composition_version,composition_sha256,release_scope FROM report_composition_release_bindings WHERE release_id=$1`, releaseID).Scan(&id, &retainedVersion, &digest, &retainedScope)
+	if errors.Is(err, pgx.ErrNoRows) {
+		if tuple != nil {
+			return invalid
+		}
+		return nil
+	}
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
-	count := 0
-	for rows.Next() {
-		count++
-		var id uuid.UUID
-		var retainedVersion int64
-		var digest, retainedScope string
-		if err := rows.Scan(&id, &retainedVersion, &digest, &retainedScope); err != nil {
-			return err
-		}
-		if tuple == nil || count != 1 || id != tuple.CompositionID || retainedVersion != version || digest != tuple.CompositionSHA256 || retainedScope != scope {
-			return invalid
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return err
-	}
-	if (tuple != nil) != (count == 1) {
+	if tuple == nil || id != tuple.CompositionID || retainedVersion != version || digest != tuple.CompositionSHA256 || retainedScope != scope {
 		return invalid
 	}
 	return nil

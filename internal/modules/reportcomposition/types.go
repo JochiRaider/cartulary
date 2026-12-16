@@ -21,18 +21,15 @@ var emptyJSONArray = json.RawMessage(`[]`)
 type resourceRecord struct {
 	CompositionID             uuid.UUID
 	IncidentID                uuid.UUID
-	CreatedByUserID           uuid.UUID
 	TemplateID                string
 	TemplateVersion           string
 	DraftVersion              int64
 	AuthoredAgainstSnapshotID *string
-	DeckOps                   json.RawMessage
-	DiagramDecls              json.RawMessage
-	AuthoredTexts             json.RawMessage
-	LatestCompositionVersion  *int64
-	RetiredAt                 *time.Time
-	CreatedAt                 time.Time
-	UpdatedAt                 time.Time
+	// Draft is the stored draft: one document of the three arrays, as
+	// admitDraft encoded it. A metadata read leaves it nil.
+	Draft                    json.RawMessage
+	LatestCompositionVersion *int64
+	RetiredAt                *time.Time
 }
 
 type versionRecord struct {
@@ -40,9 +37,16 @@ type versionRecord struct {
 	CompositionVersion   int64
 	CompositionSHA256    string
 	CanonicalComposition json.RawMessage
-	CreatedByUserID      uuid.UUID
 	CreatedAt            time.Time
-	ReleaseBound         bool
+}
+
+// documentArrays are the document arrays a request supplies, decoded, with
+// authored bodies in NFC. The store judges them with the stored draft after
+// the replay check; an update leaves a nil array unchanged.
+type documentArrays struct {
+	DeckOps       []any
+	DiagramDecls  []any
+	AuthoredTexts []any
 }
 
 type createDraftRequest struct {
@@ -50,9 +54,7 @@ type createDraftRequest struct {
 	TemplateID                string
 	TemplateVersion           string
 	AuthoredAgainstSnapshotID *string
-	DeckOps                   json.RawMessage
-	DiagramDecls              json.RawMessage
-	AuthoredTexts             json.RawMessage
+	Arrays                    documentArrays
 	Normalized                []byte
 }
 
@@ -61,9 +63,7 @@ type updateDraftRequest struct {
 	BaseDraftVersion          int64
 	AuthoredAgainstSnapshotID *string
 	AuthoredAgainstPresent    bool
-	DeckOps                   *json.RawMessage
-	DiagramDecls              *json.RawMessage
-	AuthoredTexts             *json.RawMessage
+	Arrays                    documentArrays
 	Normalized                []byte
 }
 
@@ -102,9 +102,8 @@ type PreviewRequest struct {
 // preview request: the committed view and its status, or the decoded receipt
 // of an earlier identical request when replayed.
 type mutationResult struct {
-	payload  any
-	status   int
-	replayed bool
+	payload any
+	status  int
 }
 
 // PreviewRenderSource is the immutable, typed projection Report Composition

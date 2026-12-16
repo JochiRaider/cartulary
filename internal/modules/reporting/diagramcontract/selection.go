@@ -6,8 +6,10 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	reportingjson "github.com/JochiRaider/cartulary/internal/modules/reporting/canonicaljson"
 	"sort"
+	"strconv"
+
+	reportingjson "github.com/JochiRaider/cartulary/internal/modules/reporting/canonicaljson"
 )
 
 type SelectionRule struct {
@@ -22,76 +24,102 @@ type SelectionRule struct {
 	OverflowPolicy    string   `json:"overflow_policy"`
 }
 
+// UnmarshalJSON admits a selection rule from canonical-admissible JSON.
 func (rule *SelectionRule) UnmarshalJSON(data []byte) error {
 	canonical, err := reportingjson.Canonicalize(data)
 	if err != nil {
 		return err
 	}
-	data = canonical
-	var members map[string]json.RawMessage
-	if err := json.Unmarshal(data, &members); err != nil {
+	decoder := json.NewDecoder(bytes.NewReader(canonical))
+	decoder.UseNumber()
+	var value any
+	if err := decoder.Decode(&value); err != nil {
 		return err
 	}
-	allowed := map[string]struct{}{
-		"schema_id": {}, "rule_id": {}, "vertex_refs": {}, "edge_refs": {},
-		"seed_vertex_refs": {}, "depth": {}, "edge_kind_filter": {},
-		"timeline_record_ids": {}, "overflow_policy": {},
-	}
-	if len(members) != len(allowed) {
-		return fmt.Errorf("selection_rule must contain the closed member set")
-	}
-	for key := range members {
-		if _, present := allowed[key]; !present {
-			return fmt.Errorf("selection_rule contains unknown member %q", key)
-		}
-	}
-	for _, key := range []string{"vertex_refs", "edge_refs", "seed_vertex_refs", "edge_kind_filter", "timeline_record_ids"} {
-		if bytes.Equal(bytes.TrimSpace(members[key]), []byte("null")) {
-			return fmt.Errorf("selection_rule member %q is not nullable", key)
-		}
-	}
-	type wireRule SelectionRule
-	var decoded wireRule
-	if err := json.Unmarshal(data, &decoded); err != nil {
+	decoded, err := DecodeSelectionRule(value)
+	if err != nil {
 		return err
 	}
-	if decoded.SchemaID != "diagram_selection_rule.v1" ||
-		(decoded.OverflowPolicy != "fail" && decoded.OverflowPolicy != "summarize") ||
-		hasDuplicateStrings(decoded.EdgeKindFilter) || !sort.StringsAreSorted(decoded.EdgeKindFilter) {
-		return fmt.Errorf("selection_rule has invalid common members")
+	*rule = decoded
+	return nil
+}
+
+var selectionRuleRefMembers = [...]string{"vertex_refs", "edge_refs", "seed_vertex_refs", "edge_kind_filter", "timeline_record_ids"}
+
+// DecodeSelectionRule admits a selection rule from a decoded JSON value whose
+// numbers are json.Number: the closed member set, each member's type, and the
+// rules of its rule_id. Every reference list decodes non-nil.
+func DecodeSelectionRule(value any) (SelectionRule, error) {
+	var rule SelectionRule
+	members, ok := value.(map[string]any)
+	if !ok || len(members) != 4+len(selectionRuleRefMembers) {
+		return rule, fmt.Errorf("selection_rule must contain the closed member set")
 	}
-	if hasDuplicateStrings(decoded.TimelineRecordIDs) {
-		return fmt.Errorf("selection_rule has duplicate timeline refs")
+	texts := map[string]*string{"schema_id": &rule.SchemaID, "rule_id": &rule.RuleID, "overflow_policy": &rule.OverflowPolicy}
+	for key, target := range texts {
+		text, ok := members[key].(string)
+		if !ok {
+			return rule, fmt.Errorf("selection_rule member %q must be a string", key)
+		}
+		*target = text
 	}
-	switch decoded.RuleID {
+	lists := [...]*[]string{&rule.VertexRefs, &rule.EdgeRefs, &rule.SeedVertexRefs, &rule.EdgeKindFilter, &rule.TimelineRecordIDs}
+	for i, key := range selectionRuleRefMembers {
+		items, ok := members[key].([]any)
+		if !ok {
+			return rule, fmt.Errorf("selection_rule member %q must be an array", key)
+		}
+		refs := make([]string, 0, len(items))
+		for _, item := range items {
+			ref, ok := item.(string)
+			if !ok || ref == "" {
+				return rule, fmt.Errorf("selection_rule has an invalid reference")
+			}
+			refs = append(refs, ref)
+		}
+		*lists[i] = refs
+	}
+	depth, present := members["depth"]
+	if !present {
+		return rule, fmt.Errorf("selection_rule must contain the closed member set")
+	}
+	if depth != nil {
+		number, ok := depth.(json.Number)
+		parsed, err := strconv.Atoi(number.String())
+		if !ok || err != nil {
+			return rule, fmt.Errorf("selection_rule depth must be an integer")
+		}
+		rule.Depth = &parsed
+	}
+	if rule.SchemaID != "diagram_selection_rule.v1" ||
+		(rule.OverflowPolicy != "fail" && rule.OverflowPolicy != "summarize") ||
+		hasDuplicateStrings(rule.EdgeKindFilter) || !sort.StringsAreSorted(rule.EdgeKindFilter) {
+		return rule, fmt.Errorf("selection_rule has invalid common members")
+	}
+	if hasDuplicateStrings(rule.TimelineRecordIDs) {
+		return rule, fmt.Errorf("selection_rule has duplicate timeline refs")
+	}
+	switch rule.RuleID {
 	case "explicit_refs":
-		if decoded.Depth != nil || len(decoded.SeedVertexRefs) != 0 || len(decoded.EdgeKindFilter) != 0 || len(decoded.TimelineRecordIDs) != 0 || len(decoded.VertexRefs)+len(decoded.EdgeRefs) == 0 || hasDuplicateStrings(decoded.VertexRefs) || hasDuplicateStrings(decoded.EdgeRefs) {
-			return fmt.Errorf("selection_rule explicit_refs members are invalid")
+		if rule.Depth != nil || len(rule.SeedVertexRefs) != 0 || len(rule.EdgeKindFilter) != 0 || len(rule.TimelineRecordIDs) != 0 || len(rule.VertexRefs)+len(rule.EdgeRefs) == 0 || hasDuplicateStrings(rule.VertexRefs) || hasDuplicateStrings(rule.EdgeRefs) {
+			return rule, fmt.Errorf("selection_rule explicit_refs members are invalid")
 		}
 	case "neighborhood":
-		if decoded.Depth == nil || (*decoded.Depth != 1 && *decoded.Depth != 2) || len(decoded.SeedVertexRefs) == 0 || hasDuplicateStrings(decoded.SeedVertexRefs) || len(decoded.VertexRefs) != 0 || len(decoded.EdgeRefs) != 0 || len(decoded.TimelineRecordIDs) != 0 {
-			return fmt.Errorf("selection_rule neighborhood members are invalid")
+		if rule.Depth == nil || (*rule.Depth != 1 && *rule.Depth != 2) || len(rule.SeedVertexRefs) == 0 || hasDuplicateStrings(rule.SeedVertexRefs) || len(rule.VertexRefs) != 0 || len(rule.EdgeRefs) != 0 || len(rule.TimelineRecordIDs) != 0 {
+			return rule, fmt.Errorf("selection_rule neighborhood members are invalid")
 		}
 	case "timeline_sequence":
-		if decoded.Depth != nil || len(decoded.TimelineRecordIDs) == 0 || len(decoded.VertexRefs) != 0 || len(decoded.EdgeRefs) != 0 || len(decoded.SeedVertexRefs) != 0 || len(decoded.EdgeKindFilter) != 0 {
-			return fmt.Errorf("selection_rule timeline_sequence members are invalid")
+		if rule.Depth != nil || len(rule.TimelineRecordIDs) == 0 || len(rule.VertexRefs) != 0 || len(rule.EdgeRefs) != 0 || len(rule.SeedVertexRefs) != 0 || len(rule.EdgeKindFilter) != 0 {
+			return rule, fmt.Errorf("selection_rule timeline_sequence members are invalid")
 		}
 	case "all_with_bounds":
-		if decoded.Depth != nil || len(decoded.VertexRefs) != 0 || len(decoded.EdgeRefs) != 0 || len(decoded.SeedVertexRefs) != 0 || len(decoded.EdgeKindFilter) != 0 || len(decoded.TimelineRecordIDs) != 0 {
-			return fmt.Errorf("selection_rule all_with_bounds members are invalid")
+		if rule.Depth != nil || len(rule.VertexRefs) != 0 || len(rule.EdgeRefs) != 0 || len(rule.SeedVertexRefs) != 0 || len(rule.EdgeKindFilter) != 0 || len(rule.TimelineRecordIDs) != 0 {
+			return rule, fmt.Errorf("selection_rule all_with_bounds members are invalid")
 		}
 	default:
-		return fmt.Errorf("selection_rule rule_id is invalid")
+		return rule, fmt.Errorf("selection_rule rule_id is invalid")
 	}
-	for _, refs := range [][]string{decoded.VertexRefs, decoded.EdgeRefs, decoded.SeedVertexRefs, decoded.EdgeKindFilter, decoded.TimelineRecordIDs} {
-		for _, ref := range refs {
-			if ref == "" {
-				return fmt.Errorf("selection_rule has an empty reference")
-			}
-		}
-	}
-	*rule = SelectionRule(decoded)
-	return nil
+	return rule, nil
 }
 
 func (rule SelectionRule) CompatibleSource(kind string) bool {

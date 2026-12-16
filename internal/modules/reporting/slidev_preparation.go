@@ -1,8 +1,9 @@
 package reporting
 
 import (
-	"encoding/json"
 	"sort"
+
+	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 )
 
 // Pure preparation is shared by production rendering and retained-output
@@ -16,7 +17,7 @@ type preparedSlidev struct {
 	Assets   []renderStageAsset
 }
 
-func prepareSlidev(contract TemplateContract, model RedactedExportModel, options renderOutputOptions, composition json.RawMessage, limits renderLimits) (preparedSlidev, error) {
+func prepareSlidev(contract TemplateContract, model RedactedExportModel, options renderOutputOptions, composition *reportcomposition.RenderSource, limits renderLimits) (preparedSlidev, error) {
 	model, err := readAssembledRenderModel(contract, model)
 	if err != nil {
 		return preparedSlidev{}, err

@@ -157,7 +157,7 @@ func seedWith(t testing.TB, db *sql.DB, kind string, catalog []byte, overrides m
 		if kind != "composition" {
 			t.Fatalf("unknown admission fixture %q", kind)
 		}
-		exec(`INSERT INTO report_compositions(composition_id,incident_id,created_by_user_id,template_id,template_version) VALUES($1,$1,$1,'fixture','1')`, identity)
+		exec(`INSERT INTO report_compositions(composition_id,incident_id,created_by_user_id,template_id,template_version,canonical_draft_bytes) VALUES($1,$1,$1,'fixture','1',convert_to('{"authored_texts":[],"deck_ops":[],"diagram_decls":[]}','UTF8'))`, identity)
 		exec(`INSERT INTO report_composition_preview_attempts(preview_attempt_id,incident_id,composition_id,source_kind,draft_version,preview_source_sha256,snapshot_id,derivation_version,template_id,template_version,redaction_profile_id,redaction_profile_version,redaction_profile_sha256,render_environment_profile_id,output_kind,render_attempt_id,created_by_user_id,preview_source_bytes) VALUES($1,$1,$1,'draft',1,$2,'fixture','1','fixture','1','fixture','5',$2,'fixture','slidev',$1,$1,'{}')`, identity, digest)
 		exec(`INSERT INTO reporting_composition_preview_outputs(preview_attempt_id,render_attempt_id,output_kind,output_media_type,output_sha256,redaction_profile_id,redaction_profile_version,redaction_profile_sha256,redaction_manifest_sha256,redaction_manifest_json,bundle_manifest_sha256,bundle_manifest_json,primary_bundle_path,primary_media_type) VALUES($1,$1,'slidev','text/html',$2,'fixture','5',$2,$2,'{"schema_id":"cartulary.redaction_manifest.v5","container_decisions":[]}',$2,$3,'index.html','text/html')`, identity, digest, manifest)
 	}

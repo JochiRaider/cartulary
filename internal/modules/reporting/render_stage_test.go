@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 	"github.com/JochiRaider/cartulary/internal/platform/renderprocess"
 	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
@@ -173,7 +174,7 @@ func TestReportingInstalledSandboxRenders(t *testing.T) {
 	t.Run("external Mermaid bundles", func(t *testing.T) { testNativeExternalMermaid(t, installation, temporaryRoot) })
 	t.Run("authored presentation uses retained redaction", func(t *testing.T) {
 		renderer := newInstallationRenderer(installation, temporaryRoot)
-		input := compositionTextFixture(t, []compositionAuthoredText{{AuthoredTextID: "title", TextRole: "title_override", Body: "Review {{subject:subject:host:record:host-one}}", DisclosurePartitionRef: "public"}}, []compositionDeckOp{{OpID: "title", OpKind: "override_title", OnUnresolved: "fail", Payload: compositionOpPayload{AuthoredTextRef: "title", SectionAnchor: &compositionSectionAnchor{AnchorKind: "section_anchor", DeclarationID: "snapshot"}}}})
+		input := compositionTextFixture(t, []reportcomposition.AuthoredText{{AuthoredTextID: "title", TextRole: "title_override", Body: "Review {{subject:subject:host:record:host-one}}", DisclosurePartitionRef: "public"}}, []reportcomposition.Operation{{OpID: "title", OpKind: "override_title", OnUnresolved: "fail", Payload: reportcomposition.OperationPayload{AuthoredTextRef: "title", SectionAnchor: &reportcomposition.SectionAnchor{AnchorKind: "section_anchor", DeclarationID: "snapshot"}}}})
 		profile := input.RedactionProfile
 		class := ContentClassSourceEvidence
 		profile.Rules = []RedactionRule{{RuleID: "source-token", ContentClass: &class, Action: RedactionActionSpec{Type: ActionMask, TokenBacked: true}}}

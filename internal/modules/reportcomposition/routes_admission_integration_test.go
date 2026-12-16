@@ -226,7 +226,8 @@ func TestReportCompositionRouteAdmissionOrder_Integration(t *testing.T) {
 			}
 		}
 		// A permitted caller then meets the query and body validation.
-		httptestx.RequireErrorEnvelope(t, send(t, http.MethodGet, collection+"?unknown=1", viewerLogin, nil), http.StatusBadRequest, "invalid_request")
+		// Core 01 REQ-01-583: an unknown list member is a list-query error.
+		httptestx.RequireErrorEnvelope(t, send(t, http.MethodGet, collection+"?unknown=1", viewerLogin, nil), http.StatusBadRequest, "invalid_list_query")
 		httptestx.RequireErrorEnvelope(t, send(t, http.MethodGet, collection+"/"+compositionID+"?limit=1", viewerLogin, nil), http.StatusBadRequest, "invalid_pagination_request")
 		httptestx.RequireErrorEnvelope(t, send(t, http.MethodGet, collection+"/"+compositionID+"/versions/v1?limit=1", viewerLogin, nil), http.StatusBadRequest, "invalid_pagination_request")
 		httptestx.RequireErrorEnvelope(t, send(t, http.MethodPost, collection+"/"+compositionID+"/validate", viewerLogin, []any{1}), http.StatusBadRequest, "invalid_request")

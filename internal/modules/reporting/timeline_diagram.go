@@ -4,11 +4,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+
+	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 )
 
 // Diagram selection operates on retained events, never the raw snapshot or the
 // flattened redaction decision index. Ordering is Core's typed tuple order.
-func timelineDiagramFromEvents(decl compositionDiagramDecl, events []ReportingTimelineEvent, scope string) (reportingDiagramModel, error) {
+func timelineDiagramFromEvents(decl reportcomposition.DiagramDecl, events []ReportingTimelineEvent, scope string) (reportingDiagramModel, error) {
 	rule := decl.SelectionRule
 	if hasDuplicateStrings(rule.TimelineRecordIDs) {
 		return reportingDiagramModel{}, newRenderValidationError("graph_projection_unavailable", "diagram_selection_duplicate_ref")
@@ -98,15 +100,7 @@ func diagramVertexLimit(kind string) (int, error) {
 	}
 }
 
-type diagramLabelOverride struct {
-	Target struct {
-		Kind string `json:"target_kind"`
-		Ref  string `json:"ref"`
-	} `json:"target"`
-	Label string `json:"label"`
-}
-
-func applyDiagramLabelOverrides(diagram *reportingDiagramModel, overrides []diagramLabelOverride) error {
+func applyDiagramLabelOverrides(diagram *reportingDiagramModel, overrides []reportcomposition.LabelOverride) error {
 	for _, override := range overrides {
 		matches := 0
 		switch override.Target.Kind {

@@ -1,6 +1,10 @@
 package reporting
 
-import "context"
+import (
+	"context"
+
+	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
+)
 
 // Only semantic identities are kept outside the canonical value. Case content
 // lives in ExportModel; neither serializers nor replay reselect snapshot data.
@@ -17,7 +21,7 @@ type renderModelAssembly struct {
 	sections       map[string]renderSectionOrigin
 }
 
-func assembleRenderModel(ctx context.Context, input renderInput, result RedactionResult, graphs map[string]selectedGraphDiagram) (RedactionResult, error) {
+func assembleRenderModel(ctx context.Context, input renderInput, composition *reportcomposition.RenderSource, result RedactionResult, graphs map[string]selectedGraphDiagram) (RedactionResult, error) {
 	if err := ctx.Err(); err != nil {
 		return RedactionResult{}, err
 	}
@@ -33,7 +37,7 @@ func assembleRenderModel(ctx context.Context, input renderInput, result Redactio
 	if err != nil {
 		return RedactionResult{}, err
 	}
-	diagrams, err := deriveDiagramModels(contract, model, input.CompositionJSON, input.ReleaseScope, input.OutputKind, graphs)
+	diagrams, err := deriveDiagramModels(contract, model, composition, input.ReleaseScope, input.OutputKind, graphs)
 	if err != nil {
 		return RedactionResult{}, err
 	}

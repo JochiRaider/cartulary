@@ -4,26 +4,25 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+
+	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 )
 
-func resolveDiagramDeclarations(contract TemplateContract, composition *renderComposition) ([]compositionDiagramDecl, map[string]bool, error) {
-	byID := map[string]compositionDiagramDecl{}
+func resolveDiagramDeclarations(contract TemplateContract, composition *reportcomposition.RenderSource) ([]reportcomposition.DiagramDecl, map[string]bool, error) {
+	byID := map[string]reportcomposition.DiagramDecl{}
 	owned := map[string]bool{}
 	for _, s := range contract.Sections {
 		for _, d := range s.DiagramDecls {
 			if _, exists := byID[d.DeclID]; exists {
 				return nil, nil, compositionFailure("duplicate_stable_id")
 			}
-			byID[d.DeclID] = compositionDiagramDecl{DeclID: d.DeclID, DiagramKind: d.DiagramKind, DiagramSourceKind: d.DiagramSourceKind, SourceGraphViewID: d.SourceGraphViewID, SelectionRule: d.SelectionRule, LayoutMode: "auto", LabelOverrides: []diagramLabelOverride{}}
+			byID[d.DeclID] = reportcomposition.DiagramDecl{DeclID: d.DeclID, DiagramKind: d.DiagramKind, DiagramSourceKind: d.DiagramSourceKind, SourceGraphViewID: d.SourceGraphViewID, SelectionRule: d.SelectionRule, LayoutMode: "auto", LabelOverrides: []reportcomposition.LabelOverride{}}
 		}
 	}
 	if composition != nil {
 		for _, d := range composition.DiagramDecls {
 			_, exists := byID[d.DeclID]
 			if d.ReplacesDeclID != nil {
-				if *d.ReplacesDeclID != d.DeclID || owned[d.DeclID] {
-					return nil, nil, compositionFailure("diagram_layout_invalid")
-				}
 				if !exists {
 					return nil, nil, compositionFailure("composition_replacement_target_missing")
 				}
@@ -33,7 +32,7 @@ func resolveDiagramDeclarations(contract TemplateContract, composition *renderCo
 			byID[d.DeclID], owned[d.DeclID] = d, true
 		}
 	}
-	decls := make([]compositionDiagramDecl, 0, len(byID))
+	decls := make([]reportcomposition.DiagramDecl, 0, len(byID))
 	for _, d := range byID {
 		decls = append(decls, d)
 	}
@@ -41,21 +40,14 @@ func resolveDiagramDeclarations(contract TemplateContract, composition *renderCo
 	return decls, owned, nil
 }
 
-func insertCompositionDiagramSlide(slides *[]reportingDeckSlide, diagrams []reportingDiagramModel, op compositionDeckOp, index int, after map[string]string, inserted map[string]bool) error {
-	if op.Payload.Position != "before" && op.Payload.Position != "after" {
-		return compositionFailure("invalid_scalar_value")
-	}
+// insertCompositionDiagramSlide places a composition-owned diagram, which
+// Composition's reader guarantees the operation names, once.
+func insertCompositionDiagramSlide(slides *[]reportingDeckSlide, diagrams []reportingDiagramModel, op reportcomposition.Operation, index int, after map[string]string) error {
 	d, err := resolveCompositionDiagram(diagrams, op.Payload.DiagramAnchor)
 	if err != nil {
 		return err
 	}
 	diagram := diagrams[d]
-	if !diagram.compositionOwned {
-		return compositionFailure("invalid_scalar_value")
-	}
-	if inserted[diagram.DiagramID] {
-		return compositionFailure("composition_duplicate_diagram_insert")
-	}
 	s, err := resolveCompositionSection(*slides, op.Payload.SectionAnchor)
 	if err != nil {
 		return err
@@ -78,17 +70,13 @@ func insertCompositionDiagramSlide(slides *[]reportingDeckSlide, diagrams []repo
 	*slides = append(*slides, reportingDeckSlide{})
 	copy((*slides)[s+1:], (*slides)[s:])
 	(*slides)[s] = slide
-	inserted[diagram.DiagramID] = true
 	if op.Payload.Position == "after" {
 		after[anchorID] = slide.SlideID
 	}
 	return nil
 }
 
-func resolveCompositionDiagram(diagrams []reportingDiagramModel, anchor *compositionDiagramAnchor) (int, error) {
-	if anchor == nil || anchor.AnchorKind != "diagram_anchor" {
-		return -1, compositionFailure("invalid_scalar_value")
-	}
+func resolveCompositionDiagram(diagrams []reportingDiagramModel, anchor *reportcomposition.DiagramAnchor) (int, error) {
 	match := -1
 	for i, d := range diagrams {
 		if d.DiagramID != anchor.DeclarationID {
@@ -105,16 +93,15 @@ func resolveCompositionDiagram(diagrams []reportingDiagramModel, anchor *composi
 	return match, nil
 }
 
-func applyCompositionDiagramOps(diagrams *[]reportingDiagramModel, composition *renderComposition, scope string) error {
+// applyCompositionDiagramOps applies exclude_diagram, which Composition's
+// reader guarantees names a template diagram, and override_diagram_labels.
+func applyCompositionDiagramOps(diagrams *[]reportingDiagramModel, composition *reportcomposition.RenderSource) error {
 	if composition == nil {
 		return nil
 	}
 	for _, op := range composition.DeckOps {
 		if op.OpKind != "exclude_diagram" && op.OpKind != "override_diagram_labels" {
 			continue
-		}
-		if op.OnUnresolved == "drop" && scope == ReleaseScopeExternal {
-			return compositionFailure("composition_drop_invalid_for_external_release")
 		}
 		i, err := resolveCompositionDiagram(*diagrams, op.Payload.DiagramAnchor)
 		var invalid *renderValidationError
@@ -125,9 +112,6 @@ func applyCompositionDiagramOps(diagrams *[]reportingDiagramModel, composition *
 			return err
 		}
 		if op.OpKind == "exclude_diagram" {
-			if (*diagrams)[i].compositionOwned {
-				return compositionFailure("invalid_scalar_value")
-			}
 			*diagrams = append((*diagrams)[:i], (*diagrams)[i+1:]...)
 		} else {
 			if err := applyDiagramLabelOverrides(&(*diagrams)[i], op.Payload.LabelOverrides); err != nil {

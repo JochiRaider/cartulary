@@ -16,7 +16,7 @@ import (
 func (s *compositionStore) createDraft(ctx context.Context, incidentID uuid.UUID, actorUserID uuid.UUID, request createDraftRequest, now time.Time) (mutationResult, error) {
 	requestHash := hashRequest(request.Normalized)
 	key := authn.RouteIdempotencyKey{
-		RouteKey:    "report_compositions.create",
+		RouteKey:    routeKeyCreate,
 		ActorUserID: actorUserID,
 		ScopeKey:    incidentID.String(),
 		ClientTxnID: request.ClientTxnID,
@@ -29,21 +29,26 @@ func (s *compositionStore) createDraft(ctx context.Context, incidentID uuid.UUID
 	if replay, ok, err := openCreateMutation(ctx, tx, key, requestHash); ok || err != nil {
 		return replay, err
 	}
+	// Table 6-A2: an exact replay precedes fresh validation.
+	draft, err := admitDraft(request.Arrays.DeckOps, request.Arrays.DiagramDecls, request.Arrays.AuthoredTexts)
+	if err != nil {
+		return mutationResult{}, err
+	}
 	row := tx.QueryRow(ctx, `
 INSERT INTO report_compositions (
     incident_id, created_by_user_id, template_id, template_version,
-    draft_version, authored_against_snapshot_id, deck_ops, diagram_decls, authored_texts, created_at, updated_at
+    draft_version, authored_against_snapshot_id, canonical_draft_bytes, created_at, updated_at
 )
-VALUES ($1, $2, $3, $4, 1, $5, $6, $7, $8, $9, $9)
-RETURNING composition_id, incident_id, created_by_user_id, template_id, template_version,
-          draft_version, authored_against_snapshot_id, deck_ops, diagram_decls, authored_texts,
-          latest_composition_version, retired_at, created_at, updated_at
-`, incidentID, actorUserID, request.TemplateID, request.TemplateVersion, request.AuthoredAgainstSnapshotID, []byte(request.DeckOps), []byte(request.DiagramDecls), []byte(request.AuthoredTexts), now.UTC())
+VALUES ($1, $2, $3, $4, 1, $5, $6, $7, $7)
+RETURNING `+resourceColumns, incidentID, actorUserID, request.TemplateID, request.TemplateVersion, request.AuthoredAgainstSnapshotID, []byte(draft), now.UTC())
 	record, err := scanResource(row)
 	if err != nil {
 		return mutationResult{}, err
 	}
-	payload := newResourceView(record, nil)
+	payload, err := newResourceView(record, nil)
+	if err != nil {
+		return mutationResult{}, err
+	}
 	if err := authn.InsertRouteIdempotencyPayload(ctx, tx, key, nil, requestHash, http.StatusCreated, payload); err != nil {
 		return mutationResult{}, err
 	}
@@ -56,7 +61,7 @@ RETURNING composition_id, incident_id, created_by_user_id, template_id, template
 func (s *compositionStore) updateDraft(ctx context.Context, incidentID uuid.UUID, compositionID uuid.UUID, actorUserID uuid.UUID, request updateDraftRequest, now time.Time) (mutationResult, error) {
 	requestHash := hashRequest(request.Normalized)
 	key := authn.RouteIdempotencyKey{
-		RouteKey:    "report_compositions.update",
+		RouteKey:    routeKeyUpdate,
 		ActorUserID: actorUserID,
 		ScopeKey:    compositionID.String(),
 		ClientTxnID: request.ClientTxnID,
@@ -66,7 +71,7 @@ func (s *compositionStore) updateDraft(ctx context.Context, incidentID uuid.UUID
 		return mutationResult{}, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	record, replay, ok, err := openResourceMutation(ctx, tx, incidentID, compositionID, key, requestHash)
+	record, replay, ok, err := openResourceMutation(ctx, tx, incidentID, compositionID, lockForUpdate, key, requestHash)
 	if ok || err != nil {
 		return replay, err
 	}
@@ -76,36 +81,32 @@ func (s *compositionStore) updateDraft(ctx context.Context, incidentID uuid.UUID
 	if record.DraftVersion != request.BaseDraftVersion {
 		return mutationResult{}, errDraftVersionConflict
 	}
-	next := record
+	authoredAgainst := record.AuthoredAgainstSnapshotID
 	if request.AuthoredAgainstPresent {
-		next.AuthoredAgainstSnapshotID = request.AuthoredAgainstSnapshotID
+		authoredAgainst = request.AuthoredAgainstSnapshotID
 	}
-	if request.DeckOps != nil {
-		next.DeckOps = cloneRaw(*request.DeckOps)
+	// The updated draft is validated whole: a supplied array replaces the
+	// stored one, and the rest stay.
+	var arrays [3]any
+	arrays[0], arrays[1], arrays[2] = storedDraftArrays(record.Draft)
+	for i, supplied := range [3][]any{request.Arrays.DeckOps, request.Arrays.DiagramDecls, request.Arrays.AuthoredTexts} {
+		if supplied != nil {
+			arrays[i] = supplied
+		}
 	}
-	if request.DiagramDecls != nil {
-		next.DiagramDecls = cloneRaw(*request.DiagramDecls)
-	}
-	if request.AuthoredTexts != nil {
-		next.AuthoredTexts = cloneRaw(*request.AuthoredTexts)
-	}
-	if summary := validateDraft(next.DeckOps, next.DiagramDecls, next.AuthoredTexts); !summary.Valid {
-		return mutationResult{}, &validationStoreError{Status: http.StatusBadRequest, Code: "invalid_request", Summary: &summary}
+	draft, err := admitDraft(arrays[0], arrays[1], arrays[2])
+	if err != nil {
+		return mutationResult{}, err
 	}
 	row := tx.QueryRow(ctx, `
 UPDATE report_compositions
    SET draft_version = draft_version + 1,
        authored_against_snapshot_id = $3,
-       deck_ops = $4,
-       diagram_decls = $5,
-       authored_texts = $6,
-       updated_at = $7
+       canonical_draft_bytes = $4,
+       updated_at = $5
  WHERE incident_id = $1
    AND composition_id = $2
-RETURNING composition_id, incident_id, created_by_user_id, template_id, template_version,
-          draft_version, authored_against_snapshot_id, deck_ops, diagram_decls, authored_texts,
-          latest_composition_version, retired_at, created_at, updated_at
-`, incidentID, compositionID, next.AuthoredAgainstSnapshotID, []byte(next.DeckOps), []byte(next.DiagramDecls), []byte(next.AuthoredTexts), now.UTC())
+RETURNING `+resourceColumns, incidentID, compositionID, authoredAgainst, []byte(draft), now.UTC())
 	updated, err := scanResource(row)
 	if err != nil {
 		return mutationResult{}, err
@@ -114,7 +115,10 @@ RETURNING composition_id, incident_id, created_by_user_id, template_id, template
 	if err != nil {
 		return mutationResult{}, err
 	}
-	payload := newResourceView(updated, bound)
+	payload, err := newResourceView(updated, bound)
+	if err != nil {
+		return mutationResult{}, err
+	}
 	if err := authn.InsertRouteIdempotencyPayload(ctx, tx, key, nil, requestHash, http.StatusOK, payload); err != nil {
 		return mutationResult{}, err
 	}
@@ -127,7 +131,7 @@ RETURNING composition_id, incident_id, created_by_user_id, template_id, template
 func (s *compositionStore) retireResource(ctx context.Context, incidentID uuid.UUID, compositionID uuid.UUID, actorUserID uuid.UUID, request draftVersionRequest, now time.Time) (mutationResult, error) {
 	requestHash := hashRequest(request.Normalized)
 	key := authn.RouteIdempotencyKey{
-		RouteKey:    "report_compositions.retire",
+		RouteKey:    routeKeyRetire,
 		ActorUserID: actorUserID,
 		ScopeKey:    compositionID.String(),
 		ClientTxnID: request.ClientTxnID,
@@ -137,7 +141,7 @@ func (s *compositionStore) retireResource(ctx context.Context, incidentID uuid.U
 		return mutationResult{}, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	record, replay, ok, err := openResourceMutation(ctx, tx, incidentID, compositionID, key, requestHash)
+	record, replay, ok, err := openResourceMutation(ctx, tx, incidentID, compositionID, lockForUpdate, key, requestHash)
 	if ok || err != nil {
 		return replay, err
 	}
@@ -160,15 +164,15 @@ UPDATE report_compositions
        updated_at = $3
  WHERE incident_id = $1
    AND composition_id = $2
-RETURNING composition_id, incident_id, created_by_user_id, template_id, template_version,
-          draft_version, authored_against_snapshot_id, deck_ops, diagram_decls, authored_texts,
-          latest_composition_version, retired_at, created_at, updated_at
-`, incidentID, compositionID, now.UTC())
+RETURNING `+resourceColumns, incidentID, compositionID, now.UTC())
 	retired, err := scanResource(row)
 	if err != nil {
 		return mutationResult{}, err
 	}
-	payload := newResourceView(retired, nil)
+	payload, err := newResourceView(retired, nil)
+	if err != nil {
+		return mutationResult{}, err
+	}
 	if err := authn.InsertRouteIdempotencyPayload(ctx, tx, key, nil, requestHash, http.StatusOK, payload); err != nil {
 		return mutationResult{}, err
 	}
@@ -181,7 +185,7 @@ RETURNING composition_id, incident_id, created_by_user_id, template_id, template
 func (s *compositionStore) freezeVersion(ctx context.Context, incidentID uuid.UUID, compositionID uuid.UUID, actorUserID uuid.UUID, request draftVersionRequest, now time.Time) (mutationResult, error) {
 	requestHash := hashRequest(request.Normalized)
 	key := authn.RouteIdempotencyKey{
-		RouteKey:    "report_compositions.freeze",
+		RouteKey:    routeKeyFreeze,
 		ActorUserID: actorUserID,
 		ScopeKey:    compositionID.String(),
 		ClientTxnID: request.ClientTxnID,
@@ -191,7 +195,7 @@ func (s *compositionStore) freezeVersion(ctx context.Context, incidentID uuid.UU
 		return mutationResult{}, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	record, replay, ok, err := openResourceMutation(ctx, tx, incidentID, compositionID, key, requestHash)
+	record, replay, ok, err := openResourceMutation(ctx, tx, incidentID, compositionID, lockForUpdate, key, requestHash)
 	if ok || err != nil {
 		return replay, err
 	}
@@ -205,15 +209,11 @@ func (s *compositionStore) freezeVersion(ctx context.Context, incidentID uuid.UU
 	if record.LatestCompositionVersion != nil {
 		versionNumber = *record.LatestCompositionVersion + 1
 	}
-	// Acknowledge only bytes the version readers accept: the draft is
-	// validated as the document it becomes, bound to this resource, version
-	// and digest.
+	// The draft is read by the document reader every version reader uses,
+	// and the version is encoded from what it read.
 	canonicalBytes, digest, err := canonicalComposition(record, versionNumber)
-	if err == nil {
-		_, err = decodeBoundRenderSource(canonicalBytes, versionSourceBinding(record, versionNumber, digest))
-	}
 	if err != nil {
-		return mutationResult{}, unreadableSourceError(err)
+		return mutationResult{}, unreadableSource(err)
 	}
 	row := tx.QueryRow(ctx, `
 INSERT INTO report_composition_versions (
@@ -221,15 +221,7 @@ INSERT INTO report_composition_versions (
     created_by_user_id, created_at
 )
 VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING composition_id, composition_version, composition_sha256, canonical_composition_bytes, created_by_user_id, created_at,
-          EXISTS (
-              SELECT 1
-                FROM report_composition_release_bindings b
-               WHERE b.composition_id = report_composition_versions.composition_id
-                 AND b.composition_version = report_composition_versions.composition_version
-                 AND b.composition_sha256 = report_composition_versions.composition_sha256
-          ) AS release_bound
-`, compositionID, versionNumber, digest, []byte(canonicalBytes), actorUserID, now.UTC())
+RETURNING `+versionColumns, compositionID, versionNumber, digest, []byte(canonicalBytes), actorUserID, now.UTC())
 	version, err := scanVersion(row)
 	if err != nil {
 		return mutationResult{}, err
@@ -246,7 +238,8 @@ UPDATE report_compositions
 `, incidentID, compositionID, versionNumber, now.UTC()); err != nil {
 		return mutationResult{}, err
 	}
-	payload := newVersionView(version)
+	// No release can bind a version before it exists.
+	payload := newVersionView(version, false)
 	if err := authn.InsertRouteIdempotencyPayload(ctx, tx, key, nil, requestHash, http.StatusCreated, payload); err != nil {
 		return mutationResult{}, err
 	}
@@ -254,6 +247,24 @@ UPDATE report_compositions
 		return mutationResult{}, err
 	}
 	return mutationResult{payload: payload, status: http.StatusCreated}, nil
+}
+
+// admitDraft validates a draft's arrays and encodes the draft for storage:
+// the canonical form of its Document. A draft with findings is refused with
+// its summary, and one above its byte bound as REQ-RC-034b requires.
+func admitDraft(deckOps, diagramDecls, authoredTexts any) (json.RawMessage, error) {
+	document, findings := decodeDocument(deckOps, diagramDecls, authoredTexts)
+	if len(findings) > 0 {
+		return nil, refusedDraft(findings)
+	}
+	draft, err := canonicalJSON(document)
+	if err != nil {
+		return nil, err
+	}
+	if len(draft) > maxDraftBytes {
+		return nil, limitRejection("draft", maxDraftBytes)
+	}
+	return draft, nil
 }
 
 // verifyPersistedVersion is REQ-RC-042's check of a version inside the
@@ -264,7 +275,7 @@ UPDATE report_compositions
 func verifyPersistedVersion(persisted versionRecord, computed json.RawMessage, digest string) error {
 	recomputed, err := compositionDigest(persisted.CanonicalComposition)
 	if err != nil || recomputed != digest || persisted.CompositionSHA256 != digest || !bytes.Equal(persisted.CanonicalComposition, computed) {
-		return &validationStoreError{Status: http.StatusConflict, Code: "conflict", ValidationCode: CodeDigestMismatch}
+		return reject(classConflict, CodeDigestMismatch)
 	}
 	return nil
 }

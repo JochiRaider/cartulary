@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/JochiRaider/cartulary/internal/modules/reference_data"
+	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 	"github.com/JochiRaider/cartulary/internal/modules/reporting/exportprovider"
 	"regexp"
 	"sort"
@@ -273,7 +274,7 @@ type ReportingDiagram struct {
 	SourceRefs              []string                  `json:"source_refs"`
 	SupportRefs             []string                  `json:"support_refs"`
 	DisclosurePartitionRefs []string                  `json:"disclosure_partition_refs"`
-	CompositionLayout       *compositionDiagramLayout `json:"composition_layout"`
+	CompositionLayout       *reportcomposition.Layout `json:"composition_layout"`
 	SchemaID                string                    `json:"schema_id"`
 	DiagramID               string                    `json:"diagram_id"`
 	DiagramKind             string                    `json:"diagram_kind"`

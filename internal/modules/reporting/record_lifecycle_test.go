@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 	"github.com/JochiRaider/cartulary/internal/modules/reporting/exportprovider"
 )
 
@@ -210,7 +211,7 @@ func testReleaseLifecycleEligibility(t *testing.T) {
 	// Derived diagrams and authored insertion cannot use a different section's
 	// permission. Check the final source-bound tree after composition as well.
 	decl := fixtureTimelineDeclaration("flowchart", []string{"old"})
-	decl.LabelOverrides = []diagramLabelOverride{}
+	decl.LabelOverrides = []reportcomposition.LabelOverride{}
 	for i := range contract.Sections {
 		candidate := contract
 		candidate.Sections = append([]TemplateSection{}, contract.Sections...)
@@ -221,10 +222,10 @@ func testReleaseLifecycleEligibility(t *testing.T) {
 		}
 	}
 	for i, section := range contract.Sections {
-		composition := renderComposition{SchemaID: "cartulary.report_composition.v1", DiagramDecls: []compositionDiagramDecl{decl}, AuthoredTexts: []compositionAuthoredText{}, DeckOps: []compositionDeckOp{{OpID: "insert", OpKind: "insert_diagram_slide", OnUnresolved: "fail", Payload: compositionOpPayload{Position: "after", SectionAnchor: &compositionSectionAnchor{AnchorKind: "section_anchor", DeclarationID: section.DeclID}, DiagramAnchor: &compositionDiagramAnchor{AnchorKind: "diagram_anchor", DeclarationID: decl.DeclID}}}}}
+		composition := map[string]any{"schema_id": "cartulary.report_composition.v1", "diagram_decls": []reportcomposition.DiagramDecl{decl}, "authored_texts": []reportcomposition.AuthoredText{}, "deck_ops": []reportcomposition.Operation{{OpID: "insert", OpKind: "insert_diagram_slide", OnUnresolved: "fail", Payload: reportcomposition.OperationPayload{Position: "after", SectionAnchor: &reportcomposition.SectionAnchor{AnchorKind: "section_anchor", DeclarationID: section.DeclID}, DiagramAnchor: &reportcomposition.DiagramAnchor{AnchorKind: "diagram_anchor", DeclarationID: decl.DeclID}}}}}
 		raw, _ := json.Marshal(composition)
 		wire := sealedReportingCompositionFixture(t, raw, model.IncidentID, contract)
-		_, err := deriveDiagramModels(contract, result.Model, wire, ReleaseScopeExternal, OutputKindSlidev, nil)
+		_, err := deriveDiagramModels(contract, result.Model, readTestComposition(t, wire), ReleaseScopeExternal, OutputKindSlidev, nil)
 		if (err == nil) != (i == 1) {
 			t.Fatal("composition diagram borrowed another section's opt-in", err)
 		}
@@ -270,7 +271,7 @@ func testReleaseLifecycleEligibility(t *testing.T) {
 	}
 	deletedDiagram := decl
 	deletedDiagram.SelectionRule.TimelineRecordIDs = []string{"gone"}
-	if err := validateDeletedRecordBindings(snapshot.SourceFacts, renderSelectionInput{composition: &renderComposition{DiagramDecls: []compositionDiagramDecl{deletedDiagram}}}); err == nil {
+	if err := validateDeletedRecordBindings(snapshot.SourceFacts, renderSelectionInput{composition: testDocument(reportcomposition.Document{DiagramDecls: []reportcomposition.DiagramDecl{deletedDiagram}})}); err == nil {
 		t.Fatal("diagram forced a deleted record")
 	}
 	after, _ := canonicalJSON(model)

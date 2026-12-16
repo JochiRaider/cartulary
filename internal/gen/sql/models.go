@@ -1925,13 +1925,11 @@ type ReportComposition struct {
 	TemplateVersion           string             `json:"template_version"`
 	DraftVersion              int64              `json:"draft_version"`
 	AuthoredAgainstSnapshotID pgtype.Text        `json:"authored_against_snapshot_id"`
-	DeckOps                   []byte             `json:"deck_ops"`
-	DiagramDecls              []byte             `json:"diagram_decls"`
-	AuthoredTexts             []byte             `json:"authored_texts"`
 	LatestCompositionVersion  pgtype.Int8        `json:"latest_composition_version"`
 	RetiredAt                 pgtype.Timestamptz `json:"retired_at"`
 	CreatedAt                 pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt                 pgtype.Timestamptz `json:"updated_at"`
+	CanonicalDraftBytes       []byte             `json:"canonical_draft_bytes"`
 }
 
 type ReportCompositionPreviewAttempt struct {

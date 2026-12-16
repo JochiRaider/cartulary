@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+
+	"github.com/JochiRaider/cartulary/internal/modules/reporting/textcontract"
 )
 
 // This boundary is shared by native output persistence and portable admission.
@@ -211,7 +213,7 @@ func validateTokenManifestBindings(tokens RedactionTokenManifest, manifest Redac
 func validateRecipientPartitionRefs(refs []string) error {
 	previous := ""
 	for _, ref := range refs {
-		if !validPartyPartitionRef(ref) || ref <= previous {
+		if !textcontract.ValidPartyPartitionRef(ref) || ref <= previous {
 			return errors.New("invalid recipient partition")
 		}
 		previous = ref

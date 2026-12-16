@@ -12,27 +12,46 @@ import (
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
 )
 
+// previewJobAdmission is what the preview port needs of Jobs, in the caller's
+// transaction: queue a Job, and count the incident's non-terminal Jobs of a
+// kind up to a maximum.
+type previewJobAdmission interface {
+	reportingJobAdmission
+	CountNonterminalIncidentJobsTx(context.Context, pgx.Tx, uuid.UUID, string, int64) (int64, error)
+}
+
 type compositionPreviewJobPort struct {
 	runner       reportingJobRunner
-	transactions reportingJobAdmission
+	transactions previewJobAdmission
 	references   reference_data.RetainedBindingValidator
 	graphs       *GraphSourceRegistry
 	templates    *TemplatePackRegistry
+	jobLimit     int64
 }
 
-func NewCompositionPreviewJobPort(runner reportingJobRunner, transactions reportingJobAdmission, references reference_data.RetainedBindingValidator, templates *TemplatePackRegistry, providers ...GraphSourceProvider) (reportcomposition.PreviewJobPort, error) {
+// NewCompositionPreviewJobPort admits Composition previews as Reporting Jobs.
+// jobLimit is the number of non-terminal preview Jobs one incident may hold
+// (Report Composition REQ-RC-034b).
+func NewCompositionPreviewJobPort(runner reportingJobRunner, transactions previewJobAdmission, references reference_data.RetainedBindingValidator, templates *TemplatePackRegistry, jobLimit int64, providers ...GraphSourceProvider) (reportcomposition.PreviewJobPort, error) {
 	if runner == nil || transactions == nil || references == nil || templates == nil {
 		return nil, errors.New("reporting composition preview port requires job runner and transaction service")
+	}
+	if jobLimit < 1 {
+		return nil, errors.New("reporting composition preview port requires a positive preview job limit")
 	}
 	graphs, err := NewGraphSourceRegistry(providers...)
 	if err != nil {
 		return nil, err
 	}
-	return compositionPreviewJobPort{runner: runner, transactions: transactions, references: references, graphs: graphs, templates: templates}, nil
+	return compositionPreviewJobPort{runner: runner, transactions: transactions, references: references, graphs: graphs, templates: templates, jobLimit: jobLimit}, nil
 }
 
 // AdmitPreviewJob queues a preview Job scoped to the source's incident,
-// submitted by its creator at its creation time.
+// submitted by its creator at its creation time. It first refuses a preview
+// when the incident already holds the configured number of non-terminal
+// preview Jobs. The count reads committed Jobs, so admissions that run at the
+// same moment can each pass it; the cap bounds what one incident can queue
+// without serializing every preview of the incident behind one lock.
 func (port compositionPreviewJobPort) AdmitPreviewJob(
 	ctx context.Context,
 	tx pgx.Tx,
@@ -41,8 +60,15 @@ func (port compositionPreviewJobPort) AdmitPreviewJob(
 	source := request.Source
 	key := request.IdempotencyKey
 	normalized, apiErr := reportcomposition.DecodeNormalizedPreviewRequest(request.Normalized)
-	if apiErr != nil || key.RouteKey != "report_compositions.preview" || key.ActorUserID != source.CreatedByUserID || key.ScopeKey != source.CompositionID.String() || key.ClientTxnID != normalized.ClientTxnID {
+	if apiErr != nil || key.RouteKey != reportcomposition.PreviewRouteKey || key.ActorUserID != source.CreatedByUserID || key.ScopeKey != source.CompositionID.String() || key.ClientTxnID != normalized.ClientTxnID {
 		return uuid.Nil, errors.New("reporting: inconsistent preview idempotency")
+	}
+	held, err := port.transactions.CountNonterminalIncidentJobsTx(ctx, tx, source.IncidentID, CompositionPreviewJobKind, port.jobLimit)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if held >= port.jobLimit {
+		return uuid.Nil, reportcomposition.ErrPreviewLimitExceeded
 	}
 	payload, err := buildPreviewAdmissionTx(ctx, port.transactions, tx, source, request.Normalized, port.templates)
 	if err != nil {

@@ -110,7 +110,11 @@ func materializeRenderAdmission(ctx context.Context, a renderAdmission, admissio
 	if err := validateRenderInputIdentity(input); err != nil {
 		return empty, noPreparation, err
 	}
-	if err := validateFrozenRenderProfile(input); err != nil {
+	source, err := readRenderComposition(input.CompositionJSON)
+	if err != nil {
+		return empty, noPreparation, err
+	}
+	if err := validateFrozenRenderProfile(input, source); err != nil {
 		return empty, noPreparation, err
 	}
 	prepared := renderPreparation{SchemaID: renderPreparationSchema, AdmissionSHA256: admissionSHA, SourceCaptureSHA256: a.SourceCaptureSHA256,

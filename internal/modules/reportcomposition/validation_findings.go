@@ -5,6 +5,20 @@ import (
 	"cmp"
 	"slices"
 	"strings"
+
+	"github.com/JochiRaider/cartulary/internal/modules/reporting/textcontract"
+)
+
+// sourceArray is a Table 12-D1 source array. Constants are in sort order.
+type sourceArray uint8
+
+const (
+	sourceDeckOps sourceArray = iota
+	sourceDiagramDecls
+	sourceAuthoredTexts
+	sourceNodePositions
+	sourceEdgeRoutes
+	sourceUnattributed
 )
 
 // Provenance is validation-local. It orders diagnostics without adding public
@@ -12,7 +26,8 @@ import (
 type compositionFinding struct {
 	code        ValidationCode
 	details     map[string]string
-	sourceArray int
+	detailKey   []byte // canonical safe details, Table 12-D1's last sort key
+	sourceArray sourceArray
 	sourceIndex int
 }
 
@@ -27,7 +42,7 @@ func issue(code ValidationCode, details map[string]any) compositionFinding {
 		// kept only when they are safe identifiers.
 		switch key {
 		case "composition_id", "composition_op_id", "diagram_id", "authored_text_id", "target_ref":
-			if validCompositionIdentifier(text) {
+			if textcontract.ValidIdentifier(text) {
 				safe[key] = text
 			}
 		case "field", "layout_mode":
@@ -35,24 +50,16 @@ func issue(code ValidationCode, details map[string]any) compositionFinding {
 			safe[key] = text
 		}
 	}
-	return compositionFinding{code: code, details: safe, sourceArray: 5, sourceIndex: -1}
+	key, _ := canonicalJSON(safe)
+	return compositionFinding{code: code, details: safe, detailKey: key, sourceArray: sourceUnattributed, sourceIndex: -1}
 }
 
-func compositionIssueAt(array, index int) func(ValidationCode, map[string]any) compositionFinding {
+func compositionIssueAt(array sourceArray, index int) func(ValidationCode, map[string]any) compositionFinding {
 	return func(code ValidationCode, details map[string]any) compositionFinding {
 		finding := issue(code, details)
 		finding.sourceArray, finding.sourceIndex = array, index
 		return finding
 	}
-}
-
-func attributeCompositionFindings(findings []compositionFinding, array, index int) []compositionFinding {
-	for i := range findings {
-		if findings[i].sourceArray == 5 {
-			findings[i].sourceArray, findings[i].sourceIndex = array, index
-		}
-	}
-	return findings
 }
 
 func (finding compositionFinding) public() compositionIssue {
@@ -93,9 +100,7 @@ func sortCompositionFindings(findings []compositionFinding) {
 		if order := strings.Compare(a.code.String(), b.code.String()); order != 0 {
 			return order
 		}
-		left, _ := canonicalJSON(a.details)
-		right, _ := canonicalJSON(b.details)
-		return bytes.Compare(left, right)
+		return bytes.Compare(a.detailKey, b.detailKey)
 	})
 }
 

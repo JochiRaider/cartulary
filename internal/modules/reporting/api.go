@@ -12,8 +12,6 @@ import (
 	"slices"
 	"sort"
 	"strings"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/google/uuid"
 
@@ -586,25 +584,6 @@ func validateCreateReleaseRequestSemantics(request CreateReleaseRequest, templat
 		return TemplatePack{}, unsupportedRedactionProfileError(request.RedactionProfileID, request.RedactionProfileVersion)
 	}
 	return pack, nil
-}
-
-func validPartyPartitionRef(ref string) bool {
-	const prefix = "party:"
-	if !strings.HasPrefix(ref, prefix) {
-		return false
-	}
-	segment := strings.TrimPrefix(ref, prefix)
-	if segment == "" || !utf8.ValidString(segment) {
-		return false
-	}
-	runeCount := 0
-	for _, r := range segment {
-		runeCount++
-		if r == ':' || r == '/' || r == '\\' || r == '#' || unicode.IsSpace(r) || r == 0 || r < 0x20 || (r >= 0x7f && r <= 0x9f) {
-			return false
-		}
-	}
-	return runeCount <= 128
 }
 
 func isSupportedRedactionProfileSelector(id string, version string) bool {

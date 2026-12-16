@@ -31,7 +31,7 @@
             }
           },
           "400": {
-            "description": "Invalid list request",
+            "description": "Invalid list query or pagination request",
             "content": {
               "application/json": {
                 "schema": {
@@ -40,8 +40,8 @@
               }
             },
             "x-cartulary-error-codes": [
-              "invalid_pagination_request",
-              "invalid_request"
+              "invalid_list_query",
+              "invalid_pagination_request"
             ]
           },
           "401": {
@@ -1511,7 +1511,8 @@
                 "width",
                 "height"
               ]
-            }
+            },
+            "maxItems": 1000
           },
           "edge_routes": {
             "type": "array",
@@ -1544,7 +1545,8 @@
                       "x",
                       "y"
                     ]
-                  }
+                  },
+                  "maxItems": 32
                 }
               },
               "required": [
@@ -1552,7 +1554,8 @@
                 "route_kind",
                 "waypoints"
               ]
-            }
+            },
+            "maxItems": 1000
           }
         },
         "required": [
@@ -1607,15 +1610,14 @@
             "items": {
               "$ref": "#/components/schemas/CompositionLabelOverride"
             },
-            "default": []
+            "maxItems": 1000
           },
           "layout_mode": {
             "type": "string",
             "enum": [
               "auto",
               "manual"
-            ],
-            "default": "auto"
+            ]
           },
           "layout": {
             "oneOf": [
@@ -1634,7 +1636,10 @@
           "diagram_kind",
           "diagram_source_kind",
           "source_graph_view_id",
-          "selection_rule"
+          "selection_rule",
+          "label_overrides",
+          "layout_mode",
+          "layout"
         ]
       },
       "CanonicalComposition": {
@@ -1895,7 +1900,7 @@
               "composition_resources": {
                 "type": "array",
                 "items": {
-                  "$ref": "#/components/schemas/ReportCompositionResource"
+                  "$ref": "#/components/schemas/ReportCompositionListItem"
                 }
               }
             },
@@ -1910,6 +1915,74 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "ReportCompositionListItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "composition_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "incident_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "template_id": {
+            "$ref": "#/components/schemas/CompositionIdentifier"
+          },
+          "template_version": {
+            "$ref": "#/components/schemas/CompositionIdentifier"
+          },
+          "draft_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "authored_against_snapshot_id": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CompositionIdentifier"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "latest_composition_version": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CompositionVersion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "release_bound_versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompositionVersion"
+            }
+          },
+          "retired_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "composition_id",
+          "incident_id",
+          "template_id",
+          "template_version",
+          "draft_version",
+          "authored_against_snapshot_id",
+          "latest_composition_version",
+          "release_bound_versions",
+          "retired_at"
         ]
       },
       "ReportCompositionResource": {
@@ -2529,8 +2602,7 @@
             "enum": [
               "fail",
               "drop"
-            ],
-            "default": "fail"
+            ]
           },
           "payload": {
             "type": "object",
@@ -2548,7 +2620,8 @@
         "required": [
           "op_id",
           "op_kind",
-          "payload"
+          "payload",
+          "on_unresolved"
         ]
       },
       "CompositionOpReorderSections": {
@@ -2566,8 +2639,7 @@
             "enum": [
               "fail",
               "drop"
-            ],
-            "default": "fail"
+            ]
           },
           "payload": {
             "type": "object",
@@ -2579,7 +2651,8 @@
                 "uniqueItems": true,
                 "items": {
                   "$ref": "#/components/schemas/CompositionSectionAnchor"
-                }
+                },
+                "maxItems": 500
               }
             },
             "required": [
@@ -2590,7 +2663,8 @@
         "required": [
           "op_id",
           "op_kind",
-          "payload"
+          "payload",
+          "on_unresolved"
         ]
       },
       "CompositionOpOverrideSlideLayout": {
@@ -2608,8 +2682,7 @@
             "enum": [
               "fail",
               "drop"
-            ],
-            "default": "fail"
+            ]
           },
           "payload": {
             "type": "object",
@@ -2631,7 +2704,8 @@
         "required": [
           "op_id",
           "op_kind",
-          "payload"
+          "payload",
+          "on_unresolved"
         ]
       },
       "CompositionOpOverrideTitle": {
@@ -2649,8 +2723,7 @@
             "enum": [
               "fail",
               "drop"
-            ],
-            "default": "fail"
+            ]
           },
           "payload": {
             "type": "object",
@@ -2672,7 +2745,8 @@
         "required": [
           "op_id",
           "op_kind",
-          "payload"
+          "payload",
+          "on_unresolved"
         ]
       },
       "CompositionOpSetSpeakerNotes": {
@@ -2690,8 +2764,7 @@
             "enum": [
               "fail",
               "drop"
-            ],
-            "default": "fail"
+            ]
           },
           "payload": {
             "type": "object",
@@ -2713,7 +2786,8 @@
         "required": [
           "op_id",
           "op_kind",
-          "payload"
+          "payload",
+          "on_unresolved"
         ]
       },
       "CompositionOpInsertAuthoredBlock": {
@@ -2731,8 +2805,7 @@
             "enum": [
               "fail",
               "drop"
-            ],
-            "default": "fail"
+            ]
           },
           "payload": {
             "type": "object",
@@ -2762,7 +2835,8 @@
         "required": [
           "op_id",
           "op_kind",
-          "payload"
+          "payload",
+          "on_unresolved"
         ]
       },
       "CompositionOpExcludeBlock": {
@@ -2780,8 +2854,7 @@
             "enum": [
               "fail",
               "drop"
-            ],
-            "default": "fail"
+            ]
           },
           "payload": {
             "type": "object",
@@ -2799,7 +2872,8 @@
         "required": [
           "op_id",
           "op_kind",
-          "payload"
+          "payload",
+          "on_unresolved"
         ]
       },
       "CompositionOpOverrideClickProfile": {
@@ -2817,8 +2891,7 @@
             "enum": [
               "fail",
               "drop"
-            ],
-            "default": "fail"
+            ]
           },
           "payload": {
             "type": "object",
@@ -2845,7 +2918,8 @@
         "required": [
           "op_id",
           "op_kind",
-          "payload"
+          "payload",
+          "on_unresolved"
         ]
       },
       "CompositionOpInsertDiagramSlide": {
@@ -2863,8 +2937,7 @@
             "enum": [
               "fail",
               "drop"
-            ],
-            "default": "fail"
+            ]
           },
           "payload": {
             "type": "object",
@@ -2894,7 +2967,8 @@
         "required": [
           "op_id",
           "op_kind",
-          "payload"
+          "payload",
+          "on_unresolved"
         ]
       },
       "CompositionOpExcludeDiagram": {
@@ -2912,8 +2986,7 @@
             "enum": [
               "fail",
               "drop"
-            ],
-            "default": "fail"
+            ]
           },
           "payload": {
             "type": "object",
@@ -2931,7 +3004,8 @@
         "required": [
           "op_id",
           "op_kind",
-          "payload"
+          "payload",
+          "on_unresolved"
         ]
       },
       "CompositionOpOverrideDiagramLabels": {
@@ -2949,8 +3023,7 @@
             "enum": [
               "fail",
               "drop"
-            ],
-            "default": "fail"
+            ]
           },
           "payload": {
             "type": "object",
@@ -2976,26 +3049,30 @@
         "required": [
           "op_id",
           "op_kind",
-          "payload"
+          "payload",
+          "on_unresolved"
         ]
       },
       "CompositionDeckOps": {
         "type": "array",
         "items": {
           "$ref": "#/components/schemas/CompositionOp"
-        }
+        },
+        "maxItems": 1000
       },
       "CompositionDiagramDecls": {
         "type": "array",
         "items": {
           "$ref": "#/components/schemas/CompositionDiagramDecl"
-        }
+        },
+        "maxItems": 100
       },
       "CompositionAuthoredTexts": {
         "type": "array",
         "items": {
           "$ref": "#/components/schemas/AuthoredText"
-        }
+        },
+        "maxItems": 1000
       },
       "DiagramSelectionRule": {
         "type": "object",
@@ -3088,15 +3165,16 @@
             "enum": [
               "composition_schema_invalid",
               "composition_duplicate_id",
+              "composition_limit_exceeded",
               "composition_incident_mismatch",
               "composition_preview_input_invalid",
+              "composition_preview_limit_exceeded",
               "composition_template_mismatch",
               "composition_id_mismatch",
               "composition_not_found",
               "composition_version_not_found",
               "composition_draft_version_conflict",
               "composition_version_bound",
-              "composition_delete_not_supported",
               "composition_digest_mismatch",
               "composition_source_invalid",
               "composition_validation_context_invalid",

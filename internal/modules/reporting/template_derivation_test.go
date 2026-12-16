@@ -8,6 +8,8 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+
+	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 )
 
 func templateDerivationResult(t *testing.T, model ExportModel, contract TemplateContract, mutate func(*RedactionProfile)) RedactionResult {
@@ -87,11 +89,11 @@ func testTemplateSectionExpansion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	index, err := resolveCompositionSection(deck.Slides, &compositionSectionAnchor{AnchorKind: "section_anchor", DeclarationID: contract.Sections[0].DeclID, ExpansionKey: fixtureNote("z")})
+	index, err := resolveCompositionSection(deck.Slides, &reportcomposition.SectionAnchor{AnchorKind: "section_anchor", DeclarationID: contract.Sections[0].DeclID, ExpansionKey: fixtureNote("z")})
 	if err != nil || index != 1 {
 		t.Fatal("semantic expansion anchor did not resolve", err)
 	}
-	_, err = resolveCompositionSection(deck.Slides, &compositionSectionAnchor{AnchorKind: "section_anchor", DeclarationID: contract.Sections[0].DeclID})
+	_, err = resolveCompositionSection(deck.Slides, &reportcomposition.SectionAnchor{AnchorKind: "section_anchor", DeclarationID: contract.Sections[0].DeclID})
 	assertTemplateDerivationReason(t, err, "composition_anchor_unresolved")
 	for _, slide := range deck.Slides {
 		if len(slide.titleSourceRefs) != 1 || !slices.Contains(slide.SourceRefs, slide.titleSourceRefs[0]) {

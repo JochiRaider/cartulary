@@ -3,6 +3,7 @@ package reportcomposition
 import (
 	"github.com/google/uuid"
 
+	"github.com/JochiRaider/cartulary/internal/modules/reporting/textcontract"
 	"github.com/JochiRaider/cartulary/internal/platform/pagination"
 )
 
@@ -69,7 +70,7 @@ func listPositionFromCursor(cursor pagination.Cursor) (listPosition, bool) {
 	position.CompositionID = compositionID
 	position.TemplateID = cursor.Position[cursorLastTemplateID]
 	position.TemplateVersion = cursor.Position[cursorLastTemplateVersion]
-	if !validCompositionIdentifier(position.TemplateID) || !validCompositionIdentifier(position.TemplateVersion) {
+	if !textcontract.ValidIdentifier(position.TemplateID) || !textcontract.ValidIdentifier(position.TemplateVersion) {
 		return listPosition{}, false
 	}
 	return position, true

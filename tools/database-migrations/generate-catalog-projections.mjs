@@ -66,6 +66,7 @@ const profileByVersion = new Map([
   [49, "incident_portability"],
   [50, "snapshot_reporting"],
   [51, "snapshot_reporting"],
+  [52, "snapshot_reporting"],
 ]);
 const recoveryCatalog = JSON.parse(
   readFileSync(path.join(root, "contracts/recovery/fixtures/recovery-state-catalog.v3.json"), "utf8"),
@@ -425,6 +426,7 @@ function toManifestEntry(object) {
     "reference_pack_operations",
     "reference_pack_registry_usage",
     "reference_pack_repositories",
+    "report_compositions",
   ]);
   const derivedReadOnlyTables = new Set([
     "entity_active_identifier_claims",

@@ -30,23 +30,23 @@ func TestCompositionRequestScalars_Unit(t *testing.T) {
 	decoders := map[string]func(map[string]json.RawMessage) *httpapi.APIError{
 		"create": func(raw map[string]json.RawMessage) *httpapi.APIError {
 			_, err := decodeCreateDraftRequest(raw)
-			return err
+			return answerOf(err)
 		},
 		"update": func(raw map[string]json.RawMessage) *httpapi.APIError {
 			_, err := decodeUpdateDraftRequest(raw)
-			return err
+			return answerOf(err)
 		},
 		"freeze": func(raw map[string]json.RawMessage) *httpapi.APIError {
 			_, err := decodeDraftVersionRequest(raw)
-			return err
+			return answerOf(err)
 		},
 		"validate": func(raw map[string]json.RawMessage) *httpapi.APIError {
 			_, err := decodeValidateRequest(raw)
-			return err
+			return answerOf(err)
 		},
 		"preview": func(raw map[string]json.RawMessage) *httpapi.APIError {
 			_, err := decodePreviewRequest(raw)
-			return err
+			return answerOf(err)
 		},
 	}
 	decode := func(route string, body map[string]any) *httpapi.APIError {
@@ -113,6 +113,44 @@ func TestCompositionRequestScalars_Unit(t *testing.T) {
 	} {
 		if apiErr := decode(accepted.route, with(accepted.route, accepted.member, accepted.value)); apiErr != nil {
 			t.Errorf("%s %s=%#v rejected: %#v", accepted.route, accepted.member, accepted.value, apiErr)
+		}
+	}
+	// A source kind outside Table 12-B1 is a closed-token violation; a known
+	// kind with the wrong members, or inline on preview, is a source defect.
+	for _, route := range []string{"validate", "preview"} {
+		if apiErr := decode(route, with(route, "source_kind", "latest")); apiErr == nil || apiErr.Status != 400 || apiErr.Details["validation_code"] != "composition_schema_invalid" || apiErr.Details["field"] != "source_kind" {
+			t.Errorf("%s source_kind=latest: %#v", route, apiErr)
+		}
+	}
+	if apiErr := decode("preview", with("preview", "source_kind", "inline")); apiErr == nil || apiErr.Status != 400 || apiErr.Details["validation_code"] != "composition_source_invalid" {
+		t.Errorf("preview source_kind=inline: %#v", apiErr)
+	}
+	// REQ-RC-019d: U+0000 at any depth, in a value or a member name, refuses
+	// the body before any member is decoded, naming the first top-level
+	// member in byte order that holds it. A top-level name holding it is not
+	// attributable. Only U+0000 is refused here; an escaped backslash
+	// followed by "u0000", and other controls, are left to member grammars.
+	for _, nul := range []struct{ body, field string }{
+		{`{"client_txn_id":"c\u0000"}`, "client_txn_id"},
+		{`{"deck_ops":[{"payload":{"section_anchor":{"expansion_key":"k\u0000"}}}]}`, "deck_ops"},
+		{`{"diagram_decls":[{"n\u0000ame":1}]}`, "diagram_decls"},
+		{`{"zeta":"\u0000","alpha":["\u0000"],"mu":"clean"}`, "alpha"},
+		{`{"a\u0000b":1,"client_txn_id":"c"}`, ""},
+	} {
+		rejected := nulFreeBody(testMembers(nul.body))
+		if rejected == nil {
+			t.Errorf("%s: U+0000 admitted", nul.body)
+			continue
+		}
+		apiErr := answerOf(rejected)
+		field, named := apiErr.Details["field"]
+		if apiErr.Status != 400 || apiErr.Code != "invalid_request" || apiErr.Details["validation_code"] != "composition_schema_invalid" || apiErr.Details["reason_code"] != "invalid_value" || named != (nul.field != "") || (named && field != nul.field) {
+			t.Errorf("%s: %#v", nul.body, apiErr)
+		}
+	}
+	for _, clean := range []string{`{"client_txn_id":"c\\u0000"}`, `{"deck_ops":["\u0001","\u001f"]}`, `{}`} {
+		if rejected := nulFreeBody(testMembers(clean)); rejected != nil {
+			t.Errorf("%s: refused as U+0000: %#v", clean, rejected)
 		}
 	}
 	// The same request with several unknown members names the same one,

@@ -253,14 +253,20 @@ func (r *Renderer) Render(ctx context.Context, payload renderInput) (RenderedRel
 		return RenderedRelease{}, "toolchain_snapshot_mismatch", newRenderValidationError("nondeterministic_render", "toolchain_snapshot_mismatch")
 	}
 	contract := payload.TemplateContract
-	if err := validateFrozenRenderProfile(payload); err != nil {
+	// The composition is read once for the render; every check and stage
+	// below receives the typed source.
+	composition, err := readRenderComposition(payload.CompositionJSON)
+	if err == nil {
+		err = validateFrozenRenderProfile(payload, composition)
+	}
+	if err != nil {
 		failure := renderFailureAt(err, "redaction", "redaction_manifest_invalid", "redaction_profile_invalid")
 		return RenderedRelease{}, failure.ReasonCode, failure
 	}
 	profile, profileSHA := payload.RedactionProfile, payload.RedactionProfileSHA256
 	partial := RenderedRelease{Profile: profile, ProfileSHA256: profileSHA}
 	redactionCtx, finishRedaction := withRenderDeadline(ctx, limits.timeout("redaction_tokenization"), "redaction", "timeout.redaction_tokenization")
-	redaction, err := redactRenderInput(redactionCtx, payload)
+	redaction, err := redactComposedRenderInput(redactionCtx, payload, composition)
 	if redactionCtx.Err() != nil {
 		err = classifyRenderContextError(redactionCtx, redactionCtx.Err())
 	}
@@ -276,7 +282,7 @@ func (r *Renderer) Render(ctx context.Context, payload renderInput) (RenderedRel
 	partial.Redaction = redaction
 	if payload.ReleaseScope == ReleaseScopeExternal {
 		repeatCtx, finish := withRenderDeadline(ctx, limits.timeout("redaction_tokenization"), "determinism", "timeout.redaction_tokenization")
-		repeated, repeatErr := redactRenderInput(repeatCtx, payload)
+		repeated, repeatErr := redactComposedRenderInput(repeatCtx, payload, composition)
 		if repeatCtx.Err() != nil {
 			repeatErr = classifyRenderContextError(repeatCtx, repeatCtx.Err())
 		}
@@ -289,7 +295,7 @@ func (r *Renderer) Render(ctx context.Context, payload renderInput) (RenderedRel
 			return partial, failure.ReasonCode, failure
 		}
 	}
-	bundle, err := r.renderReportBundle(ctx, contract, payload.OutputKind, redaction.Model, redaction.ProfileView, redaction.ManifestSHA256, payload.ReleaseScope, payload.OutputOptions, payload.CompositionJSON, RedactionBundleArtifacts{
+	bundle, err := r.renderReportBundle(ctx, contract, payload.OutputKind, redaction.Model, redaction.ProfileView, redaction.ManifestSHA256, payload.ReleaseScope, payload.OutputOptions, composition, RedactionBundleArtifacts{
 		RedactionManifestJSON: redaction.ManifestJSON,
 		ProfileViewJSON:       redaction.ProfileViewJSON,
 		TokenManifestJSON:     redaction.TokenManifestJSON,

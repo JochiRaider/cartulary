@@ -24,13 +24,14 @@ func TestCompositionValidationCodesFollowTable12E_Unit(t *testing.T) {
 		"composition_duplicate_id":                      "schema_validation",
 		"composition_incident_mismatch":                 "resource_binding_validation",
 		"composition_preview_input_invalid":             "resource_binding_validation",
+		"composition_preview_limit_exceeded":            "resource_binding_validation",
+		"composition_limit_exceeded":                    "schema_validation",
 		"composition_template_mismatch":                 "resource_binding_validation",
 		"composition_id_mismatch":                       "resource_binding_validation",
 		"composition_not_found":                         "resource_binding_validation",
 		"composition_version_not_found":                 "resource_binding_validation",
 		"composition_draft_version_conflict":            "resource_binding_validation",
 		"composition_version_bound":                     "resource_binding_validation",
-		"composition_delete_not_supported":              "resource_binding_validation",
 		"composition_digest_mismatch":                   "canonical_digest_validation",
 		"composition_source_invalid":                    "schema_validation",
 		"composition_validation_context_invalid":        "resource_binding_validation",
@@ -74,7 +75,7 @@ func TestCompositionValidationCodesFollowTable12E_Unit(t *testing.T) {
 	if public.Code != "diagram_layout_invalid" || public.MessageKey != "report_composition.diagram_layout_invalid" || public.Severity != "error" {
 		t.Fatalf("issue does not carry its table token: %#v", public)
 	}
-	if err := newRenderSourceError(CodeIDMismatch); err.Error() != "reportcomposition: composition_id_mismatch" || renderSourceFailureCode(err) != CodeIDMismatch {
+	if err := newRenderSourceError(CodeIDMismatch); err.Error() != "reportcomposition: composition_id_mismatch" || err.Code != CodeIDMismatch {
 		t.Fatalf("render-source error lost its code: %#v", err)
 	}
 }

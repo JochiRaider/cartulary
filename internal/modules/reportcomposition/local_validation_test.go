@@ -8,14 +8,14 @@ import (
 	"testing"
 )
 
-func TestCompositionLocalValidationScopeAndOrdering(t *testing.T) {
+func TestCompositionLocalValidationScopeAndOrdering_Unit(t *testing.T) {
 	for _, raw := range []string{`{"validation_context":null}`, `{"validation_context":{}}`, `{"release_scope":"external_release"}`, `{"release_scope":null}`, `{"snapshot_id":"ignored"}`} {
-		if _, apiErr := decodeValidateRequest(testMembers(raw)); apiErr == nil || apiErr.Status != 400 {
-			t.Fatal("retired contextual validation input was accepted", raw, apiErr)
+		if _, err := decodeValidateRequest(testMembers(raw)); err == nil || answerOf(err).Status != 400 {
+			t.Fatal("retired contextual validation input was accepted", raw, err)
 		}
 	}
 	// Source array order wins over validator call order and local ID spelling.
-	ops := json.RawMessage(`[{"op_id":"z","op_kind":"unknown","payload":{}},{"op_id":"a","op_kind":"unknown","payload":{}}]`)
+	ops := json.RawMessage(`[{"op_id":"z","op_kind":"unknown","on_unresolved":"fail","payload":{}},{"op_id":"a","op_kind":"unknown","on_unresolved":"fail","payload":{}}]`)
 	diagrams := json.RawMessage(`[{"decl_id":"diagram","unknown":true}]`)
 	texts := json.RawMessage(`[{"authored_text_id":"text","unknown":true}]`)
 	summary := validateDraft(ops, diagrams, texts)
@@ -37,7 +37,7 @@ func TestCompositionLocalValidationScopeAndOrdering(t *testing.T) {
 		t.Fatal("first failing stage was mislabeled", only)
 	}
 	// Schema beats a bad digest; resource binding beats digest and later semantics.
-	record := resourceRecord{CompositionID: uuid.New(), IncidentID: uuid.New(), TemplateID: "template", TemplateVersion: "1", DeckOps: json.RawMessage(`[]`), DiagramDecls: json.RawMessage(`[]`), AuthoredTexts: json.RawMessage(`[]`)}
+	record := resourceRecord{CompositionID: uuid.New(), IncidentID: uuid.New(), TemplateID: "template", TemplateVersion: "1", Draft: storedDraft(`[]`, `[]`, `[]`)}
 	raw, _, err := canonicalComposition(record, 1)
 	if err != nil {
 		t.Fatal(err)
@@ -95,9 +95,9 @@ func TestCompositionLocalValidationScopeAndOrdering(t *testing.T) {
 	}
 	// Nested source positions and field details stay independent of append order.
 	findings := []compositionFinding{
-		compositionIssueAt(4, 0)(CodeDiagramLayoutInvalid, map[string]any{"diagram_id": "d", "target_ref": "edge"}),
-		compositionIssueAt(3, 1)(CodeDiagramLayoutInvalid, map[string]any{"diagram_id": "d", "target_ref": "a"}),
-		compositionIssueAt(3, 0)(CodeDiagramLayoutUnknownTarget, map[string]any{"diagram_id": "d", "target_ref": "z"}),
+		compositionIssueAt(sourceEdgeRoutes, 0)(CodeDiagramLayoutInvalid, map[string]any{"diagram_id": "d", "target_ref": "edge"}),
+		compositionIssueAt(sourceNodePositions, 1)(CodeDiagramLayoutInvalid, map[string]any{"diagram_id": "d", "target_ref": "a"}),
+		compositionIssueAt(sourceNodePositions, 0)(CodeDiagramLayoutUnknownTarget, map[string]any{"diagram_id": "d", "target_ref": "z"}),
 	}
 	sortCompositionFindings(findings)
 	first, stage := publicCompositionFindings(findings)
@@ -111,18 +111,17 @@ func TestCompositionLocalValidationScopeAndOrdering(t *testing.T) {
 		t.Fatal("diagnostics depend on append order")
 	}
 	// Each locally emitted diagram code has a single-defect witness.
-	const validDiagram = `{"decl_id":"diagram","diagram_kind":"flowchart","diagram_source_kind":"graph","source_graph_view_id":"mermaid-view","selection_rule":{"schema_id":"diagram_selection_rule.v1","rule_id":"explicit_refs","vertex_refs":["vx_opaque-mermaid"],"edge_refs":[],"seed_vertex_refs":[],"depth":null,"edge_kind_filter":[],"timeline_record_ids":[],"overflow_policy":"fail"}}`
+	const validDiagram = testGraphDecl
 	if clean := validateDraft(json.RawMessage(`[]`), json.RawMessage(`[`+validDiagram+`]`), json.RawMessage(`[]`)); !clean.Valid {
 		t.Fatal("valid diagram declaration rejected", clean)
 	}
-	withMember := func(member string) string {
-		return strings.Replace(validDiagram, `"decl_id":"diagram",`, `"decl_id":"diagram",`+member+`,`, 1)
-	}
 	for code, decls := range map[string]string{
 		"composition_duplicate_id":               `[` + validDiagram + `,` + validDiagram + `]`,
-		"composition_replacement_target_missing": `[` + withMember(`"replaces_decl_id":"other"`) + `]`,
+		"composition_replacement_target_missing": `[` + strings.Replace(validDiagram, `"replaces_decl_id":null`, `"replaces_decl_id":"other"`, 1) + `]`,
 		"raw_generated_source_invalid":           `[` + strings.Replace(validDiagram, `"rule_id":"explicit_refs",`, `"rule_id":"explicit_refs","mermaid_source":"graph TD",`, 1) + `]`,
-		"diagram_label_override_invalid":         `[` + withMember(`"label_overrides":[{"target":{"target_kind":"section","ref":"vx_opaque-mermaid"},"label":"Renamed"}]`) + `]`,
+		"diagram_label_override_invalid":         `[` + strings.Replace(validDiagram, `"label_overrides":[]`, `"label_overrides":[{"target":{"target_kind":"vertex","ref":"vx_opaque-mermaid"},"label":"Re\nnamed"}]`, 1) + `]`,
+		// A target's closed tokens are schema, not the override's (G-29).
+		"composition_schema_invalid": `[` + strings.Replace(validDiagram, `"label_overrides":[]`, `"label_overrides":[{"target":{"target_kind":"section","ref":"vx_opaque-mermaid"},"label":"Renamed"}]`, 1) + `]`,
 	} {
 		summary := validateDraft(json.RawMessage(`[]`), json.RawMessage(decls), json.RawMessage(`[]`))
 		found := false
@@ -137,7 +136,7 @@ func TestCompositionLocalValidationScopeAndOrdering(t *testing.T) {
 	// kinds, fail closed-schema validation with exactly one schema issue.
 	titleText := json.RawMessage(`[{"authored_text_id":"text","text_role":"title_override","body":"Title","disclosure_partition_ref":"internal_only"}]`)
 	titleOp := func(anchor string) json.RawMessage {
-		return json.RawMessage(`[{"op_id":"op","op_kind":"override_title","payload":{"section_anchor":` + anchor + `,"authored_text_ref":"text"}}]`)
+		return json.RawMessage(`[{"op_id":"op","op_kind":"override_title","on_unresolved":"fail","payload":{"section_anchor":` + anchor + `,"authored_text_ref":"text"}}]`)
 	}
 	if clean := validateDraft(titleOp(`{"anchor_kind":"section_anchor","template_section_decl_id":"summary","expansion_key":null}`), json.RawMessage(`[]`), titleText); !clean.Valid {
 		t.Fatal("valid section anchor rejected", clean)

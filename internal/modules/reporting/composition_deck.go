@@ -4,27 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+
+	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 )
 
-type compositionSectionAnchor struct {
-	AnchorKind    string  `json:"anchor_kind"`
-	DeclarationID string  `json:"template_section_decl_id"`
-	ExpansionKey  *string `json:"expansion_key"`
-}
-type compositionRecordAnchor struct {
-	AnchorKind string `json:"anchor_kind"`
-	RecordID   string `json:"record_id"`
-}
-type compositionBlockAnchor struct {
-	AnchorKind    string                   `json:"anchor_kind"`
-	SectionAnchor compositionSectionAnchor `json:"section_anchor"`
-	BlockKind     string                   `json:"block_kind"`
-	RecordAnchor  *compositionRecordAnchor `json:"record_anchor"`
-}
-type compositionDiagramAnchor struct {
-	AnchorKind    string `json:"anchor_kind"`
-	DeclarationID string `json:"decl_id"`
-}
 type deckSectionOrigin struct {
 	DeclarationID string
 	ExpansionKey  *string
@@ -35,10 +18,11 @@ func compositionFailure(reason string) error {
 	return newRenderValidationError("composition_invalid", reason)
 }
 
-func resolveCompositionSection(slides []reportingDeckSlide, anchor *compositionSectionAnchor) (int, error) {
-	if anchor == nil || anchor.AnchorKind != "section_anchor" {
-		return -1, compositionFailure("invalid_scalar_value")
-	}
+// The resolvers below read a document Composition's reader admitted: each
+// operation holds exactly its payload members, anchors of the right kind,
+// known text references of the right role and closed tokens (Tables 8-A and
+// 11-B). Reporting resolves them against the template and the snapshot only.
+func resolveCompositionSection(slides []reportingDeckSlide, anchor *reportcomposition.SectionAnchor) (int, error) {
 	found := -1
 	for i, slide := range slides {
 		origin := slide.sectionOrigin
@@ -78,10 +62,7 @@ type resolvedCompositionBlock struct {
 	index    int
 }
 
-func resolveCompositionBlock(slides []reportingDeckSlide, anchor *compositionBlockAnchor) (resolvedCompositionBlock, error) {
-	if anchor == nil || anchor.AnchorKind != "block_anchor" {
-		return resolvedCompositionBlock{}, compositionFailure("invalid_scalar_value")
-	}
+func resolveCompositionBlock(slides []reportingDeckSlide, anchor *reportcomposition.BlockAnchor) (resolvedCompositionBlock, error) {
 	section, err := resolveCompositionSection(slides, &anchor.SectionAnchor)
 	if err != nil {
 		return resolvedCompositionBlock{}, err
@@ -140,22 +121,12 @@ func resolveDeckLayout(contract TemplateContract, slide reportingDeckSlide) (Tem
 
 // Apply against current retained objects in array order, before chunking and
 // layout validation. Removed targets never survive as resolvable tombstones.
-func applyCompositionToDeck(slides *[]reportingDeckSlide, composition *renderComposition, contract TemplateContract, scope string, diagrams ...reportingDiagramModel) error {
-	texts := map[string]compositionAuthoredText{}
-	for _, text := range composition.AuthoredTexts {
-		texts[text.AuthoredTextID] = text
-	}
+// validateCompositionRenderBinding has already refused a drop in an external
+// release.
+func applyCompositionToDeck(slides *[]reportingDeckSlide, composition boundComposition, contract TemplateContract, diagrams ...reportingDiagramModel) error {
 	insertedAfter := map[string]string{}
-	insertedDiagrams := map[string]bool{}
 	for index, op := range composition.DeckOps {
-		if op.OnUnresolved == "drop" && scope == ReleaseScopeExternal {
-			return compositionFailure("composition_drop_invalid_for_external_release")
-		}
-		textRole := map[string]string{"override_title": "title_override", "set_speaker_notes": "speaker_notes", "insert_authored_block": "authored_text"}[op.OpKind]
-		text := texts[op.Payload.AuthoredTextRef]
-		if textRole != "" && text.TextRole != textRole {
-			return compositionFailure("authored_subject_ref_unresolved")
-		}
+		text := composition.texts[op.Payload.AuthoredTextRef]
 		var err error
 		switch op.OpKind {
 		case "exclude_diagram", "override_diagram_labels":
@@ -163,7 +134,7 @@ func applyCompositionToDeck(slides *[]reportingDeckSlide, composition *renderCom
 			// order, before source and deck serialization.
 			continue
 		case "insert_diagram_slide":
-			err = insertCompositionDiagramSlide(slides, diagrams, op, index, insertedAfter, insertedDiagrams)
+			err = insertCompositionDiagramSlide(slides, diagrams, op, index, insertedAfter)
 		default:
 			err = applyCompositionDeckOp(slides, op, text, contract, index, insertedAfter)
 		}
@@ -205,12 +176,9 @@ func rebuildCompositionBlocks(blocks []ReportingBlock, parent string, nested boo
 	}
 }
 
-func applyCompositionDeckOp(slides *[]reportingDeckSlide, op compositionDeckOp, text compositionAuthoredText, contract TemplateContract, opIndex int, insertedAfter map[string]string) error {
+func applyCompositionDeckOp(slides *[]reportingDeckSlide, op reportcomposition.Operation, text boundAuthoredText, contract TemplateContract, opIndex int, insertedAfter map[string]string) error {
 	switch op.OpKind {
 	case "reorder_sections":
-		if len(op.Payload.SectionAnchors) == 0 {
-			return compositionFailure("invalid_scalar_value")
-		}
 		ordered := make([]reportingDeckSlide, 0, len(*slides))
 		selected := map[int]bool{}
 		// Resolve the entire operation before mutation, so a dropped operation
@@ -219,9 +187,6 @@ func applyCompositionDeckOp(slides *[]reportingDeckSlide, op compositionDeckOp, 
 			i, err := resolveCompositionSection(*slides, &anchor)
 			if err != nil {
 				return err
-			}
-			if selected[i] {
-				return compositionFailure("invalid_scalar_value")
 			}
 			selected[i] = true
 			ordered = append(ordered, (*slides)[i])
@@ -243,9 +208,6 @@ func applyCompositionDeckOp(slides *[]reportingDeckSlide, op compositionDeckOp, 
 			if !found {
 				return compositionFailure("invalid_scalar_value")
 			}
-		}
-		if op.OpKind == "override_click_profile" && !slices.Contains([]string{"none", "reveal_blocks", "reveal_list_items"}, op.Payload.ClickProfile) {
-			return compositionFailure("invalid_scalar_value")
 		}
 		i, err := resolveCompositionSection(*slides, op.Payload.SectionAnchor)
 		if err != nil {
@@ -279,9 +241,6 @@ func applyCompositionDeckOp(slides *[]reportingDeckSlide, op compositionDeckOp, 
 			slide.clickProfile = op.Payload.ClickProfile
 		}
 	case "insert_authored_block", "exclude_block":
-		if op.OpKind == "insert_authored_block" && op.Payload.Position != "before" && op.Payload.Position != "after" {
-			return compositionFailure("invalid_scalar_value")
-		}
 		target, err := resolveCompositionBlock(*slides, op.Payload.BlockAnchor)
 		if err != nil {
 			return err
@@ -320,7 +279,7 @@ func applyCompositionDeckOp(slides *[]reportingDeckSlide, op compositionDeckOp, 
 	return nil
 }
 
-func authoredDeckBlock(text compositionAuthoredText, id string) ReportingBlock {
+func authoredDeckBlock(text boundAuthoredText, id string) ReportingBlock {
 	field := ReportingField{SchemaID: "cartulary.reporting_field.v1", FieldKey: "body", FieldOrdinal: 1, SourceValueState: "derived", RedactedValueState: "unchanged", Value: text.Body, SourceRefs: []string{}, SupportRefs: []string{}, DisclosurePartitionRefs: []string{text.DisclosurePartitionRef}}
 	if text.retainedBody != nil {
 		field = *text.retainedBody
