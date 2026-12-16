@@ -119,7 +119,7 @@ func TestReportCompositionRouteAdmissionOrder_Integration(t *testing.T) {
 		{name: "updateReportCompositionDraft", method: http.MethodPatch, csrf: true, body: draftVersion, notFound: compositionNotFound},
 		{name: "retireReportComposition", method: http.MethodDelete, csrf: true, body: draftVersion, notFound: compositionNotFound},
 		{name: "freezeReportCompositionVersion", method: http.MethodPost, suffix: "/versions", csrf: true, body: draftVersion, notFound: compositionNotFound},
-		{name: "getReportCompositionVersion", method: http.MethodGet, suffix: "/versions/v1", notFound: versionNotFound},
+		{name: "getReportCompositionVersion", method: http.MethodGet, suffix: "/versions/v1", notFound: compositionNotFound},
 		{name: "validateReportComposition", method: http.MethodPost, suffix: "/validate", body: map[string]any{}, notFound: compositionNotFound},
 		{name: "previewReportComposition", method: http.MethodPost, suffix: "/preview", csrf: true, body: preview, notFound: compositionNotFound},
 	}

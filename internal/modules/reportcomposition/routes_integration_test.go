@@ -3,7 +3,9 @@ package reportcomposition_test
 import (
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -117,6 +119,61 @@ func TestCompositionPublicLifecycleAndAuthority_Integration(t *testing.T) {
 	} {
 		denied(httptestx.DoRawJSON(t, http.DefaultClient, http.MethodPatch, resource, raw, httptestx.WithCookies(actors["editor"].session, actors["editor"].csrf), httptestx.WithHeader(authn.CSRFHeaderName, actors["editor"].csrf.Value)), http.StatusBadRequest, "invalid_request", "composition_schema_invalid")
 	}
+	// Table 4-C: each request identifier holds to Reporting's identifier
+	// grammar on every route that accepts one, before any state changes.
+	previewBody := func(clientTxnID string) map[string]any {
+		return map[string]any{
+			"client_txn_id": clientTxnID, "source_kind": "draft", "snapshot_id": "00000000-0000-4000-8000-000000000001",
+			"derivation_version": reporting.DerivationVersion, "template_id": reporting.DefaultTemplateID, "template_version": reporting.DefaultTemplateVersion,
+			"redaction_profile_id": "cartulary.redaction.internal", "redaction_profile_version": "5", "redaction_profile_sha256": strings.Repeat("a", 64),
+			"render_environment_profile_id": "cartulary.reporting.local.v1", "output_kind": reporting.OutputKindSlidev, "output_options": map[string]any{},
+			"recipient_partition_refs": []any{}, "graph_projection_refs": []any{},
+		}
+	}
+	badPreview := previewBody("preview-bad-snapshot")
+	badPreview["snapshot_id"] = "snapshot/1"
+	// G-17: preview graph references follow Reporting's closed Table 15-A
+	// before Reporting is invoked; duplicate or unordered views are a context
+	// defect (Table 6-F).
+	graphRef := func(view string, change func(map[string]any)) map[string]any {
+		ref := map[string]any{
+			"source_owner_id": "network_flow_activity", "graph_view_id": view, "projection_result_id": "gpres_" + strings.Repeat("b", 64),
+			"source_snapshot_id": "00000000-0000-4000-8000-000000000001", "projection_schema_id": "graph_projection.v2", "projection_version": "v2",
+			"normalized_configuration_sha256": strings.Repeat("c", 64), "normalized_source_sha256": strings.Repeat("d", 64), "canonical_output_sha256": strings.Repeat("e", 64),
+		}
+		if change != nil {
+			change(ref)
+		}
+		return ref
+	}
+	previewWithRefs := func(clientTxnID string, refs ...map[string]any) map[string]any {
+		body := previewBody(clientTxnID)
+		items := make([]any, len(refs))
+		for index, ref := range refs {
+			items[index] = ref
+		}
+		body["graph_projection_refs"] = items
+		return body
+	}
+	for _, rejected := range []struct {
+		role, method, url string
+		body              map[string]any
+		code              string
+	}{
+		{"editor", http.MethodPost, collection, map[string]any{"client_txn_id": "create-bad-template", "template_id": "report/default", "template_version": reporting.DefaultTemplateVersion}, "composition_schema_invalid"},
+		{"editor", http.MethodPatch, resource, map[string]any{"client_txn_id": "update-bad-snapshot", "base_draft_version": 2, "authored_against_snapshot_id": "snapshot#1"}, "composition_schema_invalid"},
+		{"viewer", http.MethodPost, resource + "/preview", badPreview, "composition_schema_invalid"},
+		{"viewer", http.MethodPost, resource + "/preview", previewWithRefs("preview-ref-missing", graphRef("view-a", func(ref map[string]any) { delete(ref, "canonical_output_sha256") })), "composition_schema_invalid"},
+		{"viewer", http.MethodPost, resource + "/preview", previewWithRefs("preview-ref-extra", graphRef("view-a", func(ref map[string]any) { ref["note"] = "x" })), "composition_schema_invalid"},
+		{"viewer", http.MethodPost, resource + "/preview", previewWithRefs("preview-ref-type", graphRef("view-a", func(ref map[string]any) { ref["projection_version"] = 2 })), "composition_schema_invalid"},
+		{"viewer", http.MethodPost, resource + "/preview", previewWithRefs("preview-ref-duplicate", graphRef("view-a", nil), graphRef("view-a", nil)), "composition_validation_context_invalid"},
+		{"viewer", http.MethodPost, resource + "/preview", previewWithRefs("preview-ref-order", graphRef("view-b", nil), graphRef("view-a", nil)), "composition_validation_context_invalid"},
+	} {
+		denied(do(rejected.role, rejected.method, rejected.url, rejected.body), http.StatusBadRequest, "invalid_request", rejected.code)
+	}
+	if listed := data(do("viewer", http.MethodGet, collection, nil), http.StatusOK); len(listed["composition_resources"].([]any)) != 1 {
+		t.Fatal("a rejected create stored a resource", listed)
+	}
 	if read := data(do("viewer", http.MethodGet, resource, nil), http.StatusOK); !reflect.DeepEqual(updated, read) {
 		t.Fatal("rejected mutations changed the resource")
 	}
@@ -220,13 +277,7 @@ func TestCompositionPublicLifecycleAndAuthority_Integration(t *testing.T) {
 	}
 	// RC-FIX-014: preview of a retired resource fails before any render state.
 	beforeRetiredPreview := retainedCounts()
-	denied(do("editor", http.MethodPost, resource+"/preview", map[string]any{
-		"client_txn_id": "preview-after-retire", "source_kind": "draft", "snapshot_id": "00000000-0000-4000-8000-000000000001",
-		"derivation_version": reporting.DerivationVersion, "template_id": reporting.DefaultTemplateID, "template_version": reporting.DefaultTemplateVersion,
-		"redaction_profile_id": "cartulary.redaction.internal", "redaction_profile_version": "5", "redaction_profile_sha256": strings.Repeat("a", 64),
-		"render_environment_profile_id": "cartulary.reporting.local.v1", "output_kind": reporting.OutputKindSlidev, "output_options": map[string]any{},
-		"recipient_partition_refs": []any{}, "graph_projection_refs": []any{},
-	}), http.StatusConflict, "conflict", "composition_resource_retired")
+	denied(do("editor", http.MethodPost, resource+"/preview", previewBody("preview-after-retire")), http.StatusConflict, "conflict", "composition_resource_retired")
 	if retainedCounts() != beforeRetiredPreview {
 		t.Fatal("retired preview created render state")
 	}
@@ -257,8 +308,91 @@ func TestCompositionPublicLifecycleAndAuthority_Integration(t *testing.T) {
 	if retainedCounts() != beforeForeign {
 		t.Fatal("a cross-incident replay created state")
 	}
+	// REQ-RC-033: a version read names the missing resource it found missing.
+	// Another incident's composition is a missing composition, even for a
+	// version it holds; a composition's absent version is a missing version.
+	denied(do("editor", http.MethodGet, foreign+"/versions/v1", nil), http.StatusNotFound, "not_found", "composition_not_found")
+	denied(do("viewer", http.MethodGet, resource+"/versions/v99", nil), http.StatusNotFound, "not_found", "composition_version_not_found")
+	denied(do("viewer", http.MethodGet, resource+"/versions/v99999999999999999999", nil), http.StatusNotFound, "not_found", "composition_version_not_found")
 	if read := data(do("viewer", http.MethodGet, resource, nil), http.StatusOK); !reflect.DeepEqual(retired, read) {
 		t.Fatal("a cross-incident replay changed the composition", read)
+	}
+	// REQ-RC-031a and Core 01 REQ-01-554: the list pages by keyset in code
+	// point order, active before retired, and a resource retired between
+	// pages does not move another past the cursor.
+	otherCollection := harness.Server.HTTP.URL + "/api/v1/incidents/" + otherIncidentID + "/report-compositions"
+	ids := map[string]string{}
+	for _, item := range []struct{ name, templateID, templateVersion string }{
+		{"b1", "tpl-b", "1"}, {"a2", "tpl-a", "2"}, {"a10", "tpl-a", "10"}, {"a2-second", "tpl-a", "2"}, {"Z1", "Tpl-z", "1"},
+	} {
+		body := map[string]any{"client_txn_id": "page-" + item.name, "template_id": item.templateID, "template_version": item.templateVersion}
+		ids[item.name] = data(do("editor", http.MethodPost, otherCollection, body), http.StatusCreated)["composition_id"].(string)
+	}
+	data(do("editor", http.MethodDelete, otherCollection+"/"+ids["b1"], map[string]any{"client_txn_id": "page-retire-b1", "base_draft_version": 1}), http.StatusOK)
+	twoA := []string{ids["a2"], ids["a2-second"]}
+	if twoA[1] < twoA[0] {
+		twoA[0], twoA[1] = twoA[1], twoA[0]
+	}
+	// "Tpl-z" sorts first: 'T' precedes 't' in code point order.
+	order := []string{ids["Z1"], ids["a10"], twoA[0], twoA[1], ids["b1"]}
+	page := func(role, query string) ([]string, *string) {
+		t.Helper()
+		body := httptestx.RequireSuccessEnvelope(t, do(role, http.MethodGet, otherCollection+query, nil), http.StatusOK)
+		listed := []string{}
+		for _, item := range body["data"].(map[string]any)["composition_resources"].([]any) {
+			listed = append(listed, item.(map[string]any)["composition_id"].(string))
+		}
+		paging := body["meta"].(map[string]any)["paging"].(map[string]any)
+		next, _ := paging["next_cursor"].(string)
+		if (next != "") != paging["has_more"].(bool) {
+			t.Fatalf("paging %v disagrees with its cursor", paging)
+		}
+		if next == "" {
+			return listed, nil
+		}
+		return listed, &next
+	}
+	walk := func(role string, limit int, between func(int)) []string {
+		t.Helper()
+		all, cursor := page(role, "?limit="+strconv.Itoa(limit))
+		for pages := 1; cursor != nil; pages++ {
+			if pages > len(order) {
+				t.Fatalf("limit %d still had a next page after %d pages", limit, pages)
+			}
+			if between != nil {
+				between(pages)
+			}
+			var listed []string
+			listed, cursor = page(role, "?cursor_token="+url.QueryEscape(*cursor))
+			if len(listed) == 0 || len(listed) > limit {
+				t.Fatalf("page %d held %d items with limit %d", pages+1, len(listed), limit)
+			}
+			all = append(all, listed...)
+		}
+		return all
+	}
+	for _, limit := range []int{1, 2, 5} {
+		if got := walk("editor", limit, nil); !reflect.DeepEqual(got, order) {
+			t.Fatalf("limit %d listed %v, want %v", limit, got, order)
+		}
+	}
+	// Another actor's cursor and a cursor of another incident are refused.
+	scenariotest.CreateMembership(t, harness.Server, admin, otherIncidentID, map[string]any{
+		"client_txn_id": "composition-membership-other-viewer", "user_id": userIDs["viewer"], "role": "viewer",
+	})
+	_, cursor := page("editor", "?limit=1")
+	denied(do("viewer", http.MethodGet, otherCollection+"?cursor_token="+url.QueryEscape(*cursor), nil), http.StatusBadRequest, "invalid_pagination_request", "")
+	denied(do("editor", http.MethodGet, collection+"?cursor_token="+url.QueryEscape(*cursor), nil), http.StatusBadRequest, "invalid_pagination_request", "")
+	// Retiring a listed resource after the first page skips nothing: every
+	// active resource still appears once, and the retired one reappears in
+	// the retired half, where "Tpl-z" again precedes "tpl-b".
+	got := walk("editor", 2, func(pages int) {
+		if pages == 1 {
+			data(do("editor", http.MethodDelete, otherCollection+"/"+ids["Z1"], map[string]any{"client_txn_id": "page-retire-z1", "base_draft_version": 1}), http.StatusOK)
+		}
+	})
+	if want := []string{ids["Z1"], ids["a10"], twoA[0], twoA[1], ids["Z1"], ids["b1"]}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("a retirement between pages listed %v, want %v", got, want)
 	}
 	// A committed replay is not authority: a removed member cannot retrieve it.
 	scenariotest.DeleteMembershipVersion(t, harness.Server, admin, incidentID, userIDs["editor"], 1)

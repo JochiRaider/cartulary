@@ -3,9 +3,8 @@ package reportcomposition
 import (
 	"bytes"
 	"encoding/json"
-	"strings"
-	"unicode"
-	"unicode/utf8"
+
+	"github.com/JochiRaider/cartulary/internal/modules/reporting/textcontract"
 )
 
 // RenderSource is the companion-owned, validated input projection consumed by
@@ -26,19 +25,17 @@ type RenderSource struct {
 	AuthoredTexts       json.RawMessage
 }
 
-// RenderSourceError reports a source that failed admission. ReasonCode is the
-// Table 12-E token that Reporting reads; code is the same value, kept closed
-// for Composition's own summaries.
+// RenderSourceError reports a source that failed admission with its first
+// Table 12-E code.
 type RenderSourceError struct {
-	ReasonCode string
-	code       validationCode
+	Code ValidationCode
 }
 
-func newRenderSourceError(code validationCode) *RenderSourceError {
-	return &RenderSourceError{ReasonCode: code.String(), code: code}
+func newRenderSourceError(code ValidationCode) *RenderSourceError {
+	return &RenderSourceError{Code: code}
 }
 
-func (e *RenderSourceError) Error() string { return "reportcomposition: " + e.ReasonCode }
+func (e *RenderSourceError) Error() string { return "reportcomposition: " + e.Code.String() }
 
 // DecodeRenderSource validates retained bytes before consumers project away
 // members. It neither repairs admitted content nor consults mutable draft state.
@@ -48,47 +45,47 @@ func DecodeRenderSource(raw []byte) (RenderSource, error) {
 
 // Binding is checked after schema admission and before digest or semantic checks.
 // All consumers share this decoder so local validation cannot admit a different body.
-func decodeBoundRenderSource(raw []byte, binding func(RenderSource) validationCode) (RenderSource, error) {
-	invalid := func(code validationCode) (RenderSource, error) {
+func decodeBoundRenderSource(raw []byte, binding func(RenderSource) ValidationCode) (RenderSource, error) {
+	invalid := func(code ValidationCode) (RenderSource, error) {
 		return RenderSource{}, newRenderSourceError(code)
 	}
 	object, err := decodeCompositionObject(raw)
 	if err != nil {
-		return invalid(codeSchemaInvalid)
+		return invalid(CodeSchemaInvalid)
 	}
 	canonical, err := canonicalJSON(object)
 	if err != nil || !bytes.Equal(raw, canonical) {
-		return invalid(codeSchemaInvalid)
+		return invalid(CodeSchemaInvalid)
 	}
 	schema, _ := object["schema_id"].(string)
 	keys := []string{"schema_id", "composition_id", "composition_version", "composition_sha256", "incident_id", "template_id", "template_version", "authored_against_snapshot_id", "deck_ops", "diagram_decls", "authored_texts"}
 	if schema == PreviewSourceSchemaID {
 		keys = append(keys, "source_kind", "draft_version", "preview_source_sha256")
 	} else if schema != CompositionSchemaID {
-		return invalid(codeSchemaInvalid)
+		return invalid(CodeSchemaInvalid)
 	}
 	if len(object) != len(keys) || !objectHasOnly(object, keys...) {
-		return invalid(codeSchemaInvalid)
+		return invalid(CodeSchemaInvalid)
 	}
 	for _, key := range []string{"composition_id", "incident_id", "template_id", "template_version"} {
 		if !validCompositionIdentifier(object[key]) {
-			return invalid(codeSchemaInvalid)
+			return invalid(CodeSchemaInvalid)
 		}
 	}
 	if object["authored_against_snapshot_id"] != nil && !validCompositionIdentifier(object["authored_against_snapshot_id"]) {
-		return invalid(codeSchemaInvalid)
+		return invalid(CodeSchemaInvalid)
 	}
 	for _, key := range []string{"deck_ops", "diagram_decls", "authored_texts"} {
 		if _, ok := object[key].([]any); !ok {
-			return invalid(codeSchemaInvalid)
+			return invalid(CodeSchemaInvalid)
 		}
 		original, err := canonicalJSON(object[key])
 		if err != nil {
-			return invalid(codeSchemaInvalid)
+			return invalid(CodeSchemaInvalid)
 		}
 		materialized, err := materializeCompositionArray(original, key)
 		if err != nil || !bytes.Equal(original, materialized) {
-			return invalid(codeSchemaInvalid)
+			return invalid(CodeSchemaInvalid)
 		}
 	}
 	result := RenderSource{
@@ -103,19 +100,19 @@ func decodeBoundRenderSource(raw []byte, binding func(RenderSource) validationCo
 		result.PreviewSourceSHA256, _ = object[digestMember].(string)
 		if result.SourceKind == "draft" {
 			version, ok := int64Value(object["draft_version"])
-			if !ok || version < 1 || version > 9007199254740991 || object["composition_version"] != nil || object["composition_sha256"] != nil {
-				return invalid(codeSourceInvalid)
+			if !ok || version < 1 || version > maxPositiveInteger || object["composition_version"] != nil || object["composition_sha256"] != nil {
+				return invalid(CodeSourceInvalid)
 			}
 			result.DraftVersion = &version
 		} else if result.SourceKind != "version" || object["draft_version"] != nil {
-			return invalid(codeSourceInvalid)
+			return invalid(CodeSourceInvalid)
 		}
 	}
 	if schema == CompositionSchemaID || result.SourceKind == "version" {
 		version, ok := object["composition_version"].(string)
 		sha, shaOK := object["composition_sha256"].(string)
 		if !ok || !validCompositionIdentifier(version) || !compositionVersionPattern.MatchString(version) || !shaOK || !sha256HexPattern.MatchString(sha) {
-			return invalid(codeSchemaInvalid)
+			return invalid(CodeSchemaInvalid)
 		}
 		result.CompositionVersion, result.CompositionSHA256 = &version, &sha
 	}
@@ -130,7 +127,7 @@ func decodeBoundRenderSource(raw []byte, binding func(RenderSource) validationCo
 	}
 	digest, err := compositionDocumentDigest(raw, digestMember)
 	if err != nil || object[digestMember] != digest {
-		return invalid(codeDigestMismatch)
+		return invalid(CodeDigestMismatch)
 	}
 	if result.SourceKind == "version" {
 		// A version preview must bind the immutable document, not merely a
@@ -145,7 +142,7 @@ func decodeBoundRenderSource(raw []byte, binding func(RenderSource) validationCo
 		delete(base, "composition_sha256")
 		encoded, err := canonicalJSON(base)
 		if err != nil || hashHex(encoded) != *result.CompositionSHA256 {
-			return invalid(codeDigestMismatch)
+			return invalid(CodeDigestMismatch)
 		}
 	}
 	if len(findings) > 0 {
@@ -154,17 +151,11 @@ func decodeBoundRenderSource(raw []byte, binding func(RenderSource) validationCo
 	return result, nil
 }
 
+// validCompositionIdentifier is Reporting's identifier grammar, which Table
+// 4-C imports, applied to a decoded JSON value.
 func validCompositionIdentifier(value any) bool {
 	text, ok := value.(string)
-	if !ok || !utf8.ValidString(text) || utf8.RuneCountInString(text) < 1 || utf8.RuneCountInString(text) > 128 || strings.TrimSpace(text) != text || strings.ContainsAny(text, "/\\#") {
-		return false
-	}
-	for _, char := range text {
-		if unicode.IsControl(char) {
-			return false
-		}
-	}
-	return true
+	return ok && textcontract.ValidIdentifier(text)
 }
 
 func sameOptionalString(a, b *string) bool {
@@ -174,18 +165,36 @@ func sameOptionalInt64(a, b *int64) bool {
 	return (a == nil && b == nil) || (a != nil && b != nil && *a == *b)
 }
 
-func compositionResourceBinding(record ResourceRecord, source RenderSource) validationCode {
+// versionSourceBinding binds a version document to the resource, version
+// number and digest it is stored under. Freeze applies it to the bytes it is
+// about to acknowledge and local validation to the bytes it reads back.
+func versionSourceBinding(record resourceRecord, version int64, digest string) func(RenderSource) ValidationCode {
+	return func(source RenderSource) ValidationCode {
+		if code := compositionResourceBinding(record, source); code != codeNone {
+			return code
+		}
+		if source.CompositionVersion == nil || *source.CompositionVersion != formatCompositionVersion(version) {
+			return CodeIDMismatch
+		}
+		if source.CompositionSHA256 == nil || *source.CompositionSHA256 != digest {
+			return CodeDigestMismatch
+		}
+		return codeNone
+	}
+}
+
+func compositionResourceBinding(record resourceRecord, source RenderSource) ValidationCode {
 	if source.SchemaID != CompositionSchemaID {
-		return codeSourceInvalid
+		return CodeSourceInvalid
 	}
 	if source.IncidentID != record.IncidentID.String() {
-		return codeIncidentMismatch
+		return CodeIncidentMismatch
 	}
 	if source.CompositionID != record.CompositionID.String() {
-		return codeIDMismatch
+		return CodeIDMismatch
 	}
 	if source.TemplateID != record.TemplateID || source.TemplateVersion != record.TemplateVersion {
-		return codeTemplateMismatch
+		return CodeTemplateMismatch
 	}
 	return codeNone
 }

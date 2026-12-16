@@ -18,6 +18,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/JochiRaider/cartulary/internal/modules/reporting/outputcontract"
+	"github.com/JochiRaider/cartulary/internal/modules/reporting/projectionrefcontract"
 
 	"github.com/JochiRaider/cartulary/internal/platform/fieldnorm"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
@@ -503,73 +504,18 @@ func optionalSHA256Field(raw map[string]json.RawMessage, field string, errorCode
 	return &parsed, true, nil
 }
 
+// validateSourceProjectionRefs admits a release's graph references through the
+// shared Table 15-A contract.
 func validateSourceProjectionRefs(raw json.RawMessage, errorCode string) *httpapi.APIError {
-	var refs []map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &refs); err != nil {
+	_, err := projectionrefcontract.Decode(raw)
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, projectionrefcontract.ErrDuplicateView):
+		return invalidRequest(errorCode, "graph_projection_refs", "graph_projection_ambiguous")
+	default:
 		return invalidRequest(errorCode, "graph_projection_refs", "invalid_value")
 	}
-	seen := map[string]struct{}{}
-	ids := make([]string, 0, len(refs))
-	for _, ref := range refs {
-		allowed := map[string]struct{}{
-			"source_owner_id":                 {},
-			"graph_view_id":                   {},
-			"projection_result_id":            {},
-			"source_snapshot_id":              {},
-			"projection_schema_id":            {},
-			"projection_version":              {},
-			"normalized_configuration_sha256": {},
-			"normalized_source_sha256":        {},
-			"canonical_output_sha256":         {},
-		}
-		for key := range ref {
-			if _, ok := allowed[key]; !ok {
-				return invalidRequest(errorCode, "graph_projection_refs", "invalid_value")
-			}
-		}
-		requiredStrings := []string{
-			"source_owner_id",
-			"projection_schema_id",
-			"graph_view_id",
-			"projection_result_id",
-			"source_snapshot_id",
-			"projection_version",
-			"normalized_configuration_sha256",
-			"normalized_source_sha256",
-			"canonical_output_sha256",
-		}
-		values := map[string]string{}
-		for _, field := range requiredStrings {
-			value, ok := ref[field]
-			if !ok {
-				return invalidRequest(errorCode, "graph_projection_refs", "invalid_value")
-			}
-			var parsed string
-			if err := json.Unmarshal(value, &parsed); err != nil || strings.TrimSpace(parsed) == "" {
-				return invalidRequest(errorCode, "graph_projection_refs", "invalid_value")
-			}
-			values[field] = parsed
-		}
-		if values["source_owner_id"] != "network_flow_activity" ||
-			values["projection_schema_id"] != "graph_projection.v2" ||
-			!strings.HasPrefix(values["projection_result_id"], "gpres_") ||
-			!sha256HexPattern.MatchString(strings.TrimPrefix(values["projection_result_id"], "gpres_")) ||
-			!sha256HexPattern.MatchString(values["normalized_configuration_sha256"]) ||
-			!sha256HexPattern.MatchString(values["normalized_source_sha256"]) ||
-			!sha256HexPattern.MatchString(values["canonical_output_sha256"]) {
-			return invalidRequest(errorCode, "graph_projection_refs", "invalid_value")
-		}
-		graphViewID := values["graph_view_id"]
-		if _, ok := seen[graphViewID]; ok {
-			return invalidRequest(errorCode, "graph_projection_refs", "graph_projection_ambiguous")
-		}
-		seen[graphViewID] = struct{}{}
-		ids = append(ids, graphViewID)
-	}
-	if !sort.StringsAreSorted(ids) {
-		return invalidRequest(errorCode, "graph_projection_refs", "invalid_value")
-	}
-	return nil
 }
 
 func normalizeSnapshotRequest(incidentID uuid.UUID, clientTxnID string, watermark *string) ([]byte, error) {

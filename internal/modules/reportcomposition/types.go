@@ -8,26 +8,20 @@ import (
 )
 
 const (
-	ProfileID = "snapshot_reporting"
+	CompositionSchemaID   = "cartulary.report_composition.v1"
+	PreviewSourceSchemaID = "cartulary.report_composition_preview_source.v1"
 
-	CompositionSchemaID       = "cartulary.report_composition.v1"
-	PreviewSourceSchemaID     = "cartulary.report_composition_preview_source.v1"
-	DefaultSourceKind         = "draft"
-	SourceKindDraft           = "draft"
-	SourceKindVersion         = "version"
-	SourceKindInline          = "inline"
-	ReleaseScopeInternalDraft = "internal_draft"
-	OutputKindSlidev          = "slidev"
-	OutputKindMermaid         = "mermaid"
+	sourceKindDraft   = "draft"
+	sourceKindVersion = "version"
+	sourceKindInline  = "inline"
 )
 
 var emptyJSONArray = json.RawMessage(`[]`)
 
-type ResourceRecord struct {
+type resourceRecord struct {
 	CompositionID             uuid.UUID
 	IncidentID                uuid.UUID
 	CreatedByUserID           uuid.UUID
-	ClientTxnID               string
 	TemplateID                string
 	TemplateVersion           string
 	DraftVersion              int64
@@ -41,7 +35,7 @@ type ResourceRecord struct {
 	UpdatedAt                 time.Time
 }
 
-type VersionRecord struct {
+type versionRecord struct {
 	CompositionID        uuid.UUID
 	CompositionVersion   int64
 	CompositionSHA256    string
@@ -51,7 +45,7 @@ type VersionRecord struct {
 	ReleaseBound         bool
 }
 
-type CreateDraftRequest struct {
+type createDraftRequest struct {
 	ClientTxnID               string
 	TemplateID                string
 	TemplateVersion           string
@@ -62,7 +56,7 @@ type CreateDraftRequest struct {
 	Normalized                []byte
 }
 
-type UpdateDraftRequest struct {
+type updateDraftRequest struct {
 	ClientTxnID               string
 	BaseDraftVersion          int64
 	AuthoredAgainstSnapshotID *string
@@ -73,13 +67,13 @@ type UpdateDraftRequest struct {
 	Normalized                []byte
 }
 
-type DraftVersionRequest struct {
+type draftVersionRequest struct {
 	ClientTxnID      string
 	BaseDraftVersion int64
 	Normalized       []byte
 }
 
-type ValidateRequest struct {
+type validateRequest struct {
 	SourceKind         string
 	CompositionVersion *int64
 	InlineComposition  *json.RawMessage
@@ -104,18 +98,13 @@ type PreviewRequest struct {
 	Normalized               []byte
 }
 
-type MutationResult struct {
-	Payload    map[string]any
-	StatusCode int
-	IncidentID uuid.UUID
-	Replayed   bool
-}
-
-type PreviewResult struct {
-	Payload    map[string]any
-	StatusCode int
-	IncidentID uuid.UUID
-	Replayed   bool
+// mutationResult is the response of a create, update, retire, freeze or
+// preview request: the committed view and its status, or the decoded receipt
+// of an earlier identical request when replayed.
+type mutationResult struct {
+	payload  any
+	status   int
+	replayed bool
 }
 
 // PreviewRenderSource is the immutable, typed projection Report Composition

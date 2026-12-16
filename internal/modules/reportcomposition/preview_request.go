@@ -20,7 +20,7 @@ func DecodeNormalizedPreviewRequest(raw []byte) (PreviewRequest, error) {
 	if bytes.Equal(object["composition_version"], []byte("null")) {
 		delete(object, "composition_version")
 	}
-	request, apiErr := DecodePreviewRequest(object)
+	request, apiErr := decodePreviewRequest(object)
 	if apiErr != nil || !bytes.Equal(request.Normalized, raw) {
 		return PreviewRequest{}, invalid
 	}

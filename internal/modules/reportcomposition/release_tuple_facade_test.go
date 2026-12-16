@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/modules/reporting/outputcontract"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 )
 
@@ -36,10 +37,10 @@ func TestResolveReleaseTupleTxReasonMatrix(t *testing.T) {
 	if err != nil {
 		t.Fatalf("resolve valid tuple: %v", err)
 	}
-	if resolved.VersionNumber != 2 || string(resolved.CanonicalComposition) != string(fixture.canonical) {
-		t.Fatalf("resolved tuple = %#v", resolved)
+	if string(resolved) != string(fixture.canonical) {
+		t.Fatalf("resolved tuple = %s", resolved)
 	}
-	if digest, err := CompositionDigest(resolved.CanonicalComposition); err != nil || digest != resolved.CompositionSHA256 {
+	if digest, err := compositionDigest(resolved); err != nil || digest != fixture.digest {
 		t.Fatal("release tuple and created composition disagree", digest, err)
 	}
 	t.Run("retained bytes are revalidated independently of the stored digest column", func(t *testing.T) {
@@ -52,7 +53,7 @@ func TestResolveReleaseTupleTxReasonMatrix(t *testing.T) {
 		}
 		_, err := ResolveReleaseTupleTx(ctx, tx, fixture.incidentID, "cartulary.report.default", "1", ReleaseTuple{CompositionID: fixture.compositionID, CompositionVersion: "v2", CompositionSHA256: fixture.digest})
 		var invalid *ReleaseTupleError
-		if !errors.As(err, &invalid) || invalid.ReasonCode != ReleaseTupleReasonDigestMismatch {
+		if !errors.As(err, &invalid) || invalid.Code != CodeDigestMismatch {
 			t.Fatalf("tampered retained source admitted: %v", err)
 		}
 		if _, err := tx.Exec(ctx, `UPDATE report_composition_versions SET canonical_composition_bytes=$1 WHERE composition_id=$2 AND composition_version=2`, fixture.canonical, fixture.compositionID); err != nil {
@@ -67,7 +68,7 @@ func TestResolveReleaseTupleTxReasonMatrix(t *testing.T) {
 		templateVersion string
 		tuple           ReleaseTuple
 		wantField       string
-		wantReason      string
+		wantCode        ValidationCode
 	}{
 		{
 			name:            "invalid version",
@@ -79,8 +80,8 @@ func TestResolveReleaseTupleTxReasonMatrix(t *testing.T) {
 				CompositionVersion: "2",
 				CompositionSHA256:  fixture.digest,
 			},
-			wantField:  "composition_version",
-			wantReason: ReleaseTupleReasonInvalidCompositionVersion,
+			wantField: "composition_version",
+			wantCode:  CodeSchemaInvalid,
 		},
 		{
 			name:            "missing resource",
@@ -92,8 +93,8 @@ func TestResolveReleaseTupleTxReasonMatrix(t *testing.T) {
 				CompositionVersion: "v2",
 				CompositionSHA256:  fixture.digest,
 			},
-			wantField:  "composition_id",
-			wantReason: ReleaseTupleReasonCompositionNotFound,
+			wantField: "composition_id",
+			wantCode:  CodeNotFound,
 		},
 		{
 			name:            "cross incident hidden",
@@ -105,8 +106,8 @@ func TestResolveReleaseTupleTxReasonMatrix(t *testing.T) {
 				CompositionVersion: "v2",
 				CompositionSHA256:  fixture.digest,
 			},
-			wantField:  "composition_id",
-			wantReason: ReleaseTupleReasonCompositionNotFound,
+			wantField: "composition_id",
+			wantCode:  CodeNotFound,
 		},
 		{
 			name:            "template mismatch",
@@ -118,8 +119,8 @@ func TestResolveReleaseTupleTxReasonMatrix(t *testing.T) {
 				CompositionVersion: "v2",
 				CompositionSHA256:  fixture.digest,
 			},
-			wantField:  "composition_id",
-			wantReason: ReleaseTupleReasonTemplateMismatch,
+			wantField: "composition_id",
+			wantCode:  CodeTemplateMismatch,
 		},
 		{
 			name:            "missing version",
@@ -131,8 +132,8 @@ func TestResolveReleaseTupleTxReasonMatrix(t *testing.T) {
 				CompositionVersion: "v3",
 				CompositionSHA256:  fixture.digest,
 			},
-			wantField:  "composition_version",
-			wantReason: ReleaseTupleReasonVersionNotFound,
+			wantField: "composition_version",
+			wantCode:  CodeVersionNotFound,
 		},
 		{
 			name:            "digest mismatch",
@@ -144,8 +145,8 @@ func TestResolveReleaseTupleTxReasonMatrix(t *testing.T) {
 				CompositionVersion: "v2",
 				CompositionSHA256:  strings.Repeat("b", 64),
 			},
-			wantField:  "composition_sha256",
-			wantReason: ReleaseTupleReasonDigestMismatch,
+			wantField: "composition_sha256",
+			wantCode:  CodeDigestMismatch,
 		},
 	}
 	for _, tc := range cases {
@@ -155,8 +156,8 @@ func TestResolveReleaseTupleTxReasonMatrix(t *testing.T) {
 			if !errors.As(err, &tupleErr) {
 				t.Fatalf("resolve tuple err = %T %v", err, err)
 			}
-			if tupleErr.Field != tc.wantField || tupleErr.ReasonCode != tc.wantReason {
-				t.Fatalf("tuple error = %#v want field %q reason %q", tupleErr, tc.wantField, tc.wantReason)
+			if tupleErr.Field != tc.wantField || tupleErr.Code != tc.wantCode {
+				t.Fatalf("tuple error = %#v want field %q code %s", tupleErr, tc.wantField, tc.wantCode)
 			}
 		})
 	}
@@ -179,22 +180,22 @@ func TestBindReleaseTupleTxRecordsReleaseBoundVersion(t *testing.T) {
 		CompositionVersion: "v2",
 		CompositionSHA256:  fixture.digest,
 	}
-	if ValidateRetainedReleaseBindingTx(ctx, tx, releaseID, ReleaseScopeInternalDraft, &tuple) == nil {
+	if ValidateRetainedReleaseBindingTx(ctx, tx, releaseID, outputcontract.ReleaseScopeInternalDraft, &tuple) == nil {
 		t.Fatal("missing retained binding accepted")
 	}
-	if err := ValidateRetainedReleaseBindingTx(ctx, tx, releaseID, ReleaseScopeInternalDraft, nil); err != nil {
+	if err := ValidateRetainedReleaseBindingTx(ctx, tx, releaseID, outputcontract.ReleaseScopeInternalDraft, nil); err != nil {
 		t.Fatal("absent optional binding rejected", err)
 	}
-	if err := BindReleaseTupleTx(ctx, tx, releaseID, tuple, ReleaseScopeInternalDraft, fixture.now); err != nil {
+	if err := BindReleaseTupleTx(ctx, tx, releaseID, tuple, outputcontract.ReleaseScopeInternalDraft, fixture.now); err != nil {
 		t.Fatalf("bind release tuple: %v", err)
 	}
-	if err := BindReleaseTupleTx(ctx, tx, releaseID, tuple, ReleaseScopeInternalDraft, fixture.now); err != nil {
+	if err := BindReleaseTupleTx(ctx, tx, releaseID, tuple, outputcontract.ReleaseScopeInternalDraft, fixture.now); err != nil {
 		t.Fatalf("rebind release tuple: %v", err)
 	}
-	if err := ValidateRetainedReleaseBindingTx(ctx, tx, releaseID, ReleaseScopeInternalDraft, &tuple); err != nil {
+	if err := ValidateRetainedReleaseBindingTx(ctx, tx, releaseID, outputcontract.ReleaseScopeInternalDraft, &tuple); err != nil {
 		t.Fatal("valid retained binding rejected", err)
 	}
-	if ValidateRetainedReleaseBindingTx(ctx, tx, releaseID, ReleaseScopeInternalDraft, nil) == nil {
+	if ValidateRetainedReleaseBindingTx(ctx, tx, releaseID, outputcontract.ReleaseScopeInternalDraft, nil) == nil {
 		t.Fatal("unclaimed retained binding accepted")
 	}
 	if BindReleaseTupleTx(ctx, tx, releaseID, tuple, "external_release", fixture.now) == nil {
@@ -202,10 +203,10 @@ func TestBindReleaseTupleTxRecordsReleaseBoundVersion(t *testing.T) {
 	}
 	changed := tuple
 	changed.CompositionSHA256 = strings.Repeat("0", 64)
-	if BindReleaseTupleTx(ctx, tx, releaseID, changed, ReleaseScopeInternalDraft, fixture.now) == nil {
+	if BindReleaseTupleTx(ctx, tx, releaseID, changed, outputcontract.ReleaseScopeInternalDraft, fixture.now) == nil {
 		t.Fatal("conflicting digest ignored by duplicate insert")
 	}
-	bound, err := releaseBoundVersionsTx(ctx, tx, fixture.compositionID)
+	bound, err := releaseBoundVersions(ctx, tx, fixture.compositionID)
 	if err != nil {
 		t.Fatalf("load bound versions: %v", err)
 	}
@@ -214,16 +215,16 @@ func TestBindReleaseTupleTxRecordsReleaseBoundVersion(t *testing.T) {
 	}
 	// REQ-RC-026/027: a resource with a release-bound version cannot be
 	// retired; the route reports composition_version_bound.
-	retire := DraftVersionRequest{ClientTxnID: "retire-bound", BaseDraftVersion: 1, Normalized: []byte(`{"base_draft_version":1,"client_txn_id":"retire-bound"}`)}
-	if _, err := NewStore(db).RetireResource(ctx, fixture.incidentID, fixture.compositionID, fixture.userID, retire, fixture.now.Add(time.Minute)); !errors.Is(err, ErrVersionBound) {
-		t.Fatalf("retiring a release-bound resource = %v, want ErrVersionBound", err)
+	retire := draftVersionRequest{ClientTxnID: "retire-bound", BaseDraftVersion: 1, Normalized: []byte(`{"base_draft_version":1,"client_txn_id":"retire-bound"}`)}
+	if _, err := newCompositionStore(db).retireResource(ctx, fixture.incidentID, fixture.compositionID, fixture.userID, retire, fixture.now.Add(time.Minute)); !errors.Is(err, errVersionBound) {
+		t.Fatalf("retiring a release-bound resource = %v, want errVersionBound", err)
 	}
 	var retired bool
 	if err := tx.QueryRow(ctx, `SELECT retired_at IS NOT NULL FROM report_compositions WHERE composition_id = $1`, fixture.compositionID).Scan(&retired); err != nil || retired {
 		t.Fatalf("rejected retirement changed the resource: retired=%v err=%v", retired, err)
 	}
 	recorder := httptest.NewRecorder()
-	if !(&Service{}).writeStoreError(recorder, httptest.NewRequest(http.MethodDelete, "/", nil), ErrVersionBound, "retire-bound", codeNotFound) {
+	if !(&routeService{}).writeStoreError(recorder, httptest.NewRequest(http.MethodDelete, "/", nil), errVersionBound, "retire-bound") {
 		t.Fatal("version-bound store error was not written")
 	}
 	var envelope struct {
@@ -254,7 +255,7 @@ func seedReleaseTupleFixture(t testing.TB, ctx context.Context, db *pgtest.Rollb
 	incidentID := uuid.New()
 	otherIncidentID := uuid.New()
 	compositionID := uuid.New()
-	canonical, digest, err := canonicalComposition(ResourceRecord{
+	canonical, digest, err := canonicalComposition(resourceRecord{
 		CompositionID: compositionID, IncidentID: incidentID,
 		TemplateID: "cartulary.report.default", TemplateVersion: "1",
 		DeckOps: json.RawMessage(`[]`), DiagramDecls: json.RawMessage(`[]`),
@@ -285,10 +286,10 @@ VALUES ($1, $2, $2, $3, 'active', $4, $4, $5, $5)
 	}
 	if _, err := db.Exec(ctx, `
 INSERT INTO report_compositions (
-    composition_id, incident_id, created_by_user_id, client_txn_id, template_id, template_version,
+    composition_id, incident_id, created_by_user_id, template_id, template_version,
     draft_version, deck_ops, diagram_decls, authored_texts, latest_composition_version, created_at, updated_at
 )
-VALUES ($1, $2, $3, 'txn-tuple', 'cartulary.report.default', '1', 1, '[]'::jsonb, '[]'::jsonb, '[]'::jsonb, 2, $4, $4)
+VALUES ($1, $2, $3, 'cartulary.report.default', '1', 1, '[]'::jsonb, '[]'::jsonb, '[]'::jsonb, 2, $4, $4)
 `, compositionID, incidentID, userID, now); err != nil {
 		t.Fatalf("seed composition: %v", err)
 	}

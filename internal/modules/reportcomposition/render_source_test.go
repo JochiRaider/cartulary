@@ -22,7 +22,7 @@ func TestCompositionRenderSourceAdmission_Unit(t *testing.T) {
 			t.Fatal("invalid authored partition admitted", ref)
 		}
 	}
-	record := ResourceRecord{CompositionID: uuid.New(), IncidentID: uuid.New(), TemplateID: "template", TemplateVersion: "1", DraftVersion: 3, DeckOps: json.RawMessage(`[]`), DiagramDecls: json.RawMessage(`[]`), AuthoredTexts: json.RawMessage(`[]`)}
+	record := resourceRecord{CompositionID: uuid.New(), IncidentID: uuid.New(), TemplateID: "template", TemplateVersion: "1", DraftVersion: 3, DeckOps: json.RawMessage(`[]`), DiagramDecls: json.RawMessage(`[]`), AuthoredTexts: json.RawMessage(`[]`)}
 	raw, digest, err := canonicalComposition(record, 2)
 	if err != nil {
 		t.Fatal(err)
@@ -31,9 +31,9 @@ func TestCompositionRenderSourceAdmission_Unit(t *testing.T) {
 	if err != nil || decoded.SchemaID != CompositionSchemaID || decoded.CompositionSHA256 == nil || *decoded.CompositionSHA256 != digest {
 		t.Fatalf("immutable source: %#v %v", decoded, err)
 	}
-	version := &VersionRecord{CanonicalComposition: raw, CompositionSHA256: digest, CompositionVersion: 2}
+	version := &versionRecord{CanonicalComposition: raw, CompositionSHA256: digest, CompositionVersion: 2}
 	for _, kind := range []string{"draft", "version"} {
-		var selected *VersionRecord
+		var selected *versionRecord
 		if kind == "version" {
 			selected = version
 		}
@@ -144,7 +144,7 @@ func assertRenderSourceRejects(t *testing.T, raw []byte) {
 	t.Helper()
 	_, err := DecodeRenderSource(raw)
 	var sourceErr *RenderSourceError
-	if !errors.As(err, &sourceErr) || sourceErr.ReasonCode == "" || strings.Contains(err.Error(), "secret") {
+	if !errors.As(err, &sourceErr) || sourceErr.Code == codeNone || strings.Contains(err.Error(), "secret") {
 		t.Fatalf("expected bounded source rejection, got %v", err)
 	}
 }

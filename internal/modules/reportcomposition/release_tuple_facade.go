@@ -4,20 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-)
-
-const (
-	ReleaseTupleReasonCompositionNotFound       = "composition_not_found"
-	ReleaseTupleReasonVersionNotFound           = "composition_version_not_found"
-	ReleaseTupleReasonTemplateMismatch          = "composition_template_mismatch"
-	ReleaseTupleReasonDigestMismatch            = "composition_digest_mismatch"
-	ReleaseTupleReasonInvalidCompositionVersion = "invalid_value"
 )
 
 type ReleaseTuple struct {
@@ -26,43 +16,26 @@ type ReleaseTuple struct {
 	CompositionSHA256  string
 }
 
-type ResolvedReleaseTuple struct {
-	CompositionID        uuid.UUID
-	CompositionVersion   string
-	VersionNumber        int64
-	CompositionSHA256    string
-	TemplateID           string
-	TemplateVersion      string
-	CanonicalComposition []byte
-}
-
+// ReleaseTupleError reports the tuple member that failed resolution and its
+// Table 12-E code. A composition version that is not of the form vN fails
+// with CodeSchemaInvalid; Reporting reports it under its own field reason.
 type ReleaseTupleError struct {
-	Field      string
-	ReasonCode string
+	Field string
+	Code  ValidationCode
 }
 
 func (e *ReleaseTupleError) Error() string {
-	if e == nil || e.ReasonCode == "" {
-		return "reportcomposition: invalid release tuple"
-	}
-	return "reportcomposition: invalid release tuple: " + e.ReasonCode
+	return "reportcomposition: invalid release tuple: " + e.Field + ": " + e.Code.String()
 }
 
-func ParseCompositionVersionNumber(value string) (int64, error) {
-	if !compositionVersionPattern.MatchString(value) {
-		return 0, fmt.Errorf("invalid composition version %q", value)
-	}
-	parsed, err := strconv.ParseInt(strings.TrimPrefix(value, "v"), 10, 64)
-	if err != nil || parsed <= 0 {
-		return 0, fmt.Errorf("invalid composition version %q", value)
-	}
-	return parsed, nil
-}
-
-func ResolveReleaseTupleTx(ctx context.Context, tx pgx.Tx, expectedIncidentID uuid.UUID, expectedTemplateID string, expectedTemplateVersion string, tuple ReleaseTuple) (ResolvedReleaseTuple, error) {
-	versionNumber, err := ParseCompositionVersionNumber(tuple.CompositionVersion)
-	if err != nil {
-		return ResolvedReleaseTuple{}, &ReleaseTupleError{Field: "composition_version", ReasonCode: ReleaseTupleReasonInvalidCompositionVersion}
+// ResolveReleaseTupleTx returns the retained canonical bytes of the exact
+// version a release tuple names, after checking that the version belongs to
+// the release's incident and template and that its bytes are the ones its
+// digest pins.
+func ResolveReleaseTupleTx(ctx context.Context, tx pgx.Tx, expectedIncidentID uuid.UUID, expectedTemplateID string, expectedTemplateVersion string, tuple ReleaseTuple) ([]byte, error) {
+	versionNumber, ok := parseCompositionVersion(tuple.CompositionVersion)
+	if !ok {
+		return nil, &ReleaseTupleError{Field: "composition_version", Code: CodeSchemaInvalid}
 	}
 
 	row := tx.QueryRow(ctx, `
@@ -75,12 +48,12 @@ SELECT template_id, template_version
 	var templateVersion string
 	if err := row.Scan(&templateID, &templateVersion); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ResolvedReleaseTuple{}, &ReleaseTupleError{Field: "composition_id", ReasonCode: ReleaseTupleReasonCompositionNotFound}
+			return nil, &ReleaseTupleError{Field: "composition_id", Code: CodeNotFound}
 		}
-		return ResolvedReleaseTuple{}, err
+		return nil, err
 	}
 	if templateID != expectedTemplateID || templateVersion != expectedTemplateVersion {
-		return ResolvedReleaseTuple{}, &ReleaseTupleError{Field: "composition_id", ReasonCode: ReleaseTupleReasonTemplateMismatch}
+		return nil, &ReleaseTupleError{Field: "composition_id", Code: CodeTemplateMismatch}
 	}
 
 	row = tx.QueryRow(ctx, `
@@ -93,38 +66,30 @@ SELECT composition_sha256, canonical_composition_bytes
 	var canonicalComposition []byte
 	if err := row.Scan(&compositionSHA, &canonicalComposition); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ResolvedReleaseTuple{}, &ReleaseTupleError{Field: "composition_version", ReasonCode: ReleaseTupleReasonVersionNotFound}
+			return nil, &ReleaseTupleError{Field: "composition_version", Code: CodeVersionNotFound}
 		}
-		return ResolvedReleaseTuple{}, err
+		return nil, err
 	}
 	if compositionSHA != tuple.CompositionSHA256 {
-		return ResolvedReleaseTuple{}, &ReleaseTupleError{Field: "composition_sha256", ReasonCode: ReleaseTupleReasonDigestMismatch}
+		return nil, &ReleaseTupleError{Field: "composition_sha256", Code: CodeDigestMismatch}
 	}
 	source, decodeErr := DecodeRenderSource(canonicalComposition)
 	if decodeErr != nil || source.SchemaID != CompositionSchemaID || source.IncidentID != expectedIncidentID.String() || source.CompositionID != tuple.CompositionID.String() || source.CompositionVersion == nil || *source.CompositionVersion != tuple.CompositionVersion || source.CompositionSHA256 == nil || *source.CompositionSHA256 != compositionSHA {
-		return ResolvedReleaseTuple{}, &ReleaseTupleError{Field: "composition_sha256", ReasonCode: ReleaseTupleReasonDigestMismatch}
+		return nil, &ReleaseTupleError{Field: "composition_sha256", Code: CodeDigestMismatch}
 	}
 	if source.TemplateID != expectedTemplateID || source.TemplateVersion != expectedTemplateVersion {
-		return ResolvedReleaseTuple{}, &ReleaseTupleError{Field: "composition_id", ReasonCode: ReleaseTupleReasonTemplateMismatch}
+		return nil, &ReleaseTupleError{Field: "composition_id", Code: CodeTemplateMismatch}
 	}
 
-	return ResolvedReleaseTuple{
-		CompositionID:        tuple.CompositionID,
-		CompositionVersion:   tuple.CompositionVersion,
-		VersionNumber:        versionNumber,
-		CompositionSHA256:    compositionSHA,
-		TemplateID:           templateID,
-		TemplateVersion:      templateVersion,
-		CanonicalComposition: append([]byte(nil), canonicalComposition...),
-	}, nil
+	return canonicalComposition, nil
 }
 
 func BindReleaseTupleTx(ctx context.Context, tx pgx.Tx, releaseID uuid.UUID, tuple ReleaseTuple, releaseScope string, now time.Time) error {
-	versionNumber, err := ParseCompositionVersionNumber(tuple.CompositionVersion)
-	if err != nil {
-		return err
+	versionNumber, ok := parseCompositionVersion(tuple.CompositionVersion)
+	if !ok {
+		return fmt.Errorf("reportcomposition: invalid composition version %q", tuple.CompositionVersion)
 	}
-	_, err = tx.Exec(ctx, `
+	_, err := tx.Exec(ctx, `
 INSERT INTO report_composition_release_bindings (
     composition_id, composition_version, composition_sha256, release_id, release_scope, created_at
 )
@@ -144,9 +109,8 @@ func ValidateRetainedReleaseBindingTx(ctx context.Context, tx pgx.Tx, releaseID 
 	invalid := errors.New("reportcomposition: inconsistent retained release binding")
 	var version int64
 	if tuple != nil {
-		var err error
-		version, err = ParseCompositionVersionNumber(tuple.CompositionVersion)
-		if err != nil {
+		var ok bool
+		if version, ok = parseCompositionVersion(tuple.CompositionVersion); !ok {
 			return invalid
 		}
 	}

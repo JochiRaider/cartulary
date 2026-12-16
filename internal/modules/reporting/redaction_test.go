@@ -1211,7 +1211,10 @@ func TestDecoderNormalizationAndRegisteredReasons_Unit(t *testing.T) {
 			want: "manual_layout_not_supported_for_output_kind",
 		},
 		{
-			name: "mermaid labels reject raw angle brackets",
+			// REQ-RC-063: a composition label override must satisfy Reporting's
+			// label rule, so the composition fails before Mermaid serialization.
+			// Source-derived labels reach the Mermaid stage (mermaid_source_test.go).
+			name: "composition label overrides reject raw angle brackets",
 			request: func() CreateReleaseRequest {
 				req := baseRequest
 				req.OutputKind = OutputKindMermaid
@@ -1229,7 +1232,7 @@ func TestDecoderNormalizationAndRegisteredReasons_Unit(t *testing.T) {
 				})
 				return model
 			}(),
-			want: "invalid_mermaid_construct",
+			want: "diagram_label_override_invalid",
 		},
 	}
 	for _, tc := range reasonCases {

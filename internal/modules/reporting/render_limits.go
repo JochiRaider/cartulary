@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/JochiRaider/cartulary/internal/modules/reporting/textcontract"
 	"github.com/JochiRaider/cartulary/internal/platform/renderprocess"
 )
 
@@ -41,11 +42,11 @@ var renderLimitRules = map[string]renderLimitRule{
 	"diagrams.count":                   {50, 100, "count", "export_model_resource_limit_exceeded", "diagrams_count_exceeded"},
 	"subjects.count":                   {25000, 50000, "count", "token_manifest_invalid", "subject_limit_exceeded"},
 	"support_refs.count":               {100000, 250000, "count", "support_ref_limit_exceeded", "support_ref_limit_exceeded"},
-	"composition.authored_title_chars": {120, 120, "count", "composition_invalid", "authored_title_limit_exceeded"},
-	"composition.authored_text_chars":  {2000, 5000, "count", "composition_invalid", "authored_text_limit_exceeded"},
+	"composition.authored_title_chars": {textcontract.AuthoredTitleDefaultLimit, textcontract.AuthoredTitleHardLimit, "count", "composition_invalid", "authored_title_limit_exceeded"},
+	"composition.authored_text_chars":  {textcontract.AuthoredTextDefaultLimit, textcontract.AuthoredTextHardLimit, "count", "composition_invalid", "authored_text_limit_exceeded"},
 	"slides.count":                     {120, 240, "count", "slidev_source_invalid", "slide_count_exceeded"},
 	"blocks_per_slide":                 {30, 60, "count", "slidev_source_invalid", "slide_block_limit_exceeded"},
-	"speaker_notes_chars_per_slide":    {10000, 25000, "count", "slidev_source_invalid", "speaker_notes_limit_exceeded"},
+	"speaker_notes_chars_per_slide":    {textcontract.SpeakerNotesDefaultLimit, textcontract.SpeakerNotesHardLimit, "count", "slidev_source_invalid", "speaker_notes_limit_exceeded"},
 	"click_steps_per_slide":            {20, 40, "count", "slidev_source_invalid", "click_step_limit_exceeded"},
 	"local_assets.count":               {250, 500, "count", "asset_limit_exceeded", "local_asset_count_exceeded"},
 	"local_asset.byte_size":            {25 << 20, 50 << 20, "bytes", "asset_limit_exceeded", "local_asset_bytes_exceeded"},

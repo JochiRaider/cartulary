@@ -22,9 +22,9 @@ func testIndependentRenderFailureRecord(t *testing.T) {
 			reason string
 		}{
 			{reportcomposition.ErrNotFound, "retained_input_missing"},
-			{&reportcomposition.ReleaseTupleError{ReasonCode: reportcomposition.ReleaseTupleReasonVersionNotFound}, "retained_input_missing"},
-			{&reportcomposition.ReleaseTupleError{ReasonCode: reportcomposition.ReleaseTupleReasonDigestMismatch}, "retained_input_mismatch"},
-			{&reportcomposition.RenderSourceError{ReasonCode: "composition_schema_invalid"}, "retained_input_mismatch"},
+			{&reportcomposition.ReleaseTupleError{Code: reportcomposition.CodeVersionNotFound}, "retained_input_missing"},
+			{&reportcomposition.ReleaseTupleError{Code: reportcomposition.CodeDigestMismatch}, "retained_input_mismatch"},
+			{&reportcomposition.RenderSourceError{Code: reportcomposition.CodeSchemaInvalid}, "retained_input_mismatch"},
 		} {
 			got := renderFailureDetails(retainedCompositionInputError(sample.err))
 			if got.FailureCode != "retained_input_invalid" || got.ReasonCode != sample.reason || len(got.SafeDetails) != 0 {

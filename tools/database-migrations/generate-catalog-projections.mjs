@@ -65,6 +65,7 @@ const profileByVersion = new Map([
   [48, "incident_portability"],
   [49, "incident_portability"],
   [50, "snapshot_reporting"],
+  [51, "snapshot_reporting"],
 ]);
 const recoveryCatalog = JSON.parse(
   readFileSync(path.join(root, "contracts/recovery/fixtures/recovery-state-catalog.v3.json"), "utf8"),
@@ -406,6 +407,9 @@ function toManifestEntry(object) {
     "reference_pack_sets",
     "reference_pack_version_pins",
     "reference_pack_versions",
+    "report_composition_preview_attempts",
+    "report_composition_release_bindings",
+    "report_composition_versions",
     "reporting_imported_artifact_files",
     "reporting_imported_artifact_chunks",
     "reporting_preview_reveal_maps",

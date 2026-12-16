@@ -1921,7 +1921,6 @@ type ReportComposition struct {
 	CompositionID             pgtype.UUID        `json:"composition_id"`
 	IncidentID                pgtype.UUID        `json:"incident_id"`
 	CreatedByUserID           pgtype.UUID        `json:"created_by_user_id"`
-	ClientTxnID               string             `json:"client_txn_id"`
 	TemplateID                string             `json:"template_id"`
 	TemplateVersion           string             `json:"template_version"`
 	DraftVersion              int64              `json:"draft_version"`

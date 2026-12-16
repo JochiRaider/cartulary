@@ -80,7 +80,7 @@ func readRenderAdmissionTx(ctx context.Context, jobReader jobs.RetainedJobReader
 		if err != nil {
 			return a, "", retainedCompositionInputError(err)
 		}
-		if !equalFrozenJSON(composition.CanonicalComposition, a.CompositionJSON) {
+		if !equalFrozenJSON(composition, a.CompositionJSON) {
 			return a, "", retainedRenderInputMismatch()
 		}
 	}
@@ -135,7 +135,7 @@ func retainedCompositionInputError(err error) error {
 	}
 	var tuple *reportcomposition.ReleaseTupleError
 	if errors.As(err, &tuple) {
-		if tuple.ReasonCode == reportcomposition.ReleaseTupleReasonCompositionNotFound || tuple.ReasonCode == reportcomposition.ReleaseTupleReasonVersionNotFound {
+		if tuple.Code == reportcomposition.CodeNotFound || tuple.Code == reportcomposition.CodeVersionNotFound {
 			return retainedRenderInputMissing()
 		}
 		return retainedRenderInputMismatch()

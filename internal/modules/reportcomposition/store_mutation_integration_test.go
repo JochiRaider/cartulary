@@ -4,14 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"testing"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JochiRaider/cartulary/internal/modules/reporting/outputcontract"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
-	"github.com/JochiRaider/cartulary/internal/platform/jobs"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 )
 
@@ -24,31 +25,31 @@ func TestCompositionReceiptsReplayOnlyThroughOwningIncident_Integration(t *testi
 	db := pgtest.Start(t).BeginRollbackDBT(t, "reportcomposition-receipt-incident")
 	ctx := context.Background()
 	fixture := seedReleaseTupleFixture(t, ctx, db)
-	store := NewStore(db)
+	store := newCompositionStore(db)
 	owning, other, actor, now := fixture.incidentID, fixture.otherIncidentID, fixture.userID, fixture.now
 
-	create, apiErr := DecodeCreateDraftRequest(testMembers(`{"client_txn_id":"receipt-create","template_id":"cartulary.report.default","template_version":"1"}`))
+	create, apiErr := decodeCreateDraftRequest(testMembers(`{"client_txn_id":"receipt-create","template_id":"cartulary.report.default","template_version":"1"}`))
 	if apiErr != nil {
 		t.Fatal(apiErr)
 	}
-	created, err := store.CreateDraft(ctx, owning, actor, create, now)
+	created, err := store.createDraft(ctx, owning, actor, create, now)
 	if err != nil {
 		t.Fatal(err)
 	}
-	compositionID := uuid.MustParse(created.Payload["composition_id"].(string))
-	decode := func(body string) DraftVersionRequest {
+	compositionID := created.payload.(resourceView).CompositionID
+	decode := func(body string) draftVersionRequest {
 		t.Helper()
-		request, apiErr := DecodeDraftVersionRequest(testMembers(body))
+		request, apiErr := decodeDraftVersionRequest(testMembers(body))
 		if apiErr != nil {
 			t.Fatal(apiErr)
 		}
 		return request
 	}
-	update, apiErr := DecodeUpdateDraftRequest(testMembers(`{"client_txn_id":"receipt-update","base_draft_version":1,"authored_texts":[]}`))
+	update, apiErr := decodeUpdateDraftRequest(testMembers(`{"client_txn_id":"receipt-update","base_draft_version":1,"authored_texts":[]}`))
 	if apiErr != nil {
 		t.Fatal(apiErr)
 	}
-	changedUpdate, apiErr := DecodeUpdateDraftRequest(testMembers(`{"client_txn_id":"receipt-update","base_draft_version":9}`))
+	changedUpdate, apiErr := decodeUpdateDraftRequest(testMembers(`{"client_txn_id":"receipt-update","base_draft_version":9}`))
 	if apiErr != nil {
 		t.Fatal(apiErr)
 	}
@@ -56,17 +57,17 @@ func TestCompositionReceiptsReplayOnlyThroughOwningIncident_Integration(t *testi
 
 	type operation struct {
 		name string
-		run  func(incidentID uuid.UUID) (MutationResult, error)
+		run  func(incidentID uuid.UUID) (mutationResult, error)
 	}
 	operations := []operation{
-		{"update", func(incidentID uuid.UUID) (MutationResult, error) {
-			return store.UpdateDraft(ctx, incidentID, compositionID, actor, update, now)
+		{"update", func(incidentID uuid.UUID) (mutationResult, error) {
+			return store.updateDraft(ctx, incidentID, compositionID, actor, update, now)
 		}},
-		{"freeze", func(incidentID uuid.UUID) (MutationResult, error) {
-			return store.FreezeVersion(ctx, incidentID, compositionID, actor, freeze, now)
+		{"freeze", func(incidentID uuid.UUID) (mutationResult, error) {
+			return store.freezeVersion(ctx, incidentID, compositionID, actor, freeze, now)
 		}},
-		{"retire", func(incidentID uuid.UUID) (MutationResult, error) {
-			return store.RetireResource(ctx, incidentID, compositionID, actor, retire, now)
+		{"retire", func(incidentID uuid.UUID) (mutationResult, error) {
+			return store.retireResource(ctx, incidentID, compositionID, actor, retire, now)
 		}},
 	}
 	state := func() string {
@@ -84,15 +85,15 @@ SELECT jsonb_build_object(
 		}
 		return snapshot
 	}
-	encoded := func(result MutationResult) string {
+	encoded := func(result mutationResult) string {
 		t.Helper()
-		data, err := json.Marshal(result.Payload)
+		data, err := json.Marshal(result.payload)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return string(data)
 	}
-	committed := map[string]MutationResult{}
+	committed := map[string]mutationResult{}
 	requireBound := func(op operation) {
 		t.Helper()
 		before := state()
@@ -103,13 +104,13 @@ SELECT jsonb_build_object(
 			t.Fatalf("%s through another incident changed state:\n%s\n%s", op.name, before, after)
 		}
 		replay, err := op.run(owning)
-		if err != nil || !replay.Replayed || replay.StatusCode != committed[op.name].StatusCode || encoded(replay) != encoded(committed[op.name]) {
+		if err != nil || !replay.replayed || replay.status != committed[op.name].status || encoded(replay) != encoded(committed[op.name]) {
 			t.Fatalf("%s replay through the owning incident = %#v, %v", op.name, replay, err)
 		}
 	}
 	for _, op := range operations {
 		result, err := op.run(owning)
-		if err != nil || result.Replayed {
+		if err != nil || result.replayed {
 			t.Fatalf("%s: %#v, %v", op.name, result, err)
 		}
 		committed[op.name] = result
@@ -122,16 +123,16 @@ SELECT jsonb_build_object(
 	}
 	// A changed request under a committed key is a conflict only where the
 	// composition is visible; elsewhere it is the same not-found.
-	if _, err := store.UpdateDraft(ctx, other, compositionID, actor, changedUpdate, now); !errors.Is(err, ErrNotFound) {
+	if _, err := store.updateDraft(ctx, other, compositionID, actor, changedUpdate, now); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("changed update through another incident: %v", err)
 	}
-	if _, err := store.UpdateDraft(ctx, owning, compositionID, actor, changedUpdate, now); !errors.Is(err, authn.ErrClientTxnConflict) {
+	if _, err := store.updateDraft(ctx, owning, compositionID, actor, changedUpdate, now); !errors.Is(err, authn.ErrClientTxnConflict) {
 		t.Fatalf("changed update through the owning incident: %v", err)
 	}
 
 	// Preview: a committed acknowledgment replays without a second admission,
 	// and another incident reaches neither the receipt nor Reporting.
-	preview, apiErr := DecodePreviewRequest(testMembers(`{"client_txn_id":"receipt-preview","source_kind":"draft","snapshot_id":"snapshot","derivation_version":"cartulary.reporting_derivation_profile.v2","template_id":"cartulary.report.default","template_version":"1","redaction_profile_id":"profile","redaction_profile_version":"1","redaction_profile_sha256":"` + fixture.digest + `","render_environment_profile_id":"local","output_kind":"slidev"}`))
+	preview, apiErr := decodePreviewRequest(testMembers(`{"client_txn_id":"receipt-preview","source_kind":"draft","snapshot_id":"snapshot","derivation_version":"cartulary.reporting_derivation_profile.v2","template_id":"cartulary.report.default","template_version":"1","redaction_profile_id":"profile","redaction_profile_version":"1","redaction_profile_sha256":"` + fixture.digest + `","render_environment_profile_id":"local","output_kind":"slidev"}`))
 	if apiErr != nil {
 		t.Fatal(apiErr)
 	}
@@ -149,14 +150,14 @@ SELECT jsonb_build_object(
 	}
 	port := refusingPreviewPort{t: t}
 	before := state()
-	if _, err := store.CreatePreviewAttempt(ctx, other, compositionID, actor, preview, port, now); !errors.Is(err, ErrNotFound) {
+	if _, _, err := store.createPreviewAttempt(ctx, other, compositionID, actor, preview, port, now); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("preview through another incident: %v", err)
 	}
 	if after := state(); after != before {
 		t.Fatalf("preview through another incident changed state:\n%s\n%s", before, after)
 	}
-	replayed, err := store.CreatePreviewAttempt(ctx, owning, compositionID, actor, preview, port, now)
-	if err != nil || !replayed.Replayed || replayed.StatusCode != http.StatusAccepted || replayed.Payload["preview_attempt_id"] != acknowledgment["preview_attempt_id"] {
+	replayed, admitted, err := store.createPreviewAttempt(ctx, owning, compositionID, actor, preview, port, now)
+	if err != nil || !replayed.replayed || admitted != uuid.Nil || replayed.status != http.StatusAccepted || replayed.payload.(map[string]any)["preview_attempt_id"] != acknowledgment["preview_attempt_id"] {
 		t.Fatalf("preview replay through the owning incident = %#v, %v", replayed, err)
 	}
 }
@@ -164,14 +165,13 @@ SELECT jsonb_build_object(
 // refusingPreviewPort fails a test that reaches Reporting admission.
 type refusingPreviewPort struct{ t *testing.T }
 
-func (p refusingPreviewPort) AdmitPreviewJob(context.Context, pgx.Tx, PreviewJobAdmission) (jobs.Resource, error) {
+func (p refusingPreviewPort) AdmitPreviewJob(context.Context, pgx.Tx, PreviewJobAdmission) (uuid.UUID, error) {
 	p.t.Error("preview reached Reporting admission")
-	return jobs.Resource{}, errors.New("refused")
+	return uuid.Nil, errors.New("refused")
 }
 
-func (p refusingPreviewPort) DispatchPreviewJob(string) error {
+func (p refusingPreviewPort) DispatchPreviewJob(uuid.UUID) {
 	p.t.Error("preview reached Reporting dispatch")
-	return errors.New("refused")
 }
 
 // REQ-RC-042: freeze verifies the version storage holds, not the bytes it
@@ -181,19 +181,19 @@ func TestCompositionFreezeVerifiesPersistedVersion_Integration(t *testing.T) {
 	db := pgtest.Start(t).BeginRollbackDBT(t, "reportcomposition-freeze-persisted")
 	ctx := context.Background()
 	fixture := seedReleaseTupleFixture(t, ctx, db)
-	store := NewStore(db)
+	store := newCompositionStore(db)
 	owning, actor, now := fixture.incidentID, fixture.userID, fixture.now
 
-	create, apiErr := DecodeCreateDraftRequest(testMembers(`{"client_txn_id":"persisted-create","template_id":"cartulary.report.default","template_version":"1"}`))
+	create, apiErr := decodeCreateDraftRequest(testMembers(`{"client_txn_id":"persisted-create","template_id":"cartulary.report.default","template_version":"1"}`))
 	if apiErr != nil {
 		t.Fatal(apiErr)
 	}
-	created, err := store.CreateDraft(ctx, owning, actor, create, now)
+	created, err := store.createDraft(ctx, owning, actor, create, now)
 	if err != nil {
 		t.Fatal(err)
 	}
-	compositionID := uuid.MustParse(created.Payload["composition_id"].(string))
-	freeze, apiErr := DecodeDraftVersionRequest(testMembers(`{"client_txn_id":"persisted-freeze","base_draft_version":1}`))
+	compositionID := created.payload.(resourceView).CompositionID
+	freeze, apiErr := decodeDraftVersionRequest(testMembers(`{"client_txn_id":"persisted-freeze","base_draft_version":1}`))
 	if apiErr != nil {
 		t.Fatal(apiErr)
 	}
@@ -225,7 +225,7 @@ CREATE TRIGGER alter_persisted_composition_version BEFORE INSERT ON report_compo
 			t.Fatal(err)
 		}
 		before := state()
-		_, err := store.FreezeVersion(ctx, owning, compositionID, actor, freeze, now)
+		_, err := store.freezeVersion(ctx, owning, compositionID, actor, freeze, now)
 		var invalid *validationStoreError
 		if !errors.As(err, &invalid) || invalid.Status != http.StatusConflict || invalid.Code != "conflict" || invalid.ValidationCode.String() != "composition_digest_mismatch" {
 			t.Fatalf("%s: freeze error = %v, want 409 conflict composition_digest_mismatch", alteration.name, err)
@@ -241,8 +241,8 @@ DROP FUNCTION alter_persisted_composition_version();`); err != nil {
 	}
 	// The failed attempts recorded no receipt, so the same request now
 	// creates v1, and storage holds exactly what its digest covers.
-	frozen, err := store.FreezeVersion(ctx, owning, compositionID, actor, freeze, now)
-	if err != nil || frozen.Replayed || frozen.StatusCode != http.StatusCreated || frozen.Payload["composition_version"] != "v1" {
+	frozen, err := store.freezeVersion(ctx, owning, compositionID, actor, freeze, now)
+	if err != nil || frozen.replayed || frozen.status != http.StatusCreated || frozen.payload.(versionView).CompositionVersion != "v1" {
 		t.Fatalf("freeze with unaltered storage = %#v, %v", frozen, err)
 	}
 	var stored []byte
@@ -250,7 +250,138 @@ DROP FUNCTION alter_persisted_composition_version();`); err != nil {
 	if err := db.QueryRow(ctx, `SELECT canonical_composition_bytes, composition_sha256 FROM report_composition_versions WHERE composition_id = $1 AND composition_version = 1`, compositionID).Scan(&stored, &storedDigest); err != nil {
 		t.Fatal(err)
 	}
-	if recomputed, err := CompositionDigest(stored); err != nil || recomputed != storedDigest || storedDigest != frozen.Payload["composition_sha256"] {
+	if recomputed, err := compositionDigest(stored); err != nil || recomputed != storedDigest || storedDigest != frozen.payload.(versionView).CompositionSHA256 {
 		t.Fatalf("stored version digest = %s, recomputed %s, %v", storedDigest, recomputed, err)
+	}
+}
+
+// G-16: freeze and preview acknowledge only a source their readers accept.
+// A draft stored outside the route's validation, such as one a later
+// validator rejects, is refused with its first validation code before any
+// version, preview attempt, Reporting admission or receipt.
+func TestCompositionWritersAdmitOnlyReadableSources_Integration(t *testing.T) {
+	db := pgtest.Start(t).BeginRollbackDBT(t, "reportcomposition-readable-writers")
+	ctx := context.Background()
+	fixture := seedReleaseTupleFixture(t, ctx, db)
+	store := newCompositionStore(db)
+	owning, actor, now := fixture.incidentID, fixture.userID, fixture.now
+
+	create, apiErr := decodeCreateDraftRequest(testMembers(`{"client_txn_id":"readable-create","template_id":"cartulary.report.default","template_version":"1"}`))
+	if apiErr != nil {
+		t.Fatal(apiErr)
+	}
+	created, err := store.createDraft(ctx, owning, actor, create, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	compositionID := created.payload.(resourceView).CompositionID
+	freeze, apiErr := decodeDraftVersionRequest(testMembers(`{"client_txn_id":"readable-freeze","base_draft_version":1}`))
+	if apiErr != nil {
+		t.Fatal(apiErr)
+	}
+	preview, apiErr := decodePreviewRequest(testMembers(`{"client_txn_id":"readable-preview","source_kind":"draft","snapshot_id":"snapshot","derivation_version":"cartulary.reporting_derivation_profile.v2","template_id":"cartulary.report.default","template_version":"1","redaction_profile_id":"profile","redaction_profile_version":"1","redaction_profile_sha256":"` + fixture.digest + `","render_environment_profile_id":"local","output_kind":"slidev"}`))
+	if apiErr != nil {
+		t.Fatal(apiErr)
+	}
+	state := func() string {
+		t.Helper()
+		var snapshot string
+		if err := db.QueryRow(ctx, `
+SELECT jsonb_build_object(
+    'versions', (SELECT count(*) FROM report_composition_versions WHERE composition_id = $1),
+    'previews', (SELECT count(*) FROM report_composition_preview_attempts WHERE composition_id = $1),
+    'resource', (SELECT to_jsonb(c) FROM report_compositions c WHERE composition_id = $1),
+    'receipts', (SELECT count(*) FROM route_idempotency WHERE route_key IN ('report_compositions.freeze', 'report_compositions.preview') AND scope_key = $2)
+)::text`, compositionID, compositionID.String()).Scan(&snapshot); err != nil {
+			t.Fatal(err)
+		}
+		return snapshot
+	}
+	const ownedDiagram = `{"decl_id":"owned","diagram_kind":"flowchart","diagram_source_kind":"graph","source_graph_view_id":"mermaid-view","selection_rule":{"schema_id":"diagram_selection_rule.v1","rule_id":"explicit_refs","vertex_refs":["vx_opaque-mermaid"],"edge_refs":[],"seed_vertex_refs":[],"depth":null,"edge_kind_filter":[],"timeline_record_ids":[],"overflow_policy":"fail"}}`
+	const insertOwned = `{"op_id":"%s","op_kind":"insert_diagram_slide","on_unresolved":"fail","payload":{"diagram_anchor":{"anchor_kind":"diagram_anchor","decl_id":"owned"},"section_anchor":{"anchor_kind":"section_anchor","template_section_decl_id":"summary","expansion_key":null},"position":"after"}}`
+	for _, stored := range []struct {
+		name, assignment, code string
+	}{
+		{"snapshot outside the identifier grammar", `authored_against_snapshot_id = 'a/b'`, "composition_schema_invalid"},
+		{"second insert of one diagram", `diagram_decls = '[` + ownedDiagram + `]'::jsonb, deck_ops = '[` + fmt.Sprintf(insertOwned, "first") + `,` + fmt.Sprintf(insertOwned, "second") + `]'::jsonb`, "composition_duplicate_diagram_insert"},
+	} {
+		if _, err := db.Exec(ctx, `UPDATE report_compositions SET `+stored.assignment+` WHERE composition_id = $1`, compositionID); err != nil {
+			t.Fatalf("%s: %v", stored.name, err)
+		}
+		before := state()
+		refused := func(route string, err error) {
+			t.Helper()
+			var invalid *validationStoreError
+			if !errors.As(err, &invalid) || invalid.Status != http.StatusConflict || invalid.Code != "conflict" || invalid.ValidationCode.String() != stored.code {
+				t.Fatalf("%s: %s error = %v, want 409 conflict %s", stored.name, route, err, stored.code)
+			}
+		}
+		_, err := store.freezeVersion(ctx, owning, compositionID, actor, freeze, now)
+		refused("freeze", err)
+		_, admitted, err := store.createPreviewAttempt(ctx, owning, compositionID, actor, preview, refusingPreviewPort{t: t}, now)
+		refused("preview", err)
+		if admitted != uuid.Nil {
+			t.Fatalf("%s: preview admitted %s", stored.name, admitted)
+		}
+		if after := state(); after != before {
+			t.Fatalf("%s: a refused write kept state:\n%s\n%s", stored.name, before, after)
+		}
+		if _, err := db.Exec(ctx, `UPDATE report_compositions SET authored_against_snapshot_id = NULL, deck_ops = '[]', diagram_decls = '[]' WHERE composition_id = $1`, compositionID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// No receipt was kept, so the same freeze now creates v1.
+	frozen, err := store.freezeVersion(ctx, owning, compositionID, actor, freeze, now)
+	if err != nil || frozen.status != http.StatusCreated || frozen.payload.(versionView).CompositionVersion != "v1" {
+		t.Fatalf("freeze of the conforming draft = %#v, %v", frozen, err)
+	}
+}
+
+// G-19: one list page is one statement. The rollback database is a single
+// connection, so a page that queried release bindings per row while its
+// result was open could not complete here. Release-bound versions come back
+// aggregated, and a position continues after the last listed resource.
+func TestCompositionListPageReadsOneConnection_Integration(t *testing.T) {
+	db := pgtest.Start(t).BeginRollbackDBT(t, "reportcomposition-list-page")
+	ctx := context.Background()
+	fixture := seedReleaseTupleFixture(t, ctx, db)
+	releaseID := seedReportingReleaseForTuple(t, ctx, db, fixture)
+	tuple := ReleaseTuple{CompositionID: fixture.compositionID, CompositionVersion: "v2", CompositionSHA256: fixture.digest}
+	tx, err := db.BeginTx(ctx, pgx.TxOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := BindReleaseTupleTx(ctx, tx, releaseID, tuple, outputcontract.ReleaseScopeInternalDraft, fixture.now); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	store := newCompositionStore(db)
+	create, apiErr := decodeCreateDraftRequest(testMembers(`{"client_txn_id":"list-page-create","template_id":"cartulary.report.default","template_version":"2"}`))
+	if apiErr != nil {
+		t.Fatal(apiErr)
+	}
+	created, err := store.createDraft(ctx, fixture.incidentID, fixture.userID, create, fixture.now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second := created.payload.(resourceView).CompositionID
+	views, positions, err := store.listResourcePage(ctx, fixture.incidentID, nil, 10)
+	if err != nil {
+		t.Fatalf("list page on one connection: %v", err)
+	}
+	if len(views) != 2 || views[0].CompositionID != fixture.compositionID || views[1].CompositionID != second || len(positions) != 2 {
+		t.Fatalf("listed %#v", views)
+	}
+	if bound := views[0].ReleaseBoundVersions; len(bound) != 1 || bound[0] != "v2" || len(views[1].ReleaseBoundVersions) != 0 {
+		t.Fatalf("release-bound versions %v and %v", bound, views[1].ReleaseBoundVersions)
+	}
+	rest, _, err := store.listResourcePage(ctx, fixture.incidentID, &positions[0], 10)
+	if err != nil || len(rest) != 1 || rest[0].CompositionID != second {
+		t.Fatalf("page after the first position = %#v, %v", rest, err)
+	}
+	if empty, _, err := store.listResourcePage(ctx, fixture.incidentID, &positions[1], 10); err != nil || len(empty) != 0 {
+		t.Fatalf("page after the last position = %#v, %v", empty, err)
 	}
 }

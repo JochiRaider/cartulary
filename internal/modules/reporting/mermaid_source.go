@@ -1,12 +1,11 @@
 package reporting
 
 import (
+	"errors"
 	"fmt"
 	"strings"
-	"unicode"
-	"unicode/utf8"
 
-	"golang.org/x/text/unicode/norm"
+	"github.com/JochiRaider/cartulary/internal/modules/reporting/textcontract"
 )
 
 // Source identifiers are assigned only from retained selection order. Opaque
@@ -84,36 +83,22 @@ func serializeMermaidSource(diagram reportingDiagramModel) ([]byte, error) {
 	return []byte(out.String()), nil
 }
 
+// normalizeDiagramLabel applies the shared label rule with the default limit,
+// or with the hard limit and truncate_label_v1 when the template truncates.
 func normalizeDiagramLabel(raw string, truncate bool) (string, error) {
-	if !utf8.ValidString(raw) {
-		return "", newRenderValidationError("mermaid_invalid", "invalid_mermaid_construct")
+	limit := textcontract.DiagramLabelDefaultLimit
+	if truncate {
+		limit = textcontract.DiagramLabelHardLimit
 	}
-	var out strings.Builder
-	space := false
-	for _, ch := range norm.NFC.String(raw) {
-		if (ch < 0x20 && ch != '\n' && ch != '\r' && ch != '\t') || (ch >= 0x7f && ch <= 0x9f) || ch == '<' || ch == '>' {
-			return "", newRenderValidationError("mermaid_invalid", "invalid_mermaid_construct")
-		}
-		if unicode.IsSpace(ch) {
-			if !space {
-				out.WriteByte(' ')
-			}
-			space = true
-			continue
-		}
-		space = false
-		out.WriteRune(ch)
-	}
-	label := out.String()
-	if strings.Contains(label, "```") {
-		return "", newRenderValidationError("mermaid_invalid", "invalid_mermaid_construct")
-	}
-	runes := []rune(label)
-	if len(runes) > 240 || (len(runes) > 120 && !truncate) {
+	label, err := textcontract.NormalizeDiagramLabel(raw, limit)
+	switch {
+	case errors.Is(err, textcontract.ErrLabelLength):
 		return "", newRenderValidationError("mermaid_invalid", "label_length_exceeded")
+	case err != nil:
+		return "", newRenderValidationError("mermaid_invalid", "invalid_mermaid_construct")
 	}
-	if len(runes) > 120 {
-		label = string(runes[:119]) + "…"
+	if runes := []rune(label); len(runes) > textcontract.DiagramLabelDefaultLimit {
+		label = string(runes[:textcontract.DiagramLabelDefaultLimit-1]) + "…"
 	}
 	return label, nil
 }

@@ -1,26 +1,28 @@
 package reportcomposition
 
 import (
+	"bytes"
 	"encoding/json"
-	"fmt"
+	"errors"
 	"maps"
 	"net/http"
 	"regexp"
 	"slices"
-	"sort"
+	"strconv"
 	"strings"
 
 	reportingjson "github.com/JochiRaider/cartulary/internal/modules/reporting/canonicaljson"
 	"github.com/JochiRaider/cartulary/internal/modules/reporting/outputcontract"
+	"github.com/JochiRaider/cartulary/internal/modules/reporting/projectionrefcontract"
 	"github.com/JochiRaider/cartulary/internal/platform/httpapi"
 )
 
 var sha256HexPattern = regexp.MustCompile(`^[a-f0-9]{64}$`)
 
-func DecodeCreateDraftRequest(raw map[string]json.RawMessage) (CreateDraftRequest, *httpapi.APIError) {
+func decodeCreateDraftRequest(raw map[string]json.RawMessage) (createDraftRequest, *httpapi.APIError) {
 	apiErr := admitCanonicalMembers(raw)
 	if apiErr != nil {
-		return CreateDraftRequest{}, apiErr
+		return createDraftRequest{}, apiErr
 	}
 	allowed := map[string]struct{}{
 		"client_txn_id":                {},
@@ -32,71 +34,68 @@ func DecodeCreateDraftRequest(raw map[string]json.RawMessage) (CreateDraftReques
 		"authored_texts":               {},
 	}
 	if apiErr := rejectUnknown(raw, allowed); apiErr != nil {
-		return CreateDraftRequest{}, apiErr
+		return createDraftRequest{}, apiErr
 	}
-	request := CreateDraftRequest{
+	request := createDraftRequest{
 		DeckOps:       cloneRaw(emptyJSONArray),
 		DiagramDecls:  cloneRaw(emptyJSONArray),
 		AuthoredTexts: cloneRaw(emptyJSONArray),
 	}
-	clientTxnID, apiErr := requiredString(raw, "client_txn_id")
-	if apiErr != nil {
-		return CreateDraftRequest{}, apiErr
+	if request.ClientTxnID, apiErr = requiredString(raw, "client_txn_id", clientTxnIDScalar); apiErr != nil {
+		return createDraftRequest{}, apiErr
 	}
-	request.ClientTxnID = clientTxnID
-	templateID, apiErr := requiredString(raw, "template_id")
-	if apiErr != nil {
-		return CreateDraftRequest{}, apiErr
+	if request.TemplateID, apiErr = requiredString(raw, "template_id", identifierScalar); apiErr != nil {
+		return createDraftRequest{}, apiErr
 	}
-	request.TemplateID = templateID
-	templateVersion, apiErr := requiredString(raw, "template_version")
-	if apiErr != nil {
-		return CreateDraftRequest{}, apiErr
+	if request.TemplateVersion, apiErr = requiredString(raw, "template_version", identifierScalar); apiErr != nil {
+		return createDraftRequest{}, apiErr
 	}
-	request.TemplateVersion = templateVersion
 	if value, ok := raw["authored_against_snapshot_id"]; ok {
-		request.AuthoredAgainstSnapshotID, apiErr = nullableString(value, "authored_against_snapshot_id")
+		request.AuthoredAgainstSnapshotID, apiErr = nullableIdentifierValue(value, "authored_against_snapshot_id")
 		if apiErr != nil {
-			return CreateDraftRequest{}, apiErr
+			return createDraftRequest{}, apiErr
 		}
 	}
 	if value, ok := raw["deck_ops"]; ok {
 		request.DeckOps, apiErr = requiredArray(value, "deck_ops")
 		if apiErr != nil {
-			return CreateDraftRequest{}, apiErr
+			return createDraftRequest{}, apiErr
 		}
 	}
 	if value, ok := raw["diagram_decls"]; ok {
 		request.DiagramDecls, apiErr = requiredArray(value, "diagram_decls")
 		if apiErr != nil {
-			return CreateDraftRequest{}, apiErr
+			return createDraftRequest{}, apiErr
 		}
 	}
 	if value, ok := raw["authored_texts"]; ok {
 		request.AuthoredTexts, apiErr = requiredArray(value, "authored_texts")
 		if apiErr != nil {
-			return CreateDraftRequest{}, apiErr
+			return createDraftRequest{}, apiErr
 		}
 	}
-	if summary := validateDraft(request.DeckOps, request.DiagramDecls, request.AuthoredTexts); !summaryValid(summary) {
-		return CreateDraftRequest{}, validationSummaryError(http.StatusBadRequest, "invalid_request", summary)
+	if summary := validateDraft(request.DeckOps, request.DiagramDecls, request.AuthoredTexts); !summary.Valid {
+		return createDraftRequest{}, validationSummaryError(http.StatusBadRequest, "invalid_request", summary)
 	}
-	request.Normalized, _ = canonicalJSON(map[string]any{
+	request.Normalized, apiErr = normalizedRequest(map[string]any{
 		"client_txn_id":                request.ClientTxnID,
 		"template_id":                  request.TemplateID,
 		"template_version":             request.TemplateVersion,
-		"authored_against_snapshot_id": optionalStringForJSON(request.AuthoredAgainstSnapshotID),
-		"deck_ops":                     rawJSONValue(request.DeckOps),
-		"diagram_decls":                rawJSONValue(request.DiagramDecls),
-		"authored_texts":               rawJSONValue(request.AuthoredTexts),
+		"authored_against_snapshot_id": request.AuthoredAgainstSnapshotID,
+		"deck_ops":                     request.DeckOps,
+		"diagram_decls":                request.DiagramDecls,
+		"authored_texts":               request.AuthoredTexts,
 	})
+	if apiErr != nil {
+		return createDraftRequest{}, apiErr
+	}
 	return request, nil
 }
 
-func DecodeUpdateDraftRequest(raw map[string]json.RawMessage) (UpdateDraftRequest, *httpapi.APIError) {
+func decodeUpdateDraftRequest(raw map[string]json.RawMessage) (updateDraftRequest, *httpapi.APIError) {
 	apiErr := admitCanonicalMembers(raw)
 	if apiErr != nil {
-		return UpdateDraftRequest{}, apiErr
+		return updateDraftRequest{}, apiErr
 	}
 	allowed := map[string]struct{}{
 		"client_txn_id":                {},
@@ -107,88 +106,90 @@ func DecodeUpdateDraftRequest(raw map[string]json.RawMessage) (UpdateDraftReques
 		"authored_texts":               {},
 	}
 	if apiErr := rejectUnknown(raw, allowed); apiErr != nil {
-		return UpdateDraftRequest{}, apiErr
+		return updateDraftRequest{}, apiErr
 	}
-	clientTxnID, apiErr := requiredString(raw, "client_txn_id")
-	if apiErr != nil {
-		return UpdateDraftRequest{}, apiErr
+	var request updateDraftRequest
+	if request.ClientTxnID, apiErr = requiredString(raw, "client_txn_id", clientTxnIDScalar); apiErr != nil {
+		return updateDraftRequest{}, apiErr
 	}
-	base, apiErr := requiredPositiveInt(raw, "base_draft_version")
-	if apiErr != nil {
-		return UpdateDraftRequest{}, apiErr
+	if request.BaseDraftVersion, apiErr = requiredPositiveInteger(raw, "base_draft_version"); apiErr != nil {
+		return updateDraftRequest{}, apiErr
 	}
-	request := UpdateDraftRequest{ClientTxnID: clientTxnID, BaseDraftVersion: base}
 	if value, ok := raw["authored_against_snapshot_id"]; ok {
 		request.AuthoredAgainstPresent = true
-		request.AuthoredAgainstSnapshotID, apiErr = nullableString(value, "authored_against_snapshot_id")
+		request.AuthoredAgainstSnapshotID, apiErr = nullableIdentifierValue(value, "authored_against_snapshot_id")
 		if apiErr != nil {
-			return UpdateDraftRequest{}, apiErr
+			return updateDraftRequest{}, apiErr
 		}
 	}
 	if value, ok := raw["deck_ops"]; ok {
 		parsed, apiErr := requiredArray(value, "deck_ops")
 		if apiErr != nil {
-			return UpdateDraftRequest{}, apiErr
+			return updateDraftRequest{}, apiErr
 		}
 		request.DeckOps = &parsed
 	}
 	if value, ok := raw["diagram_decls"]; ok {
 		parsed, apiErr := requiredArray(value, "diagram_decls")
 		if apiErr != nil {
-			return UpdateDraftRequest{}, apiErr
+			return updateDraftRequest{}, apiErr
 		}
 		request.DiagramDecls = &parsed
 	}
 	if value, ok := raw["authored_texts"]; ok {
 		parsed, apiErr := requiredArray(value, "authored_texts")
 		if apiErr != nil {
-			return UpdateDraftRequest{}, apiErr
+			return updateDraftRequest{}, apiErr
 		}
 		request.AuthoredTexts = &parsed
 	}
-	request.Normalized, _ = canonicalJSON(map[string]any{
+	request.Normalized, apiErr = normalizedRequest(map[string]any{
 		"client_txn_id":                request.ClientTxnID,
 		"base_draft_version":           request.BaseDraftVersion,
-		"authored_against_snapshot_id": optionalStringForJSON(request.AuthoredAgainstSnapshotID),
+		"authored_against_snapshot_id": request.AuthoredAgainstSnapshotID,
 		"authored_against_present":     request.AuthoredAgainstPresent,
-		"deck_ops":                     optionalRawJSONValue(request.DeckOps),
-		"diagram_decls":                optionalRawJSONValue(request.DiagramDecls),
-		"authored_texts":               optionalRawJSONValue(request.AuthoredTexts),
+		"deck_ops":                     request.DeckOps,
+		"diagram_decls":                request.DiagramDecls,
+		"authored_texts":               request.AuthoredTexts,
 	})
+	if apiErr != nil {
+		return updateDraftRequest{}, apiErr
+	}
 	return request, nil
 }
 
-func DecodeDraftVersionRequest(raw map[string]json.RawMessage) (DraftVersionRequest, *httpapi.APIError) {
+func decodeDraftVersionRequest(raw map[string]json.RawMessage) (draftVersionRequest, *httpapi.APIError) {
 	apiErr := admitCanonicalMembers(raw)
 	if apiErr != nil {
-		return DraftVersionRequest{}, apiErr
+		return draftVersionRequest{}, apiErr
 	}
 	allowed := map[string]struct{}{
 		"client_txn_id":      {},
 		"base_draft_version": {},
 	}
 	if apiErr := rejectUnknown(raw, allowed); apiErr != nil {
-		return DraftVersionRequest{}, apiErr
+		return draftVersionRequest{}, apiErr
 	}
-	clientTxnID, apiErr := requiredString(raw, "client_txn_id")
-	if apiErr != nil {
-		return DraftVersionRequest{}, apiErr
+	var request draftVersionRequest
+	if request.ClientTxnID, apiErr = requiredString(raw, "client_txn_id", clientTxnIDScalar); apiErr != nil {
+		return draftVersionRequest{}, apiErr
 	}
-	base, apiErr := requiredPositiveInt(raw, "base_draft_version")
-	if apiErr != nil {
-		return DraftVersionRequest{}, apiErr
+	if request.BaseDraftVersion, apiErr = requiredPositiveInteger(raw, "base_draft_version"); apiErr != nil {
+		return draftVersionRequest{}, apiErr
 	}
-	normalized, _ := canonicalJSON(map[string]any{
-		"client_txn_id":      clientTxnID,
-		"base_draft_version": base,
-	})
-	return DraftVersionRequest{ClientTxnID: clientTxnID, BaseDraftVersion: base, Normalized: normalized}, nil
+	if request.Normalized, apiErr = normalizedRequest(map[string]any{
+		"client_txn_id":      request.ClientTxnID,
+		"base_draft_version": request.BaseDraftVersion,
+	}); apiErr != nil {
+		return draftVersionRequest{}, apiErr
+	}
+	return request, nil
 }
 
-func DecodeValidateRequest(raw map[string]json.RawMessage) (ValidateRequest, *httpapi.APIError) {
+func decodeValidateRequest(raw map[string]json.RawMessage) (validateRequest, *httpapi.APIError) {
 	apiErr := admitCanonicalMembers(raw)
 	if apiErr != nil {
-		return ValidateRequest{}, apiErr
+		return validateRequest{}, apiErr
 	}
 	allowed := map[string]struct{}{
 		"source_kind":         {},
@@ -196,40 +197,38 @@ func DecodeValidateRequest(raw map[string]json.RawMessage) (ValidateRequest, *ht
 		"inline_composition":  {},
 	}
 	if apiErr := rejectUnknown(raw, allowed); apiErr != nil {
-		return ValidateRequest{}, apiErr
+		return validateRequest{}, apiErr
 	}
-	request := ValidateRequest{SourceKind: SourceKindDraft}
+	request := validateRequest{SourceKind: sourceKindDraft}
 	if value, ok := raw["source_kind"]; ok {
-		sourceKind, apiErr := requiredStringValue(value, "source_kind")
-		if apiErr != nil {
-			return ValidateRequest{}, apiErr
+		if request.SourceKind, apiErr = nonblankScalar.decode(value, "source_kind"); apiErr != nil {
+			return validateRequest{}, apiErr
 		}
-		request.SourceKind = sourceKind
 	}
 	if value, ok := raw["composition_version"]; ok {
-		version, apiErr := requiredCompositionVersionValue(value, "composition_version")
+		version, apiErr := compositionVersionValue(value, "composition_version")
 		if apiErr != nil {
-			return ValidateRequest{}, apiErr
+			return validateRequest{}, apiErr
 		}
 		request.CompositionVersion = &version
 	}
 	if value, ok := raw["inline_composition"]; ok {
 		if bytesEqualJSONNull(value) {
-			return ValidateRequest{}, schemaFieldError("inline_composition", "field_not_nullable")
+			return validateRequest{}, schemaFieldError("inline_composition", "field_not_nullable")
 		}
 		parsed, apiErr := requiredObject(value, "inline_composition")
 		if apiErr != nil {
-			return ValidateRequest{}, apiErr
+			return validateRequest{}, apiErr
 		}
 		request.InlineComposition = &parsed
 	}
 	if !validValidateSourceSelection(request) {
-		return ValidateRequest{}, validationCodeError(http.StatusBadRequest, "invalid_request", codeSourceInvalid)
+		return validateRequest{}, validationCodeError(http.StatusBadRequest, "invalid_request", CodeSourceInvalid)
 	}
 	return request, nil
 }
 
-func DecodePreviewRequest(raw map[string]json.RawMessage) (PreviewRequest, *httpapi.APIError) {
+func decodePreviewRequest(raw map[string]json.RawMessage) (PreviewRequest, *httpapi.APIError) {
 	apiErr := admitCanonicalMembers(raw)
 	if apiErr != nil {
 		return PreviewRequest{}, apiErr
@@ -255,54 +254,48 @@ func DecodePreviewRequest(raw map[string]json.RawMessage) (PreviewRequest, *http
 		return PreviewRequest{}, apiErr
 	}
 	request := PreviewRequest{
-		SourceKind:             SourceKindDraft,
+		SourceKind:             sourceKindDraft,
 		RecipientPartitionRefs: cloneRaw(emptyJSONArray),
 		GraphProjectionRefs:    cloneRaw(emptyJSONArray),
 	}
-	fields := []struct {
-		name   string
-		target *string
+	members := []struct {
+		name    string
+		grammar scalar
+		target  *string
 	}{
-		{"client_txn_id", &request.ClientTxnID},
-		{"snapshot_id", &request.SnapshotID},
-		{"derivation_version", &request.DerivationVersion},
-		{"template_id", &request.TemplateID},
-		{"template_version", &request.TemplateVersion},
-		{"redaction_profile_id", &request.RedactionProfileID},
-		{"redaction_profile_version", &request.RedactionProfileVersion},
-		{"redaction_profile_sha256", &request.RedactionProfileSHA256},
-		{"render_environment_profile_id", &request.RenderEnvironmentProfile},
-		{"output_kind", &request.OutputKind},
+		{"client_txn_id", clientTxnIDScalar, &request.ClientTxnID},
+		{"snapshot_id", identifierScalar, &request.SnapshotID},
+		{"derivation_version", identifierScalar, &request.DerivationVersion},
+		{"template_id", identifierScalar, &request.TemplateID},
+		{"template_version", identifierScalar, &request.TemplateVersion},
+		{"redaction_profile_id", identifierScalar, &request.RedactionProfileID},
+		{"redaction_profile_version", identifierScalar, &request.RedactionProfileVersion},
+		{"redaction_profile_sha256", sha256HexScalar, &request.RedactionProfileSHA256},
+		{"render_environment_profile_id", identifierScalar, &request.RenderEnvironmentProfile},
+		{"output_kind", nonblankScalar, &request.OutputKind},
 	}
-	for _, field := range fields {
-		value, apiErr := requiredString(raw, field.name)
-		if apiErr != nil {
+	for _, member := range members {
+		if *member.target, apiErr = requiredString(raw, member.name, member.grammar); apiErr != nil {
 			return PreviewRequest{}, apiErr
 		}
-		*field.target = value
 	}
-	if !sha256HexPattern.MatchString(request.RedactionProfileSHA256) {
-		return PreviewRequest{}, schemaFieldError("redaction_profile_sha256", "invalid_value")
-	}
-	if !slices.Contains([]string{OutputKindSlidev, OutputKindMermaid}, request.OutputKind) {
+	if !slices.Contains([]string{outputcontract.OutputKindSlidev, outputcontract.OutputKindMermaid}, request.OutputKind) {
 		return PreviewRequest{}, schemaFieldError("output_kind", "unsupported_output_kind")
 	}
 	if value, ok := raw["source_kind"]; ok {
-		sourceKind, apiErr := requiredStringValue(value, "source_kind")
-		if apiErr != nil {
+		if request.SourceKind, apiErr = nonblankScalar.decode(value, "source_kind"); apiErr != nil {
 			return PreviewRequest{}, apiErr
 		}
-		request.SourceKind = sourceKind
 	}
 	if value, ok := raw["composition_version"]; ok {
-		version, apiErr := requiredCompositionVersionValue(value, "composition_version")
+		version, apiErr := compositionVersionValue(value, "composition_version")
 		if apiErr != nil {
 			return PreviewRequest{}, apiErr
 		}
 		request.CompositionVersion = &version
 	}
 	if !validPreviewSourceSelection(request) {
-		return PreviewRequest{}, validationCodeError(http.StatusBadRequest, "invalid_request", codeSourceInvalid)
+		return PreviewRequest{}, validationCodeError(http.StatusBadRequest, "invalid_request", CodeSourceInvalid)
 	}
 	options, optionsErr := outputcontract.Materialize(raw["output_options"], request.OutputKind, outputcontract.ReleaseScopeInternalDraft)
 	if optionsErr != nil {
@@ -316,7 +309,7 @@ func DecodePreviewRequest(raw map[string]json.RawMessage) (PreviewRequest, *http
 		}
 	}
 	if !rawArrayEmpty(request.RecipientPartitionRefs) {
-		return PreviewRequest{}, validationCodeError(http.StatusBadRequest, "invalid_request", codeSchemaInvalid)
+		return PreviewRequest{}, validationCodeError(http.StatusBadRequest, "invalid_request", CodeSchemaInvalid)
 	}
 	if value, ok := raw["graph_projection_refs"]; ok {
 		request.GraphProjectionRefs, apiErr = requiredArray(value, "graph_projection_refs")
@@ -327,10 +320,10 @@ func DecodePreviewRequest(raw map[string]json.RawMessage) (PreviewRequest, *http
 	if apiErr := validateGraphRefs(request.GraphProjectionRefs); apiErr != nil {
 		return PreviewRequest{}, apiErr
 	}
-	request.Normalized, _ = canonicalJSON(map[string]any{
+	request.Normalized, apiErr = normalizedRequest(map[string]any{
 		"client_txn_id":                 request.ClientTxnID,
 		"source_kind":                   request.SourceKind,
-		"composition_version":           optionalIntVersionForJSON(request.CompositionVersion),
+		"composition_version":           optionalCompositionVersion(request.CompositionVersion),
 		"snapshot_id":                   request.SnapshotID,
 		"derivation_version":            request.DerivationVersion,
 		"template_id":                   request.TemplateID,
@@ -340,10 +333,13 @@ func DecodePreviewRequest(raw map[string]json.RawMessage) (PreviewRequest, *http
 		"redaction_profile_sha256":      request.RedactionProfileSHA256,
 		"render_environment_profile_id": request.RenderEnvironmentProfile,
 		"output_kind":                   request.OutputKind,
-		"output_options":                rawJSONValue(request.OutputOptions),
-		"recipient_partition_refs":      rawJSONValue(request.RecipientPartitionRefs),
-		"graph_projection_refs":         rawJSONValue(request.GraphProjectionRefs),
+		"output_options":                request.OutputOptions,
+		"recipient_partition_refs":      request.RecipientPartitionRefs,
+		"graph_projection_refs":         request.GraphProjectionRefs,
 	})
+	if apiErr != nil {
+		return PreviewRequest{}, apiErr
+	}
 	return request, nil
 }
 
@@ -360,8 +356,10 @@ func admitCanonicalMembers(raw map[string]json.RawMessage) *httpapi.APIError {
 	return nil
 }
 
+// rejectUnknown names the first unknown member in byte order, so a request
+// with several reports the same one every time.
 func rejectUnknown(raw map[string]json.RawMessage, allowed map[string]struct{}) *httpapi.APIError {
-	for key := range raw {
+	for _, key := range slices.Sorted(maps.Keys(raw)) {
 		if _, ok := allowed[key]; !ok {
 			return schemaFieldError(key, "unknown_field")
 		}
@@ -369,61 +367,132 @@ func rejectUnknown(raw map[string]json.RawMessage, allowed map[string]struct{}) 
 	return nil
 }
 
-func requiredString(raw map[string]json.RawMessage, field string) (string, *httpapi.APIError) {
-	value, ok := raw[field]
-	if !ok {
-		return "", schemaFieldError(field, "missing_required_field")
-	}
-	return requiredStringValue(value, field)
-}
+// Request scalars. Each member decodes through the grammar its table's type
+// names: Reporting's identifier and sha256_hex, which Table 4-C imports, and
+// Table 4-C's positive_integer and composition_version. A failure names the
+// member.
 
-func requiredStringValue(value json.RawMessage, field string) (string, *httpapi.APIError) {
+// scalar is the grammar of a string member. It is a closed value, not a
+// decoder function, so every member's grammar is visible at its call site.
+type scalar uint8
+
+const (
+	// nonblankScalar holds a non-whitespace character; a closed value set,
+	// where a member has one, is checked by its caller.
+	nonblankScalar scalar = iota
+	// clientTxnIDScalar is the Core 01 idempotency key, kept exactly as sent.
+	clientTxnIDScalar
+	identifierScalar
+	sha256HexScalar
+)
+
+func (grammar scalar) decode(value json.RawMessage, field string) (string, *httpapi.APIError) {
 	if bytesEqualJSONNull(value) {
 		return "", schemaFieldError(field, "field_not_nullable")
 	}
 	var parsed string
-	if err := json.Unmarshal(value, &parsed); err != nil || strings.TrimSpace(parsed) == "" {
+	if err := json.Unmarshal(value, &parsed); err != nil {
+		return "", schemaFieldError(field, "invalid_value")
+	}
+	valid := strings.TrimSpace(parsed) != ""
+	switch grammar {
+	case identifierScalar:
+		valid = validCompositionIdentifier(parsed)
+	case sha256HexScalar:
+		valid = sha256HexPattern.MatchString(parsed)
+	}
+	if !valid {
 		return "", schemaFieldError(field, "invalid_value")
 	}
 	return parsed, nil
 }
 
-func nullableString(value json.RawMessage, field string) (*string, *httpapi.APIError) {
+// requiredMember is a member that must be present and not null.
+func requiredMember(raw map[string]json.RawMessage, field string) (json.RawMessage, *httpapi.APIError) {
+	value, ok := raw[field]
+	if !ok {
+		return nil, schemaFieldError(field, "missing_required_field")
+	}
+	if bytesEqualJSONNull(value) {
+		return nil, schemaFieldError(field, "field_not_nullable")
+	}
+	return value, nil
+}
+
+func requiredString(raw map[string]json.RawMessage, field string, grammar scalar) (string, *httpapi.APIError) {
+	value, apiErr := requiredMember(raw, field)
+	if apiErr != nil {
+		return "", apiErr
+	}
+	return grammar.decode(value, field)
+}
+
+func requiredPositiveInteger(raw map[string]json.RawMessage, field string) (int64, *httpapi.APIError) {
+	value, apiErr := requiredMember(raw, field)
+	if apiErr != nil {
+		return 0, apiErr
+	}
+	return positiveIntegerValue(value, field)
+}
+
+func nullableIdentifierValue(value json.RawMessage, field string) (*string, *httpapi.APIError) {
 	if bytesEqualJSONNull(value) {
 		return nil, nil
 	}
-	parsed, apiErr := requiredStringValue(value, field)
+	parsed, apiErr := identifierScalar.decode(value, field)
 	if apiErr != nil {
 		return nil, apiErr
 	}
 	return &parsed, nil
 }
 
-func requiredPositiveInt(raw map[string]json.RawMessage, field string) (int64, *httpapi.APIError) {
-	value, ok := raw[field]
-	if !ok {
-		return 0, schemaFieldError(field, "missing_required_field")
-	}
+// positiveIntegerValue is Table 4-C positive_integer: a JSON number that is
+// an integer in [1, maxPositiveInteger], spelled without a fraction or
+// exponent.
+func positiveIntegerValue(value json.RawMessage, field string) (int64, *httpapi.APIError) {
+	invalid := schemaFieldError(field, "invalid_positive_integer")
 	if bytesEqualJSONNull(value) {
 		return 0, schemaFieldError(field, "field_not_nullable")
 	}
-	var parsed int64
-	if err := json.Unmarshal(value, &parsed); err != nil || parsed <= 0 {
-		return 0, schemaFieldError(field, "invalid_positive_integer")
+	decoder := json.NewDecoder(bytes.NewReader(value))
+	decoder.UseNumber()
+	var decoded any
+	if err := decoder.Decode(&decoded); err != nil {
+		return 0, invalid
+	}
+	number, ok := decoded.(json.Number)
+	if !ok {
+		return 0, invalid
+	}
+	parsed, err := strconv.ParseInt(number.String(), 10, 64)
+	if err != nil || parsed < 1 || parsed > maxPositiveInteger {
+		return 0, invalid
 	}
 	return parsed, nil
 }
 
-func requiredCompositionVersionValue(value json.RawMessage, field string) (int64, *httpapi.APIError) {
-	rawVersion, apiErr := requiredStringValue(value, field)
+// compositionVersionValue is Table 4-C composition_version, vN.
+func compositionVersionValue(value json.RawMessage, field string) (int64, *httpapi.APIError) {
+	parsed, apiErr := nonblankScalar.decode(value, field)
 	if apiErr != nil {
 		return 0, apiErr
 	}
-	version, ok := parseCompositionVersion(rawVersion)
+	version, ok := parseCompositionVersion(parsed)
 	if !ok {
 		return 0, schemaFieldError(field, "invalid_value")
 	}
 	return version, nil
+}
+
+// normalizedRequest is the canonical idempotency form of a decoded request.
+// Its members were admitted as canonical JSON, so a failure here is a
+// server fault, not a client error.
+func normalizedRequest(members map[string]any) ([]byte, *httpapi.APIError) {
+	normalized, err := canonicalJSON(members)
+	if err != nil {
+		return nil, httpapi.InternalAPIError(err)
+	}
+	return normalized, nil
 }
 
 func requiredArray(value json.RawMessage, field string) (json.RawMessage, *httpapi.APIError) {
@@ -462,13 +531,13 @@ func requiredObject(value json.RawMessage, field string) (json.RawMessage, *http
 	return json.RawMessage(canonical), nil
 }
 
-func validValidateSourceSelection(request ValidateRequest) bool {
+func validValidateSourceSelection(request validateRequest) bool {
 	switch request.SourceKind {
-	case SourceKindDraft:
+	case sourceKindDraft:
 		return request.CompositionVersion == nil && request.InlineComposition == nil
-	case SourceKindVersion:
+	case sourceKindVersion:
 		return request.CompositionVersion != nil && request.InlineComposition == nil
-	case SourceKindInline:
+	case sourceKindInline:
 		return request.CompositionVersion == nil && request.InlineComposition != nil
 	default:
 		return false
@@ -477,37 +546,29 @@ func validValidateSourceSelection(request ValidateRequest) bool {
 
 func validPreviewSourceSelection(request PreviewRequest) bool {
 	switch request.SourceKind {
-	case SourceKindDraft:
+	case sourceKindDraft:
 		return request.CompositionVersion == nil
-	case SourceKindVersion:
+	case sourceKindVersion:
 		return request.CompositionVersion != nil
 	default:
 		return false
 	}
 }
 
+// validateGraphRefs admits preview graph references through Reporting's
+// Table 15-A contract before Reporting is invoked: a malformed reference is a
+// schema defect (Table 6-A2), and a duplicate or unordered graph_view_id is
+// composition_validation_context_invalid (Table 6-F).
 func validateGraphRefs(raw json.RawMessage) *httpapi.APIError {
-	var refs []map[string]any
-	if err := json.Unmarshal(raw, &refs); err != nil {
+	_, err := projectionrefcontract.Decode(raw)
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, projectionrefcontract.ErrInvalid):
 		return schemaFieldError("graph_projection_refs", "invalid_value")
+	default:
+		return validationCodeError(http.StatusBadRequest, "invalid_request", CodeValidationContextInvalid)
 	}
-	seen := map[string]struct{}{}
-	ids := make([]string, 0, len(refs))
-	for _, ref := range refs {
-		value, ok := ref["graph_view_id"].(string)
-		if !ok || strings.TrimSpace(value) == "" {
-			return validationCodeError(http.StatusBadRequest, "invalid_request", codeValidationContextInvalid)
-		}
-		if _, ok := seen[value]; ok {
-			return validationCodeError(http.StatusBadRequest, "invalid_request", codeValidationContextInvalid)
-		}
-		seen[value] = struct{}{}
-		ids = append(ids, value)
-	}
-	if !sort.StringsAreSorted(ids) {
-		return validationCodeError(http.StatusBadRequest, "invalid_request", codeValidationContextInvalid)
-	}
-	return nil
 }
 
 func bytesEqualJSONNull(value json.RawMessage) bool {
@@ -526,35 +587,9 @@ func cloneRaw(value json.RawMessage) json.RawMessage {
 	return append(json.RawMessage(nil), value...)
 }
 
-func optionalStringForJSON(value *string) any {
-	if value == nil {
-		return nil
-	}
-	return *value
-}
-
-func optionalIntVersionForJSON(value *int64) any {
-	if value == nil {
-		return nil
-	}
-	return formatCompositionVersion(*value)
-}
-
-func rawJSONValue(raw json.RawMessage) any {
-	// Keep original tokens until the strict serializer admits them.
-	return raw
-}
-
-func optionalRawJSONValue(raw *json.RawMessage) any {
-	if raw == nil {
-		return nil
-	}
-	return rawJSONValue(*raw)
-}
-
 func schemaFieldError(field string, reasonCode string) *httpapi.APIError {
 	details := map[string]any{
-		"validation_code": codeSchemaInvalid.String(),
+		"validation_code": CodeSchemaInvalid.String(),
 		"reason_code":     reasonCode,
 	}
 	if field != "" {
@@ -563,17 +598,10 @@ func schemaFieldError(field string, reasonCode string) *httpapi.APIError {
 	return &httpapi.APIError{Status: http.StatusBadRequest, Code: "invalid_request", Details: details}
 }
 
-func validationCodeError(status int, apiCode string, code validationCode) *httpapi.APIError {
+func validationCodeError(status int, apiCode string, code ValidationCode) *httpapi.APIError {
 	return &httpapi.APIError{Status: status, Code: apiCode, Details: map[string]any{"validation_code": code.String()}}
 }
 
-func validationSummaryError(status int, code string, summary map[string]any) *httpapi.APIError {
+func validationSummaryError(status int, code string, summary validationSummary) *httpapi.APIError {
 	return &httpapi.APIError{Status: status, Code: code, Details: map[string]any{"validation_summary": summary}}
-}
-
-func internalAPIError(err error) *httpapi.APIError {
-	if err == nil {
-		err = fmt.Errorf("internal error")
-	}
-	return &httpapi.APIError{Status: http.StatusInternalServerError, Code: "internal_error", Message: err.Error(), Details: map[string]any{}}
 }

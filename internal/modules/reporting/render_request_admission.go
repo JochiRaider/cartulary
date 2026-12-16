@@ -166,7 +166,7 @@ func (s *Store) admitReleaseJob(ctx context.Context, params CreateReleaseParams)
 		CompositionID: optionalUUIDStringPointer(params.Request.CompositionID), CompositionVersion: cloneStringPtr(params.Request.CompositionVersion), CompositionSHA256: cloneStringPtr(params.Request.CompositionSHA256),
 		ClientTxnID: params.Request.ClientTxnID, NormalizedRequest: bytes.Clone(params.Request.Normalized)}
 	if resolved != nil {
-		a.CompositionJSON = bytes.Clone(resolved.CanonicalComposition)
+		a.CompositionJSON = bytes.Clone(resolved)
 	}
 	if err := insertRenderAdmissionTx(ctx, tx, jobID, "release_create", params.Now, a); err != nil {
 		return CreateReleaseResult{}, err

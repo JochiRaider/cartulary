@@ -15,10 +15,14 @@ func decodeCompositionRenderInput(raw json.RawMessage) (reportcomposition.Render
 	var invalid *reportcomposition.RenderSourceError
 	reason := "invalid_scalar_value"
 	if errors.As(err, &invalid) {
-		switch invalid.ReasonCode {
-		case "composition_digest_mismatch", "composition_template_mismatch", "authored_title_limit_exceeded", "authored_text_limit_exceeded", "diagram_label_override_invalid", "diagram_layout_invalid", "diagram_layout_duplicate_target", "diagram_layout_unknown_target":
-			reason = invalid.ReasonCode
-		case "composition_schema_invalid", "composition_source_invalid":
+		switch invalid.Code {
+		case reportcomposition.CodeDigestMismatch, reportcomposition.CodeTemplateMismatch,
+			reportcomposition.CodeAuthoredTitleLimitExceeded, reportcomposition.CodeAuthoredTextLimitExceeded,
+			reportcomposition.CodeDiagramLabelOverrideInvalid, reportcomposition.CodeDiagramLayoutInvalid,
+			reportcomposition.CodeDiagramLayoutDuplicateTarget, reportcomposition.CodeDiagramLayoutUnknownTarget,
+			reportcomposition.CodeDuplicateDiagramInsert:
+			reason = invalid.Code.String()
+		case reportcomposition.CodeSchemaInvalid, reportcomposition.CodeSourceInvalid:
 			reason = "invalid_schema_id"
 		}
 	}

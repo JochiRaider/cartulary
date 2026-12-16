@@ -5,7 +5,6 @@ import (
 	"errors"
 
 	reportingjson "github.com/JochiRaider/cartulary/internal/modules/reporting/canonicaljson"
-	strictjson "github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 	"golang.org/x/text/unicode/norm"
 )
 
@@ -16,7 +15,7 @@ func materializeCompositionArray(raw json.RawMessage, field string) (json.RawMes
 	if err != nil {
 		return nil, err
 	}
-	value, err := strictjson.DecodeStrict(canonical)
+	value, err := decodeCanonical(canonical)
 	if err != nil {
 		return nil, err
 	}

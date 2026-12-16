@@ -902,7 +902,7 @@
             },
             "x-cartulary-not-found-code": "not_found",
             "x-cartulary-not-found-details": {
-              "validation_code": "composition_version_not_found"
+              "validation_code": "composition_not_found"
             }
           },
           {
@@ -1324,156 +1324,65 @@
   },
   "components": {
     "schemas": {
-      "CompositionArray": {
-        "type": "array",
-        "items": {
-          "oneOf": [
-            {
-              "$ref": "#/components/schemas/CompositionOp"
-            },
-            {
-              "$ref": "#/components/schemas/CompositionDiagramDecl"
-            },
-            {
-              "$ref": "#/components/schemas/AuthoredText"
-            }
-          ]
-        }
-      },
-      "CompositionAnchor": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "anchor_kind": {
-            "type": "string",
-            "enum": [
-              "section_anchor",
-              "record_anchor",
-              "block_anchor",
-              "diagram_anchor"
-            ]
-          },
-          "template_section_decl_id": {
-            "type": "string"
-          },
-          "expansion_key": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "record_id": {
-            "type": "string"
-          },
-          "section_anchor": {
-            "$ref": "#/components/schemas/CompositionAnchor"
-          },
-          "block_kind": {
-            "type": "string"
-          },
-          "decl_id": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "anchor_kind"
-        ]
-      },
-      "CompositionOpPayload": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "section_anchor": {
-            "$ref": "#/components/schemas/CompositionAnchor"
-          },
-          "section_anchors": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CompositionAnchor"
-            }
-          },
-          "block_anchor": {
-            "$ref": "#/components/schemas/CompositionAnchor"
-          },
-          "diagram_anchor": {
-            "$ref": "#/components/schemas/CompositionAnchor"
-          },
-          "layout_id": {
-            "type": "string"
-          },
-          "authored_text_ref": {
-            "type": "string"
-          },
-          "position": {
-            "type": "string",
-            "enum": [
-              "before",
-              "after"
-            ]
-          },
-          "click_profile": {
-            "type": "string",
-            "enum": [
-              "none",
-              "reveal_blocks",
-              "reveal_list_items"
-            ]
-          },
-          "label_overrides": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CompositionLabelOverride"
-            }
-          }
-        }
-      },
       "CompositionOp": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "op_id": {
-            "type": "string"
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/CompositionOpExcludeSection"
           },
-          "op_kind": {
-            "type": "string",
-            "enum": [
-              "exclude_section",
-              "reorder_sections",
-              "override_slide_layout",
-              "override_title",
-              "set_speaker_notes",
-              "insert_authored_block",
-              "exclude_block",
-              "override_click_profile",
-              "insert_diagram_slide",
-              "exclude_diagram",
-              "override_diagram_labels"
-            ]
+          {
+            "$ref": "#/components/schemas/CompositionOpReorderSections"
           },
-          "on_unresolved": {
-            "type": "string",
-            "enum": [
-              "fail",
-              "drop"
-            ],
-            "default": "fail"
+          {
+            "$ref": "#/components/schemas/CompositionOpOverrideSlideLayout"
           },
-          "payload": {
-            "$ref": "#/components/schemas/CompositionOpPayload"
+          {
+            "$ref": "#/components/schemas/CompositionOpOverrideTitle"
+          },
+          {
+            "$ref": "#/components/schemas/CompositionOpSetSpeakerNotes"
+          },
+          {
+            "$ref": "#/components/schemas/CompositionOpInsertAuthoredBlock"
+          },
+          {
+            "$ref": "#/components/schemas/CompositionOpExcludeBlock"
+          },
+          {
+            "$ref": "#/components/schemas/CompositionOpOverrideClickProfile"
+          },
+          {
+            "$ref": "#/components/schemas/CompositionOpInsertDiagramSlide"
+          },
+          {
+            "$ref": "#/components/schemas/CompositionOpExcludeDiagram"
+          },
+          {
+            "$ref": "#/components/schemas/CompositionOpOverrideDiagramLabels"
           }
-        },
-        "required": [
-          "op_id",
-          "op_kind",
-          "payload"
-        ]
+        ],
+        "discriminator": {
+          "propertyName": "op_kind",
+          "mapping": {
+            "exclude_section": "#/components/schemas/CompositionOpExcludeSection",
+            "reorder_sections": "#/components/schemas/CompositionOpReorderSections",
+            "override_slide_layout": "#/components/schemas/CompositionOpOverrideSlideLayout",
+            "override_title": "#/components/schemas/CompositionOpOverrideTitle",
+            "set_speaker_notes": "#/components/schemas/CompositionOpSetSpeakerNotes",
+            "insert_authored_block": "#/components/schemas/CompositionOpInsertAuthoredBlock",
+            "exclude_block": "#/components/schemas/CompositionOpExcludeBlock",
+            "override_click_profile": "#/components/schemas/CompositionOpOverrideClickProfile",
+            "insert_diagram_slide": "#/components/schemas/CompositionOpInsertDiagramSlide",
+            "exclude_diagram": "#/components/schemas/CompositionOpExcludeDiagram",
+            "override_diagram_labels": "#/components/schemas/CompositionOpOverrideDiagramLabels"
+          }
+        }
       },
       "AuthoredText": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
           "authored_text_id": {
-            "type": "string"
+            "$ref": "#/components/schemas/CompositionIdentifier"
           },
           "text_role": {
             "type": "string",
@@ -1487,7 +1396,7 @@
             "type": "string"
           },
           "disclosure_partition_ref": {
-            "type": "string"
+            "$ref": "#/components/schemas/CompositionDisclosurePartitionRef"
           }
         },
         "required": [
@@ -1509,7 +1418,8 @@
             ]
           },
           "ref": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           }
         },
         "required": [
@@ -1657,12 +1567,16 @@
         "additionalProperties": false,
         "properties": {
           "decl_id": {
-            "type": "string"
+            "$ref": "#/components/schemas/CompositionIdentifier"
           },
           "replaces_decl_id": {
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CompositionIdentifier"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "diagram_kind": {
@@ -1676,49 +1590,17 @@
             ]
           },
           "source_graph_view_id": {
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CompositionIdentifier"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "selection_rule": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "rule_kind": {
-                "type": "string"
-              },
-              "explicit_refs": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "timeline_sequence": {
-                "type": "object",
-                "additionalProperties": false
-              },
-              "seed_refs": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "max_depth": {
-                "type": "integer",
-                "minimum": 1
-              },
-              "direction": {
-                "type": "string"
-              },
-              "bounds": {
-                "type": "object",
-                "additionalProperties": false
-              }
-            },
-            "required": [
-              "rule_kind"
-            ]
+            "$ref": "#/components/schemas/DiagramSelectionRule"
           },
           "label_overrides": {
             "type": "array",
@@ -1774,29 +1656,33 @@
             "format": "uuid"
           },
           "template_id": {
-            "type": "string"
+            "$ref": "#/components/schemas/CompositionIdentifier"
           },
           "template_version": {
-            "type": "string"
+            "$ref": "#/components/schemas/CompositionIdentifier"
           },
           "composition_sha256": {
             "type": "string",
             "pattern": "^[0-9a-f]{64}$"
           },
           "authored_against_snapshot_id": {
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CompositionIdentifier"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "deck_ops": {
-            "$ref": "#/components/schemas/CompositionArray"
+            "$ref": "#/components/schemas/CompositionDeckOps"
           },
           "diagram_decls": {
-            "$ref": "#/components/schemas/CompositionArray"
+            "$ref": "#/components/schemas/CompositionDiagramDecls"
           },
           "authored_texts": {
-            "$ref": "#/components/schemas/CompositionArray"
+            "$ref": "#/components/schemas/CompositionAuthoredTexts"
           }
         },
         "required": [
@@ -1821,25 +1707,29 @@
             "type": "string"
           },
           "template_id": {
-            "type": "string"
+            "$ref": "#/components/schemas/CompositionIdentifier"
           },
           "template_version": {
-            "type": "string"
+            "$ref": "#/components/schemas/CompositionIdentifier"
           },
           "authored_against_snapshot_id": {
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CompositionIdentifier"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "deck_ops": {
-            "$ref": "#/components/schemas/CompositionArray"
+            "$ref": "#/components/schemas/CompositionDeckOps"
           },
           "diagram_decls": {
-            "$ref": "#/components/schemas/CompositionArray"
+            "$ref": "#/components/schemas/CompositionDiagramDecls"
           },
           "authored_texts": {
-            "$ref": "#/components/schemas/CompositionArray"
+            "$ref": "#/components/schemas/CompositionAuthoredTexts"
           }
         },
         "required": [
@@ -1860,19 +1750,23 @@
             "minimum": 1
           },
           "authored_against_snapshot_id": {
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CompositionIdentifier"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "deck_ops": {
-            "$ref": "#/components/schemas/CompositionArray"
+            "$ref": "#/components/schemas/CompositionDeckOps"
           },
           "diagram_decls": {
-            "$ref": "#/components/schemas/CompositionArray"
+            "$ref": "#/components/schemas/CompositionDiagramDecls"
           },
           "authored_texts": {
-            "$ref": "#/components/schemas/CompositionArray"
+            "$ref": "#/components/schemas/CompositionAuthoredTexts"
           }
         },
         "required": [
@@ -1916,29 +1810,29 @@
             "$ref": "#/components/schemas/CompositionVersion"
           },
           "snapshot_id": {
-            "type": "string"
+            "$ref": "#/components/schemas/CompositionIdentifier"
           },
           "derivation_version": {
-            "type": "string"
+            "$ref": "#/components/schemas/CompositionIdentifier"
           },
           "template_id": {
-            "type": "string"
+            "$ref": "#/components/schemas/CompositionIdentifier"
           },
           "template_version": {
-            "type": "string"
+            "$ref": "#/components/schemas/CompositionIdentifier"
           },
           "redaction_profile_id": {
-            "type": "string"
+            "$ref": "#/components/schemas/CompositionIdentifier"
           },
           "redaction_profile_version": {
-            "type": "string"
+            "$ref": "#/components/schemas/CompositionIdentifier"
           },
           "redaction_profile_sha256": {
             "type": "string",
             "pattern": "^[0-9a-f]{64}$"
           },
           "render_environment_profile_id": {
-            "type": "string"
+            "$ref": "#/components/schemas/CompositionIdentifier"
           },
           "output_kind": {
             "$ref": "#/components/schemas/ReleaseOutputKind"
@@ -2031,29 +1925,33 @@
             "format": "uuid"
           },
           "template_id": {
-            "type": "string"
+            "$ref": "#/components/schemas/CompositionIdentifier"
           },
           "template_version": {
-            "type": "string"
+            "$ref": "#/components/schemas/CompositionIdentifier"
           },
           "draft_version": {
             "type": "integer",
             "minimum": 1
           },
           "authored_against_snapshot_id": {
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CompositionIdentifier"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "deck_ops": {
-            "$ref": "#/components/schemas/CompositionArray"
+            "$ref": "#/components/schemas/CompositionDeckOps"
           },
           "diagram_decls": {
-            "$ref": "#/components/schemas/CompositionArray"
+            "$ref": "#/components/schemas/CompositionDiagramDecls"
           },
           "authored_texts": {
-            "$ref": "#/components/schemas/CompositionArray"
+            "$ref": "#/components/schemas/CompositionAuthoredTexts"
           },
           "latest_composition_version": {
             "oneOf": [
@@ -2157,14 +2055,13 @@
             ]
           },
           "code": {
-            "type": "string"
+            "$ref": "#/components/schemas/CompositionValidationCode"
           },
           "message_key": {
             "type": "string"
           },
           "safe_details": {
-            "type": "object",
-            "additionalProperties": true
+            "$ref": "#/components/schemas/CompositionSafeDetails"
           }
         },
         "required": [
@@ -2245,29 +2142,29 @@
             "pattern": "^[0-9a-f]{64}$"
           },
           "snapshot_id": {
-            "type": "string"
+            "$ref": "#/components/schemas/CompositionIdentifier"
           },
           "derivation_version": {
-            "type": "string"
+            "$ref": "#/components/schemas/CompositionIdentifier"
           },
           "template_id": {
-            "type": "string"
+            "$ref": "#/components/schemas/CompositionIdentifier"
           },
           "template_version": {
-            "type": "string"
+            "$ref": "#/components/schemas/CompositionIdentifier"
           },
           "redaction_profile_id": {
-            "type": "string"
+            "$ref": "#/components/schemas/CompositionIdentifier"
           },
           "redaction_profile_version": {
-            "type": "string"
+            "$ref": "#/components/schemas/CompositionIdentifier"
           },
           "redaction_profile_sha256": {
             "type": "string",
             "pattern": "^[0-9a-f]{64}$"
           },
           "render_environment_profile_id": {
-            "type": "string"
+            "$ref": "#/components/schemas/CompositionIdentifier"
           },
           "output_kind": {
             "$ref": "#/components/schemas/ReleaseOutputKind"
@@ -2325,7 +2222,7 @@
         "additionalProperties": false,
         "properties": {
           "graph_view_id": {
-            "type": "string"
+            "$ref": "#/components/schemas/CompositionIdentifier"
           },
           "source_owner_id": {
             "const": "network_flow_activity"
@@ -2335,13 +2232,13 @@
             "pattern": "^gpres_[0-9a-f]{64}$"
           },
           "source_snapshot_id": {
-            "type": "string"
+            "$ref": "#/components/schemas/CompositionIdentifier"
           },
           "projection_schema_id": {
             "const": "graph_projection.v2"
           },
           "projection_version": {
-            "type": "string"
+            "$ref": "#/components/schemas/CompositionIdentifier"
           },
           "normalized_configuration_sha256": {
             "type": "string",
@@ -2507,6 +2404,801 @@
           "data",
           "meta"
         ]
+      },
+      "CompositionIdentifier": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128,
+        "pattern": "^[^\\x00-\\x20\\x7f-\\xa0/\\\\#\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000](?:[^\\x00-\\x1f\\x7f-\\x9f/\\\\#]*[^\\x00-\\x20\\x7f-\\xa0/\\\\#\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000])?$"
+      },
+      "CompositionDisclosurePartitionRef": {
+        "oneOf": [
+          {
+            "type": "string",
+            "enum": [
+              "public",
+              "internal_only"
+            ]
+          },
+          {
+            "type": "string",
+            "maxLength": 134,
+            "pattern": "^party:[^\\x00-\\x20\\x7f-\\xa0:/\\\\#\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$"
+          }
+        ]
+      },
+      "CompositionSectionAnchor": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "anchor_kind": {
+            "const": "section_anchor"
+          },
+          "template_section_decl_id": {
+            "$ref": "#/components/schemas/CompositionIdentifier"
+          },
+          "expansion_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          }
+        },
+        "required": [
+          "anchor_kind",
+          "template_section_decl_id",
+          "expansion_key"
+        ]
+      },
+      "CompositionRecordAnchor": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "anchor_kind": {
+            "const": "record_anchor"
+          },
+          "record_id": {
+            "$ref": "#/components/schemas/CompositionIdentifier"
+          }
+        },
+        "required": [
+          "anchor_kind",
+          "record_id"
+        ]
+      },
+      "CompositionBlockAnchor": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "anchor_kind": {
+            "const": "block_anchor"
+          },
+          "section_anchor": {
+            "$ref": "#/components/schemas/CompositionSectionAnchor"
+          },
+          "block_kind": {
+            "$ref": "#/components/schemas/CompositionIdentifier"
+          },
+          "record_anchor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CompositionRecordAnchor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "anchor_kind",
+          "section_anchor",
+          "block_kind",
+          "record_anchor"
+        ]
+      },
+      "CompositionDiagramAnchor": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "anchor_kind": {
+            "const": "diagram_anchor"
+          },
+          "decl_id": {
+            "$ref": "#/components/schemas/CompositionIdentifier"
+          }
+        },
+        "required": [
+          "anchor_kind",
+          "decl_id"
+        ]
+      },
+      "CompositionOpExcludeSection": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "op_id": {
+            "$ref": "#/components/schemas/CompositionIdentifier"
+          },
+          "op_kind": {
+            "const": "exclude_section"
+          },
+          "on_unresolved": {
+            "type": "string",
+            "enum": [
+              "fail",
+              "drop"
+            ],
+            "default": "fail"
+          },
+          "payload": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "section_anchor": {
+                "$ref": "#/components/schemas/CompositionSectionAnchor"
+              }
+            },
+            "required": [
+              "section_anchor"
+            ]
+          }
+        },
+        "required": [
+          "op_id",
+          "op_kind",
+          "payload"
+        ]
+      },
+      "CompositionOpReorderSections": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "op_id": {
+            "$ref": "#/components/schemas/CompositionIdentifier"
+          },
+          "op_kind": {
+            "const": "reorder_sections"
+          },
+          "on_unresolved": {
+            "type": "string",
+            "enum": [
+              "fail",
+              "drop"
+            ],
+            "default": "fail"
+          },
+          "payload": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "section_anchors": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "$ref": "#/components/schemas/CompositionSectionAnchor"
+                }
+              }
+            },
+            "required": [
+              "section_anchors"
+            ]
+          }
+        },
+        "required": [
+          "op_id",
+          "op_kind",
+          "payload"
+        ]
+      },
+      "CompositionOpOverrideSlideLayout": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "op_id": {
+            "$ref": "#/components/schemas/CompositionIdentifier"
+          },
+          "op_kind": {
+            "const": "override_slide_layout"
+          },
+          "on_unresolved": {
+            "type": "string",
+            "enum": [
+              "fail",
+              "drop"
+            ],
+            "default": "fail"
+          },
+          "payload": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "section_anchor": {
+                "$ref": "#/components/schemas/CompositionSectionAnchor"
+              },
+              "layout_id": {
+                "$ref": "#/components/schemas/CompositionIdentifier"
+              }
+            },
+            "required": [
+              "section_anchor",
+              "layout_id"
+            ]
+          }
+        },
+        "required": [
+          "op_id",
+          "op_kind",
+          "payload"
+        ]
+      },
+      "CompositionOpOverrideTitle": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "op_id": {
+            "$ref": "#/components/schemas/CompositionIdentifier"
+          },
+          "op_kind": {
+            "const": "override_title"
+          },
+          "on_unresolved": {
+            "type": "string",
+            "enum": [
+              "fail",
+              "drop"
+            ],
+            "default": "fail"
+          },
+          "payload": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "section_anchor": {
+                "$ref": "#/components/schemas/CompositionSectionAnchor"
+              },
+              "authored_text_ref": {
+                "$ref": "#/components/schemas/CompositionIdentifier"
+              }
+            },
+            "required": [
+              "section_anchor",
+              "authored_text_ref"
+            ]
+          }
+        },
+        "required": [
+          "op_id",
+          "op_kind",
+          "payload"
+        ]
+      },
+      "CompositionOpSetSpeakerNotes": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "op_id": {
+            "$ref": "#/components/schemas/CompositionIdentifier"
+          },
+          "op_kind": {
+            "const": "set_speaker_notes"
+          },
+          "on_unresolved": {
+            "type": "string",
+            "enum": [
+              "fail",
+              "drop"
+            ],
+            "default": "fail"
+          },
+          "payload": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "section_anchor": {
+                "$ref": "#/components/schemas/CompositionSectionAnchor"
+              },
+              "authored_text_ref": {
+                "$ref": "#/components/schemas/CompositionIdentifier"
+              }
+            },
+            "required": [
+              "section_anchor",
+              "authored_text_ref"
+            ]
+          }
+        },
+        "required": [
+          "op_id",
+          "op_kind",
+          "payload"
+        ]
+      },
+      "CompositionOpInsertAuthoredBlock": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "op_id": {
+            "$ref": "#/components/schemas/CompositionIdentifier"
+          },
+          "op_kind": {
+            "const": "insert_authored_block"
+          },
+          "on_unresolved": {
+            "type": "string",
+            "enum": [
+              "fail",
+              "drop"
+            ],
+            "default": "fail"
+          },
+          "payload": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "block_anchor": {
+                "$ref": "#/components/schemas/CompositionBlockAnchor"
+              },
+              "position": {
+                "type": "string",
+                "enum": [
+                  "before",
+                  "after"
+                ]
+              },
+              "authored_text_ref": {
+                "$ref": "#/components/schemas/CompositionIdentifier"
+              }
+            },
+            "required": [
+              "block_anchor",
+              "position",
+              "authored_text_ref"
+            ]
+          }
+        },
+        "required": [
+          "op_id",
+          "op_kind",
+          "payload"
+        ]
+      },
+      "CompositionOpExcludeBlock": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "op_id": {
+            "$ref": "#/components/schemas/CompositionIdentifier"
+          },
+          "op_kind": {
+            "const": "exclude_block"
+          },
+          "on_unresolved": {
+            "type": "string",
+            "enum": [
+              "fail",
+              "drop"
+            ],
+            "default": "fail"
+          },
+          "payload": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "block_anchor": {
+                "$ref": "#/components/schemas/CompositionBlockAnchor"
+              }
+            },
+            "required": [
+              "block_anchor"
+            ]
+          }
+        },
+        "required": [
+          "op_id",
+          "op_kind",
+          "payload"
+        ]
+      },
+      "CompositionOpOverrideClickProfile": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "op_id": {
+            "$ref": "#/components/schemas/CompositionIdentifier"
+          },
+          "op_kind": {
+            "const": "override_click_profile"
+          },
+          "on_unresolved": {
+            "type": "string",
+            "enum": [
+              "fail",
+              "drop"
+            ],
+            "default": "fail"
+          },
+          "payload": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "section_anchor": {
+                "$ref": "#/components/schemas/CompositionSectionAnchor"
+              },
+              "click_profile": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "reveal_blocks",
+                  "reveal_list_items"
+                ]
+              }
+            },
+            "required": [
+              "section_anchor",
+              "click_profile"
+            ]
+          }
+        },
+        "required": [
+          "op_id",
+          "op_kind",
+          "payload"
+        ]
+      },
+      "CompositionOpInsertDiagramSlide": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "op_id": {
+            "$ref": "#/components/schemas/CompositionIdentifier"
+          },
+          "op_kind": {
+            "const": "insert_diagram_slide"
+          },
+          "on_unresolved": {
+            "type": "string",
+            "enum": [
+              "fail",
+              "drop"
+            ],
+            "default": "fail"
+          },
+          "payload": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "diagram_anchor": {
+                "$ref": "#/components/schemas/CompositionDiagramAnchor"
+              },
+              "section_anchor": {
+                "$ref": "#/components/schemas/CompositionSectionAnchor"
+              },
+              "position": {
+                "type": "string",
+                "enum": [
+                  "before",
+                  "after"
+                ]
+              }
+            },
+            "required": [
+              "diagram_anchor",
+              "section_anchor",
+              "position"
+            ]
+          }
+        },
+        "required": [
+          "op_id",
+          "op_kind",
+          "payload"
+        ]
+      },
+      "CompositionOpExcludeDiagram": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "op_id": {
+            "$ref": "#/components/schemas/CompositionIdentifier"
+          },
+          "op_kind": {
+            "const": "exclude_diagram"
+          },
+          "on_unresolved": {
+            "type": "string",
+            "enum": [
+              "fail",
+              "drop"
+            ],
+            "default": "fail"
+          },
+          "payload": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "diagram_anchor": {
+                "$ref": "#/components/schemas/CompositionDiagramAnchor"
+              }
+            },
+            "required": [
+              "diagram_anchor"
+            ]
+          }
+        },
+        "required": [
+          "op_id",
+          "op_kind",
+          "payload"
+        ]
+      },
+      "CompositionOpOverrideDiagramLabels": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "op_id": {
+            "$ref": "#/components/schemas/CompositionIdentifier"
+          },
+          "op_kind": {
+            "const": "override_diagram_labels"
+          },
+          "on_unresolved": {
+            "type": "string",
+            "enum": [
+              "fail",
+              "drop"
+            ],
+            "default": "fail"
+          },
+          "payload": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "diagram_anchor": {
+                "$ref": "#/components/schemas/CompositionDiagramAnchor"
+              },
+              "label_overrides": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "#/components/schemas/CompositionLabelOverride"
+                }
+              }
+            },
+            "required": [
+              "diagram_anchor",
+              "label_overrides"
+            ]
+          }
+        },
+        "required": [
+          "op_id",
+          "op_kind",
+          "payload"
+        ]
+      },
+      "CompositionDeckOps": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/CompositionOp"
+        }
+      },
+      "CompositionDiagramDecls": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/CompositionDiagramDecl"
+        }
+      },
+      "CompositionAuthoredTexts": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/AuthoredText"
+        }
+      },
+      "DiagramSelectionRule": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "schema_id": {
+            "const": "diagram_selection_rule.v1"
+          },
+          "rule_id": {
+            "type": "string",
+            "enum": [
+              "explicit_refs",
+              "neighborhood",
+              "timeline_sequence",
+              "all_with_bounds"
+            ]
+          },
+          "vertex_refs": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "edge_refs": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "seed_vertex_refs": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "depth": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 2
+          },
+          "edge_kind_filter": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "timeline_record_ids": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "overflow_policy": {
+            "type": "string",
+            "enum": [
+              "fail",
+              "summarize"
+            ]
+          }
+        },
+        "required": [
+          "schema_id",
+          "rule_id",
+          "vertex_refs",
+          "edge_refs",
+          "seed_vertex_refs",
+          "depth",
+          "edge_kind_filter",
+          "timeline_record_ids",
+          "overflow_policy"
+        ]
+      },
+      "CompositionValidationCode": {
+        "oneOf": [
+          {
+            "type": "string",
+            "enum": [
+              "composition_schema_invalid",
+              "composition_duplicate_id",
+              "composition_incident_mismatch",
+              "composition_preview_input_invalid",
+              "composition_template_mismatch",
+              "composition_id_mismatch",
+              "composition_not_found",
+              "composition_version_not_found",
+              "composition_draft_version_conflict",
+              "composition_version_bound",
+              "composition_delete_not_supported",
+              "composition_digest_mismatch",
+              "composition_source_invalid",
+              "composition_validation_context_invalid",
+              "composition_resource_retired",
+              "composition_anchor_unresolved",
+              "composition_anchor_ambiguous",
+              "composition_drop_invalid_for_external_release",
+              "composition_duplicate_diagram_insert",
+              "authored_text_not_permitted",
+              "authored_title_limit_exceeded",
+              "authored_text_limit_exceeded",
+              "authored_subject_ref_unresolved",
+              "raw_generated_source_invalid",
+              "diagram_label_override_invalid",
+              "diagram_selection_missing_ref",
+              "composition_replacement_target_missing",
+              "diagram_layout_invalid",
+              "diagram_layout_missing_node_position",
+              "diagram_layout_duplicate_target",
+              "diagram_layout_unknown_target",
+              "manual_layout_not_supported_for_output_kind"
+            ]
+          },
+          {
+            "type": "string",
+            "pattern": "^x_"
+          }
+        ]
+      },
+      "CompositionSafeDetails": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "composition_id": {
+            "$ref": "#/components/schemas/CompositionIdentifier"
+          },
+          "composition_version": {
+            "$ref": "#/components/schemas/CompositionVersion"
+          },
+          "composition_op_id": {
+            "$ref": "#/components/schemas/CompositionIdentifier"
+          },
+          "composition_anchor_kind": {
+            "type": "string",
+            "enum": [
+              "section_anchor",
+              "record_anchor",
+              "block_anchor",
+              "diagram_anchor"
+            ]
+          },
+          "diagram_id": {
+            "$ref": "#/components/schemas/CompositionIdentifier"
+          },
+          "authored_text_id": {
+            "$ref": "#/components/schemas/CompositionIdentifier"
+          },
+          "template_id": {
+            "$ref": "#/components/schemas/CompositionIdentifier"
+          },
+          "template_version": {
+            "$ref": "#/components/schemas/CompositionIdentifier"
+          },
+          "field": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "source_kind": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "version",
+              "inline"
+            ]
+          },
+          "release_scope": {
+            "type": "string",
+            "enum": [
+              "internal_draft",
+              "internal_review",
+              "external_release"
+            ]
+          },
+          "graph_view_id": {
+            "$ref": "#/components/schemas/CompositionIdentifier"
+          },
+          "layout_mode": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "manual"
+            ]
+          },
+          "target_ref": {
+            "type": "string"
+          },
+          "output_kind": {
+            "$ref": "#/components/schemas/ReleaseOutputKind"
+          }
+        }
       }
     }
   }

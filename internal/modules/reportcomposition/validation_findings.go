@@ -10,30 +10,36 @@ import (
 // Provenance is validation-local. It orders diagnostics without adding public
 // schema members, trusting supplied ordinals, or exposing invalid source values.
 type compositionFinding struct {
-	code        validationCode
-	details     map[string]any
+	code        ValidationCode
+	details     map[string]string
 	sourceArray int
 	sourceIndex int
 }
 
-func issue(code validationCode, details map[string]any) compositionFinding {
-	safe := make(map[string]any, len(details))
+func issue(code ValidationCode, details map[string]any) compositionFinding {
+	safe := make(map[string]string, len(details))
 	for key, value := range details {
+		text, ok := value.(string)
+		if !ok {
+			continue
+		}
+		// The Table 12-F keys a composition validator emits. Identities are
+		// kept only when they are safe identifiers.
 		switch key {
-		case "composition_id", "composition_version", "composition_op_id", "diagram_id", "authored_text_id", "template_id", "template_version", "graph_view_id", "target_ref":
-			if validCompositionIdentifier(value) {
-				safe[key] = value
+		case "composition_id", "composition_op_id", "diagram_id", "authored_text_id", "target_ref":
+			if validCompositionIdentifier(text) {
+				safe[key] = text
 			}
-		case "field", "limit", "composition_anchor_kind", "source_kind", "release_scope", "layout_mode", "output_kind":
+		case "field", "layout_mode":
 			// These values are emitted by the validator's closed branches.
-			safe[key] = value
+			safe[key] = text
 		}
 	}
 	return compositionFinding{code: code, details: safe, sourceArray: 5, sourceIndex: -1}
 }
 
-func compositionIssueAt(array, index int) func(validationCode, map[string]any) compositionFinding {
-	return func(code validationCode, details map[string]any) compositionFinding {
+func compositionIssueAt(array, index int) func(ValidationCode, map[string]any) compositionFinding {
+	return func(code ValidationCode, details map[string]any) compositionFinding {
 		finding := issue(code, details)
 		finding.sourceArray, finding.sourceIndex = array, index
 		return finding
@@ -49,11 +55,12 @@ func attributeCompositionFindings(findings []compositionFinding, array, index in
 	return findings
 }
 
-func (finding compositionFinding) public() map[string]any {
-	return map[string]any{
-		"severity": "error", "code": finding.code.String(),
-		"message_key":  "report_composition." + finding.code.String(),
-		"safe_details": finding.details,
+func (finding compositionFinding) public() compositionIssue {
+	return compositionIssue{
+		Code:        finding.code.String(),
+		MessageKey:  "report_composition." + finding.code.String(),
+		SafeDetails: finding.details,
+		Severity:    "error",
 	}
 }
 
@@ -71,8 +78,8 @@ func sortCompositionFindings(findings []compositionFinding) {
 			}
 		}
 		for _, key := range []string{"composition_op_id", "diagram_id", "authored_text_id", "target_ref"} {
-			left, leftPresent := a.details[key].(string)
-			right, rightPresent := b.details[key].(string)
+			left, leftPresent := a.details[key]
+			right, rightPresent := b.details[key]
 			if leftPresent != rightPresent {
 				if leftPresent {
 					return -1
@@ -94,16 +101,16 @@ func sortCompositionFindings(findings []compositionFinding) {
 
 // publicCompositionFindings renders sorted findings as summary issues and
 // reports the first failing stage, or nil when there is none.
-func publicCompositionFindings(sorted []compositionFinding) ([]map[string]any, any) {
-	public := make([]map[string]any, 0, len(sorted))
-	var stage any
+func publicCompositionFindings(sorted []compositionFinding) ([]compositionIssue, *string) {
+	public := make([]compositionIssue, 0, len(sorted))
 	for _, finding := range sorted {
 		public = append(public, finding.public())
 	}
-	if len(sorted) > 0 {
-		stage = sorted[0].code.stage().String()
+	if len(sorted) == 0 {
+		return public, nil
 	}
-	return public, stage
+	stage := sorted[0].code.stage().String()
+	return public, &stage
 }
 
 func compareCompositionSourceIndex(a, b int) int {

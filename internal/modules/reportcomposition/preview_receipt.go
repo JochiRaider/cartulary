@@ -9,8 +9,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	reportingjson "github.com/JochiRaider/cartulary/internal/modules/reporting/canonicaljson"
 	"github.com/JochiRaider/cartulary/internal/platform/authn"
-	strictjson "github.com/JochiRaider/cartulary/internal/platform/canonicaljson"
 	"github.com/JochiRaider/cartulary/internal/platform/jobs"
 )
 
@@ -44,15 +44,11 @@ func (PreviewReceiptReconciler) ReconcileFinalIdempotencyOutcomeTx(ctx context.C
 	if receipt.StatusCode != http.StatusAccepted || !bytes.Equal(receipt.RequestHash, requestHash) {
 		return false, invalid
 	}
-	value, err := strictjson.DecodeStrict(receipt.ResponseJSON)
+	actual, err := reportingjson.Canonicalize(receipt.ResponseJSON)
 	if err != nil {
 		return false, invalid
 	}
-	actual, err := canonicalJSON(value)
-	if err != nil {
-		return false, invalid
-	}
-	expected, err := canonicalJSON(previewView(source))
+	expected, err := canonicalJSON(newPreviewView(source))
 	if err != nil || !bytes.Equal(actual, expected) {
 		return false, invalid
 	}

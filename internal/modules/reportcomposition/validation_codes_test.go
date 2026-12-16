@@ -70,22 +70,11 @@ func TestCompositionValidationCodesFollowTable12E_Unit(t *testing.T) {
 		}
 		seen[token] = true
 	}
-	public := issue(codeDiagramLayoutInvalid, nil).public()
-	if public["code"] != "diagram_layout_invalid" || public["message_key"] != "report_composition.diagram_layout_invalid" {
+	public := issue(CodeDiagramLayoutInvalid, nil).public()
+	if public.Code != "diagram_layout_invalid" || public.MessageKey != "report_composition.diagram_layout_invalid" || public.Severity != "error" {
 		t.Fatalf("issue does not carry its table token: %#v", public)
 	}
-	if err := newRenderSourceError(codeIDMismatch); err.ReasonCode != "composition_id_mismatch" || renderSourceFailureCode(err) != codeIDMismatch {
+	if err := newRenderSourceError(CodeIDMismatch); err.Error() != "reportcomposition: composition_id_mismatch" || renderSourceFailureCode(err) != CodeIDMismatch {
 		t.Fatalf("render-source error lost its code: %#v", err)
-	}
-	// Reporting reads release-tuple reasons as strings.
-	for reason, code := range map[string]validationCode{
-		ReleaseTupleReasonCompositionNotFound: codeNotFound,
-		ReleaseTupleReasonVersionNotFound:     codeVersionNotFound,
-		ReleaseTupleReasonTemplateMismatch:    codeTemplateMismatch,
-		ReleaseTupleReasonDigestMismatch:      codeDigestMismatch,
-	} {
-		if reason != code.String() {
-			t.Errorf("release-tuple reason %q differs from %q", reason, code.String())
-		}
 	}
 }

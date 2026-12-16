@@ -31,79 +31,73 @@ func NewCompositionPreviewJobPort(runner reportingJobRunner, transactions report
 	return compositionPreviewJobPort{runner: runner, transactions: transactions, references: references, graphs: graphs, templates: templates}, nil
 }
 
+// AdmitPreviewJob queues a preview Job scoped to the source's incident,
+// submitted by its creator at its creation time.
 func (port compositionPreviewJobPort) AdmitPreviewJob(
 	ctx context.Context,
 	tx pgx.Tx,
 	request reportcomposition.PreviewJobAdmission,
-) (jobs.Resource, error) {
+) (uuid.UUID, error) {
+	source := request.Source
+	key := request.IdempotencyKey
 	normalized, apiErr := reportcomposition.DecodeNormalizedPreviewRequest(request.Normalized)
-	if apiErr != nil || request.IdempotencyKey.RouteKey != "report_compositions.preview" || request.IdempotencyKey.ActorUserID != request.ActorUserID || request.IdempotencyKey.ScopeKey != request.Source.CompositionID.String() || request.IdempotencyKey.ClientTxnID != normalized.ClientTxnID {
-		return jobs.Resource{}, errors.New("reporting: inconsistent preview idempotency")
+	if apiErr != nil || key.RouteKey != "report_compositions.preview" || key.ActorUserID != source.CreatedByUserID || key.ScopeKey != source.CompositionID.String() || key.ClientTxnID != normalized.ClientTxnID {
+		return uuid.Nil, errors.New("reporting: inconsistent preview idempotency")
 	}
-	if request.Source.CreatedByUserID != request.ActorUserID || request.Scope.Kind != jobs.ScopeKindIncident || request.Scope.IncidentID == nil || *request.Scope.IncidentID != request.Source.IncidentID || !request.Now.Equal(request.Source.CreatedAt) {
-		return jobs.Resource{}, errors.New("reporting: inconsistent preview admission")
-	}
-	payload, err := buildPreviewAdmissionTx(ctx, port.transactions, tx, request.Source, request.Normalized, port.templates)
+	payload, err := buildPreviewAdmissionTx(ctx, port.transactions, tx, source, request.Normalized, port.templates)
 	if err != nil {
-		return jobs.Resource{}, err
+		return uuid.Nil, err
 	}
 	if err := port.references.ValidateBindingTx(ctx, tx, payload.ReferencePacks); err != nil {
-		return jobs.Resource{}, err
+		return uuid.Nil, err
 	}
+	scope := jobs.Scope{Kind: jobs.ScopeKindIncident, IncidentID: &source.IncidentID}
 	admission, err := jobs.NewExtensionJobAdmission(
 		ProfileID,
-		jobs.NewRouteIdempotencyKey(request.IdempotencyKey.RouteKey, request.IdempotencyKey.ActorUserID, request.IdempotencyKey.ScopeKey, request.IdempotencyKey.ClientTxnID),
-		request.Scope,
+		jobs.NewRouteIdempotencyKey(key.RouteKey, key.ActorUserID, key.ScopeKey, key.ClientTxnID),
+		scope,
 		request.Normalized,
 	)
 	if err != nil {
-		return jobs.Resource{}, err
+		return uuid.Nil, err
 	}
 	resource, err := port.transactions.CreateQueuedTx(ctx, tx, jobs.EnqueueParams{
 		JobKind:           CompositionPreviewJobKind,
-		Scope:             request.Scope,
-		SubmittedByUserID: request.ActorUserID,
+		Scope:             scope,
+		SubmittedByUserID: source.CreatedByUserID,
 		Cancelable:        true,
 		Progress:          jobs.Progress{Completed: 0},
 		Extension:         admission,
-	}, request.Now.UTC())
+	}, source.CreatedAt.UTC())
 	if err != nil {
-		return jobs.Resource{}, err
+		return uuid.Nil, err
 	}
 	jobID, err := uuid.Parse(resource.JobID)
 	if err != nil {
-		return jobs.Resource{}, err
+		return uuid.Nil, err
 	}
-	source := request.Source
-	source.RenderAttemptID = jobID
 	refs, err := decodeSourceProjectionRefs(payload.GraphProjectionRefs)
 	if err != nil {
-		return jobs.Resource{}, err
+		return uuid.Nil, err
 	}
 	payload.GraphSources, err = port.graphs.FreezeTx(ctx, tx, source.IncidentID, refs)
 	if err != nil {
 		var rejected *InvalidReleaseRequestError
 		if errors.As(err, &rejected) {
-			return jobs.Resource{}, reportcomposition.ErrPreviewInputRejected
+			return uuid.Nil, reportcomposition.ErrPreviewInputRejected
 		}
-		return jobs.Resource{}, err
+		return uuid.Nil, err
 	}
 	payload.GraphSourcesSHA256, err = graphSourcesDigest(payload.GraphSources)
 	if err != nil {
-		return jobs.Resource{}, err
+		return uuid.Nil, err
 	}
-	if err := insertRenderAdmissionTx(ctx, tx, jobID, reportingJobKindCompositionPreview, request.Now, payload); err != nil {
-		return jobs.Resource{}, err
+	if err := insertRenderAdmissionTx(ctx, tx, jobID, reportingJobKindCompositionPreview, source.CreatedAt, payload); err != nil {
+		return uuid.Nil, err
 	}
-	return resource, nil
-
+	return jobID, nil
 }
 
-func (port compositionPreviewJobPort) DispatchPreviewJob(jobID string) error {
-	parsed, err := uuid.Parse(jobID)
-	if err != nil {
-		return err
-	}
-	port.runner.Notify(parsed)
-	return nil
+func (port compositionPreviewJobPort) DispatchPreviewJob(jobID uuid.UUID) {
+	port.runner.Notify(jobID)
 }

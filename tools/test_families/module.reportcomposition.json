@@ -15,7 +15,9 @@
         "package": "./internal/modules/reportcomposition",
         "tests": [
           "TestCompositionFreezeVerifiesPersistedVersion_Integration",
-          "TestCompositionReceiptsReplayOnlyThroughOwningIncident_Integration"
+          "TestCompositionListPageReadsOneConnection_Integration",
+          "TestCompositionReceiptsReplayOnlyThroughOwningIncident_Integration",
+          "TestCompositionWritersAdmitOnlyReadableSources_Integration"
         ]
       },
       "evidence_class": "integration",
@@ -163,10 +165,14 @@
         "package": "./internal/modules/reportcomposition",
         "tests": [
           "TestCompositionCanonicalDigests_Unit",
+          "TestCompositionListCursorPositions_Unit",
           "TestCompositionLocalValidationScopeAndOrdering",
+          "TestCompositionOperationMatrix_Unit",
           "TestCompositionPreviewOutputOptionsAdmission",
           "TestCompositionRenderSourceAdmission_Unit",
-          "TestCompositionValidationCodesFollowTable12E_Unit"
+          "TestCompositionRequestScalars_Unit",
+          "TestCompositionValidationCodesFollowTable12E_Unit",
+          "TestCompositionViewsFollowTheirTables_Unit"
         ]
       },
       "evidence_class": "unit",

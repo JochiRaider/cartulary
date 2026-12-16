@@ -420,9 +420,6 @@ func (s *Store) CompleteCompositionPreviewJobTx(
 		return err
 	}
 
-	if err := reportcomposition.LockPreviewAttemptForRenderTx(ctx, tx, previewAttemptID, jobID); err != nil {
-		return err
-	}
 	if _, err := tx.Exec(ctx, `
 INSERT INTO reporting_composition_preview_outputs (
     preview_attempt_id, render_attempt_id, release_scope, output_kind,
@@ -870,7 +867,9 @@ func getReleaseRecordForUpdateTx(ctx context.Context, tx pgx.Tx, releaseID uuid.
 	return releaseRecordFromSQL(row)
 }
 
-func resolveReleaseCompositionTupleTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, request CreateReleaseRequest) (*reportcomposition.ResolvedReleaseTuple, error) {
+// resolveReleaseCompositionTupleTx returns the retained canonical bytes the
+// request's composition tuple pins, or nil when the release has no composition.
+func resolveReleaseCompositionTupleTx(ctx context.Context, tx pgx.Tx, incidentID uuid.UUID, request CreateReleaseRequest) ([]byte, error) {
 	if request.CompositionID == nil {
 		return nil, nil
 	}
@@ -882,11 +881,17 @@ func resolveReleaseCompositionTupleTx(ctx context.Context, tx pgx.Tx, incidentID
 	if err != nil {
 		var tupleErr *reportcomposition.ReleaseTupleError
 		if errors.As(err, &tupleErr) {
-			return nil, &InvalidReleaseRequestError{Field: tupleErr.Field, ReasonCode: tupleErr.ReasonCode}
+			reason := tupleErr.Code.String()
+			if tupleErr.Code == reportcomposition.CodeSchemaInvalid {
+				// The tuple's version is not of the form vN: a field value
+				// defect, not a Table 12-E finding.
+				reason = "invalid_value"
+			}
+			return nil, &InvalidReleaseRequestError{Field: tupleErr.Field, ReasonCode: reason}
 		}
 		return nil, err
 	}
-	return &resolved, nil
+	return resolved, nil
 }
 
 func invalidGraphProjectionRef(reasonCode string) error {

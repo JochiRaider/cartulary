@@ -264,6 +264,11 @@ export type ReleaseCreateRequest = {
 export type CompositionVersion = string;
 /**
  * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
+ * via the `definition` "CompositionIdentifier".
+ */
+export type CompositionIdentifier = string;
+/**
+ * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema
  * via the `definition` "ReleaseOutputKind".
  */
 export type ReleaseOutputKind = "slidev" | "mermaid";
@@ -2953,14 +2958,14 @@ export interface ReleaseResource {
  */
 export interface SourceProjectionRef {
   canonical_output_sha256: string;
-  graph_view_id: string;
+  graph_view_id: CompositionIdentifier;
   normalized_configuration_sha256: string;
   normalized_source_sha256: string;
   projection_result_id: string;
   projection_schema_id: "graph_projection.v2";
-  projection_version: string;
+  projection_version: CompositionIdentifier;
   source_owner_id: "network_flow_activity";
-  source_snapshot_id: string;
+  source_snapshot_id: CompositionIdentifier;
 }
 /**
  * This interface was referenced by `HttpsContractsCartularyLocalGeneratedCoreHttpV1`'s JSON-Schema

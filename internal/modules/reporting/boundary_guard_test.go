@@ -33,6 +33,8 @@ func TestReportingProductionImportBoundaries(t *testing.T) {
 		reportingRepoImportPrefix + "internal/modules/reporting/exportprovider":            true,
 		reportingRepoImportPrefix + "internal/modules/reporting/graphsourcecontract":       true,
 		reportingRepoImportPrefix + "internal/modules/reporting/outputcontract":            true,
+		reportingRepoImportPrefix + "internal/modules/reporting/projectionrefcontract":     true,
+		reportingRepoImportPrefix + "internal/modules/reporting/textcontract":              true,
 		reportingRepoImportPrefix + "internal/modules/revisions/sourceboundary":            true,
 		reportingRepoImportPrefix + "internal/modules/timeline/reportingprovider":          true,
 	}

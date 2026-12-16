@@ -15,7 +15,7 @@ func TestCompositionCanonicalDigests_Unit(t *testing.T) {
 	const expected = "1f4becedac6db2d612b1c5e19957c8f26fd7bfc81d0b302e8af6fb5a0f50361d"
 	for _, member := range []string{"composition_sha256", "preview_source_sha256"} {
 		raw := append(append([]byte(nil), canonical[:len(canonical)-1]...), []byte(",\""+member+"\":\"ignored\"}")...)
-		digest := CompositionDigest
+		digest := compositionDigest
 		if member == "preview_source_sha256" {
 			digest = PreviewSourceDigest
 		}
@@ -33,19 +33,19 @@ func TestCompositionCanonicalDigests_Unit(t *testing.T) {
 			}
 		}
 	}
-	record := ResourceRecord{CompositionID: uuid.MustParse("10000000-0000-4000-8000-000000000001"), IncidentID: uuid.MustParse("20000000-0000-4000-8000-000000000002"), TemplateID: "template", TemplateVersion: "1", DraftVersion: 1, DeckOps: json.RawMessage(`[]`), DiagramDecls: json.RawMessage(`[]`), AuthoredTexts: json.RawMessage(`[]`)}
+	record := resourceRecord{CompositionID: uuid.MustParse("10000000-0000-4000-8000-000000000001"), IncidentID: uuid.MustParse("20000000-0000-4000-8000-000000000002"), TemplateID: "template", TemplateVersion: "1", DraftVersion: 1, DeckOps: json.RawMessage(`[]`), DiagramDecls: json.RawMessage(`[]`), AuthoredTexts: json.RawMessage(`[]`)}
 	data, sha, err := canonicalComposition(record, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err := CompositionDigest(data); err != nil || got != sha {
+	if got, err := compositionDigest(data); err != nil || got != sha {
 		t.Fatal("immutable digest", got, err)
 	}
 	const expectedComposition = `{"authored_against_snapshot_id":null,"authored_texts":[],"composition_id":"10000000-0000-4000-8000-000000000001","composition_sha256":"6a79f96bb86f31c263169d3d5e32c58a8f3fffb11a31d047e0653fcc40bf7f0b","composition_version":"v1","deck_ops":[],"diagram_decls":[],"incident_id":"20000000-0000-4000-8000-000000000002","schema_id":"cartulary.report_composition.v1","template_id":"template","template_version":"1"}`
 	if string(data) != expectedComposition {
 		t.Fatalf("immutable canonical bytes = %s", data)
 	}
-	if summary := validateInlineComposition(record, data); !summaryValid(summary) || summary["composition_sha256"] != sha {
+	if summary := validateInlineComposition(record, data); !summary.Valid || summary.CompositionSHA256 == nil || *summary.CompositionSHA256 != sha {
 		t.Fatal("inline digest disagrees with version creation", summary)
 	}
 	// A schema-valid, record-bound content change under the stale declared
@@ -58,34 +58,34 @@ func TestCompositionCanonicalDigests_Unit(t *testing.T) {
 			t.Fatalf("%s alteration did not change the bytes", name)
 		}
 		summary := validateInlineComposition(record, altered)
-		issues, _ := summary["issues"].([]map[string]any)
-		if summaryValid(summary) || summary["stage"] != "canonical_digest_validation" || len(issues) != 1 || issues[0]["code"] != "composition_digest_mismatch" {
+		issues := summary.Issues
+		if summary.Valid || summaryStage(summary) != "canonical_digest_validation" || len(issues) != 1 || issues[0].Code != "composition_digest_mismatch" {
 			t.Fatalf("%s alteration: %v, want only composition_digest_mismatch", name, summary)
 		}
 	}
-	version := &VersionRecord{CompositionID: record.CompositionID, CanonicalComposition: data, CompositionSHA256: sha, CompositionVersion: 1}
-	if !summaryValid(validationSummaryForVersion(record, *version)) {
+	version := &versionRecord{CompositionID: record.CompositionID, CanonicalComposition: data, CompositionSHA256: sha, CompositionVersion: 1}
+	if !validationSummaryForVersion(record, *version).Valid {
 		t.Fatal("valid retained version rejected")
 	}
-	for _, change := range []func(*VersionRecord){
-		func(v *VersionRecord) { v.CompositionID = uuid.New() },
-		func(v *VersionRecord) { v.CompositionVersion++ },
-		func(v *VersionRecord) { v.CompositionSHA256 = strings.Repeat("0", 64) },
-		func(v *VersionRecord) {
+	for _, change := range []func(*versionRecord){
+		func(v *versionRecord) { v.CompositionID = uuid.New() },
+		func(v *versionRecord) { v.CompositionVersion++ },
+		func(v *versionRecord) { v.CompositionSHA256 = strings.Repeat("0", 64) },
+		func(v *versionRecord) {
 			object, _ := decodeCompositionObject(v.CanonicalComposition)
 			object["deck_ops"] = []any{map[string]any{"op_id": "bad", "op_kind": "raw_markdown", "on_unresolved": "fail", "payload": map[string]any{}}}
 			v.CanonicalComposition = resealRenderSource(t, object, "composition_sha256")
-			v.CompositionSHA256, _ = CompositionDigest(v.CanonicalComposition)
+			v.CompositionSHA256, _ = compositionDigest(v.CanonicalComposition)
 		},
 	} {
 		altered := *version
 		change(&altered)
-		if summaryValid(validationSummaryForVersion(record, altered)) {
+		if validationSummaryForVersion(record, altered).Valid {
 			t.Fatal("retained version validation accepted changed identity or a rehashed invalid body")
 		}
 	}
 	for _, kind := range []string{"draft", "version"} {
-		var selected *VersionRecord
+		var selected *versionRecord
 		if kind == "version" {
 			selected = version
 		}
@@ -113,8 +113,8 @@ func TestCompositionCanonicalDigests_Unit(t *testing.T) {
 			t.Errorf("invalid raw input response: %#v", apiErr)
 		}
 	}
-	omitted, e1 := DecodeCreateDraftRequest(testMembers(`{"client_txn_id":"same","template_id":"template","template_version":"1"}`))
-	explicit, e2 := DecodeCreateDraftRequest(testMembers(`{"client_txn_id":"same","template_id":"template","template_version":"1","deck_ops":[],"diagram_decls":[],"authored_texts":[]}`))
+	omitted, e1 := decodeCreateDraftRequest(testMembers(`{"client_txn_id":"same","template_id":"template","template_version":"1"}`))
+	explicit, e2 := decodeCreateDraftRequest(testMembers(`{"client_txn_id":"same","template_id":"template","template_version":"1","deck_ops":[],"diagram_decls":[],"authored_texts":[]}`))
 	if e1 != nil || e2 != nil || !bytes.Equal(omitted.Normalized, explicit.Normalized) {
 		t.Fatal("default materialization drift", e1, e2)
 	}

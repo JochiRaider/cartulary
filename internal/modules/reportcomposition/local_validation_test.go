@@ -10,7 +10,7 @@ import (
 
 func TestCompositionLocalValidationScopeAndOrdering(t *testing.T) {
 	for _, raw := range []string{`{"validation_context":null}`, `{"validation_context":{}}`, `{"release_scope":"external_release"}`, `{"release_scope":null}`, `{"snapshot_id":"ignored"}`} {
-		if _, apiErr := DecodeValidateRequest(testMembers(raw)); apiErr == nil || apiErr.Status != 400 {
+		if _, apiErr := decodeValidateRequest(testMembers(raw)); apiErr == nil || apiErr.Status != 400 {
 			t.Fatal("retired contextual validation input was accepted", raw, apiErr)
 		}
 	}
@@ -19,25 +19,25 @@ func TestCompositionLocalValidationScopeAndOrdering(t *testing.T) {
 	diagrams := json.RawMessage(`[{"decl_id":"diagram","unknown":true}]`)
 	texts := json.RawMessage(`[{"authored_text_id":"text","unknown":true}]`)
 	summary := validateDraft(ops, diagrams, texts)
-	if summary["validation_scope"] != "local_authoring" || summary["valid"] != false || summary["stage"] != "schema_validation" {
+	if summary.ValidationScope != "local_authoring" || summary.Valid || summaryStage(summary) != "schema_validation" {
 		t.Fatal("ambiguous validation scope", summary)
 	}
-	issues := summary["issues"].([]map[string]any)
-	if len(issues) != 4 || issues[0]["safe_details"].(map[string]any)["composition_op_id"] != "z" || issues[1]["safe_details"].(map[string]any)["composition_op_id"] != "a" || issues[2]["safe_details"].(map[string]any)["field"] != "diagram_decls" || issues[3]["safe_details"].(map[string]any)["field"] != "authored_texts" {
+	issues := summary.Issues
+	if len(issues) != 4 || issues[0].SafeDetails["composition_op_id"] != "z" || issues[1].SafeDetails["composition_op_id"] != "a" || issues[2].SafeDetails["field"] != "diagram_decls" || issues[3].SafeDetails["field"] != "authored_texts" {
 		t.Fatal("issue order depended on traversal or ID spelling", issues)
 	}
 	// A later stage in an earlier source array cannot precede a schema defect.
 	badTitle := json.RawMessage(`[{"authored_text_id":"title","text_role":"title_override","body":"bad\nline","disclosure_partition_ref":"internal_only"}]`)
 	summary = validateDraft(ops, json.RawMessage(`[]`), badTitle)
-	issues = summary["issues"].([]map[string]any)
-	if issues[len(issues)-1]["code"] != "authored_title_limit_exceeded" {
+	issues = summary.Issues
+	if issues[len(issues)-1].Code != "authored_title_limit_exceeded" {
 		t.Fatal("authored validation ran before schema errors", issues)
 	}
-	if only := validateDraft(json.RawMessage(`[]`), json.RawMessage(`[]`), badTitle); only["stage"] != "authored_text_validation" {
+	if only := validateDraft(json.RawMessage(`[]`), json.RawMessage(`[]`), badTitle); summaryStage(only) != "authored_text_validation" {
 		t.Fatal("first failing stage was mislabeled", only)
 	}
 	// Schema beats a bad digest; resource binding beats digest and later semantics.
-	record := ResourceRecord{CompositionID: uuid.New(), IncidentID: uuid.New(), TemplateID: "template", TemplateVersion: "1", DeckOps: json.RawMessage(`[]`), DiagramDecls: json.RawMessage(`[]`), AuthoredTexts: json.RawMessage(`[]`)}
+	record := resourceRecord{CompositionID: uuid.New(), IncidentID: uuid.New(), TemplateID: "template", TemplateVersion: "1", DeckOps: json.RawMessage(`[]`), DiagramDecls: json.RawMessage(`[]`), AuthoredTexts: json.RawMessage(`[]`)}
 	raw, _, err := canonicalComposition(record, 1)
 	if err != nil {
 		t.Fatal(err)
@@ -46,26 +46,30 @@ func TestCompositionLocalValidationScopeAndOrdering(t *testing.T) {
 	object["composition_sha256"] = strings.Repeat("0", 64)
 	object["deck_ops"] = []any{map[string]any{"op_id": "bad", "op_kind": "unknown", "on_unresolved": "fail", "payload": map[string]any{}}}
 	raw, _ = canonicalJSON(object)
-	if result := validateInlineComposition(record, raw); result["stage"] != "schema_validation" {
+	if result := validateInlineComposition(record, raw); summaryStage(result) != "schema_validation" {
 		t.Fatal("digest masked a schema defect", result)
 	}
 	object["deck_ops"] = []any{}
 	object["incident_id"] = uuid.NewString()
 	raw, _ = canonicalJSON(object)
-	if result := validateInlineComposition(record, raw); result["stage"] != "resource_binding_validation" {
+	if result := validateInlineComposition(record, raw); summaryStage(result) != "resource_binding_validation" {
 		t.Fatal("digest masked a binding defect", result)
 	}
 	// Each source states its own metadata. An inline document names a version
 	// only once it is admitted; a retained version always names its stored
 	// version and digest, valid or not.
-	metadata := func(summary map[string]any) [3]any {
-		t.Helper()
-		for _, key := range []string{"composition_id", "composition_version", "composition_sha256"} {
-			if _, present := summary[key]; !present {
-				t.Fatalf("summary omits %s: %#v", key, summary)
-			}
+	metadata := func(summary validationSummary) [3]any {
+		var id, version, digest any
+		if summary.CompositionID != nil {
+			id = summary.CompositionID.String()
 		}
-		return [3]any{summary["composition_id"], summary["composition_version"], summary["composition_sha256"]}
+		if summary.CompositionVersion != nil {
+			version = *summary.CompositionVersion
+		}
+		if summary.CompositionSHA256 != nil {
+			digest = *summary.CompositionSHA256
+		}
+		return [3]any{id, version, digest}
 	}
 	id := record.CompositionID.String()
 	if got := metadata(validateInlineComposition(record, raw)); got != [3]any{id, nil, nil} {
@@ -78,12 +82,12 @@ func TestCompositionLocalValidationScopeAndOrdering(t *testing.T) {
 	if got := metadata(validateInlineComposition(record, canonical)); got != [3]any{id, "v1", digest} {
 		t.Fatal("valid inline summary lost its declared version", got)
 	}
-	retained := VersionRecord{CompositionID: record.CompositionID, CompositionVersion: 1, CompositionSHA256: digest, CanonicalComposition: canonical}
+	retained := versionRecord{CompositionID: record.CompositionID, CompositionVersion: 1, CompositionSHA256: digest, CanonicalComposition: canonical}
 	if got := metadata(validationSummaryForVersion(record, retained)); got != [3]any{id, "v1", digest} {
 		t.Fatal("valid retained summary lost its stored identity", got)
 	}
 	retained.CompositionSHA256 = strings.Repeat("0", 64)
-	if summary := validationSummaryForVersion(record, retained); summaryValid(summary) || metadata(summary) != [3]any{id, "v1", retained.CompositionSHA256} {
+	if summary := validationSummaryForVersion(record, retained); summary.Valid || metadata(summary) != [3]any{id, "v1", retained.CompositionSHA256} {
 		t.Fatal("invalid retained summary lost its stored identity", summary)
 	}
 	if got := metadata(validationSummaryForResource(record)); got != [3]any{id, nil, nil} {
@@ -91,13 +95,13 @@ func TestCompositionLocalValidationScopeAndOrdering(t *testing.T) {
 	}
 	// Nested source positions and field details stay independent of append order.
 	findings := []compositionFinding{
-		compositionIssueAt(4, 0)(codeDiagramLayoutInvalid, map[string]any{"diagram_id": "d", "target_ref": "edge"}),
-		compositionIssueAt(3, 1)(codeDiagramLayoutInvalid, map[string]any{"diagram_id": "d", "target_ref": "a"}),
-		compositionIssueAt(3, 0)(codeDiagramLayoutUnknownTarget, map[string]any{"diagram_id": "d", "target_ref": "z"}),
+		compositionIssueAt(4, 0)(CodeDiagramLayoutInvalid, map[string]any{"diagram_id": "d", "target_ref": "edge"}),
+		compositionIssueAt(3, 1)(CodeDiagramLayoutInvalid, map[string]any{"diagram_id": "d", "target_ref": "a"}),
+		compositionIssueAt(3, 0)(CodeDiagramLayoutUnknownTarget, map[string]any{"diagram_id": "d", "target_ref": "z"}),
 	}
 	sortCompositionFindings(findings)
 	first, stage := publicCompositionFindings(findings)
-	if stage != "diagram_validation" || first[0]["safe_details"].(map[string]any)["target_ref"] != "z" || first[2]["safe_details"].(map[string]any)["target_ref"] != "edge" {
+	if stage == nil || *stage != "diagram_validation" || first[0].SafeDetails["target_ref"] != "z" || first[2].SafeDetails["target_ref"] != "edge" {
 		t.Fatal("nested source order changed", first)
 	}
 	reverse := []compositionFinding{findings[2], findings[1], findings[0]}
@@ -108,7 +112,7 @@ func TestCompositionLocalValidationScopeAndOrdering(t *testing.T) {
 	}
 	// Each locally emitted diagram code has a single-defect witness.
 	const validDiagram = `{"decl_id":"diagram","diagram_kind":"flowchart","diagram_source_kind":"graph","source_graph_view_id":"mermaid-view","selection_rule":{"schema_id":"diagram_selection_rule.v1","rule_id":"explicit_refs","vertex_refs":["vx_opaque-mermaid"],"edge_refs":[],"seed_vertex_refs":[],"depth":null,"edge_kind_filter":[],"timeline_record_ids":[],"overflow_policy":"fail"}}`
-	if clean := validateDraft(json.RawMessage(`[]`), json.RawMessage(`[`+validDiagram+`]`), json.RawMessage(`[]`)); clean["valid"] != true {
+	if clean := validateDraft(json.RawMessage(`[]`), json.RawMessage(`[`+validDiagram+`]`), json.RawMessage(`[]`)); !clean.Valid {
 		t.Fatal("valid diagram declaration rejected", clean)
 	}
 	withMember := func(member string) string {
@@ -122,10 +126,10 @@ func TestCompositionLocalValidationScopeAndOrdering(t *testing.T) {
 	} {
 		summary := validateDraft(json.RawMessage(`[]`), json.RawMessage(decls), json.RawMessage(`[]`))
 		found := false
-		for _, issue := range summary["issues"].([]map[string]any) {
-			found = found || issue["code"] == code
+		for _, issue := range summary.Issues {
+			found = found || issue.Code == code
 		}
-		if summary["valid"] != false || !found {
+		if summary.Valid || !found {
 			t.Fatalf("%s was not reported: %#v", code, summary)
 		}
 	}
@@ -135,7 +139,7 @@ func TestCompositionLocalValidationScopeAndOrdering(t *testing.T) {
 	titleOp := func(anchor string) json.RawMessage {
 		return json.RawMessage(`[{"op_id":"op","op_kind":"override_title","payload":{"section_anchor":` + anchor + `,"authored_text_ref":"text"}}]`)
 	}
-	if clean := validateDraft(titleOp(`{"anchor_kind":"section_anchor","template_section_decl_id":"summary","expansion_key":null}`), json.RawMessage(`[]`), titleText); clean["valid"] != true {
+	if clean := validateDraft(titleOp(`{"anchor_kind":"section_anchor","template_section_decl_id":"summary","expansion_key":null}`), json.RawMessage(`[]`), titleText); !clean.Valid {
 		t.Fatal("valid section anchor rejected", clean)
 	}
 	for name, anchor := range map[string]string{
@@ -144,13 +148,21 @@ func TestCompositionLocalValidationScopeAndOrdering(t *testing.T) {
 		"generated path":           `{"anchor_kind":"section_anchor","template_section_decl_id":"slides/3","expansion_key":null}`,
 	} {
 		summary := validateDraft(titleOp(anchor), json.RawMessage(`[]`), titleText)
-		issues := summary["issues"].([]map[string]any)
-		if summary["valid"] != false || len(issues) != 1 || issues[0]["code"] != "composition_schema_invalid" {
+		issues := summary.Issues
+		if summary.Valid || len(issues) != 1 || issues[0].Code != "composition_schema_invalid" {
 			t.Fatalf("%s anchor: %#v", name, summary)
 		}
 	}
-	unsafe := issue(codeSchemaInvalid, map[string]any{"composition_op_id": "secret/value", "target_ref": "https://private.invalid", "unexpected": "raw payload", "field": "deck_ops"}).public()
-	if details := unsafe["safe_details"].(map[string]any); len(details) != 1 || details["field"] != "deck_ops" {
+	unsafe := issue(CodeSchemaInvalid, map[string]any{"composition_op_id": "secret/value", "target_ref": "https://private.invalid", "unexpected": "raw payload", "field": "deck_ops"}).public()
+	if details := unsafe.SafeDetails; len(details) != 1 || details["field"] != "deck_ops" {
 		t.Fatal("unsafe diagnostic values escaped", unsafe)
 	}
+}
+
+// summaryStage is the summary's stage token, or nil when it has none.
+func summaryStage(summary validationSummary) any {
+	if summary.Stage == nil {
+		return nil
+	}
+	return *summary.Stage
 }

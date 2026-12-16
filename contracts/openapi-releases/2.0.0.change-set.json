@@ -6256,10 +6256,10 @@
       "rationale": "S-1089 (REQ-01-707): freezeReportCompositionVersion (/api/v1/incidents/{incident_id}/report-compositions/{composition_id}/versions) declares, on the operation, each path parameter's format and the not-found response a malformed value receives, identical to a missing resource: incident_id: format uuid, not found incident_not_found; composition_id: format uuid, not found not_found {\"validation_code\": \"composition_not_found\"}. Narrowing the admitted values is breaking; runtime enforcement migrates per owner from S-1090."
     },
     {
-      "fingerprint": "90016db544298c37a60bd9fabccc0d95ce6057221a8e0323b8fc642c2105efc8",
+      "fingerprint": "abc5b6411ccfedec2b678bb452f7fc10ad3ec34b504921f634a5d8c36c258144",
       "classification": "breaking",
       "owner_id": "module.reportcomposition",
-      "rationale": "S-1089 (REQ-01-707): getReportCompositionVersion (/api/v1/incidents/{incident_id}/report-compositions/{composition_id}/versions/{composition_version}) declares, on the operation, each path parameter's format and the not-found response a malformed value receives, identical to a missing resource: incident_id: format uuid, not found incident_not_found; composition_id: format uuid, not found not_found {\"validation_code\": \"composition_version_not_found\"}; composition_version: pattern ^v[1-9][0-9]*$, not found not_found {\"validation_code\": \"composition_version_not_found\"}. Narrowing the admitted values is breaking; runtime enforcement migrates per owner from S-1090."
+      "rationale": "S-1089 (REQ-01-707): getReportCompositionVersion (/api/v1/incidents/{incident_id}/report-compositions/{composition_id}/versions/{composition_version}) declares, on the operation, each path parameter's format and the not-found response a malformed value receives, identical to a missing resource: incident_id: format uuid, not found incident_not_found; composition_id: format uuid, not found not_found {\"validation_code\": \"composition_not_found\"}; composition_version: pattern ^v[1-9][0-9]*$, not found not_found {\"validation_code\": \"composition_version_not_found\"}. Narrowing the admitted values is breaking; runtime enforcement migrates per owner from S-1090. RC-R2 G-21 (REQ-RC-033): a version read under a composition the incident does not hold reports composition_not_found; only a held composition without the version reports composition_version_not_found."
     },
     {
       "fingerprint": "5f2b00cda376a5c1f7bcc789a1707e7b8e62d5cfecee32765c2ba8f6cee88614",
@@ -8168,6 +8168,720 @@
       "classification": "additive",
       "owner_id": "module.auth",
       "rationale": "Core 01 REQ-01-716: declare 413 request_body_too_large, the answer to a JSON body over the operation's encoded byte bound, with limit_bytes as its only detail."
+    },
+    {
+      "fingerprint": "075a0c3cb6cdcc2be22c893a4e43dbbb26f32e60e2600aacb1ddcbd694f6024c",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "df5765a9a70054ed7e08fb843e87e794b105a88a131be78782128c69f4f04f93",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "d3d2b7e8c7a706aad3518781cb128bc5b4e8840f7aaa36dbc021a4f902a3dca0",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "f12ca5fb1a4df08c0b2b79bd18c8b490b4800fe7220f9ea2791eaf293fdd2380",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "4180308c123bb4cdf4624496585a578117e1380657d0eabe3e3af980923f3319",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "c46e805a079b89daa0847dd1c08f7898a52f855cf6a1cd04c3e11fcf88d6dddc",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "5b97a513de544e5985110da66492b5fd60095242aa62e6e982944b6e17888630",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "1628dec667273c11572631b1fc36d4151c252d33aaab6134e58716f985e8d210",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "b36b34000b55337057baaaf3ac3527de11723755655575aef128bb6a11f16837",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "1df16847eda031dac8de81929b65ed8e21c2390dee5829c41bd3119d35c4a054",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "59e68b6206560fec1f112a948a0a03027daf0155affe00fa199e34fbd360f580",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "1b9cad84fac0200208273c0280fdb943f0f83050fef2b006bc1488a654413072",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "32a35eb8b58e4deecebccdd2a53b4e419a79f5c6c587e7f7173b179a5968b8bc",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "97db698a63fafa0f9eceb394cdc5ff09712eecf80e34ec706456086bb5743014",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "ca9ad10885e41dbf51d708743f1ec386704f997f2e450772302add3d2426e947",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "7d619549fa441ea908abeadb9f2e107202cf2cd8b25691948c4e7d6421d25c77",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "a2038829b0248d81d9a71afd338a7a60b721b00c1c49c238c9a06066d68cf490",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "ae5aba7173d94e422b20a4e41380cc9a0d99865d83d7cd347dad741b8d65d418",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "7cb9c9e688ef6a209a27a4fa436d2902b53051352e62fa5dbdd95c2ba5d04155",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "edd9541288732777f763b722bccbcc6e14da8d340f33151e2d4c23cea41801a1",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "3087031f2c1f27830662afd8a4a6ad555d1c6c3599110f682418bcb171eb8ea2",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "57b13812a93c6438f1943799be28dfe4187a609d3c12bd616f012ca457c02fc4",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "9a2beb267492eb425390a2761f67d81c6a0136717363a1a12d154c807a2026bd",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "2b402e5d06fa36318f6f7161d6a3b8c8b2a45aa737dec8aa011375a15e1a8b7d",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "6d6a42b860ad2c98066fe9ab5b6d7c15657aae762cf911fb21c4b4731b381e31",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "cdc240c7f4a1a84f39fcb5c8645d61667ef366d457bbee227b4968ad427bee86",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "74d3c813818ec44e154ddc099230862700ad50a6635c1eed6f4f991d7e0c1a4b",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "613bfaac649e00929cac190eef3d67000a6d2384e87a45021d8621fadc8e3514",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "26ea257a09012d68cfb28ebaf58d42a62083fb81d6d5f77579d2baba82ad7903",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "832a4f245f7ca7720c08b2533d784def61af1fdf63f92b5442f3c8a84498dbaf",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "c2723241857823e501c19f297adf8e39bd2eaaedaedad7cbea060aac4b9dd4bd",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "8aa7c46248924820e351d3399e0bdc6baf5158949d13252b1ce9142fbf0041fb",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "0ca2e8c8cc783f6264f9d88dc97ccd71d4746e071eab340edab469e04c5b103d",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "f796b3ec510f8a4e25202fbd4e77380cad36117c82f5e37b1f86ad5a23a4fbf3",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: CompositionIssue.code is one Table 12-E code or an x_ warning (REQ-RC-076), and safe_details holds only Table 12-F keys with their types (Table 12-D). The server emits nothing outside these sets."
+    },
+    {
+      "fingerprint": "5822631e70b5cd9763eb3411d737770c2e4156b66155834fc0b0cfd8eb9a5f54",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: CompositionIssue.code is one Table 12-E code or an x_ warning (REQ-RC-076), and safe_details holds only Table 12-F keys with their types (Table 12-D). The server emits nothing outside these sets."
+    },
+    {
+      "fingerprint": "3123ffd36b481b01c4b81c22ddf6c3e7c9be04f395203cb4f519ea4c8279b858",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: CompositionIssue.code is one Table 12-E code or an x_ warning (REQ-RC-076), and safe_details holds only Table 12-F keys with their types (Table 12-D). The server emits nothing outside these sets."
+    },
+    {
+      "fingerprint": "b7036a8c4cbc6db59f9d851b3223591b5e9e3d359bd4fa5d818aa539ff5dd4e0",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: CompositionIssue.code is one Table 12-E code or an x_ warning (REQ-RC-076), and safe_details holds only Table 12-F keys with their types (Table 12-D). The server emits nothing outside these sets."
+    },
+    {
+      "fingerprint": "f78c86b9e70e7e1dd1b4d1e7543685e5a97141cc9ae46701d19faeffcbaffba9",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: CompositionIssue.code is one Table 12-E code or an x_ warning (REQ-RC-076), and safe_details holds only Table 12-F keys with their types (Table 12-D). The server emits nothing outside these sets."
+    },
+    {
+      "fingerprint": "5aab8dce1edc0231aeb9cff94062230ec6ee4e490558a937a526a8c283911f2e",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "052a668fa6d82fbc8a2e7f0e3da1f68daa028d3588355ecb7f863f799cae32c8",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "dabc6fc98f7dac01c95c343ce853c549d4e0550cb2cbd69bf2bfa4069761f098",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "623043427f453e4a5f51b41cbf1906cda511e58a326e674730b4be829b8f9fc0",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "6abfcf8bfe7509b1d18eb2e5a650b68e28068f49d520c74cd8b3619992249040",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "7720c7024293bcab22f8ad8748df9a9e113cda03cd3e3405bf4a42bf1792751d",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "451afb59f9bbdf41218e9e15cddd9f5c382fd1a3b4fe6920b083d130e5b12f23",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "ae90e6ca091bb0c3edaba44998e7fbb351425fb295ec0098bd3fbb03885bd2b6",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "a3e1853064e3e340d52b9b9582d9c9cc44327de97d069db66cb03353c9b67ea8",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "6ea7c25ea2272969ccfa6f41718b9ab5ad709b0f40f159a5f3e7789a89d67e56",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "e16ad62bcb4265582e5787b798b43e1cfb8b097e48be55ad57bae2feeb96c057",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "7aafb3694c96044fa305879d28f3d9fe9e584008c18a2f197045e0a6977f3dd3",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "dbaf5f3f6cb58932af2518c15920db4046afa19047de8c52ac2913dd7a3e6290",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "ff0f7adf79e52d55a16c609a9a77a12f3a347e5ee21538251deb14334530e662",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "0ae8eda38b697ee9bc5df3b69e475b19f33003352d4d30857e4f9bf1cc866543",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "f5613c40193c7753a91c93fbc49ea3e01df80bea1f03f44a4daf277dcbdd901f",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "9bf87ff2fd37d4e2d1d00090247826cc32c740cd4239d109f32b00e89ace2c39",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "371addeab32aa76671ad4395c6aae3d78de32f7af6d66f68d954dba741f35cfe",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "e1f12d2e78eb9f33d21a7873b0817d7f8f58d7bdc33ea4f4cf05d321f88027b4",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "bdec67065338733e06cddcedce895fd4447f15f5c876043c12c0140390377d1a",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "2832185d9644e3fc760ffacfcc706c6d0d60ff6e746406804e1e53c4341125ed",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: CompositionIssue.code is one Table 12-E code or an x_ warning (REQ-RC-076), and safe_details holds only Table 12-F keys with their types (Table 12-D). The server emits nothing outside these sets."
+    },
+    {
+      "fingerprint": "aa06aee0bbd4615a562fe42a90ac3cbcd59bfc70af57bc80b3520d044329cd37",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "e7ee9b54b9a004636535f8b7ab8fe3023770a8053842677f24c073815b9be625",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: CompositionIssue.code is one Table 12-E code or an x_ warning (REQ-RC-076), and safe_details holds only Table 12-F keys with their types (Table 12-D). The server emits nothing outside these sets."
+    },
+    {
+      "fingerprint": "c3669be57871cec3ba514af7761fb720fd42e62b3f693faad52b6958777b108c",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "2b8bf6a86a63e2c97e9732f13a96f8e99679a015a4616aaf18b6016c9e4c7dba",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "c8c49e0892a1d5d7efa173f86ab8a5c6b750b060695ff0ba03f933c235fc3a6d",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "d1e1af82c83ac15c178558ec5535a9cdcf311c14772bd53448dc9a63ce645588",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "8e610f6f8c21589cc2b5cf6c5b392eae2b8e961282b9ebcc4473b6d33b5c3e0a",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "089def597c4ad51f0aace3d85f541f251cb8b4dd0fecb0191b23452296e2e570",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "85a95a1d85512829ce9ca1baf6979c7d26325fc5e4949c5988be6d535297de79",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "9c3d00720d230cea1d2fa745ca4b43f75a40dbd521db7f203abd75ae88fe685d",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "42a8afaf9f59f5a0e6ca8656f262fcdecd51819db20b16e84af2983ad996774f",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "5159919745a6076f08d4808d1a465c994c81622ed75bb79e9a99dbeebda8530d",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "0f1979867f07fbda6adabb672a9f41236cda3874e57bfeb0460921b50ab7f39f",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "0a7fdf27d2ff33f461a6bffe611a9b02130d45eba7bdd74e7db5a40a6caba707",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "7460949374afce4fbb5917854499a822706644bcf2f3e52aca1edd6ae86a760a",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "aea8164130eb77ef6b156a7ef50551cc62cbd09525c64bba9be89a6ae3f6dbf7",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "7e2cc232473f6ec09a54a988a896de791c674d4a82a264e72352efe9beaeef99",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "2f2bbdd663929b8ed3601c526d28c4b4b5783680838dce1a30073c91b5169e62",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "282149c4bd8d58c075ffb2d71f74493935c3819c4fe95d22c4f987bc554c06d7",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "9e116e236a6aef5402770a6126cab03e92946ab1f9689a07423d9cdd0598ac43",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "934b5be747ec9ebd1233965c588f5ba2aca722f5f5e7e4adcff2b6846e8ae25b",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "07872715db52edd1e9ad00b091ba40b5c2ce1a27830af579ebde3de5245a983c",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "c35f2829e74c3a4bd4df9205d4912392b626108e54ec59247647b388718c88ca",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "89ebb92978798e5eaa8d13a6f1589c1b8d244c4f08715cbb46442347d281ed2b",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "394e93f9a0ab01a529f6cd32f2f777f4ea570d7fa00ec58c94bb6831a9b87c16",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "018105532772a40374e6f217983f82068ff2b97a85d9c0355d119b43a48a8d66",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "539999490322335e4adce47b0457d696f404080f7f47a791f7aab26fd28361aa",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "b9d63d02b22d18e29c3992e23c15e962ddc9f8218b4d2e79660cabbcd3b14321",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "6701ebe585e39829b4b9a41d687ea5142faad917ce4f563c26c83c6d7131dc90",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "7cc35df452929d0f108d6d34120a8420e8d1df59b738ac5763becda23970a07c",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "8ee704d6ab5008173197d8164d5f62e1879993c4961ffaff3d1f838bd27e2d6b",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "747ca0cccd47ce8589dbdc709fe757460268acd117a720655ecee321b1314633",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "9b3794dc41b26256c9a036d471abe6f430cb8d5104eb6e333b2250a5b960d2ef",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "8426b2de33b7f8dc95abdc8be2266bed41ae5e77bc8e158e5829944061713348",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "6b16e8175c107dd6c196a7513cea1010621a0c391e8bc69e170da305732be9a1",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "e51cb92566d19a83ca82c34ba178f016e7fd4ed1001b16765453de4f997734e0",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "f69412ee0bf19250041cc8d2606630ac73fcb50a154978e8b1a1ca4a5083aee9",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "c6d93f4d5c520614dd0c46db6d34b95518da397e8d6aa93666cb0a0f210f7aee",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "7ab7d769f5f8ac06747ed32351cd79e924b19060fda5a0e68787fd124f0fc8a7",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "954fb6ff0848ded78cdae57d38e58e5049529552c1fddad3663184c2a5db0006",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "434760b49bb0494454054361f90138fe2547c9f043dbfea25a889e509b424493",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "6f72fea5682c2f62552d4f3f149749aa093aba6c2f7190a3376a50eb9ade05a0",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "5d6d83090ec4d5de793423c0caf74a331a895f31cd689696666bffcaa8b10600",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "a4900997b5e25f50009e51ccb42d46002ee6502c206ccb3ce464412ec662af81",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "e3710c02958f603398746bfb1f4b31ee98c19bf563de62fd1cc4565f6a649ff1",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "9d8cfdc51b126094daefca80c3c79b95e3611fcd914b6fe25797e9374b710459",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "34848a4388f1971536b5f4c4a55b8489744a9bae919c45db862dae2ecb0e9de4",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "77b52fc8c90b5f5fe6cb75d0751b4925380e116f5eb4f93585c930474409a7a6",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "86df6d9fa2e519663f6b641effb475e10e8eb14b7ad8a4b1450df9c7ab2723fd",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "d9ce1368901a2b541c12d7b84a0a674e84b1fa95f195e72c893ad3003f02e15b",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "168ac0d8ff2269124c2f1b27c9a3e59e57dc53b311416a1b7938483698aee0ad",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "6e41067e9cab9c7b1a05aa4d9b0c9d17065118e29784023050d68f58054966ef",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "e53853764e4887f2020cf45f5da1f90e0122a3d2d3e0dcfcabf1e209178d252a",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "074817882cde6c850e24fa8bbf5a971122aec9d7190045c5e4e484358b65b60d",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: the three draft arrays get their own item types (CompositionDeckOps, CompositionDiagramDecls, CompositionAuthoredTexts) in place of the shared CompositionArray, which admitted an authored text inside deck_ops. Operations become one closed variant per op_kind (NLSpec Tables 11-A to 11-C), anchors one closed schema per kind (Table 8-A), selection_rule the Reporting diagram_selection_rule.v1 object (Table 10-A) in place of a shape the server never accepted, and disclosure_partition_ref the closed partition grammar of REQ-RC-052. The server already rejects every request this narrows away; no compatibility reader."
+    },
+    {
+      "fingerprint": "8907701091c8484cb39c1dd58ccbca4a83e10604016f7dc6d93c7209708dd0cc",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "a3aeb474cc932e7de5b07cf3f67b4a1d917c90fe36a80a27ac235603cc915656",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "8a9dcb8b59c1ead3014b89725c786d8c53c12fcffc1e6a53597c8445b94bdebb",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "7bbafb0a5cbebb0ce81855b50f5c23240a5b94e87f268ddee086611056e87198",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "647a28ceaee6e703f5d92c0eed5a2cf1f20cfbdbcde333585ad11a1c29849401",
+      "classification": "additive",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
+    },
+    {
+      "fingerprint": "7aa68385071264c589009261e97761c09339365083014a661b3ab18f45a58b40",
+      "classification": "breaking",
+      "owner_id": "module.reportcomposition",
+      "rationale": "RC-R2 G-21: identifier members carry Reporting's identifier grammar as CompositionIdentifier (1 to 128 Unicode scalars, no C0 or C1 control, no '/', '\\' or '#', no leading or trailing whitespace), which the server already enforces through reporting/textcontract.ValidIdentifier. No compatibility reader."
     }
   ]
 }

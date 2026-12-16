@@ -22,15 +22,21 @@ func concurrentReportingMutation(t *testing.T, harness *appsupport.ServerHarness
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	barrier, err := harness.Pool.Begin(ctx)
+	// The barrier is the test's own lock, taken on the harness's privileged
+	// connection: SHARE mode needs UPDATE, DELETE or TRUNCATE, and the runtime
+	// holds only INSERT and SELECT on append-only tables.
+	barrier, err := harness.DB.BeginTx(ctx, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = barrier.Rollback(context.Background()) }()
-	if _, err := barrier.Exec(ctx, "LOCK TABLE "+pgx.Identifier{table}.Sanitize()+" IN SHARE MODE"); err != nil {
+	defer func() { _ = barrier.Rollback() }()
+	if _, err := barrier.ExecContext(ctx, "LOCK TABLE "+pgx.Identifier{table}.Sanitize()+" IN SHARE MODE"); err != nil {
 		t.Fatal(err)
 	}
-	pid := int32(barrier.Conn().PgConn().PID())
+	var pid int32
+	if err := barrier.QueryRowContext(ctx, `SELECT pg_backend_pid()`).Scan(&pid); err != nil {
+		t.Fatal(err)
+	}
 	type outcome struct {
 		response *http.Response
 		err      error
@@ -65,7 +71,7 @@ UNION SELECT a.pid FROM pg_stat_activity a JOIN blocked b ON b.pid=ANY(pg_blocki
 		case <-time.After(10 * time.Millisecond):
 		}
 	}
-	if err := barrier.Commit(ctx); err != nil {
+	if err := barrier.Commit(); err != nil {
 		t.Fatal(err)
 	}
 	var first map[string]any
