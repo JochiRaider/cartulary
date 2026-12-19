@@ -133,7 +133,7 @@ function sourceRef(root, kind, sourcePath, options = {}) {
   return {
     kind,
     path: sourcePath,
-    sha256: sha256File(absolute),
+    sha256: options.bytes ? createHash("sha256").update(options.bytes).digest("hex") : sha256File(absolute),
     project_ids: options.projectIDs ?? [],
     snapshot_path_template: options.snapshotTemplate ?? null,
     symbols: options.symbols ?? [],
@@ -419,11 +419,11 @@ export function buildFrontendVisualReconciliation({
 }) {
   const catalog = loadVisualCatalog(root);
   const catalogEntries = catalogCaptureEntries(catalog);
-  const registryPath = path.join(
-    root,
-    "tools/frontend_visual_fixture_registry.json",
-  );
-  const registry = readJSON(registryPath);
+  // Bind the receipt to the exact bytes used for fixture resolution. A
+  // later read could describe a different registry during a long update.
+  const registryPath = "tools/frontend_visual_fixture_registry.json";
+  const registryBytes = readImmutableLocalFile(path.join(root, registryPath), { maximum: 64 * 1024 * 1024, privateFile: false });
+  const registry = JSON.parse(registryBytes.toString("utf8"));
   const normalization = readJSON(path.join(root, "tools/frontend_visual_normalization.json"));
   const { payloads, artifactRefs, errors } = capturePayloadsFromReports(
     root,
@@ -599,11 +599,7 @@ export function buildFrontendVisualReconciliation({
     ...catalog.manifestPaths.map((manifestPath) =>
       sourceRef(root, "family_manifest", manifestPath),
     ),
-    sourceRef(
-      root,
-      "fixture_registry",
-      "tools/frontend_visual_fixture_registry.json",
-    ),
+    sourceRef(root, "fixture_registry", registryPath, { bytes: registryBytes }),
     sourceRef(root, "renderer_profile", rendererProfilePath),
     sourceRef(root, "capture_normalization", "tools/frontend_visual_normalization.json"),
     {

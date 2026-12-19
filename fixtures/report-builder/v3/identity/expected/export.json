@@ -1,0 +1,82 @@
+{
+  "slides": 6,
+  "pages": {
+    "slides": 6,
+    "steps": 10
+  },
+  "step_counts": [
+    1,
+    2,
+    3,
+    2,
+    1,
+    1
+  ],
+  "excluded_speaker_note": "PRIVATE-NOTES-8351",
+  "covered_table": {
+    "embedded_size": [
+      1408,
+      808
+    ],
+    "opaque_black_rect_in_cropped_image": {
+      "x": 948,
+      "y": 54,
+      "w": 366,
+      "h": 63
+    },
+    "probe_original_xy": [
+      980,
+      96
+    ],
+    "probe_original_rgb": [
+      255,
+      63,
+      174
+    ],
+    "probe_cropped_xy": [
+      964,
+      80
+    ],
+    "expected_cropped_rgb": [
+      0,
+      0,
+      0
+    ],
+    "expected_no_metadata": true
+  },
+  "replacement": {
+    "file": "replacement.png",
+    "sha256": "98b728bc43908a875fec4727c1cac8798bd074a516d777a0bea5db1597743755",
+    "expected_export_reason": "image_unavailable",
+    "image_reason": "file_changed",
+    "reapply_cover_after_review": {
+      "x": 652,
+      "y": 70,
+      "w": 366,
+      "h": 63
+    }
+  },
+  "gif": {
+    "frame_count": 2,
+    "display_index_zero_based": 0,
+    "first_frame_probe_xy": [
+      20,
+      20
+    ],
+    "second_frame_forbidden_text": "FRAME 2",
+    "size": [
+      960,
+      370
+    ],
+    "first_frame_rgb": [
+      255,
+      255,
+      255
+    ],
+    "second_frame_rgb": [
+      99,
+      51,
+      148
+    ]
+  }
+}

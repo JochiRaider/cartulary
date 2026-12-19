@@ -1,0 +1,46 @@
+{
+  "decks": {
+    "before-after": [
+      1,
+      2
+    ],
+    "full-map": [
+      4
+    ],
+    "key-step": [
+      2
+    ],
+    "overlap": [
+      2
+    ],
+    "sequence": [
+      2
+    ],
+    "text-only": [
+      1
+    ]
+  },
+  "slides": 7,
+  "steps": 14,
+  "endpoint": {
+    "size": [
+      1040,
+      410
+    ],
+    "covers": [
+      {
+        "x": 612,
+        "y": 78,
+        "w": 180,
+        "h": 22
+      },
+      {
+        "x": 96,
+        "y": 260,
+        "w": 240,
+        "h": 22
+      }
+    ]
+  },
+  "selected_box": "WS114"
+}

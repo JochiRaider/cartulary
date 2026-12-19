@@ -2,13 +2,17 @@
 
 [Report builder / parent](../README.md)
 
-The deck list, the builder's first screen (design §13.2): one dense row per
-active deck with its title and last change, in the server's order, paged with
-`Show more`. Editors see Create, Open, Rename, Copy and Retire; viewers see
-Open. Create is one dialog with three starting points, an empty deck, a
-starter deck or a single starter slide, and opens the new deck. Rename edits
-the title in its row with a save that names only the title (Table 6-C); Copy
-reads the deck and creates a new one from its document; Retire asks in a
+The deck list (Design §13.2) preserves server order across `Show more`
+pages. Each row shows the title and last change. Active decks precede
+retired decks, including when a page contains only retired decks.
+Every reader can Open. Editors and higher incident roles can Create and
+can Rename, Copy or Retire an active deck. A row marked Retired offers
+only Open. The deck remains readable, with Present and Past exports.
+
+Create offers an empty deck, a starter deck or a single starter slide
+and opens the new deck. Rename edits the title in its row with a save
+that names only the title (Table 6-C). Copy reads the deck and creates
+a new one from its document. Retire asks in a
 destructive-confirmation dialog (§12.8). On `composition_draft_version_conflict`
 a rename reads the deck and tries once more on its current version, and a
 retire shows that the deck changed and waits for a second confirmation. A

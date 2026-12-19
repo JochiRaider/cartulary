@@ -16,6 +16,7 @@
       "vitest/globals"
     ],
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "tsBuildInfoFile": "../../.cache/cartulary/typescript/web-e2e.tsbuildinfo"
   },
   "include": [

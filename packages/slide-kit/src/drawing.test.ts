@@ -812,6 +812,85 @@ describe("slide kit drawing in Chromium", () => {
     }
   });
 
+  it("fits small text to the slide body across reveals without resizing short columns", async () => {
+    const { page, context, outside } = await openKit();
+    const block = (
+      block_id: string,
+      lines: number,
+      step: number,
+    ): TextBlock => ({
+      block_id,
+      kind: "text",
+      step,
+      dimmed: false,
+      height: null,
+      sources: [],
+      text: {
+        markdown: Array.from(
+          { length: lines },
+          (_, i) => `${i + 1}. Timed event`,
+        ).join("\n"),
+        size: "small",
+      },
+      diagram: null,
+      image: null,
+    });
+    const slide: Slide = {
+      slide_id: "s_key",
+      title: "Event key",
+      notes: "",
+      rows: [
+        {
+          height: null,
+          columns: [
+            { width: 6, blocks: [block("short", 1, 0)] },
+            { width: 6, blocks: [block("early", 15, 0), block("late", 15, 1)] },
+          ],
+        },
+      ],
+    };
+    try {
+      const looks = await page.evaluate(async (value) => {
+        const global = globalThis as unknown as KitGlobal;
+        const host = document.createElement("div");
+        host.style.transform = "scale(0.5)";
+        document.body.appendChild(host);
+        const root = host.attachShadow({ mode: "open" });
+        const frames = [];
+        for (const step of [0, 1]) {
+          const drawn = global.kit.slide.drawSlide(root, value, step, {
+            diagrams: new Map(),
+            images: new Map(),
+          });
+          await drawn.ready;
+          const body = root.querySelector(".body");
+          if (!body) throw new Error("Missing slide body");
+          frames.push(
+            [...root.querySelectorAll(".text")].map((node) => ({
+              size: Number.parseFloat(getComputedStyle(node).fontSize),
+              fits:
+                node.getBoundingClientRect().bottom <=
+                body.getBoundingClientRect().bottom,
+            })),
+          );
+          drawn.dispose();
+        }
+        host.remove();
+        return frames;
+      }, slide);
+      expect(looks[0]).toEqual(looks[1]);
+      const [short, early, late] = looks[0] ?? [];
+      expect(short).toEqual({ size: 17, fits: true });
+      expect(early?.size).toBeLessThan(17);
+      expect(early?.size).toBeGreaterThanOrEqual(10);
+      expect(early?.fits).toBe(true);
+      expect(late).toEqual(early);
+      expect(outside).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+
   it("fades a dimmed block to 40% with everything drawn on it and leaves the other blocks whole", async () => {
     const { page, context, outside } = await openKit();
     const block = (block_id: string, dimmed: boolean): TextBlock => ({

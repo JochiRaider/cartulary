@@ -3702,9 +3702,10 @@ guarantees.
   In the builder's live view and in presentation, no pixel under a cover shows
   the original's value and no element of the slide draws the uncovered
   original. For a source PNG and a source JPEG that carry location and author
-  metadata and an embedded thumbnail, the exported PDF holds the image as a
-  PNG encoded from the cropped pixels with every covered pixel opaque black;
-  no covered pixel's original value, no metadata, no thumbnail and no copy of
+  metadata and an embedded thumbnail, the export Job provides a metadata-free
+  PNG encoded from the cropped pixels with every covered pixel opaque black.
+  The PDF preserves those covered pixels through re-encoding. No covered
+  pixel's original value, no source metadata, no thumbnail and no copy of
   the original file can be found in the PDF, and the PDF holds no shape drawn
   over the original.
   - Claim: `snapshot_reporting`

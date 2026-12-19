@@ -1,0 +1,463 @@
+{
+  "schema_id": "cartulary.report_builder_fixture_manifest.v1",
+  "fixture_id": "report-builder",
+  "revision": 3,
+  "files": [
+    {
+      "logical_path": "cases/broken-slide-7.v2.json",
+      "size_bytes": 5198,
+      "sha256": "31ed7be4da15f79a43b163ff11273c68d76d0b937c255715605891f104de9230",
+      "media_type": "application/json",
+      "role": "deck",
+      "license": "project"
+    },
+    {
+      "logical_path": "cases/expected/cases.json",
+      "size_bytes": 485,
+      "sha256": "c4fac77247a3d8d795b5f41146c3771e1903619e0762787526b6f4176a6f12e3",
+      "media_type": "application/json",
+      "role": "expectation",
+      "license": "project"
+    },
+    {
+      "logical_path": "cases/hostile-text.v2.json",
+      "size_bytes": 1040,
+      "sha256": "87ccf9dfc3306325ed63463ba650da90be60832ae45824ee12a409a154c3024d",
+      "media_type": "application/json",
+      "role": "deck",
+      "license": "project"
+    },
+    {
+      "logical_path": "identity/bindings.json",
+      "size_bytes": 872,
+      "sha256": "2b554c3226274f1cd1d7cfd575b67ce89738b8f165888cac9daa9dbf4bb42841",
+      "media_type": "application/json",
+      "role": "bindings",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "logical_path": "identity/decks/walkthrough.v2.json",
+      "size_bytes": 15521,
+      "sha256": "b91c64c6ab8b68c1a3b59daa222d5c38b62ce935505b6442d46aafa85e24f539",
+      "media_type": "application/json",
+      "role": "deck",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "logical_path": "identity/expected/export.json",
+      "size_bytes": 1312,
+      "sha256": "f9bb8f1b527d9f200b2376542eb3a405d8a4e51bc40876f6e517f13b7cfc28f9",
+      "media_type": "application/json",
+      "role": "expectation",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "logical_path": "identity/expected/images.json",
+      "size_bytes": 513,
+      "sha256": "6cbd9acd3abf284fd56762d43236a67852a3e6d36aad24cb085c6e0bb9922b03",
+      "media_type": "application/json",
+      "role": "expectation",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "logical_path": "identity/expected/map.json",
+      "size_bytes": 5117,
+      "sha256": "182844472d8acf165b059be1e70a83b7cd90107c2ed117664bce94392c28aae2",
+      "media_type": "application/json",
+      "role": "expectation",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "logical_path": "identity/images/first-success.jpg",
+      "size_bytes": 70816,
+      "sha256": "7b66279c55467b5db7a045372bfadd548b0f0a881a34888bd81c5cb74b13a65f",
+      "media_type": "image/jpeg",
+      "role": "image",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "logical_path": "identity/images/last-failure.png",
+      "size_bytes": 28411,
+      "sha256": "b8a3d2673abfee3374eeb3f588a8483e32309efbfff566b815250c5f038b28a5",
+      "media_type": "image/png",
+      "role": "image",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "logical_path": "identity/images/managed-device.jpg",
+      "size_bytes": 70883,
+      "sha256": "da135cb2e9df34d3ddca9f4db2e844a984c43b36c0a30646181551b0a9d76a52",
+      "media_type": "image/jpeg",
+      "role": "image",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "logical_path": "identity/images/readme_banner.webp",
+      "size_bytes": 748426,
+      "sha256": "aa167010d3dc7ee7d3a90d18281f0caa0da86b667720e623685fad85c90d6c81",
+      "media_type": "image/webp",
+      "role": "image",
+      "license": "MIT"
+    },
+    {
+      "logical_path": "identity/images/replacement.png",
+      "size_bytes": 66849,
+      "sha256": "98b728bc43908a875fec4727c1cac8798bd074a516d777a0bea5db1597743755",
+      "media_type": "image/png",
+      "role": "image",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "logical_path": "identity/images/result-strip.gif",
+      "size_bytes": 20645,
+      "sha256": "d6d07ed5f0b4a67922fdf10e5a89650852068d73473341267e83df34b2a798ab",
+      "media_type": "image/gif",
+      "role": "image",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "logical_path": "identity/images/shield_3d.png",
+      "size_bytes": 30024,
+      "sha256": "3c1cc1b14f8dd43e8532f9fb751769cd68382a9f25c012b0549e352a8d953a94",
+      "media_type": "image/png",
+      "role": "image",
+      "license": "MIT"
+    },
+    {
+      "logical_path": "identity/images/sign-ins.png",
+      "size_bytes": 65596,
+      "sha256": "b27a5a9a4c9094209697e81a2873a20b5eece2653ca90b18dadc3f1ab950c7c7",
+      "media_type": "image/png",
+      "role": "image",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "logical_path": "identity/records/entities.csv",
+      "size_bytes": 607,
+      "sha256": "9651403bce6e5d0a69ffbd12eeaca7b51249a1de9728d6789482f2df3c9cb455",
+      "media_type": "text/csv",
+      "role": "records",
+      "license": "CC-BY-4.0",
+      "columns": [
+        {
+          "name": "key",
+          "field_keys": []
+        },
+        {
+          "name": "kind",
+          "field_keys": []
+        },
+        {
+          "name": "display",
+          "field_keys": [
+            "host.display_name",
+            "identity.display_name"
+          ]
+        },
+        {
+          "name": "origin",
+          "field_keys": []
+        }
+      ]
+    },
+    {
+      "logical_path": "identity/records/events.csv",
+      "size_bytes": 3509,
+      "sha256": "45cc835b73f03e2cd5b26fa43c100a36b2c9a149565940570149778d8889a894",
+      "media_type": "text/csv",
+      "role": "records",
+      "license": "CC-BY-4.0",
+      "columns": [
+        {
+          "name": "key",
+          "field_keys": []
+        },
+        {
+          "name": "utc",
+          "field_keys": [
+            "timeline.activity_utc_text"
+          ]
+        },
+        {
+          "name": "origin",
+          "field_keys": []
+        },
+        {
+          "name": "origin_id",
+          "field_keys": []
+        },
+        {
+          "name": "synopsis",
+          "field_keys": [
+            "timeline.activity_synopsis_text"
+          ]
+        },
+        {
+          "name": "host_keys",
+          "field_keys": [
+            "timeline.host_refs"
+          ]
+        },
+        {
+          "name": "account_keys",
+          "field_keys": [
+            "timeline.identity_refs"
+          ]
+        }
+      ]
+    },
+    {
+      "logical_path": "identity/records/sign-ins.csv",
+      "size_bytes": 2081,
+      "sha256": "43f9b1f0af123102a79db0f760f58b1b20ef1d6b62f6458697f17d39a6246718",
+      "media_type": "text/csv",
+      "role": "records",
+      "license": "CC-BY-4.0",
+      "columns": [
+        {
+          "name": "event_key",
+          "field_keys": []
+        },
+        {
+          "name": "id",
+          "field_keys": []
+        },
+        {
+          "name": "utc",
+          "field_keys": []
+        },
+        {
+          "name": "account",
+          "field_keys": []
+        },
+        {
+          "name": "source_ip",
+          "field_keys": []
+        },
+        {
+          "name": "device",
+          "field_keys": []
+        },
+        {
+          "name": "managed",
+          "field_keys": []
+        },
+        {
+          "name": "application",
+          "field_keys": []
+        },
+        {
+          "name": "result_code",
+          "field_keys": []
+        },
+        {
+          "name": "policy_status",
+          "field_keys": []
+        }
+      ]
+    },
+    {
+      "logical_path": "identity/source/azure_brute_force.json",
+      "size_bytes": 8617,
+      "sha256": "a1a4f48685e7adc47a3ca2717ea7aba7bfd11aeabb91aec5c800b02c16cb3ffd",
+      "media_type": "application/json",
+      "role": "source",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "logical_path": "identity/source/azure_normal_corporate.json",
+      "size_bytes": 5391,
+      "sha256": "5c0f0e7aac9c18f35a2ea23e2c8f58d0964eb521614202bfc261b477ca459fe7",
+      "media_type": "application/json",
+      "role": "source",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "logical_path": "licenses/ATTRIBUTION.txt",
+      "size_bytes": 521,
+      "sha256": "28f2297c263768856485de3d472ec312a44f4b8372b97122a645af2b06f1a03b",
+      "media_type": "text/plain",
+      "role": "license",
+      "license": "project"
+    },
+    {
+      "logical_path": "licenses/LogTriage.txt",
+      "size_bytes": 394,
+      "sha256": "ca58296e283993ff671a704094e5f864f1498523ef3bb8b91cc2d86c8bf6d3e8",
+      "media_type": "text/plain",
+      "role": "license",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "logical_path": "licenses/Microsoft-MIT.txt",
+      "size_bytes": 1141,
+      "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+      "media_type": "text/plain",
+      "role": "license",
+      "license": "MIT"
+    },
+    {
+      "logical_path": "provenance.json",
+      "size_bytes": 3233,
+      "sha256": "55f19bda2e52f6c5da0051b945bd4d95f72e18c8767c73106d2457df1ddb8b6a",
+      "media_type": "application/json",
+      "role": "provenance",
+      "license": "project"
+    },
+    {
+      "logical_path": "story/bindings.json",
+      "size_bytes": 918,
+      "sha256": "9a504b9c6b6367884ea9c488949c956b5ca0c31d4ac716064381f811c0b42e86",
+      "media_type": "application/json",
+      "role": "bindings",
+      "license": "project"
+    },
+    {
+      "logical_path": "story/expected/export.json",
+      "size_bytes": 545,
+      "sha256": "439baff7ac886bcaed1361626f23ead4a7a1d6fd8083bcde2dc42ab46fbeb6d2",
+      "media_type": "application/json",
+      "role": "expectation",
+      "license": "project"
+    },
+    {
+      "logical_path": "story/images/dc01-system-log.png",
+      "size_bytes": 33217,
+      "sha256": "e8dfc590537fb3a1068de259d8ecdac401e04f86041b67564310fce67f327f43",
+      "media_type": "image/png",
+      "role": "image",
+      "license": "project"
+    },
+    {
+      "logical_path": "story/images/endpoint-alert.png",
+      "size_bytes": 32033,
+      "sha256": "ed5802f50381bb128413422c52659d0635ab206ae3bd53150745acb49b20beaf",
+      "media_type": "image/png",
+      "role": "image",
+      "license": "project"
+    },
+    {
+      "logical_path": "story/images/proxy-log.png",
+      "size_bytes": 28478,
+      "sha256": "50eb022fa4fbfb828a06712dab8474238cdd849c6eed3bf8c4fead80cec4d3e0",
+      "media_type": "image/png",
+      "role": "image",
+      "license": "project"
+    },
+    {
+      "logical_path": "story/images/vpn-sign-ins.png",
+      "size_bytes": 29179,
+      "sha256": "b925428dba488b312c2bdd235bf4dedd2a53ff7acf8bb153ad5dc1a658ce7c59",
+      "media_type": "image/png",
+      "role": "image",
+      "license": "project"
+    },
+    {
+      "logical_path": "story/records/entities.csv",
+      "size_bytes": 300,
+      "sha256": "26b6f2c23e41c1775291c287ef0eabb11a1586bd1d4150d4d270b41f6e9775f4",
+      "media_type": "text/csv",
+      "role": "records",
+      "license": "project",
+      "columns": [
+        {
+          "name": "key",
+          "field_keys": []
+        },
+        {
+          "name": "kind",
+          "field_keys": []
+        },
+        {
+          "name": "display",
+          "field_keys": [
+            "host.display_name",
+            "identity.display_name"
+          ]
+        },
+        {
+          "name": "origin",
+          "field_keys": []
+        }
+      ]
+    },
+    {
+      "logical_path": "story/records/events.csv",
+      "size_bytes": 853,
+      "sha256": "c2dc03b5695061420771f58d59de0f088ab83d1ca4c5e23b35f1ef9270977f10",
+      "media_type": "text/csv",
+      "role": "records",
+      "license": "project",
+      "columns": [
+        {
+          "name": "key",
+          "field_keys": []
+        },
+        {
+          "name": "utc",
+          "field_keys": [
+            "timeline.activity_utc_text"
+          ]
+        },
+        {
+          "name": "origin",
+          "field_keys": []
+        },
+        {
+          "name": "origin_id",
+          "field_keys": []
+        },
+        {
+          "name": "synopsis",
+          "field_keys": [
+            "timeline.activity_synopsis_text"
+          ]
+        },
+        {
+          "name": "host_keys",
+          "field_keys": [
+            "timeline.host_refs"
+          ]
+        },
+        {
+          "name": "account_keys",
+          "field_keys": [
+            "timeline.identity_refs"
+          ]
+        }
+      ]
+    }
+  ],
+  "shared_decks": [
+    {
+      "logical_path": "before-after.v2.json",
+      "size_bytes": 8666,
+      "sha256": "f220d04a5b0c3c90c8cb77b7fd0b938e3861fddb7ab2e2d4e2fbc9bfdf6164f2"
+    },
+    {
+      "logical_path": "full-map.v2.json",
+      "size_bytes": 8597,
+      "sha256": "44446e2c7f92d8bb55e9ccd114ba81ca131f61ce3cbce1bb30f859cc7274b78a"
+    },
+    {
+      "logical_path": "key-step.v2.json",
+      "size_bytes": 8724,
+      "sha256": "8c706602782954da04cab7553381665b5e591e02bb6f5bd74e228b24111ceea5"
+    },
+    {
+      "logical_path": "overlap.v2.json",
+      "size_bytes": 3281,
+      "sha256": "2e7903bb813ab3c5dd184f58a272024d267b0e8ee9ab67a014cb04ec80f1476b"
+    },
+    {
+      "logical_path": "sequence.v2.json",
+      "size_bytes": 3911,
+      "sha256": "cf5a33e118f59056c8b60fcfd68ece39a889e7f4bff7b4c7e999d24ebe5cf547"
+    },
+    {
+      "logical_path": "text-only.v2.json",
+      "size_bytes": 2127,
+      "sha256": "4a46ed68ac814dd95ed6ad3610f6c4efbcef10c9777f719f40da39d7f2529d23"
+    }
+  ]
+}

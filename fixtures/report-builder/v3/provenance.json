@@ -1,0 +1,76 @@
+{
+  "retrieval_date": "2026-12-18",
+  "originals": [
+    {
+      "file": "identity/source/azure_brute_force.json",
+      "upstream": "https://github.com/logtriage-cyber/security-log-samples/blob/ba094e84e3d0c5d7c66b3431baf3de98db529727/samples/azure-ad-signin/malicious/azure_brute_force.json",
+      "blob_sha1": "020f65f772ec7a0600e6ea05381a238c3ad7b04f",
+      "license": "CC-BY-4.0",
+      "published_sha256": "a1a4f48685e7adc47a3ca2717ea7aba7bfd11aeabb91aec5c800b02c16cb3ffd"
+    },
+    {
+      "file": "identity/source/azure_normal_corporate.json",
+      "upstream": "https://github.com/logtriage-cyber/security-log-samples/blob/ba094e84e3d0c5d7c66b3431baf3de98db529727/samples/azure-ad-signin/benign/azure_normal_corporate.json",
+      "blob_sha1": "967927e675652684a4fcc40de4beda6e7510d258",
+      "license": "CC-BY-4.0",
+      "published_sha256": "5c0f0e7aac9c18f35a2ea23e2c8f58d0964eb521614202bfc261b477ca459fe7"
+    },
+    {
+      "file": "identity/images/shield_3d.png",
+      "upstream": "https://github.com/microsoft/fluentui-emoji/blob/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Shield/3D/shield_3d.png",
+      "blob_sha1": "75575b6cfd1dd74c5a51c3c1f815c18e622f3ff7",
+      "license": "MIT"
+    },
+    {
+      "file": "identity/images/readme_banner.webp",
+      "upstream": "https://github.com/microsoft/fluentui-emoji/blob/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/art/readme_banner.webp",
+      "blob_sha1": "f6eb7a4297d1d4e8445688e4ae78c3cc3925aa69",
+      "license": "MIT"
+    },
+    {
+      "file": "licenses/LogTriage.txt",
+      "upstream": "https://github.com/logtriage-cyber/security-log-samples/blob/ba094e84e3d0c5d7c66b3431baf3de98db529727/LICENSE",
+      "blob_sha1": "0c7156f24919475bf5694095e75b2ceeb48ef8c2",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "file": "licenses/Microsoft-MIT.txt",
+      "upstream": "https://github.com/microsoft/fluentui-emoji/blob/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/LICENSE",
+      "blob_sha1": "9e841e7a26e4eb057b24511e7b92d42b257a80e5",
+      "license": "MIT"
+    }
+  ],
+  "adaptations": [
+    {
+      "source": "LogTriage",
+      "members": [
+        "identity/records",
+        "identity/decks",
+        "identity/images"
+      ],
+      "changes": "Project selected fields, add simulated review events and render sign-in examples. The two original JSON samples are unchanged. Microsoft images are separate originals."
+    },
+    {
+      "source": "Owner-supplied story-slide-samples.pdf",
+      "sha256": "ca1fec164289ea2d31ceb5a13ba2e475dc5c94d83e26ed8075ede03b98b72141",
+      "members": [
+        "story/images"
+      ],
+      "objects": {
+        "32": "endpoint-alert.png",
+        "34": "dc01-system-log.png",
+        "39": "vpn-sign-ins.png",
+        "44": "proxy-log.png"
+      },
+      "changes": "Lossless RGB extraction from embedded images. Prepend 40 black rows to the endpoint alert for the original crop."
+    },
+    {
+      "source": "Owner-supplied report builder seed kit",
+      "members": [
+        "identity"
+      ],
+      "sha256sums_digest": "7865c78913a119bd2c9948f9322f52215a316fd8f87563224928a9b0f0e3fcd5",
+      "changes": "Canonical deck with fixed IDs. Bind by block and move expectations to corpus-relative data."
+    }
+  ]
+}

@@ -510,6 +510,7 @@ type BrowserPartition struct {
 type BrowserStage struct {
 	Name            string   `json:"name"`
 	Target          string   `json:"target"`
+	SchedulerNeeds  []string `json:"scheduler_needs"`
 	SummaryChildren []string `json:"summary_children"`
 	Groups          []struct {
 		Partition      string   `json:"partition"`

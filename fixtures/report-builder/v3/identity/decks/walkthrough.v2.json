@@ -1,0 +1,462 @@
+{
+  "schema_id": "cartulary.report_composition.v2",
+  "slides": [
+    {
+      "notes": "PRIVATE-NOTES-8351. This exercise cannot establish who controlled the account.",
+      "rows": [
+        {
+          "columns": [
+            {
+              "blocks": [
+                {
+                  "block_id": "summary",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": null,
+                  "image": null,
+                  "kind": "text",
+                  "sources": [],
+                  "step": 0,
+                  "text": {
+                    "markdown": "**7 June 2026 · Identity review**\n\nOne unmanaged device made eight Microsoft 365 sign-in attempts in 21 seconds. The eighth succeeded.",
+                    "size": "large"
+                  }
+                },
+                {
+                  "block_id": "request",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": null,
+                  "image": null,
+                  "kind": "text",
+                  "sources": [],
+                  "step": 0,
+                  "text": {
+                    "markdown": "- Verify the 02:10 UTC session with the account owner.\n- Review activity after the successful sign-in.\n- Keep the later managed-device sign-in separate.",
+                    "size": "normal"
+                  }
+                }
+              ],
+              "width": 12
+            }
+          ],
+          "height": 1
+        },
+        {
+          "columns": [
+            {
+              "blocks": [
+                {
+                  "block_id": "credit",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": null,
+                  "image": null,
+                  "kind": "text",
+                  "sources": [],
+                  "step": 0,
+                  "text": {
+                    "markdown": "Synthetic records adapted from Security log samples by LogTriage (https://logtriage.app). CC BY 4.0 · https://creativecommons.org/licenses/by/4.0/",
+                    "size": "small"
+                  }
+                }
+              ],
+              "width": 12
+            }
+          ],
+          "height": null
+        }
+      ],
+      "slide_id": "brief",
+      "title": "Seven failed sign-ins, then a success"
+    },
+    {
+      "notes": "This is an analyst summary. Draft the independent event map from the records for the order test.",
+      "rows": [
+        {
+          "columns": [
+            {
+              "blocks": [
+                {
+                  "block_id": "summary-map",
+                  "diagram": {
+                    "dimmed_boxes": [],
+                    "marks": [],
+                    "mermaid": "flowchart LR\n    A[\"Unmanaged Linux device\"] --> B[\"Microsoft 365\"]\n    B --> C[\"7 failures\"]\n    B --> D[\"1 success\"]\n    E[\"Managed Windows device\"] --> F[\"SharePoint Online\"]\n    F --> G[\"1 later success\"]",
+                    "positions": [
+                      {
+                        "box": "A",
+                        "x": 135,
+                        "y": 80
+                      }
+                    ],
+                    "reveals": [
+                      {
+                        "arrows": [],
+                        "boxes": [
+                          "D"
+                        ],
+                        "step": 1
+                      }
+                    ]
+                  },
+                  "dimmed": false,
+                  "height": 1,
+                  "image": null,
+                  "kind": "diagram",
+                  "sources": [],
+                  "step": 0,
+                  "text": null
+                }
+              ],
+              "width": 12
+            }
+          ],
+          "height": 1
+        },
+        {
+          "columns": [
+            {
+              "blocks": [
+                {
+                  "block_id": "map-key",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": null,
+                  "image": null,
+                  "kind": "text",
+                  "sources": [],
+                  "step": 0,
+                  "text": {
+                    "markdown": "**02:10 UTC**   Unmanaged device     ·     **09:00 UTC**   Managed device\nThe observations share an account. The records do not identify the person behind either session.",
+                    "size": "normal"
+                  }
+                }
+              ],
+              "width": 12
+            }
+          ],
+          "height": null
+        }
+      ],
+      "slide_id": "map",
+      "title": "One account, two devices"
+    },
+    {
+      "notes": "Check the cover on the account field and the reveal on the last result.",
+      "rows": [
+        {
+          "columns": [
+            {
+              "blocks": [
+                {
+                  "block_id": "covered-table",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": 1,
+                  "image": {
+                    "alt": "Eight sign-ins, seven failures and one success.",
+                    "badge": null,
+                    "caption": "Microsoft 365 · 02:10 UTC",
+                    "covers": [
+                      {
+                        "h": 63,
+                        "w": 366,
+                        "x": 964,
+                        "y": 70
+                      }
+                    ],
+                    "crop": {
+                      "h": 808,
+                      "w": 1408,
+                      "x": 16,
+                      "y": 16
+                    },
+                    "evidence_record_id": "00000000-0000-4000-8000-000000000001",
+                    "file_sha256": "b27a5a9a4c9094209697e81a2873a20b5eece2653ca90b18dadc3f1ab950c7c7",
+                    "marks": [
+                      {
+                        "color": "red",
+                        "h": 58,
+                        "kind": "box",
+                        "step": 1,
+                        "text": "",
+                        "w": 320,
+                        "x": 1076,
+                        "y": 692
+                      }
+                    ]
+                  },
+                  "kind": "image",
+                  "sources": [],
+                  "step": 0,
+                  "text": null
+                }
+              ],
+              "width": 8
+            },
+            {
+              "blocks": [
+                {
+                  "block_id": "attempts",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": null,
+                  "image": null,
+                  "kind": "text",
+                  "sources": [],
+                  "step": 0,
+                  "text": {
+                    "markdown": "**02:10:01 to 02:10:19 UTC**\n\nSeven attempts failed. Each returned code `50126`.",
+                    "size": "normal"
+                  }
+                },
+                {
+                  "block_id": "result",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": null,
+                  "image": null,
+                  "kind": "text",
+                  "sources": [],
+                  "step": 2,
+                  "text": {
+                    "markdown": "**02:10:22 UTC**\n\nThe same source returned code `0`.",
+                    "size": "normal"
+                  }
+                }
+              ],
+              "width": 4
+            }
+          ],
+          "height": 1
+        }
+      ],
+      "slide_id": "turning-point",
+      "title": "The eighth attempt succeeded"
+    },
+    {
+      "notes": "Compare the device, source IP and result code. The card on the right appears on step 1.",
+      "rows": [
+        {
+          "columns": [
+            {
+              "blocks": [
+                {
+                  "block_id": "before",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": 1,
+                  "image": {
+                    "alt": "Failed sign-in from the unmanaged device at 02:10:19 UTC.",
+                    "badge": null,
+                    "caption": "Last failure",
+                    "covers": [],
+                    "crop": null,
+                    "evidence_record_id": "00000000-0000-4000-8000-000000000002",
+                    "file_sha256": "b8a3d2673abfee3374eeb3f588a8483e32309efbfff566b815250c5f038b28a5",
+                    "marks": []
+                  },
+                  "kind": "image",
+                  "sources": [],
+                  "step": 0,
+                  "text": null
+                }
+              ],
+              "width": 6
+            },
+            {
+              "blocks": [
+                {
+                  "block_id": "after",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": 1,
+                  "image": {
+                    "alt": "Successful sign-in from the same unmanaged device at 02:10:22 UTC.",
+                    "badge": null,
+                    "caption": "Three seconds later",
+                    "covers": [],
+                    "crop": null,
+                    "evidence_record_id": "00000000-0000-4000-8000-000000000003",
+                    "file_sha256": "7b66279c55467b5db7a045372bfadd548b0f0a881a34888bd81c5cb74b13a65f",
+                    "marks": []
+                  },
+                  "kind": "image",
+                  "sources": [],
+                  "step": 1,
+                  "text": null
+                }
+              ],
+              "width": 6
+            }
+          ],
+          "height": 1
+        }
+      ],
+      "slide_id": "comparison",
+      "title": "Only three seconds separate these results"
+    },
+    {
+      "notes": "The review interval is invented for this exercise. The two tracks overlap from 02:13 to 02:16 UTC.",
+      "rows": [
+        {
+          "columns": [
+            {
+              "blocks": [
+                {
+                  "block_id": "review-timing",
+                  "diagram": {
+                    "dimmed_boxes": [],
+                    "marks": [],
+                    "mermaid": "gantt\n    dateFormat YYYY-MM-DD HH:mm\n    axisFormat %H:%M\n    section Identity\n    Review sign-ins :a, 2026-06-07 02:12, 2026-06-07 02:16\n    section Endpoint\n    Review devices :b, 2026-06-07 02:13, 2026-06-07 02:17",
+                    "positions": [],
+                    "reveals": []
+                  },
+                  "dimmed": false,
+                  "height": 1,
+                  "image": null,
+                  "kind": "diagram",
+                  "sources": [],
+                  "step": 0,
+                  "text": null
+                }
+              ],
+              "width": 12
+            }
+          ],
+          "height": 1
+        },
+        {
+          "columns": [
+            {
+              "blocks": [
+                {
+                  "block_id": "exercise",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": null,
+                  "image": null,
+                  "kind": "text",
+                  "sources": [],
+                  "step": 0,
+                  "text": {
+                    "markdown": ":badge[Exercise]{.navy}  Both reviews were active from **02:13 to 02:16 UTC**. These are simulated analyst actions.",
+                    "size": "normal"
+                  }
+                }
+              ],
+              "width": 12
+            }
+          ],
+          "height": null
+        }
+      ],
+      "slide_id": "overlap",
+      "title": "Two reviewers worked in parallel"
+    },
+    {
+      "notes": "The arrows summarize outcomes. They are not packet evidence. Confirm only the first GIF frame appears.",
+      "rows": [
+        {
+          "columns": [
+            {
+              "blocks": [
+                {
+                  "block_id": "sign-in-sequence",
+                  "diagram": {
+                    "dimmed_boxes": [],
+                    "marks": [],
+                    "mermaid": "sequenceDiagram\n    participant D as Linux device\n    participant I as Sign-in service\n    participant W as Windows device\n    loop Seven attempts\n        D->>I: Microsoft 365\n        I-->>D: Failed\n    end\n    D->>I: Eighth attempt\n    I-->>D: Success\n    W->>I: SharePoint Online\n    I-->>W: Success",
+                    "positions": [],
+                    "reveals": []
+                  },
+                  "dimmed": false,
+                  "height": 1,
+                  "image": null,
+                  "kind": "diagram",
+                  "sources": [],
+                  "step": 0,
+                  "text": null
+                }
+              ],
+              "width": 7
+            },
+            {
+              "blocks": [
+                {
+                  "block_id": "results-timeline",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": 1,
+                  "image": {
+                    "alt": "Seven failures followed by one success, three seconds apart.",
+                    "badge": null,
+                    "caption": "Results in time order",
+                    "covers": [],
+                    "crop": null,
+                    "evidence_record_id": "00000000-0000-4000-8000-000000000005",
+                    "file_sha256": "d6d07ed5f0b4a67922fdf10e5a89650852068d73473341267e83df34b2a798ab",
+                    "marks": []
+                  },
+                  "kind": "image",
+                  "sources": [],
+                  "step": 0,
+                  "text": null
+                },
+                {
+                  "block_id": "managed-login",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": 1,
+                  "image": {
+                    "alt": "Successful SharePoint Online sign-in from the managed Windows device at 09:00 UTC.",
+                    "badge": null,
+                    "caption": "Later comparison · 09:00 UTC",
+                    "covers": [],
+                    "crop": null,
+                    "evidence_record_id": "00000000-0000-4000-8000-000000000004",
+                    "file_sha256": "da135cb2e9df34d3ddca9f4db2e844a984c43b36c0a30646181551b0a9d76a52",
+                    "marks": []
+                  },
+                  "kind": "image",
+                  "sources": [],
+                  "step": 0,
+                  "text": null
+                }
+              ],
+              "width": 5
+            }
+          ],
+          "height": 1
+        },
+        {
+          "columns": [
+            {
+              "blocks": [
+                {
+                  "block_id": "handoff",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": null,
+                  "image": null,
+                  "kind": "text",
+                  "sources": [],
+                  "step": 0,
+                  "text": {
+                    "markdown": "**Open question**   Did the account owner initiate the earlier session?",
+                    "size": "normal"
+                  }
+                }
+              ],
+              "width": 12
+            }
+          ],
+          "height": null
+        }
+      ],
+      "slide_id": "sequence",
+      "title": "A later login leaves the first session unresolved"
+    }
+  ]
+}

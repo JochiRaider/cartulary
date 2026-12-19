@@ -2,12 +2,26 @@
   "schema_id": "cartulary.report_composition.v2",
   "slides": [
     {
-      "notes": "",
+      "notes": "The domain activity includes reuse of an admin hash. The VPN cleanup ended at 18:00 on 4 November. Isolation began at 05:00 on 7 November, after encryption had started on the VM hosts.",
       "rows": [
         {
           "columns": [
             {
               "blocks": [
+                {
+                  "block_id": "b_interval",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": null,
+                  "image": null,
+                  "kind": "text",
+                  "sources": [],
+                  "step": 0,
+                  "text": {
+                    "markdown": ":seg[02–07 NOV 2026    /    INCIDENT TIMELINE]{.navy} :seg[04 NOV   18:00    /    VPN CLEANUP ENDED]{.blue} :seg[07 NOV   05:00    /    ISOLATION STARTED]{.blue}",
+                    "size": "normal"
+                  }
+                },
                 {
                   "block_id": "b_gantt",
                   "diagram": {
@@ -19,22 +33,22 @@
                         "kind": "label",
                         "step": 1,
                         "text": "No alert fired here. The beacon never stopped.",
-                        "w": 430,
-                        "x": 560,
-                        "y": 492
+                        "w": 400,
+                        "x": 645,
+                        "y": 164
                       },
                       {
                         "color": "red",
-                        "h": -80,
+                        "h": -42,
                         "kind": "arrow",
                         "step": 1,
                         "text": "",
                         "w": 0,
-                        "x": 760,
-                        "y": 470
+                        "x": 845,
+                        "y": 164
                       }
                     ],
-                    "mermaid": "gantt\n  dateFormat YYYY-MM-DD HH:mm\n  axisFormat %d %b\n  tickInterval 1day\n  section VPN\n    Stolen session :crit, v1, 2026-11-03 02:00, 2026-11-04 09:00\n  section WS-114\n    Beacon to command server :crit, w1, 2026-11-02 14:00, 2026-11-07 16:00\n  section Files\n    Browsing :f1, 2026-11-03 03:00, 2026-11-03 20:00\n    38 GB copied out :crit, f2, 2026-11-03 20:00, 2026-11-04 08:00\n  section Domain\n    Admin hash reused :crit, d1, 2026-11-03 22:00, 2026-11-04 10:00\n    Attacker returns :crit, d2, 2026-11-06 23:00, 2026-11-07 15:00\n  section VM hosts\n    Encryption :crit, h1, 2026-11-07 04:00, 2026-11-07 13:00\n  section Response\n    VPN cleanup :active, r1, 2026-11-04 09:00, 2026-11-04 18:00\n    Believed clean :done, r2, 2026-11-04 18:00, 2026-11-07 05:00\n    Isolation :active, r3, 2026-11-07 05:00, 2026-11-07 18:00\n",
+                    "mermaid": "gantt\n  dateFormat YYYY-MM-DD HH:mm\n  axisFormat %d %b\n  tickInterval 1day\n  section VPN\n    Stolen session :crit, v1, 2026-11-03 02:00, 2026-11-04 09:00\n  section WS-114\n    Beacon to command server :crit, w1, 2026-11-02 14:00, 2026-11-07 16:00\n  section Files\n    Browsing :f1, 2026-11-03 03:00, 2026-11-03 20:00\n    38 GB out :crit, f2, 2026-11-03 20:00, 2026-11-04 08:00\n  section Domain\n    Hash reused :crit, d1, 2026-11-03 22:00, 2026-11-04 10:00\n    Attacker returns :crit, d2, 2026-11-06 23:00, 2026-11-07 15:00\n  section VM hosts\n    Encrypt :crit, h1, 2026-11-07 04:00, 2026-11-07 13:00\n  section Response\n    Cleanup :active, r1, 2026-11-04 09:00, 2026-11-04 18:00\n    Believed clean :done, r2, 2026-11-04 18:00, 2026-11-07 05:00\n    Isolation :active, r3, 2026-11-07 05:00, 2026-11-07 18:00\n",
                     "positions": [],
                     "reveals": []
                   },
@@ -54,7 +68,7 @@
         }
       ],
       "slide_id": "s_gantt",
-      "title": "The network looked clean for 59 hours. It was not."
+      "title": "Responders believed the network was clean for 59 hours"
     }
   ]
 }

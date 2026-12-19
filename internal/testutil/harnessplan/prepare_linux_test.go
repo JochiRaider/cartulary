@@ -563,11 +563,45 @@ func TestPlanPreparation(t *testing.T) {
 	})
 
 	t.Run("browser suites plan groups, lanes and target finalizers", func(t *testing.T) {
+		checkRegistry := func(graph *Graph, target string) {
+			t.Helper()
+			const check = "operation:harness.visual_registry_check"
+			visual := target == "browser-e2e-visual" || target == visualUpdateTarget
+			unit, exists := graph.Units[check]
+			if exists != visual {
+				t.Fatalf("visual registry prerequisite present = %t, want %t", exists, visual)
+			}
+			if visual && (!unit.FailurePolicy.BlockDescendants || unit.FixtureLease != "none" ||
+				len(unit.RowBindings) != 1 || unit.RowBindings[0].RowID != "web.design.static.visual_fixture_registry") {
+				t.Fatalf("expected one blocking, service-free visual registry check: %+v", unit)
+			}
+			// The ordinary visual suite also selects independent webserver-backed
+			// support assertions. Only snapshot groups consume the registry.
+			found := false
+			for id, group := range graph.Units {
+				if strings.HasPrefix(id, "browser_group:visual:") {
+					found = true
+					if !slices.Contains(group.Needs, check) {
+						t.Fatalf("missing registry prerequisite for %s: %v", id, group.Needs)
+					}
+				}
+			}
+			if found != visual {
+				t.Fatalf("visual group present = %t, want %t", found, visual)
+			}
+			if visual {
+				finalizer := graph.Units["browser_target_summary:"+target]
+				if finalizer == nil || !slices.Contains(finalizer.Needs, check) {
+					t.Fatalf("%s finalizer must be blocked by failed registry validation", target)
+				}
+			}
+		}
 		for _, suite := range []string{"functional", "stateful", "visual"} {
 			plan, err := Prepare(root, Request{Kind: "command", Target: "browser-e2e", Environment: environment(map[string]string{"SUITE": suite, "BROWSER_LANES": "2"})}, now, 42)
 			if err != nil {
 				t.Fatalf("%s: %v", suite, err)
 			}
+			checkRegistry(plan.Graph, "browser-e2e-"+suite)
 			groups, finalizers := 0, 0
 			for id, unit := range plan.Graph.Units {
 				switch {
@@ -600,6 +634,7 @@ func TestPlanPreparation(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		checkRegistry(update.Graph, visualUpdateTarget)
 		if _, ok := update.Graph.Units["browser_target_summary:browser-e2e-visual-update"]; !ok {
 			t.Fatal("the snapshot update reports under its own target")
 		}

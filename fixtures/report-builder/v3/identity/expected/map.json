@@ -1,0 +1,357 @@
+{
+  "selection": [
+    "S01",
+    "S02",
+    "S03",
+    "S04",
+    "S05",
+    "S06",
+    "S07",
+    "S08",
+    "T01",
+    "T02",
+    "T03",
+    "T04",
+    "T05",
+    "T06",
+    "T07",
+    "T08",
+    "T09",
+    "T10",
+    "T11",
+    "T12",
+    "T13",
+    "T14",
+    "T15",
+    "B01",
+    "B02",
+    "B03",
+    "T16",
+    "T17",
+    "B04",
+    "T18"
+  ],
+  "second_selection": [
+    "T18",
+    "B04",
+    "T17",
+    "T16",
+    "B03",
+    "B02",
+    "B01",
+    "T15",
+    "T14",
+    "T13",
+    "T12",
+    "T11",
+    "T10",
+    "T09",
+    "T08",
+    "T07",
+    "T06",
+    "T05",
+    "T04",
+    "T03",
+    "T02",
+    "T01",
+    "S08",
+    "S07",
+    "S06",
+    "S05",
+    "S04",
+    "S03",
+    "S02",
+    "S01"
+  ],
+  "boxes_in_first_appearance_order": [
+    "H1",
+    "A1",
+    "H6",
+    "A5",
+    "H7",
+    "A6",
+    "H4",
+    "H2",
+    "A2",
+    "H3",
+    "A3",
+    "H5",
+    "A4"
+  ],
+  "counts": {
+    "key_rows": 30,
+    "direct_lines": 24,
+    "circles": 6,
+    "spokes": 11
+  },
+  "order": [
+    {
+      "number": 1,
+      "event": "S01",
+      "shape": "undirected line",
+      "ends": [
+        "H1",
+        "A1"
+      ]
+    },
+    {
+      "number": 2,
+      "event": "S02",
+      "shape": "undirected line",
+      "ends": [
+        "H1",
+        "A1"
+      ]
+    },
+    {
+      "number": 3,
+      "event": "S03",
+      "shape": "undirected line",
+      "ends": [
+        "H1",
+        "A1"
+      ]
+    },
+    {
+      "number": 4,
+      "event": "S04",
+      "shape": "undirected line",
+      "ends": [
+        "H1",
+        "A1"
+      ]
+    },
+    {
+      "number": 5,
+      "event": "S05",
+      "shape": "undirected line",
+      "ends": [
+        "H1",
+        "A1"
+      ]
+    },
+    {
+      "number": 6,
+      "event": "S06",
+      "shape": "undirected line",
+      "ends": [
+        "H1",
+        "A1"
+      ]
+    },
+    {
+      "number": 7,
+      "event": "S07",
+      "shape": "undirected line",
+      "ends": [
+        "H1",
+        "A1"
+      ]
+    },
+    {
+      "number": 8,
+      "event": "S08",
+      "shape": "undirected line",
+      "ends": [
+        "H1",
+        "A1"
+      ]
+    },
+    {
+      "number": 9,
+      "event": "T01",
+      "shape": "undirected line",
+      "ends": [
+        "H6",
+        "A5"
+      ]
+    },
+    {
+      "number": 10,
+      "event": "T02",
+      "shape": "circle",
+      "ends": [
+        "H6",
+        "A5",
+        "A1"
+      ]
+    },
+    {
+      "number": 11,
+      "event": "T03",
+      "shape": "undirected line",
+      "ends": [
+        "H6",
+        "A5"
+      ]
+    },
+    {
+      "number": 12,
+      "event": "T04",
+      "shape": "undirected line",
+      "ends": [
+        "H1",
+        "A5"
+      ]
+    },
+    {
+      "number": 13,
+      "event": "T05",
+      "shape": "undirected line",
+      "ends": [
+        "H7",
+        "A6"
+      ]
+    },
+    {
+      "number": 14,
+      "event": "T06",
+      "shape": "undirected line",
+      "ends": [
+        "H1",
+        "A6"
+      ]
+    },
+    {
+      "number": 15,
+      "event": "T07",
+      "shape": "circle",
+      "ends": [
+        "H1"
+      ]
+    },
+    {
+      "number": 16,
+      "event": "T08",
+      "shape": "undirected line",
+      "ends": [
+        "H4",
+        "A6"
+      ]
+    },
+    {
+      "number": 17,
+      "event": "T09",
+      "shape": "circle",
+      "ends": [
+        "H6",
+        "A1",
+        "A5"
+      ]
+    },
+    {
+      "number": 18,
+      "event": "T10",
+      "shape": "undirected line",
+      "ends": [
+        "H7",
+        "A6"
+      ]
+    },
+    {
+      "number": 19,
+      "event": "T11",
+      "shape": "undirected line",
+      "ends": [
+        "H6",
+        "A5"
+      ]
+    },
+    {
+      "number": 20,
+      "event": "T12",
+      "shape": "circle",
+      "ends": [
+        "A1"
+      ]
+    },
+    {
+      "number": 21,
+      "event": "T13",
+      "shape": "undirected line",
+      "ends": [
+        "H7",
+        "A6"
+      ]
+    },
+    {
+      "number": 22,
+      "event": "T14",
+      "shape": "undirected line",
+      "ends": [
+        "A5",
+        "A6"
+      ]
+    },
+    {
+      "number": 23,
+      "event": "T15",
+      "shape": "undirected line",
+      "ends": [
+        "H6",
+        "A5"
+      ]
+    },
+    {
+      "number": 24,
+      "event": "B01",
+      "shape": "undirected line",
+      "ends": [
+        "H2",
+        "A2"
+      ]
+    },
+    {
+      "number": 25,
+      "event": "B02",
+      "shape": "undirected line",
+      "ends": [
+        "H3",
+        "A3"
+      ]
+    },
+    {
+      "number": 26,
+      "event": "B03",
+      "shape": "undirected line",
+      "ends": [
+        "H4",
+        "A1"
+      ]
+    },
+    {
+      "number": 27,
+      "event": "T16",
+      "shape": "undirected line",
+      "ends": [
+        "H4",
+        "A5"
+      ]
+    },
+    {
+      "number": 28,
+      "event": "T17",
+      "shape": "circle",
+      "ends": [
+        "H7",
+        "A6",
+        "A5"
+      ]
+    },
+    {
+      "number": 29,
+      "event": "B04",
+      "shape": "undirected line",
+      "ends": [
+        "H5",
+        "A4"
+      ]
+    },
+    {
+      "number": 30,
+      "event": "T18",
+      "shape": "circle",
+      "ends": []
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "walkthrough": {
+    "images": {
+      "covered-table": {
+        "file": "sign-ins.png",
+        "events": [
+          "S01",
+          "S02",
+          "S03",
+          "S04",
+          "S05",
+          "S06",
+          "S07",
+          "S08"
+        ]
+      },
+      "before": {
+        "file": "last-failure.png",
+        "events": [
+          "S07"
+        ]
+      },
+      "after": {
+        "file": "first-success.jpg",
+        "events": [
+          "S08"
+        ]
+      },
+      "managed-login": {
+        "file": "managed-device.jpg",
+        "events": [
+          "B03"
+        ]
+      },
+      "results-timeline": {
+        "file": "result-strip.gif",
+        "events": [
+          "S01",
+          "S02",
+          "S03",
+          "S04",
+          "S05",
+          "S06",
+          "S07",
+          "S08"
+        ]
+      }
+    },
+    "sources": {}
+  }
+}

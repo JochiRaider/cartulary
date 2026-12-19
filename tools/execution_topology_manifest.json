@@ -576,6 +576,9 @@
       {
         "name": "visual",
         "target": "browser-e2e-visual",
+        "scheduler_needs": [
+          "harness.visual_registry_check"
+        ],
         "schedule_tags": [
           "service_backed_full",
           "service_backed_release_browser"

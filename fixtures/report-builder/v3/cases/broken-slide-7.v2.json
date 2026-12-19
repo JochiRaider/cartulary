@@ -1,0 +1,225 @@
+{
+  "schema_id": "cartulary.report_composition.v2",
+  "slides": [
+    {
+      "notes": "",
+      "rows": [
+        {
+          "columns": [
+            {
+              "blocks": [
+                {
+                  "block_id": "b1",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": null,
+                  "image": null,
+                  "kind": "text",
+                  "sources": [],
+                  "step": 0,
+                  "text": {
+                    "markdown": "Review 1",
+                    "size": "normal"
+                  }
+                }
+              ],
+              "width": 12
+            }
+          ],
+          "height": 1
+        }
+      ],
+      "slide_id": "s1",
+      "title": "Step 1"
+    },
+    {
+      "notes": "",
+      "rows": [
+        {
+          "columns": [
+            {
+              "blocks": [
+                {
+                  "block_id": "b2",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": null,
+                  "image": null,
+                  "kind": "text",
+                  "sources": [],
+                  "step": 0,
+                  "text": {
+                    "markdown": "Review 2",
+                    "size": "normal"
+                  }
+                }
+              ],
+              "width": 12
+            }
+          ],
+          "height": 1
+        }
+      ],
+      "slide_id": "s2",
+      "title": "Step 2"
+    },
+    {
+      "notes": "",
+      "rows": [
+        {
+          "columns": [
+            {
+              "blocks": [
+                {
+                  "block_id": "b3",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": null,
+                  "image": null,
+                  "kind": "text",
+                  "sources": [],
+                  "step": 0,
+                  "text": {
+                    "markdown": "Review 3",
+                    "size": "normal"
+                  }
+                }
+              ],
+              "width": 12
+            }
+          ],
+          "height": 1
+        }
+      ],
+      "slide_id": "s3",
+      "title": "Step 3"
+    },
+    {
+      "notes": "",
+      "rows": [
+        {
+          "columns": [
+            {
+              "blocks": [
+                {
+                  "block_id": "b4",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": null,
+                  "image": null,
+                  "kind": "text",
+                  "sources": [],
+                  "step": 0,
+                  "text": {
+                    "markdown": "Review 4",
+                    "size": "normal"
+                  }
+                }
+              ],
+              "width": 12
+            }
+          ],
+          "height": 1
+        }
+      ],
+      "slide_id": "s4",
+      "title": "Step 4"
+    },
+    {
+      "notes": "",
+      "rows": [
+        {
+          "columns": [
+            {
+              "blocks": [
+                {
+                  "block_id": "b5",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": null,
+                  "image": null,
+                  "kind": "text",
+                  "sources": [],
+                  "step": 0,
+                  "text": {
+                    "markdown": "Review 5",
+                    "size": "normal"
+                  }
+                }
+              ],
+              "width": 12
+            }
+          ],
+          "height": 1
+        }
+      ],
+      "slide_id": "s5",
+      "title": "Step 5"
+    },
+    {
+      "notes": "",
+      "rows": [
+        {
+          "columns": [
+            {
+              "blocks": [
+                {
+                  "block_id": "b6",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": null,
+                  "image": null,
+                  "kind": "text",
+                  "sources": [],
+                  "step": 0,
+                  "text": {
+                    "markdown": "Review 6",
+                    "size": "normal"
+                  }
+                }
+              ],
+              "width": 12
+            }
+          ],
+          "height": 1
+        }
+      ],
+      "slide_id": "s6",
+      "title": "Step 6"
+    },
+    {
+      "notes": "",
+      "rows": [
+        {
+          "columns": [
+            {
+              "blocks": [
+                {
+                  "block_id": "b7",
+                  "diagram": {
+                    "dimmed_boxes": [],
+                    "marks": [],
+                    "mermaid": "flowchart LR\n  A[Unclosed\n",
+                    "positions": [],
+                    "reveals": []
+                  },
+                  "dimmed": false,
+                  "height": null,
+                  "image": null,
+                  "kind": "diagram",
+                  "sources": [],
+                  "step": 0,
+                  "text": null
+                }
+              ],
+              "width": 12
+            }
+          ],
+          "height": 1
+        }
+      ],
+      "slide_id": "s7",
+      "title": "Step 7"
+    }
+  ]
+}

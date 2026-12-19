@@ -293,7 +293,8 @@ export function RetireDeckDialog(props: RetireDeckDialogProps) {
         </h2>
         <p id={`${id}-description`}>
           Retire <strong className="rb-deck-dialog__name">{props.title}</strong>
-          ? It leaves the deck list and can no longer be edited or exported.
+          ? It will be read-only. You can still present it and access past
+          exports.
         </p>
         {props.changed ? (
           <p className="rb-conflict" role="alert">

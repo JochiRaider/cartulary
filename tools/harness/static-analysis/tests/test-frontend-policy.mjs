@@ -23,8 +23,12 @@ function assertErrorDiagnostics(result, expected) {
 
 function frontendFixture(t) {
   const fixture = createFixture(t);
-  for (const name of ["grid-adapter", "protocol-ts", "test-utils", "ui-contracts", "view-contracts"]) {
-    fixture.write(`packages/${name}/package.json`, {
+  const roots = owner.rules.flatMap((rule) => (rule.restricted_imports ?? [])
+    .filter((entry) => entry.kind === "workspace_package_facade")
+    .flatMap((entry) => entry.package_roots));
+  for (const directory of new Set(roots)) {
+    const name = path.posix.basename(directory);
+    fixture.write(`${directory}/package.json`, {
       name: `@cartulary/${name}`,
       exports: name === "test-utils" ? { "./grid": "./src/grid.ts" } : {
         ".": "./src/index.ts", ...(name === "grid-adapter" ? { "./test-support": "./src/test-support.tsx" } : {}),

@@ -1892,6 +1892,202 @@
           "surface_kind": "workbook_shell"
         }
       }
+    },
+    {
+      "fixture_id": "visual.fixture.report_builder_covered_table",
+      "fixture_title": "Report builder covered table",
+      "status": "current",
+      "playwright_scenario_title": "Capture the covered sign-in table on the briefing canvas",
+      "golden_filename": "apps/web/e2e/visual-goldens/report-builder-covered-table-linux.png",
+      "golden_artifacts": [
+        "apps/web/e2e/visual-goldens/report-builder-covered-table-linux.png"
+      ],
+      "seed_id": "visual.seed.report_builder_covered_table",
+      "scroll_normalization": {
+        "kind": "top_left",
+        "anchor": "report-builder-workspace"
+      },
+      "capture_scope": {
+        "kind": "full_viewport"
+      },
+      "focus_state": {
+        "kind": "fixture_specific",
+        "description": "Focus is on the selected slide in the rail."
+      },
+      "editor_state": {
+        "kind": "fixture_specific",
+        "description": "The selected slide has finished drawing. No edit is in progress."
+      },
+      "inspector_state": {
+        "kind": "fixture_specific",
+        "description": "The builder drawer is closed."
+      },
+      "dynamic_masks": [
+        "Generated incident key and signed-in account name."
+      ],
+      "no_dynamic_regions": false,
+      "blocked_reason": "",
+      "replacement_fixture_id": "",
+      "catalog_row_ids": [
+        "module.reportcomposition.visual.builder_covered_table"
+      ],
+      "capture_profiles": {
+        "apps/web/e2e/visual-goldens/report-builder-covered-table-linux.png": {
+          "viewport_css_px": "1440x900",
+          "device_scale_factor": 1,
+          "browser_zoom_percent": 100,
+          "theme_id": "dark_graphite",
+          "density_id": "compact",
+          "surface_kind": "workbook_shell"
+        }
+      }
+    },
+    {
+      "fixture_id": "visual.fixture.report_builder_replaced_file",
+      "fixture_title": "Report builder replaced file",
+      "status": "current",
+      "playwright_scenario_title": "Capture the file replacement warning before adopting the new evidence",
+      "golden_filename": "apps/web/e2e/visual-goldens/report-builder-replaced-file-linux.png",
+      "golden_artifacts": [
+        "apps/web/e2e/visual-goldens/report-builder-replaced-file-linux.png"
+      ],
+      "seed_id": "visual.seed.report_builder_replaced_file",
+      "scroll_normalization": {
+        "kind": "top_left",
+        "anchor": "report-builder-workspace"
+      },
+      "capture_scope": {
+        "kind": "full_viewport"
+      },
+      "focus_state": {
+        "kind": "fixture_specific",
+        "description": "Focus is on the selected slide in the rail."
+      },
+      "editor_state": {
+        "kind": "fixture_specific",
+        "description": "The selected slide has finished drawing. No edit is in progress."
+      },
+      "inspector_state": {
+        "kind": "fixture_specific",
+        "description": "The builder drawer is closed."
+      },
+      "dynamic_masks": [
+        "Generated incident key and signed-in account name."
+      ],
+      "no_dynamic_regions": false,
+      "blocked_reason": "",
+      "replacement_fixture_id": "",
+      "catalog_row_ids": [
+        "module.reportcomposition.visual.builder_replaced_file"
+      ],
+      "capture_profiles": {
+        "apps/web/e2e/visual-goldens/report-builder-replaced-file-linux.png": {
+          "viewport_css_px": "1440x900",
+          "device_scale_factor": 1,
+          "browser_zoom_percent": 100,
+          "theme_id": "dark_graphite",
+          "density_id": "compact",
+          "surface_kind": "workbook_shell"
+        }
+      }
+    },
+    {
+      "fixture_id": "visual.fixture.report_builder_drafted_map",
+      "fixture_title": "Report builder drafted map",
+      "status": "current",
+      "playwright_scenario_title": "Capture the map drafted from the identity briefing events",
+      "golden_filename": "apps/web/e2e/visual-goldens/report-builder-drafted-map-linux.png",
+      "golden_artifacts": [
+        "apps/web/e2e/visual-goldens/report-builder-drafted-map-linux.png"
+      ],
+      "seed_id": "visual.seed.report_builder_drafted_map",
+      "scroll_normalization": {
+        "kind": "top_left",
+        "anchor": "report-builder-workspace"
+      },
+      "capture_scope": {
+        "kind": "full_viewport"
+      },
+      "focus_state": {
+        "kind": "fixture_specific",
+        "description": "Focus is on the selected slide in the rail."
+      },
+      "editor_state": {
+        "kind": "fixture_specific",
+        "description": "The selected slide has finished drawing. No edit is in progress."
+      },
+      "inspector_state": {
+        "kind": "fixture_specific",
+        "description": "The builder drawer is closed."
+      },
+      "dynamic_masks": [
+        "Generated incident key and signed-in account name."
+      ],
+      "no_dynamic_regions": false,
+      "blocked_reason": "",
+      "replacement_fixture_id": "",
+      "catalog_row_ids": [
+        "module.reportcomposition.visual.builder_drafted_map"
+      ],
+      "capture_profiles": {
+        "apps/web/e2e/visual-goldens/report-builder-drafted-map-linux.png": {
+          "viewport_css_px": "1440x900",
+          "device_scale_factor": 1,
+          "browser_zoom_percent": 100,
+          "theme_id": "dark_graphite",
+          "density_id": "compact",
+          "surface_kind": "workbook_shell"
+        }
+      }
+    },
+    {
+      "fixture_id": "visual.fixture.report_builder_dimmed_copy",
+      "fixture_title": "Report builder dimmed copy",
+      "status": "current",
+      "playwright_scenario_title": "Capture the story map copy with one workstation selected and the rest dimmed",
+      "golden_filename": "apps/web/e2e/visual-goldens/report-builder-dimmed-copy-linux.png",
+      "golden_artifacts": [
+        "apps/web/e2e/visual-goldens/report-builder-dimmed-copy-linux.png"
+      ],
+      "seed_id": "visual.seed.report_builder_dimmed_copy",
+      "scroll_normalization": {
+        "kind": "top_left",
+        "anchor": "report-builder-workspace"
+      },
+      "capture_scope": {
+        "kind": "full_viewport"
+      },
+      "focus_state": {
+        "kind": "fixture_specific",
+        "description": "Focus is on the selected slide in the rail."
+      },
+      "editor_state": {
+        "kind": "fixture_specific",
+        "description": "The selected slide has finished drawing. No edit is in progress."
+      },
+      "inspector_state": {
+        "kind": "fixture_specific",
+        "description": "The builder drawer is closed."
+      },
+      "dynamic_masks": [
+        "Generated incident key and signed-in account name."
+      ],
+      "no_dynamic_regions": false,
+      "blocked_reason": "",
+      "replacement_fixture_id": "",
+      "catalog_row_ids": [
+        "module.reportcomposition.visual.builder_dimmed_copy"
+      ],
+      "capture_profiles": {
+        "apps/web/e2e/visual-goldens/report-builder-dimmed-copy-linux.png": {
+          "viewport_css_px": "1440x900",
+          "device_scale_factor": 1,
+          "browser_zoom_percent": 100,
+          "theme_id": "dark_graphite",
+          "density_id": "compact",
+          "surface_kind": "workbook_shell"
+        }
+      }
     }
   ]
 }

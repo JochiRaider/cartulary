@@ -1,0 +1,13 @@
+event_key,id,utc,account,source_ip,device,managed,application,result_code,policy_status
+"S01","bf000001-0000-0000-0000-000000000001","2026-06-07T02:10:01Z","carol@contoso.com","198.51.100.26","KALI-LINUX-ATTK01","false","Microsoft 365","50126","notApplied"
+"S02","bf000001-0000-0000-0000-000000000002","2026-06-07T02:10:04Z","carol@contoso.com","198.51.100.26","KALI-LINUX-ATTK01","false","Microsoft 365","50126","notApplied"
+"S03","bf000001-0000-0000-0000-000000000003","2026-06-07T02:10:07Z","carol@contoso.com","198.51.100.26","KALI-LINUX-ATTK01","false","Microsoft 365","50126","notApplied"
+"S04","bf000001-0000-0000-0000-000000000004","2026-06-07T02:10:10Z","carol@contoso.com","198.51.100.26","KALI-LINUX-ATTK01","false","Microsoft 365","50126","notApplied"
+"S05","bf000001-0000-0000-0000-000000000005","2026-06-07T02:10:13Z","carol@contoso.com","198.51.100.26","KALI-LINUX-ATTK01","false","Microsoft 365","50126","notApplied"
+"S06","bf000001-0000-0000-0000-000000000006","2026-06-07T02:10:16Z","carol@contoso.com","198.51.100.26","KALI-LINUX-ATTK01","false","Microsoft 365","50126","notApplied"
+"S07","bf000001-0000-0000-0000-000000000007","2026-06-07T02:10:19Z","carol@contoso.com","198.51.100.26","KALI-LINUX-ATTK01","false","Microsoft 365","50126","notApplied"
+"S08","bf000001-0000-0000-0000-000000000008","2026-06-07T02:10:22Z","carol@contoso.com","198.51.100.26","KALI-LINUX-ATTK01","false","Microsoft 365","0","notApplied"
+"B01","corp0001-0000-0000-0000-000000000001","2026-06-07T08:30:00Z","alice@contoso.com","203.0.113.10","ALICE-CORP-LAPTOP","true","Microsoft Teams","0","success"
+"B02","corp0001-0000-0000-0000-000000000002","2026-06-07T08:45:00Z","bob@contoso.com","203.0.113.11","BOB-MACBOOK-PRO","true","Microsoft 365","0","success"
+"B03","corp0001-0000-0000-0000-000000000003","2026-06-07T09:00:00Z","carol@contoso.com","203.0.113.12","CAROL-CORP-WIN11","true","SharePoint Online","0","success"
+"B04","corp0001-0000-0000-0000-000000000004","2026-06-07T09:15:00Z","dwilson@contoso.com","203.0.113.13","DAVE-CORP-SURFACE","true","Exchange Online","0","success"

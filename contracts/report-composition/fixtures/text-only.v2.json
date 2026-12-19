@@ -18,8 +18,8 @@
                   "sources": [],
                   "step": 0,
                   "text": {
-                    "markdown": "Accounts\n- Removed j.doe's admin rights\n- Reset 214 passwords\n- Turned on number matching for MFA\n\nNetwork\n- VPN only from managed laptops\n- Blocked `203.0.113.0/24`",
-                    "size": "normal"
+                    "markdown": ":seg[COMPLETED    /    ACCOUNTS]{.blue}\n**Account controls**\n- Removed j.doe’s admin rights\n- Reset **214 passwords**\n- Enabled number matching for MFA\n\n:seg[COMPLETED    /    NETWORK]{.blue}\n**VPN access and IP blocking**\n- Limited VPN access to managed laptops\n- Blocked `203.0.113.0/24`\n\n:seg[DETECTION    /    BEACON RULE]{.navy}\n```\nrule beacon_60s:\n  same host, same domain, every 60 s, 6 h\n```",
+                    "size": "large"
                   }
                 }
               ],
@@ -37,8 +37,8 @@
                   "sources": [],
                   "step": 0,
                   "text": {
-                    "markdown": "Still open\n1. Backup logs are missing for 3 Nov\n2. The cloud provider has not answered\n3. Check whether *other* laptops got the mail\n\n```\nrule beacon_60s:\n  same host, same domain, every 60 s, 6 h\n```\n\nShown as typed: <b>not bold</b> {{ notVue }} https://example.invalid/report",
-                    "size": "normal"
+                    "markdown": ":seg[OPEN    /    INVESTIGATION]{.red}\n**Three items remain**\n1. Backup logs are missing for **3 November**.\n2. The cloud provider has not responded.\n3. Did *other* laptops receive the email?\n\n:seg[REFERENCE    /    LITERAL TEXT]{.navy}\n**Shown as typed**\n<b>not bold</b> {{ notVue }}\nhttps://example.invalid/report",
+                    "size": "large"
                   }
                 }
               ],
@@ -49,7 +49,7 @@
         }
       ],
       "slide_id": "s_text",
-      "title": "What we changed"
+      "title": "Access changes and open questions"
     }
   ]
 }

@@ -4243,6 +4243,62 @@
         "replacement": "IR-VISUAL-FIXTURE",
         "expected_count": 1
       }
+    ],
+    "report-builder-covered-table": [
+      {
+        "id": "account-actor",
+        "target": "[data-generated-metadata=\"account-actor\"]",
+        "replacement": "Playwright Worker Admin",
+        "expected_count": 1
+      },
+      {
+        "id": "incident-key",
+        "target": "[data-generated-metadata=\"incident-key\"]",
+        "replacement": "IR-VISUAL-FIXTURE",
+        "expected_count": 1
+      }
+    ],
+    "report-builder-replaced-file": [
+      {
+        "id": "account-actor",
+        "target": "[data-generated-metadata=\"account-actor\"]",
+        "replacement": "Playwright Worker Admin",
+        "expected_count": 1
+      },
+      {
+        "id": "incident-key",
+        "target": "[data-generated-metadata=\"incident-key\"]",
+        "replacement": "IR-VISUAL-FIXTURE",
+        "expected_count": 1
+      }
+    ],
+    "report-builder-drafted-map": [
+      {
+        "id": "account-actor",
+        "target": "[data-generated-metadata=\"account-actor\"]",
+        "replacement": "Playwright Worker Admin",
+        "expected_count": 1
+      },
+      {
+        "id": "incident-key",
+        "target": "[data-generated-metadata=\"incident-key\"]",
+        "replacement": "IR-VISUAL-FIXTURE",
+        "expected_count": 1
+      }
+    ],
+    "report-builder-dimmed-copy": [
+      {
+        "id": "account-actor",
+        "target": "[data-generated-metadata=\"account-actor\"]",
+        "replacement": "Playwright Worker Admin",
+        "expected_count": 1
+      },
+      {
+        "id": "incident-key",
+        "target": "[data-generated-metadata=\"incident-key\"]",
+        "replacement": "IR-VISUAL-FIXTURE",
+        "expected_count": 1
+      }
     ]
   },
   "bindings": {
@@ -5309,6 +5365,22 @@
     "report-builder-image-marks": {
       "capture_id": "visual.capture.04ef319763f0e3457da5",
       "golden_path": "apps/web/e2e/visual-goldens/report-builder-image-marks-linux.png"
+    },
+    "report-builder-covered-table": {
+      "capture_id": "visual.capture.05ce68e7c08be7216809",
+      "golden_path": "apps/web/e2e/visual-goldens/report-builder-covered-table-linux.png"
+    },
+    "report-builder-replaced-file": {
+      "capture_id": "visual.capture.5fec6c67c0346642ac66",
+      "golden_path": "apps/web/e2e/visual-goldens/report-builder-replaced-file-linux.png"
+    },
+    "report-builder-drafted-map": {
+      "capture_id": "visual.capture.2206fd35f9a522113676",
+      "golden_path": "apps/web/e2e/visual-goldens/report-builder-drafted-map-linux.png"
+    },
+    "report-builder-dimmed-copy": {
+      "capture_id": "visual.capture.25ae2a6606a7042464dc",
+      "golden_path": "apps/web/e2e/visual-goldens/report-builder-dimmed-copy-linux.png"
     }
   }
 }

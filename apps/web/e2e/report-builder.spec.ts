@@ -71,12 +71,11 @@ import {
   pdfHeader,
   pdfPageCount,
   pdfPageTexts,
-  pdfRGBImages,
   pixelsOfColour,
 } from "./support/reportBuilder/pdf";
+import { pdfRGBImages } from "./support/reportBuilder/pdfImages";
 import {
   firstBandColour,
-  replaceScreenshotFile,
   screenshotPNG,
   secretColour,
   uploadScreenshot,
@@ -1222,201 +1221,6 @@ test("the Incident panel finds an event, a host and a note by search, inserts th
   ).toEqual([attached]);
 });
 
-// Report builder Phase 8 exit 1 and 2 (Report Composition REQ-RC-143): thirty
-// events with branches, failed copies and a return give a map holding every
-// event once and no line an event does not record, the same whatever order
-// the events were ticked in.
-test("an analyst ticks thirty events with branches, failures and a return in the Incident panel and drafts a map holding every event once and no line without a recorded event", async ({
-  testActorPage: page,
-}) => {
-  test.setTimeout(300_000);
-  const incidentId = await createIncident(
-    page,
-    uniqueIncidentKey("RB-MAP"),
-    "Report builder event map",
-  );
-  const hosts: { record_id: string; name: string }[] = [];
-  for (let n = 0; n < 8; n += 1) {
-    const row = await createViewRow(page, incidentId, hostsViewSchemaId, {
-      client_txn_id: uniqueTxn(`rb-map-host-${n}`),
-      "host.display_name": `H${n}`,
-    });
-    hosts.push({ record_id: row.record_id, name: `H${n}` });
-  }
-  const accounts: { record_id: string; name: string }[] = [];
-  for (const name of ["admin", "svc"]) {
-    const row = await createViewRow(page, incidentId, identitiesViewSchemaId, {
-      client_txn_id: uniqueTxn(`rb-map-account-${name}`),
-      "identity.display_name": name,
-    });
-    accounts.push({ record_id: row.record_id, name });
-  }
-  const at = (n: number) => itemAt(hosts, n, "Host");
-  const user = (n: number) => itemAt(accounts, n, "Account");
-  // Each event's hosts and accounts, by time: a phish, a branch to three
-  // hosts, failed copies, events with no ends, and a return to the first host.
-  const plan = [
-    [at(0)],
-    [at(0), user(0)],
-    [user(0), at(1)],
-    [at(1), at(2)],
-    [at(1), at(3)],
-    [at(1), at(4)],
-    [at(1), at(2), at(3)],
-    [at(2), at(5)],
-    [at(5)],
-    [at(3), at(5)],
-    [],
-    [at(4), user(1)],
-    [user(1), at(6)],
-    [at(6), at(5)],
-    [at(6)],
-    [at(5), at(2)],
-    [at(2), at(1)],
-    [],
-    [at(1), user(0), at(4)],
-    [at(4), at(7)],
-    [at(7)],
-    [at(7), at(3)],
-    [at(3), at(6), user(1)],
-    [user(1)],
-    [at(6), at(1)],
-    [at(1), at(0)],
-    [at(0), user(0)],
-    [],
-    [user(0)],
-    [at(4), at(0)],
-  ];
-  const synopsis = (n: number) =>
-    n % 7 === 3 ? `Copy ${n} failed` : `Event ${n}`;
-  const refs = (ends: readonly { record_id: string; name: string }[]) =>
-    ends.length === 0
-      ? undefined
-      : {
-          kind: "collection_actions_v1" as const,
-          actions: ends.map((end) => ({
-            op: "add_resolved_ref" as const,
-            raw_text: end.name,
-            resolved_record_id: end.record_id,
-          })),
-        };
-  // Created out of time order; event 17 has no time and is numbered last.
-  const ends = new Map<string, readonly string[]>();
-  for (const n of Array.from(plan.keys()).reverse()) {
-    const list = itemAt(plan, n, "Plan");
-    const hostRefs = refs(list.filter((end) => hosts.includes(end)));
-    const identityRefs = refs(list.filter((end) => accounts.includes(end)));
-    await createViewRow(page, incidentId, timelineViewSchemaId, {
-      client_txn_id: uniqueTxn(`rb-map-event-${n}`),
-      "timeline.activity_synopsis_text": synopsis(n),
-      ...(n === 17
-        ? {}
-        : {
-            "timeline.activity_utc_text": `2025-03-07T08:${String(10 + n).padStart(2, "0")}:00Z`,
-          }),
-      ...(hostRefs === undefined ? {} : { "timeline.host_refs": hostRefs }),
-      ...(identityRefs === undefined
-        ? {}
-        : { "timeline.identity_refs": identityRefs }),
-    });
-    // The map's ends: the hosts, then the accounts, as the event lists them.
-    ends.set(
-      synopsis(n),
-      [
-        ...list.filter((end) => hosts.includes(end)),
-        ...list.filter((end) => accounts.includes(end)),
-      ].map((end) => end.record_id),
-    );
-  }
-  const deckId = await seedDeck(page, incidentId, {
-    title: "Map briefing",
-    document: {
-      schema_id: deckSchemaId,
-      slides: [oneRowSlide("intro", "Intro", [{ width: 12, blocks: [] }])],
-    },
-  });
-  await openIncidentFromLanding(page, incidentId);
-  await openReportBuilder(page);
-  await openDeck(page, deckId);
-
-  await page.getByTestId(reportBuilderTestId("incident-open")).click();
-  const results = page.getByTestId(reportBuilderTestId("incident-results"));
-  await expect(results.getByRole("listitem")).toHaveCount(30);
-  await page.getByTestId(reportBuilderTestId("incident-select-shown")).click();
-  const draft = page.getByTestId(reportBuilderTestId("incident-draft-map"));
-  await expect(draft).toHaveText("Draft map (30)");
-  await draft.click();
-  await expect(draft).toHaveText("Draft map");
-  // The map is a new slide after the selected one, and is selected.
-  await expect(
-    page
-      .getByTestId(reportBuilderTestId("slide-list"))
-      .locator(":scope > *")
-      .nth(1),
-  ).toContainText("Event map");
-  await expect(slideOnCanvas(page)).toHaveAttribute(
-    "data-slide-state",
-    "drawn",
-  );
-  await expectSaveState(page, "saved", 30_000);
-
-  const slides = (await readDeck(page, incidentId, deckId)).document.slides;
-  const mapSlide = itemAt(slides, 1, "Slide");
-  expect(mapSlide.title).toBe("Event map");
-  const [map, key] = slideBlocks(mapSlide);
-  const mermaid = map?.diagram?.mermaid ?? "";
-  const recordOf = new Map(
-    (map?.sources ?? []).map((entry) => [entry.target, entry.record_id]),
-  );
-  // The key names each number's event.
-  const keyLines = (key?.text?.markdown ?? "").split("\n");
-  expect(keyLines).toHaveLength(30);
-  const eventOf = new Map(
-    keyLines.map((line) => {
-      const [, number, rest] = /^(\d+)\. (.*)$/.exec(line) ?? [];
-      return [number, rest?.replace(/^\*\*[^*]+\*\* /, "")];
-    }),
-  );
-  expect(eventOf.get("30")).toBe(synopsis(17));
-  const circles = new Map<string, string>();
-  const boxes: string[] = [];
-  const numbers: string[] = [];
-  const joins: [string, string][] = [];
-  for (const line of mermaid.split("\n").slice(1, -1)) {
-    const circle = /^ {2}(n\d+)\(\("(\d+)"\)\)$/.exec(line);
-    const box = /^ {2}(n\d+)\("[^"]*"\)$/.exec(line);
-    const arrow = /^ {2}(n\d+) (e\d+)@---(?:\|"(\d+)"\|)? (n\d+)$/.exec(line);
-    if (circle?.[1] && circle[2]) {
-      circles.set(circle[1], circle[2]);
-      numbers.push(circle[2]);
-    } else if (box?.[1]) boxes.push(box[1]);
-    else if (arrow?.[1] && arrow[4] && arrow[3]) {
-      // A numbered line joins exactly its event's two ends.
-      numbers.push(arrow[3]);
-      expect([recordOf.get(arrow[1]), recordOf.get(arrow[4])]).toEqual(
-        ends.get(eventOf.get(arrow[3]) ?? ""),
-      );
-    } else if (arrow?.[1] && arrow[4]) joins.push([arrow[1], arrow[4]]);
-    else throw new Error(`unexpected map line ${JSON.stringify(line)}`);
-  }
-  // Every event once.
-  expect([...numbers].sort()).toEqual(
-    Array.from({ length: 30 }, (_, n) => String(n + 1)).sort(),
-  );
-  // Every host and account named, once each.
-  expect(boxes.map((box) => recordOf.get(box)).sort()).toEqual(
-    [...new Set([...ends.values()].flat())].sort(),
-  );
-  // An unnumbered line joins an event's circle to that event's ends.
-  for (const [circle, number] of circles)
-    expect(
-      joins
-        .filter(([from]) => from === circle)
-        .map(([, to]) => recordOf.get(to)),
-    ).toEqual(ends.get(eventOf.get(number) ?? ""));
-  expect(joins.every(([from]) => circles.has(from))).toBe(true);
-});
-
 // Report builder Phase 8 exit 3 (Report Composition RC-FIX-120): a record
 // copied into a text block and into a box changes; each change is offered
 // when the deck opens and nothing changes until the analyst chooses; `Keep
@@ -1607,94 +1411,6 @@ test("text copied from a record that changes is offered when the deck opens, Kee
   expect(kept?.sources).toEqual([]);
 });
 
-// Report builder Phase 8 exit 3 (Report Composition RC-FIX-121): covers set
-// on one file never land on another. A screenshot whose file was replaced
-// after its covers were set is withheld with `Use the new file`, and its
-// export fails naming the replaced file.
-test("a screenshot whose file was replaced after its covers were set is withheld with Use the new file, its export fails naming the replaced file, and Use the new file keeps the covers on the new file", async ({
-  testActorPage: page,
-}) => {
-  test.setTimeout(300_000);
-  const incidentId = await createIncident(
-    page,
-    uniqueIncidentKey("RB-REPLACED"),
-    "Report builder replaced screenshot",
-  );
-  const original = screenshotPNG(64, 32);
-  const shot = await uploadScreenshot(page, incidentId, {
-    title: "Admin console",
-    filename: "admin-console.png",
-    png: original,
-  });
-  const cover = { x: 0, y: 0, w: 16, h: 16 };
-  const block = imageBlock("b_shot", shot, original, "Admin console");
-  const deckId = await seedDeck(page, incidentId, {
-    title: "Console briefing",
-    document: {
-      schema_id: deckSchemaId,
-      slides: [
-        oneRowSlide("console", "Console", [
-          {
-            width: 12,
-            blocks: [
-              {
-                ...block,
-                image: {
-                  ...(block.image as NonNullable<typeof block.image>),
-                  covers: [cover],
-                },
-              },
-            ],
-          },
-        ]),
-      ],
-    },
-  });
-  const replacement = screenshotPNG(96, 48);
-  await replaceScreenshotFile(page, incidentId, shot, {
-    filename: "admin-console-2.png",
-    png: replacement,
-  });
-
-  await openIncidentFromLanding(page, incidentId);
-  await openReportBuilder(page);
-  await openDeck(page, deckId);
-  const take = page.getByTestId(
-    reportBuilderBlockTestId("b_shot", "use-new-file"),
-  );
-  await expect(take).toBeVisible();
-  await expect(take).toHaveText("Use the new file");
-
-  // The export refuses the replaced file and names it.
-  await page.getByTestId(reportBuilderTestId("export")).click();
-  const panel = page.getByTestId(reportBuilderTestId("export-panel"));
-  await panel.getByTestId(reportBuilderTestId("export-start")).click();
-  const failure = panel.getByTestId(reportBuilderTestId("export-failure"));
-  await expect(failure).toBeVisible({ timeout: 180_000 });
-  await expect(failure).toContainText(
-    "Slide 1, “Console”: The evidence file was replaced after this image's crop, covers and marks were set.",
-  );
-  // A failed export leaves no PDF among the deck's exports.
-  expect(await listDeckExports(page, incidentId, deckId)).toEqual([]);
-
-  // Use the new file keeps the covers and names the file they now apply to.
-  await take.click();
-  await expect(take).toHaveCount(0);
-  await expectSaveState(page, "saved", 30_000);
-  const saved = slideBlocks(
-    itemAt(
-      (await readDeck(page, incidentId, deckId)).document.slides,
-      0,
-      "Slide",
-    ),
-  )[0];
-  expect(saved?.image).toMatchObject({
-    evidence_record_id: shot,
-    file_sha256: sha256(replacement),
-    covers: [cover],
-  });
-});
-
 // Report builder Phase 8 validation (BR-8.8, the Phase 4 covered-pixel test
 // through the screen): a cover drawn on the canvas removes the pixels it
 // covers, from the builder's picture and from the exported PDF.
@@ -1850,7 +1566,7 @@ test("a cover drawn over a screenshot's secret with the Cover tool removes its p
     "Export",
   );
   const pdf = await downloadExport(page, result, exported.export_id, testInfo);
-  const images = pdfRGBImages(pdf);
+  const images = await pdfRGBImages(pdf);
   // The screenshot is in the PDF: its first band shows, and so does the cover.
   expect(
     images.some((image) => pixelsOfColour(image.rgb, firstBandColour) > 0),

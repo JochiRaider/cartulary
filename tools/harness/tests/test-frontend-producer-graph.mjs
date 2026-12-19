@@ -31,9 +31,15 @@ export function registerFrontendProducerGraphTests() {
     const embedded = producers.find((entry) => entry.kind === "embedded_assets");
     assert.equal(embedded.source, "build-web", "embedded assets package the production artifact");
     assert.ok(owner.policy_units["harness.embedded_web_assets"].needs.includes("harness.build_web"), "packaging waits for the production artifact");
+    const { dependencies } = JSON.parse(readFileSync(path.join(root, "apps/web/package.json"), "utf8"));
     for (const target of ["build-web", "build-web-measurement"]) {
-      assert.equal(producers.filter((entry) => entry.kind === "web_bundle" && entry.target === target).length, 1, `${target} has one web bundle producer`);
+      const bundles = producers.filter((entry) => entry.kind === "web_bundle" && entry.target === target);
+      assert.equal(bundles.length, 1, `${target} has one web bundle producer`);
+      const packages = bundles[0].inputs.filter((entry) => entry.startsWith("packages/"))
+        .map((directory) => JSON.parse(readFileSync(path.join(root, directory, "package.json"), "utf8")).name);
+      for (const [name, specifier] of Object.entries(dependencies)) {
+        if (specifier.startsWith("workspace:")) assert.ok(packages.includes(name), `${target} keys workspace dependency ${name}`);
+      }
     }
-
   });
 }

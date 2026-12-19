@@ -998,6 +998,38 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "harness.browser.boundary_support.report_builder_fixture_admission",
+      "owner_id": "harness.browser",
+      "family_id": "harness.browser.boundary_support",
+      "collaborator_ids": [
+        "module.reportcomposition",
+        "web.architecture"
+      ],
+      "verification_ids": [
+        "harness.browser.verification.support_contract"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/testing/reportBuilderFixtureSupport.node.test.ts",
+        "titles": [
+          "admits only the exact report builder corpus and pinned shared decks before browser setup"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "full",
+      "service_dependencies": [],
+      "postgres_isolation": "none",
+      "fixture_input_roots": [
+        "fixtures/report-builder/v3"
+      ]
+    },
+    {
       "row_id": "harness.browser.boundary_support.savedviews_suite_79e8036a1a",
       "owner_id": "harness.browser",
       "family_id": "harness.browser.boundary_support",

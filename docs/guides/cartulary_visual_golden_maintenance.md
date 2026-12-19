@@ -196,6 +196,12 @@ theme specimens, concept images, or demo/admin card stacks cannot satisfy it.
 
 ## Review and Acceptance
 
+Both visual commands validate the fixture registry before any screenshot group
+starts. A failed registry check blocks the groups and their finalizer. To
+isolate a rejection, run
+`make test-slice OWNER=web.design ROWS=web.design.static.visual_fixture_registry`.
+Correct the reported registry or catalog mismatch before attempting a refresh.
+
 After `make browser-e2e-visual-update`:
 
 1. Inspect every changed image and, where useful, its old/current/diff sheet.
@@ -207,12 +213,14 @@ After `make browser-e2e-visual-update`:
    selected by the owner task guide.
 6. Commit source, registry changes, goldens, and the refresh record together.
 
-The update writes a complete candidate snapshot directory first. It promotes
-that directory and its newly generated golden manifest only after every selected
-group, reconciliation check, and schema check passes. If the update fails, the
-tracked snapshot directory and manifest must remain byte-identical. After an
-accepted renderer or golden refresh, require two fresh ordinary visual runs to
-pass against the promoted manifest.
+The update stages a complete candidate snapshot directory and manifest. After
+the selected groups, reconciliation and schema checks pass, the finalizer checks
+the current run's registry result. Both the registry metadata and the fixture
+matrix must record the SHA-256 of the exact registry bytes used for
+reconciliation. Only then can the finalizer publish a passing result and promote
+the candidate. A rejected update must leave every tracked PNG and the manifest
+byte-identical. After an accepted renderer or golden refresh, require two fresh
+ordinary visual runs to pass against the promoted manifest.
 
 Update mode retains existing goldens that already satisfy the ordinary comparison
 contract. Only missing or failing comparisons produce replacement candidates;

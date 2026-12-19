@@ -29,7 +29,7 @@ the drawer shows something else.
 | [recordInsertion.ts](recordInsertion.ts) | What a record puts on a slide: its text, its one-line label and the `sources` entries naming each copied field. |
 | [eventMap.ts](eventMap.ts) | A map drafted from events: map order, its box count and limits, the `Event map` slide with its key, and its counts for the announcement. |
 | [ScreenshotPicker.tsx](ScreenshotPicker.tsx) | Image evidence with titles and lazy previews, Evidence's reason for ineligible items, hidden evidence of other kinds, and paging. |
-| [ExportPanel.tsx](ExportPanel.tsx) | Page choice, start, slides drawn with Cancel, Open and Download or the failing slide and reason, and past exports with Open, Download and Delete; `ExportRunsProvider`. |
+| [ExportPanel.tsx](ExportPanel.tsx) | Editable decks offer page choice, start, progress and cancellation. Past exports supports Open and Download for all readers. Delete follows the current incident role (editor or higher), including on retired decks. Losing permission clears a pending confirmation. |
 | [exportRuns.ts](exportRuns.ts) | One export run per deck without React: start under one transaction, follow the common Job, cancel, and the owner's failure reason by slide. |
 | [drawerStyles.tsx](drawerStyles.tsx) | The picker's and panel's rules under the builder's root class, with design tokens only. |
 

@@ -1,5 +1,5 @@
 ---
-version: 0.10.3
+version: 0.10.4
 name: Cartulary
 document_class: design-direction-contract
 status: adopted/closed-design-contract
@@ -333,6 +333,8 @@ no pass. Subsequent engineering implementation and routed evidence are recorded 
 release qualification.
 Token names retained for existing consumers do not authorize old geometry after
 the complete revised implementation is activated.
+
+Version 0.10.4 clarifies retired deck access in §13.2 under Appendix J FX-S2.
 
 ## 2. Normative language and statement classes
 
@@ -2701,9 +2703,9 @@ External dependency. Report Composition NLSpec 2.0.0 (`docs/report-composition-n
 
 Design contract. Report builder MUST use the shared workbook shell, density rhythm, adjacent drawer pattern, typography, iconography, and color tokens defined by this document for every region outside the slide itself. Its entry appears under Extensions in More views (§7.2). The first screen MUST be the deck list or an open deck, not a landing page, marketing page, hero treatment, product-tour surface, or explanatory onboarding screen.
 
-Design contract. The deck list MUST be a dense list with one row per active deck showing its title and last change. Editors and above see Create, Open, Rename, Copy, and Retire; viewers see Open. Retire uses the destructive-confirmation dialog of §12.8. Create MUST offer three starting points in one flow: an empty deck, a starter deck, and a single starter slide, with the starters full map, key step with evidence, before and after, overlap, sequence, text, and blank. A starter inserts ordinary content; the builder MUST NOT label, badge, or otherwise mark content that came from a starter.
+Design contract. The deck list MUST be a dense list with one row per deck showing its title and last change, in server order across all pages. Active decks come first. Editors and above see Create and, on active decks, Open, Rename, Copy, and Retire. Viewers see Open. A retired row MUST say Retired and offer only Open. A retired deck MUST be read-only for everyone, with Present and Past exports. All readers can open or download past exports. Editors and above can delete them even after retirement. Retirement ends editing and new exports. Retire uses the destructive-confirmation dialog of §12.8. Create MUST offer three starting points in one flow: an empty deck, a starter deck, and a single starter slide, with the starters full map, key step with evidence, before and after, overlap, sequence, text, and blank. A starter inserts ordinary content; the builder MUST NOT label, badge, or otherwise mark content that came from a starter.
 
-Design contract. An open deck MUST use four regions: a header band; a slide list in presentation order; the slide canvas, with the slide's speaker notes below it; and an adjacent drawer for block controls, the diagram editor, the screenshot picker, and exports. The header band holds the deck title, the save state, Undo, Redo, Present, and Export PDF, and for editors one ribbon row of slide and canvas tools: adding a slide or a starter slide, the selected slide's actions, adding blocks, and the menus and height choices that are the canvas's keyboard path. The slide list MUST show each slide as a numbered thumbnail drawn by the owner's slide kit and MUST offer add, copy, delete, and reorder, in its own context menu or the ribbon. The canvas MUST take every part of the open deck that the other regions do not use, and the speaker notes MUST stay compact until they are edited, so the slide is shown as large as the window allows. Undo and redo are local to the browser and MUST cover at least the last 100 changes.
+Design contract. An open deck MUST use four regions: a header band; a slide list in presentation order; the slide canvas, with the slide's speaker notes below it; and an adjacent drawer for block controls, the diagram editor, the screenshot picker, and exports. The header band holds the deck title, the save state, Present, Undo, Redo and Export PDF (in read-only mode Past exports replaces the last three), and for editors of active decks one ribbon row of slide and canvas tools: adding a slide or a starter slide, the selected slide's actions, adding blocks, and the menus and height choices that are the canvas's keyboard path. The slide list MUST show each slide as a numbered thumbnail drawn by the owner's slide kit and MUST offer add, copy, delete, and reorder, in its own context menu or the ribbon. The canvas MUST take every part of the open deck that the other regions do not use, and the speaker notes MUST stay compact until they are edited, so the slide is shown as large as the window allows. Undo and redo are local to the browser and MUST cover at least the last 100 changes.
 
 Design contract. The canvas MUST show the slide drawn by the owner's slide kit at the slide's own proportions, scaled to fit the region, so the builder shows what the export prints. The slide's light theme and its colors `red`, `blue`, `navy`, `grey`, and `dashed` are deck content, not design tokens; tokens apply only around the slide. Rows, columns, widths, heights, and block order MUST be editable on the canvas, and a block MUST be movable to another column or row. Text blocks, slide titles, and speaker notes MUST be edited in place, with no edit dialog.
 

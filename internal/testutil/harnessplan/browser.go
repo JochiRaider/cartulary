@@ -454,6 +454,16 @@ func (c *compiler) browserFinalizers() error {
 		if len(needs) == 0 {
 			continue
 		}
+		// A group failure still allows the finalizer to report its evidence.
+		// A failed stage prerequisite leaves no such evidence to publish, so
+		// make it a direct dependency even when every group also needs it.
+		for _, prerequisite := range stage.SchedulerNeeds {
+			ends, err := c.target(prerequisite, nil)
+			if err != nil {
+				return err
+			}
+			needs = append(needs, ends...)
+		}
 		target := stage.Target
 		if c.options.BrowserMode == snapshotUpdateMode {
 			target = visualUpdateTarget

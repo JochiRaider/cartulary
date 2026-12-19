@@ -1,0 +1,63 @@
+{
+  "before-after": {
+    "images": {
+      "b_vpn": {
+        "file": "vpn-sign-ins.png",
+        "events": [
+          "2"
+        ]
+      },
+      "b_beacon": {
+        "file": "proxy-log.png",
+        "events": [
+          "3"
+        ]
+      }
+    },
+    "sources": {}
+  },
+  "full-map": {
+    "images": {},
+    "sources": {
+      "b_map": [
+        "8"
+      ],
+      "b_map_steps": [
+        "1"
+      ]
+    }
+  },
+  "key-step": {
+    "images": {
+      "b_edr": {
+        "file": "endpoint-alert.png",
+        "events": [
+          "5"
+        ]
+      },
+      "b_service": {
+        "file": "dc01-system-log.png",
+        "events": [
+          "9"
+        ]
+      }
+    },
+    "sources": {
+      "b_key": [
+        "5"
+      ]
+    }
+  },
+  "overlap": {
+    "images": {},
+    "sources": {}
+  },
+  "sequence": {
+    "images": {},
+    "sources": {}
+  },
+  "text-only": {
+    "images": {},
+    "sources": {}
+  }
+}

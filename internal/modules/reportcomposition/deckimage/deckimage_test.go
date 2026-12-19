@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"hash/crc32"
 	"image"
 	"image/color"
@@ -13,10 +15,13 @@ import (
 	"image/jpeg"
 	"image/png"
 	"math/rand/v2"
+	"os"
 	"runtime"
 	"testing"
 
+	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition"
 	"github.com/JochiRaider/cartulary/internal/modules/reportcomposition/deckimage"
+	"github.com/JochiRaider/cartulary/internal/testutil/checkout"
 )
 
 // secret is a colour that appears only inside covered areas.
@@ -411,4 +416,86 @@ func TestDeckImageRefusesHostileFiles_Unit(t *testing.T) {
 			t.Fatalf("half of it: %v", err)
 		}
 	})
+}
+
+// TestWalkthroughCoveredImage_Unit checks the PNG prior to Chromium's PDF
+// encoding, which strips metadata and can embed a picture more than once.
+func TestWalkthroughCoveredImage_Unit(t *testing.T) {
+	const root = "fixtures/report-builder/v3/identity/"
+	read := func(name string) []byte {
+		t.Helper()
+		//cartulary:reads fixtures/report-builder/v3
+		data, err := os.ReadFile(checkout.Path(t, root+name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	var deck reportcomposition.Deck
+	if err := json.Unmarshal(read("decks/walkthrough.v2.json"), &deck); err != nil {
+		t.Fatal(err)
+	}
+	var table *reportcomposition.ImageBody
+	for _, slide := range deck.Slides {
+		for _, row := range slide.Rows {
+			for _, column := range row.Columns {
+				for _, block := range column.Blocks {
+					if block.BlockID == "covered-table" {
+						if table != nil {
+							t.Fatal("repeated table")
+						}
+						table = block.Image
+					}
+				}
+			}
+		}
+	}
+	if table == nil || table.Crop == nil || len(table.Covers) != 1 {
+		t.Fatal("missing covered table, crop or cover")
+	}
+	file := read("images/sign-ins.png")
+	if fmt.Sprintf("%x", sha256.Sum256(file)) != table.FileSHA256 {
+		t.Fatal("unbound table")
+	}
+	area := func(a reportcomposition.Area) deckimage.Area { return deckimage.Area{X: a.X, Y: a.Y, W: a.W, H: a.H} }
+	crop, cover := area(*table.Crop), area(table.Covers[0])
+	pngBytes := render(t, file, &crop, cover)
+	if !bytes.Equal(pngBytes, render(t, file, &crop, cover)) {
+		t.Fatal("render changed between calls")
+	}
+	chunks := pngChunks(t, pngBytes)
+	if len(chunks) < 3 || chunks[0] != "IHDR" || chunks[len(chunks)-1] != "IEND" {
+		t.Fatalf("PNG chunks %v", chunks)
+	}
+	for _, chunk := range chunks[1 : len(chunks)-1] {
+		if chunk != "IDAT" {
+			t.Fatalf("PNG carries %s", chunk)
+		}
+	}
+	original, got := decodePNG(t, file), decodePNG(t, pngBytes)
+	if got.Bounds() != image.Rect(0, 0, int(crop.W), int(crop.H)) {
+		t.Fatalf("crop bounds %v", got.Bounds())
+	}
+	covered := image.Rect(int(cover.X), int(cover.Y), int(cover.X+cover.W), int(cover.Y+cover.H))
+	if covered.Empty() || !covered.In(got.Bounds().Add(image.Pt(int(crop.X), int(crop.Y)))) {
+		t.Fatal("cover outside crop")
+	}
+	changed := false
+	for y := range got.Rect.Dy() {
+		for x := range got.Rect.Dx() {
+			src := image.Pt(x+int(crop.X), y+int(crop.Y))
+			want := original.NRGBAAt(src.X, src.Y)
+			if src.In(covered) {
+				black := color.NRGBA{A: 255}
+				changed = changed || want != black
+				want = black
+			}
+			if got.NRGBAAt(x, y) != want {
+				t.Fatalf("pixel mismatch at %d,%d", x, y)
+			}
+		}
+	}
+	if !changed {
+		t.Fatal("cover hides no non-black pixels")
+	}
 }

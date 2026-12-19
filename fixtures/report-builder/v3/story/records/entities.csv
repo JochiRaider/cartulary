@@ -1,0 +1,12 @@
+key,kind,display,origin
+H1,host,WS-207,Story
+H2,host,WS-114,Story
+H3,host,VPN gateway,Story
+H4,host,Domain controller,Story
+H5,host,File server,Story
+H6,host,Backups,Story
+H7,host,VM hosts,Story
+H8,host,Command server,Story
+H9,host,Cloud storage,Story
+A10,account,a.lee,Story
+A11,account,j.doe,Story

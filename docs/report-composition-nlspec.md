@@ -3,7 +3,7 @@ title: Cartulary Report Composition NLSpec
 status: adopted/current
 document_class: nlspec
 profile: snapshot_reporting
-document_version: 2.6.0
+document_version: 2.6.1
 schema_id: cartulary.report_composition_nlspec.v1
 ---
 
@@ -43,6 +43,10 @@ route or error code.
 Version 2.6.0 adopts FU-2 and FU-3 on 2026-12-18. It pins diagram layout,
 distinguishes layout failures, permits verified image reuse and applies
 the shared download rules.
+
+Version 2.6.1 clarifies source availability, map comparison, image
+eligibility and source metadata under FX-S1 in Appendix J. Routes, the
+document schema, limits and error codes stay unchanged.
 
 **REQ-RC-001**
 This NLSpec owns:
@@ -588,7 +592,9 @@ whose record is no longer in the incident, it MUST offer `Keep mine`, and
 to an analyst who can edit the deck; it MUST NOT change the deck until the
 analyst chooses. The check covers the entries the deck held when it opened;
 content copied later was read later. A record whose read failed is not
-offered.
+offered. A field that the workbook does not serve for any offered record
+kind cannot be read. The builder MUST leave that entry unchanged and
+omit it from the check. An unavailable field alone never proves deletion.
 
 - `Update` puts the record's current text where the builder put the copy:
   a text block whose entries all name that record takes the text the
@@ -746,7 +752,10 @@ incident, a file Evidence would not preview as an image, and a quarantined file
 MUST be drawn as a withheld placeholder with Evidence's reason; a slide presented gives no reason (REQ-RC-142), and its placeholder is an empty space of the image's size. Because a preview
 handle is not scoped to an incident, the builder MUST compare the handle's
 `incident_id` with the deck's incident and withhold the image when they differ.
-The builder MUST NOT show such a file by another path.
+The builder MUST NOT show such a file by another path. Evidence preview
+permission alone does not establish decodability. The builder MUST also
+withhold unsupported formats and images outside the decoding bounds of
+REQ-RC-123, explaining the image limitation in the builder only.
 
 **REQ-RC-122**
 In the builder and while presenting, the builder MUST apply the crop and covers
@@ -772,7 +781,11 @@ all of these hold in that read:
   most 120 MB; a JPEG is read by its marker segments, each following the last;
   and the file is within Evidence's preview size ceiling.
 
-Otherwise the Job fails with reason `image_unavailable`, naming the slide and the
+In particular, a foreign record gives `not_found`, a quarantined file
+gives `quarantined`, and a previewable image whose bytes identify an
+unsupported format (including WebP) gives `unsupported_type`.
+
+If any condition fails the Job fails with reason `image_unavailable`, naming the slide and the
 block, with `image_reason` `not_found`, `not_uploaded`, `not_previewable`,
 `quarantined`, `file_unavailable` (the stored file is missing or does not match
 its recorded digest), `file_changed` (the file's SHA-256 is not the block's
@@ -970,7 +983,11 @@ in the builder, never on a slide as presented or exported.
 **REQ-RC-143**
 A builder that drafts a map from selected Timeline events MUST draw only
 links the incident records, and the same events with the same record states
-MUST give the same document, whatever order they were selected in:
+MUST give byte-identical canonical map slides before insertion, whatever
+order they were selected in. When comparing inserted slides, replace only
+the freshly allocated slide and block IDs with their respective ordinals
+in document order. All other members, including diagram identifiers,
+sources and their order, MUST match exactly. The drafting rules follow.
 
 - Events are numbered from 1 by `timeline.activity_sort_ts`, events without
   one after those with one, ties by `record_id`.
@@ -1116,8 +1133,8 @@ revised before that behavior is removed or moved to a future profile.
 | `RC-FIX-106` | Diagram text that does not parse, of another type, and using each Table 9-A construct. | Each saves; none is drawn; the builder names the reason; an export fails naming the slide and the reason. |
 | `RC-FIX-107` | Text with HTML, Vue, Slidev syntax, Mermaid syntax and web addresses. | Shown as typed; no element, link or request results. |
 | `RC-FIX-108` | A hand-placed flowchart with groups and dashed arrows. | Boxes are at their positions, groups enclose their boxes, and two drawings are byte-identical. |
-| `RC-FIX-109` | Image blocks from a PNG, a JPEG, a GIF, a WebP file, a quarantined file, another incident's record an image declaring too many pixels, a 16-bit PNG declaring 21 million pixels and a full-colour progressive JPEG declaring 11 million pixels. | The first three show in the builder and export; the others show as withheld and fail the export with `image_unavailable` and their `image_reason`. |
-| `RC-FIX-110` | A covered screenshot exported to PDF. | The covered pixels are absent from the PDF, and the embedded image has no metadata. |
+| `RC-FIX-109` | Image blocks from a PNG, a JPEG, a GIF, a WebP file, a quarantined file, another incident's record, an image declaring too many pixels, a 16-bit PNG declaring 21 million pixels and a full-colour progressive JPEG declaring 11 million pixels. | The first three show in the builder and export; the others show as withheld and fail the export with `image_unavailable` and their `image_reason`. |
+| `RC-FIX-110` | A covered screenshot exported to PDF. | The covered pixels are absent from the PDF, the generated PNG has no metadata, and no source metadata or original image survives PDF encoding. |
 | `RC-FIX-111` | A file quarantined after its image was put on a slide. | The builder shows it as withheld and an export fails with `image_unavailable`. |
 | `RC-FIX-112` | Two exports of a covered, cropped image. | The image bytes in both PDFs are the same. |
 | `RC-FIX-113` | A broken diagram on slide 7. | The export fails with `slide_number=7`. |
@@ -1126,7 +1143,7 @@ revised before that behavior is removed or moved to a future profile.
 | `RC-FIX-116` | Route authorization for viewer, editor, reviewer, admin, no membership and deployment-admin only. | Table 6-A roles hold, and deployment-admin-only access is refused. |
 | `RC-FIX-117` | Route idempotency: exact replay, same key with another body, stale version, schema failure, not found, authorization failure, success. | Outcomes match Table 6-A2. |
 | `RC-FIX-118` | Retire, then read, save, export, download and delete an export. | Read, download and delete succeed; save and export fail with `composition_resource_retired`. |
-| `RC-FIX-119` | Thirty selected events with branches, failed attempts, parallel activity, a return, an event with one end and one with three, selected in two different orders. | Each event appears once; every line names its event in `sources`; no line lacks a recorded event; the two drafts are byte-identical. |
+| `RC-FIX-119` | Thirty selected events with branches, failed attempts, parallel activity, a return, an event with one end and one with three, selected in two different orders. | Each event appears once; each numbered line and circle names its event in `sources`; spokes have no separate source and join only recorded ends; the drafts match byte for byte under REQ-RC-143. |
 | `RC-FIX-120` | A record copied into a text block and into a box changes, then the deck opens; `Keep mine`, then a reopen; another change, then a reopen; a record deleted. | Each change is offered and nothing on the slide changes until the analyst chooses; after `Keep mine` there is no offer until the next change; the deleted record is offered with `Keep mine` only. |
 | `RC-FIX-121` | A screenshot's file replaced after its covers were set. | The builder shows it withheld with `Use the new file`, and an export fails with `image_unavailable` and `file_changed`. |
 | `RC-FIX-122` | A slide with stepped blocks, a stepped mark, and stepped boxes whose arrows have no step. | Present and the one-page-per-step PDF show the same parts at each step, and no arrow shows before both of its ends. |

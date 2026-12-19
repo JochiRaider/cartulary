@@ -2,7 +2,7 @@
   "schema_id": "cartulary.report_composition.v2",
   "slides": [
     {
-      "notes": "Start here.\nWalk the numbers in order; A and B are the response.",
+      "notes": "Follow the numbered paths from the phishing attempt to the file server and the domain controller. A and B show the response. The help desk call was unrelated.",
       "rows": [
         {
           "columns": [
@@ -15,13 +15,13 @@
                     "marks": [
                       {
                         "color": "red",
-                        "h": 100,
+                        "h": 102,
                         "kind": "box",
                         "step": 2,
                         "text": "",
-                        "w": 110,
-                        "x": 520,
-                        "y": 160
+                        "w": 200,
+                        "x": 43,
+                        "y": 309
                       },
                       {
                         "color": "red",
@@ -29,67 +29,72 @@
                         "kind": "label",
                         "step": 2,
                         "text": "The beacon never stopped",
-                        "w": 220,
-                        "x": 470,
-                        "y": 100
+                        "w": 325,
+                        "x": 23,
+                        "y": 486
                       }
                     ],
-                    "mermaid": "flowchart TB\n  subgraph out[Outside]\n    ATT([Attacker])\n    C2[(Command server)]\n    CLOUD[(Cloud storage)]\n  end\n  subgraph users[User network]\n    WS207[WS-207<br>a.lee]\n    WS114[WS-114<br>j.doe]\n  end\n  SOC{{SOC and IT}}\n  HELP[Help desk call<br>not linked to the attack]\n  subgraph servers[Servers]\n    VPN[VPN gateway]\n    DC[Domain controller]\n    FS[File server]\n    BK[Backups]\n    VM[VM hosts]\n  end\n  ATT e1@-.-x|1 MFA stops it| WS207\n  ATT e2@-->|1| WS114\n  ATT e3@-->|2| VPN\n  WS114 e4@<==>|3| C2\n  VPN e5@-->|4| FS\n  WS114 e6@-->|5| DC\n  FS e7@==>|6| CLOUD\n  DC e8@-.-x|7 wipe fails| BK\n  C2 e9@==>|8 returns| WS114\n  DC e10@==>|9| VM\n  SOC e11@==>|A| VPN\n  SOC e12@==>|B| DC\n",
+                    "mermaid": "flowchart TB\n  subgraph out[Outside]\n    ATT([Attacker])\n    C2[(Command server)]\n    CLOUD[(Cloud storage)]\n  end\n  subgraph users[User network]\n    WS207[WS-207<br>a.lee]\n    WS114[WS-114<br>j.doe]\n  end\n  SOC{{SOC and IT}}\n  HELP[Help desk call<br>not linked to the attack]\n  subgraph servers[Servers]\n    VPN[VPN gateway]\n    DC[Domain controller]\n    FS[File server]\n    BK[Backups]\n    VM[VM hosts]\n  end\n  ATT e1@-.-x|1| WS207\n  ATT e2@-->|1| WS114\n  ATT e3@-->|2| VPN\n  WS114 e4@<==>|3| C2\n  VPN e5@-->|4| FS\n  WS114 e6@-->|5| DC\n  FS e7@==>|6| CLOUD\n  DC e8@-.-x|7| BK\n  C2 e9@==>|8| WS114\n  DC e10@==>|9| VM\n  SOC e11@==>|A| VPN\n  SOC e12@==>|B| DC\n  classDef outside fill:#0b2545,stroke:#0b2545,stroke-width:2px,color:#ffffff\n  classDef compromised fill:#ffd9d4,stroke:#b3261e,stroke-width:2px,color:#18181b\n  classDef response fill:#d7e8ff,stroke:#1d4f91,stroke-width:2px,color:#18181b\n  classDef blocked fill:#ffffff,stroke:#6b7280,stroke-width:2px,stroke-dasharray:4 3,color:#18181b\n  classDef separate fill:#e4e4e7,stroke:#52525b,stroke-width:2px,color:#18181b\n  classDef attack stroke:#b3261e,fill:none\n  classDef beacon stroke:#0b2545,fill:none\n  classDef failed stroke:#52525b,fill:none\n  classDef action stroke:#1d4f91,fill:none\n  class ATT,C2,CLOUD outside\n  class WS114,VPN,FS,DC,VM compromised\n  class WS207,BK blocked\n  class HELP separate\n  class SOC response\n  class e4 beacon\n  class e2,e3,e5,e6,e7,e9,e10 attack\n  class e1,e8 failed\n  class e11,e12 action\n  linkStyle 0,1,2,4,5,7 stroke-width:2.5px\n",
                     "positions": [
                       {
                         "box": "ATT",
-                        "x": 237,
-                        "y": 108
+                        "x": 521,
+                        "y": 104
                       },
                       {
                         "box": "BK",
-                        "x": 581,
-                        "y": 450
+                        "x": 1120,
+                        "y": 535
                       },
                       {
                         "box": "C2",
-                        "x": 211,
-                        "y": 348
+                        "x": 143,
+                        "y": 104
                       },
                       {
                         "box": "CLOUD",
-                        "x": 233,
-                        "y": 563
+                        "x": 1120,
+                        "y": 104
                       },
                       {
                         "box": "DC",
-                        "x": 680,
-                        "y": 349
+                        "x": 835,
+                        "y": 683
                       },
                       {
                         "box": "FS",
-                        "x": 448,
-                        "y": 450
+                        "x": 1120,
+                        "y": 363
+                      },
+                      {
+                        "box": "HELP",
+                        "x": 169,
+                        "y": 739
                       },
                       {
                         "box": "SOC",
-                        "x": 714,
-                        "y": 210
+                        "x": 582,
+                        "y": 478
                       },
                       {
                         "box": "VM",
-                        "x": 714,
-                        "y": 450
+                        "x": 1120,
+                        "y": 752
                       },
                       {
                         "box": "VPN",
-                        "x": 448,
-                        "y": 349
+                        "x": 835,
+                        "y": 363
                       },
                       {
                         "box": "WS114",
-                        "x": 573,
-                        "y": 210
+                        "x": 143,
+                        "y": 360
                       },
                       {
                         "box": "WS207",
-                        "x": 440,
-                        "y": 212
+                        "x": 521,
+                        "y": 360
                       }
                     ],
                     "reveals": [
@@ -129,7 +134,7 @@
                   "kind": "diagram",
                   "sources": [
                     {
-                      "field": "summary",
+                      "field": "timeline.activity_synopsis_text",
                       "record_id": "8f1e2d3c-4b5a-4968-8776-655443322103",
                       "target": "e9",
                       "text_sha256": "802199b48b9c1aaad8c27bb5cedb990059f57a91db713944e7f2826dcdf54df4"
@@ -148,12 +153,12 @@
                   "sources": [],
                   "step": 0,
                   "text": {
-                    "markdown": ":swatch[Compromised]{.red} :swatch[Attempt failed]{.dashed} :swatch[Attacker side]{.navy} :swatch[Response]{.blue}",
+                    "markdown": ":swatch[Attacker side]{.navy} :swatch[Compromised]{.red} :swatch[Attempt failed]{.dashed} :swatch[Response]{.blue}",
                     "size": "small"
                   }
                 }
               ],
-              "width": 8
+              "width": 9
             },
             {
               "blocks": [
@@ -166,7 +171,7 @@
                   "kind": "text",
                   "sources": [
                     {
-                      "field": "summary",
+                      "field": "timeline.activity_synopsis_text",
                       "record_id": "8f1e2d3c-4b5a-4968-8776-655443322101",
                       "target": null,
                       "text_sha256": "9aba20189a860069e152aacba1e4abf72b8e17efb5082138423e731f458dd706"
@@ -174,19 +179,19 @@
                   ],
                   "step": 0,
                   "text": {
-                    "markdown": "- :badge[1]{.red} Phishing reaches two people. MFA stops one.\n- :badge[2]{.red} Stolen session opens the VPN\n- :badge[3]{.red} Beacon starts on WS-114\n- :badge[4]{.red} File shares browsed\n- :badge[5]{.red} Admin hash reused on the domain controller\n- :badge[6]{.red} 38 GB copied out\n- :badge[7]{.dashed} Backup wipe fails\n- :badge[A]{.blue} VPN access removed. Beacon missed.\n- :badge[8]{.red} Attacker returns through the beacon\n- :badge[9]{.red} Ransomware hits 6 of 9 VM hosts\n- :badge[B]{.blue} Domain isolated",
+                    "markdown": ":seg[02 NOV    /    INITIAL ACCESS]{.navy}\n- :badge[1]{.red} Phishing reaches two people. MFA stops one.\n- :badge[2]{.red} Stolen session opens the VPN\n- :badge[3]{.red} Beacon starts on WS-114\n\n:seg[03–04 NOV    /    ACCESS AND THEFT]{.red}\n- :badge[4]{.red} File shares browsed\n- :badge[5]{.red} Admin hash reused on the domain controller\n- :badge[6]{.red} 38 GB copied out\n- :badge[7]{.dashed} Backup wipe fails\n\n:seg[04 NOV    /    VPN REVOKED]{.blue}\n- :badge[A]{.blue} VPN access removed. Beacon missed.\n\n:seg[07 NOV    /    RETURN AND ISOLATION]{.navy}\n- :badge[8]{.red} Attacker returns through the beacon\n- :badge[9]{.red} Ransomware hits 6 of 9 VM hosts\n- :badge[B]{.blue} Domain isolated",
                     "size": "small"
                   }
                 }
               ],
-              "width": 4
+              "width": 3
             }
           ],
           "height": 1
         }
       ],
       "slide_id": "s_map",
-      "title": "One stolen session, two ways in, and a return after cleanup"
+      "title": "The attack spread through the VPN and WS-114"
     }
   ]
 }

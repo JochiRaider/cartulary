@@ -1,0 +1,9 @@
+Security log samples by LogTriage (https://logtriage.app), CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+The two JSON originals are unchanged. The CSV projections, timeline,
+diagrams, image layouts and briefing adapt selected fields and add
+simulated review activity. See provenance.json for the pinned sources.
+
+Shield and banner artwork from Microsoft Fluent Emoji, copyright
+Microsoft Corporation, MIT license. See Microsoft-MIT.txt.
+Story screenshots derived from the supplied synthetic story slide samples.

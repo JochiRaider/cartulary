@@ -222,67 +222,9 @@
       "kind": "visual",
       "execution_stage": "visual",
       "frontend_artifact_id": "production",
-      "scheduler_needs": [],
-      "workers": "1",
-      "state_scope": "test_owned",
-      "project": "chromium",
-      "config": "playwright.config.ts",
-      "runtime_profile_id": "network_flow_claimed",
-      "resource_profile_id": "browser_ordinary",
-      "fixture_capability": "browser_stack",
-      "service_requirement": "test-services",
-      "service_dependencies": [
-        "object_store",
-        "postgres"
+      "scheduler_needs": [
+        "harness.visual_registry_check"
       ],
-      "postgres_isolation": "exclusive",
-      "preparation_operations": [],
-      "name": "partition-0fa3a809932d3e38d4a6cda4c5ddcf6d66495a0f97805c7104f13528e47baa0f",
-      "browser_session_group": "partition-0fa3a809932d3e38d4a6cda4c5ddcf6d66495a0f97805c7104f13528e47baa0f",
-      "selected_row_ids": [
-        "module.networkflow.visual.capture_deterministic_claimed_network_analysis_a_47b1c2cce6",
-        "module.networkflow.visual.capture_the_seeded_network_analysis_arrival_from_89d51000e6"
-      ],
-      "specs": [
-        "apps/web/e2e/network-analysis.visual.spec.ts"
-      ]
-    },
-    {
-      "target": "browser-e2e-measurement",
-      "kind": "measurement",
-      "execution_stage": "measurement",
-      "frontend_artifact_id": "measurement",
-      "scheduler_needs": [],
-      "workers": "1",
-      "state_scope": "measurement",
-      "project": "chromium",
-      "config": "playwright.config.ts",
-      "runtime_profile_id": "default",
-      "resource_profile_id": "browser_measurement_quiet",
-      "fixture_capability": "browser_stack",
-      "service_requirement": "test-services",
-      "service_dependencies": [
-        "object_store",
-        "postgres"
-      ],
-      "postgres_isolation": "exclusive",
-      "preparation_operations": [],
-      "fixture_profile_id": "timeline_large_grid_snapshot_v2",
-      "name": "partition-0fec2249734c8151dff3e6851f62bd346a2656fe5ad6372b6e6473478e18fcb3",
-      "browser_session_group": "partition-0fec2249734c8151dff3e6851f62bd346a2656fe5ad6372b6e6473478e18fcb3",
-      "selected_row_ids": [
-        "module.reference_data.measurement.reverify_progress"
-      ],
-      "specs": [
-        "apps/web/e2e/measurement/reference-pack-progress.spec.ts"
-      ]
-    },
-    {
-      "target": "browser-e2e-visual",
-      "kind": "visual",
-      "execution_stage": "visual",
-      "frontend_artifact_id": "production",
-      "scheduler_needs": [],
       "workers": "1",
       "state_scope": "test_owned",
       "project": "chromium",
@@ -297,8 +239,8 @@
       ],
       "postgres_isolation": "exclusive",
       "preparation_operations": [],
-      "name": "partition-13b150ba345affb1d8a99803884c737cc71add1831a439cd273e88a0d2cfef33",
-      "browser_session_group": "partition-13b150ba345affb1d8a99803884c737cc71add1831a439cd273e88a0d2cfef33",
+      "name": "partition-07c17137b185e54da40f25b68fd2d904e449313820b5e8a7ec03aa0a76af50b5",
+      "browser_session_group": "partition-07c17137b185e54da40f25b68fd2d904e449313820b5e8a7ec03aa0a76af50b5",
       "selected_row_ids": [
         "module.auth.visual.capture_the_anonymous_auth_gateway_across_initia_755030aa99",
         "module.collaboration.visual.capture_presence_markers_same_field_conflict_res_f0a62c52a1",
@@ -311,6 +253,10 @@
         "module.evidence.visual.the_visual_harness_captures_blocked_evidence_acc_779473e830",
         "module.evidence.visual.the_visual_harness_captures_evidence_surface_acc_8c22a3c9bc",
         "module.evidence.visual.the_visual_harness_captures_requested_evidence_a_1eb50235af",
+        "module.reportcomposition.visual.builder_covered_table",
+        "module.reportcomposition.visual.builder_dimmed_copy",
+        "module.reportcomposition.visual.builder_drafted_map",
+        "module.reportcomposition.visual.builder_replaced_file",
         "module.reportcomposition.visual.capture_report_builder_deck_list_open_deck_and_d_64c3e50c5b",
         "module.savedviews.visual.capture_saved_view_selector_active_chips_grouped_3da7859cdc",
         "module.timeline.visual.the_visual_harness_captures_a_deterministic_grou_ac01b2d810",
@@ -360,12 +306,43 @@
         "apps/web/e2e/indicators.visual.spec.ts",
         "apps/web/e2e/notes.visual.spec.ts",
         "apps/web/e2e/reference-packs.visual.spec.ts",
+        "apps/web/e2e/report-builder-corpus.visual.spec.ts",
         "apps/web/e2e/report-builder.visual.spec.ts",
         "apps/web/e2e/saved-views.visual.spec.ts",
         "apps/web/e2e/timeline.visual.spec.ts",
         "apps/web/e2e/workbook-editing.visual.spec.ts",
         "apps/web/e2e/workbook-inspector.visual.spec.ts",
         "apps/web/e2e/workbook-shell.visual.spec.ts"
+      ]
+    },
+    {
+      "target": "browser-e2e-measurement",
+      "kind": "measurement",
+      "execution_stage": "measurement",
+      "frontend_artifact_id": "measurement",
+      "scheduler_needs": [],
+      "workers": "1",
+      "state_scope": "measurement",
+      "project": "chromium",
+      "config": "playwright.config.ts",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_measurement_quiet",
+      "fixture_capability": "browser_stack",
+      "service_requirement": "test-services",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive",
+      "preparation_operations": [],
+      "fixture_profile_id": "timeline_large_grid_snapshot_v2",
+      "name": "partition-0fec2249734c8151dff3e6851f62bd346a2656fe5ad6372b6e6473478e18fcb3",
+      "browser_session_group": "partition-0fec2249734c8151dff3e6851f62bd346a2656fe5ad6372b6e6473478e18fcb3",
+      "selected_row_ids": [
+        "module.reference_data.measurement.reverify_progress"
+      ],
+      "specs": [
+        "apps/web/e2e/measurement/reference-pack-progress.spec.ts"
       ]
     },
     {
@@ -580,6 +557,38 @@
       ]
     },
     {
+      "target": "browser-e2e-visual",
+      "kind": "visual",
+      "execution_stage": "visual",
+      "frontend_artifact_id": "production",
+      "scheduler_needs": [
+        "harness.visual_registry_check"
+      ],
+      "workers": "1",
+      "state_scope": "test_owned",
+      "project": "chromium",
+      "config": "playwright.config.ts",
+      "runtime_profile_id": "network_flow_claimed",
+      "resource_profile_id": "browser_ordinary",
+      "fixture_capability": "browser_stack",
+      "service_requirement": "test-services",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "postgres_isolation": "exclusive",
+      "preparation_operations": [],
+      "name": "partition-3b9f801dbe27ba02806c5235c7b41dbe69b7172b547e2a71d8da862335199462",
+      "browser_session_group": "partition-3b9f801dbe27ba02806c5235c7b41dbe69b7172b547e2a71d8da862335199462",
+      "selected_row_ids": [
+        "module.networkflow.visual.capture_deterministic_claimed_network_analysis_a_47b1c2cce6",
+        "module.networkflow.visual.capture_the_seeded_network_analysis_arrival_from_89d51000e6"
+      ],
+      "specs": [
+        "apps/web/e2e/network-analysis.visual.spec.ts"
+      ]
+    },
+    {
       "target": "browser-e2e-measurement",
       "kind": "measurement",
       "execution_stage": "measurement",
@@ -768,10 +777,17 @@
         "module.reportcomposition.browser.builder_incident_panel_finds_inserts_and_lists_s_08482dacca",
         "module.reportcomposition.browser.builder_keeps_edits_across_a_lost_connection_and_5c9835e68e",
         "module.reportcomposition.browser.builder_merges_two_analysts_by_slide_and_shows_c_a4afbcead5",
+        "module.reportcomposition.browser.identity_briefing",
+        "module.reportcomposition.browser.image_confidentiality",
+        "module.reportcomposition.browser.image_custody",
+        "module.reportcomposition.browser.literal_content",
         "module.reportcomposition.browser.report_builder_covers_a_screenshot_s_secret_draw_8ed28a8289",
         "module.reportcomposition.browser.report_builder_offers_text_copied_from_a_record_e497f65e01",
         "module.reportcomposition.browser.report_builder_steps_look_the_same_in_present_an_8af3548609",
         "module.reportcomposition.browser.report_builder_withholds_a_screenshot_whose_file_c743d2572b",
+        "module.reportcomposition.browser.retained_exports",
+        "module.reportcomposition.browser.story_dim",
+        "module.reportcomposition.browser.story_steps",
         "module.reporting.browser.an_analyst_renders_an_internal_draft_and_opens_a_a2c0881ba2",
         "module.revisions.browser.history_browsing_3bb5a426ad51",
         "module.revisions.browser.history_browsing_4173a20e4a50",
@@ -1166,6 +1182,7 @@
         "apps/web/e2e/reference-candidate-support.spec.ts",
         "apps/web/e2e/reference-multiple.spec.ts",
         "apps/web/e2e/reference-pack.spec.ts",
+        "apps/web/e2e/report-builder-corpus.spec.ts",
         "apps/web/e2e/report-builder.spec.ts",
         "apps/web/e2e/reporting-releases.spec.ts",
         "apps/web/e2e/seeded-related-create.spec.ts",
@@ -2563,10 +2580,17 @@
             "module.reportcomposition.browser.builder_incident_panel_finds_inserts_and_lists_s_08482dacca",
             "module.reportcomposition.browser.builder_keeps_edits_across_a_lost_connection_and_5c9835e68e",
             "module.reportcomposition.browser.builder_merges_two_analysts_by_slide_and_shows_c_a4afbcead5",
+            "module.reportcomposition.browser.identity_briefing",
+            "module.reportcomposition.browser.image_confidentiality",
+            "module.reportcomposition.browser.image_custody",
+            "module.reportcomposition.browser.literal_content",
             "module.reportcomposition.browser.report_builder_covers_a_screenshot_s_secret_draw_8ed28a8289",
             "module.reportcomposition.browser.report_builder_offers_text_copied_from_a_record_e497f65e01",
             "module.reportcomposition.browser.report_builder_steps_look_the_same_in_present_an_8af3548609",
             "module.reportcomposition.browser.report_builder_withholds_a_screenshot_whose_file_c743d2572b",
+            "module.reportcomposition.browser.retained_exports",
+            "module.reportcomposition.browser.story_dim",
+            "module.reportcomposition.browser.story_steps",
             "module.reporting.browser.an_analyst_renders_an_internal_draft_and_opens_a_a2c0881ba2",
             "module.revisions.browser.history_browsing_3bb5a426ad51",
             "module.revisions.browser.history_browsing_4173a20e4a50",
@@ -3376,20 +3400,16 @@
     {
       "name": "visual",
       "target": "browser-e2e-visual",
+      "scheduler_needs": [
+        "harness.visual_registry_check"
+      ],
       "schedule_tags": [
         "service_backed_full",
         "service_backed_release_browser"
       ],
       "groups": [
         {
-          "partition": "partition-0fa3a809932d3e38d4a6cda4c5ddcf6d66495a0f97805c7104f13528e47baa0f",
-          "selected_row_ids": [
-            "module.networkflow.visual.capture_deterministic_claimed_network_analysis_a_47b1c2cce6",
-            "module.networkflow.visual.capture_the_seeded_network_analysis_arrival_from_89d51000e6"
-          ]
-        },
-        {
-          "partition": "partition-13b150ba345affb1d8a99803884c737cc71add1831a439cd273e88a0d2cfef33",
+          "partition": "partition-07c17137b185e54da40f25b68fd2d904e449313820b5e8a7ec03aa0a76af50b5",
           "selected_row_ids": [
             "module.auth.visual.capture_the_anonymous_auth_gateway_across_initia_755030aa99",
             "module.collaboration.visual.capture_presence_markers_same_field_conflict_res_f0a62c52a1",
@@ -3402,6 +3422,10 @@
             "module.evidence.visual.the_visual_harness_captures_blocked_evidence_acc_779473e830",
             "module.evidence.visual.the_visual_harness_captures_evidence_surface_acc_8c22a3c9bc",
             "module.evidence.visual.the_visual_harness_captures_requested_evidence_a_1eb50235af",
+            "module.reportcomposition.visual.builder_covered_table",
+            "module.reportcomposition.visual.builder_dimmed_copy",
+            "module.reportcomposition.visual.builder_drafted_map",
+            "module.reportcomposition.visual.builder_replaced_file",
             "module.reportcomposition.visual.capture_report_builder_deck_list_open_deck_and_d_64c3e50c5b",
             "module.savedviews.visual.capture_saved_view_selector_active_chips_grouped_3da7859cdc",
             "module.timeline.visual.the_visual_harness_captures_a_deterministic_grou_ac01b2d810",
@@ -3434,6 +3458,13 @@
             "web.design.visual.membership_management_visual",
             "web.design.visual.metadata_editing",
             "web.design.visual.reference_pack_administration"
+          ]
+        },
+        {
+          "partition": "partition-3b9f801dbe27ba02806c5235c7b41dbe69b7172b547e2a71d8da862335199462",
+          "selected_row_ids": [
+            "module.networkflow.visual.capture_deterministic_claimed_network_analysis_a_47b1c2cce6",
+            "module.networkflow.visual.capture_the_seeded_network_analysis_arrival_from_89d51000e6"
           ]
         }
       ],

@@ -36,7 +36,7 @@ export function DeckRow(props: DeckRowProps) {
   const shown = shownTitle(deck.title);
   return (
     <li className="rb-deck-row" data-testid={reportBuilderDeckTestId(id)}>
-      {rename === null ? (
+      {rename === null || deck.retired_at !== null ? (
         <>
           <div className="rb-deck-row__text">
             <span
@@ -49,7 +49,7 @@ export function DeckRow(props: DeckRowProps) {
               {shown}
             </span>
             <span className="rb-deck-row__changed rb-muted">
-              Changed{" "}
+              {deck.retired_at !== null && <strong>Retired · </strong>}Changed{" "}
               <time
                 data-generated-metadata="report-builder-deck-changed"
                 dateTime={deck.updated_at}
@@ -68,7 +68,7 @@ export function DeckRow(props: DeckRowProps) {
             >
               Open
             </button>
-            {props.writable ? (
+            {props.writable && deck.retired_at === null ? (
               <>
                 <button
                   aria-label={`Rename ${shown}`}

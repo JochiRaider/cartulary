@@ -201,17 +201,26 @@ const bravo = item("deck-b", "Bravo", { draft_version: 7 });
 const charlie = item("deck-c", "Charlie");
 
 describe("deck list rows and paging", () => {
-  it("lists active decks in the server's order with their title and last change, leaving retired decks out", async () => {
+  it("lists retired decks after active decks across pages with only Open", async () => {
     const client = fakeClient();
-    client.list.mockResolvedValueOnce(
-      page([
-        bravo,
-        alpha,
-        item("deck-old", "Old", { retired_at: "2026-12-10T10:00:00Z" }),
-      ]),
-    );
-    setup(client);
-    await waitFor(() => expect(rowTitles()).toEqual(["Bravo", "Alpha"]));
+    client.list
+      .mockResolvedValueOnce(
+        page(
+          [
+            bravo,
+            alpha,
+            item("deck-old", "Old", { retired_at: "2026-12-10T10:00:00Z" }),
+          ],
+          "older",
+        ),
+      )
+      .mockResolvedValueOnce(
+        page([
+          item("deck-older", "Older", { retired_at: "2026-11-01T10:00:00Z" }),
+        ]),
+      );
+    const { user } = setup(client);
+    await waitFor(() => expect(rowTitles()).toEqual(["Bravo", "Alpha", "Old"]));
     expect(client.list).toHaveBeenCalledWith(
       incidentId,
       null,
@@ -220,7 +229,13 @@ describe("deck list rows and paging", () => {
     const changed = deckControl("deck-a").querySelector("time");
     expect(changed?.dateTime).toBe("2026-12-16T14:05:00Z");
     expect(changed?.parentElement?.textContent).toMatch(/^Changed /);
-    expect(queryById(reportBuilderDeckTestId("deck-old"))).toBeNull();
+    expect(deckControl("deck-old").textContent).toContain("Retired");
+    expect(within(deckControl("deck-old")).getAllByRole("button")).toEqual([
+      deckControl("deck-old", "open"),
+    ]);
+    await user.click(byId(reportBuilderTestId("deck-list-more")));
+    await focused(reportBuilderDeckTestId("deck-older", "open"));
+    expect(rowTitles()).toEqual(["Bravo", "Alpha", "Old", "Older"]);
     expect(queryById(reportBuilderTestId("deck-list-more"))).toBeNull();
   });
 
@@ -525,12 +540,18 @@ describe("deck list copy", () => {
 });
 
 describe("deck list retire", () => {
-  it("retires through the destructive confirmation, Cancel first, then moves focus to the next row, the previous row or Create", async () => {
+  it("retires through confirmation with Cancel first and returns focus to the read-only row", async () => {
     const client = fakeClient();
     client.list.mockResolvedValueOnce(page([alpha, bravo, charlie]));
     client.retire.mockImplementation((_incident, id: string) =>
       Promise.resolve(
-        ok(resource(item(id, id, { retired_at: "2026-12-17T10:00:00Z" }))),
+        ok(
+          resource({
+            ...([alpha, bravo, charlie].find((d) => d.composition_id === id) ??
+              alpha),
+            retired_at: "2026-12-17T10:00:00Z",
+          }),
+        ),
       ),
     );
     const { services, user } = setup(client);
@@ -548,25 +569,26 @@ describe("deck list retire", () => {
 
     await user.click(deckControl("deck-b", "retire"));
     await user.click(byId(reportBuilderTestId("deck-retire-confirm")));
-    await waitFor(() => expect(rowTitles()).toEqual(["Alpha", "Charlie"]));
+    await waitFor(() =>
+      expect(rowTitles()).toEqual(["Alpha", "Charlie", "Bravo"]),
+    );
     expect(lastCall(client.retire)?.slice(0, 3)).toEqual([
       incidentId,
       "deck-b",
       { client_txn_id: expect.stringMatching(/\S/), base_draft_version: 7 },
     ]);
     expect(services.announce).not.toHaveBeenCalled();
-    await focused(reportBuilderDeckTestId("deck-c", "open"));
+    await focused(reportBuilderDeckTestId("deck-b", "open"));
 
     await user.click(deckControl("deck-c", "retire"));
     await user.click(byId(reportBuilderTestId("deck-retire-confirm")));
-    await focused(reportBuilderDeckTestId("deck-a", "open"));
+    await focused(reportBuilderDeckTestId("deck-c", "open"));
 
     await user.click(deckControl("deck-a", "retire"));
     await user.click(byId(reportBuilderTestId("deck-retire-confirm")));
-    await waitFor(() =>
-      expect(queryById(reportBuilderTestId("deck-list-empty"))).not.toBeNull(),
-    );
-    await focused(reportBuilderTestId("deck-create"));
+    await focused(reportBuilderDeckTestId("deck-a", "open"));
+    expect(rowTitles()).toHaveLength(3);
+    expect(screen.queryByRole("button", { name: /^Retire / })).toBeNull();
   });
 
   it("shows that the deck changed after a version conflict and retires its current version on a second confirmation", async () => {

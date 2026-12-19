@@ -44,7 +44,7 @@ export interface ExportPanelProps {
   readonly saveState: SaveState;
   /** Grows when the deck's exports change; the past exports read again. */
   readonly exportsRevision: number;
-  /** False for viewers, who only open and download past exports. */
+  /** Whether this draft can start a new export. */
   readonly writable: boolean;
 }
 
@@ -126,7 +126,15 @@ export function ExportPanel({
   exportsRevision,
   writable,
 }: ExportPanelProps) {
-  const { client, incidentId, accessSuspended } = useBuilder();
+  const {
+    client,
+    incidentId,
+    accessSuspended,
+    writable: incidentWritable,
+  } = useBuilder();
+  // Retirement locks the draft. Managing retained exports is a separate
+  // incident permission that must follow live role and access changes.
+  const canDelete = incidentWritable && !accessSuspended;
   const runs = useContext(ExportRunsContext);
   const compositionId = deck.compositionId;
   const run = useSyncExternalStore(
@@ -139,6 +147,9 @@ export function ExportPanel({
   const [attempt, setAttempt] = useState(0);
   const [openProblem, setOpenProblem] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
+  useLayoutEffect(() => {
+    if (!canDelete) setConfirming(null);
+  }, [canDelete]);
   const tabFiles = useRef<TabFileURLs | null>(null);
   const openReads = useRef(new Map<AbortController, string>());
   const listRead = useRef<AbortController | null>(null);
@@ -379,13 +390,7 @@ export function ExportPanel({
   };
 
   const deleteExport = async (exportId: string) => {
-    if (
-      accessSuspended ||
-      !writable ||
-      deletion.current ||
-      retired.current.has(exportId)
-    )
-      return;
+    if (!canDelete || deletion.current || retired.current.has(exportId)) return;
     const previous = lostDeletes.current.get(exportId);
     let id: string;
     try {
@@ -562,7 +567,7 @@ export function ExportPanel({
                 </span>
                 {deleting === item.export_id ? (
                   <span role="status">Deleting…</span>
-                ) : confirming === item.export_id ? (
+                ) : canDelete && confirming === item.export_id ? (
                   <span className="rb-toolbar">
                     <span>Delete this export?</span>
                     <button
@@ -585,7 +590,7 @@ export function ExportPanel({
                 ) : (
                   <>
                     {fileActions(item.export_id, label)}
-                    {writable ? (
+                    {canDelete ? (
                       <button
                         type="button"
                         className="rb-button rb-button--quiet"

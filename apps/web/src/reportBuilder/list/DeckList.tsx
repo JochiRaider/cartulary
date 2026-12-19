@@ -1,5 +1,5 @@
 import { temporaryUnavailabilityText } from "../../shared/publicError";
-// The deck list (Design §13.2, tracker BW-6.4): one dense row per active
+// The deck list (Design §13.2, tracker BW-6.4): one dense row per
 // deck, in the server's order, with Create, Rename, Copy and Retire for
 // editors and Open for everyone. Loading, unavailable, no-permission and
 // empty states follow §12.8. The list is read again once announced deck
@@ -293,10 +293,14 @@ export function DeckList({ onOpen }: DeckListProps) {
 
   const decks = listing.kind === "ready" ? listing.decks : [];
   // A row being renamed, or a deck awaiting confirmation, that another
-  // analyst retired leaves the list with its editor or dialog.
+  // analyst retired remains readable, with its editor or dialog closed.
   useEffect(() => {
     if (listing.kind !== "ready") return;
-    const listed = new Set(listing.decks.map((deck) => deck.composition_id));
+    const listed = new Set(
+      listing.decks
+        .filter((d) => d.retired_at === null)
+        .map((deck) => deck.composition_id),
+    );
     let vanished = false;
     if (renaming !== null && !renaming.busy && !listed.has(renaming.id)) {
       setRenaming(null);
@@ -351,6 +355,31 @@ export function DeckList({ onOpen }: DeckListProps) {
     setRetiring((current) => (current?.id === id ? null : current));
     setNotice({ text: "This deck is no longer available.", urgent: false });
     focusLater(...focus, createTestId, listTestId);
+  };
+
+  // A retired deck remains readable. A mutation refusal carries no
+  // current resource, so recover its title and position from the server.
+  const showRetired = (id: string, resource?: DeckResource) => {
+    setRenaming((current) => (current?.id === id ? null : current));
+    setRetiring((current) => (current?.id === id ? null : current));
+    if (resource) {
+      const deck = listItem(resource);
+      changeDecks((current) => {
+        const remaining = current.filter((item) => item.composition_id !== id);
+        const at = remaining.findIndex(
+          (item) =>
+            item.retired_at !== null &&
+            (item.updated_at < deck.updated_at ||
+              (item.updated_at === deck.updated_at &&
+                item.composition_id > id)),
+        );
+        remaining.splice(at < 0 ? remaining.length : at, 0, deck);
+        return remaining;
+      });
+    }
+    if (!resource || (listing.kind === "ready" && listing.next !== null))
+      void load("refresh");
+    focusLater(reportBuilderDeckTestId(id, "open"), listTestId);
   };
 
   // Create
@@ -429,7 +458,8 @@ export function DeckList({ onOpen }: DeckListProps) {
       if (read.kind === "ok" && read.value.retired_at === null) {
         replaceDeck(listItem(read.value));
         answer = await save(read.value.draft_version);
-      } else answer = read.kind === "ok" ? { kind: "gone" } : read;
+      } else if (read.kind === "ok") return showRetired(id, read.value);
+      else answer = read;
     }
     switch (answer.kind) {
       case "stopped":
@@ -442,6 +472,8 @@ export function DeckList({ onOpen }: DeckListProps) {
       case "denied":
         changeDenied(opener);
         return;
+      case "retired":
+        return showRetired(id);
       case "gone":
         deckGone(id, focusIfGone);
         return;
@@ -494,8 +526,8 @@ export function DeckList({ onOpen }: DeckListProps) {
       else {
         settle();
         if (read.kind === "denied") changeDenied(opener);
-        else if (read.kind === "ok" || read.kind === "gone")
-          deckGone(id, focusIfGone);
+        else if (read.kind === "ok") showRetired(id, read.value);
+        else if (read.kind === "gone") deckGone(id, focusIfGone);
         else
           setNotice({
             text:
@@ -585,20 +617,17 @@ export function DeckList({ onOpen }: DeckListProps) {
           signal,
         ),
     );
-    const retired = () => {
-      removeDeck(id);
-      setRetiring(null);
-      focusLater(...after, createTestId, listTestId);
-    };
     switch (answer.kind) {
       case "stopped":
         return;
       case "ok":
-        retired();
+        showRetired(id, answer.value);
         return;
       case "denied":
         changeDenied(opener);
         return;
+      case "retired":
+        return showRetired(id);
       case "gone":
         deckGone(id, after);
         return;
@@ -609,7 +638,7 @@ export function DeckList({ onOpen }: DeckListProps) {
         );
         if (read.kind === "stopped") return;
         if (read.kind === "ok" && read.value.retired_at !== null) {
-          retired();
+          showRetired(id, read.value);
         } else if (read.kind === "ok") {
           // Show that the deck changed; the analyst confirms again.
           replaceDeck(listItem(read.value));

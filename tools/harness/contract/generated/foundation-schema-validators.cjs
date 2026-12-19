@@ -213,6 +213,7 @@ exports.foundationSchemaValidators = Object.freeze({
   get "cartulary.release_evidence_closure.v2"() { return require("./schema-validators/validateCartularyReleaseEvidenceClosure.cjs"); },
   get "cartulary.release_evidence_roots.v2"() { return require("./schema-validators/validateCartularyReleaseEvidenceRoots.cjs"); },
   get "cartulary.release_qualification.v2"() { return require("./schema-validators/validateCartularyReleaseQualification.cjs"); },
+  get "cartulary.report_builder_fixture_manifest.v1"() { return require("./schema-validators/validateCartularyReportBuilderFixtureManifest.cjs"); },
   get "cartulary.reporting_progress_measurement_proof.v1"() { return require("./schema-validators/validateCartularyReportingProgressMeasurementProof.cjs"); },
   get "cartulary.retained_run_relationships.v1"() { return require("./schema-validators/validateCartularyRetainedRunRelationships.cjs"); },
   get "cartulary.same_run_helper_artifact_ref.v2"() { return require("./schema-validators/validateCartularySameRunHelperArtifactRef.cjs"); },

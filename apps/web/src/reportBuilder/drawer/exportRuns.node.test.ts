@@ -312,7 +312,7 @@ describe("Report builder export runs", () => {
       exportFailureMessage(
         summary({
           reason_code: "image_unavailable",
-          image_reason: "evidence_quarantined",
+          image_reason: "quarantined",
           slide_number: 2,
           slide_id: "s2",
         }),

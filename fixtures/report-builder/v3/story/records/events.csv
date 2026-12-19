@@ -1,0 +1,13 @@
+key,utc,origin,origin_id,synopsis,host_keys,account_keys
+1,2026-11-02T08:00:00Z,Story,,Phishing reaches two people. MFA stops one.,H1|H2,A10|A11
+2,2026-11-02T09:00:00Z,Story,,Stolen session opens the VPN,H3,A11
+3,2026-11-02T10:00:00Z,Story,,Beacon starts on WS-114,H2|H8,
+4,2026-11-03T11:00:00Z,Story,,File shares browsed,H3|H5,
+5,2026-11-03T12:00:00Z,Story,,Admin hash reused on the domain controller,H2|H4,
+6,2026-11-04T13:00:00Z,Story,,38 GB copied out,H5|H9,
+7,2026-11-04T14:00:00Z,Story,,Backup wipe fails,H4|H6,
+A,2026-11-04T15:00:00Z,Story,,VPN access removed. Beacon missed.,H3,
+call,2026-11-05T16:00:00Z,Story,,Help desk call unrelated to the attack,,
+8,2026-11-07T17:00:00Z,Story,,Attacker returns through the beacon,H8|H2,
+9,2026-11-07T18:00:00Z,Story,,Ransomware hits 6 of 9 VM hosts,H4|H7,
+B,2026-11-07T19:00:00Z,Story,,Domain isolated,H4,

@@ -1,0 +1,36 @@
+{
+  "schema_id": "cartulary.report_composition.v2",
+  "slides": [
+    {
+      "notes": "",
+      "rows": [
+        {
+          "columns": [
+            {
+              "blocks": [
+                {
+                  "block_id": "b_changed",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": null,
+                  "image": null,
+                  "kind": "text",
+                  "sources": [],
+                  "step": 0,
+                  "text": {
+                    "markdown": "<img src=\"https://example.invalid/report-builder-probe\">\n\n<a href=\"https://example.invalid/report-builder-probe\">Open</a>\n\n{{ 7 * 9 }}\n\n<v-click>Reveal</v-click>\n\nflowchart LR\n\nA --> B\n\nhttps://example.invalid/report-builder-probe",
+                    "size": "normal"
+                  }
+                }
+              ],
+              "width": 12
+            }
+          ],
+          "height": 1
+        }
+      ],
+      "slide_id": "s_text",
+      "title": "Literal text"
+    }
+  ]
+}

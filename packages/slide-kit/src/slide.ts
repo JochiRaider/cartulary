@@ -51,7 +51,7 @@ export const slideStyle = `
 /* REQ-RC-107: a dimmed block, marks included, is drawn at 40% opacity. */
 .dimmed { opacity: 0.4; }
 .text { overflow-wrap: anywhere; }
-.text.small { font-size: 17px; }
+.text.small { font-size: var(--small-text-size, 17px); }
 .text.large { font-size: 26px; }
 .text p { white-space: pre-wrap; }
 .text > * + * { margin-top: 0.5em; }
@@ -62,6 +62,7 @@ export const slideStyle = `
 .text pre { font-size: 0.8em; padding: 0.5em; white-space: pre-wrap; }
 .list .item { position: relative; padding-left: 1.75em; white-space: pre-wrap; }
 .list .item + .item { margin-top: 0.3em; }
+.column.compact .list .item + .item { margin-top: 0.15em; }
 .list .item > .lead { position: absolute; left: 0; top: 0.1em; }
 .list .marker { top: 0; }
 .list.ordered .item { padding-left: 2.2em; }
@@ -119,6 +120,21 @@ interface Placement {
   place(): { left: number; top: number; scale: number };
 }
 
+// Small text often supplies a key beside a diagram. In a single row its
+// budget is the slide body. Fit the whole column together, including hidden
+// steps, so that reveals never move text. Use layout pixels (independent of
+// the viewer's zoom) and stop at 10 px, even for unbounded authored prose.
+function fitSmallText(column: HTMLElement, available: number) {
+  if (available <= 0 || column.scrollHeight <= available) return;
+  // A grid sibling can stretch a short column, so measure the content
+  // again after constraining it. Tighten list spacing before reducing type.
+  column.style.maxHeight = `${available}px`;
+  if (column.scrollHeight <= available) return;
+  column.classList.add("compact");
+  for (let size = 16; size >= 10 && column.scrollHeight > available; size--)
+    column.style.setProperty("--small-text-size", `${size}px`);
+}
+
 export function drawSlide(
   root: ShadowRoot,
   slide: Slide,
@@ -129,6 +145,7 @@ export function drawSlide(
   const urls: string[] = [];
   const images: HTMLImageElement[] = [];
   const placements: Placement[] = [];
+  const smallColumns: HTMLElement[] = [];
   const fit: (() => void)[] = [];
   const fill: (() => void)[] = [];
   root.replaceChildren();
@@ -168,6 +185,17 @@ export function drawSlide(
         });
         columnElement.appendChild(element);
       }
+      if (
+        slide.rows.length === 1 &&
+        column.blocks.length > 0 &&
+        column.blocks.every(
+          (block) =>
+            block.kind === "text" &&
+            block.height === null &&
+            block.text.size === "small",
+        )
+      )
+        smallColumns.push(columnElement);
       rowElement.appendChild(columnElement);
     }
     body.appendChild(rowElement);
@@ -177,6 +205,7 @@ export function drawSlide(
   // Sizes that depend on layout: blocks that fit their content first, then
   // the visuals inside shared space, then the marks on them.
   for (const size of fit) size();
+  for (const column of smallColumns) fitSmallText(column, body.clientHeight);
   for (const size of fill) size();
   for (const placement of placements) drawMarks(document, placement, step);
   return {

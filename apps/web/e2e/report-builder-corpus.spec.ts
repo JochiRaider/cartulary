@@ -1,0 +1,934 @@
+import assert from "node:assert/strict";
+import {
+  reportBuilderBlockTestId,
+  reportBuilderDeckTestId,
+  reportBuilderExportTestId,
+  reportBuilderSlideTestId,
+  reportBuilderTestId,
+} from "@cartulary/ui-contracts";
+import { timelineViewSchemaId } from "@cartulary/view-contracts";
+import type { Page, TestInfo } from "@playwright/test";
+import { test as base, expect } from "./fixtures";
+import {
+  openIncidentAsTrackedUser,
+  openIncidentFromLanding,
+} from "./pages/incidentDirectory";
+import { csrfHeaders } from "./support/auth/browserSession";
+import { setEvidenceCustodyFault } from "./support/evidence/fixtures";
+import { createIncidentMemberUser } from "./support/incidents/memberships";
+import {
+  downloadExport,
+  expectSaveState,
+  exportPdf,
+  openBlockControls,
+  openDeck,
+  openReportBuilder,
+  selectSlide,
+  slideOnCanvas,
+} from "./support/reportBuilder/builder";
+import {
+  checkEventMap,
+  withoutAllocatedIds,
+} from "./support/reportBuilder/checkEventMap";
+import { checkStoryFrame } from "./support/reportBuilder/checkStoryFrame";
+import { confidentialEvidence } from "./support/reportBuilder/confidentialEvidence";
+import {
+  assertConfidentialExport,
+  croppedCover,
+} from "./support/reportBuilder/confidentialImages";
+import {
+  type CorpusWorker,
+  corpusFixture,
+  readDeckFile,
+} from "./support/reportBuilder/corpus";
+import { digest, template } from "./support/reportBuilder/deckBinding";
+import {
+  type DeckDocument,
+  deckSchemaId,
+  imageBlock,
+  itemAt,
+  listDeckExports,
+  oneRowSlide,
+  readDeck,
+  seedDeck,
+  slideBlocks,
+} from "./support/reportBuilder/decks";
+import { copyAndDim } from "./support/reportBuilder/dimCopy";
+import { draftMap, seedMap } from "./support/reportBuilder/draftMap";
+import { expectations } from "./support/reportBuilder/expectations";
+import {
+  seedIncident,
+  uploadImage,
+} from "./support/reportBuilder/incidentSeed";
+import {
+  embeddedImage,
+  isBlack,
+  pdfHeader,
+  pdfPageCount,
+  pdfPageTexts,
+  pixelsOfColour,
+  rgbAt,
+} from "./support/reportBuilder/pdf";
+import {
+  checkPdfAlignment,
+  type StoryFrame,
+} from "./support/reportBuilder/pdfAlignment";
+import { pdfRGBImages } from "./support/reportBuilder/pdfImages";
+import { expectPicture } from "./support/reportBuilder/pictures";
+import { replaceScreenshotFile } from "./support/reportBuilder/screenshots";
+import { apiBase } from "./support/runtime/configuration";
+import { uniqueEmail, uniqueTxn } from "./support/runtime/fixtureIdentity";
+import { publicHttpOperation } from "./support/transport/publicHttpOperationClient";
+import { atJsonOrigin } from "./support/transport/publicJsonClient";
+import { installOwnedRoute } from "./support/transport/requestInterception";
+import { patchRecord } from "./support/workbook/query";
+
+const test = base.extend<Record<never, never>, CorpusWorker>(corpusFixture);
+test.use({ jobSettlementTimeout: 180_000 });
+const control = (page: Page, id: Parameters<typeof reportBuilderTestId>[0]) =>
+  page.getByTestId(reportBuilderTestId(id));
+async function enter(page: Page, incident: string, deck: string) {
+  await openIncidentFromLanding(page, incident);
+  await openReportBuilder(page);
+  await openDeck(page, deck);
+}
+async function printDeck(
+  page: Page,
+  testInfo: TestInfo,
+  incident: string,
+  deck: string,
+  mode: "slides" | "steps",
+  count: number,
+) {
+  const result = await exportPdf(page, mode);
+  const exported = itemAt(
+    await listDeckExports(page, incident, deck),
+    0,
+    "Export",
+  );
+  expect(exported.page_count).toBe(count);
+  const pdf = await downloadExport(page, result, exported.export_id, testInfo);
+  expect(pdfHeader(pdf)).toBe("%PDF-");
+  expect(pdfPageCount(pdf)).toBe(count);
+  await control(page, "drawer-close").click();
+  return pdf;
+}
+// Mermaid emits a zero-width break opportunity for an empty sequence label.
+const compact = (text: string) => text.replace(/\s|\u200b/g, "");
+
+async function present(
+  page: Page,
+  deck: DeckDocument,
+  steps: number[],
+  storyFocus?: string,
+) {
+  await selectSlide(page, itemAt(deck.slides, 0, "First slide").slide_id);
+  await control(page, "present").click();
+  const host = control(page, "presenting");
+  await expect(host).toBeFocused();
+  const view = host.locator("[data-slide-state]");
+  const frames: StoryFrame[] = [];
+  expect(deck.slides.length).toBe(steps.length);
+  for (const [index, slide] of deck.slides.entries()) {
+    const count = itemAt(steps, index, "Expected steps");
+    for (let i = 0; i < count; i++) {
+      if (frames.length) {
+        const previous = await view.locator(".slide").elementHandle();
+        assert(previous);
+        await page.keyboard.press("ArrowRight");
+        await expect
+          .poll(() => previous.evaluate((e) => e.isConnected))
+          .toBe(false);
+        await previous.dispose();
+      }
+      await expect(view).toHaveAttribute("data-slide-state", "drawn");
+      await expect(view.locator(".title")).toHaveText(slide.title);
+      const frame = view.locator(".slide");
+      if (storyFocus !== undefined)
+        await checkStoryFrame(frame, slide, storyFocus, i);
+      for (const block of slideBlocks(slide))
+        if (block.image)
+          await expect(
+            view.getByAltText(block.image.alt, { exact: true }),
+          ).toBeVisible({ visible: i >= block.step });
+      const text = await frame.evaluate((root) => {
+        // Chromium paints each positioned list marker after its row's
+        // in-flow text. Match PDF stream order without discarding badges.
+        let visible = "";
+        function collect(node: Node) {
+          if (node.nodeType === Node.TEXT_NODE) {
+            if (
+              node.parentElement?.checkVisibility({ visibilityProperty: true })
+            )
+              visible += node.textContent;
+            return;
+          }
+          // List rows are positioned. Chromium paints them after in-flow
+          // paragraphs and code within the same text block.
+          if (node instanceof Element && node.matches(".block.text")) {
+            for (const child of node.children)
+              if (!child.matches(".list")) collect(child);
+            for (const list of node.querySelectorAll(":scope > .list"))
+              collect(list);
+            return;
+          }
+          const marker =
+            node instanceof Element && node.matches(".list .item")
+              ? node.querySelector(":scope > .lead")
+              : null;
+          for (const child of node.childNodes)
+            if (child !== marker) collect(child);
+          if (marker) collect(marker);
+        }
+        collect(root);
+        return visible;
+      });
+      frames.push({
+        slide: slide.slide_id,
+        step: i + 1,
+        last: i + 1 === count,
+        text: compact(text),
+        png:
+          storyFocus === undefined
+            ? null
+            : await frame.screenshot({ scale: "css", animations: "disabled" }),
+      });
+    }
+  }
+  await page.keyboard.press("Escape");
+  await expect(host).toHaveCount(0);
+  return frames;
+}
+
+test("Identity briefing presents all steps and exports repeatable covered images in both page modes", async ({
+  testActorPage: page,
+  corpus,
+}, testInfo) => {
+  test.setTimeout(360_000);
+  const { walkthrough: w } = expectations(corpus);
+  const seeded = await seedIncident(page, corpus, "identity", {
+    all: true,
+    decks: ["walkthrough"],
+  });
+  await testInfo.attach("identity-seed-ms", {
+    body: String(seeded.durationMs),
+  });
+  const id = seeded.deck("walkthrough");
+  const { doc } = template(corpus, "identity", "walkthrough");
+  await enter(page, seeded.incidentId, id);
+  const table = w.covered_table,
+    gif = w.gif;
+  for (const slide of doc.slides) {
+    await selectSlide(page, slide.slide_id);
+    const canvas = slideOnCanvas(page);
+    await expect(canvas).toHaveAttribute("data-slide-state", "drawn");
+    await expect(canvas.locator(".title")).toHaveText(slide.title);
+    for (const block of slideBlocks(slide)) {
+      if (!block.image) continue;
+      const picture = canvas.getByAltText(block.image.alt, { exact: true });
+      await expect(picture).toBeVisible({ visible: block.step === 0 });
+      await expect
+        .poll(() =>
+          picture.evaluate(
+            (node) => node instanceof HTMLImageElement && node.naturalWidth > 0,
+          ),
+        )
+        .toBe(true);
+      if (block.block_id === "covered-table")
+        await expectPicture(picture, {
+          size: table.embedded_size,
+          probe: table.probe_cropped_xy,
+          colour: table.expected_cropped_rgb,
+          absent: table.probe_original_rgb,
+          black: table.opaque_black_rect_in_cropped_image,
+        });
+      if (block.block_id === "results-timeline")
+        await expectPicture(picture, {
+          size: gif.size,
+          probe: gif.first_frame_probe_xy,
+          colour: gif.first_frame_rgb,
+          absent: gif.second_frame_rgb,
+        });
+    }
+  }
+  const presented = await present(page, doc, w.step_counts);
+  expect(presented).toHaveLength(w.pages.steps);
+  let previous: string[] | undefined;
+  for (const mode of ["slides", "steps", "slides"] as const) {
+    const pdf = await printDeck(
+      page,
+      testInfo,
+      seeded.incidentId,
+      id,
+      mode,
+      w.pages[mode],
+    );
+    expect(pdf.toString("latin1")).not.toContain(w.excluded_speaker_note);
+    const text = pdfPageTexts(pdf);
+    expect(text).toHaveLength(w.pages[mode]);
+    expect(compact(text.join(""))).not.toContain(w.excluded_speaker_note);
+    const images = await pdfRGBImages(pdf, {
+      files: [corpus.read("identity/images/sign-ins.png")],
+      markers: [w.excluded_speaker_note],
+    });
+    const covered = embeddedImage(images, table.embedded_size);
+    expect(isBlack(covered, table.opaque_black_rect_in_cropped_image)).toBe(
+      true,
+    );
+    expect(rgbAt(covered, table.probe_cropped_xy)).toEqual(
+      table.expected_cropped_rgb,
+    );
+    expect(pixelsOfColour(covered.rgb, table.probe_original_rgb)).toBe(0);
+    const strip = embeddedImage(images, gif.size);
+    expect(rgbAt(strip, gif.first_frame_probe_xy)).toEqual(gif.first_frame_rgb);
+    expect(pixelsOfColour(strip.rgb, gif.second_frame_rgb)).toBe(0);
+    if (mode === "slides") {
+      const hashes = images.map((image) => digest(image.encoded)).sort();
+      if (previous) expect(hashes).toEqual(previous);
+      previous = hashes;
+    }
+  }
+});
+
+async function failedExport(
+  page: Page,
+  incidentId: string,
+  deckId: string,
+  details: Record<string, unknown>,
+  message: string,
+) {
+  await control(page, "export").click();
+  const started = page.waitForResponse(
+    (r) =>
+      r.request().method() === "POST" &&
+      r.status() === 202 &&
+      r.url().includes(deckId),
+  );
+  await control(page, "export-start").click();
+  const job = (await (await started).json()).data;
+  const failure = control(page, "export-failure");
+  await expect(failure).toBeVisible({ timeout: 180_000 });
+  await expect(failure).toContainText(message);
+  const result = await publicHttpOperation({
+    operationID: "getJob",
+    pathParameters: { job_id: job.job_id },
+    request: atJsonOrigin(page.request, apiBase),
+  });
+  assert(result.ok);
+  expect(result.payload.data).toMatchObject({
+    status: "failed",
+    error_summary: { details },
+  });
+  expect(await listDeckExports(page, incidentId, deckId)).toEqual([]);
+  await control(page, "drawer-close").click();
+}
+
+test("a screenshot whose file was replaced after its covers were set is withheld with Use the new file, its export fails naming the replaced file, and Use the new file keeps the covers on the new file", async ({
+  testActorPage: page,
+  corpus,
+}, testInfo) => {
+  test.setTimeout(300_000);
+  const { walkthrough: w } = expectations(corpus);
+  const r = w.replacement,
+    table = w.covered_table;
+  const seeded = await seedIncident(page, corpus, "identity", {
+    decks: ["walkthrough"],
+  });
+  const { incidentId } = seeded,
+    id = seeded.deck("walkthrough");
+  const shot = seeded.images.get("sign-ins.png");
+  assert(shot);
+  const { doc } = template(corpus, "identity", "walkthrough");
+  const position = doc.slides.findIndex((s) => s.slide_id === "turning-point");
+  const slide = itemAt(doc.slides, position, "Table");
+  const image = slideBlocks(slide).find(
+    (b) => b.block_id === "covered-table",
+  )?.image;
+  assert(image?.crop);
+  await replaceScreenshotFile(page, incidentId, shot.id, {
+    filename: r.file,
+    png: corpus.read("identity/images/" + r.file),
+  });
+  await enter(page, incidentId, id);
+  await selectSlide(page, slide.slide_id);
+  const take = page.getByTestId(
+    reportBuilderBlockTestId("covered-table", "use-new-file"),
+  );
+  await expect(take).toHaveText("Use the new file");
+  await expect(slideOnCanvas(page).locator("img")).toHaveCount(0);
+  await failedExport(
+    page,
+    incidentId,
+    id,
+    {
+      reason_code: r.expected_export_reason,
+      image_reason: r.image_reason,
+      slide_number: position + 1,
+      slide_id: slide.slide_id,
+      block_id: "covered-table",
+    },
+    `Slide ${position + 1}, “${slide.title}”: The evidence file was replaced`,
+  );
+  await take.click();
+  await expect(take).toHaveCount(0);
+  const saved = async () => {
+    await expectSaveState(page, "saved", 30_000);
+    return (await readDeck(page, incidentId, id)).document.slides
+      .flatMap(slideBlocks)
+      .find((b) => b.block_id === "covered-table")?.image;
+  };
+  expect(await saved()).toEqual({
+    ...image,
+    evidence_record_id: shot.id,
+    file_sha256: r.sha256,
+  });
+  await page
+    .getByTestId(reportBuilderBlockTestId("covered-table", "select"))
+    .click();
+  await openBlockControls(page);
+  const x = page
+    .getByRole("group", { name: "Cover 1", exact: true })
+    .getByLabel("X", { exact: true });
+  const target = r.reapply_cover_after_review;
+  await x.fill(String(target.x));
+  await x.blur();
+  expect((await saved())?.covers).toEqual([target]);
+  await control(page, "drawer-close").click();
+  const black = {
+    ...target,
+    x: target.x - image.crop.x,
+    y: target.y - image.crop.y,
+  };
+  await expectPicture(slideOnCanvas(page).locator("img"), {
+    size: table.embedded_size,
+    absent: table.probe_original_rgb,
+    black,
+  });
+  const images = await pdfRGBImages(
+    await printDeck(page, testInfo, incidentId, id, "slides", w.pages.slides),
+  );
+  const covered = embeddedImage(images, table.embedded_size);
+  expect(isBlack(covered, black)).toBe(true);
+  expect(pixelsOfColour(covered.rgb, table.probe_original_rgb)).toBe(0);
+});
+
+test("Covered PNG and JPEG exports exclude source metadata and thumbnails and preserve the evidence", async ({
+  testActorPage: page,
+  corpus,
+}, testInfo) => {
+  test.setTimeout(180_000);
+  const { incidentId } = await seedIncident(page, corpus, "identity", {});
+  const sources = [
+    await confidentialEvidence(page, incidentId, "png"),
+    await confidentialEvidence(page, incidentId, "jpeg"),
+  ] as const;
+  const [png, jpeg] = sources;
+  const slide = oneRowSlide("redacted", "Redacted images", [
+    { width: 6, blocks: [png.block] },
+    { width: 6, blocks: [jpeg.block] },
+  ]);
+  const id = await seedDeck(page, incidentId, {
+    title: "Confidentiality",
+    document: { schema_id: deckSchemaId, slides: [slide] },
+  });
+  await enter(page, incidentId, id);
+  for (const presenting of [false, true]) {
+    if (presenting) await control(page, "present").click();
+    const view = presenting ? control(page, "presenting") : slideOnCanvas(page);
+    await expect(view.locator("img")).toHaveCount(2);
+    for (const { fixture, checkOriginal } of sources) {
+      await expectPicture(view.getByAltText("Private " + fixture.format), {
+        size: [fixture.crop.w, fixture.crop.h],
+        black: croppedCover(fixture),
+        probe: [0, 0],
+        colour: [fixture.background, fixture.background, fixture.background],
+      });
+      await checkOriginal();
+    }
+  }
+  await page.keyboard.press("Escape");
+  for (const mode of ["slides", "steps"] as const) {
+    const pdf = await printDeck(page, testInfo, incidentId, id, mode, 1);
+    await assertConfidentialExport(
+      pdf,
+      sources.map((s) => s.fixture),
+    );
+    for (const source of sources) await source.checkOriginal();
+  }
+});
+
+test("Image custody and incident boundaries hold in the builder, Present and PDF exports", async ({
+  testActorPage: page,
+  corpus,
+}, testInfo) => {
+  test.setTimeout(360_000);
+  const { images } = expectations(corpus);
+  const { incidentId } = await seedIncident(page, corpus, "identity", {});
+  const foreign = await seedIncident(page, corpus, "identity", {});
+  const placed = async (name: string, file: string, owner = incidentId) => {
+    const shot = await uploadImage(page, corpus, owner, "identity", file);
+    const block = imageBlock(
+      "picture",
+      shot.id,
+      corpus.read("identity/images/" + file),
+      "Incident image",
+    );
+    const document = {
+      schema_id: deckSchemaId,
+      slides: [oneRowSlide("proof", name, [{ width: 12, blocks: [block] }])],
+    } as DeckDocument;
+    const deck = await seedDeck(page, incidentId, { title: name, document });
+    return { shot, deck };
+  };
+  const cases = [
+    { ...images.webp, ...(await placed("Format", images.webp.file)) },
+    {
+      ...images.quarantine,
+      ...(await placed("Quarantine", images.quarantine.file)),
+    },
+    {
+      ...images.foreign,
+      ...(await placed("Foreign", images.foreign.file, foreign.incidentId)),
+    },
+  ];
+  const transparent = await placed("Transparent", images.transparent.file);
+  const quarantine = itemAt(cases, 1, "Quarantined evidence");
+  await enter(page, incidentId, quarantine.deck);
+  await expect(slideOnCanvas(page).locator("img")).toBeVisible();
+  await control(page, "back").click();
+  await setEvidenceCustodyFault(
+    page,
+    incidentId,
+    quarantine.shot.id,
+    "quarantined",
+  );
+  for (const f of cases) {
+    await openDeck(page, f.deck);
+    const canvas = slideOnCanvas(page);
+    await expect(canvas.locator(".withheld")).toContainText(f.message);
+    await expect(canvas.locator("img, canvas")).toHaveCount(0);
+    await control(page, "present").click();
+    const view = control(page, "presenting");
+    await expect(view.locator("[data-slide-state]")).toHaveAttribute(
+      "data-slide-state",
+      "drawn",
+    );
+    const empty = view.locator(".withheld");
+    await expect(empty).toHaveAttribute("aria-hidden", "true");
+    await expect(empty).toBeEmpty();
+    await expect(view.locator("img, canvas")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await failedExport(
+      page,
+      incidentId,
+      f.deck,
+      {
+        reason_code: "image_unavailable",
+        image_reason: f.reason,
+        slide_number: 1,
+        slide_id: "proof",
+        block_id: "picture",
+      },
+      f.message,
+    );
+    await control(page, "back").click();
+  }
+  await openDeck(page, transparent.deck);
+  await expectPicture(slideOnCanvas(page).locator("img"), {
+    size: images.transparent.size,
+    transparent: true,
+  });
+  const pdf = await printDeck(
+    page,
+    testInfo,
+    incidentId,
+    transparent.deck,
+    "slides",
+    1,
+  );
+  const picture = embeddedImage(
+    await pdfRGBImages(pdf),
+    images.transparent.size,
+  );
+  expect(picture.rgb.some((value) => value > 0)).toBe(true);
+});
+
+test("an analyst ticks thirty events with branches, failures and a return in the Incident panel and drafts a map holding every event once and no line without a recorded event", async ({
+  testActorPage: page,
+  corpus,
+}) => {
+  test.setTimeout(300_000);
+  const seed = await seedMap(page, corpus);
+  await enter(page, seed.incidentId, seed.id);
+  const { map } = expectations(corpus);
+  const drafts = [];
+  for (const order of [map.selection, map.second_selection]) {
+    await draftMap(page, seed, order);
+    const { document } = await readDeck(page, seed.incidentId, seed.id);
+    expect(document.slides).toHaveLength(drafts.length + 2);
+    const slide = document.slides.at(-1);
+    assert(slide);
+    checkEventMap(corpus, slide, seed.record);
+    drafts.push(slide);
+  }
+  const first = itemAt(drafts, 0, "First draft"),
+    last = itemAt(drafts, 1, "Second draft");
+  expect(first.slide_id).not.toBe(last.slide_id);
+  const ids = drafts.flatMap((slide) =>
+    slideBlocks(slide).map((b) => b.block_id),
+  );
+  expect(new Set(ids).size).toBe(ids.length);
+  expect(withoutAllocatedIds(first)).toEqual(withoutAllocatedIds(last));
+});
+
+test("All shared story decks draw with current sources and every presentation step matches its PDF page", async ({
+  testActorPage: page,
+  corpus,
+}, testInfo) => {
+  test.setTimeout(420_000);
+  const { story } = expectations(corpus);
+  const seed = await seedIncident(page, corpus, "story", {
+    all: true,
+    decks: Object.keys(story.decks),
+  });
+  await testInfo.attach("story-seed-ms", { body: String(seed.durationMs) });
+  await openIncidentFromLanding(page, seed.incidentId);
+  await openReportBuilder(page);
+  let pages = 0,
+    slides = 0;
+  for (const [name, steps] of Object.entries(story.decks)) {
+    const { doc } = template(corpus, "story", name);
+    const id = seed.deck(name);
+    await openDeck(page, id);
+    for (const slide of doc.slides) {
+      await selectSlide(page, slide.slide_id);
+      const canvas = slideOnCanvas(page);
+      await expect(canvas.locator(".title")).toHaveText(slide.title);
+      await expect(canvas).toHaveAttribute("data-slide-state", "drawn");
+      await expect(canvas.locator(".withheld")).toHaveCount(0);
+      await expect(canvas.locator(".diagram svg.drawing")).toHaveCount(
+        slideBlocks(slide).filter((b) => b.diagram).length,
+      );
+      slides++;
+    }
+    const frames = await present(page, doc, steps, story.selected_box);
+    pages += frames.length;
+    for (const mode of ["steps", "slides"] as const) {
+      const expected =
+        mode === "steps" ? frames : frames.filter((frame) => frame.last);
+      if (mode === "slides") expect(expected).toHaveLength(doc.slides.length);
+      const pdf = await printDeck(
+        page,
+        testInfo,
+        seed.incidentId,
+        id,
+        mode,
+        expected.length,
+      );
+      expect(pdfPageTexts(pdf).map(compact), name).toEqual(
+        expected.map((frame) => frame.text),
+      );
+      await checkPdfAlignment(testInfo, name, mode, pdf, expected);
+      if (name === "key-step") {
+        const alert = embeddedImage(
+          await pdfRGBImages(pdf),
+          story.endpoint.size,
+        );
+        for (const cover of story.endpoint.covers)
+          expect(isBlack(alert, cover)).toBe(true);
+      }
+    }
+    for (const slide of doc.slides)
+      await expect(
+        page.getByTestId(reportBuilderSlideTestId(slide.slide_id, "changed")),
+      ).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Retry record checks" }),
+    ).toHaveCount(0);
+    await control(page, "back").click();
+  }
+  expect([slides, pages]).toEqual([story.slides, story.steps]);
+  // An absent marker has meaning only if the field really participates in
+  // the opening check. Change the bound synopsis and observe the offer.
+  const event = seed.rows.get("5");
+  assert(event);
+  await patchRecord(page, event.record_id, {
+    view_schema_id: timelineViewSchemaId,
+    base_row_version: event.row_version,
+    client_txn_id: uniqueTxn("story-change"),
+    changes: [
+      {
+        field_key: "timeline.activity_synopsis_text",
+        value: "Updated activity",
+      },
+    ],
+  });
+  await openDeck(page, seed.deck("key-step"));
+  await expect(
+    page.getByTestId(reportBuilderBlockTestId("b_key", "changed")),
+  ).toBeVisible();
+});
+
+test("Copy slide and dim the rest preserves the original story map and dims every unselected part", async ({
+  testActorPage: page,
+  corpus,
+}) => {
+  test.setTimeout(180_000);
+  const seed = await seedIncident(page, corpus, "story", {
+    decks: ["full-map"],
+  });
+  const id = seed.deck("full-map");
+  await enter(page, seed.incidentId, id);
+  const { story } = expectations(corpus);
+  const steps = story.decks["full-map"]?.[0];
+  assert(steps);
+  await copyAndDim(page, seed.incidentId, id, {
+    selected: story.selected_box,
+    steps,
+  });
+});
+
+test("A malformed seventh diagram names its slide and hostile text stays inert in the builder, Present and PDF", async ({
+  testActorPage: page,
+  corpus,
+}, testInfo) => {
+  test.setTimeout(300_000);
+  const { cases } = expectations(corpus);
+  const { incidentId } = await seedIncident(page, corpus, "story", {});
+  const broken = readDeckFile(corpus, "cases/broken-slide-7.v2.json");
+  const bad = await seedDeck(page, incidentId, {
+    title: "Diagram review",
+    document: broken,
+  });
+  const literal = readDeckFile(corpus, "cases/hostile-text.v2.json");
+  const text = await seedDeck(page, incidentId, {
+    title: "Text review",
+    document: literal,
+  });
+  await enter(page, incidentId, bad);
+  for (const slide of broken.slides) {
+    await selectSlide(page, slide.slide_id);
+    const canvas = slideOnCanvas(page);
+    await expect(canvas.locator(".title")).toHaveText(slide.title);
+    await expect(canvas).toHaveAttribute("data-slide-state", "drawn");
+  }
+  await expect(page.getByText(/does not parse\./).first()).toBeVisible();
+  const end = broken.slides.at(-1);
+  assert(end);
+  await failedExport(
+    page,
+    incidentId,
+    bad,
+    cases.broken,
+    `Slide ${cases.broken.slide_number}, “${end.title}”: The diagram does not parse.`,
+  );
+  await control(page, "back").click();
+  const requests: string[] = [];
+  const route = await installOwnedRoute(
+    page,
+    (url) => url.hostname === new URL(cases.probe).hostname,
+    async (r) => {
+      requests.push(r.request().url());
+      await r.abort();
+    },
+  );
+  try {
+    await openDeck(page, text);
+    const check = async (view: ReturnType<typeof slideOnCanvas>) => {
+      await expect(view).toHaveAttribute("data-slide-state", "drawn");
+      const block = view.locator(".block.text");
+      for (const line of cases.hostile) await expect(block).toContainText(line);
+      await expect(
+        block.locator("img,a,script,iframe,svg,button,v-click,[href],[src]"),
+      ).toHaveCount(0);
+    };
+    await check(slideOnCanvas(page));
+    await control(page, "present").click();
+    await check(control(page, "presenting").locator("[data-slide-state]"));
+    await page.keyboard.press("Escape");
+    const pdf = await printDeck(
+      page,
+      testInfo,
+      incidentId,
+      text,
+      "slides",
+      literal.slides.length,
+    );
+    const printed = compact(pdfPageTexts(pdf).join(""));
+    for (const line of cases.hostile) expect(printed).toContain(compact(line));
+    expect(pdf.toString("latin1")).not.toMatch(
+      /\/Subtype\s*\/Link\b|\/URI\b|\/JavaScript\b/,
+    );
+    expect(requests).toEqual([]);
+  } finally {
+    await route.dispose();
+  }
+});
+
+test("Viewers can present and download while only editors manage past exports after retirement", async ({
+  testActorPage: owner,
+  corpus,
+  browserScope,
+  sessionTracker,
+}, testInfo) => {
+  test.setTimeout(360_000);
+  const seed = await seedIncident(owner, corpus, "identity", {
+    decks: ["walkthrough"],
+  });
+  const { incidentId } = seed;
+  const id = seed.deck("walkthrough");
+  const { walkthrough: w } = expectations(corpus);
+  const active = await seedDeck(owner, incidentId, {
+    title: "Still active",
+    document: readDeckFile(corpus, "cases/hostile-text.v2.json"),
+  });
+  const login = async (role: "editor" | "viewer") => {
+    const email = uniqueEmail("briefing-" + role),
+      password = "BriefingFixture!234";
+    const user = await createIncidentMemberUser(owner, incidentId, {
+      email,
+      display_name: "Briefing " + role,
+      initial_password: password,
+      role,
+      is_deployment_admin: false,
+      mfa_required: false,
+    });
+    return openIncidentAsTrackedUser(browserScope, sessionTracker, {
+      createdBy: "Report builder retention",
+      email,
+      incidentId,
+      password,
+      purpose: "Review as " + role,
+      userId: user.user_id,
+    });
+  };
+  const editor = await login("editor");
+  let viewer: Page | undefined;
+  try {
+    await openReportBuilder(editor);
+    await openDeck(editor, id);
+    const pdf = await printDeck(
+      editor,
+      testInfo,
+      incidentId,
+      id,
+      "slides",
+      w.pages.slides,
+    );
+    const entry = itemAt(
+      await listDeckExports(editor, incidentId, id),
+      0,
+      "Retained export",
+    );
+    const exportId = entry.export_id;
+    const remove = reportBuilderExportTestId(exportId, "delete");
+    const denied = async (page: Page, retired: boolean) => {
+      const pathParameters = { incident_id: incidentId, composition_id: id };
+      const common = {
+        headers: await csrfHeaders(page),
+        request: atJsonOrigin(page.request, apiBase),
+        pathParameters,
+      };
+      const version = (await readDeck(page, incidentId, id)).draft_version;
+      const save = await publicHttpOperation({
+        ...common,
+        operationID: "updateReportCompositionDraft",
+        body: {
+          base_draft_version: version,
+          client_txn_id: uniqueTxn("retired-save"),
+          title: "Blocked",
+        },
+      });
+      const start = await publicHttpOperation({
+        ...common,
+        operationID: "startReportCompositionExport",
+        body: {
+          base_draft_version: version,
+          client_txn_id: uniqueTxn("retired-export"),
+          pages: "slides",
+        },
+      });
+      for (const result of [save, start]) {
+        expect(result.status).toBe(retired ? 409 : 403);
+        if (retired)
+          expect(result.payload).toMatchObject({
+            error: { details: { code: "composition_resource_retired" } },
+          });
+      }
+    };
+    const readOnly = async (page: Page, canDelete: boolean) => {
+      await openDeck(page, id);
+      for (const key of [
+        "export",
+        "undo",
+        "redo",
+        "slide-add",
+        "block-open",
+      ] as const)
+        await expect(control(page, key)).toHaveCount(0);
+      await control(page, "present").click();
+      await expect(
+        control(page, "presenting").locator("[data-slide-state]"),
+      ).toHaveAttribute("data-slide-state", "drawn");
+      await page.keyboard.press("Escape");
+      await control(page, "past-exports").click();
+      const panel = control(page, "export-panel");
+      await expect(control(page, "export-start")).toHaveCount(0);
+      expect(
+        digest(await downloadExport(page, panel, exportId, testInfo)),
+      ).toBe(digest(pdf));
+      await expect(page.getByTestId(remove)).toHaveCount(canDelete ? 1 : 0);
+    };
+    viewer = await login("viewer");
+    await openReportBuilder(viewer);
+    await expect(control(viewer, "deck-create")).toHaveCount(0);
+    await readOnly(viewer, false);
+    await denied(viewer, false);
+    await control(viewer, "drawer-close").click();
+    await control(viewer, "back").click();
+    await control(editor, "back").click();
+    await editor.getByTestId(reportBuilderDeckTestId(id, "retire")).click();
+    await control(editor, "deck-retire-confirm").click();
+    for (const page of [editor, viewer]) {
+      const row = page.getByTestId(reportBuilderDeckTestId(id));
+      await expect(row).toContainText("Retired", { timeout: 30_000 });
+      const first = page.getByTestId(reportBuilderDeckTestId(active));
+      await expect(first).toBeVisible();
+      await expect(first.or(row).first()).toHaveAttribute(
+        "data-testid",
+        reportBuilderDeckTestId(active),
+      );
+      for (const action of ["rename", "retire", "copy"] as const)
+        await expect(
+          page.getByTestId(reportBuilderDeckTestId(id, action)),
+        ).toHaveCount(0);
+    }
+    await readOnly(viewer, false);
+    const refusal = await publicHttpOperation({
+      operationID: "deleteReportCompositionExport",
+      request: atJsonOrigin(viewer.request, apiBase),
+      headers: await csrfHeaders(viewer),
+      pathParameters: {
+        incident_id: incidentId,
+        composition_id: id,
+        export_id: exportId,
+      },
+      body: { client_txn_id: uniqueTxn("viewer-delete") },
+    });
+    expect(refusal.status).toBe(403);
+    await readOnly(editor, true);
+    await denied(editor, true);
+    await editor.getByTestId(remove).click();
+    await editor.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect
+      .poll(() => listDeckExports(editor, incidentId, id))
+      .toEqual([]);
+    await expect(editor.getByTestId(remove)).toHaveCount(0);
+    await expect(
+      viewer.getByTestId(reportBuilderExportTestId(exportId, "download")),
+    ).toHaveCount(0, { timeout: 30_000 });
+  } finally {
+    if (viewer) await browserScope.closeContext(viewer.context());
+    await browserScope.closeContext(editor.context());
+  }
+});

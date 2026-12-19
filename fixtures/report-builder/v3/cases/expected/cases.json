@@ -1,0 +1,18 @@
+{
+  "broken": {
+    "reason_code": "diagram_unparsable",
+    "slide_number": 7,
+    "slide_id": "s7",
+    "block_id": "b7"
+  },
+  "hostile": [
+    "<img src=\"https://example.invalid/report-builder-probe\">",
+    "<a href=\"https://example.invalid/report-builder-probe\">Open</a>",
+    "{{ 7 * 9 }}",
+    "<v-click>Reveal</v-click>",
+    "flowchart LR",
+    "A --> B",
+    "https://example.invalid/report-builder-probe"
+  ],
+  "probe": "https://example.invalid/report-builder-probe"
+}

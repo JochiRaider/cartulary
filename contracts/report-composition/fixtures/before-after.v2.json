@@ -9,6 +9,20 @@
             {
               "blocks": [
                 {
+                  "block_id": "b_saw_view",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": null,
+                  "image": null,
+                  "kind": "text",
+                  "sources": [],
+                  "step": 0,
+                  "text": {
+                    "markdown": ":seg[01    /    RESPONDER VIEW]{.navy}",
+                    "size": "normal"
+                  }
+                },
+                {
                   "block_id": "b_saw",
                   "diagram": {
                     "dimmed_boxes": [],
@@ -18,7 +32,7 @@
                     "reveals": []
                   },
                   "dimmed": false,
-                  "height": 1,
+                  "height": null,
                   "image": null,
                   "kind": "diagram",
                   "sources": [],
@@ -40,7 +54,35 @@
                   "sources": [],
                   "step": 0,
                   "text": {
-                    "markdown": ":badge[One door, closed]{.blue}",
+                    "markdown": ":seg[04 NOV    /    VPN RESPONSE]{.blue}\n**The transfer prompted action**",
+                    "size": "large"
+                  }
+                },
+                {
+                  "block_id": "b_saw_detail",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": null,
+                  "image": null,
+                  "kind": "text",
+                  "sources": [],
+                  "step": 0,
+                  "text": {
+                    "markdown": "The SOC dismissed the location alert as travel. When a second alert showed **38 GB leaving the network**, the SOC asked IT to revoke access.\n\nIT ended the session. Responders believed the incident was over.",
+                    "size": "normal"
+                  }
+                },
+                {
+                  "block_id": "b_saw_log",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": null,
+                  "image": null,
+                  "kind": "text",
+                  "sources": [],
+                  "step": 0,
+                  "text": {
+                    "markdown": ":seg[03 NOV    /    SESSION REUSE]{.blue}",
                     "size": "normal"
                   }
                 },
@@ -48,15 +90,15 @@
                   "block_id": "b_vpn",
                   "diagram": null,
                   "dimmed": false,
-                  "height": 1,
+                  "height": null,
                   "image": {
                     "alt": "VPN sign-in log",
                     "badge": null,
-                    "caption": "VPN sign-in log. Source: Network team",
+                    "caption": "VPN sign-ins from the network team",
                     "covers": [],
                     "crop": null,
                     "evidence_record_id": "5b0c6f8e-2a41-4d7e-9f3a-0c1d2e3f4a53",
-                    "file_sha256": "63e07fd9bd0d4e73d5492f41c81cd367e395581c508ad1be735ba34b82cabaed",
+                    "file_sha256": "b925428dba488b312c2bdd235bf4dedd2a53ff7acf8bb153ad5dc1a658ce7c59",
                     "marks": []
                   },
                   "kind": "image",
@@ -72,26 +114,40 @@
         }
       ],
       "slide_id": "s_saw",
-      "title": "What responders saw on 4 November"
+      "title": "Responders ended the stolen VPN session on 4 November"
     },
     {
-      "notes": "Same two days as the slide before, with what the logs showed later.",
+      "notes": "Compare the network team's sign-in and proxy logs. The proxy log surfaced on 7 November.",
       "rows": [
         {
           "columns": [
             {
               "blocks": [
                 {
+                  "block_id": "b_real_view",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": null,
+                  "image": null,
+                  "kind": "text",
+                  "sources": [],
+                  "step": 0,
+                  "text": {
+                    "markdown": ":seg[02    /    RECONSTRUCTED ACTIVITY]{.navy}",
+                    "size": "normal"
+                  }
+                },
+                {
                   "block_id": "b_real",
                   "diagram": {
                     "dimmed_boxes": [],
                     "marks": [],
-                    "mermaid": "sequenceDiagram\n  box Never seen\n    participant C as Command server\n    participant W as WS-114\n  end\n  participant V as VPN gateway\n  participant D as DC01\n  participant S as SOC\n  par\n    C->>V: Stolen session\n    V-->>S: Alert: new country\n  and\n    loop Every 60 seconds\n      W->>C: Beacon\n    end\n    W->>D: Admin hash\n  end\n  S-xV: Access removed\n  rect rgb(255,225,220)\n    C->>W: Returns\n    W->>D: Ransomware\n  end\n",
+                    "mermaid": "sequenceDiagram\n  box Missed during response\n    participant C as Command server\n    participant W as WS-114\n  end\n  participant V as VPN gateway\n  participant D as DC01\n  participant S as SOC\n  par\n    C->>V: Stolen session\n    V-->>S: Alert: new country\n  and\n    loop Every 60 s\n      W->>C: Beacon\n    end\n    W->>D: Admin hash\n  end\n  S-xV: Access removed\n  rect rgb(255,225,220)\n    C->>W: Returns\n    W->>D: Ransomware\n  end\n",
                     "positions": [],
                     "reveals": []
                   },
                   "dimmed": false,
-                  "height": 1,
+                  "height": null,
                   "image": null,
                   "kind": "diagram",
                   "sources": [],
@@ -113,7 +169,35 @@
                   "sources": [],
                   "step": 0,
                   "text": {
-                    "markdown": ":badge[A second door, still open]{.red}",
+                    "markdown": ":seg[04 NOV    /    PERSISTENT ACCESS]{.red}\n**Contact every 60 seconds**",
+                    "size": "large"
+                  }
+                },
+                {
+                  "block_id": "b_real_detail",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": null,
+                  "image": null,
+                  "kind": "text",
+                  "sources": [],
+                  "step": 0,
+                  "text": {
+                    "markdown": "While the SOC investigated the VPN alert, WS-114 contacted the command server and sent an admin hash to DC01.\n\nThe attacker returned through WS-114 and deployed ransomware.",
+                    "size": "normal"
+                  }
+                },
+                {
+                  "block_id": "b_real_log",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": null,
+                  "image": null,
+                  "kind": "text",
+                  "sources": [],
+                  "step": 1,
+                  "text": {
+                    "markdown": ":seg[07 NOV    /    PROXY LOG FOUND]{.red}",
                     "size": "normal"
                   }
                 },
@@ -121,15 +205,15 @@
                   "block_id": "b_beacon",
                   "diagram": null,
                   "dimmed": false,
-                  "height": 1,
+                  "height": null,
                   "image": {
                     "alt": "Proxy log with beacon traffic",
                     "badge": null,
-                    "caption": "Proxy log found on 7 November. Source: Network team",
+                    "caption": "WS-114 proxy traffic from the network team",
                     "covers": [],
                     "crop": null,
                     "evidence_record_id": "5b0c6f8e-2a41-4d7e-9f3a-0c1d2e3f4a54",
-                    "file_sha256": "81257d78e3a2699a930f1af7bfd2aecc902e4f5ed528d2d89310fc46c4d98255",
+                    "file_sha256": "50eb022fa4fbfb828a06712dab8474238cdd849c6eed3bf8c4fead80cec4d3e0",
                     "marks": []
                   },
                   "kind": "image",
@@ -145,7 +229,7 @@
         }
       ],
       "slide_id": "s_real",
-      "title": "What was really happening"
+      "title": "WS-114 kept sending beacons after IT revoked VPN access"
     }
   ]
 }

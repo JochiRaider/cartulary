@@ -48,7 +48,7 @@ importers:
         version: 1.63.0
       sharp:
         specifier: 0.35.4
-        version: 0.35.4
+        version: 0.35.4(@types/node@24.10.0)
       typescript:
         specifier: 6.0.2
         version: 6.0.2
@@ -86,6 +86,9 @@ importers:
       '@cartulary/test-utils':
         specifier: workspace:*
         version: link:../../packages/test-utils
+      '@hyzyla/pdfium':
+        specifier: 3.0.1
+        version: 3.0.1
       '@playwright/test':
         specifier: 1.63.0
         version: 1.63.0
@@ -113,6 +116,12 @@ importers:
       jsdom:
         specifier: 26.1.0
         version: 26.1.0
+      pdf-lib:
+        specifier: 1.17.1
+        version: 1.17.1
+      sharp:
+        specifier: 0.35.4
+        version: 0.35.4(@types/node@24.10.0)
       typescript:
         specifier: 6.0.2
         version: 6.0.2
@@ -751,6 +760,10 @@ packages:
     engines: {node: '>=18.14.1'}
     peerDependencies:
       hono: ^4
+
+  '@hyzyla/pdfium@3.0.1':
+    resolution: {integrity: sha512-/SyNGvZh/XVIKRrKtLpAzowo8nLKWXRz3bQ2yJxoHrYsvhkIuW1q2MlmvMqekMtfy7+eAHp5gOHlp2xwGj9niQ==}
+    engines: {node: '>=22'}
 
   '@iarna/toml@2.2.5':
     resolution: {integrity: sha512-trnsAYxU3xnS1gPHPyU961coFyLkh4gAD/0zQ5mymY4yOZ+CYvsPqUbOFSw0aDM4y0tV7tiFxL/1XfXPNC6IPg==}
@@ -5427,6 +5440,8 @@ snapshots:
     dependencies:
       hono: 4.13.13
 
+  '@hyzyla/pdfium@3.0.1': {}
+
   '@iarna/toml@2.2.5': {}
 
   '@iconify-json/carbon@1.2.28':
@@ -9224,7 +9239,7 @@ snapshots:
   setprototypeof@1.2.0:
     optional: true
 
-  sharp@0.35.4:
+  sharp@0.35.4(@types/node@24.10.0):
     dependencies:
       '@img/colour': 1.1.0
       detect-libc: 2.1.2
@@ -9255,6 +9270,7 @@ snapshots:
       '@img/sharp-win32-arm64': 0.35.4
       '@img/sharp-win32-ia32': 0.35.4
       '@img/sharp-win32-x64': 0.35.4
+      '@types/node': 24.10.0
 
   shiki@4.5.0:
     dependencies:

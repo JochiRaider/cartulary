@@ -32,7 +32,6 @@ import {
   stillUnconfirmedText,
   temporaryUnavailabilityText,
 } from "../../shared/publicError";
-import type { WithheldImageReason } from "../view/slideImages";
 import { withheldImageMessages } from "../view/slideViewController";
 
 export type ExportRun =
@@ -118,6 +117,20 @@ function detail(details: unknown, key: string): unknown {
     : undefined;
 }
 
+// Export failures use the Job's image reasons. The preview service has
+// its own custody codes, even where both surfaces use the same wording.
+const exportImageMessages = new Map<string, string>([
+  ["not_found", withheldImageMessages.not_found],
+  ["not_uploaded", "The evidence file has not been uploaded."],
+  ["not_previewable", withheldImageMessages.unsupported_preview],
+  ["quarantined", withheldImageMessages.evidence_quarantined],
+  ["file_unavailable", withheldImageMessages.blob_missing],
+  ["file_changed", withheldImageMessages.file_changed],
+  ["unsupported_type", withheldImageMessages.unsupported_type],
+  ["too_large", "The image is too large to export."],
+  ["crop_outside_image", withheldImageMessages.crop_outside_image],
+]);
+
 /** The owner's reason for a failed export, naming its slide (REQ-RC-134). */
 export function exportFailureMessage(
   summary: CommonJobResource["error_summary"],
@@ -134,9 +147,9 @@ export function exportFailureMessage(
   if (reasonCode === "image_unavailable") {
     const imageReason = detail(details, "image_reason");
     reason =
-      typeof imageReason === "string" && imageReason in withheldImageMessages
-        ? withheldImageMessages[imageReason as WithheldImageReason]
-        : "An image is unavailable.";
+      (typeof imageReason === "string"
+        ? exportImageMessages.get(imageReason)
+        : undefined) ?? "An image is unavailable.";
   } else if (reasonCode === "diagram_construct_refused") {
     const construct = detail(details, "construct");
     reason =

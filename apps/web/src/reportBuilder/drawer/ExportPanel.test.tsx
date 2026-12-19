@@ -531,6 +531,37 @@ describe("Report builder export panel", () => {
       cleanup();
     }
   });
+  it("requires a fresh editor confirmation after access changes on a retired deck", async () => {
+    const client = fakeClient();
+    const services = builderServices({ client });
+    const panel = (writable: boolean) => (
+      <BuilderContext.Provider value={{ ...services, writable }}>
+        <ExportRunsProvider>
+          <ExportPanel
+            deck={{ ...deckView, retired: true }}
+            saveState={saved}
+            exportsRevision={0}
+            writable={false}
+          />
+        </ExportRunsProvider>
+      </BuilderContext.Provider>
+    );
+    const mounted = render(panel(true));
+    await flush();
+    const button = reportBuilderExportTestId(exportId(2), "delete");
+    expect(screen.queryByRole("radio")).toBeNull();
+    fireEvent.click(screen.getByTestId(button));
+    mounted.rerender(panel(false));
+    expect(screen.queryByText("Delete this export?")).toBeNull();
+    expect(screen.queryByTestId(button)).toBeNull();
+    mounted.rerender(panel(true));
+    expect(screen.queryByText("Delete this export?")).toBeNull();
+    fireEvent.click(screen.getByTestId(button));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await flush();
+    expect(client.deleteExport).toHaveBeenCalledTimes(1);
+  });
+
   it("deletes an export after a confirmation whose Cancel takes focus first", async () => {
     const client = fakeClient();
     renderPanel(builderServices({ client }));

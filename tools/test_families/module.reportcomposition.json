@@ -130,7 +130,7 @@
       ],
       "runner": "playwright",
       "selector": {
-        "file": "apps/web/e2e/report-builder.spec.ts",
+        "file": "apps/web/e2e/report-builder-corpus.spec.ts",
         "project_id": "chromium",
         "stage": "webserver_backed",
         "scenario_ids": [
@@ -152,7 +152,10 @@
         "postgres"
       ],
       "browser_state_scope": "test_owned",
-      "postgres_isolation": "exclusive"
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/report-builder/v3"
+      ]
     },
     {
       "row_id": "module.reportcomposition.browser.builder_draws_a_flowchart_without_typing_mermaid_6509a0cdb0",
@@ -341,6 +344,166 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.reportcomposition.browser.identity_briefing",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder-corpus.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_report_builder_identity_briefing"
+        ],
+        "titles": [
+          "Identity briefing presents all steps and exports repeatable covered images in both page modes"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/report-builder/v3"
+      ]
+    },
+    {
+      "row_id": "module.reportcomposition.browser.image_confidentiality",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder-corpus.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_report_builder_image_confidentiality"
+        ],
+        "titles": [
+          "Covered PNG and JPEG exports exclude source metadata and thumbnails and preserve the evidence"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/report-builder/v3"
+      ]
+    },
+    {
+      "row_id": "module.reportcomposition.browser.image_custody",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder-corpus.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_report_builder_image_custody"
+        ],
+        "titles": [
+          "Image custody and incident boundaries hold in the builder, Present and PDF exports"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/report-builder/v3"
+      ]
+    },
+    {
+      "row_id": "module.reportcomposition.browser.literal_content",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder-corpus.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_report_builder_literal_content"
+        ],
+        "titles": [
+          "A malformed seventh diagram names its slide and hostile text stays inert in the builder, Present and PDF"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/report-builder/v3"
+      ]
+    },
+    {
       "row_id": "module.reportcomposition.browser.report_builder_covers_a_screenshot_s_secret_draw_8ed28a8289",
       "owner_id": "module.reportcomposition",
       "family_id": "module.reportcomposition.browser",
@@ -464,7 +627,7 @@
       ],
       "runner": "playwright",
       "selector": {
-        "file": "apps/web/e2e/report-builder.spec.ts",
+        "file": "apps/web/e2e/report-builder-corpus.spec.ts",
         "project_id": "chromium",
         "stage": "webserver_backed",
         "scenario_ids": [
@@ -486,7 +649,130 @@
         "postgres"
       ],
       "browser_state_scope": "test_owned",
-      "postgres_isolation": "exclusive"
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/report-builder/v3"
+      ]
+    },
+    {
+      "row_id": "module.reportcomposition.browser.retained_exports",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder-corpus.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_report_builder_retained_exports"
+        ],
+        "titles": [
+          "Viewers can present and download while only editors manage past exports after retirement"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/report-builder/v3"
+      ]
+    },
+    {
+      "row_id": "module.reportcomposition.browser.story_dim",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder-corpus.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_report_builder_story_dim"
+        ],
+        "titles": [
+          "Copy slide and dim the rest preserves the original story map and dims every unselected part"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/report-builder/v3"
+      ]
+    },
+    {
+      "row_id": "module.reportcomposition.browser.story_steps",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder-corpus.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_report_builder_story_steps"
+        ],
+        "titles": [
+          "All shared story decks draw with current sources and every presentation step matches its PDF page"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/report-builder/v3"
+      ]
     },
     {
       "row_id": "module.reportcomposition.frontend.block_drawer_edits_move_a_block_to_its_own_slide_f468604123",
@@ -550,6 +836,40 @@
       "aggregate_placement": "fast",
       "service_dependencies": [],
       "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.builder_corpus",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/e2e/support/reportBuilder/corpus.test.ts",
+        "titles": [
+          "matches the identity projection to both immutable sign-in samples",
+          "reconciles the walkthrough, story and fault decks with their sources and page expectations",
+          "reconstructs event order, first appearances, numbered lines, circles and spokes from incident relationships",
+          "rejects malformed CSV, incomplete bindings, foreign records and mismatched file or field digests"
+        ],
+        "project_id": "harness-node"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none",
+      "fixture_input_roots": [
+        "fixtures/report-builder/v3"
+      ]
     },
     {
       "row_id": "module.reportcomposition.frontend.builder_image_blocks_show_evidence_through_previ_fcb767e299",
@@ -904,9 +1224,9 @@
           "deck list rename keeps the title being typed when the deck keeps changing",
           "deck list rename reads the deck after a version conflict and renames its current version once",
           "deck list rename renames a deck in its row with a save that names only the title; Escape cancels",
-          "deck list retire retires through the destructive confirmation, Cancel first, then moves focus to the next row, the previous row or Create",
+          "deck list retire retires through confirmation with Cancel first and returns focus to the read-only row",
           "deck list retire shows that the deck changed after a version conflict and retires its current version on a second confirmation",
-          "deck list rows and paging lists active decks in the server's order with their title and last change, leaving retired decks out",
+          "deck list rows and paging lists retired decks after active decks across pages with only Open",
           "deck list rows and paging offers Show more while there is a next page, appends that page and focuses its first row",
           "deck list states reads again at once when the shell drops a refused read's report as obsolete",
           "deck list states reads the list once announced changes pause, keeping the rows and showing Refreshing only when a read takes a moment",
@@ -1392,6 +1712,7 @@
           "Report builder export panel gives viewers past exports only and opens a PDF from memory in a new tab",
           "Report builder export panel lists past exports newest first with time, page choice, Open and Download, and reads them again when the deck's exports change",
           "Report builder export panel offers Retry when past exports cannot be read and asks the workspace to confirm access when refused",
+          "Report builder export panel requires a fresh editor confirmation after access changes on a retired deck",
           "Report builder export panel retires the displayed result after deletion or authoritative eviction",
           "Report builder export panel starts an export of the saved deck with the chosen pages, shows slides drawn with Cancel and ends with Open and Download",
           "Report builder export panel waits for the deck to save before exporting and names a failing slide"
@@ -1714,6 +2035,70 @@
           "open deck slide list entries puts a slide the saved deck deleted at the place it would go back to"
         ],
         "project_id": "node-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.pdf_alignment",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/e2e/support/reportBuilder/measureAlignment.test.ts",
+        "titles": [
+          "accepts one CSS pixel on either axis and reports the direction",
+          "detects local movement with stationary anchors and subpixel edge shading",
+          "detects missing and extra detail inside an otherwise aligned region",
+          "refuses empty or truncated comparisons",
+          "rejects two pixels of page drift and larger shifts outside the search window"
+        ],
+        "project_id": "harness-node"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.frontend.pdf_confidentiality",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.frontend",
+      "collaborator_ids": [
+        "web.application"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/e2e/support/reportBuilder/pdfImages.test.ts",
+        "titles": [
+          "accepts only the expected crop with an opaque cover",
+          "detects private text in compressed dictionaries and streams",
+          "rejects extra images and unsupported stream encodings",
+          "rejects hidden originals and thumbnails outside the page tree",
+          "verifies both source formats carry metadata and an original thumbnail"
+        ],
+        "project_id": "harness-node"
       },
       "evidence_class": "unit",
       "runtime_profile_id": "none",
@@ -2534,6 +2919,7 @@
           "slide kit drawing in Chromium draws the five allowed diagram types and refuses other types and Table 9-A constructs before any request leaves the page",
           "slide kit drawing in Chromium fades a dimmed block to 40% with everything drawn on it and leaves the other blocks whole",
           "slide kit drawing in Chromium fades dimmed boxes with every arrow they touch and every group they fill, and hides an arrow while either of its ends is hidden",
+          "slide kit drawing in Chromium fits small text to the slide body across reveals without resizing short columns",
           "slide kit drawing in Chromium hides later blocks and marks without moving anything else and frames each picture in its own proportions",
           "slide kit drawing in Chromium passive SVG keeps dashes, caps, joins, italics and sequence markers only with the deck list and refuses filters with both"
         ],
@@ -2777,7 +3163,8 @@
           "TestDeckImageCarriesNoMetadata_Unit",
           "TestDeckImageCropsAndCovers_Unit",
           "TestDeckImageRefusesHostileFiles_Unit",
-          "TestDeckImageRoundTripsEachFormat_Unit"
+          "TestDeckImageRoundTripsEachFormat_Unit",
+          "TestWalkthroughCoveredImage_Unit"
         ]
       },
       "evidence_class": "unit",
@@ -3068,6 +3455,178 @@
       "aggregate_placement": "fast",
       "service_dependencies": [],
       "postgres_isolation": "none"
+    },
+    {
+      "row_id": "module.reportcomposition.visual.builder_covered_table",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.visual",
+      "collaborator_ids": [
+        "harness.browser",
+        "harness.visual",
+        "module.evidence",
+        "web.design",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder-corpus.visual.spec.ts",
+        "project_id": "chromium",
+        "stage": "visual",
+        "scenario_ids": [
+          "scenario_report_builder_covered_table"
+        ],
+        "titles": [
+          "Capture the covered sign-in table on the briefing canvas"
+        ]
+      },
+      "evidence_class": "visual",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "informative",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "explicit_only",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/report-builder/v3"
+      ]
+    },
+    {
+      "row_id": "module.reportcomposition.visual.builder_dimmed_copy",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.visual",
+      "collaborator_ids": [
+        "harness.browser",
+        "harness.visual",
+        "module.evidence",
+        "web.design",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder-corpus.visual.spec.ts",
+        "project_id": "chromium",
+        "stage": "visual",
+        "scenario_ids": [
+          "scenario_report_builder_dimmed_copy"
+        ],
+        "titles": [
+          "Capture the story map copy with one workstation selected and the rest dimmed"
+        ]
+      },
+      "evidence_class": "visual",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "informative",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "explicit_only",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/report-builder/v3"
+      ]
+    },
+    {
+      "row_id": "module.reportcomposition.visual.builder_drafted_map",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.visual",
+      "collaborator_ids": [
+        "harness.browser",
+        "harness.visual",
+        "module.evidence",
+        "web.design",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder-corpus.visual.spec.ts",
+        "project_id": "chromium",
+        "stage": "visual",
+        "scenario_ids": [
+          "scenario_report_builder_drafted_map"
+        ],
+        "titles": [
+          "Capture the map drafted from the identity briefing events"
+        ]
+      },
+      "evidence_class": "visual",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "informative",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "explicit_only",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/report-builder/v3"
+      ]
+    },
+    {
+      "row_id": "module.reportcomposition.visual.builder_replaced_file",
+      "owner_id": "module.reportcomposition",
+      "family_id": "module.reportcomposition.visual",
+      "collaborator_ids": [
+        "harness.browser",
+        "harness.visual",
+        "module.evidence",
+        "web.design",
+        "web.workbook"
+      ],
+      "verification_ids": [
+        "module.reportcomposition.verification.browser_workflow"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/report-builder-corpus.visual.spec.ts",
+        "project_id": "chromium",
+        "stage": "visual",
+        "scenario_ids": [
+          "scenario_report_builder_replaced_file"
+        ],
+        "titles": [
+          "Capture the file replacement warning before adopting the new evidence"
+        ]
+      },
+      "evidence_class": "visual",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "informative",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "explicit_only",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive",
+      "fixture_input_roots": [
+        "fixtures/report-builder/v3"
+      ]
     },
     {
       "row_id": "module.reportcomposition.visual.capture_report_builder_deck_list_open_deck_and_d_64c3e50c5b",

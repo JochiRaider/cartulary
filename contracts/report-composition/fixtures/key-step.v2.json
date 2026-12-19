@@ -9,12 +9,67 @@
             {
               "blocks": [
                 {
+                  "block_id": "b_access",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": null,
+                  "image": null,
+                  "kind": "text",
+                  "sources": [],
+                  "step": 0,
+                  "text": {
+                    "markdown": ":seg[ACCESS PATH]{.navy}",
+                    "size": "normal"
+                  }
+                },
+                {
                   "block_id": "b_key",
                   "diagram": {
                     "dimmed_boxes": [],
                     "marks": [],
-                    "mermaid": "flowchart TB\n  c2[(\"Command server\")]\n  ws1[\"WS-114<br/>j.doe\"]\n  hash{{\"Admin hash<br/>left in memory\"}}\n  vpn[\"VPN gateway\"]\n  fs[\"File server\"]\n  dc[\"Domain controller\"]\n  hv[\"VM hosts<br/>6 of 9 encrypted\"]\n  bk[\"Backups\"]\n  c2 a1@<-->|\"3\"| ws1\n  ws1 a2@--> vpn\n  vpn a3@--> fs\n  ws1 a4@==> hash\n  hash a5@==>|\"5\"| dc\n  dc a6@-.-x|\"7\"| bk\n  dc a7@==>|\"9\"| hv\n",
-                    "positions": [],
+                    "mermaid": "flowchart TB\n  c2[(\"Command server\")]\n  ws1[\"WS-114<br/>j.doe\"]\n  hash{{\"Admin hash<br/>left in memory\"}}\n  vpn[\"VPN gateway\"]\n  fs[\"File server\"]\n  dc[\"Domain controller\"]\n  hv[\"VM hosts<br/>6 of 9 encrypted\"]\n  bk[\"Backups\"]\n  c2 a1@<-->|\"3\"| ws1\n  ws1 a2@--> vpn\n  vpn a3@--> fs\n  ws1 a4@==> hash\n  hash a5@==>|\"5\"| dc\n  dc a6@-.-x|\"7\"| bk\n  dc a7@==>|\"9\"| hv\n  classDef external fill:#0b2545,stroke:#0b2545,stroke-width:2px,color:#ffffff\n  classDef affected fill:#ffd9d4,stroke:#b3261e,stroke-width:2px,color:#18181b\n  classDef other fill:#e4e4e7,stroke:#52525b,stroke-width:2px,color:#18181b\n  classDef blocked fill:#ffffff,stroke:#6b7280,stroke-width:2px,stroke-dasharray:4 3,color:#18181b\n  classDef attack stroke:#b3261e,fill:none\n  classDef beacon stroke:#0b2545,fill:none\n  class c2 external\n  class ws1,hash,dc,hv affected\n  class vpn,fs other\n  class bk blocked\n  class a1 beacon\n  class a4,a5,a7 attack\n  linkStyle 0,1,2,5 stroke-width:2.5px\n",
+                    "positions": [
+                      {
+                        "box": "bk",
+                        "x": 144,
+                        "y": 591
+                      },
+                      {
+                        "box": "c2",
+                        "x": 144,
+                        "y": 72
+                      },
+                      {
+                        "box": "dc",
+                        "x": 485,
+                        "y": 418
+                      },
+                      {
+                        "box": "fs",
+                        "x": 144,
+                        "y": 418
+                      },
+                      {
+                        "box": "hash",
+                        "x": 485,
+                        "y": 245
+                      },
+                      {
+                        "box": "hv",
+                        "x": 485,
+                        "y": 591
+                      },
+                      {
+                        "box": "vpn",
+                        "x": 144,
+                        "y": 245
+                      },
+                      {
+                        "box": "ws1",
+                        "x": 485,
+                        "y": 72
+                      }
+                    ],
                     "reveals": [
                       {
                         "arrows": [
@@ -33,7 +88,7 @@
                   "kind": "diagram",
                   "sources": [
                     {
-                      "field": "summary",
+                      "field": "timeline.activity_synopsis_text",
                       "record_id": "8f1e2d3c-4b5a-4968-8776-655443322102",
                       "target": "hash",
                       "text_sha256": "cc9aeae9b1f98f13808e393641480354bec81cfd7206032eaae3754d95497b73"
@@ -48,6 +103,20 @@
             {
               "blocks": [
                 {
+                  "block_id": "b_evidence",
+                  "diagram": null,
+                  "dimmed": false,
+                  "height": null,
+                  "image": null,
+                  "kind": "text",
+                  "sources": [],
+                  "step": 0,
+                  "text": {
+                    "markdown": ":seg[ENDPOINT AND SERVER EVIDENCE]{.red}",
+                    "size": "normal"
+                  }
+                },
+                {
                   "block_id": "b_edr",
                   "diagram": null,
                   "dimmed": false,
@@ -58,7 +127,7 @@
                       "color": "red",
                       "label": "5"
                     },
-                    "caption": "Endpoint alert export. Source: SOC",
+                    "caption": "SOC endpoint alert    /    rundll32 read LSASS memory on WS-114",
                     "covers": [
                       {
                         "h": 22,
@@ -80,27 +149,27 @@
                       "y": 40
                     },
                     "evidence_record_id": "5b0c6f8e-2a41-4d7e-9f3a-0c1d2e3f4a51",
-                    "file_sha256": "21258b31e40b50267b8d5da89ad7e9f0260cf70a7b0f46c5d68f1e603850dab2",
+                    "file_sha256": "ed5802f50381bb128413422c52659d0635ab206ae3bd53150745acb49b20beaf",
                     "marks": [
                       {
                         "color": "red",
-                        "h": 34,
+                        "h": 38,
                         "kind": "box",
                         "step": 0,
                         "text": "",
-                        "w": 520,
-                        "x": 40,
-                        "y": 180
+                        "w": 392,
+                        "x": 119,
+                        "y": 258
                       },
                       {
                         "color": "red",
-                        "h": -50,
+                        "h": 0,
                         "kind": "arrow",
                         "step": 0,
                         "text": "",
-                        "w": -120,
-                        "x": 700,
-                        "y": 260
+                        "w": -205,
+                        "x": 730,
+                        "y": 277
                       }
                     ]
                   },
@@ -120,11 +189,11 @@
                       "color": "red",
                       "label": "9"
                     },
-                    "caption": "DC01 system log. Source: Server team",
+                    "caption": "Server team    /    Event 7045 recorded a new service on DC01",
                     "covers": [],
                     "crop": null,
                     "evidence_record_id": "5b0c6f8e-2a41-4d7e-9f3a-0c1d2e3f4a52",
-                    "file_sha256": "6b7c1cbd663808b0b3a81f0b937578df0be2b8795947d03b7cfa1a1dc4507cb0",
+                    "file_sha256": "e8dfc590537fb3a1068de259d8ecdac401e04f86041b67564310fce67f327f43",
                     "marks": []
                   },
                   "kind": "image",
@@ -152,7 +221,7 @@
                   "sources": [],
                   "step": 0,
                   "text": {
-                    "markdown": ":seg[2 Nov]{.grey} :seg[3 Nov: hash reused]{.red} :seg[4 Nov]{.grey} :seg[5 Nov]{.grey} :seg[6 Nov]{.grey} :seg[7 Nov: encryption]{.red}",
+                    "markdown": ":seg[02 NOV]{.grey} :seg[03 NOV   /   HASH REUSE]{.red} :seg[04 NOV]{.grey} :seg[05 NOV]{.grey} :seg[06 NOV]{.grey} :seg[07 NOV   /   ENCRYPTION]{.red}",
                     "size": "normal"
                   }
                 }
@@ -164,7 +233,7 @@
         }
       ],
       "slide_id": "s_key",
-      "title": "One laptop held the key to the whole domain"
+      "title": "An admin hash on WS-114 exposed the domain controller"
     }
   ]
 }

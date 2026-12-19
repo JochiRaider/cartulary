@@ -28,8 +28,9 @@ export type Answer<T> =
   | { readonly kind: "denied" }
   /** `composition_draft_version_conflict`. */
   | { readonly kind: "version_conflict" }
-  /** The deck is not found (REQ-RC-033), or retired (`composition_resource_retired`). */
+  /** The deck is not found (REQ-RC-033). */
   | { readonly kind: "gone" }
+  | { readonly kind: "retired" }
   /** Any other refusal: nothing changed. */
   | { readonly kind: "refused" }
   /** No answer, or a server failure: the change may have been made. */
@@ -76,7 +77,7 @@ export async function ask<T>(
   const validation = compositionValidationCode(error.details);
   if (validation === "composition_draft_version_conflict")
     return { kind: "version_conflict" };
-  if (validation === "composition_resource_retired") return { kind: "gone" };
+  if (validation === "composition_resource_retired") return { kind: "retired" };
   return { kind: "refused" };
 }
 
@@ -171,21 +172,19 @@ export function listItem(deck: DeckResource): DeckListItem {
   };
 }
 
-/**
- * Adds a page's active decks to those shown, once each. The list holds
- * active decks before retired ones (REQ-RC-031a), so after a retired deck no
- * later page holds an active one and there is nothing more to show.
- */
+/** Preserve server order and cursor across the active/retired boundary. */
 export function withPage(
   shown: readonly DeckListItem[],
   page: DeckPage<DeckListItem>,
 ): { readonly decks: readonly DeckListItem[]; readonly next: string | null } {
   const ids = new Set(shown.map((deck) => deck.composition_id));
-  const added = page.items.filter(
-    (deck) => deck.retired_at === null && !ids.has(deck.composition_id),
-  );
-  const ended = page.items.some((deck) => deck.retired_at !== null);
-  return { decks: [...shown, ...added], next: ended ? null : page.nextCursor };
+  const decks = [...shown];
+  for (const item of page.items) {
+    if (ids.has(item.composition_id)) continue;
+    ids.add(item.composition_id);
+    decks.push(item);
+  }
+  return { decks, next: page.nextCursor };
 }
 
 export function deckOutage(

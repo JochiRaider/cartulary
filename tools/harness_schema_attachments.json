@@ -1560,6 +1560,14 @@
       "validation": "harness.json_shape_check"
     },
     {
+      "schema_id": "cartulary.report_builder_fixture_manifest.v1",
+      "path": "tools/schemas/cartulary.report_builder_fixture_manifest.v1.schema.json",
+      "foundation_runtime": true,
+      "classification": "owner_input",
+      "producer": "Report builder fixtures",
+      "validation": "harness.json_shape_check"
+    },
+    {
       "schema_id": "cartulary.reporting_progress_measurement_proof.v1",
       "path": "tools/schemas/cartulary.reporting_progress_measurement_proof.v1.schema.json",
       "classification": "public_contract",

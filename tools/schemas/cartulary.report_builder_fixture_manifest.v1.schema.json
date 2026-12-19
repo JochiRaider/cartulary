@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cartulary.report_builder_fixture_manifest.v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_id",
+    "fixture_id",
+    "revision",
+    "files",
+    "shared_decks"
+  ],
+  "properties": {
+    "schema_id": {
+      "const": "cartulary.report_builder_fixture_manifest.v1"
+    },
+    "fixture_id": {
+      "const": "report-builder"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "logical_path",
+          "size_bytes",
+          "sha256",
+          "role",
+          "media_type",
+          "license"
+        ],
+        "properties": {
+          "logical_path": {
+            "type": "string",
+            "pattern": "^(identity|story|cases|licenses)/[a-zA-Z0-9._/-]+$|^provenance[.]json$",
+            "maxLength": 160
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8388608
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "role": {
+            "enum": [
+              "source",
+              "records",
+              "image",
+              "deck",
+              "bindings",
+              "expectation",
+              "provenance",
+              "license"
+            ]
+          },
+          "media_type": {
+            "enum": [
+              "text/csv",
+              "text/plain",
+              "application/json",
+              "image/png",
+              "image/jpeg",
+              "image/gif",
+              "image/webp"
+            ]
+          },
+          "license": {
+            "enum": [
+              "CC-BY-4.0",
+              "MIT",
+              "project"
+            ]
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "field_keys"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "pattern": "^[a-z_]+$"
+                },
+                "field_keys": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z]+[.][a-z_]+$"
+                  },
+                  "maxItems": 2
+                }
+              }
+            },
+            "minItems": 1,
+            "maxItems": 16
+          }
+        }
+      },
+      "minItems": 1,
+      "maxItems": 64
+    },
+    "shared_decks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "logical_path",
+          "size_bytes",
+          "sha256"
+        ],
+        "properties": {
+          "logical_path": {
+            "type": "string",
+            "pattern": "^[a-z-]+[.]v2[.]json$",
+            "maxLength": 160
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8388608
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        }
+      },
+      "minItems": 6,
+      "maxItems": 6
+    }
+  }
+}

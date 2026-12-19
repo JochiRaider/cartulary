@@ -405,18 +405,47 @@ async function writeTargetResult(base, options, groups, outcomes, replayed) {
     ...(artifacts.length > 0 ? { artifacts } : {}),
     generated_at: new Date().toISOString(),
   };
-  publishBrowserTargetResult(output, payload, visualPromotion);
+  const registry = visualReconciliation === null ? null : {
+    base,
+    sha256: visualReconciliation.source_refs.find(ref => ref.kind === "fixture_registry")?.sha256,
+  };
+  publishBrowserTargetResult(output, payload, visualPromotion, { registry });
   return payload;
+}
+
+// The scheduler gates every snapshot group on this operation. Check the
+// current run's receipt at publication too: reconciliation must have used
+// the same registry the operation approved before the groups started.
+function requireValidatedRegistry(registry) {
+  if (!registry || !/^[0-9a-f]{64}$/u.test(registry.sha256)) {
+    throw new Error("missing visual registry evidence for reconciliation");
+  }
+  const result = readBrowserUnitResult(registry.base, "operation:harness.visual_registry_check");
+  if (result.status !== "passed" || result.exit_code !== 0 || result.signal !== null ||
+      result.failure_class !== null || result.failure_reason !== null || result.missing_outputs.length) {
+    throw new Error("visual registry check did not pass");
+  }
+  for (const file of ["visual-registry/visual-registry-metadata.json", "visual-registry/visual-fixture-matrix.json"]) {
+    if (!result.evidence_outputs.includes(file)) throw new Error(`missing visual registry evidence: ${file}`);
+    const metadata = parseStrictJSON(readRetainedArtifactBytes(registry.base, file, 1024 * 1024).toString("utf8"));
+    if (metadata.evidence_kind !== "static_metadata" || metadata.registry_sha256 !== registry.sha256) {
+      throw new Error(`visual registry evidence does not match reconciliation: ${file}`);
+    }
+  }
 }
 
 // The target receipt is the last fallible publication before the transactional
 // golden swap. Keep this boundary explicit so a failed receipt cannot promote.
 export function publishBrowserTargetResult(output, payload, visualPromotion, {
+  registry = null,
   validate = validateSchemaSync,
   write = secureWriteFile,
   promote = promoteVisualSnapshotCandidate,
 } = {}) {
   validate(payload.schema_id, payload);
+  if (payload.status === "pass" && (visualPromotion !== null || registry !== null)) {
+    requireValidatedRegistry(registry);
+  }
   write(output, `${JSON.stringify(payload, null, 2)}\n`);
   if (visualPromotion !== null && payload.status === "pass") promote(visualPromotion);
 }

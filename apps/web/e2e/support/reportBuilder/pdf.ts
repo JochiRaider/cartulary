@@ -1,6 +1,7 @@
-// What an exported PDF holds, read from its bytes without a PDF library.
+// Page and text checks for the pinned Chromium writer.
 
 import { inflateSync } from "node:zlib";
+import type { EmbeddedImage } from "./pdfImages";
 
 // A page object; `/Type /Pages` names a node of the page tree instead.
 const pageObject = /\/Type\s*\/Page(?![A-Za-z0-9])/g;
@@ -37,14 +38,6 @@ export function pdfPageCount(bytes: Uint8Array): number {
 // The start of an indirect object, `12 0 obj`.
 const objectStart = /\b\d+\s+\d+\s+obj\b/g;
 
-const numberIn = (dictionary: string, key: string) => {
-  // A direct number, not a reference such as `/Length 7 0 R`.
-  const found = new RegExp(`/${key}\\s+(\\d+)(?!\\s+\\d+\\s+R)`).exec(
-    dictionary,
-  );
-  return found ? Number(found[1]) : null;
-};
-
 /** Each plainly written object's text after `N G obj`, by object number. */
 function plainObjects(text: string): Map<number, string> {
   const objects = new Map<number, string>();
@@ -57,52 +50,6 @@ function plainObjects(text: string): Map<number, string> {
     );
   }
   return objects;
-}
-
-// Three colour components: DeviceRGB, or an ICC profile with /N 3, which is
-// how Chromium labels an sRGB image it prints.
-function isRGB(dictionary: string, objects: Map<number, string>): boolean {
-  if (/\/ColorSpace\s*\/DeviceRGB\b/.test(dictionary)) return true;
-  const profile = /\/ColorSpace\s*\[\s*\/ICCBased\s+(\d+)\s+\d+\s+R\s*\]/.exec(
-    dictionary,
-  );
-  const stream = profile ? objects.get(Number(profile[1])) : undefined;
-  return stream !== undefined && numberIn(stream, "N") === 3;
-}
-
-/**
- * The 8-bit RGB images a PDF draws, Flate-compressed without a predictor as
- * Chromium writes a PNG it prints, as rows of RGB bytes. Other images, such
- * as the masks of transparent ones, are left out.
- */
-export function pdfRGBImages(
-  bytes: Uint8Array,
-): { readonly width: number; readonly height: number; readonly rgb: Buffer }[] {
-  const text = Buffer.from(bytes).toString("latin1");
-  const images: { width: number; height: number; rgb: Buffer }[] = [];
-  const objects = plainObjects(text);
-  for (const object of objects.values()) {
-    const data = /stream\r?\n/.exec(object);
-    if (data === null) continue;
-    const dictionary = object.slice(0, data.index);
-    if (
-      !/\/Subtype\s*\/Image\b/.test(dictionary) ||
-      !isRGB(dictionary, objects) ||
-      !/\/Filter\s*\/FlateDecode\b/.test(dictionary) ||
-      /\/DecodeParms\b/.test(dictionary) ||
-      numberIn(dictionary, "BitsPerComponent") !== 8
-    )
-      continue;
-    const width = numberIn(dictionary, "Width");
-    const height = numberIn(dictionary, "Height");
-    if (width === null || height === null) continue;
-    const start = data.index + data[0].length;
-    const end = object.indexOf("endstream", start);
-    const rgb = inflateSync(Buffer.from(object.slice(start, end), "latin1"));
-    if (rgb.length !== width * height * 3) continue;
-    images.push({ width, height, rgb });
-  }
-  return images;
 }
 
 /** How many pixels of an RGB image have exactly `colour`. */
@@ -210,7 +157,10 @@ export function pdfPageTexts(bytes: Uint8Array): string[] {
       walk(object(Number(kid[1])));
   };
   walk(object(referenced(catalog, "Pages")));
-  return pages.map((page) => {
+  // Chromium stores transparent SVG groups (including Gantt axis labels)
+  // as Form XObjects with their own font resources. Follow only painted forms.
+  function paintedText(page: string, content: string, depth = 0): string {
+    if (depth > 16) throw new Error("Recursive PDF form");
     const resourceRef = referenced(page, "Resources");
     const resources = resourceRef === null ? page : object(resourceRef);
     const fontRef = referenced(resources, "Font");
@@ -233,13 +183,34 @@ export function pdfPageTexts(bytes: Uint8Array): string[] {
         map: toUnicode(streamOf(object(cmap)).toString("latin1")),
       });
     }
-    const contents = /\/Contents\s*(\[[^\]]*\]|\d+\s+\d+\s+R)/.exec(page)?.[1];
-    if (contents === undefined) throw new Error("PDF page has no contents");
-    const content = [...contents.matchAll(/(\d+)\s+\d+\s+R/g)]
-      .map((ref) => streamOf(object(Number(ref[1]))).toString("latin1"))
-      .join("\n");
+    const xref = referenced(resources, "XObject");
+    const dictionary =
+      xref === null
+        ? (/\/XObject\s*<<([\s\S]*?)>>/.exec(resources)?.[1] ?? "")
+        : object(xref);
+    const xobjects = new Map(
+      [...dictionary.matchAll(/\/([^\s/<>[\]]+)\s+(\d+)\s+\d+\s+R/g)].map(
+        (ref) => [ref[1], Number(ref[2])],
+      ),
+    );
     let text = "";
-    for (const shown of content.matchAll(/BT\b([\s\S]*?)\bET\b/g)) {
+    for (const shown of content.matchAll(
+      /BT\b([\s\S]*?)\bET\b|\/([^\s/<>[\]]+)\s+Do\b/g,
+    )) {
+      if (shown[2]) {
+        const id = xobjects.get(shown[2]);
+        if (id === undefined)
+          throw new Error("Unknown PDF XObject " + shown[2]);
+        const form = object(id);
+        const header = form.split("stream", 1)[0] ?? "";
+        if (/\/Subtype\s*\/Form\b/.test(header))
+          text += paintedText(
+            header,
+            streamOf(form).toString("latin1"),
+            depth + 1,
+          );
+        continue;
+      }
       let font: { width: number; map: Map<number, string> } | undefined;
       for (const token of (shown[1] ?? "").matchAll(
         /\/([^\s/<>[\]()]+)\s+[-\d.]+\s+Tf\b|<([0-9A-Fa-f\s]*)>|(\()/g,
@@ -261,5 +232,59 @@ export function pdfPageTexts(bytes: Uint8Array): string[] {
       }
     }
     return text;
+  }
+  return pages.map((page) => {
+    const contents = /\/Contents\s*(\[[^\]]*\]|\d+\s+\d+\s+R)/.exec(page)?.[1];
+    if (contents === undefined) throw new Error("PDF page has no contents");
+    const content = [...contents.matchAll(/(\d+)\s+\d+\s+R/g)]
+      .map((ref) => streamOf(object(Number(ref[1]))).toString("latin1"))
+      .join("\n");
+    return paintedText(page, content);
   });
+}
+
+export function embeddedImage(
+  images: EmbeddedImage[],
+  [width, height]: readonly [number, number],
+) {
+  const matches = images.filter(
+    (image) => image.width === width && image.height === height,
+  );
+  const [image] = matches;
+  // Step exports may repeat the same pixels on successive pages.
+  if (!image || matches.some((candidate) => !candidate.rgb.equals(image.rgb)))
+    throw new Error(
+      `Expected one distinct ${width}×${height} image, found ${matches.length}`,
+    );
+  return image;
+}
+
+export function rgbAt(image: EmbeddedImage, [x, y]: readonly [number, number]) {
+  if (
+    !Number.isInteger(x) ||
+    !Number.isInteger(y) ||
+    x < 0 ||
+    y < 0 ||
+    x >= image.width ||
+    y >= image.height
+  )
+    throw new RangeError("Pixel outside image");
+  const offset = 3 * (y * image.width + x);
+  return [...image.rgb.subarray(offset, offset + 3)];
+}
+
+export function isBlack(
+  image: EmbeddedImage,
+  area: { x: number; y: number; w: number; h: number },
+) {
+  const { x, y, w, h } = area;
+  if (w <= 0 || h <= 0) return false;
+  rgbAt(image, [x, y]);
+  rgbAt(image, [x + w - 1, y + h - 1]);
+  for (let row = y; row < y + h; row++) {
+    const at = 3 * (row * image.width + x);
+    if (image.rgb.subarray(at, at + w * 3).some((byte) => byte !== 0))
+      return false;
+  }
+  return true;
 }

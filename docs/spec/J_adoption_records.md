@@ -3509,6 +3509,8 @@ records are in §J.1 or in the document the row names.
 | Report builder follow-on FU-1 | 2026-12-18 | Maintainer authorization under Q-5 | Core 01 REQ-01-042, 046, 310, 488 and 559, Core 03 REQ-03-229 and Core 04 AC-696 through AC-698 define query comparison, continuation and group order. See also the A-03 replay clarification in §J.1. |
 | Report builder follow-on FU-2 | 2026-12-18 | Maintainer authorization under Q-5 | Core 01 REQ-01-721, 478b and 685, Reporting REQ-RPT-046pb, Report Composition REQ-RC-136 and Core 04 AC-699 and AC-700 govern the four stored downloads. |
 | Report builder follow-on FU-3 | 2026-12-18 | Maintainer authorization under Q-5 | Report Composition 2.6.0 §9 through §12, Reporting 2.0.1 §16 and Design 0.10.3 preserve ELK and hand placement, distinguish layout failures and allow authorized image reuse. No new refusal was adopted. |
+| Report builder FX-S1 | 2026-12-19 | Owner decision Q-6 and instruction to implement the reviewed fixtures plan | Report Composition 2.6.1 REQ-RC-106, 121, 123, 143 and Table 16-A, Core 04 AC-687. Preserve source confidentiality through PDF re-encoding. |
+| Report builder FX-S2 | 2026-12-19 | Owner decision Q-7 and instruction to implement the reviewed fixtures plan | Design 0.10.4 §13.2 admits retired decks after active decks with Past exports and deletion for editor and higher incident roles. |
 
 ## J.3 Complete incident portability adoption (2026-11-05)
 

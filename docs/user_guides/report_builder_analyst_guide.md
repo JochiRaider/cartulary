@@ -14,28 +14,35 @@ NLSpec or the Cartulary normative core, they win.
 
 A deck is a set of slides an analyst lays out from the incident's evidence
 screenshots, Mermaid diagrams and text, for a briefing or a handoff. The
-builder checks only a deck's structure and size limits, so a deck always
-saves. It never requires a section, a source or a marker. A deck stays inside
-the incident: only the incident's members see it, and its exports are
-internal.
+builder checks a draft's structure and size limits when saving. It never
+requires a section, a source or a marker. Only incident members can see a
+deck. Its exports are internal.
 
 Open the builder from **More views**, under **Extensions**, as **Report
-builder**. Decks can still be created, edited and exported after the incident
-is closed.
+builder**. Closing the incident still allows you to create decks and to
+edit and export active decks if you have editing rights.
 
 ## 2. Decks
 
-The first screen lists the incident's active decks with their titles and
-last change. Editors, reviewers and admins of the incident see **Create
-deck**, **Open**, **Rename**, **Copy** and **Retire**, and can edit and export
-decks; viewers see **Open** only, and the deck opens read-only.
+The list shows active decks first, followed by decks marked **Retired**.
+Within each group the most recently changed decks appear first. Choose
+**Show more** to see additional rows.
+
+Everyone with access to the incident can **Open** a deck. Viewers always
+open it read-only. Incident editors, reviewers and admins can also create
+decks and work on active decks.
 
 - **Create deck** starts from an empty deck, a starter deck or a single starter
   slide, and opens the new deck.
 - **Rename** edits the title in its row.
 - **Copy** makes a new deck from the deck as it stands, and moves focus to the
   copy's **Open**.
-- **Retire** asks first. A retired deck leaves the list.
+- **Retire** asks for confirmation and moves the deck below the active
+  decks. An export already in progress can finish.
+
+A retired row offers only **Open**. The deck is read-only for everyone.
+You can still **Present** it and use **Past exports** to open or download
+a retained PDF. You cannot edit the deck or start another export.
 
 The list refreshes by itself when other analysts change decks.
 
@@ -46,10 +53,11 @@ header band and a ribbon row at the top, the slide rail on the left, the
 speaker notes under the slide, and a drawer on the right that opens only when
 needed.
 
-- **Header band:** back to decks, the title (edit it in place), the save
-  state, **Undo**, **Redo**, **Present** and **Export PDF**, or **Past
-  exports** for a viewer. Ctrl+Z undoes; Ctrl+Shift+Z and Ctrl+Y redo (Cmd on a
-  Mac). In a text field they act on the text instead.
+- **Header band** lets you return to the list and **Present** the deck.
+  On an editable deck, you can edit the title, check the save state, **Undo**,
+  **Redo** and **Export PDF**. Read-only decks offer **Past exports**.
+  Ctrl+Z undoes a change and Ctrl+Shift+Z or Ctrl+Y redoes it (Cmd on a Mac).
+  In a text field the shortcuts act on the text instead.
 - **Ribbon:** **New slide** adds a blank slide after the selected one, and
   **Starter slide** adds one of the starter slides. The **Slide** menu
   duplicates, moves or deletes the selected slide, or copies it with the rest
@@ -343,8 +351,8 @@ empty space of its size, and the reason shows only while you edit.
 
 ## 8. Exporting a PDF
 
-**Export PDF** opens the export panel. Choose **One page per slide**, with
-every step shown, or **One page per step**. The export waits for the deck to
+On an editable deck, **Export PDF** opens the export panel. Choose **One page
+per slide**, with every step shown, or **One page per step**. The export waits for the deck to
 save, then shows its progress with **Cancel**. When it is ready, **Open** or
 **Download** the PDF. The export keeps going while the drawer shows something
 else, and announces when it ends. If the service is temporarily unavailable,
@@ -362,10 +370,13 @@ Check **Past exports** for the PDF before starting another export.
 
 A failed export names the slide and the reason, for example a diagram that
 does not draw, an image Evidence no longer previews, or a screenshot whose
-file was replaced. **Past exports** keeps
-the newest 20 per deck. You can **Open** or **Download** a retained file.
-Editors can also **Delete** it. When a file is deleted or falls out of the
-newest 20, its actions disappear once the builder confirms the change.
+file was replaced.
+
+**Past exports** keeps the newest 20 PDFs per deck. All readers can **Open**
+or **Download** a retained file. Incident editors, reviewers and admins can
+also **Delete** it, even after the deck is retired. When a file is deleted or
+falls out of the newest 20, its actions disappear once the builder confirms
+the change.
 If the browser cannot download a file, reopen **Past exports** to check
 whether it is still available.
 
@@ -404,8 +415,8 @@ is unconfirmed, recover that same request.
 
 ## 11. Sources
 
-- Report Composition NLSpec 2.6.0, §§7 and 9 to 14 (deck document, diagrams,
-  images, exports, the builder, limits and fixed rules).
+- Report Composition NLSpec 2.6.1, §§5 to 7 and 9 to 14 (deck lifecycle,
+  access, document, diagrams, images, exports, builder, limits and fixed rules).
 - Core 04 REQ-04-046d to REQ-04-046h (deck security rules).
 - Core 01 REQ-01-478b and REQ-01-479, and Reporting REQ-RPT-107b (generated
   report list and files).
