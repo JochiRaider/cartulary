@@ -12741,7 +12741,7 @@ contracts before changing pins. A browser/image change adopts a new canonical
 renderer identity; unchanged verified font bytes retain their digest.
 Legacy/unversioned review files and superseded canonical schemas have no reader,
 alias, translation, or newest-file fallback. Current capture intent v3,
-reconciliation v4, fixture registry v6, browser group v11 and target v9 are the
+reconciliation v4, fixture registry v6, browser group v11 and target v10 are the
 only canonical import forms. Generic third-party report and ZIP parsing is not
 public conformance.
 

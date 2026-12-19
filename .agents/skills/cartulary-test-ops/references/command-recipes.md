@@ -1,168 +1,162 @@
 # Command recipes
 
-Run public Make operations from the selected checkout. Discover changed inputs
-with `make help ALL=1` and `make target-plan`; these examples are not a second
-target registry. Values in angle brackets are placeholders. Pass literal values
-as quoted arguments, without shell command substitution.
+Use public Make targets from the checkout root. Check `make help ALL=1` for
+current inputs and side effects. Choose the recipe that answers the task's
+question. Replace angle-bracket placeholders with quoted literal values.
+Avoid shell command substitution.
 
-## Selection
+For an existing run, go to [observation](#observation) or
+[terminal investigation](#terminal-investigation). New work for
+[reproduction](#authorized-reproduction), [maintenance](#explicit-maintenance-and-measurement)
+or [instrumentation](#opt-in-instrumentation) depends on the task's scope.
+
+## Plan the selection
+
+These commands launch no tests or services.
+
+| Question | Command |
+| --- | --- |
+| Which rows cover this behavior? | `make task-guide OWNER=<owner> DETAIL=rows JSON=1` |
+| What does a selection include? | `make target-plan TARGET=<target> INPUTS=<selection.json> DETAIL=rows` |
+| Which units, dependencies and cache policies does it use? | `make target-plan TARGET=<target> INPUTS=<selection.json> DETAIL=graph` |
+| Which CI rows and operations could the change affect? | `make test-affected TARGET=ci JSON=1` |
+| How much eligible work would the change invalidate? | `make cache-impact TARGET=check` |
+| Which recent product changes would cost the most today? | `make cache-impact WINDOW=<count> JSON=1` |
+| Which declared reads widen cache keys? | `make reads-audit` |
+
+### Exact rows and plans
+
+Find active owner IDs in `tools/test_catalog_owner.json` and discover their
+rows with `make task-guide OWNER=<owner>`.
+Omitting `ROWS` selects the owner's scope excluding `explicit_only` rows.
+Exact rows can include explicit-only work. Inspect expansion before choosing
+a broad bundle.
+
+For `target-plan`, put the planned target's inputs in a JSON file, for example
+`{"OWNER":"harness.browser","ROWS":"<row-id>"}` for `test-slice` or
+`{"SUITE":"visual"}` for `browser-e2e`. Passing those selectors directly to
+`target-plan` is a usage error. Omit `INPUTS` for targets that need no selectors.
+Use `JSON=1` for the full plan, including child projections under the selected
+inputs and capacity. For example, the visual plan includes `browser-e2e-visual`.
+A plan establishes selection only. Its cache policy indicates eligibility.
+
+### Coverage and invalidation
+
+`test-affected` defaults to `ci`. Use `TARGET=check` for the smaller aggregate.
+The planner follows dependencies even for work that always executes fresh,
+includes units it cannot trace as `always`, and considers neighboring files for
+deleted paths. Use `JSON=1` for all affected units and row IDs. Review the
+result alongside the change's own rows, policy guards and explicit-only work.
+
+`cache-impact` defaults to `check`. Use the same target as `test-affected` when
+comparing them. It estimates invalidation against the current plan without
+reading cache records. Actual hits depend on available valid records. Deleted
+paths absent from the snapshot count as outside, so zero invalidations cannot
+establish coverage. Inspect `origin` and exclusive work to see which package,
+runner, fixture or reads directive accounts for the cost.
+
+Both default to the working tree's difference from HEAD. For unrelated local
+edits or already committed changes, list the task's repository-relative paths,
+one per line. The commands use different input names.
 
 ```sh
-make task-guide OWNER=<discovered-owner>
-make task-guide DETAIL=rows OWNER=<discovered-owner> JSON=1
-make target-plan TARGET=<target> DETAIL=rows JSON=1
-make target-plan TARGET=<target> INPUTS=<selection-json-file> DETAIL=rows JSON=1
-make target-plan JSON=1 TARGET=<target>
-make cache-impact
-make cache-impact RANGE=<revision>..<revision> JSON=1
-make reads-audit
-make reads-audit RUN=1 DIRECTIVES=<file>:<path>
-make test-slice SUITE=beyond-check
-make test-affected
-make test-affected TARGET=check CHANGES=<paths-file>
-make test-slice AFFECTED=ci CHANGES=<paths-file>
-make cache-probe
-make cache-probe PROBE=<probe-id>
-make cache-probe TARGET=ci
+make test-affected TARGET=ci CHANGES=<paths-file> JSON=1
+make cache-impact TARGET=ci INPUT=<paths-file> JSON=1
 ```
 
-`cache-probe` measures the everyday metric: a warm-up `check`, then one `check`
-after each change registered in `tools/harness_cache_probes.json` (nothing, a
-leaf package, a hub module, harness tooling). It appends one comment line to
-the probe's file for that run and restores the file afterwards, also when the
-run fails or is interrupted. Each line it prints gives the graph wall, the
-cached units that ran again and the cache items they ran (a unit replays the
-items whose records are valid). `PROBE=all`, the default, is five `check` runs;
-use it for phase measurements, not as verification. `TARGET=ci` measures `ci`
-the same way with the probes registered for it (nothing changed, and one
-browser spec): its warm-up is a whole `ci` when the cache is cold. Never edit a product file
-by hand to take this measurement.
+For historical estimates, choose either `RANGE=<revision>..<revision>` for
+first-parent commits or `WINDOW=<count>` for the last N product change-sets.
+These alternatives to `INPUT` apply historical paths to today's plan. They
+estimate work without measuring historical wall time.
 
-`test-slice SUITE=beyond-check` runs the reusable work `ci` runs and `check`
-does not: the units that run inside the read boundary and that no `check`
-exercises. The planner derives its members from the two aggregates, so nothing
-lists them. Use it, in cold mode, as the targeted check for a change to unit
-closures, the read boundary or unit launch.
+## Execution
 
-`test-affected` lists the units of `ci` (or `TARGET=check`) that a change
-affects: the working tree's difference from HEAD, or the paths a `CHANGES` file
-lists, one to a line. Every unit has a selection closure, reusable or not, so
-it finds the `ci`-only rows a change reaches; units the planner cannot follow
-(shell operations, `host_state` rows) are listed as `always`. It runs nothing.
-`test-slice AFFECTED=<check|ci>` runs that set, with the aggregate's own units.
-When the working tree holds other uncommitted work, list the step's own paths
-in a `CHANGES` file. Use it, in cold mode, to select step segments; it does not
-replace the step's own rows.
+Use a fresh explicit `CARTULARY_TEST_RUN_ID` for each new test invocation.
+Keep the native session handle and collect Make's exit.
+The default results parent is `.cartulary/test-results`. Set
+`CARTULARY_TEST_RESULTS_DIR` to override the parent. Confirm the emitted run
+identity and effective cache mode in the manifest.
 
-`make test-results-prune` previews which retained results the retention policy
-would remove; it removes them only with
-`CARTULARY_DESTRUCTIVE_CONFIRM=test-results-prune` on the command line. A run
-named in `.cartulary/test-results.pins` is kept. Removal needs the same
-authorization as any other destructive command.
+```sh
+CARTULARY_TEST_RUN_ID=<fresh-literal-id> CARTULARY_OUTPUT_MODE=machine \
+  make test-slice OWNER=<owner> ROWS=<comma-separated-row-ids>
+```
 
-`cache-impact` lists the cached units of `check` (or `TARGET=<target>`) that the
-working tree's changes would re-run, with their estimated work; `RANGE` replays
-each commit of a range and `INPUT=<file>` takes a list of paths. It runs nothing.
-It also says why the units hold what changed: an `origin` line names the
-package, runner, fixture or reads directive behind the changed paths.
+Machine mode emits a single final JSON value. Pair it with structured
+observation or use bounded human output such as `CARTULARY_OUTPUT_MODE=ci`
+and native-session observation. Do not pipe away Make's exit status or detach
+work with shell jobs.
 
-`reads-audit` says what each `//cartulary:reads` path adds to cache keys. Alone
-it only plans: a path is `unobeyed` (no confined unit runs the code that
-carries it), `redundant` (it changes no closure) or a `candidate`, with the
-units it widens. `RUN=1` runs those units once with the selected paths left
-out: `unused` means every unit passed without the path, `needed` that a unit
-was refused a file under it, and `inconclusive` that a unit failed for another
-reason. Without `DIRECTIVES` it runs every candidate, which costs about as much
-as a `check`. It is an explicit maintenance command; a finding fails nothing
-and is not a reason to remove a directive without reading the code beside it.
+### Choose one selection
 
-For `target-plan`, put the planned target's selection in an `INPUTS` JSON object,
-for example `{"SUITE":"visual"}` or `{"OWNER":"harness.browser","ROWS":"<row-id>"}`.
-Do not pass the planned target's `SUITE`, `OWNER` or `ROWS` directly to
-`target-plan`; its own input contract rejects them. Owner/row IDs
-come from the current catalog. Omitted rows select the owner scope excluding
-`explicit_only` rows, so supply exact rows for targeted changes. Inspect their
-expanded work before choosing a large bundle. Exact rows authorize that subset,
-including explicit-only work. A service-backed slice closes only its
-service-backed dependency scope.
+Use one of `OWNER`, `SUITE`, `OPERATION` or `AFFECTED` per `test-slice`.
+Keep normal result reuse for routine work, including rechecks after a repair.
 
-Graph-backed plans include every execution child projection under the same
-inputs and capacity. For example, `browser-e2e` with `SUITE=visual` includes the
-`browser-e2e-visual` child used by partition audits. Planning launches no fixture
-or service work. A successful plan is selection evidence only. Complete-owner
-audits apply only when that acceptance scope is requested or required by the
-change; they are not a prerequisite for reporting targeted checks as passed.
+- For a service-backed subset, add `SCOPE=services` to a compatible owner or
+  suite selection. Exact rows must all be service-backed. This closes only
+  the selected service-backed scope.
+- For one reusable operation, use `make test-slice OPERATION=<operation-id>`,
+  for example `harness.lint_go_vet`. The planner includes prerequisites and
+  rejects operations without a cache profile.
+- When the reviewed affected set fits the requested scope, use
+  `make test-slice AFFECTED=ci CHANGES=<paths-file>`. Match the preview's
+  aggregate and paths. Omit `CHANGES` for the working tree. Check for any
+  required rows outside that aggregate and avoid repeating covered work.
 
-Product visual validation is explicit-only even for releases:
+### Exercise changed harness behavior
+
+For changes to unit cache closures, the read boundary or unit launch, select
+the directly affected rows. Use `normal` for routine checks and `cold` for
+rows that must actually exercise the changed behavior. Also run the following
+selection cold so valid records cannot hide failures in the reusable work
+that `ci` adds beyond `check`. The planner derives its membership.
+
+```sh
+make test-slice SUITE=beyond-check CARTULARY_HARNESS_CACHE_MODE=cold
+```
+
+Where the task requires fresh execution of an affected set, apply the same
+mode explicitly, for example
+`make test-slice AFFECTED=check CHANGES=<paths-file> CARTULARY_HARNESS_CACHE_MODE=cold`.
+Use `CARTULARY_HARNESS_CACHE_MODE=off` when the execution must also leave no
+new result records. Both modes retain normal read enforcement and allow
+independent build and installation reuse.
+
+### Browser selections
+
+Product visual validation requires explicit selection even for releases.
 
 ```sh
 make browser-e2e SUITE=visual
 ```
 
-UI-Review is optional agent-skill tooling. `make harness-contract SUITE=ui-review`
-is available for explicitly selected qualification of that tooling, including
-native review checks. It is not part of the standard product, refactoring, CI or
-release portfolio, and using the skill does not require running its self-tests.
+Browser lanes default to four and accept `1..6`, subject to host admission.
+Each group uses one worker. `PLAYWRIGHT_WORKERS` and browser `SUITE=all` are
+retired without aliases. Snapshot update selects only screenshot rows and
+requires its existing authorization.
 
-Browser lanes default to four and accept `1..6`; six is an upper bound subject to
-host admission. Each group uses one worker. `PLAYWRIGHT_WORKERS` and browser
-`SUITE=all` are retired without aliases. Snapshot update selects only screenshot
-rows and requires its existing authorization.
+`make harness-contract SUITE=ui-review` explicitly qualifies the optional
+UI-review tooling, including native review checks. Using the skill, ordinary
+product verification, refactoring, CI and releases do not require that suite.
 
 ## Stop or expand verification
 
-Stop after the smallest relevant selection passes. A broader command suggested
-by `task-guide` is not a required next step. Before adding an invocation, identify
-the changed behavior or dependency that remains uncovered. Broader suites are
-appropriate only when that risk cannot be checked narrowly or the user requests
-broader acceptance. For that scope, compare exact rows/cases, runtime and fixture
-profiles, and required non-row checks to avoid duplicate execution. CI already
-contains its check policy.
+Stop once the smallest relevant selection, cleanup and owning command all
+succeed. Before widening scope, state the risk the change introduces
+that narrower checks cannot cover, or identify the requested broader acceptance.
+Compare rows, cases, runtime and fixture profiles, and non-row checks to avoid
+duplicate execution. CI already includes its check policy. Release evidence
+requires a `ci` root with `cache_mode=off`, even if a normal run had zero hits.
 
-Run generation only for affected generated outputs. Run `make agent-finalize`
-only when its refresh/validation actions are needed for the actual changes or
-retained-run maintenance is requested. Review its changes before further checks;
-reuse compatible validation it already performed. Neither finalization nor a
-second testing stage is required merely because targeted tests passed.
-
-For requested retained-run maintenance, pass `RESULTS_DIR` only for a compatible
-successful full warm-check root; otherwise report that maintenance skipped.
-Do not launch a broad check to obtain such a root. Evidence audits use explicit
-compatible roots and do not execute missing tests. After a repair, reselect the
-affected checks without repeating the historical portfolio by habit.
-
-## Execution
-
-```sh
-CARTULARY_TEST_RUN_ID=<fresh-literal-id> CARTULARY_OUTPUT_MODE=machine \
-  make test-slice OWNER=<owner> ROWS=<exact-row-ids>
-```
-
-`make test-slice OPERATION=<operation-id>` runs one reusable operation exactly,
-such as `harness.lint_go_vet` or `harness.release_inventory_artifacts`. It
-refuses an operation that builds, maintains or changes state.
-
-```sh
-make test-slice OWNER=<owner> ROWS=<exact-row-ids> READ_BOUNDARY=off
-make test-slice OPERATION=<operation-id> READ_BOUNDARY=off
-```
-
-`READ_BOUNDARY=off` is a diagnostic run: the same work outside the read
-boundary, to learn whether a confined failure is the boundary's. It needs exact
-rows or an operation, uses no cache and proves nothing else. Take the command
-from the failed unit's `[READ-BOUNDARY-HINT]` line; do not use it to make a
-failing unit pass.
-
-Use `test-slice SCOPE=services` for the corresponding authorized scope. Preserve
-the native execution-session handle and its outer process exit. The default
-result parent is `.cartulary/test-results`; `CARTULARY_TEST_RESULTS_DIR` overrides
-the parent, not the joined run directory. Confirm the normalized emitted identity.
-
-Machine output is one final JSON value, not progress. Use it with structured
-observation; otherwise prefer supported bounded human output such as `ci` and
-native-session observation. Do not pipe away Make's exit status or detach work
-with shell jobs. A fresh-execution reproduction uses a fresh run ID and, when
-required, supported `CARTULARY_HARNESS_CACHE_MODE=off`; preserve the old root.
+Regenerate only affected outputs. Use `make agent-finalize` only for needed
+refresh or validation actions or requested retained-run maintenance. Review
+changes and reuse compatible checks. For retained-run maintenance, supply
+`RESULTS_DIR` only for a compatible passing full `check` root in `normal` mode.
+The finalizer checks that it is the latest qualifying root under that parent
+unless an older root is explicitly selected with `ALLOW_OLDER_RESULTS_DIR=1`.
+If no suitable root is available, report the skipped maintenance. Do not
+launch a broad check just to obtain one. Evidence audits require explicit
+compatible roots and never execute missing tests.
 
 ## Observation
 
@@ -178,17 +172,21 @@ Alternatively supply `RESULTS_DIR=<parent> RUN_ID=<exact-id>`. `TARGET` selects 
 projection inside that invocation. Do not combine `JSON=1` with global machine
 mode. Cursor zero waits for an initial publication. A future cursor is invalid.
 
-`operation_exit_code` belongs to the reader. Failed test summaries still produce
-successful observations. Wait expiry is not a test timeout. `not_published`
-establishes neither failure nor process death; `unavailable` reports a producer's
-explicit limitation. A stale snapshot remains only the last observation.
-`paused_measurement` ends waiting immediately; use the native session instead
-of another polling command during the known pause.
+`operation_exit_code` belongs to the reader. Failed test summaries can yield
+successful observations. Wait expiry says nothing about test timeouts.
+`not_published` establishes neither failure nor process death. `unavailable`
+reports a producer's explicit limitation. A stale snapshot remains only the
+last observation. `paused_measurement` ends waiting immediately. Use the
+native session and suspend polling during the known pause.
 
 If the command is absent, do not call private scripts or create a replacement.
 Use native execution observation and existing terminal operations.
 
 ## Terminal investigation
+
+Use an exact published run. Prefer bounded inspection of returned artifact
+references over broad `DETAIL=logs` output. Choose a view of the existing
+evidence before considering a new run.
 
 ```sh
 make explain-run RESULTS_DIR=<exact-run-dir>
@@ -196,14 +194,104 @@ make explain-run RESULTS_DIR=<exact-run-dir> TARGET=<target> DETAIL=children
 make explain-run RESULTS_DIR=<exact-run-dir> TARGET=<target> DETAIL=accounting
 ```
 
-Only invoke these with an exact, identified published run. Their existing result
-parent discovery is not authority to attach to a newest run. Prefer bounded
-inspection of returned artifact references over broad `DETAIL=logs` output.
-Run evidence-audit gates only when the requested acceptance claim requires them.
+| Question | Arguments to `make explain-run RESULTS_DIR=<exact-run-dir>` |
+| --- | --- |
+| Why did eligible items run again? | `DETAIL=cache COMPARE_RESULTS_DIR=<earlier-run-dir>` |
+| Which units, producer actions or durations changed? | `DETAIL=execution COMPARE_RESULTS_DIR=<other-run-dir>` |
+| What determined the duration? | `DETAIL=critical-path` with optional `VIEW=waits`, `VIEW=allocations` or `VIEW=host-admission` |
+| Which fixtures were expensive? | `DETAIL=fixtures` with optional `FIXTURE_TOP=<count>` |
+| Do Go runner times match current estimates? | `DETAIL=estimates` |
+| What resource and phase observations are available? | `DETAIL=performance JSON=1` |
+
+Use exact comparison directories. Omit `COMPARISON` for cache and execution
+views. For cache explanation, choose an earlier run with cache eligibility
+retained (`normal` or `cold`). See [result analysis](result-analysis.md) for
+partial replay, comparison limits and failure diagnosis. Only run evidence
+audits when the requested acceptance claim requires them.
+
+## Authorized reproduction
+
+Preserve the original evidence and bind a fresh run ID. Observation and
+diagnosis alone authorize none of the launches in this section.
+
+For a suspected undeclared read, [check the failed selection](result-analysis.md#read-boundary-failures)
+before using the hint. Reconstruct the command from verified row or operation
+IDs. Choose the alternative that covers the actual failure.
+
+```sh
+make test-slice OWNER=<owner> ROWS=<exact-row-ids> READ_BOUNDARY=off
+make test-slice OPERATION=<operation-id> READ_BOUNDARY=off
+```
+
+Only these exact selections accept `READ_BOUNDARY=off` on the Make command
+line. It disables confinement and result-cache reads and writes. The run is
+diagnostic only. Verify repairs with the boundary enforced.
+
+For an authorized intermittent-failure investigation, repeat exact rows with a
+deliberate count and load. This example adds no synthetic load.
+
+```sh
+make test-stress OWNER=<owner> ROWS=<exact-row-ids> REPEAT=<count> LOAD=none
+```
+
+The default load is `mixed` (CPU and I/O). Use `cpu`, `io` or `mixed` only
+when that load is in scope. Each repetition forces the selected rows to
+execute, has its own sibling run root and can reuse preparation work.
+Repetitions continue after a failure. Read `test-stress/stress-summary.json`
+under the parent invocation and follow the reported run IDs. Stress results
+are diagnostic only.
+
+## Explicit maintenance and measurement
+
+### Reads audit
+
+Start with `make reads-audit` to see what each `//cartulary:reads` path adds.
+An `unobeyed` path has no applicable closure following it. A `redundant` path
+changes no closure. A `candidate` widens the listed units' inputs.
+
+For an authorized experiment, restrict execution to the candidates of interest.
+
+```sh
+make reads-audit RUN=1 DIRECTIVES=<file>:<path>
+```
+
+Use comma-separated candidates or `INPUT=<file>` with one candidate per line.
+Omitting both selects every candidate. The audit suppresses selected reads
+declarations with the result cache off. It can run up to eight rounds, retrying
+only unresolved paths and their units until no more paths can be decided.
+Read `reads-audit/reads-audit-summary.json` for all rounds and sibling run IDs.
+`unused` means the exercised units passed without the path, `needed` indicates
+an attributed refusal, and `inconclusive` leaves the question open. The
+command can succeed with any verdict. Check the reading code and unconfined
+consumers before considering removal.
+
+### Cache probes
+
+Use `make cache-probe PROBE=<probe-id>` only for authorized measurements.
+It launches a full warm-up of `check` followed by one invocation per selected
+probe in normal mode. `TARGET=ci` measures the larger aggregate. The default
+`PROBE=all` selects every probe for that target in `tools/harness_cache_probes.json`.
+Budget for the warm-up and all selected runs. Each reports graph wall time,
+missed units and items that ran.
+
+File probes temporarily append a comment to a clean tracked file and restore
+its bytes when the run ends. Keep those files free of concurrent edits.
+The command can recover a marker left by a killed probe. Never edit source
+manually to simulate a probe. `PROBE=unchanged` compares its run with the
+warm-up and can fail on inconsistent producer work or timing in units both
+runs executed with the same cache outcome. A changed cache outcome alone
+is allowed. Probe results serve measurement only.
+
+### Retained results
+
+`make test-results-prune` previews removals. Runs pinned in
+`.cartulary/test-results.pins` are kept. Removal requires authorization for
+destructive cleanup and the command-line confirmation
+`CARTULARY_DESTRUCTIVE_CONFIRM=test-results-prune`.
 
 ## Opt-in instrumentation
 
-Graph-backed Make targets accept command-line `HARNESS_DIAGNOSTICS=basic`;
+Graph-backed Make targets accept command-line `HARNESS_DIAGNOSTICS=basic`.
 `off` is the default. Use the same narrow owner/row selection and fresh run-ID
 rules above. The setting does not enable application telemetry or network export.
 
@@ -214,10 +302,9 @@ make explain-run RESULTS_DIR=<exact-run-dir> DETAIL=performance JSON=1
 make harness-observability-check RESULTS_DIR=<exact-run-dir>
 ```
 
-Performance detail, including resource observations, requires an exact run (or
-parent plus RUN_ID). Use `JSON=1` with `DETAIL=performance`; there is no separate
-`DETAIL=resources` selection in the current public command. These are current-epoch
-readers; older schemas are historical evidence, not silently translated inputs.
+Use `DETAIL=performance JSON=1` for resource observations with an exact run or
+parent plus `RUN_ID`. The public command has no separate `DETAIL=resources`
+selection. Current readers do not translate historical schemas.
 Live status includes the last resource sample when available, its graph-process
 clock, age and staleness. Keep using the native session during measurement pause.
 
@@ -232,14 +319,14 @@ or stale controller executable fails required accounting before graph work.
 Nested graphs inherit the proven outer accounting scope's basic diagnostics and
 disabled execution-result reuse, including after an independent command clears
 inherited environment variables. Unaccounted commands keep their normal defaults.
-Unavailable prerequisites fail the request; do not enable privileges or change
+Unavailable prerequisites fail the request. Do not enable privileges or change
 host settings merely to obtain a measurement. The performance view reports
 cumulative charged CPU and peak cgroup memory, with controller and shared-host
 exclusions stated. These differ from sampled CPU lower bounds and sampled RSS.
 `CHECK=all` requires a passing run. Use `CHECK=diagnostics` for deliberately
-failed or cancelled runs; that check does not establish passing test assurance.
+failed or cancelled runs. That check validates diagnostics only.
 
-Compare two exact runs without selecting newer directories implicitly:
+Supply both exact roots for performance comparisons.
 
 ```sh
 make explain-run RESULTS_DIR=<current-run> DETAIL=performance JSON=1 \
