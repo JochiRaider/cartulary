@@ -1645,6 +1645,12 @@ test("Assessment subjects and Timeline support retain deliberate identities thro
   await expect(subject.getByRole("radio").first()).toBeFocused();
   await chooseFirst(subject);
   await expect(rationale).toHaveValue("Retained assessment rationale");
+  const subjectFilters: unknown[] = [];
+  const subjectQuery = `/incidents/${incident}/views/${hostsViewSchemaId}/query`;
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().endsWith(subjectQuery))
+      subjectFilters.push(request.postDataJSON().filters);
+  });
   await page.getByText("Subject ordering and filters", { exact: true }).click();
   await page
     .getByRole("combobox", { name: "Subject filter field", exact: true })
@@ -1652,13 +1658,18 @@ test("Assessment subjects and Timeline support retain deliberate identities thro
   await page
     .getByRole("combobox", { name: "Subject filter operator", exact: true })
     .selectOption("eq");
+  // Created hosts are stubs. The declared canonical choice excludes them.
   await page
-    .getByRole("textbox", { name: "Subject filter value", exact: true })
-    .fill("excluded");
+    .getByRole("combobox", { name: "Subject filter value", exact: true })
+    .selectOption("canonical");
   await button(page, "Add filter").click();
   await expect(subject.getByRole("radio")).toHaveCount(5);
+  expect(subjectFilters).toEqual([]);
   await button(page, "Apply candidate query").click();
   await expect(subject.getByRole("radio")).toHaveCount(0);
+  expect(subjectFilters).toEqual([
+    [{ field_key: "host.host_state", op: "eq", arg: { value: "canonical" } }],
+  ]);
   await expect(
     page.getByRole("button", { name: /^Remove selected Subject / }),
   ).toHaveCount(1);

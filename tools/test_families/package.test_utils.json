@@ -33,7 +33,7 @@
           "@cartulary/test-utils selector choreography checks required filter field selection before opening and stops after rejection",
           "@cartulary/test-utils selector choreography exposes exact public facade runtime shapes",
           "@cartulary/test-utils selector choreography fails required grouping selection closed and propagates rejection",
-          "@cartulary/test-utils selector choreography falls back from absent or rejected filter value selection and stops when fill rejects",
+          "@cartulary/test-utils selector choreography fills text controls directly and propagates errors from the rendered filter control",
           "@cartulary/test-utils selector choreography formats paste matrix text",
           "@cartulary/test-utils selector choreography returns row-cell anchors from the shared selector builder",
           "@cartulary/test-utils selector choreography targets sort, filter, and grouping controls through shared builders",

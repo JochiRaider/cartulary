@@ -480,7 +480,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/indicator-lifecycle-authoring-linux.png",
-      "sha256": "2324beb050d536413787de889c926d2ad1feb6b6de04fe2c2333f6f71ecb372e"
+      "sha256": "69805fc58e5f82564c64447428e4b7ee30d29070367230e7e5cf047ae1b8c504"
     },
     {
       "path": "apps/web/e2e/visual-goldens/indicator-lifecycle-authoring-narrow-linux.png",

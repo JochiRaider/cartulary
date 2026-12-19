@@ -60,7 +60,11 @@ export function registerActionSuite() {
           observed.push(value);
           let element = elements.get(value);
           if (element === undefined) {
-            element = document.createElement("button");
+            element = document.createElement(
+              value === gridFilterValueTestId(testTimelineViewSchemaId)
+                ? "select"
+                : "button",
+            );
             element.dataset.testid = value;
             Object.defineProperty(element, "scrollIntoView", {
               configurable: true,
@@ -219,45 +223,55 @@ export function registerActionSuite() {
       ).toHaveLength(1);
     });
 
-    it("falls back from absent or rejected filter value selection and stops when fill rejects", async () => {
-      for (const valueSelect of ["missing", "reject"] as const) {
-        const fixture = createSelectionActionPage({ valueSelect });
-        await applyFilterChip(
-          fixture.page,
-          testTimelineViewSchemaId,
-          "timeline.activity_synopsis_text",
-          "needle",
-        );
-        expect(fixture.calls).toContain(
-          `fill:${gridFilterValueTestId(testTimelineViewSchemaId)}:needle`,
-        );
-        expect(
-          fixture.calls.filter(
-            (call) =>
-              call ===
-              `click:${gridFilterApplyTestId(testTimelineViewSchemaId)}`,
-          ),
-        ).toHaveLength(1);
-      }
+    it("fills text controls directly and propagates errors from the rendered filter control", async () => {
+      const surface = testTimelineViewSchemaId;
+      const valueId = gridFilterValueTestId(surface);
+      const apply = `click:${gridFilterApplyTestId(surface)}`;
+      const text = createSelectionActionPage({ valueElement: "input" });
+      await applyFilterChip(
+        text.page,
+        surface,
+        "timeline.activity_synopsis_text",
+        "needle",
+      );
+      expect(text.calls).not.toContain(`select:${valueId}:needle`);
+      expect(text.calls.slice(-3)).toEqual([
+        `fill:${valueId}:needle`,
+        `resolve:${gridFilterApplyTestId(surface)}`,
+        apply,
+      ]);
 
-      const dualFailure = createSelectionActionPage({
+      const failed = createSelectionActionPage({
+        valueElement: "input",
         fill: "reject",
-        valueSelect: "reject",
       });
       await expect(
         applyFilterChip(
-          dualFailure.page,
-          testTimelineViewSchemaId,
+          failed.page,
+          surface,
           "timeline.activity_synopsis_text",
           "needle",
         ),
       ).rejects.toThrow("fill rejected");
-      expect(dualFailure.calls).not.toContain(
-        `resolve:${gridFilterApplyTestId(testTimelineViewSchemaId)}`,
-      );
-      expect(dualFailure.calls).not.toContain(
-        `click:${gridFilterApplyTestId(testTimelineViewSchemaId)}`,
-      );
+      expect(failed.calls).not.toContain(apply);
+
+      for (const valueSelect of ["missing", "reject"] as const) {
+        const choice = createSelectionActionPage({ valueSelect });
+        await expect(
+          applyFilterChip(
+            choice.page,
+            surface,
+            "timeline.capture_state",
+            "unknown",
+          ),
+        ).rejects.toThrow(
+          valueSelect === "missing"
+            ? "requires filter value locator.selectOption()"
+            : "select rejected",
+        );
+        expect(choice.calls).not.toContain(`fill:${valueId}:unknown`);
+        expect(choice.calls).not.toContain(apply);
+      }
     });
 
     it("formats paste matrix text", async () => {
@@ -321,6 +335,7 @@ function createSelectionActionPage(
     fieldSelect?: "missing" | "reject" | "resolve";
     fill?: "reject" | "resolve";
     groupingSelect?: "missing" | "reject" | "resolve";
+    valueElement?: "input" | "select";
     valueSelect?: "missing" | "reject" | "resolve";
   } = {},
 ) {
@@ -342,6 +357,8 @@ function createSelectionActionPage(
                 ? (options.valueSelect ?? "resolve")
                 : "missing";
         return {
+          evaluate: async (fn: (element: Element) => unknown) =>
+            fn(document.createElement(options.valueElement ?? "select")),
           click: async () => {
             calls.push(`click:${testId}`);
           },

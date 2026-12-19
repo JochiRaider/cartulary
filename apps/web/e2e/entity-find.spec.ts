@@ -724,11 +724,12 @@ test("Entity Find searches accepted bounded windows through continuation evictio
     await entry(page).click();
     await expect(input(page)).toHaveValue("needle");
     await expect(status(page)).toContainText("101 matching cells");
-    await applyFilterChip(
-      page,
-      f.view,
-      `${f.type}.${f.type === "host" ? "host_state" : "identity_state"}`,
-      "retired",
+    // Both schemas create stubs. Filter on the other declared state to
+    // exclude the accepted window and the creation receipt below.
+    const stateField = `${f.type}.${f.type}_state`;
+    await applyFilterChip(page, f.view, stateField, "canonical");
+    await expect(browsing).toContainText(
+      "0 records loaded; end of current results.",
     );
     await entry(page).click();
     await expect(status(page)).toHaveText("No matches in loaded rows.");
@@ -750,17 +751,14 @@ test("Entity Find searches accepted bounded windows through continuation evictio
     await commitOrdinary(page, f.view);
     const created = (await (await receipt).json()).data.row;
     expect(created.cells[`${f.type}.display_name`].value).toBe(createdName);
+    expect(created.cells[stateField].value).toBe("stub");
     // Ordinary entities admit receipts only through their query owner. Unlike
     // Timeline creation, they do not materialize an out-of-query creation pin.
     await expect(
       cell(page, created.record_id, `${f.type}.display_name`),
     ).toHaveCount(0);
     await find(page, "creation-only", 0);
-    await removeFilterChip(
-      page,
-      f.view,
-      `${f.type}.${f.type === "host" ? "host_state" : "identity_state"}`,
-    );
+    await removeFilterChip(page, f.view, stateField);
     // Reopen after Find has recomputed against the accepted replacement window.
     await expect(status(page)).toContainText("1 matching cell");
     await entry(page).click();

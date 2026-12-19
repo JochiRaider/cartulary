@@ -104,14 +104,20 @@ export async function applyFilterChip(
   await page.getByTestId(workbookFilterPopoverTriggerTestId(surface)).click();
   await selectField(fieldKey);
   const valueControl = page.getByTestId(gridFilterValueTestId(surface));
-  if (valueControl.selectOption === undefined) {
-    await valueControl.fill(value);
+  // Playwright exposes both actions on every locator. A failed selection
+  // (for example, an unknown enum token) must keep its original diagnostic.
+  const evaluate = requireEvaluate(
+    valueControl,
+    `applyFilterChip(${surface}) requires filter value locator.evaluate() support`,
+  );
+  if (await evaluate((element) => element.localName === "select")) {
+    const selectValue = requireSelectOption(
+      valueControl,
+      `applyFilterChip(${surface}) requires filter value locator.selectOption() support`,
+    );
+    await selectValue(value);
   } else {
-    try {
-      await valueControl.selectOption(value);
-    } catch {
-      await valueControl.fill(value);
-    }
+    await valueControl.fill(value);
   }
   await page.getByTestId(gridFilterApplyTestId(surface)).click();
 }

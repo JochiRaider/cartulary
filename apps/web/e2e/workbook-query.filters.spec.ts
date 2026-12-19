@@ -898,6 +898,9 @@ test("Enum equality choices remain explicit and preserve custom queries", async 
   await expect
     .poll(() => accepted.at(-1)?.meta.query.filters)
     .toEqual([{ field_key: field, op: "eq", arg: { value: "disabled" } }]);
+  expect(accepted.at(-1)?.data.rows.map((item) => item.record_id)).toEqual([
+    row.record_id,
+  ]);
   await expect(trigger).toBeFocused();
   const chip = () =>
     page.getByRole("button", { name: /^Filter 1, Activity Time Pair State/ });
@@ -997,12 +1000,18 @@ test("Enum equality choices remain explicit and preserve custom queries", async 
     .getByRole("textbox", { name: "Value literal", exact: true })
     .fill("Disabled");
   await apply.click();
-  await expect(browsing).toContainText(
-    "1 records loaded; end of current results.",
-  );
+  // Enum equality is exact. Both "disable" and "Disabled" return no rows,
+  // so wait for the new operand in the response and on the accepted chip.
   await expect
-    .poll(() => accepted.at(-1)?.meta.query.filters?.[0]?.arg)
-    .toEqual({ value: "Disabled" });
+    .poll(() => accepted.at(-1)?.meta.query.filters)
+    .toEqual([{ field_key: field, op: "eq", arg: { value: "Disabled" } }]);
+  expect(accepted.at(-1)?.data.rows).toEqual([]);
+  await expect(chip()).toHaveAccessibleName(
+    "Filter 1, Activity Time Pair State, equals Disabled",
+  );
+  await expect(browsing).toContainText(
+    "0 records loaded; end of current results.",
+  );
   await page.setViewportSize({ width: 768, height: 640 });
   await expect(
     page.getByRole("button", { name: "Query controls", exact: true }),

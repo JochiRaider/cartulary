@@ -361,7 +361,9 @@ test("Timeline retains exact bulk-tag authoring across shell navigation and requ
     if (request.method() === "POST" && new URL(request.url()).pathname === path)
       writes.push(request.postData() ?? "");
   });
-  const raw = "  review-after-host-check Ω 東京 é 🚀  ";
+  // Keep the decomposed draft distinct from the NFC label sent and stored.
+  const raw = "  review-after-host-check Ω 東京 e\u0301 🚀  ";
+  const label = "review-after-host-check Ω 東京 \u00e9 🚀";
   await checkbox(page, first.record_id).check();
   await checkbox(page, second.record_id).check();
   await tagInput(page).fill(raw);
@@ -404,12 +406,24 @@ test("Timeline retains exact bulk-tag authoring across shell navigation and requ
   const requestBody = writes[0];
   if (!requestBody) throw new Error("Missing explicit assignment request");
   expect(JSON.parse(requestBody)).toMatchObject({
-    tag_name: raw.trim(),
+    tag_name: label,
     targets: [
       { record_id: first.record_id, base_row_version: first.row_version },
     ],
   });
   expect(JSON.parse(requestBody).targets).toHaveLength(1);
+  const saved = await queryViewRows(page, incident, timelineViewSchemaId);
+  expect(
+    saved.find((row) => row.record_id === first.record_id)?.cells[
+      "timeline.tags"
+    ]?.value,
+  ).toMatchObject({ items: [{ item_kind: "tag", display_text: label }] });
+  expect(saved.find((row) => row.record_id === second.record_id)).toMatchObject(
+    {
+      row_version: second.row_version,
+      cells: { "timeline.tags": second.cells["timeline.tags"] },
+    },
+  );
   await expect(tagInput(page)).toHaveValue(raw);
   await page
     .getByRole("button", { name: "Clear tag draft", exact: true })
